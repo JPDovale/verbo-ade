@@ -1,0 +1,5 @@
+#!/bin/sh
+# Os gates de qualidade (docs/qualidade.md) antes de todo commit: nada abaixo da régua entra.
+# Instalado pelo `pnpm install` (script prepare). Achados HUMAN passam com IMAGO_APPROVED=1.
+cd "$(dirname "$0")/../.." || exit 1
+pnpm -s quality:build && exec node tools/quality/dist/entries/cli.js pre-commit

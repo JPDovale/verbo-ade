@@ -1,0 +1,124 @@
+# Qualidade do Imago
+
+O Imago cobra de si mesmo estrutura, tipos, lint, formatação, código morto, duplicação, testes e uma política de diff. **Não existe legado nem baseline de violações:** todo gate começa em zero e fica em zero. A régua é a mesma do Trellis, adaptada aos três processos do Electron.
+
+## Gates
+
+`pnpm check` roda tudo, na ordem abaixo, com mutação nos arquivos alterados. `pnpm check <gate…>` roda só os gates citados. O hook de pre-commit roda todos sem mutação (a política de diff olha o que está staged).
+
+| Gate          | O que cobra                                                                                                                    | Ferramenta                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| `structure`   | As regras `IMAGO-S…` (abaixo), sobre o app e sobre `tools/quality`                                                             | `tools/quality`                    |
+| `types`       | `tsc` do main/preload/shared, do renderer, da ferramenta e das specs                                                           | TypeScript                         |
+| `lint`        | `.oxlintrc.json`: `correctness` e `suspicious`, sem `any`, sem `!`, sem export default, sem `console`, e os limites de tamanho | oxlint                             |
+| `format`      | `.prettierrc.json`                                                                                                             | Prettier                           |
+| `dead-code`   | Arquivos, exports e dependências sem uso, em duas passadas: sem as specs (o que só uma spec usa é código morto) e com elas     | Knip                               |
+| `duplication` | Bloco de 10+ linhas (70 tokens) repetido em `src` e `tools/*/src` (specs e mocks de fora)                                      | jscpd                              |
+| `tests`       | Definições, regras das specs (`IMAGO-T…`), execução, baseline e mutação ≥ 80                                                   | Vitest + Stryker (`tools/quality`) |
+| `diff`        | A política de diff (abaixo)                                                                                                    | `tools/quality`                    |
+
+Comandos:
+
+```bash
+pnpm check                       # todos os gates (mutação nos arquivos alterados)
+pnpm check lint types            # só esses
+pnpm check --mutation all        # mutação em todo alvo
+pnpm test                        # roda as specs e grava a baseline
+pnpm test sync                   # cria/atualiza as definições de teste
+pnpm test --mutation all         # grava também os scores de mutação
+pnpm format                      # formata tudo
+```
+
+## Arquitetura cobrada
+
+```
+src/
+  shared/kernel/              Result, AppError, defineContract, bridgeOf (universal: sem Node, Electron ou DOM)
+  shared/contracts/<m>.contract.ts   o contrato IPC de um módulo: operações com schemas zod de entrada e saída
+  shared/bridge/imago.bridge.ts      os contratos expostos em window.imago, e o tipo da ponte
+  main/index.ts               a montagem: o único lugar que faz `new` de adapter, service e handler
+  main/shared/config/env.ts   o único arquivo que lê process.env (validado com zod)
+  main/shared/ipc/            o dispatch: valida entrada e saída de cada handler contra o contrato
+  main/shared/providers/<n>/<n>.provider.ts          a interface (classe abstrata) de uma integração
+  main/shared/providers/<n>/adapters/<lib>.adapter.ts  a implementação: o único lugar com pacotes e Node
+  main/shared/providers/<n>/mocks/<variante>.mock.ts   dublês para as specs
+  main/modules/<m>/handlers/<op>.handler.ts   atende uma operação do contrato chamando um service
+  main/modules/<m>/services/<caso>.service.ts um caso de uso, falando com o mundo só por providers
+  preload/index.ts            expõe window.imago (bridgeOf dos contratos)
+  renderer/src/main.tsx       monta o React
+  renderer/src/modules/<m>/{views,components,hooks}   telas, componentes e o único lugar que chama window.imago
+```
+
+As pastas (com o papel e uma frase) são declaradas em `.imago/quality.json`, junto com os pacotes que cada processo pode importar.
+
+### Regras de estrutura (`IMAGO-S…`)
+
+| Código | Regra                                                                                                                                                                                                                                                                 |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S001   | Todo arquivo de `src` está numa pasta declarada (ou é uma entrada declarada). Pasta de assets não tem código, as outras só têm código. Declaração sem arquivo reprova                                                                                                 |
+| S002   | Pastas e arquivos em kebab-case, com o sufixo do papel (`.handler.ts`, `.adapter.ts`, `.view.tsx`…). O provider se chama como a pasta, o hook começa com `use-`, e o nome não repete o módulo/provider (`system/services/versions.service.ts`, não `system-versions`) |
+| S003   | Fronteira entre processos: o renderer não importa main/preload, `electron` nem Node; o main não importa o renderer; o preload só importa `electron` e `shared`; o `shared` não usa Node, Electron nem DOM                                                             |
+| S004   | IPC só por contrato: cada contrato exporta só `const <m>Contract = defineContract('<m>', …)`, cada operação tem exatamente um handler (`readonly contract = <m>Contract.<op>`), todo contrato está na ponte, e nome de canal nunca é escrito à mão                    |
+| S005   | Integração por interface: pacotes, módulos e globais do Node só nos adapters (e nas entradas). Cada provider é uma classe abstrata com métodos abstratos que retornam `Result`, com exatamente um adapter que a estende; mocks também a estendem                      |
+| S006   | Quem importa quem: handler → service; service → provider/service; adapter e mock → o próprio provider; ninguém importa adapter, mock ou entrada                                                                                                                       |
+| S007   | Injeção pelo construtor: `new` de adapter/service/handler/mock só na montagem; service recebe só providers e services, handler só services                                                                                                                            |
+| S008   | Um export por arquivo, com o nome do arquivo (`VersionsService`, `WelcomeView`, `useVersions`); service tem só `execute()` público, handler só `handle()`                                                                                                             |
+| S009   | Sem estado que sobrevive à chamada: `let`/`var` no nível do módulo e campo `static` mutável                                                                                                                                                                           |
+| S010   | `process.env` só em `src/main/shared/config/env.ts` (e `tools/quality/src/shared/config/env.ts`)                                                                                                                                                                      |
+| S011   | No `shared` e no main (fora dos adapters), nada de `Date`, `Math.random`, `performance.now`, `crypto.randomUUID` nem timers: injete um provider                                                                                                                       |
+| S012   | Sem ciclo de import entre arquivos nem entre pastas, e sem cadeia de `else if`                                                                                                                                                                                        |
+| S013   | No renderer, `window.imago` só dentro de `hooks/`; `window.electron`/`window.api` não existem                                                                                                                                                                         |
+
+`tools/quality` segue S001, S002, S009, S010 e S012 (com as pastas declaradas em `tools.quality.folders`), além de todos os outros gates.
+
+## Testes
+
+- **Alvo:** todo arquivo de runtime dos papéis com lógica (kernel, ipc, config, adapter, handler, service, view, component, hook) e todo arquivo de `tools/quality/src` fora de `entries/`. Arquivos só de tipos, contratos, a ponte, providers (abstratos) e mocks ficam de fora.
+- **Definições:** `.imago/tests/definitions.json` (e `tools/quality/.imago/tests/definitions.json`), com um código por alvo (2 a 6 letras ou dígitos) e as categorias ligadas. `pnpm test sync` cria e atualiza.
+- **Categorias:** `business` é obrigatória; handlers também exigem `validation` (entrada recusada pelo contrato) e `contract` (a saída é a do contrato).
+- **Arquivo:** ao lado do alvo, `<alvo>.<categoria>.<nível>.spec.ts(x)`, importando o alvo por caminho relativo e `describe`/`test`/`expect` de `vitest`.
+- **Casos:** títulos começando com `[<CÓDIGO>-<BUS|VAL|CTR>-<U|E><NN>]`, cada um com pelo menos um `expect`.
+- **Baseline:** `.imago/tests/baseline.json` guarda cada caso (e as asserções) e os scores de mutação. Perder um caso ou uma asserção só com `pnpm test --accept-losses` e aprovação humana.
+- **Mutação:** ≥ 80 por alvo novo; um score registrado não pode cair.
+  - `--mutation changed` (o padrão do `pnpm check`) muta só as **linhas alteradas** de cada alvo: as do diff contra HEAD (staged e não staged) e, com `--base <ref>`, as da branch desde que saiu da base; arquivo novo entra inteiro. Essas linhas precisam de ≥ 80, e o score parcial não vai para a baseline.
+  - `--mutation all` muta os arquivos inteiros; é o que o `pnpm test --mutation all` grava na baseline.
+  - O Stryker roda com todos os núcleos menos um e em modo **incremental**: o resultado de cada corrida fica em `.imago/mutation-cache/incremental.json` (fora do git), e os mutantes de arquivos e specs que não mudaram reaproveitam o resultado na próxima.
+
+### Regras das specs (`IMAGO-T…`)
+
+| Código | Regra                                                                                                                                                          |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T001   | As definições batem com os alvos: um por alvo, código válido e único, categorias obrigatórias ligadas                                                          |
+| T002   | Toda categoria ligada tem a sua spec                                                                                                                           |
+| T003   | Toda spec é de um alvo, de uma categoria ligada e do nível da definição                                                                                        |
+| T004   | Sem lógica na spec: `if`, laços, `switch`, ternário, `try`                                                                                                     |
+| T005   | Sem `.skip`, `.only`, `.todo`, `.skipIf`, `.runIf`                                                                                                             |
+| T006   | Sem asserção fraca, parcial, constante ou snapshot (`toBeTruthy`, `toEqual`, `toMatchObject`, `toContain`, `toMatch`, `expect.any`, `toThrow()` sem mensagem…) |
+| T007   | Sem mocks de módulo (`vi.mock`, `vi.spyOn`, `vi.stubGlobal`…): dublês vêm de `providers/<n>/mocks` ou são passados por parâmetro                               |
+| T008   | Sem tempo real nem aleatoriedade (`Date.now`, `new Date()`, `setTimeout`, `Math.random`)                                                                       |
+| T009   | Sem cast (`as`, `<T>`, `!`), exceto `as const`                                                                                                                 |
+| T010   | A spec importa o arquivo que testa                                                                                                                             |
+| T011   | A spec importa de `vitest`                                                                                                                                     |
+| T012   | Todo caso começa com o ID do alvo/categoria/nível, sem repetir                                                                                                 |
+| T013   | Todo caso afirma algo, e toda spec tem casos                                                                                                                   |
+| T014   | Todo caso passa                                                                                                                                                |
+| T015   | Nenhuma perda (caso ou asserção) sem aprovação                                                                                                                 |
+| T016   | A baseline bate com as specs (rode `pnpm test`)                                                                                                                |
+| T017   | Alvo novo com mutação ≥ 80                                                                                                                                     |
+| T018   | Score de mutação registrado não cai                                                                                                                            |
+
+## Política de diff
+
+Achados **FIX** bloqueiam. Achados **HUMAN** passam com `IMAGO_APPROVED=1` no commit.
+
+| Achado                                                                                                                                                                                                             | Nível |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| Linha nova com supressão de lint, do TypeScript, do Prettier ou do jscpd, `as any` ou `as unknown as`                                                                                                              | FIX   |
+| Dependência sem versão exata (fora `workspace:*`)                                                                                                                                                                  | FIX   |
+| Mudança em `.oxlintrc.json`, `.prettierrc.json`, `.prettierignore`, `tsconfig.base.json`, `vitest.config.mts` (do app e da ferramenta), `.imago/quality.json`, `.imago/hooks/*`, `tools/quality/src` ou `.github/` | HUMAN |
+| Dependência nova                                                                                                                                                                                                   | HUMAN |
+| Alvo removido ou categoria desligada nas definições, perda na baseline                                                                                                                                             | HUMAN |
+
+## Hooks
+
+`pnpm install` roda o `prepare`, que compila `tools/quality` e aponta `core.hooksPath` para `.imago/hooks`: `pre-commit` roda os gates e `commit-msg` exige Conventional Commits (`tipo(escopo)?: descrição`, até 100 caracteres). Um `core.hooksPath` de outra ferramenta é respeitado, com aviso.

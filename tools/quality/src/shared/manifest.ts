@@ -1,0 +1,42 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { ROLE_NAMES } from './roles.js';
+
+/** O manifesto de qualidade: onde cada papel mora no app, e as pastas de cada ferramenta. */
+const MANIFEST_FILE = '.imago/quality.json';
+
+const sentence = z.string().min(10, 'Uma frase dizendo o que mora ali.');
+
+const folder = z.strictObject({ role: z.enum(ROLE_NAMES), description: sentence });
+
+const manifestSchema = z.strictObject({
+  version: z.literal(1),
+  app: z.strictObject({
+    entries: z.record(z.string(), sentence),
+    folders: z.record(z.string(), folder),
+    packages: z.strictObject({
+      shared: z.array(z.string()),
+      main: z.array(z.string()),
+      preload: z.array(z.string()),
+      renderer: z.array(z.string()),
+    }),
+  }),
+  tools: z.record(z.string(), z.strictObject({ folders: z.record(z.string(), sentence) })),
+});
+
+export type Manifest = z.infer<typeof manifestSchema>;
+export type FolderDeclaration = z.infer<typeof folder>;
+
+function parseManifest(raw: unknown): Manifest {
+  const parsed = manifestSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  const issues = parsed.error.issues.map(
+    (issue) => `${issue.path.join('.') || '(raiz)'}: ${issue.message}`,
+  );
+  throw new Error(`${MANIFEST_FILE} inválido: ${issues.join('; ')}`);
+}
+
+export function readManifest(root: string): Manifest {
+  return parseManifest(JSON.parse(readFileSync(join(root, MANIFEST_FILE), 'utf8')));
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Conventional Commits: tipo(escopo)?: descrição.
+cd "$(dirname "$0")/../.." || exit 1
+exec node tools/quality/dist/entries/cli.js commit-msg "$1"

@@ -1,0 +1,9 @@
+node_modules
+dist
+out
+.DS_Store
+*.log*
+*.tsbuildinfo
+**/.imago/mutation-sandbox
+**/.imago/fixture-*
+**/.imago/mutation-cache

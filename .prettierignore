@@ -1,0 +1,10 @@
+# Gerado ou mantido por ferramentas: nunca formatado à mão.
+out
+dist
+node_modules
+pnpm-lock.yaml
+*.tsbuildinfo
+**/.imago/mutation-sandbox
+**/.imago/fixture-*
+**/.imago/mutation-cache
+**/.imago/tests

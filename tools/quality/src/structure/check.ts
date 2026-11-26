@@ -1,0 +1,149 @@
+import { posix } from 'node:path';
+import { isCode, isSpec, listFiles } from '../shared/files.js';
+import type { Manifest } from '../shared/manifest.js';
+import { KEBAB, stemOf } from '../shared/paths.js';
+import { problem, type Problem } from '../shared/problem.js';
+import { readSource } from '../shared/source.js';
+import { boundaryProblems } from './boundaries.js';
+import { elseIfProblems } from './branches.js';
+import { classProblems } from './classes.js';
+import { cycleProblems } from './cycles.js';
+import { environmentProblems } from './environment.js';
+import { injectionProblems } from './injection.js';
+import { ipcProblems } from './ipc.js';
+import { layoutProblems } from './layout.js';
+import { loadApp, roleOf, type AppProject } from './project.js';
+import { providerProblems } from './providers.js';
+import { purityProblems } from './purity.js';
+import { roleImportProblems } from './roles.js';
+import { stateProblems } from './state.js';
+import { windowProblems } from './window.js';
+
+const APP_ENV = 'src/main/shared/config/env.ts';
+const TOOL_ENV = 'src/shared/config/env.ts';
+
+/** Onde relógio e aleatoriedade são proibidos: shared e main, fora dos adapters e entradas. */
+function mustBePure(project: AppProject, path: string): boolean {
+  const file = project.byPath.get(path);
+  if (!file || file.entry || roleOf(file) === 'adapter') return false;
+  return file.zone === 'shared' || file.zone === 'main';
+}
+
+/** As regras IMAGO-S001…S013 sobre o `src` do app. */
+function appProblems(root: string, manifest: Manifest): Problem[] {
+  const project = loadApp(root, manifest);
+  const sources = [...project.sources.values()];
+  return [
+    ...layoutProblems(project),
+    ...boundaryProblems(project),
+    ...ipcProblems(project),
+    ...providerProblems(project),
+    ...roleImportProblems(project),
+    ...injectionProblems(project),
+    ...classProblems(project),
+    ...sources.flatMap((source) => [
+      ...stateProblems(source),
+      ...environmentProblems(source, APP_ENV),
+      ...elseIfProblems(source),
+      ...(mustBePure(project, source.path) ? purityProblems(source) : []),
+    ]),
+    ...cycleProblems(project.sources, new Set(project.byPath.keys())),
+    ...windowProblems(project),
+  ];
+}
+
+function toolFolderProblems(
+  dir: string,
+  folders: Readonly<Record<string, string>>,
+  files: readonly string[],
+): Problem[] {
+  const used = new Set(files.map((file) => posix.dirname(file.slice(`${dir}/src/`.length))));
+  const undeclared = files
+    .filter((file) => !(posix.dirname(file.slice(`${dir}/src/`.length)) in folders))
+    .map((file) =>
+      problem(
+        'IMAGO-S001',
+        file,
+        'A pasta não está declarada em .imago/quality.json (tools).',
+        'Mova o arquivo para uma pasta declarada, ou declare a pasta com uma frase.',
+      ),
+    );
+  const unused = Object.keys(folders)
+    .filter((folder) => !used.has(folder))
+    .map((folder) =>
+      problem(
+        'IMAGO-S001',
+        '.imago/quality.json',
+        `A pasta ${dir}/src/${folder} está declarada, mas não existe arquivo nela.`,
+        'Remova a declaração, ou crie o arquivo.',
+      ),
+    );
+  const names = files
+    .filter((file) => {
+      const folder = posix.basename(posix.dirname(file));
+      const stem = stemOf(file);
+      return (
+        !KEBAB.test(stem) ||
+        stem.startsWith(`${folder}-`) ||
+        stem.endsWith(`-${folder}`) ||
+        posix
+          .dirname(file)
+          .split('/')
+          .some((part) => part !== 'src' && !KEBAB.test(part))
+      );
+    })
+    .map((file) =>
+      problem(
+        'IMAGO-S002',
+        file,
+        'Nome fora de kebab-case, ou repetindo a pasta.',
+        'Renomeie em kebab-case, sem repetir o nome da pasta.',
+      ),
+    );
+  return [...undeclared, ...unused, ...names];
+}
+
+/** As regras de pasta, nome, estado, ambiente e ciclo (S001, S002, S009, S010, S012) numa ferramenta. */
+function toolProblems(
+  root: string,
+  dir: string,
+  folders: Readonly<Record<string, string>>,
+): Problem[] {
+  const files = listFiles(root, `${dir}/src`);
+  const code = files.filter((file) => isCode(file) && !isSpec(file));
+  const sources = new Map(
+    code.map(
+      (file) =>
+        [
+          file.slice(dir.length + 1),
+          readSource(`${root}/${dir}`, file.slice(dir.length + 1)),
+        ] as const,
+    ),
+  );
+  const located = (items: readonly Problem[]) =>
+    items.map((item) => ({
+      ...item,
+      location: item.location.startsWith('src/') ? `${dir}/${item.location}` : item.location,
+    }));
+  return [
+    ...toolFolderProblems(dir, folders, files),
+    ...located(
+      [...sources.values()].flatMap((source) => [
+        ...stateProblems(source),
+        ...environmentProblems(source, TOOL_ENV),
+        ...elseIfProblems(source),
+      ]),
+    ),
+    ...located(cycleProblems(sources, new Set(files.map((file) => file.slice(dir.length + 1))))),
+  ];
+}
+
+/** Toda a estrutura: o app e cada ferramenta declarada. */
+export function structureProblems(root: string, manifest: Manifest): Problem[] {
+  return [
+    ...appProblems(root, manifest),
+    ...Object.entries(manifest.tools).flatMap(([name, tool]) =>
+      toolProblems(root, `tools/${name}`, tool.folders),
+    ),
+  ];
+}

@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "app": {
+    "entries": {
+      "src/main/index.ts": "A montagem do processo principal: cria a janela, os adapters, os services e os handlers.",
+      "src/preload/index.ts": "A ponte: expõe window.imago ao renderer, um método por operação dos contratos.",
+      "src/renderer/index.html": "A página que o renderer carrega.",
+      "src/renderer/src/main.tsx": "A entrada do renderer: monta o React na página.",
+      "src/renderer/src/env.d.ts": "Os tipos globais do renderer: os do Vite e o window.imago."
+    },
+    "folders": {
+      "shared/kernel": {
+        "role": "kernel",
+        "description": "O que todo processo usa: Result, AppError, a definição de contratos e a ponte."
+      },
+      "shared/contracts": {
+        "role": "contract",
+        "description": "Os contratos do IPC, um por módulo: operações com os schemas zod da entrada e da saída."
+      },
+      "shared/bridge": {
+        "role": "bridge",
+        "description": "Os contratos expostos ao renderer em window.imago, e o tipo da ponte."
+      },
+      "main/shared/ipc": {
+        "role": "ipc",
+        "description": "O despacho do IPC: valida a entrada e a saída de cada handler contra o contrato."
+      },
+      "main/shared/config": {
+        "role": "config",
+        "description": "As variáveis de ambiente do processo principal, validadas com zod."
+      },
+      "main/shared/providers/*": {
+        "role": "provider",
+        "description": "A interface (classe abstrata) de cada integração: o que os services enxergam."
+      },
+      "main/shared/providers/*/adapters": {
+        "role": "adapter",
+        "description": "A implementação de cada integração: o único lugar que importa pacotes e o Node."
+      },
+      "main/shared/providers/*/mocks": {
+        "role": "mock",
+        "description": "Dublês dos providers para as specs, estendendo o provider da pasta."
+      },
+      "main/modules/*/handlers": {
+        "role": "handler",
+        "description": "A entrada de cada operação do IPC no módulo: atende o contrato chamando um service."
+      },
+      "main/modules/*/services": {
+        "role": "service",
+        "description": "Os casos de uso do módulo: a regra, falando com o mundo só por providers."
+      },
+      "renderer/src/assets": {
+        "role": "asset",
+        "description": "Estilos e imagens do renderer."
+      },
+      "renderer/src/modules/*/views": {
+        "role": "view",
+        "description": "As telas do módulo: compõem componentes e hooks."
+      },
+      "renderer/src/modules/*/components": {
+        "role": "component",
+        "description": "Os componentes do módulo: pedaços de tela que compõem outros componentes e hooks."
+      },
+      "renderer/src/modules/*/hooks": {
+        "role": "hook",
+        "description": "Os hooks do módulo: o único lugar do renderer que chama a ponte (window.imago)."
+      }
+    },
+    "packages": {
+      "shared": ["zod"],
+      "main": ["zod"],
+      "preload": ["electron", "zod"],
+      "renderer": ["react", "react-dom", "zod"]
+    }
+  },
+  "tools": {
+    "quality": {
+      "folders": {
+        "entries": "A entrada do binário: só chama o comando principal.",
+        "cli": "Os comandos (check, test, format, hooks, pre-commit, commit-msg) e a leitura dos argumentos.",
+        "shared": "O que todo gate usa: arquivos, leitura de código, caminhos, problemas, papéis e o manifesto.",
+        "shared/config": "As variáveis de ambiente da ferramenta.",
+        "structure": "As regras de estrutura IMAGO-S001 a S013.",
+        "tests": "O motor de testes: definições, regras das specs (IMAGO-T), execução, baselines e mutação.",
+        "gates": "Cada gate do pnpm check e a ordem em que rodam.",
+        "diff": "A política de diff: achados FIX e HUMAN sobre o que mudou."
+      }
+    }
+  }
+}

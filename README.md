@@ -1,0 +1,38 @@
+# Imago ADE
+
+> _Imago Dei_ — criados à imagem do Criador, criamos à nossa imagem.
+
+Imago é uma **ADE (Agentic Development Environment)**: um ambiente de desenvolvimento
+para o dia a dia de engenharia de software, com os agentes no centro do fluxo.
+
+## Stack
+
+- [Electron](https://www.electronjs.org/) + [electron-vite](https://electron-vite.org/)
+- React 19 + TypeScript
+- pnpm
+
+## Estrutura
+
+```
+src/
+  shared/    código universal: kernel (Result, contratos, ponte), contratos do IPC, a ponte
+  main/      processo principal: montagem, módulos (handlers, services), providers e adapters
+  preload/   a ponte segura: expõe window.imago a partir dos contratos
+  renderer/  UI em React: módulos com views, components e hooks
+tools/quality/  os gates de qualidade (estrutura, testes, política de diff…)
+```
+
+A arquitetura e as regras que a sustentam estão em [docs/qualidade.md](docs/qualidade.md).
+
+## Comandos
+
+```bash
+pnpm install      # instala dependências, compila tools/quality e liga os hooks do git
+pnpm dev          # roda em modo desenvolvimento (HMR)
+pnpm check        # todos os gates de qualidade
+pnpm test         # roda as specs e grava a baseline
+pnpm test sync    # cria/atualiza as definições de teste
+pnpm format       # formata tudo
+pnpm build        # build de produção
+pnpm build:linux  # empacota para Linux (AppImage, snap, deb)
+```

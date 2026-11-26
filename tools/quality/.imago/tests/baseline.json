@@ -1,0 +1,2426 @@
+{
+  "version": 1,
+  "cases": {
+    "ARGS-BUS-U01": {
+      "spec": "src/cli/args.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ARGS-BUS-U02": {
+      "spec": "src/cli/args.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ARGS-BUS-U03": {
+      "spec": "src/cli/args.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ARGS-BUS-U04": {
+      "spec": "src/cli/args.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ARGS-BUS-U05": {
+      "spec": "src/cli/args.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ARGS-BUS-U06": {
+      "spec": "src/cli/args.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ARGS-BUS-U07": {
+      "spec": "src/cli/args.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ARGS-BUS-U08": {
+      "spec": "src/cli/args.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ARGS-BUS-U09": {
+      "spec": "src/cli/args.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ARGS-BUS-U10": {
+      "spec": "src/cli/args.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ARGS-BUS-U11": {
+      "spec": "src/cli/args.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BASELI-BUS-U01": {
+      "spec": "src/tests/baseline.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BASELI-BUS-U02": {
+      "spec": "src/tests/baseline.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BASELI-BUS-U03": {
+      "spec": "src/tests/baseline.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "BASELI-BUS-U04": {
+      "spec": "src/tests/baseline.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BASELI-BUS-U05": {
+      "spec": "src/tests/baseline.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BASELI-BUS-U06": {
+      "spec": "src/tests/baseline.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BASELI-BUS-U07": {
+      "spec": "src/tests/baseline.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BASELI-BUS-U08": {
+      "spec": "src/tests/baseline.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BASELI-BUS-U09": {
+      "spec": "src/tests/baseline.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BASELI-BUS-U10": {
+      "spec": "src/tests/baseline.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U01": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U02": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U03": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U04": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U05": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U06": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U07": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U08": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U09": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U10": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U11": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U12": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U13": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U14": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BRANCH-BUS-U01": {
+      "spec": "src/structure/branches.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BRANCH-BUS-U02": {
+      "spec": "src/structure/branches.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BRANCH-BUS-U03": {
+      "spec": "src/structure/branches.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BRANCH-BUS-U04": {
+      "spec": "src/structure/branches.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BRANCH-BUS-U05": {
+      "spec": "src/structure/branches.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CASES-BUS-U01": {
+      "spec": "src/tests/cases.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CASES-BUS-U02": {
+      "spec": "src/tests/cases.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CASES-BUS-U03": {
+      "spec": "src/tests/cases.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CASES-BUS-U04": {
+      "spec": "src/tests/cases.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CASES-BUS-U05": {
+      "spec": "src/tests/cases.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CASES-BUS-U06": {
+      "spec": "src/tests/cases.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CASES-BUS-U07": {
+      "spec": "src/tests/cases.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CASES-BUS-U08": {
+      "spec": "src/tests/cases.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CASES-BUS-U09": {
+      "spec": "src/tests/cases.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CASES-BUS-U10": {
+      "spec": "src/tests/cases.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHANGE-BUS-U01": {
+      "spec": "src/diff/changes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHANGE-BUS-U02": {
+      "spec": "src/diff/changes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHANGE-BUS-U03": {
+      "spec": "src/diff/changes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHANGE-BUS-U04": {
+      "spec": "src/diff/changes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHANGE-BUS-U05": {
+      "spec": "src/diff/changes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHANGE-BUS-U06": {
+      "spec": "src/diff/changes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHANGE-BUS-U07": {
+      "spec": "src/diff/changes.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "CHANGE-BUS-U08": {
+      "spec": "src/diff/changes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHANGE-BUS-U09": {
+      "spec": "src/diff/changes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHANGE-BUS-U10": {
+      "spec": "src/diff/changes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHECK-BUS-U01": {
+      "spec": "src/structure/check.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHECK-BUS-U02": {
+      "spec": "src/structure/check.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHECK-BUS-U03": {
+      "spec": "src/structure/check.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHECK-BUS-U04": {
+      "spec": "src/structure/check.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHECK-BUS-U05": {
+      "spec": "src/structure/check.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHECK-BUS-U06": {
+      "spec": "src/structure/check.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHECK-BUS-U07": {
+      "spec": "src/structure/check.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CLASSE-BUS-U01": {
+      "spec": "src/structure/classes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CLASSE-BUS-U02": {
+      "spec": "src/structure/classes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CLASSE-BUS-U03": {
+      "spec": "src/structure/classes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CLASSE-BUS-U04": {
+      "spec": "src/structure/classes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CLASSE-BUS-U05": {
+      "spec": "src/structure/classes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CLASSE-BUS-U06": {
+      "spec": "src/structure/classes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CLASSE-BUS-U07": {
+      "spec": "src/structure/classes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CLASSE-BUS-U08": {
+      "spec": "src/structure/classes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CLASSE-BUS-U09": {
+      "spec": "src/structure/classes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CLASSE-BUS-U10": {
+      "spec": "src/structure/classes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CLASSE-BUS-U11": {
+      "spec": "src/structure/classes.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U01": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U02": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U03": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U04": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U05": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U06": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U07": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U08": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U09": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "COMMAN-BUS-U10": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "COMMAN-BUS-U11": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "COMMAN-BUS-U12": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "COMMAN-BUS-U13": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "COMMAN-BUS-U14": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "COMMAN-BUS-U15": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "COMMAN-BUS-U16": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "COMMAN-BUS-U17": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "COMMAN-BUS-U18": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U19": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U20": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "COMMAN-BUS-U21": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U22": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U23": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U24": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U25": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "COMMAN-BUS-U26": {
+      "spec": "src/cli/commands.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CYCLES-BUS-U01": {
+      "spec": "src/structure/cycles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CYCLES-BUS-U02": {
+      "spec": "src/structure/cycles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CYCLES-BUS-U03": {
+      "spec": "src/structure/cycles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CYCLES-BUS-U04": {
+      "spec": "src/structure/cycles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CYCLES-BUS-U05": {
+      "spec": "src/structure/cycles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CYCLES-BUS-U06": {
+      "spec": "src/structure/cycles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CYCLES-BUS-U07": {
+      "spec": "src/structure/cycles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CYCLES-BUS-U08": {
+      "spec": "src/structure/cycles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CYCLES-BUS-U09": {
+      "spec": "src/structure/cycles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CYCLES-BUS-U10": {
+      "spec": "src/structure/cycles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CYCLES-BUS-U11": {
+      "spec": "src/structure/cycles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CYCLES-BUS-U12": {
+      "spec": "src/structure/cycles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEADCO-BUS-U01": {
+      "spec": "src/gates/dead-code.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "DEADCO-BUS-U02": {
+      "spec": "src/gates/dead-code.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEADCO-BUS-U03": {
+      "spec": "src/gates/dead-code.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEADCO-BUS-U04": {
+      "spec": "src/gates/dead-code.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEADCO-BUS-U05": {
+      "spec": "src/gates/dead-code.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEADCO-BUS-U06": {
+      "spec": "src/gates/dead-code.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "DEFINI-BUS-U01": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEFINI-BUS-U02": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEFINI-BUS-U03": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "DEFINI-BUS-U04": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEFINI-BUS-U05": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEFINI-BUS-U06": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEFINI-BUS-U07": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEFINI-BUS-U08": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEFINI-BUS-U09": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEFINI-BUS-U10": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEFINI-BUS-U11": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEFINI-BUS-U12": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DEFINI-BUS-U13": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DIFF-BUS-U01": {
+      "spec": "src/gates/diff.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DIFF-BUS-U02": {
+      "spec": "src/gates/diff.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DIFF-BUS-U03": {
+      "spec": "src/gates/diff.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DIFF-BUS-U04": {
+      "spec": "src/gates/diff.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DIFF-BUS-U05": {
+      "spec": "src/gates/diff.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DIFF-BUS-U06": {
+      "spec": "src/gates/diff.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DIFF-BUS-U07": {
+      "spec": "src/gates/diff.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DUPLIC-BUS-U01": {
+      "spec": "src/gates/duplication.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DUPLIC-BUS-U02": {
+      "spec": "src/gates/duplication.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DUPLIC-BUS-U03": {
+      "spec": "src/gates/duplication.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DUPLIC-BUS-U04": {
+      "spec": "src/gates/duplication.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DUPLIC-BUS-U05": {
+      "spec": "src/gates/duplication.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DUPLIC-BUS-U06": {
+      "spec": "src/gates/duplication.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DUPLIC-BUS-U07": {
+      "spec": "src/gates/duplication.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DUPLIC-BUS-U08": {
+      "spec": "src/gates/duplication.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ENV-BUS-U01": {
+      "spec": "src/shared/config/env.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ENV-BUS-U02": {
+      "spec": "src/shared/config/env.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ENV-BUS-U03": {
+      "spec": "src/shared/config/env.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ENV-BUS-U04": {
+      "spec": "src/shared/config/env.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ENV-BUS-U05": {
+      "spec": "src/shared/config/env.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ENVIRO-BUS-U01": {
+      "spec": "src/structure/environment.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ENVIRO-BUS-U02": {
+      "spec": "src/structure/environment.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ENVIRO-BUS-U03": {
+      "spec": "src/structure/environment.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ENVIRO-BUS-U04": {
+      "spec": "src/structure/environment.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "EXPORT-BUS-U01": {
+      "spec": "src/structure/exports.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "EXPORT-BUS-U02": {
+      "spec": "src/structure/exports.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "EXPORT-BUS-U03": {
+      "spec": "src/structure/exports.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "EXPORT-BUS-U04": {
+      "spec": "src/structure/exports.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "EXPORT-BUS-U05": {
+      "spec": "src/structure/exports.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "EXPORT-BUS-U06": {
+      "spec": "src/structure/exports.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "EXPORT-BUS-U07": {
+      "spec": "src/structure/exports.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "EXPORT-BUS-U08": {
+      "spec": "src/structure/exports.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "EXPORT-BUS-U09": {
+      "spec": "src/structure/exports.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "EXPORT-BUS-U10": {
+      "spec": "src/structure/exports.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "EXPORT-BUS-U11": {
+      "spec": "src/structure/exports.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "EXPORT-BUS-U12": {
+      "spec": "src/structure/exports.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "EXPORT-BUS-U13": {
+      "spec": "src/structure/exports.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FILES-BUS-U01": {
+      "spec": "src/shared/files.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FILES-BUS-U02": {
+      "spec": "src/shared/files.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FILES-BUS-U03": {
+      "spec": "src/shared/files.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FILES-BUS-U04": {
+      "spec": "src/shared/files.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FILES-BUS-U05": {
+      "spec": "src/shared/files.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FILES-BUS-U06": {
+      "spec": "src/shared/files.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FILES-BUS-U07": {
+      "spec": "src/shared/files.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "FILES-BUS-U08": {
+      "spec": "src/shared/files.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FILES-BUS-U09": {
+      "spec": "src/shared/files.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "FILES-BUS-U10": {
+      "spec": "src/shared/files.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "FILES-BUS-U11": {
+      "spec": "src/shared/files.business.unit.spec.ts",
+      "assertions": 6
+    },
+    "FORMAT-BUS-U01": {
+      "spec": "src/gates/format.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FORMAT-BUS-U02": {
+      "spec": "src/gates/format.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FORMAT-BUS-U03": {
+      "spec": "src/gates/format.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FORMAT-BUS-U04": {
+      "spec": "src/gates/format.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FORMAT-BUS-U05": {
+      "spec": "src/gates/format.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FORMAT-BUS-U06": {
+      "spec": "src/gates/format.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FORMAT-BUS-U07": {
+      "spec": "src/gates/format.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "FORMAT-BUS-U08": {
+      "spec": "src/gates/format.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "GATE-BUS-U01": {
+      "spec": "src/tests/gate.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GATE-BUS-U02": {
+      "spec": "src/tests/gate.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "GATE-BUS-U03": {
+      "spec": "src/tests/gate.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GATE-BUS-U04": {
+      "spec": "src/tests/gate.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GATE-BUS-U05": {
+      "spec": "src/tests/gate.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GATE-BUS-U06": {
+      "spec": "src/tests/gate.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GIT-BUS-U01": {
+      "spec": "src/shared/git.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GIT-BUS-U02": {
+      "spec": "src/shared/git.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GIT-BUS-U03": {
+      "spec": "src/shared/git.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GIT-BUS-U04": {
+      "spec": "src/shared/git.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GIT-BUS-U05": {
+      "spec": "src/shared/git.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GIT-BUS-U06": {
+      "spec": "src/shared/git.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GIT-BUS-U07": {
+      "spec": "src/shared/git.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GIT-BUS-U08": {
+      "spec": "src/shared/git.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GIT-BUS-U09": {
+      "spec": "src/shared/git.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GIT-BUS-U10": {
+      "spec": "src/shared/git.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GIT-BUS-U11": {
+      "spec": "src/shared/git.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GIT-BUS-U12": {
+      "spec": "src/shared/git.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HOOKS-BUS-U01": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HOOKS-BUS-U02": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "HOOKS-BUS-U03": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "HOOKS-BUS-U04": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "HOOKS-BUS-U05": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "HOOKS-BUS-U06": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "HOOKS-BUS-U07": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HOOKS-BUS-U08": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HOOKS-BUS-U09": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HOOKS-BUS-U10": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "HOOKS-BUS-U11": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HOOKS-BUS-U12": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "HOOKS-BUS-U13": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "HOOKS-BUS-U14": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HOOKS-BUS-U15": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HOOKS-BUS-U16": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HOOKS-BUS-U17": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "HOOKS-BUS-U18": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "INJECT-BUS-U01": {
+      "spec": "src/structure/injection.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "INJECT-BUS-U02": {
+      "spec": "src/structure/injection.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "INJECT-BUS-U03": {
+      "spec": "src/structure/injection.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "INJECT-BUS-U04": {
+      "spec": "src/structure/injection.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "INJECT-BUS-U05": {
+      "spec": "src/structure/injection.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "INJECT-BUS-U06": {
+      "spec": "src/structure/injection.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "INJECT-BUS-U07": {
+      "spec": "src/structure/injection.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "INJECT-BUS-U08": {
+      "spec": "src/structure/injection.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "IPC-BUS-U01": {
+      "spec": "src/structure/ipc.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "IPC-BUS-U02": {
+      "spec": "src/structure/ipc.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "IPC-BUS-U03": {
+      "spec": "src/structure/ipc.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "IPC-BUS-U04": {
+      "spec": "src/structure/ipc.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "IPC-BUS-U05": {
+      "spec": "src/structure/ipc.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "IPC-BUS-U06": {
+      "spec": "src/structure/ipc.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "IPC-BUS-U07": {
+      "spec": "src/structure/ipc.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "IPC-BUS-U08": {
+      "spec": "src/structure/ipc.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "IPC-BUS-U09": {
+      "spec": "src/structure/ipc.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "IPC-BUS-U10": {
+      "spec": "src/structure/ipc.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "IPC-BUS-U11": {
+      "spec": "src/structure/ipc.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "IPC-BUS-U12": {
+      "spec": "src/structure/ipc.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U01": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U02": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U03": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U04": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U05": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U06": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U07": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U08": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U09": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U10": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U11": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U12": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U13": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U14": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LAYOUT-BUS-U15": {
+      "spec": "src/structure/layout.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LINT-BUS-U01": {
+      "spec": "src/gates/lint.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LINT-BUS-U02": {
+      "spec": "src/gates/lint.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LINT-BUS-U03": {
+      "spec": "src/gates/lint.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LINT-BUS-U04": {
+      "spec": "src/gates/lint.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LINT-BUS-U05": {
+      "spec": "src/gates/lint.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LINT-BUS-U06": {
+      "spec": "src/gates/lint.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MAIN-BUS-U01": {
+      "spec": "src/cli/main.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MAIN-BUS-U02": {
+      "spec": "src/cli/main.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MAIN-BUS-U03": {
+      "spec": "src/cli/main.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "MAIN-BUS-U04": {
+      "spec": "src/cli/main.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MAIN-BUS-U05": {
+      "spec": "src/cli/main.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MAIN-BUS-U06": {
+      "spec": "src/cli/main.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MAIN-BUS-U07": {
+      "spec": "src/cli/main.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MAIN-BUS-U08": {
+      "spec": "src/cli/main.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MAIN-BUS-U09": {
+      "spec": "src/cli/main.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "MAIN-BUS-U10": {
+      "spec": "src/cli/main.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MAIN-BUS-U11": {
+      "spec": "src/cli/main.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "MANIFE-BUS-U01": {
+      "spec": "src/shared/manifest.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MANIFE-BUS-U02": {
+      "spec": "src/shared/manifest.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MANIFE-BUS-U03": {
+      "spec": "src/shared/manifest.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MANIFE-BUS-U04": {
+      "spec": "src/shared/manifest.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MANIFE-BUS-U05": {
+      "spec": "src/shared/manifest.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MANIFE-BUS-U06": {
+      "spec": "src/shared/manifest.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MANIFE-BUS-U07": {
+      "spec": "src/shared/manifest.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MANIFE-BUS-U08": {
+      "spec": "src/shared/manifest.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MANIFE-BUS-U09": {
+      "spec": "src/shared/manifest.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MUTATI-BUS-U01": {
+      "spec": "src/tests/mutation.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MUTATI-BUS-U02": {
+      "spec": "src/tests/mutation.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "MUTATI-BUS-U03": {
+      "spec": "src/tests/mutation.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MUTATI-BUS-U04": {
+      "spec": "src/tests/mutation.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MUTATI-BUS-U05": {
+      "spec": "src/tests/mutation.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MUTATI-BUS-U06": {
+      "spec": "src/tests/mutation.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MUTATI-BUS-U07": {
+      "spec": "src/tests/mutation.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MUTATI-BUS-U08": {
+      "spec": "src/tests/mutation.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MUTATI-BUS-U09": {
+      "spec": "src/tests/mutation.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MUTATI-BUS-U10": {
+      "spec": "src/tests/mutation.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "MUTATI-BUS-U11": {
+      "spec": "src/tests/mutation.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MUTATI-BUS-U12": {
+      "spec": "src/tests/mutation.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MUTATI-BUS-U13": {
+      "spec": "src/tests/mutation.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "OUTCOM-BUS-U01": {
+      "spec": "src/gates/outcome.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "OUTCOM-BUS-U02": {
+      "spec": "src/gates/outcome.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "OUTCOM-BUS-U03": {
+      "spec": "src/gates/outcome.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "OUTCOM-BUS-U04": {
+      "spec": "src/gates/outcome.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PACKAG-BUS-U01": {
+      "spec": "src/tests/packages.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PACKAG-BUS-U02": {
+      "spec": "src/tests/packages.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PACKAG-BUS-U03": {
+      "spec": "src/tests/packages.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PACKAG-BUS-U04": {
+      "spec": "src/tests/packages.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U01": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U02": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U03": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U04": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U05": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U06": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U07": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U08": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U09": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U10": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U11": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U12": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U13": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "PATHS-BUS-U14": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U15": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U16": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U17": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U18": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U19": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U20": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U21": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PATHS-BUS-U22": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "PATHS-BUS-U23": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 5
+    },
+    "PATHS-BUS-U24": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 5
+    },
+    "PATHS-BUS-U25": {
+      "spec": "src/shared/paths.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "POLICY-BUS-U01": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U02": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U03": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U04": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U05": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U06": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U07": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U08": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U09": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U10": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U11": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U12": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U13": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U14": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U15": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U16": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U17": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U18": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U19": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U20": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U21": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U22": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U23": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U24": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U25": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "POLICY-BUS-U26": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U27": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "POLICY-BUS-U28": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "PROBLE-BUS-U01": {
+      "spec": "src/shared/problem.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROBLE-BUS-U02": {
+      "spec": "src/shared/problem.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROBLE-BUS-U03": {
+      "spec": "src/shared/problem.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROBLE-BUS-U04": {
+      "spec": "src/shared/problem.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROJEC-BUS-U01": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROJEC-BUS-U02": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROJEC-BUS-U03": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "PROJEC-BUS-U04": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "PROJEC-BUS-U05": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "PROJEC-BUS-U06": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROJEC-BUS-U07": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "PROJEC-BUS-U08": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROJEC-BUS-U09": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "PROJEC-BUS-U10": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROJEC-BUS-U11": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 6
+    },
+    "PROJEC-BUS-U12": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROJEC-BUS-U13": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "PROJEC-BUS-U14": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "PROJEC-BUS-U15": {
+      "spec": "src/structure/project.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROVID-BUS-U01": {
+      "spec": "src/structure/providers.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROVID-BUS-U02": {
+      "spec": "src/structure/providers.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROVID-BUS-U03": {
+      "spec": "src/structure/providers.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROVID-BUS-U04": {
+      "spec": "src/structure/providers.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROVID-BUS-U05": {
+      "spec": "src/structure/providers.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROVID-BUS-U06": {
+      "spec": "src/structure/providers.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROVID-BUS-U07": {
+      "spec": "src/structure/providers.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PROVID-BUS-U08": {
+      "spec": "src/structure/providers.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PURITY-BUS-U01": {
+      "spec": "src/structure/purity.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PURITY-BUS-U02": {
+      "spec": "src/structure/purity.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PURITY-BUS-U03": {
+      "spec": "src/structure/purity.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PURITY-BUS-U04": {
+      "spec": "src/structure/purity.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PURITY-BUS-U05": {
+      "spec": "src/structure/purity.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PURITY-BUS-U06": {
+      "spec": "src/structure/purity.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PURITY-BUS-U07": {
+      "spec": "src/structure/purity.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PURITY-BUS-U08": {
+      "spec": "src/structure/purity.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REFERE-BUS-U01": {
+      "spec": "src/structure/references.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REFERE-BUS-U02": {
+      "spec": "src/structure/references.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REFERE-BUS-U03": {
+      "spec": "src/structure/references.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REFERE-BUS-U04": {
+      "spec": "src/structure/references.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REFERE-BUS-U05": {
+      "spec": "src/structure/references.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REFERE-BUS-U06": {
+      "spec": "src/structure/references.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REFERE-BUS-U07": {
+      "spec": "src/structure/references.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REFERE-BUS-U08": {
+      "spec": "src/structure/references.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REFERE-BUS-U09": {
+      "spec": "src/structure/references.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REFERE-BUS-U10": {
+      "spec": "src/structure/references.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "REFERE-BUS-U11": {
+      "spec": "src/structure/references.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "REFERE-BUS-U12": {
+      "spec": "src/structure/references.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "REFERE-BUS-U13": {
+      "spec": "src/structure/references.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REFERE-BUS-U14": {
+      "spec": "src/structure/references.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REPORT-BUS-U01": {
+      "spec": "src/cli/report.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REPORT-BUS-U02": {
+      "spec": "src/cli/report.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REPORT-BUS-U03": {
+      "spec": "src/cli/report.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REPORT-BUS-U04": {
+      "spec": "src/cli/report.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REPORT-BUS-U05": {
+      "spec": "src/cli/report.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REPORT-BUS-U06": {
+      "spec": "src/cli/report.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REPORT-BUS-U07": {
+      "spec": "src/cli/report.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "REPORT-BUS-U08": {
+      "spec": "src/cli/report.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLES-BUS-U01": {
+      "spec": "src/shared/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLES-BUS-U02": {
+      "spec": "src/shared/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLES-BUS-U03": {
+      "spec": "src/shared/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLES-BUS-U04": {
+      "spec": "src/shared/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLES-BUS-U05": {
+      "spec": "src/shared/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLES-BUS-U06": {
+      "spec": "src/shared/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLES-BUS-U07": {
+      "spec": "src/shared/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLES-BUS-U08": {
+      "spec": "src/shared/roles.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "ROLES-BUS-U09": {
+      "spec": "src/shared/roles.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ROLES-BUS-U10": {
+      "spec": "src/shared/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLIMP-BUS-U01": {
+      "spec": "src/structure/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLIMP-BUS-U02": {
+      "spec": "src/structure/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLIMP-BUS-U03": {
+      "spec": "src/structure/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLIMP-BUS-U04": {
+      "spec": "src/structure/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLIMP-BUS-U05": {
+      "spec": "src/structure/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLIMP-BUS-U06": {
+      "spec": "src/structure/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLIMP-BUS-U07": {
+      "spec": "src/structure/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLIMP-BUS-U08": {
+      "spec": "src/structure/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUN-BUS-U01": {
+      "spec": "src/gates/run.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUN-BUS-U02": {
+      "spec": "src/gates/run.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "RUN-BUS-U03": {
+      "spec": "src/gates/run.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUN-BUS-U04": {
+      "spec": "src/gates/run.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUN-BUS-U05": {
+      "spec": "src/gates/run.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUN-BUS-U06": {
+      "spec": "src/gates/run.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUN-BUS-U07": {
+      "spec": "src/gates/run.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUN-BUS-U08": {
+      "spec": "src/gates/run.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUN-BUS-U09": {
+      "spec": "src/gates/run.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUN-BUS-U10": {
+      "spec": "src/gates/run.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUN-BUS-U11": {
+      "spec": "src/gates/run.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUNNER-BUS-U01": {
+      "spec": "src/tests/runner.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUNNER-BUS-U02": {
+      "spec": "src/tests/runner.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUNNER-BUS-U03": {
+      "spec": "src/tests/runner.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUNNER-BUS-U04": {
+      "spec": "src/tests/runner.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUNNER-BUS-U05": {
+      "spec": "src/tests/runner.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUNNER-BUS-U06": {
+      "spec": "src/tests/runner.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUNNER-BUS-U07": {
+      "spec": "src/tests/runner.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUNNER-BUS-U08": {
+      "spec": "src/tests/runner.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "RUNNER-BUS-U09": {
+      "spec": "src/tests/runner.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SOURCE-BUS-U01": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U02": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 5
+    },
+    "SOURCE-BUS-U03": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U04": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U05": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U06": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U07": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U08": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 5
+    },
+    "SOURCE-BUS-U09": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "SOURCE-BUS-U10": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U11": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U12": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U13": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U14": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SOURCE-BUS-U15": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U16": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U17": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "SOURCE-BUS-U18": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U19": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U20": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U21": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U22": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SOURCE-BUS-U23": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SOURCE-BUS-U24": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "SOURCE-BUS-U25": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SOURCE-BUS-U26": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SOURCE-BUS-U27": {
+      "spec": "src/shared/source.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SPECS-BUS-U01": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SPECS-BUS-U02": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SPECS-BUS-U03": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SPECS-BUS-U04": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SPECS-BUS-U05": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SPECS-BUS-U06": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SPECS-BUS-U07": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SPECS-BUS-U08": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SPECS-BUS-U09": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SPECS-BUS-U10": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SPECS-BUS-U11": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SPECS-BUS-U12": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SPECS-BUS-U13": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SPECS-BUS-U14": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SPECS-BUS-U15": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SPECS-BUS-U16": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SPECS-BUS-U17": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SPECS-BUS-U18": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SPECS-BUS-U19": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SPECS-BUS-U20": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SPECS-BUS-U21": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SPECS-BUS-U22": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SPECS-BUS-U23": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "STATE-BUS-U01": {
+      "spec": "src/structure/state.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STATE-BUS-U02": {
+      "spec": "src/structure/state.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STATE-BUS-U03": {
+      "spec": "src/structure/state.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STATE-BUS-U04": {
+      "spec": "src/structure/state.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STATE-BUS-U05": {
+      "spec": "src/structure/state.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STATE-BUS-U06": {
+      "spec": "src/structure/state.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STATE-BUS-U07": {
+      "spec": "src/structure/state.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STRUCT-BUS-U01": {
+      "spec": "src/gates/structure.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STRUCT-BUS-U02": {
+      "spec": "src/gates/structure.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TESTS-BUS-U01": {
+      "spec": "src/gates/tests.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TESTS-BUS-U02": {
+      "spec": "src/gates/tests.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TESTS-BUS-U03": {
+      "spec": "src/gates/tests.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TESTS-BUS-U04": {
+      "spec": "src/gates/tests.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TESTS-BUS-U05": {
+      "spec": "src/gates/tests.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TESTS-BUS-U06": {
+      "spec": "src/gates/tests.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TESTS-BUS-U07": {
+      "spec": "src/gates/tests.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TOOLS-BUS-U01": {
+      "spec": "src/shared/tools.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "TOOLS-BUS-U02": {
+      "spec": "src/shared/tools.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "TOOLS-BUS-U03": {
+      "spec": "src/shared/tools.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "TOOLS-BUS-U04": {
+      "spec": "src/shared/tools.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "TOOLS-BUS-U05": {
+      "spec": "src/shared/tools.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "TOOLS-BUS-U06": {
+      "spec": "src/shared/tools.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "TOOLS-BUS-U07": {
+      "spec": "src/shared/tools.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "TOOLS-BUS-U08": {
+      "spec": "src/shared/tools.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TYPES-BUS-U01": {
+      "spec": "src/gates/types.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "TYPES-BUS-U02": {
+      "spec": "src/gates/types.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TYPES-BUS-U03": {
+      "spec": "src/gates/types.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TYPES-BUS-U04": {
+      "spec": "src/gates/types.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "WINDOW-BUS-U01": {
+      "spec": "src/structure/window.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "WINDOW-BUS-U02": {
+      "spec": "src/structure/window.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "WINDOW-BUS-U03": {
+      "spec": "src/structure/window.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "WINDOW-BUS-U04": {
+      "spec": "src/structure/window.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "WINDOW-BUS-U05": {
+      "spec": "src/structure/window.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "WINDOW-BUS-U06": {
+      "spec": "src/structure/window.business.unit.spec.ts",
+      "assertions": 1
+    }
+  },
+  "mutation": {
+    "src/cli/args.ts": {
+      "score": 95.1,
+      "mutants": 41,
+      "survived": 2
+    },
+    "src/cli/commands.ts": {
+      "score": 91.9,
+      "mutants": 124,
+      "survived": 10
+    },
+    "src/cli/hooks.ts": {
+      "score": 100,
+      "mutants": 77,
+      "survived": 0
+    },
+    "src/cli/main.ts": {
+      "score": 96.6,
+      "mutants": 29,
+      "survived": 1
+    },
+    "src/cli/report.ts": {
+      "score": 100,
+      "mutants": 24,
+      "survived": 0
+    },
+    "src/diff/changes.ts": {
+      "score": 92.4,
+      "mutants": 131,
+      "survived": 10
+    },
+    "src/diff/policy.ts": {
+      "score": 98.9,
+      "mutants": 182,
+      "survived": 2
+    },
+    "src/gates/dead-code.ts": {
+      "score": 94.4,
+      "mutants": 142,
+      "survived": 8
+    },
+    "src/gates/diff.ts": {
+      "score": 85.7,
+      "mutants": 14,
+      "survived": 2
+    },
+    "src/gates/duplication.ts": {
+      "score": 84.2,
+      "mutants": 38,
+      "survived": 6
+    },
+    "src/gates/format.ts": {
+      "score": 89.1,
+      "mutants": 55,
+      "survived": 6
+    },
+    "src/gates/lint.ts": {
+      "score": 81.3,
+      "mutants": 48,
+      "survived": 9
+    },
+    "src/gates/outcome.ts": {
+      "score": 100,
+      "mutants": 9,
+      "survived": 0
+    },
+    "src/gates/run.ts": {
+      "score": 100,
+      "mutants": 31,
+      "survived": 0
+    },
+    "src/gates/structure.ts": {
+      "score": 100,
+      "mutants": 3,
+      "survived": 0
+    },
+    "src/gates/tests.ts": {
+      "score": 80,
+      "mutants": 20,
+      "survived": 4
+    },
+    "src/gates/types.ts": {
+      "score": 88.5,
+      "mutants": 61,
+      "survived": 7
+    },
+    "src/shared/config/env.ts": {
+      "score": 100,
+      "mutants": 13,
+      "survived": 0
+    },
+    "src/shared/files.ts": {
+      "score": 100,
+      "mutants": 31,
+      "survived": 0
+    },
+    "src/shared/git.ts": {
+      "score": 85.4,
+      "mutants": 96,
+      "survived": 14
+    },
+    "src/shared/manifest.ts": {
+      "score": 95.5,
+      "mutants": 22,
+      "survived": 1
+    },
+    "src/shared/paths.ts": {
+      "score": 100,
+      "mutants": 50,
+      "survived": 0
+    },
+    "src/shared/problem.ts": {
+      "score": 100,
+      "mutants": 7,
+      "survived": 0
+    },
+    "src/shared/roles.ts": {
+      "score": 100,
+      "mutants": 158,
+      "survived": 0
+    },
+    "src/shared/source.ts": {
+      "score": 95,
+      "mutants": 139,
+      "survived": 7
+    },
+    "src/shared/tools.ts": {
+      "score": 87.2,
+      "mutants": 47,
+      "survived": 6
+    },
+    "src/structure/boundaries.ts": {
+      "score": 98.6,
+      "mutants": 143,
+      "survived": 2
+    },
+    "src/structure/branches.ts": {
+      "score": 100,
+      "mutants": 24,
+      "survived": 0
+    },
+    "src/structure/check.ts": {
+      "score": 97.1,
+      "mutants": 104,
+      "survived": 3
+    },
+    "src/structure/classes.ts": {
+      "score": 96,
+      "mutants": 126,
+      "survived": 5
+    },
+    "src/structure/cycles.ts": {
+      "score": 93.2,
+      "mutants": 73,
+      "survived": 5
+    },
+    "src/structure/environment.ts": {
+      "score": 100,
+      "mutants": 11,
+      "survived": 0
+    },
+    "src/structure/exports.ts": {
+      "score": 99.3,
+      "mutants": 139,
+      "survived": 1
+    },
+    "src/structure/injection.ts": {
+      "score": 96.4,
+      "mutants": 56,
+      "survived": 2
+    },
+    "src/structure/ipc.ts": {
+      "score": 94.2,
+      "mutants": 243,
+      "survived": 14
+    },
+    "src/structure/layout.ts": {
+      "score": 97.7,
+      "mutants": 174,
+      "survived": 4
+    },
+    "src/structure/project.ts": {
+      "score": 98.6,
+      "mutants": 72,
+      "survived": 1
+    },
+    "src/structure/providers.ts": {
+      "score": 96.1,
+      "mutants": 154,
+      "survived": 6
+    },
+    "src/structure/purity.ts": {
+      "score": 96.3,
+      "mutants": 54,
+      "survived": 2
+    },
+    "src/structure/references.ts": {
+      "score": 99,
+      "mutants": 101,
+      "survived": 1
+    },
+    "src/structure/roles.ts": {
+      "score": 93.8,
+      "mutants": 64,
+      "survived": 4
+    },
+    "src/structure/state.ts": {
+      "score": 98.5,
+      "mutants": 65,
+      "survived": 1
+    },
+    "src/structure/window.ts": {
+      "score": 100,
+      "mutants": 29,
+      "survived": 0
+    },
+    "src/tests/baseline.ts": {
+      "score": 98.4,
+      "mutants": 62,
+      "survived": 1
+    },
+    "src/tests/cases.ts": {
+      "score": 95.6,
+      "mutants": 91,
+      "survived": 4
+    },
+    "src/tests/definitions.ts": {
+      "score": 98.2,
+      "mutants": 114,
+      "survived": 2
+    },
+    "src/tests/gate.ts": {
+      "score": 98.6,
+      "mutants": 71,
+      "survived": 1
+    },
+    "src/tests/mutation.ts": {
+      "score": 98.8,
+      "mutants": 166,
+      "survived": 2
+    },
+    "src/tests/packages.ts": {
+      "score": 100,
+      "mutants": 54,
+      "survived": 0
+    },
+    "src/tests/runner.ts": {
+      "score": 91.5,
+      "mutants": 82,
+      "survived": 7
+    },
+    "src/tests/specs.ts": {
+      "score": 97.9,
+      "mutants": 380,
+      "survived": 8
+    }
+  }
+}
