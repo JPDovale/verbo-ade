@@ -30,11 +30,15 @@ export interface RunOptions {
   readonly mutation: MutationScope;
   readonly base: string | undefined;
   readonly diff: DiffMode;
+  /** Todas as specs, não só as afetadas pelo que mudou. */
+  readonly full: boolean;
 }
 
 type Gate = (options: RunOptions) => Outcome | Promise<Outcome>;
 
-const RUNNERS: Readonly<Record<GateName, Gate>> = {
+type Runners = Readonly<Record<GateName, Gate>>;
+
+const RUNNERS: Runners = {
   structure: ({ root, manifest }) => checkStructure(root, manifest),
   types: ({ root }) => checkTypes(root),
   lint: ({ root }) => checkLint(root),
@@ -45,7 +49,8 @@ const RUNNERS: Readonly<Record<GateName, Gate>> = {
       'src',
       ...Object.keys(manifest.tools).map((name) => `tools/${name}/src`),
     ]),
-  tests: ({ root, manifest, mutation, base }) => checkTestsGate(root, manifest, { mutation, base }),
+  tests: ({ root, manifest, mutation, base, full }) =>
+    checkTestsGate(root, manifest, { mutation, base, full }),
   diff: ({ root, diff }) => checkDiff(root, diff),
 };
 
@@ -54,9 +59,9 @@ export function isGate(name: string): name is GateName {
 }
 
 /** Um gate que quebra (a ferramenta falhou) vira um gate reprovado, com o erro. */
-async function runGate(name: GateName, options: RunOptions): Promise<Outcome> {
+async function runGate(name: GateName, options: RunOptions, runners: Runners): Promise<Outcome> {
   try {
-    return await RUNNERS[name](options);
+    return await runners[name](options);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return {
@@ -68,15 +73,30 @@ async function runGate(name: GateName, options: RunOptions): Promise<Outcome> {
   }
 }
 
-/** Roda os gates pedidos, na ordem de GATES, avisando cada um que termina. */
+/**
+ * Roda os gates pedidos: todos ao mesmo tempo, menos o `tests`, que só começa quando os outros acabam
+ * (ele já ocupa a máquina inteira). Avisa e devolve cada um na ordem de GATES.
+ *
+ * Começam de trás para frente: os que só sobem programas disparam antes, e o `structure`, que lê e
+ * analisa os arquivos sem largar o processo, roda por último, enquanto os programas trabalham.
+ */
 export async function runGates(
   names: readonly GateName[],
   options: RunOptions,
   onDone: (outcome: Outcome) => void,
+  runners: Runners = RUNNERS,
 ): Promise<Outcome[]> {
+  const selected = GATES.filter((gate) => names.includes(gate));
+  const early = new Map<GateName, Promise<Outcome>>(
+    selected
+      .filter((name) => name !== 'tests')
+      .toReversed()
+      .map((name) => [name, runGate(name, options, runners)]),
+  );
+  const others = Promise.all(early.values());
   const outcomes: Outcome[] = [];
-  for (const name of GATES.filter((gate) => names.includes(gate))) {
-    const outcome = await runGate(name, options);
+  for (const name of selected) {
+    const outcome = await (early.get(name) ?? others.then(() => runGate(name, options, runners)));
     onDone(outcome);
     outcomes.push(outcome);
   }

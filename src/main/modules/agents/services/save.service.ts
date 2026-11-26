@@ -1,0 +1,13 @@
+import type { AppError } from '../../../../shared/kernel/error';
+import type { Result } from '../../../../shared/kernel/result';
+import type { Agent } from '../../../../shared/schemas/agent.schema';
+import type { DefinitionsRepository } from '../repositories/definitions.repository';
+
+/** Cria ou atualiza o arquivo de um agente. */
+export class SaveService {
+  constructor(private readonly definitions: DefinitionsRepository) {}
+
+  execute(agent: Agent): Result<Agent, AppError> {
+    return this.definitions.write(agent);
+  }
+}

@@ -7,3 +7,4 @@ out
 **/.imago/mutation-sandbox
 **/.imago/fixture-*
 **/.imago/mutation-cache
+**/.imago/cache

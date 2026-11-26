@@ -1,4 +1,4 @@
-import { isNode, lineOf, walk, type AstNode, type SourceFile } from '../shared/source.js';
+import { isNode, lineOf, nodes, walk, type AstNode, type SourceFile } from '../shared/source.js';
 
 export interface Reference {
   readonly name: string;
@@ -32,12 +32,64 @@ const NAMING = new Set([
   'LabeledStatement',
 ]);
 
+/** Os nomes que um padrão de declaração cria (`a`, `{ a, b: c }`, `[a, ...b]`, `a = 1`). */
+function bindingNames(pattern: unknown): string[] {
+  if (!isNode(pattern)) return [];
+  if (pattern.type === 'Identifier' && typeof pattern['name'] === 'string')
+    return [pattern['name']];
+  if (pattern.type === 'ObjectPattern')
+    return nodes(pattern['properties']).flatMap((item) =>
+      bindingNames(item.type === 'Property' ? item['value'] : item),
+    );
+  if (pattern.type === 'ArrayPattern') return nodes(pattern['elements']).flatMap(bindingNames);
+  const inner = BINDING_WRAPPERS[pattern.type];
+  return inner === undefined ? [] : bindingNames(pattern[inner]);
+}
+
+/** Os nós que só embrulham um padrão: o campo onde ele está. */
+const BINDING_WRAPPERS: Readonly<Record<string, string>> = {
+  AssignmentPattern: 'left',
+  RestElement: 'argument',
+  TSParameterProperty: 'parameter',
+};
+
+const FUNCTIONS = new Set([
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'ArrowFunctionExpression',
+  'TSEmptyBodyFunctionExpression',
+  'TSDeclareFunction',
+]);
+
+/** Todo nome declarado no arquivo (variáveis, parâmetros, funções, classes): esses não são globais. */
+function declaredNames(source: SourceFile): Set<string> {
+  const names = new Set<string>();
+  walk(source.program, (node) => {
+    const found = [
+      ...(node.type === 'VariableDeclarator' ? bindingNames(node['id']) : []),
+      ...(FUNCTIONS.has(node.type) ? nodes(node['params']).flatMap(bindingNames) : []),
+      ...(node.type === 'CatchClause' ? bindingNames(node['param']) : []),
+      ...(node.type === 'FunctionDeclaration' || node.type === 'ClassDeclaration'
+        ? bindingNames(node['id'])
+        : []),
+    ];
+    found.forEach((name) => names.add(name));
+  });
+  return names;
+}
+
 /** As leituras de variáveis globais do arquivo (`process`, `window`…) que estão em `names`. */
 export function globalReads(source: SourceFile, names: ReadonlySet<string>): Reference[] {
   const found: Reference[] = [];
+  const declared = declaredNames(source);
   walk(source.program, (node, ancestors) => {
     if (node.type !== 'Identifier' || typeof node['name'] !== 'string') return;
-    if (!names.has(node['name']) || isNameOnly(node, ancestors.at(-1))) return;
+    if (
+      !names.has(node['name']) ||
+      declared.has(node['name']) ||
+      isNameOnly(node, ancestors.at(-1))
+    )
+      return;
     found.push({ name: node['name'], line: lineOf(source.code, node.start) });
   });
   return found;

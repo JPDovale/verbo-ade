@@ -11,3 +11,10 @@ export type Env = z.infer<typeof schema>;
 export function readEnv(source: Readonly<Record<string, string | undefined>> = process.env): Env {
   return schema.parse(source);
 }
+
+/** O ambiente do app, para os processos filhos (os adapters tiram dele o que não pode vazar). */
+export function inheritedEnv(
+  source: Readonly<Record<string, string | undefined>> = process.env,
+): Readonly<Record<string, string | undefined>> {
+  return { ...source };
+}

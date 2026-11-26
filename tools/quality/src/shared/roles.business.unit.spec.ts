@@ -2,9 +2,10 @@ import { describe, expect, test } from 'vitest';
 import { ROLE_NAMES, ROLES, zoneOf } from './roles.js';
 
 describe('ROLE_NAMES', () => {
-  test('[ROLES-BUS-U01] the roles are the fourteen known ones, in order', () => {
+  test('[ROLES-BUS-U01] the roles are the sixteen known ones, in order', () => {
     expect(ROLE_NAMES).toStrictEqual([
       'kernel',
+      'schema',
       'contract',
       'bridge',
       'ipc',
@@ -12,6 +13,7 @@ describe('ROLE_NAMES', () => {
       'provider',
       'adapter',
       'mock',
+      'repository',
       'handler',
       'service',
       'view',
@@ -34,14 +36,14 @@ describe('ROLES', () => {
         zone: 'shared',
         suffix: '.contract.ts',
         target: false,
-        imports: ['kernel'],
+        imports: ['schema', 'kernel'],
         anyPackage: false,
       },
       {
         zone: 'shared',
         suffix: '.bridge.ts',
         target: false,
-        imports: ['contract', 'kernel'],
+        imports: ['contract', 'schema', 'kernel'],
         anyPackage: false,
       },
     ]);
@@ -60,7 +62,7 @@ describe('ROLES', () => {
         zone: 'main',
         suffix: '.provider.ts',
         target: false,
-        imports: ['kernel', 'ipc', 'contract'],
+        imports: ['kernel', 'schema', 'ipc', 'contract'],
         anyPackage: false,
         exports: { shape: 'class', suffix: 'Provider' },
       },
@@ -68,7 +70,7 @@ describe('ROLES', () => {
         zone: 'main',
         suffix: '.adapter.ts',
         target: true,
-        imports: ['provider', 'kernel', 'ipc', 'config', 'contract'],
+        imports: ['provider', 'kernel', 'schema', 'ipc', 'config', 'contract'],
         anyPackage: true,
         exports: { shape: 'class', suffix: 'Adapter' },
       },
@@ -76,7 +78,7 @@ describe('ROLES', () => {
         zone: 'main',
         suffix: '.mock.ts',
         target: false,
-        imports: ['provider', 'kernel', 'contract'],
+        imports: ['provider', 'kernel', 'schema', 'contract'],
         anyPackage: false,
         exports: { shape: 'class', suffix: 'Mock' },
       },
@@ -89,7 +91,7 @@ describe('ROLES', () => {
         zone: 'main',
         suffix: '.handler.ts',
         target: true,
-        imports: ['service', 'contract', 'kernel', 'ipc'],
+        imports: ['service', 'contract', 'schema', 'kernel', 'ipc'],
         anyPackage: false,
         exports: { shape: 'class', suffix: 'Handler' },
       },
@@ -97,7 +99,7 @@ describe('ROLES', () => {
         zone: 'main',
         suffix: '.service.ts',
         target: true,
-        imports: ['provider', 'service', 'kernel', 'contract'],
+        imports: ['provider', 'repository', 'service', 'schema', 'kernel', 'contract'],
         anyPackage: false,
         exports: { shape: 'class', suffix: 'Service' },
       },
@@ -110,7 +112,7 @@ describe('ROLES', () => {
         zone: 'renderer',
         suffix: '.view.tsx',
         target: true,
-        imports: ['component', 'hook', 'kernel', 'contract', 'asset'],
+        imports: ['component', 'hook', 'kernel', 'schema', 'contract', 'asset'],
         anyPackage: false,
         exports: { shape: 'component', suffix: 'View' },
       },
@@ -118,7 +120,7 @@ describe('ROLES', () => {
         zone: 'renderer',
         suffix: '.component.tsx',
         target: true,
-        imports: ['component', 'hook', 'kernel', 'contract', 'asset'],
+        imports: ['component', 'hook', 'kernel', 'schema', 'contract', 'asset'],
         anyPackage: false,
         exports: { shape: 'component', suffix: 'Component' },
       },
@@ -126,12 +128,33 @@ describe('ROLES', () => {
         zone: 'renderer',
         suffix: '.hook.ts',
         target: true,
-        imports: ['hook', 'kernel', 'contract', 'bridge'],
+        imports: ['hook', 'kernel', 'schema', 'contract', 'bridge'],
         anyPackage: false,
         exports: { shape: 'hook', suffix: '' },
       },
       { zone: 'renderer', target: false, imports: [], anyPackage: false },
     ]);
+  });
+
+  test('[ROLES-BUS-U11] the schema role lives in shared and imports only schemas and the kernel', () => {
+    expect(ROLES.schema).toStrictEqual({
+      zone: 'shared',
+      suffix: '.schema.ts',
+      target: false,
+      imports: ['schema', 'kernel'],
+      anyPackage: false,
+    });
+  });
+
+  test('[ROLES-BUS-U12] the repository role is a tested main class over providers and schemas', () => {
+    expect(ROLES.repository).toStrictEqual({
+      zone: 'main',
+      suffix: '.repository.ts',
+      target: true,
+      imports: ['provider', 'schema', 'kernel', 'contract'],
+      anyPackage: false,
+      exports: { shape: 'class', suffix: 'Repository' },
+    });
   });
 });
 

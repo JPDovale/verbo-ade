@@ -1,43 +1,43 @@
-import { problem, type Problem } from '../shared/problem.js';
 import { runTool } from '../shared/tools.js';
-import { outcomeOf, type Outcome } from './outcome.js';
+import type { Outcome } from './outcome.js';
+import { typesOutcome } from './reports.js';
+
+/** Incremental: o tsc só reconfere o que mudou desde a última vez (o estado fica em `.imago/cache`). */
+const CACHE = '.imago/cache';
 
 /** Os projetos do TypeScript: os do app (com as specs) e os da ferramenta (código e specs). */
 const PROJECTS: readonly (readonly string[])[] = [
-  ['--noEmit', '-p', 'tsconfig.node.json'],
-  ['--noEmit', '-p', 'tsconfig.web.json'],
+  [
+    '--noEmit',
+    '-p',
+    'tsconfig.node.json',
+    '--incremental',
+    '--tsBuildInfoFile',
+    `${CACHE}/node.tsbuildinfo`,
+  ],
+  [
+    '--noEmit',
+    '-p',
+    'tsconfig.web.json',
+    '--incremental',
+    '--tsBuildInfoFile',
+    `${CACHE}/web.tsbuildinfo`,
+  ],
   ['-b', 'tools/quality'],
-  ['--noEmit', '-p', 'tools/quality/tsconfig.spec.json'],
+  [
+    '--noEmit',
+    '-p',
+    'tools/quality/tsconfig.spec.json',
+    '--incremental',
+    '--tsBuildInfoFile',
+    `${CACHE}/quality-specs.tsbuildinfo`,
+  ],
 ];
 
-const DIAGNOSTIC = /^(.+?)\((\d+),\d+\): error (TS\d+): (.*)$/;
-
-/** Os erros do `tsc` como problemas (`arquivo(linha,coluna): error TSxxxx: …`). */
-function parseDiagnostics(output: string): Problem[] {
-  return output.split('\n').flatMap((line) => {
-    const match = DIAGNOSTIC.exec(line.trim());
-    if (!match) return [];
-    const [, file = '', row = '', code = '', message = ''] = match;
-    return [problem(code, `${file}:${row}`, message, 'Corrija o tipo (sem cast, sem @ts-…).')];
-  });
-}
-
-/** `types`: o TypeScript em todos os projetos. */
-export function checkTypes(root: string): Outcome {
-  const problems = PROJECTS.flatMap((args) => {
-    const result = runTool(root, 'typescript', args);
-    if (result.status === 0) return [];
-    const found = parseDiagnostics(`${result.stdout}${result.stderr}`);
-    return found.length > 0
-      ? found
-      : [
-          problem(
-            'tsc',
-            args.join(' '),
-            `${result.stdout}${result.stderr}`.trim(),
-            'Corrija o erro do TypeScript.',
-          ),
-        ];
-  });
-  return outcomeOf('types', problems, 'sem erros de tipo');
+/** `types`: o TypeScript em todos os projetos, ao mesmo tempo. */
+export async function checkTypes(root: string): Promise<Outcome> {
+  const runs = await Promise.all(
+    PROJECTS.map(async (args) => ({ args, result: await runTool(root, 'typescript', args) })),
+  );
+  return typesOutcome(runs);
 }

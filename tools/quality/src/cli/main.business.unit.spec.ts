@@ -6,8 +6,7 @@ import { main } from './main.js';
 
 const TYPES = 'feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert';
 const USAGE = `Uso: imago-quality <comando>
-  check [gates…] [--mutation off|changed|all] [--base <ref>]
-  pre-commit
+  check [gates…] [--full] [--mutation off|changed|all] [--base <ref>]
   test [sync] [--accept-losses] [--mutation off|changed|all] [--base <ref>]
   format
   hooks
@@ -101,14 +100,6 @@ describe('main', () => {
       output: [
         '✖ Gate desconhecido: nope (gates: structure, types, lint, format, dead-code, duplication, tests, diff).',
       ],
-    });
-  });
-
-  test('[MAIN-BUS-U08] pre-commit reads the manifest of the repository', async () => {
-    const root = repository({});
-    expect(await cli(['pre-commit'], root)).toStrictEqual({
-      code: 1,
-      output: [`✖ ENOENT: no such file or directory, open '${join(root, '.imago/quality.json')}'`],
     });
   });
 

@@ -9,6 +9,7 @@ import { roleImportProblems } from './roles.js';
 const SERVICE = 'src/main/modules/notes/services/notes.service.ts';
 const ADAPTER = 'src/main/shared/providers/fs/adapters/node-fs.adapter.ts';
 const MOCK = 'src/main/shared/providers/fs/mocks/fs.mock.ts';
+const REPOSITORY = 'src/main/modules/notes/repositories/notes.repository.ts';
 const ASSET = 'src/renderer/src/assets/theme.ts';
 
 const MANIFEST: Manifest = {
@@ -18,11 +19,13 @@ const MANIFEST: Manifest = {
     folders: {
       'shared/kernel': { role: 'kernel', description: 'O núcleo comum.' },
       'shared/contracts': { role: 'contract', description: 'Os contratos do IPC.' },
+      'shared/schemas': { role: 'schema', description: 'Os formatos dos dados.' },
       'main/shared/providers/*': { role: 'provider', description: 'As interfaces.' },
       'main/shared/providers/*/adapters': { role: 'adapter', description: 'As integrações.' },
       'main/shared/providers/*/mocks': { role: 'mock', description: 'Os dublês dos providers.' },
       'main/modules/*/handlers': { role: 'handler', description: 'As entradas do IPC.' },
       'main/modules/*/services': { role: 'service', description: 'Os casos de uso.' },
+      'main/modules/*/repositories': { role: 'repository', description: 'Os dados persistidos.' },
       'renderer/src/assets': { role: 'asset', description: 'Estilos e imagens.' },
     },
     packages: { shared: [], main: [], preload: [], renderer: [] },
@@ -63,7 +66,7 @@ function refused(location: string, message: string, hint: string) {
   return { code: 'IMAGO-S006', location, message, hint };
 }
 
-const SERVICE_HINT = 'service importa só: provider, service, kernel, contract.';
+const SERVICE_HINT = 'service importa só: provider, repository, service, schema, kernel, contract.';
 const FOREIGN_HINT = 'Um adapter (ou mock) implementa só o provider da própria pasta.';
 
 describe('roleImportProblems', () => {
@@ -184,5 +187,37 @@ describe('roleImportProblems', () => {
       { 'src/main/modules/notes/services/main.ts': 'Uma entrada dentro dos services.' },
     );
     expect(roleImportProblems(project)).toStrictEqual([]);
+  });
+
+  test('[ROLIMP-BUS-U09] a service imports repositories and schemas, a repository imports providers and schemas', () => {
+    const project = appOf({
+      'src/shared/schemas/note.schema.ts': 'export const note = 1;\n',
+      [SERVICE]: [
+        "import { NotesRepository } from '../repositories/notes.repository';",
+        "import { note } from '../../../../shared/schemas/note.schema';",
+        '',
+      ].join('\n'),
+      [REPOSITORY]: [
+        "import { FsProvider } from '../../../shared/providers/fs/fs.provider';",
+        "import { note } from '../../../../shared/schemas/note.schema';",
+        "import { notes } from '../../../../shared/contracts/notes.contract';",
+        '',
+      ].join('\n'),
+    });
+    expect(roleImportProblems(project)).toStrictEqual([]);
+  });
+
+  test('[ROLIMP-BUS-U10] a repository importing a service is refused', () => {
+    const project = appOf({
+      [SERVICE]: 'export class NotesService {}\n',
+      [REPOSITORY]: "import { NotesService } from '../services/notes.service';\n",
+    });
+    expect(roleImportProblems(project)).toStrictEqual([
+      refused(
+        `${REPOSITORY}:1`,
+        'repository não importa service (src/main/modules/notes/services/notes.service.ts).',
+        'repository importa só: provider, schema, kernel, contract.',
+      ),
+    ]);
   });
 });

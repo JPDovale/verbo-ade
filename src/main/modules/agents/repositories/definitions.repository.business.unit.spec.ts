@@ -1,0 +1,309 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
+import type { AppError } from '../../../../shared/kernel/error';
+import { fail, type Result } from '../../../../shared/kernel/result';
+import type { Agent } from '../../../../shared/schemas/agent.schema';
+import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import type { Entry } from '../../../shared/providers/documents/documents.provider';
+import { DefinitionsRepository } from './definitions.repository';
+
+const roots: string[] = [];
+
+function root(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'imago-definitions-'));
+  roots.push(dir);
+  return dir;
+}
+
+function put(dir: string, path: string, text: string): void {
+  mkdirSync(dirname(join(dir, path)), { recursive: true });
+  writeFileSync(join(dir, path), text);
+}
+
+afterEach(() => {
+  roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+const REVIEWER = [
+  '---',
+  'name: Revisor',
+  'description: Revisa os PRs.',
+  'runtime:',
+  '  provider: claude-code',
+  '  model: sonnet',
+  '  effort: high',
+  '  permissionMode: plan',
+  '  allowedTools: [Read]',
+  '---',
+  '',
+  'Você revisa código.',
+  '',
+].join('\n');
+
+const WRITER = [
+  '---',
+  'name: Escritor',
+  'runtime:',
+  '  provider: codex',
+  '  model: gpt-5',
+  '  reasoningEffort: medium',
+  '  approvalPolicy: never',
+  '  sandbox: workspace-write',
+  '---',
+  'Você escreve.',
+].join('\n');
+
+const reviewer: Agent = {
+  name: 'Revisor',
+  description: 'Revisa os PRs.',
+  runtime: {
+    provider: 'claude-code',
+    model: 'sonnet',
+    effort: 'high',
+    permissionMode: 'plan',
+    allowedTools: ['Read'],
+    disallowedTools: [],
+  },
+  slug: 'reviewer',
+  systemPrompt: 'Você revisa código.\n',
+};
+
+const writer: Agent = {
+  name: 'Escritor',
+  description: '',
+  runtime: {
+    provider: 'codex',
+    model: 'gpt-5',
+    reasoningEffort: 'medium',
+    approvalPolicy: 'never',
+    sandbox: 'workspace-write',
+  },
+  slug: 'writer',
+  systemPrompt: 'Você escreve.',
+};
+
+const unreadable: AppError = { code: 'unreadable', message: 'Sem acesso à pasta.' };
+
+/** Uma pasta que não se deixa listar. */
+class UnlistableAdapter extends FsAdapter {
+  override list(_folder: string): Result<readonly Entry[], AppError> {
+    return fail(unreadable);
+  }
+}
+
+/** Uma pasta em que nada se escreve nem se apaga. */
+class ReadOnlyAdapter extends FsAdapter {
+  override writeMarkdown(_path: string): Result<string, AppError> {
+    return fail(unreadable);
+  }
+
+  override remove(_path: string): Result<string, AppError> {
+    return fail(unreadable);
+  }
+}
+
+describe('DefinitionsRepository', () => {
+  test('[AGDEFR-BUS-U01] reads an agent: the frontmatter, with defaults, and the body as the system prompt', () => {
+    const dir = root();
+    put(dir, 'agents/reviewer.md', REVIEWER);
+    put(dir, 'agents/writer.md', WRITER);
+    const repository = new DefinitionsRepository(new FsAdapter(dir));
+    expect(repository.read('reviewer')).toStrictEqual({ ok: true, value: reviewer });
+    expect(repository.read('writer')).toStrictEqual({ ok: true, value: writer });
+  });
+
+  test('[AGDEFR-BUS-U02] refuses a name that is not kebab-case without touching the disk', () => {
+    const repository = new DefinitionsRepository(new UnlistableAdapter(root()));
+    expect(repository.read('../Revisor')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-slug',
+        message: '(raiz): Use kebab-case: letras minúsculas, dígitos e hífens.',
+      },
+    });
+  });
+
+  test('[AGDEFR-BUS-U03] an agent without a file is not found', () => {
+    const repository = new DefinitionsRepository(new FsAdapter(root()));
+    expect(repository.read('ghost')).toStrictEqual({
+      ok: false,
+      error: { code: 'not-found', message: 'agents/ghost.md não existe.' },
+    });
+  });
+
+  test('[AGDEFR-BUS-U04] a file without a frontmatter is not an agent', () => {
+    const dir = root();
+    put(dir, 'agents/plain.md', 'Só texto.');
+    expect(new DefinitionsRepository(new FsAdapter(dir)).read('plain')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-format',
+        message: 'agents/plain.md não começa com um frontmatter (---).',
+      },
+    });
+  });
+
+  test('[AGDEFR-BUS-U05] a frontmatter outside the schema names the file and every problem', () => {
+    const dir = root();
+    put(
+      dir,
+      'agents/mixed.md',
+      [
+        '---',
+        'name: Misto',
+        'color: red',
+        'runtime:',
+        '  provider: codex',
+        '  model: gpt-5',
+        '  effort: high',
+        '  reasoningEffort: medium',
+        '  approvalPolicy: never',
+        '  sandbox: workspace-write',
+        '---',
+        'Prompt.',
+      ].join('\n'),
+    );
+    expect(new DefinitionsRepository(new FsAdapter(dir)).read('mixed')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-agent',
+        message:
+          'agents/mixed.md: runtime: Unrecognized key: "effort"; (raiz): Unrecognized key: "color"',
+      },
+    });
+  });
+
+  test('[AGDEFR-BUS-U06] lists the valid agents and reports every file that is not one', () => {
+    const dir = root();
+    put(dir, 'agents/reviewer.md', REVIEWER);
+    put(dir, 'agents/writer.md', WRITER);
+    put(dir, 'agents/broken.md', '---\nname: Quebrado\n---\nPrompt.');
+    put(dir, 'agents/notes.txt', 'Anotações.');
+    put(dir, 'agents/Bad_Name.md', REVIEWER);
+    mkdirSync(join(dir, 'agents/drafts.md'));
+    expect(new DefinitionsRepository(new FsAdapter(dir)).list()).toStrictEqual({
+      ok: true,
+      value: {
+        agents: [reviewer, writer],
+        invalid: [
+          {
+            scope: 'config',
+            path: 'agents/Bad_Name.md',
+            message: '(raiz): Use kebab-case: letras minúsculas, dígitos e hífens.',
+          },
+          {
+            scope: 'config',
+            path: 'agents/broken.md',
+            message:
+              'agents/broken.md: runtime: Invalid input: expected object, received undefined',
+          },
+          {
+            scope: 'config',
+            path: 'agents/drafts.md',
+            message: 'agents/drafts.md: a pasta agents só guarda arquivos .md.',
+          },
+          {
+            scope: 'config',
+            path: 'agents/notes.txt',
+            message: 'agents/notes.txt: a pasta agents só guarda arquivos .md.',
+          },
+        ],
+      },
+    });
+  });
+
+  test('[AGDEFR-BUS-U07] without the agents folder there is nothing to list', () => {
+    expect(new DefinitionsRepository(new FsAdapter(root())).list()).toStrictEqual({
+      ok: true,
+      value: { agents: [], invalid: [] },
+    });
+  });
+
+  test('[AGDEFR-BUS-U08] a folder that cannot be listed fails the listing', () => {
+    expect(new DefinitionsRepository(new UnlistableAdapter(root())).list()).toStrictEqual({
+      ok: false,
+      error: unreadable,
+    });
+  });
+
+  test('[AGDEFR-BUS-U09] writes the agent as frontmatter plus the system prompt, and reads it back', () => {
+    const dir = root();
+    const repository = new DefinitionsRepository(new FsAdapter(dir));
+    expect(repository.write(reviewer)).toStrictEqual({ ok: true, value: reviewer });
+    expect(readFileSync(join(dir, 'agents/reviewer.md'), 'utf8')).toBe(
+      [
+        '---',
+        'name: Revisor',
+        'description: Revisa os PRs.',
+        'runtime:',
+        '  provider: claude-code',
+        '  model: sonnet',
+        '  effort: high',
+        '  permissionMode: plan',
+        '  allowedTools:',
+        '    - Read',
+        '  disallowedTools: []',
+        '---',
+        '',
+        'Você revisa código.',
+        '',
+      ].join('\n'),
+    );
+    expect(repository.read('reviewer')).toStrictEqual({ ok: true, value: reviewer });
+  });
+
+  test('[AGDEFR-BUS-U10] a write the disk refuses fails the same way', () => {
+    expect(new DefinitionsRepository(new ReadOnlyAdapter(root())).write(writer)).toStrictEqual({
+      ok: false,
+      error: unreadable,
+    });
+  });
+
+  test('[AGDEFR-BUS-U11] removes the file of an agent and answers its name', () => {
+    const dir = root();
+    put(dir, 'agents/writer.md', WRITER);
+    expect(new DefinitionsRepository(new FsAdapter(dir)).remove('writer')).toStrictEqual({
+      ok: true,
+      value: 'writer',
+    });
+    expect(existsSync(join(dir, 'agents/writer.md'))).toBe(false);
+  });
+
+  test('[AGDEFR-BUS-U12] does not remove what is not a valid agent', () => {
+    const dir = root();
+    put(dir, 'agents/broken.md', 'Sem frontmatter.');
+    const repository = new DefinitionsRepository(new FsAdapter(dir));
+    expect(repository.remove('broken')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-format',
+        message: 'agents/broken.md não começa com um frontmatter (---).',
+      },
+    });
+    expect(existsSync(join(dir, 'agents/broken.md'))).toBe(true);
+  });
+
+  test('[AGDEFR-BUS-U13] a removal the disk refuses fails the same way', () => {
+    const dir = root();
+    put(dir, 'agents/writer.md', WRITER);
+    expect(new DefinitionsRepository(new ReadOnlyAdapter(dir)).remove('writer')).toStrictEqual({
+      ok: false,
+      error: unreadable,
+    });
+  });
+
+  test('[AGDEFR-BUS-U14] refuses to write an agent whose name would leave the agents folder', () => {
+    const dir = root();
+    const definitions = new DefinitionsRepository(new FsAdapter(dir));
+    expect(definitions.write({ ...reviewer, slug: '../escape' })).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-slug',
+        message: '(raiz): Use kebab-case: letras minúsculas, dígitos e hífens.',
+      },
+    });
+    expect(existsSync(join(dir, 'escape.md'))).toBe(false);
+  });
+});

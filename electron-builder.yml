@@ -12,6 +12,9 @@ files:
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
   - resources/**
+  # Os CLIs nativos que os SDKs dos provedores rodam: binários não executam de dentro do asar.
+  - node_modules/@anthropic-ai/claude-agent-sdk-*/**
+  - node_modules/@openai/codex*/**
 win:
   executableName: imago-ade
 nsis:

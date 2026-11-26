@@ -4,16 +4,13 @@ import type { Manifest } from '../shared/manifest.js';
 import type { Problem } from '../shared/problem.js';
 import { BASELINE_FILE, baselineProblems, readBaseline, type Baseline } from './baseline.js';
 import { casesOf } from './cases.js';
-import { readDefinitions, validateDefinitions } from './definitions.js';
-import {
-  mutationProblems,
-  runMutation,
-  type FileMutation,
-  type MutationScope,
-  type MutationTarget,
-} from './mutation.js';
-import { packageFiles, testPackages, type TestPackage } from './packages.js';
-import { failureProblems, runSpecs } from './runner.js';
+import { readDefinitions, validateDefinitions, type Definitions } from './definitions.js';
+import { runMutation, type MutationScope } from './mutation.js';
+import { packageFiles, testPackages, type Target, type TestPackage } from './packages.js';
+import { failureProblems, type CaseResult } from './results.js';
+import { runSpecs } from './runner.js';
+import { affectedFiles } from './scope.js';
+import { mutationProblems, type FileMutation, type MutationTarget } from './scores.js';
 import { missingSpecs, nameSpec, specProblems, type NamedSpec } from './specs.js';
 
 export interface PackageRun {
@@ -31,6 +28,31 @@ export interface TestOptions {
   readonly changed: ChangedLines;
   /** `pnpm test` grava a baseline: não a compara. */
   readonly compareBaseline: boolean;
+  /** Que specs rodar: todas, ou só as afetadas por estes arquivos (relativos à raiz do repositório). */
+  readonly scope: 'all' | ReadonlySet<string>;
+}
+
+/**
+ * O que o gate conduz: o Vitest e o Stryker. Os reais têm specs e2e; as specs do gate passam dublês,
+ * e nenhuma delas sobe um programa.
+ */
+interface TestTools {
+  readonly runSpecs: (pkg: TestPackage, related?: readonly string[]) => CaseResult[];
+  readonly runMutation: (
+    pkg: TestPackage,
+    targets: readonly MutationTarget[],
+  ) => Promise<FileMutation[]>;
+}
+
+/** As specs do pacote que a alteração afeta: todas, as relacionadas, ou nenhuma. */
+function runAffected(
+  pkg: TestPackage,
+  scope: TestOptions['scope'],
+  tools: TestTools,
+): CaseResult[] {
+  const files = affectedFiles(pkg.dir, scope);
+  if (files === 'all') return tools.runSpecs(pkg);
+  return files.length === 0 ? [] : tools.runSpecs(pkg, files);
 }
 
 function prefixOf(pkg: TestPackage): string {
@@ -47,6 +69,16 @@ function currentCases(pkg: TestPackage, named: readonly NamedSpec[]): Baseline['
       ),
     ),
   );
+}
+
+/**
+ * Os alvos que a mutação cobra: os de nível `unit`. Um alvo `e2e` só conduz um programa externo
+ * (tsc, Stryker, Vitest…) e é testado de verdade, sem mutação: a lógica dele mora num módulo `unit`.
+ */
+function mutable(targets: readonly Target[], definitions: Definitions): string[] {
+  return targets
+    .filter((target) => definitions.targets[target.file]?.level !== 'e2e')
+    .map((target) => target.file);
 }
 
 /**
@@ -75,6 +107,7 @@ async function checkPackage(
   pkg: TestPackage,
   manifest: Manifest,
   options: TestOptions,
+  tools: TestTools,
 ): Promise<PackageRun> {
   const prefix = prefixOf(pkg);
   const { targets, specs, files } = packageFiles(pkg, manifest);
@@ -90,7 +123,7 @@ async function checkPackage(
       specProblems(prefix, readSource(pkg.root, spec.file), spec, fileSet),
     ),
   ];
-  const failures = failureProblems(prefix, runSpecs(pkg));
+  const failures = failureProblems(prefix, runAffected(pkg, options.scope, tools));
   const cases = currentCases(pkg, named);
   const recorded = readBaseline(pkg.root);
   const baseline = options.compareBaseline
@@ -98,15 +131,7 @@ async function checkPackage(
     : [];
   const mutations =
     failures.length === 0
-      ? await runMutation(
-          pkg,
-          mutated(
-            pkg,
-            targets.map((target) => target.file),
-            specs,
-            options,
-          ),
-        )
+      ? await tools.runMutation(pkg, mutated(pkg, mutable(targets, definitions), specs, options))
       : [];
   const problems = [
     ...staticProblems,
@@ -117,13 +142,15 @@ async function checkPackage(
   return { pkg, problems, cases, mutations, failed: failures.length > 0 };
 }
 
+/** O gate de testes de cada pacote, um depois do outro. */
 export async function checkTests(
   root: string,
   manifest: Manifest,
   options: TestOptions,
+  tools: TestTools = { runSpecs, runMutation },
 ): Promise<PackageRun[]> {
   const runs: PackageRun[] = [];
   for (const pkg of testPackages(root, manifest))
-    runs.push(await checkPackage(pkg, manifest, options));
+    runs.push(await checkPackage(pkg, manifest, options, tools));
   return runs;
 }

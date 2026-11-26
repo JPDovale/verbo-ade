@@ -4,12 +4,18 @@ import { constructorParams, valueExports } from './exports.js';
 import { roleSources, type AppProject } from './project.js';
 
 /** Classes que só a montagem cria: o resto as recebe pelo construtor. */
-const INJECTED = /(?:Adapter|Service|Handler|Mock|Provider)$/;
+const INJECTED = /(?:Adapter|Service|Handler|Mock|Provider|Repository)$/;
 
-/** O que cada papel pode receber no construtor (pelo nome do tipo). */
-const ACCEPTS: Readonly<Partial<Record<string, RegExp>>> = {
-  service: /(?:Provider|Service)$/,
-  handler: /Service$/,
+/** O que cada papel pode receber no construtor (pelo nome do tipo), e como isso se diz. */
+const ACCEPTS: Readonly<
+  Partial<Record<string, { readonly types: RegExp; readonly receives: string }>>
+> = {
+  service: {
+    types: /(?:Provider|Repository|Service)$/,
+    receives: 'providers (a interface, nunca o adapter), repositories e services',
+  },
+  handler: { types: /Service$/, receives: 'services' },
+  repository: { types: /Provider$/, receives: 'providers (a interface, nunca o adapter)' },
 };
 
 function creations(source: SourceFile): Problem[] {
@@ -35,13 +41,13 @@ function parameterProblems(source: SourceFile, role: string): Problem[] {
   const declared = valueExports(source).find((item) => item.kind === 'class');
   if (!accepts || !declared) return [];
   return constructorParams(declared.node)
-    .filter((param) => param.type === undefined || !accepts.test(param.type))
+    .filter((param) => param.type === undefined || !accepts.types.test(param.type))
     .map((param) =>
       problem(
         'IMAGO-S007',
         at(source.path, lineOf(source.code, param.start)),
         `${declared.name} recebe ${param.name}: ${param.type ?? '(sem tipo)'}.`,
-        `Um ${role} recebe só ${role === 'handler' ? 'services' : 'providers (a interface, nunca o adapter) e services'}.`,
+        `Um ${role} recebe só ${accepts.receives}.`,
       ),
     );
 }

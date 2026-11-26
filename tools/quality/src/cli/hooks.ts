@@ -6,7 +6,7 @@ const HOOKS_DIR = '.imago/hooks';
 
 export type HooksResult = 'installed' | 'not-a-repository' | 'kept-other';
 
-/** Aponta o git para os hooks versionados (pre-commit e commit-msg), respeitando um hooksPath de outro. */
+/** Aponta o git para os hooks versionados (commit-msg), respeitando um hooksPath de outro. */
 export function installHooks(root: string): { result: HooksResult; current?: string } {
   if (git(root, ['rev-parse', '--git-dir']) === undefined) return { result: 'not-a-repository' };
   const current = git(root, ['config', '--get', 'core.hooksPath'])?.trim();

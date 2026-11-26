@@ -1,32 +1,17 @@
-import { problem, type Problem } from '../shared/problem.js';
 import { runTool } from '../shared/tools.js';
-import { outcomeOf, type Outcome } from './outcome.js';
+import type { Outcome } from './outcome.js';
+import { formatOutcome } from './reports.js';
 
-/** Os arquivos que o `prettier --check` acusa (`[warn] arquivo`). */
-function parseUnformatted(output: string): Problem[] {
-  return output
-    .split('\n')
-    .map((line) => /^\[warn\] (.+)$/.exec(line.trim())?.[1])
-    .filter((file): file is string => file !== undefined && !file.startsWith('Code style issues'))
-    .map((file) => problem('format', file, 'O arquivo não está formatado.', 'Rode `pnpm format`.'));
-}
+/** O Prettier só reconfere os arquivos que mudaram desde a última vez. */
+const CACHE = ['--cache', '--cache-location', '.imago/cache/prettier.json'];
 
-/** `format`: o Prettier com o `.prettierrc.json` da raiz; uma falha sem arquivo acusado é um erro dele. */
-export function checkFormat(root: string): Outcome {
-  const result = runTool(root, 'prettier', ['--check', '.']);
-  if (result.status === 0) return outcomeOf('format', [], 'tudo formatado');
-  const output = `${result.stdout}${result.stderr}`;
-  const problems = parseUnformatted(output);
-  return outcomeOf(
-    'format',
-    problems.length > 0
-      ? problems
-      : [problem('prettier', '.', output.trim(), 'Corrija o erro do Prettier.')],
-    'tudo formatado',
-  );
+/** `format`: o Prettier com o `.prettierrc.json` da raiz. */
+export async function checkFormat(root: string): Promise<Outcome> {
+  return formatOutcome(await runTool(root, 'prettier', ['--check', ...CACHE, '.']));
 }
 
 /** `pnpm format`: formata tudo. */
-export function writeFormat(root: string): boolean {
-  return runTool(root, 'prettier', ['--write', '--log-level', 'warn', '.']).status === 0;
+export async function writeFormat(root: string): Promise<boolean> {
+  const result = await runTool(root, 'prettier', ['--write', ...CACHE, '--log-level', 'warn', '.']);
+  return result.status === 0;
 }

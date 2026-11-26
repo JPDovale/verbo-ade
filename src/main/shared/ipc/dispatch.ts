@@ -1,16 +1,7 @@
 import type { AppError } from '../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../shared/kernel/result';
+import { describeIssues as describe } from '../../../shared/kernel/issues';
 import type { Handler } from './handler';
-
-interface Issues {
-  readonly issues: readonly { readonly path: readonly PropertyKey[]; readonly message: string }[];
-}
-
-function describe(error: Issues): string {
-  return error.issues
-    .map((issue) => `${issue.path.map(String).join('.') || '(raiz)'}: ${issue.message}`)
-    .join('; ');
-}
 
 /**
  * Uma chamada do IPC: valida a entrada com o schema do contrato, chama o handler e confere a saída

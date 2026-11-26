@@ -127,6 +127,140 @@ describe('globalReads', () => {
     };
     expect(globalReads(source, PROCESS)).toStrictEqual([]);
   });
+
+  test('[REFERE-BUS-U15] a local variable named like the global is not a read of it', () => {
+    const source = sourceOf('const document = load();\ndocument.title;\nwindow.x;\n');
+    expect(globalReads(source, new Set(['document', 'window']))).toStrictEqual([
+      { name: 'window', line: 3 },
+    ]);
+  });
+
+  test('[REFERE-BUS-U16] parameters of functions, function expressions and arrows are not reads', () => {
+    const source = sourceOf(
+      [
+        'function f(process) { return process; }',
+        'const g = function (window) { return window; };',
+        'const h = (navigator) => navigator;',
+        'location;',
+        '',
+      ].join('\n'),
+    );
+    expect(
+      globalReads(source, new Set(['process', 'window', 'navigator', 'location'])),
+    ).toStrictEqual([{ name: 'location', line: 4 }]);
+  });
+
+  test('[REFERE-BUS-U17] parameters of abstract methods, declared functions and parameter properties are not reads', () => {
+    const source = sourceOf(
+      [
+        'abstract class A {',
+        '  abstract run(process: string): void;',
+        '}',
+        'declare function f(window: string): void;',
+        'class B {',
+        '  constructor(private readonly navigator: string) {}',
+        '}',
+        'process; window; navigator; location;',
+        '',
+      ].join('\n'),
+    );
+    expect(
+      globalReads(source, new Set(['process', 'window', 'navigator', 'location'])),
+    ).toStrictEqual([{ name: 'location', line: 8 }]);
+  });
+
+  test('[REFERE-BUS-U18] names bound by destructuring are not reads, the keys and the source still are', () => {
+    const source = sourceOf(
+      ['const { a, b: c, ...d } = x;', 'const [e, , ...f] = y;', 'a; b; c; d; e; f;', ''].join(
+        '\n',
+      ),
+    );
+    expect(globalReads(source, new Set(['a', 'b', 'c', 'd', 'e', 'f', 'x', 'y']))).toStrictEqual([
+      { name: 'x', line: 1 },
+      { name: 'y', line: 2 },
+      { name: 'b', line: 3 },
+    ]);
+  });
+
+  test('[REFERE-BUS-U19] names with a default value are not reads, the default still is', () => {
+    const source = sourceOf(
+      ['function f(p = 1) {}', 'const { q = window } = {};', 'p; q; window;', ''].join('\n'),
+    );
+    expect(globalReads(source, new Set(['p', 'q', 'window']))).toStrictEqual([
+      { name: 'window', line: 2 },
+      { name: 'window', line: 3 },
+    ]);
+  });
+
+  test('[REFERE-BUS-U20] the parameter of a catch is not a read, a catch without one is fine', () => {
+    const source = sourceOf(
+      ['try {} catch (process) { process; }', 'try {} catch { window; }', ''].join('\n'),
+    );
+    expect(globalReads(source, new Set(['process', 'window']))).toStrictEqual([
+      { name: 'window', line: 2 },
+    ]);
+  });
+
+  test('[REFERE-BUS-U21] the names of declared functions and classes are not reads', () => {
+    const source = sourceOf(
+      [
+        'function process() {}',
+        'class window {}',
+        'process();',
+        'new window();',
+        'document;',
+        '',
+      ].join('\n'),
+    );
+    expect(globalReads(source, new Set(['process', 'window', 'document']))).toStrictEqual([
+      { name: 'document', line: 5 },
+    ]);
+  });
+
+  test('[REFERE-BUS-U22] only identifiers bind names, even when another node in the pattern carries the name', () => {
+    const source: SourceFile = {
+      path: 'src/x.ts',
+      code: 'process',
+      program: {
+        type: 'VariableDeclarator',
+        id: { type: 'JSXIdentifier', name: 'process', start: 0, end: 7 },
+        init: { type: 'Identifier', name: 'process', start: 0, end: 7 },
+        start: 0,
+        end: 7,
+      },
+    };
+    expect(globalReads(source, PROCESS)).toStrictEqual([{ name: 'process', line: 1 }]);
+  });
+
+  test('[REFERE-BUS-U23] an id or a param on a node that declares nothing is still a read', () => {
+    const source: SourceFile = {
+      path: 'src/x.ts',
+      code: 'process\nwindow',
+      program: {
+        type: 'Program',
+        body: [
+          {
+            type: 'ClassExpression',
+            id: { type: 'Identifier', name: 'process', start: 0, end: 7 },
+            start: 0,
+            end: 7,
+          },
+          {
+            type: 'ExpressionStatement',
+            param: { type: 'Identifier', name: 'window', start: 8, end: 14 },
+            start: 8,
+            end: 14,
+          },
+        ],
+        start: 0,
+        end: 14,
+      },
+    };
+    expect(globalReads(source, new Set(['process', 'window']))).toStrictEqual([
+      { name: 'process', line: 1 },
+      { name: 'window', line: 2 },
+    ]);
+  });
 });
 
 describe('memberPath', () => {

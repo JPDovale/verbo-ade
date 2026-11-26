@@ -1,0 +1,66 @@
+import { describe, expect, test } from 'vitest';
+import { ChildProcessAdapter } from './child-process.adapter';
+
+const node = process.execPath;
+
+describe('ChildProcessAdapter', () => {
+  test('[CHILD-BUS-U01] collects the stdout, the stderr and the exit code', async () => {
+    const script = "process.stdout.write('saída'); process.stderr.write('erro'); process.exit(3)";
+    expect(await new ChildProcessAdapter().run(node, ['-e', script], {})).toStrictEqual({
+      ok: true,
+      value: { code: 3, stdout: 'saída', stderr: 'erro' },
+    });
+  });
+
+  test('[CHILD-BUS-U02] joins an output written in many chunks', async () => {
+    const script =
+      "for (let i = 0; i < 3; i++) setTimeout(() => process.stdout.write('parte' + i + ';'), i * 20)";
+    expect(await new ChildProcessAdapter().run(node, ['-e', script], {})).toStrictEqual({
+      ok: true,
+      value: { code: 0, stdout: 'parte0;parte1;parte2;', stderr: '' },
+    });
+  });
+
+  test('[CHILD-BUS-U03] passes the arguments and exactly the given environment', async () => {
+    const script =
+      'process.stdout.write(JSON.stringify({ args: process.argv.slice(1), env: process.env }))';
+    const result = await new ChildProcessAdapter().run(node, ['-e', script, 'a', 'b c'], {
+      IMAGO_ONLY: 'sim',
+    });
+    expect(result).toStrictEqual({
+      ok: true,
+      value: {
+        code: 0,
+        stdout: JSON.stringify({ args: ['a', 'b c'], env: { IMAGO_ONLY: 'sim' } }),
+        stderr: '',
+      },
+    });
+  });
+
+  test('[CHILD-BUS-U04] the program gets no input', async () => {
+    const script =
+      "process.stdin.on('data', () => {}).on('end', () => process.stdout.write('sem entrada'))";
+    expect(await new ChildProcessAdapter().run(node, ['-e', script], {})).toStrictEqual({
+      ok: true,
+      value: { code: 0, stdout: 'sem entrada', stderr: '' },
+    });
+  });
+
+  test('[CHILD-BUS-U05] a program killed by a signal has the code -1', async () => {
+    const script = "process.kill(process.pid, 'SIGKILL')";
+    expect(await new ChildProcessAdapter().run(node, ['-e', script], {})).toStrictEqual({
+      ok: true,
+      value: { code: -1, stdout: '', stderr: '' },
+    });
+  });
+
+  test('[CHILD-BUS-U06] a program that does not exist fails without an exception', async () => {
+    expect(await new ChildProcessAdapter().run('/imago/missing', ['x'], {})).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'command-failed',
+        message: '/imago/missing não rodou: spawn /imago/missing ENOENT',
+      },
+    });
+  });
+});

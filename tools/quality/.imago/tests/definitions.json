@@ -71,7 +71,7 @@
         "validation": false,
         "contract": false
       },
-      "level": "unit"
+      "level": "e2e"
     },
     "src/gates/diff.ts": {
       "code": "DIFF",
@@ -89,7 +89,7 @@
         "validation": false,
         "contract": false
       },
-      "level": "unit"
+      "level": "e2e"
     },
     "src/gates/format.ts": {
       "code": "FORMAT",
@@ -98,7 +98,7 @@
         "validation": false,
         "contract": false
       },
-      "level": "unit"
+      "level": "e2e"
     },
     "src/gates/lint.ts": {
       "code": "LINT",
@@ -107,10 +107,19 @@
         "validation": false,
         "contract": false
       },
-      "level": "unit"
+      "level": "e2e"
     },
     "src/gates/outcome.ts": {
       "code": "OUTCOM",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/gates/reports.ts": {
+      "code": "PARSE",
       "categories": {
         "business": true,
         "validation": false,
@@ -152,7 +161,7 @@
         "validation": false,
         "contract": false
       },
-      "level": "unit"
+      "level": "e2e"
     },
     "src/shared/config/env.ts": {
       "code": "ENV",
@@ -233,7 +242,7 @@
         "validation": false,
         "contract": false
       },
-      "level": "unit"
+      "level": "e2e"
     },
     "src/structure/boundaries.ts": {
       "code": "BOUNDA",
@@ -431,7 +440,7 @@
         "validation": false,
         "contract": false
       },
-      "level": "unit"
+      "level": "e2e"
     },
     "src/tests/packages.ts": {
       "code": "PACKAG",
@@ -442,8 +451,35 @@
       },
       "level": "unit"
     },
+    "src/tests/results.ts": {
+      "code": "RESULT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/tests/runner.ts": {
       "code": "RUNNER",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "e2e"
+    },
+    "src/tests/scope.ts": {
+      "code": "SCOPE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/tests/scores.ts": {
+      "code": "SCORES",
       "categories": {
         "business": true,
         "validation": false,

@@ -4,7 +4,16 @@ O Imago cobra de si mesmo estrutura, tipos, lint, formatação, código morto, d
 
 ## Gates
 
-`pnpm check` roda tudo, na ordem abaixo, com mutação nos arquivos alterados. `pnpm check <gate…>` roda só os gates citados. O hook de pre-commit roda todos sem mutação (a política de diff olha o que está staged).
+`pnpm check` roda todos os gates; `pnpm check <gate…>` roda só os citados. Os gates não rodam a cada commit: `pnpm check` é a rodada final, antes de entregar (abrir o PR, fechar a tarefa).
+
+### O que roda em cada alteração
+
+A régua é sempre a mesma; o que muda é o quanto dela precisa rodar para uma alteração:
+
+- **Gates estáticos em paralelo e com cache:** structure, types, lint, format, dead-code, duplication e diff rodam ao mesmo tempo; o tsc é incremental, e o Prettier e o Knip guardam o que já conferiram (`.imago/cache`, fora do git).
+- **Só o pacote afetado:** uma alteração só no app não roda as specs de `tools/quality`, e vice-versa. Mudar uma config compartilhada (`package.json`, lockfile, `tsconfig.base.json`, `.imago/quality.json`) ou a config de um pacote roda tudo.
+- **Só as specs relacionadas:** dentro do pacote afetado, o Vitest roda as specs que dependem (pelo grafo de imports) dos arquivos alterados. `pnpm check --full` (e o CI, quando existir) roda a suíte inteira. As regras das specs, as definições e a baseline são sempre conferidas por inteiro: são estáticas.
+- **Mutação só das linhas alteradas** (abaixo), em paralelo e incremental.
 
 | Gate          | O que cobra                                                                                                                    | Ferramenta                         |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
@@ -20,7 +29,8 @@ O Imago cobra de si mesmo estrutura, tipos, lint, formatação, código morto, d
 Comandos:
 
 ```bash
-pnpm check                       # todos os gates (mutação nos arquivos alterados)
+pnpm check                       # todos os gates; specs e mutação só do que mudou
+pnpm check --full                # todas as specs, de todos os pacotes
 pnpm check lint types            # só esses
 pnpm check --mutation all        # mutação em todo alvo
 pnpm test                        # roda as specs e grava a baseline
@@ -34,6 +44,7 @@ pnpm format                      # formata tudo
 ```
 src/
   shared/kernel/              Result, AppError, defineContract, bridgeOf (universal: sem Node, Electron ou DOM)
+  shared/schemas/<n>.schema.ts       os schemas zod do domínio (arquivos do usuário e o que atravessa o IPC)
   shared/contracts/<m>.contract.ts   o contrato IPC de um módulo: operações com schemas zod de entrada e saída
   shared/bridge/imago.bridge.ts      os contratos expostos em window.imago, e o tipo da ponte
   main/index.ts               a montagem: o único lugar que faz `new` de adapter, service e handler
@@ -43,7 +54,8 @@ src/
   main/shared/providers/<n>/adapters/<lib>.adapter.ts  a implementação: o único lugar com pacotes e Node
   main/shared/providers/<n>/mocks/<variante>.mock.ts   dublês para as specs
   main/modules/<m>/handlers/<op>.handler.ts   atende uma operação do contrato chamando um service
-  main/modules/<m>/services/<caso>.service.ts um caso de uso, falando com o mundo só por providers
+  main/modules/<m>/services/<caso>.service.ts um caso de uso, falando com o mundo só por providers e repositórios
+  main/modules/<m>/repositories/<n>.repository.ts  os arquivos do módulo nas pastas do usuário, já validados
   preload/index.ts            expõe window.imago (bridgeOf dos contratos)
   renderer/src/main.tsx       monta o React
   renderer/src/modules/<m>/{views,components,hooks}   telas, componentes e o único lugar que chama window.imago
@@ -60,8 +72,8 @@ As pastas (com o papel e uma frase) são declaradas em `.imago/quality.json`, ju
 | S003   | Fronteira entre processos: o renderer não importa main/preload, `electron` nem Node; o main não importa o renderer; o preload só importa `electron` e `shared`; o `shared` não usa Node, Electron nem DOM                                                             |
 | S004   | IPC só por contrato: cada contrato exporta só `const <m>Contract = defineContract('<m>', …)`, cada operação tem exatamente um handler (`readonly contract = <m>Contract.<op>`), todo contrato está na ponte, e nome de canal nunca é escrito à mão                    |
 | S005   | Integração por interface: pacotes, módulos e globais do Node só nos adapters (e nas entradas). Cada provider é uma classe abstrata com métodos abstratos que retornam `Result`, com exatamente um adapter que a estende; mocks também a estendem                      |
-| S006   | Quem importa quem: handler → service; service → provider/service; adapter e mock → o próprio provider; ninguém importa adapter, mock ou entrada                                                                                                                       |
-| S007   | Injeção pelo construtor: `new` de adapter/service/handler/mock só na montagem; service recebe só providers e services, handler só services                                                                                                                            |
+| S006   | Quem importa quem: handler → service; service → repository/provider/service; repository → provider; adapter e mock → o próprio provider; ninguém importa adapter, mock ou entrada                                                                                     |
+| S007   | Injeção pelo construtor: `new` de adapter/repository/service/handler/mock só na montagem; service recebe providers, repositories e services, repository só providers, handler só services                                                                             |
 | S008   | Um export por arquivo, com o nome do arquivo (`VersionsService`, `WelcomeView`, `useVersions`); service tem só `execute()` público, handler só `handle()`                                                                                                             |
 | S009   | Sem estado que sobrevive à chamada: `let`/`var` no nível do módulo e campo `static` mutável                                                                                                                                                                           |
 | S010   | `process.env` só em `src/main/shared/config/env.ts` (e `tools/quality/src/shared/config/env.ts`)                                                                                                                                                                      |
@@ -73,9 +85,10 @@ As pastas (com o papel e uma frase) são declaradas em `.imago/quality.json`, ju
 
 ## Testes
 
-- **Alvo:** todo arquivo de runtime dos papéis com lógica (kernel, ipc, config, adapter, handler, service, view, component, hook) e todo arquivo de `tools/quality/src` fora de `entries/`. Arquivos só de tipos, contratos, a ponte, providers (abstratos) e mocks ficam de fora.
+- **Alvo:** todo arquivo de runtime dos papéis com lógica (kernel, ipc, config, adapter, repository, handler, service, view, component, hook) e todo arquivo de `tools/quality/src` fora de `entries/`. Arquivos só de tipos, schemas, contratos, a ponte, providers (abstratos) e mocks ficam de fora.
 - **Definições:** `.imago/tests/definitions.json` (e `tools/quality/.imago/tests/definitions.json`), com um código por alvo (2 a 6 letras ou dígitos) e as categorias ligadas. `pnpm test sync` cria e atualiza.
 - **Categorias:** `business` é obrigatória; handlers também exigem `validation` (entrada recusada pelo contrato) e `contract` (a saída é a do contrato).
+- **Nível:** `unit` por padrão. Um alvo cujo trabalho é só conduzir um programa externo (rodar o tsc, o Knip, o Vitest, o Stryker) é `e2e`: as specs dele (`.e2e.spec.ts`, casos `[CODIGO-BUS-E01]`) rodam o programa de verdade e ficam **fora da mutação** (a config `vitest.mutation.config.mts` as exclui). Por isso um alvo `e2e` não tem lógica própria: ela mora num módulo `unit`, mutado. Passar um alvo de `unit` para `e2e` é achado HUMAN na política de diff.
 - **Arquivo:** ao lado do alvo, `<alvo>.<categoria>.<nível>.spec.ts(x)`, importando o alvo por caminho relativo e `describe`/`test`/`expect` de `vitest`.
 - **Casos:** títulos começando com `[<CÓDIGO>-<BUS|VAL|CTR>-<U|E><NN>]`, cada um com pelo menos um `expect`.
 - **Baseline:** `.imago/tests/baseline.json` guarda cada caso (e as asserções) e os scores de mutação. Perder um caso ou uma asserção só com `pnpm test --accept-losses` e aprovação humana.
@@ -117,8 +130,8 @@ Achados **FIX** bloqueiam. Achados **HUMAN** passam com `IMAGO_APPROVED=1` no co
 | Dependência sem versão exata (fora `workspace:*`)                                                                                                                                                                  | FIX   |
 | Mudança em `.oxlintrc.json`, `.prettierrc.json`, `.prettierignore`, `tsconfig.base.json`, `vitest.config.mts` (do app e da ferramenta), `.imago/quality.json`, `.imago/hooks/*`, `tools/quality/src` ou `.github/` | HUMAN |
 | Dependência nova                                                                                                                                                                                                   | HUMAN |
-| Alvo removido ou categoria desligada nas definições, perda na baseline                                                                                                                                             | HUMAN |
+| Alvo removido, categoria desligada ou alvo passado a `e2e` nas definições, perda na baseline                                                                                                                       | HUMAN |
 
 ## Hooks
 
-`pnpm install` roda o `prepare`, que compila `tools/quality` e aponta `core.hooksPath` para `.imago/hooks`: `pre-commit` roda os gates e `commit-msg` exige Conventional Commits (`tipo(escopo)?: descrição`, até 100 caracteres). Um `core.hooksPath` de outra ferramenta é respeitado, com aviso.
+`pnpm install` roda o `prepare`, que compila `tools/quality` e aponta `core.hooksPath` para `.imago/hooks`: o `commit-msg` exige Conventional Commits (`tipo(escopo)?: descrição`, até 100 caracteres). Um `core.hooksPath` de outra ferramenta é respeitado, com aviso.

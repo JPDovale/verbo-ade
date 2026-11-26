@@ -81,7 +81,7 @@ describe('readManifest', () => {
       },
     });
     expect(() => readManifest(root)).toThrow(
-      '.imago/quality.json inválido: version: Invalid input: expected 1; app.folders.x.role: Invalid option: expected one of "kernel"|"contract"|"bridge"|"ipc"|"config"|"provider"|"adapter"|"mock"|"handler"|"service"|"view"|"component"|"hook"|"asset"',
+      '.imago/quality.json inválido: version: Invalid input: expected 1; app.folders.x.role: Invalid option: expected one of "kernel"|"schema"|"contract"|"bridge"|"ipc"|"config"|"provider"|"adapter"|"mock"|"repository"|"handler"|"service"|"view"|"component"|"hook"|"asset"',
     );
   });
 

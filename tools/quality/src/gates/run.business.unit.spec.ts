@@ -47,6 +47,7 @@ function options(root: string, overrides: Partial<RunOptions> = {}): RunOptions 
     mutation: 'off',
     base: undefined,
     diff: { kind: 'working', base: undefined },
+    full: false,
     ...overrides,
   };
 }
@@ -205,5 +206,64 @@ describe('runGates', () => {
         ],
       },
     ]);
+  });
+
+  test('[RUN-BUS-U12] the tests gate runs after the others, and every gate is still reported in the GATES order', async () => {
+    const result = await run(
+      ['tests', 'diff', 'structure'],
+      options(repository({}), { base: 'nope' }),
+    );
+    const order = [
+      ['structure', 'pass', 'a estrutura segue o manifesto', []],
+      ['tests', 'fail', 'o gate não rodou', ['gate-error']],
+      ['diff', 'fail', 'o gate não rodou', ['gate-error']],
+    ];
+    expect(result.seen.map(summary)).toStrictEqual(order);
+    expect(result.outcomes.map(summary)).toStrictEqual(order);
+  });
+
+  test('[RUN-BUS-U13] the static gates start at once, last ones first, and tests only after they all end', async () => {
+    const events: string[] = [];
+    const release = { lint: (): void => undefined };
+    const lintEnds = new Promise<void>((resolve) => {
+      release.lint = resolve;
+    });
+    const gate =
+      (name: string, ends: Promise<void> = Promise.resolve()) =>
+      async (): Promise<Outcome> => {
+        events.push(`start ${name}`);
+        await ends;
+        events.push(`end ${name}`);
+        return { name, status: 'pass', detail: name, problems: [] };
+      };
+    const runners: NonNullable<Parameters<typeof runGates>[3]> = {
+      structure: gate('structure'),
+      types: gate('types'),
+      lint: gate('lint', lintEnds),
+      format: gate('format'),
+      'dead-code': gate('dead-code'),
+      duplication: gate('duplication'),
+      tests: gate('tests'),
+      diff: gate('diff'),
+    };
+    const seen: string[] = [];
+    const running = runGates(
+      ['tests', 'lint', 'structure'],
+      options(repository({})),
+      (outcome) => seen.push(outcome.name),
+      runners,
+    );
+    expect(events).toStrictEqual(['start lint', 'start structure']);
+    release.lint();
+    await running;
+    expect(events).toStrictEqual([
+      'start lint',
+      'start structure',
+      'end structure',
+      'end lint',
+      'start tests',
+      'end tests',
+    ]);
+    expect(seen).toStrictEqual(['structure', 'lint', 'tests']);
   });
 });

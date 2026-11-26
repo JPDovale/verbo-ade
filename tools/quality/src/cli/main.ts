@@ -1,18 +1,8 @@
 import { parseArgs } from './args.js';
-import {
-  check,
-  commitMsg,
-  format,
-  hooks,
-  preCommit,
-  syncTests,
-  test,
-  type Write,
-} from './commands.js';
+import { check, commitMsg, format, hooks, syncTests, test, type Write } from './commands.js';
 
 const USAGE = `Uso: imago-quality <comando>
-  check [gates…] [--mutation off|changed|all] [--base <ref>]
-  pre-commit
+  check [gates…] [--full] [--mutation off|changed|all] [--base <ref>]
   test [sync] [--accept-losses] [--mutation off|changed|all] [--base <ref>]
   format
   hooks
@@ -24,7 +14,6 @@ export async function main(argv: readonly string[], root: string, write: Write):
   const args = parseArgs(rest);
   const commands: Readonly<Record<string, () => number | Promise<number>>> = {
     check: () => check(root, args, write),
-    'pre-commit': () => preCommit(root, write),
     test: () => (args.positionals[0] === 'sync' ? syncTests(root, write) : test(root, args, write)),
     format: () => format(root, write),
     hooks: () => hooks(root, write),

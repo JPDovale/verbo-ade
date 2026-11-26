@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { readManifest } from '../shared/manifest.js';
 import { changedLines } from '../shared/git.js';
 import { writeFormat } from '../gates/format.js';
-import { GATES, isGate, runGates, type GateName } from '../gates/run.js';
+import { GATES, isGate, runGates, type RunOptions } from '../gates/run.js';
 import { readBaseline, caseLosses, writeBaseline } from '../tests/baseline.js';
 import { readDefinitions, syncDefinitions, writeDefinitions } from '../tests/definitions.js';
 import { checkTests } from '../tests/gate.js';
@@ -23,8 +23,28 @@ function mutationScope(args: Args, fallback: MutationScope): MutationScope {
   return value as MutationScope;
 }
 
+/**
+ * Os gates, cada um mostrado quando termina, e o resumo: 1 se algum reprovou. Os comandos recebem o
+ * que conduzem (gates, specs, Prettier, git) com os reais por padrão: as specs deles passam dublês.
+ */
+async function runAndReport(
+  gates: typeof runGates,
+  names: Parameters<typeof runGates>[0],
+  options: RunOptions,
+  write: Write,
+): Promise<number> {
+  const outcomes = await gates(names, options, (outcome) => write(formatOutcome(outcome)));
+  write(formatSummary(outcomes));
+  return outcomes.some((outcome) => outcome.status === 'fail') ? 1 : 0;
+}
+
 /** `check [gates…]`: os gates pedidos (todos, sem nome), com mutação nos arquivos alterados. */
-export async function check(root: string, args: Args, write: Write): Promise<number> {
+export async function check(
+  root: string,
+  args: Args,
+  write: Write,
+  gates: typeof runGates = runGates,
+): Promise<number> {
   const unknown = args.positionals.filter((name) => !isGate(name));
   if (unknown.length > 0)
     throw new Error(`Gate desconhecido: ${unknown.join(', ')} (gates: ${GATES.join(', ')}).`);
@@ -36,26 +56,9 @@ export async function check(root: string, args: Args, write: Write): Promise<num
     mutation: mutationScope(args, 'changed'),
     base,
     diff: { kind: 'working', base } as const,
+    full: args.options.get('full') === true,
   };
-  const outcomes = await runGates(names, options, (outcome) => write(formatOutcome(outcome)));
-  write(formatSummary(outcomes));
-  return outcomes.some((outcome) => outcome.status === 'fail') ? 1 : 0;
-}
-
-/** `pre-commit`: todos os gates, sem mutação, com a política de diff sobre o que está staged. */
-export async function preCommit(root: string, write: Write): Promise<number> {
-  const options = {
-    root,
-    manifest: readManifest(root),
-    mutation: 'off',
-    base: undefined,
-    diff: { kind: 'staged' },
-  } as const;
-  const outcomes = await runGates([...GATES] satisfies GateName[], options, (outcome) =>
-    write(formatOutcome(outcome)),
-  );
-  write(formatSummary(outcomes));
-  return outcomes.some((outcome) => outcome.status === 'fail') ? 1 : 0;
+  return await runAndReport(gates, names, options, write);
 }
 
 /** `test sync`: as definições de cada pacote acompanhando os alvos. */
@@ -71,44 +74,62 @@ export function syncTests(root: string, write: Write): number {
 }
 
 /** `test`: roda as specs, grava a baseline (perdas só com --accept-losses) e, com --mutation, os scores. */
-export async function test(root: string, args: Args, write: Write): Promise<number> {
+export async function test(
+  root: string,
+  args: Args,
+  write: Write,
+  run: typeof checkTests = checkTests,
+): Promise<number> {
   const manifest = readManifest(root);
   const mutation = mutationScope(args, 'off');
   const changed =
     mutation === 'changed' ? changedLines(root, stringOption(args, 'base')) : new Map();
-  const runs = await checkTests(root, manifest, { mutation, changed, compareBaseline: false });
+  const runs = await run(root, manifest, {
+    mutation,
+    changed,
+    compareBaseline: false,
+    scope: 'all',
+  });
   const accept = args.options.get('accept-losses') === true;
-  const results = runs.map((run) => {
-    run.problems.forEach((item) => write(formatProblem(item)));
-    const recorded = readBaseline(run.pkg.root);
-    const losses = caseLosses(recorded.cases, run.cases);
+  const results = runs.map((pkgRun) => {
+    pkgRun.problems.forEach((item) => write(formatProblem(item)));
+    const recorded = readBaseline(pkgRun.pkg.root);
+    const losses = caseLosses(recorded.cases, pkgRun.cases);
     losses.forEach((loss) => write(`    perda: ${loss}`));
-    if (run.failed || run.problems.length > 0 || (losses.length > 0 && !accept)) return 1;
-    const whole = run.mutations.filter((item) => !item.partial);
+    if (pkgRun.failed || pkgRun.problems.length > 0 || (losses.length > 0 && !accept)) return 1;
+    const whole = pkgRun.mutations.filter((item) => !item.partial);
     const mutationScores = Object.fromEntries(
       whole.map(({ file, score, mutants, survived }) => [file, { score, mutants, survived }]),
     );
-    writeBaseline(run.pkg.root, {
+    writeBaseline(pkgRun.pkg.root, {
       version: 1,
-      cases: run.cases,
+      cases: pkgRun.cases,
       mutation: { ...recorded.mutation, ...mutationScores },
     });
     write(
-      `✔ ${run.pkg.name}: ${Object.keys(run.cases).length} casos gravados${whole.length > 0 ? `, ${whole.length} score(s) de mutação` : ''}`,
+      `✔ ${pkgRun.pkg.name}: ${Object.keys(pkgRun.cases).length} casos gravados${whole.length > 0 ? `, ${whole.length} score(s) de mutação` : ''}`,
     );
     return 0;
   });
   return Math.max(0, ...results);
 }
 
-export function format(root: string, write: Write): number {
-  const ok = writeFormat(root);
+export async function format(
+  root: string,
+  write: Write,
+  prettier: typeof writeFormat = writeFormat,
+): Promise<number> {
+  const ok = await prettier(root);
   write(ok ? '✔ formatado' : '✖ o Prettier falhou');
   return ok ? 0 : 1;
 }
 
-export function hooks(root: string, write: Write): number {
-  const installed = installHooks(root);
+export function hooks(
+  root: string,
+  write: Write,
+  install: typeof installHooks = installHooks,
+): number {
+  const installed = install(root);
   const messages = {
     installed: '✔ hooks do git apontando para .imago/hooks',
     'not-a-repository': '– não é um repositório git: hooks não instalados',

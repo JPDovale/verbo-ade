@@ -1,43 +1,16 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
-import { problem, type Problem } from '../shared/problem.js';
+import { join } from 'node:path';
 import { runTool } from '../shared/tools.js';
-import { outcomeOf, type Outcome } from './outcome.js';
-
-/** Um bloco deste tamanho repetido literalmente em outro lugar é duplicação. */
-const MIN_LINES = 10;
-const MIN_TOKENS = 70;
-
-interface Fragment {
-  readonly name: string;
-  readonly start: number;
-  readonly end: number;
-}
-
-interface Clone {
-  readonly firstFile: Fragment;
-  readonly secondFile: Fragment;
-  readonly lines: number;
-}
-
-function cloneProblems(root: string, clones: readonly Clone[]): Problem[] {
-  return clones.map(({ firstFile: a, secondFile: b, lines }) =>
-    problem(
-      'duplicate',
-      `${relative(root, a.name)}:${a.start}`,
-      `As linhas ${a.start}-${a.end} repetem ${relative(root, b.name)}:${b.start}-${b.end} (${lines} linhas).`,
-      'Reaproveite o código que já existe (uma função, um tipo) em vez de copiá-lo.',
-    ),
-  );
-}
+import type { Outcome } from './outcome.js';
+import { duplicationOutcome, MIN_LINES, MIN_TOKENS } from './reports.js';
 
 /** `duplication`: blocos repetidos (jscpd) em `dirs`, fora das specs e dos mocks. */
-export function checkDuplication(root: string, dirs: readonly string[]): Outcome {
+export async function checkDuplication(root: string, dirs: readonly string[]): Promise<Outcome> {
   const present = dirs.filter((dir) => existsSync(join(root, dir)));
   const output = mkdtempSync(join(tmpdir(), 'imago-jscpd-'));
   try {
-    const args = [
+    const result = await runTool(root, 'jscpd', [
       '--min-lines',
       String(MIN_LINES),
       '--min-tokens',
@@ -47,23 +20,20 @@ export function checkDuplication(root: string, dirs: readonly string[]): Outcome
       'typescript,tsx',
       '--ignore',
       '**/node_modules/**,**/dist/**,**/*.spec.ts,**/*.spec.tsx,**/*.mock.ts',
+      // Listas de import iguais não são lógica copiada: dois adapters do mesmo papel importam o mesmo.
+      '--ignore-pattern',
+      'import[^;]*;',
       '--reporters',
       'json',
       '--output',
       output,
       ...present,
-    ];
-    const result = runTool(root, 'jscpd', args);
+    ]);
     const report = join(output, 'jscpd-report.json');
-    if (!existsSync(report))
-      throw new Error(`O jscpd falhou:\n${`${result.stdout}${result.stderr}`.trim()}`);
-    const clones =
-      (JSON.parse(readFileSync(report, 'utf8')) as { duplicates?: readonly Clone[] }).duplicates ??
-      [];
-    return outcomeOf(
-      'duplication',
-      cloneProblems(root, clones),
-      `nenhum bloco de ${MIN_LINES}+ linhas repetido`,
+    return duplicationOutcome(
+      root,
+      existsSync(report) ? readFileSync(report, 'utf8') : undefined,
+      result,
     );
   } finally {
     rmSync(output, { recursive: true, force: true });

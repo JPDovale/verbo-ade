@@ -1,22 +1,29 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import type { Outcome } from '../gates/outcome.js';
+import type { GateName, RunOptions } from '../gates/run.js';
+import type { Manifest } from '../shared/manifest.js';
+import type { checkTests, TestOptions } from '../tests/gate.js';
+import type { HooksResult } from './hooks.js';
 import { parseArgs } from './args.js';
-import {
-  check,
-  commitMsg,
-  format,
-  hooks,
-  preCommit,
-  syncTests,
-  test as testCommand,
-} from './commands.js';
+import { check, commitMsg, format, hooks, syncTests, test as testCommand } from './commands.js';
 
-const VITEST = dirname(createRequire(import.meta.url).resolve('vitest/package.json'));
+type PackageRun = Awaited<ReturnType<typeof checkTests>>[number];
+
 const TYPES = 'feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert';
+const ALL_GATES = [
+  'structure',
+  'types',
+  'lint',
+  'format',
+  'dead-code',
+  'duplication',
+  'tests',
+  'diff',
+];
 const made: string[] = [];
 
 afterEach(() => {
@@ -34,55 +41,24 @@ function writeAll(root: string, files: Readonly<Record<string, string>>): void {
   });
 }
 
-/** Um repositório em `<temp>/repo`, com o Vitest instalado em `<temp>/node_modules`. */
 function repository(files: Readonly<Record<string, string>>): string {
-  const parent = mkdtempSync(join(tmpdir(), 'imago-commands-'));
-  made.push(parent);
-  mkdirSync(join(parent, 'node_modules'));
-  symlinkSync(VITEST, join(parent, 'node_modules', 'vitest'));
-  const root = join(parent, 'repo');
-  mkdirSync(root);
+  const root = mkdtempSync(join(tmpdir(), 'imago-commands-'));
+  made.push(root);
   writeAll(root, files);
   return root;
 }
 
-function gitIn(root: string, args: readonly string[]): void {
-  execFileSync('git', args, { cwd: root, stdio: 'ignore' });
-}
-
-function commitAll(root: string): void {
-  gitIn(root, ['init', '-q']);
-  gitIn(root, ['add', '.']);
-  gitIn(root, [
-    '-c',
-    'user.name=Imago',
-    '-c',
-    'user.email=imago@example.com',
-    '-c',
-    'commit.gpgsign=false',
-    'commit',
-    '-q',
-    '-m',
-    'init',
-  ]);
-}
-
-function manifest(
-  entries: Readonly<Record<string, string>>,
-  tools: Readonly<Record<string, unknown>>,
-) {
-  return json({
-    version: 1,
-    app: {
-      entries,
-      folders: {
-        'shared/kernel': { role: 'kernel', description: 'O núcleo compartilhado do fixture.' },
-      },
-      packages: { shared: [], main: [], preload: [], renderer: [] },
+const MANIFEST_DATA: Manifest = {
+  version: 1,
+  app: {
+    entries: {},
+    folders: {
+      'shared/kernel': { role: 'kernel', description: 'O núcleo compartilhado do fixture.' },
     },
-    tools,
-  });
-}
+    packages: { shared: [], main: [], preload: [], renderer: [] },
+  },
+  tools: {},
+};
 
 const KERNEL = 'src/shared/kernel';
 const SPEC = `${KERNEL}/double.business.unit.spec.ts`;
@@ -91,59 +67,15 @@ const DEFINED = {
   version: 1,
   targets: { [`${KERNEL}/double.ts`]: { code: 'DOUBLE', categories: CATEGORIES, level: 'unit' } },
 };
-const DEFINITIONS = json(DEFINED);
 const CASES = { 'DOUBLE-BUS-U01': { spec: SPEC, assertions: 1 } };
+const OLD = { 'OLD-BUS-U01': { spec: 'src/old.spec.ts', assertions: 2 } };
 
-function specWith(title: string): string {
-  return [
-    'import { describe, expect, test } from "vitest";',
-    'import { double } from "./double.js";',
-    '',
-    'describe("double", () => {',
-    `  test("${title}", () => {`,
-    '    expect(double(2)).toBe(4);',
-    '  });',
-    '});',
-    '',
-  ].join('\n');
-}
-
-const TSCONFIG = [
-  '{',
-  '  "compilerOptions": { "noEmit": true, "types": [] },',
-  '  "include": ["src"],',
-  '  "exclude": ["src/**/*.spec.ts"]',
-  '}',
-  '',
-].join('\n');
-const TOOL_TSCONFIG = '{ "compilerOptions": { "noEmit": true, "types": [] }, "files": ["x.ts"] }\n';
-
-/** O bastante para os gates de tipos e de código morto passarem no fixture. */
-const TOOLING: Readonly<Record<string, string>> = {
-  'package.json': json({
-    name: 'fixture',
-    private: true,
-    type: 'module',
-    exports: `./${KERNEL}/double.ts`,
-    devDependencies: { vitest: '5.1.1' },
-  }),
-  'tsconfig.node.json': TSCONFIG,
-  'tsconfig.web.json': TSCONFIG,
-  'tools/quality/package.json': json({ name: 'fixture-quality', private: true }),
-  'tools/quality/tsconfig.json': TOOL_TSCONFIG,
-  'tools/quality/tsconfig.spec.json': TOOL_TSCONFIG,
-  'tools/quality/x.ts': 'export {};\n',
-};
-
-/** O app com um alvo do kernel e a sua spec, as definições e a baseline em dia. */
+/** O app com um alvo do kernel, as definições e a baseline em dia. */
 const APP: Readonly<Record<string, string>> = {
-  '.imago/quality.json': manifest({}, {}),
-  'vitest.config.mts': 'export default { test: { include: ["src/**/*.spec.ts"] } };\n',
+  '.imago/quality.json': json(MANIFEST_DATA),
   [`${KERNEL}/double.ts`]: 'export const double = (value: number): number => value * 2;\n',
-  [SPEC]: specWith('[DOUBLE-BUS-U01] works'),
-  '.imago/tests/definitions.json': DEFINITIONS,
+  '.imago/tests/definitions.json': json(DEFINED),
   '.imago/tests/baseline.json': json({ version: 1, cases: CASES, mutation: {} }),
-  ...TOOLING,
 };
 
 /** Roda um comando e devolve o código de saída e o que ele escreveu. */
@@ -153,167 +85,126 @@ async function run(command: (write: (text: string) => void) => number | Promise<
   return { code, output };
 }
 
-function heads(output: readonly string[]): string[] {
-  return output.map((text) => text.split('\n')[0] ?? '');
-}
-
 function readJson(root: string, path: string): unknown {
   return JSON.parse(readFileSync(join(root, path), 'utf8'));
 }
 
+function outcome(name: string, status: Outcome['status'], detail: string): Outcome {
+  return { name, status, detail, problems: [] };
+}
+
+const BROKEN: Outcome = {
+  name: 'structure',
+  status: 'fail',
+  detail: '1 problema(s)',
+  problems: [{ code: 'IMAGO-S001', location: '.imago/quality.json', message: 'M.', hint: 'H.' }],
+};
+
+/** Um dublê dos gates: avisa cada resultado dado, na ordem, e anota com o que foi chamado. */
+function fakeGates(outcomes: readonly Outcome[]) {
+  const calls: { names: readonly GateName[]; options: RunOptions }[] = [];
+  const gates = (
+    names: readonly GateName[],
+    options: RunOptions,
+    onDone: (done: Outcome) => void,
+  ) => {
+    calls.push({ names, options });
+    outcomes.forEach(onDone);
+    return Promise.resolve([...outcomes]);
+  };
+  return { gates, calls };
+}
+
+function runOptions(root: string, extra: Partial<RunOptions> = {}): RunOptions {
+  return {
+    root,
+    manifest: MANIFEST_DATA,
+    mutation: 'changed',
+    base: undefined,
+    diff: { kind: 'working', base: undefined },
+    full: false,
+    ...extra,
+  };
+}
+
 describe('check', () => {
-  test('[COMMAN-BUS-U01] refuses unknown gates, listing the known ones', async () => {
+  test('[COMMAN-BUS-U01] refuses unknown gates, listing the known ones, without running any', async () => {
+    const { gates, calls } = fakeGates([]);
     await expect(
-      check(repository(APP), parseArgs(['lint', 'foo', 'bar']), () => {}),
+      check(repository(APP), parseArgs(['lint', 'foo', 'bar']), () => {}, gates),
     ).rejects.toThrow(
       'Gate desconhecido: foo, bar (gates: structure, types, lint, format, dead-code, duplication, tests, diff).',
     );
+    expect(calls).toStrictEqual([]);
   });
 
   test('[COMMAN-BUS-U02] refuses an unknown mutation scope', async () => {
+    const { gates } = fakeGates([]);
     await expect(
-      check(repository(APP), parseArgs(['--mutation', 'some']), () => {}),
+      check(repository(APP), parseArgs(['--mutation', 'some']), () => {}, gates),
     ).rejects.toThrow('--mutation aceita off, changed ou all (não "some").');
   });
 
-  test('[COMMAN-BUS-U03] runs only the named gates and exits 0 when they pass', async () => {
+  test('[COMMAN-BUS-U03] runs only the named gates, mutating the changed files, and exits 0 when they pass', async () => {
     const root = repository(APP);
-    expect(
-      await run((write) => check(root, parseArgs(['structure', '--mutation', 'all']), write)),
-    ).toStrictEqual({
-      code: 0,
-      output: ['✔ structure    a estrutura segue o manifesto', '\nTodos os gates passaram (1).'],
-    });
+    const { gates, calls } = fakeGates([outcome('structure', 'pass', 'ok')]);
+    expect(await run((write) => check(root, parseArgs(['structure']), write, gates))).toStrictEqual(
+      { code: 0, output: ['✔ structure    ok', '\nTodos os gates passaram (1).'] },
+    );
+    expect(calls).toStrictEqual([{ names: ['structure'], options: runOptions(root) }]);
   });
 
   test('[COMMAN-BUS-U04] exits 1 and shows each problem when a gate fails', async () => {
-    const root = repository({
-      ...APP,
-      '.imago/quality.json': manifest(
-        { 'src/main/index.ts': 'A montagem do processo principal.' },
-        {},
-      ),
-    });
-    expect(await run((write) => check(root, parseArgs(['structure']), write))).toStrictEqual({
+    const root = repository(APP);
+    const { gates } = fakeGates([outcome('types', 'pass', 'ok'), BROKEN]);
+    expect(
+      await run((write) => check(root, parseArgs(['types', 'structure']), write, gates)),
+    ).toStrictEqual({
       code: 1,
       output: [
-        '✖ structure    1 problema(s)\n    IMAGO-S001  .imago/quality.json\n      A entrada src/main/index.ts está declarada, mas não existe.\n      → Remova a declaração, ou crie a entrada.',
+        '✔ types        ok',
+        '✖ structure    1 problema(s)\n    IMAGO-S001  .imago/quality.json\n      M.\n      → H.',
         '\nReprovado em: structure.',
       ],
     });
   });
 
-  test('[COMMAN-BUS-U05] mutates the changed files by default, so the base must be known', async () => {
+  test('[COMMAN-BUS-U05] passes the mutation scope, the base (also to the diff) and --full on', async () => {
     const root = repository(APP);
-    expect(
-      await run((write) => check(root, parseArgs(['tests', '--base', 'nope']), write)),
-    ).toStrictEqual({
-      code: 1,
-      output: [
-        '✖ tests        o gate não rodou\n    gate-error  tests\n      Base desconhecida "nope": o git não compara a branch com ela.\n      → Corrija o erro acima e rode de novo.',
-        '\nReprovado em: tests.',
-      ],
-    });
+    const { gates, calls } = fakeGates([]);
+    const args = parseArgs(['tests', '--mutation', 'off', '--base', 'main', '--full']);
+    await run((write) => check(root, args, write, gates));
+    expect(calls).toStrictEqual([
+      {
+        names: ['tests'],
+        options: runOptions(root, {
+          mutation: 'off',
+          base: 'main',
+          diff: { kind: 'working', base: 'main' },
+          full: true,
+        }),
+      },
+    ]);
   });
 
-  test('[COMMAN-BUS-U06] --mutation off runs the specs without looking at the base', async () => {
+  test('[COMMAN-BUS-U06] without names every gate runs, in order; --full needs no value', async () => {
     const root = repository(APP);
-    const args = parseArgs(['tests', '--mutation', 'off', '--base', 'nope']);
-    expect(await run((write) => check(root, args, write))).toStrictEqual({
-      code: 0,
-      output: ['✔ tests        1 casos', '\nTodos os gates passaram (1).'],
-    });
-  }, 60_000);
-
-  test('[COMMAN-BUS-U07] the diff gate compares the working tree with the given base', async () => {
-    const root = repository(APP);
-    commitAll(root);
-    const args = parseArgs(['diff', '--base', 'nope', '--mutation', 'changed']);
-    expect(await run((write) => check(root, args, write))).toStrictEqual({
-      code: 1,
-      output: [
-        '✖ diff         o gate não rodou\n    gate-error  diff\n      O git não compara com a base "nope".\n      → Corrija o erro acima e rode de novo.',
-        '\nReprovado em: diff.',
-      ],
-    });
+    const { gates, calls } = fakeGates([]);
+    await run((write) => check(root, parseArgs(['--full=sim']), write, gates));
+    expect(calls).toStrictEqual([{ names: ALL_GATES, options: runOptions(root) }]);
   });
-
-  test('[COMMAN-BUS-U08] without a base the diff gate sees what is not staged', async () => {
-    const root = repository(APP);
-    commitAll(root);
-    writeAll(root, { '.imago/hooks/pre-commit': '#!/bin/sh\n' });
-    expect(
-      heads((await run((write) => check(root, parseArgs(['diff']), write))).output),
-    ).toStrictEqual(['✖ diff         1 problema(s)', '']);
-  });
-
-  test('[COMMAN-BUS-U09] without names every gate runs', async () => {
-    const root = repository(APP);
-    const result = await run((write) => check(root, parseArgs([]), write));
-    expect({ code: result.code, output: heads(result.output) }).toStrictEqual({
-      code: 1,
-      output: [
-        '✔ structure    a estrutura segue o manifesto',
-        '✔ types        sem erros de tipo',
-        '✔ lint         sem problemas de lint',
-        '✔ format       tudo formatado',
-        '✔ dead-code    nenhum arquivo, export ou dependência sem uso',
-        '✔ duplication  nenhum bloco de 10+ linhas repetido',
-        '✔ tests        1 casos',
-        '✖ diff         o gate não rodou',
-        '',
-      ],
-    });
-    expect(result.output.at(-1)).toBe('\nReprovado em: diff.');
-  }, 120_000);
-});
-
-describe('preCommit', () => {
-  test('[COMMAN-BUS-U10] runs every gate, without mutation, with the diff policy on what is staged', async () => {
-    const root = repository(APP);
-    commitAll(root);
-    writeAll(root, { '.imago/hooks/pre-commit': '#!/bin/sh\n' });
-    const result = await run((write) => preCommit(root, write));
-    expect({ code: result.code, output: heads(result.output) }).toStrictEqual({
-      code: 0,
-      output: [
-        '✔ structure    a estrutura segue o manifesto',
-        '✔ types        sem erros de tipo',
-        '✔ lint         sem problemas de lint',
-        '✔ format       tudo formatado',
-        '✔ dead-code    nenhum arquivo, export ou dependência sem uso',
-        '✔ duplication  nenhum bloco de 10+ linhas repetido',
-        '✔ tests        1 casos',
-        '✔ diff         nada a revisar',
-        '',
-      ],
-    });
-    expect(result.output.at(-1)).toBe('\nTodos os gates passaram (8).');
-  }, 120_000);
-  test('[COMMAN-BUS-U11] a staged change the policy blocks fails the commit', async () => {
-    const root = repository(APP);
-    commitAll(root);
-    writeAll(root, { '.imago/hooks/pre-commit': '#!/bin/sh\n' });
-    gitIn(root, ['add', '.imago/hooks/pre-commit']);
-    const result = await run((write) => preCommit(root, write));
-    expect({ code: result.code, diff: heads(result.output).at(-2) }).toStrictEqual({
-      code: 1,
-      diff: '✖ diff         1 problema(s)',
-    });
-    expect(result.output.at(-1)).toBe('\nReprovado em: diff.');
-  }, 120_000);
 });
 
 describe('syncTests', () => {
   const TOOL = {
-    '.imago/quality.json': manifest(
-      {},
-      { mini: { folders: { '.': 'A pasta única da ferramenta.' } } },
-    ),
+    '.imago/quality.json': json({
+      ...MANIFEST_DATA,
+      tools: { mini: { folders: { '.': 'A pasta única da ferramenta.' } } },
+    }),
     'tools/mini/src/square.ts': 'export const square = (value: number): number => value * value;\n',
   };
 
-  test('[COMMAN-BUS-U12] adds the new targets of every package to its definitions', async () => {
+  test('[COMMAN-BUS-U09] adds the new targets of every package to its definitions', async () => {
     const root = repository({
       ...APP,
       ...TOOL,
@@ -329,7 +220,7 @@ describe('syncTests', () => {
     });
   });
 
-  test('[COMMAN-BUS-U13] removes the targets that no longer exist', async () => {
+  test('[COMMAN-BUS-U10] removes the targets that no longer exist', async () => {
     const gone = { code: 'GONE', categories: CATEGORIES, level: 'unit' };
     const root = repository({
       ...APP,
@@ -354,53 +245,69 @@ describe('syncTests', () => {
   });
 });
 
+/** O pacote que o gate de testes devolve, por padrão o app limpo. */
+function pkgRun(root: string, extra: Partial<PackageRun> = {}): PackageRun {
+  return {
+    pkg: { name: 'app', dir: '', root, vitestConfig: undefined, mutationConfig: undefined },
+    problems: [],
+    cases: CASES,
+    mutations: [],
+    failed: false,
+    ...extra,
+  };
+}
+
+/** Um dublê do gate de testes: devolve os pacotes dados e anota as opções. */
+function fakeTests(runs: readonly PackageRun[]) {
+  const options: TestOptions[] = [];
+  const tests = (_root: string, _manifest: unknown, given: TestOptions) => {
+    options.push(given);
+    return Promise.resolve([...runs]);
+  };
+  return { tests, options };
+}
+
+function baselineWith(cases: Readonly<Record<string, unknown>>, mutation = {}): string {
+  return json({ version: 1, cases, mutation });
+}
+
 describe('test', () => {
-  test('[COMMAN-BUS-U14] records the cases in the baseline, keeping the recorded scores', async () => {
+  test('[COMMAN-BUS-U11] runs every spec without comparing and records the cases, keeping the recorded scores', async () => {
     const score = { score: 90, mutants: 10, survived: 1 };
     const root = repository({
       ...APP,
-      '.imago/tests/baseline.json': json({
-        version: 1,
-        cases: {},
-        mutation: { [`${KERNEL}/double.ts`]: score },
-      }),
+      '.imago/tests/baseline.json': baselineWith({}, { [`${KERNEL}/double.ts`]: score }),
     });
+    const { tests, options } = fakeTests([pkgRun(root)]);
     expect(
-      await run((write) => testCommand(root, parseArgs(['--base', 'nope']), write)),
-    ).toStrictEqual({
-      code: 0,
-      output: ['✔ app: 1 casos gravados'],
-    });
+      await run((write) => testCommand(root, parseArgs(['--base', 'nope']), write, tests)),
+    ).toStrictEqual({ code: 0, output: ['✔ app: 1 casos gravados'] });
+    expect(options).toStrictEqual([
+      { mutation: 'off', changed: new Map(), compareBaseline: false, scope: 'all' },
+    ]);
     expect(readJson(root, '.imago/tests/baseline.json')).toStrictEqual({
       version: 1,
       cases: CASES,
       mutation: { [`${KERNEL}/double.ts`]: score },
     });
-  }, 60_000);
+  });
 
-  test('[COMMAN-BUS-U15] a lost case blocks the baseline', async () => {
-    const recorded = json({
-      version: 1,
-      cases: { ...CASES, 'OLD-BUS-U01': { spec: 'src/old.spec.ts', assertions: 2 } },
-      mutation: {},
-    });
+  test('[COMMAN-BUS-U12] a lost case blocks the baseline', async () => {
+    const recorded = baselineWith({ ...CASES, ...OLD });
     const root = repository({ ...APP, '.imago/tests/baseline.json': recorded });
-    expect(await run((write) => testCommand(root, parseArgs([]), write))).toStrictEqual({
+    const { tests } = fakeTests([pkgRun(root)]);
+    expect(await run((write) => testCommand(root, parseArgs([]), write, tests))).toStrictEqual({
       code: 1,
       output: ['    perda: o caso OLD-BUS-U01 (src/old.spec.ts) sumiu'],
     });
     expect(readFileSync(join(root, '.imago/tests/baseline.json'), 'utf8')).toBe(recorded);
-  }, 60_000);
+  });
 
-  test('[COMMAN-BUS-U16] --accept-losses records the baseline anyway', async () => {
-    const recorded = json({
-      version: 1,
-      cases: { ...CASES, 'OLD-BUS-U01': { spec: 'src/old.spec.ts', assertions: 2 } },
-      mutation: {},
-    });
-    const root = repository({ ...APP, '.imago/tests/baseline.json': recorded });
+  test('[COMMAN-BUS-U13] --accept-losses records the baseline anyway', async () => {
+    const root = repository({ ...APP, '.imago/tests/baseline.json': baselineWith(OLD) });
+    const { tests } = fakeTests([pkgRun(root)]);
     expect(
-      await run((write) => testCommand(root, parseArgs(['--accept-losses']), write)),
+      await run((write) => testCommand(root, parseArgs(['--accept-losses']), write, tests)),
     ).toStrictEqual({
       code: 0,
       output: ['    perda: o caso OLD-BUS-U01 (src/old.spec.ts) sumiu', '✔ app: 1 casos gravados'],
@@ -410,84 +317,158 @@ describe('test', () => {
       cases: CASES,
       mutation: {},
     });
-  }, 60_000);
+  });
 
-  test('[COMMAN-BUS-U17] a spec problem is shown and nothing is recorded', async () => {
+  test('[COMMAN-BUS-U14] a problem is shown and nothing is recorded; neither is a failed run', async () => {
+    const recorded = baselineWith({});
+    const root = repository({ ...APP, '.imago/tests/baseline.json': recorded });
+    const problem = { code: 'IMAGO-T012', location: SPEC, message: 'M.', hint: 'H.' };
+    const { tests } = fakeTests([pkgRun(root, { problems: [problem] })]);
+    expect(await run((write) => testCommand(root, parseArgs([]), write, tests))).toStrictEqual({
+      code: 1,
+      output: [`    IMAGO-T012  ${SPEC}\n      M.\n      → H.`],
+    });
+    const failed = fakeTests([pkgRun(root, { failed: true })]);
+    expect(
+      await run((write) => testCommand(root, parseArgs([]), write, failed.tests)),
+    ).toStrictEqual({ code: 1, output: [] });
+    expect(readFileSync(join(root, '.imago/tests/baseline.json'), 'utf8')).toBe(recorded);
+  });
+
+  test('[COMMAN-BUS-U15] the scores of whole files are recorded, those of changed lines only are not', async () => {
+    const kept = { score: 70, mutants: 10, survived: 3 };
     const root = repository({
       ...APP,
-      [SPEC]: specWith('works'),
-      '.imago/tests/baseline.json': json({ version: 1, cases: {}, mutation: {} }),
+      '.imago/tests/baseline.json': baselineWith(CASES, { 'src/kept.ts': kept, 'src/a.ts': kept }),
     });
-    expect(await run((write) => testCommand(root, parseArgs([]), write))).toStrictEqual({
-      code: 1,
-      output: [
-        `    IMAGO-T012  ${SPEC}:5\n      O caso "works" não começa com o ID [DOUBLE-BUS-UNN].\n      → Comece o título com [DOUBLE-BUS-U01], [DOUBLE-BUS-U02]…`,
-      ],
-    });
+    const mutations = [
+      { file: 'src/a.ts', partial: false, score: 90, mutants: 10, survived: 1, survivors: ['x'] },
+      { file: 'src/b.ts', partial: true, score: 50, mutants: 2, survived: 1, survivors: ['y'] },
+    ];
+    const { tests, options } = fakeTests([pkgRun(root, { mutations })]);
+    expect(
+      await run((write) => testCommand(root, parseArgs(['--mutation', 'all']), write, tests)),
+    ).toStrictEqual({ code: 0, output: ['✔ app: 1 casos gravados, 1 score(s) de mutação'] });
+    expect(options.map((given) => given.mutation)).toStrictEqual(['all']);
     expect(readJson(root, '.imago/tests/baseline.json')).toStrictEqual({
       version: 1,
-      cases: {},
-      mutation: {},
+      cases: CASES,
+      mutation: { 'src/kept.ts': kept, 'src/a.ts': { score: 90, mutants: 10, survived: 1 } },
     });
-  }, 60_000);
+  });
 
-  test('[COMMAN-BUS-U18] --mutation changed needs a base known to git', async () => {
+  test('[COMMAN-BUS-U16] each package is recorded on its own, and any failure exits 1', async () => {
+    const root = repository({
+      ...APP,
+      'tools/mini/.imago/tests/baseline.json': baselineWith({}),
+    });
+    const mini = join(root, 'tools/mini');
+    const failing = pkgRun(mini, { failed: true });
+    const { tests } = fakeTests([
+      pkgRun(root),
+      { ...failing, pkg: { ...failing.pkg, name: 'mini' } },
+    ]);
+    expect(await run((write) => testCommand(root, parseArgs([]), write, tests))).toStrictEqual({
+      code: 1,
+      output: ['✔ app: 1 casos gravados'],
+    });
+    const none = fakeTests([]);
+    expect(await run((write) => testCommand(root, parseArgs([]), write, none.tests))).toStrictEqual(
+      { code: 0, output: [] },
+    );
+  });
+
+  test('[COMMAN-BUS-U17] --mutation changed passes the lines changed since the base, read from git', async () => {
     const root = repository(APP);
+    execFileSync('git', ['init', '-q'], { cwd: root, stdio: 'ignore' });
+    const { tests, options } = fakeTests([]);
+    await run((write) => testCommand(root, parseArgs(['--mutation', 'changed']), write, tests));
+    expect(options.map((given) => [...given.changed])).toStrictEqual([
+      [
+        ['.imago/quality.json', 'all'],
+        ['.imago/tests/baseline.json', 'all'],
+        ['.imago/tests/definitions.json', 'all'],
+        [`${KERNEL}/double.ts`, 'all'],
+      ],
+    ]);
     await expect(
-      testCommand(root, parseArgs(['--mutation', 'changed', '--base', 'nope']), () => {}),
+      testCommand(root, parseArgs(['--mutation', 'changed', '--base', 'nope']), () => {}, tests),
     ).rejects.toThrow('Base desconhecida "nope": o git não compara a branch com ela.');
   });
 
-  test('[COMMAN-BUS-U19] refuses an unknown mutation scope', async () => {
+  test('[COMMAN-BUS-U18] refuses an unknown mutation scope', async () => {
+    const { tests } = fakeTests([]);
     await expect(
-      testCommand(repository(APP), parseArgs(['--mutation', 'x']), () => {}),
+      testCommand(repository(APP), parseArgs(['--mutation', 'x']), () => {}, tests),
     ).rejects.toThrow('--mutation aceita off, changed ou all (não "x").');
   });
 });
 
 describe('format', () => {
-  test('[COMMAN-BUS-U20] formats every file with Prettier', async () => {
-    const root = repository({ 'src/a.ts': "export const a='x'" });
-    expect(await run((write) => format(root, write))).toStrictEqual({
+  test('[COMMAN-BUS-U19] formats the repository with Prettier', async () => {
+    const roots: string[] = [];
+    const prettier = (root: string) => {
+      roots.push(root);
+      return Promise.resolve(true);
+    };
+    expect(await run((write) => format('/repo', write, prettier))).toStrictEqual({
       code: 0,
       output: ['✔ formatado'],
     });
-    expect(readFileSync(join(root, 'src/a.ts'), 'utf8')).toBe('export const a = "x";\n');
-  }, 60_000);
+    expect(roots).toStrictEqual(['/repo']);
+  });
 
-  test('[COMMAN-BUS-U21] exits 1 when Prettier fails', async () => {
-    const root = repository({ 'src/a.ts': 'export const = ;\n' });
-    expect(await run((write) => format(root, write))).toStrictEqual({
+  test('[COMMAN-BUS-U20] exits 1 when Prettier fails', async () => {
+    expect(
+      await run((write) => format('/repo', write, () => Promise.resolve(false))),
+    ).toStrictEqual({
       code: 1,
       output: ['✖ o Prettier falhou'],
     });
-  }, 60_000);
+  });
 });
 
+function install(result: HooksResult) {
+  return () => ({ result });
+}
+
 describe('hooks', () => {
-  test('[COMMAN-BUS-U22] says when the folder is not a git repository', async () => {
-    expect(await run((write) => hooks(repository({}), write))).toStrictEqual({
+  test('[COMMAN-BUS-U21] says when the folder is not a git repository', async () => {
+    expect(await run((write) => hooks('/repo', write, install('not-a-repository')))).toStrictEqual({
       code: 0,
       output: ['– não é um repositório git: hooks não instalados'],
     });
   });
 
-  test('[COMMAN-BUS-U23] installs the hooks in a git repository', async () => {
-    const root = repository({});
-    gitIn(root, ['init', '-q']);
-    expect(await run((write) => hooks(root, write))).toStrictEqual({
+  test('[COMMAN-BUS-U22] says when the hooks were installed', async () => {
+    expect(await run((write) => hooks('/repo', write, install('installed')))).toStrictEqual({
       code: 0,
       output: ['✔ hooks do git apontando para .imago/hooks'],
     });
   });
 
-  test('[COMMAN-BUS-U24] warns when another tool owns core.hooksPath', async () => {
-    const root = repository({});
-    gitIn(root, ['init', '-q']);
-    gitIn(root, ['config', 'core.hooksPath', '.husky']);
-    expect(await run((write) => hooks(root, write))).toStrictEqual({
+  test('[COMMAN-BUS-U23] warns when another tool owns core.hooksPath', async () => {
+    expect(
+      await run((write) =>
+        hooks('/repo', write, () => ({ result: 'kept-other' as const, current: '.husky' })),
+      ),
+    ).toStrictEqual({
       code: 0,
       output: ['⚠ core.hooksPath já aponta para .husky: hooks do Imago não instalados'],
+    });
+  });
+
+  test('[COMMAN-BUS-U24] installs in the given folder, by default with the real git', async () => {
+    const roots: string[] = [];
+    const recording = (root: string) => {
+      roots.push(root);
+      return { result: 'installed' as const };
+    };
+    await run((write) => hooks('/repo', write, recording));
+    expect(roots).toStrictEqual(['/repo']);
+    expect(await run((write) => hooks(repository({}), write))).toStrictEqual({
+      code: 0,
+      output: ['– não é um repositório git: hooks não instalados'],
     });
   });
 });

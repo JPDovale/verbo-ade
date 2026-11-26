@@ -13,6 +13,10 @@
         "role": "kernel",
         "description": "O que todo processo usa: Result, AppError, a definição de contratos e a ponte."
       },
+      "shared/schemas": {
+        "role": "schema",
+        "description": "Os schemas zod do domínio: os arquivos das pastas do usuário e o que atravessa o IPC."
+      },
       "shared/contracts": {
         "role": "contract",
         "description": "Os contratos do IPC, um por módulo: operações com os schemas zod da entrada e da saída."
@@ -64,6 +68,10 @@
       "renderer/src/modules/*/hooks": {
         "role": "hook",
         "description": "Os hooks do módulo: o único lugar do renderer que chama a ponte (window.imago)."
+      },
+      "main/modules/*/repositories": {
+        "role": "repository",
+        "description": "Os arquivos do módulo nas pastas do usuário, lidos e escritos já validados pelos schemas."
       }
     },
     "packages": {

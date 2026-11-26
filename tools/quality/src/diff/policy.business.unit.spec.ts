@@ -69,13 +69,14 @@ const BASELINE = '.imago/tests/baseline.json';
 
 function definitions(
   targets: Readonly<Record<string, { business: boolean; validation: boolean; contract: boolean }>>,
+  levels: Readonly<Record<string, string>> = {},
 ): string {
   return JSON.stringify({
     version: 1,
     targets: Object.fromEntries(
       Object.entries(targets).map(([target, categories]) => [
         target,
-        { code: 'X', categories, level: 'unit' },
+        { code: 'X', categories, level: levels[target] ?? 'unit' },
       ]),
     ),
   });
@@ -381,6 +382,27 @@ describe('diffFindings: test definitions', () => {
     expect(
       diffFindings([file(DEFINITIONS, undefined, content), file(DEFINITIONS, content, content)]),
     ).toStrictEqual([]);
+  });
+
+  test('[POLICY-BUS-U29] a target moved from unit to e2e leaves the mutation and needs a person', () => {
+    const targets = { 'src/a.ts': ALL, 'src/b.ts': NONE, 'src/c.ts': NONE, 'src/d.ts': NONE };
+    const before = definitions(targets, { 'src/c.ts': 'e2e', 'src/d.ts': 'e2e' });
+    const after = definitions(
+      { ...targets, 'src/a.ts': { ...ALL, contract: false } },
+      { 'src/a.ts': 'e2e', 'src/b.ts': 'unit', 'src/d.ts': 'e2e' },
+    );
+    expect(diffFindings([file(DEFINITIONS, before, after)])).toStrictEqual([
+      human(
+        DEFINITIONS,
+        'A categoria contract de src/a.ts foi desligada.',
+        'Uma pessoa aprova desligar uma categoria (IMAGO_APPROVED=1).',
+      ),
+      human(
+        DEFINITIONS,
+        'src/a.ts passou a e2e: sai da mutação.',
+        'Uma pessoa confirma que o arquivo só conduz um programa externo, sem lógica própria (IMAGO_APPROVED=1).',
+      ),
+    ]);
   });
 
   test('[POLICY-BUS-U21] a file that only resembles the definitions is not checked', () => {

@@ -22,14 +22,14 @@ src/
 tools/quality/  os gates de qualidade (estrutura, testes, política de diff…)
 ```
 
-A arquitetura e as regras que a sustentam estão em [docs/qualidade.md](docs/qualidade.md).
+A arquitetura e as regras que a sustentam estão em [docs/qualidade.md](docs/qualidade.md); as pastas do usuário (agentes, contas, isolamento), em [docs/pastas-do-usuario.md](docs/pastas-do-usuario.md).
 
 ## Comandos
 
 ```bash
 pnpm install      # instala dependências, compila tools/quality e liga os hooks do git
 pnpm dev          # roda em modo desenvolvimento (HMR)
-pnpm check        # todos os gates de qualidade
+pnpm check        # a rodada final: todos os gates de qualidade
 pnpm test         # roda as specs e grava a baseline
 pnpm test sync    # cria/atualiza as definições de teste
 pnpm format       # formata tudo

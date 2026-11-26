@@ -1,18 +1,119 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { query } from '@anthropic-ai/claude-agent-sdk';
+import { Codex } from '@openai/codex-sdk';
+import { app, BrowserWindow, ipcMain, safeStorage, shell } from 'electron';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
 import icon from '../../resources/icon.png?asset';
-import { readEnv } from './shared/config/env';
+import { GetHandler as GetAgentHandler } from './modules/agents/handlers/get.handler';
+import { ListHandler as ListAgentsHandler } from './modules/agents/handlers/list.handler';
+import { RemoveHandler as RemoveAgentHandler } from './modules/agents/handlers/remove.handler';
+import { SaveHandler as SaveAgentHandler } from './modules/agents/handlers/save.handler';
+import { DefinitionsRepository } from './modules/agents/repositories/definitions.repository';
+import { GetService as GetAgentService } from './modules/agents/services/get.service';
+import { ListService as ListAgentsService } from './modules/agents/services/list.service';
+import { RemoveService as RemoveAgentService } from './modules/agents/services/remove.service';
+import { SaveService as SaveAgentService } from './modules/agents/services/save.service';
+import { AddHandler } from './modules/connections/handlers/add.handler';
+import { BindHandler } from './modules/connections/handlers/bind.handler';
+import { ListHandler as ListConnectionsHandler } from './modules/connections/handlers/list.handler';
+import { LoginHandler } from './modules/connections/handlers/login.handler';
+import { RemoveHandler as RemoveConnectionHandler } from './modules/connections/handlers/remove.handler';
+import { StatusHandler } from './modules/connections/handlers/status.handler';
+import { TestHandler } from './modules/connections/handlers/test.handler';
+import { BindingsRepository } from './modules/connections/repositories/bindings.repository';
+import { RegistryRepository } from './modules/connections/repositories/registry.repository';
+import { AccountService } from './modules/connections/services/account.service';
+import { AddService } from './modules/connections/services/add.service';
+import { BindService } from './modules/connections/services/bind.service';
+import { ListService as ListConnectionsService } from './modules/connections/services/list.service';
+import { LoginService } from './modules/connections/services/login.service';
+import { RemoveService as RemoveConnectionService } from './modules/connections/services/remove.service';
+import { RuntimeService } from './modules/connections/services/runtime.service';
+import { StatusService } from './modules/connections/services/status.service';
+import { TestService } from './modules/connections/services/test.service';
+import { ValidateHandler } from './modules/settings/handlers/validate.handler';
+import { LayoutRepository } from './modules/settings/repositories/layout.repository';
+import { ValidateService } from './modules/settings/services/validate.service';
 import { VersionsHandler } from './modules/system/handlers/versions.handler';
 import { VersionsService } from './modules/system/services/versions.service';
+import { inheritedEnv, readEnv } from './shared/config/env';
+import type { Handler } from './shared/ipc/handler';
+import { AgentSdkAdapter } from './shared/providers/claude-code/adapters/agent-sdk.adapter';
+import { OpenaiSdkAdapter } from './shared/providers/codex/adapters/openai-sdk.adapter';
+import { FsAdapter } from './shared/providers/documents/adapters/fs.adapter';
 import { ElectronAdapter } from './shared/providers/ipc/adapters/electron.adapter';
+import { ChildProcessAdapter } from './shared/providers/processes/adapters/child-process.adapter';
 import { ProcessAdapter } from './shared/providers/runtime/adapters/process.adapter';
+import { SafeStorageAdapter } from './shared/providers/secrets/adapters/safe-storage.adapter';
 
-/** A montagem: o único lugar que cria adapters, services e handlers (IMAGO-S007). */
+/**
+ * As duas pastas do usuário: a de configuração (`~/.imago`, só o que pode ser versionado) e a
+ * privada (contas, credenciais e as pastas isoladas de cada conta), fora dela.
+ */
+function folders(): { config: string; secret: string } {
+  return { config: join(homedir(), '.imago'), secret: join(app.getPath('userData'), 'private') };
+}
+
+/** O chaveiro do sistema; no Linux sem chaveiro, o Electron só ofusca: aí a chave não é salva. */
+const cipher = {
+  isEncryptionAvailable: () =>
+    safeStorage.isEncryptionAvailable() &&
+    (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
+  encryptString: (value: string) => safeStorage.encryptString(value),
+  decryptString: (encrypted: Buffer) => safeStorage.decryptString(encrypted),
+};
+
+function connectionHandlers(definitions: DefinitionsRepository, secret: string): Handler[] {
+  const documents = new FsAdapter(secret);
+  const secrets = new SafeStorageAdapter(cipher, join(secret, 'secrets'));
+  const registry = new RegistryRepository(documents);
+  const bindings = new BindingsRepository(documents);
+  const runner = new ChildProcessAdapter();
+  const runtimes = new RuntimeService(
+    new AgentSdkAdapter({ baseEnv: inheritedEnv(), runner, query }),
+    new OpenaiSdkAdapter({
+      baseEnv: inheritedEnv(),
+      runner,
+      codex: (options) => new Codex(options),
+    }),
+  );
+  const accounts = new AccountService(registry, secrets, documents);
+  return [
+    new ListConnectionsHandler(new ListConnectionsService(registry)),
+    new AddHandler(new AddService(registry, secrets, documents)),
+    new RemoveConnectionHandler(
+      new RemoveConnectionService(registry, secrets, documents, bindings),
+    ),
+    new LoginHandler(new LoginService(accounts, runtimes)),
+    new StatusHandler(new StatusService(accounts, runtimes)),
+    new TestHandler(new TestService(accounts, runtimes)),
+    new BindHandler(new BindService(definitions, registry, bindings)),
+    new ValidateHandler(
+      new ValidateService(
+        new LayoutRepository(new FsAdapter(folders().config)),
+        definitions,
+        registry,
+        bindings,
+      ),
+    ),
+  ];
+}
+
+/** A montagem: o único lugar que cria adapters, repositórios, services e handlers (IMAGO-S007). */
 function serveIpc(): void {
-  const runtime = new ProcessAdapter(process.versions);
+  const { config, secret } = folders();
+  const definitions = new DefinitionsRepository(new FsAdapter(config));
+  const bindings = new BindingsRepository(new FsAdapter(secret));
   const ipc = new ElectronAdapter(ipcMain);
-  const served = ipc.serve([new VersionsHandler(new VersionsService(runtime))]);
+  const served = ipc.serve([
+    new VersionsHandler(new VersionsService(new ProcessAdapter(process.versions))),
+    new ListAgentsHandler(new ListAgentsService(definitions)),
+    new GetAgentHandler(new GetAgentService(definitions)),
+    new SaveAgentHandler(new SaveAgentService(definitions)),
+    new RemoveAgentHandler(new RemoveAgentService(definitions, bindings)),
+    ...connectionHandlers(definitions, secret),
+  ]);
   if (!served.ok) throw new Error(served.error.message);
 }
 
@@ -24,7 +125,7 @@ function createWindow(): void {
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
+      preload: join(import.meta.dirname, '../preload/index.mjs'),
       sandbox: false,
     },
   });
@@ -35,7 +136,7 @@ function createWindow(): void {
   });
   const rendererUrl = readEnv().ELECTRON_RENDERER_URL;
   if (is.dev && rendererUrl) void window.loadURL(rendererUrl);
-  else void window.loadFile(join(__dirname, '../renderer/index.html'));
+  else void window.loadFile(join(import.meta.dirname, '../renderer/index.html'));
 }
 
 void app.whenReady().then(() => {

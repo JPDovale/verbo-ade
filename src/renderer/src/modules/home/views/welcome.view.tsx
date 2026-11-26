@@ -1,12 +1,12 @@
 import type { ReactElement } from 'react';
-import electronLogo from '../../../assets/electron.svg';
+import imagoMark from '../../../assets/imago.svg';
 import { VersionsComponent } from '../../system/components/versions.component';
 
 /** A tela de boas-vindas. */
 export function WelcomeView(): ReactElement {
   return (
     <>
-      <img alt="Imago" className="logo" src={electronLogo} />
+      <img alt="Imago" className="logo" src={imagoMark} />
       <div className="creator">Imago ADE</div>
       <div className="text">
         Agentes no centro do <span className="react">desenvolvimento</span>

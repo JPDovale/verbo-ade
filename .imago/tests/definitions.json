@@ -1,6 +1,276 @@
 {
   "version": 1,
   "targets": {
+    "src/main/modules/agents/handlers/get.handler.ts": {
+      "code": "AGGETH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/agents/handlers/list.handler.ts": {
+      "code": "AGLISH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/agents/handlers/remove.handler.ts": {
+      "code": "AGREMH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/agents/handlers/save.handler.ts": {
+      "code": "AGSAVH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/agents/repositories/definitions.repository.ts": {
+      "code": "AGDEFR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/agents/services/get.service.ts": {
+      "code": "AGGETS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/agents/services/list.service.ts": {
+      "code": "AGLISS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/agents/services/remove.service.ts": {
+      "code": "AGREMS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/agents/services/save.service.ts": {
+      "code": "AGSAVS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/handlers/add.handler.ts": {
+      "code": "CNADDH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/handlers/bind.handler.ts": {
+      "code": "CNBINH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/handlers/list.handler.ts": {
+      "code": "CNLISH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/handlers/login.handler.ts": {
+      "code": "CNLOGH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/handlers/remove.handler.ts": {
+      "code": "CNREMH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/handlers/status.handler.ts": {
+      "code": "CNSTAH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/handlers/test.handler.ts": {
+      "code": "CNTESH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/repositories/bindings.repository.ts": {
+      "code": "CNBINR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/repositories/registry.repository.ts": {
+      "code": "CNREGR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/services/account.service.ts": {
+      "code": "CNACCS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/services/add.service.ts": {
+      "code": "CNADDS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/services/bind.service.ts": {
+      "code": "CNBINS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/services/list.service.ts": {
+      "code": "CNLISS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/services/login.service.ts": {
+      "code": "CNLOGS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/services/remove.service.ts": {
+      "code": "CNREMS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/services/runtime.service.ts": {
+      "code": "CNRUNS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/services/status.service.ts": {
+      "code": "CNSTAS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/services/test.service.ts": {
+      "code": "CNTESS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/settings/handlers/validate.handler.ts": {
+      "code": "STVALH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/settings/repositories/layout.repository.ts": {
+      "code": "STLAYR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/settings/services/validate.service.ts": {
+      "code": "STVALS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/modules/system/handlers/versions.handler.ts": {
       "code": "VERHND",
       "categories": {
@@ -37,6 +307,33 @@
       },
       "level": "unit"
     },
+    "src/main/shared/providers/claude-code/adapters/agent-sdk.adapter.ts": {
+      "code": "CLAUDE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/shared/providers/codex/adapters/openai-sdk.adapter.ts": {
+      "code": "CODEX",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/shared/providers/documents/adapters/fs.adapter.ts": {
+      "code": "FSADP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/shared/providers/ipc/adapters/electron.adapter.ts": {
       "code": "ELEC",
       "categories": {
@@ -46,8 +343,26 @@
       },
       "level": "unit"
     },
+    "src/main/shared/providers/processes/adapters/child-process.adapter.ts": {
+      "code": "CHILD",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/shared/providers/runtime/adapters/process.adapter.ts": {
       "code": "PROC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/shared/providers/secrets/adapters/safe-storage.adapter.ts": {
+      "code": "SAFE",
       "categories": {
         "business": true,
         "validation": false,
@@ -91,6 +406,15 @@
       },
       "level": "unit"
     },
+    "src/shared/kernel/command.ts": {
+      "code": "CMD",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/shared/kernel/contract.ts": {
       "code": "CONTR",
       "categories": {
@@ -100,8 +424,26 @@
       },
       "level": "unit"
     },
+    "src/shared/kernel/issues.ts": {
+      "code": "ISSUES",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/shared/kernel/result.ts": {
       "code": "RES",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/slug.ts": {
+      "code": "SLUG",
       "categories": {
         "business": true,
         "validation": false,

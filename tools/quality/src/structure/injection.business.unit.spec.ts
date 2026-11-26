@@ -15,6 +15,7 @@ const MANIFEST: Manifest = {
       'main/shared/providers/*/adapters': { role: 'adapter', description: 'As integrações.' },
       'main/modules/*/handlers': { role: 'handler', description: 'As entradas do IPC.' },
       'main/modules/*/services': { role: 'service', description: 'Os casos de uso.' },
+      'main/modules/*/repositories': { role: 'repository', description: 'Os dados persistidos.' },
     },
     packages: { shared: [], main: [], preload: [], renderer: [] },
   },
@@ -40,10 +41,13 @@ function app(files: Readonly<Record<string, string>>): AppProject {
 const SERVICE = 'src/main/modules/system/services/versions.service.ts';
 const HANDLER = 'src/main/modules/system/handlers/versions.handler.ts';
 const ADAPTER = 'src/main/shared/providers/runtime/adapters/process.adapter.ts';
+const REPOSITORY = 'src/main/modules/system/repositories/versions.repository.ts';
 
 const CREATED_HINT =
   'Receba-a pelo construtor; só a montagem (src/main/index.ts) cria adapters, services e handlers.';
-const SERVICE_HINT = 'Um service recebe só providers (a interface, nunca o adapter) e services.';
+const SERVICE_HINT =
+  'Um service recebe só providers (a interface, nunca o adapter), repositories e services.';
+const REPOSITORY_HINT = 'Um repository recebe só providers (a interface, nunca o adapter).';
 const HANDLER_HINT = 'Um handler recebe só services.';
 
 function created(location: string, name: string) {
@@ -230,6 +234,50 @@ describe('injectionProblems', () => {
     });
     expect(injectionProblems(project)).toStrictEqual([
       received(`${SERVICE}:3`, 'VersionsService recebe raw: Clock.', SERVICE_HINT),
+    ]);
+  });
+
+  test('[INJECT-BUS-U09] a service receives repositories, and new of a repository is hand-made', () => {
+    const project = app({
+      [SERVICE]: [
+        'export class VersionsService {',
+        '  constructor(private readonly versions: VersionsRepository) {}',
+        '  execute() { return new OtherRepository(); }',
+        '}',
+        '',
+      ].join('\n'),
+    });
+    expect(injectionProblems(project)).toStrictEqual([created(`${SERVICE}:3`, 'OtherRepository')]);
+  });
+
+  test('[INJECT-BUS-U10] a repository receives only providers', () => {
+    const project = app({
+      [REPOSITORY]: [
+        'export class VersionsRepository {',
+        '  constructor(',
+        '    private readonly documents: DocumentsProvider,',
+        '    private readonly service: VersionsService,',
+        '    other: OtherRepository,',
+        '    disk: DiskAdapter,',
+        '    plain,',
+        '  ) {}',
+        '}',
+        '',
+      ].join('\n'),
+    });
+    expect(injectionProblems(project)).toStrictEqual([
+      received(
+        `${REPOSITORY}:4`,
+        'VersionsRepository recebe service: VersionsService.',
+        REPOSITORY_HINT,
+      ),
+      received(
+        `${REPOSITORY}:5`,
+        'VersionsRepository recebe other: OtherRepository.',
+        REPOSITORY_HINT,
+      ),
+      received(`${REPOSITORY}:6`, 'VersionsRepository recebe disk: DiskAdapter.', REPOSITORY_HINT),
+      received(`${REPOSITORY}:7`, 'VersionsRepository recebe plain: (sem tipo).', REPOSITORY_HINT),
     ]);
   });
 });

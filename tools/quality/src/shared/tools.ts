@@ -1,4 +1,4 @@
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -56,17 +56,24 @@ function binPath(name: ToolName): string {
   return join(root, relative);
 }
 
-/** Roda o binário de uma ferramenta com este Node, na pasta `cwd`. */
-export function runTool(
-  cwd: string,
-  name: ToolName,
-  args: readonly string[],
-): SpawnSyncReturns<string> {
-  const result = spawnSync(process.execPath, [binPath(name), ...args], {
-    cwd,
-    encoding: 'utf8',
-    maxBuffer: 1 << 28,
+/** O que uma ferramenta devolveu: o código de saída (nulo quando um sinal a encerrou) e a saída. */
+export interface ToolResult {
+  readonly status: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/** Roda o binário de uma ferramenta com este Node, na pasta `cwd`, sem travar os outros gates. */
+export function runTool(cwd: string, name: ToolName, args: readonly string[]): Promise<ToolResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [binPath(name), ...args], { cwd });
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => stdout.push(chunk));
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => stderr.push(chunk));
+    child.on('error', reject);
+    child.on('close', (status) =>
+      resolve({ status, stdout: stdout.join(''), stderr: stderr.join('') }),
+    );
   });
-  if (result.error) throw result.error;
-  return result;
 }
