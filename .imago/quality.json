@@ -72,13 +72,26 @@
       "main/modules/*/repositories": {
         "role": "repository",
         "description": "Os arquivos do módulo nas pastas do usuário, lidos e escritos já validados pelos schemas."
+      },
+      "renderer/src/design-system": {
+        "role": "tokens",
+        "description": "Os tokens do Tailwind (@theme) e os estilos de base: o único CSS do app."
+      },
+      "renderer/src/design-system/primitives": {
+        "role": "primitive",
+        "description": "As primitives: os únicos componentes com HTML e classes do Tailwind, um elemento cada."
+      },
+      "renderer/src/design-system/patterns": {
+        "role": "pattern",
+        "description": "Os patterns: arranjos de primitives usados em várias telas, sem HTML nem classes próprias."
       }
     },
     "packages": {
       "shared": ["zod"],
       "main": ["zod"],
       "preload": ["electron", "zod"],
-      "renderer": ["react", "react-dom", "zod"]
+      "renderer": ["react", "react-dom", "zod"],
+      "primitives": []
     }
   },
   "tools": {

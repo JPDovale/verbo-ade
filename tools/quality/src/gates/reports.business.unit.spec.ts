@@ -305,7 +305,7 @@ describe('knipConfig', () => {
           entry,
           project: ['src/**/*.{ts,tsx}', '*.config.mts'],
           ignore: ['src/**/*.spec.{ts,tsx}', 'src/**/*.mock.ts'],
-          ignoreDependencies: ['@testing-library/dom'],
+          ignoreDependencies: ['@testing-library/dom', 'tailwindcss'],
           vitest: false,
         },
         'tools/quality': {
@@ -325,7 +325,7 @@ describe('knipConfig', () => {
           entry,
           project: ['src/**/*.{ts,tsx}', '*.config.mts'],
           ignore: [],
-          ignoreDependencies: ['@testing-library/dom'],
+          ignoreDependencies: ['@testing-library/dom', 'tailwindcss'],
         },
         'tools/quality': {
           entry: ['src/entries/cli.ts'],

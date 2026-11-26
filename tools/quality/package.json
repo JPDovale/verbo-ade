@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Os gates de qualidade do Imago: estrutura, tipos, lint, formata\u00e7\u00e3o, c\u00f3digo morto, duplica\u00e7\u00e3o, testes e pol\u00edtica de diff.",
+  "description": "Os gates de qualidade do Imago: estrutura, tipos, lint, formatação, código morto, duplicação, testes e política de diff.",
   "bin": {
     "imago-quality": "./dist/entries/cli.js"
   },
@@ -13,6 +13,7 @@
   "dependencies": {
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
+    "@tailwindcss/node": "4.3.5",
     "jscpd": "5.4.3",
     "knip": "6.46.1",
     "oxlint": "1.94.0",

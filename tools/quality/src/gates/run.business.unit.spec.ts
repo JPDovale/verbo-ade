@@ -34,7 +34,7 @@ function manifest(tools: Manifest['tools']): Manifest {
     app: {
       entries: {},
       folders: {},
-      packages: { shared: [], main: [], preload: [], renderer: [] },
+      packages: { shared: [], main: [], preload: [], renderer: [], primitives: [] },
     },
     tools,
   };

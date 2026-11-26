@@ -370,6 +370,78 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/patterns/hero.pattern.tsx": {
+      "code": "HERO",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/code.primitive.tsx": {
+      "code": "CODE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/image.primitive.tsx": {
+      "code": "IMAGE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/list-item.primitive.tsx": {
+      "code": "LITEM",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/list.primitive.tsx": {
+      "code": "LIST",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/screen.primitive.tsx": {
+      "code": "SCREEN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/stack.primitive.tsx": {
+      "code": "STACK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/text.primitive.tsx": {
+      "code": "TEXT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/home/views/welcome.view.tsx": {
       "code": "WELCOM",
       "categories": {

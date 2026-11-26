@@ -55,7 +55,7 @@ const MANIFEST_DATA: Manifest = {
     folders: {
       'shared/kernel': { role: 'kernel', description: 'O núcleo compartilhado do fixture.' },
     },
-    packages: { shared: [], main: [], preload: [], renderer: [] },
+    packages: { shared: [], main: [], preload: [], renderer: [], primitives: [] },
   },
   tools: {},
 };

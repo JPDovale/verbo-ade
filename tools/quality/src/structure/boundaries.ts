@@ -2,7 +2,13 @@ import { builtinModules } from 'node:module';
 import { at, problem, type Problem } from '../shared/problem.js';
 import { ROLES, zoneOf, type Zone } from '../shared/roles.js';
 import { resolveImport } from '../shared/paths.js';
-import { importsOf, isRelative, packageOf, type SourceFile } from '../shared/source.js';
+import {
+  importsOf,
+  isRelative,
+  packageOf,
+  type ImportUse,
+  type SourceFile,
+} from '../shared/source.js';
 import { isRoleCode, roleOf, type AppFile, type AppProject } from './project.js';
 import { globalReads } from './references.js';
 
@@ -30,23 +36,48 @@ function packageCode(zone: Zone): string {
   return zone === 'main' ? 'IMAGO-S005' : 'IMAGO-S003';
 }
 
+interface PackageRules {
+  /** O que o arquivo pode importar. */
+  readonly allowed: ReadonlySet<string>;
+  /** As bibliotecas de UI, que só as primitives importam. */
+  readonly libraries: ReadonlySet<string>;
+}
+
+type RoleFile = AppFile & { readonly folder: NonNullable<AppFile['folder']> };
+
+/** O problema de um pacote que o arquivo não pode importar: biblioteca de UI fora de primitive, ou fronteira. */
+function packageProblem(file: RoleFile, zone: Zone, use: ImportUse, rules: PackageRules): Problem {
+  if (rules.libraries.has(packageOf(use.specifier)))
+    return problem(
+      'IMAGO-S019',
+      at(file.path, use.line),
+      `${file.folder.role} importa a biblioteca de UI "${use.specifier}".`,
+      'Bibliotecas de UI entram só numa primitive (design-system/primitives): use a primitive que a embrulha, ou crie uma.',
+    );
+  return problem(
+    packageCode(zone),
+    at(file.path, use.line),
+    `${file.folder.role} (${zone}) não importa "${use.specifier}".`,
+    zone === 'main'
+      ? 'Pacotes e módulos do Node só entram por um adapter: crie (ou use) um provider em main/shared/providers e injete-o.'
+      : `O processo ${zone} só importa ${[...rules.allowed].join(', ') || 'o próprio código'}: o resto chega pela ponte (contratos) ou mora em outro processo.`,
+  );
+}
+
 function packageProblems(project: AppProject, file: AppFile, source: SourceFile): Problem[] {
   const zone = file.zone;
   if (!zone || file.entry || !isRoleCode(file) || ROLES[file.folder.role].anyPackage) return [];
-  const allowed = new Set(project.manifest.app.packages[zone]);
+  const { packages } = project.manifest.app;
+  const primitive = file.folder.role === 'primitive';
+  const rules: PackageRules = {
+    allowed: new Set([...packages[zone], ...(primitive ? packages.primitives : [])]),
+    // Numa primitive, as bibliotecas já estão em `allowed`: nunca caem aqui.
+    libraries: new Set(packages.primitives),
+  };
   return importsOf(source)
     .filter((use) => !isRelative(use.specifier))
-    .filter((use) => isBuiltin(use.specifier) || !allowed.has(packageOf(use.specifier)))
-    .map((use) =>
-      problem(
-        packageCode(zone),
-        at(file.path, use.line),
-        `${file.folder.role} (${zone}) não importa "${use.specifier}".`,
-        zone === 'main'
-          ? 'Pacotes e módulos do Node só entram por um adapter: crie (ou use) um provider em main/shared/providers e injete-o.'
-          : `O processo ${zone} só importa ${[...allowed].join(', ') || 'o próprio código'}: o resto chega pela ponte (contratos) ou mora em outro processo.`,
-      ),
-    );
+    .filter((use) => isBuiltin(use.specifier) || !rules.allowed.has(packageOf(use.specifier)))
+    .map((use) => packageProblem(file, zone, use, rules));
 }
 
 function crossingProblems(project: AppProject, file: AppFile, source: SourceFile): Problem[] {

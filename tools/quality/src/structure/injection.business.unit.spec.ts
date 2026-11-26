@@ -17,7 +17,7 @@ const MANIFEST: Manifest = {
       'main/modules/*/services': { role: 'service', description: 'Os casos de uso.' },
       'main/modules/*/repositories': { role: 'repository', description: 'Os dados persistidos.' },
     },
-    packages: { shared: [], main: [], preload: [], renderer: [] },
+    packages: { shared: [], main: [], preload: [], renderer: [], primitives: [] },
   },
   tools: {},
 };

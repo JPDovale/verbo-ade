@@ -12,6 +12,7 @@ const SERVICE = 'src/main/modules/notes/services/notes.service.ts';
 const ADAPTER = 'src/main/shared/providers/fs/adapters/node-fs.adapter.ts';
 const CONFIG = 'src/main/shared/config/env.ts';
 const COMPONENT = 'src/renderer/src/modules/notes/components/list.component.tsx';
+const PRIMITIVE = 'src/renderer/src/design-system/primitives/dialog.primitive.tsx';
 const LOOSE_MAIN = 'src/main/loose.ts';
 const LOOSE_PRELOAD = 'src/preload/loose.ts';
 const LOOSE_RENDERER = 'src/renderer/loose.ts';
@@ -25,6 +26,7 @@ const PACKAGES: Packages = {
   main: ['zod', 'fs', 'node:path', '@scope/pkg'],
   preload: ['electron'],
   renderer: ['react', 'react-dom'],
+  primitives: ['@radix-ui/react-dialog'],
 };
 
 const MANIFEST: Manifest = {
@@ -40,6 +42,10 @@ const MANIFEST: Manifest = {
       'main/shared/providers/*/adapters': { role: 'adapter', description: 'As integrações.' },
       'main/modules/*/services': { role: 'service', description: 'Os casos de uso.' },
       'renderer/src/modules/*/components': { role: 'component', description: 'Os componentes.' },
+      'renderer/src/design-system/primitives': {
+        role: 'primitive',
+        description: 'As primitives.',
+      },
       scripts: { role: 'kernel', description: 'Uma pasta fora dos processos.' },
     },
     packages: PACKAGES,
@@ -324,6 +330,55 @@ describe('boundaryProblems', () => {
         `${spec}:1`,
         `O processo main importa ${LOOSE_RENDERER}, do processo renderer.`,
         CROSSING_HINT,
+      ),
+    ]);
+  });
+
+  test('[BOUNDA-BUS-U15] code that is not a primitive imports no UI library', () => {
+    const project = appOf({
+      [COMPONENT]:
+        "import { useState } from 'react';\nimport { Root } from '@radix-ui/react-dialog';\nimport { Title } from '@radix-ui/react-dialog/title';\n",
+      [KERNEL]: "import { Root } from '@radix-ui/react-dialog';\n",
+    });
+    const hint =
+      'Bibliotecas de UI entram só numa primitive (design-system/primitives): use a primitive que a embrulha, ou crie uma.';
+    expect(boundaryProblems(project)).toStrictEqual([
+      found(
+        'IMAGO-S019',
+        `${COMPONENT}:2`,
+        'component importa a biblioteca de UI "@radix-ui/react-dialog".',
+        hint,
+      ),
+      found(
+        'IMAGO-S019',
+        `${COMPONENT}:3`,
+        'component importa a biblioteca de UI "@radix-ui/react-dialog/title".',
+        hint,
+      ),
+      found(
+        'IMAGO-S019',
+        `${KERNEL}:1`,
+        'kernel importa a biblioteca de UI "@radix-ui/react-dialog".',
+        hint,
+      ),
+    ]);
+  });
+
+  test('[BOUNDA-BUS-U16] a primitive imports the UI libraries and the renderer packages, nothing else', () => {
+    const project = appOf({
+      [PRIMITIVE]: [
+        "import { useState } from 'react';",
+        "import { Root } from '@radix-ui/react-dialog';",
+        "import { chunk } from 'lodash';",
+        '',
+      ].join('\n'),
+    });
+    expect(boundaryProblems(project)).toStrictEqual([
+      found(
+        'IMAGO-S003',
+        `${PRIMITIVE}:3`,
+        'primitive (renderer) não importa "lodash".',
+        'O processo renderer só importa react, react-dom, @radix-ui/react-dialog: o resto chega pela ponte (contratos) ou mora em outro processo.',
       ),
     ]);
   });

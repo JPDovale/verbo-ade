@@ -18,7 +18,11 @@ afterEach(() => {
 
 const MANIFEST: Manifest = {
   version: 1,
-  app: { entries: {}, folders: {}, packages: { shared: [], main: [], preload: [], renderer: [] } },
+  app: {
+    entries: {},
+    folders: {},
+    packages: { shared: [], main: [], preload: [], renderer: [], primitives: [] },
+  },
   tools: {},
 };
 

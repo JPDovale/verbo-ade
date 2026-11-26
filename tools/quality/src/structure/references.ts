@@ -79,7 +79,11 @@ function declaredNames(source: SourceFile): Set<string> {
 }
 
 /** As leituras de variáveis globais do arquivo (`process`, `window`…) que estão em `names`. */
-export function globalReads(source: SourceFile, names: ReadonlySet<string>): Reference[] {
+export function globalReads(
+  source: SourceFile,
+  names: ReadonlySet<string>,
+  counts: (ancestors: readonly AstNode[]) => boolean = () => true,
+): Reference[] {
   const found: Reference[] = [];
   const declared = declaredNames(source);
   walk(source.program, (node, ancestors) => {
@@ -87,7 +91,8 @@ export function globalReads(source: SourceFile, names: ReadonlySet<string>): Ref
     if (
       !names.has(node['name']) ||
       declared.has(node['name']) ||
-      isNameOnly(node, ancestors.at(-1))
+      isNameOnly(node, ancestors.at(-1)) ||
+      !counts(ancestors)
     )
       return;
     found.push({ name: node['name'], line: lineOf(source.code, node.start) });

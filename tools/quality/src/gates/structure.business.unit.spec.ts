@@ -23,15 +23,15 @@ function manifest(entries: Readonly<Record<string, string>>): Manifest {
     app: {
       entries,
       folders: {},
-      packages: { shared: [], main: [], preload: [], renderer: [] },
+      packages: { shared: [], main: [], preload: [], renderer: [], primitives: [] },
     },
     tools: {},
   };
 }
 
 describe('checkStructure', () => {
-  test('[STRUCT-BUS-U01] a repository that follows the manifest passes', () => {
-    expect(checkStructure(emptyRepository(), manifest({}))).toStrictEqual({
+  test('[STRUCT-BUS-U01] a repository that follows the manifest passes', async () => {
+    expect(await checkStructure(emptyRepository(), manifest({}))).toStrictEqual({
       name: 'structure',
       status: 'pass',
       detail: 'a estrutura segue o manifesto',
@@ -39,9 +39,9 @@ describe('checkStructure', () => {
     });
   });
 
-  test('[STRUCT-BUS-U02] each broken rule fails the gate as a problem', () => {
+  test('[STRUCT-BUS-U02] each broken rule fails the gate as a problem', async () => {
     const declared = manifest({ 'src/main/index.ts': 'A montagem do processo principal.' });
-    expect(checkStructure(emptyRepository(), declared)).toStrictEqual({
+    expect(await checkStructure(emptyRepository(), declared)).toStrictEqual({
       name: 'structure',
       status: 'fail',
       detail: '1 problema(s)',

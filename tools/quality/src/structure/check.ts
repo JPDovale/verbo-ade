@@ -8,6 +8,7 @@ import { boundaryProblems } from './boundaries.js';
 import { elseIfProblems } from './branches.js';
 import { classProblems } from './classes.js';
 import { cycleProblems } from './cycles.js';
+import { designProblems } from './design.js';
 import { environmentProblems } from './environment.js';
 import { injectionProblems } from './injection.js';
 import { ipcProblems } from './ipc.js';
@@ -17,6 +18,7 @@ import { providerProblems } from './providers.js';
 import { purityProblems } from './purity.js';
 import { roleImportProblems } from './roles.js';
 import { stateProblems } from './state.js';
+import { tailwindProblems } from './tailwind.js';
 import { windowProblems } from './window.js';
 
 const APP_ENV = 'src/main/shared/config/env.ts';
@@ -30,10 +32,12 @@ function mustBePure(project: AppProject, path: string): boolean {
 }
 
 /** As regras IMAGO-S001…S013 sobre o `src` do app. */
-function appProblems(root: string, manifest: Manifest): Problem[] {
+async function appProblems(root: string, manifest: Manifest): Promise<Problem[]> {
   const project = loadApp(root, manifest);
   const sources = [...project.sources.values()];
   return [
+    ...designProblems(project),
+    ...(await tailwindProblems(project)),
     ...layoutProblems(project),
     ...boundaryProblems(project),
     ...ipcProblems(project),
@@ -139,9 +143,9 @@ function toolProblems(
 }
 
 /** Toda a estrutura: o app e cada ferramenta declarada. */
-export function structureProblems(root: string, manifest: Manifest): Problem[] {
+export async function structureProblems(root: string, manifest: Manifest): Promise<Problem[]> {
   return [
-    ...appProblems(root, manifest),
+    ...(await appProblems(root, manifest)),
     ...Object.entries(manifest.tools).flatMap(([name, tool]) =>
       toolProblems(root, `tools/${name}`, tool.folders),
     ),

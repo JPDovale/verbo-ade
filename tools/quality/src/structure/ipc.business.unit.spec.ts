@@ -18,7 +18,7 @@ const MANIFEST: Manifest = {
       'main/modules/*/services': { role: 'service', description: 'Os casos de uso.' },
       'renderer/src/modules/*/hooks': { role: 'hook', description: 'Os hooks do módulo.' },
     },
-    packages: { shared: ['zod'], main: [], preload: [], renderer: [] },
+    packages: { shared: ['zod'], main: [], preload: [], renderer: [], primitives: [] },
   },
   tools: {},
 };

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { ROLE_NAMES, ROLES, zoneOf } from './roles.js';
 
 describe('ROLE_NAMES', () => {
-  test('[ROLES-BUS-U01] the roles are the sixteen known ones, in order', () => {
+  test('[ROLES-BUS-U01] the roles are the nineteen known ones, in order', () => {
     expect(ROLE_NAMES).toStrictEqual([
       'kernel',
       'schema',
@@ -19,6 +19,9 @@ describe('ROLE_NAMES', () => {
       'view',
       'component',
       'hook',
+      'primitive',
+      'pattern',
+      'tokens',
       'asset',
     ]);
   });
@@ -112,7 +115,16 @@ describe('ROLES', () => {
         zone: 'renderer',
         suffix: '.view.tsx',
         target: true,
-        imports: ['component', 'hook', 'kernel', 'schema', 'contract', 'asset'],
+        imports: [
+          'component',
+          'pattern',
+          'primitive',
+          'hook',
+          'kernel',
+          'schema',
+          'contract',
+          'asset',
+        ],
         anyPackage: false,
         exports: { shape: 'component', suffix: 'View' },
       },
@@ -120,7 +132,16 @@ describe('ROLES', () => {
         zone: 'renderer',
         suffix: '.component.tsx',
         target: true,
-        imports: ['component', 'hook', 'kernel', 'schema', 'contract', 'asset'],
+        imports: [
+          'component',
+          'pattern',
+          'primitive',
+          'hook',
+          'kernel',
+          'schema',
+          'contract',
+          'asset',
+        ],
         anyPackage: false,
         exports: { shape: 'component', suffix: 'Component' },
       },
@@ -154,6 +175,38 @@ describe('ROLES', () => {
       imports: ['provider', 'schema', 'kernel', 'contract'],
       anyPackage: false,
       exports: { shape: 'class', suffix: 'Repository' },
+    });
+  });
+});
+
+describe('ROLES of the design system', () => {
+  test('[ROLES-BUS-U13] primitives and patterns are tested components exported without a suffix', () => {
+    expect([ROLES.primitive, ROLES.pattern]).toStrictEqual([
+      {
+        zone: 'renderer',
+        suffix: '.primitive.tsx',
+        target: true,
+        imports: ['asset'],
+        anyPackage: false,
+        exports: { shape: 'component', suffix: '' },
+      },
+      {
+        zone: 'renderer',
+        suffix: '.pattern.tsx',
+        target: true,
+        imports: ['primitive', 'pattern'],
+        anyPackage: false,
+        exports: { shape: 'component', suffix: '' },
+      },
+    ]);
+  });
+
+  test('[ROLES-BUS-U14] the tokens folder lives in the renderer and holds no code to test', () => {
+    expect(ROLES.tokens).toStrictEqual({
+      zone: 'renderer',
+      target: false,
+      imports: [],
+      anyPackage: false,
     });
   });
 });

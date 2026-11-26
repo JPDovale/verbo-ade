@@ -23,7 +23,7 @@ function misplaced(file: AppFile): Problem[] {
 
 function wrongKind(file: AppFile): Problem[] {
   if (file.entry || !file.folder) return [];
-  const asset = file.folder.role === 'asset';
+  const asset = file.folder.role === 'asset' || file.folder.role === 'tokens';
   if (asset !== file.code) return [];
   return [
     problem(

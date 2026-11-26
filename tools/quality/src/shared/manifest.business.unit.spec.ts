@@ -19,6 +19,7 @@ const VALID = {
       main: ['electron'],
       preload: [],
       renderer: ['react', 'react-dom'],
+      primitives: ['@radix-ui/react-dialog'],
     },
   },
   tools: { quality: { folders: { 'src/shared': 'O que todos os gates usam.' } } },
@@ -81,7 +82,7 @@ describe('readManifest', () => {
       },
     });
     expect(() => readManifest(root)).toThrow(
-      '.imago/quality.json inválido: version: Invalid input: expected 1; app.folders.x.role: Invalid option: expected one of "kernel"|"schema"|"contract"|"bridge"|"ipc"|"config"|"provider"|"adapter"|"mock"|"repository"|"handler"|"service"|"view"|"component"|"hook"|"asset"',
+      '.imago/quality.json inválido: version: Invalid input: expected 1; app.folders.x.role: Invalid option: expected one of "kernel"|"schema"|"contract"|"bridge"|"ipc"|"config"|"provider"|"adapter"|"mock"|"repository"|"handler"|"service"|"view"|"component"|"hook"|"primitive"|"pattern"|"tokens"|"asset"',
     );
   });
 
@@ -99,6 +100,19 @@ describe('readManifest', () => {
     });
     expect(() => readManifest(root)).toThrow(
       '.imago/quality.json inválido: app.packages.renderer: Invalid input: expected array, received undefined',
+    );
+  });
+
+  test('[MANIFE-BUS-U10] the list of UI libraries is required, and holds package names', () => {
+    const { shared, main, preload, renderer } = VALID.app.packages;
+    const rest = { shared, main, preload, renderer };
+    writeJson({ ...VALID, app: { ...VALID.app, packages: rest } });
+    expect(() => readManifest(root)).toThrow(
+      '.imago/quality.json inválido: app.packages.primitives: Invalid input: expected array, received undefined',
+    );
+    writeJson({ ...VALID, app: { ...VALID.app, packages: { ...rest, primitives: [1] } } });
+    expect(() => readManifest(root)).toThrow(
+      '.imago/quality.json inválido: app.packages.primitives.0: Invalid input: expected string, received number',
     );
   });
 

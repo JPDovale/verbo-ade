@@ -128,6 +128,33 @@ describe('globalReads', () => {
     expect(globalReads(source, PROCESS)).toStrictEqual([]);
   });
 
+  test('[REFERE-BUS-U24] the filter sees the ancestors of each read and drops the ones it refuses', () => {
+    const source = sourceOf('process.a;\nfunction f() {\n  return process.b;\n}\n');
+    const seen: string[][] = [];
+    const outsideFunctions = (ancestors: readonly AstNode[]) => {
+      seen.push(ancestors.map((node) => node.type));
+      return !ancestors.some((node) => node.type === 'FunctionDeclaration');
+    };
+    expect(globalReads(source, PROCESS, outsideFunctions)).toStrictEqual([
+      { name: 'process', line: 1 },
+    ]);
+    expect(seen).toStrictEqual([
+      ['Program', 'ExpressionStatement', 'MemberExpression'],
+      ['Program', 'FunctionDeclaration', 'BlockStatement', 'ReturnStatement', 'MemberExpression'],
+    ]);
+  });
+
+  test('[REFERE-BUS-U25] the filter is asked only about reads of listed, undeclared globals', () => {
+    const source = sourceOf('const window = 1;\nwindow;\ndocument;\na.process;\n');
+    const seen: number[] = [];
+    const counts = (ancestors: readonly AstNode[]) => {
+      seen.push(ancestors.length);
+      return true;
+    };
+    expect(globalReads(source, new Set(['window', 'process']), counts)).toStrictEqual([]);
+    expect(seen).toStrictEqual([]);
+  });
+
   test('[REFERE-BUS-U15] a local variable named like the global is not a read of it', () => {
     const source = sourceOf('const document = load();\ndocument.title;\nwindow.x;\n');
     expect(globalReads(source, new Set(['document', 'window']))).toStrictEqual([

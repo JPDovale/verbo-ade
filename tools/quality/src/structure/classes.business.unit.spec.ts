@@ -20,8 +20,16 @@ const MANIFEST: Manifest = {
       'renderer/src/modules/*/views': { role: 'view', description: 'As telas do módulo.' },
       'renderer/src/modules/*/components': { role: 'component', description: 'Os pedaços.' },
       'renderer/src/modules/*/hooks': { role: 'hook', description: 'Os hooks do módulo.' },
+      'renderer/src/design-system/primitives': {
+        role: 'primitive',
+        description: 'O HTML e o estilo.',
+      },
+      'renderer/src/design-system/patterns': {
+        role: 'pattern',
+        description: 'As composições.',
+      },
     },
-    packages: { shared: [], main: [], preload: [], renderer: [] },
+    packages: { shared: [], main: [], preload: [], renderer: [], primitives: [] },
   },
   tools: {},
 };
@@ -264,6 +272,27 @@ describe('classProblems', () => {
         `${SERVICE}:1`,
         'Versions tem os métodos públicos execute, other; deve ter só execute().',
         'service',
+      ),
+    ]);
+  });
+
+  test('[CLASSE-BUS-U12] primitives and patterns export one function named after the file, without a suffix', () => {
+    const primitive = 'src/renderer/src/design-system/primitives/icon-button.primitive.tsx';
+    const pattern = 'src/renderer/src/design-system/patterns/empty-state.pattern.tsx';
+    const clean = app({
+      [primitive]: 'export function IconButton() {\n  return null;\n}\n',
+      [pattern]: 'export type Props = 1;\nexport function EmptyState() {\n  return null;\n}\n',
+    });
+    const suffixed = app({
+      [primitive]: 'export function IconButtonPrimitive() {\n  return null;\n}\n',
+      [pattern]: 'export const EmptyState = () => null;\n',
+    });
+    expect(classProblems(clean)).toStrictEqual([]);
+    expect(classProblems(suffixed)).toStrictEqual([
+      wrongExport(pattern, 'O arquivo exporta EmptyState; deve exportar só a função EmptyState.'),
+      wrongExport(
+        primitive,
+        'O arquivo exporta IconButtonPrimitive; deve exportar só a função IconButton.',
       ),
     ]);
   });

@@ -17,6 +17,9 @@ export const ROLE_NAMES = [
   'view',
   'component',
   'hook',
+  'primitive',
+  'pattern',
+  'tokens',
   'asset',
 ] as const;
 
@@ -118,7 +121,7 @@ export const ROLES: Readonly<Record<Role, RoleRule>> = {
     zone: 'renderer',
     suffix: '.view.tsx',
     target: true,
-    imports: ['component', 'hook', 'kernel', 'schema', 'contract', 'asset'],
+    imports: ['component', 'pattern', 'primitive', 'hook', 'kernel', 'schema', 'contract', 'asset'],
     anyPackage: false,
     exports: { shape: 'component', suffix: 'View' },
   },
@@ -126,7 +129,7 @@ export const ROLES: Readonly<Record<Role, RoleRule>> = {
     zone: 'renderer',
     suffix: '.component.tsx',
     target: true,
-    imports: ['component', 'hook', 'kernel', 'schema', 'contract', 'asset'],
+    imports: ['component', 'pattern', 'primitive', 'hook', 'kernel', 'schema', 'contract', 'asset'],
     anyPackage: false,
     exports: { shape: 'component', suffix: 'Component' },
   },
@@ -138,6 +141,24 @@ export const ROLES: Readonly<Record<Role, RoleRule>> = {
     anyPackage: false,
     exports: { shape: 'hook', suffix: '' },
   },
+  primitive: {
+    zone: 'renderer',
+    suffix: '.primitive.tsx',
+    target: true,
+    imports: ['asset'],
+    anyPackage: false,
+    exports: { shape: 'component', suffix: '' },
+  },
+  pattern: {
+    zone: 'renderer',
+    suffix: '.pattern.tsx',
+    target: true,
+    imports: ['primitive', 'pattern'],
+    anyPackage: false,
+    exports: { shape: 'component', suffix: '' },
+  },
+  /** `tokens.css`: os tokens do Tailwind (`@theme`) e os estilos de base; nenhum código. */
+  tokens: { zone: 'renderer', target: false, imports: [], anyPackage: false },
   asset: { zone: 'renderer', target: false, imports: [], anyPackage: false },
 };
 

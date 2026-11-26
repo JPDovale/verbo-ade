@@ -16,7 +16,7 @@ const MANIFEST: Manifest = {
       'main/shared/providers/*/mocks': { role: 'mock', description: 'Os dublês das specs.' },
       'main/modules/*/services': { role: 'service', description: 'Os casos de uso.' },
     },
-    packages: { shared: [], main: [], preload: [], renderer: [] },
+    packages: { shared: [], main: [], preload: [], renderer: [], primitives: [] },
   },
   tools: {},
 };

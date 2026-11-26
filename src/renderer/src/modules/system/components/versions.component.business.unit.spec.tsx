@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
@@ -12,20 +12,31 @@ function answering(answer: Promise<unknown>) {
 }
 
 describe('VersionsComponent', () => {
-  test('[VERCMP-BUS-U01] shows that it is loading, then the three versions', async () => {
+  test('[VERCMP-BUS-U01] shows that it is loading, then the three versions in a list', async () => {
     window.imago = answering(Promise.resolve(ok({ electron: '44', chrome: '140', node: '24' })));
-    const view = render(<VersionsComponent />);
-    expect(view.getByText('Carregando versões…').textContent).toBe('Carregando versões…');
-    expect((await view.findByText('Electron v44')).className).toBe('electron-version');
-    expect(view.getByText('Chromium v140').className).toBe('chrome-version');
-    expect(view.getByText('Node v24').className).toBe('node-version');
+    const { container } = render(<VersionsComponent />);
+    const view = within(container);
+    expect(container.innerHTML).toBe(
+      '<p class="text-base font-semibold text-muted">Carregando versões…</p>',
+    );
+    const items = await view.findAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toStrictEqual([
+      'Electron v44',
+      'Chromium v140',
+      'Node v24',
+    ]);
+    expect(container.firstChild?.nodeName).toBe('UL');
+    expect(view.getByRole('list').childNodes).toHaveLength(3);
   });
 
-  test('[VERCMP-BUS-U02] shows why the versions did not come', async () => {
+  test('[VERCMP-BUS-U02] shows why the versions did not come, in a muted tone', async () => {
     window.imago = answering(
       Promise.resolve(fail({ code: 'runtime-unknown', message: 'Sem versões.' })),
     );
-    const view = render(<VersionsComponent />);
-    expect((await view.findByText('Sem versões.')).className).toBe('versions');
+    const { container } = render(<VersionsComponent />);
+    const reason = await within(container).findByText('Sem versões.');
+    expect(reason.nodeName).toBe('P');
+    expect(reason.className).toBe('text-base font-semibold text-muted');
+    expect(container.childNodes).toHaveLength(1);
   });
 });

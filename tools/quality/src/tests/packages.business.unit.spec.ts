@@ -30,7 +30,7 @@ const manifest: Manifest = {
       'main/modules/*/services': { role: 'service', description: 'Os casos de uso.' },
       'shared/contracts': { role: 'contract', description: 'Os contratos do IPC.' },
     },
-    packages: { shared: [], main: [], preload: [], renderer: [] },
+    packages: { shared: [], main: [], preload: [], renderer: [], primitives: [] },
   },
   tools: {
     quality: { folders: { cli: 'Os comandos da ferramenta.' } },

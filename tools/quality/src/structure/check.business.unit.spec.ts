@@ -1,5 +1,4 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { Manifest } from '../shared/manifest.js';
@@ -24,11 +23,22 @@ const MANIFEST: Manifest = {
       'main/modules/*/handlers': { role: 'handler', description: 'As entradas do IPC.' },
       'main/modules/*/services': { role: 'service', description: 'Os casos de uso.' },
       'renderer/src/assets': { role: 'asset', description: 'Estilos e imagens.' },
+      'renderer/src/design-system': { role: 'tokens', description: 'Os tokens do tema.' },
+      'renderer/src/design-system/primitives': {
+        role: 'primitive',
+        description: 'O HTML e o estilo.',
+      },
       'renderer/src/modules/*/views': { role: 'view', description: 'As telas.' },
       'renderer/src/modules/*/components': { role: 'component', description: 'Os pedaços.' },
       'renderer/src/modules/*/hooks': { role: 'hook', description: 'Os hooks.' },
     },
-    packages: { shared: ['zod'], main: ['zod'], preload: ['electron'], renderer: ['react'] },
+    packages: {
+      shared: ['zod'],
+      main: ['zod'],
+      preload: ['electron'],
+      renderer: ['react'],
+      primitives: [],
+    },
   },
   tools: { demo: { folders: { cli: 'Os comandos.', 'shared/config': 'O ambiente.' } } },
 };
@@ -114,23 +124,31 @@ const APP: Readonly<Record<string, string>> = {
     '}',
   ].join('\n'),
   'src/renderer/src/main.tsx': [
-    "import './assets/main.css';",
+    "import './design-system/tokens.css';",
     "import { WelcomeView } from './modules/home/views/welcome.view';",
     'export const page = <WelcomeView />;',
   ].join('\n'),
-  'src/renderer/src/assets/main.css': 'body {}',
+  'src/renderer/src/assets/logo.svg': '<svg />',
+  'src/renderer/src/design-system/tokens.css':
+    "@import 'tailwindcss';\n@theme {\n  --color-*: initial;\n  --color-ink: #111;\n}",
+  'src/renderer/src/design-system/primitives/text.primitive.tsx': [
+    'export function Text({ children }: { children: string }) {',
+    '  return <p className="text-ink">{children}</p>;',
+    '}',
+  ].join('\n'),
   [`${MODULES}/system/hooks/use-versions.hook.ts`]: [
     "import { useState } from 'react';",
     'export function useVersions(): string {',
     "  const [state, setState] = useState('');",
     '  void window.imago.system.versions({}).then(setState);',
-    '  return state;',
+    '  return state + String(Date.now());',
     '}',
   ].join('\n'),
   [`${MODULES}/system/components/versions.component.tsx`]: [
+    "import { Text } from '../../../design-system/primitives/text.primitive';",
     "import { useVersions } from '../hooks/use-versions.hook';",
     'export function VersionsComponent() {',
-    '  return <p>{useVersions()}{Date.now()}</p>;',
+    '  return <Text>{useVersions()}</Text>;',
     '}',
   ].join('\n'),
   [`${MODULES}/home/views/welcome.view.tsx`]: [
@@ -152,8 +170,13 @@ afterEach(() => {
   roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true }));
 });
 
+/** Dentro do repositório: o `@import 'tailwindcss'` do tokens.css resolve no node_modules da raiz. */
+const FIXTURES = join(import.meta.dirname, '../../.imago');
+
 function check(extra: Readonly<Record<string, string>>, manifest: Manifest = MANIFEST) {
-  const root = mkdtempSync(join(tmpdir(), 'imago-check-'));
+  // A mutação roda numa cópia do pacote sem o .imago: a pasta das fixtures nasce aqui.
+  mkdirSync(FIXTURES, { recursive: true });
+  const root = mkdtempSync(join(FIXTURES, 'fixture-check-'));
   roots.push(root);
   Object.entries({ ...APP, ...extra }).forEach(([path, code]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -192,13 +215,13 @@ function named(file: string) {
 }
 
 describe('structureProblems', () => {
-  test('[CHECK-BUS-U01] an app and a tool that follow every rule have no problem', () => {
-    expect(check({})).toStrictEqual([]);
+  test('[CHECK-BUS-U01] an app and a tool that follow every rule have no problem', async () => {
+    expect(await check({})).toStrictEqual([]);
   });
 
-  test('[CHECK-BUS-U02] the app rules run in order: files, imports, roles, each source, cycles, window', () => {
+  test('[CHECK-BUS-U02] the app rules run in order: design, files, imports, roles, each source, cycles, window', async () => {
     const service = `${SERVICES}/clock.service.ts`;
-    const problems = check({
+    const problems = await check({
       [service]: [
         'let calls = 0;',
         'export class ClockService {',
@@ -215,6 +238,12 @@ describe('structureProblems', () => {
         'export function WelcomeView() {\n  return window.imago;\n}',
     });
     expect(problems).toStrictEqual([
+      found(
+        'IMAGO-S018',
+        `${MODULES}/home/views/welcome.view.tsx:2`,
+        'window no render.',
+        'O render só transforma props e estado: leia isso num efeito (useEffect) ou num handler de evento, ou num hook.',
+      ),
       found(
         'IMAGO-S005',
         `${service}:6`,
@@ -250,8 +279,8 @@ describe('structureProblems', () => {
     ]);
   });
 
-  test('[CHECK-BUS-U03] the clock is forbidden in shared and main, but not in adapters, entries, renderer or specs', () => {
-    const problems = check({
+  test('[CHECK-BUS-U03] the clock is forbidden in shared and main, but not in adapters, entries, renderer or specs', async () => {
+    const problems = await check({
       'src/shared/kernel/time.ts': 'export const now = Date.now();',
       'src/main/stray.ts': 'export const now = Date.now();',
     });
@@ -267,12 +296,12 @@ describe('structureProblems', () => {
     ]);
   });
 
-  test('[CHECK-BUS-U04] every tool file lives in a declared folder, and every declared folder has a file', () => {
+  test('[CHECK-BUS-U04] every tool file lives in a declared folder, and every declared folder has a file', async () => {
     const manifest: Manifest = {
       ...MANIFEST,
       tools: { demo: { folders: { ...MANIFEST.tools['demo']?.folders, diff: 'A política.' } } },
     };
-    const problems = check(
+    const problems = await check(
       { 'tools/demo/src/gates/run.ts': 'export {};', 'tools/demo/src/index.ts': 'export {};' },
       manifest,
     );
@@ -295,12 +324,12 @@ describe('structureProblems', () => {
     ]);
   });
 
-  test('[CHECK-BUS-U05] a tool file outside kebab-case, or repeating its folder, is reported', () => {
+  test('[CHECK-BUS-U05] a tool file outside kebab-case, or repeating its folder, is reported', async () => {
     const manifest: Manifest = {
       ...MANIFEST,
       tools: { demo: { folders: { ...MANIFEST.tools['demo']?.folders, Gates: 'Pasta torta.' } } },
     };
-    const problems = check(
+    const problems = await check(
       {
         'tools/demo/src/cli/Run.ts': 'export {};',
         'tools/demo/src/cli/cli-run.ts': 'export {};',
@@ -319,8 +348,8 @@ describe('structureProblems', () => {
     ]);
   });
 
-  test('[CHECK-BUS-U06] state, environment, else if and cycles of a tool are located inside it', () => {
-    const problems = check({
+  test('[CHECK-BUS-U06] state, environment, else if and cycles of a tool are located inside it', async () => {
+    const problems = await check({
       'tools/demo/src/cli/a.ts': [
         "import { b } from './b.js';",
         'let calls = 0;',
@@ -355,12 +384,12 @@ describe('structureProblems', () => {
     ]);
   });
 
-  test('[CHECK-BUS-U07] app problems come first, then each declared tool', () => {
+  test('[CHECK-BUS-U07] app problems come first, then each declared tool', async () => {
     const manifest: Manifest = {
       ...MANIFEST,
       tools: { ...MANIFEST.tools, other: { folders: { cli: 'Os comandos.' } } },
     };
-    const problems = check(
+    const problems = await check(
       {
         'src/main/stray.ts': 'export {};',
         'tools/other/src/cli/run.ts': 'let a = 1;',
@@ -384,6 +413,45 @@ describe('structureProblems', () => {
       ),
       state('tools/demo/src/cli/run.ts:1'),
       state('tools/other/src/cli/run.ts:1'),
+    ]);
+  });
+
+  test('[CHECK-BUS-U08] the design system rules come first: markup and render, then the Tailwind classes', async () => {
+    const primitive = 'src/renderer/src/design-system/primitives/text.primitive.tsx';
+    const component = `${MODULES}/system/components/versions.component.tsx`;
+    const problems = await check({
+      [primitive]: [
+        'export function Text({ children }: { children: string }) {',
+        '  return <p className="bg-red-500">{children}</p>;',
+        '}',
+      ].join('\n'),
+      [component]: [
+        "import { useVersions } from '../hooks/use-versions.hook';",
+        'export function VersionsComponent() {',
+        '  return <p>{useVersions()}</p>;',
+        '}',
+      ].join('\n'),
+      'src/main/stray.ts': 'export {};',
+    });
+    expect(problems).toStrictEqual([
+      found(
+        'IMAGO-S014',
+        `${component}:3`,
+        'o elemento <p> fora de uma primitive.',
+        'HTML e estilo só nas primitives (design-system/primitives): use uma primitive (Stack, Text, Image…) ou um pattern, ou crie a primitive que falta.',
+      ),
+      found(
+        'IMAGO-S017',
+        `${primitive}:2`,
+        'O Tailwind não gera a classe bg-red-500 com os tokens do tema.',
+        'Corrija a classe, ou declare o token que falta em tokens.css (@theme).',
+      ),
+      found(
+        'IMAGO-S001',
+        'src/main/stray.ts',
+        'A pasta src/main não está declarada em .imago/quality.json.',
+        'Mova o arquivo para uma pasta declarada (com o papel certo), ou declare a pasta com uma frase dizendo o que mora nela.',
+      ),
     ]);
   });
 });

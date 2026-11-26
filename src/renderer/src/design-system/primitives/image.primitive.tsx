@@ -1,0 +1,18 @@
+import type { ReactElement } from 'react';
+
+const SIZES = {
+  mark: 'size-32 transition duration-300 hover:drop-shadow-glow',
+  icon: 'size-6',
+} as const;
+
+export interface ImageProps {
+  readonly source: string;
+  /** O que a imagem diz, para quem não a vê. */
+  readonly description: string;
+  readonly size: keyof typeof SIZES;
+}
+
+/** Uma imagem do app (a marca, um ícone), num dos tamanhos do tema. */
+export function Image({ source, description, size }: ImageProps): ReactElement {
+  return <img alt={description} className={SIZES[size]} draggable={false} src={source} />;
+}

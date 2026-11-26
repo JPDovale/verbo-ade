@@ -15,6 +15,7 @@ const FOLDERS: Folders = {
   'main/modules/*/services': { role: 'service', description: 'Os casos de uso.' },
   'renderer/src/modules/*/hooks': { role: 'hook', description: 'Os hooks do módulo.' },
   'renderer/src/assets': { role: 'asset', description: 'Estilos e imagens do renderer.' },
+  'renderer/src/design-system': { role: 'tokens', description: 'Os tokens do tema.' },
 };
 
 const ENTRIES: Entries = { 'src/main/index.ts': 'A montagem do processo principal.' };
@@ -31,6 +32,7 @@ const BASE: Readonly<Record<string, string>> = {
   'src/renderer/src/modules/system/hooks/use-versions.hook.business.unit.spec.tsx': '',
   'src/renderer/src/assets/main.css': '',
   'src/renderer/src/assets/wavy-lines.svg': '',
+  'src/renderer/src/design-system/tokens.css': '',
 };
 
 const roots: string[] = [];
@@ -52,7 +54,11 @@ function app(
   });
   const manifest: Manifest = {
     version: 1,
-    app: { entries, folders, packages: { shared: [], main: [], preload: [], renderer: [] } },
+    app: {
+      entries,
+      folders,
+      packages: { shared: [], main: [], preload: [], renderer: [], primitives: [] },
+    },
     tools: {},
   };
   return loadApp(root, manifest);
@@ -330,6 +336,14 @@ describe('layoutProblems', () => {
       ),
       S001(`${ASSETS}/Theme.ts`, 'Uma pasta de assets não guarda código.', KIND_HINT),
       renamed(`${ASSETS}/Theme.ts`, 'Arquivos desta pasta se chamam <nome-em-kebab>.ts.'),
+    ]);
+  });
+
+  test('[LAYOUT-BUS-U16] the tokens folder, like the assets, keeps its CSS and refuses code', () => {
+    const tokens = 'src/renderer/src/design-system';
+    const project = app({ [`${tokens}/theme.ts`]: '', [`${tokens}/fonts.css`]: '' });
+    expect(layoutProblems(project)).toStrictEqual([
+      S001(`${tokens}/theme.ts`, 'Uma pasta de assets não guarda código.', KIND_HINT),
     ]);
   });
 });

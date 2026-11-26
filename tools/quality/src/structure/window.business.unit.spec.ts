@@ -18,7 +18,7 @@ const MANIFEST: Manifest = {
       'renderer/src/modules/*/views': { role: 'view', description: 'As telas do módulo.' },
       'main/modules/*/services': { role: 'service', description: 'Os casos de uso do módulo.' },
     },
-    packages: { shared: [], main: [], preload: [], renderer: ['react'] },
+    packages: { shared: [], main: [], preload: [], renderer: ['react'], primitives: [] },
   },
   tools: {},
 };

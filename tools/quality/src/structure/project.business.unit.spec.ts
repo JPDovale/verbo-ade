@@ -24,7 +24,7 @@ const MANIFEST: Manifest = {
       'shared/kernel': { role: 'kernel', description: 'O que todo processo usa.' },
       'renderer/src/assets': { role: 'asset', description: 'Estilos e imagens do renderer.' },
     },
-    packages: { shared: [], main: [], preload: [], renderer: [] },
+    packages: { shared: [], main: [], preload: [], renderer: [], primitives: [] },
   },
   tools: {},
 };

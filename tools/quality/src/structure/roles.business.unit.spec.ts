@@ -28,7 +28,7 @@ const MANIFEST: Manifest = {
       'main/modules/*/repositories': { role: 'repository', description: 'Os dados persistidos.' },
       'renderer/src/assets': { role: 'asset', description: 'Estilos e imagens.' },
     },
-    packages: { shared: [], main: [], preload: [], renderer: [] },
+    packages: { shared: [], main: [], preload: [], renderer: [], primitives: [] },
   },
   tools: {},
 };

@@ -32,7 +32,7 @@ function manifest(tools: Manifest['tools'] = {}): Manifest {
       folders: {
         'main/shared/config': { role: 'config', description: 'As variáveis de ambiente.' },
       },
-      packages: { shared: [], main: [], preload: [], renderer: [] },
+      packages: { shared: [], main: [], preload: [], renderer: [], primitives: [] },
     },
     tools,
   };
