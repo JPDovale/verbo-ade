@@ -72,10 +72,10 @@ const OLD = { 'OLD-BUS-U01': { spec: 'src/old.spec.ts', assertions: 2 } };
 
 /** O app com um alvo do kernel, as definições e a baseline em dia. */
 const APP: Readonly<Record<string, string>> = {
-  '.imago/quality.json': json(MANIFEST_DATA),
+  '.quality/quality.json': json(MANIFEST_DATA),
   [`${KERNEL}/double.ts`]: 'export const double = (value: number): number => value * 2;\n',
-  '.imago/tests/definitions.json': json(DEFINED),
-  '.imago/tests/baseline.json': json({ version: 1, cases: CASES, mutation: {} }),
+  '.quality/tests/definitions.json': json(DEFINED),
+  '.quality/tests/baseline.json': json({ version: 1, cases: CASES, mutation: {} }),
 };
 
 /** Roda um comando e devolve o código de saída e o que ele escreveu. */
@@ -97,7 +97,7 @@ const BROKEN: Outcome = {
   name: 'structure',
   status: 'fail',
   detail: '1 problema(s)',
-  problems: [{ code: 'IMAGO-S001', location: '.imago/quality.json', message: 'M.', hint: 'H.' }],
+  problems: [{ code: 'IMAGO-S001', location: '.quality/quality.json', message: 'M.', hint: 'H.' }],
 };
 
 /** Um dublê dos gates: avisa cada resultado dado, na ordem, e anota com o que foi chamado. */
@@ -163,7 +163,7 @@ describe('check', () => {
       code: 1,
       output: [
         '✔ types        ok',
-        '✖ structure    1 problema(s)\n    IMAGO-S001  .imago/quality.json\n      M.\n      → H.',
+        '✖ structure    1 problema(s)\n    IMAGO-S001  .quality/quality.json\n      M.\n      → H.',
         '\nReprovado em: structure.',
       ],
     });
@@ -197,7 +197,7 @@ describe('check', () => {
 
 describe('syncTests', () => {
   const TOOL = {
-    '.imago/quality.json': json({
+    '.quality/quality.json': json({
       ...MANIFEST_DATA,
       tools: { mini: { folders: { '.': 'A pasta única da ferramenta.' } } },
     }),
@@ -208,13 +208,13 @@ describe('syncTests', () => {
     const root = repository({
       ...APP,
       ...TOOL,
-      '.imago/tests/definitions.json': json({ version: 1, targets: {} }),
+      '.quality/tests/definitions.json': json({ version: 1, targets: {} }),
     });
     expect(await run((write) => syncTests(root, write))).toStrictEqual({
       code: 0,
       output: [`+ ${KERNEL}/double.ts`, '+ tools/mini/src/square.ts'],
     });
-    expect(readJson(root, 'tools/mini/.imago/tests/definitions.json')).toStrictEqual({
+    expect(readJson(root, 'tools/mini/.quality/tests/definitions.json')).toStrictEqual({
       version: 1,
       targets: { 'src/square.ts': { code: 'SQUARE', categories: CATEGORIES, level: 'unit' } },
     });
@@ -225,14 +225,14 @@ describe('syncTests', () => {
     const root = repository({
       ...APP,
       ...TOOL,
-      '.imago/tests/definitions.json': json({
+      '.quality/tests/definitions.json': json({
         version: 1,
         targets: {
           [`${KERNEL}/gone.ts`]: gone,
           [`${KERNEL}/double.ts`]: { ...gone, code: 'DOUBLE' },
         },
       }),
-      'tools/mini/.imago/tests/definitions.json': json({
+      'tools/mini/.quality/tests/definitions.json': json({
         version: 1,
         targets: { 'src/gone.ts': gone, 'src/square.ts': { ...gone, code: 'SQUARE' } },
       }),
@@ -241,7 +241,7 @@ describe('syncTests', () => {
       code: 0,
       output: [`- ${KERNEL}/gone.ts`, '- tools/mini/src/gone.ts'],
     });
-    expect(readJson(root, '.imago/tests/definitions.json')).toStrictEqual(DEFINED);
+    expect(readJson(root, '.quality/tests/definitions.json')).toStrictEqual(DEFINED);
   });
 });
 
@@ -276,7 +276,7 @@ describe('test', () => {
     const score = { score: 90, mutants: 10, survived: 1 };
     const root = repository({
       ...APP,
-      '.imago/tests/baseline.json': baselineWith({}, { [`${KERNEL}/double.ts`]: score }),
+      '.quality/tests/baseline.json': baselineWith({}, { [`${KERNEL}/double.ts`]: score }),
     });
     const { tests, options } = fakeTests([pkgRun(root)]);
     expect(
@@ -285,7 +285,7 @@ describe('test', () => {
     expect(options).toStrictEqual([
       { mutation: 'off', changed: new Map(), compareBaseline: false, scope: 'all' },
     ]);
-    expect(readJson(root, '.imago/tests/baseline.json')).toStrictEqual({
+    expect(readJson(root, '.quality/tests/baseline.json')).toStrictEqual({
       version: 1,
       cases: CASES,
       mutation: { [`${KERNEL}/double.ts`]: score },
@@ -294,17 +294,17 @@ describe('test', () => {
 
   test('[COMMAN-BUS-U12] a lost case blocks the baseline', async () => {
     const recorded = baselineWith({ ...CASES, ...OLD });
-    const root = repository({ ...APP, '.imago/tests/baseline.json': recorded });
+    const root = repository({ ...APP, '.quality/tests/baseline.json': recorded });
     const { tests } = fakeTests([pkgRun(root)]);
     expect(await run((write) => testCommand(root, parseArgs([]), write, tests))).toStrictEqual({
       code: 1,
       output: ['    perda: o caso OLD-BUS-U01 (src/old.spec.ts) sumiu'],
     });
-    expect(readFileSync(join(root, '.imago/tests/baseline.json'), 'utf8')).toBe(recorded);
+    expect(readFileSync(join(root, '.quality/tests/baseline.json'), 'utf8')).toBe(recorded);
   });
 
   test('[COMMAN-BUS-U13] --accept-losses records the baseline anyway', async () => {
-    const root = repository({ ...APP, '.imago/tests/baseline.json': baselineWith(OLD) });
+    const root = repository({ ...APP, '.quality/tests/baseline.json': baselineWith(OLD) });
     const { tests } = fakeTests([pkgRun(root)]);
     expect(
       await run((write) => testCommand(root, parseArgs(['--accept-losses']), write, tests)),
@@ -312,7 +312,7 @@ describe('test', () => {
       code: 0,
       output: ['    perda: o caso OLD-BUS-U01 (src/old.spec.ts) sumiu', '✔ app: 1 casos gravados'],
     });
-    expect(readJson(root, '.imago/tests/baseline.json')).toStrictEqual({
+    expect(readJson(root, '.quality/tests/baseline.json')).toStrictEqual({
       version: 1,
       cases: CASES,
       mutation: {},
@@ -321,7 +321,7 @@ describe('test', () => {
 
   test('[COMMAN-BUS-U14] a problem is shown and nothing is recorded; neither is a failed run', async () => {
     const recorded = baselineWith({});
-    const root = repository({ ...APP, '.imago/tests/baseline.json': recorded });
+    const root = repository({ ...APP, '.quality/tests/baseline.json': recorded });
     const problem = { code: 'IMAGO-T012', location: SPEC, message: 'M.', hint: 'H.' };
     const { tests } = fakeTests([pkgRun(root, { problems: [problem] })]);
     expect(await run((write) => testCommand(root, parseArgs([]), write, tests))).toStrictEqual({
@@ -332,14 +332,17 @@ describe('test', () => {
     expect(
       await run((write) => testCommand(root, parseArgs([]), write, failed.tests)),
     ).toStrictEqual({ code: 1, output: [] });
-    expect(readFileSync(join(root, '.imago/tests/baseline.json'), 'utf8')).toBe(recorded);
+    expect(readFileSync(join(root, '.quality/tests/baseline.json'), 'utf8')).toBe(recorded);
   });
 
   test('[COMMAN-BUS-U15] the scores of whole files are recorded, those of changed lines only are not', async () => {
     const kept = { score: 70, mutants: 10, survived: 3 };
     const root = repository({
       ...APP,
-      '.imago/tests/baseline.json': baselineWith(CASES, { 'src/kept.ts': kept, 'src/a.ts': kept }),
+      '.quality/tests/baseline.json': baselineWith(CASES, {
+        'src/kept.ts': kept,
+        'src/a.ts': kept,
+      }),
     });
     const mutations = [
       { file: 'src/a.ts', partial: false, score: 90, mutants: 10, survived: 1, survivors: ['x'] },
@@ -350,7 +353,7 @@ describe('test', () => {
       await run((write) => testCommand(root, parseArgs(['--mutation', 'all']), write, tests)),
     ).toStrictEqual({ code: 0, output: ['✔ app: 1 casos gravados, 1 score(s) de mutação'] });
     expect(options.map((given) => given.mutation)).toStrictEqual(['all']);
-    expect(readJson(root, '.imago/tests/baseline.json')).toStrictEqual({
+    expect(readJson(root, '.quality/tests/baseline.json')).toStrictEqual({
       version: 1,
       cases: CASES,
       mutation: { 'src/kept.ts': kept, 'src/a.ts': { score: 90, mutants: 10, survived: 1 } },
@@ -360,7 +363,7 @@ describe('test', () => {
   test('[COMMAN-BUS-U16] each package is recorded on its own, and any failure exits 1', async () => {
     const root = repository({
       ...APP,
-      'tools/mini/.imago/tests/baseline.json': baselineWith({}),
+      'tools/mini/.quality/tests/baseline.json': baselineWith({}),
     });
     const mini = join(root, 'tools/mini');
     const failing = pkgRun(mini, { failed: true });
@@ -385,9 +388,9 @@ describe('test', () => {
     await run((write) => testCommand(root, parseArgs(['--mutation', 'changed']), write, tests));
     expect(options.map((given) => [...given.changed])).toStrictEqual([
       [
-        ['.imago/quality.json', 'all'],
-        ['.imago/tests/baseline.json', 'all'],
-        ['.imago/tests/definitions.json', 'all'],
+        ['.quality/quality.json', 'all'],
+        ['.quality/tests/baseline.json', 'all'],
+        ['.quality/tests/definitions.json', 'all'],
         [`${KERNEL}/double.ts`, 'all'],
       ],
     ]);
@@ -443,7 +446,7 @@ describe('hooks', () => {
   test('[COMMAN-BUS-U22] says when the hooks were installed', async () => {
     expect(await run((write) => hooks('/repo', write, install('installed')))).toStrictEqual({
       code: 0,
-      output: ['✔ hooks do git apontando para .imago/hooks'],
+      output: ['✔ hooks do git apontando para .quality/hooks'],
     });
   });
 

@@ -17,13 +17,13 @@ import {
 } from './scores.js';
 
 /** A cópia do pacote que o Stryker usa (ignorada pelo git, lint e formatação). */
-const SANDBOX = '.imago/mutation-sandbox';
+const SANDBOX = '.quality/mutation-sandbox';
 
 /** O resultado da última corrida, que o modo incremental reaproveita (ignorado pelo git). */
-const INCREMENTAL_FILE = '.imago/mutation-cache/incremental.json';
+const INCREMENTAL_FILE = '.quality/mutation-cache/incremental.json';
 
 /** O hash das specs da última corrida: mudou, e o resultado guardado não vale mais. */
-const SPECS_DIGEST_FILE = '.imago/mutation-cache/specs.sha256';
+const SPECS_DIGEST_FILE = '.quality/mutation-cache/specs.sha256';
 
 export type MutationScope = 'off' | 'changed' | 'all';
 
@@ -89,7 +89,7 @@ export async function runMutation(
       incrementalFile: INCREMENTAL_FILE,
       force: stale,
       coverageAnalysis: 'perTest',
-      tsconfigFile: '.imago/no-tsconfig.json',
+      tsconfigFile: '.quality/no-tsconfig.json',
       tempDirName: SANDBOX,
       cleanTempDir: true,
       logLevel: 'error',

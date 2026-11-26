@@ -28,8 +28,8 @@ function definition(code: string, validation = false, contract = false): Definit
   return { code, categories: { business: true, validation, contract }, level: 'unit' };
 }
 
-const HINT = 'Corrija .imago/tests/definitions.json (ou rode `pnpm test sync`).';
-const LOCATION = 'pkg/.imago/tests/definitions.json';
+const HINT = 'Corrija .quality/tests/definitions.json (ou rode `pnpm test sync`).';
+const LOCATION = 'pkg/.quality/tests/definitions.json';
 
 describe('readDefinitions and writeDefinitions', () => {
   test('[DEFINI-BUS-U01] the categories are business, validation and contract', () => {
@@ -50,7 +50,7 @@ describe('readDefinitions and writeDefinitions', () => {
       },
     };
     writeDefinitions(root, definitions);
-    const file = join(root, '.imago/tests/definitions.json');
+    const file = join(root, '.quality/tests/definitions.json');
     const content = {
       version: 1,
       targets: {
@@ -65,9 +65,9 @@ describe('readDefinitions and writeDefinitions', () => {
 
   test('[DEFINI-BUS-U04] definitions outside the schema are refused', () => {
     const root = tempRoot();
-    mkdirSync(join(root, '.imago/tests'), { recursive: true });
+    mkdirSync(join(root, '.quality/tests'), { recursive: true });
     writeFileSync(
-      join(root, '.imago/tests/definitions.json'),
+      join(root, '.quality/tests/definitions.json'),
       JSON.stringify({ version: 2, targets: {} }),
     );
     expect(() => readDefinitions(root)).toThrow('Invalid input: expected 1');
@@ -137,13 +137,13 @@ describe('validateDefinitions', () => {
     expect(validateDefinitions('', targets, definitions)).toStrictEqual([
       {
         code: 'IMAGO-T001',
-        location: '.imago/tests/definitions.json',
+        location: '.quality/tests/definitions.json',
         message: 'O código "AA" também é de src/a.ts.',
         hint: HINT,
       },
       {
         code: 'IMAGO-T001',
-        location: '.imago/tests/definitions.json',
+        location: '.quality/tests/definitions.json',
         message: 'O código "AA" também é de src/a.ts.',
         hint: HINT,
       },

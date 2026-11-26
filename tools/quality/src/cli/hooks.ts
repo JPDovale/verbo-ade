@@ -2,7 +2,7 @@ import { chmodSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { git } from '../shared/git.js';
 
-const HOOKS_DIR = '.imago/hooks';
+const HOOKS_DIR = '.quality/hooks';
 
 export type HooksResult = 'installed' | 'not-a-repository' | 'kept-other';
 

@@ -35,7 +35,7 @@ const TOKENS: Readonly<Record<string, string>> = {
 };
 
 /** Dentro do repositório: o `@import 'tailwindcss'` do tokens.css resolve no node_modules da raiz. */
-const FIXTURES = join(import.meta.dirname, '../../.imago');
+const FIXTURES = join(import.meta.dirname, '../../.quality');
 
 const roots: string[] = [];
 
@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 function app(files: Readonly<Record<string, string>>): AppProject {
-  // A mutação roda numa cópia do pacote sem o .imago: a pasta das fixtures nasce aqui.
+  // A mutação roda numa cópia do pacote sem o .quality: a pasta das fixtures nasce aqui.
   mkdirSync(FIXTURES, { recursive: true });
   const root = mkdtempSync(join(FIXTURES, 'fixture-tailwind-'));
   roots.push(root);

@@ -68,7 +68,7 @@ function toolFolderProblems(
       problem(
         'IMAGO-S001',
         file,
-        'A pasta não está declarada em .imago/quality.json (tools).',
+        'A pasta não está declarada em .quality/quality.json (tools).',
         'Mova o arquivo para uma pasta declarada, ou declare a pasta com uma frase.',
       ),
     );
@@ -77,7 +77,7 @@ function toolFolderProblems(
     .map((folder) =>
       problem(
         'IMAGO-S001',
-        '.imago/quality.json',
+        '.quality/quality.json',
         `A pasta ${dir}/src/${folder} está declarada, mas não existe arquivo nela.`,
         'Remova a declaração, ou crie o arquivo.',
       ),

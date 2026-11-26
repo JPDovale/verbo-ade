@@ -157,7 +157,7 @@ describe('nameSpec', () => {
   });
 
   test('[SPECS-BUS-U06] a disabled category or another level is a T003', () => {
-    const hint = 'Ligue-a em .imago/tests/definitions.json, ou apague a spec.';
+    const hint = 'Ligue-a em .quality/tests/definitions.json, ou apague a spec.';
     expect(nameSpec('pkg/', 'src/a.validation.unit.spec.ts', targets, definitions)).toStrictEqual({
       code: 'IMAGO-T003',
       location: 'pkg/src/a.validation.unit.spec.ts',

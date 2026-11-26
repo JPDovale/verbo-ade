@@ -6,7 +6,7 @@ import type { TestPackage } from './packages.js';
 import type { FileMutation } from './scores.js';
 
 /** Dentro de tools/quality: o Vitest do pacote é achado subindo as pastas. */
-const FIXTURES = join(import.meta.dirname, '..', '..', '.imago');
+const FIXTURES = join(import.meta.dirname, '..', '..', '.quality');
 const dirs: string[] = [];
 
 afterEach(() => {
@@ -74,7 +74,7 @@ const CALC_RESULT: FileMutation = {
 const WHOLE = 'all' as const;
 
 /** As pastas que não vão para o sandbox: uma spec que falha nelas não pode rodar. */
-const OUTSIDE = ['out', 'dist', 'tools', '.imago', 'resources', 'build'];
+const OUTSIDE = ['out', 'dist', 'tools', '.quality', 'resources', 'build'];
 const CHECKS = ['checks/**/*.check.ts', ...OUTSIDE.map((dir) => `${dir}/*.check.ts`)];
 /** Importa o alvo: o Stryker só roda as specs ligadas ao arquivo mutado. */
 const FAILING = [
@@ -101,8 +101,8 @@ describe('runMutation', () => {
       'src/calc.ts': CALC,
       'src/calc.spec.ts': calcSpec('./calc.js'),
       'src/plain.ts': 'export const plain = 1;\n',
-      'tsconfig.json': '{ "extends": "./.imago/base.json" }\n',
-      '.imago/base.json': '{}\n',
+      'tsconfig.json': '{ "extends": "./.quality/base.json" }\n',
+      '.quality/base.json': '{}\n',
     });
     expect(
       await runMutation(pkg, [
@@ -138,7 +138,7 @@ describe('runMutation', () => {
         'src/calc.ts': CALC,
         'src/calc.spec.ts': calcSpec('./calc.js'),
         'tsconfig.json': '{ "extends": "../../base.json" }\n',
-        '.imago/base.json': '{}\n',
+        '.quality/base.json': '{}\n',
       },
       undefined,
       '',
@@ -175,7 +175,7 @@ describe('runMutation', () => {
   test('[MUTATI-BUS-E06] each run leaves the incremental report for the next one', async () => {
     const pkg = fixture({ 'src/calc.ts': CALC, 'src/calc.spec.ts': calcSpec('./calc.js') });
     await runMutation(pkg, [{ file: 'src/calc.ts', lines: WHOLE }]);
-    expect(existsSync(join(pkg.root, '.imago/mutation-cache/incremental.json'))).toBe(true);
+    expect(existsSync(join(pkg.root, '.quality/mutation-cache/incremental.json'))).toBe(true);
     expect(await runMutation(pkg, [{ file: 'src/calc.ts', lines: WHOLE }])).toStrictEqual([
       CALC_RESULT,
     ]);
@@ -194,7 +194,7 @@ describe('runMutation', () => {
     const after = await runMutation(pkg, target);
     expect(before.map((result) => result.score)).toStrictEqual([0]);
     expect(after.map((result) => result.score)).toStrictEqual([100]);
-    expect(existsSync(join(pkg.root, '.imago/mutation-cache/specs.sha256'))).toBe(true);
+    expect(existsSync(join(pkg.root, '.quality/mutation-cache/specs.sha256'))).toBe(true);
   }, 120_000);
 
   test('[MUTATI-BUS-E08] a spec changed before a run on another file still reruns its own target later', async () => {

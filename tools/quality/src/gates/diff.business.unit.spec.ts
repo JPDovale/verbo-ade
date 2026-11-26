@@ -53,7 +53,7 @@ const suppression = {
 };
 const guarded = {
   code: 'diff-human',
-  location: '.imago/quality.json',
+  location: '.quality/quality.json',
   message: 'Mudança num arquivo que define os gates de qualidade.',
   hint: 'Uma pessoa revisa e aprova (IMAGO_APPROVED=1 no commit).',
   level: 'HUMAN',
@@ -82,7 +82,7 @@ describe('checkDiff', () => {
 
   test('[DIFF-BUS-U03] a HUMAN finding without approval fails the gate', () => {
     const root = repository();
-    write(root, '.imago/quality.json', '{}\n');
+    write(root, '.quality/quality.json', '{}\n');
     expect(checkDiff(root, { kind: 'working', base: undefined })).toStrictEqual({
       name: 'diff',
       status: 'fail',
@@ -93,8 +93,8 @@ describe('checkDiff', () => {
 
   test('[DIFF-BUS-U04] approved HUMAN findings pass, counted in the detail', () => {
     const root = repository();
-    write(root, '.imago/quality.json', '{}\n');
-    write(root, '.imago/hooks/pre-commit', '#!/bin/sh\n');
+    write(root, '.quality/quality.json', '{}\n');
+    write(root, '.quality/hooks/pre-commit', '#!/bin/sh\n');
     expect(checkDiff(root, { kind: 'working', base: undefined }, true)).toStrictEqual({
       name: 'diff',
       status: 'pass',
@@ -106,7 +106,7 @@ describe('checkDiff', () => {
   test('[DIFF-BUS-U05] approval never lets a FIX finding through', () => {
     const root = repository();
     write(root, 'src/a.ts', SUPPRESSION);
-    write(root, '.imago/quality.json', '{}\n');
+    write(root, '.quality/quality.json', '{}\n');
     expect(checkDiff(root, { kind: 'working', base: undefined }, true)).toStrictEqual({
       name: 'diff',
       status: 'fail',
@@ -118,8 +118,8 @@ describe('checkDiff', () => {
   test('[DIFF-BUS-U06] in staged mode only what is staged counts', () => {
     const root = repository();
     write(root, 'src/a.ts', SUPPRESSION);
-    write(root, '.imago/quality.json', '{}\n');
-    gitIn(root, ['add', '.imago/quality.json']);
+    write(root, '.quality/quality.json', '{}\n');
+    gitIn(root, ['add', '.quality/quality.json']);
     expect(checkDiff(root, { kind: 'staged' })).toStrictEqual({
       name: 'diff',
       status: 'fail',

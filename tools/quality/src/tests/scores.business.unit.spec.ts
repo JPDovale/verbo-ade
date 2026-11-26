@@ -219,7 +219,7 @@ describe('Stryker options', () => {
   });
 
   test('[SCORES-BUS-U13] the sandbox leaves out the build folders, and a tool also its tsconfig', () => {
-    const always = ['out', 'dist', 'tools', '.imago', 'resources', 'build'];
+    const always = ['out', 'dist', 'tools', '.quality', 'resources', 'build'];
     expect(ignorePatterns({ ...tool, dir: '' })).toStrictEqual(always);
     expect(ignorePatterns(tool)).toStrictEqual([...always, 'tsconfig.json']);
   });

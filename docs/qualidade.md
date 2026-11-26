@@ -10,8 +10,8 @@ O Imago cobra de si mesmo estrutura, tipos, lint, formatação, código morto, d
 
 A régua é sempre a mesma; o que muda é o quanto dela precisa rodar para uma alteração:
 
-- **Gates estáticos em paralelo e com cache:** structure, types, lint, format, dead-code, duplication e diff rodam ao mesmo tempo; o tsc é incremental, e o Prettier e o Knip guardam o que já conferiram (`.imago/cache`, fora do git).
-- **Só o pacote afetado:** uma alteração só no app não roda as specs de `tools/quality`, e vice-versa. Mudar uma config compartilhada (`package.json`, lockfile, `tsconfig.base.json`, `.imago/quality.json`) ou a config de um pacote roda tudo.
+- **Gates estáticos em paralelo e com cache:** structure, types, lint, format, dead-code, duplication e diff rodam ao mesmo tempo; o tsc é incremental, e o Prettier e o Knip guardam o que já conferiram (`.quality/cache`, fora do git).
+- **Só o pacote afetado:** uma alteração só no app não roda as specs de `tools/quality`, e vice-versa. Mudar uma config compartilhada (`package.json`, lockfile, `tsconfig.base.json`, `.quality/quality.json`) ou a config de um pacote roda tudo.
 - **Só as specs relacionadas:** dentro do pacote afetado, o Vitest roda as specs que dependem (pelo grafo de imports) dos arquivos alterados. `pnpm check --full` (e o CI, quando existir) roda a suíte inteira. As regras das specs, as definições e a baseline são sempre conferidas por inteiro: são estáticas.
 - **Mutação só das linhas alteradas** (abaixo), em paralelo e incremental.
 
@@ -64,7 +64,7 @@ src/
   renderer/src/design-system/patterns/<n>.pattern.tsx      arranjos de primitives usados em várias telas, sem HTML nem classes
 ```
 
-As pastas (com o papel e uma frase) são declaradas em `.imago/quality.json`, junto com os pacotes que cada processo pode importar.
+As pastas (com o papel e uma frase) são declaradas em `.quality/quality.json`, junto com os pacotes que cada processo pode importar.
 
 ### Regras de estrutura (`IMAGO-S…`)
 
@@ -95,16 +95,16 @@ As pastas (com o papel e uma frase) são declaradas em `.imago/quality.json`, ju
 ## Testes
 
 - **Alvo:** todo arquivo de runtime dos papéis com lógica (kernel, ipc, config, adapter, repository, handler, service, view, component, hook, primitive, pattern) e todo arquivo de `tools/quality/src` fora de `entries/`. Arquivos só de tipos, schemas, contratos, a ponte, providers (abstratos) e mocks ficam de fora.
-- **Definições:** `.imago/tests/definitions.json` (e `tools/quality/.imago/tests/definitions.json`), com um código por alvo (2 a 6 letras ou dígitos) e as categorias ligadas. `pnpm test sync` cria e atualiza.
+- **Definições:** `.quality/tests/definitions.json` (e `tools/quality/.quality/tests/definitions.json`), com um código por alvo (2 a 6 letras ou dígitos) e as categorias ligadas. `pnpm test sync` cria e atualiza.
 - **Categorias:** `business` é obrigatória; handlers também exigem `validation` (entrada recusada pelo contrato) e `contract` (a saída é a do contrato).
 - **Nível:** `unit` por padrão. Um alvo cujo trabalho é só conduzir um programa externo (rodar o tsc, o Knip, o Vitest, o Stryker) é `e2e`: as specs dele (`.e2e.spec.ts`, casos `[CODIGO-BUS-E01]`) rodam o programa de verdade e ficam **fora da mutação** (a config `vitest.mutation.config.mts` as exclui). Por isso um alvo `e2e` não tem lógica própria: ela mora num módulo `unit`, mutado. Passar um alvo de `unit` para `e2e` é achado HUMAN na política de diff.
 - **Arquivo:** ao lado do alvo, `<alvo>.<categoria>.<nível>.spec.ts(x)`, importando o alvo por caminho relativo e `describe`/`test`/`expect` de `vitest`.
 - **Casos:** títulos começando com `[<CÓDIGO>-<BUS|VAL|CTR>-<U|E><NN>]`, cada um com pelo menos um `expect`.
-- **Baseline:** `.imago/tests/baseline.json` guarda cada caso (e as asserções) e os scores de mutação. Perder um caso ou uma asserção só com `pnpm test --accept-losses` e aprovação humana.
+- **Baseline:** `.quality/tests/baseline.json` guarda cada caso (e as asserções) e os scores de mutação. Perder um caso ou uma asserção só com `pnpm test --accept-losses` e aprovação humana.
 - **Mutação:** ≥ 80 por alvo novo; um score registrado não pode cair.
   - `--mutation changed` (o padrão do `pnpm check`) muta só as **linhas alteradas** de cada alvo: as do diff contra HEAD (staged e não staged) e, com `--base <ref>`, as da branch desde que saiu da base; arquivo novo entra inteiro. Essas linhas precisam de ≥ 80, e o score parcial não vai para a baseline.
   - `--mutation all` muta os arquivos inteiros; é o que o `pnpm test --mutation all` grava na baseline.
-  - O Stryker roda com todos os núcleos menos um e em modo **incremental**: o resultado de cada corrida fica em `.imago/mutation-cache/incremental.json` (fora do git), e os mutantes de arquivos e specs que não mudaram reaproveitam o resultado na próxima.
+  - O Stryker roda com todos os núcleos menos um e em modo **incremental**: o resultado de cada corrida fica em `.quality/mutation-cache/incremental.json` (fora do git), e os mutantes de arquivos e specs que não mudaram reaproveitam o resultado na próxima.
 
 ### Regras das specs (`IMAGO-T…`)
 
@@ -133,14 +133,14 @@ As pastas (com o papel e uma frase) são declaradas em `.imago/quality.json`, ju
 
 Achados **FIX** bloqueiam. Achados **HUMAN** passam com `IMAGO_APPROVED=1` no commit.
 
-| Achado                                                                                                                                                                                                             | Nível |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
-| Linha nova com supressão de lint, do TypeScript, do Prettier ou do jscpd, `as any` ou `as unknown as`                                                                                                              | FIX   |
-| Dependência sem versão exata (fora `workspace:*`)                                                                                                                                                                  | FIX   |
-| Mudança em `.oxlintrc.json`, `.prettierrc.json`, `.prettierignore`, `tsconfig.base.json`, `vitest.config.mts` (do app e da ferramenta), `.imago/quality.json`, `.imago/hooks/*`, `tools/quality/src` ou `.github/` | HUMAN |
-| Dependência nova                                                                                                                                                                                                   | HUMAN |
-| Alvo removido, categoria desligada ou alvo passado a `e2e` nas definições, perda na baseline                                                                                                                       | HUMAN |
+| Achado                                                                                                                                                                                                                 | Nível |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Linha nova com supressão de lint, do TypeScript, do Prettier ou do jscpd, `as any` ou `as unknown as`                                                                                                                  | FIX   |
+| Dependência sem versão exata (fora `workspace:*`)                                                                                                                                                                      | FIX   |
+| Mudança em `.oxlintrc.json`, `.prettierrc.json`, `.prettierignore`, `tsconfig.base.json`, `vitest.config.mts` (do app e da ferramenta), `.quality/quality.json`, `.quality/hooks/*`, `tools/quality/src` ou `.github/` | HUMAN |
+| Dependência nova                                                                                                                                                                                                       | HUMAN |
+| Alvo removido, categoria desligada ou alvo passado a `e2e` nas definições, perda na baseline                                                                                                                           | HUMAN |
 
 ## Hooks
 
-`pnpm install` roda o `prepare`, que compila `tools/quality` e aponta `core.hooksPath` para `.imago/hooks`: o `commit-msg` exige Conventional Commits (`tipo(escopo)?: descrição`, até 100 caracteres). Um `core.hooksPath` de outra ferramenta é respeitado, com aviso.
+`pnpm install` roda o `prepare`, que compila `tools/quality` e aponta `core.hooksPath` para `.quality/hooks`: o `commit-msg` exige Conventional Commits (`tipo(escopo)?: descrição`, até 100 caracteres). Um `core.hooksPath` de outra ferramenta é respeitado, com aviso.

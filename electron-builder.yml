@@ -7,7 +7,7 @@ files:
   - '!src/*'
   - '!electron.vite.config.{js,ts,mjs,cjs,mts}'
   - '!{.prettierignore,.prettierrc.json,.oxlintrc.json,vitest.config.mts,dev-app-update.yml,CHANGELOG.md,README.md}'
-  - '!{.imago/**,tools/**,tsconfig.base.json}'
+  - '!{.quality/**,tools/**,tsconfig.base.json}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:

@@ -50,8 +50,8 @@ const GUARDED = [
   /^tsconfig\.base\.json$/,
   /^vitest\.config\.mts$/,
   /^tools\/quality\/vitest\.config\.mts$/,
-  /^\.imago\/quality\.json$/,
-  /^\.imago\/hooks\//,
+  /^\.quality\/quality\.json$/,
+  /^\.quality\/hooks\//,
   /^tools\/quality\/src\//,
   /^\.github\//,
 ];
@@ -118,7 +118,7 @@ function parsed<T>(content: string | undefined): T | undefined {
 }
 
 function definitionLosses(change: Change): Finding[] {
-  if (!change.path.endsWith('.imago/tests/definitions.json')) return [];
+  if (!change.path.endsWith('.quality/tests/definitions.json')) return [];
   const before = parsed<Definitions>(change.before)?.targets ?? {};
   const after = parsed<Definitions>(change.after)?.targets ?? {};
   return Object.entries(before).flatMap(([file, definition]) => {
@@ -158,7 +158,8 @@ function definitionLosses(change: Change): Finding[] {
 }
 
 function baselineLosses(change: Change): Finding[] {
-  if (!change.path.endsWith('.imago/tests/baseline.json') || change.before === undefined) return [];
+  if (!change.path.endsWith('.quality/tests/baseline.json') || change.before === undefined)
+    return [];
   const before = parsed<Baseline>(change.before);
   const after = parsed<Baseline>(change.after);
   if (!before || !after) return [];

@@ -37,20 +37,20 @@ describe('installHooks', () => {
     expect(installHooks(tempDir())).toStrictEqual({ result: 'not-a-repository' });
   });
 
-  test('[HOOKS-BUS-U02] points core.hooksPath to .imago/hooks, even without the folder', () => {
+  test('[HOOKS-BUS-U02] points core.hooksPath to .quality/hooks, even without the folder', () => {
     const root = repository();
     expect(installHooks(root)).toStrictEqual({ result: 'installed' });
-    expect(hooksPath(root)).toBe('.imago/hooks\n');
+    expect(hooksPath(root)).toBe('.quality/hooks\n');
   });
 
   test('[HOOKS-BUS-U03] makes every versioned hook executable', () => {
     const root = repository();
-    mkdirSync(join(root, '.imago/hooks'), { recursive: true });
-    writeFileSync(join(root, '.imago/hooks/pre-commit'), '#!/bin/sh\n', { mode: 0o644 });
-    writeFileSync(join(root, '.imago/hooks/commit-msg'), '#!/bin/sh\n', { mode: 0o600 });
+    mkdirSync(join(root, '.quality/hooks'), { recursive: true });
+    writeFileSync(join(root, '.quality/hooks/pre-commit'), '#!/bin/sh\n', { mode: 0o644 });
+    writeFileSync(join(root, '.quality/hooks/commit-msg'), '#!/bin/sh\n', { mode: 0o600 });
     expect(installHooks(root)).toStrictEqual({ result: 'installed' });
-    expect(statSync(join(root, '.imago/hooks/pre-commit')).mode & 0o777).toBe(0o755);
-    expect(statSync(join(root, '.imago/hooks/commit-msg')).mode & 0o777).toBe(0o755);
+    expect(statSync(join(root, '.quality/hooks/pre-commit')).mode & 0o777).toBe(0o755);
+    expect(statSync(join(root, '.quality/hooks/commit-msg')).mode & 0o777).toBe(0o755);
   });
 
   test('[HOOKS-BUS-U04] keeps the hooksPath of another tool and says which', () => {
@@ -62,16 +62,16 @@ describe('installHooks', () => {
 
   test('[HOOKS-BUS-U05] installing again over its own hooksPath is fine', () => {
     const root = repository();
-    gitIn(root, ['config', 'core.hooksPath', '.imago/hooks']);
+    gitIn(root, ['config', 'core.hooksPath', '.quality/hooks']);
     expect(installHooks(root)).toStrictEqual({ result: 'installed' });
-    expect(hooksPath(root)).toBe('.imago/hooks\n');
+    expect(hooksPath(root)).toBe('.quality/hooks\n');
   });
 
   test('[HOOKS-BUS-U06] an empty hooksPath counts as unset', () => {
     const root = repository();
     gitIn(root, ['config', 'core.hooksPath', '']);
     expect(installHooks(root)).toStrictEqual({ result: 'installed' });
-    expect(hooksPath(root)).toBe('.imago/hooks\n');
+    expect(hooksPath(root)).toBe('.quality/hooks\n');
   });
 });
 

@@ -131,7 +131,7 @@ export function hooks(
 ): number {
   const installed = install(root);
   const messages = {
-    installed: '✔ hooks do git apontando para .imago/hooks',
+    installed: '✔ hooks do git apontando para .quality/hooks',
     'not-a-repository': '– não é um repositório git: hooks não instalados',
     'kept-other': `⚠ core.hooksPath já aponta para ${installed.current ?? ''}: hooks do Imago não instalados`,
   };

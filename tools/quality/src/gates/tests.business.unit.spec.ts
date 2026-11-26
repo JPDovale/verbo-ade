@@ -43,7 +43,7 @@ function pkgRun(name: string, cases: number, extra: Partial<PackageRun> = {}): P
 
 const STALE = {
   code: 'IMAGO-T016',
-  location: 'tools/mini/.imago/tests/baseline.json',
+  location: 'tools/mini/.quality/tests/baseline.json',
   message: 'A baseline não bate com as specs atuais.',
   hint: 'Rode `pnpm test` para gravá-la.',
 };
@@ -85,7 +85,7 @@ describe('checkTestsGate', () => {
   });
 
   test('[TESTS-BUS-U02] the problems of every package add up and fail the gate', async () => {
-    const other = { ...STALE, location: '.imago/tests/baseline.json' };
+    const other = { ...STALE, location: '.quality/tests/baseline.json' };
     const { tools } = fakes([
       pkgRun('app', 1, { problems: [other] }),
       pkgRun('mini', 1, { problems: [STALE] }),

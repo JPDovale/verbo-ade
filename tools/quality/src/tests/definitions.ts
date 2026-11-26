@@ -5,7 +5,7 @@ import { stemOf } from '../shared/paths.js';
 import { problem, type Problem } from '../shared/problem.js';
 import type { Target } from './packages.js';
 
-const DEFINITIONS_FILE = '.imago/tests/definitions.json';
+const DEFINITIONS_FILE = '.quality/tests/definitions.json';
 
 export const CATEGORIES = ['business', 'validation', 'contract'] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -60,7 +60,7 @@ function definitionProblems(
   owners: ReadonlyMap<string, string>,
 ): Problem[] {
   const problems: Problem[] = [];
-  const hint = 'Corrija .imago/tests/definitions.json (ou rode `pnpm test sync`).';
+  const hint = 'Corrija .quality/tests/definitions.json (ou rode `pnpm test sync`).';
   if (!CODE.test(definition.code))
     problems.push(
       problem(

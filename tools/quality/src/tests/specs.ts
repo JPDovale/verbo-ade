@@ -95,7 +95,7 @@ export function nameSpec(
       'IMAGO-T003',
       `${prefix}${file}`,
       `A categoria ${found.category} (${found.level}) não está ligada para ${found.target.file}.`,
-      'Ligue-a em .imago/tests/definitions.json, ou apague a spec.',
+      'Ligue-a em .quality/tests/definitions.json, ou apague a spec.',
     );
   return { file, target: found.target.file, category: found.category, definition };
 }

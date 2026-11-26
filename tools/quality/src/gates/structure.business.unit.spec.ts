@@ -48,7 +48,7 @@ describe('checkStructure', () => {
       problems: [
         {
           code: 'IMAGO-S001',
-          location: '.imago/quality.json',
+          location: '.quality/quality.json',
           message: 'A entrada src/main/index.ts está declarada, mas não existe.',
           hint: 'Remova a declaração, ou crie a entrada.',
         },

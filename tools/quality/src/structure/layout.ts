@@ -15,7 +15,7 @@ function misplaced(file: AppFile): Problem[] {
     problem(
       'IMAGO-S001',
       file.path,
-      `A pasta src/${posix.dirname(file.inner)} não está declarada em .imago/quality.json.`,
+      `A pasta src/${posix.dirname(file.inner)} não está declarada em .quality/quality.json.`,
       'Mova o arquivo para uma pasta declarada (com o papel certo), ou declare a pasta com uma frase dizendo o que mora nela.',
     ),
   ];
@@ -44,7 +44,7 @@ function unusedDeclarations(project: AppProject): Problem[] {
     .map((pattern) =>
       problem(
         'IMAGO-S001',
-        '.imago/quality.json',
+        '.quality/quality.json',
         `A pasta ${pattern} está declarada, mas não existe arquivo nela.`,
         'Remova a declaração, ou crie o arquivo que mora ali.',
       ),
@@ -57,7 +57,7 @@ function missingEntries(project: AppProject): Problem[] {
     .map((entry) =>
       problem(
         'IMAGO-S001',
-        '.imago/quality.json',
+        '.quality/quality.json',
         `A entrada ${entry} está declarada, mas não existe.`,
         'Remova a declaração, ou crie a entrada.',
       ),

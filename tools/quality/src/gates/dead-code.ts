@@ -5,10 +5,10 @@ import type { Outcome } from './outcome.js';
 import { deadCodeOutcome, knipConfig } from './reports.js';
 
 /**
- * O config e o cache de cada passada ficam em `.imago/cache`, fora do que os outros gates (que rodam
+ * O config e o cache de cada passada ficam em `.quality/cache`, fora do que os outros gates (que rodam
  * ao mesmo tempo) olham; os padrões do config continuam relativos à raiz, onde o Knip roda.
  */
-const CACHE = '.imago/cache';
+const CACHE = '.quality/cache';
 
 /** Uma passada do Knip, com o seu config (nomes distintos, porque as duas rodam juntas). */
 async function runKnip(root: string, pass: 'code' | 'specs'): Promise<ToolResult> {

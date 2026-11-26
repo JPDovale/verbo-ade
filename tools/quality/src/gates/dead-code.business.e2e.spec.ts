@@ -54,9 +54,9 @@ function fixture(files: Readonly<Record<string, string>> = {}): string {
   return root;
 }
 
-/** Os configs do Knip que sobraram (cada passada escreve o seu em `.imago/cache` durante a execução). */
+/** Os configs do Knip que sobraram (cada passada escreve o seu em `.quality/cache` durante a execução). */
 function knipConfigs(root: string): string[] {
-  return readdirSync(join(root, '.imago/cache')).filter((name) => name.endsWith('.json'));
+  return readdirSync(join(root, '.quality/cache')).filter((name) => name.endsWith('.json'));
 }
 
 function finding(code: string, location: string, message: string, hint: string) {

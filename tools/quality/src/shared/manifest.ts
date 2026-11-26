@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { ROLE_NAMES } from './roles.js';
 
 /** O manifesto de qualidade: onde cada papel mora no app, e as pastas de cada ferramenta. */
-const MANIFEST_FILE = '.imago/quality.json';
+const MANIFEST_FILE = '.quality/quality.json';
 
 const sentence = z.string().min(10, 'Uma frase dizendo o que mora ali.');
 

@@ -4,8 +4,8 @@ dist
 node_modules
 pnpm-lock.yaml
 *.tsbuildinfo
-**/.imago/mutation-sandbox
-**/.imago/fixture-*
-**/.imago/mutation-cache
-**/.imago/cache
-**/.imago/tests
+**/.quality/mutation-sandbox
+**/.quality/fixture-*
+**/.quality/mutation-cache
+**/.quality/cache
+**/.quality/tests

@@ -26,8 +26,8 @@ const VALID = {
 };
 
 function writeManifest(content: string): void {
-  mkdirSync(join(root, '.imago'), { recursive: true });
-  writeFileSync(join(root, '.imago/quality.json'), content);
+  mkdirSync(join(root, '.quality'), { recursive: true });
+  writeFileSync(join(root, '.quality/quality.json'), content);
 }
 
 function writeJson(value: unknown): void {
@@ -51,7 +51,7 @@ describe('readManifest', () => {
   test('[MANIFE-BUS-U02] a manifest that is not an object is refused at the root', () => {
     writeJson([]);
     expect(() => readManifest(root)).toThrow(
-      '.imago/quality.json inválido: (raiz): Invalid input: expected object, received array',
+      '.quality/quality.json inválido: (raiz): Invalid input: expected object, received array',
     );
   });
 
@@ -61,14 +61,14 @@ describe('readManifest', () => {
       app: { ...VALID.app, entries: { 'src/main/index.ts': 'Curta.' } },
     });
     expect(() => readManifest(root)).toThrow(
-      '.imago/quality.json inválido: app.entries.src/main/index.ts: Uma frase dizendo o que mora ali.',
+      '.quality/quality.json inválido: app.entries.src/main/index.ts: Uma frase dizendo o que mora ali.',
     );
   });
 
   test('[MANIFE-BUS-U04] a description of ten characters is enough, of nine is not', () => {
     writeJson({ ...VALID, tools: { quality: { folders: { a: '1234567890', b: '123456789' } } } });
     expect(() => readManifest(root)).toThrow(
-      '.imago/quality.json inválido: tools.quality.folders.b: Uma frase dizendo o que mora ali.',
+      '.quality/quality.json inválido: tools.quality.folders.b: Uma frase dizendo o que mora ali.',
     );
   });
 
@@ -82,14 +82,14 @@ describe('readManifest', () => {
       },
     });
     expect(() => readManifest(root)).toThrow(
-      '.imago/quality.json inválido: version: Invalid input: expected 1; app.folders.x.role: Invalid option: expected one of "kernel"|"schema"|"contract"|"bridge"|"ipc"|"config"|"provider"|"adapter"|"mock"|"repository"|"handler"|"service"|"view"|"component"|"hook"|"primitive"|"pattern"|"tokens"|"asset"',
+      '.quality/quality.json inválido: version: Invalid input: expected 1; app.folders.x.role: Invalid option: expected one of "kernel"|"schema"|"contract"|"bridge"|"ipc"|"config"|"provider"|"adapter"|"mock"|"repository"|"handler"|"service"|"view"|"component"|"hook"|"primitive"|"pattern"|"tokens"|"asset"',
     );
   });
 
   test('[MANIFE-BUS-U06] unknown keys are refused', () => {
     writeJson({ ...VALID, extra: true });
     expect(() => readManifest(root)).toThrow(
-      '.imago/quality.json inválido: (raiz): Unrecognized key: "extra"',
+      '.quality/quality.json inválido: (raiz): Unrecognized key: "extra"',
     );
   });
 
@@ -99,7 +99,7 @@ describe('readManifest', () => {
       app: { ...VALID.app, packages: { shared: [], main: [], preload: [] } },
     });
     expect(() => readManifest(root)).toThrow(
-      '.imago/quality.json inválido: app.packages.renderer: Invalid input: expected array, received undefined',
+      '.quality/quality.json inválido: app.packages.renderer: Invalid input: expected array, received undefined',
     );
   });
 
@@ -108,11 +108,11 @@ describe('readManifest', () => {
     const rest = { shared, main, preload, renderer };
     writeJson({ ...VALID, app: { ...VALID.app, packages: rest } });
     expect(() => readManifest(root)).toThrow(
-      '.imago/quality.json inválido: app.packages.primitives: Invalid input: expected array, received undefined',
+      '.quality/quality.json inválido: app.packages.primitives: Invalid input: expected array, received undefined',
     );
     writeJson({ ...VALID, app: { ...VALID.app, packages: { ...rest, primitives: [1] } } });
     expect(() => readManifest(root)).toThrow(
-      '.imago/quality.json inválido: app.packages.primitives.0: Invalid input: expected string, received number',
+      '.quality/quality.json inválido: app.packages.primitives.0: Invalid input: expected string, received number',
     );
   });
 

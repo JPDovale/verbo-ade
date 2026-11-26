@@ -2,8 +2,8 @@ import { runTool } from '../shared/tools.js';
 import type { Outcome } from './outcome.js';
 import { typesOutcome } from './reports.js';
 
-/** Incremental: o tsc só reconfere o que mudou desde a última vez (o estado fica em `.imago/cache`). */
-const CACHE = '.imago/cache';
+/** Incremental: o tsc só reconfere o que mudou desde a última vez (o estado fica em `.quality/cache`). */
+const CACHE = '.quality/cache';
 
 /** Os projetos do TypeScript: os do app (com as specs) e os da ferramenta (código e specs). */
 const PROJECTS: readonly (readonly string[])[] = [

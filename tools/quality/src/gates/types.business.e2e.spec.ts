@@ -145,7 +145,7 @@ describe('checkTypes', () => {
           {
             code: 'tsc',
             location:
-              '--noEmit -p tsconfig.web.json --incremental --tsBuildInfoFile .imago/cache/web.tsbuildinfo',
+              '--noEmit -p tsconfig.web.json --incremental --tsBuildInfoFile .quality/cache/web.tsbuildinfo',
             message: `error TS5058: The specified path does not exist: '${join(root, 'tsconfig.web.json')}'.`,
             hint: 'Corrija o erro do TypeScript.',
           },

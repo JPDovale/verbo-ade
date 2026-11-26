@@ -87,7 +87,7 @@ describe('main', () => {
   });
 
   test('[MAIN-BUS-U06] check runs the gates named after it', async () => {
-    const root = repository({ '.imago/quality.json': MANIFEST, 'src/shared/kernel/a.ts': '' });
+    const root = repository({ '.quality/quality.json': MANIFEST, 'src/shared/kernel/a.ts': '' });
     expect(await cli(['check', 'structure'], root)).toStrictEqual({
       code: 0,
       output: ['✔ structure    a estrutura segue o manifesto', '\nTodos os gates passaram (1).'],
@@ -105,7 +105,7 @@ describe('main', () => {
 
   test('[MAIN-BUS-U09] test sync updates the definitions', async () => {
     const root = repository({
-      '.imago/quality.json': MANIFEST,
+      '.quality/quality.json': MANIFEST,
       'src/shared/kernel/double.ts':
         'export const double = (value: number): number => value * 2;\n',
     });
@@ -114,7 +114,7 @@ describe('main', () => {
       output: ['+ src/shared/kernel/double.ts'],
     });
     expect(
-      JSON.parse(readFileSync(join(root, '.imago/tests/definitions.json'), 'utf8')),
+      JSON.parse(readFileSync(join(root, '.quality/tests/definitions.json'), 'utf8')),
     ).toStrictEqual({
       version: 1,
       targets: {
@@ -129,7 +129,7 @@ describe('main', () => {
 
   test('[MAIN-BUS-U10] test without sync runs the specs with its options', async () => {
     expect(
-      await cli(['test', '--mutation', 'x'], repository({ '.imago/quality.json': MANIFEST })),
+      await cli(['test', '--mutation', 'x'], repository({ '.quality/quality.json': MANIFEST })),
     ).toStrictEqual({
       code: 1,
       output: ['✖ --mutation aceita off, changed ou all (não "x").'],

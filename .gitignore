@@ -4,7 +4,7 @@ out
 .DS_Store
 *.log*
 *.tsbuildinfo
-**/.imago/mutation-sandbox
-**/.imago/fixture-*
-**/.imago/mutation-cache
-**/.imago/cache
+**/.quality/mutation-sandbox
+**/.quality/fixture-*
+**/.quality/mutation-cache
+**/.quality/cache

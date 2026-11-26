@@ -13,7 +13,7 @@ afterEach(() => {
 
 /**
  * Uma raiz com o `.prettierrc.json` (aspas simples) e os arquivos dados. Como no Imago, o
- * `.prettierignore` deixa de fora o cache do próprio Prettier (`.imago/cache`).
+ * `.prettierignore` deixa de fora o cache do próprio Prettier (`.quality/cache`).
  */
 function fixture(
   files: Readonly<Record<string, string>>,
@@ -23,7 +23,7 @@ function fixture(
   roots.push(root);
   Object.entries({
     '.prettierrc.json': config,
-    '.prettierignore': '.imago/cache\n',
+    '.prettierignore': '.quality/cache\n',
     ...files,
   }).forEach(([path, content]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });

@@ -171,10 +171,10 @@ afterEach(() => {
 });
 
 /** Dentro do repositório: o `@import 'tailwindcss'` do tokens.css resolve no node_modules da raiz. */
-const FIXTURES = join(import.meta.dirname, '../../.imago');
+const FIXTURES = join(import.meta.dirname, '../../.quality');
 
 function check(extra: Readonly<Record<string, string>>, manifest: Manifest = MANIFEST) {
-  // A mutação roda numa cópia do pacote sem o .imago: a pasta das fixtures nasce aqui.
+  // A mutação roda numa cópia do pacote sem o .quality: a pasta das fixtures nasce aqui.
   mkdirSync(FIXTURES, { recursive: true });
   const root = mkdtempSync(join(FIXTURES, 'fixture-check-'));
   roots.push(root);
@@ -288,7 +288,7 @@ describe('structureProblems', () => {
       found(
         'IMAGO-S001',
         'src/main/stray.ts',
-        'A pasta src/main não está declarada em .imago/quality.json.',
+        'A pasta src/main não está declarada em .quality/quality.json.',
         'Mova o arquivo para uma pasta declarada (com o papel certo), ou declare a pasta com uma frase dizendo o que mora nela.',
       ),
       clock('src/main/stray.ts:1'),
@@ -309,7 +309,7 @@ describe('structureProblems', () => {
       found(
         'IMAGO-S001',
         file,
-        'A pasta não está declarada em .imago/quality.json (tools).',
+        'A pasta não está declarada em .quality/quality.json (tools).',
         'Mova o arquivo para uma pasta declarada, ou declare a pasta com uma frase.',
       );
     expect(problems).toStrictEqual([
@@ -317,7 +317,7 @@ describe('structureProblems', () => {
       undeclared('tools/demo/src/index.ts'),
       found(
         'IMAGO-S001',
-        '.imago/quality.json',
+        '.quality/quality.json',
         'A pasta tools/demo/src/diff está declarada, mas não existe arquivo nela.',
         'Remova a declaração, ou crie o arquivo.',
       ),
@@ -408,7 +408,7 @@ describe('structureProblems', () => {
       found(
         'IMAGO-S001',
         'src/main/stray.ts',
-        'A pasta src/main não está declarada em .imago/quality.json.',
+        'A pasta src/main não está declarada em .quality/quality.json.',
         'Mova o arquivo para uma pasta declarada (com o papel certo), ou declare a pasta com uma frase dizendo o que mora nela.',
       ),
       state('tools/demo/src/cli/run.ts:1'),
@@ -449,7 +449,7 @@ describe('structureProblems', () => {
       found(
         'IMAGO-S001',
         'src/main/stray.ts',
-        'A pasta src/main não está declarada em .imago/quality.json.',
+        'A pasta src/main não está declarada em .quality/quality.json.',
         'Mova o arquivo para uma pasta declarada (com o papel certo), ou declare a pasta com uma frase dizendo o que mora nela.',
       ),
     ]);

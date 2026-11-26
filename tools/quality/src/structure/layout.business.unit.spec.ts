@@ -86,7 +86,7 @@ describe('layoutProblems', () => {
     const entries = { ...ENTRIES, 'src/preload/index.ts': 'A ponte do preload.' };
     expect(layoutProblems(app({}, FOLDERS, entries))).toStrictEqual([
       S001(
-        '.imago/quality.json',
+        '.quality/quality.json',
         'A entrada src/preload/index.ts está declarada, mas não existe.',
         'Remova a declaração, ou crie a entrada.',
       ),
@@ -102,12 +102,12 @@ describe('layoutProblems', () => {
     const hint = 'Remova a declaração, ou crie o arquivo que mora ali.';
     expect(layoutProblems(app({}, folders))).toStrictEqual([
       S001(
-        '.imago/quality.json',
+        '.quality/quality.json',
         'A pasta main/modules/*/handlers está declarada, mas não existe arquivo nela.',
         hint,
       ),
       S001(
-        '.imago/quality.json',
+        '.quality/quality.json',
         'A pasta main/modules está declarada, mas não existe arquivo nela.',
         hint,
       ),
@@ -118,7 +118,7 @@ describe('layoutProblems', () => {
     expect(layoutProblems(app({ 'src/main/stray/x.ts': '' }))).toStrictEqual([
       S001(
         'src/main/stray/x.ts',
-        'A pasta src/main/stray não está declarada em .imago/quality.json.',
+        'A pasta src/main/stray não está declarada em .quality/quality.json.',
         'Mova o arquivo para uma pasta declarada (com o papel certo), ou declare a pasta com uma frase dizendo o que mora nela.',
       ),
     ]);
@@ -160,7 +160,7 @@ describe('layoutProblems', () => {
     expect(layoutProblems(project)).toStrictEqual([
       S001(
         'src/Main/Stray/x.ts',
-        'A pasta src/Main/Stray não está declarada em .imago/quality.json.',
+        'A pasta src/Main/Stray não está declarada em .quality/quality.json.',
         'Mova o arquivo para uma pasta declarada (com o papel certo), ou declare a pasta com uma frase dizendo o que mora nela.',
       ),
       {
@@ -315,12 +315,12 @@ describe('layoutProblems', () => {
     );
     expect(layoutProblems(project)).toStrictEqual([
       S001(
-        '.imago/quality.json',
+        '.quality/quality.json',
         'A entrada src/preload/index.ts está declarada, mas não existe.',
         'Remova a declaração, ou crie a entrada.',
       ),
       S001(
-        '.imago/quality.json',
+        '.quality/quality.json',
         'A pasta main/modules/*/handlers está declarada, mas não existe arquivo nela.',
         'Remova a declaração, ou crie o arquivo que mora ali.',
       ),

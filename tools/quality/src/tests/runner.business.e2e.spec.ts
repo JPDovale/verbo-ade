@@ -6,7 +6,7 @@ import type { CaseResult } from './results.js';
 import { runSpecs } from './runner.js';
 
 /** Dentro de tools/quality: o Vitest do pacote é achado subindo as pastas. */
-const FIXTURES = join(import.meta.dirname, '..', '..', '.imago');
+const FIXTURES = join(import.meta.dirname, '..', '..', '.quality');
 const dirs: string[] = [];
 
 afterEach(() => {

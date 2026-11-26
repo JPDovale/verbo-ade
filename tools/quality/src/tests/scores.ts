@@ -143,7 +143,7 @@ export function vitestOptions(pkg: TestPackage): Record<string, string> {
  * dentro não existe: fica de fora, e o Vite acha o do pacote real, subindo as pastas.
  */
 export function ignorePatterns(pkg: TestPackage): string[] {
-  const always = ['out', 'dist', 'tools', '.imago', 'resources', 'build'];
+  const always = ['out', 'dist', 'tools', '.quality', 'resources', 'build'];
   return pkg.dir === '' ? always : [...always, 'tsconfig.json'];
 }
 

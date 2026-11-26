@@ -36,8 +36,8 @@ const T015_HINT =
   'Restaure o caso. Se a perda é intencional, uma pessoa roda `pnpm test --accept-losses` e aprova o commit.';
 
 describe('readBaseline and writeBaseline', () => {
-  test('[BASELI-BUS-U01] the baseline lives in .imago/tests/baseline.json', () => {
-    expect(BASELINE_FILE).toBe('.imago/tests/baseline.json');
+  test('[BASELI-BUS-U01] the baseline lives in .quality/tests/baseline.json', () => {
+    expect(BASELINE_FILE).toBe('.quality/tests/baseline.json');
   });
 
   test('[BASELI-BUS-U02] a package without baseline has an empty one', () => {
@@ -63,7 +63,7 @@ describe('readBaseline and writeBaseline', () => {
 
   test('[BASELI-BUS-U04] a baseline outside the schema is refused', () => {
     const root = tempRoot();
-    mkdirSync(join(root, '.imago/tests'), { recursive: true });
+    mkdirSync(join(root, '.quality/tests'), { recursive: true });
     writeFileSync(
       join(root, BASELINE_FILE),
       JSON.stringify({ version: 1, cases: {}, mutation: {}, extra: true }),

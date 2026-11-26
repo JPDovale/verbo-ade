@@ -75,8 +75,8 @@ const CASES = { 'ENV-BUS-U01': { spec: ENV_SPEC, assertions: 1 } };
 const APP = {
   [ENV]: DOUBLE,
   [ENV_SPEC]: spec('./env.js', 'double', [PASSING]),
-  '.imago/tests/definitions.json': definitions({ [ENV]: 'ENV' }),
-  '.imago/tests/baseline.json': baseline(CASES),
+  '.quality/tests/definitions.json': definitions({ [ENV]: 'ENV' }),
+  '.quality/tests/baseline.json': baseline(CASES),
 };
 
 /** A ferramenta `kit`, limpa, com um alvo e a sua spec. */
@@ -86,8 +86,8 @@ const KIT = {
   'tools/kit/src/calc.business.unit.spec.ts': spec('./calc.js', 'double', [
     "test('[CALC-BUS-U01] dobra', () => { expect(double(2)).toBe(4); });",
   ]),
-  'tools/kit/.imago/tests/definitions.json': definitions({ 'src/calc.ts': 'CALC' }),
-  'tools/kit/.imago/tests/baseline.json': baseline({
+  'tools/kit/.quality/tests/definitions.json': definitions({ 'src/calc.ts': 'CALC' }),
+  'tools/kit/.quality/tests/baseline.json': baseline({
     'CALC-BUS-U01': { spec: 'src/calc.business.unit.spec.ts', assertions: 1 },
   }),
 };
@@ -158,7 +158,7 @@ describe('checkTests', () => {
       [`${CONFIG}/extra.ts`]: 'export const extra = 1;\n',
       [`${CONFIG}/other.business.unit.spec.ts`]:
         "import { expect, test } from 'vitest';\ntest('x', () => { expect(1).toBe(1); });\n",
-      '.imago/tests/baseline.json': baseline({}),
+      '.quality/tests/baseline.json': baseline({}),
     });
     const failed = { ...PASSED, status: 'failed', failure: 'AssertionError: x\n  at y' };
     const { tools, mutationRuns } = fakes([PASSED, failed]);
@@ -171,7 +171,7 @@ describe('checkTests', () => {
         `IMAGO-T003 ${CONFIG}/other.business.unit.spec.ts`,
         `IMAGO-T012 ${ENV_SPEC}:4`,
         `IMAGO-T014 ${ENV_SPEC}`,
-        'IMAGO-T016 .imago/tests/baseline.json',
+        'IMAGO-T016 .quality/tests/baseline.json',
       ],
     ]);
     expect(runs[0]?.problems[3]?.message).toBe('O caso "dobra" falhou: AssertionError: x');
@@ -182,7 +182,7 @@ describe('checkTests', () => {
   });
 
   test('[GATE-BUS-U03] without comparing, a stale baseline is no problem', async () => {
-    const root = fixture({ ...APP, '.imago/tests/baseline.json': baseline({}) });
+    const root = fixture({ ...APP, '.quality/tests/baseline.json': baseline({}) });
     const { tools } = fakes();
     const runs = await checkTests(root, manifest(), { ...OFF, compareBaseline: false }, tools);
     expect(runs.map((run) => run.problems)).toStrictEqual([[]]);
@@ -199,12 +199,12 @@ describe('checkTests', () => {
       [twoSpec]: spec('./two.js', 'two', [
         "test('[TWO-BUS-U01] dois', () => { expect(two).toBe(2); });",
       ]),
-      '.imago/tests/definitions.json': definitions({
+      '.quality/tests/definitions.json': definitions({
         [ENV]: 'ENV',
         [`${CONFIG}/en.ts`]: 'EN',
         [two]: 'TWO',
       }),
-      '.imago/tests/baseline.json': baseline(both, {
+      '.quality/tests/baseline.json': baseline(both, {
         [ENV]: { score: 60, mutants: 4, survived: 1 },
       }),
     });
@@ -251,7 +251,11 @@ describe('checkTests', () => {
   });
 
   test('[GATE-BUS-U05] mutation changed mutates only the changed targets, each tool under its folder', async () => {
-    const root = fixture({ ...APP, ...KIT, 'tools/kit/.imago/tests/baseline.json': baseline({}) });
+    const root = fixture({
+      ...APP,
+      ...KIT,
+      'tools/kit/.quality/tests/baseline.json': baseline({}),
+    });
     const { tools, mutationRuns } = fakes([], { 'src/calc.ts': whole('src/calc.ts', 70) });
     const options: TestOptions = {
       ...OFF,
@@ -270,7 +274,7 @@ describe('checkTests', () => {
       runs.map((run) => [run.pkg.name, run.problems.map((item) => item.location)]),
     ).toStrictEqual([
       ['app', []],
-      ['kit', ['tools/kit/.imago/tests/baseline.json', 'tools/kit/src/calc.ts']],
+      ['kit', ['tools/kit/.quality/tests/baseline.json', 'tools/kit/src/calc.ts']],
     ]);
   });
 
@@ -320,7 +324,7 @@ describe('checkTests', () => {
       ...APP,
       [loose]: DOUBLE,
       [`${CONFIG}/loose.business.unit.spec.ts`]: spec('./loose.js', 'double', [PASSING]),
-      '.imago/tests/definitions.json': definitions({ [ENV]: 'ENV' }, 'e2e'),
+      '.quality/tests/definitions.json': definitions({ [ENV]: 'ENV' }, 'e2e'),
     });
     const { tools, mutationRuns } = fakes();
     await checkTests(root, manifest(), { ...OFF, mutation: 'all' }, tools);
@@ -342,7 +346,7 @@ describe('checkTests', () => {
       [`${CONFIG}/parse.tsv.business.unit.spec.ts`]: spec('./parse.tsv.js', 'double', [
         "test('[PARSE-BUS-U01] dobra', () => { expect(double(2)).toBe(4); });",
       ]),
-      '.imago/tests/definitions.json': definitions({ [ENV]: 'ENV', [parse]: 'PARSE' }),
+      '.quality/tests/definitions.json': definitions({ [ENV]: 'ENV', [parse]: 'PARSE' }),
     });
     const { tools, mutationRuns } = fakes();
     await checkTests(root, manifest(), { ...OFF, mutation: 'all' }, tools);

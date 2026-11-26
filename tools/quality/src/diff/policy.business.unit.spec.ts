@@ -64,8 +64,8 @@ function newDependency(path: string, name: string): Finding {
   );
 }
 
-const DEFINITIONS = '.imago/tests/definitions.json';
-const BASELINE = '.imago/tests/baseline.json';
+const DEFINITIONS = '.quality/tests/definitions.json';
+const BASELINE = '.quality/tests/baseline.json';
 
 function definitions(
   targets: Readonly<Record<string, { business: boolean; validation: boolean; contract: boolean }>>,
@@ -212,8 +212,8 @@ describe('diffFindings: guarded files', () => {
       'tsconfig.base.json',
       'vitest.config.mts',
       'tools/quality/vitest.config.mts',
-      '.imago/quality.json',
-      '.imago/hooks/pre-commit',
+      '.quality/quality.json',
+      '.quality/hooks/pre-commit',
       'tools/quality/src/gates/lint.json',
       '.github/workflows/ci.yml',
     ];
@@ -238,9 +238,9 @@ describe('diffFindings: guarded files', () => {
       'vitest.config.mts.bak',
       'tools/quality/vitest.config.mts.bak',
       'sub/tools/quality/vitest.config.mts',
-      'sub/.imago/quality.json',
-      '.imago/quality.json.bak',
-      'sub/.imago/hooks/pre-commit',
+      'sub/.quality/quality.json',
+      '.quality/quality.json.bak',
+      'sub/.quality/hooks/pre-commit',
       'sub/tools/quality/src/a.json',
       'tools/quality/README.md',
       'sub/.github/ci.yml',
@@ -407,7 +407,7 @@ describe('diffFindings: test definitions', () => {
 
   test('[POLICY-BUS-U21] a file that only resembles the definitions is not checked', () => {
     const before = definitions({ 'src/a.ts': ALL });
-    expect(diffFindings([file('.imago/tests/definitions.json.bak', before, '{}')])).toStrictEqual(
+    expect(diffFindings([file('.quality/tests/definitions.json.bak', before, '{}')])).toStrictEqual(
       [],
     );
   });
@@ -430,7 +430,7 @@ describe('diffFindings: baseline', () => {
       diffFindings([
         file(BASELINE, undefined, content),
         file(BASELINE, content),
-        file('.imago/tests/baseline.json.bak', content, baseline({}, {})),
+        file('.quality/tests/baseline.json.bak', content, baseline({}, {})),
       ]),
     ).toStrictEqual([]);
   });

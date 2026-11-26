@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { problem, type Problem } from '../shared/problem.js';
 
-export const BASELINE_FILE = '.imago/tests/baseline.json';
+export const BASELINE_FILE = '.quality/tests/baseline.json';
 
 const scoreSchema = z.strictObject({
   score: z.number(),

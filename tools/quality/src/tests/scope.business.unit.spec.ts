@@ -14,7 +14,7 @@ describe('affectedFiles', () => {
       'pnpm-lock.yaml',
       'pnpm-workspace.yaml',
       'tsconfig.base.json',
-      '.imago/quality.json',
+      '.quality/quality.json',
     ];
     expect(shared.map((file) => affectedFiles(KIT, new Set(['src/a.ts', file])))).toStrictEqual([
       'all',

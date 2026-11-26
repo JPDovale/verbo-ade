@@ -4,7 +4,7 @@ const SHARED = new Set([
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
   'tsconfig.base.json',
-  '.imago/quality.json',
+  '.quality/quality.json',
 ]);
 
 /** As configs de um pacote, na raiz dele: mudar uma delas muda todas as specs. */

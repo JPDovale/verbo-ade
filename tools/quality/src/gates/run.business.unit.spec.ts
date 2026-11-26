@@ -123,7 +123,7 @@ describe('runGates', () => {
   });
 
   test('[RUN-BUS-U06] the diff gate compares in the given mode', async () => {
-    const root = repository({ '.imago/quality.json': '{}\n' });
+    const root = repository({ '.quality/quality.json': '{}\n' });
     execFileSync('git', ['init', '-q'], { cwd: root, stdio: 'ignore' });
     const result = await run(['diff'], options(root, { diff: { kind: 'staged' } }));
     expect(result.outcomes).toStrictEqual([

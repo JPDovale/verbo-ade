@@ -49,6 +49,6 @@
     "**/dist/**",
     "**/out/**",
     "**/node_modules/**",
-    "**/.imago/mutation-sandbox/**"
+    "**/.quality/mutation-sandbox/**"
   ]
 }
