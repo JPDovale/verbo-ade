@@ -16,4 +16,11 @@ describe('Image', () => {
       '<img alt="Pasta" class="size-6" draggable="false" src="/pasta.svg">',
     );
   });
+
+  test('[IMAGE-BUS-U03] shows a small image in the small size', () => {
+    const { container } = render(<Image description="Claude" size="small" source="/claude.svg" />);
+    expect(container.innerHTML).toBe(
+      '<img alt="Claude" class="size-4" draggable="false" src="/claude.svg">',
+    );
+  });
 });

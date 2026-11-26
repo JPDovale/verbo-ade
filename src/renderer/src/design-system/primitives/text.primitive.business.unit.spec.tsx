@@ -72,4 +72,10 @@ describe('Text', () => {
       '<p class="text-base font-semibold text-text">a</p>',
     );
   });
+
+  test('[TEXT-BUS-U07] takes the heading size of the theme, larger and bold', () => {
+    expect(htmlOf(<Text size="heading">a</Text>)).toBe(
+      '<p class="text-lg font-bold text-text">a</p>',
+    );
+  });
 });

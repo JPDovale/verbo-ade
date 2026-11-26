@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 const SIZES = {
   mark: 'size-32 transition duration-300 hover:drop-shadow-glow',
   icon: 'size-6',
+  small: 'size-4',
 } as const;
 
 export interface ImageProps {

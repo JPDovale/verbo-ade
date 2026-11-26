@@ -2025,6 +2025,10 @@
       "spec": "src/structure/roles.business.unit.spec.ts",
       "assertions": 1
     },
+    "ROLIMP-BUS-U11": {
+      "spec": "src/structure/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
     "RUN-BUS-U01": {
       "spec": "src/gates/run.business.unit.spec.ts",
       "assertions": 1

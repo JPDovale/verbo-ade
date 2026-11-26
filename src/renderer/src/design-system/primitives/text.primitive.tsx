@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 
 const SIZES = {
   small: 'text-sm font-semibold',
+  heading: 'text-lg font-bold',
   body: 'text-base font-semibold',
   title: 'px-3 py-4 text-center text-3xl font-bold max-md:text-xl',
 } as const;

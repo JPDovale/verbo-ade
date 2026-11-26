@@ -36,6 +36,12 @@ import { ValidateHandler } from './modules/settings/handlers/validate.handler';
 import { LayoutRepository } from './modules/settings/repositories/layout.repository';
 import { ValidateService } from './modules/settings/services/validate.service';
 import { VersionsHandler } from './modules/system/handlers/versions.handler';
+import { CloseHandler } from './modules/window/handlers/close.handler';
+import { MaximizeHandler } from './modules/window/handlers/maximize.handler';
+import { MinimizeHandler } from './modules/window/handlers/minimize.handler';
+import { StateHandler } from './modules/window/handlers/state.handler';
+import { ControlService } from './modules/window/services/control.service';
+import { StateService } from './modules/window/services/state.service';
 import { VersionsService } from './modules/system/services/versions.service';
 import { inheritedEnv, readEnv } from './shared/config/env';
 import type { Handler } from './shared/ipc/handler';
@@ -46,6 +52,7 @@ import { ElectronAdapter } from './shared/providers/ipc/adapters/electron.adapte
 import { ChildProcessAdapter } from './shared/providers/processes/adapters/child-process.adapter';
 import { ProcessAdapter } from './shared/providers/runtime/adapters/process.adapter';
 import { SafeStorageAdapter } from './shared/providers/secrets/adapters/safe-storage.adapter';
+import { BrowserAdapter } from './shared/providers/window/adapters/browser.adapter';
 
 /**
  * As duas pastas do usuário: a de configuração (`~/.imago`, só o que pode ser versionado) e a
@@ -100,6 +107,20 @@ function connectionHandlers(definitions: DefinitionsRepository, secret: string):
   ];
 }
 
+/** Os botões da barra de título: a janela em foco, ou a principal. */
+function windowHandlers(): Handler[] {
+  const window = new BrowserAdapter({
+    current: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0],
+  });
+  const control = new ControlService(window);
+  return [
+    new MinimizeHandler(control),
+    new MaximizeHandler(control),
+    new CloseHandler(control),
+    new StateHandler(new StateService(window)),
+  ];
+}
+
 /** A montagem: o único lugar que cria adapters, repositórios, services e handlers (IMAGO-S007). */
 function serveIpc(): void {
   const { config, secret } = folders();
@@ -113,16 +134,21 @@ function serveIpc(): void {
     new SaveAgentHandler(new SaveAgentService(definitions)),
     new RemoveAgentHandler(new RemoveAgentService(definitions, bindings)),
     ...connectionHandlers(definitions, secret),
+    ...windowHandlers(),
   ]);
   if (!served.ok) throw new Error(served.error.message);
 }
 
 function createWindow(): void {
   const window = new BrowserWindow({
-    width: 900,
-    height: 670,
+    width: 1200,
+    height: 800,
+    minWidth: 720,
+    minHeight: 480,
     show: false,
-    autoHideMenuBar: true,
+    // A barra de título é do próprio app (o shell do renderer), com os seus botões.
+    frame: false,
+    backgroundColor: '#1b1b1f',
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.mjs'),

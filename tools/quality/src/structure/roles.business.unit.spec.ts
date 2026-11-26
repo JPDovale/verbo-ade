@@ -11,6 +11,7 @@ const ADAPTER = 'src/main/shared/providers/fs/adapters/node-fs.adapter.ts';
 const MOCK = 'src/main/shared/providers/fs/mocks/fs.mock.ts';
 const REPOSITORY = 'src/main/modules/notes/repositories/notes.repository.ts';
 const ASSET = 'src/renderer/src/assets/theme.ts';
+const PRIMITIVE = 'src/renderer/src/design-system/primitives/button.primitive.tsx';
 
 const MANIFEST: Manifest = {
   version: 1,
@@ -27,6 +28,8 @@ const MANIFEST: Manifest = {
       'main/modules/*/services': { role: 'service', description: 'Os casos de uso.' },
       'main/modules/*/repositories': { role: 'repository', description: 'Os dados persistidos.' },
       'renderer/src/assets': { role: 'asset', description: 'Estilos e imagens.' },
+      'renderer/src/design-system/primitives': { role: 'primitive', description: 'As primitives.' },
+      'renderer/src/design-system/patterns': { role: 'pattern', description: 'Os patterns.' },
     },
     packages: { shared: [], main: [], preload: [], renderer: [], primitives: [] },
   },
@@ -217,6 +220,29 @@ describe('roleImportProblems', () => {
         `${REPOSITORY}:1`,
         'repository não importa service (src/main/modules/notes/services/notes.service.ts).',
         'repository importa só: provider, schema, kernel, contract.',
+      ),
+    ]);
+  });
+
+  test('[ROLIMP-BUS-U11] a primitive imports other primitives and assets, but not a pattern', () => {
+    const project = appOf({
+      'src/renderer/src/design-system/primitives/icon.primitive.tsx':
+        'export function Icon() { return null; }\n',
+      'src/renderer/src/design-system/patterns/hero.pattern.tsx':
+        'export function Hero() { return null; }\n',
+      [ASSET]: 'export const theme = 1;\n',
+      [PRIMITIVE]: [
+        "import { Icon } from './icon.primitive';",
+        "import { theme } from '../../assets/theme';",
+        "import { Hero } from '../patterns/hero.pattern';",
+        '',
+      ].join('\n'),
+    });
+    expect(roleImportProblems(project)).toStrictEqual([
+      refused(
+        `${PRIMITIVE}:3`,
+        'primitive não importa pattern (src/renderer/src/design-system/patterns/hero.pattern.tsx).',
+        'primitive importa só: primitive, asset.',
       ),
     ]);
   });

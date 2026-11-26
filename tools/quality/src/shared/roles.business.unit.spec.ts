@@ -186,7 +186,7 @@ describe('ROLES of the design system', () => {
         zone: 'renderer',
         suffix: '.primitive.tsx',
         target: true,
-        imports: ['asset'],
+        imports: ['primitive', 'asset'],
         anyPackage: false,
         exports: { shape: 'component', suffix: '' },
       },
