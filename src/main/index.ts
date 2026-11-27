@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron';
 import { hostname, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
@@ -19,10 +19,12 @@ import { SelectService } from './modules/servers/services/select.service';
 import { VersionsHandler } from './modules/system/handlers/versions.handler';
 import { VersionsService } from './modules/system/services/versions.service';
 import { CloseHandler } from './modules/window/handlers/close.handler';
+import { FolderHandler } from './modules/window/handlers/folder.handler';
 import { MaximizeHandler } from './modules/window/handlers/maximize.handler';
 import { MinimizeHandler } from './modules/window/handlers/minimize.handler';
 import { StateHandler } from './modules/window/handlers/state.handler';
 import { ControlService } from './modules/window/services/control.service';
+import { FolderService } from './modules/window/services/folder.service';
 import { StateService } from './modules/window/services/state.service';
 import { launchEnv, readEnv } from './shared/config/env';
 import { ElectronAdapter } from './shared/providers/ipc/adapters/electron.adapter';
@@ -62,10 +64,20 @@ const cipher = {
   decryptString: (encrypted: Buffer) => safeStorage.decryptString(encrypted),
 };
 
-/** Os botões da barra de título: a janela em foco, ou a principal. */
+/** A janela em foco, ou a principal. */
+function currentWindow(): BrowserWindow | undefined {
+  return BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+}
+
+/** Os botões da barra de título e os diálogos do sistema: a janela em foco, ou a principal. */
 function windowHandlers(): Handler[] {
   const window = new BrowserAdapter({
-    current: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0],
+    current: currentWindow,
+    openFolder: (title) => {
+      const options = { title, properties: ['openDirectory' as const, 'createDirectory' as const] };
+      const parent = currentWindow();
+      return parent ? dialog.showOpenDialog(parent, options) : dialog.showOpenDialog(options);
+    },
   });
   const control = new ControlService(window);
   return [
@@ -73,6 +85,7 @@ function windowHandlers(): Handler[] {
     new MaximizeHandler(control),
     new CloseHandler(control),
     new StateHandler(new StateService(window)),
+    new FolderHandler(new FolderService(window)),
   ];
 }
 

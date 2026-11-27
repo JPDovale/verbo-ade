@@ -39,26 +39,47 @@ describe('useOpened', () => {
     );
   });
 
-  test('[PJOPNK-BUS-U02] add opens the folder and lists again; a refusal hands back the error', async () => {
+  test('[PJOPNK-BUS-U02] open asks the folder in the system dialog, opens it and lists again; a refusal hands back the error', async () => {
     const answers: Record<string, unknown> = {
       'projects:list': ok({ projects: [], invalid: [] }),
+      'window:folder': ok({ path: '/home/ana/loja/src' }),
       'projects:add': ok(shop),
     };
     const calls = mainAnswering(answers);
     const { result } = renderHook(() => useOpened());
     await waitFor(() => expect(calls).toHaveLength(1));
     answers['projects:list'] = ok({ projects: [shop], invalid: [] });
-    expect(await act(() => result.current.add('/home/ana/loja/src'))).toStrictEqual({
-      project: shop,
-    });
+    expect(await act(() => result.current.open('Abrir projeto'))).toStrictEqual({ project: shop });
     expect(result.current.state).toStrictEqual({ status: 'ready', projects: [shop] });
+    answers['window:folder'] = ok({ path: '/tmp' });
     answers['projects:add'] = fail(refused);
-    expect(await act(() => result.current.add('/tmp'))).toStrictEqual({ error: refused });
-    expect(calls.map((call) => call.input)).toStrictEqual([
-      {},
-      { path: '/home/ana/loja/src' },
-      {},
-      { path: '/tmp' },
+    expect(await act(() => result.current.open('Abrir projeto'))).toStrictEqual({ error: refused });
+    expect(calls).toStrictEqual([
+      { channel: 'projects:list', input: {} },
+      { channel: 'window:folder', input: { title: 'Abrir projeto' } },
+      { channel: 'projects:add', input: { path: '/home/ana/loja/src' } },
+      { channel: 'projects:list', input: {} },
+      { channel: 'window:folder', input: { title: 'Abrir projeto' } },
+      { channel: 'projects:add', input: { path: '/tmp' } },
+    ]);
+  });
+
+  test('[PJOPNK-BUS-U04] canceling the dialog opens nothing, and a dialog that fails hands back the error', async () => {
+    const broken = { code: 'dialog-failed', message: 'sem portal' };
+    const answers: Record<string, unknown> = {
+      'projects:list': ok({ projects: [], invalid: [] }),
+      'window:folder': ok({ path: null }),
+    };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useOpened());
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(await act(() => result.current.open('Abrir projeto'))).toStrictEqual({});
+    answers['window:folder'] = fail(broken);
+    expect(await act(() => result.current.open('Abrir projeto'))).toStrictEqual({ error: broken });
+    expect(calls.map((call) => call.channel)).toStrictEqual([
+      'projects:list',
+      'window:folder',
+      'window:folder',
     ]);
   });
 

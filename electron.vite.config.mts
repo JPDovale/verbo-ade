@@ -19,5 +19,8 @@ export default defineConfig({
   preload: {},
   renderer: {
     plugins: [react(), tailwindcss()],
+    // Porta 0: o sistema dá uma porta livre a cada `pnpm dev` (nada de brigar pela 5173). O
+    // electron-vite passa a URL de verdade ao processo principal (ELECTRON_RENDERER_URL).
+    server: { port: 0 },
   },
 });

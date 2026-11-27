@@ -36,9 +36,10 @@ describe('PlaceComponent', () => {
     expect(onSelect.mock.calls).toStrictEqual([[blog.path], []]);
   });
 
-  test('[PJPLCC-BUS-U02] the + opens a folder typed in the bar and selects it; a refusal shows why', async () => {
+  test('[PJPLCC-BUS-U02] the + opens the folder dialog of the system and selects the project; a refusal shows why', async () => {
     const answers: Record<string, unknown> = {
       'projects:list': ok({ projects: [], invalid: [] }),
+      'window:folder': ok({ path: '/tmp' }),
       'projects:add': fail({
         code: 'not-a-repository',
         message: '/tmp não está num repositório git.',
@@ -49,22 +50,22 @@ describe('PlaceComponent', () => {
     const { container } = render(<PlaceComponent onSelect={onSelect} project={undefined} />);
     const view = within(container);
     fireEvent.click(view.getByRole('button', { name: 'Open project' }));
-    fireEvent.change(view.getByLabelText('Folder of a git repository'), {
-      target: { value: '/tmp' },
-    });
-    fireEvent.click(view.getByText('Open'));
     expect(await view.findByText('/tmp não está num repositório git.')).toBeInstanceOf(HTMLElement);
+    expect(view.queryByRole('textbox')).toBe(null);
+    answers['window:folder'] = ok({ path: shop.path });
     answers['projects:add'] = ok(shop);
     answers['projects:list'] = ok({ projects: [shop], invalid: [] });
-    fireEvent.change(view.getByLabelText('Folder of a git repository'), {
-      target: { value: '/home/ana/loja' },
-    });
-    fireEvent.click(view.getByText('Open'));
-    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(shop.path));
-    expect(view.queryByLabelText('Folder of a git repository')).toBe(null);
+    fireEvent.click(view.getByRole('button', { name: 'Open project' }));
+    await waitFor(() => expect(onSelect.mock.calls).toStrictEqual([[shop.path]]));
+    expect(view.queryByText('/tmp não está num repositório git.')).toBe(null);
     expect(
-      calls.filter((call) => call.channel === 'projects:add').map((call) => call.input),
-    ).toStrictEqual([{ path: '/tmp' }, { path: '/home/ana/loja' }]);
+      calls.filter((call) => call.channel !== 'projects:list').map((call) => call.input),
+    ).toStrictEqual([
+      { title: 'Open project' },
+      { path: '/tmp' },
+      { title: 'Open project' },
+      { path: shop.path },
+    ]);
   });
 
   test('[PJPLCC-BUS-U03] closing the chosen project takes it off the list and goes back to the personal folder', async () => {

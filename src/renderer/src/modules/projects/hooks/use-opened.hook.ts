@@ -9,13 +9,16 @@ type ProjectsState =
 
 export interface Opened {
   readonly state: ProjectsState;
-  /** Abre o repositório git que contém a pasta e relê a lista: o projeto, ou o erro. */
-  readonly add: (path: string) => Promise<{ project?: Project; error?: AppError }>;
+  /**
+   * Pede a pasta no diálogo do sistema (com o título dado) e abre o repositório git que a contém,
+   * relendo a lista: o projeto, o erro, ou nada quando a pessoa cancela.
+   */
+  readonly open: (title: string) => Promise<{ project?: Project; error?: AppError }>;
   /** Fecha o projeto nesta máquina (os arquivos dele ficam) e relê a lista. */
   readonly remove: (path: string) => Promise<void>;
 }
 
-/** Os projetos abertos nesta máquina: listar, abrir e fechar. */
+/** Os projetos abertos nesta máquina: listar, abrir (pelo diálogo de pasta do sistema) e fechar. */
 export function useOpened(): Opened {
   const [state, setState] = useState<ProjectsState>({ status: 'loading' });
   const reload = useCallback(
@@ -36,8 +39,11 @@ export function useOpened(): Opened {
   }, [reload]);
   return {
     state,
-    add: async (path) => {
-      const added = await window.verbo.projects.add({ path });
+    open: async (title) => {
+      const chosen = await window.verbo.window.folder({ title });
+      if (!chosen.ok) return { error: chosen.error };
+      if (chosen.value.path === null) return {};
+      const added = await window.verbo.projects.add({ path: chosen.value.path });
       if (!added.ok) return { error: added.error };
       await reload();
       return { project: added.value };

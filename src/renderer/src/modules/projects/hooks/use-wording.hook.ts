@@ -9,9 +9,6 @@ export interface Wording {
   readonly personal: string;
   readonly personalDetail: string;
   readonly openProject: string;
-  readonly folder: string;
-  readonly open: string;
-  readonly cancel: string;
   readonly closeProject: (name: string) => string;
   /** O projeto sem `user.name` no git: a pessoa não tem arquivo em `.verbo/people/`. */
   readonly noPerson: string;
@@ -38,9 +35,6 @@ const EN: Wording = {
   personal: 'Personal',
   personalDetail: '~/.verbo-ade',
   openProject: 'Open project',
-  folder: 'Folder of a git repository',
-  open: 'Open',
-  cancel: 'Cancel',
   closeProject: (name) => `Close ${name}`,
   noPerson: 'no git user.name',
   projectsFailed: 'Could not read the projects.',
@@ -61,9 +55,6 @@ const PT: Wording = {
   personal: 'Pessoal',
   personalDetail: '~/.verbo-ade',
   openProject: 'Abrir projeto',
-  folder: 'Pasta de um repositório git',
-  open: 'Abrir',
-  cancel: 'Cancelar',
   closeProject: (name) => `Fechar ${name}`,
   noPerson: 'sem user.name no git',
   projectsFailed: 'Não deu para ler os projetos.',

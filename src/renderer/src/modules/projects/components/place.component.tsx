@@ -1,49 +1,12 @@
 import { useState, type ReactElement } from 'react';
-import { Button } from '../../../design-system/primitives/button.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
 import { NavSection } from '../../../design-system/primitives/nav-section.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import { TextField } from '../../../design-system/primitives/text-field.primitive';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import { useOpened } from '../hooks/use-opened.hook';
 import { useWording } from '../hooks/use-wording.hook';
-
-/** A pasta a abrir, digitada na própria barra (sem diálogo), e o erro da última tentativa. */
-function OpenForm({
-  onOpen,
-  onCancel,
-}: {
-  readonly onOpen: (path: string) => Promise<string | undefined>;
-  readonly onCancel: () => void;
-}): ReactElement {
-  const wording = useWording();
-  const [path, setPath] = useState('');
-  const [error, setError] = useState<string | undefined>();
-  const submit = (): void => {
-    if (path.trim() === '') return;
-    void onOpen(path.trim()).then(setError);
-  };
-  return (
-    <Stack align="stretch" gap="small">
-      <TextField focused label={wording.folder} onChange={setPath} onSubmit={submit} value={path} />
-      {error !== undefined && (
-        <Text size="small" tone="danger">
-          {error}
-        </Text>
-      )}
-      <Stack direction="row" gap="small">
-        <Button disabled={path.trim() === ''} onPress={submit}>
-          {wording.open}
-        </Button>
-        <Button onPress={onCancel} variant="quiet">
-          {wording.cancel}
-        </Button>
-      </Stack>
-    </Stack>
-  );
-}
 
 /** Um projeto aberto: o nome, quem é a pessoa nele e o botão de fechá-lo nesta máquina. */
 function ProjectEntry({
@@ -80,8 +43,9 @@ function ProjectEntry({
 
 /**
  * Onde se trabalha, no topo da barra: a pasta pessoal (`~/.verbo-ade`) ou um dos projetos abertos
- * nesta máquina (repositórios git com a `.verbo`). O "+" abre outro projeto pela pasta, digitada ali
- * mesmo; fechar um projeto só o tira da lista (e, se era o escolhido, volta à pasta pessoal).
+ * nesta máquina (repositórios git com a `.verbo`). O "+" abre o diálogo de pasta do sistema e abre o
+ * repositório da pasta escolhida, que passa a ser o ambiente; fechar um projeto só o tira da lista
+ * (e, se era o escolhido, volta à pasta pessoal).
  */
 export function PlaceComponent({
   project,
@@ -93,29 +57,30 @@ export function PlaceComponent({
 }): ReactElement {
   const wording = useWording();
   const projects = useOpened();
-  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState<string | undefined>();
   const listed = projects.state.status === 'ready' ? projects.state.projects : [];
-  const open = async (path: string): Promise<string | undefined> => {
-    const added = await projects.add(path);
-    if (added.error) return added.error.message;
-    setOpening(false);
-    onSelect(added.project?.path);
-    return undefined;
+  const open = async (): Promise<void> => {
+    const opened = await projects.open(wording.openProject);
+    setError(opened.error?.message);
+    if (opened.project) onSelect(opened.project.path);
   };
   return (
     <NavSection
       action={
         <IconButton
-          active={opening}
           icon="add"
           label={wording.openProject}
-          onPress={() => setOpening(!opening)}
+          onPress={() => void open()}
           shape="small"
         />
       }
       title={wording.places}
     >
-      {opening && <OpenForm onCancel={() => setOpening(false)} onOpen={open} />}
+      {error !== undefined && (
+        <Text size="small" tone="danger">
+          {error}
+        </Text>
+      )}
       <NavItem
         active={project === undefined}
         detail={wording.personalDetail}

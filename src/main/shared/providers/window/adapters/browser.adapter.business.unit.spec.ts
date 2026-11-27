@@ -29,8 +29,16 @@ function fakeWindow(maximized: boolean): FakeWindow {
   };
 }
 
-function sourceOf(window?: ControllableWindow): WindowSource {
-  return { current: () => window };
+/** O diálogo de pasta que só devolve a resposta dada (ou falha). */
+type Dialog = WindowSource['openFolder'];
+
+const CANCELED: Dialog = () => Promise.resolve({ canceled: true, filePaths: [] });
+
+/** Um diálogo que quebra (sem o portal do sistema, por exemplo). */
+const BROKEN: Dialog = () => Promise.reject(new Error('sem portal'));
+
+function sourceOf(window?: ControllableWindow, openFolder: Dialog = CANCELED): WindowSource {
+  return { current: () => window, openFolder };
 }
 
 const NO_WINDOW = { ok: false, error: { code: 'no-window', message: 'Não há janela aberta.' } };
@@ -98,12 +106,43 @@ describe('BrowserAdapter', () => {
 
   test('[BROWSR-BUS-U07] asks the source for the window on every operation', () => {
     const windows = [fakeWindow(false), fakeWindow(true)];
-    const source: WindowSource = { current: () => windows.shift() };
+    const source: WindowSource = { current: () => windows.shift(), openFolder: CANCELED };
     const adapter = new BrowserAdapter(source);
     expect([adapter.state(), adapter.state(), adapter.state()]).toStrictEqual([
       { ok: true, value: { maximized: false } },
       { ok: true, value: { maximized: true } },
       NO_WINDOW,
+    ]);
+  });
+
+  test('[BROWSR-BUS-U08] the folder dialog answers the chosen folder, or null when canceled', async () => {
+    const titles: string[] = [];
+    const chosen: Dialog = (title) => {
+      titles.push(title);
+      return Promise.resolve({ canceled: false, filePaths: ['/home/ana/loja'] });
+    };
+    expect(
+      await new BrowserAdapter(sourceOf(fakeWindow(false), chosen)).chooseFolder('Abrir'),
+    ).toStrictEqual({
+      ok: true,
+      value: '/home/ana/loja',
+    });
+    expect(
+      await new BrowserAdapter(sourceOf(fakeWindow(false))).chooseFolder('Abrir'),
+    ).toStrictEqual({
+      ok: true,
+      value: null,
+    });
+    expect(titles).toStrictEqual(['Abrir']);
+  });
+
+  test('[BROWSR-BUS-U09] without a window, or with a dialog that breaks, the folder dialog fails', async () => {
+    expect([
+      await new BrowserAdapter(sourceOf()).chooseFolder('Abrir'),
+      await new BrowserAdapter(sourceOf(fakeWindow(false), BROKEN)).chooseFolder('Abrir'),
+    ]).toStrictEqual([
+      NO_WINDOW,
+      { ok: false, error: { code: 'dialog-failed', message: 'sem portal' } },
     ]);
   });
 });

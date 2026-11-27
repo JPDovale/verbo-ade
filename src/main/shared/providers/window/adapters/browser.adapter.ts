@@ -11,9 +11,11 @@ export interface ControllableWindow {
   isMaximized(): boolean;
 }
 
-/** De onde vem a janela (a que está em foco, ou a principal). */
+/** De onde vem a janela (a que está em foco, ou a principal) e o diálogo de pasta sobre ela. */
 export interface WindowSource {
   current(): ControllableWindow | undefined;
+  /** O `dialog.showOpenDialog` do Electron só com pastas: as escolhidas (nenhuma, se cancelou). */
+  openFolder(title: string): Promise<{ readonly canceled: boolean; readonly filePaths: string[] }>;
 }
 
 /** A janela do Electron, controlada pela barra de título do app. */
@@ -43,5 +45,17 @@ export class BrowserAdapter extends WindowProvider {
 
   override state(): Result<WindowState, AppError> {
     return this.with(() => {});
+  }
+
+  override async chooseFolder(title: string): Promise<Result<string | null, AppError>> {
+    if (!this.windows.current())
+      return fail({ code: 'no-window', message: 'Não há janela aberta.' });
+    try {
+      const chosen = await this.windows.openFolder(title);
+      return ok(chosen.canceled ? null : (chosen.filePaths[0] ?? null));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return fail({ code: 'dialog-failed', message });
+    }
   }
 }
