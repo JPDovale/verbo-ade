@@ -15,7 +15,7 @@ export function Choice({ children, label, pressed, onPress }: ChoiceProps): Reac
     <button
       aria-label={label}
       aria-pressed={pressed}
-      className={`flex size-11 shrink-0 items-center justify-center rounded-lg transition-colors ${pressed ? 'bg-line' : 'hover:bg-line'}`}
+      className={`flex size-12 shrink-0 items-center justify-center rounded-lg transition-colors ${pressed ? 'bg-line' : 'hover:bg-line'}`}
       onClick={onPress}
       title={label}
       type="button"

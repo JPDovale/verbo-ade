@@ -177,7 +177,7 @@ function createWindow(): void {
     show: false,
     // A barra de título é do próprio app (o shell do renderer), com os seus botões.
     frame: false,
-    backgroundColor: '#161719',
+    backgroundColor: '#070708',
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.mjs'),

@@ -1,10 +1,11 @@
 import { useState, type ReactElement } from 'react';
-import { SectionHeader } from '../../../design-system/patterns/section-header.pattern';
+import { Window } from '../../../design-system/patterns/window.pattern';
 import { Card } from '../../../design-system/primitives/card.primitive';
-import { Layout } from '../../../design-system/primitives/layout.primitive';
+import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
-import { Panel } from '../../../design-system/primitives/panel.primitive';
+import { NavSection } from '../../../design-system/primitives/nav-section.primitive';
 import { Sidebar } from '../../../design-system/primitives/sidebar.primitive';
+import { Text } from '../../../design-system/primitives/text.primitive';
 import { FontsComponent } from '../../appearance/components/fonts.component';
 import { ThemesComponent } from '../../appearance/components/themes.component';
 import type { PreferencesState } from '../../appearance/hooks/use-preferences.hook';
@@ -22,27 +23,39 @@ type Page = (typeof PAGES)[number];
 
 export interface PanelProps {
   readonly appearance: PreferencesState;
+  /** A barra lateral está recolhida: só a janela da página aparece. */
+  readonly collapsed: boolean;
 }
 
-/** A seção Configurações: a barra das páginas (Conexões, Aparência) e a página aberta. */
-export function PanelComponent({ appearance }: PanelProps): ReactElement {
+/** A seção Configurações: a barra das páginas (Conexões, Aparência), que pode ser recolhida, e a página aberta numa janela. */
+export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElement {
   const text = useText();
   const [page, setPage] = useState<Page>(PAGES[0]);
   return (
-    <Layout variant="workspace">
-      <Sidebar label={text.settings}>
-        {PAGES.map((item) => (
-          <NavItem
-            active={item.id === page.id}
-            icon={item.icon}
-            key={item.id}
-            label={text[item.id]}
-            onPress={() => setPage(item)}
-          />
-        ))}
-      </Sidebar>
-      <Panel>
-        <SectionHeader title={text[page.id]} />
+    <>
+      {!collapsed && (
+        <Sidebar label={text.settings}>
+          <NavSection title={text.settings}>
+            {PAGES.map((item) => (
+              <NavItem
+                active={item.id === page.id}
+                icon={item.icon}
+                key={item.id}
+                label={text[item.id]}
+                onPress={() => setPage(item)}
+              />
+            ))}
+          </NavSection>
+        </Sidebar>
+      )}
+      <Window
+        header={
+          <>
+            <Icon name={page.icon} size="small" tone="faint" />
+            <Text inline>{text[page.id]}</Text>
+          </>
+        }
+      >
         {page.id === 'connections' && <ConnectionsComponent />}
         {page.id === 'appearance' && (
           <Card>
@@ -51,7 +64,7 @@ export function PanelComponent({ appearance }: PanelProps): ReactElement {
             <LanguageSelect language={appearance.language} onChoose={appearance.chooseLanguage} />
           </Card>
         )}
-      </Panel>
-    </Layout>
+      </Window>
+    </>
   );
 }

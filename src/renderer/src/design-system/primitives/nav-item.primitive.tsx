@@ -24,7 +24,7 @@ export function NavItem({
   return (
     <button
       aria-current={active ? 'page' : undefined}
-      className={`flex h-8 items-center gap-2 rounded-md px-2 text-sm transition-colors ${active ? 'bg-line text-text' : 'text-muted hover:bg-line hover:text-text'}`}
+      className={`flex h-11 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors ${active ? 'bg-line text-text' : 'text-muted hover:bg-line hover:text-text'}`}
       onClick={onPress}
       type="button"
     >

@@ -39,7 +39,7 @@ describe('AgentComponent', () => {
     const { container } = render(<AgentComponent agent={vega} />);
     const view = within(container);
     expect(container.querySelector('[data-mascot]')?.getAttribute('class')).toBe(
-      'shrink-0 overflow-visible size-28 motion-safe:animate-float',
+      'shrink-0 overflow-visible size-36 motion-safe:animate-float',
     );
     expect(container.querySelector('[data-mascot] > path')?.getAttribute('class')).toBe(
       'fill-mascot-cyan stroke-mascot-cyan',

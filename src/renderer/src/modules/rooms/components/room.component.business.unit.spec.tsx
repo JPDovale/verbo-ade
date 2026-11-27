@@ -1,4 +1,4 @@
-import { fireEvent, render, within } from '@testing-library/react';
+import { render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
@@ -53,12 +53,9 @@ const review: Room = {
 };
 
 describe('RoomComponent', () => {
-  test('[RMROMC-BUS-U01] shows the name, the mission, the agents with the lead, and each link mascot to mascot', () => {
-    const { container } = render(
-      <RoomComponent agents={[vega, sirius, altair]} onRemove={() => {}} room={review} />,
-    );
+  test('[RMROMC-BUS-U01] shows the mission, the agents with the lead, and each link mascot to mascot', () => {
+    const { container } = render(<RoomComponent agents={[vega, sirius, altair]} room={review} />);
     const view = within(container);
-    expect(view.getByText('Revisão').className).toBe('text-base font-semibold text-text');
     expect(view.getByText('Revisar os PRs.').className).toBe('text-sm text-text');
     expect(
       Array.from(container.querySelectorAll('div.min-h-11')).map((row) => row.textContent),
@@ -69,26 +66,21 @@ describe('RoomComponent', () => {
       'Siriusreports toRevisoraVega',
     ]);
     expect(view.queryByText('Escritor')).toBe(null);
+    expect(view.getByText('Lead').className).toBe('min-w-0 truncate text-xs text-muted');
   });
 
-  test('[RMROMC-BUS-U02] the delete button asks the room to go', () => {
-    const removed: string[] = [];
-    const { container } = render(
-      <RoomComponent
-        agents={[vega, sirius]}
-        onRemove={() => removed.push('review')}
-        room={review}
-      />,
-    );
-    fireEvent.click(within(container).getByRole('button', { name: 'Delete room' }));
-    expect(removed).toStrictEqual(['review']);
+  test('[RMROMC-BUS-U02] an agent of the room that no longer exists is left out', () => {
+    const { container } = render(<RoomComponent agents={[sirius]} room={review} />);
+    expect(
+      Array.from(container.querySelectorAll('div.min-h-11')).map((row) => row.textContent),
+    ).toStrictEqual(['SiriusLead', 'callsSirius', 'Siriusreports to']);
   });
 
   test('[RMROMC-BUS-U03] without mission or links, says so', () => {
     const { container } = render(
       <RoomComponent
         agents={[vega]}
-        onRemove={() => {}}
+
         room={{ ...review, members: ['vega'], lead: 'vega', links: [], brief: '' }}
       />,
     );

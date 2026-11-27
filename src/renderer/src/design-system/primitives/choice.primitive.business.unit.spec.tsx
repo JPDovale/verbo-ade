@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { Choice } from './choice.primitive';
 
 const NOTHING = (): void => undefined;
-const BASE = 'flex size-11 shrink-0 items-center justify-center rounded-lg transition-colors';
+const BASE = 'flex size-12 shrink-0 items-center justify-center rounded-lg transition-colors';
 
 describe('Choice', () => {
   test('[CHOICE-BUS-U01] is a square button named by the label, not pressed, with the drawing inside', () => {

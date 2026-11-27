@@ -18,11 +18,11 @@ Só o que pode ir para um repositório git (o `git init` fica a cargo do usuári
   .git/ .gitignore     permitidos, para quem versionar a pasta
 ```
 
-Sem `config/appearance.yaml`, vale a aparência padrão: tema Tomorrow Night, fonte Inter (embutida no app) e interface em inglês. Cada troca feita em Configurações → Aparência grava o arquivo inteiro:
+Sem `config/appearance.yaml`, vale a aparência padrão: tema Imago Dark, fonte Inter (embutida no app) e interface em inglês. Cada troca feita em Configurações → Aparência grava o arquivo inteiro:
 
 ```yaml
 version: 1
-theme: tomorrow-night # o id de um dos temas do app
+theme: imago-dark # o id de um dos temas do app (imago-dark, imago-light, tomorrow-night…)
 font: Fira Sans # uma família instalada no sistema; sem ela, a Inter
 language: pt # en | pt
 ```

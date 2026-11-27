@@ -658,6 +658,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/patterns/window.pattern.tsx": {
+      "code": "WINDOW",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/bar.primitive.tsx": {
       "code": "BAR",
       "categories": {
@@ -739,6 +748,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/header.primitive.tsx": {
+      "code": "HEADER",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/icon-button.primitive.tsx": {
       "code": "ICOBTN",
       "categories": {
@@ -795,6 +813,15 @@
     },
     "src/renderer/src/design-system/primitives/nav-item.primitive.tsx": {
       "code": "NAVITM",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/nav-section.primitive.tsx": {
+      "code": "NAVSEC",
       "categories": {
         "business": true,
         "validation": false,
@@ -937,6 +964,24 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/agents/components/sidebar.component.tsx": {
+      "code": "SIDEBA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/components/welcome.component.tsx": {
+      "code": "WELCOM",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/agents/hooks/use-draft.hook.ts": {
       "code": "USEDRA",
       "categories": {
@@ -1047,15 +1092,6 @@
     },
     "src/renderer/src/modules/rooms/components/members.component.tsx": {
       "code": "RMMBSC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/rooms/components/panel.component.tsx": {
-      "code": "RMPANC",
       "categories": {
         "business": true,
         "validation": false,

@@ -70,6 +70,11 @@ export interface Texts {
   readonly rules: Readonly<Record<ToolRule, string>>;
   readonly toolHints: Readonly<Record<string, string>>;
   readonly rooms: string;
+  readonly collapseSidebar: string;
+  readonly revealSidebar: string;
+  readonly welcomeTitle: string;
+  readonly welcomeHint: string;
+  readonly createNewAgent: string;
   readonly newRoom: string;
   readonly firstRoom: string;
   readonly roomHint: string;
@@ -194,6 +199,11 @@ const EN: Texts = {
     TodoWrite: 'Keeps a task list.',
   },
   rooms: 'Rooms',
+  collapseSidebar: 'Hide the sidebar',
+  revealSidebar: 'Show the sidebar',
+  welcomeTitle: 'Welcome to Imago',
+  welcomeHint: 'Your agents and their rooms, side by side. Start by creating an agent.',
+  createNewAgent: 'Create a new agent',
   newRoom: 'New room',
   firstRoom: 'Your first room',
   roomHint: 'Bring agents together and say who calls whom and who reports to whom.',
@@ -356,6 +366,11 @@ const PT: Texts = {
     TodoWrite: 'Mantém uma lista de tarefas.',
   },
   rooms: 'Salas',
+  collapseSidebar: 'Recolher a barra lateral',
+  revealSidebar: 'Mostrar a barra lateral',
+  welcomeTitle: 'Boas-vindas ao Imago',
+  welcomeHint: 'Seus agentes e as salas deles, lado a lado. Comece criando um agente.',
+  createNewAgent: 'Criar novo agente',
   newRoom: 'Nova sala',
   firstRoom: 'Sua primeira sala',
   roomHint: 'Junte agentes e diga quem chama quem e quem reporta a quem.',

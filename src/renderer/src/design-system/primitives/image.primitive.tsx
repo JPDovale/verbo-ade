@@ -3,6 +3,8 @@ import type { ReactElement } from 'react';
 const SIZES = {
   icon: 'size-6',
   small: 'size-4',
+  /** A marca em destaque (as boas-vindas). */
+  hero: 'size-20',
 } as const;
 
 export interface ImageProps {

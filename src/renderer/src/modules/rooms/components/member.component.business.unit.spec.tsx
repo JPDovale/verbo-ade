@@ -45,7 +45,7 @@ describe('MemberComponent', () => {
     expect(container.textContent).toBe('RevisoraVega');
     expect(container.querySelector('[data-mascot]')?.getAttribute('data-mascot')).toBe('hexa');
     expect(container.querySelector('[data-mascot]')?.getAttribute('class')).toBe(
-      'shrink-0 overflow-visible size-5',
+      'shrink-0 overflow-visible size-7',
     );
   });
 

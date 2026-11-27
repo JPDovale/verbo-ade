@@ -18,7 +18,7 @@ export function LookComponent({ editor }: { readonly editor: DraftEditor }): Rea
   return (
     <>
       <Field title={text.shape}>
-        <Stack direction="row" gap="hair">
+        <Stack direction="row" gap="hair" wrap>
           {starShapeSchema.options.map((shape) => (
             <Choice
               key={shape}
@@ -32,7 +32,7 @@ export function LookComponent({ editor }: { readonly editor: DraftEditor }): Rea
         </Stack>
       </Field>
       <Field title={text.color}>
-        <Stack direction="row" gap="small">
+        <Stack direction="row" gap="small" wrap>
           {starColorSchema.options.map((color) => (
             <ColorChoice
               color={color}

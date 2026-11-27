@@ -41,28 +41,32 @@ function pageOf(container: HTMLElement) {
 const answers = { 'connections:list': ok({ connections: [] }) };
 
 describe('PanelComponent', () => {
-  test('[STPANC-BUS-U01] opens on Connections, with only the pages in the bar on the left', async () => {
+  test('[STPANC-BUS-U01] opens on Connections: the bar titled Settings with the pages, and the page named in the header', async () => {
     mainAnswering(answers);
-    const { container } = render(<PanelComponent appearance={appearance([])} />);
+    const { container } = render(<PanelComponent appearance={appearance([])} collapsed={false} />);
     const view = within(container);
     await view.findByText('Codex');
-    expect(container.firstElementChild?.className).toBe('flex min-h-0 flex-1 flex-row');
+    expect(container.firstElementChild?.className).toBe(
+      'flex w-64 shrink-0 flex-col overflow-y-auto rounded-xl border border-line bg-canvas',
+    );
     expect(pagesOf(container)).toStrictEqual([
       { label: 'Connections', current: 'page' },
       { label: 'Appearance', current: null },
     ]);
     const bar = view.getByRole('navigation');
     expect(Array.from(bar.children).map((part) => part.textContent)).toStrictEqual([
-      'Connections',
-      'Appearance',
+      'SettingsConnectionsAppearance',
     ]);
-    expect(pageOf(container)).toStrictEqual(['Connections', 'Claude CodeConnectCodexConnect']);
+    expect(view.getByRole('banner').textContent).toBe('Connections');
+    expect(pageOf(container)).toStrictEqual(['Claude CodeConnectCodexConnect']);
   });
 
   test('[STPANC-BUS-U02] Appearance shows the theme dropdown, the one in use marked, and choosing one hands it to chooseTheme', async () => {
     mainAnswering(answers);
     const chosen: string[] = [];
-    const { container } = render(<PanelComponent appearance={appearance(chosen)} />);
+    const { container } = render(
+      <PanelComponent appearance={appearance(chosen)} collapsed={false} />,
+    );
     const view = within(container);
     await view.findByText('Codex');
     fireEvent.click(view.getByText('Appearance'));
@@ -70,8 +74,8 @@ describe('PanelComponent', () => {
       { label: 'Connections', current: null },
       { label: 'Appearance', current: 'page' },
     ]);
-    expect(pageOf(container)).toHaveLength(2);
-    expect(pageOf(container)[0]).toBe('Appearance');
+    expect(pageOf(container)).toHaveLength(1);
+    expect(view.getByRole('banner').textContent).toBe('Appearance');
     fireEvent.click(view.getByRole('button', { name: 'Theme' }));
     expect(view.getByRole('button', { name: 'Nord' }).getAttribute('aria-pressed')).toBe('true');
     expect(view.queryByText('Codex')).toBe(null);
@@ -81,22 +85,24 @@ describe('PanelComponent', () => {
 
   test('[STPANC-BUS-U03] going back to Connections shows the harnesses again', async () => {
     mainAnswering(answers);
-    const { container } = render(<PanelComponent appearance={appearance([])} />);
+    const { container } = render(<PanelComponent appearance={appearance([])} collapsed={false} />);
     const view = within(container);
     fireEvent.click(view.getByText('Appearance'));
     fireEvent.click(view.getAllByText('Connections')[0] ?? container);
     await view.findByText('Codex');
     expect(view.queryByText('Nord')).toBe(null);
-    expect(pageOf(container)).toStrictEqual(['Connections', 'Claude CodeConnectCodexConnect']);
+    expect(pageOf(container)).toStrictEqual(['Claude CodeConnectCodexConnect']);
   });
 
   test('[STPANC-BUS-U04] Appearance is a card with the theme, the font and the language, each handing its choice on', () => {
     mainAnswering(answers);
     const chosen: string[] = [];
-    const { container } = render(<PanelComponent appearance={appearance(chosen)} />);
+    const { container } = render(
+      <PanelComponent appearance={appearance(chosen)} collapsed={false} />,
+    );
     const view = within(container);
     fireEvent.click(view.getByText('Appearance'));
-    const card = within(container).getByRole('main').firstElementChild?.children[1];
+    const card = within(container).getByRole('main').firstElementChild?.children[0];
     expect(Array.from(card?.children ?? []).map((row) => row.textContent)).toStrictEqual([
       'ThemeThe colours of the whole app.Nord',
       'FontThe typeface of the whole app, from the ones installed.Inter (default)',
@@ -107,5 +113,14 @@ describe('PanelComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'Language' }));
     fireEvent.click(view.getByText('Português'));
     expect(chosen).toStrictEqual(['font:null', 'language:pt']);
+  });
+
+  test('[STPANC-BUS-U05] collapsed, only the window of the page shows', async () => {
+    mainAnswering(answers);
+    const { container } = render(<PanelComponent appearance={appearance([])} collapsed />);
+    const view = within(container);
+    await view.findByText('Codex');
+    expect(view.queryByRole('navigation')).toBe(null);
+    expect(view.getByRole('banner').textContent).toBe('Connections');
   });
 });

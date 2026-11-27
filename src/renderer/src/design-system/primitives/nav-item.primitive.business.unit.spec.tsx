@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { NavItem } from './nav-item.primitive';
 
 const NOTHING = (): void => undefined;
-const BASE = 'flex h-8 items-center gap-2 rounded-md px-2 text-sm transition-colors';
+const BASE = 'flex h-11 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors';
 
 /** O botão que o NavItem produz. */
 function buttonOf(item: ReactElement): HTMLElement {

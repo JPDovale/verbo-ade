@@ -32,7 +32,7 @@ function Hero({ editor }: { readonly editor: DraftEditor }): ReactElement {
   const text = useText();
   const { draft } = editor;
   return (
-    <Stack direction="row" gap="large">
+    <Stack direction="row" gap="large" wrap>
       <Mascot color={draft.color} floating shape={draft.shape} size="large" />
       <Stack align="stretch" fill gap="small">
         <Field title={text.codename}>
