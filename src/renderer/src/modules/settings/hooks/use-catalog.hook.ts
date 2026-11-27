@@ -17,8 +17,20 @@ interface FieldSpec {
   readonly optional: boolean;
 }
 
+/** As seções do catálogo, na ordem em que aparecem. */
+const SECTIONS = {
+  dev: { en: 'Development', pt: 'Desenvolvimento' },
+  browser: { en: 'Browser and tests', pt: 'Navegador e testes' },
+  design: { en: 'Design', pt: 'Design' },
+  work: { en: 'Work and business', pt: 'Trabalho e negócios' },
+  reasoning: { en: 'Reasoning', pt: 'Raciocínio' },
+} as const;
+
+type SectionId = keyof typeof SECTIONS;
+
 interface PresetSpec {
   readonly id: string;
+  readonly section: SectionId;
   readonly name: string;
   readonly description: Phrase;
   readonly fields: readonly FieldSpec[];
@@ -67,6 +79,7 @@ const TOKEN = { key: 'token', secret: true, optional: false } as const;
 const PRESETS: readonly PresetSpec[] = [
   {
     id: 'context7',
+    section: 'dev',
     name: 'Context7',
     description: {
       en: 'Up-to-date documentation of libraries and frameworks.',
@@ -87,6 +100,7 @@ const PRESETS: readonly PresetSpec[] = [
   },
   {
     id: 'github',
+    section: 'dev',
     name: 'GitHub',
     description: {
       en: 'Repositories, issues and pull requests.',
@@ -98,6 +112,7 @@ const PRESETS: readonly PresetSpec[] = [
   },
   {
     id: 'playwright',
+    section: 'browser',
     name: 'Playwright',
     description: {
       en: 'Drives a browser: opens pages, clicks, fills in and takes screenshots.',
@@ -108,6 +123,7 @@ const PRESETS: readonly PresetSpec[] = [
   },
   {
     id: 'chrome-devtools',
+    section: 'browser',
     name: 'Chrome DevTools',
     description: {
       en: 'Inspects Chrome: console, network and performance.',
@@ -118,6 +134,7 @@ const PRESETS: readonly PresetSpec[] = [
   },
   {
     id: 'figma',
+    section: 'design',
     name: 'Figma',
     description: {
       en: 'The designs open in the Figma app (Dev Mode server).',
@@ -128,6 +145,7 @@ const PRESETS: readonly PresetSpec[] = [
   },
   {
     id: 'notion',
+    section: 'work',
     name: 'Notion',
     description: {
       en: 'Pages and databases of a workspace.',
@@ -141,6 +159,7 @@ const PRESETS: readonly PresetSpec[] = [
   },
   {
     id: 'supabase',
+    section: 'dev',
     name: 'Supabase',
     description: {
       en: 'Projects, tables, queries and migrations.',
@@ -154,6 +173,7 @@ const PRESETS: readonly PresetSpec[] = [
   },
   {
     id: 'stripe',
+    section: 'work',
     name: 'Stripe',
     description: {
       en: 'Customers, payments and products.',
@@ -164,6 +184,7 @@ const PRESETS: readonly PresetSpec[] = [
   },
   {
     id: 'filesystem',
+    section: 'dev',
     name: 'Filesystem',
     description: {
       en: 'Reads and writes the files of a folder.',
@@ -181,6 +202,7 @@ const PRESETS: readonly PresetSpec[] = [
   },
   {
     id: 'memory',
+    section: 'reasoning',
     name: 'Memory',
     description: {
       en: 'A memory of facts that lasts between conversations.',
@@ -191,6 +213,7 @@ const PRESETS: readonly PresetSpec[] = [
   },
   {
     id: 'sequential-thinking',
+    section: 'reasoning',
     name: 'Sequential Thinking',
     description: {
       en: 'Thinks a problem through step by step.',
@@ -202,16 +225,30 @@ const PRESETS: readonly PresetSpec[] = [
   },
 ];
 
+/** Uma seção do catálogo: o nome e os servidores dela. */
+export interface Section {
+  readonly id: SectionId;
+  readonly title: string;
+  readonly presets: readonly Preset[];
+}
+
 /**
- * O catálogo de servidores MCP prontos para conectar (como os dos próprios Claude Code e Codex), no
- * idioma da interface: cada um com o que faz, os campos que pede (um token, uma pasta) e a
- * configuração que nasce deles.
+ * O catálogo de servidores MCP prontos para conectar (como os dos próprios Claude Code e Codex), em
+ * seções (desenvolvimento, design…) e no idioma da interface: cada um com o que faz, os campos que
+ * pede (um token, uma pasta) e a configuração que nasce deles.
  */
-export function useCatalog(): readonly Preset[] {
+export function useCatalog(): readonly Section[] {
   const { locale } = useText();
-  return PRESETS.map((preset) => ({
-    ...preset,
-    description: preset.description[locale],
-    fields: preset.fields.map((field) => ({ ...field, label: field.label[locale] })),
+  const ids = Object.keys(SECTIONS).filter((id): id is SectionId => id in SECTIONS);
+  return ids.map((id) => ({
+    id,
+    title: SECTIONS[id][locale],
+    presets: PRESETS.filter((preset) => preset.section === id).map((preset) => ({
+      id: preset.id,
+      name: preset.name,
+      description: preset.description[locale],
+      fields: preset.fields.map((field) => ({ ...field, label: field.label[locale] })),
+      build: preset.build,
+    })),
   }));
 }

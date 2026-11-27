@@ -23,8 +23,8 @@ describe('ServerComponent', () => {
     const { container } = render(
       <ServerComponent onRemove={(name) => removed.push(name)} seen={undefined} server={GITHUB} />,
     );
-    expect(container.textContent).toBe('Ggithubnpx -y server-github');
-    expect(container.querySelector('svg[role="img"]')).toBe(null);
+    expect(container.textContent).toBe('githubnpx -y server-github');
+    expect(container.querySelector('span > svg')?.getAttribute('viewBox')).toBe('0 0 24 24');
     fireEvent.click(within(container).getByLabelText('Remove'));
     expect(removed).toStrictEqual(['github']);
   });
@@ -59,7 +59,7 @@ describe('ServerComponent', () => {
         server={GITHUB}
       />,
     );
-    expect(container.textContent).toBe('Ggithubsem tokennpx -y server-githubsem token');
+    expect(container.textContent).toBe('githubsem tokennpx -y server-githubsem token');
     expect(container.querySelector('svg[aria-label="sem token"]')?.getAttribute('class')).toBe(
       'size-2 shrink-0 fill-current text-danger',
     );

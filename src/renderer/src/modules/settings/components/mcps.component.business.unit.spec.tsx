@@ -37,7 +37,7 @@ function mainWith(servers: readonly unknown[]): Call[] {
 }
 
 describe('McpsComponent', () => {
-  test('[STMCPC-BUS-U01] without servers: an invitation, the catalog to connect from, and Add via HTTP discreet in the corner', async () => {
+  test('[STMCPC-BUS-U01] without servers: an invitation, the catalog in sections to connect from, and Add via HTTP discreet in the corner', async () => {
     document.documentElement.lang = 'en';
     mainWith([]);
     const { container } = render(<McpsComponent id="claude-casa" />);
@@ -45,9 +45,10 @@ describe('McpsComponent', () => {
     expect((await view.findByText('No MCP server connected yet')).tagName).toBe('P');
     expect(view.queryByRole('button', { name: 'Check' })).toBe(null);
     expect(view.getAllByRole('button', { name: 'Connect' })).toHaveLength(11);
-    expect(view.getByText('Context7').closest('div')?.parentElement?.textContent).toBe(
-      'CContext7Up-to-date documentation of libraries and frameworks.Connect',
+    expect(view.getByText('Context7').closest('section')?.textContent).toBe(
+      'Context7Up-to-date documentation of libraries and frameworks.Connect',
     );
+    expect(view.getByText('Design').className).toBe('text-xs text-muted');
     fireEvent.click(view.getByRole('button', { name: 'Add via HTTP' }));
     expect(view.getByLabelText('URL').tagName).toBe('INPUT');
     expect(view.queryByRole('button', { name: 'Add via HTTP' })).toBe(null);
@@ -59,7 +60,7 @@ describe('McpsComponent', () => {
     const { container } = render(<McpsComponent id="claude-casa" />);
     const view = within(container);
     await view.findByText('No MCP server connected yet');
-    const row = (name: string) => view.getByText(name).closest('div')?.parentElement;
+    const row = (name: string) => view.getByText(name).closest('section');
     fireEvent.click(
       within(row('Playwright') ?? container).getByRole('button', { name: 'Connect' }),
     );

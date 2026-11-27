@@ -7,7 +7,6 @@ export interface Wording {
   readonly mcps: string;
   /** O título da janela dos MCPs de uma conta. */
   readonly mcpsOf: (label: string) => string;
-  readonly mcpsHint: string;
   readonly check: string;
   readonly checkHint: string;
   readonly addServer: string;
@@ -20,7 +19,6 @@ export interface Wording {
   readonly toolCount: (count: number) => string;
   readonly statuses: Readonly<Record<'connected' | 'failed' | 'needs-auth' | 'pending', string>>;
   readonly connectedServers: string;
-  readonly available: string;
   readonly connectServer: string;
   readonly installed: string;
   readonly addHttp: string;
@@ -33,8 +31,6 @@ export interface Wording {
 const EN: Wording = {
   mcps: 'MCP servers',
   mcpsOf: (label) => `MCP · ${label}`,
-  mcpsHint:
-    'The MCP servers of this account. Its chats use all of them; each agent uses only the ones it is given.',
   check: 'Check',
   checkHint: 'Starts each server in the account and lists its tools.',
   addServer: 'Add a server',
@@ -51,7 +47,6 @@ const EN: Wording = {
     pending: 'Starting',
   },
   connectedServers: 'Connected',
-  available: 'Available',
   connectServer: 'Connect',
   installed: 'Connected',
   addHttp: 'Add via HTTP',
@@ -63,8 +58,6 @@ const EN: Wording = {
 const PT: Wording = {
   mcps: 'Servidores MCP',
   mcpsOf: (label) => `MCP · ${label}`,
-  mcpsHint:
-    'Os servidores MCP desta conta. Os chats dela usam todos; cada agente usa só os que receber.',
   check: 'Verificar',
   checkHint: 'Sobe cada servidor na conta e lista as ferramentas dele.',
   addServer: 'Adicionar um servidor',
@@ -81,7 +74,6 @@ const PT: Wording = {
     pending: 'Subindo',
   },
   connectedServers: 'Conectados',
-  available: 'Disponíveis',
   connectServer: 'Conectar',
   installed: 'Conectado',
   addHttp: 'Adicionar via HTTP',

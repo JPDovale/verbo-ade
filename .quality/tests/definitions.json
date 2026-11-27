@@ -1189,6 +1189,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/grid.primitive.tsx": {
+      "code": "GRID",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/header.primitive.tsx": {
       "code": "HEADER",
       "categories": {
@@ -1245,6 +1254,15 @@
     },
     "src/renderer/src/design-system/primitives/link.primitive.tsx": {
       "code": "LINK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/logo.primitive.tsx": {
+      "code": "LOGO",
       "categories": {
         "business": true,
         "validation": false,

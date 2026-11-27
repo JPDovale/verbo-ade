@@ -63,7 +63,7 @@ describe('Brand', () => {
     expect(wrapper?.querySelector('svg')?.getAttribute('aria-label')).toBe('Codex');
     expect(wrapper?.lastElementChild?.textContent).toBe('2');
     expect(wrapper?.lastElementChild?.className).toBe(
-      'absolute -right-1.5 -bottom-1.5 flex size-3.5 items-center justify-center rounded-full border border-canvas bg-accent text-xs leading-none font-semibold text-chrome',
+      'absolute -right-1.5 -bottom-1.5 flex size-3.5 items-center justify-center rounded-full border border-canvas bg-accent font-mono text-micro font-semibold text-chrome tabular-nums',
     );
   });
 });

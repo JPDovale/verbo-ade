@@ -46,7 +46,7 @@ export function Brand({ name, size = 'medium', badge }: BrandProps): ReactElemen
   return (
     <span className="relative flex shrink-0">
       {drawing}
-      <span className="absolute -right-1.5 -bottom-1.5 flex size-3.5 items-center justify-center rounded-full border border-canvas bg-accent text-xs leading-none font-semibold text-chrome">
+      <span className="absolute -right-1.5 -bottom-1.5 flex size-3.5 items-center justify-center rounded-full border border-canvas bg-accent font-mono text-micro font-semibold text-chrome tabular-nums">
         {badge}
       </span>
     </span>

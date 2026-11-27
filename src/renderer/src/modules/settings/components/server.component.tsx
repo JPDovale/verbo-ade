@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { Dot } from '../../../design-system/primitives/dot.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
-import { Monogram } from '../../../design-system/primitives/monogram.primitive';
+import { Logo } from '../../../design-system/primitives/logo.primitive';
 import { Row } from '../../../design-system/primitives/row.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
@@ -56,7 +56,7 @@ export function ServerComponent({ server, seen, onRemove }: ServerProps): ReactE
   const text = useText();
   return (
     <Row>
-      <Monogram name={server.name} />
+      <Logo name={server.name} />
       <Stack align="stretch" fill gap="none">
         <Stack direction="row" gap="small">
           <Text inline size="small">

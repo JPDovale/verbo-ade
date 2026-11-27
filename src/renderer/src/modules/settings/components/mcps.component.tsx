@@ -3,7 +3,9 @@ import { Field } from '../../../design-system/patterns/field.pattern';
 import { SettingRow } from '../../../design-system/patterns/setting-row.pattern';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Card } from '../../../design-system/primitives/card.primitive';
+import { Grid } from '../../../design-system/primitives/grid.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
+import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { useCatalog } from '../hooks/use-catalog.hook';
@@ -56,10 +58,10 @@ function Connected({ mcps }: { readonly mcps: Mcps }): ReactElement {
 }
 
 /**
- * Os servidores MCP de uma conta, numa janela ao lado das conexões: o que eles são (o chat da conta
- * usa todos, cada agente os que receber), os já conectados (ou, sem nenhum, um convite), e o
- * catálogo de servidores prontos para conectar, como nos próprios Claude Code e Codex. Um servidor
- * fora do catálogo entra pelo endereço HTTP, no botão discreto do canto.
+ * Os servidores MCP de uma conta, numa janela ao lado das conexões: os já conectados (ou, sem
+ * nenhum, um convite) e o catálogo de servidores prontos para conectar, em seções e numa grade de
+ * duas colunas, como nos próprios Claude Code e Codex. Um servidor fora do catálogo entra pelo
+ * endereço HTTP, no botão discreto do canto.
  */
 export function McpsComponent({ id }: { readonly id: string }): ReactElement {
   const wording = useWording();
@@ -71,9 +73,7 @@ export function McpsComponent({ id }: { readonly id: string }): ReactElement {
   return (
     <>
       <Stack direction="row" gap="small">
-        <Text size="small" tone="muted">
-          {wording.mcpsHint}
-        </Text>
+        <Spacer />
         {!adding && (
           <Button icon="add" onPress={() => setAdding(true)} variant="quiet">
             {wording.addHttp}
@@ -84,18 +84,20 @@ export function McpsComponent({ id }: { readonly id: string }): ReactElement {
       {inventory.status === 'failed' && <Text tone="danger">{inventory.message}</Text>}
       {adding && <ServerFormComponent onAdd={mcps.add} onClose={() => setAdding(false)} />}
       <Connected mcps={mcps} />
-      <Field title={wording.available}>
-        <Card>
-          {catalog.map((preset) => (
-            <PresetComponent
-              installed={names.has(preset.id)}
-              key={preset.id}
-              onInstall={mcps.install}
-              preset={preset}
-            />
-          ))}
-        </Card>
-      </Field>
+      {catalog.map((section) => (
+        <Field key={section.id} title={section.title}>
+          <Grid>
+            {section.presets.map((preset) => (
+              <PresetComponent
+                installed={names.has(preset.id)}
+                key={preset.id}
+                onInstall={mcps.install}
+                preset={preset}
+              />
+            ))}
+          </Grid>
+        </Field>
+      ))}
     </>
   );
 }

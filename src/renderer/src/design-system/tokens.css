@@ -49,6 +49,10 @@
   --inset-shadow-*: initial;
   --text-shadow-*: initial;
 
+  /* Um texto mínimo, para números dentro de selos (a conta de um provedor, no canto da marca). */
+  --text-micro: 0.5625rem;
+  --text-micro--line-height: 1;
+
   /* Os mascotes: flutuam devagar, piscam de vez em quando e olham em volta. */
   --animate-float: float 3.2s ease-in-out infinite;
   --animate-blink: blink 4.6s ease-in-out infinite;

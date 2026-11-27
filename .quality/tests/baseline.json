@@ -2769,6 +2769,10 @@
       "spec": "src/main/shared/providers/documents/adapters/fs.adapter.business.unit.spec.ts",
       "assertions": 3
     },
+    "GRID-BUS-U01": {
+      "spec": "src/renderer/src/design-system/primitives/grid.primitive.business.unit.spec.tsx",
+      "assertions": 2
+    },
     "HEADER-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/header.primitive.business.unit.spec.tsx",
       "assertions": 1
@@ -2924,6 +2928,18 @@
     "LINK-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/link.primitive.business.unit.spec.tsx",
       "assertions": 1
+    },
+    "LOGO-BUS-U01": {
+      "spec": "src/renderer/src/design-system/primitives/logo.primitive.business.unit.spec.tsx",
+      "assertions": 4
+    },
+    "LOGO-BUS-U02": {
+      "spec": "src/renderer/src/design-system/primitives/logo.primitive.business.unit.spec.tsx",
+      "assertions": 1
+    },
+    "LOGO-BUS-U03": {
+      "spec": "src/renderer/src/design-system/primitives/logo.primitive.business.unit.spec.tsx",
+      "assertions": 3
     },
     "LOOK-BUS-U01": {
       "spec": "src/renderer/src/modules/agents/components/look.component.business.unit.spec.tsx",
@@ -4115,7 +4131,7 @@
     },
     "STMCPC-BUS-U01": {
       "spec": "src/renderer/src/modules/settings/components/mcps.component.business.unit.spec.tsx",
-      "assertions": 6
+      "assertions": 7
     },
     "STMCPC-BUS-U02": {
       "spec": "src/renderer/src/modules/settings/components/mcps.component.business.unit.spec.tsx",
@@ -4167,7 +4183,7 @@
     },
     "STPRSC-BUS-U01": {
       "spec": "src/renderer/src/modules/settings/components/preset.component.business.unit.spec.tsx",
-      "assertions": 2
+      "assertions": 3
     },
     "STPRSC-BUS-U02": {
       "spec": "src/renderer/src/modules/settings/components/preset.component.business.unit.spec.tsx",

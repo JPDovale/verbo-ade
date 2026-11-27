@@ -45,7 +45,10 @@ function presetOf(preset: Preset, installed: boolean, answer?: AppError) {
 describe('PresetComponent', () => {
   test('[STPRSC-BUS-U01] the initial, the name and what it does; Connect connects at once when nothing is asked', () => {
     const { view, container, installs } = presetOf(MEMORY, false);
-    expect(container.textContent).toBe('MMemoryUma memória.Connect');
+    expect(container.textContent).toBe('MemoryUma memória.Connect');
+    expect(container.querySelector('section > div > span svg')?.getAttribute('class')).toBe(
+      'lucide lucide-brain size-5 text-text',
+    );
     fireEvent.click(view.getByRole('button', { name: 'Connect' }));
     expect(installs).toStrictEqual([
       { name: 'memory', transport: 'stdio', command: 'npx', args: ['m'], env: {} },
@@ -54,7 +57,7 @@ describe('PresetComponent', () => {
 
   test('[STPRSC-BUS-U02] already in the account, a check instead of Connect', () => {
     const { view, container } = presetOf(MEMORY, true);
-    expect(container.textContent).toBe('MMemoryUma memória.Connected');
+    expect(container.textContent).toBe('MemoryUma memória.Connected');
     expect(view.queryByRole('button', { name: 'Connect' })).toBe(null);
   });
 

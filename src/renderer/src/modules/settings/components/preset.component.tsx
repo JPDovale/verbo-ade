@@ -1,7 +1,8 @@
 import { useState, type ReactElement } from 'react';
 import { Button } from '../../../design-system/primitives/button.primitive';
+import { Card } from '../../../design-system/primitives/card.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
-import { Monogram } from '../../../design-system/primitives/monogram.primitive';
+import { Logo } from '../../../design-system/primitives/logo.primitive';
 import { Row } from '../../../design-system/primitives/row.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -68,51 +69,63 @@ function Fields({
   );
 }
 
+/** O que dá para fazer com o servidor: o visto (já está na conta) ou conectar. */
+function Action({
+  installed,
+  onConnect,
+}: {
+  readonly installed: boolean;
+  readonly onConnect: () => void;
+}): ReactElement {
+  const wording = useWording();
+  if (!installed)
+    return (
+      <Button onPress={onConnect} variant="secondary">
+        {wording.connectServer}
+      </Button>
+    );
+  return (
+    <Stack direction="row" gap="tiny">
+      <Icon name="ok" size="small" tone="positive" />
+      <Text inline size="small" tone="muted">
+        {wording.installed}
+      </Text>
+    </Stack>
+  );
+}
+
 /**
- * Um servidor do catálogo, numa linha: a inicial, o nome, o que ele faz e conectar (ou o visto, se a
- * conta já o tem). Os que pedem um token ou uma pasta abrem os campos ali mesmo.
+ * Um servidor do catálogo, num cartão da grade: o logotipo, o nome, o que ele faz e, embaixo,
+ * conectar (ou o visto, se a conta já o tem). Os que pedem um token ou uma pasta abrem os campos ali
+ * mesmo, no lugar do botão.
  */
 export function PresetComponent(props: PresetProps): ReactElement {
   const { preset, installed, onInstall } = props;
-  const wording = useWording();
   const [asking, setAsking] = useState(false);
   const connect = (): void => {
     if (preset.fields.length > 0) return setAsking(true);
     void onInstall(preset.build({}));
   };
   return (
-    <>
+    <Card>
       <Row>
-        <Monogram name={preset.name} />
-        <Stack align="start" fill gap="none">
+        <Logo name={preset.id} />
+        <Stack align="stretch" fill gap="none">
           <Text inline size="small">
             {preset.name}
           </Text>
-          <Text inline size="small" tone="faint">
+          <Text size="small" tone="faint">
             {preset.description}
           </Text>
         </Stack>
-        <Spacer />
-        {installed ? (
-          <Stack direction="row" gap="tiny">
-            <Icon name="ok" size="small" tone="positive" />
-            <Text inline size="small" tone="muted">
-              {wording.installed}
-            </Text>
-          </Stack>
+      </Row>
+      <Row>
+        {asking && !installed ? (
+          <Fields {...props} onDone={() => setAsking(false)} />
         ) : (
-          !asking && (
-            <Button onPress={connect} variant="secondary">
-              {wording.connectServer}
-            </Button>
-          )
+          <Action installed={installed} onConnect={connect} />
         )}
       </Row>
-      {asking && !installed && (
-        <Row>
-          <Fields {...props} onDone={() => setAsking(false)} />
-        </Row>
-      )}
-    </>
+    </Card>
   );
 }

@@ -3,24 +3,21 @@ import { describe, expect, test } from 'vitest';
 import { useCatalog } from './use-catalog.hook';
 
 describe('useCatalog', () => {
-  test('[STCATK-BUS-U01] the servers ready to connect, in order, described in the language of the interface', () => {
+  test('[STCATK-BUS-U01] the servers ready to connect, in sections and in order, described in the language of the interface', () => {
     document.documentElement.lang = 'pt';
     const { result } = renderHook(() => useCatalog());
-    expect(result.current.map((preset) => preset.id)).toStrictEqual([
-      'context7',
-      'github',
-      'playwright',
-      'chrome-devtools',
-      'figma',
-      'notion',
-      'supabase',
-      'stripe',
-      'filesystem',
-      'memory',
-      'sequential-thinking',
+    expect(
+      result.current.map((section) => [section.title, section.presets.map((preset) => preset.id)]),
+    ).toStrictEqual([
+      ['Desenvolvimento', ['context7', 'github', 'supabase', 'filesystem']],
+      ['Navegador e testes', ['playwright', 'chrome-devtools']],
+      ['Design', ['figma']],
+      ['Trabalho e negócios', ['notion', 'stripe']],
+      ['Raciocínio', ['memory', 'sequential-thinking']],
     ]);
-    expect(result.current[1]?.description).toBe('Repositórios, issues e pull requests.');
-    expect(result.current[1]?.fields).toStrictEqual([
+    const github = result.current[0]?.presets[1];
+    expect(github?.description).toBe('Repositórios, issues e pull requests.');
+    expect(github?.fields).toStrictEqual([
       { key: 'token', label: 'Token de acesso pessoal', secret: true, optional: false },
     ]);
     document.documentElement.lang = 'en';
@@ -29,7 +26,9 @@ describe('useCatalog', () => {
   test('[STCATK-BUS-U02] each one builds its server from the fields: tokens in headers or variables, a folder as argument', () => {
     document.documentElement.lang = 'en';
     const { result } = renderHook(() => useCatalog());
-    const [context7, github, playwright, , figma, notion, , , filesystem] = result.current;
+    const [context7, github, , filesystem, playwright, , figma, notion] = result.current.flatMap(
+      (section) => section.presets,
+    );
     expect(context7?.build({})).toStrictEqual({
       name: 'context7',
       transport: 'http',
