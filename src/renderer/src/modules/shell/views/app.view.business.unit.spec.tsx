@@ -31,22 +31,21 @@ const answers = {
   'chats:list': ok({ chats: [], invalid: [] }),
 };
 
-const FRAME =
-  'flex mr-2 mb-2 min-w-0 flex-1 flex-row overflow-hidden rounded-xl border border-line bg-canvas';
+const STAGE = 'flex mr-2 mb-2 min-w-0 flex-1 flex-row gap-2';
 
 describe('AppView', () => {
-  test('[SHAPPV-BUS-U01] opens on the Agents section, straight on the creation of the first agent, in the saved theme and in English', async () => {
+  test('[SHAPPV-BUS-U01] opens on the Agents section, on the welcome, in the saved theme and in English', async () => {
     mainAnswering(answers);
     const { container } = render(<AppView />);
     const view = within(container);
     await waitFor(() => expect(document.documentElement.dataset['theme']).toBe('nord'));
     expect(view.getByRole('button', { name: 'Agents' }).getAttribute('aria-pressed')).toBe('true');
-    expect(await view.findByText('Your first agent')).toBeInstanceOf(HTMLParagraphElement);
+    expect(await view.findByText('Welcome to Imago')).toBeInstanceOf(HTMLParagraphElement);
     const root = container.firstElementChild;
     expect(root?.className).toBe('flex h-screen flex-col');
     expect(root?.children[1]?.className).toBe('flex min-h-0 flex-1 flex-row');
-    expect(root?.children[1]?.children[1]?.className).toBe(FRAME);
-    expect(root?.children[1]?.children[1]?.children).toHaveLength(1);
+    expect(root?.children[1]?.children[1]?.className).toBe(STAGE);
+    expect(root?.children[1]?.children[1]?.children).toHaveLength(2);
     expect(document.documentElement.lang).toBe('en');
   });
 
@@ -61,7 +60,7 @@ describe('AppView', () => {
     expect(view.getByRole('banner').textContent).toBe('Connections');
     expect(view.getByLabelText('Agents').getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(view.getByLabelText('Agents'));
-    expect(await view.findByText('Your first agent')).toBeInstanceOf(HTMLParagraphElement);
+    expect(await view.findByText('Welcome to Imago')).toBeInstanceOf(HTMLParagraphElement);
     expect(view.queryByText('Codex')).toBe(null);
   });
 
@@ -115,14 +114,16 @@ describe('AppView', () => {
     ]);
   });
 
-  test('[SHAPPV-BUS-U06] the Rooms section opens on the creation of the first room', async () => {
+  test('[SHAPPV-BUS-U06] the toggle above Agents hides the sidebar and shows it again', async () => {
     mainAnswering(answers);
     const { container } = render(<AppView />);
     const view = within(container);
     await waitFor(() => expect(document.documentElement.lang).toBe('en'));
-    fireEvent.click(view.getByRole('button', { name: 'Rooms' }));
-    expect(await view.findByText('Your first room')).toBeInstanceOf(HTMLParagraphElement);
-    expect(view.getByRole('button', { name: 'Rooms' }).getAttribute('aria-pressed')).toBe('true');
+    expect(await view.findByRole('navigation', { name: 'Agents' })).toBeInstanceOf(HTMLElement);
+    fireEvent.click(view.getByRole('button', { name: 'Hide the sidebar' }));
+    expect(view.queryByRole('navigation')).toBe(null);
+    fireEvent.click(view.getByRole('button', { name: 'Show the sidebar' }));
+    expect(view.getByRole('navigation', { name: 'Agents' })).toBeInstanceOf(HTMLElement);
   });
 
   test('[SHAPPV-BUS-U07] the Chats section opens on a new chat, with the box to write it', async () => {

@@ -5,7 +5,7 @@ import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
 
 /** As seções do app. */
-export type Section = 'agents' | 'chats' | 'settings';
+export type Section = 'chats' | 'agents' | 'settings';
 
 export interface ActivityBarProps {
   readonly section: Section;
@@ -16,8 +16,8 @@ export interface ActivityBarProps {
 }
 
 /**
- * A barra de atividades: em cima, o botão de recolher (ou mostrar) a barra lateral e as seções do app;
- * embaixo, as configurações.
+ * A barra de atividades: em cima, o botão de recolher (ou mostrar) a barra lateral e as seções do app
+ * (Chats, depois Agentes); embaixo, as configurações.
  */
 export function ActivityBarComponent({
   section,
