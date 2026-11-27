@@ -47,7 +47,7 @@ describe('ThemesComponent', () => {
   test('[APTHMC-BUS-U01] is a setting row with the label and, closed, the dropdown showing the theme in use', () => {
     const { container } = render(<ThemesComponent onChoose={() => {}} theme="nord" />);
     expect(container.firstElementChild?.className).toBe(
-      'flex min-h-11 items-center gap-2.5 px-3 py-1.5',
+      'flex min-h-11 flex-wrap items-center gap-2.5 px-3 py-1.5',
     );
     expect(container.firstElementChild?.textContent).toBe('ThemeThe colours of the whole app.Nord');
     const trigger = within(container).getByRole('button', { name: 'Theme' });

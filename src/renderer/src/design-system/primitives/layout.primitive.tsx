@@ -6,9 +6,9 @@ const VARIANTS = {
   /** Abaixo da barra de título: a barra de atividades e a seção ativa. */
   workspace: 'min-h-0 flex-1 flex-row',
   /** Ao lado da barra de atividades: os quadros flutuantes da seção ativa, lado a lado. */
-  stage: 'mr-2 mb-2 min-w-0 flex-1 flex-row gap-2',
-  /** Um quadro flutuante (uma janela da seção): o cabeçalho em cima e o conteúdo embaixo. */
-  tile: 'min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-canvas',
+  stage: 'mr-2 mb-2 min-w-0 flex-1 flex-row',
+  /** Janelas lado a lado, sem divisa para redimensionar (as das configurações). */
+  tiles: 'min-w-0 flex-1 flex-row gap-2',
 } as const;
 
 export interface LayoutProps {

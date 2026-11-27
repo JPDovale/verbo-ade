@@ -54,11 +54,13 @@ describe('useDraft', () => {
     ]);
   });
 
-  test('[USEDRA-BUS-U02] the agent takes the codename as name and file when no name is given', () => {
+  test('[USEDRA-BUS-U02] the name is required; with it, the file takes the codename', () => {
     const { result } = renderHook(() => useDraft([], LAST));
+    expect(result.current.agent).toBe(undefined);
+    act(() => result.current.change({ name: 'Zubi' }));
     expect(result.current.agent).toStrictEqual({
       slug: 'zubeneschamali',
-      name: 'Zubeneschamali',
+      name: 'Zubi',
       description: '',
       codename: 'Zubeneschamali',
       avatar: { shape: 'flower', color: 'rose' },
@@ -78,8 +80,7 @@ describe('useDraft', () => {
     act(() =>
       result.current.change({ name: ' Revisora ', prompt: ' Revisa PRs. ', shape: 'flower' }),
     );
-    act(() => result.current.change({ color: 'coral' }));
-    act(() => result.current.chooseEffort('max'));
+    act(() => result.current.change({ color: 'coral', effort: 'max' }));
     expect(result.current.agent).toStrictEqual({
       slug: 'acamar',
       name: 'Revisora',
@@ -93,6 +94,7 @@ describe('useDraft', () => {
 
   test('[USEDRA-BUS-U05] a Codex model runs on Codex, keeping the effort it also accepts', () => {
     const { result } = renderHook(() => useDraft([], FIRST));
+    act(() => result.current.change({ name: 'Codexa' }));
     act(() => result.current.chooseModel('gpt-6.2-sol'));
     expect(result.current.efforts).toStrictEqual([
       'minimal',
@@ -115,8 +117,9 @@ describe('useDraft', () => {
 
   test('[USEDRA-BUS-U06] an effort the new model does not accept falls back to medium', () => {
     const { result } = renderHook(() => useDraft([], FIRST));
+    act(() => result.current.change({ name: 'Luna' }));
     act(() => result.current.chooseModel('gpt-6-luna'));
-    act(() => result.current.chooseEffort('minimal'));
+    act(() => result.current.change({ effort: 'minimal' }));
     act(() => result.current.chooseModel('claude-haiku-5-5'));
     expect(result.current.draft.effort).toBe('medium');
     expect(result.current.agent?.runtime).toStrictEqual({
@@ -164,5 +167,39 @@ describe('useDraft', () => {
     expect(result.current.draft.effort).toBe('high');
     act(() => result.current.chooseEffort('low'));
     expect(result.current.draft.effort).toBe('low');
+  });
+
+  test('[USEDRA-BUS-U11] only the models of connected providers count; with none, there is no agent', () => {
+    const codex = renderHook(() => useDraft([], FIRST, ['codex']));
+    act(() => codex.result.current.change({ name: 'Codexa' }));
+    expect(codex.result.current.models.map((model) => model.provider)).toStrictEqual([
+      'codex',
+      'codex',
+      'codex',
+      'codex',
+    ]);
+    expect(codex.result.current.draft.model).toBe('gpt-6.2-sol');
+    act(() => codex.result.current.chooseModel('claude-opus-5-5'));
+    expect(codex.result.current.agent?.runtime.model).toBe('gpt-6.2-sol');
+    const none = renderHook(() => useDraft([], FIRST, []));
+    expect(none.result.current.agent).toBe(undefined);
+  });
+
+  test('[USEDRA-BUS-U12] the runtime exists without a name, as soon as a connected model is chosen', () => {
+    const { result } = renderHook(() => useDraft([], FIRST, ['codex']));
+    act(() => result.current.chooseEffort('xhigh'));
+    act(() => result.current.permissions.choose('sandbox', 'read-only'));
+    expect(result.current.agent).toBe(undefined);
+    expect(result.current.runtime).toStrictEqual({
+      provider: 'codex',
+      model: 'gpt-6.2-sol',
+      reasoningEffort: 'xhigh',
+      approvalPolicy: 'on-request',
+      sandbox: 'read-only',
+      networkAccess: false,
+      webSearch: 'disabled',
+    });
+    const none = renderHook(() => useDraft([], FIRST, []));
+    expect(none.result.current.runtime).toBe(undefined);
   });
 });

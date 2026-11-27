@@ -15,7 +15,7 @@ import { ComposerComponent } from './composer.component';
 import { ConversationComponent } from './conversation.component';
 import { SidebarComponent } from './sidebar.component';
 import { StarterComponent } from './starter.component';
-import { useRuntime } from '../../agents/hooks/use-runtime.hook';
+import { useDraft } from '../../agents/hooks/use-draft.hook';
 
 /** O cabeçalho da janela: o chat aberto (a marca do provedor, o título e apagar) ou o chat novo. */
 function Heading({
@@ -102,21 +102,33 @@ function accountsOf(state: ReturnType<typeof useConnections>['state']): readonly
  * caixa de mensagem presa embaixo. Sem chat aberto, a janela começa um chat novo: o modelo, o esforço, a
  * conta do provedor e as permissões escolhidos, e a primeira mensagem, que cria o chat e o abre.
  */
-export function PanelComponent({ collapsed }: { readonly collapsed: boolean }): ReactElement {
+export function PanelComponent({
+  collapsed,
+  onConnect,
+}: {
+  readonly collapsed: boolean;
+  /** Leva às conexões das configurações, para conectar um provedor. */
+  readonly onConnect: () => void;
+}): ReactElement {
   const wording = useWording();
   const chats = useLibrary();
   const accounts = accountsOf(useConnections().state);
   const [opened, setOpened] = useState<string>();
   const [choice, setChoice] = useState<string>();
-  const runtime = useRuntime();
+  const editor = useDraft(
+    [],
+    undefined,
+    accounts.map((connection) => connection.provider),
+  );
   const conversation = useConversation(opened);
   const list = chats.state.status === 'ready' ? chats.state.chats : [];
-  const usable = accounts.filter((connection) => connection.provider === runtime.provider);
+  const usable = accounts.filter((connection) => connection.provider === editor.runtime?.provider);
   const account = usable.find((connection) => connection.id === choice)?.id ?? usable[0]?.id;
   const send = async (message: Message): Promise<AppError | undefined> => {
     if (opened !== undefined) return conversation.send(message).finally(chats.reload);
-    if (account === undefined) return { code: 'no-account', message: wording.noProviderAccount };
-    const created = await chats.create(account, runtime.runtime);
+    if (account === undefined || editor.runtime === undefined)
+      return { code: 'no-account', message: wording.noAccounts };
+    const created = await chats.create(account, editor.runtime);
     if (!created.ok) return created.error;
     setOpened(created.value.id);
     return conversation.send(message, created.value.id).finally(chats.reload);
@@ -127,7 +139,7 @@ export function PanelComponent({ collapsed }: { readonly collapsed: boolean }): 
         <SidebarComponent
           chats={list}
           onNew={() => {
-            runtime.reset();
+            editor.restart();
             setOpened(undefined);
           }}
           onOpen={setOpened}
@@ -157,8 +169,9 @@ export function PanelComponent({ collapsed }: { readonly collapsed: boolean }): 
         {opened === undefined && (
           <StarterComponent
             connections={usable}
+            editor={editor}
             onChoose={setChoice}
-            runtime={runtime}
+            onConnect={onConnect}
             selected={account}
           />
         )}

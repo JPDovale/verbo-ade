@@ -1,9 +1,25 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { DragEvent, ReactElement, ReactNode } from 'react';
 
-/** O cabeçalho do conteúdo de uma seção: o que está aberto, na altura do cabeçalho da barra lateral. */
-export function Header({ children }: { readonly children: ReactNode }): ReactElement {
+export interface HeaderProps {
+  readonly children: ReactNode;
+  /** Segurar o cabeçalho e arrastar leva a janela para outro lugar. */
+  readonly onDragStart?: (() => void) | undefined;
+  readonly onDragEnd?: (() => void) | undefined;
+}
+
+/** O cabeçalho de uma janela: o que está aberto e as ações; arrastável quando a janela se move. */
+export function Header({ children, onDragStart, onDragEnd }: HeaderProps): ReactElement {
+  const movable = onDragStart !== undefined;
   return (
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line px-6">
+    <header
+      className={`flex h-10 shrink-0 items-center gap-2.5 border-b border-line px-3${movable ? ' cursor-grab active:cursor-grabbing' : ''}`}
+      draggable={movable}
+      onDragEnd={onDragEnd}
+      onDragStart={(event: DragEvent) => {
+        event.dataTransfer.effectAllowed = 'move';
+        onDragStart?.();
+      }}
+    >
       {children}
     </header>
   );

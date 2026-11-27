@@ -1,7 +1,7 @@
 import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import type { Connection } from '../../../../../shared/schemas/connection.schema';
-import { useRuntime } from '../../agents/hooks/use-runtime.hook';
+import { useDraft } from '../../agents/hooks/use-draft.hook';
 import { StarterComponent } from './starter.component';
 
 const personal: Connection = {
@@ -10,6 +10,12 @@ const personal: Connection = {
   label: 'Pessoal',
   auth: 'subscription',
 };
+const work: Connection = {
+  id: 'codex-trabalho',
+  provider: 'codex',
+  label: 'Trabalho',
+  auth: 'api-key',
+};
 const home: Connection = {
   id: 'claude-code-casa',
   provider: 'claude-code',
@@ -17,41 +23,57 @@ const home: Connection = {
   auth: 'api-key',
 };
 
-/** O começo de um chat com um runtime de verdade; `seen` recebe o runtime a cada render. */
+/**
+ * O começo de um chat com um rascunho de verdade, nos provedores das contas dadas; `seen` recebe o
+ * runtime a cada render, e `connects` cada pedido de ir às conexões.
+ */
 function Harness({
   connections,
   selected,
   onChoose = () => {},
   seen = [],
+  connects = [],
 }: {
   readonly connections: readonly Connection[];
   readonly selected: string | undefined;
   readonly onChoose?: (id: string) => void;
   readonly seen?: unknown[];
+  readonly connects?: string[];
 }) {
-  const runtime = useRuntime();
-  seen.push(runtime.runtime);
+  const editor = useDraft(
+    [],
+    undefined,
+    connections.map((connection) => connection.provider),
+  );
+  seen.push(editor.runtime);
   return (
     <StarterComponent
       connections={connections}
+      editor={editor}
       onChoose={onChoose}
-      runtime={runtime}
+      onConnect={() => connects.push('connect')}
       selected={selected}
     />
   );
 }
 
 describe('StarterComponent', () => {
-  test('[CHSTRC-BUS-U01] with no account of the provider, says where to connect one', () => {
+  test('[CHSTRC-BUS-U01] with no account connected, the model picker leads to the connections', () => {
     document.documentElement.lang = 'en';
-    const { container } = render(<Harness connections={[]} selected={undefined} />);
+    const connects: string[] = [];
+    const seen: unknown[] = [];
+    const { container } = render(
+      <Harness connections={[]} connects={connects} seen={seen} selected={undefined} />,
+    );
     const view = within(container);
-    expect(
-      view.getByText(
-        'No account of this provider yet: connect one in Settings or pick another model.',
-      ).tagName,
-    ).toBe('SPAN');
+    const model = view.getByRole('button', { name: 'Model' });
+    expect(model.textContent).toBe('No account connected');
     expect(view.queryByRole('button', { name: 'Account' })).toBe(null);
+    expect(view.queryByRole('button', { name: 'Permission mode' })).toBe(null);
+    fireEvent.click(model);
+    fireEvent.click(view.getByText('Connect a provider'));
+    expect(connects).toStrictEqual(['connect']);
+    expect(seen.at(-1)).toBe(undefined);
   });
 
   test('[CHSTRC-BUS-U02] shows the chosen account with the mark of its provider, and choosing another hands it over', () => {
@@ -84,7 +106,7 @@ describe('StarterComponent', () => {
   test('[CHSTRC-BUS-U04] picks the model, the effort and the permissions of the provider, like an agent', () => {
     const seen: unknown[] = [];
     const { container } = render(
-      <Harness connections={[personal]} seen={seen} selected="claude-code-pessoal" />,
+      <Harness connections={[personal, work]} seen={seen} selected="claude-code-pessoal" />,
     );
     const view = within(container);
     expect(view.getByRole('button', { name: 'Model' }).textContent).toBe('Opus 5.5');

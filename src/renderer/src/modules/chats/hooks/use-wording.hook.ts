@@ -13,8 +13,6 @@ export interface Wording {
   readonly accountHint: string;
   readonly chooseAccount: string;
   readonly noAccounts: string;
-  /** Sem conta do provedor do modelo escolhido. */
-  readonly noProviderAccount: string;
   readonly unlinked: string;
   readonly message: string;
   readonly messageHint: string;
@@ -42,8 +40,6 @@ const EN: Wording = {
   accountHint: 'An account of the provider of the model: the chat runs in its workspace.',
   chooseAccount: 'Choose an account',
   noAccounts: 'Connect an account in Settings to start a chat.',
-  noProviderAccount:
-    'No account of this provider yet: connect one in Settings or pick another model.',
   unlinked: 'This chat has no account on this machine.',
   message: 'Message',
   messageHint: 'Ask anything… (Ctrl+Enter sends)',
@@ -71,8 +67,6 @@ const PT: Wording = {
   accountHint: 'Uma conta do provedor do modelo: o chat roda na pasta de trabalho dela.',
   chooseAccount: 'Escolha uma conta',
   noAccounts: 'Conecte uma conta em Configurações para começar um chat.',
-  noProviderAccount:
-    'Nenhuma conta deste provedor ainda: conecte uma em Configurações ou escolha outro modelo.',
   unlinked: 'Este chat não tem conta nesta máquina.',
   message: 'Mensagem',
   messageHint: 'Pergunte qualquer coisa… (Ctrl+Enter envia)',

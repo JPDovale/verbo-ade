@@ -55,7 +55,7 @@ function accountOf(connection: Connection) {
   return { container, actions };
 }
 
-const ROW = 'flex min-h-11 items-center gap-2.5 px-3 py-1.5';
+const ROW = 'flex min-h-11 flex-wrap items-center gap-2.5 px-3 py-1.5';
 const BUTTON =
   'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-8 rounded-md text-faint';
 const part = { label: null, icon: undefined, text: '', disabled: false };

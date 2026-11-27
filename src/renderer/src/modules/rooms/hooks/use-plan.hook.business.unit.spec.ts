@@ -89,4 +89,11 @@ describe('usePlan', () => {
     expect(result.current.plan.members).toStrictEqual([]);
     expect(result.current.room).toBe(undefined);
   });
+
+  test('[RMPLNK-BUS-U07] reset with an agent starts the room with it leading', () => {
+    const { result } = renderHook(() => usePlan([]));
+    act(() => result.current.reset('vega'));
+    expect(result.current.plan.members).toStrictEqual(['vega']);
+    expect(result.current.plan.lead).toBe('vega');
+  });
 });

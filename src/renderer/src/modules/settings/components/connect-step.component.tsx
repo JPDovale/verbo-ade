@@ -1,9 +1,6 @@
 import { useState, type ReactElement } from 'react';
-import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
-import { Dialog } from '../../../design-system/primitives/dialog.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
-import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Link } from '../../../design-system/primitives/link.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -11,8 +8,6 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import { TextField } from '../../../design-system/primitives/text-field.primitive';
 import type { Connect, ConnectState } from '../hooks/use-connect.hook';
 import { useText } from '../../language/hooks/use-text.hook';
-
-const NAMES = { 'claude-code': 'Claude Code', codex: 'Codex' } as const;
 
 type Open = Exclude<ConnectState, { readonly step: 'closed' }>;
 
@@ -85,25 +80,16 @@ function Step({ state, connect }: { readonly state: Open; readonly connect: Conn
   );
 }
 
-/** O diálogo de conectar uma conta de um harness. */
-export function ConnectDialogComponent({
+/**
+ * A conexão de uma conta, numa janela própria aberta ao lado das conexões: abrindo o login,
+ * acompanhando-o no navegador (com o campo do código, se o provedor mostrar um), ou o erro.
+ */
+export function ConnectStepComponent({
   connect,
 }: {
   readonly connect: Connect;
 }): ReactElement | null {
   const { state } = connect;
-  const text = useText();
   if (state.step === 'closed') return null;
-  const name = NAMES[state.provider];
-  return (
-    <Dialog closeLabel={text.close} label={text.connectTo(name)} onClose={connect.close}>
-      <Stack direction="row" gap="small">
-        <Brand name={state.provider} size="small" />
-        <Text inline>{name}</Text>
-        <Spacer />
-        <IconButton icon="close" label={text.close} onPress={connect.close} shape="small" />
-      </Stack>
-      <Step connect={connect} key={state.step} state={state} />
-    </Dialog>
-  );
+  return <Step connect={connect} key={state.step} state={state} />;
 }

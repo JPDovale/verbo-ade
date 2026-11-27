@@ -1,190 +1,102 @@
-import { useState, type ReactElement } from 'react';
-import { Window } from '../../../design-system/patterns/window.pattern';
-import { Icon } from '../../../design-system/primitives/icon.primitive';
-import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
-import { Mascot } from '../../../design-system/primitives/mascot.primitive';
-import { Spacer } from '../../../design-system/primitives/spacer.primitive';
-import { Text } from '../../../design-system/primitives/text.primitive';
-import type { AppError } from '../../../../../shared/kernel/error';
-import type { Agent } from '../../../../../shared/schemas/agent.schema';
-import type { Room } from '../../../../../shared/schemas/room.schema';
+import { Fragment, type ReactElement } from 'react';
+import type { Provider } from '../../../../../shared/schemas/connection.schema';
+import { Area } from '../../../design-system/primitives/area.primitive';
+import { Splitter } from '../../../design-system/primitives/splitter.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
-import { EditorComponent } from '../../rooms/components/editor.component';
-import { MemberComponent } from '../../rooms/components/member.component';
-import { RoomComponent } from '../../rooms/components/room.component';
 import { useLibrary as useRooms } from '../../rooms/hooks/use-library.hook';
-import { usePlan, type PlanEditor } from '../../rooms/hooks/use-plan.hook';
-import { useDraft, type DraftEditor } from '../hooks/use-draft.hook';
+import { useConnections } from '../../settings/hooks/use-connections.hook';
+import { usePlan } from '../../rooms/hooks/use-plan.hook';
+import { useDraft } from '../hooks/use-draft.hook';
 import { useLibrary } from '../hooks/use-library.hook';
-import { AgentComponent } from './agent.component';
-import { CreatorComponent } from './creator.component';
-import { SidebarComponent, type Opened } from './sidebar.component';
-import { WelcomeComponent } from './welcome.component';
+import { useMoves } from '../hooks/use-moves.hook';
+import { useTiles, type Context, type Tiles } from '../hooks/use-tiles.hook';
+import { SidebarComponent } from './sidebar.component';
+import { WindowComponent, type WindowActions } from './window.component';
 
-/** O que a janela de criação está criando, se alguma está aberta. */
-type Creating = 'agent' | 'room' | undefined;
+/** A escala dos tamanhos: as frações viram pesos de 1 a 48. */
+const SCALE = 48;
 
-/** O cabeçalho de uma janela de criação: o que vai nascendo e o botão de fechar. */
-function CreationHeading({
+/** Os provedores com conta conectada (nenhum enquanto as contas não chegaram). */
+function providersOf(state: ReturnType<typeof useConnections>['state']): Provider[] {
+  return state.status === 'ready' ? state.connections.map((connection) => connection.provider) : [];
+}
+
+/** Por que os agentes ou as salas não chegaram, se não chegaram. */
+function failureOf(
+  text: ReturnType<typeof useText>,
+  agents: string,
+  rooms: string,
+): string | undefined {
+  if (agents === 'failed') return text.agentsFailed;
+  return rooms === 'failed' ? text.roomsFailed : undefined;
+}
+
+type Tile = Tiles['columns'][number][number];
+
+/**
+ * As janelas em colunas: cada coluna e cada janela do tamanho que lhe cabe, e entre elas as divisas
+ * que, arrastadas, trocam o espaço entre as vizinhas.
+ */
+function TilesView({
+  tiles,
   children,
-  onClose,
 }: {
-  readonly children: ReactElement;
-  readonly onClose: () => void;
+  readonly tiles: Tiles;
+  readonly children: (tile: Tile) => ReactElement;
 }): ReactElement {
   const text = useText();
   return (
-    <>
-      {children}
-      <Spacer />
-      <IconButton icon="close" label={text.close} onPress={onClose} shape="small" />
-    </>
+    <Area direction="row" weight={SCALE}>
+      {tiles.columns.map((column, index) => (
+        <Fragment key={column.map((tile) => tile.id).join('|')}>
+          {index > 0 && (
+            <Splitter
+              label={text.resize}
+              onResize={(fraction) => tiles.resizeColumn(index - 1, fraction)}
+              orientation="vertical"
+            />
+          )}
+          <Area weight={SCALE * (tiles.widths[index] ?? 1)}>
+            {column.map((tile, row) => (
+              <Fragment key={tile.id}>
+                {row > 0 && (
+                  <Splitter
+                    label={text.resize}
+                    onResize={(fraction) =>
+                      tiles.resizeRow(column[row - 1]?.id ?? tile.id, fraction)
+                    }
+                    orientation="horizontal"
+                  />
+                )}
+                <Area weight={SCALE * tiles.heightOf(tile.id)}>{children(tile)}</Area>
+              </Fragment>
+            ))}
+          </Area>
+        </Fragment>
+      ))}
+    </Area>
   );
 }
 
-/** O rascunho do agente no cabeçalho: o mascote e o nome que ele vai ganhando. */
-function DraftName({ draft }: { readonly draft: DraftEditor['draft'] }): ReactElement {
-  const text = useText();
-  return (
-    <>
-      <Mascot color={draft.color} shape={draft.shape} size="small" />
-      <Text inline>{draft.name.trim() || draft.codename || text.newAgent}</Text>
-      <Text inline size="small" tone="faint">
-        {text.newAgent}
-      </Text>
-    </>
-  );
-}
-
-/** O rascunho da sala no cabeçalho: o ícone e o nome que ela vai ganhando. */
-function PlanName({ plan }: { readonly plan: PlanEditor['plan'] }): ReactElement {
-  const text = useText();
-  return (
-    <>
-      <Icon name="rooms" size="small" tone="faint" />
-      <Text inline>{plan.name.trim() || text.newRoom}</Text>
-    </>
-  );
-}
-
-interface MainProps {
-  readonly agent: Agent | undefined;
-  readonly room: Room | undefined;
-  readonly agents: readonly Agent[];
-  readonly failed: string | undefined;
-  readonly onCreate: () => void;
-  readonly onRemoveRoom: (slug: string) => void;
-}
-
-/** O cabeçalho da janela principal: o agente aberto, a sala aberta (com apagar) ou o nome do app. */
-function MainHeading({ agent, room, onRemoveRoom }: MainProps): ReactElement {
-  const text = useText();
-  if (agent) return <MemberComponent agent={agent} />;
-  if (!room) return <Text inline>Imago</Text>;
-  return (
-    <>
-      <Icon name="rooms" size="small" tone="faint" />
-      <Text inline>{room.name}</Text>
-      <Spacer />
-      <IconButton
-        icon="remove"
-        label={text.removeRoom}
-        onPress={() => onRemoveRoom(room.slug)}
-        shape="small"
-        tone="danger"
-      />
-    </>
-  );
-}
-
-/** A janela principal: o agente ou a sala aberta; sem nada aberto, as boas-vindas. */
-function MainWindow(props: MainProps): ReactElement {
-  const { agent, room, agents, failed, onCreate } = props;
-  return (
-    <Window header={<MainHeading {...props} />}>
-      {failed && <Text tone="danger">{failed}</Text>}
-      {agent && <AgentComponent agent={agent} />}
-      {room && <RoomComponent agents={agents} room={room} />}
-      {!agent && !room && <WelcomeComponent onCreate={onCreate} />}
-    </Window>
-  );
-}
-
-interface CreationProps {
-  readonly creating: Creating;
-  readonly agents: readonly Agent[];
-  readonly rooms: readonly Room[];
-  readonly editor: DraftEditor;
-  readonly plan: PlanEditor;
-  readonly createAgent: (agent: Agent) => Promise<AppError | undefined>;
-  readonly createRoom: (room: Room) => Promise<AppError | undefined>;
-  readonly onClose: () => void;
-  /** O que nasceu, para a janela principal abrir. */
-  readonly onCreated: (created: Opened) => void;
-}
-
-/** A janela de criação ao lado da principal: a de um agente ou a de uma sala, com o botão de fechar. */
-function CreationWindow(props: CreationProps): ReactElement | null {
-  const { creating, agents, rooms, editor, plan, onClose, onCreated } = props;
-  if (creating === 'agent')
-    return (
-      <Window
-        header={
-          <CreationHeading onClose={onClose}>{<DraftName draft={editor.draft} />}</CreationHeading>
-        }
-      >
-        <CreatorComponent
-          editor={editor}
-          first={agents.length === 0}
-          onCancel={onClose}
-          onCreate={async (agent) => {
-            const failure = await props.createAgent(agent);
-            if (!failure) onCreated({ kind: 'agent', slug: agent.slug });
-            return failure;
-          }}
-        />
-      </Window>
-    );
-  if (creating !== 'room') return null;
-  return (
-    <Window
-      header={<CreationHeading onClose={onClose}>{<PlanName plan={plan.plan} />}</CreationHeading>}
-    >
-      <EditorComponent
-        agents={agents}
-        editor={plan}
-        first={rooms.length === 0}
-        onCancel={onClose}
-        onCreate={async (room) => {
-          const failure = await props.createRoom(room);
-          if (!failure) onCreated({ kind: 'room', slug: room.slug });
-          return failure;
-        }}
-      />
-    </Window>
-  );
-}
-
-/** A mensagem de quando os agentes ou as salas não chegaram. */
-function failureOf(
-  text: ReturnType<typeof useText>,
-  agents: { readonly status: string },
-  rooms: { readonly status: string },
-): string | undefined {
-  if (agents.status === 'failed') return text.agentsFailed;
-  return rooms.status === 'failed' ? text.roomsFailed : undefined;
+/** Uma chave que muda quando a janela passa a mostrar outra coisa (a transição recomeça). */
+function keyOf(id: string, context: Context): string {
+  return `${id}:${context.kind}:${'slug' in context ? context.slug : ''}`;
 }
 
 /**
  * A seção Agentes, em quadros flutuantes: a barra lateral (os agentes e as salas), que pode ser
- * recolhida; a janela principal, com as boas-vindas, um agente ou uma sala; e, ao criar um agente ou
- * uma sala, uma janela de criação ao lado, que fecha quando termina ou é fechada.
+ * recolhida, e as janelas, em colunas lado a lado. Começa numa janela só, nas boas-vindas; abrir pela
+ * barra troca o que uma janela mostra (ou abre outra ao lado), e segurar o cabeçalho de uma janela e
+ * soltar sobre outra a leva para o lado que acender.
  */
 export function PanelComponent({
   collapsed,
+  onConnect,
   random,
 }: {
   readonly collapsed: boolean;
+  /** Leva às conexões das configurações (criar um agente pede um provedor conectado). */
+  readonly onConnect: () => void;
   readonly random?: (() => number) | undefined;
 }): ReactElement {
   const text = useText();
@@ -192,57 +104,67 @@ export function PanelComponent({
   const roomsLibrary = useRooms();
   const agents = library.state.status === 'ready' ? library.state.agents : [];
   const rooms = roomsLibrary.state.status === 'ready' ? roomsLibrary.state.rooms : [];
-  const editor = useDraft(agents, random);
+  const editor = useDraft(agents, random, providersOf(useConnections().state));
   const plan = usePlan(rooms);
-  const [opened, setOpened] = useState<Opened>();
-  const [creating, setCreating] = useState<Creating>();
-  const close = (): void => setCreating(undefined);
+  const tiles = useTiles();
+  const movesOf = useMoves(tiles.move);
+  const contexts = tiles.columns.flat().map((tile) => tile.context);
+  const has = (kind: Context['kind']): boolean => contexts.some((context) => context.kind === kind);
+  const failed = failureOf(text, library.state.status, roomsLibrary.state.status);
+  const actionsOf = (id: string): WindowActions => ({
+    show: (context) => tiles.show(id, context),
+    close: () => tiles.close(id),
+    newAgent: () => {
+      editor.restart();
+      tiles.show(id, { kind: 'new-agent' });
+    },
+    createAgent: library.create,
+    createRoom: roomsLibrary.create,
+    removeRoom: (slug) => {
+      tiles.close(id);
+      void roomsLibrary.remove(slug);
+    },
+    toggleMaximize: () => tiles.toggleMaximize(id),
+    connect: onConnect,
+  });
+  const many = contexts.length > 1;
   const newAgent = (): void => {
-    editor.restart();
-    setCreating('agent');
+    if (!has('new-agent')) editor.restart();
+    tiles.open({ kind: 'new-agent' });
   };
   return (
     <>
-      {!collapsed && (
-        <SidebarComponent
-          agents={agents}
-          draft={creating === 'agent' ? editor.draft : undefined}
-          onNewAgent={newAgent}
-          onNewRoom={() => {
-            plan.reset();
-            setCreating('room');
-          }}
-          onOpen={setOpened}
-          opened={opened}
-          plan={creating === 'room' ? plan.plan.name : undefined}
-          rooms={rooms}
-        />
-      )}
-      <MainWindow
-        agent={agents.find((agent) => opened?.kind === 'agent' && agent.slug === opened.slug)}
+      <SidebarComponent
         agents={agents}
-        failed={failureOf(text, library.state, roomsLibrary.state)}
-        onCreate={newAgent}
-        onRemoveRoom={(slug) => {
-          setOpened(undefined);
-          void roomsLibrary.remove(slug);
+        collapsed={collapsed || tiles.maximized !== undefined}
+        draft={has('new-agent') ? editor.draft : undefined}
+        onNewAgent={newAgent}
+        onNewRoom={() => {
+          if (agents.length === 0) return newAgent();
+          if (!has('new-room')) plan.reset(agents[0]?.slug);
+          return tiles.open({ kind: 'new-room' });
         }}
-        room={rooms.find((room) => opened?.kind === 'room' && room.slug === opened.slug)}
-      />
-      <CreationWindow
-        agents={agents}
-        createAgent={library.create}
-        createRoom={roomsLibrary.create}
-        creating={creating}
-        editor={editor}
-        onClose={close}
-        onCreated={(created) => {
-          close();
-          setOpened(created);
-        }}
-        plan={plan}
+        onOpen={(item) => tiles.open(item)}
+        opened={contexts}
+        plan={has('new-room') ? plan.plan : undefined}
         rooms={rooms}
       />
+      <TilesView tiles={tiles}>
+        {(tile) => (
+          <WindowComponent
+            actions={actionsOf(tile.id)}
+            agents={agents}
+            context={tile.context}
+            editor={editor}
+            failed={tile.id === tiles.columns[0]?.[0]?.id ? failed : undefined}
+            key={keyOf(tile.id, tile.context)}
+            maximized={tiles.maximized === tile.id}
+            moves={many ? movesOf(tile.id) : undefined}
+            plan={plan}
+            rooms={rooms}
+          />
+        )}
+      </TilesView>
     </>
   );
 }

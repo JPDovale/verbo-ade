@@ -15,7 +15,7 @@ function buttonsOf(container: HTMLElement) {
 }
 
 const SQUARE =
-  'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-11 rounded-xl';
+  'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-10 rounded-xl';
 const ACTIVE = `${SQUARE} bg-line text-text`;
 const IDLE = `${SQUARE} text-faint hover:bg-line hover:text-text`;
 const NOTHING = (): void => undefined;
@@ -34,25 +34,25 @@ describe('ActivityBarComponent', () => {
       {
         label: 'Hide the sidebar',
         pressed: 'false',
-        icon: 'lucide lucide-panel-left-close lucide-sidebar-close shrink-0 size-6',
+        icon: 'lucide lucide-panel-left-close lucide-sidebar-close shrink-0 size-5.5',
         className: IDLE,
       },
       {
         label: 'Chats',
         pressed: 'false',
-        icon: 'lucide lucide-messages-square shrink-0 size-6',
+        icon: 'lucide lucide-messages-square shrink-0 size-5.5',
         className: IDLE,
       },
       {
         label: 'Agents',
         pressed: 'true',
-        icon: 'lucide lucide-bot shrink-0 size-6',
+        icon: 'lucide lucide-bot shrink-0 size-5.5',
         className: ACTIVE,
       },
       {
         label: 'Settings',
         pressed: 'false',
-        icon: 'lucide lucide-settings shrink-0 size-6',
+        icon: 'lucide lucide-settings shrink-0 size-5.5',
         className: IDLE,
       },
     ]);
@@ -107,7 +107,7 @@ describe('ActivityBarComponent', () => {
     );
     const toggle = within(container).getByRole('button', { name: 'Show the sidebar' });
     expect(toggle.querySelector('svg')?.getAttribute('class')).toBe(
-      'lucide lucide-panel-left-open lucide-sidebar-open shrink-0 size-6',
+      'lucide lucide-panel-left-open lucide-sidebar-open shrink-0 size-5.5',
     );
     fireEvent.click(toggle);
     expect(toggled).toStrictEqual(['toggle']);

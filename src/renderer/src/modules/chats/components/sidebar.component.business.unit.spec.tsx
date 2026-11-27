@@ -68,7 +68,7 @@ describe('SidebarComponent (chats)', () => {
       />,
     );
     const view = within(container);
-    expect(view.getByText('Olá').getAttribute('aria-current')).toBe('page');
+    expect(view.getByRole('button', { name: 'Olá' }).getAttribute('aria-current')).toBe('page');
     expect(view.queryByRole('button', { name: 'New chat', current: 'page' })).toBe(null);
     fireEvent.click(view.getByText('Untitled chat'));
     fireEvent.click(view.getByRole('button', { name: 'New chat' }));

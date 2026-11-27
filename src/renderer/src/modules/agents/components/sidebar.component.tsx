@@ -7,28 +7,35 @@ import { Sidebar } from '../../../design-system/primitives/sidebar.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
 import { useText } from '../../language/hooks/use-text.hook';
+import { MarkComponent } from '../../rooms/components/mark.component';
+import type { PlanEditor } from '../../rooms/hooks/use-plan.hook';
 import type { DraftEditor } from '../hooks/use-draft.hook';
 
-/** O que está aberto na janela principal: um agente ou uma sala, pelo slug. */
-export interface Opened {
+/** Um agente ou uma sala, pelo slug. */
+interface Opened {
   readonly kind: 'agent' | 'room';
   readonly slug: string;
 }
 
+/** O que as janelas mostram: os agentes e as salas abertos ficam marcados na barra. */
+type Shown = { readonly kind: string } | { readonly kind: string; readonly slug: string };
+
 export interface SidebarProps {
+  /** Recolhida, a barra desliza para fora. */
+  readonly collapsed: boolean;
   readonly agents: readonly Agent[];
   readonly rooms: readonly Room[];
-  readonly opened: Opened | undefined;
+  readonly opened: readonly Shown[];
   /** O rascunho do agente sendo criado (nenhum fora da criação). */
   readonly draft: DraftEditor['draft'] | undefined;
-  /** O nome da sala sendo criada (nenhum fora da criação). */
-  readonly plan: string | undefined;
+  /** A sala sendo criada (nenhuma fora da criação). */
+  readonly plan: PlanEditor['plan'] | undefined;
   readonly onNewAgent: () => void;
   readonly onNewRoom: () => void;
   readonly onOpen: (opened: Opened) => void;
 }
 
-/** Um agente na barra: o mascote, o nome e, se o nome não for ele, o codinome. */
+/** Um agente na barra: o mascote, o nome e, embaixo e discreto, o codinome. */
 function AgentEntry({
   agent,
   active,
@@ -40,15 +47,12 @@ function AgentEntry({
 }): ReactElement {
   return (
     <NavItem
+      height="roomy"
       active={active}
-      detail={agent.codename === agent.name ? undefined : agent.codename}
+      detail={agent.codename}
       label={agent.name}
       leading={
-        <Mascot
-          color={agent.avatar?.color ?? 'yellow'}
-          shape={agent.avatar?.shape ?? 'classic'}
-          size="small"
-        />
+        <Mascot color={agent.avatar?.color ?? 'yellow'} shape={agent.avatar?.shape ?? 'classic'} />
       }
       onPress={onPress}
     />
@@ -57,15 +61,18 @@ function AgentEntry({
 
 /**
  * A barra lateral da seção: os agentes e, separadas por um fio, as salas, cada seção com o "+" de
- * criar. Enquanto cria, o rascunho aparece no topo da sua seção, com o nome que vai ganhando.
+ * criar; cada sala com a marca dos mascotes dos agentes dela. Enquanto cria, o rascunho aparece no
+ * topo da sua seção, com o nome (e, na sala, os agentes) que vai ganhando.
  */
 export function SidebarComponent(props: SidebarProps): ReactElement {
   const text = useText();
   const { agents, rooms, opened, draft, plan, onOpen } = props;
   const isOpen = (kind: Opened['kind'], slug: string): boolean =>
-    opened?.kind === kind && opened.slug === slug;
+    opened.some((item) => item.kind === kind && 'slug' in item && item.slug === slug);
+  const membersOf = (slugs: readonly string[]): Agent[] =>
+    slugs.flatMap((slug) => agents.filter((agent) => agent.slug === slug));
   return (
-    <Sidebar label={text.agents}>
+    <Sidebar collapsed={props.collapsed} label={text.agents}>
       <NavSection
         action={
           <IconButton icon="add" label={text.newAgent} onPress={props.onNewAgent} shape="small" />
@@ -74,10 +81,11 @@ export function SidebarComponent(props: SidebarProps): ReactElement {
       >
         {draft && (
           <NavItem
+            height="roomy"
             active
-            detail={text.draft}
-            label={draft.name.trim() || draft.codename || text.newAgent}
-            leading={<Mascot color={draft.color} shape={draft.shape} size="small" />}
+            detail={draft.codename}
+            label={draft.name.trim() || text.newAgent}
+            leading={<Mascot color={draft.color} shape={draft.shape} />}
             onPress={() => {}}
           />
         )}
@@ -96,20 +104,22 @@ export function SidebarComponent(props: SidebarProps): ReactElement {
         }
         title={text.rooms}
       >
-        {plan !== undefined && (
+        {plan && (
           <NavItem
+            height="roomy"
             active
             detail={text.draft}
-            icon="rooms"
-            label={plan.trim() || text.newRoom}
+            label={plan.name.trim() || text.newRoom}
+            leading={<MarkComponent agents={membersOf(plan.members)} />}
             onPress={() => {}}
           />
         )}
         {rooms.map((room) => (
           <NavItem
+            height="roomy"
             active={isOpen('room', room.slug)}
-            icon="rooms"
             key={room.slug}
+            leading={<MarkComponent agents={membersOf(room.members)} />}
             label={room.name}
             onPress={() => onOpen({ kind: 'room', slug: room.slug })}
           />

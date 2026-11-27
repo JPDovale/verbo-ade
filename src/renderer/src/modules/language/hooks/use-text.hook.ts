@@ -58,6 +58,8 @@ export interface Texts {
   readonly shape: string;
   readonly color: string;
   readonly model: string;
+  readonly connectProvider: string;
+  readonly noConnection: string;
   readonly modelHint: string;
   readonly effort: string;
   readonly effortHint: string;
@@ -74,6 +76,7 @@ export interface Texts {
   readonly toolHints: Readonly<Record<string, string>>;
   readonly rooms: string;
   readonly collapseSidebar: string;
+  readonly resize: string;
   readonly revealSidebar: string;
   readonly welcomeTitle: string;
   readonly welcomeHint: string;
@@ -101,6 +104,7 @@ export interface Texts {
   readonly createRoom: string;
   readonly removeRoom: string;
   readonly roomTaken: string;
+  readonly roomNeedsAgent: string;
   readonly roomsFailed: string;
   readonly shapes: Readonly<Record<StarShape, string>>;
   readonly colors: Readonly<Record<StarColor, string>>;
@@ -148,10 +152,12 @@ const EN: Texts = {
   codename: 'Codename',
   anotherCodename: 'Draw another codename',
   noCodename: 'Every star in the catalogue already has an agent.',
-  agentName: 'Name (optional)',
+  agentName: 'Agent name',
   shape: 'Shape',
   color: 'Colour',
   model: 'Model',
+  connectProvider: 'Connect a provider',
+  noConnection: 'No account connected',
   modelHint: 'Who does the thinking.',
   effort: 'Effort',
   effortHint: 'How much it thinks before acting.',
@@ -205,6 +211,7 @@ const EN: Texts = {
   },
   rooms: 'Rooms',
   collapseSidebar: 'Hide the sidebar',
+  resize: 'Drag to resize',
   revealSidebar: 'Show the sidebar',
   welcomeTitle: 'Welcome to Imago',
   welcomeHint: 'Your agents and their rooms, side by side. Start by creating an agent.',
@@ -232,6 +239,7 @@ const EN: Texts = {
   createRoom: 'Create room',
   removeRoom: 'Delete room',
   roomTaken: 'There is already a room with this name.',
+  roomNeedsAgent: 'A room needs at least one agent. Create one first.',
   roomsFailed: 'Could not read the rooms.',
   shapes: {
     classic: 'Classic',
@@ -314,10 +322,12 @@ const PT: Texts = {
   codename: 'Codinome',
   anotherCodename: 'Sortear outro codinome',
   noCodename: 'Todas as estrelas do catálogo já têm um agente.',
-  agentName: 'Nome (opcional)',
+  agentName: 'Nome do agente',
   shape: 'Formato',
   color: 'Cor',
   model: 'Modelo',
+  connectProvider: 'Conectar um provedor',
+  noConnection: 'Nenhuma conta conectada',
   modelHint: 'Quem pensa por ele.',
   effort: 'Esforço',
   effortHint: 'Quanto ele pensa antes de agir.',
@@ -374,6 +384,7 @@ const PT: Texts = {
   },
   rooms: 'Salas',
   collapseSidebar: 'Recolher a barra lateral',
+  resize: 'Arraste para redimensionar',
   revealSidebar: 'Mostrar a barra lateral',
   welcomeTitle: 'Boas-vindas ao Imago',
   welcomeHint: 'Seus agentes e as salas deles, lado a lado. Comece criando um agente.',
@@ -401,6 +412,7 @@ const PT: Texts = {
   createRoom: 'Criar sala',
   removeRoom: 'Apagar sala',
   roomTaken: 'Já existe uma sala com esse nome.',
+  roomNeedsAgent: 'Uma sala precisa de ao menos um agente. Crie um antes.',
   roomsFailed: 'Não deu para ler as salas.',
   shapes: {
     classic: 'Clássica',

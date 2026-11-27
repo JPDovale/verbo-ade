@@ -59,7 +59,7 @@ describe('PanelComponent (chats)', () => {
       }),
     };
     const calls = mainAnswering(answers);
-    const { container } = render(<PanelComponent collapsed={false} />);
+    const { container } = render(<PanelComponent collapsed={false} onConnect={() => {}} />);
     const view = within(container);
     expect(view.getByRole('banner').textContent).toBe('New chat');
     expect((await view.findByRole('button', { name: 'Account' })).textContent).toBe('Pessoal');
@@ -68,7 +68,7 @@ describe('PanelComponent (chats)', () => {
     fireEvent.click(view.getByRole('button', { name: 'Send' }));
     expect((await view.findByText('Olá! Como posso ajudar?')).tagName).toBe('DIV');
     await waitFor(() => expect(view.getByRole('banner').textContent).toBe('Oláclaude-opus-5-5'));
-    expect(view.getByText('Olá', { selector: 'button' }).getAttribute('aria-current')).toBe('page');
+    expect(view.getByRole('button', { name: 'Olá' }).getAttribute('aria-current')).toBe('page');
     expect(calls.filter((call) => call.channel.startsWith('chats:c'))).toStrictEqual([
       {
         channel: 'chats:create',
@@ -93,9 +93,9 @@ describe('PanelComponent (chats)', () => {
       'chats:remove': ok({ id: 'ola' }),
     };
     const calls = mainAnswering(answers);
-    const { container } = render(<PanelComponent collapsed={false} />);
+    const { container } = render(<PanelComponent collapsed={false} onConnect={() => {}} />);
     const view = within(container);
-    fireEvent.click(await view.findByText('Olá', { selector: 'button' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Olá' }));
     expect((await view.findByText('Olá! Como posso ajudar?')).tagName).toBe('DIV');
     answers['chats:list'] = ok({ chats: [], invalid: [] });
     fireEvent.click(view.getByRole('button', { name: 'Delete chat' }));
@@ -105,22 +105,18 @@ describe('PanelComponent (chats)', () => {
     ]);
   });
 
-  test('[CHPANC-BUS-U03] a chat with no account on this machine says so and cannot send', async () => {
+  test('[CHPANC-BUS-U03] with no account connected, the new chat offers to connect one and cannot send', async () => {
     mainAnswering({
       'chats:list': ok({ chats: [hello], invalid: [] }),
       'connections:list': ok({ connections: [] }),
       'chats:history': ok({ chat: hello, events: [asked], connection: null, running: false }),
     });
-    const { container } = render(<PanelComponent collapsed />);
+    const { container } = render(<PanelComponent collapsed onConnect={() => {}} />);
     const view = within(container);
     expect(view.queryByRole('navigation')).toBe(null);
-    expect(
-      (
-        await view.findByText(
-          'No account of this provider yet: connect one in Settings or pick another model.',
-        )
-      ).tagName,
-    ).toBe('SPAN');
+    expect((await view.findByRole('button', { name: 'Model' })).textContent).toBe(
+      'No account connected',
+    );
     expect(view.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
   });
 
@@ -130,7 +126,7 @@ describe('PanelComponent (chats)', () => {
       'connections:list': ok({ connections: [] }),
     };
     mainAnswering(answers);
-    const first = render(<PanelComponent collapsed={false} />);
+    const first = render(<PanelComponent collapsed={false} onConnect={() => {}} />);
     expect((await within(first.container).findByText('Could not read the chats.')).tagName).toBe(
       'P',
     );
@@ -142,14 +138,14 @@ describe('PanelComponent (chats)', () => {
       connection: null,
       running: false,
     });
-    const { container } = render(<PanelComponent collapsed={false} />);
+    const { container } = render(<PanelComponent collapsed={false} onConnect={() => {}} />);
     const view = within(container);
-    fireEvent.click(await view.findByText('Olá', { selector: 'button' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Olá' }));
     expect((await view.findByText('This chat has no account on this machine.')).tagName).toBe('P');
     expect(view.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
     answers['chats:history'] = fail({ code: 'not-found', message: 'não existe' });
     fireEvent.click(view.getByRole('button', { name: 'New chat' }));
-    fireEvent.click(view.getByText('Olá', { selector: 'button' }));
+    fireEvent.click(view.getByRole('button', { name: 'Olá' }));
     expect((await view.findByText('Could not read this chat.')).tagName).toBe('P');
   });
 });

@@ -5,15 +5,9 @@ import { Card } from '../../../design-system/primitives/card.primitive';
 import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
-import type { RuntimeEditor } from '../hooks/use-runtime.hook';
+import type { DraftEditor } from '../hooks/use-draft.hook';
 
-/** O que o seletor usa: serve ao rascunho de um agente e ao começo de um chat. */
-type Choices = Pick<
-  RuntimeEditor,
-  'draft' | 'models' | 'efforts' | 'chooseModel' | 'chooseEffort' | 'permissions'
->;
-
-type Permissions = RuntimeEditor['permissions'];
+type Permissions = DraftEditor['permissions'];
 type Choice = keyof Permissions['options'];
 
 /** As escolhas de cada provedor, na ordem em que aparecem. */
@@ -53,7 +47,7 @@ function Options({
  * As permissões do agente novo, na forma do provedor do modelo escolhido: no Claude Code, o modo de
  * permissão e a regra de cada ferramenta; no Codex, as aprovações, a sandbox, a rede e a busca na web.
  */
-export function PermissionsComponent({ editor }: { readonly editor: Choices }): ReactElement {
+export function PermissionsComponent({ editor }: { readonly editor: DraftEditor }): ReactElement {
   const text = useText();
   const permissions = editor.permissions;
   const provider =

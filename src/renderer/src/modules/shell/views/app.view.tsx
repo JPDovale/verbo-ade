@@ -27,8 +27,12 @@ export function AppView(): ReactElement {
           section={section}
         />
         <Layout variant="stage">
-          {section === 'chats' && <ChatsPanel collapsed={collapsed} />}
-          {section === 'agents' && <AgentsPanel collapsed={collapsed} />}
+          {section === 'chats' && (
+            <ChatsPanel collapsed={collapsed} onConnect={() => setSection('settings')} />
+          )}
+          {section === 'agents' && (
+            <AgentsPanel collapsed={collapsed} onConnect={() => setSection('settings')} />
+          )}
           {section === 'settings' && (
             <SettingsPanel appearance={appearance} collapsed={collapsed} />
           )}
