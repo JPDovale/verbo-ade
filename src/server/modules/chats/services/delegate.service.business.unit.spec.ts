@@ -1,0 +1,178 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
+import type { AppError } from '../../../../shared/kernel/error';
+import type { Result } from '../../../../shared/kernel/result';
+import type { Calls, Chat } from '../../../../shared/schemas/chat.schema';
+import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
+import { BindingsRepository } from '../../connections/repositories/bindings.repository';
+import { RegistryRepository } from '../../connections/repositories/registry.repository';
+import { PlansRepository } from '../../rooms/repositories/plans.repository';
+import { LinksRepository } from '../repositories/links.repository';
+import { TranscriptsRepository } from '../repositories/transcripts.repository';
+import { CreateService } from './create.service';
+import { DelegateService, type Launch } from './delegate.service';
+import { LineupService } from './lineup.service';
+
+const CLAUDE = {
+  provider: 'claude-code' as const,
+  model: 'claude-opus-5-5',
+  effort: 'high' as const,
+  permissionMode: 'acceptEdits' as const,
+  allowedTools: [],
+  disallowedTools: [],
+};
+
+const CODEX = {
+  provider: 'codex' as const,
+  model: 'gpt-5.5',
+  reasoningEffort: 'high' as const,
+  approvalPolicy: 'never' as const,
+  sandbox: 'workspace-write' as const,
+};
+
+const AT = '2026-11-27T09:00:00.000Z';
+
+const roots: string[] = [];
+
+function root(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-delegate-'));
+  roots.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+/** Um chat do Claude Code com um agente, delegado por outro chat (ou, sem ele, da pessoa). */
+function chat(id: string, slug: string, parent?: string): Chat {
+  return {
+    id,
+    title: '',
+    runtime: CLAUDE,
+    createdAt: AT,
+    subject: { kind: 'agent', slug },
+    parent,
+  };
+}
+
+/** O chat livre da pessoa, sem agente. */
+const FREE: Chat = { id: 'livre', title: '', runtime: CLAUDE, createdAt: AT };
+
+/** Um agente do Claude Code, sem descrição nem prompt. */
+function agent(slug: string, name: string) {
+  return { slug, name, description: '', runtime: CLAUDE, systemPrompt: '' };
+}
+
+/**
+ * Os agentes `chefe`, `redator`, `arte` e `revisor`. A sala `jornal`, liderada pelo `chefe` (com o
+ * redator e a arte), liga o redator ao revisor por uma chamada e a arte ao chefe por um relato. O
+ * chefe recebeu uma tarefa da pessoa (`pauta`) e a passou ao redator (`texto`).
+ */
+function world() {
+  const config = root();
+  const secret = root();
+  const registry = new RegistryRepository(new FsAdapter(secret));
+  registry.add({ id: 'claude-casa', provider: 'claude-code', label: 'Casa', auth: 'subscription' });
+  const definitions = new DefinitionsRepository(new FsAdapter(config));
+  definitions.write(agent('chefe', 'Chefe'));
+  definitions.write(agent('redator', 'Redator'));
+  definitions.write(agent('arte', 'Arte'));
+  definitions.write(agent('revisor', 'Revisor'));
+  const plans = new PlansRepository(new FsAdapter(config));
+  plans.write({
+    slug: 'jornal',
+    name: 'Jornal',
+    description: '',
+    lead: 'chefe',
+    members: ['chefe', 'redator', 'arte'],
+    links: [
+      { from: 'redator', to: 'revisor', kind: 'call' },
+      { from: 'arte', to: 'chefe', kind: 'report' },
+    ],
+    brief: '',
+  });
+  const transcripts = new TranscriptsRepository(new FsAdapter(config));
+  const links = new LinksRepository(new FsAdapter(secret));
+  transcripts.save(FREE);
+  transcripts.save(chat('pauta', 'chefe', 'livre'));
+  transcripts.save(chat('texto', 'redator', 'pauta'));
+  const lineup = new LineupService(
+    definitions,
+    plans,
+    new BindingsRepository(new FsAdapter(secret)),
+    registry,
+  );
+  const create = new CreateService(transcripts, links, new FixedMock(AT), lineup);
+  const delegate = new DelegateService(definitions, plans, create, transcripts);
+  const launched: (readonly [string, string])[] = [];
+  const launch: Launch = (id, text) => {
+    launched.push([id, text]);
+    return { ok: true, value: Promise.resolve({ ok: true, value: { ok: true, text: 'Pronto.' } }) };
+  };
+  return { delegate, launch, launched, transcripts };
+}
+
+/** Os agentes que a ferramenta lista, pela descrição dela. */
+function listed(result: Result<Calls | null, AppError>): string | undefined {
+  return String(result.ok && result.value?.description).split('Agentes (agent):\n')[1];
+}
+
+describe('DelegateService', () => {
+  test('[DELEGA-BUS-U01] a chat of Codex delegates like one of Claude Code; a chat with a room delegates to no one', () => {
+    const { delegate, launch } = world();
+    const codex: Chat = { id: 'solto', title: '', runtime: CODEX, createdAt: AT };
+    const room: Chat = { ...FREE, id: 'sala', subject: { kind: 'room', slug: 'jornal' } };
+    expect(listed(delegate.execute(codex, launch))).toBe(
+      '- `arte`: Arte\n- `chefe`: Chefe\n- `redator`: Redator\n- `revisor`: Revisor',
+    );
+    expect(delegate.execute(room, launch)).toStrictEqual({ ok: true, value: null });
+  });
+
+  test('[DELEGA-BUS-U02] the person delegates to any agent but the one of the chat, and the task goes on without waiting', async () => {
+    const { delegate, launch, launched, transcripts } = world();
+    const free = delegate.execute(FREE, launch);
+    const own = delegate.execute(chat('direto', 'arte'), launch);
+    expect(listed(free)).toBe(
+      '- `arte`: Arte\n- `chefe`: Chefe\n- `redator`: Redator\n- `revisor`: Revisor',
+    );
+    expect(listed(own)).toBe('- `chefe`: Chefe\n- `redator`: Redator\n- `revisor`: Revisor');
+    const calls = free.ok && free.value;
+    expect(await (calls && calls.start({ agent: 'chefe', task: 'Feche a edição' }))).toBe(
+      'Tarefa passada a Chefe (conversation: 2026-11-27-t1). Ele trabalha num chat próprio, na barra lateral, onde a pessoa acompanha. Não espere por ele: termine o seu turno contando à pessoa o que delegou.',
+    );
+    expect(launched).toStrictEqual([['2026-11-27-t1', 'Feche a edição']]);
+    expect(transcripts.read('2026-11-27-t1')).toStrictEqual({
+      ok: true,
+      value: chat('2026-11-27-t1', 'chefe', 'livre'),
+    });
+  });
+
+  test('[DELEGA-BUS-U03] an agent with a delegated task passes parts to the agents the rooms link it to, and waits for each', async () => {
+    const { delegate, launch, transcripts } = world();
+    const lead = delegate.execute(chat('pauta', 'chefe', 'livre'), launch);
+    const writer = delegate.execute(chat('texto', 'redator', 'pauta'), launch);
+    expect(listed(lead)).toBe('- `arte`: Arte\n- `redator`: Redator');
+    expect(listed(writer)).toBe('- `revisor`: Revisor');
+    const calls = writer.ok && writer.value;
+    expect(await (calls && calls.start({ agent: 'revisor', task: 'Revise o texto' }))).toBe(
+      'Revisor respondeu (conversation: 2026-11-27-t1):\n\nPronto.',
+    );
+    expect(transcripts.read('2026-11-27-t1')).toStrictEqual({
+      ok: true,
+      value: chat('2026-11-27-t1', 'revisor', 'texto'),
+    });
+  });
+
+  test('[DELEGA-BUS-U04] an agent never passes work up its own chain, and with no one left it delegates to no one', () => {
+    const { delegate, launch } = world();
+    const art = delegate.execute(chat('ilustra', 'arte', 'pauta'), launch);
+    const back = delegate.execute(chat('volta', 'chefe', 'texto'), launch);
+    expect(art).toStrictEqual({ ok: true, value: null });
+    expect(listed(back)).toBe('- `arte`: Arte');
+  });
+});

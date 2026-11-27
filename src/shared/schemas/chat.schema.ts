@@ -36,6 +36,8 @@ export const chatFrontmatterSchema = z.strictObject({
   session: z.string().min(1).optional(),
   /** Com quem o chat conversa (sem ele, um chat livre com o modelo). */
   subject: subjectSchema.optional(),
+  /** O chat que delegou a tarefa a este (sem ele, um chat da pessoa). */
+  parent: chatIdSchema.optional(),
 });
 
 /** Um chat: o frontmatter e o id (a pasta). */
@@ -178,17 +180,33 @@ interface Crewmate {
 }
 
 /**
- * As conversas que um chat livre pode abrir com os agentes e as salas: o que dizer ao modelo (o que
- * a ferramenta faz e com quem ela abre conversas) e como abrir uma. A mensagem vai para a conversa
- * nova, que roda sozinha; a resposta é o que contar ao modelo.
+ * A entrada da ferramenta `delegate`, que passa uma tarefa a um agente (igual nos dois provedores:
+ * o Claude Code recebe a forma, o Codex o JSON Schema).
+ */
+export const delegateCallSchema = z.object({
+  agent: z.string().min(1).describe('O slug do agente, como na lista.'),
+  task: z.string().min(1).describe('A tarefa, com todo o contexto: o agente não vê esta conversa.'),
+  conversation: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('O id de uma conversa a continuar; sem ele, nova.'),
+});
+
+/** A entrada da `delegate` em JSON Schema (para o Codex), sem o dialeto. */
+export const delegateJsonSchema = (() => {
+  const { $schema: _dialect, ...schema } = z.toJSONSchema(delegateCallSchema);
+  return schema;
+})();
+
+/**
+ * Os agentes a quem um chat delega tarefas: o que dizer ao modelo (o que a ferramenta faz e a quem
+ * ele pode delegar) e como delegar. A tarefa vai para um chat próprio do agente (novo, ou o que o
+ * `conversation` diz, para mandar mais uma mensagem); a resposta é o que contar ao modelo.
  */
 export interface Calls {
   readonly description: string;
-  readonly start: (call: {
-    kind: Subject['kind'];
-    slug: string;
-    message: string;
-  }) => Promise<string>;
+  readonly start: (call: z.infer<typeof delegateCallSchema>) => Promise<string>;
 }
 
 /** Uma imagem de um turno, já gravada: o caminho absoluto (o Codex lê do disco) e os bytes. */
@@ -213,7 +231,7 @@ export interface Turn {
   readonly instructions?: string;
   /** Os agentes da sala que o líder pode chamar (só com um provedor que delega). */
   readonly crew?: readonly Crewmate[];
-  /** As conversas que um chat livre pode abrir com os agentes e as salas. */
+  /** Os agentes a quem o chat delega tarefas. */
   readonly calls?: Calls;
   /**
    * Recebe a sessão do provedor assim que ele a conhece (no começo do turno, não só no fim): com ela

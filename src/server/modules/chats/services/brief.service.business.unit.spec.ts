@@ -14,7 +14,10 @@ import { AccountService } from '../../connections/services/account.service';
 import { PlansRepository } from '../../rooms/repositories/plans.repository';
 import { LinksRepository } from '../repositories/links.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
+import type { AppError } from '../../../../shared/kernel/error';
+import type { Result } from '../../../../shared/kernel/result';
 import { BriefService } from './brief.service';
+import { DelegateService, type Launch, type Reply } from './delegate.service';
 import { CreateService } from './create.service';
 import { LineupService } from './lineup.service';
 import { ResolveService } from './resolve.service';
@@ -42,6 +45,21 @@ const FIGMA: McpServer = { name: 'figma', transport: 'http', url: 'https://fg.de
 
 const AT = '2026-11-27T09:00:00.000Z';
 
+/**
+ * Os chats de tarefas delegadas (o id, o agente e quem delegou): `revisao` (o revisor, pela pessoa
+ * no `livre`), `escrita` (o escritor, pelo revisor da `revisao`) e `rascunho` (o escritor, pela
+ * pessoa no `livre`).
+ */
+const DELEGATED = [
+  ['revisao', 'revisor', 'livre'],
+  ['escrita', 'escritor', 'revisao'],
+  ['rascunho', 'escritor', 'livre'],
+] as const;
+
+/** O que a ferramenta diz sobre o contexto e sobre continuar uma conversa. */
+const CONTEXT =
+  'O agente não vê esta conversa: escreva a tarefa completa, com todo o contexto de que ele precisa. Para mandar mais uma mensagem a um agente que você já chamou, passe em `conversation` o id que a chamada deu.';
+
 const roots: string[] = [];
 
 function root(): string {
@@ -52,6 +70,12 @@ function root(): string {
 
 afterEach(() => {
   roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+/** Um chat que não começa o turno (já está respondendo). */
+const refusing: Launch = () => ({
+  ok: false,
+  error: { code: 'busy', message: 'Este chat já está respondendo.' },
 });
 
 /**
@@ -101,6 +125,15 @@ function world() {
     ],
     brief: 'Entregar a versão.',
   });
+  plans.write({
+    slug: 'oficina',
+    name: 'Oficina',
+    description: '',
+    lead: 'escritor',
+    members: ['escritor', 'revisor'],
+    links: [],
+    brief: '',
+  });
   const transcripts = new TranscriptsRepository(new FsAdapter(config));
   const links = new LinksRepository(new FsAdapter(secret));
   transcripts.save({ id: 'livre', title: '', runtime: CLAUDE, createdAt: AT });
@@ -123,6 +156,17 @@ function world() {
   links.link('solto', 'codex-casa');
   links.link('agente', 'claude-casa');
   links.link('sala', 'claude-casa');
+  DELEGATED.map(([id, slug, parent]) =>
+    transcripts.save({
+      id,
+      title: '',
+      runtime: CLAUDE,
+      createdAt: AT,
+      subject: { kind: 'agent', slug },
+      parent,
+    }),
+  );
+  DELEGATED.map(([id]) => links.link(id, 'claude-casa'));
   const accounts = new AccountService(
     registry,
     new MemoryMock(),
@@ -138,21 +182,38 @@ function world() {
     ),
     definitions,
     plans,
-    new CreateService(
-      transcripts,
-      links,
-      new FixedMock(AT),
-      new LineupService(
-        definitions,
-        plans,
-        new BindingsRepository(new FsAdapter(secret)),
-        registry,
+    new DelegateService(
+      definitions,
+      plans,
+      new CreateService(
+        transcripts,
+        links,
+        new FixedMock(AT),
+        new LineupService(
+          definitions,
+          plans,
+          new BindingsRepository(new FsAdapter(secret)),
+          registry,
+        ),
       ),
+      transcripts,
     ),
   );
   const launched: (readonly [string, string])[] = [];
-  const launch = (id: string, text: string): number => launched.push([id, text]);
-  return { brief, launch, launched, transcripts, registry, links };
+  const replies: Result<Reply, AppError>[] = [];
+  const launch: Launch = (id, text) => {
+    launched.push([id, text]);
+    return {
+      ok: true,
+      value: Promise.resolve(replies.shift() ?? { ok: true, value: { ok: true, text: 'Feito.' } }),
+    };
+  };
+  /** Um turno que nunca termina: quem delega sem esperar responde mesmo assim. */
+  const hanging: Launch = (id, text) => {
+    launched.push([id, text]);
+    return { ok: true, value: new Promise(() => {}) };
+  };
+  return { brief, launch, hanging, launched, replies, transcripts, registry, links };
 }
 
 const DELEGATE = [
@@ -161,7 +222,7 @@ const DELEGATE = [
 ];
 
 describe('BriefService', () => {
-  test('[BRIEF-BUS-U01] a free chat of Claude Code uses every MCP of the account and can call the agents and the rooms', () => {
+  test('[BRIEF-BUS-U01] a free chat of Claude Code uses every MCP of the account and delegates to any agent, without waiting', () => {
     const { brief, launch } = world();
     const briefed = brief.execute('livre', undefined, launch);
     const turn = briefed.ok && briefed.value.brief;
@@ -170,28 +231,26 @@ describe('BriefService', () => {
     expect(turn && turn.crew).toBe(undefined);
     expect(turn && turn.calls?.description).toBe(
       [
-        'Abre uma conversa com um agente ou uma sala do Verbo ADE e manda a primeira mensagem. A conversa roda sozinha, num chat próprio que a pessoa acompanha; aqui só volta o aviso de que ela abriu. Use quando a pessoa pedir para chamar um agente ou uma sala, ou quando a tarefa for de um deles. Numa sala, o líder conduz e reparte o trabalho como o fluxo dela prevê.',
+        'Passa uma tarefa a um agente do Verbo ADE. O agente trabalha sozinho, num chat próprio que aparece na barra lateral, onde a pessoa acompanha; você não espera por ele. Delegue quando a tarefa (ou uma parte dela) é do papel de um agente, pelo que cada um faz na lista abaixo, ou quando a pessoa pedir. Um agente que coordena outros reparte o trabalho com eles do jeito dele.',
+        CONTEXT,
         [
-          'Com quem (kind e slug):',
-          '- agente `escritor`: Escritor',
-          '- agente `revisor`: Revisor — Revisa o código.',
-          '- agente `tradutor`: Tradutor — Traduz.',
-          '- sala `entrega`: Entrega — Do código ao release.',
+          'Agentes (agent):',
+          '- `escritor`: Escritor',
+          '- `revisor`: Revisor — Revisa o código.',
+          '- `tradutor`: Tradutor — Traduz.',
         ].join('\n'),
       ].join('\n\n'),
     );
   });
 
-  test('[BRIEF-BUS-U02] a call opens a conversation with the agent or room and launches it with the message', async () => {
-    const { brief, launch, launched, transcripts } = world();
-    const briefed = brief.execute('livre', undefined, launch);
+  test('[BRIEF-BUS-U02] delegating from the person opens a chat of the agent, sends the task and answers without waiting', async () => {
+    const { brief, hanging, launched, transcripts } = world();
+    const briefed = brief.execute('livre', undefined, hanging);
     const calls = briefed.ok && briefed.value.brief.calls;
-    expect(
-      await (calls && calls.start({ kind: 'room', slug: 'entrega', message: 'Solte a 1.2' })),
-    ).toBe(
-      'Conversa com Entrega aberta (2026-11-27-t1): ela roda sozinha e aparece nos chats, onde a pessoa acompanha e responde.',
+    expect(await (calls && calls.start({ agent: 'revisor', task: 'Revise o PR 12' }))).toBe(
+      'Tarefa passada a Revisor (conversation: 2026-11-27-t1). Ele trabalha num chat próprio, na barra lateral, onde a pessoa acompanha. Não espere por ele: termine o seu turno contando à pessoa o que delegou.',
     );
-    expect(launched).toStrictEqual([['2026-11-27-t1', 'Solte a 1.2']]);
+    expect(launched).toStrictEqual([['2026-11-27-t1', 'Revise o PR 12']]);
     expect(transcripts.read('2026-11-27-t1')).toStrictEqual({
       ok: true,
       value: {
@@ -199,38 +258,116 @@ describe('BriefService', () => {
         title: '',
         runtime: CLAUDE,
         createdAt: AT,
-        subject: { kind: 'room', slug: 'entrega' },
+        subject: { kind: 'agent', slug: 'revisor' },
+        parent: 'livre',
       },
     });
   });
 
-  test('[BRIEF-BUS-U03] a call to someone unknown, or that cannot run, opens nothing and says why', async () => {
+  test('[BRIEF-BUS-U03] delegating to someone unknown, that cannot run or that refuses the turn says why', async () => {
     const { brief, launch, launched, registry } = world();
     registry.remove('codex-casa');
     const briefed = brief.execute('livre', undefined, launch);
     const calls = briefed.ok && briefed.value.brief.calls;
-    expect(await (calls && calls.start({ kind: 'agent', slug: 'sumido', message: 'Oi' }))).toBe(
-      'Nenhum agent sumido: veja com quem na descrição.',
+    expect(await (calls && calls.start({ agent: 'sumido', task: 'Oi' }))).toBe(
+      'Nenhum agente sumido: veja os agentes na descrição.',
     );
-    expect(await (calls && calls.start({ kind: 'agent', slug: 'tradutor', message: 'Oi' }))).toBe(
-      'A conversa não abriu: Nenhuma conta do codex para conversar com Tradutor: conecte uma nas configurações.',
+    expect(await (calls && calls.start({ agent: 'tradutor', task: 'Oi' }))).toBe(
+      'Tradutor não recebeu a tarefa: Nenhuma conta do codex para conversar com Tradutor: conecte uma nas configurações.',
+    );
+    const refused = brief.execute('livre', undefined, refusing);
+    const busy = refused.ok && refused.value.brief.calls;
+    expect(await (busy && busy.start({ agent: 'revisor', task: 'Oi' }))).toBe(
+      'Revisor não recebeu a tarefa: Este chat já está respondendo.',
     );
     expect(launched).toStrictEqual([]);
   });
 
-  test('[BRIEF-BUS-U04] a free chat of Codex uses every MCP and calls no one', () => {
-    const { brief, launch } = world();
-    const briefed = brief.execute('solto', undefined, launch);
-    expect(briefed.ok && briefed.value.brief).toStrictEqual({ mcp: [] });
+  test('[BRIEF-BUS-U08] a task continues only a conversation this chat opened with that agent', async () => {
+    const { brief, launch, launched } = world();
+    const briefed = brief.execute('livre', undefined, launch);
+    const calls = briefed.ok && briefed.value.brief.calls;
+    const task = { agent: 'revisor', task: 'E agora?' };
+    expect(await (calls && calls.start({ ...task, conversation: 'revisao' }))).toBe(
+      'Tarefa passada a Revisor (conversation: revisao). Ele trabalha num chat próprio, na barra lateral, onde a pessoa acompanha. Não espere por ele: termine o seu turno contando à pessoa o que delegou.',
+    );
+    expect(await (calls && calls.start({ ...task, conversation: 'rascunho' }))).toBe(
+      'A conversa rascunho não é uma que você abriu com Revisor: chame sem `conversation` para abrir uma nova.',
+    );
+    expect(await (calls && calls.start({ ...task, conversation: 'agente' }))).toBe(
+      'A conversa agente não é uma que você abriu com Revisor: chame sem `conversation` para abrir uma nova.',
+    );
+    expect(launched).toStrictEqual([['revisao', 'E agora?']]);
   });
 
-  test('[BRIEF-BUS-U05] a chat with an agent carries its prompt and only the MCPs it was given', () => {
+  test('[BRIEF-BUS-U09] an agent with a delegated task knows who called, delegates by the rooms and waits for each reply', async () => {
+    const { brief, launch, replies } = world();
+    const briefed = brief.execute('revisao', undefined, launch);
+    const turn = briefed.ok && briefed.value.brief;
+    expect(turn && turn.instructions).toBe(
+      `Revise com cuidado.\n\n# Uma tarefa delegada\n\nVocê é Revisor, chamado por outra conversa do Verbo ADE para fazer uma tarefa do seu papel. Ela não vê esta conversa: quando terminar, responda com um resumo do que fez e do resultado, que é o que volta para quem chamou.`,
+    );
+    expect(turn && turn.calls?.description).toBe(
+      [
+        'Passa uma parte do seu trabalho a um agente e espera ele terminar: a resposta dele volta aqui para você continuar com ela. Delegue o que é do papel de outro agente (pelo que cada um faz, na lista abaixo) e junte os resultados na sua resposta.',
+        CONTEXT,
+        ['Agentes (agent):', '- `escritor`: Escritor', '- `tradutor`: Tradutor — Traduz.'].join(
+          '\n',
+        ),
+      ].join('\n\n'),
+    );
+    const calls = turn && turn.calls;
+    replies.push(
+      { ok: true, value: { ok: true, text: 'Escrevi.' } },
+      { ok: true, value: { ok: false, text: 'Sem cota.' } },
+      { ok: true, value: { ok: true, text: '  ' } },
+      { ok: false, error: { code: 'broken', message: 'O histórico não gravou.' } },
+    );
+    const task = { agent: 'escritor', task: 'Escreva', conversation: 'escrita' };
+    expect(await (calls && calls.start(task))).toBe(
+      'Escritor respondeu (conversation: escrita):\n\nEscrevi.',
+    );
+    expect(await (calls && calls.start(task))).toBe(
+      'Escritor terminou com erro (conversation: escrita): Sem cota.',
+    );
+    expect(await (calls && calls.start(task))).toBe(
+      'Escritor terminou sem responder nada (conversation: escrita).',
+    );
+    expect(await (calls && calls.start(task))).toBe(
+      'Escritor não respondeu: O histórico não gravou.',
+    );
+  });
+
+  test('[BRIEF-BUS-U10] an agent never delegates to one above it in the chain, nor to agents the rooms do not link it to', () => {
+    const { brief, launch } = world();
+    const above = brief.execute('escrita', undefined, launch);
+    expect(above.ok && above.value.brief.calls).toBe(undefined);
+    const free = brief.execute('rascunho', undefined, launch);
+    expect(
+      free.ok &&
+        free.value.brief.calls?.description.endsWith('- `revisor`: Revisor — Revisa o código.'),
+    ).toBe(true);
+  });
+
+  test('[BRIEF-BUS-U04] a free chat of Codex uses every MCP of its account and delegates too', () => {
+    const { brief, launch } = world();
+    const briefed = brief.execute('solto', undefined, launch);
+    const turn = briefed.ok && briefed.value.brief;
+    expect(turn && turn.mcp).toStrictEqual([]);
+    expect(turn && turn.calls?.description.split('Agentes (agent):\n')[1]).toBe(
+      '- `escritor`: Escritor\n- `revisor`: Revisor — Revisa o código.\n- `tradutor`: Tradutor — Traduz.',
+    );
+  });
+
+  test('[BRIEF-BUS-U05] a chat of the person with an agent carries its prompt, only the MCPs it was given, and delegates to the others', () => {
     const { brief, launch } = world();
     const briefed = brief.execute('agente', undefined, launch);
-    expect(briefed.ok && briefed.value.brief).toStrictEqual({
-      mcp: [GITHUB],
-      instructions: 'Revise com cuidado.',
-    });
+    const turn = briefed.ok && briefed.value.brief;
+    expect(turn && turn.mcp).toStrictEqual([GITHUB]);
+    expect(turn && turn.instructions).toBe('Revise com cuidado.');
+    expect(turn && turn.calls?.description.split('Agentes (agent):\n')[1]).toBe(
+      '- `escritor`: Escritor\n- `tradutor`: Tradutor — Traduz.',
+    );
   });
 
   test('[BRIEF-BUS-U06] a chat with a room carries the lead with the mission, the agents, the flow and who it calls', () => {

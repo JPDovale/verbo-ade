@@ -22,6 +22,7 @@ import { LinksRepository } from '../repositories/links.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { TurnsRepository } from '../repositories/turns.repository';
 import { BriefService } from './brief.service';
+import { DelegateService } from './delegate.service';
 import { CreateService } from './create.service';
 import { LineupService } from './lineup.service';
 import { PicturesService } from './pictures.service';
@@ -120,16 +121,21 @@ function world(
       ),
       new DefinitionsRepository(new FsAdapter(config)),
       new PlansRepository(new FsAdapter(config)),
-      new CreateService(
-        transcripts,
-        links,
-        new FixedMock(),
-        new LineupService(
-          new DefinitionsRepository(new FsAdapter(config)),
-          new PlansRepository(new FsAdapter(config)),
-          new BindingsRepository(new FsAdapter(secret)),
-          registry,
+      new DelegateService(
+        new DefinitionsRepository(new FsAdapter(config)),
+        new PlansRepository(new FsAdapter(config)),
+        new CreateService(
+          transcripts,
+          links,
+          new FixedMock(),
+          new LineupService(
+            new DefinitionsRepository(new FsAdapter(config)),
+            new PlansRepository(new FsAdapter(config)),
+            new BindingsRepository(new FsAdapter(secret)),
+            registry,
+          ),
         ),
+        transcripts,
       ),
     ),
     record,

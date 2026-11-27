@@ -40,6 +40,7 @@ import { StopService as StopChatService } from './modules/chats/services/stop.se
 import { AnswerService as AnswerChatService } from './modules/chats/services/answer.service';
 import { ActivityService } from './modules/chats/services/activity.service';
 import { BriefService } from './modules/chats/services/brief.service';
+import { DelegateService } from './modules/chats/services/delegate.service';
 import { LineupService } from './modules/chats/services/lineup.service';
 import { RecoverService } from './modules/chats/services/recover.service';
 import { SeenService } from './modules/chats/services/seen.service';
@@ -287,7 +288,12 @@ function chatHandlers(
     clock,
     new LineupService(definitions, plans, bindings, connections.registry),
   );
-  const brief = new BriefService(resolve, definitions, plans, create);
+  const brief = new BriefService(
+    resolve,
+    definitions,
+    plans,
+    new DelegateService(definitions, plans, create, transcripts),
+  );
   const send = new SendChatService(brief, record, connections.runtimes, turns);
   const recover = new RecoverService(transcripts, turns, record, send);
   base.jobs.push({

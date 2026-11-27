@@ -13,8 +13,11 @@ export interface Lineup {
   readonly connection: string;
 }
 
-/** O chat novo: como ele roda e em que conta, ou com quem ele conversa (que já diz os dois). */
-export type Opening = Lineup | { readonly subject: Subject };
+/**
+ * O chat novo: como ele roda e em que conta, ou com quem ele conversa (que já diz os dois) e, numa
+ * tarefa delegada, o chat que delegou.
+ */
+export type Opening = Lineup | { readonly subject: Subject; readonly parent?: string };
 
 /**
  * Como um chat novo roda. Escolhido pela pessoa, a conta precisa existir e ser do provedor do

@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BriefService } from '../services/brief.service';
+import { DelegateService } from '../services/delegate.service';
 import { CreateService } from '../services/create.service';
 import { LineupService } from '../services/lineup.service';
 import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
@@ -97,16 +98,21 @@ function handler(w: ReturnType<typeof world>): SendHandler {
         ),
         new DefinitionsRepository(new FsAdapter(w.config)),
         new PlansRepository(new FsAdapter(w.config)),
-        new CreateService(
-          w.transcripts,
-          w.links,
-          new FixedMock(),
-          new LineupService(
-            new DefinitionsRepository(new FsAdapter(w.config)),
-            new PlansRepository(new FsAdapter(w.config)),
-            new BindingsRepository(new FsAdapter(w.secret)),
-            w.registry,
+        new DelegateService(
+          new DefinitionsRepository(new FsAdapter(w.config)),
+          new PlansRepository(new FsAdapter(w.config)),
+          new CreateService(
+            w.transcripts,
+            w.links,
+            new FixedMock(),
+            new LineupService(
+              new DefinitionsRepository(new FsAdapter(w.config)),
+              new PlansRepository(new FsAdapter(w.config)),
+              new BindingsRepository(new FsAdapter(w.secret)),
+              w.registry,
+            ),
           ),
+          w.transcripts,
         ),
       ),
       new RecordService(

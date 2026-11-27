@@ -98,7 +98,7 @@ const HELLO = {
   id: 1,
   params: {
     clientInfo: { name: 'verbo', title: 'Verbo ADE', version: '0.1.0' },
-    capabilities: null,
+    capabilities: { experimentalApi: true, requestAttestation: false },
   },
 };
 const unusedSdk: OpenaiSdkOptions['codex'] = () => ({

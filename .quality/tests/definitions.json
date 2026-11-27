@@ -1000,15 +1000,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/chats/components/subject.component.tsx": {
-      "code": "SUBJEC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/chats/components/tool.component.tsx": {
       "code": "CHTOOC",
       "categories": {
@@ -1749,6 +1740,15 @@
     },
     "src/server/modules/chats/services/create.service.ts": {
       "code": "CHCRES",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/delegate.service.ts": {
+      "code": "DELEGA",
       "categories": {
         "business": true,
         "validation": false,
@@ -2615,7 +2615,7 @@
       "code": "CODEX",
       "categories": {
         "business": true,
-        "validation": false,
+        "validation": true,
         "contract": true
       },
       "level": "unit"

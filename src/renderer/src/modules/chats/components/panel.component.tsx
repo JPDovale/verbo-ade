@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { Window } from '../../../design-system/patterns/window.pattern';
 import { Ring } from '../../../design-system/primitives/ring.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
@@ -6,7 +6,7 @@ import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Runtime } from '../../../../../shared/schemas/agent.schema';
-import type { Chat, ChatEvent, Pending, Subject } from '../../../../../shared/schemas/chat.schema';
+import type { Chat, ChatEvent, Pending } from '../../../../../shared/schemas/chat.schema';
 import type { Connection } from '../../../../../shared/schemas/connection.schema';
 import { useConnections } from '../../settings/hooks/use-connections.hook';
 import type { Opening, useLibrary } from '../hooks/use-library.hook';
@@ -20,7 +20,6 @@ import { ConversationComponent } from './conversation.component';
 import { FaceComponent } from './face.component';
 import { SetupComponent } from './setup.component';
 import { StarterComponent } from './starter.component';
-import { SubjectComponent } from './subject.component';
 import { WelcomeComponent } from './welcome.component';
 import type { ChatTile, Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useDraft, type DraftEditor } from '../../agents/hooks/use-draft.hook';
@@ -169,13 +168,10 @@ function Body({
   return shown === 'opened' ? <Opened conversation={conversation} /> : undefined;
 }
 
-/** Os seletores de um chat novo: com quem ele conversa, o rascunho e a conta. */
+/** Os seletores de um chat novo: o rascunho e a conta. */
 interface Setup {
   readonly editor: DraftEditor;
   readonly choices: Choices;
-  readonly crew: Crew;
-  readonly subject: Subject | undefined;
-  readonly onSubject: (subject?: Subject) => void;
 }
 
 /**
@@ -191,17 +187,7 @@ function Controls({
   readonly fresh: Setup;
   readonly live: Session | undefined;
 }): ReactElement | null {
-  if (shown === 'starter')
-    return (
-      <>
-        {(fresh.crew.agents.length > 0 || fresh.crew.rooms.length > 0) && (
-          <SubjectComponent crew={fresh.crew} onChoose={fresh.onSubject} subject={fresh.subject} />
-        )}
-        {fresh.subject === undefined && (
-          <SetupComponent choices={fresh.choices} editor={fresh.editor} />
-        )}
-      </>
-    );
+  if (shown === 'starter') return <SetupComponent choices={fresh.choices} editor={fresh.editor} />;
   if (!live) return null;
   return (
     <>
@@ -226,13 +212,8 @@ function footerOf(
   );
 }
 
-/** Como o chat novo nasce: com quem ele conversa ou, livre, o modelo e a conta (nada, sem conta). */
-function openingOf(
-  subject: Subject | undefined,
-  account: string | undefined,
-  runtime: Runtime | undefined,
-): Opening | undefined {
-  if (subject !== undefined) return { subject };
+/** Como o chat novo nasce: o modelo e a conta escolhidos (nada, sem conta). */
+function openingOf(account: string | undefined, runtime: Runtime | undefined): Opening | undefined {
   if (account === undefined || runtime === undefined) return undefined;
   return { connection: account, runtime };
 }
@@ -248,8 +229,8 @@ function pendingOf(conversation: Conversation): Pending | null {
  * embaixo. Sem nenhum provedor conectado, ela só dá as boas-vindas e leva às conexões, sem caixa.
  * Sem chat, ela começa um novo: o modelo, o esforço, as aprovações e a conta se escolhem dentro da
  * caixa (lembrados para o próximo), e a primeira mensagem cria o chat e a janela passa a mostrá-lo.
- * O chat novo pode conversar com um agente (que roda com o modelo, o prompt e a conta dele) ou com
- * uma sala (o líder conduz e delega aos outros, como o fluxo da sala prevê).
+ * Os agentes e as salas não se escolhem aqui: o próprio chat os chama quando a tarefa pede (cada
+ * chamada abre uma conversa com eles, que aparece nos chats).
  * Quando o turno pede algo à pessoa (uma permissão, perguntas), o pedido toma o lugar da caixa.
  */
 export function PanelComponent({
@@ -260,7 +241,7 @@ export function PanelComponent({
 }: {
   /** A janela: o chat que ela mostra (nenhum, o começo de um novo) e como ela fecha e cresce. */
   readonly tile: ChatTile;
-  /** Os agentes e as salas: com quem um chat novo pode conversar. */
+  /** Os agentes e as salas: os rostos dos chats com eles. */
   readonly crew: Crew;
   /** Os chats: criar, apagar e reler a lista (a barra lateral mostra a mesma). */
   readonly library: Library;
@@ -276,7 +257,6 @@ export function PanelComponent({
     (accounts ?? []).map((connection) => connection.provider),
   );
   const choices = useChoices(editor, accounts);
-  const [subject, setSubject] = useState<Subject>();
   const conversation = useConversation(opened);
   const { session, change } = useSession(opened, conversation, accounts);
   const list = library.state.status === 'ready' ? library.state.chats : [];
@@ -286,7 +266,7 @@ export function PanelComponent({
   const send = async (message: Message): Promise<AppError | undefined> => {
     if (opened !== undefined)
       return conversation.send(message, opened, change).finally(library.reload);
-    const opening = openingOf(subject, account, editor.runtime);
+    const opening = openingOf(account, editor.runtime);
     if (!opening) return { code: 'no-account', message: wording.noAccounts };
     const created = await library.create(opening);
     if (!created.ok) return created.error;
@@ -295,16 +275,8 @@ export function PanelComponent({
   };
   const composer = boxed(shown) ? (
     <ComposerComponent
-      controls={
-        <Controls
-          fresh={{ editor, choices, crew, subject, onSubject: setSubject }}
-          live={session}
-          shown={shown}
-        />
-      }
-      disabled={
-        opened === undefined ? subject === undefined && account === undefined : change === undefined
-      }
+      controls={<Controls fresh={{ editor, choices }} live={session} shown={shown} />}
+      disabled={opened === undefined ? account === undefined : change === undefined}
       onSend={send}
       onStop={() => void conversation.stop()}
       running={conversation.running}

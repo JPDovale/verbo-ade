@@ -515,9 +515,9 @@ describe('AgentSdkAdapter.converse (contract)', () => {
     ]);
   });
 
-  test('[CLAUDE-CTR-U11] a free chat gets the server of the app, whose tool opens conversations without asking', async () => {
+  test('[CLAUDE-CTR-U11] a chat that delegates gets the server of the app, whose delegate tool runs without asking', async () => {
     const { query, params } = querying(success('ok'));
-    const calls = { description: 'Abre conversas.', start: () => Promise.resolve('aberta') };
+    const calls = { description: 'Passa tarefas.', start: () => Promise.resolve('passada') };
     await adapter(scripted().runner, query).converse(
       SUBSCRIPTION,
       turnOf({ mcp: SERVERS, calls }),
@@ -527,7 +527,7 @@ describe('AgentSdkAdapter.converse (contract)', () => {
     expect(Object.keys(options?.mcpServers ?? {})).toStrictEqual(['github', 'docs', 'verbo']);
     expect([options?.mcpServers?.['verbo']?.type, options?.allowedTools]).toStrictEqual([
       'sdk',
-      ['Read', 'mcp__verbo__conversar'],
+      ['Read', 'mcp__verbo__delegate'],
     ]);
   });
 });

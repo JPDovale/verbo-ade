@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BriefService } from './brief.service';
+import { DelegateService } from './delegate.service';
 import { CreateService } from './create.service';
 import { LineupService } from './lineup.service';
 import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
@@ -117,16 +118,21 @@ function world(
       ),
       new DefinitionsRepository(new FsAdapter(config)),
       new PlansRepository(new FsAdapter(config)),
-      new CreateService(
-        transcripts,
-        links,
-        new FixedMock(),
-        new LineupService(
-          new DefinitionsRepository(new FsAdapter(config)),
-          new PlansRepository(new FsAdapter(config)),
-          new BindingsRepository(new FsAdapter(secret)),
-          registry,
+      new DelegateService(
+        new DefinitionsRepository(new FsAdapter(config)),
+        new PlansRepository(new FsAdapter(config)),
+        new CreateService(
+          transcripts,
+          links,
+          new FixedMock(),
+          new LineupService(
+            new DefinitionsRepository(new FsAdapter(config)),
+            new PlansRepository(new FsAdapter(config)),
+            new BindingsRepository(new FsAdapter(secret)),
+            registry,
+          ),
         ),
+        transcripts,
       ),
     ),
     new RecordService(
@@ -390,7 +396,7 @@ describe('SendService', () => {
     ]);
   });
 
-  test('[CHSNDS-BUS-U13] a free chat of Claude Code opens a conversation with an agent, which runs on its own', async () => {
+  test('[CHSNDS-BUS-U13] a free chat of Claude Code delegates a task to an agent, which runs on its own chat while the turn ends', async () => {
     const claudeRuntime = {
       provider: 'claude-code' as const,
       model: 'claude-opus-5-5',
@@ -399,7 +405,7 @@ describe('SendService', () => {
       allowedTools: [],
       disallowedTools: [],
     };
-    const opens = [{ kind: 'agent' as const, slug: 'revisor', message: 'Revise o PR' }];
+    const opens = [{ agent: 'revisor', task: 'Revise o PR' }];
     const { config, claude, links, transcripts, turns, send } = world({}, {}, { opens });
     new DefinitionsRepository(new FsAdapter(config)).write({
       slug: 'revisor',
@@ -417,7 +423,23 @@ describe('SendService', () => {
     await vi.waitFor(() => expect(turns.activity().working).toStrictEqual([]));
     expect(claude.calls.map((call) => [call.turn?.prompt, call.turn?.instructions])).toStrictEqual([
       ['Chame o revisor', undefined],
-      ['Revise o PR', 'Revise.'],
+      [
+        'Revise o PR',
+        'Revise.\n\n# Uma tarefa delegada\n\nVocê é Revisor, chamado por outra conversa do Verbo ADE para fazer uma tarefa do seu papel. Ela não vê esta conversa: quando terminar, responda com um resumo do que fez e do resultado, que é o que volta para quem chamou.',
+      ],
+    ]);
+    const told: unknown[] = readFileSync(join(config, 'chats/c3/messages.jsonl'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    expect(told).toStrictEqual([
+      { type: 'user', at: '2026-11-26T12:00:00.000Z', text: 'Chame o revisor', images: [] },
+      {
+        type: 'text',
+        at: '2026-11-26T12:00:00.000Z',
+        text: 'Tarefa passada a Revisor (conversation: 2026-11-26-t1). Ele trabalha num chat próprio, na barra lateral, onde a pessoa acompanha. Não espere por ele: termine o seu turno contando à pessoa o que delegou.',
+      },
+      { type: 'end', at: '2026-11-26T12:00:00.000Z', ok: true },
     ]);
     expect(transcripts.read('2026-11-26-t1')).toStrictEqual({
       ok: true,
@@ -428,6 +450,7 @@ describe('SendService', () => {
         createdAt: AT,
         session: 'session-1',
         subject: { kind: 'agent', slug: 'revisor' },
+        parent: 'c3',
       },
     });
   });

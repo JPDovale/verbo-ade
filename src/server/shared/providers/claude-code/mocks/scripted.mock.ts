@@ -51,8 +51,8 @@ export class ScriptedMock extends ClaudeCodeProvider {
       readonly tools?: Result<McpInventory[], AppError>;
       /** O que o turno pede à pessoa antes de emitir os eventos, um pedido por vez. */
       readonly asks?: readonly Ask[];
-      /** As conversas que o turno abre (pela ferramenta do chat livre); a resposta vira texto. */
-      readonly opens?: readonly { kind: 'agent' | 'room'; slug: string; message: string }[];
+      /** As tarefas que o turno delega (pela ferramenta de delegar); a resposta vira texto. */
+      readonly opens?: readonly { agent: string; task: string; conversation?: string }[];
       /** O uso do plano (sem roteiro, tudo bem e sem janelas). */
       readonly usage?: Result<Quota, AppError>;
       /** A sessão que o provedor conhece logo ao começar (avisada ao turno antes dos eventos). */
@@ -107,7 +107,7 @@ export class ScriptedMock extends ClaudeCodeProvider {
     });
     for (const request of this.script.asks ?? []) this.answers.push(await ask(request));
     for (const call of this.script.opens ?? [])
-      emit({ type: 'text', text: (await calls?.start(call)) ?? 'sem conversas' });
+      emit({ type: 'text', text: (await calls?.start(call)) ?? 'sem agentes' });
     this.reveal(onSession);
     (this.script.events ?? []).forEach(emit);
     await this.script.hold;

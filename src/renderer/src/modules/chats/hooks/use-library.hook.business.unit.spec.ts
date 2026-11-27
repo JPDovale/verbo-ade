@@ -4,6 +4,7 @@ import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
+import type { Activity } from './use-activity.hook';
 import { useLibrary } from './use-library.hook';
 
 interface Call {
@@ -124,5 +125,20 @@ describe('useLibrary (chats)', () => {
       { channel: 'chats:call', input: { subject: { kind: 'agent', slug: 'revisor' } } },
       list,
     ]);
+  });
+  test('[CHLSTK-BUS-U06] with the activity, the list is read again whenever it changes (a delegated agent shows up)', async () => {
+    const answers: Record<string, unknown> = { 'chats:list': ok({ chats: [], invalid: [] }) };
+    const calls = mainAnswering(answers);
+    const idle: Activity = { working: [], asking: [], unread: [] };
+    const { result, rerender } = renderHook(({ activity }) => useLibrary(activity), {
+      initialProps: { activity: idle },
+    });
+    await waitFor(() => expect(result.current.state).toStrictEqual({ status: 'ready', chats: [] }));
+    answers['chats:list'] = ok({ chats: [hello], invalid: [] });
+    rerender({ activity: { ...idle, working: [hello.id] } });
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'ready', chats: [hello] }),
+    );
+    expect(calls.length).toBe(3);
   });
 });

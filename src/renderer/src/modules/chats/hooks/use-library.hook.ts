@@ -3,6 +3,7 @@ import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type { Runtime } from '../../../../../shared/schemas/agent.schema';
 import type { Chat, Subject } from '../../../../../shared/schemas/chat.schema';
+import type { Activity } from './use-activity.hook';
 
 /** O chat novo: como ele roda e em que conta, ou com quem ele conversa (um agente, uma sala). */
 export type Opening =
@@ -23,8 +24,12 @@ export interface Library {
   readonly remove: (id: string) => Promise<void>;
 }
 
-/** Os chats da pasta de configuração (`~/.verbo-ade/chats`): listar, criar e apagar. */
-export function useLibrary(): Library {
+/**
+ * Os chats da pasta de configuração (`~/.verbo-ade/chats`): listar, criar e apagar. Com a atividade
+ * dos chats, a lista é relida quando ela muda: um agente que recebeu uma tarefa delegada aparece na
+ * barra assim que começa, e o título dele, quando o turno termina.
+ */
+export function useLibrary(activity?: Activity): Library {
   const [state, setState] = useState<ChatsState>({ status: 'loading' });
   const reload = useCallback(
     () =>
@@ -42,6 +47,9 @@ export function useLibrary(): Library {
   useEffect(() => {
     void reload();
   }, [reload]);
+  useEffect(() => {
+    if (activity !== undefined) void reload();
+  }, [reload, activity]);
   return {
     state,
     reload,

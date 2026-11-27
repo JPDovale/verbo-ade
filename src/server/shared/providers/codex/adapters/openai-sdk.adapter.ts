@@ -2,6 +2,7 @@ import type { CodexOptions, ThreadOptions } from '@openai/codex-sdk';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { ZodType } from 'zod';
 import {
   isolatedEnv,
   startSignIn,
@@ -17,12 +18,13 @@ import {
   type JsonRpcMessage,
 } from '../../../../../shared/kernel/json-rpc';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
-import type {
-  Answer,
-  Ask,
-  Turn,
-  TurnEvent,
-  TurnOutcome,
+import {
+  delegateCallSchema,
+  delegateJsonSchema,
+  type Calls,
+  type Turn,
+  type TurnEvent,
+  type TurnOutcome,
 } from '../../../../../shared/schemas/chat.schema';
 import {
   codexCommandAskSchema,
@@ -40,11 +42,12 @@ import {
   codexRateLimitsSchema,
   codexThreadSchema,
   codexTokensSchema,
+  codexToolCallSchema,
   codexTurnSchema,
   type CodexCommand,
   type CodexItem,
   type CodexMcpCall,
-  type CodexQuestions,
+  type CodexPrompt,
 } from '../../../../../shared/schemas/codex.schema';
 import type {
   AccountEnvironment,
@@ -77,11 +80,14 @@ function clip(text: string): string {
   return line.length > SUMMARY_LIMIT ? `${line.slice(0, SUMMARY_LIMIT)}…` : line;
 }
 
-/** Quem o Verbo ADE é, no `initialize` do app-server. */
+/** Quem o Verbo ADE é, no `initialize`; a API experimental traz as ferramentas do app (`dynamicTools`). */
 const HELLO = {
   clientInfo: { name: 'verbo', title: 'Verbo ADE', version: '0.1.0' },
-  capabilities: null,
+  capabilities: { experimentalApi: true, requestAttestation: false },
 };
+
+/** A ferramenta do app que passa tarefas aos agentes (o Codex a chama por `item/tool/call`). */
+const DELEGATE = 'delegate';
 
 /** Um servidor que o app-server não listou: um que não subiu. */
 const UNLISTED = { status: 'failed', detail: 'O Codex não listou o servidor.', tools: [] } as const;
@@ -163,102 +169,19 @@ function threadParams(runtime: CodexRuntime, turn: Turn): Record<string, unknown
   };
 }
 
-/** Um pedido de permissão para o chat, com o porquê quando o Codex diz. */
-function permission(tool: string, input: string, why: string | null | undefined): Ask {
-  return why
-    ? { kind: 'permission', tool, input, reason: why }
-    : { kind: 'permission', tool, input };
+/** As ferramentas do app, que só entram ao abrir a thread (o Codex as guarda com ela). */
+function toolsOf(calls: Calls | undefined): Record<string, unknown> {
+  if (!calls) return {};
+  const tool = { name: DELEGATE, description: calls.description, inputSchema: delegateJsonSchema };
+  return { dynamicTools: [{ type: 'function', ...tool }] };
 }
 
-/** O que a pessoa decidiu, numa permissão (uma resposta de perguntas não permite nada). */
-function decided(answer: Answer): 'allow' | 'always' | 'deny' {
-  return answer.kind === 'permission' ? answer.decision : 'deny';
-}
-
-/**
- * A decisão de um comando ou de uma edição: aceitar, aceitar na sessão (ou a regra que o Codex
- * propôs) ou recusar, entre as que ele oferece (sem poder recusar, cancela o turno).
- */
-function decisionOf(
-  answer: Answer,
-  offered?: readonly unknown[] | null,
-  amendment?: readonly string[] | null,
-): unknown {
-  const offers = (decision: string): boolean => !offered || offered.includes(decision);
-  const choice = decided(answer);
-  if (choice === 'allow') return 'accept';
-  if (choice === 'always' && offers('acceptForSession')) return 'acceptForSession';
-  if (choice === 'always' && amendment)
-    return { acceptWithExecpolicyAmendment: { execpolicy_amendment: amendment } };
-  if (choice === 'always') return 'accept';
-  return offers('decline') ? 'decline' : 'cancel';
-}
-
-/** As respostas das perguntas, pelo id de cada uma (a pessoa responde pelo texto da pergunta). */
-function answersOf(questions: CodexQuestions, answer: Answer) {
-  const given = answer.kind === 'questions' ? answer.answers : {};
-  return Object.fromEntries(
-    questions.map((question) => [question.id, { answers: [given[question.question] ?? ''] }]),
-  );
-}
-
-/** Um pedido do app-server que o chat responde: o que perguntar à pessoa e como devolver a resposta. */
-interface Prompt {
-  readonly ask: Ask;
-  readonly reply: (answer: Answer) => unknown;
-}
-
-type Prompter = (params: unknown, changes: ReadonlyMap<string, string>) => Prompt | null;
-
-/** Os pedidos do app-server que viram perguntas no chat, por método (`changes`: o resumo das edições). */
-const PROMPTS: Readonly<Record<string, Prompter>> = {
-  'item/commandExecution/requestApproval': (params) => {
-    const asked = codexCommandAskSchema.safeParse(params);
-    if (!asked.success) return null;
-    const { data } = asked;
-    return {
-      ask: permission('command', data.text, data.reason),
-      reply: (answer) => ({
-        decision: decisionOf(answer, data.availableDecisions, data.proposedExecpolicyAmendment),
-      }),
-    };
-  },
-  'item/fileChange/requestApproval': (params, changes) => {
-    const asked = codexFileAskSchema.safeParse(params);
-    if (!asked.success) return null;
-    const input = changes.get(asked.data.itemId) ?? asked.data.grantRoot ?? '';
-    return {
-      ask: permission('patch', input, asked.data.reason),
-      reply: (answer) => ({ decision: decisionOf(answer) }),
-    };
-  },
-  'mcpServer/elicitation/request': (params) => {
-    const asked = codexElicitationSchema.safeParse(params);
-    if (!asked.success) return null;
-    const { serverName, message, mode } = asked.data;
-    return {
-      ask: permission(`mcp:${serverName}`, message, null),
-      reply: (answer) => {
-        if (decided(answer) === 'deny') return { action: 'decline' };
-        return mode === 'url' ? { action: 'accept' } : { action: 'accept', content: {} };
-      },
-    };
-  },
-  'item/tool/requestUserInput': (params) => {
-    const asked = codexInputAskSchema.safeParse(params);
-    if (!asked.success || asked.data.questions.length === 0) return null;
-    const { questions } = asked.data;
-    const listed = questions.map((question) => ({
-      question: question.question,
-      header: question.header,
-      options: question.options ?? [],
-      multiSelect: false,
-    }));
-    return {
-      ask: { kind: 'questions', questions: listed },
-      reply: (answer) => ({ answers: answersOf(questions, answer) }),
-    };
-  },
+/** Os pedidos do app-server que viram perguntas no chat, por método. */
+const PROMPTS: Readonly<Record<string, ZodType<CodexPrompt, unknown>>> = {
+  'item/commandExecution/requestApproval': codexCommandAskSchema,
+  'item/fileChange/requestApproval': codexFileAskSchema,
+  'mcpServer/elicitation/request': codexElicitationSchema,
+  'item/tool/requestUserInput': codexInputAskSchema,
 };
 
 /**
@@ -312,7 +235,7 @@ class Conversation {
     if (hello.error) return hello.error.message;
     const params = threadParams(runtime, this.turn);
     const thread = await (this.session === undefined
-      ? this.rpc.request('thread/start', params)
+      ? this.rpc.request('thread/start', { ...params, ...toolsOf(this.turn.calls) })
       : this.rpc.request('thread/resume', { ...params, threadId: this.session }));
     const opened = codexThreadSchema.safeParse(thread.result);
     if (!opened.success) return thread.error?.message ?? 'a thread não abriu';
@@ -350,10 +273,45 @@ class Conversation {
 
   /** Um pedido do app-server: uma pergunta à pessoa, ou a recusa do que o chat não sabe responder. */
   private async requested(id: JsonRpcId, method: string, params: unknown): Promise<void> {
-    const prompt = PROMPTS[method]?.(params, this.changes);
-    if (!prompt) return this.rpc.refuse(id, `O Verbo ADE não atende ${method}.`);
-    const answer = await this.turn.ask(prompt.ask);
+    const { calls } = this.turn;
+    if (method === 'item/tool/call' && calls) return this.delegated(id, params, calls);
+    const parsed = PROMPTS[method]?.safeParse(params);
+    if (!parsed?.success) return this.rpc.refuse(id, `O Verbo ADE não atende ${method}.`);
+    const prompt = parsed.data;
+    const change = prompt.item === undefined ? undefined : this.changes.get(prompt.item);
+    const ask =
+      prompt.ask.kind === 'permission' && change ? { ...prompt.ask, input: change } : prompt.ask;
+    const answer = await this.turn.ask(ask);
     if (!this.stopped) this.rpc.answer(id, prompt.reply(answer));
+  }
+
+  /** Uma ferramenta do app (só a `delegate`): roda com os argumentos e devolve a resposta ao modelo. */
+  private async delegated(id: JsonRpcId, params: unknown, calls: Calls): Promise<void> {
+    const call = codexToolCallSchema.safeParse(params);
+    const {
+      tool,
+      callId,
+      arguments: input,
+    } = call.success ? call.data : { tool: '?', callId: '?' };
+    const parsed = delegateCallSchema.safeParse(tool === DELEGATE ? input : undefined);
+    this.emit({
+      type: 'tool',
+      call: callId,
+      name: `verbo.${tool}`,
+      input: JSON.stringify(input) ?? '',
+    });
+    const text = parsed.success
+      ? await calls.start(parsed.data)
+      : `O Verbo ADE não tem a ferramenta ${tool}, ou a entrada não serve.`;
+    this.emit({
+      type: 'result',
+      call: callId,
+      ok: parsed.success,
+      summary: clip(text),
+      output: text,
+    });
+    if (!this.stopped)
+      this.rpc.answer(id, { contentItems: [{ type: 'inputText', text }], success: parsed.success });
   }
 
   /** Acumula o texto que chega aos poucos de um item: o texto até aqui. */

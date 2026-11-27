@@ -222,7 +222,7 @@ describe('PanelComponent (chats)', () => {
     );
   });
 
-  test("[CHPANC-BUS-U06] a new chat can talk with an agent: its model is the agent's, and the first message calls the conversation", async () => {
+  test('[CHPANC-BUS-U06] a new chat does not choose an agent or a room: it starts free, and the chat calls them itself', async () => {
     document.documentElement.lang = 'en';
     const revisor = {
       slug: 'revisor',
@@ -231,33 +231,31 @@ describe('PanelComponent (chats)', () => {
       runtime: { ...hello.runtime, allowedTools: [], disallowedTools: [] },
       systemPrompt: '',
     };
-    const called = { ...hello, subject: { kind: 'agent', slug: 'revisor' } } as const;
-    const answers: Record<string, unknown> = {
+    const calls = mainAnswering({
       'chats:list': ok({ chats: [], invalid: [] }),
       'connections:list': ok({ connections: [personal] }),
       'settings:composer': ok({}),
-      'chats:call': ok(called),
+      'chats:create': ok(hello),
       'chats:send': ok({ id: 'ola', ok: true }),
       'chats:history': ok({
-        chat: called,
+        chat: hello,
         events: [asked, replied],
         connection: 'claude-code-pessoal',
         running: false,
       }),
-    };
-    const calls = mainAnswering(answers);
+    });
     const { container } = render(<Harness crew={{ agents: [revisor], rooms: [] }} />);
     const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 'Talk with' }));
-    fireEvent.click(view.getByRole('button', { name: 'Agents' }));
-    fireEvent.click(view.getByText('Revisor'));
-    expect(view.getByRole('button', { name: 'Talk with' }).textContent).toBe('Revisor');
-    expect(view.queryByRole('button', { name: 'Model' })).toBe(null);
+    expect(await view.findByRole('button', { name: 'Model' })).not.toBe(null);
+    expect(view.queryByRole('button', { name: 'Talk with' })).toBe(null);
     fireEvent.change(view.getByLabelText('Message'), { target: { value: 'Oi' } });
     fireEvent.click(view.getByRole('button', { name: 'Send' }));
     expect((await view.findByText('Olá! Como posso ajudar?')).tagName).toBe('P');
     expect(calls.filter((call) => call.channel.startsWith('chats:c'))).toStrictEqual([
-      { channel: 'chats:call', input: { subject: { kind: 'agent', slug: 'revisor' } } },
+      {
+        channel: 'chats:create',
+        input: { connection: 'claude-code-pessoal', runtime: hello.runtime },
+      },
     ]);
   });
 });

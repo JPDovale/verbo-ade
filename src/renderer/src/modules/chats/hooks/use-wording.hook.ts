@@ -49,10 +49,6 @@ export interface Wording {
   readonly asking: string;
   readonly busy: string;
   readonly unread: string;
-  /** Com quem um chat novo conversa: livre, com um agente ou com uma sala. */
-  readonly withWhom: string;
-  readonly withWhomHint: string;
-  readonly freeChat: string;
   /** O que aparece embaixo do nome de uma conversa com uma sala, na barra. */
   readonly room: (name: string) => string;
 }
@@ -111,10 +107,6 @@ const EN: Wording = {
   asking: 'Needs approval',
   busy: 'Working',
   unread: 'Unread',
-  withWhom: 'Talk with',
-  withWhomHint:
-    "A free chat, an agent or a room: a room's lead hands the parts out as its flow says.",
-  freeChat: 'Free chat',
   room: (name) => `Room ${name}`,
 };
 
@@ -165,10 +157,6 @@ const PT: Wording = {
   asking: 'Precisa de aprovação',
   busy: 'Trabalhando',
   unread: 'Não lidos',
-  withWhom: 'Conversar com',
-  withWhomHint:
-    'Um chat livre, um agente ou uma sala: o líder da sala reparte o trabalho como o fluxo dela prevê.',
-  freeChat: 'Chat livre',
   room: (name) => `Sala ${name}`,
 };
 

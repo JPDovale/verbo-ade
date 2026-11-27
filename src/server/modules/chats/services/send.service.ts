@@ -10,6 +10,7 @@ import type {
 import type { RuntimeService } from '../../connections/services/runtime.service';
 import type { TurnsRepository } from '../repositories/turns.repository';
 import type { BriefService, Briefed } from './brief.service';
+import type { Launch, Reply } from './delegate.service';
 import type { RecordService } from './record.service';
 
 export interface Message {
@@ -28,6 +29,11 @@ export interface Message {
   readonly resume?: boolean;
 }
 
+/** Um turno que terminou: o chat, se deu certo e o que ele respondeu por último (ou o erro). */
+type Delivered = { readonly id: string } & Reply;
+
+const BUSY = { code: 'busy', message: 'Este chat já está respondendo: espere ou interrompa.' };
+
 /** O que o provedor recebe ao retomar um turno interrompido na mesma sessão. */
 const CONTINUE =
   'Your previous turn was interrupted because the Verbo server stopped (for example, the machine ' +
@@ -41,7 +47,7 @@ const CONTINUE =
  * turno roda. Um pedido do provedor (uma permissão, perguntas) espera a pessoa responder, e o pedido
  * com a resposta também vai para o histórico. O turno leva o que o `BriefService` diz: os MCPs e,
  * com um agente ou uma sala, o prompt, o fluxo da sala e os agentes que o líder chama; num chat
- * livre, as conversas que ele abre com os agentes e as salas, cada uma rodando sozinha no seu chat.
+ * livre, os agentes a quem ele delega: cada tarefa roda no chat próprio do agente.
  */
 export class SendService {
   constructor(
@@ -52,30 +58,29 @@ export class SendService {
   ) {}
 
   async execute(message: Message): Promise<Result<{ id: string; ok: boolean }, AppError>> {
+    const begun = this.begin(message);
+    if (!begun.ok) return begun;
+    const sent = await begun.value;
+    return sent.ok ? ok({ id: sent.value.id, ok: sent.value.ok }) : sent;
+  }
+
+  /**
+   * Confere a mensagem e começa o turno: o que impede de começar volta logo; o turno é a promessa,
+   * com o que ele respondeu por último (ou o erro).
+   */
+  private begin(message: Message): Result<Promise<Result<Delivered, AppError>>, AppError> {
     if (!message.resume && message.text.trim() === '' && message.images.length === 0)
       return fail({ code: 'empty-message', message: 'Escreva uma mensagem ou anexe uma imagem.' });
-    if (this.turns.isRunning(message.id))
-      return fail({
-        code: 'busy',
-        message: 'Este chat já está respondendo: espere ou interrompa.',
-      });
+    if (this.turns.isRunning(message.id)) return fail(BUSY);
     const change =
       message.runtime === undefined
         ? undefined
         : { runtime: message.runtime, connection: message.connection };
-    const launch = (id: string, text: string): void => {
-      void this.execute({ id, text, images: [] });
-    };
+    const launch: Launch = (id, text) => this.begin({ id, text, images: [] });
     const target = this.brief.execute(message.id, change, launch);
     if (!target.ok) return target;
-    if (!this.turns.start(message.id))
-      return fail({
-        code: 'busy',
-        message: 'Este chat já está respondendo: espere ou interrompa.',
-      });
-    const result = await this.run(target.value, message);
-    this.turns.finish(message.id);
-    return result;
+    if (!this.turns.start(message.id)) return fail(BUSY);
+    return ok(this.run(target.value, message).finally(() => this.turns.finish(message.id)));
   }
 
   /**
@@ -100,12 +105,16 @@ export class SendService {
   private async run(
     { chat, account, brief }: Briefed,
     message: Message,
-  ): Promise<Result<{ id: string; ok: boolean }, AppError>> {
+  ): Promise<Result<Delivered, AppError>> {
     const opened = this.open(chat, message);
     if (!opened.ok) return opened;
     const { current, prompt } = opened.value;
     let broken: AppError | undefined;
+    let said = '';
+    let failure = '';
     const emit = (event: TurnEvent): void => {
+      if (event.type === 'text') said = event.text;
+      if (event.type === 'error') failure = event.message;
       if (event.type === 'partial')
         return this.turns.arrive(chat.id, { kind: event.kind, text: event.text });
       if (event.type === 'text' || event.type === 'reasoning') this.turns.arrive(chat.id, null);
@@ -139,6 +148,7 @@ export class SendService {
     const session = outcome.ok ? outcome.value.session : undefined;
     const ended = this.record.execute(current, { kind: 'end', ok: succeeded, session });
     if (!ended.ok) return ended;
-    return broken === undefined ? ok({ id: chat.id, ok: succeeded }) : fail(broken);
+    if (broken !== undefined) return fail(broken);
+    return ok({ id: chat.id, ok: succeeded, text: succeeded ? said : failure || said });
   }
 }

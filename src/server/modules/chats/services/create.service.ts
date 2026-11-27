@@ -9,7 +9,8 @@ import type { LineupService, Opening } from './lineup.service';
 /**
  * Um chat novo: a pasta `chats/<data>-<sufixo>/` com o `chat.md` (o runtime; o título vem da
  * primeira mensagem) e a ligação com a conta, do mesmo provedor, na pasta privada. Com um agente ou
- * uma sala, o chat guarda com quem conversa e roda como o agente (numa sala, o líder), na conta dele.
+ * uma sala, o chat guarda com quem conversa e roda como o agente (numa sala, o líder), na conta dele;
+ * numa tarefa delegada, guarda também o chat que delegou.
  */
 export class CreateService {
   constructor(
@@ -32,6 +33,7 @@ export class CreateService {
       runtime: lineup.value.runtime,
       createdAt: now.value,
       ...('subject' in opening ? { subject: opening.subject } : {}),
+      ...('parent' in opening && opening.parent !== undefined ? { parent: opening.parent } : {}),
     };
     const saved = this.transcripts.save(chat);
     if (!saved.ok) return saved;

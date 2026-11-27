@@ -20,8 +20,8 @@ export function AppView(): ReactElement {
   const [section, setSection] = useState<Section>('agents');
   const [collapsed, setCollapsed] = useState(false);
   const appearance = usePreferences();
-  const library = useChats();
   const activity = useActivity();
+  const library = useChats(activity);
   const connect = (): void => setSection('settings');
   const chats: ChatsSlot = {
     renderSection: (opened, open, crew) => (

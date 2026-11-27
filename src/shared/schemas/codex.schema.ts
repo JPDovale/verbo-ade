@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Answer, Ask } from './chat.schema';
 import type { Quota, QuotaWindow, SignInStatus } from './connection.schema';
 import { mcpServerSchema, type McpInventory } from './mcp.schema';
 
@@ -241,6 +242,47 @@ export const codexErrorSchema = z.object({
 
 const reasonSchema = z.string().nullable().optional();
 
+/**
+ * Um pedido do app-server que o chat responde: o que perguntar à pessoa, como devolver a resposta e,
+ * numa edição, o item dela (o adapter mostra o resumo que guardou da edição).
+ */
+export interface CodexPrompt {
+  readonly ask: Ask;
+  readonly reply: (answer: Answer) => unknown;
+  readonly item?: string;
+}
+
+/** Um pedido de permissão para o chat, com o porquê quando o Codex diz. */
+function permission(tool: string, input: string, why: string | null | undefined): Ask {
+  return why
+    ? { kind: 'permission', tool, input, reason: why }
+    : { kind: 'permission', tool, input };
+}
+
+/** O que a pessoa decidiu, numa permissão (uma resposta de perguntas não permite nada). */
+function decided(answer: Answer): 'allow' | 'always' | 'deny' {
+  return answer.kind === 'permission' ? answer.decision : 'deny';
+}
+
+/**
+ * A decisão de um comando ou de uma edição: aceitar, aceitar na sessão (ou a regra que o Codex
+ * propôs) ou recusar, entre as que ele oferece (sem poder recusar, cancela o turno).
+ */
+function decisionOf(
+  answer: Answer,
+  offered?: readonly unknown[] | null,
+  amendment?: readonly string[] | null,
+): unknown {
+  const offers = (decision: string): boolean => !offered || offered.includes(decision);
+  const choice = decided(answer);
+  if (choice === 'allow') return 'accept';
+  if (choice === 'always' && offers('acceptForSession')) return 'acceptForSession';
+  if (choice === 'always' && amendment)
+    return { acceptWithExecpolicyAmendment: { execpolicy_amendment: amendment } };
+  if (choice === 'always') return 'accept';
+  return offers('decline') ? 'decline' : 'cancel';
+}
+
 /** `item/commandExecution/requestApproval`: o comando, o porquê e as decisões que ele aceita. */
 export const codexCommandAskSchema = z
   .object({
@@ -250,9 +292,15 @@ export const codexCommandAskSchema = z
     proposedExecpolicyAmendment: z.array(z.string()).nullable().optional(),
     availableDecisions: z.array(z.unknown()).nullable().optional(),
   })
-  .transform((asked) => ({
-    ...asked,
-    text: commandText(asked.command ?? '', asked.commandActions),
+  .transform((asked): CodexPrompt => ({
+    ask: permission(
+      'command',
+      commandText(asked.command ?? '', asked.commandActions),
+      asked.reason,
+    ),
+    reply: (answer) => ({
+      decision: decisionOf(answer, asked.availableDecisions, asked.proposedExecpolicyAmendment),
+    }),
   }));
 
 /** Os servidores MCP de uma conta na configuração do Codex (`mcp_servers.<nome>`). */
@@ -270,35 +318,69 @@ export const codexMcpConfigSchema = z
   );
 
 /** `item/fileChange/requestApproval`: a edição (pelo item) e o porquê. */
-export const codexFileAskSchema = z.object({
-  itemId: z.string(),
-  reason: reasonSchema,
-  grantRoot: z.string().nullable().optional(),
-});
+export const codexFileAskSchema = z
+  .object({ itemId: z.string(), reason: reasonSchema, grantRoot: z.string().nullable().optional() })
+  .transform((asked): CodexPrompt => ({
+    ask: permission('patch', asked.grantRoot ?? '', asked.reason),
+    reply: (answer) => ({ decision: decisionOf(answer) }),
+    item: asked.itemId,
+  }));
 
 /** `mcpServer/elicitation/request`: um servidor MCP pedindo uma confirmação. */
-export const codexElicitationSchema = z.object({
-  serverName: z.string(),
-  message: z.string(),
-  mode: z.string(),
+export const codexElicitationSchema = z
+  .object({ serverName: z.string(), message: z.string(), mode: z.string() })
+  .transform(({ serverName, message, mode }): CodexPrompt => ({
+    ask: permission(`mcp:${serverName}`, message, null),
+    reply: (answer) => {
+      if (decided(answer) === 'deny') return { action: 'decline' };
+      return mode === 'url' ? { action: 'accept' } : { action: 'accept', content: {} };
+    },
+  }));
+
+/** `item/tool/call`: o Codex pede ao app para rodar uma das ferramentas dele, com os argumentos. */
+export const codexToolCallSchema = z.object({
+  callId: z.string(),
+  tool: z.string(),
+  arguments: z.unknown(),
 });
 
-/** `item/tool/requestUserInput`: perguntas com opções. */
-export const codexInputAskSchema = z.object({
-  questions: z.array(
-    z.object({
-      id: z.string(),
-      header: z.string(),
-      question: z.string(),
-      options: z
-        .array(z.object({ label: z.string(), description: z.string() }))
-        .nullable()
-        .optional(),
-    }),
-  ),
-});
+/** `item/tool/requestUserInput`: perguntas com opções; a resposta de cada uma, pelo id dela. */
+export const codexInputAskSchema = z
+  .object({
+    questions: z
+      .array(
+        z.object({
+          id: z.string(),
+          header: z.string(),
+          question: z.string(),
+          options: z
+            .array(z.object({ label: z.string(), description: z.string() }))
+            .nullable()
+            .optional(),
+        }),
+      )
+      .min(1),
+  })
+  .transform(({ questions }): CodexPrompt => ({
+    ask: {
+      kind: 'questions',
+      questions: questions.map(({ question, header, options }) => ({
+        question,
+        header,
+        options: options ?? [],
+        multiSelect: false,
+      })),
+    },
+    reply: (answer) => {
+      const given = answer.kind === 'questions' ? answer.answers : {};
+      const answers = questions.map(({ id, question }) => [
+        id,
+        { answers: [given[question] ?? ''] },
+      ]);
+      return { answers: Object.fromEntries(answers) };
+    },
+  }));
 
 export type CodexItem = z.infer<typeof codexItemSchema>;
 export type CodexCommand = z.infer<typeof codexCommandSchema>;
 export type CodexMcpCall = z.infer<typeof codexMcpCallSchema>;
-export type CodexQuestions = z.infer<typeof codexInputAskSchema>['questions'];

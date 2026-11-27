@@ -13,7 +13,6 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { z } from 'zod';
 import {
   isolatedEnv,
   startSignIn,
@@ -22,13 +21,14 @@ import {
 } from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
-import type {
-  Answer,
-  Ask,
-  MediaType,
-  Turn,
-  TurnEvent,
-  TurnOutcome,
+import {
+  delegateCallSchema,
+  type Answer,
+  type Ask,
+  type MediaType,
+  type Turn,
+  type TurnEvent,
+  type TurnOutcome,
 } from '../../../../../shared/schemas/chat.schema';
 import type {
   AccountEnvironment,
@@ -310,23 +310,20 @@ async function settled(read: () => Promise<McpServerStatus[]>): Promise<McpServe
   return statuses;
 }
 
-/** O servidor do app no turno e a ferramenta dele, que abre conversas com os agentes e as salas. */
+/** O servidor do app no turno e a ferramenta dele, que delega tarefas aos agentes. */
 const APP_SERVER = 'verbo';
-const CALL_SHAPE = {
-  kind: z.enum(['agent', 'room']),
-  slug: z.string().min(1),
-  message: z.string().min(1),
-};
+const DELEGATE = 'delegate';
 
 /**
  * O que o turno leva além do runtime: as instruções (somadas ao prompt do Claude Code), os agentes
- * que o líder de uma sala chama, os MCPs e, num chat livre, a ferramenta `conversar` (sem pedir).
+ * que o líder de uma sala chama, os MCPs e a ferramenta `delegate` (sem pedir), que passa tarefas
+ * aos agentes.
  */
 function turnOptions(turn: Turn, allowed: readonly string[]): Options {
   const { instructions, crew, calls } = turn;
   const call =
     calls &&
-    sdkTool('conversar', calls.description, CALL_SHAPE, async (input) => ({
+    sdkTool(DELEGATE, calls.description, delegateCallSchema.shape, async (input) => ({
       content: [{ type: 'text' as const, text: await calls.start(input) }],
     }));
   const app = call && { [APP_SERVER]: createSdkMcpServer({ name: APP_SERVER, tools: [call] }) };
@@ -337,7 +334,7 @@ function turnOptions(turn: Turn, allowed: readonly string[]): Options {
       systemPrompt: { type: 'preset', preset: 'claude_code', append: instructions },
     }),
     ...(crew && { agents: Object.fromEntries(crew.map(({ name, ...agent }) => [name, agent])) }),
-    allowedTools: call ? [...allowed, `mcp__${APP_SERVER}__conversar`] : [...allowed],
+    allowedTools: call ? [...allowed, `mcp__${APP_SERVER}__${DELEGATE}`] : [...allowed],
   };
 }
 
