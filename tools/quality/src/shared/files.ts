@@ -1,8 +1,8 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Pastas que nunca são código do projeto: dependências, saídas de build e a cópia da mutação. */
-const SKIPPED = new Set(['node_modules', 'dist', 'out', 'mutation-sandbox', '.git']);
+/** Pastas que nunca são código do projeto: dependências, saídas de build e o git. */
+const SKIPPED = new Set(['node_modules', 'dist', 'out', '.git']);
 
 /** Os arquivos dentro de `dir` (relativo à raiz), em profundidade, com caminhos relativos à raiz. */
 export function listFiles(root: string, dir: string): string[] {

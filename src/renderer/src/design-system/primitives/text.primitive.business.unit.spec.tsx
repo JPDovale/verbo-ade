@@ -10,31 +10,22 @@ function htmlOf(text: ReactElement): string {
 
 describe('Text', () => {
   test('[TEXT-BUS-U01] is a paragraph in the body size and the default tone by default', () => {
-    expect(htmlOf(<Text>Olá</Text>)).toBe('<p class="text-base font-semibold text-text">Olá</p>');
+    expect(htmlOf(<Text>Olá</Text>)).toBe('<p class="text-sm text-text">Olá</p>');
   });
 
-  test('[TEXT-BUS-U02] takes the small, body or title size of the theme', () => {
-    expect(htmlOf(<Text size="small">a</Text>)).toBe(
-      '<p class="text-sm font-semibold text-text">a</p>',
-    );
-    expect(htmlOf(<Text size="body">a</Text>)).toBe(
+  test('[TEXT-BUS-U02] takes the small, body or heading size of the theme', () => {
+    expect(htmlOf(<Text size="small">a</Text>)).toBe('<p class="text-xs text-text">a</p>');
+    expect(htmlOf(<Text size="body">a</Text>)).toBe('<p class="text-sm text-text">a</p>');
+    expect(htmlOf(<Text size="heading">a</Text>)).toBe(
       '<p class="text-base font-semibold text-text">a</p>',
-    );
-    expect(htmlOf(<Text size="title">a</Text>)).toBe(
-      '<p class="px-3 py-4 text-center text-3xl font-bold max-md:text-xl text-text">a</p>',
     );
   });
 
-  test('[TEXT-BUS-U03] takes the default, muted or accent tone of the theme', () => {
-    expect(htmlOf(<Text tone="default">a</Text>)).toBe(
-      '<p class="text-base font-semibold text-text">a</p>',
-    );
-    expect(htmlOf(<Text tone="muted">a</Text>)).toBe(
-      '<p class="text-base font-semibold text-muted">a</p>',
-    );
-    expect(htmlOf(<Text tone="accent">a</Text>)).toBe(
-      '<p class="text-base font-semibold bg-linear-315 from-accent-strong from-55% to-accent bg-clip-text text-transparent">a</p>',
-    );
+  test('[TEXT-BUS-U03] takes the default, muted, faint or danger tone of the theme', () => {
+    expect(htmlOf(<Text tone="default">a</Text>)).toBe('<p class="text-sm text-text">a</p>');
+    expect(htmlOf(<Text tone="muted">a</Text>)).toBe('<p class="text-sm text-muted">a</p>');
+    expect(htmlOf(<Text tone="faint">a</Text>)).toBe('<p class="text-sm text-faint">a</p>');
+    expect(htmlOf(<Text tone="danger">a</Text>)).toBe('<p class="text-sm text-danger">a</p>');
   });
 
   test('[TEXT-BUS-U04] combines size and tone', () => {
@@ -44,38 +35,23 @@ describe('Text', () => {
           a
         </Text>,
       ),
-    ).toBe('<p class="text-sm font-semibold text-muted">a</p>');
+    ).toBe('<p class="text-xs text-muted">a</p>');
   });
 
-  test('[TEXT-BUS-U05] inside another text, is a span with only the tone, keeping the size around it', () => {
-    expect(htmlOf(<Text inline>a</Text>)).toBe('<span class="text-text">a</span>');
-    expect(
-      htmlOf(
-        <Text inline size="title" tone="muted">
-          a
-        </Text>,
-      ),
-    ).toBe('<span class="text-muted">a</span>');
-    expect(
-      htmlOf(
-        <Text inline tone="accent">
-          a
-        </Text>,
-      ),
-    ).toBe(
-      '<span class="bg-linear-315 from-accent-strong from-55% to-accent bg-clip-text text-transparent">a</span>',
+  test('[TEXT-BUS-U05] inline, is a span that shrinks and cuts the text, with the size and tone', () => {
+    expect(htmlOf(<Text inline>a</Text>)).toBe(
+      '<span class="min-w-0 truncate text-sm text-text">a</span>',
     );
+    expect(
+      htmlOf(
+        <Text inline size="heading" tone="faint">
+          a
+        </Text>,
+      ),
+    ).toBe('<span class="min-w-0 truncate text-base font-semibold text-faint">a</span>');
   });
 
   test('[TEXT-BUS-U06] is a paragraph when explicitly not inline', () => {
-    expect(htmlOf(<Text inline={false}>a</Text>)).toBe(
-      '<p class="text-base font-semibold text-text">a</p>',
-    );
-  });
-
-  test('[TEXT-BUS-U07] takes the heading size of the theme, larger and bold', () => {
-    expect(htmlOf(<Text size="heading">a</Text>)).toBe(
-      '<p class="text-lg font-bold text-text">a</p>',
-    );
+    expect(htmlOf(<Text inline={false}>a</Text>)).toBe('<p class="text-sm text-text">a</p>');
   });
 });

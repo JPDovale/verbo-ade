@@ -6,7 +6,6 @@ import type { Manifest } from '../shared/manifest.js';
 import { checkTests, type TestOptions } from './gate.js';
 import type { TestPackage } from './packages.js';
 import type { CaseResult } from './results.js';
-import type { FileMutation, MutationTarget } from './scores.js';
 
 const dirs: string[] = [];
 
@@ -42,21 +41,18 @@ const CONFIG = 'src/main/shared/config';
 const ENV = `${CONFIG}/env.ts`;
 const ENV_SPEC = `${CONFIG}/env.business.unit.spec.ts`;
 
-function definitions(codes: Readonly<Record<string, string>>, level = 'unit'): string {
+function definitions(codes: Readonly<Record<string, string>>): string {
   const targets = Object.fromEntries(
     Object.entries(codes).map(([file, code]) => [
       file,
-      { code, categories: { business: true, validation: false, contract: false }, level },
+      { code, categories: { business: true, validation: false, contract: false }, level: 'unit' },
     ]),
   );
   return JSON.stringify({ version: 1, targets });
 }
 
-function baseline(
-  cases: Readonly<Record<string, { spec: string; assertions: number }>>,
-  mutation: Readonly<Record<string, { score: number; mutants: number; survived: number }>> = {},
-): string {
-  return JSON.stringify({ version: 1, cases, mutation });
+function baseline(cases: Readonly<Record<string, { spec: string; assertions: number }>>): string {
+  return JSON.stringify({ version: 1, cases });
 }
 
 function spec(from: string, name: string, cases: readonly string[]): string {
@@ -94,61 +90,37 @@ const KIT = {
 const WITH_KIT = manifest({ kit: { folders: {} } });
 
 function app(root: string): TestPackage {
-  return {
-    name: 'app',
-    dir: '',
-    root,
-    vitestConfig: 'vitest.config.mts',
-    mutationConfig: 'vitest.config.mts',
-  };
+  return { name: 'app', dir: '', root, vitestConfig: 'vitest.config.mts' };
 }
 
-/** Sem mutação, todas as specs. */
-const OFF: TestOptions = {
-  mutation: 'off',
-  changed: new Map([[ENV, 'all']]),
-  compareBaseline: true,
-  scope: 'all',
-};
+/** Todas as specs, comparando a baseline. */
+const ALL: TestOptions = { compareBaseline: true, scope: 'all' };
 
 const PASSED: CaseResult = { spec: ENV_SPEC, title: 'dobra', status: 'passed', failure: '' };
 
-function whole(file: string, score = 100): FileMutation {
-  return { file, partial: false, score, mutants: 4, survived: 0, survivors: [] };
-}
-
-/** Dublês do Vitest e do Stryker que anotam com o que foram chamados; o Stryker dá o score de cada alvo. */
-function fakes(
-  results: readonly CaseResult[] = [PASSED],
-  mutations: Readonly<Record<string, FileMutation>> = {},
-) {
+/** Um dublê do Vitest que anota com o que foi chamado. */
+function fakes(results: readonly CaseResult[] = [PASSED]) {
   const specRuns: (readonly [string, readonly string[] | undefined])[] = [];
-  const mutationRuns: (readonly [string, readonly MutationTarget[]])[] = [];
   const tools = {
     runSpecs: (pkg: TestPackage, related?: readonly string[]) => {
       specRuns.push([pkg.name, related]);
       return [...results];
     },
-    runMutation: (pkg: TestPackage, targets: readonly MutationTarget[]) => {
-      mutationRuns.push([pkg.name, targets]);
-      return Promise.resolve(targets.flatMap((target) => mutations[target.file] ?? []));
-    },
   };
-  return { tools, specRuns, mutationRuns };
+  return { tools, specRuns };
 }
 
 describe('checkTests', () => {
-  test('[GATE-BUS-U01] a clean package passes and reports its current cases', async () => {
+  test('[GATE-BUS-U01] a clean package passes and reports its current cases', () => {
     const root = fixture(APP);
-    const { tools, specRuns, mutationRuns } = fakes();
-    expect(await checkTests(root, manifest(), OFF, tools)).toStrictEqual([
-      { pkg: app(root), problems: [], cases: CASES, mutations: [], failed: false },
+    const { tools, specRuns } = fakes();
+    expect(checkTests(root, manifest(), ALL, tools)).toStrictEqual([
+      { pkg: app(root), problems: [], cases: CASES, failed: false },
     ]);
     expect(specRuns).toStrictEqual([['app', undefined]]);
-    expect(mutationRuns).toStrictEqual([['app', []]]);
   });
 
-  test('[GATE-BUS-U02] static problems, failures and the baseline come in order, and a failure skips the mutation', async () => {
+  test('[GATE-BUS-U02] static problems, failures and the baseline come in order', () => {
     const root = fixture({
       ...APP,
       [ENV_SPEC]: spec('./env.js', 'double', [
@@ -161,8 +133,8 @@ describe('checkTests', () => {
       '.quality/tests/baseline.json': baseline({}),
     });
     const failed = { ...PASSED, status: 'failed', failure: 'AssertionError: x\n  at y' };
-    const { tools, mutationRuns } = fakes([PASSED, failed]);
-    const runs = await checkTests(root, manifest(), { ...OFF, mutation: 'all' }, tools);
+    const { tools } = fakes([PASSED, failed]);
+    const runs = checkTests(root, manifest(), ALL, tools);
     expect(
       runs.map((run) => run.problems.map((item) => `${item.code} ${item.location}`)),
     ).toStrictEqual([
@@ -175,20 +147,17 @@ describe('checkTests', () => {
       ],
     ]);
     expect(runs[0]?.problems[3]?.message).toBe('O caso "dobra" falhou: AssertionError: x');
-    expect(runs.map((run) => [run.cases, run.mutations, run.failed])).toStrictEqual([
-      [CASES, [], true],
-    ]);
-    expect(mutationRuns).toStrictEqual([]);
+    expect(runs.map((run) => [run.cases, run.failed])).toStrictEqual([[CASES, true]]);
   });
 
-  test('[GATE-BUS-U03] without comparing, a stale baseline is no problem', async () => {
+  test('[GATE-BUS-U03] without comparing, a stale baseline is no problem', () => {
     const root = fixture({ ...APP, '.quality/tests/baseline.json': baseline({}) });
     const { tools } = fakes();
-    const runs = await checkTests(root, manifest(), { ...OFF, compareBaseline: false }, tools);
+    const runs = checkTests(root, manifest(), { ...ALL, compareBaseline: false }, tools);
     expect(runs.map((run) => run.problems)).toStrictEqual([[]]);
   });
 
-  test('[GATE-BUS-U04] mutation all mutates the targets with a spec and checks the recorded score', async () => {
+  test('[GATE-BUS-U04] a target without its spec fails T002, and the cases of every spec are reported', () => {
     const two = `${CONFIG}/two.ts`;
     const twoSpec = `${CONFIG}/two.business.unit.spec.ts`;
     const both = { ...CASES, 'TWO-BUS-U01': { spec: twoSpec, assertions: 1 } };
@@ -204,28 +173,10 @@ describe('checkTests', () => {
         [`${CONFIG}/en.ts`]: 'EN',
         [two]: 'TWO',
       }),
-      '.quality/tests/baseline.json': baseline(both, {
-        [ENV]: { score: 60, mutants: 4, survived: 1 },
-      }),
+      '.quality/tests/baseline.json': baseline(both),
     });
-    const dropped = { ...whole(ENV, 50), survived: 2, survivors: ['linha 2: X → y'] };
-    const { tools, mutationRuns } = fakes([PASSED], { [ENV]: dropped, [two]: whole(two) });
-    const runs = await checkTests(
-      root,
-      manifest(),
-      { ...OFF, mutation: 'all', changed: new Map() },
-      tools,
-    );
-    expect(mutationRuns).toStrictEqual([
-      [
-        'app',
-        [
-          { file: ENV, lines: 'all' },
-          { file: two, lines: 'all' },
-        ],
-      ],
-    ]);
-    expect(runs).toStrictEqual([
+    const { tools } = fakes();
+    expect(checkTests(root, manifest(), ALL, tools)).toStrictEqual([
       {
         pkg: app(root),
         problems: [
@@ -235,80 +186,32 @@ describe('checkTests', () => {
             message: `Falta a spec business de ${CONFIG}/en.ts.`,
             hint: 'Crie-a com os casos [EN-BUS-U01]…',
           },
-          {
-            code: 'IMAGO-T018',
-            location: ENV,
-            message:
-              'O score de mutação caiu de 60% para 50% (2 de 4 mutantes sobrevivem: linha 2: X → y).',
-            hint: 'Escreva o caso que distingue o mutante do código real (ele precisa falhar no mutante).',
-          },
         ],
         cases: both,
-        mutations: [dropped, whole(two)],
         failed: false,
       },
     ]);
   });
 
-  test('[GATE-BUS-U05] mutation changed mutates only the changed targets, each tool under its folder', async () => {
-    const root = fixture({
-      ...APP,
-      ...KIT,
-      'tools/kit/.quality/tests/baseline.json': baseline({}),
-    });
-    const { tools, mutationRuns } = fakes([], { 'src/calc.ts': whole('src/calc.ts', 70) });
-    const options: TestOptions = {
-      ...OFF,
-      mutation: 'changed',
-      changed: new Map([
-        ['tools/kit/src/calc.ts', 'all'],
-        ['src/calc.ts', 'all'],
-      ]),
-    };
-    const runs = await checkTests(root, WITH_KIT, options, tools);
-    expect(mutationRuns).toStrictEqual([
-      ['app', []],
-      ['kit', [{ file: 'src/calc.ts', lines: 'all' }]],
-    ]);
-    expect(
-      runs.map((run) => [run.pkg.name, run.problems.map((item) => item.location)]),
-    ).toStrictEqual([
-      ['app', []],
-      ['kit', ['tools/kit/.quality/tests/baseline.json', 'tools/kit/src/calc.ts']],
-    ]);
-  });
-
-  test('[GATE-BUS-U06] mutation changed on the app mutates only the changed lines, by the path from the repository root', async () => {
-    const root = fixture(APP);
-    const { tools, mutationRuns } = fakes();
-    await checkTests(
-      root,
-      manifest(),
-      { ...OFF, mutation: 'changed', changed: new Map([[ENV, [[2, 2]]]]) },
-      tools,
-    );
-    expect(mutationRuns).toStrictEqual([['app', [{ file: ENV, lines: [[2, 2]] }]]]);
-  });
-
-  test('[GATE-BUS-U07] with a scope, each package runs only the specs related to its changed code', async () => {
+  test('[GATE-BUS-U07] with a scope, each package runs only the specs related to its changed code', () => {
     const root = fixture({ ...APP, ...KIT });
     const { tools, specRuns } = fakes();
     const scope = new Set([ENV, 'tools/kit/src/calc.ts', 'tools/kit/README.md']);
-    await checkTests(root, WITH_KIT, { ...OFF, scope }, tools);
+    checkTests(root, WITH_KIT, { ...ALL, scope }, tools);
     expect(specRuns).toStrictEqual([
       ['app', [ENV]],
       ['kit', ['src/calc.ts']],
     ]);
   });
 
-  test('[GATE-BUS-U08] a package with nothing affected runs no spec and fails nothing', async () => {
+  test('[GATE-BUS-U08] a package with nothing affected runs no spec and fails nothing', () => {
     const root = fixture({ ...APP, ...KIT });
     const failed = { ...PASSED, status: 'failed' };
     const { tools, specRuns } = fakes([failed]);
-    const runs = await checkTests(
+    const runs = checkTests(
       root,
       WITH_KIT,
-      { ...OFF, scope: new Set(['tools/kit/src/calc.ts']) },
+      { ...ALL, scope: new Set(['tools/kit/src/calc.ts']) },
       tools,
     );
     expect(specRuns).toStrictEqual([['kit', ['src/calc.ts']]]);
@@ -318,27 +221,14 @@ describe('checkTests', () => {
     ]);
   });
 
-  test('[GATE-BUS-U09] e2e targets are not mutated; a target not yet defined is', async () => {
-    const loose = `${CONFIG}/loose.ts`;
-    const root = fixture({
-      ...APP,
-      [loose]: DOUBLE,
-      [`${CONFIG}/loose.business.unit.spec.ts`]: spec('./loose.js', 'double', [PASSING]),
-      '.quality/tests/definitions.json': definitions({ [ENV]: 'ENV' }, 'e2e'),
-    });
-    const { tools, mutationRuns } = fakes();
-    await checkTests(root, manifest(), { ...OFF, mutation: 'all' }, tools);
-    expect(mutationRuns).toStrictEqual([['app', [{ file: loose, lines: 'all' }]]]);
-  });
-
-  test('[GATE-BUS-U10] by default it drives the real Vitest and Stryker, which have nothing to run here', async () => {
+  test('[GATE-BUS-U10] by default it drives the real Vitest, which has nothing to run here', () => {
     const root = fixture(APP);
-    expect(await checkTests(root, manifest(), { ...OFF, scope: new Set() })).toStrictEqual([
-      { pkg: app(root), problems: [], cases: CASES, mutations: [], failed: false },
+    expect(checkTests(root, manifest(), { ...ALL, scope: new Set() })).toStrictEqual([
+      { pkg: app(root), problems: [], cases: CASES, failed: false },
     ]);
   });
 
-  test('[GATE-BUS-U11] a target is tested by the specs named after its whole name', async () => {
+  test('[GATE-BUS-U11] a target is tested by the specs named after its whole name', () => {
     const parse = `${CONFIG}/parse.tsv.ts`;
     const root = fixture({
       ...APP,
@@ -348,16 +238,8 @@ describe('checkTests', () => {
       ]),
       '.quality/tests/definitions.json': definitions({ [ENV]: 'ENV', [parse]: 'PARSE' }),
     });
-    const { tools, mutationRuns } = fakes();
-    await checkTests(root, manifest(), { ...OFF, mutation: 'all' }, tools);
-    expect(mutationRuns).toStrictEqual([
-      [
-        'app',
-        [
-          { file: ENV, lines: 'all' },
-          { file: parse, lines: 'all' },
-        ],
-      ],
-    ]);
+    const { tools } = fakes();
+    const runs = checkTests(root, manifest(), { ...ALL, compareBaseline: false }, tools);
+    expect(runs.map((run) => run.problems)).toStrictEqual([[]]);
   });
 });

@@ -1,9 +1,9 @@
 import type { ReactElement, ReactNode } from 'react';
 
 const TONES = {
-  neutral: 'border-border text-muted',
-  success: 'border-success text-success',
-  warning: 'border-warning text-warning',
+  neutral: 'border-line text-muted',
+  positive: 'border-positive text-positive',
+  warning: 'border-accent text-accent',
   danger: 'border-danger text-danger',
 } as const;
 
@@ -15,7 +15,7 @@ export interface BadgeProps {
 /** Uma etiqueta curta: um estado, um provedor. */
 export function Badge({ children, tone = 'neutral' }: BadgeProps): ReactElement {
   return (
-    <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${TONES[tone]}`}>
+    <span className={`shrink-0 rounded border px-1.5 text-xs leading-5 ${TONES[tone]}`}>
       {children}
     </span>
   );

@@ -2,7 +2,12 @@ import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isolatedEnv, signIn, type CommandRunner } from '../../../../../shared/kernel/command';
+import {
+  isolatedEnv,
+  startSignIn,
+  type CommandRunner,
+  type SignInFlow,
+} from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type {
@@ -82,9 +87,14 @@ export class AgentSdkAdapter extends ClaudeCodeProvider {
     }
   }
 
-  override login(account: AccountEnvironment): Promise<Result<string, AppError>> {
+  override login(account: AccountEnvironment): Promise<Result<SignInFlow, AppError>> {
     const command = [this.binary, 'auth', 'login', '--claudeai'] as const;
-    return signIn(this.options.runner, command, this.environment(account), account.apiKey);
+    return startSignIn(this.options.runner, {
+      command,
+      env: this.environment(account),
+      apiKey: account.apiKey,
+      needsCode: true,
+    });
   }
 
   override async ask(

@@ -6,7 +6,7 @@ describe('Code', () => {
   test('[CODE-BUS-U01] shows the snippet as inline code, in the monospaced font of the theme', () => {
     const { container } = render(<Code>F12</Code>);
     expect(container.innerHTML).toBe(
-      '<code class="rounded-xs bg-surface-raised px-1.5 py-0.5 font-mono text-sm font-semibold">F12</code>',
+      '<code class="rounded bg-surface px-1 py-0.5 font-mono text-xs">F12</code>',
     );
   });
 });

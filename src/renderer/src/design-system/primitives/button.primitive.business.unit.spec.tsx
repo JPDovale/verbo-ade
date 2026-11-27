@@ -5,7 +5,8 @@ import { Button } from './button.primitive';
 
 const NOTHING = (): void => undefined;
 const BASE =
-  'flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold transition disabled:opacity-40';
+  'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition disabled:pointer-events-none disabled:opacity-40';
+const SECONDARY = 'border border-line text-text hover:bg-surface';
 
 /** O botão que o Button produz. */
 function buttonOf(button: ReactElement): HTMLButtonElement {
@@ -16,7 +17,7 @@ describe('Button', () => {
   test('[BUTTON-BUS-U01] is a secondary button with only the text by default', () => {
     const { container } = render(<Button onPress={NOTHING}>Salvar</Button>);
     expect(container.innerHTML).toBe(
-      `<button class="${BASE} border border-border text-text hover:bg-surface-raised" type="button">Salvar</button>`,
+      `<button class="${BASE} ${SECONDARY}" type="button">Salvar</button>`,
     );
   });
 
@@ -27,32 +28,32 @@ describe('Button', () => {
       </Button>,
     );
     expect(container.innerHTML).toBe(
-      `<button class="${BASE} border border-border text-text hover:bg-surface-raised" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus size-3.5" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Novo</button>`,
+      `<button class="${BASE} ${SECONDARY}" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus shrink-0 size-3.5" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Novo</button>`,
     );
   });
 
-  test('[BUTTON-BUS-U03] takes the primary, secondary or danger variant', () => {
+  test('[BUTTON-BUS-U03] takes the primary, secondary or quiet variant', () => {
     expect(
       buttonOf(
         <Button onPress={NOTHING} variant="primary">
           a
         </Button>,
       ).className,
-    ).toBe(`${BASE} bg-accent text-background hover:opacity-90`);
+    ).toBe(`${BASE} bg-accent text-chrome hover:brightness-110`);
     expect(
       buttonOf(
         <Button onPress={NOTHING} variant="secondary">
           a
         </Button>,
       ).className,
-    ).toBe(`${BASE} border border-border text-text hover:bg-surface-raised`);
+    ).toBe(`${BASE} ${SECONDARY}`);
     expect(
       buttonOf(
-        <Button onPress={NOTHING} variant="danger">
+        <Button onPress={NOTHING} variant="quiet">
           a
         </Button>,
       ).className,
-    ).toBe(`${BASE} border border-border text-muted hover:border-danger hover:text-danger`);
+    ).toBe(`${BASE} text-muted hover:text-text`);
   });
 
   test('[BUTTON-BUS-U04] calls onPress when pressed', () => {

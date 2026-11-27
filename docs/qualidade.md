@@ -12,30 +12,28 @@ A régua é sempre a mesma; o que muda é o quanto dela precisa rodar para uma a
 
 - **Gates estáticos em paralelo e com cache:** structure, types, lint, format, dead-code, duplication e diff rodam ao mesmo tempo; o tsc é incremental, e o Prettier e o Knip guardam o que já conferiram (`.quality/cache`, fora do git).
 - **Só o pacote afetado:** uma alteração só no app não roda as specs de `tools/quality`, e vice-versa. Mudar uma config compartilhada (`package.json`, lockfile, `tsconfig.base.json`, `.quality/quality.json`) ou a config de um pacote roda tudo.
-- **Só as specs relacionadas:** dentro do pacote afetado, o Vitest roda as specs que dependem (pelo grafo de imports) dos arquivos alterados. `pnpm check --full` (e o CI, quando existir) roda a suíte inteira. As regras das specs, as definições e a baseline são sempre conferidas por inteiro: são estáticas.
-- **Mutação só das linhas alteradas** (abaixo), em paralelo e incremental.
+- **Só as specs relacionadas:** dentro do pacote afetado, o Vitest roda as specs que dependem (pelo grafo de imports) dos arquivos alterados: os do diff contra HEAD (staged e não staged) e, com `--base <ref>`, os da branch desde que saiu da base. `pnpm check --full` (e o CI, quando existir) roda a suíte inteira. As regras das specs, as definições e a baseline são sempre conferidas por inteiro: são estáticas.
 
-| Gate          | O que cobra                                                                                                                    | Ferramenta                         |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
-| `structure`   | As regras `IMAGO-S…` (abaixo), sobre o app e sobre `tools/quality`                                                             | `tools/quality`                    |
-| `types`       | `tsc` do main/preload/shared, do renderer, da ferramenta e das specs                                                           | TypeScript                         |
-| `lint`        | `.oxlintrc.json`: `correctness` e `suspicious`, sem `any`, sem `!`, sem export default, sem `console`, e os limites de tamanho | oxlint                             |
-| `format`      | `.prettierrc.json`                                                                                                             | Prettier                           |
-| `dead-code`   | Arquivos, exports e dependências sem uso, em duas passadas: sem as specs (o que só uma spec usa é código morto) e com elas     | Knip                               |
-| `duplication` | Bloco de 10+ linhas (70 tokens) repetido em `src` e `tools/*/src` (specs e mocks de fora)                                      | jscpd                              |
-| `tests`       | Definições, regras das specs (`IMAGO-T…`), execução, baseline e mutação ≥ 80                                                   | Vitest + Stryker (`tools/quality`) |
-| `diff`        | A política de diff (abaixo)                                                                                                    | `tools/quality`                    |
+| Gate          | O que cobra                                                                                                                    | Ferramenta               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
+| `structure`   | As regras `IMAGO-S…` (abaixo), sobre o app e sobre `tools/quality`                                                             | `tools/quality`          |
+| `types`       | `tsc` do main/preload/shared, do renderer, da ferramenta e das specs                                                           | TypeScript               |
+| `lint`        | `.oxlintrc.json`: `correctness` e `suspicious`, sem `any`, sem `!`, sem export default, sem `console`, e os limites de tamanho | oxlint                   |
+| `format`      | `.prettierrc.json`                                                                                                             | Prettier                 |
+| `dead-code`   | Arquivos, exports e dependências sem uso, em duas passadas: sem as specs (o que só uma spec usa é código morto) e com elas     | Knip                     |
+| `duplication` | Bloco de 10+ linhas (70 tokens) repetido em `src` e `tools/*/src` (specs e mocks de fora)                                      | jscpd                    |
+| `tests`       | Definições, regras das specs (`IMAGO-T…`), execução e baseline de casos                                                        | Vitest (`tools/quality`) |
+| `diff`        | A política de diff (abaixo)                                                                                                    | `tools/quality`          |
 
 Comandos:
 
 ```bash
-pnpm check                       # todos os gates; specs e mutação só do que mudou
+pnpm check                       # todos os gates; specs só do que mudou
 pnpm check --full                # todas as specs, de todos os pacotes
+pnpm check --base main           # specs do que mudou na branch desde main (e o diff contra ela)
 pnpm check lint types            # só esses
-pnpm check --mutation all        # mutação em todo alvo
 pnpm test                        # roda as specs e grava a baseline
 pnpm test sync                   # cria/atualiza as definições de teste
-pnpm test --mutation all         # grava também os scores de mutação
 pnpm format                      # formata tudo
 ```
 
@@ -68,27 +66,28 @@ As pastas (com o papel e uma frase) são declaradas em `.quality/quality.json`, 
 
 ### Regras de estrutura (`IMAGO-S…`)
 
-| Código | Regra                                                                                                                                                                                                                                                                            |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S001   | Todo arquivo de `src` está numa pasta declarada (ou é uma entrada declarada). Pasta de assets não tem código, as outras só têm código. Declaração sem arquivo reprova                                                                                                            |
-| S002   | Pastas e arquivos em kebab-case, com o sufixo do papel (`.handler.ts`, `.adapter.ts`, `.view.tsx`…). O provider se chama como a pasta, o hook começa com `use-`, e o nome não repete o módulo/provider (`system/services/versions.service.ts`, não `system-versions`)            |
-| S003   | Fronteira entre processos: o renderer não importa main/preload, `electron` nem Node; o main não importa o renderer; o preload só importa `electron` e `shared`; o `shared` não usa Node, Electron nem DOM                                                                        |
-| S004   | IPC só por contrato: cada contrato exporta só `const <m>Contract = defineContract('<m>', …)`, cada operação tem exatamente um handler (`readonly contract = <m>Contract.<op>`), todo contrato está na ponte, e nome de canal nunca é escrito à mão                               |
-| S005   | Integração por interface: pacotes, módulos e globais do Node só nos adapters (e nas entradas). Cada provider é uma classe abstrata com métodos abstratos que retornam `Result`, com exatamente um adapter que a estende; mocks também a estendem                                 |
-| S006   | Quem importa quem: handler → service; service → repository/provider/service; repository → provider; adapter e mock → o próprio provider; ninguém importa adapter, mock ou entrada                                                                                                |
-| S007   | Injeção pelo construtor: `new` de adapter/repository/service/handler/mock só na montagem; service recebe providers, repositories e services, repository só providers, handler só services                                                                                        |
-| S008   | Um export por arquivo, com o nome do arquivo (`VersionsService`, `WelcomeView`, `useVersions`); service tem só `execute()` público, handler só `handle()`                                                                                                                        |
-| S009   | Sem estado que sobrevive à chamada: `let`/`var` no nível do módulo e campo `static` mutável                                                                                                                                                                                      |
-| S010   | `process.env` só em `src/main/shared/config/env.ts` (e `tools/quality/src/shared/config/env.ts`)                                                                                                                                                                                 |
-| S011   | No `shared` e no main (fora dos adapters), nada de `Date`, `Math.random`, `performance.now`, `crypto.randomUUID` nem timers: injete um provider                                                                                                                                  |
-| S012   | Sem ciclo de import entre arquivos nem entre pastas, e sem cadeia de `else if`                                                                                                                                                                                                   |
-| S013   | No renderer, `window.imago` só dentro de `hooks/`; `window.electron`/`window.api` não existem                                                                                                                                                                                    |
-| S014   | HTML (`<div>`, `<img>`…), `className`, `style` e import de CSS só nas primitives; views, components, patterns e hooks compõem primitives e patterns. Numa primitive, estilo é só `className` (nada de `style`)                                                                   |
-| S015   | Nenhum CSS além de `design-system/tokens.css` (importado pela entrada do renderer)                                                                                                                                                                                               |
-| S016   | Nenhum valor arbitrário do Tailwind (`bg-[#123]`, `w-[13px]`, `bg-(--x)`): cor, espaço e tamanho vêm dos tokens                                                                                                                                                                  |
-| S017   | Toda classe de uma primitive existe: a régua confere cada uma com o compilador do próprio Tailwind e os tokens do app (uma classe inventada, com erro ou da paleta padrão reprova). As classes ficam em texto (ou em mapas `const` de variantes), nunca montadas por uma chamada |
-| S018   | Render puro: views, components, patterns e primitives não leem relógio, aleatoriedade, timers, storage, rede nem globais do navegador no corpo; isso fica para efeitos (`useEffect`) e handlers de evento (`on*`)                                                                |
-| S019   | Biblioteca de UI (listada em `packages.primitives` no manifesto) só dentro de uma primitive                                                                                                                                                                                      |
+| Código | Regra                                                                                                                                                                                                                                                                                             |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S001   | Todo arquivo de `src` está numa pasta declarada (ou é uma entrada declarada). Pasta de assets não tem código, as outras só têm código. Declaração sem arquivo reprova                                                                                                                             |
+| S002   | Pastas e arquivos em kebab-case, com o sufixo do papel (`.handler.ts`, `.adapter.ts`, `.view.tsx`…). O provider se chama como a pasta, o hook começa com `use-`, e o nome não repete o módulo/provider (`system/services/versions.service.ts`, não `system-versions`)                             |
+| S003   | Fronteira entre processos: o renderer não importa main/preload, `electron` nem Node; o main não importa o renderer; o preload só importa `electron` e `shared`; o `shared` não usa Node, Electron nem DOM                                                                                         |
+| S004   | IPC só por contrato: cada contrato exporta só `const <m>Contract = defineContract('<m>', …)`, cada operação tem exatamente um handler (`readonly contract = <m>Contract.<op>`), todo contrato está na ponte, e nome de canal nunca é escrito à mão                                                |
+| S005   | Integração por interface: pacotes, módulos e globais do Node só nos adapters (e nas entradas). Cada provider é uma classe abstrata com métodos abstratos que retornam `Result`, com exatamente um adapter que a estende; mocks também a estendem                                                  |
+| S006   | Quem importa quem: handler → service; service → repository/provider/service; repository → provider; adapter e mock → o próprio provider; ninguém importa adapter, mock ou entrada                                                                                                                 |
+| S007   | Injeção pelo construtor: `new` de adapter/repository/service/handler/mock só na montagem; service recebe providers, repositories e services, repository só providers, handler só services                                                                                                         |
+| S008   | Um export por arquivo, com o nome do arquivo (`VersionsService`, `WelcomeView`, `useVersions`); service tem só `execute()` público, handler só `handle()`                                                                                                                                         |
+| S009   | Sem estado que sobrevive à chamada: `let`/`var` no nível do módulo e campo `static` mutável                                                                                                                                                                                                       |
+| S010   | `process.env` só em `src/main/shared/config/env.ts` (e `tools/quality/src/shared/config/env.ts`)                                                                                                                                                                                                  |
+| S011   | No `shared` e no main (fora dos adapters), nada de `Date`, `Math.random`, `performance.now`, `crypto.randomUUID` nem timers: injete um provider                                                                                                                                                   |
+| S012   | Sem ciclo de import entre arquivos nem entre pastas, e sem cadeia de `else if`                                                                                                                                                                                                                    |
+| S013   | No renderer, `window.imago` só dentro de `hooks/`; `window.electron`/`window.api` não existem                                                                                                                                                                                                     |
+| S014   | HTML (`<div>`, `<img>`…), `className`, `style` e import de CSS só nas primitives; views, components, patterns e hooks compõem primitives e patterns. Numa primitive, estilo é só `className` (nada de `style`)                                                                                    |
+| S015   | Nenhum CSS além de `design-system/tokens.css` (importado pela entrada do renderer)                                                                                                                                                                                                                |
+| S016   | Nenhum valor arbitrário do Tailwind (`bg-[#123]`, `w-[13px]`, `bg-(--x)`): cor, espaço e tamanho vêm dos tokens                                                                                                                                                                                   |
+| S017   | Toda classe de uma primitive existe: a régua confere cada uma com o compilador do próprio Tailwind e os tokens do app (uma classe inventada, com erro ou da paleta padrão reprova). As classes ficam em texto (ou em mapas `const` de variantes), nunca montadas por uma chamada                  |
+| S018   | Render puro: views, components, patterns e primitives não leem relógio, aleatoriedade, timers, storage, rede nem globais do navegador no corpo; isso fica para efeitos (`useEffect`) e handlers de evento (`on*`)                                                                                 |
+| S019   | Biblioteca de UI (listada em `packages.primitives` no manifesto) só dentro de uma primitive                                                                                                                                                                                                       |
+| S020   | A paleta é a única fonte de cor: cada `--color-*` de tokens.css é um `#rrggbb`, e cada tema (`[data-theme='…']`) define exatamente os tokens do `@theme`; nenhum outro arquivo escreve cor (hex fora da paleta, rgb(), oklch()…), e nenhuma classe cria cor (degradê, /opacidade, sombra com cor) |
 
 `tools/quality` segue S001, S002, S009, S010 e S012 (com as pastas declaradas em `tools.quality.folders`), além de todos os outros gates.
 
@@ -97,14 +96,11 @@ As pastas (com o papel e uma frase) são declaradas em `.quality/quality.json`, 
 - **Alvo:** todo arquivo de runtime dos papéis com lógica (kernel, ipc, config, adapter, repository, handler, service, view, component, hook, primitive, pattern) e todo arquivo de `tools/quality/src` fora de `entries/`. Arquivos só de tipos, schemas, contratos, a ponte, providers (abstratos) e mocks ficam de fora.
 - **Definições:** `.quality/tests/definitions.json` (e `tools/quality/.quality/tests/definitions.json`), com um código por alvo (2 a 6 letras ou dígitos) e as categorias ligadas. `pnpm test sync` cria e atualiza.
 - **Categorias:** `business` é obrigatória; handlers também exigem `validation` (entrada recusada pelo contrato) e `contract` (a saída é a do contrato).
-- **Nível:** `unit` por padrão. Um alvo cujo trabalho é só conduzir um programa externo (rodar o tsc, o Knip, o Vitest, o Stryker) é `e2e`: as specs dele (`.e2e.spec.ts`, casos `[CODIGO-BUS-E01]`) rodam o programa de verdade e ficam **fora da mutação** (a config `vitest.mutation.config.mts` as exclui). Por isso um alvo `e2e` não tem lógica própria: ela mora num módulo `unit`, mutado. Passar um alvo de `unit` para `e2e` é achado HUMAN na política de diff.
+- **Nível:** `unit` por padrão. Um alvo cujo trabalho é só conduzir um programa externo (rodar o tsc, o Knip, o Vitest) é `e2e`: as specs dele (`.e2e.spec.ts`, casos `[CODIGO-BUS-E01]`) rodam o programa de verdade. O nível só muda o nome da spec e o ID dos casos.
 - **Arquivo:** ao lado do alvo, `<alvo>.<categoria>.<nível>.spec.ts(x)`, importando o alvo por caminho relativo e `describe`/`test`/`expect` de `vitest`.
 - **Casos:** títulos começando com `[<CÓDIGO>-<BUS|VAL|CTR>-<U|E><NN>]`, cada um com pelo menos um `expect`.
-- **Baseline:** `.quality/tests/baseline.json` guarda cada caso (e as asserções) e os scores de mutação. Perder um caso ou uma asserção só com `pnpm test --accept-losses` e aprovação humana.
-- **Mutação:** ≥ 80 por alvo novo; um score registrado não pode cair.
-  - `--mutation changed` (o padrão do `pnpm check`) muta só as **linhas alteradas** de cada alvo: as do diff contra HEAD (staged e não staged) e, com `--base <ref>`, as da branch desde que saiu da base; arquivo novo entra inteiro. Essas linhas precisam de ≥ 80, e o score parcial não vai para a baseline.
-  - `--mutation all` muta os arquivos inteiros; é o que o `pnpm test --mutation all` grava na baseline.
-  - O Stryker roda com todos os núcleos menos um e em modo **incremental**: o resultado de cada corrida fica em `.quality/mutation-cache/incremental.json` (fora do git), e os mutantes de arquivos e specs que não mudaram reaproveitam o resultado na próxima.
+- **Baseline:** `.quality/tests/baseline.json` guarda cada caso e o número de asserções dele. Perder um caso ou uma asserção só com `pnpm test --accept-losses` e aprovação humana.
+- **Sem teste de mutação:** a régua não mede cobertura por mutação. O Stryker foi removido por decisão do usuário: era lento demais para rodar a cada alteração. O que sustenta a cobertura são as outras regras: todo alvo tem spec em cada categoria ligada, todo caso tem ID e afirma algo com asserção exata (sem lógica, sem mock de módulo, sem cast), e a baseline não deixa sumir caso nem asserção sem aprovação. Isso garante que o teste existe e é rígido, não que ele pega toda mudança de comportamento: essa parte fica com quem escreve e revisa a spec.
 
 ### Regras das specs (`IMAGO-T…`)
 
@@ -126,8 +122,8 @@ As pastas (com o papel e uma frase) são declaradas em `.quality/quality.json`, 
 | T014   | Todo caso passa                                                                                                                                                |
 | T015   | Nenhuma perda (caso ou asserção) sem aprovação                                                                                                                 |
 | T016   | A baseline bate com as specs (rode `pnpm test`)                                                                                                                |
-| T017   | Alvo novo com mutação ≥ 80                                                                                                                                     |
-| T018   | Score de mutação registrado não cai                                                                                                                            |
+| T017   | Removida (era: alvo novo com mutação ≥ 80; o teste de mutação saiu da régua)                                                                                   |
+| T018   | Removida (era: score de mutação registrado não cai)                                                                                                            |
 
 ## Política de diff
 
@@ -139,7 +135,7 @@ Achados **FIX** bloqueiam. Achados **HUMAN** passam com `IMAGO_APPROVED=1` no co
 | Dependência sem versão exata (fora `workspace:*`)                                                                                                                                                                      | FIX   |
 | Mudança em `.oxlintrc.json`, `.prettierrc.json`, `.prettierignore`, `tsconfig.base.json`, `vitest.config.mts` (do app e da ferramenta), `.quality/quality.json`, `.quality/hooks/*`, `tools/quality/src` ou `.github/` | HUMAN |
 | Dependência nova                                                                                                                                                                                                       | HUMAN |
-| Alvo removido, categoria desligada ou alvo passado a `e2e` nas definições, perda na baseline                                                                                                                           | HUMAN |
+| Alvo removido ou categoria desligada nas definições, perda na baseline                                                                                                                                                 | HUMAN |
 
 ## Hooks
 

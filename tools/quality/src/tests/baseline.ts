@@ -5,25 +5,16 @@ import { problem, type Problem } from '../shared/problem.js';
 
 export const BASELINE_FILE = '.quality/tests/baseline.json';
 
-const scoreSchema = z.strictObject({
-  score: z.number(),
-  mutants: z.number(),
-  survived: z.number(),
-});
-
 const baselineSchema = z.strictObject({
   version: z.literal(1),
   /** ID do caso → spec e número de asserções. */
   cases: z.record(z.string(), z.strictObject({ spec: z.string(), assertions: z.number() })),
-  /** Alvo → score de mutação registrado. */
-  mutation: z.record(z.string(), scoreSchema),
 });
 
 export type Baseline = z.infer<typeof baselineSchema>;
-export type MutationScore = z.infer<typeof scoreSchema>;
 
 function emptyBaseline(): Baseline {
-  return { version: 1, cases: {}, mutation: {} };
+  return { version: 1, cases: {} };
 }
 
 export function readBaseline(root: string): Baseline {
@@ -39,11 +30,7 @@ function sorted<T>(record: Readonly<Record<string, T>>): Record<string, T> {
 export function writeBaseline(root: string, baseline: Baseline): void {
   const file = join(root, BASELINE_FILE);
   mkdirSync(dirname(file), { recursive: true });
-  const content = {
-    version: 1,
-    cases: sorted(baseline.cases),
-    mutation: sorted(baseline.mutation),
-  };
+  const content = { version: 1, cases: sorted(baseline.cases) };
   writeFileSync(file, `${JSON.stringify(content, null, 2)}\n`);
 }
 
@@ -54,20 +41,6 @@ export function caseLosses(before: Baseline['cases'], after: Baseline['cases']):
     if (!now) return [`o caso ${id} (${record.spec}) sumiu`];
     return now.assertions < record.assertions
       ? [`o caso ${id} caiu de ${record.assertions} para ${now.assertions} asserções`]
-      : [];
-  });
-}
-
-/** Scores de mutação que caíram (ou alvos que perderam o score). */
-export function mutationLosses(
-  before: Baseline['mutation'],
-  after: Baseline['mutation'],
-): string[] {
-  return Object.entries(before).flatMap(([target, score]) => {
-    const now = after[target];
-    if (!now) return [];
-    return now.score < score.score
-      ? [`o score de mutação de ${target} caiu de ${score.score}% para ${now.score}%`]
       : [];
   });
 }

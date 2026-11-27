@@ -45,10 +45,5 @@
       }
     }
   ],
-  "ignorePatterns": [
-    "**/dist/**",
-    "**/out/**",
-    "**/node_modules/**",
-    "**/.quality/mutation-sandbox/**"
-  ]
+  "ignorePatterns": ["**/dist/**", "**/out/**", "**/node_modules/**"]
 }

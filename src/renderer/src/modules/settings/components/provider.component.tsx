@@ -1,0 +1,54 @@
+import type { ReactElement } from 'react';
+import type { Connection, Provider } from '../../../../../shared/schemas/connection.schema';
+import { Brand } from '../../../design-system/primitives/brand.primitive';
+import { Button } from '../../../design-system/primitives/button.primitive';
+import { Card } from '../../../design-system/primitives/card.primitive';
+import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
+import { Row } from '../../../design-system/primitives/row.primitive';
+import { Spacer } from '../../../design-system/primitives/spacer.primitive';
+import { Text } from '../../../design-system/primitives/text.primitive';
+import { AccountComponent } from './account.component';
+
+const NAMES = { 'claude-code': 'Claude Code', codex: 'Codex' } as const;
+
+export interface ProviderProps {
+  readonly provider: Provider;
+  readonly connections: readonly Connection[];
+  readonly onConnect: () => void;
+  readonly onReconnect: (connection: Connection) => void;
+  readonly onRemove: (id: string) => void;
+}
+
+/** Um harness: a marca, o botão de conectar e as contas dele, uma por linha. */
+export function ProviderComponent({
+  provider,
+  connections,
+  onConnect,
+  onReconnect,
+  onRemove,
+}: ProviderProps): ReactElement {
+  return (
+    <Card>
+      <Row>
+        <Brand name={provider} />
+        <Text inline>{NAMES[provider]}</Text>
+        <Spacer />
+        {connections.length === 0 ? (
+          <Button icon="add" onPress={onConnect}>
+            Conectar
+          </Button>
+        ) : (
+          <IconButton icon="add" label="Conectar outra conta" onPress={onConnect} shape="small" />
+        )}
+      </Row>
+      {connections.map((connection) => (
+        <AccountComponent
+          connection={connection}
+          key={connection.id}
+          onReconnect={onReconnect}
+          onRemove={onRemove}
+        />
+      ))}
+    </Card>
+  );
+}

@@ -42,43 +42,14 @@ describe('testPackages', () => {
   test('[PACKAG-BUS-U01] the app comes first, then one package per tool, each with its Vitest config if it has one', () => {
     const root = tempRoot({ 'tools/quality/vitest.config.mts': 'export default {};\n' });
     expect(testPackages(root, manifest)).toStrictEqual([
-      {
-        name: 'app',
-        dir: '',
-        root,
-        vitestConfig: 'vitest.config.mts',
-        mutationConfig: 'vitest.config.mts',
-      },
+      { name: 'app', dir: '', root, vitestConfig: 'vitest.config.mts' },
       {
         name: 'quality',
         dir: 'tools/quality',
         root: join(root, 'tools/quality'),
         vitestConfig: 'vitest.config.mts',
-        mutationConfig: 'vitest.config.mts',
       },
-      {
-        name: 'lint',
-        dir: 'tools/lint',
-        root: join(root, 'tools/lint'),
-        vitestConfig: undefined,
-        mutationConfig: undefined,
-      },
-    ]);
-  });
-
-  test('[PACKAG-BUS-U05] a package with a mutation config mutates by it, whatever its test config', () => {
-    const root = tempRoot({
-      'vitest.mutation.config.mts': 'export default {};\n',
-      'tools/quality/vitest.config.mts': 'export default {};\n',
-      'tools/quality/vitest.mutation.config.mts': 'export default {};\n',
-      'tools/lint/vitest.mutation.config.mts': 'export default {};\n',
-    });
-    expect(
-      testPackages(root, manifest).map((pkg) => [pkg.name, pkg.vitestConfig, pkg.mutationConfig]),
-    ).toStrictEqual([
-      ['app', 'vitest.config.mts', 'vitest.mutation.config.mts'],
-      ['quality', 'vitest.config.mts', 'vitest.mutation.config.mts'],
-      ['lint', undefined, 'vitest.mutation.config.mts'],
+      { name: 'lint', dir: 'tools/lint', root: join(root, 'tools/lint'), vitestConfig: undefined },
     ]);
   });
 });

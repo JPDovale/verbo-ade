@@ -1,0 +1,67 @@
+import { fireEvent, render, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { ThemesComponent } from './themes.component';
+
+/** As amostras como quem usa o app as vê: o tema que pintam, o nome e se estão marcadas. */
+function swatchesOf(container: HTMLElement) {
+  return within(container)
+    .getAllByRole('button')
+    .map((button) => ({
+      theme: button.firstElementChild?.getAttribute('data-theme'),
+      name: button.textContent,
+      pressed: button.getAttribute('aria-pressed'),
+    }));
+}
+
+/** Os temas, dos escuros aos claros. */
+const THEMES = [
+  { theme: 'github-dark', name: 'GitHub Dark' },
+  { theme: 'dark-modern', name: 'Dark Modern' },
+  { theme: 'one-dark', name: 'One Dark' },
+  { theme: 'dracula', name: 'Dracula' },
+  { theme: 'monokai', name: 'Monokai' },
+  { theme: 'solarized-dark', name: 'Solarized Dark' },
+  { theme: 'nord', name: 'Nord' },
+  { theme: 'gruvbox-dark', name: 'Gruvbox Dark' },
+  { theme: 'tokyo-night', name: 'Tokyo Night' },
+  { theme: 'catppuccin-mocha', name: 'Catppuccin Mocha' },
+  { theme: 'rose-pine', name: 'Rosé Pine' },
+  { theme: 'kanagawa', name: 'Kanagawa' },
+  { theme: 'everforest', name: 'Everforest' },
+  { theme: 'night-owl', name: 'Night Owl' },
+  { theme: 'palenight', name: 'Palenight' },
+  { theme: 'ayu-dark', name: 'Ayu Dark' },
+  { theme: 'tomorrow-night', name: 'Tomorrow Night' },
+  { theme: 'cobalt2', name: 'Cobalt2' },
+  { theme: 'synthwave', name: "Synthwave '84" },
+  { theme: 'horizon', name: 'Horizon' },
+  { theme: 'github-light', name: 'GitHub Light' },
+  { theme: 'light-modern', name: 'Light Modern' },
+  { theme: 'solarized-light', name: 'Solarized Light' },
+  { theme: 'gruvbox-light', name: 'Gruvbox Light' },
+  { theme: 'catppuccin-latte', name: 'Catppuccin Latte' },
+  { theme: 'ayu-light', name: 'Ayu Light' },
+] as const;
+
+describe('ThemesComponent', () => {
+  test('[APTHMC-BUS-U01] shows a swatch per theme in a grid, from the dark to the light ones, marking the one in use', () => {
+    const { container } = render(<ThemesComponent onChoose={() => {}} theme="nord" />);
+    expect(container.firstElementChild?.className).toBe(
+      'grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4',
+    );
+    expect(swatchesOf(container)).toStrictEqual(
+      THEMES.map((item) => ({ ...item, pressed: String(item.theme === 'nord') })),
+    );
+  });
+
+  test('[APTHMC-BUS-U02] pressing a swatch hands its theme to onChoose', () => {
+    const chosen: string[] = [];
+    const { container } = render(
+      <ThemesComponent onChoose={(theme) => chosen.push(theme)} theme="github-dark" />,
+    );
+    const view = within(container);
+    fireEvent.click(view.getByText('Ayu Light'));
+    fireEvent.click(view.getByText("Synthwave '84"));
+    expect(chosen).toStrictEqual(['ayu-light', 'synthwave']);
+  });
+});

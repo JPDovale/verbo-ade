@@ -91,8 +91,35 @@
       },
       "level": "unit"
     },
+    "src/main/modules/connections/handlers/answer.handler.ts": {
+      "code": "CNANSH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/main/modules/connections/handlers/bind.handler.ts": {
       "code": "CNBINH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/handlers/cancel.handler.ts": {
+      "code": "CNCANH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/handlers/finish.handler.ts": {
+      "code": "CNFINH",
       "categories": {
         "business": true,
         "validation": true,
@@ -154,6 +181,15 @@
       },
       "level": "unit"
     },
+    "src/main/modules/connections/repositories/logins.repository.ts": {
+      "code": "CNLOGR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/modules/connections/repositories/registry.repository.ts": {
       "code": "CNREGR",
       "categories": {
@@ -181,8 +217,35 @@
       },
       "level": "unit"
     },
+    "src/main/modules/connections/services/answer.service.ts": {
+      "code": "CNANSS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/modules/connections/services/bind.service.ts": {
       "code": "CNBINS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/services/cancel.service.ts": {
+      "code": "CNCANS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/connections/services/finish.service.ts": {
+      "code": "CNFINS",
       "categories": {
         "business": true,
         "validation": false,
@@ -244,6 +307,24 @@
       },
       "level": "unit"
     },
+    "src/main/modules/settings/handlers/appearance.handler.ts": {
+      "code": "SEAPPH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/settings/handlers/theme.handler.ts": {
+      "code": "SETHMH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/main/modules/settings/handlers/validate.handler.ts": {
       "code": "STVALH",
       "categories": {
@@ -255,6 +336,24 @@
     },
     "src/main/modules/settings/repositories/layout.repository.ts": {
       "code": "STLAYR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/settings/services/appearance.service.ts": {
+      "code": "SEAPPS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/settings/services/theme.service.ts": {
+      "code": "SETHMS",
       "categories": {
         "business": true,
         "validation": false,
@@ -460,6 +559,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/brand.primitive.tsx": {
+      "code": "BRAND",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/button.primitive.tsx": {
       "code": "BUTTON",
       "categories": {
@@ -478,8 +586,8 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/choice.primitive.tsx": {
-      "code": "CHOICE",
+    "src/renderer/src/design-system/primitives/code.primitive.tsx": {
+      "code": "CODE",
       "categories": {
         "business": true,
         "validation": false,
@@ -487,8 +595,26 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/code.primitive.tsx": {
-      "code": "CODE",
+    "src/renderer/src/design-system/primitives/dialog.primitive.tsx": {
+      "code": "DIALOG",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/dot.primitive.tsx": {
+      "code": "DOT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/grid.primitive.tsx": {
+      "code": "GRID",
       "categories": {
         "business": true,
         "validation": false,
@@ -532,6 +658,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/link.primitive.tsx": {
+      "code": "LINK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/list-item.primitive.tsx": {
       "code": "LITEM",
       "categories": {
@@ -550,8 +685,35 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/nav-item.primitive.tsx": {
+      "code": "NAVITM",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/panel.primitive.tsx": {
       "code": "PANEL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/row.primitive.tsx": {
+      "code": "ROW",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/sidebar.primitive.tsx": {
+      "code": "SIDEBR",
       "categories": {
         "business": true,
         "validation": false,
@@ -570,6 +732,15 @@
     },
     "src/renderer/src/design-system/primitives/stack.primitive.tsx": {
       "code": "STACK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/swatch.primitive.tsx": {
+      "code": "SWATCH",
       "categories": {
         "business": true,
         "validation": false,
@@ -613,8 +784,8 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/settings/components/account-card.component.tsx": {
-      "code": "STACCC",
+    "src/renderer/src/modules/appearance/components/themes.component.tsx": {
+      "code": "APTHMC",
       "categories": {
         "business": true,
         "validation": false,
@@ -622,8 +793,35 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/settings/components/connection-form.component.tsx": {
-      "code": "STFRMC",
+    "src/renderer/src/modules/appearance/hooks/use-theme.hook.ts": {
+      "code": "APTHMK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/settings/components/account.component.tsx": {
+      "code": "STACOC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/settings/components/connect-dialog.component.tsx": {
+      "code": "STDLGC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/settings/components/connections.component.tsx": {
+      "code": "STCNSC",
       "categories": {
         "business": true,
         "validation": false,
@@ -640,8 +838,26 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/settings/components/provider.component.tsx": {
+      "code": "STPRVC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/settings/hooks/use-account.hook.ts": {
       "code": "STACCK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/settings/hooks/use-connect.hook.ts": {
+      "code": "STCNTK",
       "categories": {
         "business": true,
         "validation": false,

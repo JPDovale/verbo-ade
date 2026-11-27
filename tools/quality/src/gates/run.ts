@@ -1,7 +1,6 @@
 import type { Manifest } from '../shared/manifest.js';
 import { problem } from '../shared/problem.js';
 import type { DiffMode } from '../diff/changes.js';
-import type { MutationScope } from '../tests/mutation.js';
 import { checkDeadCode } from './dead-code.js';
 import { checkDiff } from './diff.js';
 import { checkDuplication } from './duplication.js';
@@ -27,7 +26,6 @@ export type GateName = (typeof GATES)[number];
 export interface RunOptions {
   readonly root: string;
   readonly manifest: Manifest;
-  readonly mutation: MutationScope;
   readonly base: string | undefined;
   readonly diff: DiffMode;
   /** Todas as specs, não só as afetadas pelo que mudou. */
@@ -49,8 +47,7 @@ const RUNNERS: Runners = {
       'src',
       ...Object.keys(manifest.tools).map((name) => `tools/${name}/src`),
     ]),
-  tests: ({ root, manifest, mutation, base, full }) =>
-    checkTestsGate(root, manifest, { mutation, base, full }),
+  tests: ({ root, manifest, base, full }) => checkTestsGate(root, manifest, { base, full }),
   diff: ({ root, diff }) => checkDiff(root, diff),
 };
 

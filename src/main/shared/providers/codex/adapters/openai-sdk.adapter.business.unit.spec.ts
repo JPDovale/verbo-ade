@@ -1,6 +1,6 @@
 import type { CodexOptions, ThreadOptions } from '@openai/codex-sdk';
 import { existsSync } from 'node:fs';
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 import type { CommandOutput, CommandRunner } from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
@@ -25,6 +25,30 @@ function scripted(...outputs: Result<CommandOutput, AppError>[]): {
         return Promise.resolve(
           outputs[calls.length - 1] ?? fail({ code: 'unscripted', message: 'Sem saída.' }),
         );
+      },
+      start: () => fail({ code: 'unscripted', message: 'Sem programa.' }),
+    },
+    calls,
+  };
+}
+
+/** Um runner com um CLI interativo que diz as falas `lines` e termina com `exit`. */
+function starting(
+  lines: readonly string[],
+  exit: Promise<Result<CommandOutput, AppError>> = new Promise(() => {}),
+): { runner: CommandRunner; calls: Call[] } {
+  const calls: Call[] = [];
+  return {
+    runner: {
+      run: () => Promise.resolve(fail({ code: 'unscripted', message: 'Sem saída.' })),
+      start: (command, args, env) => {
+        calls.push({ command, args, env });
+        return ok({
+          onOutput: (listener) => lines.forEach((line) => listener(line)),
+          write: () => {},
+          kill: () => {},
+          exit,
+        });
       },
     },
     calls,
@@ -154,17 +178,21 @@ describe('OpenaiSdkAdapter.status', () => {
 });
 
 describe('OpenaiSdkAdapter.login', () => {
-  test('[CODEX-BUS-U07] logs in in the isolated environment', async () => {
-    const { runner, calls } = scripted(printing(0, 'Successfully logged in'));
-    expect(await adapter(runner).login(SUBSCRIPTION)).toStrictEqual({
-      ok: true,
-      value: 'Login concluído.',
+  test('[CODEX-BUS-U07] logs in in the isolated environment, and the browser comes back by itself', async () => {
+    const { runner, calls } = starting([
+      'Abra https://auth.openai.com/oauth/authorize?client_id=app\n',
+    ]);
+    const result = await adapter(runner).login(SUBSCRIPTION);
+    assert(result.ok);
+    expect({ url: result.value.url, needsCode: result.value.needsCode }).toStrictEqual({
+      url: 'https://auth.openai.com/oauth/authorize?client_id=app',
+      needsCode: false,
     });
     expect(calls).toStrictEqual([{ command: '/bin/codex', args: ['login'], env: ISOLATED }]);
   });
 
   test('[CODEX-BUS-U08] a login that fails is explained', async () => {
-    const { runner } = scripted(printing(1, 'Login cancelado\n'));
+    const { runner } = starting([], Promise.resolve(printing(1, 'Login cancelado\n')));
     expect(await adapter(runner).login(SUBSCRIPTION)).toStrictEqual({
       ok: false,
       error: { code: 'login-failed', message: 'O login não terminou: Login cancelado' },
@@ -172,7 +200,7 @@ describe('OpenaiSdkAdapter.login', () => {
   });
 
   test('[CODEX-BUS-U09] an account with an API key has no login', async () => {
-    const { runner, calls } = scripted();
+    const { runner, calls } = starting(['https://auth.openai.com/oauth/authorize?client_id=app']);
     expect(await adapter(runner).login(WITH_KEY)).toStrictEqual({
       ok: false,
       error: { code: 'login-not-needed', message: 'Esta conta usa uma API key: não há login.' },

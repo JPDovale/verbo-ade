@@ -51,60 +51,24 @@ describe('useConnections', () => {
     );
   });
 
-  test('[STCONK-BUS-U03] add registers the account, reloads the list and returns no error', async () => {
-    const answers: Record<string, unknown> = {
-      'connections:list': ok({ connections: [] }),
-      'connections:add': ok(personal),
-    };
+  test('[STCONK-BUS-U03] reload lists the accounts again', async () => {
+    const answers: Record<string, unknown> = { 'connections:list': ok({ connections: [] }) };
     const calls = mainAnswering(answers);
     const { result } = renderHook(() => useConnections());
     await waitFor(() =>
       expect(result.current.state).toStrictEqual({ status: 'ready', connections: [] }),
     );
-    answers['connections:list'] = ok({ connections: [personal] });
-    const outcome = await act(() =>
-      result.current.add({ provider: 'claude-code', auth: 'subscription', label: 'Pessoal' }),
-    );
+    answers['connections:list'] = ok({ connections: [work] });
+    const outcome = await act(() => result.current.reload());
     expect(outcome).toBe(undefined);
-    expect(result.current.state).toStrictEqual({ status: 'ready', connections: [personal] });
+    expect(result.current.state).toStrictEqual({ status: 'ready', connections: [work] });
     expect(calls).toStrictEqual([
       { channel: 'connections:list', input: {} },
-      {
-        channel: 'connections:add',
-        input: { provider: 'claude-code', auth: 'subscription', label: 'Pessoal' },
-      },
       { channel: 'connections:list', input: {} },
     ]);
   });
 
-  test('[STCONK-BUS-U04] a refused add still reloads the list and returns the error', async () => {
-    const answers: Record<string, unknown> = {
-      'connections:list': ok({ connections: [personal] }),
-      'connections:add': fail(refused),
-    };
-    const calls = mainAnswering(answers);
-    const { result } = renderHook(() => useConnections());
-    await waitFor(() => expect(calls).toHaveLength(1));
-    answers['connections:list'] = fail({ code: 'connections-unreadable', message: 'Sem pasta.' });
-    const outcome = await act(() =>
-      result.current.add({ provider: 'codex', auth: 'api-key', label: 'Trabalho', apiKey: 'sk-1' }),
-    );
-    expect(outcome).toStrictEqual(refused);
-    expect(result.current.state).toStrictEqual({
-      status: 'failed',
-      error: { code: 'connections-unreadable', message: 'Sem pasta.' },
-    });
-    expect(calls).toStrictEqual([
-      { channel: 'connections:list', input: {} },
-      {
-        channel: 'connections:add',
-        input: { provider: 'codex', auth: 'api-key', label: 'Trabalho', apiKey: 'sk-1' },
-      },
-      { channel: 'connections:list', input: {} },
-    ]);
-  });
-
-  test('[STCONK-BUS-U05] remove deletes the account by id, reloads the list and returns no error', async () => {
+  test('[STCONK-BUS-U04] remove deletes the account by id and reloads the list', async () => {
     const answers: Record<string, unknown> = {
       'connections:list': ok({ connections: [personal, work] }),
       'connections:remove': ok({ id: 'work' }),
@@ -123,15 +87,20 @@ describe('useConnections', () => {
     ]);
   });
 
-  test('[STCONK-BUS-U06] a refused remove still reloads the list and returns the error', async () => {
-    const calls = mainAnswering({
+  test('[STCONK-BUS-U05] a refused remove still reloads the list', async () => {
+    const answers: Record<string, unknown> = {
       'connections:list': ok({ connections: [work] }),
       'connections:remove': fail(refused),
-    });
+    };
+    const calls = mainAnswering(answers);
     const { result } = renderHook(() => useConnections());
     await waitFor(() => expect(calls).toHaveLength(1));
-    const outcome = await act(() => result.current.remove('work'));
-    expect(outcome).toStrictEqual(refused);
+    answers['connections:list'] = fail({ code: 'connections-unreadable', message: 'Sem pasta.' });
+    await act(() => result.current.remove('work'));
+    expect(result.current.state).toStrictEqual({
+      status: 'failed',
+      error: { code: 'connections-unreadable', message: 'Sem pasta.' },
+    });
     expect(calls).toStrictEqual([
       { channel: 'connections:list', input: {} },
       { channel: 'connections:remove', input: { id: 'work' } },

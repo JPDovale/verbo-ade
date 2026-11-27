@@ -11,8 +11,6 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "@stryker-mutator/core": "10.1.1",
-    "@stryker-mutator/vitest-runner": "10.1.1",
     "@tailwindcss/node": "4.3.5",
     "jscpd": "5.4.3",
     "knip": "6.46.1",

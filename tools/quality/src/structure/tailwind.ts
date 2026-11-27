@@ -114,8 +114,19 @@ function collect(source: SourceFile): Collected {
 }
 
 const ARBITRARY = /[[\]()]/;
+/** O CSS de uma classe que cria cor fora da paleta: degradê, transparência (color-mix) ou cor escrita. */
+const OFF_PALETTE =
+  /-gradient\(|--tw-gradient-[a-z-]+:|color-mix\(|#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i;
 
-/** IMAGO-S016 e S017 sobre uma primitive: nada de valor arbitrário, e toda classe existe no tema. */
+/**
+ * O CSS que a classe aplica: o que vem antes dos `@property` que o Tailwind registra no fim (o
+ * `initial-value: #0000` deles não pinta nada; um `ring-1` com a cor da paleta não cria cor).
+ */
+function applied(css: string | null | undefined): string {
+  return String(css).split('@property', 1).toString();
+}
+
+/** IMAGO-S016, S017 e S020 sobre uma primitive: nada de valor arbitrário, toda classe existe no tema e nenhuma cria cor. */
 function primitiveProblems(
   path: string,
   found: Collected,
@@ -143,6 +154,16 @@ function primitiveProblems(
           'Corrija a classe, ou declare o token que falta em tokens.css (@theme).',
         ),
       ),
+    ...checked
+      .filter((_, index) => OFF_PALETTE.test(applied(css[index])))
+      .map((item) =>
+        problem(
+          'IMAGO-S020',
+          at(path, item.line),
+          `A classe ${item.name} cria uma cor fora da paleta (degradê, transparência ou cor fixa).`,
+          'Use as cores da paleta como estão: sem degradê, sem /opacidade e sem sombras com cor própria.',
+        ),
+      ),
     ...found.dynamic.map((line) =>
       problem(
         'IMAGO-S017',
@@ -154,7 +175,7 @@ function primitiveProblems(
   ];
 }
 
-/** IMAGO-S016 e S017: as classes das primitives, conferidas pelo próprio Tailwind com os tokens do app. */
+/** IMAGO-S016, S017 e S020: as classes das primitives, conferidas pelo próprio Tailwind com os tokens do app. */
 export async function tailwindProblems(project: AppProject): Promise<Problem[]> {
   const primitives = roleSources(project).filter(({ file }) => file.folder.role === 'primitive');
   const tokens = join(project.root, TOKENS_FILE);

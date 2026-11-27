@@ -28,15 +28,18 @@ describe('Stack', () => {
 
   test('[STACK-BUS-U03] spaces the children by the gap of the scale', () => {
     expect(classOf(<Stack gap="none">x</Stack>)).toBe('flex flex-col gap-0 items-center');
+    expect(classOf(<Stack gap="hair">x</Stack>)).toBe('flex flex-col gap-0.5 items-center');
+    expect(classOf(<Stack gap="tiny">x</Stack>)).toBe('flex flex-col gap-1 items-center');
     expect(classOf(<Stack gap="small">x</Stack>)).toBe('flex flex-col gap-2 items-center');
     expect(classOf(<Stack gap="medium">x</Stack>)).toBe('flex flex-col gap-4 items-center');
     expect(classOf(<Stack gap="large">x</Stack>)).toBe('flex flex-col gap-8 items-center');
   });
 
-  test('[STACK-BUS-U04] aligns the children at the start, the centre or the end', () => {
+  test('[STACK-BUS-U04] aligns the children at the start, the centre, the end or stretched', () => {
     expect(classOf(<Stack align="start">x</Stack>)).toBe('flex flex-col gap-4 items-start');
     expect(classOf(<Stack align="center">x</Stack>)).toBe('flex flex-col gap-4 items-center');
     expect(classOf(<Stack align="end">x</Stack>)).toBe('flex flex-col gap-4 items-end');
+    expect(classOf(<Stack align="stretch">x</Stack>)).toBe('flex flex-col gap-4 items-stretch');
   });
 
   test('[STACK-BUS-U05] combines direction, gap and alignment', () => {

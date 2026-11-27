@@ -1,8 +1,20 @@
 import type { ReactElement, ReactNode } from 'react';
 
 const DIRECTIONS = { column: 'flex-col', row: 'flex-row' } as const;
-const GAPS = { none: 'gap-0', small: 'gap-2', medium: 'gap-4', large: 'gap-8' } as const;
-const ALIGNMENTS = { start: 'items-start', center: 'items-center', end: 'items-end' } as const;
+const GAPS = {
+  none: 'gap-0',
+  hair: 'gap-0.5',
+  tiny: 'gap-1',
+  small: 'gap-2',
+  medium: 'gap-4',
+  large: 'gap-8',
+} as const;
+const ALIGNMENTS = {
+  start: 'items-start',
+  center: 'items-center',
+  end: 'items-end',
+  stretch: 'items-stretch',
+} as const;
 
 export interface StackProps {
   readonly children: ReactNode;

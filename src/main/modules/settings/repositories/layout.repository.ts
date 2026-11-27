@@ -31,6 +31,12 @@ export class LayoutRepository {
     return ok(file.data);
   }
 
+  /** Grava `imago.yaml` inteiro. */
+  save(settings: SettingsFile): Result<SettingsFile, AppError> {
+    const written = this.documents.writeData(SETTINGS, settings);
+    return written.ok ? ok(settings) : written;
+  }
+
   /** As entradas da raiz que não são nenhuma das conhecidas (ou são do tipo errado). */
   strays(): Result<readonly string[], AppError> {
     const entries = this.documents.list('.');

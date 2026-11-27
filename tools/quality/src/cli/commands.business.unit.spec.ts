@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -11,7 +10,7 @@ import type { HooksResult } from './hooks.js';
 import { parseArgs } from './args.js';
 import { check, commitMsg, format, hooks, syncTests, test as testCommand } from './commands.js';
 
-type PackageRun = Awaited<ReturnType<typeof checkTests>>[number];
+type PackageRun = ReturnType<typeof checkTests>[number];
 
 const TYPES = 'feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert';
 const ALL_GATES = [
@@ -75,7 +74,7 @@ const APP: Readonly<Record<string, string>> = {
   '.quality/quality.json': json(MANIFEST_DATA),
   [`${KERNEL}/double.ts`]: 'export const double = (value: number): number => value * 2;\n',
   '.quality/tests/definitions.json': json(DEFINED),
-  '.quality/tests/baseline.json': json({ version: 1, cases: CASES, mutation: {} }),
+  '.quality/tests/baseline.json': json({ version: 1, cases: CASES }),
 };
 
 /** Roda um comando e devolve o código de saída e o que ele escreveu. */
@@ -119,7 +118,6 @@ function runOptions(root: string, extra: Partial<RunOptions> = {}): RunOptions {
   return {
     root,
     manifest: MANIFEST_DATA,
-    mutation: 'changed',
     base: undefined,
     diff: { kind: 'working', base: undefined },
     full: false,
@@ -138,14 +136,7 @@ describe('check', () => {
     expect(calls).toStrictEqual([]);
   });
 
-  test('[COMMAN-BUS-U02] refuses an unknown mutation scope', async () => {
-    const { gates } = fakeGates([]);
-    await expect(
-      check(repository(APP), parseArgs(['--mutation', 'some']), () => {}, gates),
-    ).rejects.toThrow('--mutation aceita off, changed ou all (não "some").');
-  });
-
-  test('[COMMAN-BUS-U03] runs only the named gates, mutating the changed files, and exits 0 when they pass', async () => {
+  test('[COMMAN-BUS-U03] runs only the named gates and exits 0 when they pass', async () => {
     const root = repository(APP);
     const { gates, calls } = fakeGates([outcome('structure', 'pass', 'ok')]);
     expect(await run((write) => check(root, parseArgs(['structure']), write, gates))).toStrictEqual(
@@ -169,16 +160,15 @@ describe('check', () => {
     });
   });
 
-  test('[COMMAN-BUS-U05] passes the mutation scope, the base (also to the diff) and --full on', async () => {
+  test('[COMMAN-BUS-U05] passes the base (also to the diff) and --full on', async () => {
     const root = repository(APP);
     const { gates, calls } = fakeGates([]);
-    const args = parseArgs(['tests', '--mutation', 'off', '--base', 'main', '--full']);
+    const args = parseArgs(['tests', '--base', 'main', '--full']);
     await run((write) => check(root, args, write, gates));
     expect(calls).toStrictEqual([
       {
         names: ['tests'],
         options: runOptions(root, {
-          mutation: 'off',
           base: 'main',
           diff: { kind: 'working', base: 'main' },
           full: true,
@@ -248,10 +238,9 @@ describe('syncTests', () => {
 /** O pacote que o gate de testes devolve, por padrão o app limpo. */
 function pkgRun(root: string, extra: Partial<PackageRun> = {}): PackageRun {
   return {
-    pkg: { name: 'app', dir: '', root, vitestConfig: undefined, mutationConfig: undefined },
+    pkg: { name: 'app', dir: '', root, vitestConfig: undefined },
     problems: [],
     cases: CASES,
-    mutations: [],
     failed: false,
     ...extra,
   };
@@ -262,33 +251,26 @@ function fakeTests(runs: readonly PackageRun[]) {
   const options: TestOptions[] = [];
   const tests = (_root: string, _manifest: unknown, given: TestOptions) => {
     options.push(given);
-    return Promise.resolve([...runs]);
+    return [...runs];
   };
   return { tests, options };
 }
 
-function baselineWith(cases: Readonly<Record<string, unknown>>, mutation = {}): string {
-  return json({ version: 1, cases, mutation });
+function baselineWith(cases: Readonly<Record<string, unknown>>): string {
+  return json({ version: 1, cases });
 }
 
 describe('test', () => {
-  test('[COMMAN-BUS-U11] runs every spec without comparing and records the cases, keeping the recorded scores', async () => {
-    const score = { score: 90, mutants: 10, survived: 1 };
-    const root = repository({
-      ...APP,
-      '.quality/tests/baseline.json': baselineWith({}, { [`${KERNEL}/double.ts`]: score }),
-    });
+  test('[COMMAN-BUS-U11] runs every spec without comparing and records the cases', async () => {
+    const root = repository({ ...APP, '.quality/tests/baseline.json': baselineWith({}) });
     const { tests, options } = fakeTests([pkgRun(root)]);
     expect(
       await run((write) => testCommand(root, parseArgs(['--base', 'nope']), write, tests)),
     ).toStrictEqual({ code: 0, output: ['✔ app: 1 casos gravados'] });
-    expect(options).toStrictEqual([
-      { mutation: 'off', changed: new Map(), compareBaseline: false, scope: 'all' },
-    ]);
+    expect(options).toStrictEqual([{ compareBaseline: false, scope: 'all' }]);
     expect(readJson(root, '.quality/tests/baseline.json')).toStrictEqual({
       version: 1,
       cases: CASES,
-      mutation: { [`${KERNEL}/double.ts`]: score },
     });
   });
 
@@ -315,7 +297,6 @@ describe('test', () => {
     expect(readJson(root, '.quality/tests/baseline.json')).toStrictEqual({
       version: 1,
       cases: CASES,
-      mutation: {},
     });
   });
 
@@ -333,31 +314,6 @@ describe('test', () => {
       await run((write) => testCommand(root, parseArgs([]), write, failed.tests)),
     ).toStrictEqual({ code: 1, output: [] });
     expect(readFileSync(join(root, '.quality/tests/baseline.json'), 'utf8')).toBe(recorded);
-  });
-
-  test('[COMMAN-BUS-U15] the scores of whole files are recorded, those of changed lines only are not', async () => {
-    const kept = { score: 70, mutants: 10, survived: 3 };
-    const root = repository({
-      ...APP,
-      '.quality/tests/baseline.json': baselineWith(CASES, {
-        'src/kept.ts': kept,
-        'src/a.ts': kept,
-      }),
-    });
-    const mutations = [
-      { file: 'src/a.ts', partial: false, score: 90, mutants: 10, survived: 1, survivors: ['x'] },
-      { file: 'src/b.ts', partial: true, score: 50, mutants: 2, survived: 1, survivors: ['y'] },
-    ];
-    const { tests, options } = fakeTests([pkgRun(root, { mutations })]);
-    expect(
-      await run((write) => testCommand(root, parseArgs(['--mutation', 'all']), write, tests)),
-    ).toStrictEqual({ code: 0, output: ['✔ app: 1 casos gravados, 1 score(s) de mutação'] });
-    expect(options.map((given) => given.mutation)).toStrictEqual(['all']);
-    expect(readJson(root, '.quality/tests/baseline.json')).toStrictEqual({
-      version: 1,
-      cases: CASES,
-      mutation: { 'src/kept.ts': kept, 'src/a.ts': { score: 90, mutants: 10, survived: 1 } },
-    });
   });
 
   test('[COMMAN-BUS-U16] each package is recorded on its own, and any failure exits 1', async () => {
@@ -379,31 +335,6 @@ describe('test', () => {
     expect(await run((write) => testCommand(root, parseArgs([]), write, none.tests))).toStrictEqual(
       { code: 0, output: [] },
     );
-  });
-
-  test('[COMMAN-BUS-U17] --mutation changed passes the lines changed since the base, read from git', async () => {
-    const root = repository(APP);
-    execFileSync('git', ['init', '-q'], { cwd: root, stdio: 'ignore' });
-    const { tests, options } = fakeTests([]);
-    await run((write) => testCommand(root, parseArgs(['--mutation', 'changed']), write, tests));
-    expect(options.map((given) => [...given.changed])).toStrictEqual([
-      [
-        ['.quality/quality.json', 'all'],
-        ['.quality/tests/baseline.json', 'all'],
-        ['.quality/tests/definitions.json', 'all'],
-        [`${KERNEL}/double.ts`, 'all'],
-      ],
-    ]);
-    await expect(
-      testCommand(root, parseArgs(['--mutation', 'changed', '--base', 'nope']), () => {}, tests),
-    ).rejects.toThrow('Base desconhecida "nope": o git não compara a branch com ela.');
-  });
-
-  test('[COMMAN-BUS-U18] refuses an unknown mutation scope', async () => {
-    const { tests } = fakeTests([]);
-    await expect(
-      testCommand(repository(APP), parseArgs(['--mutation', 'x']), () => {}, tests),
-    ).rejects.toThrow('--mutation aceita off, changed ou all (não "x").');
   });
 });
 

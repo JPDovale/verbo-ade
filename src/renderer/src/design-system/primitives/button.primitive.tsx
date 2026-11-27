@@ -2,9 +2,9 @@ import type { ReactElement, ReactNode } from 'react';
 import { Icon, type IconName } from './icon.primitive';
 
 const VARIANTS = {
-  primary: 'bg-accent text-background hover:opacity-90',
-  secondary: 'border border-border text-text hover:bg-surface-raised',
-  danger: 'border border-border text-muted hover:border-danger hover:text-danger',
+  primary: 'bg-accent text-chrome hover:brightness-110',
+  secondary: 'border border-line text-text hover:bg-surface',
+  quiet: 'text-muted hover:text-text',
 } as const;
 
 export interface ButtonProps {
@@ -15,7 +15,7 @@ export interface ButtonProps {
   readonly disabled?: boolean;
 }
 
-/** Um botão com texto (e, se quiser, um ícone antes). */
+/** Um botão com texto curto (e, se quiser, um ícone antes). */
 export function Button({
   children,
   onPress,
@@ -25,7 +25,7 @@ export function Button({
 }: ButtonProps): ReactElement {
   return (
     <button
-      className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold transition disabled:opacity-40 ${VARIANTS[variant]}`}
+      className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition disabled:pointer-events-none disabled:opacity-40 ${VARIANTS[variant]}`}
       disabled={disabled}
       onClick={onPress}
       type="button"

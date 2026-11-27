@@ -21,7 +21,7 @@ function fixture(files: Readonly<Record<string, string>>, vitestConfig?: string)
     mkdirSync(join(root, dirname(file)), { recursive: true });
     writeFileSync(join(root, file), code);
   });
-  return { name: 'fixture', dir: 'tools/fixture', root, vitestConfig, mutationConfig: undefined };
+  return { name: 'fixture', dir: 'tools/fixture', root, vitestConfig };
 }
 
 const SPEC = [

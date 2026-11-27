@@ -2,7 +2,12 @@ import type { CodexOptions, ThreadOptions } from '@openai/codex-sdk';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isolatedEnv, signIn, type CommandRunner } from '../../../../../shared/kernel/command';
+import {
+  isolatedEnv,
+  startSignIn,
+  type CommandRunner,
+  type SignInFlow,
+} from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type {
@@ -76,13 +81,13 @@ export class OpenaiSdkAdapter extends CodexProvider {
     return ok({ signedIn: output.value.code === 0, detail: text || 'Sem resposta do Codex.' });
   }
 
-  override login(account: AccountEnvironment): Promise<Result<string, AppError>> {
-    return signIn(
-      this.options.runner,
-      [this.binary, 'login'],
-      this.environment(account),
-      account.apiKey,
-    );
+  override login(account: AccountEnvironment): Promise<Result<SignInFlow, AppError>> {
+    return startSignIn(this.options.runner, {
+      command: [this.binary, 'login'],
+      env: this.environment(account),
+      apiKey: account.apiKey,
+      needsCode: false,
+    });
   }
 
   override async ask(

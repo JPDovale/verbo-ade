@@ -86,6 +86,15 @@ function called(location: string) {
   };
 }
 
+function offPalette(location: string, name: string) {
+  return {
+    code: 'IMAGO-S020',
+    location,
+    message: `A classe ${name} cria uma cor fora da paleta (degradê, transparência ou cor fixa).`,
+    hint: 'Use as cores da paleta como estão: sem degradê, sem /opacidade e sem sombras com cor própria.',
+  };
+}
+
 describe('tailwindProblems', () => {
   test('[TAILW-BUS-U01] classes that the theme generates, in every form of className, have no problem', async () => {
     const project = app({
@@ -249,5 +258,54 @@ describe('tailwindProblems', () => {
     });
     expect(await tailwindProblems(withoutPrimitives)).toStrictEqual([]);
     expect(await tailwindProblems(withoutTokens)).toStrictEqual([]);
+  });
+
+  test('[TAILW-BUS-U10] a class whose CSS makes a color off the palette is reported: gradient, opacity, color function or hex', async () => {
+    const project = app({
+      ...TOKENS,
+      'src/renderer/src/design-system/theme.css': lines(
+        '@theme {',
+        '  --color-*: initial;',
+        '  --color-surface: #fff;',
+        '  --color-ink: #111;',
+        '  --shadow-glow: 0 0 2px #abcdef;',
+        '  --shadow-soft: 0 0 1px hsl(0 0% 0%);',
+        '}',
+      ),
+      [BOX]: lines(
+        'export function Box() {',
+        '  return <div className="text-ink bg-surface bg-transparent ring-1 ring-ink bg-linear-to-r">',
+        '    <p className="from-surface to-ink" />',
+        '    <p className="bg-surface/50 text-shadow-sm shadow-glow shadow-soft" />',
+        '  </div>;',
+        '}',
+      ),
+    });
+    expect(await tailwindProblems(project)).toStrictEqual([
+      offPalette(`${BOX}:2`, 'bg-linear-to-r'),
+      offPalette(`${BOX}:3`, 'from-surface'),
+      offPalette(`${BOX}:3`, 'to-ink'),
+      offPalette(`${BOX}:4`, 'bg-surface/50'),
+      offPalette(`${BOX}:4`, 'text-shadow-sm'),
+      offPalette(`${BOX}:4`, 'shadow-glow'),
+      offPalette(`${BOX}:4`, 'shadow-soft'),
+    ]);
+  });
+
+  test('[TAILW-BUS-U11] in a primitive, the off-palette classes come after the unknown ones and before the calls', async () => {
+    const project = app({
+      ...TOKENS,
+      [BOX]: lines(
+        'export const Box = ({ on }: { on: boolean }) => (',
+        '  <p className={on ? cx("bg-ink/10") : "bg-ink/10 bg-red-500 p-[1px]"} />',
+        ');',
+      ),
+    });
+    expect(await tailwindProblems(project)).toStrictEqual([
+      arbitrary(`${BOX}:2`, 'p-[1px]'),
+      unknown(`${BOX}:2`, 'bg-red-500'),
+      offPalette(`${BOX}:2`, 'bg-ink/10'),
+      called(`${BOX}:2`),
+    ]);
   });
 });

@@ -5,27 +5,25 @@ import { TextField } from './text-field.primitive';
 
 const NOTHING = (): void => undefined;
 const INPUT =
-  'rounded-md border border-border bg-background px-3 py-1.5 text-text outline-none focus:border-accent';
+  'h-8 w-full min-w-0 rounded-md border border-line bg-chrome px-2.5 text-sm text-text outline-none placeholder:text-faint focus:border-accent';
 
-/** O campo que o TextField produz, achado pelo rótulo. */
+/** O campo que o TextField produz, achado pelo nome. */
 function inputOf(field: ReactElement, label: string): HTMLInputElement {
   return within(render(field).container).getByLabelText<HTMLInputElement>(label);
 }
 
 describe('TextField', () => {
-  test('[FIELD-BUS-U01] is a text input labelled by its label, empty placeholder by default', () => {
+  test('[FIELD-BUS-U01] is a text input named by the label, which is also the placeholder', () => {
     const { container } = render(<TextField label="Nome" onChange={NOTHING} value="Ana" />);
     expect(container.innerHTML).toBe(
-      `<label class="flex flex-col gap-1 text-sm text-muted">Nome<input class="${INPUT}" placeholder="" type="text" value="Ana"></label>`,
+      `<input aria-label="Nome" class="${INPUT}" placeholder="Nome" spellcheck="false" type="text" value="Ana">`,
     );
+    expect(document.activeElement).toBe(document.body);
   });
 
-  test('[FIELD-BUS-U02] shows the placeholder while empty', () => {
-    const input = inputOf(
-      <TextField label="Chave" onChange={NOTHING} placeholder="sk-..." value="" />,
-      'Chave',
-    );
-    expect(input.getAttribute('placeholder')).toBe('sk-...');
+  test('[FIELD-BUS-U02] takes the focus when focused', () => {
+    const input = inputOf(<TextField focused label="Chave" onChange={NOTHING} value="" />, 'Chave');
+    expect(document.activeElement).toBe(input);
     expect(input.value).toBe('');
   });
 
@@ -54,5 +52,46 @@ describe('TextField', () => {
       'Conta',
     );
     expect(input.getAttribute('type')).toBe('text');
+  });
+
+  test('[FIELD-BUS-U06] calls onSubmit on Enter, and not on other keys', () => {
+    const submitted: string[] = [];
+    const input = inputOf(
+      <TextField
+        label="Código"
+        onChange={NOTHING}
+        onSubmit={() => submitted.push('submit')}
+        value="123"
+      />,
+      'Código',
+    );
+    fireEvent.keyDown(input, { key: 'a' });
+    expect(submitted).toStrictEqual([]);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(submitted).toStrictEqual(['submit']);
+  });
+
+  test('[FIELD-BUS-U07] Enter without onSubmit does nothing', () => {
+    const typed: string[] = [];
+    const input = inputOf(
+      <TextField label="Nome" onChange={(value) => typed.push(value)} value="Ana" />,
+      'Nome',
+    );
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(typed).toStrictEqual([]);
+    expect(input.value).toBe('Ana');
+  });
+
+  test('[FIELD-BUS-U08] takes the focus once it becomes focused', () => {
+    const before = within(render(<button type="button">antes</button>).container).getByRole(
+      'button',
+    );
+    before.focus();
+    const { container, rerender } = render(
+      <TextField focused={false} label="Chave" onChange={NOTHING} value="" />,
+    );
+    expect(document.activeElement).toBe(before);
+    rerender(<TextField focused label="Chave" onChange={NOTHING} value="" />);
+    expect(document.activeElement).toBe(within(container).getByLabelText('Chave'));
   });
 });

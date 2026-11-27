@@ -32,46 +32,53 @@ function controlsOf(container: HTMLElement) {
     }));
 }
 
-const WINDOW_BUTTON = 'no-drag flex items-center justify-center transition-colors h-9 w-11';
+const WINDOW_BUTTON =
+  'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-6 rounded';
 const minimize = {
   label: 'Minimizar',
   title: 'Minimizar',
-  icon: 'lucide lucide-minus size-5',
-  className: `${WINDOW_BUTTON} text-muted hover:bg-surface-raised hover:text-text`,
+  icon: 'lucide lucide-minus shrink-0 size-3',
+  className: `${WINDOW_BUTTON} text-faint hover:bg-line hover:text-text`,
 };
 const close = {
   label: 'Fechar',
   title: 'Fechar',
-  icon: 'lucide lucide-x size-5',
-  className: `${WINDOW_BUTTON} text-muted hover:bg-danger hover:text-text`,
+  icon: 'lucide lucide-x shrink-0 size-3',
+  className: `${WINDOW_BUTTON} text-faint hover:bg-danger hover:text-canvas`,
 };
 const maximize = {
   label: 'Maximizar',
   title: 'Maximizar',
-  icon: 'lucide lucide-square size-5',
-  className: `${WINDOW_BUTTON} text-muted hover:bg-surface-raised hover:text-text`,
+  icon: 'lucide lucide-square shrink-0 size-3',
+  className: `${WINDOW_BUTTON} text-faint hover:bg-line hover:text-text`,
 };
 const restore = {
   label: 'Restaurar',
   title: 'Restaurar',
-  icon: 'lucide lucide-copy size-5',
-  className: `${WINDOW_BUTTON} text-muted hover:bg-surface-raised hover:text-text`,
+  icon: 'lucide lucide-copy shrink-0 size-3',
+  className: `${WINDOW_BUTTON} text-faint hover:bg-line hover:text-text`,
 };
 
 describe('TitleBarComponent', () => {
-  test('[SHTITC-BUS-U01] shows the mark, the name and the window controls, asking the state on mount', async () => {
+  test('[SHTITC-BUS-U01] shows the mark and, in the corner, the window controls close together, asking the state on mount', async () => {
     const calls = mainAnswering({ 'window:state': ok({ maximized: false }) });
     const { container } = render(<TitleBarComponent />);
     await waitFor(() => expect(calls).toStrictEqual([{ channel: 'window:state', input: {} }]));
+    const bar = container.firstElementChild;
+    expect(bar?.className).toBe(
+      'flex shrink-0 items-center border-line bg-chrome drag-region h-8 flex-row border-b px-2.5',
+    );
+    expect(Array.from(bar?.children ?? []).map((part) => part.nodeName)).toStrictEqual([
+      'IMG',
+      'DIV',
+      'DIV',
+    ]);
     const mark = within(container).getByRole('img');
     expect(mark.getAttribute('alt')).toBe('Imago');
     expect(mark.className).toBe('size-4');
-    const name = within(container).getByText('Imago');
-    expect(name.nodeName).toBe('SPAN');
-    expect(name.className).toBe('text-muted');
-    expect(container.firstElementChild?.className).toBe(
-      'flex shrink-0 items-center gap-1 border-border bg-surface drag-region h-9 flex-row border-b pl-3',
-    );
+    expect(bar?.children[1]?.className).toBe('flex-1');
+    expect(bar?.children[2]?.className).toBe('flex flex-row gap-0.5 items-center');
+    expect(bar?.textContent).toBe('');
     expect(controlsOf(container)).toStrictEqual([minimize, maximize, close]);
   });
 

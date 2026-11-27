@@ -4,8 +4,6 @@ dist
 node_modules
 pnpm-lock.yaml
 *.tsbuildinfo
-**/.quality/mutation-sandbox
 **/.quality/fixture-*
-**/.quality/mutation-cache
 **/.quality/cache
 **/.quality/tests

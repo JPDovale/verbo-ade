@@ -13,6 +13,7 @@ import { environmentProblems } from './environment.js';
 import { injectionProblems } from './injection.js';
 import { ipcProblems } from './ipc.js';
 import { layoutProblems } from './layout.js';
+import { paletteProblems } from './palette.js';
 import { loadApp, roleOf, type AppProject } from './project.js';
 import { providerProblems } from './providers.js';
 import { purityProblems } from './purity.js';
@@ -38,6 +39,7 @@ async function appProblems(root: string, manifest: Manifest): Promise<Problem[]>
   return [
     ...designProblems(project),
     ...(await tailwindProblems(project)),
+    ...paletteProblems(project),
     ...layoutProblems(project),
     ...boundaryProblems(project),
     ...ipcProblems(project),

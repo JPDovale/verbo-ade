@@ -31,7 +31,7 @@ describe('affectedFiles', () => {
   test('[SCOPE-BUS-U03] a config at the root of the package runs every spec of that package', () => {
     const configs = [
       'vitest.config.mts',
-      'vitest.mutation.config.mts',
+      'vitest.node.config.mts',
       'tsconfig.json',
       'tsconfig.spec.json',
       'package.json',

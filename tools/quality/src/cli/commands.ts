@@ -1,27 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { readManifest } from '../shared/manifest.js';
-import { changedLines } from '../shared/git.js';
 import { writeFormat } from '../gates/format.js';
 import { GATES, isGate, runGates, type RunOptions } from '../gates/run.js';
 import { readBaseline, caseLosses, writeBaseline } from '../tests/baseline.js';
 import { readDefinitions, syncDefinitions, writeDefinitions } from '../tests/definitions.js';
 import { checkTests } from '../tests/gate.js';
-import type { MutationScope } from '../tests/mutation.js';
 import { packageFiles, testPackages } from '../tests/packages.js';
 import { stringOption, type Args } from './args.js';
 import { commitMessageProblem, installHooks } from './hooks.js';
 import { formatOutcome, formatProblem, formatSummary } from './report.js';
 
 export type Write = (text: string) => void;
-
-const SCOPES = new Set<string>(['off', 'changed', 'all']);
-
-function mutationScope(args: Args, fallback: MutationScope): MutationScope {
-  const value = stringOption(args, 'mutation') ?? fallback;
-  if (!SCOPES.has(value))
-    throw new Error(`--mutation aceita off, changed ou all (não "${value}").`);
-  return value as MutationScope;
-}
 
 /**
  * Os gates, cada um mostrado quando termina, e o resumo: 1 se algum reprovou. Os comandos recebem o
@@ -38,7 +27,7 @@ async function runAndReport(
   return outcomes.some((outcome) => outcome.status === 'fail') ? 1 : 0;
 }
 
-/** `check [gates…]`: os gates pedidos (todos, sem nome), com mutação nos arquivos alterados. */
+/** `check [gates…]`: os gates pedidos (todos, sem nome); as specs, só as afetadas (ou `--full`). */
 export async function check(
   root: string,
   args: Args,
@@ -53,7 +42,6 @@ export async function check(
   const options = {
     root,
     manifest: readManifest(root),
-    mutation: mutationScope(args, 'changed'),
     base,
     diff: { kind: 'working', base } as const,
     full: args.options.get('full') === true,
@@ -73,42 +61,22 @@ export function syncTests(root: string, write: Write): number {
   return 0;
 }
 
-/** `test`: roda as specs, grava a baseline (perdas só com --accept-losses) e, com --mutation, os scores. */
-export async function test(
+/** `test`: roda todas as specs e grava a baseline (perdas só com --accept-losses). */
+export function test(
   root: string,
   args: Args,
   write: Write,
   run: typeof checkTests = checkTests,
-): Promise<number> {
-  const manifest = readManifest(root);
-  const mutation = mutationScope(args, 'off');
-  const changed =
-    mutation === 'changed' ? changedLines(root, stringOption(args, 'base')) : new Map();
-  const runs = await run(root, manifest, {
-    mutation,
-    changed,
-    compareBaseline: false,
-    scope: 'all',
-  });
+): number {
+  const runs = run(root, readManifest(root), { compareBaseline: false, scope: 'all' });
   const accept = args.options.get('accept-losses') === true;
   const results = runs.map((pkgRun) => {
     pkgRun.problems.forEach((item) => write(formatProblem(item)));
-    const recorded = readBaseline(pkgRun.pkg.root);
-    const losses = caseLosses(recorded.cases, pkgRun.cases);
+    const losses = caseLosses(readBaseline(pkgRun.pkg.root).cases, pkgRun.cases);
     losses.forEach((loss) => write(`    perda: ${loss}`));
     if (pkgRun.failed || pkgRun.problems.length > 0 || (losses.length > 0 && !accept)) return 1;
-    const whole = pkgRun.mutations.filter((item) => !item.partial);
-    const mutationScores = Object.fromEntries(
-      whole.map(({ file, score, mutants, survived }) => [file, { score, mutants, survived }]),
-    );
-    writeBaseline(pkgRun.pkg.root, {
-      version: 1,
-      cases: pkgRun.cases,
-      mutation: { ...recorded.mutation, ...mutationScores },
-    });
-    write(
-      `✔ ${pkgRun.pkg.name}: ${Object.keys(pkgRun.cases).length} casos gravados${whole.length > 0 ? `, ${whole.length} score(s) de mutação` : ''}`,
-    );
+    writeBaseline(pkgRun.pkg.root, { version: 1, cases: pkgRun.cases });
+    write(`✔ ${pkgRun.pkg.name}: ${Object.keys(pkgRun.cases).length} casos gravados`);
     return 0;
   });
   return Math.max(0, ...results);

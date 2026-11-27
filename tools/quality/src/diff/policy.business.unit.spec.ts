@@ -85,20 +85,11 @@ function definitions(
 const ALL = { business: true, validation: true, contract: true };
 const NONE = { business: false, validation: false, contract: false };
 
-function baseline(
-  cases: Readonly<Record<string, number>>,
-  mutation: Readonly<Record<string, number>>,
-): string {
+function baseline(cases: Readonly<Record<string, number>>): string {
   return JSON.stringify({
     version: 1,
     cases: Object.fromEntries(
       Object.entries(cases).map(([id, assertions]) => [id, { spec: 'a.spec.ts', assertions }]),
-    ),
-    mutation: Object.fromEntries(
-      Object.entries(mutation).map(([target, score]) => [
-        target,
-        { score, mutants: 10, survived: 0 },
-      ]),
     ),
   });
 }
@@ -384,7 +375,7 @@ describe('diffFindings: test definitions', () => {
     ).toStrictEqual([]);
   });
 
-  test('[POLICY-BUS-U29] a target moved from unit to e2e leaves the mutation and needs a person', () => {
+  test('[POLICY-BUS-U29] moving a target between unit and e2e needs nobody; turning a category off does', () => {
     const targets = { 'src/a.ts': ALL, 'src/b.ts': NONE, 'src/c.ts': NONE, 'src/d.ts': NONE };
     const before = definitions(targets, { 'src/c.ts': 'e2e', 'src/d.ts': 'e2e' });
     const after = definitions(
@@ -396,11 +387,6 @@ describe('diffFindings: test definitions', () => {
         DEFINITIONS,
         'A categoria contract de src/a.ts foi desligada.',
         'Uma pessoa aprova desligar uma categoria (IMAGO_APPROVED=1).',
-      ),
-      human(
-        DEFINITIONS,
-        'src/a.ts passou a e2e: sai da mutação.',
-        'Uma pessoa confirma que o arquivo só conduz um programa externo, sem lógica própria (IMAGO_APPROVED=1).',
       ),
     ]);
   });
@@ -414,30 +400,29 @@ describe('diffFindings: test definitions', () => {
 });
 
 describe('diffFindings: baseline', () => {
-  test('[POLICY-BUS-U22] lost cases, lost assertions and lower mutation scores need a person', () => {
-    const before = baseline({ 'A-BUS-U01': 2, 'A-BUS-U02': 3, 'A-BUS-U03': 1 }, { 'a.ts': 90 });
-    const after = baseline({ 'A-BUS-U02': 1, 'A-BUS-U03': 4 }, { 'a.ts': 85 });
+  test('[POLICY-BUS-U22] lost cases and lost assertions need a person', () => {
+    const before = baseline({ 'A-BUS-U01': 2, 'A-BUS-U02': 3, 'A-BUS-U03': 1 });
+    const after = baseline({ 'A-BUS-U02': 1, 'A-BUS-U03': 4 });
     expect(diffFindings([file(BASELINE, before, after)])).toStrictEqual([
       baselineLoss('o caso A-BUS-U01 (a.spec.ts) sumiu'),
       baselineLoss('o caso A-BUS-U02 caiu de 3 para 1 asserções'),
-      baselineLoss('o score de mutação de a.ts caiu de 90% para 85%'),
     ]);
   });
 
   test('[POLICY-BUS-U23] a new, deleted or unrelated baseline needs nobody', () => {
-    const content = baseline({ 'A-BUS-U01': 2 }, { 'a.ts': 90 });
+    const content = baseline({ 'A-BUS-U01': 2 });
     expect(
       diffFindings([
         file(BASELINE, undefined, content),
         file(BASELINE, content),
-        file('.quality/tests/baseline.json.bak', content, baseline({}, {})),
+        file('.quality/tests/baseline.json.bak', content, baseline({})),
       ]),
     ).toStrictEqual([]);
   });
 
   test('[POLICY-BUS-U24] a baseline without losses needs nobody', () => {
-    const before = baseline({ 'A-BUS-U01': 2 }, { 'a.ts': 90 });
-    const after = baseline({ 'A-BUS-U01': 2, 'A-BUS-U02': 1 }, { 'a.ts': 95, 'b.ts': 80 });
+    const before = baseline({ 'A-BUS-U01': 2 });
+    const after = baseline({ 'A-BUS-U01': 2, 'A-BUS-U02': 1 });
     expect(diffFindings([file(`tools/quality/${BASELINE}`, before, after)])).toStrictEqual([]);
   });
 });

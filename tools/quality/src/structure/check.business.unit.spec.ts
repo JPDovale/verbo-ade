@@ -130,7 +130,7 @@ const APP: Readonly<Record<string, string>> = {
   ].join('\n'),
   'src/renderer/src/assets/logo.svg': '<svg />',
   'src/renderer/src/design-system/tokens.css':
-    "@import 'tailwindcss';\n@theme {\n  --color-*: initial;\n  --color-ink: #111;\n}",
+    "@import 'tailwindcss';\n@theme {\n  --color-*: initial;\n  --color-ink: #24201c;\n}",
   'src/renderer/src/design-system/primitives/text.primitive.tsx': [
     'export function Text({ children }: { children: string }) {',
     '  return <p className="text-ink">{children}</p>;',
@@ -445,6 +445,38 @@ describe('structureProblems', () => {
         `${primitive}:2`,
         'O Tailwind não gera a classe bg-red-500 com os tokens do tema.',
         'Corrija a classe, ou declare o token que falta em tokens.css (@theme).',
+      ),
+      found(
+        'IMAGO-S001',
+        'src/main/stray.ts',
+        'A pasta src/main não está declarada em .quality/quality.json.',
+        'Mova o arquivo para uma pasta declarada (com o papel certo), ou declare a pasta com uma frase dizendo o que mora nela.',
+      ),
+    ]);
+  });
+
+  test('[CHECK-BUS-U09] the palette comes right after the Tailwind classes, before the file rules', async () => {
+    const primitive = 'src/renderer/src/design-system/primitives/text.primitive.tsx';
+    const problems = await check({
+      [primitive]: [
+        'export function Text({ children }: { children: string }) {',
+        '  return <p className="bg-red-500" title="#123456">{children}</p>;',
+        '}',
+      ].join('\n'),
+      'src/main/stray.ts': 'export {};',
+    });
+    expect(problems).toStrictEqual([
+      found(
+        'IMAGO-S017',
+        `${primitive}:2`,
+        'O Tailwind não gera a classe bg-red-500 com os tokens do tema.',
+        'Corrija a classe, ou declare o token que falta em tokens.css (@theme).',
+      ),
+      found(
+        'IMAGO-S020',
+        `${primitive}:2`,
+        'Cor fora da paleta: #123456.',
+        'Toda cor vem da paleta (tokens.css, @theme): use a classe do token (bg-surface, text-muted…) ou var(--color-…), nunca uma cor escrita à mão.',
       ),
       found(
         'IMAGO-S001',

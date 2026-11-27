@@ -7,13 +7,8 @@ const PLAIN: TestPackage = {
   dir: 'tools/kit',
   root: '/repo/tools/kit',
   vitestConfig: undefined,
-  mutationConfig: undefined,
 };
-const CONFIGURED: TestPackage = {
-  ...PLAIN,
-  vitestConfig: 'vitest.config.mts',
-  mutationConfig: 'vitest.mutation.config.mts',
-};
+const CONFIGURED: TestPackage = { ...PLAIN, vitestConfig: 'vitest.config.mts' };
 
 describe('vitestArgs', () => {
   test('[RESULT-BUS-U01] without related files every spec of src runs, reported as JSON to the given file', () => {

@@ -4,7 +4,7 @@ export interface Args {
   readonly options: ReadonlyMap<string, string | true>;
 }
 
-const VALUED = new Set(['mutation', 'base']);
+const VALUED = new Set(['base']);
 
 function optionValue(name: string, inline: string | undefined, queue: string[]): string | true {
   if (inline !== undefined) return inline;

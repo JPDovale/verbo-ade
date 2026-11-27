@@ -6,7 +6,6 @@ import {
   BASELINE_FILE,
   baselineProblems,
   caseLosses,
-  mutationLosses,
   readBaseline,
   writeBaseline,
   type Baseline,
@@ -26,10 +25,8 @@ function tempRoot(): string {
 
 const A = { spec: 'src/a.business.unit.spec.ts', assertions: 2 };
 const B = { spec: 'src/b.business.unit.spec.ts', assertions: 1 };
-const SCORE = { score: 90, mutants: 10, survived: 1 };
-
-function baseline(cases: Baseline['cases'], mutation: Baseline['mutation'] = {}): Baseline {
-  return { version: 1, cases, mutation };
+function baseline(cases: Baseline['cases']): Baseline {
+  return { version: 1, cases };
 }
 
 const T015_HINT =
@@ -41,20 +38,13 @@ describe('readBaseline and writeBaseline', () => {
   });
 
   test('[BASELI-BUS-U02] a package without baseline has an empty one', () => {
-    expect(readBaseline(tempRoot())).toStrictEqual({ version: 1, cases: {}, mutation: {} });
+    expect(readBaseline(tempRoot())).toStrictEqual({ version: 1, cases: {} });
   });
 
   test('[BASELI-BUS-U03] the baseline is written sorted and read back', () => {
     const root = tempRoot();
-    writeBaseline(
-      root,
-      baseline({ 'B-BUS-U01': B, 'A-BUS-U01': A }, { 'src/b.ts': SCORE, 'src/a.ts': SCORE }),
-    );
-    const content = {
-      version: 1,
-      cases: { 'A-BUS-U01': A, 'B-BUS-U01': B },
-      mutation: { 'src/a.ts': SCORE, 'src/b.ts': SCORE },
-    };
+    writeBaseline(root, baseline({ 'B-BUS-U01': B, 'A-BUS-U01': A }));
+    const content = { version: 1, cases: { 'A-BUS-U01': A, 'B-BUS-U01': B } };
     expect(readFileSync(join(root, BASELINE_FILE), 'utf8')).toBe(
       `${JSON.stringify(content, null, 2)}\n`,
     );
@@ -66,7 +56,7 @@ describe('readBaseline and writeBaseline', () => {
     mkdirSync(join(root, '.quality/tests'), { recursive: true });
     writeFileSync(
       join(root, BASELINE_FILE),
-      JSON.stringify({ version: 1, cases: {}, mutation: {}, extra: true }),
+      JSON.stringify({ version: 1, cases: {}, extra: true }),
     );
     expect(() => readBaseline(root)).toThrow('Unrecognized key: \\"extra\\"');
   });
@@ -89,21 +79,6 @@ describe('caseLosses', () => {
         { 'A-BUS-U01': A, 'B-BUS-U01': { ...B, assertions: 3 }, 'C-BUS-U01': B },
       ),
     ).toStrictEqual([]);
-  });
-});
-
-describe('mutationLosses', () => {
-  test('[BASELI-BUS-U07] a lower score is a loss; the same, a higher or a missing one is not', () => {
-    expect(
-      mutationLosses(
-        { 'src/a.ts': SCORE, 'src/b.ts': SCORE, 'src/c.ts': SCORE, 'src/d.ts': SCORE },
-        {
-          'src/a.ts': { ...SCORE, score: 89.9 },
-          'src/b.ts': SCORE,
-          'src/c.ts': { ...SCORE, score: 95 },
-        },
-      ),
-    ).toStrictEqual(['o score de mutação de src/a.ts caiu de 90% para 89.9%']);
   });
 });
 
@@ -147,7 +122,7 @@ describe('baselineProblems', () => {
 
   test('[BASELI-BUS-U10] the same cases, in any order, have no problems', () => {
     expect(
-      baselineProblems('pkg/b.json', baseline({ 'B-BUS-U01': B, 'A-BUS-U01': A }, { x: SCORE }), {
+      baselineProblems('pkg/b.json', baseline({ 'B-BUS-U01': B, 'A-BUS-U01': A }), {
         'B-BUS-U01': B,
         'A-BUS-U01': A,
       }),

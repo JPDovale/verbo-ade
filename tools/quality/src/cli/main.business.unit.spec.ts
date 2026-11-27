@@ -6,8 +6,8 @@ import { main } from './main.js';
 
 const TYPES = 'feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert';
 const USAGE = `Uso: imago-quality <comando>
-  check [gates…] [--full] [--mutation off|changed|all] [--base <ref>]
-  test [sync] [--accept-losses] [--mutation off|changed|all] [--base <ref>]
+  check [gates…] [--full] [--base <ref>]
+  test [sync] [--accept-losses]
   format
   hooks
   commit-msg <arquivo>`;
@@ -26,6 +26,12 @@ const MANIFEST = `${JSON.stringify(
   null,
   2,
 )}\n`;
+/** Um Vitest de mentira: grava um relatório sem specs onde o gate pediu. */
+const FAKE_VITEST = [
+  "import { writeFileSync } from 'node:fs';",
+  "const output = process.argv.find((arg) => arg.startsWith('--outputFile=')) ?? '';",
+  "writeFileSync(output.slice('--outputFile='.length), JSON.stringify({ testResults: [] }));",
+].join('\n');
 const made: string[] = [];
 
 afterEach(() => {
@@ -109,7 +115,7 @@ describe('main', () => {
       'src/shared/kernel/double.ts':
         'export const double = (value: number): number => value * 2;\n',
     });
-    expect(await cli(['test', 'sync', '--mutation', 'x'], root)).toStrictEqual({
+    expect(await cli(['test', 'sync', '--accept-losses'], root)).toStrictEqual({
       code: 0,
       output: ['+ src/shared/kernel/double.ts'],
     });
@@ -127,12 +133,15 @@ describe('main', () => {
     });
   });
 
-  test('[MAIN-BUS-U10] test without sync runs the specs with its options', async () => {
-    expect(
-      await cli(['test', '--mutation', 'x'], repository({ '.quality/quality.json': MANIFEST })),
-    ).toStrictEqual({
-      code: 1,
-      output: ['✖ --mutation aceita off, changed ou all (não "x").'],
+  test('[MAIN-BUS-U10] test without sync runs the specs and records the baseline', async () => {
+    const root = repository({
+      '.quality/quality.json': MANIFEST,
+      'node_modules/vitest/package.json': '{ "name": "vitest" }\n',
+      'node_modules/vitest/vitest.mjs': FAKE_VITEST,
+    });
+    expect(await cli(['test'], root)).toStrictEqual({
+      code: 0,
+      output: ['✔ app: 0 casos gravados'],
     });
   });
 

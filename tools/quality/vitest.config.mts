@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
 /**
- * As specs da ferramenta: muitas sobem git, tsc, Knip ou o Stryker de verdade, e rodam em paralelo.
+ * As specs da ferramenta: muitas sobem git, tsc, Knip ou o Vitest de verdade, e rodam em paralelo.
  * Com a máquina ocupada, os 5 s padrão do Vitest não bastam.
  */
 export default defineConfig({

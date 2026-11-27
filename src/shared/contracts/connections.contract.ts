@@ -4,6 +4,7 @@ import { connectionSchema, providerSchema } from '../schemas/connection.schema';
 import { defineContract } from '../kernel/contract';
 
 const byId = z.strictObject({ id: slugSchema });
+const signInOutput = z.strictObject({ id: slugSchema, signedIn: z.boolean(), detail: z.string() });
 
 /** Uma conta nova: por assinatura (login do CLI) ou com a API key, que só passa por aqui. */
 const addInput = z.discriminatedUnion('auth', [
@@ -28,11 +29,20 @@ export const connectionsContract = defineContract('connections', {
   },
   add: { input: addInput, output: connectionSchema },
   remove: { input: byId, output: byId },
-  login: { input: byId, output: z.strictObject({ id: slugSchema, detail: z.string() }) },
-  status: {
+  /** Começa o login por assinatura: a página do provedor (e se ele pode mostrar um código). */
+  login: {
     input: byId,
-    output: z.strictObject({ id: slugSchema, signedIn: z.boolean(), detail: z.string() }),
+    output: z.strictObject({ id: slugSchema, url: z.url(), needsCode: z.boolean() }),
   },
+  /** O código que o provedor mostrou, de volta para o CLI. */
+  answer: {
+    input: z.strictObject({ id: slugSchema, code: z.string().trim().min(1) }),
+    output: byId,
+  },
+  /** Espera o login terminar: como a conta ficou. */
+  finish: { input: byId, output: signInOutput },
+  cancel: { input: byId, output: byId },
+  status: { input: byId, output: signInOutput },
   test: {
     input: z.strictObject({ id: slugSchema, prompt: z.string().min(1).optional() }),
     output: z.strictObject({ id: slugSchema, reply: z.string() }),

@@ -15,25 +15,36 @@ import { ListService as ListAgentsService } from './modules/agents/services/list
 import { RemoveService as RemoveAgentService } from './modules/agents/services/remove.service';
 import { SaveService as SaveAgentService } from './modules/agents/services/save.service';
 import { AddHandler } from './modules/connections/handlers/add.handler';
+import { AnswerHandler } from './modules/connections/handlers/answer.handler';
 import { BindHandler } from './modules/connections/handlers/bind.handler';
+import { CancelHandler } from './modules/connections/handlers/cancel.handler';
+import { FinishHandler } from './modules/connections/handlers/finish.handler';
 import { ListHandler as ListConnectionsHandler } from './modules/connections/handlers/list.handler';
 import { LoginHandler } from './modules/connections/handlers/login.handler';
 import { RemoveHandler as RemoveConnectionHandler } from './modules/connections/handlers/remove.handler';
 import { StatusHandler } from './modules/connections/handlers/status.handler';
 import { TestHandler } from './modules/connections/handlers/test.handler';
 import { BindingsRepository } from './modules/connections/repositories/bindings.repository';
+import { LoginsRepository } from './modules/connections/repositories/logins.repository';
 import { RegistryRepository } from './modules/connections/repositories/registry.repository';
 import { AccountService } from './modules/connections/services/account.service';
 import { AddService } from './modules/connections/services/add.service';
+import { AnswerService } from './modules/connections/services/answer.service';
 import { BindService } from './modules/connections/services/bind.service';
+import { CancelService } from './modules/connections/services/cancel.service';
+import { FinishService } from './modules/connections/services/finish.service';
 import { ListService as ListConnectionsService } from './modules/connections/services/list.service';
 import { LoginService } from './modules/connections/services/login.service';
 import { RemoveService as RemoveConnectionService } from './modules/connections/services/remove.service';
 import { RuntimeService } from './modules/connections/services/runtime.service';
 import { StatusService } from './modules/connections/services/status.service';
 import { TestService } from './modules/connections/services/test.service';
+import { AppearanceHandler } from './modules/settings/handlers/appearance.handler';
+import { ThemeHandler } from './modules/settings/handlers/theme.handler';
 import { ValidateHandler } from './modules/settings/handlers/validate.handler';
 import { LayoutRepository } from './modules/settings/repositories/layout.repository';
+import { AppearanceService } from './modules/settings/services/appearance.service';
+import { ThemeService } from './modules/settings/services/theme.service';
 import { ValidateService } from './modules/settings/services/validate.service';
 import { VersionsHandler } from './modules/system/handlers/versions.handler';
 import { CloseHandler } from './modules/window/handlers/close.handler';
@@ -86,24 +97,25 @@ function connectionHandlers(definitions: DefinitionsRepository, secret: string):
     }),
   );
   const accounts = new AccountService(registry, secrets, documents);
+  const logins = new LoginsRepository();
+  const layout = new LayoutRepository(new FsAdapter(folders().config));
+  const status = new StatusService(accounts, runtimes);
   return [
     new ListConnectionsHandler(new ListConnectionsService(registry)),
     new AddHandler(new AddService(registry, secrets, documents)),
     new RemoveConnectionHandler(
       new RemoveConnectionService(registry, secrets, documents, bindings),
     ),
-    new LoginHandler(new LoginService(accounts, runtimes)),
-    new StatusHandler(new StatusService(accounts, runtimes)),
+    new LoginHandler(new LoginService(accounts, runtimes, logins)),
+    new AnswerHandler(new AnswerService(logins)),
+    new FinishHandler(new FinishService(logins, status)),
+    new CancelHandler(new CancelService(logins)),
+    new StatusHandler(status),
     new TestHandler(new TestService(accounts, runtimes)),
     new BindHandler(new BindService(definitions, registry, bindings)),
-    new ValidateHandler(
-      new ValidateService(
-        new LayoutRepository(new FsAdapter(folders().config)),
-        definitions,
-        registry,
-        bindings,
-      ),
-    ),
+    new ValidateHandler(new ValidateService(layout, definitions, registry, bindings)),
+    new AppearanceHandler(new AppearanceService(layout)),
+    new ThemeHandler(new ThemeService(layout)),
   ];
 }
 
@@ -148,7 +160,7 @@ function createWindow(): void {
     show: false,
     // A barra de título é do próprio app (o shell do renderer), com os seus botões.
     frame: false,
-    backgroundColor: '#1b1b1f',
+    backgroundColor: '#0d1117',
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.mjs'),

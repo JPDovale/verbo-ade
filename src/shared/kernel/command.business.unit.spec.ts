@@ -1,5 +1,12 @@
-import { describe, expect, test } from 'vitest';
-import { isolatedEnv, signIn, type CommandOutput, type CommandRunner } from './command';
+import { assert, describe, expect, test } from 'vitest';
+import {
+  isolatedEnv,
+  startSignIn,
+  type CommandOutput,
+  type CommandRunner,
+  type RunningCommand,
+  type SignInCommand,
+} from './command';
 import type { AppError } from './error';
 import { fail, ok, type Result } from './result';
 
@@ -9,24 +16,52 @@ interface Call {
   readonly env: Readonly<Record<string, string>>;
 }
 
-function scripted(output: Result<CommandOutput, AppError>): {
+/** Um CLI interativo de mentira: diz as falas a quem escuta, anota o que recebe e termina com `end`. */
+function program(...lines: string[]): {
+  running: RunningCommand;
+  log: string[];
+  end: (exit: Result<CommandOutput, AppError>) => void;
+} {
+  const log: string[] = [];
+  const exit = Promise.withResolvers<Result<CommandOutput, AppError>>();
+  return {
+    running: {
+      onOutput: (listener) => lines.forEach((line) => listener(line)),
+      write: (text) => log.push(`write ${text}`),
+      kill: () => log.push('kill'),
+      exit: exit.promise,
+    },
+    log,
+    end: exit.resolve,
+  };
+}
+
+/** Um runner que anota cada programa interativo e devolve o `started`. */
+function starting(started: Result<RunningCommand, AppError>): {
   runner: CommandRunner;
   calls: Call[];
 } {
   const calls: Call[] = [];
   return {
     runner: {
-      run: (command, args, env) => {
+      run: () => Promise.resolve(fail({ code: 'unscripted', message: 'Sem run.' })),
+      start: (command, args, env) => {
         calls.push({ command, args, env });
-        return Promise.resolve(output);
+        return started;
       },
     },
     calls,
   };
 }
 
+function exited(code: number, stdout: string, stderr = ''): Result<CommandOutput, AppError> {
+  return ok({ code, stdout, stderr });
+}
+
 const NO_KEY = undefined;
 const ENV = { PATH: '/usr/bin', TOOL_HOME: '/accounts/main' };
+const URL = 'https://login.example/oauth?code=true';
+const LOGIN: SignInCommand = { command: ['tool'], env: ENV, apiKey: NO_KEY, needsCode: true };
 
 describe('isolatedEnv', () => {
   test('[CMD-BUS-U01] keeps the defined variables of the base that are not blocked', () => {
@@ -49,46 +84,166 @@ describe('isolatedEnv', () => {
   });
 });
 
-describe('signIn', () => {
-  test('[CMD-BUS-U03] an account with an API key has no login and runs nothing', async () => {
-    const { runner, calls } = scripted(ok({ code: 0, stdout: '', stderr: '' }));
-    expect(await signIn(runner, ['tool', 'login'], ENV, 'sk-1')).toStrictEqual({
+describe('startSignIn', () => {
+  test('[CMD-BUS-U03] an account with an API key has no login and starts nothing', async () => {
+    const { runner, calls } = starting(ok(program(URL).running));
+    expect(await startSignIn(runner, { ...LOGIN, apiKey: 'sk-1' })).toStrictEqual({
       ok: false,
       error: { code: 'login-not-needed', message: 'Esta conta usa uma API key: não há login.' },
     });
     expect(calls).toStrictEqual([]);
   });
 
-  test('[CMD-BUS-U04] runs the command with its arguments and the exact environment', async () => {
-    const { runner, calls } = scripted(ok({ code: 0, stdout: 'ok', stderr: '' }));
-    expect(await signIn(runner, ['tool', 'auth', 'login'], ENV, NO_KEY)).toStrictEqual({
-      ok: true,
-      value: 'Login concluído.',
+  test('[CMD-BUS-U04] starts the command with its arguments and the exact environment, and answers with the first URL', async () => {
+    const cli = program('Abrindo o navegador…\n', `Ou abra ${URL} \n`, 'https://outra.example\n');
+    const { runner, calls } = starting(ok(cli.running));
+    const result = await startSignIn(runner, { ...LOGIN, command: ['tool', 'auth', 'login'] });
+    assert(result.ok);
+    expect({ url: result.value.url, needsCode: result.value.needsCode }).toStrictEqual({
+      url: URL,
+      needsCode: true,
     });
     expect(calls).toStrictEqual([{ command: 'tool', args: ['auth', 'login'], env: ENV }]);
+    expect(cli.log).toStrictEqual([]);
   });
 
-  test('[CMD-BUS-U05] a command that does not run is the failure of the runner', async () => {
-    const { runner } = scripted(fail({ code: 'command-failed', message: 'tool não rodou.' }));
-    expect(await signIn(runner, ['tool'], ENV, NO_KEY)).toStrictEqual({
+  test('[CMD-BUS-U05] a command that does not start is the failure of the runner', async () => {
+    const { runner } = starting(fail({ code: 'command-failed', message: 'tool não rodou.' }));
+    expect(await startSignIn(runner, LOGIN)).toStrictEqual({
       ok: false,
       error: { code: 'command-failed', message: 'tool não rodou.' },
     });
   });
 
-  test('[CMD-BUS-U06] a login that exits with an error explains it with the stderr', async () => {
-    const { runner } = scripted(ok({ code: 1, stdout: 'abrindo…', stderr: '  cancelado\n' }));
-    expect(await signIn(runner, ['tool', 'login'], ENV, NO_KEY)).toStrictEqual({
+  test('[CMD-BUS-U06] a CLI that exits with an error before the URL is explained by the last line of the stderr', async () => {
+    const cli = program('abrindo…\n');
+    cli.end(exited(1, 'abrindo…\n', 'aviso\ncancelado  \n'));
+    expect(await startSignIn(starting(ok(cli.running)).runner, LOGIN)).toStrictEqual({
       ok: false,
       error: { code: 'login-failed', message: 'O login não terminou: cancelado' },
     });
   });
 
   test('[CMD-BUS-U07] without stderr the failure is explained with the stdout', async () => {
-    const { runner } = scripted(ok({ code: 2, stdout: '\nexpirou \n', stderr: '' }));
-    expect(await signIn(runner, ['tool', 'login'], ENV, NO_KEY)).toStrictEqual({
+    const cli = program();
+    cli.end(exited(2, '\nexpirou \n'));
+    expect(await startSignIn(starting(ok(cli.running)).runner, LOGIN)).toStrictEqual({
       ok: false,
       error: { code: 'login-failed', message: 'O login não terminou: expirou' },
     });
+  });
+
+  test('[CMD-BUS-U08] a CLI that exits well without showing a URL did not open the login', async () => {
+    const cli = program('nada a fazer\n');
+    cli.end(exited(0, 'nada a fazer\n'));
+    expect(await startSignIn(starting(ok(cli.running)).runner, LOGIN)).toStrictEqual({
+      ok: false,
+      error: { code: 'login-failed', message: 'O CLI terminou sem abrir o login.' },
+    });
+  });
+
+  test('[CMD-BUS-U09] a CLI that breaks before the URL is that failure', async () => {
+    const broken = { code: 'command-failed', message: 'tool não rodou: ENOENT' };
+    const cli = program();
+    cli.end(fail(broken));
+    expect(await startSignIn(starting(ok(cli.running)).runner, LOGIN)).toStrictEqual({
+      ok: false,
+      error: broken,
+    });
+  });
+
+  test('[CMD-BUS-U10] a URL split across pieces of the output only counts once it is whole', async () => {
+    const cli = program('Abra https://cla', 'ude.ai/x\n');
+    const result = await startSignIn(starting(ok(cli.running)).runner, {
+      ...LOGIN,
+      needsCode: false,
+    });
+    assert(result.ok);
+    expect({ url: result.value.url, needsCode: result.value.needsCode }).toStrictEqual({
+      url: 'https://claude.ai/x',
+      needsCode: false,
+    });
+  });
+
+  test('[CMD-BUS-U11] the answer goes to the CLI trimmed and with a newline; cancel kills it', async () => {
+    const cli = program(`${URL}\n`);
+    const result = await startSignIn(starting(ok(cli.running)).runner, LOGIN);
+    assert(result.ok);
+    result.value.answer('  abc#123 \n');
+    result.value.cancel();
+    expect(cli.log).toStrictEqual(['write abc#123\n', 'kill']);
+  });
+
+  test('[CMD-BUS-U12] the login is done when the CLI exits well after the URL', async () => {
+    const cli = program(`${URL}\n`);
+    const result = await startSignIn(starting(ok(cli.running)).runner, LOGIN);
+    assert(result.ok);
+    cli.end(exited(0, URL));
+    expect(await result.value.done).toStrictEqual({ ok: true, value: undefined });
+  });
+
+  test('[CMD-BUS-U13] a CLI that exits with an error after the URL did not finish the login', async () => {
+    const cli = program(`${URL}\n`);
+    const result = await startSignIn(starting(ok(cli.running)).runner, LOGIN);
+    assert(result.ok);
+    cli.end(exited(1, URL, 'código inválido\n'));
+    expect(await result.value.done).toStrictEqual({
+      ok: false,
+      error: { code: 'login-failed', message: 'O login não terminou: código inválido' },
+    });
+  });
+
+  test('[CMD-BUS-U14] a CLI that breaks after the URL is the failure of the login', async () => {
+    const broken = { code: 'command-failed', message: 'tool caiu.' };
+    const cli = program(`${URL}\n`);
+    const result = await startSignIn(starting(ok(cli.running)).runner, LOGIN);
+    assert(result.ok);
+    cli.end(fail(broken));
+    expect(await result.value.done).toStrictEqual({ ok: false, error: broken });
+  });
+});
+
+describe('startSignIn at the end of the CLI', () => {
+  test('[CMD-BUS-U18] a URL without a line break counts when the CLI ends', async () => {
+    const cli = program('Abra https://claude.ai/x');
+    cli.end(exited(0, 'Abra https://claude.ai/x'));
+    const result = await startSignIn(starting(ok(cli.running)).runner, LOGIN);
+    assert(result.ok);
+    expect({ url: result.value.url, needsCode: result.value.needsCode }).toStrictEqual({
+      url: 'https://claude.ai/x',
+      needsCode: true,
+    });
+    expect(await result.value.done).toStrictEqual({ ok: true, value: undefined });
+  });
+});
+
+describe('startSignIn and the URL in the output', () => {
+  test('[CMD-BUS-U15] the first https URL counts, ended by a space, a tab or the colors of the terminal, and the http of the localhost does not', async () => {
+    const colored = program(
+      'ouvindo em http://localhost:5555\n',
+      `abra \u001b[1m${URL}\u001b[0m ou https://b.example\n`,
+    );
+    const tabbed = program(`${URL}\tdepois`);
+    const first = await startSignIn(starting(ok(colored.running)).runner, LOGIN);
+    const second = await startSignIn(starting(ok(tabbed.running)).runner, LOGIN);
+    assert(first.ok);
+    assert(second.ok);
+    expect([first.value.url, second.value.url]).toStrictEqual([URL, URL]);
+  });
+
+  test('[CMD-BUS-U16] an output without an https URL did not open the login', async () => {
+    const cli = program('ouvindo em http://localhost:5555 https:// fim\n');
+    cli.end(exited(0, 'ouvindo em http://localhost:5555 https:// fim\n'));
+    expect(await startSignIn(starting(ok(cli.running)).runner, LOGIN)).toStrictEqual({
+      ok: false,
+      error: { code: 'login-failed', message: 'O CLI terminou sem abrir o login.' },
+    });
+  });
+
+  test('[CMD-BUS-U17] a URL that nothing ends yet may still be arriving', async () => {
+    const cli = program('abra https://login.example/oauth', '?code=true\n');
+    const result = await startSignIn(starting(ok(cli.running)).runner, LOGIN);
+    assert(result.ok);
+    expect(result.value.url).toBe(URL);
   });
 });

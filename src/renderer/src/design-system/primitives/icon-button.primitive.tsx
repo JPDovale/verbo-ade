@@ -2,13 +2,18 @@ import type { ReactElement } from 'react';
 import { Icon, type IconName } from './icon.primitive';
 
 const TONES = {
-  default: 'text-muted hover:bg-surface-raised hover:text-text',
-  danger: 'text-muted hover:bg-danger hover:text-text',
+  default: 'text-faint hover:bg-line hover:text-text',
+  danger: 'text-faint hover:bg-danger hover:text-canvas',
 } as const;
 const SHAPES = {
-  square: 'size-10 rounded-md',
-  window: 'h-9 w-11',
+  /** A barra de atividades. */
+  square: 'size-8 rounded-md',
+  /** Os controles da janela: pequenos e juntos, no canto da barra de título. */
+  window: 'size-6 rounded',
+  /** As ações de uma linha (testar, remover). */
+  small: 'size-7 rounded-md',
 } as const;
+const ICON_SIZES = { square: 'medium', window: 'tiny', small: 'small' } as const;
 
 export interface IconButtonProps {
   readonly icon: IconName;
@@ -18,9 +23,10 @@ export interface IconButtonProps {
   readonly active?: boolean;
   readonly tone?: keyof typeof TONES;
   readonly shape?: keyof typeof SHAPES;
+  readonly disabled?: boolean;
 }
 
-/** Um botão só com ícone: as seções da barra de atividades, os controles da janela. */
+/** Um botão só com ícone: as seções da barra de atividades, os controles da janela, as ações. */
 export function IconButton({
   icon,
   label,
@@ -28,17 +34,19 @@ export function IconButton({
   active = false,
   tone = 'default',
   shape = 'square',
+  disabled = false,
 }: IconButtonProps): ReactElement {
   return (
     <button
       aria-label={label}
       aria-pressed={active}
-      className={`no-drag flex items-center justify-center transition-colors ${SHAPES[shape]} ${active ? 'bg-surface-raised text-text' : TONES[tone]}`}
+      className={`no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 ${SHAPES[shape]} ${active ? 'bg-line text-text' : TONES[tone]}`}
+      disabled={disabled}
       onClick={onPress}
       title={label}
       type="button"
     >
-      <Icon name={icon} />
+      <Icon name={icon} size={ICON_SIZES[shape]} />
     </button>
   );
 }

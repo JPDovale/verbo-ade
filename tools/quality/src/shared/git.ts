@@ -22,7 +22,7 @@ export function headOrEmpty(root: string): string {
 }
 
 /** Uma faixa de linhas alteradas, inclusiva: `[início, fim]`. */
-export type LineRange = readonly [number, number];
+type LineRange = readonly [number, number];
 
 /** As linhas alteradas de cada arquivo: todas (arquivo novo) ou as faixas do diff. */
 export type ChangedLines = ReadonlyMap<string, 'all' | readonly LineRange[]>;

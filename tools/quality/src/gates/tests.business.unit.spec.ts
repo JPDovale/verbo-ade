@@ -8,7 +8,7 @@ import type { Manifest } from '../shared/manifest.js';
 import type { checkTests, TestOptions } from '../tests/gate.js';
 import { checkTestsGate } from './tests.js';
 
-type PackageRun = Awaited<ReturnType<typeof checkTests>>[number];
+type PackageRun = ReturnType<typeof checkTests>[number];
 
 const made: string[] = [];
 
@@ -32,10 +32,9 @@ function pkgRun(name: string, cases: number, extra: Partial<PackageRun> = {}): P
     { spec: 'src/a.spec.ts', assertions: 1 },
   ]);
   return {
-    pkg: { name, dir: '', root: '/r', vitestConfig: undefined, mutationConfig: undefined },
+    pkg: { name, dir: '', root: '/r', vitestConfig: undefined },
     problems: [],
     cases: Object.fromEntries(entries),
-    mutations: [],
     failed: false,
     ...extra,
   };
@@ -64,19 +63,18 @@ function fakes(runs: readonly PackageRun[], changed: ChangedLines = CHANGED) {
     },
     checkTests: (_root: string, _manifest: Manifest, given: TestOptions) => {
       options.push(given);
-      return Promise.resolve([...runs]);
+      return [...runs];
     },
   };
   return { tools, bases, options };
 }
 
-const OFF = { mutation: 'off', base: undefined, full: false } as const;
-const WHOLE = { score: 100, mutants: 1, survived: 0, survivors: [], partial: false };
+const CHANGED_ONLY = { base: undefined, full: false } as const;
 
 describe('checkTestsGate', () => {
-  test('[TESTS-BUS-U01] passing packages pass, counting the cases of all of them', async () => {
+  test('[TESTS-BUS-U01] passing packages pass, counting the cases of all of them', () => {
     const { tools } = fakes([pkgRun('app', 1), pkgRun('mini', 2)]);
-    expect(await checkTestsGate('/r', MANIFEST, OFF, tools)).toStrictEqual({
+    expect(checkTestsGate('/r', MANIFEST, CHANGED_ONLY, tools)).toStrictEqual({
       name: 'tests',
       status: 'pass',
       detail: '3 casos',
@@ -84,13 +82,13 @@ describe('checkTestsGate', () => {
     });
   });
 
-  test('[TESTS-BUS-U02] the problems of every package add up and fail the gate', async () => {
+  test('[TESTS-BUS-U02] the problems of every package add up and fail the gate', () => {
     const other = { ...STALE, location: '.quality/tests/baseline.json' };
     const { tools } = fakes([
       pkgRun('app', 1, { problems: [other] }),
       pkgRun('mini', 1, { problems: [STALE] }),
     ]);
-    expect(await checkTestsGate('/r', MANIFEST, OFF, tools)).toStrictEqual({
+    expect(checkTestsGate('/r', MANIFEST, CHANGED_ONLY, tools)).toStrictEqual({
       name: 'tests',
       status: 'fail',
       detail: '2 problema(s)',
@@ -98,44 +96,23 @@ describe('checkTestsGate', () => {
     });
   });
 
-  test('[TESTS-BUS-U03] the files mutated in every package are counted in the detail', async () => {
-    const { tools } = fakes([
-      pkgRun('app', 1, { mutations: [{ ...WHOLE, file: 'src/a.ts' }] }),
-      pkgRun('mini', 1, { mutations: [{ ...WHOLE, file: 'src/b.ts' }] }),
-    ]);
-    expect(
-      await checkTestsGate('/r', MANIFEST, { ...OFF, mutation: 'changed' }, tools),
-    ).toStrictEqual({
-      name: 'tests',
-      status: 'pass',
-      detail: '2 casos, mutação em 2 arquivo(s)',
-      problems: [],
-    });
-  });
-
-  test('[TESTS-BUS-U04] the baseline is compared, and only the specs affected by the changed lines run', async () => {
+  test('[TESTS-BUS-U04] the baseline is compared, and only the specs affected by the changed files run', () => {
     const { tools, bases, options } = fakes([pkgRun('app', 1)]);
-    await checkTestsGate('/r', MANIFEST, { mutation: 'changed', base: 'main', full: false }, tools);
+    checkTestsGate('/r', MANIFEST, { base: 'main', full: false }, tools);
     expect(bases).toStrictEqual(['main']);
     expect(options).toStrictEqual([
-      {
-        mutation: 'changed',
-        changed: CHANGED,
-        compareBaseline: true,
-        scope: new Set(['src/a.ts', 'src/b.ts']),
-      },
+      { compareBaseline: true, scope: new Set(['src/a.ts', 'src/b.ts']) },
     ]);
   });
 
-  test('[TESTS-BUS-U05] with --full every spec runs', async () => {
-    const { tools, options } = fakes([pkgRun('app', 1)]);
-    await checkTestsGate('/r', MANIFEST, { ...OFF, mutation: 'all', full: true }, tools);
-    expect(options).toStrictEqual([
-      { mutation: 'all', changed: CHANGED, compareBaseline: true, scope: 'all' },
-    ]);
+  test('[TESTS-BUS-U05] with --full every spec runs, without reading git', () => {
+    const { tools, bases, options } = fakes([pkgRun('app', 1)]);
+    checkTestsGate('/r', MANIFEST, { ...CHANGED_ONLY, full: true }, tools);
+    expect(options).toStrictEqual([{ compareBaseline: true, scope: 'all' }]);
+    expect(bases).toStrictEqual([]);
   });
 
-  test('[TESTS-BUS-U06] a base unknown to git fails the gate before any spec runs', async () => {
+  test('[TESTS-BUS-U06] a base unknown to git fails the gate before any spec runs', () => {
     const { tools, options } = fakes([]);
     const failing = {
       ...tools,
@@ -143,18 +120,18 @@ describe('checkTestsGate', () => {
         throw new Error('Base desconhecida "nope": o git não compara a branch com ela.');
       },
     };
-    await expect(checkTestsGate('/r', MANIFEST, { ...OFF, base: 'nope' }, failing)).rejects.toThrow(
-      'Base desconhecida "nope": o git não compara a branch com ela.',
-    );
+    expect(() =>
+      checkTestsGate('/r', MANIFEST, { ...CHANGED_ONLY, base: 'nope' }, failing),
+    ).toThrow('Base desconhecida "nope": o git não compara a branch com ela.');
     expect(options).toStrictEqual([]);
   });
 
-  test('[TESTS-BUS-U07] by default it reads git and runs the real gate, which has nothing to run for a change outside the code', async () => {
+  test('[TESTS-BUS-U07] by default it reads git and runs the real gate, which has nothing to run for a change outside the code', () => {
     const root = mkdtempSync(join(tmpdir(), 'imago-tests-gate-'));
     made.push(root);
     execFileSync('git', ['init', '-q'], { cwd: root, stdio: 'ignore' });
     writeFileSync(join(root, 'notes.md'), '# notas\n');
-    expect(await checkTestsGate(root, MANIFEST, OFF)).toStrictEqual({
+    expect(checkTestsGate(root, MANIFEST, CHANGED_ONLY)).toStrictEqual({
       name: 'tests',
       status: 'pass',
       detail: '0 casos',

@@ -1,5 +1,5 @@
 import { at, problem, type Problem } from '../shared/problem.js';
-import { caseLosses, mutationLosses, type Baseline } from '../tests/baseline.js';
+import { caseLosses, type Baseline } from '../tests/baseline.js';
 import type { Definitions } from '../tests/definitions.js';
 import type { Change } from './changes.js';
 
@@ -132,7 +132,7 @@ function definitionLosses(change: Change): Finding[] {
           'Uma pessoa confirma que o arquivo deixou de existir (IMAGO_APPROVED=1).',
         ),
       ];
-    const categories = (['business', 'validation', 'contract'] as const)
+    return (['business', 'validation', 'contract'] as const)
       .filter((category) => definition.categories[category] && !now.categories[category])
       .map((category) =>
         finding(
@@ -142,18 +142,6 @@ function definitionLosses(change: Change): Finding[] {
           'Uma pessoa aprova desligar uma categoria (IMAGO_APPROVED=1).',
         ),
       );
-    const leftMutation =
-      definition.level === 'unit' && now.level === 'e2e'
-        ? [
-            finding(
-              'HUMAN',
-              change.path,
-              `${file} passou a e2e: sai da mutação.`,
-              'Uma pessoa confirma que o arquivo só conduz um programa externo, sem lógica própria (IMAGO_APPROVED=1).',
-            ),
-          ]
-        : [];
-    return [...categories, ...leftMutation];
   });
 }
 
@@ -163,10 +151,7 @@ function baselineLosses(change: Change): Finding[] {
   const before = parsed<Baseline>(change.before);
   const after = parsed<Baseline>(change.after);
   if (!before || !after) return [];
-  return [
-    ...caseLosses(before.cases, after.cases),
-    ...mutationLosses(before.mutation, after.mutation),
-  ].map((loss) =>
+  return caseLosses(before.cases, after.cases).map((loss) =>
     finding(
       'HUMAN',
       change.path,

@@ -16,9 +16,7 @@ describe('VersionsComponent', () => {
     window.imago = answering(Promise.resolve(ok({ electron: '44', chrome: '140', node: '24' })));
     const { container } = render(<VersionsComponent />);
     const view = within(container);
-    expect(container.innerHTML).toBe(
-      '<p class="text-base font-semibold text-muted">Carregando versões…</p>',
-    );
+    expect(container.innerHTML).toBe('<p class="text-sm text-muted">Carregando versões…</p>');
     const items = await view.findAllByRole('listitem');
     expect(items.map((item) => item.textContent)).toStrictEqual([
       'Electron v44',
@@ -36,7 +34,7 @@ describe('VersionsComponent', () => {
     const { container } = render(<VersionsComponent />);
     const reason = await within(container).findByText('Sem versões.');
     expect(reason.nodeName).toBe('P');
-    expect(reason.className).toBe('text-base font-semibold text-muted');
+    expect(reason.className).toBe('text-sm text-muted');
     expect(container.childNodes).toHaveLength(1);
   });
 });

@@ -7,6 +7,7 @@ import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-cod
 import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
+import { LoginsRepository } from '../repositories/logins.repository';
 import { RegistryRepository } from '../repositories/registry.repository';
 import { AccountService } from '../services/account.service';
 import { RuntimeService } from '../services/runtime.service';
@@ -38,15 +39,16 @@ function account(): { dir: string; accounts: AccountService } {
 }
 
 describe('LoginHandler', () => {
-  test('[CNLOGH-BUS-U01] answers the login the service does, in the home of the account', async () => {
+  test('[CNLOGH-BUS-U01] answers the login page the service starts, in the home of the account', async () => {
     const { dir, accounts } = account();
     const codex = new CodexMock();
+    const logins = new LoginsRepository();
     const handler = new LoginHandler(
-      new LoginService(accounts, new RuntimeService(new ClaudeMock(), codex)),
+      new LoginService(accounts, new RuntimeService(new ClaudeMock(), codex), logins),
     );
     expect(await handler.handle({ id: 'codex-trabalho' })).toStrictEqual({
       ok: true,
-      value: { id: 'codex-trabalho', detail: 'Login concluído.' },
+      value: { id: 'codex-trabalho', url: 'https://login.example/authorize', needsCode: false },
     });
     expect(codex.calls).toStrictEqual([
       {
@@ -54,6 +56,7 @@ describe('LoginHandler', () => {
         account: { home: join(dir, 'connections', 'codex-trabalho', 'home'), apiKey: 'sk-1' },
       },
     ]);
+    expect(logins.find('codex-trabalho')?.url).toBe('https://login.example/authorize');
   });
 
   test('[CNLOGH-BUS-U02] a failure of the service is the answer', async () => {
@@ -62,6 +65,7 @@ describe('LoginHandler', () => {
       new LoginService(
         account().accounts,
         new RuntimeService(new ClaudeMock(), new CodexMock({ login: fail(failed) })),
+        new LoginsRepository(),
       ),
     );
     expect(await handler.handle({ id: 'codex-trabalho' })).toStrictEqual({

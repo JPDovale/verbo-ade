@@ -7,7 +7,7 @@ import type { LoginService } from '../services/login.service';
 
 type Operation = typeof connectionsContract.login;
 
-/** `connections:login`: o login por assinatura de uma conta. */
+/** `connections:login`: começa o login por assinatura de uma conta. */
 export class LoginHandler implements Handler {
   readonly contract = connectionsContract.login;
 

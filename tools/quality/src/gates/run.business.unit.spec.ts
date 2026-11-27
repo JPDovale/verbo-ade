@@ -44,7 +44,6 @@ function options(root: string, overrides: Partial<RunOptions> = {}): RunOptions 
   return {
     root,
     manifest: manifest({}),
-    mutation: 'off',
     base: undefined,
     diff: { kind: 'working', base: undefined },
     full: false,
@@ -186,11 +185,8 @@ describe('runGates', () => {
     ]);
   }, 60_000);
 
-  test('[RUN-BUS-U11] the tests gate gets the mutation scope and the base', async () => {
-    const result = await run(
-      ['tests'],
-      options(repository({}), { mutation: 'changed', base: 'nope' }),
-    );
+  test('[RUN-BUS-U11] the tests gate gets the base', async () => {
+    const result = await run(['tests'], options(repository({}), { base: 'nope' }));
     expect(result.outcomes).toStrictEqual([
       {
         name: 'tests',

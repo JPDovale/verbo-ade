@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { List } from './list.primitive';
 
 describe('List', () => {
-  test('[LIST-BUS-U01] is an inline list in a pill as wide as its items', () => {
+  test('[LIST-BUS-U01] is a discreet list, one item per line', () => {
     const { container } = render(
       <List>
         <li>um</li>
@@ -11,7 +11,7 @@ describe('List', () => {
       </List>,
     );
     expect(container.innerHTML).toBe(
-      '<ul class="flex w-fit items-center overflow-hidden rounded-3xl bg-surface py-3 font-mono"><li>um</li><li>dois</li></ul>',
+      '<ul class="flex flex-col gap-0.5 px-2 py-1 font-mono text-xs text-faint"><li>um</li><li>dois</li></ul>',
     );
     expect(within(container).getAllByRole('listitem')).toHaveLength(2);
   });

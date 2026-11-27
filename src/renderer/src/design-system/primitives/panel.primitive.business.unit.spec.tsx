@@ -11,7 +11,7 @@ describe('Panel', () => {
       </Panel>,
     );
     expect(container.innerHTML).toBe(
-      '<main class="min-w-0 flex-1 overflow-y-auto px-10 py-8"><div class="mx-auto flex max-w-3xl flex-col gap-6"><span>um</span><span>dois</span></div></main>',
+      '<main class="min-w-0 flex-1 overflow-y-auto px-8 py-6"><div class="mx-auto flex max-w-2xl flex-col gap-5"><span>um</span><span>dois</span></div></main>',
     );
   });
 });

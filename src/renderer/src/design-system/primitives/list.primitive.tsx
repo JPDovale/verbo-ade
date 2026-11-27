@@ -1,10 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
 
-/** Uma lista em linha, numa pílula (por exemplo, as versões do runtime). */
+/** Uma lista discreta, um item por linha (por exemplo, as versões do runtime). */
 export function List({ children }: { readonly children: ReactNode }): ReactElement {
   return (
-    <ul className="flex w-fit items-center overflow-hidden rounded-3xl bg-surface py-3 font-mono">
-      {children}
-    </ul>
+    <ul className="flex flex-col gap-0.5 px-2 py-1 font-mono text-xs text-faint">{children}</ul>
   );
 }

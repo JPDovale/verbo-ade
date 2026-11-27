@@ -20,21 +20,21 @@ describe('parseArgs', () => {
     });
   });
 
-  test('[ARGS-BUS-U04] --mutation and --base take the next word as their value', () => {
-    expect(parseArgs(['--mutation', 'all', '--base', 'main', 'tests'])).toStrictEqual({
-      positionals: ['tests'],
-      options: new Map([
-        ['mutation', 'all'],
+  test('[ARGS-BUS-U04] --base takes the next word as its value; other options do not', () => {
+    expect(parseArgs(['--full', 'all', '--base', 'main', 'tests'])).toStrictEqual({
+      positionals: ['all', 'tests'],
+      options: new Map<string, string | true>([
+        ['full', true],
         ['base', 'main'],
       ]),
     });
   });
 
   test('[ARGS-BUS-U05] an inline value after = wins, for any option', () => {
-    expect(parseArgs(['--mutation=off', 'tests', '--accept-losses=yes'])).toStrictEqual({
+    expect(parseArgs(['--base=main', 'tests', '--accept-losses=yes'])).toStrictEqual({
       positionals: ['tests'],
       options: new Map([
-        ['mutation', 'off'],
+        ['base', 'main'],
         ['accept-losses', 'yes'],
       ]),
     });
@@ -66,6 +66,6 @@ describe('stringOption', () => {
   });
 
   test('[ARGS-BUS-U11] a missing option is undefined', () => {
-    expect(stringOption(parseArgs(['--base', 'main']), 'mutation')).toBeUndefined();
+    expect(stringOption(parseArgs(['--base', 'main']), 'full')).toBeUndefined();
   });
 });

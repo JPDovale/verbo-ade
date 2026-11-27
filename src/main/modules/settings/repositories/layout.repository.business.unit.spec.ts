@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -27,6 +27,13 @@ function settings(text: string): LayoutRepository {
 }
 
 const unreadable: AppError = { code: 'unreadable', message: 'Sem acesso à pasta.' };
+
+/** Uma pasta que não aceita escrita. */
+class ReadOnlyAdapter extends FsAdapter {
+  override writeData(_path: string, _data: unknown): Result<string, AppError> {
+    return fail(unreadable);
+  }
+}
 
 /** Uma pasta que não se deixa listar. */
 class UnlistableAdapter extends FsAdapter {
@@ -97,6 +104,33 @@ describe('LayoutRepository', () => {
 
   test('[STLAYR-BUS-U07] a folder that cannot be listed fails the search', () => {
     expect(new LayoutRepository(new UnlistableAdapter(root())).strays()).toStrictEqual({
+      ok: false,
+      error: unreadable,
+    });
+  });
+
+  test('[STLAYR-BUS-U08] reads the appearance of imago.yaml', () => {
+    expect(settings('version: 1\nappearance:\n  theme: escuro\n').settings()).toStrictEqual({
+      ok: true,
+      value: { version: 1, appearance: { theme: 'escuro' } },
+    });
+  });
+
+  test('[STLAYR-BUS-U09] saves the whole imago.yaml and answers what it saved', () => {
+    const dir = root();
+    writeFileSync(join(dir, 'imago.yaml'), 'version: 1\n');
+    const saved = { version: 1, appearance: { theme: 'claro' } } as const;
+    expect(new LayoutRepository(new FsAdapter(dir)).save(saved)).toStrictEqual({
+      ok: true,
+      value: saved,
+    });
+    expect(readFileSync(join(dir, 'imago.yaml'), 'utf8')).toBe(
+      'version: 1\nappearance:\n  theme: claro\n',
+    );
+  });
+
+  test('[STLAYR-BUS-U10] a folder that cannot be written fails the save', () => {
+    expect(new LayoutRepository(new ReadOnlyAdapter(root())).save({ version: 1 })).toStrictEqual({
       ok: false,
       error: unreadable,
     });

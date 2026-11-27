@@ -2,11 +2,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import type { SignInFlow } from '../../../../shared/kernel/command';
 import { fail, ok } from '../../../../shared/kernel/result';
 import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
 import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
+import { LoginsRepository } from '../repositories/logins.repository';
 import { RegistryRepository } from '../repositories/registry.repository';
 import { AccountService } from './account.service';
 import { RuntimeService } from './runtime.service';
@@ -37,15 +39,28 @@ function accounts(): { dir: string; service: AccountService } {
   };
 }
 
+const FLOW: SignInFlow = {
+  url: 'https://claude.ai/oauth/authorize?code=true',
+  needsCode: true,
+  answer: () => {},
+  cancel: () => {},
+  done: new Promise(() => {}),
+};
+
 describe('LoginService', () => {
-  test('[CNLOGS-BUS-U01] signs a claude-code account in, inside its own home', async () => {
+  test('[CNLOGS-BUS-U01] starts the login of a claude-code account inside its own home, and keeps it', async () => {
     const { dir, service: accountService } = accounts();
-    const claude = new ClaudeMock({ login: ok('Login concluído.') });
+    const claude = new ClaudeMock({ login: ok(FLOW) });
     const codex = new CodexMock();
-    const service = new LoginService(accountService, new RuntimeService(claude, codex));
+    const logins = new LoginsRepository();
+    const service = new LoginService(accountService, new RuntimeService(claude, codex), logins);
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: true,
-      value: { id: 'claude-code-pessoal', detail: 'Login concluído.' },
+      value: {
+        id: 'claude-code-pessoal',
+        url: 'https://claude.ai/oauth/authorize?code=true',
+        needsCode: true,
+      },
     });
     expect(claude.calls).toStrictEqual([
       {
@@ -57,6 +72,7 @@ describe('LoginService', () => {
       },
     ]);
     expect(codex.calls).toStrictEqual([]);
+    expect(logins.find('claude-code-pessoal')).toBe(FLOW);
   });
 
   test('[CNLOGS-BUS-U02] a codex account signs in on the codex, and its failure is the answer', async () => {
@@ -67,7 +83,8 @@ describe('LoginService', () => {
     };
     const claude = new ClaudeMock();
     const codex = new CodexMock({ login: fail(refused) });
-    const service = new LoginService(accountService, new RuntimeService(claude, codex));
+    const logins = new LoginsRepository();
+    const service = new LoginService(accountService, new RuntimeService(claude, codex), logins);
     expect(await service.execute('codex-trabalho')).toStrictEqual({ ok: false, error: refused });
     expect(codex.calls).toStrictEqual([
       {
@@ -76,17 +93,20 @@ describe('LoginService', () => {
       },
     ]);
     expect(claude.calls).toStrictEqual([]);
+    expect(logins.find('codex-trabalho')).toBe(undefined);
   });
 
   test('[CNLOGS-BUS-U03] an unknown account fails without calling any provider', async () => {
     const { service: accountService } = accounts();
     const claude = new ClaudeMock();
     const codex = new CodexMock();
-    const service = new LoginService(accountService, new RuntimeService(claude, codex));
+    const logins = new LoginsRepository();
+    const service = new LoginService(accountService, new RuntimeService(claude, codex), logins);
     expect(await service.execute('codex-fantasma')).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'Não há conta "codex-fantasma".' },
     });
     expect([...claude.calls, ...codex.calls]).toStrictEqual([]);
+    expect(logins.find('codex-fantasma')).toBe(undefined);
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 import { ChildProcessAdapter } from './child-process.adapter';
 
 const node = process.execPath;
@@ -62,5 +62,69 @@ describe('ChildProcessAdapter', () => {
         message: '/imago/missing não rodou: spawn /imago/missing ENOENT',
       },
     });
+  });
+});
+
+describe('ChildProcessAdapter.start', () => {
+  test('[CHILD-BUS-U07] passes the arguments and the environment, hands each piece of the output to every listener and gives the program its input', async () => {
+    const script =
+      "process.stdout.write(JSON.stringify({ args: process.argv.slice(1), env: process.env })); process.stdin.once('data', (data) => { process.stderr.write('recebi ' + data); process.exit(4) })";
+    const started = new ChildProcessAdapter().start(node, ['-e', script, 'a'], {
+      IMAGO_ONLY: 'sim',
+    });
+    assert(started.ok);
+    const running = started.value;
+    const pieces: string[] = [];
+    running.onOutput((text) => pieces.push(text));
+    await new Promise((resolve) => {
+      running.onOutput(resolve);
+    });
+    running.write('código\n');
+    const printed = JSON.stringify({ args: ['a'], env: { IMAGO_ONLY: 'sim' } });
+    expect(await running.exit).toStrictEqual({
+      ok: true,
+      value: { code: 4, stdout: printed, stderr: 'recebi código\n' },
+    });
+    expect(pieces).toStrictEqual([printed, 'recebi código\n']);
+  });
+
+  test('[CHILD-BUS-U08] kill ends the program, with the code -1 and what it said', async () => {
+    const script = "process.stdout.write('pronto'); process.stdin.resume()";
+    const started = new ChildProcessAdapter().start(node, ['-e', script], {});
+    assert(started.ok);
+    await new Promise((resolve) => {
+      started.value.onOutput(resolve);
+    });
+    started.value.kill();
+    expect(await started.value.exit).toStrictEqual({
+      ok: true,
+      value: { code: -1, stdout: 'pronto', stderr: '' },
+    });
+  });
+
+  test('[CHILD-BUS-U09] a program that does not exist ends in a failure without an exception', async () => {
+    const started = new ChildProcessAdapter().start('/imago/missing', ['x'], {});
+    assert(started.ok);
+    expect(await started.value.exit).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'command-failed',
+        message: '/imago/missing não rodou: spawn /imago/missing ENOENT',
+      },
+    });
+  });
+
+  test('[CHILD-BUS-U10] every listener gets each piece of the output', async () => {
+    const started = new ChildProcessAdapter().start(
+      node,
+      ['-e', "process.stdout.write('saída')"],
+      {},
+    );
+    assert(started.ok);
+    const heard: string[] = [];
+    started.value.onOutput((text) => heard.push(`a ${text}`));
+    started.value.onOutput((text) => heard.push(`b ${text}`));
+    await started.value.exit;
+    expect(heard).toStrictEqual(['a saída', 'b saída']);
   });
 });

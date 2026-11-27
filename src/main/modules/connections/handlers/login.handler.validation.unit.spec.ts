@@ -7,6 +7,7 @@ import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-cod
 import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
+import { LoginsRepository } from '../repositories/logins.repository';
 import { RegistryRepository } from '../repositories/registry.repository';
 import { AccountService } from '../services/account.service';
 import { RuntimeService } from '../services/runtime.service';
@@ -39,7 +40,11 @@ function account(): { dir: string; accounts: AccountService } {
 
 function handler(): LoginHandler {
   return new LoginHandler(
-    new LoginService(account().accounts, new RuntimeService(new ClaudeMock(), new CodexMock())),
+    new LoginService(
+      account().accounts,
+      new RuntimeService(new ClaudeMock(), new CodexMock()),
+      new LoginsRepository(),
+    ),
   );
 }
 

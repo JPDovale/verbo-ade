@@ -1,0 +1,246 @@
+import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { fail, ok } from '../../../../../shared/kernel/result';
+import type { Connection } from '../../../../../shared/schemas/connection.schema';
+import { AccountComponent } from './account.component';
+
+interface Call {
+  readonly channel: string;
+  readonly input: unknown;
+}
+
+/** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
+function mainAnswering(answers: Record<string, unknown>): Call[] {
+  const calls: Call[] = [];
+  window.imago = bridgeOf(imagoContracts, (channel, input) => {
+    calls.push({ channel, input });
+    return Promise.resolve(answers[channel]);
+  });
+  return calls;
+}
+
+/** Uma resposta que só chega quando o caso manda (`release`). */
+function held() {
+  const gate: { release: (answer: unknown) => void } = { release: () => {} };
+  const answer = new Promise((resolve) => {
+    gate.release = resolve;
+  });
+  return { answer, release: (value: unknown) => gate.release(value) };
+}
+
+/** As partes da linha, na ordem: o elemento, o nome, a classe, o texto e se está desligada. */
+function partsOf(container: HTMLElement) {
+  return Array.from(container.firstElementChild?.children ?? []).map((part) => ({
+    tag: part.nodeName,
+    label: part.getAttribute('aria-label'),
+    className: part.getAttribute('class'),
+    icon: part.querySelector('svg')?.getAttribute('class'),
+    text: part.textContent,
+    disabled: part.hasAttribute('disabled'),
+  }));
+}
+
+/** A conta com as ações anotadas. */
+function accountOf(connection: Connection) {
+  const actions: unknown[] = [];
+  const { container } = render(
+    <AccountComponent
+      connection={connection}
+      onReconnect={(account) => actions.push(['reconnect', account])}
+      onRemove={(id) => actions.push(['remove', id])}
+    />,
+  );
+  return { container, actions };
+}
+
+const ROW = 'flex min-h-11 items-center gap-2.5 px-3 py-1.5';
+const BUTTON =
+  'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-7 rounded-md text-faint';
+const part = { label: null, icon: undefined, text: '', disabled: false };
+const dot = (label: string, tone: string) => ({
+  ...part,
+  tag: 'svg',
+  label,
+  className: `size-2 shrink-0 fill-current ${tone}`,
+  text: label,
+});
+const auth = (icon: string) => ({
+  ...part,
+  tag: 'svg',
+  className: `lucide ${icon} shrink-0 size-3.5 text-faint`,
+});
+const name = (text: string, tone: string) => ({
+  ...part,
+  tag: 'SPAN',
+  className: `min-w-0 truncate text-xs ${tone}`,
+  text,
+});
+const spacer = { ...part, tag: 'DIV', className: 'flex-1' };
+const checked = {
+  ...part,
+  tag: 'svg',
+  className: 'lucide lucide-check shrink-0 size-3.5 text-positive',
+};
+const relogin = {
+  ...part,
+  tag: 'BUTTON',
+  label: 'Entrar de novo',
+  className: `${BUTTON} hover:bg-line hover:text-text`,
+  icon: 'lucide lucide-log-in shrink-0 size-3.5',
+};
+const tester = (disabled: boolean, icon = 'lucide lucide-play shrink-0 size-3.5') => ({
+  ...part,
+  tag: 'BUTTON',
+  label: 'Testar',
+  className: `${BUTTON} hover:bg-line hover:text-text`,
+  icon,
+  disabled,
+});
+const remover = {
+  ...part,
+  tag: 'BUTTON',
+  label: 'Remover',
+  className: `${BUTTON} hover:bg-danger hover:text-canvas`,
+  icon: 'lucide lucide-trash lucide-trash-2 shrink-0 size-3.5',
+};
+
+const personal = {
+  id: 'personal',
+  provider: 'claude-code',
+  label: 'Pessoal',
+  auth: 'subscription',
+} as const;
+const work = { id: 'work', provider: 'codex', label: 'Trabalho', auth: 'api-key' } as const;
+const SUBSCRIPTION = 'lucide-user-round lucide-user-2';
+const signedIn = ok({ id: 'personal', signedIn: true, detail: 'Logado.' });
+const signedOut = ok({ id: 'personal', signedIn: false, detail: 'Faça login.' });
+
+describe('AccountComponent', () => {
+  test('[STACOC-BUS-U01] while checking, is a row with the pending dot, the kind and the name; Testar is off', () => {
+    const calls = mainAnswering({ 'connections:status': new Promise(() => {}) });
+    const { container } = accountOf(personal);
+    expect(container.firstElementChild?.className).toBe(ROW);
+    expect(partsOf(container)).toStrictEqual([
+      dot('Verificando', 'animate-pulse text-faint'),
+      auth(SUBSCRIPTION),
+      name('Pessoal', 'text-text'),
+      spacer,
+      tester(true),
+      remover,
+    ]);
+    expect(calls).toStrictEqual([{ channel: 'connections:status', input: { id: 'personal' } }]);
+  });
+
+  test('[STACOC-BUS-U02] signed in, shows Conectada and can be tested', async () => {
+    mainAnswering({ 'connections:status': signedIn });
+    const { container } = accountOf(personal);
+    await within(container).findByLabelText('Conectada');
+    expect(partsOf(container)).toStrictEqual([
+      dot('Conectada', 'text-positive'),
+      auth(SUBSCRIPTION),
+      name('Pessoal', 'text-text'),
+      spacer,
+      tester(false),
+      remover,
+    ]);
+  });
+
+  test('[STACOC-BUS-U03] a subscription signed out shows why and offers to sign in again', async () => {
+    mainAnswering({ 'connections:status': signedOut });
+    const { container, actions } = accountOf(personal);
+    const view = within(container);
+    fireEvent.click(await view.findByLabelText('Entrar de novo'));
+    expect(partsOf(container)).toStrictEqual([
+      dot('Faça login.', 'text-danger'),
+      auth(SUBSCRIPTION),
+      name('Pessoal', 'text-text'),
+      spacer,
+      relogin,
+      tester(true),
+      remover,
+    ]);
+    expect(actions).toStrictEqual([['reconnect', personal]]);
+  });
+
+  test('[STACOC-BUS-U04] an API key signed out shows the key and does not offer to sign in', async () => {
+    mainAnswering({
+      'connections:status': ok({ id: 'work', signedIn: false, detail: 'Chave inválida.' }),
+    });
+    const { container } = accountOf(work);
+    await within(container).findByLabelText('Chave inválida.');
+    expect(partsOf(container)).toStrictEqual([
+      dot('Chave inválida.', 'text-danger'),
+      auth('lucide-key-round'),
+      name('Trabalho', 'text-text'),
+      spacer,
+      tester(true),
+      remover,
+    ]);
+  });
+
+  test('[STACOC-BUS-U05] Testar spins while testing and, when it works, shows a check', async () => {
+    const reply = held();
+    const calls = mainAnswering({
+      'connections:status': signedIn,
+      'connections:test': reply.answer,
+    });
+    const { container } = accountOf(personal);
+    const view = within(container);
+    await view.findByLabelText('Conectada');
+    fireEvent.click(view.getByLabelText('Testar'));
+    expect(partsOf(container)).toStrictEqual([
+      dot('Conectada', 'text-positive'),
+      auth(SUBSCRIPTION),
+      name('Pessoal', 'text-text'),
+      spacer,
+      tester(true, 'lucide lucide-loader-circle lucide-loader-2 shrink-0 size-3.5 animate-spin'),
+      remover,
+    ]);
+    reply.release(ok({ id: 'personal', reply: 'oi' }));
+    await waitFor(() =>
+      expect(partsOf(container)).toStrictEqual([
+        dot('Conectada', 'text-positive'),
+        auth(SUBSCRIPTION),
+        name('Pessoal', 'text-text'),
+        spacer,
+        checked,
+        tester(false),
+        remover,
+      ]),
+    );
+    expect(calls).toStrictEqual([
+      { channel: 'connections:status', input: { id: 'personal' } },
+      { channel: 'connections:test', input: { id: 'personal' } },
+    ]);
+  });
+
+  test('[STACOC-BUS-U06] a failed test shows its message on the right, where the check would be', async () => {
+    mainAnswering({
+      'connections:status': signedIn,
+      'connections:test': fail({ code: 'test-failed', message: 'Sem créditos.' }),
+    });
+    const { container } = accountOf(personal);
+    const view = within(container);
+    await view.findByLabelText('Conectada');
+    fireEvent.click(view.getByLabelText('Testar'));
+    await view.findByText('Sem créditos.');
+    expect(partsOf(container)).toStrictEqual([
+      dot('Conectada', 'text-positive'),
+      auth(SUBSCRIPTION),
+      name('Pessoal', 'text-text'),
+      spacer,
+      name('Sem créditos.', 'text-danger'),
+      tester(false),
+      remover,
+    ]);
+  });
+
+  test('[STACOC-BUS-U07] Remover hands the id of the account to onRemove', () => {
+    mainAnswering({ 'connections:status': new Promise(() => {}) });
+    const { container, actions } = accountOf(work);
+    fireEvent.click(within(container).getByLabelText('Remover'));
+    expect(actions).toStrictEqual([['remove', 'work']]);
+  });
+});

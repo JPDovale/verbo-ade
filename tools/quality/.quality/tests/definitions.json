@@ -343,6 +343,15 @@
       },
       "level": "unit"
     },
+    "src/structure/palette.ts": {
+      "code": "PALETT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/structure/project.ts": {
       "code": "PROJEC",
       "categories": {
@@ -451,15 +460,6 @@
       },
       "level": "unit"
     },
-    "src/tests/mutation.ts": {
-      "code": "MUTATI",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "e2e"
-    },
     "src/tests/packages.ts": {
       "code": "PACKAG",
       "categories": {
@@ -489,15 +489,6 @@
     },
     "src/tests/scope.ts": {
       "code": "SCOPE",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/tests/scores.ts": {
-      "code": "SCORES",
       "categories": {
         "business": true,
         "validation": false,

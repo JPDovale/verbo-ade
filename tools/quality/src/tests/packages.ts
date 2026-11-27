@@ -16,8 +16,6 @@ export interface TestPackage {
   readonly root: string;
   /** O config do Vitest, relativo ao pacote; undefined: as specs de `src`. */
   readonly vitestConfig: string | undefined;
-  /** O config do Vitest da mutação (sem as specs `e2e`); undefined: o mesmo dos testes. */
-  readonly mutationConfig: string | undefined;
 }
 
 /** Um arquivo que precisa de spec. */
@@ -38,8 +36,6 @@ export interface PackageFiles {
 
 /** O config do Vitest de uma ferramenta, quando ela tem um (senão, as specs de `src`). */
 const VITEST_CONFIG = 'vitest.config.mts';
-/** O config da mutação: o dos testes sem as specs `e2e` (que rodam programas de verdade). */
-const MUTATION_CONFIG = 'vitest.mutation.config.mts';
 
 function configIn(dir: string, name: string): string | undefined {
   return existsSync(join(dir, name)) ? name : undefined;
@@ -47,18 +43,15 @@ function configIn(dir: string, name: string): string | undefined {
 
 export function testPackages(root: string, manifest: Manifest): TestPackage[] {
   return [
-    {
-      name: 'app',
-      dir: '',
-      root,
-      vitestConfig: VITEST_CONFIG,
-      mutationConfig: configIn(root, MUTATION_CONFIG) ?? VITEST_CONFIG,
-    },
+    { name: 'app', dir: '', root, vitestConfig: VITEST_CONFIG },
     ...Object.keys(manifest.tools).map((name) => {
       const tool = join(root, 'tools', name);
-      const config = configIn(tool, VITEST_CONFIG);
-      const mutationConfig = configIn(tool, MUTATION_CONFIG) ?? config;
-      return { name, dir: `tools/${name}`, root: tool, vitestConfig: config, mutationConfig };
+      return {
+        name,
+        dir: `tools/${name}`,
+        root: tool,
+        vitestConfig: configIn(tool, VITEST_CONFIG),
+      };
     }),
   ];
 }

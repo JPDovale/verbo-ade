@@ -33,11 +33,10 @@ describe('listFiles', () => {
     expect(listFiles(root, 'src')).toStrictEqual(['src/a.ts', 'src/a/x.ts']);
   });
 
-  test('[FILES-BUS-U03] dependencies, build outputs, the mutation copy and git are skipped', () => {
+  test('[FILES-BUS-U03] dependencies, build outputs and git are skipped', () => {
     touch('src/node_modules/x/index.ts');
     touch('src/dist/a.js');
     touch('src/out/a.js');
-    touch('src/mutation-sandbox/a.ts');
     touch('src/.git/HEAD');
     touch('src/kept.ts');
     expect(listFiles(root, 'src')).toStrictEqual(['src/kept.ts']);
