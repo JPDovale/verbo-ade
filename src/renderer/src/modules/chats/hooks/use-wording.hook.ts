@@ -18,6 +18,8 @@ export interface Wording {
   readonly unlinked: string;
   readonly message: string;
   readonly messageHint: string;
+  /** A marca de um turno retomado depois que o servidor parou no meio dele. */
+  readonly resumed: string;
   readonly send: string;
   readonly stop: string;
   readonly attach: string;
@@ -80,6 +82,7 @@ const EN: Wording = {
   unlinked: 'This chat has no account on this machine.',
   message: 'Message',
   messageHint: 'Ask anything… (Enter sends, Ctrl+Enter breaks the line)',
+  resumed: 'Resumed after the server restarted',
   send: 'Send',
   stop: 'Stop',
   attach: 'Attach images',
@@ -133,6 +136,7 @@ const PT: Wording = {
   unlinked: 'Este chat não tem conta nesta máquina.',
   message: 'Mensagem',
   messageHint: 'Pergunte qualquer coisa… (Enter envia, Ctrl+Enter quebra a linha)',
+  resumed: 'Retomado depois que o servidor reiniciou',
   send: 'Enviar',
   stop: 'Parar',
   attach: 'Anexar imagens',

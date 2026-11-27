@@ -248,4 +248,51 @@ describe('RecordService', () => {
       `${JSON.stringify({ type: 'usage', used: 900, limit: 1000, at: AT })}\n`,
     );
   });
+
+  test('[CHRECS-BUS-U09] the resume of an interrupted turn is a mark in the history, with its time', () => {
+    const dir = root();
+    const { record, transcripts } = service(new FsAdapter(dir));
+    expect(record.execute(CHAT, { kind: 'resume' })).toStrictEqual({
+      ok: true,
+      value: { chat: CHAT, images: [] },
+    });
+    expect(history(dir)).toBe(`{"type":"resume","at":"${AT}"}\n`);
+    expect(transcripts.read('c1')).toStrictEqual({ ok: true, value: CHAT });
+  });
+
+  test('[CHRECS-BUS-U10] the provider session is saved in the chat.md right away, and the same one changes nothing', () => {
+    const dir = root();
+    const { record, transcripts } = service(new FsAdapter(dir));
+    expect(record.execute(CHAT, { kind: 'session', session: 'th-1' })).toStrictEqual({
+      ok: true,
+      value: { chat: { ...CHAT, session: 'th-1' }, images: [] },
+    });
+    expect(transcripts.read('c1')).toStrictEqual({ ok: true, value: { ...CHAT, session: 'th-1' } });
+    const faulty = new RecordService(
+      new TranscriptsRepository(
+        new FaultyMock(new FsAdapter(dir), {
+          'chats/c1/chat.md': { code: 'io-failed', message: 'disco cheio' },
+        }),
+      ),
+      new IgnoreRepository(new FsAdapter(dir)),
+      new FixedMock(AT),
+      new PicturesService(transcripts, new FsAdapter(dir), new FixedMock(AT)),
+    );
+    expect(
+      faulty.execute({ ...CHAT, session: 'th-1' }, { kind: 'session', session: 'th-1' }),
+    ).toStrictEqual({ ok: true, value: { chat: { ...CHAT, session: 'th-1' }, images: [] } });
+    expect(faulty.execute(CHAT, { kind: 'session', session: 'th-2' })).toStrictEqual({
+      ok: false,
+      error: { code: 'io-failed', message: 'disco cheio' },
+    });
+    expect(existsSync(join(dir, 'chats/c1/messages.jsonl'))).toBe(false);
+  });
+
+  test('[CHRECS-BUS-U11] a failure writing the resume mark comes back', () => {
+    const broken = { code: 'io-failed', message: 'disco cheio' };
+    const { record } = service(
+      new FaultyMock(new FsAdapter(root()), { 'chats/c1/messages.jsonl': broken }),
+    );
+    expect(record.execute(CHAT, { kind: 'resume' })).toStrictEqual({ ok: false, error: broken });
+  });
 });

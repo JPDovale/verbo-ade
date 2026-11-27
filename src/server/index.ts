@@ -41,6 +41,7 @@ import { AnswerService as AnswerChatService } from './modules/chats/services/ans
 import { ActivityService } from './modules/chats/services/activity.service';
 import { BriefService } from './modules/chats/services/brief.service';
 import { LineupService } from './modules/chats/services/lineup.service';
+import { RecoverService } from './modules/chats/services/recover.service';
 import { SeenService } from './modules/chats/services/seen.service';
 import { AddHandler } from './modules/connections/handlers/add.handler';
 import { AnswerHandler } from './modules/connections/handlers/answer.handler';
@@ -123,6 +124,7 @@ import { ThemeService } from './modules/settings/services/theme.service';
 import { ValidateService } from './modules/settings/services/validate.service';
 import { inheritedEnv, readEnv, type Env } from './shared/config/env';
 import type { Handler } from '../shared/kernel/handler';
+import { ok } from '../shared/kernel/result';
 import type { Job } from '../shared/kernel/job';
 import { localSocket } from '../shared/kernel/socket';
 import { SystemAdapter } from './shared/providers/clock/adapters/system.adapter';
@@ -137,12 +139,6 @@ import { WebsocketAdapter } from './shared/providers/transport/adapters/websocke
 
 /** O nome do app, que o Electron usa na pasta de dados (a privada fica dentro dela). */
 const PRODUCT = 'Verbo ADE';
-
-/**
- * Os trabalhos de fundo que sobem com o servidor e param com ele. Nenhum ainda: é aqui que as
- * rotinas e os agendamentos vão entrar.
- */
-const JOBS: readonly Job[] = [];
 
 /** A pasta de dados do Electron (`app.getPath('userData')`) para este sistema, sem o Electron. */
 function userData(env: Env): string {
@@ -199,6 +195,11 @@ function foundations(env: Env) {
     devices: new PairedRepository(documents, secrets),
     codes: new CodesRepository(documents),
     turns: new TurnsRepository(),
+    /**
+     * Os trabalhos que sobem com o servidor (no boot, sem interface) e param com ele: a retomada dos
+     * turnos interrompidos, e é aqui que as rotinas e os agendamentos vão entrar.
+     */
+    jobs: [] as Job[],
   };
 }
 
@@ -287,12 +288,28 @@ function chatHandlers(
     new LineupService(definitions, plans, bindings, connections.registry),
   );
   const brief = new BriefService(resolve, definitions, plans, create);
+  const send = new SendChatService(brief, record, connections.runtimes, turns);
+  const recover = new RecoverService(transcripts, turns, record, send);
+  base.jobs.push({
+    name: 'recover',
+    start: () => {
+      const recovered = recover.execute();
+      if (!recovered.ok) return Promise.resolve(recovered);
+      const { resumed, abandoned } = recovered.value;
+      return Promise.resolve(
+        ok(
+          `${String(resumed.length)} turno(s) retomado(s), ${String(abandoned.length)} encerrado(s)`,
+        ),
+      );
+    },
+    stop: () => Promise.resolve(ok('')),
+  });
   return [
     new ListChatsHandler(new ListChatsService(transcripts)),
     new CreateChatHandler(create),
     new CallChatHandler(create),
     new ChatHistoryHandler(new ChatHistoryService(transcripts, links, turns)),
-    new SendChatHandler(new SendChatService(brief, record, connections.runtimes, turns)),
+    new SendChatHandler(send),
     new StopChatHandler(new StopChatService(turns)),
     new AnswerChatHandler(new AnswerChatService(turns)),
     new ActivityHandler(new ActivityService(turns)),
@@ -346,9 +363,12 @@ async function serve(env: Env): Promise<void> {
   );
   if (!served.ok) fatal(served.error.message);
   say(`Verbo ADE server: ${served.value.local} (rede: ${served.value.network})`);
-  await Promise.all(JOBS.map((job) => job.start()));
+  const started = await Promise.all(base.jobs.map((job) => job.start()));
+  started.forEach((result, index) =>
+    say(`${base.jobs[index]?.name ?? 'job'}: ${result.ok ? result.value : result.error.message}`),
+  );
   const stop = async (): Promise<void> => {
-    await Promise.all(JOBS.map((job) => job.stop()));
+    await Promise.all(base.jobs.map((job) => job.stop()));
     await transport.close();
     process.exit(0);
   };

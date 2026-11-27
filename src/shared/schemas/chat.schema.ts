@@ -131,6 +131,11 @@ export const chatEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('retarget'), at, from: runtimeSchema, to: runtimeSchema }),
   /** O assistente pediu algo à pessoa no meio do turno, e o que ela respondeu. */
   z.strictObject({ type: z.literal('ask'), at, ask: askSchema, answer: answerSchema }),
+  /**
+   * O turno foi retomado depois que o servidor parou no meio dele (a máquina reiniciou, o processo
+   * caiu): o que vem depois continua o mesmo turno, na mesma sessão do provedor.
+   */
+  z.strictObject({ type: z.literal('resume'), at }),
   /** O fim de um turno: se ele terminou bem. */
   z.strictObject({ type: z.literal('end'), at, ok: z.boolean() }),
 ]);
@@ -210,6 +215,11 @@ export interface Turn {
   readonly crew?: readonly Crewmate[];
   /** As conversas que um chat livre pode abrir com os agentes e as salas. */
   readonly calls?: Calls;
+  /**
+   * Recebe a sessão do provedor assim que ele a conhece (no começo do turno, não só no fim): com ela
+   * gravada, um turno interrompido pode ser retomado na mesma conversa.
+   */
+  readonly onSession?: (session: string) => void;
   /** Recebe como interromper o turno (o provedor chama logo ao começar). */
   readonly onStop: (stop: () => void) => void;
   /**

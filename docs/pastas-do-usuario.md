@@ -103,7 +103,7 @@ runtime: # o mesmo runtime do agent.md: provedor, modelo, esforço e permissões
   networkAccess: false
   webSearch: disabled
 createdAt: 2026-11-26T12:00:00.000Z
-session: 019a… # a sessão do provedor (o session_id do Claude Code, a thread do Codex), para continuar a conversa
+session: 019a… # a sessão do provedor (o session_id do Claude Code, a thread do Codex), gravada assim que ele a informa, para continuar a conversa
 ---
 ```
 
@@ -117,6 +117,7 @@ Cada linha do `messages.jsonl` é um evento, igual para qualquer provedor: cada 
 {"type":"text","text":"Há dois arquivos.","at":"…"}
 {"type":"image","at":"…","path":"attachments/77c0aa01.webp"}
 {"type":"error","at":"…","message":"…"}
+{"type":"resume","at":"…"}
 {"type":"end","at":"…","ok":true}
 ```
 

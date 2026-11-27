@@ -240,6 +240,13 @@ class Arrival {
 
 type ClaudeRuntime = Extract<Turn['runtime'], { provider: 'claude-code' }>;
 
+/** A sessão depois de uma mensagem do SDK: a nova é avisada ao turno assim que aparece. */
+function follow(turn: Turn, current: string | undefined, seen?: string): string | undefined {
+  const known = seen || current;
+  if (known !== undefined && known !== current) turn.onSession?.(known);
+  return known;
+}
+
 /** O que o chat escolheu, nas opções do SDK: modelo, esforço, permissões e a sessão a continuar. */
 function chatOptions(runtime: ClaudeRuntime, session: string | undefined): Options {
   const bypass =
@@ -585,7 +592,7 @@ export class AgentSdkAdapter extends ClaudeCodeProvider {
     try {
       const messages = this.options.query({ prompt: promptOf(turn), options });
       for await (const message of messages) {
-        session = message.session_id || session;
+        session = follow(turn, session, message.session_id);
         [...arrival.observe(message), ...eventsOf(message)].forEach(emit);
         if (message.type !== 'result') continue;
         [arrival.usage(message)].forEach((usage) => usage && emit(usage));

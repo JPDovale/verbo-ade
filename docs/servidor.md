@@ -8,7 +8,7 @@ Os agentes, as salas, os chats e as contas moram num **servidor** separado da in
                       ├─ os turnos rodam aqui (e seguem sem a interface)
                       ├─ socket local: private/server.sock (0600) · pipe no Windows
                       ├─ rede (opcional): ws(s)://host:porta, só com token de máquina pareada
-                      └─ trabalhos de fundo (JOBS em src/server/index.ts): onde as rotinas vão entrar
+                      └─ trabalhos de fundo (jobs): a retomada dos turnos e, depois, as rotinas
 [interface] ─ preload ─ main ──WebSocket──▶ servidor ativo
                       └─ o main atende só a janela, as versões e a lista de servidores
 ```
@@ -73,6 +73,17 @@ O código do repositório (as pastas de trabalho das contas e dos agentes) preci
 - As pastas de trabalho (`cwd` das contas e dos agentes) e as imagens que um agente mostra são da máquina do servidor.
 - O login por assinatura de uma conta roda o CLI no servidor. Com um servidor remoto, o fluxo que pede para colar um código funciona; o que espera um retorno em `localhost` (o login do Codex) não.
 
+## Recuperação dos turnos
+
+Um turno não se perde quando o servidor para no meio dele (a máquina reinicia, o processo cai, o serviço é reiniciado):
+
+1. O histórico (`messages.jsonl`) é a prova: um turno começa com `user` e termina com `end`. Um `user` sem `end` depois é um turno interrompido.
+2. A sessão do provedor (o `session_id` do Claude Code, a thread do Codex) vai para o `chat.md` assim que o provedor a informa, logo no começo do turno, e não só no fim.
+3. Quando o servidor sobe, o trabalho `recover` acha cada turno interrompido e o retoma, sem esperar ninguém abrir a interface. O histórico ganha a marca `{"type":"resume"}` e o provedor continua a mesma sessão, com um pedido para seguir de onde parou sem refazer o que já fez. Sem sessão (o turno caiu antes de o provedor informá-la), o texto da pessoa vai de novo.
+4. Um turno retomado 3 vezes sem chegar ao fim é encerrado com um erro no histórico, para um turno que derruba o servidor não prender o servidor num ciclo. Um turno que nem consegue ser retomado (a conta do chat sumiu, por exemplo) também é encerrado com o motivo.
+
+O que se perde: um pedido de permissão que esperava a pessoa (o provedor pede de novo ao continuar) e o texto que ainda estava chegando, que não era gravado.
+
 ## Rotinas
 
-Ainda não existem. O lugar delas está pronto: `JOBS` em `src/server/index.ts` recebe trabalhos de fundo (`Job`, em `src/shared/kernel/job.ts`) que começam quando o servidor sobe (no boot, sem interface) e param quando ele sai.
+Ainda não existem. O lugar delas está pronto: `jobs`, na montagem do servidor (`src/server/index.ts`), recebe trabalhos de fundo (`Job`, em `src/shared/kernel/job.ts`) que começam quando o servidor sobe (no boot, sem interface) e param quando ele sai. A recuperação dos turnos é o primeiro deles.

@@ -13,9 +13,14 @@ import type { IgnoreRepository } from '../repositories/ignore.repository';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { PicturesService } from './pictures.service';
 
-/** O que entra no histórico: a mensagem da pessoa, um evento do provedor ou o fim do turno. */
+/**
+ * O que entra no histórico: a mensagem da pessoa, a retomada de um turno interrompido, um evento
+ * do provedor, a sessão do provedor (assim que ele a conhece) ou o fim do turno.
+ */
 export type Entry =
   | { readonly kind: 'user'; readonly text: string; readonly images: readonly ImageInput[] }
+  | { readonly kind: 'resume' }
+  | { readonly kind: 'session'; readonly session: string }
   | { readonly kind: 'event'; readonly event: TurnEvent }
   | { readonly kind: 'end'; readonly ok: boolean; readonly session: string | undefined };
 
@@ -51,7 +56,7 @@ function fileNameOf(call: string): string {
  * Grava no histórico de um chat, do mesmo jeito para qualquer provedor: a hora em cada evento, as
  * imagens em `attachments/`, a saída inteira dos comandos em `outputs/` (fora do git, garantido pelo
  * `.gitignore`), as imagens do disco que uma resposta mostra em `attachments/`, o título na primeira
- * mensagem e a sessão do provedor no fim do turno.
+ * mensagem e a sessão do provedor (no `chat.md`, assim que o provedor a conhece, e no fim do turno).
  */
 export class RecordService {
   constructor(
@@ -66,6 +71,11 @@ export class RecordService {
     if (!at.ok) return at;
     if (entry.kind === 'user') return this.user(chat, entry, at.value);
     if (entry.kind === 'end') return this.end(chat, entry, at.value);
+    if (entry.kind === 'session') return this.session(chat, entry.session);
+    if (entry.kind === 'resume') {
+      const resumed = this.transcripts.append(chat.id, { type: 'resume', at: at.value });
+      return resumed.ok ? ok({ chat, images: [] }) : resumed;
+    }
     const event = this.persisted(chat.id, entry.event, at.value);
     if (!event.ok) return event;
     const appended = this.transcripts.append(chat.id, event.value);
@@ -101,6 +111,13 @@ export class RecordService {
     return titled.ok ? ok({ chat: titled.value, images: saved }) : titled;
   }
 
+  /** Grava a sessão no `chat.md` (nada a fazer quando é a mesma). */
+  private session(chat: Chat, session: string): Result<Recorded, AppError> {
+    if (session === chat.session) return ok({ chat, images: [] });
+    const saved = this.transcripts.save({ ...chat, session });
+    return saved.ok ? ok({ chat: saved.value, images: [] }) : saved;
+  }
+
   private end(
     chat: Chat,
     entry: Extract<Entry, { kind: 'end' }>,
@@ -108,10 +125,8 @@ export class RecordService {
   ): Result<Recorded, AppError> {
     const appended = this.transcripts.append(chat.id, { type: 'end', at, ok: entry.ok });
     if (!appended.ok) return appended;
-    if (entry.session === undefined || entry.session === chat.session)
-      return ok({ chat, images: [] });
-    const saved = this.transcripts.save({ ...chat, session: entry.session });
-    return saved.ok ? ok({ chat: saved.value, images: [] }) : saved;
+    if (entry.session === undefined) return ok({ chat, images: [] });
+    return this.session(chat, entry.session);
   }
 
   /** O evento do provedor como ele fica no histórico: a saída e as imagens viram arquivos. */

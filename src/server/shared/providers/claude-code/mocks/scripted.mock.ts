@@ -32,7 +32,7 @@ export class ScriptedMock extends ClaudeCodeProvider {
     readonly method: 'status' | 'login' | 'ask' | 'converse' | 'usage' | 'tools';
     readonly account: AccountEnvironment;
     readonly question?: Question;
-    readonly turn?: Omit<Turn, 'onStop' | 'ask' | 'calls'>;
+    readonly turn?: Omit<Turn, 'onStop' | 'ask' | 'calls' | 'onSession'>;
     readonly servers?: readonly McpServer[];
   }[] = [];
 
@@ -55,6 +55,8 @@ export class ScriptedMock extends ClaudeCodeProvider {
       readonly opens?: readonly { kind: 'agent' | 'room'; slug: string; message: string }[];
       /** O uso do plano (sem roteiro, tudo bem e sem janelas). */
       readonly usage?: Result<Quota, AppError>;
+      /** A sessão que o provedor conhece logo ao começar (avisada ao turno antes dos eventos). */
+      readonly session?: string;
       /** Os eventos que o turno emite, na ordem. */
       readonly events?: readonly TurnEvent[];
       readonly outcome?: Result<TurnOutcome, AppError>;
@@ -98,7 +100,7 @@ export class ScriptedMock extends ClaudeCodeProvider {
     turn: Turn,
     emit: (event: TurnEvent) => void,
   ): Promise<Result<TurnOutcome, AppError>> {
-    const { onStop, ask, calls, ...rest } = turn;
+    const { onStop, ask, calls, onSession, ...rest } = turn;
     this.calls.push({ method: 'converse', account, turn: rest });
     onStop(() => {
       this.stops += 1;
@@ -106,8 +108,14 @@ export class ScriptedMock extends ClaudeCodeProvider {
     for (const request of this.script.asks ?? []) this.answers.push(await ask(request));
     for (const call of this.script.opens ?? [])
       emit({ type: 'text', text: (await calls?.start(call)) ?? 'sem conversas' });
+    this.reveal(onSession);
     (this.script.events ?? []).forEach(emit);
     await this.script.hold;
     return this.script.outcome ?? ok({ session: 'session-1', ok: true });
+  }
+
+  /** Avisa o turno da sessão do roteiro, quando ele diz uma. */
+  private reveal(onSession: Turn['onSession']): void {
+    if (this.script.session !== undefined) onSession?.(this.script.session);
   }
 }

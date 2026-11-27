@@ -9,6 +9,7 @@ import { assert, describe, expect, test } from 'vitest';
 import type { CommandOutput, CommandRunner } from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
+import type { Turn } from '../../../../../shared/schemas/chat.schema';
 import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { AgentSdkAdapter, type AgentSdkOptions } from './agent-sdk.adapter';
 
@@ -462,5 +463,40 @@ describe('AgentSdkAdapter.tools', () => {
       ok: false,
       error: { code: 'tools-unavailable', message: 'O Claude Code não listou os MCPs: CLI caiu' },
     });
+  });
+});
+
+describe('AgentSdkAdapter.converse (session)', () => {
+  test('[CLAUDE-BUS-U20] the turn hears of a new session once, as soon as a message reveals it, and never of the resumed one', async () => {
+    const heard: (string | undefined)[][] = [];
+    const run = (session?: string): Promise<unknown> => {
+      const turn: Turn = {
+        prompt: 'Oi',
+        images: [],
+        cwd: '/work',
+        runtime: {
+          provider: 'claude-code',
+          model: 'claude-opus-5-5',
+          effort: 'high',
+          permissionMode: 'default',
+          allowedTools: [],
+          disallowedTools: [],
+        },
+        session,
+        mcp: [],
+        onSession: (id) => heard.push([session, id]),
+        onStop: () => {},
+        ask: () => Promise.resolve({ kind: 'permission', decision: 'deny' }),
+      };
+      const { query } = querying(STATUS, STATUS, success('ok'));
+      return adapter(scripted().runner, query).converse(SUBSCRIPTION, turn, () => {});
+    };
+    await run();
+    await run('s1');
+    await run('s0');
+    expect(heard).toStrictEqual([
+      [undefined, 's1'],
+      ['s0', 's1'],
+    ]);
   });
 });

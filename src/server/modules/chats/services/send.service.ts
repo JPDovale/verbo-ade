@@ -1,7 +1,12 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { Runtime } from '../../../../shared/schemas/agent.schema';
-import type { Chat, ImageInput, TurnEvent } from '../../../../shared/schemas/chat.schema';
+import type {
+  Chat,
+  ImageInput,
+  TurnEvent,
+  TurnImage,
+} from '../../../../shared/schemas/chat.schema';
 import type { RuntimeService } from '../../connections/services/runtime.service';
 import type { TurnsRepository } from '../repositories/turns.repository';
 import type { BriefService, Briefed } from './brief.service';
@@ -15,7 +20,19 @@ export interface Message {
   readonly runtime?: Runtime | undefined;
   /** A conta do chat a partir desta mensagem (do provedor do runtime). */
   readonly connection?: string | undefined;
+  /**
+   * Retoma o turno que o servidor deixou no meio (a máquina reiniciou, o processo caiu): nada da
+   * pessoa entra no histórico, só a marca da retomada, e o provedor continua a mesma sessão. Sem
+   * sessão (o turno caiu antes de o provedor dizer qual era), o texto vai de novo.
+   */
+  readonly resume?: boolean;
 }
+
+/** O que o provedor recebe ao retomar um turno interrompido na mesma sessão. */
+const CONTINUE =
+  'Your previous turn was interrupted because the Verbo server stopped (for example, the machine ' +
+  'restarted). Continue the task from where you stopped. Check the current state first and do not ' +
+  'redo work that is already done.';
 
 /**
  * Manda uma mensagem e espera o turno inteiro; com um runtime (e uma conta), o chat passa a rodar
@@ -35,7 +52,7 @@ export class SendService {
   ) {}
 
   async execute(message: Message): Promise<Result<{ id: string; ok: boolean }, AppError>> {
-    if (message.text.trim() === '' && message.images.length === 0)
+    if (!message.resume && message.text.trim() === '' && message.images.length === 0)
       return fail({ code: 'empty-message', message: 'Escreva uma mensagem ou anexe uma imagem.' });
     if (this.turns.isRunning(message.id))
       return fail({
@@ -61,17 +78,32 @@ export class SendService {
     return result;
   }
 
+  /**
+   * Abre o turno no histórico (a mensagem da pessoa, ou a marca da retomada) e diz o que vai ao
+   * provedor: o texto, ou, retomando uma sessão, o pedido para continuar de onde parou.
+   */
+  private open(
+    chat: Chat,
+    message: Message,
+  ): Result<{ current: Chat; images: readonly TurnImage[]; prompt: string }, AppError> {
+    const opened = this.record.execute(
+      chat,
+      message.resume
+        ? { kind: 'resume' }
+        : { kind: 'user', text: message.text, images: message.images },
+    );
+    if (!opened.ok) return opened;
+    const prompt = message.resume && chat.session !== undefined ? CONTINUE : message.text;
+    return ok({ current: opened.value.chat, images: opened.value.images, prompt });
+  }
+
   private async run(
     { chat, account, brief }: Briefed,
     message: Message,
   ): Promise<Result<{ id: string; ok: boolean }, AppError>> {
-    const opened = this.record.execute(chat, {
-      kind: 'user',
-      text: message.text,
-      images: message.images,
-    });
+    const opened = this.open(chat, message);
     if (!opened.ok) return opened;
-    const current: Chat = opened.value.chat;
+    const { current, prompt } = opened.value;
     let broken: AppError | undefined;
     const emit = (event: TurnEvent): void => {
       if (event.type === 'partial')
@@ -83,12 +115,16 @@ export class SendService {
     const outcome = await this.runtimes.execute(chat.runtime.provider).converse(
       account.environment,
       {
-        prompt: message.text,
+        prompt,
         images: opened.value.images,
         cwd: account.workspace,
         runtime: chat.runtime,
         session: chat.session,
         ...brief,
+        onSession: (session) => {
+          const recorded = this.record.execute(current, { kind: 'session', session });
+          if (!recorded.ok) broken ??= recorded.error;
+        },
         onStop: (stop) => this.turns.bind(chat.id, stop),
         ask: async (request) => {
           const answer = await this.turns.ask(chat.id, request);

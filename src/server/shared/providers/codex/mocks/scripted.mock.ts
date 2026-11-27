@@ -32,7 +32,7 @@ export class ScriptedMock extends CodexProvider {
     readonly method: 'status' | 'login' | 'ask' | 'converse' | 'usage' | 'tools';
     readonly account: AccountEnvironment;
     readonly question?: Question;
-    readonly turn?: Omit<Turn, 'onStop' | 'ask'>;
+    readonly turn?: Omit<Turn, 'onStop' | 'ask' | 'onSession'>;
     readonly servers?: readonly McpServer[];
   }[] = [];
 
@@ -53,6 +53,8 @@ export class ScriptedMock extends CodexProvider {
       readonly asks?: readonly Ask[];
       /** O uso do plano (sem roteiro, tudo bem e sem janelas). */
       readonly usage?: Result<Quota, AppError>;
+      /** A sessão que o provedor conhece logo ao começar (avisada ao turno antes dos eventos). */
+      readonly session?: string;
       /** Os eventos que o turno emite, na ordem. */
       readonly events?: readonly TurnEvent[];
       readonly outcome?: Result<TurnOutcome, AppError>;
@@ -96,12 +98,13 @@ export class ScriptedMock extends CodexProvider {
     turn: Turn,
     emit: (event: TurnEvent) => void,
   ): Promise<Result<TurnOutcome, AppError>> {
-    const { onStop, ask, ...rest } = turn;
+    const { onStop, ask, onSession, ...rest } = turn;
     this.calls.push({ method: 'converse', account, turn: rest });
     onStop(() => {
       this.stops += 1;
     });
     for (const request of this.script.asks ?? []) this.answers.push(await ask(request));
+    if (this.script.session !== undefined) onSession?.(this.script.session);
     (this.script.events ?? []).forEach(emit);
     await this.script.hold;
     return this.script.outcome ?? ok({ session: 'session-1', ok: true });

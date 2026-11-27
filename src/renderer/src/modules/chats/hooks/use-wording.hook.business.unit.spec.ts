@@ -17,4 +17,15 @@ describe('useWording', () => {
     expect(result.current.removeImage('print.png')).toBe('Tirar print.png');
     document.documentElement.lang = 'en';
   });
+
+  test('[CHWORK-BUS-U03] the mark of a resumed turn says the server restarted, in each language', async () => {
+    document.documentElement.lang = '';
+    const { result } = renderHook(() => useWording());
+    expect(result.current.resumed).toBe('Resumed after the server restarted');
+    document.documentElement.lang = 'pt';
+    await waitFor(() =>
+      expect(result.current.resumed).toBe('Retomado depois que o servidor reiniciou'),
+    );
+    document.documentElement.lang = 'en';
+  });
 });

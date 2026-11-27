@@ -122,10 +122,8 @@ const RUNTIME = {
   sandbox: 'read-only' as const,
 };
 const DENY: Answer = { kind: 'permission', decision: 'deny' };
-const decide = (decision: 'allow' | 'always' | 'deny'): Answer => ({
-  kind: 'permission',
-  decision,
-});
+type Decision = 'allow' | 'always' | 'deny';
+const decide = (decision: Decision): Answer => ({ kind: 'permission', decision });
 
 /** Quem responde os pedidos do turno: anota cada um e responde com `answers`, na ordem. */
 function answering(...answers: Answer[]): { asked: Ask[]; ask: Turn['ask'] } {
@@ -246,6 +244,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       { path: 'a.txt', kind: { type: 'update', move_path: null } },
       { path: 'b.txt', kind: { type: 'add' } },
     ];
+    const heard: string[] = [];
     const { outcome, emitted, server } = await converse(
       turnScript([
         done({ type: 'reasoning', id: 'r1', summary: ['Resumo.'], content: ['Pensando.'] }),
@@ -260,6 +259,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       ]),
       turnOf({
         session: 'th-9',
+        onSession: (id) => heard.push(id),
         runtime: {
           ...RUNTIME,
           approvalPolicy: 'on-failure',
@@ -270,6 +270,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       WITH_KEY,
     );
     expect(outcome).toStrictEqual({ ok: true, value: { session: 'th-9', ok: true } });
+    expect(heard).toStrictEqual([]);
     const env = { ...ISOLATED, CODEX_HOME: '/accounts/key', CODEX_API_KEY: 'sk-own' };
     expect(server.started).toStrictEqual([['/bin/codex', ['app-server'], env]]);
     const config = {
@@ -317,14 +318,17 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
   });
 
   test('[CODEX-CTR-U04] a failed turn or an error the Codex will not retry marks the turn as failed', async () => {
+    const heard: string[] = [];
     const { outcome, emitted } = await converse(
       turnScript([
         notice('error', { error: { message: 'tentando de novo' }, willRetry: true }),
         notice('error', { error: { message: 'conexão caiu' }, willRetry: false }),
         ended('failed', { message: 'quota' }),
       ]),
+      turnOf({ onSession: (id) => heard.push(id) }),
     );
     expect(outcome).toStrictEqual({ ok: true, value: { session: 'th-1', ok: false } });
+    expect(heard).toStrictEqual(['th-1']);
     expect(emitted).toStrictEqual([
       { type: 'error', message: 'conexão caiu' },
       { type: 'error', message: 'quota' },
@@ -417,14 +421,8 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
     const offered = {
       availableDecisions: ['accept', { acceptWithExecpolicyAmendment: {} }, 'cancel'],
     };
-    const people = answering(
-      decide('allow'),
-      decide('always'),
-      decide('always'),
-      decide('always'),
-      decide('deny'),
-      { kind: 'questions', answers: {} },
-    );
+    const decisions = ['allow', 'always', 'always', 'always', 'deny'] as const;
+    const people = answering(...decisions.map(decide), { kind: 'questions', answers: {} });
     const { outcome, server } = await converse(
       turnScript(
         [

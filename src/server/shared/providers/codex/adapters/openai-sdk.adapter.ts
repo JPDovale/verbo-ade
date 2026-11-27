@@ -296,6 +296,7 @@ class Conversation {
   async execute(runtime: CodexRuntime): Promise<Result<TurnOutcome, AppError>> {
     this.turn.onStop(() => this.stop());
     const failure = await this.open(runtime);
+    if (this.session && this.session !== this.turn.session) this.turn.onSession?.(this.session);
     if (!failure && !this.stopped) await this.finished;
     if (this.stopped) return ok({ session: this.session, ok: false });
     if (failure) return fail({ code: 'converse-failed', message: `O Codex parou: ${failure}` });
@@ -310,10 +311,9 @@ class Conversation {
     const hello = await this.rpc.handshake(HELLO);
     if (hello.error) return hello.error.message;
     const params = threadParams(runtime, this.turn);
-    const resumed = this.session;
-    const thread = await (resumed === undefined
+    const thread = await (this.session === undefined
       ? this.rpc.request('thread/start', params)
-      : this.rpc.request('thread/resume', { ...params, threadId: resumed }));
+      : this.rpc.request('thread/resume', { ...params, threadId: this.session }));
     const opened = codexThreadSchema.safeParse(thread.result);
     if (!opened.success) return thread.error?.message ?? 'a thread não abriu';
     this.session = opened.data.thread.id;

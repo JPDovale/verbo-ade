@@ -1810,6 +1810,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/recover.service.ts": {
+      "code": "RECOVE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/remove.service.ts": {
       "code": "CHREMS",
       "categories": {

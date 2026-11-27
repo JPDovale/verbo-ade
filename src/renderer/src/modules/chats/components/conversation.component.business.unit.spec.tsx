@@ -1,4 +1,4 @@
-import { fireEvent, render, within } from '@testing-library/react';
+import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
@@ -175,5 +175,33 @@ describe('ConversationComponent', () => {
     expect(within(container).getAllByRole('separator')[0]?.parentElement?.textContent).toBe(
       'Sandbox: Read only → Write in the folder',
     );
+  });
+
+  test('[CHCONC-BUS-U08] a turn resumed after the server restarted is a line that divides the conversation', async () => {
+    mainAnswering({});
+    document.documentElement.lang = '';
+    const { container } = render(
+      <ConversationComponent
+        chat="ola"
+        events={[
+          { type: 'user', at, text: 'Oi', images: [] },
+          { type: 'resume', at },
+          { type: 'text', at, text: 'Continuando.' },
+        ]}
+        running={false}
+      />,
+    );
+    expect(
+      within(container)
+        .getAllByRole('separator')
+        .map((line) => line.parentElement?.textContent),
+    ).toStrictEqual(['Resumed after the server restarted', 'Resumed after the server restarted']);
+    document.documentElement.lang = 'pt';
+    await waitFor(() =>
+      expect(within(container).getAllByRole('separator')[0]?.parentElement?.textContent).toBe(
+        'Retomado depois que o servidor reiniciou',
+      ),
+    );
+    document.documentElement.lang = 'en';
   });
 });

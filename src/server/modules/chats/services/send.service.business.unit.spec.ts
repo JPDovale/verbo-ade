@@ -63,9 +63,16 @@ const GITHUB: McpServer = {
   env: { GITHUB_TOKEN: 'ghp-1' },
 };
 
+/** O que o provedor recebe ao retomar um turno interrompido na mesma sessão. */
+const CONTINUE =
+  'Your previous turn was interrupted because the Verbo server stopped (for example, the machine ' +
+  'restarted). Continue the task from where you stopped. Check the current state first and do not ' +
+  'redo work that is already done.';
+
 const RUN: Ask = { kind: 'permission', tool: 'Bash', input: 'rm -rf build', reason: 'Limpar' };
 
 interface Script {
+  readonly session?: string;
   readonly events?: readonly TurnEvent[];
   readonly outcome?: Result<TurnOutcome, AppError>;
   readonly hold?: Promise<void>;
@@ -423,5 +430,77 @@ describe('SendService', () => {
         subject: { kind: 'agent', slug: 'revisor' },
       },
     });
+  });
+
+  test('[CHSNDS-BUS-U14] resuming a chat with a session records only the mark and asks the provider to continue', async () => {
+    const { config, codex, transcripts, send } = world({
+      events: [{ type: 'text', text: 'Continuando.' }],
+      outcome: ok({ session: 'th-0', ok: true }),
+    });
+    transcripts.save({ id: 'c1', title: 'Liste', runtime: CODEX, createdAt: AT, session: 'th-0' });
+    expect(await send.execute({ id: 'c1', text: 'Liste', images: [], resume: true })).toStrictEqual(
+      { ok: true, value: { id: 'c1', ok: true } },
+    );
+    expect(codex.calls.map((call) => [call.turn?.prompt, call.turn?.session])).toStrictEqual([
+      [CONTINUE, 'th-0'],
+    ]);
+    expect(lines(config)).toStrictEqual([
+      { type: 'resume', at: AT },
+      { type: 'text', at: AT, text: 'Continuando.' },
+      { type: 'end', at: AT, ok: true },
+    ]);
+    expect(transcripts.read('c1')).toStrictEqual({
+      ok: true,
+      value: { id: 'c1', title: 'Liste', runtime: CODEX, createdAt: AT, session: 'th-0' },
+    });
+  });
+
+  test('[CHSNDS-BUS-U15] resuming without a session sends the text again, and an empty text is allowed', async () => {
+    const { config, codex, send } = world();
+    expect(await send.execute({ id: 'c1', text: 'Liste', images: [], resume: true })).toStrictEqual(
+      { ok: true, value: { id: 'c1', ok: true } },
+    );
+    const empty = world();
+    expect(
+      await empty.send.execute({ id: 'c1', text: '', images: [], resume: true }),
+    ).toStrictEqual({ ok: true, value: { id: 'c1', ok: true } });
+    expect(codex.calls.map((call) => [call.turn?.prompt, call.turn?.session])).toStrictEqual([
+      ['Liste', undefined],
+    ]);
+    expect(empty.codex.calls.map((call) => call.turn?.prompt)).toStrictEqual(['']);
+    expect(lines(config)).toStrictEqual([
+      { type: 'resume', at: AT },
+      { type: 'end', at: AT, ok: true },
+    ]);
+  });
+
+  test('[CHSNDS-BUS-U16] the provider session is saved as soon as the provider knows it, before the turn ends', async () => {
+    const release = Promise.withResolvers<void>();
+    const { transcripts, send } = world({
+      session: 'th-7',
+      hold: release.promise,
+      outcome: ok({ session: 'th-7', ok: true }),
+    });
+    const running = send.execute({ id: 'c1', text: 'Liste', images: [] });
+    await vi.waitFor(() =>
+      expect(transcripts.read('c1')).toStrictEqual({
+        ok: true,
+        value: { id: 'c1', title: 'Liste', runtime: CODEX, createdAt: AT, session: 'th-7' },
+      }),
+    );
+    release.resolve();
+    expect(await running).toStrictEqual({ ok: true, value: { id: 'c1', ok: true } });
+  });
+
+  test('[CHSNDS-BUS-U17] a session that cannot be saved fails the turn after it ends', async () => {
+    const broken = { code: 'io-failed', message: 'disco cheio' };
+    const { config, send } = world({ session: 'th-7' }, { 'chats/c1/chat.md': broken });
+    expect(await send.execute({ id: 'c1', text: 'Liste', images: [], resume: true })).toStrictEqual(
+      { ok: false, error: broken },
+    );
+    expect(lines(config)).toStrictEqual([
+      { type: 'resume', at: AT },
+      { type: 'end', at: AT, ok: false },
+    ]);
   });
 });

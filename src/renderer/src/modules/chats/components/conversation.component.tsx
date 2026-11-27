@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { Bubble } from '../../../design-system/primitives/bubble.primitive';
+import { Divider } from '../../../design-system/primitives/divider.primitive';
 import { Markdown } from '../../../design-system/primitives/markdown.primitive';
 import { Pulsar } from '../../../design-system/primitives/pulsar.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -58,9 +59,18 @@ function LoneResult({
   );
 }
 
-/** Uma marca no meio da conversa: uma troca de como o chat roda, ou um pedido já respondido. */
+/** O turno retomado depois que o servidor parou no meio dele. */
+function Resumed(): ReactElement {
+  return <Divider>{useWording().resumed}</Divider>;
+}
+
+/**
+ * Uma marca no meio da conversa: uma troca de como o chat roda, um turno retomado ou um pedido já
+ * respondido.
+ */
 function Mark({ event }: { readonly event: ChatEvent }): ReactElement | null {
   if (event.type === 'retarget') return <RetargetComponent from={event.from} to={event.to} />;
+  if (event.type === 'resume') return <Resumed />;
   return event.type === 'ask' ? <AskedComponent event={event} /> : null;
 }
 
