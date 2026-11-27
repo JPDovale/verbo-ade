@@ -58,7 +58,9 @@ describe('RemoveService', () => {
     agent(dir, 'vega');
     put(dir, 'rooms/review/room.md', ROOM_FILE);
     expect(
-      new RemoveService(new PlansRepository(new FsAdapter(dir))).execute('review'),
+      new RemoveService(new PlansRepository(new FsAdapter(dir), new FsAdapter('/'))).execute(
+        'review',
+      ),
     ).toStrictEqual({ ok: true, value: 'review' });
     expect(existsSync(join(dir, 'rooms/review'))).toBe(false);
     expect(existsSync(join(dir, 'agents/vega/agent.md'))).toBe(true);
@@ -66,7 +68,9 @@ describe('RemoveService', () => {
 
   test('[RMREMS-BUS-U02] a room that does not exist is not found', () => {
     expect(
-      new RemoveService(new PlansRepository(new FsAdapter(root()))).execute('review'),
+      new RemoveService(new PlansRepository(new FsAdapter(root()), new FsAdapter('/'))).execute(
+        'review',
+      ),
     ).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'rooms/review/room.md não existe.' },

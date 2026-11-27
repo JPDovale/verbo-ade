@@ -50,7 +50,7 @@ function service(config: Files, secret: Files): ValidateService {
   const secretDir = folder(secret);
   return new ValidateService(
     new LayoutRepository(new FsAdapter(configDir)),
-    new DefinitionsRepository(new FsAdapter(configDir)),
+    new DefinitionsRepository(new FsAdapter(configDir), new FsAdapter('/')),
     new RegistryRepository(new FsAdapter(secretDir)),
     new BindingsRepository(new FsAdapter(secretDir)),
   );
@@ -195,7 +195,7 @@ describe('ValidateService', () => {
     });
     const validate = new ValidateService(
       new LayoutRepository(new UnlistableAdapter(configDir)),
-      new DefinitionsRepository(new UnlistableAdapter(configDir)),
+      new DefinitionsRepository(new UnlistableAdapter(configDir), new FsAdapter('/')),
       new RegistryRepository(new FsAdapter(secretDir)),
       new BindingsRepository(new FsAdapter(secretDir)),
     );

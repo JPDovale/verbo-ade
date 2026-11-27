@@ -13,8 +13,8 @@ export class ListHandler implements Handler {
 
   constructor(private readonly service: ListService) {}
 
-  handle(_input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    const plans = this.service.execute();
+  handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
+    const plans = this.service.execute(input.project);
     return Promise.resolve(
       plans.ok ? ok({ rooms: [...plans.value.rooms], invalid: [...plans.value.invalid] }) : plans,
     );

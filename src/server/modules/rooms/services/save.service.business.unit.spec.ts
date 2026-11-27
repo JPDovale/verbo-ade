@@ -70,8 +70,8 @@ const room = {
 /** O service sobre uma pasta de configuração. */
 function service(dir: string): SaveService {
   return new SaveService(
-    new PlansRepository(new FsAdapter(dir)),
-    new DefinitionsRepository(new FsAdapter(dir)),
+    new PlansRepository(new FsAdapter(dir), new FsAdapter('/')),
+    new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')),
   );
 }
 
@@ -151,5 +151,26 @@ describe('SaveService', () => {
     expect(
       service(dir).execute({ ...room, members: [...room.members], links: [...room.links] }).ok,
     ).toBe(false);
+  });
+
+  test('[RMSAVS-BUS-U06] a room of a project only takes the agents of the project', () => {
+    const config = root();
+    const project = root();
+    agent(config, 'vega');
+    agent(config, 'sirius');
+    agent(join(project, '.verbo'), 'vega');
+    const saving = new SaveService(
+      new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
+      new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
+    );
+    const saved: Room = { ...room, members: [...room.members], links: [...room.links] };
+    expect(saving.execute(saved, project)).toStrictEqual({
+      ok: false,
+      error: { code: 'invalid-room', message: 'o agente sirius não existe.' },
+    });
+    agent(join(project, '.verbo'), 'sirius');
+    expect(saving.execute(saved, project)).toStrictEqual({ ok: true, value: saved });
+    expect(existsSync(join(project, '.verbo/rooms/review/room.md'))).toBe(true);
+    expect(existsSync(join(config, 'rooms'))).toBe(false);
   });
 });

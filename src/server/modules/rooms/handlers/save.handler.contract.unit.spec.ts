@@ -13,8 +13,8 @@ import { SaveHandler } from './save.handler';
 function handler(dir: string): SaveHandler {
   return new SaveHandler(
     new SaveService(
-      new PlansRepository(new FsAdapter(dir)),
-      new DefinitionsRepository(new FsAdapter(dir)),
+      new PlansRepository(new FsAdapter(dir), new FsAdapter('/')),
+      new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')),
     ),
   );
 }

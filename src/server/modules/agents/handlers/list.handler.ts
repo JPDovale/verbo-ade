@@ -13,7 +13,7 @@ export class ListHandler implements Handler {
 
   constructor(private readonly service: ListService) {}
 
-  handle(_input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    return Promise.resolve(this.service.execute());
+  handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
+    return Promise.resolve(this.service.execute(input.project));
   }
 }

@@ -85,4 +85,20 @@ describe('useLibrary', () => {
     expect(failure).toStrictEqual(refused);
     expect(calls).toStrictEqual([list, { channel: 'agents:save', input: vega }]);
   });
+
+  test('[USELIB-BUS-U05] with a project, lists and saves the agents of its .verbo', async () => {
+    const answers: Record<string, unknown> = {
+      'agents:list': ok({ agents: [vega], invalid: [] }),
+      'agents:save': ok(vega),
+    };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useLibrary('/home/ana/loja'));
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    await act(() => result.current.create(vega));
+    expect(calls.map((call) => call.input)).toStrictEqual([
+      { project: '/home/ana/loja' },
+      { ...vega, project: '/home/ana/loja' },
+      { project: '/home/ana/loja' },
+    ]);
+  });
 });

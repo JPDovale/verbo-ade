@@ -28,7 +28,9 @@ describe('GetService', () => {
       '---\nname: Revisor\nruntime:\n  provider: claude-code\n  model: opus\n  effort: max\n  permissionMode: default\n---\n\nRevise.\n',
     );
     expect(
-      new GetService(new DefinitionsRepository(new FsAdapter(dir))).execute('reviewer'),
+      new GetService(new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'))).execute(
+        'reviewer',
+      ),
     ).toStrictEqual({
       ok: true,
       value: {
@@ -50,7 +52,9 @@ describe('GetService', () => {
 
   test('[AGGETS-BUS-U02] an agent without a file is not found', () => {
     expect(
-      new GetService(new DefinitionsRepository(new FsAdapter(root()))).execute('ghost'),
+      new GetService(new DefinitionsRepository(new FsAdapter(root()), new FsAdapter('/'))).execute(
+        'ghost',
+      ),
     ).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'agents/ghost/agent.md não existe.' },

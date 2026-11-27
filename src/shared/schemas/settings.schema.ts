@@ -51,7 +51,7 @@ export const accountFileSchema = z.strictObject({
 
 /** Um arquivo das pastas do usuário que não segue o formato esperado. */
 export const findingSchema = z.strictObject({
-  scope: z.enum(['config', 'private']),
+  scope: z.enum(['config', 'private', 'project']),
   path: z.string(),
   message: z.string(),
 });

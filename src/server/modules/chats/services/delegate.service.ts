@@ -78,6 +78,7 @@ function dispatched(name: string, id: string): string {
  * passa partes dela aos agentes com quem as salas o ligam (as ligações de chamada que saem dele e,
  * na sala que ele lidera, os outros agentes), nunca a quem já está acima dele na cadeia, e espera
  * cada um, para juntar os resultados. As salas não são chamadas: são o desenho de quem chama quem.
+ * Num projeto, os agentes e as salas são os da `.verbo` dele, e a tarefa delegada fica no projeto.
  */
 export class DelegateService {
   constructor(
@@ -116,12 +117,12 @@ export class DelegateService {
    * tarefa delegada, aos agentes com quem as salas o ligam, menos os que já estão na cadeia.
    */
   private callable(chat: Chat): Result<Agent[], AppError> {
-    const library = this.definitions.list();
+    const library = this.definitions.list(chat.project);
     if (!library.ok) return library;
     const own = chat.subject?.slug;
     const agents = library.value.agents.filter((agent) => agent.slug !== own);
     if (chat.parent === undefined || own === undefined) return ok(agents);
-    const plans = this.plans.list();
+    const plans = this.plans.list(chat.project);
     if (!plans.ok) return plans;
     const callees = calleesOf(own, plans.value.rooms);
     const chain = this.chainOf(chat);
@@ -148,6 +149,7 @@ export class DelegateService {
     const created = this.create.execute({
       subject: { kind: 'agent', slug: agent.slug },
       parent: chat.id,
+      project: chat.project,
     });
     if (!created.ok)
       return fail({

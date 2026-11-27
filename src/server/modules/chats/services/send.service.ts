@@ -40,6 +40,11 @@ const CONTINUE =
   'restarted). Continue the task from where you stopped. Check the current state first and do not ' +
   'redo work that is already done.';
 
+/** Onde o turno trabalha: na pasta do projeto do chat, senão na pasta de trabalho da conta. */
+function workspaceOf(chat: Chat, workspace: string): string {
+  return chat.project ?? workspace;
+}
+
 /**
  * Manda uma mensagem e espera o turno inteiro; com um runtime (e uma conta), o chat passa a rodar
  * assim antes. O turno usa todos os servidores MCP da conta. Todo evento passa pelo `RecordService`
@@ -126,7 +131,7 @@ export class SendService {
       {
         prompt,
         images: opened.value.images,
-        cwd: account.workspace,
+        cwd: workspaceOf(chat, account.workspace),
         runtime: chat.runtime,
         session: chat.session,
         ...brief,

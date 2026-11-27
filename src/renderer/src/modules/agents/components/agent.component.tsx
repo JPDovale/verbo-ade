@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
 import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -23,8 +23,17 @@ function Access({ mcp }: { readonly mcp: Agent['mcp'] }): ReactElement | null {
   );
 }
 
-/** Um agente: o mascote dele, o nome e o codinome, o modelo com o esforço, os MCPs e o prompt. */
-export function AgentComponent({ agent }: { readonly agent: Agent }): ReactElement {
+/**
+ * Um agente: o mascote dele, o nome e o codinome, o modelo com o esforço, o que vier depois (num
+ * projeto, como ele roda para a pessoa), os MCPs e o prompt.
+ */
+export function AgentComponent({
+  agent,
+  children,
+}: {
+  readonly agent: Agent;
+  readonly children?: ReactNode;
+}): ReactElement {
   const text = useText();
   const { runtime } = agent;
   const effort = runtime.provider === 'codex' ? runtime.reasoningEffort : runtime.effort;
@@ -52,6 +61,7 @@ export function AgentComponent({ agent }: { readonly agent: Agent }): ReactEleme
           </Stack>
         </Stack>
       </Stack>
+      {children}
       <Access mcp={agent.mcp} />
       <Field title={text.prompt}>
         <Text tone={agent.systemPrompt ? 'default' : 'faint'}>

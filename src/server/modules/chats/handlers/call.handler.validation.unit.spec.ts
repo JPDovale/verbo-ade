@@ -14,6 +14,11 @@ import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { CreateService } from '../services/create.service';
 import { LineupService } from '../services/lineup.service';
 import { CallHandler } from './call.handler';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { PeopleRepository } from '../../projects/repositories/people.repository';
+import { CastService } from '../../projects/services/cast.service';
+import { MineService } from '../../projects/services/mine.service';
+import { PersonService } from '../../projects/services/person.service';
 
 const CLAUDE = {
   provider: 'claude-code' as const,
@@ -46,14 +51,14 @@ function world(): { config: string; secret: string; links: LinksRepository } {
     label: 'Casa',
     auth: 'subscription',
   });
-  new DefinitionsRepository(new FsAdapter(config)).write({
+  new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')).write({
     slug: 'revisor',
     name: 'Revisor',
     description: 'Revisa o código.',
     runtime: CLAUDE,
     systemPrompt: 'Revise com cuidado.',
   });
-  new PlansRepository(new FsAdapter(config)).write({
+  new PlansRepository(new FsAdapter(config), new FsAdapter('/')).write({
     slug: 'entrega',
     name: 'Entrega',
     description: '',
@@ -73,10 +78,16 @@ function handler(w: ReturnType<typeof world>): CallHandler {
       w.links,
       new FixedMock('2026-11-27T09:00:00.000Z'),
       new LineupService(
-        new DefinitionsRepository(new FsAdapter(w.config)),
-        new PlansRepository(new FsAdapter(w.config)),
+        new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
         new BindingsRepository(new FsAdapter(w.secret)),
         registry,
+        new CastService(
+          new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+          new MineService(
+            new PersonService(new GitMock([])),
+            new PeopleRepository(new FsAdapter('/')),
+          ),
+        ),
       ),
     ),
   );

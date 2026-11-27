@@ -13,8 +13,8 @@ export interface Catalog {
 export class ListService {
   constructor(private readonly definitions: DefinitionsRepository) {}
 
-  execute(): Result<Catalog, AppError> {
-    const library = this.definitions.list();
+  execute(project?: string): Result<Catalog, AppError> {
+    const library = this.definitions.list(project);
     if (!library.ok) return library;
     return ok({ agents: [...library.value.agents], invalid: [...library.value.invalid] });
   }

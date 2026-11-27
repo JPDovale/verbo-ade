@@ -22,7 +22,9 @@ afterEach(() => {
 });
 
 function handler(dir: string): SaveHandler {
-  return new SaveHandler(new SaveService(new DefinitionsRepository(new FsAdapter(dir))));
+  return new SaveHandler(
+    new SaveService(new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'))),
+  );
 }
 
 describe('SaveHandler (contract)', () => {
@@ -78,7 +80,9 @@ describe('SaveHandler (contract)', () => {
       systemPrompt: 'Escreva.\n\nCom calma.\n',
     } as const;
     expect(await dispatch(handler(dir), agent)).toStrictEqual({ ok: true, value: agent });
-    expect(new DefinitionsRepository(new FsAdapter(dir)).read('writer')).toStrictEqual({
+    expect(
+      new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')).read('writer'),
+    ).toStrictEqual({
       ok: true,
       value: agent,
     });

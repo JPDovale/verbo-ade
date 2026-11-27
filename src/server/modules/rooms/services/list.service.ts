@@ -6,7 +6,7 @@ import type { Plans, PlansRepository } from '../repositories/plans.repository';
 export class ListService {
   constructor(private readonly plans: PlansRepository) {}
 
-  execute(): Result<Plans, AppError> {
-    return this.plans.list();
+  execute(project?: string): Result<Plans, AppError> {
+    return this.plans.list(project);
   }
 }

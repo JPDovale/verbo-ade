@@ -31,6 +31,11 @@ import { RecoverService } from './recover.service';
 import { ResolveService } from './resolve.service';
 import { RetargetService } from './retarget.service';
 import { SendService } from './send.service';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { PeopleRepository } from '../../projects/repositories/people.repository';
+import { CastService } from '../../projects/services/cast.service';
+import { MineService } from '../../projects/services/mine.service';
+import { PersonService } from '../../projects/services/person.service';
 
 const CODEX = {
   provider: 'codex' as const,
@@ -119,23 +124,35 @@ function world(
         accounts,
         new RetargetService(transcripts, links, registry, new FixedMock(AT)),
       ),
-      new DefinitionsRepository(new FsAdapter(config)),
-      new PlansRepository(new FsAdapter(config)),
+      new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
       new DelegateService(
-        new DefinitionsRepository(new FsAdapter(config)),
-        new PlansRepository(new FsAdapter(config)),
+        new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
+        new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
         new CreateService(
           transcripts,
           links,
           new FixedMock(),
           new LineupService(
-            new DefinitionsRepository(new FsAdapter(config)),
-            new PlansRepository(new FsAdapter(config)),
+            new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
             new BindingsRepository(new FsAdapter(secret)),
             registry,
+            new CastService(
+              new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
+              new MineService(
+                new PersonService(new GitMock([])),
+                new PeopleRepository(new FsAdapter('/')),
+              ),
+            ),
           ),
         ),
         transcripts,
+      ),
+      new CastService(
+        new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
+        new MineService(
+          new PersonService(new GitMock([])),
+          new PeopleRepository(new FsAdapter('/')),
+        ),
       ),
     ),
     record,

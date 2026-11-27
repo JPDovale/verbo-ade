@@ -22,6 +22,11 @@ import { CreateService } from './create.service';
 import { LineupService } from './lineup.service';
 import { ResolveService } from './resolve.service';
 import { RetargetService } from './retarget.service';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { PeopleRepository } from '../../projects/repositories/people.repository';
+import { CastService } from '../../projects/services/cast.service';
+import { MineService } from '../../projects/services/mine.service';
+import { PersonService } from '../../projects/services/person.service';
 
 const CLAUDE = {
   provider: 'claude-code' as const,
@@ -89,7 +94,7 @@ function world() {
   const registry = new RegistryRepository(new FsAdapter(secret));
   registry.add({ id: 'claude-casa', provider: 'claude-code', label: 'Casa', auth: 'subscription' });
   registry.add({ id: 'codex-casa', provider: 'codex', label: 'Casa', auth: 'subscription' });
-  const definitions = new DefinitionsRepository(new FsAdapter(config));
+  const definitions = new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/'));
   definitions.write({
     slug: 'revisor',
     name: 'Revisor',
@@ -112,7 +117,7 @@ function world() {
     runtime: { ...CODEX },
     systemPrompt: '',
   });
-  const plans = new PlansRepository(new FsAdapter(config));
+  const plans = new PlansRepository(new FsAdapter(config), new FsAdapter('/'));
   plans.write({
     slug: 'entrega',
     name: 'Entrega',
@@ -180,7 +185,6 @@ function world() {
       accounts,
       new RetargetService(transcripts, links, registry, new FixedMock(AT)),
     ),
-    definitions,
     plans,
     new DelegateService(
       definitions,
@@ -190,13 +194,23 @@ function world() {
         links,
         new FixedMock(AT),
         new LineupService(
-          definitions,
           plans,
           new BindingsRepository(new FsAdapter(secret)),
           registry,
+          new CastService(
+            definitions,
+            new MineService(
+              new PersonService(new GitMock([])),
+              new PeopleRepository(new FsAdapter('/')),
+            ),
+          ),
         ),
       ),
       transcripts,
+    ),
+    new CastService(
+      definitions,
+      new MineService(new PersonService(new GitMock([])), new PeopleRepository(new FsAdapter('/'))),
     ),
   );
   const launched: (readonly [string, string])[] = [];

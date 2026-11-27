@@ -3,6 +3,7 @@ import { chatsContract } from '../contracts/chats.contract';
 import { connectionsContract } from '../contracts/connections.contract';
 import { devicesContract } from '../contracts/devices.contract';
 import { hostContract } from '../contracts/host.contract';
+import { projectsContract } from '../contracts/projects.contract';
 import { roomsContract } from '../contracts/rooms.contract';
 import { serversContract } from '../contracts/servers.contract';
 import { settingsContract } from '../contracts/settings.contract';
@@ -17,6 +18,7 @@ export const verboContracts = {
   connections: connectionsContract,
   devices: devicesContract,
   host: hostContract,
+  projects: projectsContract,
   rooms: roomsContract,
   servers: serversContract,
   settings: settingsContract,

@@ -21,7 +21,9 @@ afterEach(() => {
 });
 
 function handler(dir: string): SaveHandler {
-  return new SaveHandler(new SaveService(new DefinitionsRepository(new FsAdapter(dir))));
+  return new SaveHandler(
+    new SaveService(new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'))),
+  );
 }
 
 const writer = {

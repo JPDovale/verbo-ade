@@ -15,13 +15,16 @@ export interface Library {
   readonly remove: (slug: string) => Promise<void>;
 }
 
-/** As salas da pasta de configuração (`~/.verbo-ade/rooms`): listar, criar e apagar. */
-export function useLibrary(): Library {
+/**
+ * As salas da pasta de configuração (`~/.verbo-ade/rooms`) ou, com um projeto (a raiz dele), as da
+ * `.verbo/rooms` dele: listar, criar e apagar. Trocar de projeto relê a lista.
+ */
+export function useLibrary(project?: string): Library {
   const [state, setState] = useState<RoomsState>({ status: 'loading' });
   const reload = useCallback(
     () =>
       window.verbo.rooms
-        .list({})
+        .list(project === undefined ? {} : { project })
         .then((listed) =>
           setState(
             listed.ok
@@ -29,7 +32,7 @@ export function useLibrary(): Library {
               : { status: 'failed', error: listed.error },
           ),
         ),
-    [],
+    [project],
   );
   useEffect(() => {
     void reload();
@@ -37,10 +40,13 @@ export function useLibrary(): Library {
   return {
     state,
     create: async (room) => {
-      const saved = await window.verbo.rooms.save(room);
+      const saved = await window.verbo.rooms.save(
+        project === undefined ? room : { ...room, project },
+      );
       if (saved.ok) await reload();
       return saved.ok ? undefined : saved.error;
     },
-    remove: (slug) => window.verbo.rooms.remove({ slug }).then(reload),
+    remove: (slug) =>
+      window.verbo.rooms.remove(project === undefined ? { slug } : { slug, project }).then(reload),
   };
 }

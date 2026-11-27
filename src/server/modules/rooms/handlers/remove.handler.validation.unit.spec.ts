@@ -9,7 +9,9 @@ import { RemoveService } from '../services/remove.service';
 import { RemoveHandler } from './remove.handler';
 
 function handler(dir: string): RemoveHandler {
-  return new RemoveHandler(new RemoveService(new PlansRepository(new FsAdapter(dir))));
+  return new RemoveHandler(
+    new RemoveService(new PlansRepository(new FsAdapter(dir), new FsAdapter('/'))),
+  );
 }
 
 const roots: string[] = [];

@@ -238,6 +238,7 @@ export function PanelComponent({
   crew,
   library,
   onConnect,
+  project,
 }: {
   /** A janela: o chat que ela mostra (nenhum, o começo de um novo) e como ela fecha e cresce. */
   readonly tile: ChatTile;
@@ -247,6 +248,8 @@ export function PanelComponent({
   readonly library: Library;
   /** Leva às conexões das configurações, para conectar um provedor. */
   readonly onConnect: () => void;
+  /** O projeto em que um chat novo trabalha (a raiz dele); sem ele, a pasta de trabalho da conta. */
+  readonly project?: string | undefined;
 }): ReactElement {
   const wording = useWording();
   const accounts = accountsOf(useConnections().state);
@@ -268,7 +271,7 @@ export function PanelComponent({
       return conversation.send(message, opened, change).finally(library.reload);
     const opening = openingOf(account, editor.runtime);
     if (!opening) return { code: 'no-account', message: wording.noAccounts };
-    const created = await library.create(opening);
+    const created = await library.create(project === undefined ? opening : { ...opening, project });
     if (!created.ok) return created.error;
     tile.opened(created.value.id);
     return conversation.send(message, created.value.id).finally(library.reload);

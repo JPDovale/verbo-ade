@@ -12,6 +12,7 @@ import {
   pendingSchema,
   subjectSchema,
 } from '../schemas/chat.schema';
+import { projectPathSchema } from '../schemas/project.schema';
 import { findingSchema } from '../schemas/settings.schema';
 import { defineContract } from '../kernel/contract';
 
@@ -28,17 +29,25 @@ export const chatsContract = defineContract('chats', {
   },
   /**
    * Um chat novo: como ele roda (provedor, modelo, esforço e permissões) e a conta, do mesmo
-   * provedor; o título nasce da primeira mensagem.
+   * provedor; o título nasce da primeira mensagem. Com `project`, o chat trabalha na pasta dele.
    */
   create: {
-    input: z.strictObject({ connection: slugSchema, runtime: runtimeSchema }),
+    input: z.strictObject({
+      connection: slugSchema,
+      runtime: runtimeSchema,
+      project: projectPathSchema.optional(),
+    }),
     output: chatSchema,
   },
   /**
    * Chama uma conversa com um agente ou uma sala: um chat novo que roda como o agente (numa sala, o
-   * líder, que delega como o fluxo dela prevê), na conta ligada a ele.
+   * líder, que delega como o fluxo dela prevê), na conta ligada a ele. Com `project`, o agente ou
+   * a sala é o do projeto, com o runtime que a pessoa escolheu, e o chat trabalha na pasta dele.
    */
-  call: { input: z.strictObject({ subject: subjectSchema }), output: chatSchema },
+  call: {
+    input: z.strictObject({ subject: subjectSchema, project: projectPathSchema.optional() }),
+    output: chatSchema,
+  },
   /**
    * O chat, o histórico inteiro, a conta que ele usa nesta máquina, se há um turno rodando, o texto
    * que está chegando nele (ainda não gravado) e o pedido que espera a pessoa responder.

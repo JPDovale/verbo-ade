@@ -29,6 +29,11 @@ import { RetargetService } from '../services/retarget.service';
 import { SendService } from '../services/send.service';
 import { SendHandler } from './send.handler';
 import { McpsRepository } from '../../connections/repositories/mcps.repository';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { PeopleRepository } from '../../projects/repositories/people.repository';
+import { CastService } from '../../projects/services/cast.service';
+import { MineService } from '../../projects/services/mine.service';
+import { PersonService } from '../../projects/services/person.service';
 
 const CODEX = {
   provider: 'codex' as const,
@@ -97,23 +102,35 @@ function handler(w: ReturnType<typeof world>): SendHandler {
           ),
           new RetargetService(w.transcripts, w.links, w.registry, new FixedMock()),
         ),
-        new DefinitionsRepository(new FsAdapter(w.config)),
-        new PlansRepository(new FsAdapter(w.config)),
+        new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
         new DelegateService(
-          new DefinitionsRepository(new FsAdapter(w.config)),
-          new PlansRepository(new FsAdapter(w.config)),
+          new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+          new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
           new CreateService(
             w.transcripts,
             w.links,
             new FixedMock(),
             new LineupService(
-              new DefinitionsRepository(new FsAdapter(w.config)),
-              new PlansRepository(new FsAdapter(w.config)),
+              new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
               new BindingsRepository(new FsAdapter(w.secret)),
               w.registry,
+              new CastService(
+                new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+                new MineService(
+                  new PersonService(new GitMock([])),
+                  new PeopleRepository(new FsAdapter('/')),
+                ),
+              ),
             ),
           ),
           w.transcripts,
+        ),
+        new CastService(
+          new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+          new MineService(
+            new PersonService(new GitMock([])),
+            new PeopleRepository(new FsAdapter('/')),
+          ),
         ),
       ),
       new RecordService(

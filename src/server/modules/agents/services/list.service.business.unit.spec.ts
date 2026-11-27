@@ -40,7 +40,9 @@ describe('ListService', () => {
       '---\nname: Escritor\nruntime:\n  provider: codex\n  model: gpt-5\n  reasoningEffort: low\n  approvalPolicy: never\n  sandbox: read-only\n---\nEscreva.',
     );
     writeFileSync(join(dir, 'agents/notes.txt'), 'Anotações.');
-    expect(new ListService(new DefinitionsRepository(new FsAdapter(dir))).execute()).toStrictEqual({
+    expect(
+      new ListService(new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'))).execute(),
+    ).toStrictEqual({
       ok: true,
       value: {
         agents: [
@@ -71,7 +73,9 @@ describe('ListService', () => {
 
   test('[AGLISS-BUS-U02] a folder that cannot be listed fails the same way', () => {
     expect(
-      new ListService(new DefinitionsRepository(new UnlistableAdapter(root()))).execute(),
+      new ListService(
+        new DefinitionsRepository(new UnlistableAdapter(root()), new FsAdapter('/')),
+      ).execute(),
     ).toStrictEqual({ ok: false, error: unreadable });
   });
 });

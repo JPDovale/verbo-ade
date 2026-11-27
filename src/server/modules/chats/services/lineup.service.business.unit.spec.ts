@@ -9,6 +9,11 @@ import { BindingsRepository } from '../../connections/repositories/bindings.repo
 import { RegistryRepository } from '../../connections/repositories/registry.repository';
 import { PlansRepository } from '../../rooms/repositories/plans.repository';
 import { LineupService } from './lineup.service';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { PeopleRepository } from '../../projects/repositories/people.repository';
+import { CastService } from '../../projects/services/cast.service';
+import { MineService } from '../../projects/services/mine.service';
+import { PersonService } from '../../projects/services/person.service';
 
 const CLAUDE = {
   provider: 'claude-code' as const,
@@ -51,7 +56,7 @@ function world(failures: Readonly<Record<string, typeof BROKEN>> = {}) {
   const registry = new RegistryRepository(new FsAdapter(secret));
   registry.add({ id: 'claude-casa', provider: 'claude-code', label: 'Casa', auth: 'subscription' });
   registry.add({ id: 'claude-obra', provider: 'claude-code', label: 'Obra', auth: 'subscription' });
-  const definitions = new DefinitionsRepository(new FsAdapter(config));
+  const definitions = new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/'));
   definitions.write({
     slug: 'revisor',
     name: 'Revisor',
@@ -66,7 +71,7 @@ function world(failures: Readonly<Record<string, typeof BROKEN>> = {}) {
     runtime: CODEX,
     systemPrompt: '',
   });
-  new PlansRepository(new FsAdapter(config)).write({
+  new PlansRepository(new FsAdapter(config), new FsAdapter('/')).write({
     slug: 'entrega',
     name: 'Entrega',
     description: '',
@@ -77,10 +82,13 @@ function world(failures: Readonly<Record<string, typeof BROKEN>> = {}) {
   });
   const bindings = new BindingsRepository(new FaultyMock(new FsAdapter(secret), failures));
   const lineups = new LineupService(
-    definitions,
-    new PlansRepository(new FsAdapter(config)),
+    new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
     bindings,
     registry,
+    new CastService(
+      definitions,
+      new MineService(new PersonService(new GitMock([])), new PeopleRepository(new FsAdapter('/'))),
+    ),
   );
   return { bindings, registry, lineups };
 }
@@ -145,5 +153,31 @@ describe('LineupService', () => {
       ok: false,
       error: BROKEN,
     });
+  });
+
+  test('[LINEUP-BUS-U06] in a project, the agent comes from its .verbo and runs as the person chose, else its default', () => {
+    const { lineups } = world();
+    const project = root();
+    const disk = new FsAdapter('/');
+    new DefinitionsRepository(new FsAdapter(root()), disk).write(
+      { slug: 'dev', name: 'Dev', description: '', runtime: CODEX, systemPrompt: '' },
+      project,
+    );
+    const opening = { subject: { kind: 'agent' as const, slug: 'dev' }, project };
+    expect(lineups.execute(opening)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'no-account',
+        message: 'Nenhuma conta do codex para conversar com Dev: conecte uma nas configurações.',
+      },
+    });
+    new PeopleRepository(disk).choose(project, 'ana-souza', 'dev', CLAUDE);
+    expect(lineups.execute(opening)).toStrictEqual({
+      ok: true,
+      value: { runtime: CLAUDE, connection: 'claude-casa' },
+    });
+    expect(lineups.execute({ subject: { kind: 'agent', slug: 'revisor' }, project }).ok).toBe(
+      false,
+    );
   });
 });

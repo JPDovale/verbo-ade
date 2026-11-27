@@ -40,7 +40,9 @@ describe('ListHandler', () => {
       join(dir, 'agents/reviewer/agent.md'),
       '---\nname: Revisor\nruntime:\n  provider: claude-code\n  model: sonnet\n  effort: low\n  permissionMode: plan\n---\nRevise.',
     );
-    const handler = new ListHandler(new ListService(new DefinitionsRepository(new FsAdapter(dir))));
+    const handler = new ListHandler(
+      new ListService(new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'))),
+    );
     expect(await handler.handle({})).toStrictEqual({
       ok: true,
       value: {
@@ -73,14 +75,14 @@ describe('ListHandler', () => {
 
   test('[AGLISH-BUS-U02] a folder that cannot be listed fails the same way', async () => {
     const handler = new ListHandler(
-      new ListService(new DefinitionsRepository(new UnlistableAdapter(root()))),
+      new ListService(new DefinitionsRepository(new UnlistableAdapter(root()), new FsAdapter('/'))),
     );
     expect(await handler.handle({})).toStrictEqual({ ok: false, error: unreadable });
   });
 
   test('[AGLISH-BUS-U03] serves the agents:list operation', () => {
     const handler = new ListHandler(
-      new ListService(new DefinitionsRepository(new FsAdapter(root()))),
+      new ListService(new DefinitionsRepository(new FsAdapter(root()), new FsAdapter('/'))),
     );
     expect(handler.contract.channel).toBe('agents:list');
   });

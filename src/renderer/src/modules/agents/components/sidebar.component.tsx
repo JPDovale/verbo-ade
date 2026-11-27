@@ -33,6 +33,8 @@ export interface SidebarProps {
   readonly onNewAgent: () => void;
   readonly onNewRoom: () => void;
   readonly onOpen: (opened: Opened) => void;
+  /** Onde se trabalha (a pasta pessoal ou um projeto), antes de tudo. */
+  readonly place?: ReactNode;
   /** O que vem antes dos agentes, no topo da barra (os chats). */
   readonly top?: ReactNode;
 }
@@ -75,6 +77,7 @@ export function SidebarComponent(props: SidebarProps): ReactElement {
     slugs.flatMap((slug) => agents.filter((agent) => agent.slug === slug));
   return (
     <Sidebar collapsed={props.collapsed} label={text.agents}>
+      {props.place}
       {props.top}
       <NavSection
         action={

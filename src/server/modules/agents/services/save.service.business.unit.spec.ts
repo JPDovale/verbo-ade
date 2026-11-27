@@ -36,7 +36,9 @@ const writer: Agent = {
 describe('SaveService', () => {
   test('[AGSAVS-BUS-U01] writes the file of the agent and answers it', () => {
     const dir = root();
-    const service = new SaveService(new DefinitionsRepository(new FsAdapter(dir)));
+    const service = new SaveService(
+      new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')),
+    );
     expect(service.execute(writer)).toStrictEqual({ ok: true, value: writer });
     expect(readFileSync(join(dir, 'agents/writer/agent.md'), 'utf8')).toBe(
       '---\nname: Escritor\ndescription: Escreve docs.\nruntime:\n  provider: codex\n  model: gpt-5\n  reasoningEffort: high\n  approvalPolicy: on-request\n  sandbox: workspace-write\n---\n\nEscreva.',
@@ -45,7 +47,7 @@ describe('SaveService', () => {
 
   test('[AGSAVS-BUS-U02] saving again replaces the file', () => {
     const dir = root();
-    const repository = new DefinitionsRepository(new FsAdapter(dir));
+    const repository = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'));
     const service = new SaveService(repository);
     service.execute(writer);
     expect(service.execute({ ...writer, systemPrompt: 'Escreva menos.' })).toStrictEqual({

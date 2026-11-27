@@ -24,7 +24,7 @@ afterEach(() => {
 function handler(dir: string): RemoveHandler {
   return new RemoveHandler(
     new RemoveService(
-      new DefinitionsRepository(new FsAdapter(dir)),
+      new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')),
       new BindingsRepository(new FsAdapter(root())),
     ),
   );

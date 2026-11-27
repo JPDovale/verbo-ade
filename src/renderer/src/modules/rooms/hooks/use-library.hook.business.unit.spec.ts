@@ -90,4 +90,23 @@ describe('useLibrary (rooms)', () => {
       list,
     ]);
   });
+
+  test('[RMLIBK-BUS-U05] with a project, lists, saves and removes the rooms of its .verbo', async () => {
+    const calls = mainAnswering({
+      'rooms:list': ok({ rooms: [review], invalid: [] }),
+      'rooms:save': ok(review),
+      'rooms:remove': ok({ slug: 'review' }),
+    });
+    const { result } = renderHook(() => useLibrary('/home/ana/loja'));
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    await act(() => result.current.create(review));
+    await act(() => result.current.remove('review'));
+    expect(calls.map((call) => call.input)).toStrictEqual([
+      { project: '/home/ana/loja' },
+      { ...review, project: '/home/ana/loja' },
+      { project: '/home/ana/loja' },
+      { slug: 'review', project: '/home/ana/loja' },
+      { project: '/home/ana/loja' },
+    ]);
+  });
 });

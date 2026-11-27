@@ -29,7 +29,7 @@ function handler(): ValidateHandler {
   return new ValidateHandler(
     new ValidateService(
       new LayoutRepository(new FsAdapter(config)),
-      new DefinitionsRepository(new FsAdapter(config)),
+      new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
       new RegistryRepository(new FsAdapter(secret)),
       new BindingsRepository(new FsAdapter(secret)),
     ),

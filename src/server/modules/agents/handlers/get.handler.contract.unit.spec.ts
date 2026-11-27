@@ -22,7 +22,9 @@ afterEach(() => {
 });
 
 function handler(dir: string): GetHandler {
-  return new GetHandler(new GetService(new DefinitionsRepository(new FsAdapter(dir))));
+  return new GetHandler(
+    new GetService(new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'))),
+  );
 }
 
 describe('GetHandler (contract)', () => {

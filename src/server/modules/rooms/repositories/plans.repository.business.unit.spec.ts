@@ -73,14 +73,18 @@ describe('PlansRepository', () => {
   test('[RMPLNR-BUS-U01] reads a room: the frontmatter and the mission in the body', () => {
     const dir = root();
     put(dir, 'rooms/review/room.md', ROOM_FILE);
-    expect(new PlansRepository(new FsAdapter(dir)).read('review')).toStrictEqual({
+    expect(
+      new PlansRepository(new FsAdapter(dir), new FsAdapter('/')).read('review'),
+    ).toStrictEqual({
       ok: true,
       value: saved,
     });
   });
 
   test('[RMPLNR-BUS-U02] refuses a name that is not kebab-case without touching the disk', () => {
-    expect(new PlansRepository(new FsAdapter(root())).read('../fora')).toStrictEqual({
+    expect(
+      new PlansRepository(new FsAdapter(root()), new FsAdapter('/')).read('../fora'),
+    ).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-slug',
@@ -92,7 +96,9 @@ describe('PlansRepository', () => {
   test('[RMPLNR-BUS-U03] a frontmatter outside the schema names the file and the problems', () => {
     const dir = root();
     put(dir, 'rooms/review/room.md', '---\nname: Revisão\nmembers: []\n---\n');
-    expect(new PlansRepository(new FsAdapter(dir)).read('review')).toStrictEqual({
+    expect(
+      new PlansRepository(new FsAdapter(dir), new FsAdapter('/')).read('review'),
+    ).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-room',
@@ -107,7 +113,7 @@ describe('PlansRepository', () => {
     put(dir, 'rooms/review/room.md', ROOM_FILE);
     put(dir, 'rooms/notes.txt', 'Anotações.');
     mkdirSync(join(dir, 'rooms/empty'));
-    expect(new PlansRepository(new FsAdapter(dir)).list()).toStrictEqual({
+    expect(new PlansRepository(new FsAdapter(dir), new FsAdapter('/')).list()).toStrictEqual({
       ok: true,
       value: {
         rooms: [saved],
@@ -128,7 +134,7 @@ describe('PlansRepository', () => {
   });
 
   test('[RMPLNR-BUS-U05] without the rooms folder there is nothing to list', () => {
-    expect(new PlansRepository(new FsAdapter(root())).list()).toStrictEqual({
+    expect(new PlansRepository(new FsAdapter(root()), new FsAdapter('/')).list()).toStrictEqual({
       ok: true,
       value: { rooms: [], invalid: [] },
     });
@@ -136,7 +142,7 @@ describe('PlansRepository', () => {
 
   test('[RMPLNR-BUS-U06] writes the room as its folder with room.md, and reads it back', () => {
     const dir = root();
-    const repository = new PlansRepository(new FsAdapter(dir));
+    const repository = new PlansRepository(new FsAdapter(dir), new FsAdapter('/'));
     expect(repository.write(saved)).toStrictEqual({ ok: true, value: saved });
     expect(readFileSync(join(dir, 'rooms/review/room.md'), 'utf8')).toBe(ROOM_FILE);
     expect(repository.read('review')).toStrictEqual({ ok: true, value: saved });
@@ -144,12 +150,17 @@ describe('PlansRepository', () => {
 
   test('[RMPLNR-BUS-U07] a write the disk refuses fails the same way, and a bad name never writes', () => {
     const dir = root();
-    expect(new PlansRepository(new ReadOnlyAdapter(dir)).write(saved)).toStrictEqual({
+    expect(
+      new PlansRepository(new ReadOnlyAdapter(dir), new FsAdapter('/')).write(saved),
+    ).toStrictEqual({
       ok: false,
       error: refused,
     });
     expect(
-      new PlansRepository(new FsAdapter(dir)).write({ ...saved, slug: '../fora' }),
+      new PlansRepository(new FsAdapter(dir), new FsAdapter('/')).write({
+        ...saved,
+        slug: '../fora',
+      }),
     ).toStrictEqual({
       ok: false,
       error: {
@@ -163,12 +174,38 @@ describe('PlansRepository', () => {
   test('[RMPLNR-BUS-U08] removes the whole folder of a room, and not what is not a room', () => {
     const dir = root();
     put(dir, 'rooms/review/room.md', ROOM_FILE);
-    const repository = new PlansRepository(new FsAdapter(dir));
+    const repository = new PlansRepository(new FsAdapter(dir), new FsAdapter('/'));
     expect(repository.remove('review')).toStrictEqual({ ok: true, value: 'review' });
     expect(existsSync(join(dir, 'rooms/review'))).toBe(false);
     expect(repository.remove('review')).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'rooms/review/room.md não existe.' },
     });
+  });
+
+  test('[RMPLNR-BUS-U09] with a project, the rooms live in its .verbo, apart from the config folder', () => {
+    const config = root();
+    const project = root();
+    const plans = new PlansRepository(new FsAdapter(config), new FsAdapter('/'));
+    expect(plans.write(saved, project)).toStrictEqual({ ok: true, value: saved });
+    expect(existsSync(join(project, '.verbo/rooms/review/room.md'))).toBe(true);
+    expect(plans.list()).toStrictEqual({ ok: true, value: { rooms: [], invalid: [] } });
+    expect(plans.list(project)).toStrictEqual({ ok: true, value: { rooms: [saved], invalid: [] } });
+    put(project, '.verbo/rooms/stray.md', 'solto');
+    expect(plans.list(project)).toStrictEqual({
+      ok: true,
+      value: {
+        rooms: [saved],
+        invalid: [
+          {
+            scope: 'project',
+            path: '.verbo/rooms/stray.md',
+            message: '.verbo/rooms/stray.md: a pasta rooms só guarda uma pasta por sala.',
+          },
+        ],
+      },
+    });
+    expect(plans.remove('review', project)).toStrictEqual({ ok: true, value: 'review' });
+    expect(existsSync(join(project, '.verbo/rooms/review'))).toBe(false);
   });
 });

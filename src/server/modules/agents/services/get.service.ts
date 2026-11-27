@@ -7,7 +7,7 @@ import type { DefinitionsRepository } from '../repositories/definitions.reposito
 export class GetService {
   constructor(private readonly definitions: DefinitionsRepository) {}
 
-  execute(slug: string): Result<Agent, AppError> {
-    return this.definitions.read(slug);
+  execute(slug: string, project?: string): Result<Agent, AppError> {
+    return this.definitions.read(slug, project);
   }
 }

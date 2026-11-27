@@ -14,6 +14,6 @@ export class GetHandler implements Handler {
   constructor(private readonly service: GetService) {}
 
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    return Promise.resolve(this.service.execute(input.slug));
+    return Promise.resolve(this.service.execute(input.slug, input.project));
   }
 }

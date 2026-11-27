@@ -29,9 +29,18 @@ const answers = {
   'agents:list': ok({ agents: [], invalid: [] }),
   'rooms:list': ok({ rooms: [], invalid: [] }),
   'chats:list': ok({ chats: [], invalid: [] }),
+  'projects:list': ok({ projects: [], invalid: [] }),
   'settings:composer': ok({}),
   'connections:usage': ok({ accounts: [] }),
 };
+
+const CHAT_RUNTIME = {
+  provider: 'codex',
+  model: 'gpt-6.2-sol',
+  reasoningEffort: 'high',
+  approvalPolicy: 'on-request',
+  sandbox: 'workspace-write',
+} as const;
 
 const STAGE = 'flex mr-2 mb-2 min-w-0 flex-1 flex-row';
 
@@ -147,8 +156,38 @@ describe('AppView', () => {
     fireEvent.click(await view.findByText('New chat', { selector: 'button' }));
     expect(await view.findByText('A chat of its own')).toBeInstanceOf(HTMLParagraphElement);
     expect(view.getByRole('navigation', { name: 'Agents' }).textContent).toBe(
-      'ChatsNew chatAgentsRooms',
+      'WorkspacePersonal~/.verbo-adeChatsNew chatAgentsRooms',
     );
     expect(view.getByLabelText('Message').tagName).toBe('TEXTAREA');
+  });
+
+  test('[SHAPPV-BUS-U08] choosing a project shows its agents and only its chats; Personal goes back', async () => {
+    const shop = '/home/ana/loja';
+    const chat = { title: '', runtime: CHAT_RUNTIME, createdAt: '2026-11-27T09:00:00.000Z' };
+    const calls = mainAnswering({
+      ...answers,
+      'chats:activity': ok({ working: [], asking: [], unread: [] }),
+      'projects:list': ok({ projects: [{ path: shop, name: 'Loja', person: 'ana' }], invalid: [] }),
+      'chats:list': ok({
+        chats: [
+          { ...chat, id: 'pessoal', title: 'Do dia a dia' },
+          { ...chat, id: 'loja', title: 'Da loja', project: shop },
+        ],
+        invalid: [],
+      }),
+    });
+    const { container } = render(<AppView />);
+    const view = within(container);
+    expect(await view.findByText('Do dia a dia')).toBeInstanceOf(HTMLElement);
+    expect(view.queryByText('Da loja')).toBe(null);
+    fireEvent.click(await view.findByText('Loja'));
+    expect(await view.findByText('Da loja')).toBeInstanceOf(HTMLElement);
+    expect(view.queryByText('Do dia a dia')).toBe(null);
+    const inputsOf = (channel: string): unknown[] =>
+      calls.filter((call) => call.channel === channel).map((call) => call.input);
+    await waitFor(() => expect(inputsOf('agents:list')).toStrictEqual([{}, { project: shop }]));
+    expect(inputsOf('rooms:list')).toStrictEqual([{}, { project: shop }]);
+    fireEvent.click(view.getByText('Personal'));
+    expect(await view.findByText('Do dia a dia')).toBeInstanceOf(HTMLElement);
   });
 });

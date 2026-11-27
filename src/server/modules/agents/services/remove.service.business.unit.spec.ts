@@ -31,7 +31,7 @@ function folders(bindings: string): { config: string; secret: string; service: R
   writeFileSync(join(config, 'agents/writer/agent.md'), WRITER);
   writeFileSync(join(secret, 'bindings.yaml'), bindings);
   const service = new RemoveService(
-    new DefinitionsRepository(new FsAdapter(config)),
+    new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
     new BindingsRepository(new FsAdapter(secret)),
   );
   return { config, secret, service };
@@ -70,5 +70,17 @@ describe('RemoveService', () => {
       },
     });
     expect(existsSync(join(config, 'agents/writer/agent.md'))).toBe(false);
+  });
+
+  test('[AGREMS-BUS-U04] the agent of a project leaves its .verbo, and the bindings stay as they are', () => {
+    const { secret, service } = folders('version: 1\nagents:\n  writer: codex-casa\n');
+    const project = root();
+    mkdirSync(join(project, '.verbo/agents/writer'), { recursive: true });
+    writeFileSync(join(project, '.verbo/agents/writer/agent.md'), WRITER);
+    expect(service.execute('writer', project)).toStrictEqual({ ok: true, value: 'writer' });
+    expect(existsSync(join(project, '.verbo/agents/writer'))).toBe(false);
+    expect(readFileSync(join(secret, 'bindings.yaml'), 'utf8')).toBe(
+      'version: 1\nagents:\n  writer: codex-casa\n',
+    );
   });
 });

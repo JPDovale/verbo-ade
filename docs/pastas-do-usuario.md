@@ -87,6 +87,35 @@ Gravar uma sala confere que ela fecha: os agentes existem e não se repetem, o l
 
 O agente diz o provedor, mas não a conta: a conta é uma escolha de cada máquina (abaixo), e o arquivo continua portátil.
 
+## `<projeto>/.verbo/` — o ambiente de um projeto (versionado com ele)
+
+Um repositório git com a pasta `.verbo` é um ambiente do Verbo ADE, como o `.vscode` é do VS Code: os agentes e as salas dele vão para o git junto com o código, e quem clonar o repositório trabalha com os mesmos. Os projetos se abrem pela barra lateral (Ambiente → “+”, com a pasta digitada ali mesmo); abrir uma pasta abre a raiz do repositório que a contém e, se a `.verbo` não existe, cria só o `verbo.yaml`. A lista dos abertos é desta máquina (`projects.yaml`, na pasta privada); fechar um projeto só o tira da lista.
+
+```
+<projeto>/.verbo/
+  verbo.yaml                 version: 1 e o nome do ambiente
+  agents/<slug>/agent.md     o mesmo formato de ~/.verbo-ade/agents (o runtime é o padrão do projeto)
+  rooms/<slug>/room.md       o mesmo formato de ~/.verbo-ade/rooms, só com agentes do projeto
+  people/<pessoa>.yaml       como cada agente roda para cada pessoa (um arquivo por pessoa)
+```
+
+O `agent.md` diz quem o agente é e traz um runtime padrão. Cada pessoa pode rodar o agente de outro jeito (outro provedor, modelo, esforço ou permissões) sem tocar no `agent.md` nem duplicar o agente: a escolha fica no arquivo dela em `people/`, versionado também. A pessoa é o `user.name` do git no projeto, em kebab-case (`João Paulo` → `people/joao-paulo.yaml`); sem `user.name`, ela roda os padrões e não tem como trocar.
+
+```yaml
+version: 1
+runtimes:
+  vega: # o slug do agente
+    provider: codex
+    model: gpt-6.2-sol
+    reasoningEffort: high
+    approvalPolicy: on-request
+    sandbox: workspace-write
+```
+
+Qual runtime vale num chat do projeto: o da pessoa em `people/`, senão o padrão do `agent.md`. A janela do agente mostra os dois (“Como você roda”), troca o da pessoa ou volta ao padrão, e avisa quando não há conta conectada do provedor com que o agente roda para ela. A conta continua sendo uma escolha da máquina (`bindings.yaml`).
+
+Os chats de um projeto ficam em `~/.verbo-ade/chats`, como os outros (o histórico é de cada pessoa, não do repositório), com a raiz do projeto no `project` do `chat.md`. Eles trabalham na pasta do projeto (o `cwd` do turno), e os agentes e as salas que eles chamam ou a quem delegam são os da `.verbo`; uma tarefa delegada fica no mesmo projeto. A barra lateral mostra só os chats do ambiente escolhido.
+
 ## Chats
 
 Um chat é uma conversa direta com um provedor, sem agente. A pasta dele é o histórico: o app não guarda a conversa em nenhum outro lugar, e a tela lê o `messages.jsonl` enquanto o turno roda.
@@ -103,6 +132,7 @@ runtime: # o mesmo runtime do agent.md: provedor, modelo, esforço e permissões
   networkAccess: false
   webSearch: disabled
 createdAt: 2026-11-26T12:00:00.000Z
+project: /home/ana/loja # num projeto, a raiz dele: o chat trabalha ali
 session: 019a… # a sessão do provedor (o session_id do Claude Code, a thread do Codex), gravada assim que ele a informa, para continuar a conversa
 ---
 ```
@@ -141,6 +171,7 @@ private/
   connections.yaml                 as contas: id, provedor, rótulo, modo de login
   bindings.yaml                    agente → conta, nesta máquina
   chats.yaml                       chat → conta, nesta máquina
+  projects.yaml                    os projetos abertos nesta máquina (os caminhos das raízes)
   connections/<id>/home/           a pasta isolada da conta (CLAUDE_CONFIG_DIR ou CODEX_HOME)
   connections/<id>/workspace/      onde a conta trabalha nos testes (até as sandboxes)
   secrets/<nome>.sec               os segredos (API keys, segredos dos MCPs, tokens das máquinas pareadas), selados com AES-256-GCM

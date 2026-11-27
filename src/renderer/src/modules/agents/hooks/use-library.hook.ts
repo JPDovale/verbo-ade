@@ -13,13 +13,16 @@ export interface Library {
   readonly create: (agent: Agent) => Promise<AppError | undefined>;
 }
 
-/** Os agentes da pasta de configuração (`~/.verbo-ade/agents`): listar e criar. */
-export function useLibrary(): Library {
+/**
+ * Os agentes da pasta de configuração (`~/.verbo-ade/agents`) ou, com um projeto (a raiz dele), os da
+ * `.verbo/agents` dele: listar e criar. Trocar de projeto relê a lista.
+ */
+export function useLibrary(project?: string): Library {
   const [state, setState] = useState<AgentsState>({ status: 'loading' });
   const reload = useCallback(
     () =>
       window.verbo.agents
-        .list({})
+        .list(project === undefined ? {} : { project })
         .then((result) =>
           setState(
             result.ok
@@ -27,7 +30,7 @@ export function useLibrary(): Library {
               : { status: 'failed', error: result.error },
           ),
         ),
-    [],
+    [project],
   );
   useEffect(() => {
     void reload();
@@ -35,7 +38,9 @@ export function useLibrary(): Library {
   return {
     state,
     create: async (agent) => {
-      const saved = await window.verbo.agents.save(agent);
+      const saved = await window.verbo.agents.save(
+        project === undefined ? agent : { ...agent, project },
+      );
       if (saved.ok) await reload();
       return saved.ok ? undefined : saved.error;
     },

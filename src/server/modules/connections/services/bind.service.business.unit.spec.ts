@@ -24,7 +24,10 @@ function machine(): {
 } {
   const dir = mkdtempSync(join(tmpdir(), 'verbo-bind-'));
   dirs.push(dir);
-  const definitions = new DefinitionsRepository(new FsAdapter(join(dir, 'config')));
+  const definitions = new DefinitionsRepository(
+    new FsAdapter(join(dir, 'config')),
+    new FsAdapter('/'),
+  );
   definitions.write({
     slug: 'revisor',
     name: 'Revisor',

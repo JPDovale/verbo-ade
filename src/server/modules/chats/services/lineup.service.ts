@@ -2,9 +2,9 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { Agent, Runtime } from '../../../../shared/schemas/agent.schema';
 import type { Subject } from '../../../../shared/schemas/chat.schema';
-import type { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
 import type { BindingsRepository } from '../../connections/repositories/bindings.repository';
 import type { RegistryRepository } from '../../connections/repositories/registry.repository';
+import type { CastService } from '../../projects/services/cast.service';
 import type { PlansRepository } from '../../rooms/repositories/plans.repository';
 
 /** Como um chat roda: o runtime e a conta (do mesmo provedor). */
@@ -13,28 +13,37 @@ export interface Lineup {
   readonly connection: string;
 }
 
+/** O projeto do chat (a raiz dele), quando ele trabalha num. */
+interface Placed {
+  readonly project?: string | undefined;
+}
+
 /**
  * O chat novo: como ele roda e em que conta, ou com quem ele conversa (que já diz os dois) e, numa
- * tarefa delegada, o chat que delegou.
+ * tarefa delegada, o chat que delegou; nos dois, o projeto em que ele trabalha.
  */
-export type Opening = Lineup | { readonly subject: Subject; readonly parent?: string };
+export type Opening =
+  | (Lineup & Placed)
+  | ({ readonly subject: Subject; readonly parent?: string | undefined } & Placed);
 
 /**
  * Como um chat novo roda. Escolhido pela pessoa, a conta precisa existir e ser do provedor do
  * runtime. Com um agente, é o runtime dele (numa sala, o do líder), na conta ligada a ele nesta
- * máquina; sem ligação, na primeira conta do provedor dele.
+ * máquina; sem ligação, na primeira conta do provedor dele. Num projeto, o agente e a sala são os da
+ * `.verbo` dele, e o runtime é o que a pessoa escolheu para o agente (senão, o padrão).
  */
 export class LineupService {
   constructor(
-    private readonly definitions: DefinitionsRepository,
     private readonly plans: PlansRepository,
     private readonly bindings: BindingsRepository,
     private readonly registry: RegistryRepository,
+    private readonly cast: CastService,
   ) {}
 
   execute(opening: Opening): Result<Lineup, AppError> {
-    if (!('subject' in opening)) return this.chosen(opening);
-    const agent = this.agentOf(opening.subject);
+    if (!('subject' in opening))
+      return this.chosen({ runtime: opening.runtime, connection: opening.connection });
+    const agent = this.agentOf(opening.subject, opening.project);
     if (!agent.ok) return agent;
     const connection = this.connectionOf(agent.value);
     if (!connection.ok) return connection;
@@ -53,10 +62,15 @@ export class LineupService {
   }
 
   /** O agente que conversa: o próprio ou, numa sala, o líder dela. */
-  private agentOf(subject: Subject): Result<Agent, AppError> {
-    if (subject.kind === 'agent') return this.definitions.read(subject.slug);
-    const room = this.plans.read(subject.slug);
-    return room.ok ? this.definitions.read(room.value.lead) : room;
+  private agentOf(subject: Subject, project: string | undefined): Result<Agent, AppError> {
+    const slug = subject.kind === 'agent' ? ok(subject.slug) : this.leadOf(subject.slug, project);
+    if (!slug.ok) return slug;
+    return this.cast.execute(slug.value, project);
+  }
+
+  private leadOf(room: string, project: string | undefined): Result<string, AppError> {
+    const plan = this.plans.read(room, project);
+    return plan.ok ? ok(plan.value.lead) : plan;
   }
 
   /** A conta ligada ao agente (se ainda é do provedor dele), senão a primeira do provedor. */

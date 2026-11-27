@@ -10,7 +10,9 @@ import { ListService } from '../services/list.service';
 import { ListHandler } from './list.handler';
 
 function handler(dir: string): ListHandler {
-  return new ListHandler(new ListService(new PlansRepository(new FsAdapter(dir))));
+  return new ListHandler(
+    new ListService(new PlansRepository(new FsAdapter(dir), new FsAdapter('/'))),
+  );
 }
 
 const roots: string[] = [];

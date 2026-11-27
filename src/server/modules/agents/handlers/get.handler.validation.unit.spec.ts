@@ -13,7 +13,9 @@ const roots: string[] = [];
 function handler(): GetHandler {
   const dir = mkdtempSync(join(tmpdir(), 'verbo-agents-get-validation-'));
   roots.push(dir);
-  return new GetHandler(new GetService(new DefinitionsRepository(new FsAdapter(dir))));
+  return new GetHandler(
+    new GetService(new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'))),
+  );
 }
 
 afterEach(() => {

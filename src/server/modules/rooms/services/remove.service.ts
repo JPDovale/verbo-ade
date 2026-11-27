@@ -6,7 +6,7 @@ import type { PlansRepository } from '../repositories/plans.repository';
 export class RemoveService {
   constructor(private readonly plans: PlansRepository) {}
 
-  execute(slug: string): Result<string, AppError> {
-    return this.plans.remove(slug);
+  execute(slug: string, project?: string): Result<string, AppError> {
+    return this.plans.remove(slug, project);
   }
 }

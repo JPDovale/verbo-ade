@@ -3,6 +3,7 @@ import type { Provider } from '../../../../../shared/schemas/connection.schema';
 import { Area } from '../../../design-system/primitives/area.primitive';
 import { Splitter } from '../../../design-system/primitives/splitter.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
+import { PlaceComponent } from '../../projects/components/place.component';
 import { useLibrary as useRooms } from '../../rooms/hooks/use-library.hook';
 import { useConnections } from '../../settings/hooks/use-connections.hook';
 import { usePlan } from '../../rooms/hooks/use-plan.hook';
@@ -118,6 +119,20 @@ function actionsFor(id: string, deps: Deps): WindowActions {
   };
 }
 
+/** O que a seção recebe do app. */
+export interface PanelProps {
+  readonly collapsed: boolean;
+  /** Leva às conexões das configurações (criar um agente pede um provedor conectado). */
+  readonly onConnect: () => void;
+  readonly random?: (() => number) | undefined;
+  /** Os chats, na barra e nas janelas (sem eles, só agentes e salas). */
+  readonly chats?: ChatsSlot | undefined;
+  /** O projeto escolhido (a raiz dele): os agentes e as salas são os da `.verbo` dele. */
+  readonly project?: string | undefined;
+  /** Troca de projeto (sem um, a pasta pessoal); sem quem troque, a barra não mostra o seletor. */
+  readonly onProject?: ((project: string | undefined) => void) | undefined;
+}
+
 /**
  * A seção Agentes, em quadros flutuantes: a barra lateral (os agentes e as salas), que pode ser
  * recolhida, e as janelas, em colunas lado a lado. Começa numa janela só, nas boas-vindas; abrir pela
@@ -129,17 +144,12 @@ export function PanelComponent({
   onConnect,
   random,
   chats,
-}: {
-  readonly collapsed: boolean;
-  /** Leva às conexões das configurações (criar um agente pede um provedor conectado). */
-  readonly onConnect: () => void;
-  readonly random?: (() => number) | undefined;
-  /** Os chats, na barra e nas janelas (sem eles, só agentes e salas). */
-  readonly chats?: ChatsSlot | undefined;
-}): ReactElement {
+  project,
+  onProject,
+}: PanelProps): ReactElement {
   const text = useText();
-  const library = useLibrary();
-  const roomsLibrary = useRooms();
+  const library = useLibrary(project);
+  const roomsLibrary = useRooms(project);
   const agents = library.state.status === 'ready' ? library.state.agents : [];
   const rooms = roomsLibrary.state.status === 'ready' ? roomsLibrary.state.rooms : [];
   const connections = useConnections().state;
@@ -176,6 +186,7 @@ export function PanelComponent({
         opened={contexts}
         plan={has('new-room') ? plan.plan : undefined}
         rooms={rooms}
+        place={onProject && <PlaceComponent onSelect={onProject} project={project} />}
         top={chats?.renderSection(chatTiles.opened, chatTiles.open, { agents, rooms })}
       />
       <TilesView tiles={tiles}>
@@ -198,6 +209,7 @@ export function PanelComponent({
               maximized={tiles.maximized === tile.id}
               moves={many ? movesOf(tile.id) : undefined}
               plan={plan}
+              project={project}
               rooms={rooms}
             />
           );

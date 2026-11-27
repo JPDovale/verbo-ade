@@ -5,9 +5,13 @@ import type { Runtime } from '../../../../../shared/schemas/agent.schema';
 import type { Chat, Subject } from '../../../../../shared/schemas/chat.schema';
 import type { Activity } from './use-activity.hook';
 
-/** O chat novo: como ele roda e em que conta, ou com quem ele conversa (um agente, uma sala). */
-export type Opening =
-  { readonly connection: string; readonly runtime: Runtime } | { readonly subject: Subject };
+/**
+ * O chat novo: como ele roda e em que conta, ou com quem ele conversa (um agente, uma sala); nos
+ * dois, o projeto em que ele trabalha (a raiz dele), quando há um.
+ */
+export type Opening = (
+  { readonly connection: string; readonly runtime: Runtime } | { readonly subject: Subject }
+) & { readonly project?: string };
 
 type ChatsState =
   | { readonly status: 'loading' }

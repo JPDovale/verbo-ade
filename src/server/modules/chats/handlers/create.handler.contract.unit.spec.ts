@@ -16,6 +16,11 @@ import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { TurnsRepository } from '../repositories/turns.repository';
 import { CreateService } from '../services/create.service';
 import { CreateHandler } from './create.handler';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { PeopleRepository } from '../../projects/repositories/people.repository';
+import { CastService } from '../../projects/services/cast.service';
+import { MineService } from '../../projects/services/mine.service';
+import { PersonService } from '../../projects/services/person.service';
 
 const CODEX = {
   provider: 'codex' as const,
@@ -76,10 +81,16 @@ function handler(w: ReturnType<typeof world>): CreateHandler {
       w.links,
       new FixedMock('2026-11-27T09:00:00.000Z'),
       new LineupService(
-        new DefinitionsRepository(new FsAdapter(w.config)),
-        new PlansRepository(new FsAdapter(w.config)),
+        new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
         new BindingsRepository(new FsAdapter(w.secret)),
         w.registry,
+        new CastService(
+          new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+          new MineService(
+            new PersonService(new GitMock([])),
+            new PeopleRepository(new FsAdapter('/')),
+          ),
+        ),
       ),
     ),
   );

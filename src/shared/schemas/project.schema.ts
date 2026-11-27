@@ -1,0 +1,48 @@
+import { z } from 'zod';
+import { runtimeSchema, slugSchema } from './agent.schema';
+
+/**
+ * A pasta de um projeto: o caminho absoluto da raiz (no Linux e no macOS, `/…`; no Windows, `C:\…`),
+ * na máquina do servidor. É onde a `.verbo` mora e onde os chats do projeto trabalham.
+ */
+export const projectPathSchema = z
+  .string()
+  .regex(/^(?:\/|[A-Za-z]:[\\/])/, 'Use o caminho absoluto da pasta do projeto.');
+
+/**
+ * O `.verbo/verbo.yaml` de um projeto: a versão e o nome do ambiente. É o que marca a pasta como um
+ * projeto do Verbo ADE (sem ele, o nome é o da pasta).
+ */
+export const manifestSchema = z.strictObject({
+  version: z.literal(1),
+  name: z.string().min(1),
+});
+
+/**
+ * O `.verbo/people/<pessoa>.yaml` de um projeto, versionado junto com ele: como cada agente do
+ * projeto roda para essa pessoa (o provedor, o modelo, o esforço e as permissões). Cada pessoa só
+ * mexe no próprio arquivo; o agente sem entrada roda com o runtime padrão do `agent.md`.
+ */
+export const personFileSchema = z.strictObject({
+  version: z.literal(1),
+  runtimes: z.record(slugSchema, runtimeSchema),
+});
+
+/** O `projects.yaml` da pasta privada: os projetos abertos nesta máquina (os caminhos, que são dela). */
+export const openedFileSchema = z.strictObject({
+  version: z.literal(1),
+  projects: z.array(projectPathSchema),
+});
+
+/**
+ * Um projeto aberto: a pasta, o nome (o do `verbo.yaml`, senão o da pasta) e quem é a pessoa nele (o
+ * `user.name` do git, em kebab-case: o nome do arquivo dela em `people/`; `null` sem ele).
+ */
+export const projectSchema = z.strictObject({
+  path: projectPathSchema,
+  name: z.string().min(1),
+  person: slugSchema.nullable(),
+});
+
+export type Manifest = z.infer<typeof manifestSchema>;
+export type Project = z.infer<typeof projectSchema>;

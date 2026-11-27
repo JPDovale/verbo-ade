@@ -32,6 +32,11 @@ import { ResolveService } from './resolve.service';
 import { RetargetService } from './retarget.service';
 import { SendService } from './send.service';
 import { McpsRepository } from '../../connections/repositories/mcps.repository';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { PeopleRepository } from '../../projects/repositories/people.repository';
+import { CastService } from '../../projects/services/cast.service';
+import { MineService } from '../../projects/services/mine.service';
+import { PersonService } from '../../projects/services/person.service';
 
 const CODEX = {
   provider: 'codex' as const,
@@ -66,9 +71,7 @@ const GITHUB: McpServer = {
 
 /** O que o provedor recebe ao retomar um turno interrompido na mesma sessão. */
 const CONTINUE =
-  'Your previous turn was interrupted because the Verbo server stopped (for example, the machine ' +
-  'restarted). Continue the task from where you stopped. Check the current state first and do not ' +
-  'redo work that is already done.';
+  'Your previous turn was interrupted because the Verbo server stopped (for example, the machine restarted). Continue the task from where you stopped. Check the current state first and do not redo work that is already done.';
 
 const RUN: Ask = { kind: 'permission', tool: 'Bash', input: 'rm -rf build', reason: 'Limpar' };
 
@@ -108,6 +111,11 @@ function world(
     new McpsRepository(new MemoryMock({ 'mcp-codex-trabalho': JSON.stringify([GITHUB]) })),
   );
   const faulty = new FaultyMock(new FsAdapter(config), failures);
+  const disk = new FsAdapter('/');
+  const definitions = new DefinitionsRepository(new FsAdapter(config), disk);
+  const plans = new PlansRepository(new FsAdapter(config), disk);
+  const mine = new MineService(new PersonService(new GitMock([])), new PeopleRepository(disk));
+  const cast = new CastService(definitions, mine);
   const send = new SendService(
     new BriefService(
       new ResolveService(
@@ -116,24 +124,19 @@ function world(
         accounts,
         new RetargetService(transcripts, links, registry, new FixedMock(AT)),
       ),
-      new DefinitionsRepository(new FsAdapter(config)),
-      new PlansRepository(new FsAdapter(config)),
+      plans,
       new DelegateService(
-        new DefinitionsRepository(new FsAdapter(config)),
-        new PlansRepository(new FsAdapter(config)),
+        definitions,
+        plans,
         new CreateService(
           transcripts,
           links,
           new FixedMock(),
-          new LineupService(
-            new DefinitionsRepository(new FsAdapter(config)),
-            new PlansRepository(new FsAdapter(config)),
-            new BindingsRepository(new FsAdapter(secret)),
-            registry,
-          ),
+          new LineupService(plans, new BindingsRepository(new FsAdapter(secret)), registry, cast),
         ),
         transcripts,
       ),
+      cast,
     ),
     new RecordService(
       new TranscriptsRepository(faulty),
@@ -372,7 +375,7 @@ describe('SendService', () => {
 
   test('[CHSNDS-BUS-U12] a chat with an agent carries its prompt to the provider, with only the MCPs it was given', async () => {
     const { config, codex, links, transcripts, send } = world();
-    new DefinitionsRepository(new FsAdapter(config)).write({
+    new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')).write({
       slug: 'escritor',
       name: 'Escritor',
       description: '',
@@ -407,7 +410,7 @@ describe('SendService', () => {
     };
     const opens = [{ agent: 'revisor', task: 'Revise o PR' }];
     const { config, claude, links, transcripts, turns, send } = world({}, {}, { opens });
-    new DefinitionsRepository(new FsAdapter(config)).write({
+    new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')).write({
       slug: 'revisor',
       name: 'Revisor',
       description: '',

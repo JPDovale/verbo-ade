@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { runtimeSchema, slugSchema, type Runtime } from './agent.schema';
 import type { McpServer } from './mcp.schema';
+import { projectPathSchema } from './project.schema';
 
 /** O id de um chat: o nome da pasta dele em `~/.verbo-ade/chats/` (kebab-case, nunca sai da pasta). */
 export const chatIdSchema = slugSchema;
@@ -38,6 +39,11 @@ export const chatFrontmatterSchema = z.strictObject({
   subject: subjectSchema.optional(),
   /** O chat que delegou a tarefa a este (sem ele, um chat da pessoa). */
   parent: chatIdSchema.optional(),
+  /**
+   * O projeto do chat (a raiz dele): o chat trabalha nessa pasta, e o agente ou a sala é o da
+   * `.verbo` dele. Sem ele, os da pasta de configuração, na pasta de trabalho da conta.
+   */
+  project: projectPathSchema.optional(),
 });
 
 /** Um chat: o frontmatter e o id (a pasta). */

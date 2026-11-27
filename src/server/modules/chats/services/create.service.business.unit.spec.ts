@@ -13,6 +13,11 @@ import { RegistryRepository } from '../../connections/repositories/registry.repo
 import { LinksRepository } from '../repositories/links.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { CreateService } from './create.service';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { PeopleRepository } from '../../projects/repositories/people.repository';
+import { CastService } from '../../projects/services/cast.service';
+import { MineService } from '../../projects/services/mine.service';
+import { PersonService } from '../../projects/services/person.service';
 
 const CLAUDE = {
   provider: 'claude-code' as const,
@@ -49,10 +54,16 @@ function world(failures: Readonly<Record<string, typeof BROKEN>> = {}) {
     links,
     new FixedMock(AT),
     new LineupService(
-      new DefinitionsRepository(new FsAdapter(config)),
-      new PlansRepository(new FsAdapter(config)),
+      new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
       new BindingsRepository(new FsAdapter(secret)),
       registry,
+      new CastService(
+        new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
+        new MineService(
+          new PersonService(new GitMock([])),
+          new PeopleRepository(new FsAdapter('/')),
+        ),
+      ),
     ),
   );
   return { config, links, create };
@@ -129,7 +140,7 @@ describe('CreateService', () => {
 
   test('[CHCRES-BUS-U05] a conversation with an agent keeps who it talks with and runs as the agent, on its account', () => {
     const { config, links, create } = world();
-    new DefinitionsRepository(new FsAdapter(config)).write({
+    new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')).write({
       slug: 'revisor',
       name: 'Revisor',
       description: '',
@@ -148,5 +159,14 @@ describe('CreateService', () => {
     });
     expect(links.find('2026-11-26-t1')).toStrictEqual({ ok: true, value: 'claude-casa' });
     expect(create.execute({ subject: { kind: 'room', slug: 'sumida' } }).ok).toBe(false);
+  });
+
+  test('[CHCRES-BUS-U06] a chat of a project keeps the root of the project', () => {
+    const { create } = world();
+    const project = root();
+    expect(create.execute({ connection: 'claude-casa', runtime: CLAUDE, project })).toStrictEqual({
+      ok: true,
+      value: { id: '2026-11-26-t1', title: '', runtime: CLAUDE, createdAt: AT, project },
+    });
   });
 });

@@ -117,13 +117,13 @@ describe('DefinitionsRepository', () => {
     const dir = root();
     put(dir, 'agents/reviewer/agent.md', REVIEWER);
     put(dir, 'agents/writer/agent.md', WRITER);
-    const repository = new DefinitionsRepository(new FsAdapter(dir));
+    const repository = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'));
     expect(repository.read('reviewer')).toStrictEqual({ ok: true, value: reviewer });
     expect(repository.read('writer')).toStrictEqual({ ok: true, value: writer });
   });
 
   test('[AGDEFR-BUS-U02] refuses a name that is not kebab-case without touching the disk', () => {
-    const repository = new DefinitionsRepository(new UnlistableAdapter(root()));
+    const repository = new DefinitionsRepository(new UnlistableAdapter(root()), new FsAdapter('/'));
     expect(repository.read('../Revisor')).toStrictEqual({
       ok: false,
       error: {
@@ -134,7 +134,7 @@ describe('DefinitionsRepository', () => {
   });
 
   test('[AGDEFR-BUS-U03] an agent without a file is not found', () => {
-    const repository = new DefinitionsRepository(new FsAdapter(root()));
+    const repository = new DefinitionsRepository(new FsAdapter(root()), new FsAdapter('/'));
     expect(repository.read('ghost')).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'agents/ghost/agent.md não existe.' },
@@ -144,7 +144,9 @@ describe('DefinitionsRepository', () => {
   test('[AGDEFR-BUS-U04] a file without a frontmatter is not an agent', () => {
     const dir = root();
     put(dir, 'agents/plain/agent.md', 'Só texto.');
-    expect(new DefinitionsRepository(new FsAdapter(dir)).read('plain')).toStrictEqual({
+    expect(
+      new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')).read('plain'),
+    ).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-format',
@@ -173,7 +175,9 @@ describe('DefinitionsRepository', () => {
         'Prompt.',
       ].join('\n'),
     );
-    expect(new DefinitionsRepository(new FsAdapter(dir)).read('mixed')).toStrictEqual({
+    expect(
+      new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')).read('mixed'),
+    ).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-agent',
@@ -191,7 +195,7 @@ describe('DefinitionsRepository', () => {
     put(dir, 'agents/notes.txt', 'Anotações.');
     put(dir, 'agents/Bad_Name/agent.md', REVIEWER);
     mkdirSync(join(dir, 'agents/drafts'));
-    expect(new DefinitionsRepository(new FsAdapter(dir)).list()).toStrictEqual({
+    expect(new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')).list()).toStrictEqual({
       ok: true,
       value: {
         agents: [reviewer, writer],
@@ -223,14 +227,18 @@ describe('DefinitionsRepository', () => {
   });
 
   test('[AGDEFR-BUS-U07] without the agents folder there is nothing to list', () => {
-    expect(new DefinitionsRepository(new FsAdapter(root())).list()).toStrictEqual({
+    expect(
+      new DefinitionsRepository(new FsAdapter(root()), new FsAdapter('/')).list(),
+    ).toStrictEqual({
       ok: true,
       value: { agents: [], invalid: [] },
     });
   });
 
   test('[AGDEFR-BUS-U08] a folder that cannot be listed fails the listing', () => {
-    expect(new DefinitionsRepository(new UnlistableAdapter(root())).list()).toStrictEqual({
+    expect(
+      new DefinitionsRepository(new UnlistableAdapter(root()), new FsAdapter('/')).list(),
+    ).toStrictEqual({
       ok: false,
       error: unreadable,
     });
@@ -238,7 +246,7 @@ describe('DefinitionsRepository', () => {
 
   test('[AGDEFR-BUS-U09] writes the agent as frontmatter plus the system prompt, and reads it back', () => {
     const dir = root();
-    const repository = new DefinitionsRepository(new FsAdapter(dir));
+    const repository = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'));
     expect(repository.write(reviewer)).toStrictEqual({ ok: true, value: reviewer });
     expect(readFileSync(join(dir, 'agents/reviewer/agent.md'), 'utf8')).toBe(
       [
@@ -263,7 +271,9 @@ describe('DefinitionsRepository', () => {
   });
 
   test('[AGDEFR-BUS-U10] a write the disk refuses fails the same way', () => {
-    expect(new DefinitionsRepository(new ReadOnlyAdapter(root())).write(writer)).toStrictEqual({
+    expect(
+      new DefinitionsRepository(new ReadOnlyAdapter(root()), new FsAdapter('/')).write(writer),
+    ).toStrictEqual({
       ok: false,
       error: unreadable,
     });
@@ -273,7 +283,9 @@ describe('DefinitionsRepository', () => {
     const dir = root();
     put(dir, 'agents/writer/agent.md', WRITER);
     put(dir, 'agents/writer/memories/note.md', 'Lembrar.');
-    expect(new DefinitionsRepository(new FsAdapter(dir)).remove('writer')).toStrictEqual({
+    expect(
+      new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')).remove('writer'),
+    ).toStrictEqual({
       ok: true,
       value: 'writer',
     });
@@ -284,7 +296,7 @@ describe('DefinitionsRepository', () => {
   test('[AGDEFR-BUS-U12] does not remove what is not a valid agent', () => {
     const dir = root();
     put(dir, 'agents/broken/agent.md', 'Sem frontmatter.');
-    const repository = new DefinitionsRepository(new FsAdapter(dir));
+    const repository = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'));
     expect(repository.remove('broken')).toStrictEqual({
       ok: false,
       error: {
@@ -298,7 +310,9 @@ describe('DefinitionsRepository', () => {
   test('[AGDEFR-BUS-U13] a removal the disk refuses fails the same way', () => {
     const dir = root();
     put(dir, 'agents/writer/agent.md', WRITER);
-    expect(new DefinitionsRepository(new ReadOnlyAdapter(dir)).remove('writer')).toStrictEqual({
+    expect(
+      new DefinitionsRepository(new ReadOnlyAdapter(dir), new FsAdapter('/')).remove('writer'),
+    ).toStrictEqual({
       ok: false,
       error: unreadable,
     });
@@ -306,7 +320,7 @@ describe('DefinitionsRepository', () => {
 
   test('[AGDEFR-BUS-U14] refuses to write an agent whose name would leave the agents folder', () => {
     const dir = root();
-    const definitions = new DefinitionsRepository(new FsAdapter(dir));
+    const definitions = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'));
     expect(definitions.write({ ...reviewer, slug: '../escape' })).toStrictEqual({
       ok: false,
       error: {
@@ -319,7 +333,9 @@ describe('DefinitionsRepository', () => {
 
   test('[AGDEFR-BUS-U15] a new agent is a folder with its agent.md and an empty memories folder', () => {
     const dir = root();
-    expect(new DefinitionsRepository(new FsAdapter(dir)).write(writer)).toStrictEqual({
+    expect(
+      new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')).write(writer),
+    ).toStrictEqual({
       ok: true,
       value: writer,
     });
@@ -334,8 +350,47 @@ describe('DefinitionsRepository', () => {
   test('[AGDEFR-BUS-U16] rewriting an agent keeps what its memories folder already holds', () => {
     const dir = root();
     put(dir, 'agents/writer/memories/note.md', 'Lembrar.');
-    const repository = new DefinitionsRepository(new FsAdapter(dir));
+    const repository = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'));
     expect(repository.write(writer)).toStrictEqual({ ok: true, value: writer });
     expect(readFileSync(join(dir, 'agents/writer/memories/note.md'), 'utf8')).toBe('Lembrar.');
+  });
+
+  test('[AGDEFR-BUS-U17] with a project, the agents live in its .verbo, apart from the config folder', () => {
+    const config = root();
+    const project = root();
+    const repository = new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/'));
+    expect(repository.write(reviewer, project)).toStrictEqual({ ok: true, value: reviewer });
+    expect(existsSync(join(project, '.verbo/agents/reviewer/agent.md'))).toBe(true);
+    expect(existsSync(join(project, '.verbo/agents/reviewer/memories'))).toBe(true);
+    expect(repository.read('reviewer', project)).toStrictEqual({ ok: true, value: reviewer });
+    expect(repository.list()).toStrictEqual({ ok: true, value: { agents: [], invalid: [] } });
+    expect(repository.list(project)).toStrictEqual({
+      ok: true,
+      value: { agents: [reviewer], invalid: [] },
+    });
+    expect(repository.remove('reviewer', project)).toStrictEqual({ ok: true, value: 'reviewer' });
+    expect(existsSync(join(project, '.verbo/agents/reviewer'))).toBe(false);
+  });
+
+  test('[AGDEFR-BUS-U18] a problem in a project points the file from the root of the project', () => {
+    const project = root();
+    put(project, '.verbo/agents/broken/agent.md', '---\nname: Quebrado\n---\n');
+    const listed = new DefinitionsRepository(new FsAdapter(root()), new FsAdapter('/')).list(
+      project,
+    );
+    expect(listed).toStrictEqual({
+      ok: true,
+      value: {
+        agents: [],
+        invalid: [
+          {
+            scope: 'project',
+            path: '.verbo/agents/broken/agent.md',
+            message:
+              '.verbo/agents/broken/agent.md: runtime: Invalid input: expected object, received undefined',
+          },
+        ],
+      },
+    });
   });
 });

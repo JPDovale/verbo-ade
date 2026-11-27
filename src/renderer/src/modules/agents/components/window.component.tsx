@@ -18,6 +18,7 @@ import type { PlanEditor } from '../../rooms/hooks/use-plan.hook';
 import type { DraftEditor } from '../hooks/use-draft.hook';
 import type { Context } from '../hooks/use-tiles.hook';
 import { AgentComponent } from './agent.component';
+import { RuntimeComponent } from './runtime.component';
 import { CreatorComponent } from './creator.component';
 import { WelcomeComponent } from './welcome.component';
 
@@ -53,6 +54,8 @@ export interface WindowComponentProps {
   readonly moves?: WindowMoves | undefined;
   /** A janela está maximizada, no lugar de todas. */
   readonly maximized?: boolean;
+  /** O projeto dos agentes e das salas (a raiz dele); sem ele, a pasta pessoal. */
+  readonly project?: string | undefined;
 }
 
 interface Shown {
@@ -132,7 +135,19 @@ function agentShown(props: WindowComponentProps, slug: string): Shown {
         <Close actions={props.actions} maximized={props.maximized ?? false} />
       </>
     ),
-    body: agent ? <AgentComponent agent={agent} /> : <></>,
+    body: agent ? (
+      <AgentComponent agent={agent}>
+        {props.project !== undefined && (
+          <RuntimeComponent
+            agent={agent}
+            onConnect={props.actions.connect}
+            project={props.project}
+          />
+        )}
+      </AgentComponent>
+    ) : (
+      <></>
+    ),
   };
 }
 

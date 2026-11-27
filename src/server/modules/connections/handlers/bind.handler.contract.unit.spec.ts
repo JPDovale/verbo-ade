@@ -26,7 +26,10 @@ function tempDir(): string {
 /** O agente `autor` (Codex) e as contas `codex-trabalho` e `claude-code-casa`. */
 function machine(): { handler: BindHandler; bindings: BindingsRepository } {
   const dir = tempDir();
-  const definitions = new DefinitionsRepository(new FsAdapter(join(dir, 'config')));
+  const definitions = new DefinitionsRepository(
+    new FsAdapter(join(dir, 'config')),
+    new FsAdapter('/'),
+  );
   definitions.write({
     slug: 'autor',
     name: 'Autor',

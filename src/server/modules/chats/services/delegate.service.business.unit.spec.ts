@@ -16,6 +16,11 @@ import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { CreateService } from './create.service';
 import { DelegateService, type Launch } from './delegate.service';
 import { LineupService } from './lineup.service';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { PeopleRepository } from '../../projects/repositories/people.repository';
+import { CastService } from '../../projects/services/cast.service';
+import { MineService } from '../../projects/services/mine.service';
+import { PersonService } from '../../projects/services/person.service';
 
 const CLAUDE = {
   provider: 'claude-code' as const,
@@ -78,12 +83,12 @@ function world() {
   const secret = root();
   const registry = new RegistryRepository(new FsAdapter(secret));
   registry.add({ id: 'claude-casa', provider: 'claude-code', label: 'Casa', auth: 'subscription' });
-  const definitions = new DefinitionsRepository(new FsAdapter(config));
+  const definitions = new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/'));
   definitions.write(agent('chefe', 'Chefe'));
   definitions.write(agent('redator', 'Redator'));
   definitions.write(agent('arte', 'Arte'));
   definitions.write(agent('revisor', 'Revisor'));
-  const plans = new PlansRepository(new FsAdapter(config));
+  const plans = new PlansRepository(new FsAdapter(config), new FsAdapter('/'));
   plans.write({
     slug: 'jornal',
     name: 'Jornal',
@@ -102,10 +107,13 @@ function world() {
   transcripts.save(chat('pauta', 'chefe', 'livre'));
   transcripts.save(chat('texto', 'redator', 'pauta'));
   const lineup = new LineupService(
-    definitions,
     plans,
     new BindingsRepository(new FsAdapter(secret)),
     registry,
+    new CastService(
+      definitions,
+      new MineService(new PersonService(new GitMock([])), new PeopleRepository(new FsAdapter('/'))),
+    ),
   );
   const create = new CreateService(transcripts, links, new FixedMock(AT), lineup);
   const delegate = new DelegateService(definitions, plans, create, transcripts);
@@ -174,5 +182,21 @@ describe('DelegateService', () => {
     const back = delegate.execute(chat('volta', 'chefe', 'texto'), launch);
     expect(art).toStrictEqual({ ok: true, value: null });
     expect(listed(back)).toBe('- `arte`: Arte');
+  });
+
+  test('[DELEGA-BUS-U05] a chat of a project delegates to the agents of the project, and the task stays in it', async () => {
+    const { delegate, launch, transcripts } = world();
+    const project = root();
+    const disk = new FsAdapter('/');
+    new DefinitionsRepository(new FsAdapter(root()), disk).write(agent('dev', 'Dev'), project);
+    const own: Chat = { ...FREE, id: 'projeto', project };
+    const calls = delegate.execute(own, launch);
+    expect(listed(calls)).toBe('- `dev`: Dev');
+    const started = calls.ok && calls.value;
+    await (started && started.start({ agent: 'dev', task: 'Rode os testes' }));
+    expect(transcripts.read('2026-11-27-t1')).toStrictEqual({
+      ok: true,
+      value: { ...chat('2026-11-27-t1', 'dev', 'projeto'), project },
+    });
   });
 });

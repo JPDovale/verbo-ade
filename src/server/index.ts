@@ -100,6 +100,22 @@ import { RestartService } from './modules/host/services/restart.service';
 import { ServeService } from './modules/host/services/serve.service';
 import { StatusService as HostStatusService } from './modules/host/services/status.service';
 import { UninstallService } from './modules/host/services/uninstall.service';
+import { AddHandler as AddProjectHandler } from './modules/projects/handlers/add.handler';
+import { ChooseHandler } from './modules/projects/handlers/choose.handler';
+import { ListHandler as ListProjectsHandler } from './modules/projects/handlers/list.handler';
+import { MineHandler } from './modules/projects/handlers/mine.handler';
+import { RemoveHandler as RemoveProjectHandler } from './modules/projects/handlers/remove.handler';
+import { ManifestsRepository } from './modules/projects/repositories/manifests.repository';
+import { OpenedRepository } from './modules/projects/repositories/opened.repository';
+import { PeopleRepository } from './modules/projects/repositories/people.repository';
+import { AddService as AddProjectService } from './modules/projects/services/add.service';
+import { CastService } from './modules/projects/services/cast.service';
+import { ChooseService } from './modules/projects/services/choose.service';
+import { DescribeService } from './modules/projects/services/describe.service';
+import { ListService as ListProjectsService } from './modules/projects/services/list.service';
+import { MineService } from './modules/projects/services/mine.service';
+import { PersonService } from './modules/projects/services/person.service';
+import { RemoveService as RemoveProjectService } from './modules/projects/services/remove.service';
 import { ListHandler as ListRoomsHandler } from './modules/rooms/handlers/list.handler';
 import { RemoveHandler as RemoveRoomHandler } from './modules/rooms/handlers/remove.handler';
 import { SaveHandler as SaveRoomHandler } from './modules/rooms/handlers/save.handler';
@@ -132,6 +148,7 @@ import { SystemAdapter } from './shared/providers/clock/adapters/system.adapter'
 import { AgentSdkAdapter } from './shared/providers/claude-code/adapters/agent-sdk.adapter';
 import { OpenaiSdkAdapter } from './shared/providers/codex/adapters/openai-sdk.adapter';
 import { FsAdapter } from './shared/providers/documents/adapters/fs.adapter';
+import { ExecFileAdapter } from './shared/providers/git/adapters/exec-file.adapter';
 import { NodeProcessAdapter } from './shared/providers/lifecycle/adapters/node-process.adapter';
 import { ChildProcessAdapter } from './shared/providers/processes/adapters/child-process.adapter';
 import { SealedFileAdapter } from './shared/providers/secrets/adapters/sealed-file.adapter';
@@ -183,14 +200,27 @@ function foundations(env: Env) {
     env: { VERBO_PRIVATE_DIR: secret, VERBO_CONFIG_DIR: config },
   });
   const clock = new SystemAdapter();
+  /** O disco inteiro, a partir da raiz: as `.verbo` dos projetos (e as imagens que o chat lê). */
+  const disk = new FsAdapter(parse(homedir()).root);
+  const git = new ExecFileAdapter();
+  const people = new PeopleRepository(disk);
+  const person = new PersonService(git);
+  const mine = new MineService(person, people);
+  const definitions = new DefinitionsRepository(new FsAdapter(config), disk);
   return {
     config,
     documents,
     secrets,
     lifecycle,
     clock,
-    definitions: new DefinitionsRepository(new FsAdapter(config)),
-    plans: new PlansRepository(new FsAdapter(config)),
+    disk,
+    git,
+    people,
+    person,
+    mine,
+    definitions,
+    cast: new CastService(definitions, mine),
+    plans: new PlansRepository(new FsAdapter(config), disk),
     bindings: new BindingsRepository(documents),
     identity: new IdentityRepository(documents, clock, lifecycle),
     devices: new PairedRepository(documents, secrets),
@@ -266,7 +296,7 @@ function chatHandlers(
     readonly registry: RegistryRepository;
   },
 ): Handler[] {
-  const { documents, definitions, plans, bindings, turns, clock } = base;
+  const { documents, definitions, plans, bindings, turns, clock, cast } = base;
   const config = new FsAdapter(base.config);
   const transcripts = new TranscriptsRepository(config);
   const links = new LinksRepository(documents);
@@ -274,7 +304,7 @@ function chatHandlers(
     transcripts,
     new IgnoreRepository(config),
     clock,
-    new PicturesService(transcripts, new FsAdapter(parse(homedir()).root), clock),
+    new PicturesService(transcripts, base.disk, clock),
   );
   const resolve = new ResolveService(
     transcripts,
@@ -286,13 +316,13 @@ function chatHandlers(
     transcripts,
     links,
     clock,
-    new LineupService(definitions, plans, bindings, connections.registry),
+    new LineupService(plans, bindings, connections.registry, cast),
   );
   const brief = new BriefService(
     resolve,
-    definitions,
     plans,
     new DelegateService(definitions, plans, create, transcripts),
+    cast,
   );
   const send = new SendChatService(brief, record, connections.runtimes, turns);
   const recover = new RecoverService(transcripts, turns, record, send);
@@ -325,6 +355,23 @@ function chatHandlers(
   ];
 }
 
+/**
+ * Os projetos: repositórios git com a `.verbo` (os agentes e as salas deles passam pelos módulos de
+ * agentes e salas), a lista dos abertos nesta máquina e o arquivo de cada pessoa em `.verbo/people/`.
+ */
+function projectHandlers(base: Foundations): Handler[] {
+  const opened = new OpenedRepository(base.documents);
+  const manifests = new ManifestsRepository(base.disk);
+  const describe = new DescribeService(manifests, base.person);
+  return [
+    new ListProjectsHandler(new ListProjectsService(opened, describe)),
+    new AddProjectHandler(new AddProjectService(base.git, manifests, opened, describe)),
+    new RemoveProjectHandler(new RemoveProjectService(opened)),
+    new MineHandler(base.mine),
+    new ChooseHandler(new ChooseService(base.person, base.people, base.definitions)),
+  ];
+}
+
 /** O próprio servidor e as máquinas pareadas com ele. */
 function hostHandlers(base: Foundations, transport: WebsocketAdapter, info: IdentityService) {
   const status = new HostStatusService(base.identity, info, base.turns);
@@ -353,6 +400,7 @@ async function serve(env: Env): Promise<void> {
     new ListRoomsHandler(new ListRoomsService(base.plans)),
     new SaveRoomHandler(new SaveRoomService(base.plans, base.definitions)),
     new RemoveRoomHandler(new RemoveRoomService(base.plans)),
+    ...projectHandlers(base),
     ...connectionHandlers(base),
     ...hostHandlers(base, transport, info),
   ];

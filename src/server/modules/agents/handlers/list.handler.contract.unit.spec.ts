@@ -22,7 +22,9 @@ afterEach(() => {
 });
 
 function handler(dir: string): ListHandler {
-  return new ListHandler(new ListService(new DefinitionsRepository(new FsAdapter(dir))));
+  return new ListHandler(
+    new ListService(new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'))),
+  );
 }
 
 describe('ListHandler (contract)', () => {

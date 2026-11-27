@@ -26,7 +26,7 @@ const WRITER =
 function handler(config: string, secret: string): RemoveHandler {
   return new RemoveHandler(
     new RemoveService(
-      new DefinitionsRepository(new FsAdapter(config)),
+      new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
       new BindingsRepository(new FsAdapter(secret)),
     ),
   );

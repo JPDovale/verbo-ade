@@ -61,7 +61,9 @@ describe('ListService', () => {
     const dir = root();
     put(dir, 'rooms/review/room.md', ROOM_FILE);
     put(dir, 'rooms/notes.txt', 'Anotações.');
-    expect(new ListService(new PlansRepository(new FsAdapter(dir))).execute()).toStrictEqual({
+    expect(
+      new ListService(new PlansRepository(new FsAdapter(dir), new FsAdapter('/'))).execute(),
+    ).toStrictEqual({
       ok: true,
       value: {
         rooms: [room],
@@ -77,7 +79,9 @@ describe('ListService', () => {
   });
 
   test('[RMLISS-BUS-U02] with no rooms folder there are no rooms', () => {
-    expect(new ListService(new PlansRepository(new FsAdapter(root()))).execute()).toStrictEqual({
+    expect(
+      new ListService(new PlansRepository(new FsAdapter(root()), new FsAdapter('/'))).execute(),
+    ).toStrictEqual({
       ok: true,
       value: { rooms: [], invalid: [] },
     });

@@ -4,7 +4,7 @@ import type { Agent } from '../../../../shared/schemas/agent.schema';
 import type { Chat, Turn } from '../../../../shared/schemas/chat.schema';
 import type { McpServer } from '../../../../shared/schemas/mcp.schema';
 import type { Link, Room } from '../../../../shared/schemas/room.schema';
-import type { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
+import type { CastService } from '../../projects/services/cast.service';
 import type { PlansRepository } from '../../rooms/repositories/plans.repository';
 import type { DelegateService, Launch } from './delegate.service';
 import type { ResolveService, Target } from './resolve.service';
@@ -115,14 +115,15 @@ function delegatedInstructions(agent: Agent): string {
  * ou com uma sala (o líder, com a missão, o fluxo e os agentes que ele chama); um agente com uma
  * tarefa delegada sabe quem chamou e o que devolver. A quem o chat passa tarefas, o
  * `DelegateService` diz. Lido a cada turno: mudar o agente ou a sala muda a conversa a partir do
- * próximo.
+ * próximo. Num projeto, os agentes e a sala são os da `.verbo` dele, cada agente com o runtime que a
+ * pessoa escolheu (senão, o padrão).
  */
 export class BriefService {
   constructor(
     private readonly resolve: ResolveService,
-    private readonly definitions: DefinitionsRepository,
     private readonly plans: PlansRepository,
     private readonly delegate: DelegateService,
+    private readonly cast: CastService,
   ) {}
 
   /** O chat (com a troca de runtime, se houver), a conta e o que o turno leva; delega pelo `launch`. */
@@ -145,11 +146,11 @@ export class BriefService {
     const { subject } = chat;
     if (subject === undefined) return ok({ mcp });
     if (subject.kind === 'agent') return this.agent(chat, subject.slug, mcp);
-    return this.room(subject.slug, mcp);
+    return this.room(subject.slug, chat.project, mcp);
   }
 
   private agent(chat: Chat, slug: string, mcp: readonly McpServer[]): Result<Brief, AppError> {
-    const agent = this.definitions.read(slug);
+    const agent = this.member(slug, chat.project);
     if (!agent.ok) return agent;
     const delegated = chat.parent === undefined ? '' : delegatedInstructions(agent.value);
     const instructions = [agent.value.systemPrompt.trim(), delegated]
@@ -159,14 +160,23 @@ export class BriefService {
     return ok(instructions === '' ? { mcp: granted } : { mcp: granted, instructions });
   }
 
-  private room(slug: string, mcp: readonly McpServer[]): Result<Brief, AppError> {
-    const room = this.plans.read(slug);
+  /** Um agente do lugar do chat, como ele roda para a pessoa. */
+  private member(slug: string, project: string | undefined): Result<Agent, AppError> {
+    return this.cast.execute(slug, project);
+  }
+
+  private room(
+    slug: string,
+    project: string | undefined,
+    mcp: readonly McpServer[],
+  ): Result<Brief, AppError> {
+    const room = this.plans.read(slug, project);
     if (!room.ok) return room;
-    const lead = this.definitions.read(room.value.lead);
+    const lead = this.member(room.value.lead, project);
     if (!lead.ok) return lead;
     const members: Agent[] = [];
     for (const member of room.value.members.filter((name) => name !== room.value.lead)) {
-      const agent = this.definitions.read(member);
+      const agent = this.member(member, project);
       if (!agent.ok) return agent;
       members.push(agent.value);
     }

@@ -7,6 +7,9 @@ import { usePlan } from '../../rooms/hooks/use-plan.hook';
 import { useDraft } from '../hooks/use-draft.hook';
 import type { Context } from '../hooks/use-tiles.hook';
 import { WindowComponent } from './window.component';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { ok } from '../../../../../shared/kernel/result';
 
 const runtime: Agent['runtime'] = {
   provider: 'claude-code',
@@ -49,10 +52,11 @@ interface HarnessProps {
   readonly context: Context;
   readonly agents: readonly Agent[];
   readonly asked: string[];
+  readonly project?: string;
 }
 
 /** A janela com rascunhos de verdade; cada pedido à seção fica anotado em `asked`. */
-function Harness({ failure, context, agents, asked }: HarnessProps) {
+function Harness({ failure, context, agents, asked, project }: HarnessProps) {
   const editor = useDraft(agents, () => 0);
   const plan = usePlan([review]);
   return (
@@ -77,6 +81,7 @@ function Harness({ failure, context, agents, asked }: HarnessProps) {
       context={context}
       editor={editor}
       plan={plan}
+      project={project}
       rooms={[review]}
     />
   );
@@ -153,5 +158,22 @@ describe('WindowComponent', () => {
     const view = within(container);
     expect(view.getByText('New room', { selector: 'p' }).tagName).toBe('P');
     expect(view.getByLabelText('Room name').tagName).toBe('INPUT');
+  });
+
+  test('[WIND0-BUS-U07] an agent of a project shows how it runs for the person, under its runtime', async () => {
+    const answers: Record<string, unknown> = {
+      'projects:mine': ok({ person: 'ana', runtimes: {} }),
+      'connections:list': ok({ connections: [] }),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+    const { container } = render(
+      <Harness
+        agents={[vega]}
+        asked={[]}
+        context={{ kind: 'agent', slug: 'vega' }}
+        project="/home/ana/loja"
+      />,
+    );
+    expect(await within(container).findByText('How you run it')).toBeInstanceOf(HTMLElement);
   });
 });

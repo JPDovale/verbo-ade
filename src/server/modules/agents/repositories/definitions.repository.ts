@@ -1,5 +1,6 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { describeIssues } from '../../../../shared/kernel/issues';
+import { placeOf, type Place } from '../../../../shared/kernel/place';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import {
   agentFrontmatterSchema,
@@ -12,7 +13,7 @@ import type {
   Entry,
 } from '../../../shared/providers/documents/documents.provider';
 
-/** A pasta dos agentes, na pasta de configuração (`~/.verbo-ade`): uma pasta por agente. */
+/** A pasta dos agentes, na pasta de configuração (`~/.verbo-ade`) ou na `.verbo` de um projeto. */
 const FOLDER = 'agents';
 /** Na pasta de um agente: a configuração (frontmatter) com o prompt de sistema (corpo). */
 const FILE = 'agent.md';
@@ -33,51 +34,64 @@ function checkSlug(slug: string): Result<string, AppError> {
     : fail({ code: 'invalid-slug', message: describeIssues(name.error) });
 }
 
+/** Um lugar com o provider que o lê. */
+interface Shelf extends Place {
+  readonly documents: DocumentsProvider;
+}
+
 /** Onde um problema da listagem aponta: o `agent.md` de uma pasta, ou a entrada que não é uma pasta. */
-function findingPath(entry: Entry | undefined): string {
-  if (!entry) return FOLDER;
-  return entry.kind === 'folder' ? pathOf(entry.name) : `${FOLDER}/${entry.name}`;
+function findingPath(shelf: Shelf, entry: Entry | undefined): string {
+  if (!entry) return `${shelf.shown}${FOLDER}`;
+  return entry.kind === 'folder'
+    ? `${shelf.shown}${FOLDER}/${entry.name}/${FILE}`
+    : `${shelf.shown}${FOLDER}/${entry.name}`;
 }
 
-function folderOf(slug: string): string {
-  return `${FOLDER}/${slug}`;
+function folderOf(shelf: Shelf, slug: string): string {
+  return `${shelf.base}${FOLDER}/${slug}`;
 }
 
-function pathOf(slug: string): string {
-  return `${folderOf(slug)}/${FILE}`;
+function pathOf(shelf: Shelf, slug: string): string {
+  return `${folderOf(shelf, slug)}/${FILE}`;
 }
 
 /**
  * Os agentes como pastas `agents/<slug>/`: o `agent.md` (frontmatter validado e o prompt de sistema no
- * corpo) e a pasta `memories/`, criada junto com o agente.
+ * corpo) e a pasta `memories/`, criada junto com o agente. Sem projeto, os da pasta de configuração;
+ * com um projeto (o caminho da raiz dele), os da `.verbo` dele, pelo provider com raiz no disco.
  */
 export class DefinitionsRepository {
-  constructor(private readonly documents: DocumentsProvider) {}
+  constructor(
+    private readonly documents: DocumentsProvider,
+    private readonly disk: DocumentsProvider,
+  ) {}
 
-  read(slug: string): Result<Agent, AppError> {
+  read(slug: string, project?: string): Result<Agent, AppError> {
     const name = checkSlug(slug);
     if (!name.ok) return name;
-    const document = this.documents.readMarkdown(pathOf(slug));
+    const shelf = this.shelfOf(project);
+    const document = shelf.documents.readMarkdown(pathOf(shelf, slug));
     if (!document.ok) return document;
     const frontmatter = agentFrontmatterSchema.safeParse(document.value.data);
     if (!frontmatter.success)
       return fail({
         code: 'invalid-agent',
-        message: `${pathOf(slug)}: ${describeIssues(frontmatter.error)}`,
+        message: `${shelf.shown}${FOLDER}/${slug}/${FILE}: ${describeIssues(frontmatter.error)}`,
       });
     return ok({ ...frontmatter.data, slug, systemPrompt: document.value.body });
   }
 
-  list(): Result<Library, AppError> {
-    const entries = this.documents.list(FOLDER);
+  list(project?: string): Result<Library, AppError> {
+    const shelf = this.shelfOf(project);
+    const entries = shelf.documents.list(`${shelf.base}${FOLDER}`);
     if (!entries.ok) return entries;
     const results = entries.value.map((entry) => {
       if (entry.kind !== 'folder')
         return fail({
           code: 'stray',
-          message: `${FOLDER}/${entry.name}: a pasta agents só guarda uma pasta por agente.`,
+          message: `${shelf.shown}${FOLDER}/${entry.name}: a pasta agents só guarda uma pasta por agente.`,
         });
-      return this.read(entry.name);
+      return this.read(entry.name, project);
     });
     return ok({
       agents: results.flatMap((result) => (result.ok ? [result.value] : [])),
@@ -86,8 +100,8 @@ export class DefinitionsRepository {
           ? []
           : [
               {
-                scope: 'config',
-                path: findingPath(entries.value[index]),
+                scope: shelf.scope,
+                path: findingPath(shelf, entries.value[index]),
                 message: result.error.message,
               },
             ],
@@ -95,23 +109,30 @@ export class DefinitionsRepository {
     });
   }
 
-  write(agent: Agent): Result<Agent, AppError> {
+  write(agent: Agent, project?: string): Result<Agent, AppError> {
     const { slug, systemPrompt, ...frontmatter } = agent;
     const name = checkSlug(slug);
     if (!name.ok) return name;
-    const written = this.documents.writeMarkdown(pathOf(slug), {
+    const shelf = this.shelfOf(project);
+    const written = shelf.documents.writeMarkdown(pathOf(shelf, slug), {
       data: frontmatter,
       body: systemPrompt,
     });
     if (!written.ok) return written;
-    const memories = this.documents.prepare(`${folderOf(slug)}/${MEMORIES}`);
+    const memories = shelf.documents.prepare(`${folderOf(shelf, slug)}/${MEMORIES}`);
     return memories.ok ? ok(agent) : memories;
   }
 
-  remove(slug: string): Result<string, AppError> {
-    const current = this.read(slug);
+  remove(slug: string, project?: string): Result<string, AppError> {
+    const current = this.read(slug, project);
     if (!current.ok) return current;
-    const removed = this.documents.remove(folderOf(slug));
+    const shelf = this.shelfOf(project);
+    const removed = shelf.documents.remove(folderOf(shelf, slug));
     return removed.ok ? ok(slug) : removed;
+  }
+
+  private shelfOf(project: string | undefined): Shelf {
+    const place = placeOf(project);
+    return { ...place, documents: place.disk ? this.disk : this.documents };
   }
 }

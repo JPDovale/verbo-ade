@@ -28,6 +28,11 @@ import { RetargetService } from '../services/retarget.service';
 import { SendService } from '../services/send.service';
 import { SendHandler } from './send.handler';
 import { McpsRepository } from '../../connections/repositories/mcps.repository';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { PeopleRepository } from '../../projects/repositories/people.repository';
+import { CastService } from '../../projects/services/cast.service';
+import { MineService } from '../../projects/services/mine.service';
+import { PersonService } from '../../projects/services/person.service';
 
 const CODEX = {
   provider: 'codex' as const,
@@ -81,7 +86,10 @@ function world(): {
   return { config, secret, registry, transcripts, links, turns: new TurnsRepository() };
 }
 
-function handler(w: ReturnType<typeof world>): SendHandler {
+function handler(
+  w: ReturnType<typeof world>,
+  codex = new CodexMock({ events: [{ type: 'text', text: 'Olá!' }] }),
+): SendHandler {
   return new SendHandler(
     new SendService(
       new BriefService(
@@ -96,23 +104,35 @@ function handler(w: ReturnType<typeof world>): SendHandler {
           ),
           new RetargetService(w.transcripts, w.links, w.registry, new FixedMock()),
         ),
-        new DefinitionsRepository(new FsAdapter(w.config)),
-        new PlansRepository(new FsAdapter(w.config)),
+        new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
         new DelegateService(
-          new DefinitionsRepository(new FsAdapter(w.config)),
-          new PlansRepository(new FsAdapter(w.config)),
+          new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+          new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
           new CreateService(
             w.transcripts,
             w.links,
             new FixedMock(),
             new LineupService(
-              new DefinitionsRepository(new FsAdapter(w.config)),
-              new PlansRepository(new FsAdapter(w.config)),
+              new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
               new BindingsRepository(new FsAdapter(w.secret)),
               w.registry,
+              new CastService(
+                new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+                new MineService(
+                  new PersonService(new GitMock([])),
+                  new PeopleRepository(new FsAdapter('/')),
+                ),
+              ),
             ),
           ),
           w.transcripts,
+        ),
+        new CastService(
+          new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+          new MineService(
+            new PersonService(new GitMock([])),
+            new PeopleRepository(new FsAdapter('/')),
+          ),
         ),
       ),
       new RecordService(
@@ -121,10 +141,7 @@ function handler(w: ReturnType<typeof world>): SendHandler {
         new FixedMock(),
         new PicturesService(w.transcripts, new FsAdapter(w.config), new FixedMock()),
       ),
-      new RuntimeService(
-        new ClaudeMock(),
-        new CodexMock({ events: [{ type: 'text', text: 'Olá!' }] }),
-      ),
+      new RuntimeService(new ClaudeMock(), codex),
       w.turns,
     ),
   );
@@ -145,5 +162,16 @@ describe('SendHandler', () => {
         { type: 'end', at: '2026-11-26T12:00:00.000Z', ok: true },
       ],
     });
+  });
+
+  test('[CHSNDH-BUS-U02] a chat of a project works in the folder of the project', async () => {
+    const w = world();
+    const project = w.config;
+    w.transcripts.save({ ...CHAT, project });
+    const codex = new CodexMock({ events: [] });
+    await handler(w, codex).handle({ id: 'c1', text: 'Oi', images: [] });
+    expect(codex.calls.map((call) => [call.method, call.turn?.cwd])).toStrictEqual([
+      ['converse', project],
+    ]);
   });
 });
