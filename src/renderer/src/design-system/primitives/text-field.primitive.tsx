@@ -1,5 +1,11 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 
+const SIZES = {
+  normal: 'h-8 text-sm',
+  /** O nome em destaque (o de um agente novo). */
+  large: 'h-10 text-base font-semibold',
+} as const;
+
 export interface TextFieldProps {
   /** O que o campo pede, para quem não o vê (o placeholder mostra o mesmo). */
   readonly label: string;
@@ -11,6 +17,7 @@ export interface TextFieldProps {
   readonly secret?: boolean;
   /** Recebe o foco ao aparecer. */
   readonly focused?: boolean;
+  readonly size?: keyof typeof SIZES;
 }
 
 /** Um campo de texto de uma linha. */
@@ -21,6 +28,7 @@ export function TextField({
   onSubmit = () => {},
   secret = false,
   focused = false,
+  size = 'normal',
 }: TextFieldProps): ReactElement {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -29,7 +37,7 @@ export function TextField({
   return (
     <input
       aria-label={label}
-      className="h-8 w-full min-w-0 rounded-md border border-line bg-chrome px-2.5 text-sm text-text outline-none placeholder:text-faint focus:border-accent"
+      className={`w-full min-w-0 rounded-md border border-line bg-chrome px-2.5 text-text outline-none placeholder:text-faint focus:border-accent ${SIZES[size]}`}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
         if (event.key === 'Enter') onSubmit();

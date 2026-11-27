@@ -1,6 +1,11 @@
 import { useState, type ReactElement } from 'react';
 import { Window } from '../../../design-system/patterns/window.pattern';
+import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Card } from '../../../design-system/primitives/card.primitive';
+import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
+import { Layout } from '../../../design-system/primitives/layout.primitive';
+import { Spacer } from '../../../design-system/primitives/spacer.primitive';
+import type { Provider } from '../../../../../shared/schemas/connection.schema';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
 import { NavSection } from '../../../design-system/primitives/nav-section.primitive';
@@ -11,6 +16,9 @@ import { ThemesComponent } from '../../appearance/components/themes.component';
 import type { PreferencesState } from '../../appearance/hooks/use-preferences.hook';
 import { SelectComponent as LanguageSelect } from '../../language/components/select.component';
 import { useText } from '../../language/hooks/use-text.hook';
+import { useConnect } from '../hooks/use-connect.hook';
+import { useConnections } from '../hooks/use-connections.hook';
+import { ConnectStepComponent } from './connect-step.component';
 import { ConnectionsComponent } from './connections.component';
 
 /** As páginas das configurações, na ordem da barra (o nome de cada uma vem dos textos). */
@@ -27,44 +35,80 @@ export interface PanelProps {
   readonly collapsed: boolean;
 }
 
-/** A seção Configurações: a barra das páginas (Conexões, Aparência), que pode ser recolhida, e a página aberta numa janela. */
+const NAMES = { 'claude-code': 'Claude Code', codex: 'Codex' } as const;
+
+/** O cabeçalho da janela de conexão: a marca do harness, o título e o botão de fechar. */
+function ConnectHeading({
+  provider,
+  onClose,
+}: {
+  readonly provider: Provider;
+  readonly onClose: () => void;
+}): ReactElement {
+  const text = useText();
+  return (
+    <>
+      <Brand name={provider} size="small" />
+      <Text inline>{text.connectTo(NAMES[provider])}</Text>
+      <Spacer />
+      <IconButton icon="close" label={text.close} onPress={onClose} shape="tiny" />
+    </>
+  );
+}
+
+/**
+ * A seção Configurações: a barra das páginas (Conexões, Aparência), que pode ser recolhida, a página
+ * aberta numa janela e, conectando uma conta, uma janela nova ao lado com o login.
+ */
 export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElement {
   const text = useText();
   const [page, setPage] = useState<Page>(PAGES[0]);
+  const connections = useConnections();
+  const all = connections.state.status === 'ready' ? connections.state.connections : [];
+  const connect = useConnect(all, () => void connections.reload());
   return (
     <>
-      {!collapsed && (
-        <Sidebar label={text.settings}>
-          <NavSection title={text.settings}>
-            {PAGES.map((item) => (
-              <NavItem
-                active={item.id === page.id}
-                icon={item.icon}
-                key={item.id}
-                label={text[item.id]}
-                onPress={() => setPage(item)}
-              />
-            ))}
-          </NavSection>
-        </Sidebar>
-      )}
-      <Window
-        header={
-          <>
-            <Icon name={page.icon} size="small" tone="faint" />
-            <Text inline>{text[page.id]}</Text>
-          </>
-        }
-      >
-        {page.id === 'connections' && <ConnectionsComponent />}
-        {page.id === 'appearance' && (
-          <Card>
-            <ThemesComponent onChoose={appearance.chooseTheme} theme={appearance.theme} />
-            <FontsComponent font={appearance.font} onChoose={appearance.chooseFont} />
-            <LanguageSelect language={appearance.language} onChoose={appearance.chooseLanguage} />
-          </Card>
+      <Sidebar collapsed={collapsed} label={text.settings}>
+        <NavSection title={text.settings}>
+          {PAGES.map((item) => (
+            <NavItem
+              active={item.id === page.id}
+              icon={item.icon}
+              key={item.id}
+              label={text[item.id]}
+              onPress={() => setPage(item)}
+            />
+          ))}
+        </NavSection>
+      </Sidebar>
+      <Layout variant="tiles">
+        <Window
+          header={
+            <>
+              <Icon name={page.icon} size="small" tone="faint" />
+              <Text inline>{text[page.id]}</Text>
+            </>
+          }
+        >
+          {page.id === 'connections' && (
+            <ConnectionsComponent connect={connect} connections={connections} />
+          )}
+          {page.id === 'appearance' && (
+            <Card>
+              <ThemesComponent onChoose={appearance.chooseTheme} theme={appearance.theme} />
+              <FontsComponent font={appearance.font} onChoose={appearance.chooseFont} />
+              <LanguageSelect language={appearance.language} onChoose={appearance.chooseLanguage} />
+            </Card>
+          )}
+        </Window>
+        {connect.state.step !== 'closed' && (
+          <Window
+            header={<ConnectHeading onClose={connect.close} provider={connect.state.provider} />}
+          >
+            <ConnectStepComponent connect={connect} />
+          </Window>
         )}
-      </Window>
+      </Layout>
     </>
   );
 }

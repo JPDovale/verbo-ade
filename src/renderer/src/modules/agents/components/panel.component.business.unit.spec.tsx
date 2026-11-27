@@ -61,6 +61,11 @@ const review: Room = {
 const listed = {
   'agents:list': ok({ agents: [vega, sirius], invalid: [] }),
   'rooms:list': ok({ rooms: [review], invalid: [] }),
+  'connections:list': ok({
+    connections: [
+      { id: 'personal', provider: 'claude-code', label: 'Pessoal', auth: 'subscription' },
+    ],
+  }),
 };
 
 /** O texto do cabeçalho de cada janela, na ordem. */
@@ -71,20 +76,20 @@ function windowsOf(container: HTMLElement) {
 describe('PanelComponent', () => {
   test('[PANE0-BUS-U01] opens on the welcome, with the agents and the rooms in the sidebar', async () => {
     mainAnswering(listed);
-    const { container } = render(<PanelComponent collapsed={false} />);
+    const { container } = render(<PanelComponent onConnect={() => {}} collapsed={false} />);
     const view = within(container);
     expect(await view.findByText('Welcome to Imago')).toBeInstanceOf(HTMLParagraphElement);
     await view.findByRole('button', { name: 'Revisão' });
     expect(windowsOf(container)).toStrictEqual(['Imago']);
     expect(view.getByRole('button', { name: 'Create a new agent' }).tagName).toBe('BUTTON');
     expect(view.getByRole('navigation', { name: 'Agents' }).textContent).toBe(
-      'AgentsRevisoraVegaSiriusRoomsRevisão',
+      'AgentsRevisoraVegaSiriusSiriusRoomsRevisão',
     );
   });
 
   test('[PANE0-BUS-U02] an agent or a room opens in the main window', async () => {
     mainAnswering(listed);
-    const { container } = render(<PanelComponent collapsed={false} />);
+    const { container } = render(<PanelComponent onConnect={() => {}} collapsed={false} />);
     const view = within(container);
     fireEvent.click(await view.findByRole('button', { name: 'Revisora Vega' }));
     expect(windowsOf(container)).toStrictEqual(['RevisoraVega']);
@@ -94,37 +99,44 @@ describe('PanelComponent', () => {
     expect(view.getByText('Revisar.').tagName).toBe('P');
   });
 
-  test('[PANE0-BUS-U03] creating an agent opens a floating window beside the main one; closing it keeps the main', async () => {
+  test('[PANE0-BUS-U03] creating from the welcome swaps that same window; closing it brings the welcome back', async () => {
     mainAnswering(listed);
-    const { container } = render(<PanelComponent collapsed={false} random={() => 0} />);
+    const { container } = render(
+      <PanelComponent onConnect={() => {}} collapsed={false} random={() => 0} />,
+    );
     const view = within(container);
     fireEvent.click(await view.findByRole('button', { name: 'Create a new agent' }));
-    expect(windowsOf(container)).toStrictEqual(['Imago', 'AcamarNew agent']);
-    expect(view.getByRole('button', { name: 'Acamar new' }).getAttribute('aria-current')).toBe(
-      'page',
-    );
+    expect(windowsOf(container)).toStrictEqual(['New agentAcamar']);
+    expect(
+      view.getByRole('button', { name: 'New agent Acamar' }).getAttribute('aria-current'),
+    ).toBe('page');
     expect(view.getByText('New agent', { selector: 'p' }).tagName).toBe('P');
     fireEvent.click(view.getAllByRole('button', { name: 'Close' })[0] ?? container);
     expect(windowsOf(container)).toStrictEqual(['Imago']);
-    expect(view.queryByRole('button', { name: 'Acamar new' })).toBe(null);
+    expect(view.queryByRole('button', { name: 'New agent Acamar' })).toBe(null);
   });
 
   test('[PANE0-BUS-U04] a created agent closes its window and opens in the main one', async () => {
     const answers: Record<string, unknown> = { ...listed, 'agents:save': ok(vega) };
     const calls = mainAnswering(answers);
-    const { container } = render(<PanelComponent collapsed={false} random={() => 0} />);
+    const { container } = render(
+      <PanelComponent onConnect={() => {}} collapsed={false} random={() => 0} />,
+    );
     const view = within(container);
     await view.findByRole('button', { name: 'Revisora Vega' });
     fireEvent.click(view.getByRole('button', { name: 'New agent' }));
     const acamar: Agent = { ...vega, slug: 'acamar', name: 'Acamar', codename: 'Acamar' };
     answers['agents:list'] = ok({ agents: [acamar, vega, sirius], invalid: [] });
+    fireEvent.change(view.getByLabelText('Agent name'), { target: { value: 'Acamar' } });
     fireEvent.click(view.getByRole('button', { name: 'Create agent' }));
     await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Acamar']));
     expect(calls.filter((call) => call.channel === 'agents:save')).toHaveLength(1);
-    expect(view.getByRole('button', { name: 'Acamar' }).getAttribute('aria-current')).toBe('page');
+    expect(view.getByRole('button', { name: 'Acamar Acamar' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
   });
 
-  test('[PANE0-BUS-U05] creating a room opens its window; a created room opens, and deleting it goes back to the welcome', async () => {
+  test('[PANE0-BUS-U05] a new room starts with the first agent; created, it opens; deleted, its window closes', async () => {
     const answers: Record<string, unknown> = {
       ...listed,
       'rooms:list': ok({ rooms: [], invalid: [] }),
@@ -132,13 +144,13 @@ describe('PanelComponent', () => {
       'rooms:remove': ok({ slug: 'review' }),
     };
     mainAnswering(answers);
-    const { container } = render(<PanelComponent collapsed={false} />);
+    const { container } = render(<PanelComponent onConnect={() => {}} collapsed={false} />);
     const view = within(container);
     await view.findByRole('button', { name: 'Revisora Vega' });
     fireEvent.click(view.getByRole('button', { name: 'New room' }));
     fireEvent.change(view.getByLabelText('Room name'), { target: { value: 'Review' } });
-    expect(windowsOf(container)).toStrictEqual(['Imago', 'Review']);
-    fireEvent.click(view.getAllByRole('button', { name: 'Add' })[0] ?? container);
+    expect(windowsOf(container)).toStrictEqual(['Review']);
+    expect(view.getAllByRole('button', { name: 'Take out' })).toHaveLength(1);
     answers['rooms:list'] = ok({ rooms: [review], invalid: [] });
     fireEvent.click(view.getByRole('button', { name: 'Create room' }));
     await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Revisão']));
@@ -146,12 +158,27 @@ describe('PanelComponent', () => {
     expect(windowsOf(container)).toStrictEqual(['Imago']);
   });
 
+  test('[PANE0-BUS-U07] with two windows, one dropped onto the other lands on the side under the pointer', async () => {
+    mainAnswering(listed);
+    const { container } = render(
+      <PanelComponent onConnect={() => {}} collapsed={false} random={() => 0} />,
+    );
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'Revisora Vega' }));
+    fireEvent.click(view.getByRole('button', { name: 'New agent' }));
+    expect(windowsOf(container)).toStrictEqual(['RevisoraVega', 'New agentAcamar']);
+    const headers = container.querySelectorAll('header');
+    fireEvent.dragStart(headers[0] ?? container, { dataTransfer: { effectAllowed: '' } });
+    fireEvent.drop(headers[1]?.parentElement ?? container);
+    expect(windowsOf(container)).toStrictEqual(['New agentAcamar', 'RevisoraVega']);
+  });
+
   test('[PANE0-BUS-U06] collapsed, only the windows show; and a failed read is said in the main window', async () => {
     mainAnswering({
       ...listed,
       'agents:list': fail({ code: 'unreadable', message: 'Sem pasta.' }),
     });
-    const { container } = render(<PanelComponent collapsed />);
+    const { container } = render(<PanelComponent onConnect={() => {}} collapsed />);
     const view = within(container);
     expect((await view.findByText('Could not read the agents.')).className).toBe(
       'text-sm text-danger',

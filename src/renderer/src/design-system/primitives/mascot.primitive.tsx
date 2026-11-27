@@ -68,6 +68,8 @@ const COLORS = {
 } as const;
 
 const SIZES = {
+  /** Na marca de uma sala, junto dos outros. */
+  mini: 'size-5',
   /** Numa linha (a barra lateral). */
   small: 'size-7',
   /** Uma escolha de formato. */

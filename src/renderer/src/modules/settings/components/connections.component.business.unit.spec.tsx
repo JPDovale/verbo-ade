@@ -3,7 +3,23 @@ import { describe, expect, test } from 'vitest';
 import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
+import { useConnect } from '../hooks/use-connect.hook';
+import { useConnections } from '../hooks/use-connections.hook';
+import { ConnectStepComponent } from './connect-step.component';
 import { ConnectionsComponent } from './connections.component';
+
+/** As conexões com os hooks de verdade e, ao lado, o corpo da janela de conexão. */
+function Harness() {
+  const connections = useConnections();
+  const all = ('connections' in connections.state && connections.state.connections) || [];
+  const connect = useConnect(all, () => void connections.reload());
+  return (
+    <>
+      <ConnectionsComponent connect={connect} connections={connections} />
+      <ConnectStepComponent connect={connect} />
+    </>
+  );
+}
 
 interface Call {
   readonly channel: string;
@@ -53,7 +69,7 @@ const list = { channel: 'connections:list', input: {} } as const;
 describe('ConnectionsComponent', () => {
   test('[STCNSC-BUS-U01] shows nothing while the accounts have not come', () => {
     mainAnswering({ 'connections:list': new Promise(() => {}) });
-    const { container } = render(<ConnectionsComponent />);
+    const { container } = render(<Harness />);
     expect(container.innerHTML).toBe('<div class="flex flex-col gap-2 items-stretch"></div>');
   });
 
@@ -61,7 +77,7 @@ describe('ConnectionsComponent', () => {
     mainAnswering({
       'connections:list': fail({ code: 'connections-unreadable', message: 'Sem pasta.' }),
     });
-    const { container } = render(<ConnectionsComponent />);
+    const { container } = render(<Harness />);
     await within(container).findByText('Sem pasta.');
     expect(container.innerHTML).toBe(
       '<div class="flex flex-col gap-2 items-stretch"><p class="text-xs text-danger">Sem pasta.</p></div>',
@@ -73,7 +89,7 @@ describe('ConnectionsComponent', () => {
       'connections:list': ok({ connections: [work, personal] }),
       'connections:status': new Promise(() => {}),
     });
-    const { container } = render(<ConnectionsComponent />);
+    const { container } = render(<Harness />);
     await within(container).findByText('Trabalho');
     expect(partsOf(container)).toStrictEqual([
       'Claude CodeCheckingPessoal',
@@ -81,7 +97,7 @@ describe('ConnectionsComponent', () => {
     ]);
   });
 
-  test('[STCNSC-BUS-U04] Connect creates the account, reloads the list and follows the login in the dialog', async () => {
+  test('[STCNSC-BUS-U04] Connect creates the account, reloads the list and follows the login in its own window', async () => {
     const answers: Record<string, unknown> = {
       'connections:list': ok({ connections: [] }),
       'connections:status': new Promise(() => {}),
@@ -100,7 +116,7 @@ describe('ConnectionsComponent', () => {
     };
     const calls = mainAnswering(answers);
     const opened = browserOpening();
-    const { container } = render(<ConnectionsComponent />);
+    const { container } = render(<Harness />);
     const view = within(container);
     await view.findByText('Codex');
     answers['connections:list'] = ok({
@@ -109,8 +125,8 @@ describe('ConnectionsComponent', () => {
     fireEvent.click(
       within(view.getByText('Codex').closest('section') ?? container).getByText('Connect'),
     );
-    await view.findByText('Continue in the browser');
-    expect(view.getByRole('dialog').getAttribute('aria-label')).toBe('Connect Codex');
+    const step = await view.findByText('Continue in the browser');
+    expect(step.closest('section')).toBe(null);
     expect(await view.findByText('Subscription')).toBeInstanceOf(HTMLSpanElement);
     expect(opened).toStrictEqual(['https://openai.com/login']);
     expect(withoutStatus(calls)).toStrictEqual([
@@ -132,7 +148,7 @@ describe('ConnectionsComponent', () => {
       'connections:remove': ok({ id: 'work' }),
     };
     const calls = mainAnswering(answers);
-    const { container } = render(<ConnectionsComponent />);
+    const { container } = render(<Harness />);
     const view = within(container);
     await view.findByText('Trabalho');
     answers['connections:list'] = ok({ connections: [personal] });
@@ -146,17 +162,17 @@ describe('ConnectionsComponent', () => {
     ]);
   });
 
-  test('[STCNSC-BUS-U06] Sign in again signs the account in again in the dialog', async () => {
+  test('[STCNSC-BUS-U06] Sign in again signs the account in again in its own window, without a dialog', async () => {
     const calls = mainAnswering({
       'connections:list': ok({ connections: [personal] }),
       'connections:status': signedOut,
       'connections:login': new Promise(() => {}),
     });
-    const { container } = render(<ConnectionsComponent />);
+    const { container } = render(<Harness />);
     const view = within(container);
     fireEvent.click(await view.findByLabelText('Sign in again'));
-    expect(view.getByRole('dialog').getAttribute('aria-label')).toBe('Connect Claude Code');
-    expect(view.getByText('Opening the sign-in…').nodeName).toBe('P');
+    expect(view.queryByRole('dialog')).toBe(null);
+    expect(view.getByText('Opening the sign-in…').closest('section')).toBe(null);
     expect(withoutStatus(calls)).toStrictEqual([
       list,
       { channel: 'connections:login', input: { id: 'personal' } },

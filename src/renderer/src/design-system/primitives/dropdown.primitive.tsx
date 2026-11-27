@@ -129,11 +129,11 @@ export function Dropdown({
   };
   const options = { selected, onChoose: choose, onKeyDown: closeOnEscape };
   return (
-    <div className="no-drag relative shrink-0" ref={root}>
+    <div className="no-drag relative min-w-0" ref={root}>
       <button
         aria-expanded={open}
         aria-label={label}
-        className="flex h-8 w-56 items-center gap-2 rounded-lg bg-line px-2 text-left transition-colors hover:bg-line-strong"
+        className="flex h-8 w-56 max-w-full items-center gap-2 rounded-lg bg-line px-2 text-left transition-colors hover:bg-line-strong"
         onClick={() => setOpen(!open)}
         onKeyDown={closeOnEscape}
         type="button"

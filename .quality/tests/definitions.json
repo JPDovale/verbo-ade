@@ -667,6 +667,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/area.primitive.tsx": {
+      "code": "AREA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/bar.primitive.tsx": {
       "code": "BAR",
       "categories": {
@@ -712,8 +721,8 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/color-choice.primitive.tsx": {
-      "code": "COLORC",
+    "src/renderer/src/design-system/primitives/cluster.primitive.tsx": {
+      "code": "CLUSTE",
       "categories": {
         "business": true,
         "validation": false,
@@ -721,8 +730,8 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/dialog.primitive.tsx": {
-      "code": "DIALOG",
+    "src/renderer/src/design-system/primitives/color-choice.primitive.tsx": {
+      "code": "COLORC",
       "categories": {
         "business": true,
         "validation": false,
@@ -865,6 +874,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/splitter.primitive.tsx": {
+      "code": "SPLITT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/stack.primitive.tsx": {
       "code": "STACK",
       "categories": {
@@ -903,6 +921,15 @@
     },
     "src/renderer/src/design-system/primitives/text.primitive.tsx": {
       "code": "TEXT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/tile.primitive.tsx": {
+      "code": "TILE",
       "categories": {
         "business": true,
         "validation": false,
@@ -982,6 +1009,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/agents/components/window.component.tsx": {
+      "code": "WIND0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/agents/hooks/use-draft.hook.ts": {
       "code": "USEDRA",
       "categories": {
@@ -1000,8 +1036,26 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/agents/hooks/use-moves.hook.ts": {
+      "code": "USEMOV",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/agents/hooks/use-permissions.hook.ts": {
       "code": "AGPRMK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/hooks/use-tiles.hook.ts": {
+      "code": "USETIL",
       "categories": {
         "business": true,
         "validation": false,
@@ -1081,6 +1135,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/rooms/components/mark.component.tsx": {
+      "code": "MARK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/rooms/components/member.component.tsx": {
       "code": "RMMBRC",
       "categories": {
@@ -1135,7 +1198,7 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/settings/components/connect-dialog.component.tsx": {
+    "src/renderer/src/modules/settings/components/connect-step.component.tsx": {
       "code": "STDLGC",
       "categories": {
         "business": true,

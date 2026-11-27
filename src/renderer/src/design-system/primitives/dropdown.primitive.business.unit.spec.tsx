@@ -9,7 +9,7 @@ const ITEMS = [
 ] as const;
 
 const TRIGGER =
-  'flex h-8 w-56 items-center gap-2 rounded-lg bg-line px-2 text-left transition-colors hover:bg-line-strong';
+  'flex h-8 w-56 max-w-full items-center gap-2 rounded-lg bg-line px-2 text-left transition-colors hover:bg-line-strong';
 const LIST =
   'scrollbar-none absolute top-full right-0 z-10 mt-1.5 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1';
 const OPTION = 'flex h-9 shrink-0 items-center gap-2 rounded-lg px-1.5 text-left transition-colors';
@@ -43,7 +43,7 @@ function optionsOf(container: HTMLElement) {
 describe('Dropdown', () => {
   test('[DROPDO-BUS-U01] closed, is a button named by the label showing the chosen option and a chevron', () => {
     const { container, trigger } = dropdown('dusk');
-    expect(container.firstElementChild?.className).toBe('no-drag relative shrink-0');
+    expect(container.firstElementChild?.className).toBe('no-drag relative min-w-0');
     expect(trigger.className).toBe(TRIGGER);
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(trigger.textContent).toBe('Crepúsculo');

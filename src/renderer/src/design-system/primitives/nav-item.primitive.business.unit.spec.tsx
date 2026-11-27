@@ -4,7 +4,8 @@ import { describe, expect, test } from 'vitest';
 import { NavItem } from './nav-item.primitive';
 
 const NOTHING = (): void => undefined;
-const BASE = 'flex h-11 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors';
+const BASE =
+  'flex shrink-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm transition-colors h-9';
 
 /** O botão que o NavItem produz. */
 function buttonOf(item: ReactElement): HTMLElement {
@@ -47,7 +48,7 @@ describe('NavItem', () => {
     expect(calls).toStrictEqual(['press']);
   });
 
-  test('[NAVITM-BUS-U04] a drawing takes the place of the icon, and a detail sits faint at the right of the name', () => {
+  test('[NAVITM-BUS-U04] a drawing takes the place of the icon, and a detail sits faint under the name', () => {
     const button = buttonOf(
       <NavItem
         active={false}
@@ -58,7 +59,16 @@ describe('NavItem', () => {
       />,
     );
     expect(button.innerHTML).toBe(
-      '<span data-drawing="star"></span>Revisora<span class="ml-auto truncate text-xs text-faint">Vega</span>',
+      '<span data-drawing="star"></span><span class="flex min-w-0 flex-col"><span class="truncate">Revisora</span><span class="truncate text-xs text-faint">Vega</span></span>',
+    );
+  });
+
+  test('[NAVITM-BUS-U05] roomy, is taller: for agents and rooms, with the drawing, the name and the detail', () => {
+    const button = buttonOf(
+      <NavItem active={false} height="roomy" label="Revisora" onPress={NOTHING} />,
+    );
+    expect(button.className).toBe(
+      'flex shrink-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm transition-colors h-14 text-muted hover:bg-line hover:text-text',
     );
   });
 });

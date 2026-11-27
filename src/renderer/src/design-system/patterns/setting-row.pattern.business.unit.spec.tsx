@@ -10,7 +10,7 @@ describe('SettingRow', () => {
       </SettingRow>,
     );
     expect(container.innerHTML).toBe(
-      '<div class="flex min-h-11 items-center gap-2.5 px-3 py-1.5">' +
+      '<div class="flex min-h-11 flex-wrap items-center gap-2.5 px-3 py-1.5">' +
         '<div class="flex flex-col gap-0 items-start">' +
         '<span class="min-w-0 truncate text-xs text-text">Tema</span>' +
         '<span class="min-w-0 truncate text-xs text-faint">As cores do app.</span></div>' +

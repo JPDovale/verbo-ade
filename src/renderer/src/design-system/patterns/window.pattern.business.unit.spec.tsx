@@ -1,19 +1,61 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { Window } from './window.pattern';
 
 describe('Window', () => {
-  test('[WINDOW-BUS-U01] is a floating frame: the header over the content, which scrolls', () => {
+  test('[WINDOW-BUS-U01] is a floating window: the header over the content, which scrolls', () => {
     const { container } = render(
       <Window header={<span>Vega</span>}>
         <p>conteúdo</p>
       </Window>,
     );
-    expect(container.innerHTML).toBe(
-      '<div class="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-canvas">' +
-        '<header class="flex h-12 shrink-0 items-center gap-3 border-b border-line px-6"><span>Vega</span></header>' +
-        '<main class="min-w-0 flex-1 overflow-y-auto px-8 py-6"><div class="mx-auto flex max-w-2xl flex-col gap-5"><p>conteúdo</p></div></main>' +
-        '</div>',
+    const frame = container.firstElementChild;
+    expect(frame?.children[0]?.outerHTML).toBe(
+      '<header class="flex h-10 shrink-0 items-center gap-2.5 border-b border-line px-3" draggable="false"><span>Vega</span></header>',
     );
+    expect(frame?.children[1]?.className).toBe(
+      'min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6 py-5',
+    );
+    expect(frame?.textContent).toBe('Vegaconteúdo');
+  });
+
+  test('[WINDOW-BUS-U02] centered, puts the content in the middle', () => {
+    const { container } = render(
+      <Window centered header={<span>Imago</span>}>
+        <p>bem-vindo</p>
+      </Window>,
+    );
+    expect(container.querySelector('main')?.className).toBe(
+      'flex min-w-0 flex-1 items-center justify-center overflow-x-hidden overflow-y-auto px-6 py-5',
+    );
+  });
+
+  test('[WINDOW-BUS-U03] with moves, the header is the handle and drops land on the lit side', () => {
+    const seen: string[] = [];
+    const { container } = render(
+      <Window
+        header={<span>Vega</span>}
+        moves={{
+          onDragStart: () => seen.push('start'),
+          onDragEnd: () => seen.push('end'),
+          drop: 'left',
+          onDragOver: (edge) => seen.push(`over:${edge}`),
+          onDragLeave: () => seen.push('leave'),
+          onDrop: (edge) => seen.push(`drop:${edge}`),
+        }}
+      >
+        <p>conteúdo</p>
+      </Window>,
+    );
+    const frame = container.firstElementChild ?? container;
+    fireEvent.dragStart(container.querySelector('header') ?? container, {
+      dataTransfer: { effectAllowed: '' },
+    });
+    fireEvent.dragOver(frame);
+    fireEvent.drop(frame);
+    expect(seen).toStrictEqual(['start', 'over:right', 'drop:right']);
+    expect(
+      container.querySelector('[aria-hidden]')?.className.endsWith('inset-y-0 left-0 w-1/2'),
+    ).toBe(true);
   });
 });

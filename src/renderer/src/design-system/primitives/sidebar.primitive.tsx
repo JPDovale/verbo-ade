@@ -5,16 +5,23 @@ export interface SidebarProps {
   readonly children: ReactNode;
   /** O nome da navegação, para quem não a vê. */
   readonly label: string;
+  /** Recolhida: a barra encolhe até sumir (e sai do caminho de quem navega pelo teclado). */
+  readonly collapsed?: boolean;
 }
 
-/** A barra lateral de uma seção do app: um quadro flutuante à esquerda das janelas, que rola sozinho. */
-export function Sidebar({ children, label }: SidebarProps): ReactElement {
+/**
+ * A barra lateral de uma seção do app: um quadro flutuante à esquerda das janelas, que rola sozinho.
+ * Recolher e mostrar desliza a largura, com a transição do app.
+ */
+export function Sidebar({ children, label, collapsed = false }: SidebarProps): ReactElement {
   return (
     <nav
+      aria-hidden={collapsed || undefined}
       aria-label={label}
-      className="flex w-64 shrink-0 flex-col overflow-y-auto rounded-xl border border-line bg-canvas"
+      className={`flex shrink-0 overflow-hidden rounded-xl border-line bg-canvas transition-all duration-200 ease-out ${collapsed ? 'w-0 border-0 opacity-0' : 'mr-2 w-80 border opacity-100'}`}
+      inert={collapsed}
     >
-      {children}
+      <div className="flex w-80 shrink-0 flex-col overflow-y-auto">{children}</div>
     </nav>
   );
 }

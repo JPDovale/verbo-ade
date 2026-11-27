@@ -47,16 +47,16 @@ describe('PanelComponent', () => {
     const view = within(container);
     await view.findByText('Codex');
     expect(container.firstElementChild?.className).toBe(
-      'flex w-64 shrink-0 flex-col overflow-y-auto rounded-xl border border-line bg-canvas',
+      'flex shrink-0 overflow-hidden rounded-xl border-line bg-canvas transition-all duration-200 ease-out mr-2 w-80 border opacity-100',
     );
     expect(pagesOf(container)).toStrictEqual([
       { label: 'Connections', current: 'page' },
       { label: 'Appearance', current: null },
     ]);
     const bar = view.getByRole('navigation');
-    expect(Array.from(bar.children).map((part) => part.textContent)).toStrictEqual([
-      'SettingsConnectionsAppearance',
-    ]);
+    expect(
+      Array.from(bar.firstElementChild?.children ?? []).map((part) => part.textContent),
+    ).toStrictEqual(['SettingsConnectionsAppearance']);
     expect(view.getByRole('banner').textContent).toBe('Connections');
     expect(pageOf(container)).toStrictEqual(['Claude CodeConnectCodexConnect']);
   });

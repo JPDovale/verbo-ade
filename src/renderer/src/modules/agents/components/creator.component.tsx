@@ -25,33 +25,37 @@ export interface CreatorProps {
   /** Grava o agente: o erro, se não deu (a tela fica e o mostra). */
   readonly onCreate: (agent: Agent) => Promise<AppError | undefined>;
   readonly onCancel: () => void;
+  /** Leva às conexões, quando nenhum provedor tem conta. */
+  readonly onConnect: () => void;
 }
 
-/** O mascote em destaque, flutuando, ao lado do codinome sorteado (com o botão de sortear outro) e do nome. */
+/** O mascote em destaque, flutuando, ao lado do nome (obrigatório, em destaque) e, embaixo e mais discreto, do codinome sorteado, com o botão de sortear outro. */
 function Hero({ editor }: { readonly editor: DraftEditor }): ReactElement {
   const text = useText();
   const { draft } = editor;
   return (
     <Stack direction="row" gap="large" wrap>
       <Mascot color={draft.color} floating shape={draft.shape} size="large" />
-      <Stack align="stretch" fill gap="small">
-        <Field title={text.codename}>
-          <Stack direction="row" gap="tiny">
-            <Text size="heading">{draft.codename || text.noCodename}</Text>
-            <IconButton
-              disabled={draft.codename === ''}
-              icon="shuffle"
-              label={text.anotherCodename}
-              onPress={editor.reroll}
-              shape="small"
-            />
-          </Stack>
-        </Field>
+      <Stack align="stretch" fill gap="tiny">
         <TextField
+          focused
           label={text.agentName}
           onChange={(name) => editor.change({ name })}
+          size="large"
           value={draft.name}
         />
+        <Stack direction="row" gap="tiny">
+          <Text inline size="small" tone="faint">
+            {draft.codename ? `${text.codename}: ${draft.codename}` : text.noCodename}
+          </Text>
+          <IconButton
+            disabled={draft.codename === ''}
+            icon="shuffle"
+            label={text.anotherCodename}
+            onPress={editor.reroll}
+            shape="tiny"
+          />
+        </Stack>
       </Stack>
     </Stack>
   );
@@ -66,6 +70,7 @@ export function CreatorComponent({
   first,
   onCreate,
   onCancel,
+  onConnect,
 }: CreatorProps): ReactElement {
   const text = useText();
   const [saving, setSaving] = useState(false);
@@ -87,7 +92,7 @@ export function CreatorComponent({
       <Hero editor={editor} />
       <LookComponent editor={editor} />
       <Card>
-        <ModelComponent editor={editor} />
+        <ModelComponent editor={editor} onConnect={onConnect} />
       </Card>
       <PermissionsComponent editor={editor} />
       <Field title={text.prompt}>

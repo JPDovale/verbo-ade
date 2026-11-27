@@ -2,7 +2,7 @@ import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
-import { SidebarComponent, type Opened } from './sidebar.component';
+import { SidebarComponent } from './sidebar.component';
 
 const runtime: Agent['runtime'] = {
   provider: 'claude-code',
@@ -48,42 +48,49 @@ function sectionsOf(container: HTMLElement) {
 }
 
 describe('SidebarComponent', () => {
-  test('[SIDEBA-BUS-U01] two sections, Agents and Rooms, each with its + and its items', () => {
+  test('[SIDEBA-BUS-U01] two sections, Agents and Rooms, each with its + and its items; a room shows the mascots of its agents', () => {
     const { container } = render(
       <SidebarComponent
+        collapsed={false}
         agents={[vega, sirius]}
         draft={undefined}
         onNewAgent={NOTHING}
         onNewRoom={NOTHING}
         onOpen={NOTHING}
-        opened={undefined}
+        opened={[]}
         plan={undefined}
         rooms={[review]}
       />,
     );
     const view = within(container);
-    expect(sectionsOf(container)).toStrictEqual(['AgentsRevisoraVegaSirius', 'RoomsRevisão']);
+    expect(sectionsOf(container)).toStrictEqual(['AgentsRevisoraVegaSiriusSirius', 'RoomsRevisão']);
     expect(view.getByRole('button', { name: 'New agent' }).tagName).toBe('BUTTON');
     expect(view.getByRole('button', { name: 'New room' }).tagName).toBe('BUTTON');
+    expect(
+      Array.from(
+        view.getByRole('button', { name: 'Revisão' }).querySelectorAll('[data-mascot]'),
+      ).map((mascot) => mascot.getAttribute('data-mascot')),
+    ).toStrictEqual(['hexa', 'sun']);
   });
 
   test('[SIDEBA-BUS-U02] opens an agent or a room on press, and marks the open one', () => {
-    const opened: Opened[] = [];
+    const opened: { readonly kind: string; readonly slug: string }[] = [];
     const { container } = render(
       <SidebarComponent
+        collapsed={false}
         agents={[vega, sirius]}
         draft={undefined}
         onNewAgent={NOTHING}
         onNewRoom={NOTHING}
         onOpen={(item) => opened.push(item)}
-        opened={{ kind: 'room', slug: 'review' }}
+        opened={[{ kind: 'welcome' }, { kind: 'room', slug: 'review' }]}
         plan={undefined}
         rooms={[review]}
       />,
     );
     const view = within(container);
     expect(view.getByRole('button', { name: 'Revisão' }).getAttribute('aria-current')).toBe('page');
-    fireEvent.click(view.getByRole('button', { name: 'Sirius' }));
+    fireEvent.click(view.getByRole('button', { name: 'Sirius Sirius' }));
     fireEvent.click(view.getByRole('button', { name: 'Revisão' }));
     expect(opened).toStrictEqual([
       { kind: 'agent', slug: 'sirius' },
@@ -95,6 +102,7 @@ describe('SidebarComponent', () => {
     const asked: string[] = [];
     const { container } = render(
       <SidebarComponent
+        collapsed={false}
         agents={[vega]}
         draft={{
           codename: 'Acamar',
@@ -108,14 +116,14 @@ describe('SidebarComponent', () => {
         onNewAgent={() => asked.push('agent')}
         onNewRoom={() => asked.push('room')}
         onOpen={NOTHING}
-        opened={undefined}
-        plan="Triagem"
+        opened={[]}
+        plan={{ name: 'Triagem', brief: '', lead: 'vega', members: ['vega'], links: [] }}
         rooms={[review]}
       />,
     );
     const view = within(container);
     expect(sectionsOf(container)).toStrictEqual([
-      'AgentsAcamarnewRevisoraVega',
+      'AgentsNew agentAcamarRevisoraVega',
       'RoomsTriagemnewRevisão',
     ]);
     fireEvent.click(view.getByRole('button', { name: 'New agent' }));

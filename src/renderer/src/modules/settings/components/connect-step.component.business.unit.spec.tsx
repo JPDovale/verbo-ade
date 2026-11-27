@@ -1,10 +1,9 @@
 import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { Brand } from '../../../design-system/primitives/brand.primitive';
 import type { Connect, ConnectState } from '../hooks/use-connect.hook';
-import { ConnectDialogComponent } from './connect-dialog.component';
+import { ConnectStepComponent } from './connect-step.component';
 
-/** Uma conexão no passo dado, anotando cada ação pedida pelo diálogo. */
+/** Uma conexão no passo dado, anotando cada ação pedida pelo passo. */
 function connectOf(state: ConnectState) {
   const actions: unknown[] = [];
   const connect: Connect = {
@@ -17,16 +16,16 @@ function connectOf(state: ConnectState) {
   return { connect, actions };
 }
 
-/** O diálogo no passo dado. */
-function dialogOf(state: ConnectState) {
+/** O passo, como corpo da janela de conexão. */
+function stepIn(state: ConnectState) {
   const { connect, actions } = connectOf(state);
-  const { container } = render(<ConnectDialogComponent connect={connect} />);
+  const { container } = render(<ConnectStepComponent connect={connect} />);
   return { container, actions, view: within(container) };
 }
 
-/** O passo do diálogo (o que vem depois do topo). */
+/** O passo inteiro. */
 function stepOf(container: HTMLElement): string | undefined {
-  return within(container).getByRole('dialog').children[1]?.outerHTML;
+  return container.firstElementChild?.outerHTML;
 }
 
 const LOADER =
@@ -35,9 +34,7 @@ const SPACER = '<div aria-hidden="true" class="flex-1"></div>';
 const BUTTON =
   'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition disabled:pointer-events-none disabled:opacity-40';
 const INPUT =
-  'h-8 w-full min-w-0 rounded-md border border-line bg-chrome px-2.5 text-sm text-text outline-none placeholder:text-faint focus:border-accent';
-const CLOSE =
-  '<button aria-label="Close" aria-pressed="false" class="no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-8 rounded-md text-faint hover:bg-line hover:text-text" title="Close" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x shrink-0 size-4" aria-hidden="true" data-icon="close"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>';
+  'w-full min-w-0 rounded-md border border-line bg-chrome px-2.5 text-text outline-none placeholder:text-faint focus:border-accent h-8 text-sm';
 const URL = 'https://claude.ai/login';
 const browser = { step: 'browser', provider: 'claude-code', url: URL, needsCode: false } as const;
 
@@ -59,40 +56,33 @@ function codeEntry(value: string, disabled: string): string {
   );
 }
 
-describe('ConnectDialogComponent', () => {
+describe('ConnectStepComponent', () => {
   test('[STDLGC-BUS-U01] closed, shows nothing', () => {
-    const { container } = dialogOf({ step: 'closed' });
+    const { container } = stepIn({ step: 'closed' });
     expect(container.innerHTML).toBe('');
+    expect(container.children).toHaveLength(0);
   });
 
-  test('[STDLGC-BUS-U02] starting, is the dialog of the harness saying it is opening the login', () => {
-    const brand = render(<Brand name="claude-code" size="small" />).container.innerHTML;
-    const { container } = dialogOf({ step: 'starting', provider: 'claude-code' });
-    expect(container.innerHTML).toBe(
-      '<div class="fixed inset-0 z-10 flex items-center justify-center"><button aria-label="Close" class="absolute inset-0 cursor-default bg-chrome opacity-80" tabindex="-1" type="button"></button>' +
-        '<dialog aria-label="Connect Claude Code" aria-modal="true" class="relative m-0 flex w-80 flex-col gap-4 rounded-xl border border-line-strong bg-canvas p-4 text-text" open="">' +
-        `<div class="flex flex-row gap-2 items-center">${brand}<span class="min-w-0 truncate text-sm text-text">Claude Code</span>${SPACER}${CLOSE}</div>` +
-        `<div class="flex flex-row gap-2 items-center">${LOADER}<p class="text-xs text-muted">Opening the sign-in…</p></div>` +
-        '</dialog></div>',
+  test('[STDLGC-BUS-U02] starting, says it is opening the login, as the body of its own window', () => {
+    const { container } = stepIn({ step: 'starting', provider: 'claude-code' });
+    expect(stepOf(container)).toBe(
+      `<div class="flex flex-row gap-2 items-center">${LOADER}<p class="text-xs text-muted">Opening the sign-in…</p></div>`,
     );
+    expect(within(container).queryByRole('dialog')).toBe(null);
   });
 
-  test('[STDLGC-BUS-U03] Close, a click outside and Esc close the dialog', () => {
-    const { actions, view } = dialogOf({ step: 'starting', provider: 'codex' });
-    const dialog = view.getByRole('dialog', { name: 'Connect Codex' });
-    fireEvent.click(within(dialog).getByLabelText('Close'));
-    fireEvent.click(dialog.previousElementSibling ?? dialog);
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(actions).toStrictEqual([['close'], ['close'], ['close']]);
+  test('[STDLGC-BUS-U03] has no close of its own: the window it opens in closes it', () => {
+    const { view } = stepIn({ step: 'starting', provider: 'codex' });
+    expect(view.queryByRole('button', { name: 'Close' })).toBe(null);
   });
 
   test('[STDLGC-BUS-U04] in the browser, says to continue there, with a link to open the page again', () => {
-    const { container } = dialogOf(browser);
+    const { container } = stepIn(browser);
     expect(stepOf(container)).toBe(browserStep(''));
   });
 
   test('[STDLGC-BUS-U05] when the login may show a code, asks for it; Send stays off while it is blank', () => {
-    const { container, actions, view } = dialogOf({ ...browser, needsCode: true });
+    const { container, actions, view } = stepIn({ ...browser, needsCode: true });
     expect(stepOf(container)).toBe(browserStep(codeEntry('', ' disabled=""')));
     const field = view.getByLabelText('Code');
     expect(document.activeElement).toBe(field);
@@ -103,7 +93,7 @@ describe('ConnectDialogComponent', () => {
   });
 
   test('[STDLGC-BUS-U06] Send and Enter hand the code, trimmed, to sendCode', () => {
-    const { container, actions, view } = dialogOf({ ...browser, needsCode: true });
+    const { container, actions, view } = stepIn({ ...browser, needsCode: true });
     const field = view.getByLabelText('Code');
     fireEvent.change(field, { target: { value: ' 12 ' } });
     expect(stepOf(container)).toBe(browserStep(codeEntry(' 12 ', '')));
@@ -116,7 +106,7 @@ describe('ConnectDialogComponent', () => {
   });
 
   test('[STDLGC-BUS-U07] shows the error of the browser step below it', () => {
-    const { container } = dialogOf({ ...browser, needsCode: true, error: 'Code errado.' });
+    const { container } = stepIn({ ...browser, needsCode: true, error: 'Code errado.' });
     expect(stepOf(container)).toBe(
       browserStep(
         `${codeEntry('', ' disabled=""')}<p class="text-xs text-danger">Code errado.</p>`,
@@ -125,7 +115,7 @@ describe('ConnectDialogComponent', () => {
   });
 
   test('[STDLGC-BUS-U08] failed, shows why and offers to try again with the same harness', () => {
-    const { container, actions, view } = dialogOf({
+    const { container, actions, view } = stepIn({
       step: 'failed',
       provider: 'codex',
       message: 'CLI ausente.',
@@ -140,14 +130,14 @@ describe('ConnectDialogComponent', () => {
 
   test('[STDLGC-BUS-U09] a new step starts clean: the code typed before is gone', () => {
     const typing = connectOf({ ...browser, needsCode: true });
-    const { container, rerender } = render(<ConnectDialogComponent connect={typing.connect} />);
+    const { container, rerender } = render(<ConnectStepComponent connect={typing.connect} />);
     fireEvent.change(within(container).getByLabelText('Code'), { target: { value: '12' } });
     rerender(
-      <ConnectDialogComponent
+      <ConnectStepComponent
         connect={connectOf({ step: 'starting', provider: 'claude-code' }).connect}
       />,
     );
-    rerender(<ConnectDialogComponent connect={typing.connect} />);
+    rerender(<ConnectStepComponent connect={typing.connect} />);
     expect(stepOf(container)).toBe(browserStep(codeEntry('', ' disabled=""')));
   });
 });

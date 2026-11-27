@@ -3,10 +3,16 @@ import { describe, expect, test } from 'vitest';
 import { useDraft } from '../hooks/use-draft.hook';
 import { ModelComponent } from './model.component';
 
-/** O componente com um rascunho de verdade. */
-function Harness() {
-  const editor = useDraft([], () => 0);
-  return <ModelComponent editor={editor} />;
+/** O componente com um rascunho de verdade, com os provedores dados conectados. */
+function Harness({
+  providers = ['claude-code', 'codex'],
+  connected = [],
+}: {
+  readonly providers?: readonly ('claude-code' | 'codex')[];
+  readonly connected?: string[];
+}) {
+  const editor = useDraft([], () => 0, providers);
+  return <ModelComponent editor={editor} onConnect={() => connected.push('connect')} />;
 }
 
 describe('ModelComponent', () => {
@@ -47,5 +53,24 @@ describe('ModelComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'GPT-6 Luna' }));
     fireEvent.click(view.getByRole('button', { name: 'Effort' }));
     expect(view.getByRole('button', { name: 'Minimal' }).textContent).toBe('Minimal');
+  });
+
+  test('[MODEL-BUS-U04] only the providers with a connected account show, and their models', () => {
+    const { container } = render(<Harness providers={['codex']} />);
+    const view = within(container);
+    expect(view.getByRole('button', { name: 'Model' }).textContent).toBe('GPT-6.2 Sol');
+    fireEvent.click(view.getByRole('button', { name: 'Model' }));
+    expect(view.queryByRole('button', { name: 'Claude Code' })).toBe(null);
+    expect(view.getByRole('button', { name: 'Codex' }).getAttribute('aria-current')).toBe('true');
+  });
+
+  test('[MODEL-BUS-U05] with no account, the only item takes to the connections', () => {
+    const connected: string[] = [];
+    const { container } = render(<Harness connected={connected} providers={[]} />);
+    const view = within(container);
+    expect(view.getByRole('button', { name: 'Model' }).textContent).toBe('No account connected');
+    fireEvent.click(view.getByRole('button', { name: 'Model' }));
+    fireEvent.click(view.getByRole('button', { name: 'Connect a provider' }));
+    expect(connected).toStrictEqual(['connect']);
   });
 });

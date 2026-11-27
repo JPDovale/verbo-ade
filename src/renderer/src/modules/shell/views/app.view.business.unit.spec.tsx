@@ -30,7 +30,7 @@ const answers = {
   'rooms:list': ok({ rooms: [], invalid: [] }),
 };
 
-const STAGE = 'flex mr-2 mb-2 min-w-0 flex-1 flex-row gap-2';
+const STAGE = 'flex mr-2 mb-2 min-w-0 flex-1 flex-row';
 
 describe('AppView', () => {
   test('[SHAPPV-BUS-U01] opens on the Agents section, on the welcome, in the saved theme and in English', async () => {

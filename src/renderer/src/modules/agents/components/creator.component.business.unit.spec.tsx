@@ -20,6 +20,7 @@ function Harness({ first, failure, saved, cancelled }: HarnessProps) {
       editor={editor}
       first={first}
       onCancel={() => cancelled.push('cancel')}
+      onConnect={() => cancelled.push('connect')}
       onCreate={(agent) => {
         saved.push(agent);
         return Promise.resolve(failure);
@@ -29,11 +30,11 @@ function Harness({ first, failure, saved, cancelled }: HarnessProps) {
 }
 
 describe('CreatorComponent', () => {
-  test('[CREATO-BUS-U01] the first agent: an inviting title, the floating mascot, the codename and no way to cancel', () => {
+  test('[CREATO-BUS-U01] the first agent: an inviting title, the floating mascot, the name field over the codename, and no way to cancel', () => {
     const { container } = render(<Harness cancelled={[]} first saved={[]} />);
     const view = within(container);
     expect(view.getByText('Your first agent').tagName).toBe('P');
-    expect(view.getByText('Acamar').tagName).toBe('P');
+    expect(view.getByText('Codename: Acamar').tagName).toBe('SPAN');
     expect(container.querySelector('[data-mascot]')?.getAttribute('class')).toBe(
       'shrink-0 overflow-visible size-36 motion-safe:animate-float',
     );
@@ -47,7 +48,7 @@ describe('CreatorComponent', () => {
     const saved: Agent[] = [];
     const { container } = render(<Harness cancelled={[]} first saved={saved} />);
     const view = within(container);
-    fireEvent.change(view.getByLabelText('Name (optional)'), { target: { value: 'Revisora' } });
+    fireEvent.change(view.getByLabelText('Agent name'), { target: { value: 'Revisora' } });
     fireEvent.change(view.getByLabelText('What this agent does'), {
       target: { value: 'Revisa PRs.' },
     });
@@ -86,6 +87,7 @@ describe('CreatorComponent', () => {
       />,
     );
     const view = within(container);
+    fireEvent.change(view.getByLabelText('Agent name'), { target: { value: 'Revisora' } });
     fireEvent.click(view.getByRole('button', { name: 'Create agent' }));
     expect((await view.findByText('Disco cheio.')).className).toBe('text-xs text-danger');
   });

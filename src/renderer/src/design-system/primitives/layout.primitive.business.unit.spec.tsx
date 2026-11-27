@@ -33,18 +33,17 @@ describe('Layout', () => {
       </Layout>,
     );
     expect(container.innerHTML).toBe(
-      '<div class="flex mr-2 mb-2 min-w-0 flex-1 flex-row gap-2"><span>seção</span></div>',
+      '<div class="flex mr-2 mb-2 min-w-0 flex-1 flex-row"><span>seção</span></div>',
     );
   });
 
-  test('[LAYOUT-BUS-U04] tile, is a floating window: rounded, with a faint border, header over content', () => {
+  test('[LAYOUT-BUS-U04] stage, leaves the spacing to the margins of its frames and the splitters', () => {
     const { container } = render(
-      <Layout variant="tile">
+      <Layout variant="stage">
+        <span>barra</span>
         <span>janela</span>
       </Layout>,
     );
-    expect(container.firstElementChild?.className).toBe(
-      'flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-canvas',
-    );
+    expect(container.firstElementChild?.children).toHaveLength(2);
   });
 });

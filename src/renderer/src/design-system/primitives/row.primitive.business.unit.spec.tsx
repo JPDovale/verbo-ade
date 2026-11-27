@@ -11,7 +11,7 @@ describe('Row', () => {
       </Row>,
     );
     expect(container.innerHTML).toBe(
-      '<div class="flex min-h-11 items-center gap-2.5 px-3 py-1.5"><span>um</span><span>dois</span></div>',
+      '<div class="flex min-h-11 flex-wrap items-center gap-2.5 px-3 py-1.5"><span>um</span><span>dois</span></div>',
     );
   });
 });

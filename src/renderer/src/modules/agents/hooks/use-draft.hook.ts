@@ -56,7 +56,7 @@ type Editable = Pick<Draft, 'name' | 'shape' | 'color' | 'prompt' | 'effort'>;
 export interface DraftEditor {
   readonly draft: Draft;
   readonly models: readonly Model[];
-  /** Os esforços que o modelo escolhido aceita. */
+  /** Os modelos dos provedores com conta conectada (nenhum, sem conta). */
   readonly efforts: readonly (ClaudeEffort | CodexEffort)[];
   readonly change: (patch: Partial<Editable>) => void;
   /** Troca o modelo; o esforço que o novo não aceita volta para o médio. */
@@ -69,7 +69,7 @@ export interface DraftEditor {
   readonly restart: () => void;
   /** As permissões, na forma do provedor do modelo escolhido. */
   readonly permissions: PermissionsEditor;
-  /** O agente pronto para gravar, ou nada sem codinome livre. */
+  /** O agente pronto para gravar: com nome, codinome livre e um modelo de provedor conectado. */
   readonly agent: Agent | undefined;
 }
 
@@ -97,10 +97,15 @@ function runtimeOf(model: Model, effort: string, permissions: PermissionsEditor)
   };
 }
 
+/** O rascunho tem o que um agente pede: um codinome livre e um nome. */
+function ready(draft: Draft): boolean {
+  return draft.codename !== '' && draft.name.trim() !== '';
+}
+
 function agentOf(draft: Draft, permissions: PermissionsEditor): Agent {
   return {
     slug: slugify(draft.codename),
-    name: draft.name.trim() || draft.codename,
+    name: draft.name.trim(),
     description: '',
     codename: draft.codename,
     avatar: { shape: draft.shape, color: draft.color },
@@ -124,23 +129,29 @@ function fresh(free: readonly string[], random: () => number): Draft {
 
 /**
  * O rascunho de um agente novo: um codinome sorteado entre as estrelas que nenhum agente usa (nem
- * como codinome, nem como nome de arquivo), um corpo e uma cor sorteados, e o modelo padrão.
+ * como codinome, nem como nome de arquivo), um corpo e uma cor sorteados, e o modelo padrão. Só os
+ * modelos dos provedores dados (os que têm conta conectada) entram; sem nenhum, não há agente.
  */
 export function useDraft(
   agents: readonly Agent[],
   random: () => number = Math.random,
+  providers: readonly Runtime['provider'][] = ['claude-code', 'codex'],
 ): DraftEditor {
   const taken = new Set(agents.flatMap((agent) => [agent.slug, slugify(agent.codename ?? '')]));
   const free = STAR_NAMES.filter((star) => !taken.has(slugify(star)));
   const [draft, setDraft] = useState<Draft>(() => fresh(free, random));
   const permissions = usePermissions();
-  const provider = modelOf(draft.model).provider;
+  const models = MODELS.filter((model) => providers.includes(model.provider));
+  const chosen = models.find((model) => model.id === draft.model) ?? models[0];
+  const provider = chosen?.provider ?? DEFAULT_MODEL.provider;
+  const shown = { ...draft, model: chosen?.id ?? draft.model };
   return {
-    draft,
-    models: MODELS,
+    draft: shown,
+    models,
     efforts: EFFORTS[provider],
     change: (patch) => setDraft((current) => ({ ...current, ...patch })),
     chooseModel: (id) =>
+      models.some((model) => model.id === id) &&
       setDraft((current) => {
         const efforts: readonly string[] = EFFORTS[modelOf(id).provider];
         return {
@@ -163,6 +174,6 @@ export function useDraft(
       permissions.reset();
     },
     permissions,
-    agent: draft.codename === '' ? undefined : agentOf(draft, permissions),
+    agent: chosen && ready(draft) ? agentOf(shown, permissions) : undefined,
   };
 }

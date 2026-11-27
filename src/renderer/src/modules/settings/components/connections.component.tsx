@@ -1,19 +1,22 @@
 import type { ReactElement } from 'react';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import { useConnect } from '../hooks/use-connect.hook';
-import { useConnections } from '../hooks/use-connections.hook';
-import { ConnectDialogComponent } from './connect-dialog.component';
+import type { Connect } from '../hooks/use-connect.hook';
+import type { Connections } from '../hooks/use-connections.hook';
 import { ProviderComponent } from './provider.component';
 
 const PROVIDERS = ['claude-code', 'codex'] as const;
 
+export interface ConnectionsProps {
+  readonly connections: Connections;
+  /** Conectar abre uma janela nova, ao lado, com o login. */
+  readonly connect: Connect;
+}
+
 /** As conexões: cada harness (Claude Code, Codex) com as contas dele. */
-export function ConnectionsComponent(): ReactElement {
-  const connections = useConnections();
+export function ConnectionsComponent({ connections, connect }: ConnectionsProps): ReactElement {
   const { state } = connections;
   const all = state.status === 'ready' ? state.connections : [];
-  const connect = useConnect(all, () => void connections.reload());
   return (
     <Stack align="stretch" gap="small">
       {state.status === 'failed' && (
@@ -32,7 +35,6 @@ export function ConnectionsComponent(): ReactElement {
             provider={provider}
           />
         ))}
-      <ConnectDialogComponent connect={connect} />
     </Stack>
   );
 }

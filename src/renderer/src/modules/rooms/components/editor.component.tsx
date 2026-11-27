@@ -41,6 +41,10 @@ export function EditorComponent({
   const [error, setError] = useState('');
   const { plan, room } = editor;
   const submit = (): void => {
+    if (plan.members.length === 0) {
+      setError(text.roomNeedsAgent);
+      return;
+    }
     if (!room) return;
     setSaving(true);
     void onCreate(room).then((failure) => {
@@ -82,7 +86,12 @@ export function EditorComponent({
       <Stack direction="row" gap="small">
         <Spacer />
         {!first && <Button onPress={onCancel}>{text.cancel}</Button>}
-        <Button disabled={!room || saving} icon="add" onPress={submit} variant="primary">
+        <Button
+          disabled={plan.name.trim() === '' || editor.taken || saving}
+          icon="add"
+          onPress={submit}
+          variant="primary"
+        >
           {text.createRoom}
         </Button>
       </Stack>

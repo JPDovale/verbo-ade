@@ -6,6 +6,8 @@ import {
   KeyRound,
   LoaderCircle,
   LogIn,
+  Maximize2,
+  Minimize2,
   Minus,
   DoorOpen,
   Palette,
@@ -46,6 +48,8 @@ const ICONS = {
   expand: ChevronsUpDown,
   collapse: PanelLeftClose,
   reveal: PanelLeftOpen,
+  enlarge: Maximize2,
+  shrink: Minimize2,
   shuffle: Shuffle,
   star: Sparkles,
 } as const;
