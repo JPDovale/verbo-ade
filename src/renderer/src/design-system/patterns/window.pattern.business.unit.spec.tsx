@@ -21,7 +21,7 @@ describe('Window', () => {
 
   test('[WINDOW-BUS-U02] centered, puts the content in the middle', () => {
     const { container } = render(
-      <Window centered header={<span>Imago</span>}>
+      <Window centered header={<span>Verbo ADE</span>}>
         <p>bem-vindo</p>
       </Window>,
     );

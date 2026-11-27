@@ -13,12 +13,12 @@ export interface Library {
   readonly create: (agent: Agent) => Promise<AppError | undefined>;
 }
 
-/** Os agentes da pasta de configuração (`~/.imago/agents`): listar e criar. */
+/** Os agentes da pasta de configuração (`~/.verbo-ade/agents`): listar e criar. */
 export function useLibrary(): Library {
   const [state, setState] = useState<AgentsState>({ status: 'loading' });
   const reload = useCallback(
     () =>
-      window.imago.agents
+      window.verbo.agents
         .list({})
         .then((result) =>
           setState(
@@ -35,7 +35,7 @@ export function useLibrary(): Library {
   return {
     state,
     create: async (agent) => {
-      const saved = await window.imago.agents.save(agent);
+      const saved = await window.verbo.agents.save(agent);
       if (saved.ok) await reload();
       return saved.ok ? undefined : saved.error;
     },

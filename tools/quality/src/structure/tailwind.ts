@@ -126,7 +126,7 @@ function applied(css: string | null | undefined): string {
   return String(css).split('@property', 1).toString();
 }
 
-/** IMAGO-S016, S017 e S020 sobre uma primitive: nada de valor arbitrário, toda classe existe no tema e nenhuma cria cor. */
+/** VERBO-S016, S017 e S020 sobre uma primitive: nada de valor arbitrário, toda classe existe no tema e nenhuma cria cor. */
 function primitiveProblems(
   path: string,
   found: Collected,
@@ -138,7 +138,7 @@ function primitiveProblems(
   return [
     ...arbitrary.map((item) =>
       problem(
-        'IMAGO-S016',
+        'VERBO-S016',
         at(path, item.line),
         `Valor arbitrário na classe ${item.name}.`,
         'Use um token do tema (tokens.css, @theme): cores, espaços e tamanhos vêm de lá, nunca escritos à mão.',
@@ -148,7 +148,7 @@ function primitiveProblems(
       .filter((_, index) => css[index] === null)
       .map((item) =>
         problem(
-          'IMAGO-S017',
+          'VERBO-S017',
           at(path, item.line),
           `O Tailwind não gera a classe ${item.name} com os tokens do tema.`,
           'Corrija a classe, ou declare o token que falta em tokens.css (@theme).',
@@ -158,7 +158,7 @@ function primitiveProblems(
       .filter((_, index) => OFF_PALETTE.test(applied(css[index])))
       .map((item) =>
         problem(
-          'IMAGO-S020',
+          'VERBO-S020',
           at(path, item.line),
           `A classe ${item.name} cria uma cor fora da paleta (degradê, transparência ou cor fixa).`,
           'Use as cores da paleta como estão: sem degradê, sem /opacidade e sem sombras com cor própria.',
@@ -166,7 +166,7 @@ function primitiveProblems(
       ),
     ...found.dynamic.map((line) =>
       problem(
-        'IMAGO-S017',
+        'VERBO-S017',
         at(path, line),
         'Classes montadas por uma chamada.',
         'Escreva as classes como texto (ou num mapa const de variantes): o Tailwind e a régua precisam lê-las sem rodar o código.',
@@ -175,7 +175,7 @@ function primitiveProblems(
   ];
 }
 
-/** IMAGO-S016, S017 e S020: as classes das primitives, conferidas pelo próprio Tailwind com os tokens do app. */
+/** VERBO-S016, S017 e S020: as classes das primitives, conferidas pelo próprio Tailwind com os tokens do app. */
 export async function tailwindProblems(project: AppProject): Promise<Problem[]> {
   const primitives = roleSources(project).filter(({ file }) => file.folder.role === 'primitive');
   const tokens = join(project.root, TOKENS_FILE);

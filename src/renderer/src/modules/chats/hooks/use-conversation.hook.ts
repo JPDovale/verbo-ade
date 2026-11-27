@@ -68,7 +68,7 @@ export function useConversation(id: string | undefined, poll = POLL_MS): Convers
   const [sending, setSending] = useState(false);
   const load = useCallback(
     (target: string) =>
-      window.imago.chats.history({ id: target }).then((result) =>
+      window.verbo.chats.history({ id: target }).then((result) =>
         setLoaded({
           id: target,
           state: result.ok
@@ -85,7 +85,7 @@ export function useConversation(id: string | undefined, poll = POLL_MS): Convers
   const running = sending || (state.status === 'ready' && state.history.running);
   const idle = state.status === 'ready' && !state.history.running;
   useEffect(() => {
-    if (id !== undefined && idle) void window.imago.chats.seen({ id });
+    if (id !== undefined && idle) void window.verbo.chats.seen({ id });
   }, [id, idle]);
   useEffect(() => {
     if (id === undefined || !running) return;
@@ -98,7 +98,7 @@ export function useConversation(id: string | undefined, poll = POLL_MS): Convers
     send: async (message, target = id, change) => {
       if (target === undefined) return { code: 'no-chat', message: 'Nenhum chat aberto.' };
       setSending(true);
-      const sent = await window.imago.chats.send({
+      const sent = await window.verbo.chats.send({
         id: target,
         text: message.text,
         images: [...message.images],
@@ -109,11 +109,11 @@ export function useConversation(id: string | undefined, poll = POLL_MS): Convers
       return sent.ok ? undefined : sent.error;
     },
     stop: async () => {
-      if (id !== undefined) await window.imago.chats.stop({ id });
+      if (id !== undefined) await window.verbo.chats.stop({ id });
     },
     answer: async (ask, answer) => {
       if (id === undefined) return;
-      await window.imago.chats.answer({ id, ask, answer });
+      await window.verbo.chats.answer({ id, ask, answer });
       await load(id);
     },
   };

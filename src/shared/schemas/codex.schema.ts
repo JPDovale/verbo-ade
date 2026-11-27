@@ -3,7 +3,7 @@ import type { Quota, QuotaWindow, SignInStatus } from './connection.schema';
 import { mcpServerSchema, type McpInventory } from './mcp.schema';
 
 /**
- * O que o app-server do Codex manda (JSON-RPC, protocolo v2): só os campos que o Imago lê. Os
+ * O que o app-server do Codex manda (JSON-RPC, protocolo v2): só os campos que o Verbo ADE lê. Os
  * objetos não são estritos, porque o Codex acrescenta campos a cada versão.
  */
 
@@ -67,7 +67,7 @@ function levelOf(windows: readonly QuotaWindow[], blocked: boolean): Quota['stat
   return most >= 85 ? 'warning' : 'ok';
 }
 
-/** O resultado do `account/rateLimits/read`, já como o uso da conta no Imago. */
+/** O resultado do `account/rateLimits/read`, já como o uso da conta no Verbo ADE. */
 export const codexRateLimitsSchema = z
   .object({
     ordinaryUsageAllowed: z.boolean().nullable(),
@@ -114,7 +114,7 @@ const statusEntrySchema = z.object({
   ),
 });
 
-/** Como o servidor está, nas palavras do Imago. */
+/** Como o servidor está, nas palavras do Verbo ADE. */
 function serverStatus(server: z.infer<typeof statusEntrySchema>): McpInventory['status'] {
   if (server.runtimeStatus === 'authenticationRequired' || server.authStatus === 'notLoggedIn')
     return 'needs-auth';
@@ -123,7 +123,7 @@ function serverStatus(server: z.infer<typeof statusEntrySchema>): McpInventory['
   return failed || server.toolsError ? 'failed' : 'pending';
 }
 
-/** O resultado do `mcpServerStatus/list`, já como cada servidor no Imago: o estado e as ferramentas. */
+/** O resultado do `mcpServerStatus/list`, já como cada servidor no Verbo ADE: o estado e as ferramentas. */
 export const codexMcpStatusSchema = z.object({
   data: z.array(
     statusEntrySchema.transform((server): McpInventory => {

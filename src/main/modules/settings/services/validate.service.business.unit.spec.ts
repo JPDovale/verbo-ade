@@ -15,7 +15,7 @@ import { ValidateService } from './validate.service';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-validate-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-validate-'));
   roots.push(dir);
   return dir;
 }

@@ -1,6 +1,10 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { LineupService } from './lineup.service';
+import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
+import { PlansRepository } from '../../rooms/repositories/plans.repository';
+import { BindingsRepository } from '../../connections/repositories/bindings.repository';
 import { afterEach, describe, expect, test } from 'vitest';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
@@ -22,7 +26,7 @@ const CLAUDE = {
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-chats-create-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-create-'));
   roots.push(dir);
   return dir;
 }
@@ -43,8 +47,13 @@ function world(failures: Readonly<Record<string, typeof BROKEN>> = {}) {
   const create = new CreateService(
     new TranscriptsRepository(new FaultyMock(new FsAdapter(config), failures)),
     links,
-    registry,
     new FixedMock(AT),
+    new LineupService(
+      new DefinitionsRepository(new FsAdapter(config)),
+      new PlansRepository(new FsAdapter(config)),
+      new BindingsRepository(new FsAdapter(secret)),
+      registry,
+    ),
   );
   return { config, links, create };
 }
@@ -116,5 +125,28 @@ describe('CreateService', () => {
       ok: false,
       error: BROKEN,
     });
+  });
+
+  test('[CHCRES-BUS-U05] a conversation with an agent keeps who it talks with and runs as the agent, on its account', () => {
+    const { config, links, create } = world();
+    new DefinitionsRepository(new FsAdapter(config)).write({
+      slug: 'revisor',
+      name: 'Revisor',
+      description: '',
+      runtime: CLAUDE,
+      systemPrompt: '',
+    });
+    expect(create.execute({ subject: { kind: 'agent', slug: 'revisor' } })).toStrictEqual({
+      ok: true,
+      value: {
+        id: '2026-11-26-t1',
+        title: '',
+        runtime: CLAUDE,
+        createdAt: AT,
+        subject: { kind: 'agent', slug: 'revisor' },
+      },
+    });
+    expect(links.find('2026-11-26-t1')).toStrictEqual({ ok: true, value: 'claude-casa' });
+    expect(create.execute({ subject: { kind: 'room', slug: 'sumida' } }).ok).toBe(false);
   });
 });

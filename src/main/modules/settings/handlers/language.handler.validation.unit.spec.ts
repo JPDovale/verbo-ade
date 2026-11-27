@@ -12,7 +12,7 @@ const roots: string[] = [];
 
 /** Uma pasta de configuração vazia. */
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-language-validation-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-language-validation-'));
   roots.push(dir);
   return dir;
 }

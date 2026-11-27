@@ -60,7 +60,7 @@ function write(root: string, files: Readonly<Record<string, string>>): void {
 
 /** Um repositório novo (fora do repositório real), opcionalmente com um primeiro commit. */
 function repo(files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-changes-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-changes-'));
   roots.push(root);
   git(root, ['init', '-q']);
   write(root, files);
@@ -80,7 +80,7 @@ describe('changesOf: staged', () => {
   test(
     '[CHANGE-BUS-U01] a staged new file in a repository without commits is all added lines',
     () => {
-      const root = mkdtempSync(join(tmpdir(), 'imago-changes-'));
+      const root = mkdtempSync(join(tmpdir(), 'verbo-changes-'));
       roots.push(root);
       git(root, ['init', '-q']);
       write(root, { 'src/a.ts': 'um\ndois\n', 'loose.ts': 'solto\n' });

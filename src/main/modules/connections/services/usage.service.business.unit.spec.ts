@@ -31,7 +31,7 @@ const weekly: Quota = {
 
 /** Uma conta por assinatura no Claude Code (que responde o uso) e uma no Codex (que não responde). */
 function world(): { dir: string; service: UsageService } {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-usage-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-usage-'));
   dirs.push(dir);
   const documents = new FsAdapter(dir);
   const registry = new RegistryRepository(documents);
@@ -77,7 +77,7 @@ describe('UsageService', () => {
   });
 
   test('[CNUSGS-BUS-U02] with no account, no usage; an unreadable registry is the failure', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'imago-usage-'));
+    const dir = mkdtempSync(join(tmpdir(), 'verbo-usage-'));
     dirs.push(dir);
     const documents = new FsAdapter(dir);
     const registry = new RegistryRepository(documents);

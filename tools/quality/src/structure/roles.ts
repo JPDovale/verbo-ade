@@ -23,7 +23,7 @@ function foreignProvider(file: AppFile, target: AppFile): boolean {
   return posix.dirname(target.inner) !== providerFolder(file);
 }
 
-/** IMAGO-S006: cada papel importa só os papéis abaixo dele (e adapter/mock, o próprio provider). */
+/** VERBO-S006: cada papel importa só os papéis abaixo dele (e adapter/mock, o próprio provider). */
 export function roleImportProblems(project: AppProject): Problem[] {
   const files = new Set(project.byPath.keys());
   return roleSources(project).flatMap(({ file, source, rule }) =>
@@ -37,7 +37,7 @@ export function roleImportProblems(project: AppProject): Problem[] {
       if (allowed && !foreignProvider(file, target)) return [];
       return [
         problem(
-          'IMAGO-S006',
+          'VERBO-S006',
           at(file.path, use.line),
           `${file.folder.role} não importa ${describeTarget(target)} (${path}).`,
           allowed

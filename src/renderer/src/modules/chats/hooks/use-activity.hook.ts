@@ -24,7 +24,7 @@ export function useActivity(poll = POLL_MS): Activity {
   const [activity, setActivity] = useState<Activity>(NOTHING);
   useEffect(() => {
     const read = (): void =>
-      void window.imago.chats.activity({}).then((result) => {
+      void window.verbo.chats.activity({}).then((result) => {
         if (result.ok)
           setActivity((current) => (same(current, result.value) ? current : result.value));
       });

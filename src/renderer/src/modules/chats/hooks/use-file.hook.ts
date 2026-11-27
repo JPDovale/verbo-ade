@@ -28,7 +28,7 @@ export function useFile(id: string, path: string | undefined): ChatFile {
   const key = `${id}/${path ?? ''}`;
   useEffect(() => {
     if (path === undefined) return;
-    void window.imago.chats
+    void window.verbo.chats
       .file({ id, path })
       .then((result) => setRead({ key: `${id}/${path}`, file: fileOf(result) }));
   }, [id, path]);

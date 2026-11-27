@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-add-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-add-'));
   dirs.push(dir);
   return dir;
 }

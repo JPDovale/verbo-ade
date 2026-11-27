@@ -17,7 +17,7 @@ const CAST_UNKNOWN = joined('as ', 'unknown ', 'as');
 
 const HATCH_HINT =
   'Corrija o problema em vez de escondê-lo. Se não tiver como, pare e pergunte a uma pessoa.';
-const GUARD_HINT = 'Uma pessoa revisa e aprova (IMAGO_APPROVED=1 no commit).';
+const GUARD_HINT = 'Uma pessoa revisa e aprova (VERBO_APPROVED=1 no commit).';
 
 function code(path: string, lines: readonly string[]): Change {
   return {
@@ -60,7 +60,7 @@ function newDependency(path: string, name: string): Finding {
   return human(
     path,
     `Dependência nova: ${name}.`,
-    'Uma pessoa aprova cada dependência nova (IMAGO_APPROVED=1 no commit).',
+    'Uma pessoa aprova cada dependência nova (VERBO_APPROVED=1 no commit).',
   );
 }
 
@@ -98,7 +98,7 @@ function baselineLoss(loss: string): Finding {
   return human(
     BASELINE,
     `Perda na baseline: ${loss}.`,
-    'Uma pessoa aprova a perda (IMAGO_APPROVED=1).',
+    'Uma pessoa aprova a perda (VERBO_APPROVED=1).',
   );
 }
 
@@ -329,7 +329,7 @@ describe('diffFindings: test definitions', () => {
       human(
         DEFINITIONS,
         'O alvo src/a.ts saiu das definições.',
-        'Uma pessoa confirma que o arquivo deixou de existir (IMAGO_APPROVED=1).',
+        'Uma pessoa confirma que o arquivo deixou de existir (VERBO_APPROVED=1).',
       ),
     ]);
   });
@@ -337,7 +337,7 @@ describe('diffFindings: test definitions', () => {
   test('[POLICY-BUS-U18] each category turned off needs a person; turning one on does not', () => {
     const before = definitions({ 'src/a.ts': ALL, 'src/b.ts': NONE });
     const after = definitions({ 'src/a.ts': NONE, 'src/b.ts': ALL });
-    const hint = 'Uma pessoa aprova desligar uma categoria (IMAGO_APPROVED=1).';
+    const hint = 'Uma pessoa aprova desligar uma categoria (VERBO_APPROVED=1).';
     expect(diffFindings([file(`tools/quality/${DEFINITIONS}`, before, after)])).toStrictEqual([
       human(
         `tools/quality/${DEFINITIONS}`,
@@ -363,7 +363,7 @@ describe('diffFindings: test definitions', () => {
       human(
         DEFINITIONS,
         'O alvo src/a.ts saiu das definições.',
-        'Uma pessoa confirma que o arquivo deixou de existir (IMAGO_APPROVED=1).',
+        'Uma pessoa confirma que o arquivo deixou de existir (VERBO_APPROVED=1).',
       ),
     ]);
   });
@@ -386,7 +386,7 @@ describe('diffFindings: test definitions', () => {
       human(
         DEFINITIONS,
         'A categoria contract de src/a.ts foi desligada.',
-        'Uma pessoa aprova desligar uma categoria (IMAGO_APPROVED=1).',
+        'Uma pessoa aprova desligar uma categoria (VERBO_APPROVED=1).',
       ),
     ]);
   });

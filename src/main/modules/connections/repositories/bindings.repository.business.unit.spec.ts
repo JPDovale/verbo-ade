@@ -10,7 +10,7 @@ import { BindingsRepository } from './bindings.repository';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-bindings-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-bindings-'));
   roots.push(dir);
   return dir;
 }

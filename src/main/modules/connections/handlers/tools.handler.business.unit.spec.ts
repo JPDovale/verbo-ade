@@ -35,7 +35,7 @@ const SEEN: McpInventory[] = [
 
 /** A conta `claude-casa` com o servidor `github`, e o Claude Code roteirizado. */
 function handler(): ToolsHandler {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-tools-handler-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-tools-handler-'));
   dirs.push(dir);
   const documents = new FsAdapter(dir);
   const registry = new RegistryRepository(documents);

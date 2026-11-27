@@ -112,10 +112,10 @@ describe('runSpecs', () => {
     const pkg = fixture({
       'src/env.spec.ts': [
         "import { expect, test } from 'vitest';",
-        "test('dado', () => { expect(process.env['IMAGO_PROBE']).toBe('sim'); });",
+        "test('dado', () => { expect(process.env['VERBO_PROBE']).toBe('sim'); });",
       ].join('\n'),
     });
-    expect(brief(runSpecs(pkg, undefined, { ...process.env, IMAGO_PROBE: 'sim' }))).toStrictEqual([
+    expect(brief(runSpecs(pkg, undefined, { ...process.env, VERBO_PROBE: 'sim' }))).toStrictEqual([
       { spec: 'src/env.spec.ts', title: 'dado', status: 'passed', failure: '' },
     ]);
     expect(brief(runSpecs(pkg))).toStrictEqual([

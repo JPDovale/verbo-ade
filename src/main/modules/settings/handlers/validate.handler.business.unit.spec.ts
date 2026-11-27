@@ -13,7 +13,7 @@ import { ValidateHandler } from './validate.handler';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-validate-handler-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-validate-handler-'));
   roots.push(dir);
   return dir;
 }

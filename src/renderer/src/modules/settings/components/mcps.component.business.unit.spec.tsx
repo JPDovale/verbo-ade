@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import { McpsComponent } from './mcps.component';
@@ -21,7 +21,7 @@ const PLAYWRIGHT = {
 /** A ponte, com os servidores dados (o `configure` devolve o que recebe); anota cada chamada. */
 function mainWith(servers: readonly unknown[]): Call[] {
   const calls: Call[] = [];
-  window.imago = bridgeOf(imagoContracts, (channel, input) => {
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
     const answers: Record<string, unknown> = {
       'connections:mcps': ok({ id: 'claude-casa', servers }),

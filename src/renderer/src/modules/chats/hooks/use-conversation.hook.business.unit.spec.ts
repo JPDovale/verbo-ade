@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useConversation } from './use-conversation.hook';
@@ -16,7 +16,7 @@ interface Call {
  */
 function mainAnswering(answers: Record<string, () => unknown>): Call[] {
   const calls: Call[] = [];
-  window.imago = bridgeOf(imagoContracts, (channel, input) => {
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
     return Promise.resolve(answers[channel]?.());
   });

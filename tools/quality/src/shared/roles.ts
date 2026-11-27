@@ -34,11 +34,11 @@ export interface RoleRule {
   readonly suffix?: string;
   /** Tem código de runtime que uma spec precisa cobrir. */
   readonly target: boolean;
-  /** Os papéis que um arquivo deste papel pode importar (IMAGO-S006). */
+  /** Os papéis que um arquivo deste papel pode importar (VERBO-S006). */
   readonly imports: readonly Role[];
   /** Pode importar qualquer pacote (só os adapters: a integração mora neles). */
   readonly anyPackage: boolean;
-  /** O único valor exportado e o sufixo do nome dele (IMAGO-S008). */
+  /** O único valor exportado e o sufixo do nome dele (VERBO-S008). */
   readonly exports?: { readonly shape: ExportShape; readonly suffix: string };
 }
 

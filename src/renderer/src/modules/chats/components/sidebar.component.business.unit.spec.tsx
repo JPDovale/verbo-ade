@@ -30,6 +30,25 @@ const blank: Chat = {
 };
 
 const IDLE = { working: [], asking: [], unread: [] };
+const NOBODY = { agents: [], rooms: [] };
+
+const REVISOR = {
+  slug: 'revisor',
+  name: 'Revisor',
+  description: '',
+  avatar: { shape: 'classic' as const, color: 'blue' as const },
+  runtime: hello.runtime,
+  systemPrompt: '',
+};
+const ROOM = {
+  slug: 'entrega',
+  name: 'Entrega',
+  description: '',
+  lead: 'revisor',
+  members: ['revisor'],
+  links: [],
+  brief: '',
+};
 
 describe('SidebarComponent (chats)', () => {
   test('[CHSIDC-BUS-U01] the chats in the same card as the agents: the mark of the provider, the title and the model; a new chat open sits on top, highlighted', () => {
@@ -37,6 +56,7 @@ describe('SidebarComponent (chats)', () => {
     const { container } = render(
       <SidebarComponent
         activity={IDLE}
+        crew={NOBODY}
         chats={[hello, blank]}
         onOpen={() => {}}
         opened={[undefined, 'ola']}
@@ -67,6 +87,7 @@ describe('SidebarComponent (chats)', () => {
     const { container } = render(
       <SidebarComponent
         activity={IDLE}
+        crew={NOBODY}
         chats={[hello, blank]}
         onOpen={(id) => opened.push(id)}
         opened={['ola']}
@@ -93,6 +114,7 @@ describe('SidebarComponent (chats)', () => {
     const { container } = render(
       <SidebarComponent
         activity={{ working: ['ola'], asking: ['vazio'], unread: ['tres', 'ola'] }}
+        crew={NOBODY}
         chats={[hello, blank, third]}
         onOpen={() => {}}
         opened={[]}
@@ -110,5 +132,35 @@ describe('SidebarComponent (chats)', () => {
       { title: 'Unread', chats: ['Trêsclaude-opus-5-5'] },
       { title: 'Chats', chats: [] },
     ]);
+  });
+
+  test('[CHSIDC-BUS-U04] a conversation with an agent shows its mascot and name; with a room, its mark and name', () => {
+    document.documentElement.lang = 'en';
+    const withAgent: Chat = { ...hello, id: 'a', subject: { kind: 'agent', slug: 'revisor' } };
+    const withRoom: Chat = {
+      ...hello,
+      id: 'r',
+      title: 'Sala',
+      subject: { kind: 'room', slug: 'entrega' },
+    };
+    const gone: Chat = { ...blank, id: 'g', subject: { kind: 'agent', slug: 'sumido' } };
+    const { container } = render(
+      <SidebarComponent
+        activity={IDLE}
+        chats={[withAgent, withRoom, gone]}
+        crew={{ agents: [REVISOR], rooms: [ROOM] }}
+        onOpen={() => {}}
+        opened={[]}
+      />,
+    );
+    const cards = Array.from(container.querySelectorAll('button:not([aria-label])'));
+    expect(cards.map((card) => card.textContent)).toStrictEqual([
+      'OláRevisor',
+      'SalaRoom Entrega',
+      'Untitled chatgpt-6.2-sol',
+    ]);
+    expect(
+      cards.map((card) => card.querySelector('svg')?.getAttribute('aria-label') ?? null),
+    ).toStrictEqual([null, null, 'Codex']);
   });
 });

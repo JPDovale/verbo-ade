@@ -13,7 +13,7 @@ afterEach(() => {
 
 /** Escreve os arquivos (na ordem dada) e devolve as fontes lidas e o conjunto de caminhos. */
 function projectOf(files: Readonly<Record<string, string>>) {
-  const root = mkdtempSync(join(tmpdir(), 'imago-cycles-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-cycles-'));
   roots.push(root);
   const entries = Object.entries(files);
   entries.forEach(([path, code]) => {
@@ -28,7 +28,7 @@ function projectOf(files: Readonly<Record<string, string>>) {
 
 function fileCycle(path: readonly string[]) {
   return {
-    code: 'IMAGO-S012',
+    code: 'VERBO-S012',
     location: path[0],
     message: `Ciclo de imports: ${path.join(' → ')}.`,
     hint: 'Quebre o ciclo: o que os dois usam desce para um arquivo que nenhum deles importa de volta.',
@@ -37,7 +37,7 @@ function fileCycle(path: readonly string[]) {
 
 function folderCycle(path: readonly string[]) {
   return {
-    code: 'IMAGO-S012',
+    code: 'VERBO-S012',
     location: path[0],
     message: `Ciclo entre pastas: ${path.join(' → ')}.`,
     hint: 'Uma pasta depende da outra, nunca as duas uma da outra: mova o que é comum para uma pasta abaixo das duas.',

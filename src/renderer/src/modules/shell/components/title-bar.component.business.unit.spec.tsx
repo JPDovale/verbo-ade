@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import { TitleBarComponent } from './title-bar.component';
@@ -17,7 +17,7 @@ interface Call {
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   const all: Record<string, unknown> = { 'connections:usage': ok({ accounts: [] }), ...answers };
-  window.imago = bridgeOf(imagoContracts, (channel, input) => {
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
     return Promise.resolve(all[channel]);
   });
@@ -84,7 +84,7 @@ describe('TitleBarComponent', () => {
       'DIV',
     ]);
     const mark = within(container).getByRole('img');
-    expect(mark.getAttribute('alt')).toBe('Imago');
+    expect(mark.getAttribute('alt')).toBe('Verbo ADE');
     expect(mark.className).toBe('size-4');
     expect(bar?.children[1]?.className).toBe('flex-1');
     expect(bar?.children[3]?.className).toBe('flex flex-row gap-0.5 items-center');

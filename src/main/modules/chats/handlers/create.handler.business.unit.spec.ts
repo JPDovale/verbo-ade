@@ -1,6 +1,10 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { LineupService } from '../services/lineup.service';
+import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
+import { PlansRepository } from '../../rooms/repositories/plans.repository';
+import { BindingsRepository } from '../../connections/repositories/bindings.repository';
 import { afterEach, describe, expect, test } from 'vitest';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
@@ -22,7 +26,7 @@ const CODEX = {
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-chats-create-business-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-create-business-'));
   roots.push(dir);
   return dir;
 }
@@ -68,8 +72,13 @@ function handler(w: ReturnType<typeof world>): CreateHandler {
     new CreateService(
       w.transcripts,
       w.links,
-      w.registry,
       new FixedMock('2026-11-27T09:00:00.000Z'),
+      new LineupService(
+        new DefinitionsRepository(new FsAdapter(w.config)),
+        new PlansRepository(new FsAdapter(w.config)),
+        new BindingsRepository(new FsAdapter(w.secret)),
+        w.registry,
+      ),
     ),
   );
 }

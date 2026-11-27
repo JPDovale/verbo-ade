@@ -15,12 +15,12 @@ export interface Library {
   readonly remove: (slug: string) => Promise<void>;
 }
 
-/** As salas da pasta de configuração (`~/.imago/rooms`): listar, criar e apagar. */
+/** As salas da pasta de configuração (`~/.verbo-ade/rooms`): listar, criar e apagar. */
 export function useLibrary(): Library {
   const [state, setState] = useState<RoomsState>({ status: 'loading' });
   const reload = useCallback(
     () =>
-      window.imago.rooms
+      window.verbo.rooms
         .list({})
         .then((listed) =>
           setState(
@@ -37,10 +37,10 @@ export function useLibrary(): Library {
   return {
     state,
     create: async (room) => {
-      const saved = await window.imago.rooms.save(room);
+      const saved = await window.verbo.rooms.save(room);
       if (saved.ok) await reload();
       return saved.ok ? undefined : saved.error;
     },
-    remove: (slug) => window.imago.rooms.remove({ slug }).then(reload),
+    remove: (slug) => window.verbo.rooms.remove({ slug }).then(reload),
   };
 }

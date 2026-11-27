@@ -19,7 +19,7 @@ const BLOCK = `${Array.from(
 ).join('\n')}\n`;
 
 function repository(files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-run-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-run-'));
   made.push(root);
   Object.entries(files).forEach(([path, content]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });

@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useUsage } from './use-usage.hook';
@@ -16,7 +16,7 @@ const account = {
 describe('useUsage', () => {
   test('[SHUSGH-BUS-U01] reads the usage on mount, and again on focus and when asked', async () => {
     const calls: string[] = [];
-    window.imago = bridgeOf(imagoContracts, (channel) => {
+    window.verbo = bridgeOf(verboContracts, (channel) => {
       calls.push(channel);
       return Promise.resolve(ok({ accounts: [account] }));
     });
@@ -31,7 +31,7 @@ describe('useUsage', () => {
 
   test('[SHUSGH-BUS-U02] a failed read keeps what there was (nothing, at first)', async () => {
     const calls: string[] = [];
-    window.imago = bridgeOf(imagoContracts, (channel) => {
+    window.verbo = bridgeOf(verboContracts, (channel) => {
       calls.push(channel);
       return Promise.resolve(fail({ code: 'io-failed', message: 'sem permissão' }));
     });

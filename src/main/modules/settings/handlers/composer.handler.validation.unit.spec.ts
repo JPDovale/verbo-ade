@@ -11,7 +11,7 @@ import { ComposerHandler } from './composer.handler';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-composer-validation-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-composer-validation-'));
   roots.push(dir);
   return dir;
 }

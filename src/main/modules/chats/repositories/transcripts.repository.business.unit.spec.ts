@@ -19,7 +19,7 @@ const CLAUDE = {
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-transcripts-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-transcripts-'));
   roots.push(dir);
   return dir;
 }

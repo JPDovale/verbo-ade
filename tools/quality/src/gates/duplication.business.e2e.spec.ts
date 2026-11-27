@@ -36,7 +36,7 @@ const CODE = `${BLOCK.join('\n')}\n`;
 const SHIFTED = `export const x = 1;\nexport const y = 2;\n${CODE}`;
 
 function fixture(files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-duplication-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-duplication-'));
   roots.push(root);
   Object.entries(files).forEach(([path, content]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });

@@ -21,7 +21,7 @@ function handler(dir: string): SaveHandler {
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-rooms-save-business-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-rooms-save-business-'));
   roots.push(dir);
   return dir;
 }

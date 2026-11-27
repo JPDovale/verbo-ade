@@ -23,7 +23,7 @@ export type OutputOf<O extends Operation> = z.infer<O['output']>;
 
 /**
  * O contrato de um módulo: cada operação ganha o canal `<namespace>:<operação>`. Nome de canal
- * nunca é escrito à mão em outro lugar (IMAGO-S004).
+ * nunca é escrito à mão em outro lugar (VERBO-S004).
  */
 export function defineContract<S extends Schemas>(namespace: string, schemas: S): Contract<S> {
   const operations = Object.entries(schemas).map(([name, schema]) => [

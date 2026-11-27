@@ -60,8 +60,8 @@ const APP: Readonly<Record<string, string>> = {
   ].join('\n'),
   'src/preload/index.ts': [
     "import { contextBridge } from 'electron';",
-    "import { imagoContracts } from '../shared/bridge/imago.bridge';",
-    "contextBridge.exposeInMainWorld('imago', imagoContracts);",
+    "import { verboContracts } from '../shared/bridge/verbo.bridge';",
+    "contextBridge.exposeInMainWorld('verbo', verboContracts);",
   ].join('\n'),
   'src/shared/kernel/result.ts': [
     'export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };',
@@ -78,9 +78,9 @@ const APP: Readonly<Record<string, string>> = {
     '  versions: { input: z.strictObject({}), output: z.string() },',
     '});',
   ].join('\n'),
-  'src/shared/bridge/imago.bridge.ts': [
+  'src/shared/bridge/verbo.bridge.ts': [
     "import { systemContract } from '../contracts/system.contract';",
-    'export const imagoContracts = { system: systemContract };',
+    'export const verboContracts = { system: systemContract };',
   ].join('\n'),
   'src/main/shared/config/env.ts':
     'export function readEnv(source = process.env) {\n  return source;\n}',
@@ -140,7 +140,7 @@ const APP: Readonly<Record<string, string>> = {
     "import { useState } from 'react';",
     'export function useVersions(): string {',
     "  const [state, setState] = useState('');",
-    '  void window.imago.system.versions({}).then(setState);',
+    '  void window.verbo.system.versions({}).then(setState);',
     '  return state + String(Date.now());',
     '}',
   ].join('\n'),
@@ -198,7 +198,7 @@ const CYCLE_HINT =
 
 function clock(location: string) {
   return found(
-    'IMAGO-S011',
+    'VERBO-S011',
     location,
     'Date.now(): relógio, aleatoriedade ou timer lido direto.',
     PURITY_HINT,
@@ -207,7 +207,7 @@ function clock(location: string) {
 
 function named(file: string) {
   return found(
-    'IMAGO-S002',
+    'VERBO-S002',
     file,
     'Nome fora de kebab-case, ou repetindo a pasta.',
     'Renomeie em kebab-case, sem repetir o nome da pasta.',
@@ -235,45 +235,45 @@ describe('structureProblems', () => {
       'src/shared/kernel/a.ts': "import { b } from './b';\nexport const a = b;",
       'src/shared/kernel/b.ts': "import { a } from './a';\nexport const b = a;",
       [`${MODULES}/home/views/welcome.view.tsx`]:
-        'export function WelcomeView() {\n  return window.imago;\n}',
+        'export function WelcomeView() {\n  return window.verbo;\n}',
     });
     expect(problems).toStrictEqual([
       found(
-        'IMAGO-S018',
+        'VERBO-S018',
         `${MODULES}/home/views/welcome.view.tsx:2`,
         'window no render.',
         'O render só transforma props e estado: leia isso num efeito (useEffect) ou num handler de evento, ou num hook.',
       ),
       found(
-        'IMAGO-S005',
+        'VERBO-S005',
         `${service}:6`,
         'service (main) lê a global "process".',
         'O processo do Node só é lido num adapter (injetado pela montagem em src/main/index.ts).',
       ),
       found(
-        'IMAGO-S009',
+        'VERBO-S009',
         `${service}:1`,
         'let no nível do módulo: estado que sobrevive entre chamadas.',
         STATE_HINT,
       ),
       found(
-        'IMAGO-S010',
+        'VERBO-S010',
         `${service}:6`,
         'process.env lido fora da configuração.',
         'Declare a variável (com schema zod) em src/main/shared/config/env.ts e use o valor validado.',
       ),
-      found('IMAGO-S012', `${service}:4`, 'Cadeia de else if.', ELSE_HINT),
+      found('VERBO-S012', `${service}:4`, 'Cadeia de else if.', ELSE_HINT),
       clock(`${service}:6`),
       found(
-        'IMAGO-S012',
+        'VERBO-S012',
         'src/shared/kernel/a.ts',
         'Ciclo de imports: src/shared/kernel/a.ts → src/shared/kernel/b.ts → src/shared/kernel/a.ts.',
         CYCLE_HINT,
       ),
       found(
-        'IMAGO-S013',
+        'VERBO-S013',
         `${MODULES}/home/views/welcome.view.tsx:2`,
-        'window.imago usado fora de um hook.',
+        'window.verbo usado fora de um hook.',
         'Chame a ponte num hook (renderer/src/modules/<módulo>/hooks) e use o hook aqui.',
       ),
     ]);
@@ -286,7 +286,7 @@ describe('structureProblems', () => {
     });
     expect(problems).toStrictEqual([
       found(
-        'IMAGO-S001',
+        'VERBO-S001',
         'src/main/stray.ts',
         'A pasta src/main não está declarada em .quality/quality.json.',
         'Mova o arquivo para uma pasta declarada (com o papel certo), ou declare a pasta com uma frase dizendo o que mora nela.',
@@ -307,7 +307,7 @@ describe('structureProblems', () => {
     );
     const undeclared = (file: string) =>
       found(
-        'IMAGO-S001',
+        'VERBO-S001',
         file,
         'A pasta não está declarada em .quality/quality.json (tools).',
         'Mova o arquivo para uma pasta declarada, ou declare a pasta com uma frase.',
@@ -316,7 +316,7 @@ describe('structureProblems', () => {
       undeclared('tools/demo/src/gates/run.ts'),
       undeclared('tools/demo/src/index.ts'),
       found(
-        'IMAGO-S001',
+        'VERBO-S001',
         '.quality/quality.json',
         'A pasta tools/demo/src/diff está declarada, mas não existe arquivo nela.',
         'Remova a declaração, ou crie o arquivo.',
@@ -363,20 +363,20 @@ describe('structureProblems', () => {
     });
     expect(problems).toStrictEqual([
       found(
-        'IMAGO-S009',
+        'VERBO-S009',
         'tools/demo/src/cli/a.ts:2',
         'let no nível do módulo: estado que sobrevive entre chamadas.',
         STATE_HINT,
       ),
       found(
-        'IMAGO-S010',
+        'VERBO-S010',
         'tools/demo/src/cli/a.ts:5',
         'process.env lido fora da configuração.',
         'Declare a variável (com schema zod) em src/shared/config/env.ts e use o valor validado.',
       ),
-      found('IMAGO-S012', 'tools/demo/src/cli/a.ts:4', 'Cadeia de else if.', ELSE_HINT),
+      found('VERBO-S012', 'tools/demo/src/cli/a.ts:4', 'Cadeia de else if.', ELSE_HINT),
       found(
-        'IMAGO-S012',
+        'VERBO-S012',
         'tools/demo/src/cli/a.ts',
         'Ciclo de imports: src/cli/a.ts → src/cli/b.ts → src/cli/a.ts.',
         CYCLE_HINT,
@@ -399,14 +399,14 @@ describe('structureProblems', () => {
     );
     const state = (location: string) =>
       found(
-        'IMAGO-S009',
+        'VERBO-S009',
         location,
         'let no nível do módulo: estado que sobrevive entre chamadas.',
         STATE_HINT,
       );
     expect(problems).toStrictEqual([
       found(
-        'IMAGO-S001',
+        'VERBO-S001',
         'src/main/stray.ts',
         'A pasta src/main não está declarada em .quality/quality.json.',
         'Mova o arquivo para uma pasta declarada (com o papel certo), ou declare a pasta com uma frase dizendo o que mora nela.',
@@ -435,19 +435,19 @@ describe('structureProblems', () => {
     });
     expect(problems).toStrictEqual([
       found(
-        'IMAGO-S014',
+        'VERBO-S014',
         `${component}:3`,
         'o elemento <p> fora de uma primitive.',
         'HTML e estilo só nas primitives (design-system/primitives): use uma primitive (Stack, Text, Image…) ou um pattern, ou crie a primitive que falta.',
       ),
       found(
-        'IMAGO-S017',
+        'VERBO-S017',
         `${primitive}:2`,
         'O Tailwind não gera a classe bg-red-500 com os tokens do tema.',
         'Corrija a classe, ou declare o token que falta em tokens.css (@theme).',
       ),
       found(
-        'IMAGO-S001',
+        'VERBO-S001',
         'src/main/stray.ts',
         'A pasta src/main não está declarada em .quality/quality.json.',
         'Mova o arquivo para uma pasta declarada (com o papel certo), ou declare a pasta com uma frase dizendo o que mora nela.',
@@ -467,19 +467,19 @@ describe('structureProblems', () => {
     });
     expect(problems).toStrictEqual([
       found(
-        'IMAGO-S017',
+        'VERBO-S017',
         `${primitive}:2`,
         'O Tailwind não gera a classe bg-red-500 com os tokens do tema.',
         'Corrija a classe, ou declare o token que falta em tokens.css (@theme).',
       ),
       found(
-        'IMAGO-S020',
+        'VERBO-S020',
         `${primitive}:2`,
         'Cor fora da paleta: #123456.',
         'Toda cor vem da paleta (tokens.css, @theme): use a classe do token (bg-surface, text-muted…) ou var(--color-…), nunca uma cor escrita à mão.',
       ),
       found(
-        'IMAGO-S001',
+        'VERBO-S001',
         'src/main/stray.ts',
         'A pasta src/main não está declarada em .quality/quality.json.',
         'Mova o arquivo para uma pasta declarada (com o papel certo), ou declare a pasta com uma frase dizendo o que mora nela.',

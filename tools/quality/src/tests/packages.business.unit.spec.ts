@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 function tempRoot(files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-packages-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-packages-'));
   dirs.push(root);
   Object.entries(files).forEach(([file, code]) => {
     mkdirSync(join(root, dirname(file)), { recursive: true });

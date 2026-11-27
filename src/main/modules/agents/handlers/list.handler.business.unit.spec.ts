@@ -13,7 +13,7 @@ import { ListHandler } from './list.handler';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-agents-list-handler-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-agents-list-handler-'));
   roots.push(dir);
   return dir;
 }

@@ -13,7 +13,7 @@ const roots: string[] = [];
 
 /** Uma pasta de configuração vazia. */
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-theme-contract-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-theme-contract-'));
   roots.push(dir);
   return dir;
 }

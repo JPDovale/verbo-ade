@@ -26,7 +26,7 @@ function creations(source: SourceFile): Problem[] {
     if (name === undefined || !INJECTED.test(name)) return;
     found.push(
       problem(
-        'IMAGO-S007',
+        'VERBO-S007',
         at(source.path, lineOf(source.code, node.start)),
         `new ${name}(): dependência criada à mão.`,
         'Receba-a pelo construtor; só a montagem (src/main/index.ts) cria adapters, services e handlers.',
@@ -44,7 +44,7 @@ function parameterProblems(source: SourceFile, role: string): Problem[] {
     .filter((param) => param.type === undefined || !accepts.types.test(param.type))
     .map((param) =>
       problem(
-        'IMAGO-S007',
+        'VERBO-S007',
         at(source.path, lineOf(source.code, param.start)),
         `${declared.name} recebe ${param.name}: ${param.type ?? '(sem tipo)'}.`,
         `Um ${role} recebe só ${accepts.receives}.`,
@@ -52,7 +52,7 @@ function parameterProblems(source: SourceFile, role: string): Problem[] {
     );
 }
 
-/** IMAGO-S007: injeção pelo construtor; `new` de adapter, service e handler só na montagem. */
+/** VERBO-S007: injeção pelo construtor; `new` de adapter, service e handler só na montagem. */
 export function injectionProblems(project: AppProject): Problem[] {
   return roleSources(project).flatMap(({ file, source }) => [
     ...creations(source),

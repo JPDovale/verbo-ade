@@ -101,7 +101,7 @@ export function hooks(
   const messages = {
     installed: '✔ hooks do git apontando para .quality/hooks',
     'not-a-repository': '– não é um repositório git: hooks não instalados',
-    'kept-other': `⚠ core.hooksPath já aponta para ${installed.current ?? ''}: hooks do Imago não instalados`,
+    'kept-other': `⚠ core.hooksPath já aponta para ${installed.current ?? ''}: hooks do Verbo ADE não instalados`,
   };
   write(messages[installed.result]);
   return 0;

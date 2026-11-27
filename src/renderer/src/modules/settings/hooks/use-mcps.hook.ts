@@ -101,7 +101,7 @@ export function useMcps(id: string): Mcps {
   const [state, setState] = useState<ServersState>({ status: 'loading' });
   const [inventory, setInventory] = useState<Inventory>({ status: 'idle' });
   useEffect(() => {
-    void window.imago.connections
+    void window.verbo.connections
       .mcps({ id })
       .then((result) =>
         setState(
@@ -114,7 +114,7 @@ export function useMcps(id: string): Mcps {
   const servers = state.status === 'ready' ? state.servers : [];
   const save = useCallback(
     async (next: readonly McpServer[]): Promise<AppError | undefined> => {
-      const saved = await window.imago.connections.configure({ id, servers: [...next] });
+      const saved = await window.verbo.connections.configure({ id, servers: [...next] });
       if (!saved.ok) return saved.error;
       setState({ status: 'ready', servers: saved.value.servers });
       setInventory({ status: 'idle' });
@@ -135,7 +135,7 @@ export function useMcps(id: string): Mcps {
     remove: (name) => void save(servers.filter((item) => item.name !== name)),
     check: () => {
       setInventory({ status: 'checking' });
-      void window.imago.connections
+      void window.verbo.connections
         .tools({ id })
         .then((result) =>
           setInventory(

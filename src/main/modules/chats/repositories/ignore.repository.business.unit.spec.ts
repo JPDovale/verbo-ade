@@ -9,7 +9,7 @@ import { IgnoreRepository } from './ignore.repository';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-ignore-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-ignore-'));
   roots.push(dir);
   return dir;
 }
@@ -18,7 +18,8 @@ afterEach(() => {
   roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
 });
 
-const BLOCK = '# Imago: a saída dos comandos dos chats fica só nesta máquina\nchats/*/outputs/\n';
+const BLOCK =
+  '# Verbo ADE: a saída dos comandos dos chats fica só nesta máquina\nchats/*/outputs/\n';
 
 function gitignore(dir: string): string {
   return readFileSync(join(dir, '.gitignore'), 'utf8');

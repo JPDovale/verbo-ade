@@ -1,6 +1,6 @@
-# Qualidade do Imago
+# Qualidade do Verbo ADE
 
-O Imago cobra de si mesmo estrutura, tipos, lint, formatação, código morto, duplicação, testes e uma política de diff. **Não existe legado nem baseline de violações:** todo gate começa em zero e fica em zero. A régua é a mesma do Trellis, adaptada aos três processos do Electron.
+O Verbo ADE cobra de si mesmo estrutura, tipos, lint, formatação, código morto, duplicação, testes e uma política de diff. **Não existe legado nem baseline de violações:** todo gate começa em zero e fica em zero. A régua é a mesma do Trellis, adaptada aos três processos do Electron.
 
 ## Gates
 
@@ -16,13 +16,13 @@ A régua é sempre a mesma; o que muda é o quanto dela precisa rodar para uma a
 
 | Gate          | O que cobra                                                                                                                    | Ferramenta               |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
-| `structure`   | As regras `IMAGO-S…` (abaixo), sobre o app e sobre `tools/quality`                                                             | `tools/quality`          |
+| `structure`   | As regras `VERBO-S…` (abaixo), sobre o app e sobre `tools/quality`                                                             | `tools/quality`          |
 | `types`       | `tsc` do main/preload/shared, do renderer, da ferramenta e das specs                                                           | TypeScript               |
 | `lint`        | `.oxlintrc.json`: `correctness` e `suspicious`, sem `any`, sem `!`, sem export default, sem `console`, e os limites de tamanho | oxlint                   |
 | `format`      | `.prettierrc.json`                                                                                                             | Prettier                 |
 | `dead-code`   | Arquivos, exports e dependências sem uso, em duas passadas: sem as specs (o que só uma spec usa é código morto) e com elas     | Knip                     |
 | `duplication` | Bloco de 10+ linhas (70 tokens) repetido em `src` e `tools/*/src` (specs e mocks de fora)                                      | jscpd                    |
-| `tests`       | Definições, regras das specs (`IMAGO-T…`), execução e baseline de casos                                                        | Vitest (`tools/quality`) |
+| `tests`       | Definições, regras das specs (`VERBO-T…`), execução e baseline de casos                                                        | Vitest (`tools/quality`) |
 | `diff`        | A política de diff (abaixo)                                                                                                    | `tools/quality`          |
 
 Comandos:
@@ -44,7 +44,7 @@ src/
   shared/kernel/              Result, AppError, defineContract, bridgeOf (universal: sem Node, Electron ou DOM)
   shared/schemas/<n>.schema.ts       os schemas zod do domínio (arquivos do usuário e o que atravessa o IPC)
   shared/contracts/<m>.contract.ts   o contrato IPC de um módulo: operações com schemas zod de entrada e saída
-  shared/bridge/imago.bridge.ts      os contratos expostos em window.imago, e o tipo da ponte
+  shared/bridge/verbo.bridge.ts      os contratos expostos em window.verbo, e o tipo da ponte
   main/index.ts               a montagem: o único lugar que faz `new` de adapter, service e handler
   main/shared/config/env.ts   o único arquivo que lê process.env (validado com zod)
   main/shared/ipc/            o dispatch: valida entrada e saída de cada handler contra o contrato
@@ -54,9 +54,9 @@ src/
   main/modules/<m>/handlers/<op>.handler.ts   atende uma operação do contrato chamando um service
   main/modules/<m>/services/<caso>.service.ts um caso de uso, falando com o mundo só por providers e repositórios
   main/modules/<m>/repositories/<n>.repository.ts  os arquivos do módulo nas pastas do usuário, já validados
-  preload/index.ts            expõe window.imago (bridgeOf dos contratos)
+  preload/index.ts            expõe window.verbo (bridgeOf dos contratos)
   renderer/src/main.tsx       monta o React
-  renderer/src/modules/<m>/{views,components,hooks}   telas, componentes e o único lugar que chama window.imago
+  renderer/src/modules/<m>/{views,components,hooks}   telas, componentes e o único lugar que chama window.verbo
   renderer/src/design-system/tokens.css               o único CSS: tokens do Tailwind (@theme, paleta padrão desligada) e estilos de base
   renderer/src/design-system/primitives/<n>.primitive.tsx  os únicos componentes com HTML e classes do Tailwind, um elemento cada
   renderer/src/design-system/patterns/<n>.pattern.tsx      arranjos de primitives usados em várias telas, sem HTML nem classes
@@ -64,7 +64,7 @@ src/
 
 As pastas (com o papel e uma frase) são declaradas em `.quality/quality.json`, junto com os pacotes que cada processo pode importar.
 
-### Regras de estrutura (`IMAGO-S…`)
+### Regras de estrutura (`VERBO-S…`)
 
 | Código | Regra                                                                                                                                                                                                                                                                                             |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -80,7 +80,7 @@ As pastas (com o papel e uma frase) são declaradas em `.quality/quality.json`, 
 | S010   | `process.env` só em `src/main/shared/config/env.ts` (e `tools/quality/src/shared/config/env.ts`)                                                                                                                                                                                                  |
 | S011   | No `shared` e no main (fora dos adapters), nada de `Date`, `Math.random`, `performance.now`, `crypto.randomUUID` nem timers: injete um provider                                                                                                                                                   |
 | S012   | Sem ciclo de import entre arquivos nem entre pastas, e sem cadeia de `else if`                                                                                                                                                                                                                    |
-| S013   | No renderer, `window.imago` só dentro de `hooks/`; `window.electron`/`window.api` não existem                                                                                                                                                                                                     |
+| S013   | No renderer, `window.verbo` só dentro de `hooks/`; `window.electron`/`window.api` não existem                                                                                                                                                                                                     |
 | S014   | HTML (`<div>`, `<img>`…), `className`, `style` e import de CSS só nas primitives; views, components, patterns e hooks compõem primitives e patterns. Numa primitive, estilo é só `className` (nada de `style`)                                                                                    |
 | S015   | Nenhum CSS além de `design-system/tokens.css` (importado pela entrada do renderer)                                                                                                                                                                                                                |
 | S016   | Nenhum valor arbitrário do Tailwind (`bg-[#123]`, `w-[13px]`, `bg-(--x)`): cor, espaço e tamanho vêm dos tokens                                                                                                                                                                                   |
@@ -102,7 +102,7 @@ As pastas (com o papel e uma frase) são declaradas em `.quality/quality.json`, 
 - **Baseline:** `.quality/tests/baseline.json` guarda cada caso e o número de asserções dele. Perder um caso ou uma asserção só com `pnpm test --accept-losses` e aprovação humana.
 - **Sem teste de mutação:** a régua não mede cobertura por mutação. O Stryker foi removido por decisão do usuário: era lento demais para rodar a cada alteração. O que sustenta a cobertura são as outras regras: todo alvo tem spec em cada categoria ligada, todo caso tem ID e afirma algo com asserção exata (sem lógica, sem mock de módulo, sem cast), e a baseline não deixa sumir caso nem asserção sem aprovação. Isso garante que o teste existe e é rígido, não que ele pega toda mudança de comportamento: essa parte fica com quem escreve e revisa a spec.
 
-### Regras das specs (`IMAGO-T…`)
+### Regras das specs (`VERBO-T…`)
 
 | Código | Regra                                                                                                                                                          |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -127,7 +127,7 @@ As pastas (com o papel e uma frase) são declaradas em `.quality/quality.json`, 
 
 ## Política de diff
 
-Achados **FIX** bloqueiam. Achados **HUMAN** passam com `IMAGO_APPROVED=1` no commit.
+Achados **FIX** bloqueiam. Achados **HUMAN** passam com `VERBO_APPROVED=1` no commit.
 
 | Achado                                                                                                                                                                                                                 | Nível |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |

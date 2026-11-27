@@ -105,7 +105,7 @@ function welcome(props: WindowComponentProps): Shown {
   return {
     header: (
       <>
-        <Text inline>Imago</Text>
+        <Text inline>Verbo ADE</Text>
         <Spacer />
         <Close actions={props.actions} maximized={props.maximized ?? false} />
       </>

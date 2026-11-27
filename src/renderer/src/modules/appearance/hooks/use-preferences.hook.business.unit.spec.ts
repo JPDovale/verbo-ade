@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { usePreferences } from './use-preferences.hook';
@@ -13,7 +13,7 @@ interface Call {
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.imago = bridgeOf(imagoContracts, (channel, input) => {
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
     return Promise.resolve(answers[channel]);
   });
@@ -38,7 +38,7 @@ function stale(): void {
   root.style.setProperty('--font-app', '"Antiga", sans-serif');
 }
 
-const DEFAULTS = { theme: 'imago-dark', language: 'en', font: '' };
+const DEFAULTS = { theme: 'verbo-dark', language: 'en', font: '' };
 
 describe('usePreferences', () => {
   test('[APAPPK-BUS-U01] starts on the defaults, applied to the page, then adopts the saved appearance', async () => {
@@ -48,7 +48,7 @@ describe('usePreferences', () => {
     });
     const { result } = renderHook(() => usePreferences());
     expect(calls).toStrictEqual([{ channel: 'settings:appearance', input: {} }]);
-    expect(result.current.theme).toBe('imago-dark');
+    expect(result.current.theme).toBe('verbo-dark');
     await waitFor(() => expect(result.current.theme).toBe('nord'));
     expect(result.current.font).toBe('Fira Sans');
     expect(result.current.language).toBe('pt');
@@ -59,7 +59,7 @@ describe('usePreferences', () => {
     });
   });
 
-  test('[APAPPK-BUS-U02] with nothing saved, keeps Imago Dark, English and the default font', async () => {
+  test('[APAPPK-BUS-U02] with nothing saved, keeps Verbo Dark, English and the default font', async () => {
     stale();
     const calls = mainAnswering({ 'settings:appearance': ok({}) });
     const { result } = renderHook(() => usePreferences());
@@ -76,7 +76,7 @@ describe('usePreferences', () => {
     });
     const { result } = renderHook(() => usePreferences());
     await act(() => Promise.resolve());
-    expect(result.current.theme).toBe('imago-dark');
+    expect(result.current.theme).toBe('verbo-dark');
     expect(page()).toStrictEqual(DEFAULTS);
   });
 

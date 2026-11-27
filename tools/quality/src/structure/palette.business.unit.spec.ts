@@ -51,7 +51,7 @@ function lines(...code: string[]): string {
 
 function notHex(line: number, name: string, value: string) {
   return {
-    code: 'IMAGO-S020',
+    code: 'VERBO-S020',
     location: `${TOKENS_FILE}:${String(line)}`,
     message: `A cor --color-${name} não é um hex (${value}).`,
     hint: 'Escreva cada cor da paleta como #rrggbb: uma forma só, sem transparência nem funções.',
@@ -60,7 +60,7 @@ function notHex(line: number, name: string, value: string) {
 
 function variant(line: number, message: string) {
   return {
-    code: 'IMAGO-S020',
+    code: 'VERBO-S020',
     location: `${TOKENS_FILE}:${String(line)}`,
     message,
     hint: VARIANT_HINT,
@@ -69,7 +69,7 @@ function variant(line: number, message: string) {
 
 function stray(location: string, value: string) {
   return {
-    code: 'IMAGO-S020',
+    code: 'VERBO-S020',
     location,
     message: `Cor fora da paleta: ${value}.`,
     hint: PALETTE_HINT,

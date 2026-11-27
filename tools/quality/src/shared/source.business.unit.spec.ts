@@ -28,7 +28,7 @@ function node(type: string, extra: Record<string, unknown> = {}): AstNode {
 }
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'imago-source-'));
+  root = mkdtempSync(join(tmpdir(), 'verbo-source-'));
 });
 
 afterEach(() => {

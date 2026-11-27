@@ -6,10 +6,10 @@ import type { DocumentsProvider } from '../../../shared/providers/documents/docu
 const FILE = '.gitignore';
 /** O padrão que deixa a saída dos comandos dos chats fora do git (ela só fica nesta máquina). */
 const OUTPUTS_PATTERN = 'chats/*/outputs/';
-const BLOCK = `# Imago: a saída dos comandos dos chats fica só nesta máquina\n${OUTPUTS_PATTERN}\n`;
+const BLOCK = `# Verbo ADE: a saída dos comandos dos chats fica só nesta máquina\n${OUTPUTS_PATTERN}\n`;
 
 /**
- * O `.gitignore` de `~/.imago`: garante que ele ignora a saída dos comandos dos chats, sem tocar no
+ * O `.gitignore` de `~/.verbo-ade`: garante que ele ignora a saída dos comandos dos chats, sem tocar no
  * que o usuário já escreveu nele.
  */
 export class IgnoreRepository {

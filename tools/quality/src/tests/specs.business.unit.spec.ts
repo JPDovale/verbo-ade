@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 function sourceAt(file: string, code: string): SourceFile {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-specs-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-specs-'));
   dirs.push(dir);
   mkdirSync(join(dir, dirname(file)), { recursive: true });
   writeFileSync(join(dir, file), code);
@@ -77,7 +77,7 @@ function inCase(lines: readonly string[]): string {
 
 function notTarget(file: string): Problem {
   return {
-    code: 'IMAGO-T003',
+    code: 'VERBO-T003',
     location: `pkg/${file}`,
     message: 'A spec não é de nenhum alvo de teste.',
     hint: 'Specs se chamam <alvo>.<business|validation|contract>.<unit|e2e>.spec.ts, ao lado do alvo.',
@@ -88,25 +88,25 @@ describe('missingSpecs', () => {
   test('[SPECS-BUS-U01] every enabled category without its spec is a T002', () => {
     expect(missingSpecs('pkg/', targets, definitions, [])).toStrictEqual([
       {
-        code: 'IMAGO-T002',
+        code: 'VERBO-T002',
         location: 'pkg/src/a.business.unit.spec.ts',
         message: 'Falta a spec business de src/a.ts.',
         hint: 'Crie-a com os casos [AB-BUS-U01]…',
       },
       {
-        code: 'IMAGO-T002',
+        code: 'VERBO-T002',
         location: 'pkg/src/h.business.e2e.spec.ts',
         message: 'Falta a spec business de src/h.tsx.',
         hint: 'Crie-a com os casos [HD-BUS-E01]…',
       },
       {
-        code: 'IMAGO-T002',
+        code: 'VERBO-T002',
         location: 'pkg/src/h.validation.e2e.spec.ts',
         message: 'Falta a spec validation de src/h.tsx.',
         hint: 'Crie-a com os casos [HD-VAL-E01]…',
       },
       {
-        code: 'IMAGO-T002',
+        code: 'VERBO-T002',
         location: 'pkg/src/h.contract.e2e.spec.ts',
         message: 'Falta a spec contract de src/h.tsx.',
         hint: 'Crie-a com os casos [HD-CTR-E01]…',
@@ -159,13 +159,13 @@ describe('nameSpec', () => {
   test('[SPECS-BUS-U06] a disabled category or another level is a T003', () => {
     const hint = 'Ligue-a em .quality/tests/definitions.json, ou apague a spec.';
     expect(nameSpec('pkg/', 'src/a.validation.unit.spec.ts', targets, definitions)).toStrictEqual({
-      code: 'IMAGO-T003',
+      code: 'VERBO-T003',
       location: 'pkg/src/a.validation.unit.spec.ts',
       message: 'A categoria validation (unit) não está ligada para src/a.ts.',
       hint,
     });
     expect(nameSpec('', 'src/a.business.e2e.spec.ts', targets, definitions)).toStrictEqual({
-      code: 'IMAGO-T003',
+      code: 'VERBO-T003',
       location: 'src/a.business.e2e.spec.ts',
       message: 'A categoria business (e2e) não está ligada para src/a.ts.',
       hint,
@@ -193,7 +193,7 @@ describe('specProblems', () => {
       '  try { b(c); } catch { b(); }',
     ]);
     expect(problemsOf(body)[0]).toStrictEqual({
-      code: 'IMAGO-T004',
+      code: 'VERBO-T004',
       location: `${LOCATION}:4`,
       message: 'Proibido numa spec: lógica condicional (if, laço, switch, ternário, try).',
       hint: 'Uma spec é uma lista de fatos: um caso por situação, sem lógica.',
@@ -214,17 +214,17 @@ describe('specProblems', () => {
       'test.each(a);',
     ].join('\n');
     expect(problemsOf(body)[0]).toStrictEqual({
-      code: 'IMAGO-T005',
+      code: 'VERBO-T005',
       location: `${LOCATION}:6`,
       message: 'Proibido numa spec: .skip.',
       hint: 'Todo caso roda sempre: apague o modificador.',
     });
     expect(briefOf(body)).toStrictEqual([
-      `IMAGO-T005 ${LOCATION}:6 Proibido numa spec: .skip.`,
-      `IMAGO-T005 ${LOCATION}:7 Proibido numa spec: .only.`,
-      `IMAGO-T005 ${LOCATION}:8 Proibido numa spec: .todo.`,
-      `IMAGO-T005 ${LOCATION}:9 Proibido numa spec: .skipIf.`,
-      `IMAGO-T005 ${LOCATION}:10 Proibido numa spec: .runIf.`,
+      `VERBO-T005 ${LOCATION}:6 Proibido numa spec: .skip.`,
+      `VERBO-T005 ${LOCATION}:7 Proibido numa spec: .only.`,
+      `VERBO-T005 ${LOCATION}:8 Proibido numa spec: .todo.`,
+      `VERBO-T005 ${LOCATION}:9 Proibido numa spec: .skipIf.`,
+      `VERBO-T005 ${LOCATION}:10 Proibido numa spec: .runIf.`,
     ]);
   });
 
@@ -253,14 +253,14 @@ describe('specProblems', () => {
       '  expect(a)[toEqual](b);',
     ]);
     expect(problemsOf(body)[0]).toStrictEqual({
-      code: 'IMAGO-T006',
+      code: 'VERBO-T006',
       location: `${LOCATION}:4`,
       message: 'Proibido numa spec: .toBeTruthy().',
       hint: 'Afirme o valor inteiro e exato: toStrictEqual, toBe, toThrow(<mensagem>).',
     });
     expect(briefOf(body)).toStrictEqual(
       matchers.map(
-        (name, index) => `IMAGO-T006 ${LOCATION}:${index + 4} Proibido numa spec: .${name}().`,
+        (name, index) => `VERBO-T006 ${LOCATION}:${index + 4} Proibido numa spec: .${name}().`,
       ),
     );
   });
@@ -282,7 +282,7 @@ describe('specProblems', () => {
     expect(briefOf(body)).toStrictEqual(
       helpers.map(
         (name, index) =>
-          `IMAGO-T006 ${LOCATION}:${index + 4} Proibido numa spec: expect.${name}().`,
+          `VERBO-T006 ${LOCATION}:${index + 4} Proibido numa spec: expect.${name}().`,
       ),
     );
   });
@@ -300,9 +300,9 @@ describe('specProblems', () => {
       '  new f.toThrow();',
     ]);
     expect(briefOf(body)).toStrictEqual([
-      `IMAGO-T006 ${LOCATION}:4 Proibido numa spec: expect(<constante>).`,
-      `IMAGO-T006 ${LOCATION}:5 Proibido numa spec: expect(<constante>).`,
-      `IMAGO-T006 ${LOCATION}:6 Proibido numa spec: .toThrow() sem a mensagem.`,
+      `VERBO-T006 ${LOCATION}:4 Proibido numa spec: expect(<constante>).`,
+      `VERBO-T006 ${LOCATION}:5 Proibido numa spec: expect(<constante>).`,
+      `VERBO-T006 ${LOCATION}:6 Proibido numa spec: .toThrow() sem a mensagem.`,
     ]);
   });
 
@@ -314,14 +314,14 @@ describe('specProblems', () => {
       '  other.mock(b);',
     ]);
     expect(problemsOf(body)[0]).toStrictEqual({
-      code: 'IMAGO-T007',
+      code: 'VERBO-T007',
       location: `${LOCATION}:4`,
       message: 'Proibido numa spec: vi.mock.',
       hint: 'Sem mocks de módulo: use o dublê do provider (providers/<n>/mocks) ou passe a dependência.',
     });
     expect(briefOf(body)).toStrictEqual(
       mocks.map(
-        (name, index) => `IMAGO-T007 ${LOCATION}:${index + 4} Proibido numa spec: vi.${name}.`,
+        (name, index) => `VERBO-T007 ${LOCATION}:${index + 4} Proibido numa spec: vi.${name}.`,
       ),
     );
   });
@@ -338,18 +338,18 @@ describe('specProblems', () => {
       '  class C { #setTimeout = 1; }',
     ]);
     expect(problemsOf(body)[0]).toStrictEqual({
-      code: 'IMAGO-T008',
+      code: 'VERBO-T008',
       location: `${LOCATION}:4`,
       message: 'Proibido numa spec: Date.now.',
       hint: 'Sem tempo real nem aleatoriedade: injete um Clock/IdGenerator fixo.',
     });
     expect(briefOf(body)).toStrictEqual([
-      `IMAGO-T008 ${LOCATION}:4 Proibido numa spec: Date.now.`,
-      `IMAGO-T008 ${LOCATION}:5 Proibido numa spec: Math.random.`,
-      `IMAGO-T008 ${LOCATION}:6 Proibido numa spec: performance.now.`,
-      `IMAGO-T008 ${LOCATION}:7 Proibido numa spec: new Date().`,
-      `IMAGO-T008 ${LOCATION}:8 Proibido numa spec: setTimeout.`,
-      `IMAGO-T008 ${LOCATION}:9 Proibido numa spec: setInterval.`,
+      `VERBO-T008 ${LOCATION}:4 Proibido numa spec: Date.now.`,
+      `VERBO-T008 ${LOCATION}:5 Proibido numa spec: Math.random.`,
+      `VERBO-T008 ${LOCATION}:6 Proibido numa spec: performance.now.`,
+      `VERBO-T008 ${LOCATION}:7 Proibido numa spec: new Date().`,
+      `VERBO-T008 ${LOCATION}:8 Proibido numa spec: setTimeout.`,
+      `VERBO-T008 ${LOCATION}:9 Proibido numa spec: setInterval.`,
     ]);
   });
 
@@ -362,7 +362,7 @@ describe('specProblems', () => {
       '  b(f);',
     ]);
     expect(problemsOf(body)[0]).toStrictEqual({
-      code: 'IMAGO-T009',
+      code: 'VERBO-T009',
       location: `${LOCATION}:4`,
       message: 'Proibido numa spec: cast de tipo.',
       hint: 'Monte o valor com o tipo certo, sem cast.',
@@ -380,13 +380,13 @@ describe('specProblems', () => {
     const files = new Set(['src/a.ts', 'src/b.ts', SPEC]);
     expect(specProblems('pkg/', source, NAMED, files)).toStrictEqual([
       {
-        code: 'IMAGO-T010',
+        code: 'VERBO-T010',
         location: LOCATION,
         message: 'A spec não importa o arquivo que testa (src/a.ts).',
         hint: "Importe-o: import { … } from './a';",
       },
       {
-        code: 'IMAGO-T011',
+        code: 'VERBO-T011',
         location: LOCATION,
         message: 'A spec não importa describe/test/expect de vitest.',
         hint: "import { describe, expect, test } from 'vitest';",
@@ -404,7 +404,7 @@ describe('specProblems', () => {
       specProblems('', sourceAt(named.file, valid.replace("'./h'", "'./g'")), named, files),
     ).toStrictEqual([
       {
-        code: 'IMAGO-T010',
+        code: 'VERBO-T010',
         location: 'src/h.business.e2e.spec.tsx',
         message: 'A spec não importa o arquivo que testa (src/h.tsx).',
         hint: "Importe-o: import { … } from './h';",
@@ -427,7 +427,7 @@ describe('specProblems', () => {
         [8, '[AB-VAL-U03] outra categoria'],
         [9, '[AB-BUS-E04] outro nível'],
       ].map(([line, title]) => ({
-        code: 'IMAGO-T012',
+        code: 'VERBO-T012',
         location: `${LOCATION}:${line}`,
         message: `O caso "${title}" não começa com o ID [AB-BUS-UNN].`,
         hint: 'Comece o título com [AB-BUS-U01], [AB-BUS-U02]…',
@@ -444,19 +444,19 @@ describe('specProblems', () => {
     ].join('\n');
     expect(problemsOf(body)).toStrictEqual([
       {
-        code: 'IMAGO-T012',
+        code: 'VERBO-T012',
         location: `${LOCATION}:6`,
         message: 'O ID AB-BUS-U01 se repete na spec.',
         hint: 'Cada caso tem o seu ID.',
       },
       {
-        code: 'IMAGO-T012',
+        code: 'VERBO-T012',
         location: `${LOCATION}:7`,
         message: 'O caso "sem id 1" não começa com o ID [AB-BUS-UNN].',
         hint: 'Comece o título com [AB-BUS-U01], [AB-BUS-U02]…',
       },
       {
-        code: 'IMAGO-T012',
+        code: 'VERBO-T012',
         location: `${LOCATION}:8`,
         message: 'O caso "sem id 2" não começa com o ID [AB-BUS-UNN].',
         hint: 'Comece o título com [AB-BUS-U01], [AB-BUS-U02]…',
@@ -468,7 +468,7 @@ describe('specProblems', () => {
     const body = [inCase([]), "test('[AB-BUS-U02] vazio', () => { b(); });"].join('\n');
     expect(problemsOf(body)).toStrictEqual([
       {
-        code: 'IMAGO-T013',
+        code: 'VERBO-T013',
         location: `${LOCATION}:6`,
         message: 'O caso "[AB-BUS-U02] vazio" não afirma nada.',
         hint: 'Todo caso tem pelo menos um expect.',
@@ -479,7 +479,7 @@ describe('specProblems', () => {
   test('[SPECS-BUS-U21] a spec without cases is a T013', () => {
     expect(problemsOf('b();')).toStrictEqual([
       {
-        code: 'IMAGO-T013',
+        code: 'VERBO-T013',
         location: LOCATION,
         message: 'A spec não tem casos.',
         hint: 'Escreva os casos com test(…).',
@@ -498,7 +498,7 @@ describe('specProblems', () => {
     const files = new Set(['src/h.tsx', named.file]);
     expect(specProblems('', sourceAt(named.file, code), named, files)).toStrictEqual([
       {
-        code: 'IMAGO-T012',
+        code: 'VERBO-T012',
         location: 'src/h.contract.e2e.spec.tsx:4',
         message: 'O caso "[HD-VAL-E02] y" não começa com o ID [HD-CTR-ENN].',
         hint: 'Comece o título com [HD-CTR-E01], [HD-CTR-E02]…',

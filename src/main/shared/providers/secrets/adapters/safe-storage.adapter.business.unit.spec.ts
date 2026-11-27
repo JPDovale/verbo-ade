@@ -7,7 +7,7 @@ import { SafeStorageAdapter, type Cipher } from './safe-storage.adapter';
 const roots: string[] = [];
 
 function tempFolder(): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-secrets-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-secrets-'));
   roots.push(root);
   return root;
 }

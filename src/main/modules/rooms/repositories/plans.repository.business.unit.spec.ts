@@ -11,7 +11,7 @@ import { PlansRepository } from './plans.repository';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-rooms-plans-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-rooms-plans-'));
   roots.push(dir);
   return dir;
 }

@@ -14,7 +14,7 @@ function handler(dir: string): ListHandler {
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-rooms-list-business-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-rooms-list-business-'));
   roots.push(dir);
   return dir;
 }

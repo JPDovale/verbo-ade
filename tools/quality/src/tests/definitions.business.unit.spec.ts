@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 function tempRoot(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-definitions-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-definitions-'));
   dirs.push(dir);
   return dir;
 }
@@ -93,13 +93,13 @@ describe('validateDefinitions', () => {
       validateDefinitions('pkg/', [{ file: 'src/novo.ts', handler: false }], definitions),
     ).toStrictEqual([
       {
-        code: 'IMAGO-T001',
+        code: 'VERBO-T001',
         location: 'pkg/src/novo.ts',
         message: 'O arquivo não tem definição de teste.',
         hint: 'Rode `pnpm test sync` e escreva as specs.',
       },
       {
-        code: 'IMAGO-T001',
+        code: 'VERBO-T001',
         location: LOCATION,
         message: 'src/velho.ts está nas definições, mas não é (mais) um alvo de teste.',
         hint: 'Rode `pnpm test sync`.',
@@ -116,7 +116,7 @@ describe('validateDefinitions', () => {
     const targets = codes.map((code) => ({ file: `src/${code}.ts`, handler: false }));
     expect(validateDefinitions('pkg/', targets, definitions)).toStrictEqual(
       codes.map((code) => ({
-        code: 'IMAGO-T001',
+        code: 'VERBO-T001',
         location: LOCATION,
         message: `Código "${code}" inválido (2 a 6 letras maiúsculas ou dígitos).`,
         hint: HINT,
@@ -136,13 +136,13 @@ describe('validateDefinitions', () => {
     const targets = ['src/a.ts', 'src/b.ts', 'src/c.ts'].map((file) => ({ file, handler: false }));
     expect(validateDefinitions('', targets, definitions)).toStrictEqual([
       {
-        code: 'IMAGO-T001',
+        code: 'VERBO-T001',
         location: '.quality/tests/definitions.json',
         message: 'O código "AA" também é de src/a.ts.',
         hint: HINT,
       },
       {
-        code: 'IMAGO-T001',
+        code: 'VERBO-T001',
         location: '.quality/tests/definitions.json',
         message: 'O código "AA" também é de src/a.ts.',
         hint: HINT,
@@ -166,19 +166,19 @@ describe('validateDefinitions', () => {
     ];
     expect(validateDefinitions('pkg/', targets, definitions)).toStrictEqual([
       {
-        code: 'IMAGO-T001',
+        code: 'VERBO-T001',
         location: LOCATION,
         message: 'A categoria business é obrigatória para src/h.ts e não pode ser desligada.',
         hint: HINT,
       },
       {
-        code: 'IMAGO-T001',
+        code: 'VERBO-T001',
         location: LOCATION,
         message: 'A categoria validation é obrigatória para src/h.ts e não pode ser desligada.',
         hint: HINT,
       },
       {
-        code: 'IMAGO-T001',
+        code: 'VERBO-T001',
         location: LOCATION,
         message: 'A categoria business é obrigatória para src/s.ts e não pode ser desligada.',
         hint: HINT,

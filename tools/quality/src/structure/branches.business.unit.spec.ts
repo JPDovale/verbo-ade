@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 function sourceOf(code: string): SourceFile {
-  const root = mkdtempSync(join(tmpdir(), 'imago-branches-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-branches-'));
   roots.push(root);
   writeFileSync(join(root, 'x.ts'), code);
   return readSource(root, 'x.ts');
@@ -20,7 +20,7 @@ function sourceOf(code: string): SourceFile {
 
 function chainAt(location: string) {
   return {
-    code: 'IMAGO-S012',
+    code: 'VERBO-S012',
     location,
     message: 'Cadeia de else if.',
     hint: 'Use retornos antecipados, um mapa (objeto/Map) ou funções separadas.',

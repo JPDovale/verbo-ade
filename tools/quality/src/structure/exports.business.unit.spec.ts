@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 function sourceOf(code: string): SourceFile {
-  const root = mkdtempSync(join(tmpdir(), 'imago-exports-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-exports-'));
   roots.push(root);
   writeFileSync(join(root, 'x.ts'), code);
   return readSource(root, 'x.ts');

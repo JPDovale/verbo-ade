@@ -6,7 +6,7 @@ import { defineContract } from '../kernel/contract';
 
 const bySlug = z.strictObject({ slug: slugSchema });
 
-/** As salas definidas em `~/.imago/rooms`: agentes, quem lidera e quem chama ou reporta a quem. */
+/** As salas definidas em `~/.verbo-ade/rooms`: agentes, quem lidera e quem chama ou reporta a quem. */
 export const roomsContract = defineContract('rooms', {
   list: {
     input: z.strictObject({}),

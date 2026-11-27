@@ -8,7 +8,7 @@ import { duplicationOutcome, MIN_LINES, MIN_TOKENS } from './reports.js';
 /** `duplication`: blocos repetidos (jscpd) em `dirs`, fora das specs e dos mocks. */
 export async function checkDuplication(root: string, dirs: readonly string[]): Promise<Outcome> {
   const present = dirs.filter((dir) => existsSync(join(root, dir)));
-  const output = mkdtempSync(join(tmpdir(), 'imago-jscpd-'));
+  const output = mkdtempSync(join(tmpdir(), 'verbo-jscpd-'));
   try {
     const result = await runTool(root, 'jscpd', [
       '--min-lines',

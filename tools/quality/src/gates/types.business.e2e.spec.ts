@@ -27,7 +27,7 @@ function json(value: unknown): string {
 
 /** Os quatro projetos do gate (main, renderer, a ferramenta e as specs dela), sem `noEmit` nos configs. */
 function fixture(files: Readonly<Record<string, string>> = {}): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-types-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-types-'));
   roots.push(root);
   const all: Record<string, string> = {
     'tsconfig.node.json': json({ compilerOptions: OPTIONS, include: ['src/main/**/*'] }),

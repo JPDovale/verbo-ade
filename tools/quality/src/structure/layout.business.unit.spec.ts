@@ -46,7 +46,7 @@ function app(
   folders: Folders = FOLDERS,
   entries: Entries = ENTRIES,
 ): AppProject {
-  const root = mkdtempSync(join(tmpdir(), 'imago-layout-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-layout-'));
   roots.push(root);
   Object.entries({ ...BASE, ...extra }).forEach(([path, code]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -65,11 +65,11 @@ function app(
 }
 
 function S001(location: string, message: string, hint: string) {
-  return { code: 'IMAGO-S001', location, message, hint };
+  return { code: 'VERBO-S001', location, message, hint };
 }
 
 function renamed(location: string, message: string) {
-  return { code: 'IMAGO-S002', location, message, hint: 'Renomeie o arquivo.' };
+  return { code: 'VERBO-S002', location, message, hint: 'Renomeie o arquivo.' };
 }
 
 const SERVICES = 'src/main/modules/system/services';
@@ -164,13 +164,13 @@ describe('layoutProblems', () => {
         'Mova o arquivo para uma pasta declarada (com o papel certo), ou declare a pasta com uma frase dizendo o que mora nela.',
       ),
       {
-        code: 'IMAGO-S002',
+        code: 'VERBO-S002',
         location: 'src/Main/Stray/x.ts',
         message: 'A pasta "Main" não está em kebab-case.',
         hint,
       },
       {
-        code: 'IMAGO-S002',
+        code: 'VERBO-S002',
         location: 'src/main/modules/MyModule/services/versions.service.ts',
         message: 'A pasta "MyModule" não está em kebab-case.',
         hint,
@@ -189,7 +189,7 @@ describe('layoutProblems', () => {
       [`${SERVICES}/versions.service.business.unit.spec.ts.old.spec.ts`]: '',
     });
     const spec = (name: string) => ({
-      code: 'IMAGO-S002',
+      code: 'VERBO-S002',
       location: `${SERVICES}/${name}`,
       message: 'O nome da spec não segue <alvo>.<categoria>.<nível>.spec.ts.',
       hint: 'Renomeie a spec com o nome do arquivo que ela testa.',
@@ -290,7 +290,7 @@ describe('layoutProblems', () => {
       [`${SERVICES}/ecosystem.service.ts`]: '',
     });
     const repeated = (name: string) => ({
-      code: 'IMAGO-S002',
+      code: 'VERBO-S002',
       location: `${SERVICES}/${name}`,
       message: 'O nome do arquivo repete a pasta "system".',
       hint: 'Tire o nome da pasta do nome do arquivo (a pasta já diz).',
@@ -325,7 +325,7 @@ describe('layoutProblems', () => {
         'Remova a declaração, ou crie o arquivo que mora ali.',
       ),
       {
-        code: 'IMAGO-S002',
+        code: 'VERBO-S002',
         location: 'src/main/modules/My/services/Bad.service.ts',
         message: 'A pasta "My" não está em kebab-case.',
         hint: 'Renomeie a pasta em kebab-case (letras minúsculas, dígitos e hífens).',

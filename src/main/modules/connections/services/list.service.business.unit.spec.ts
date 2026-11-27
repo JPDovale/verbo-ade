@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-list-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-list-'));
   dirs.push(dir);
   return dir;
 }

@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useActivity } from './use-activity.hook';
@@ -9,7 +9,7 @@ describe('useActivity', () => {
   test('[CHACTK-BUS-U01] reads what the chats are doing on mount and again and again', async () => {
     const main: { answer: unknown } = { answer: ok({ working: ['c1'], asking: [], unread: [] }) };
     const calls: string[] = [];
-    window.imago = bridgeOf(imagoContracts, (channel) => {
+    window.verbo = bridgeOf(verboContracts, (channel) => {
       calls.push(channel);
       return Promise.resolve(main.answer);
     });
@@ -26,7 +26,7 @@ describe('useActivity', () => {
 
   test('[CHACTK-BUS-U02] a failed read keeps what there was (nothing, at first)', async () => {
     const calls: string[] = [];
-    window.imago = bridgeOf(imagoContracts, (channel) => {
+    window.verbo = bridgeOf(verboContracts, (channel) => {
       calls.push(channel);
       return Promise.resolve(fail({ code: 'io-failed', message: 'sem processo' }));
     });

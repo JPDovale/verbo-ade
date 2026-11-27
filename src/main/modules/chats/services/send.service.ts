@@ -4,8 +4,8 @@ import type { Runtime } from '../../../../shared/schemas/agent.schema';
 import type { Chat, ImageInput, TurnEvent } from '../../../../shared/schemas/chat.schema';
 import type { RuntimeService } from '../../connections/services/runtime.service';
 import type { TurnsRepository } from '../repositories/turns.repository';
+import type { BriefService, Briefed } from './brief.service';
 import type { RecordService } from './record.service';
-import type { ResolveService, Target } from './resolve.service';
 
 export interface Message {
   readonly id: string;
@@ -22,11 +22,13 @@ export interface Message {
  * assim antes. O turno usa todos os servidores MCP da conta. Todo evento passa pelo `RecordService`
  * assim que o provedor o emite: o histórico em disco é a conversa, e é dele que a tela lê enquanto o
  * turno roda. Um pedido do provedor (uma permissão, perguntas) espera a pessoa responder, e o pedido
- * com a resposta também vai para o histórico.
+ * com a resposta também vai para o histórico. O turno leva o que o `BriefService` diz: os MCPs e,
+ * com um agente ou uma sala, o prompt, o fluxo da sala e os agentes que o líder chama; num chat
+ * livre, as conversas que ele abre com os agentes e as salas, cada uma rodando sozinha no seu chat.
  */
 export class SendService {
   constructor(
-    private readonly resolve: ResolveService,
+    private readonly brief: BriefService,
     private readonly record: RecordService,
     private readonly runtimes: RuntimeService,
     private readonly turns: TurnsRepository,
@@ -44,7 +46,10 @@ export class SendService {
       message.runtime === undefined
         ? undefined
         : { runtime: message.runtime, connection: message.connection };
-    const target = this.resolve.execute(message.id, change);
+    const launch = (id: string, text: string): void => {
+      void this.execute({ id, text, images: [] });
+    };
+    const target = this.brief.execute(message.id, change, launch);
     if (!target.ok) return target;
     if (!this.turns.start(message.id))
       return fail({
@@ -57,7 +62,7 @@ export class SendService {
   }
 
   private async run(
-    { chat, account }: Target,
+    { chat, account, brief }: Briefed,
     message: Message,
   ): Promise<Result<{ id: string; ok: boolean }, AppError>> {
     const opened = this.record.execute(chat, {
@@ -83,7 +88,7 @@ export class SendService {
         cwd: account.workspace,
         runtime: chat.runtime,
         session: chat.session,
-        mcp: account.mcp,
+        ...brief,
         onStop: (stop) => this.turns.bind(chat.id, stop),
         ask: async (request) => {
           const answer = await this.turns.ask(chat.id, request);

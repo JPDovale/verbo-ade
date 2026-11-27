@@ -96,7 +96,10 @@ const WITH_KEY = { home: '/accounts/key', apiKey: 'sk-own' };
 const HELLO = {
   method: 'initialize',
   id: 1,
-  params: { clientInfo: { name: 'imago', title: 'Imago', version: '0.1.0' }, capabilities: null },
+  params: {
+    clientInfo: { name: 'verbo', title: 'Verbo ADE', version: '0.1.0' },
+    capabilities: null,
+  },
 };
 const unusedSdk: OpenaiSdkOptions['codex'] = () => ({
   startThread: () => ({ run: () => Promise.reject(new Error('só no teste da conta')) }),
@@ -191,7 +194,7 @@ const approval = (id: number, extra: object = {}): string =>
 const failure = (message: string) => ({ ok: false, error: { code: 'converse-failed', message } });
 
 describe('OpenaiSdkAdapter.converse (contract)', () => {
-  test('[CODEX-CTR-U01] opens a thread with the model, permissions and MCPs of the chat, starts the turn with the effort and the images, and translates each item', async () => {
+  test('[CODEX-CTR-U01] opens a thread with the model, permissions, MCPs and instructions of the chat, starts the turn with the effort and the images, and translates each item', async () => {
     const image = {
       path: '/chat/attachments/a.png',
       mediaType: 'image/png' as const,
@@ -204,7 +207,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
         done({ type: 'agentMessage', id: 'm1', text: 'Dois arquivos.' }),
         ended('completed'),
       ]),
-      turnOf({ images: [image], mcp: [DOCS, WEB] }),
+      turnOf({ images: [image], mcp: [DOCS, WEB], instructions: 'Ag.' }),
     );
     expect(outcome).toStrictEqual({ ok: true, value: { session: 'th-1', ok: true } });
     expect(server.started).toStrictEqual([['/bin/codex', ['app-server'], ISOLATED]]);
@@ -217,6 +220,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       model: 'gpt-6.2-sol',
       approvalPolicy: 'on-request',
       sandbox: 'read-only',
+      developerInstructions: 'Ag.',
     };
     const input = [
       { type: 'text', text: 'Liste os arquivos' },
@@ -249,7 +253,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
         done({ ...command, id: 'c2', status: 'failed', aggregatedOutput: '', exitCode: 1 }),
         done({ ...command, id: 'c3', status: 'declined', aggregatedOutput: null, exitCode: null }),
         done({ type: 'fileChange', id: 'p1', changes, status: 'completed' }),
-        done({ type: 'webSearch', id: 'w1', query: 'imago' }),
+        done({ type: 'webSearch', id: 'w1', query: 'verbo' }),
         done({ type: 'plan', id: 't1', text: 'passos' }),
         notice('item/started', { nothing: true }),
         ended('completed'),
@@ -288,7 +292,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       { type: 'result', call: 'c3', ok: false, summary: 'declined', output: '' },
       { type: 'tool', call: 'p1', name: 'patch', input: 'update a.txt\nadd b.txt' },
       { type: 'result', call: 'p1', ok: true, summary: 'ok', output: '' },
-      { type: 'tool', call: 'w1', name: 'web_search', input: 'imago' },
+      { type: 'tool', call: 'w1', name: 'web_search', input: 'verbo' },
       { type: 'result', call: 'w1', ok: true, summary: 'ok', output: '' },
     ]);
   });

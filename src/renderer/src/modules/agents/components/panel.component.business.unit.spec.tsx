@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
@@ -16,7 +16,7 @@ interface Call {
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.imago = bridgeOf(imagoContracts, (channel, input) => {
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
     return Promise.resolve(answers[channel]);
   });
@@ -79,9 +79,9 @@ describe('PanelComponent', () => {
     mainAnswering(listed);
     const { container } = render(<PanelComponent onConnect={() => {}} collapsed={false} />);
     const view = within(container);
-    expect(await view.findByText('Welcome to Imago')).toBeInstanceOf(HTMLParagraphElement);
+    expect(await view.findByText('Welcome to Verbo ADE')).toBeInstanceOf(HTMLParagraphElement);
     await view.findByRole('button', { name: 'Revisão' });
-    expect(windowsOf(container)).toStrictEqual(['Imago']);
+    expect(windowsOf(container)).toStrictEqual(['Verbo ADE']);
     expect(view.getByRole('button', { name: 'Create a new agent' }).tagName).toBe('BUTTON');
     expect(view.getByRole('navigation', { name: 'Agents' }).textContent).toBe(
       'AgentsRevisoraVegaSiriusSiriusRoomsRevisão',
@@ -113,7 +113,7 @@ describe('PanelComponent', () => {
     ).toBe('page');
     expect(view.getByText('New agent', { selector: 'p' }).tagName).toBe('P');
     fireEvent.click(view.getAllByRole('button', { name: 'Close' })[0] ?? container);
-    expect(windowsOf(container)).toStrictEqual(['Imago']);
+    expect(windowsOf(container)).toStrictEqual(['Verbo ADE']);
     expect(view.queryByRole('button', { name: 'New agent Acamar' })).toBe(null);
   });
 
@@ -156,7 +156,7 @@ describe('PanelComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'Create room' }));
     await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Revisão']));
     fireEvent.click(view.getByRole('button', { name: 'Delete room' }));
-    expect(windowsOf(container)).toStrictEqual(['Imago']);
+    expect(windowsOf(container)).toStrictEqual(['Verbo ADE']);
   });
 
   test('[PANE0-BUS-U07] with two windows, one dropped onto the other lands on the side under the pointer', async () => {

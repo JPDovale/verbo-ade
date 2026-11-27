@@ -41,7 +41,7 @@ function writeAll(root: string, files: Readonly<Record<string, string>>): void {
 }
 
 function repository(files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-commands-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-commands-'));
   made.push(root);
   writeAll(root, files);
   return root;
@@ -96,7 +96,7 @@ const BROKEN: Outcome = {
   name: 'structure',
   status: 'fail',
   detail: '1 problema(s)',
-  problems: [{ code: 'IMAGO-S001', location: '.quality/quality.json', message: 'M.', hint: 'H.' }],
+  problems: [{ code: 'VERBO-S001', location: '.quality/quality.json', message: 'M.', hint: 'H.' }],
 };
 
 /** Um dublê dos gates: avisa cada resultado dado, na ordem, e anota com o que foi chamado. */
@@ -154,7 +154,7 @@ describe('check', () => {
       code: 1,
       output: [
         '✔ types        ok',
-        '✖ structure    1 problema(s)\n    IMAGO-S001  .quality/quality.json\n      M.\n      → H.',
+        '✖ structure    1 problema(s)\n    VERBO-S001  .quality/quality.json\n      M.\n      → H.',
         '\nReprovado em: structure.',
       ],
     });
@@ -303,11 +303,11 @@ describe('test', () => {
   test('[COMMAN-BUS-U14] a problem is shown and nothing is recorded; neither is a failed run', async () => {
     const recorded = baselineWith({});
     const root = repository({ ...APP, '.quality/tests/baseline.json': recorded });
-    const problem = { code: 'IMAGO-T012', location: SPEC, message: 'M.', hint: 'H.' };
+    const problem = { code: 'VERBO-T012', location: SPEC, message: 'M.', hint: 'H.' };
     const { tests } = fakeTests([pkgRun(root, { problems: [problem] })]);
     expect(await run((write) => testCommand(root, parseArgs([]), write, tests))).toStrictEqual({
       code: 1,
-      output: [`    IMAGO-T012  ${SPEC}\n      M.\n      → H.`],
+      output: [`    VERBO-T012  ${SPEC}\n      M.\n      → H.`],
     });
     const failed = fakeTests([pkgRun(root, { failed: true })]);
     expect(
@@ -388,7 +388,7 @@ describe('hooks', () => {
       ),
     ).toStrictEqual({
       code: 0,
-      output: ['⚠ core.hooksPath já aponta para .husky: hooks do Imago não instalados'],
+      output: ['⚠ core.hooksPath já aponta para .husky: hooks do Verbo ADE não instalados'],
     });
   });
 

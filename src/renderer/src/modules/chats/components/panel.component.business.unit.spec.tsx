@@ -1,9 +1,10 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useState } from 'react';
+import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useLibrary } from '../hooks/use-library.hook';
 import { PanelComponent } from './panel.component';
 
@@ -15,7 +16,7 @@ interface Call {
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.imago = bridgeOf(imagoContracts, (channel, input) => {
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
     return Promise.resolve(answers[channel]);
   });
@@ -53,15 +54,18 @@ function Harness({
   start,
   closes = [],
   onConnect = () => {},
+  crew = { agents: [], rooms: [] },
 }: {
   readonly start?: string;
   readonly closes?: string[];
   readonly onConnect?: () => void;
+  readonly crew?: Crew;
 }) {
   const library = useLibrary();
   const [chat, setChat] = useState(start);
   return (
     <PanelComponent
+      crew={crew}
       library={library}
       onConnect={onConnect}
       tile={{
@@ -216,5 +220,44 @@ describe('PanelComponent (chats)', () => {
         },
       ]),
     );
+  });
+
+  test("[CHPANC-BUS-U06] a new chat can talk with an agent: its model is the agent's, and the first message calls the conversation", async () => {
+    document.documentElement.lang = 'en';
+    const revisor = {
+      slug: 'revisor',
+      name: 'Revisor',
+      description: '',
+      runtime: { ...hello.runtime, allowedTools: [], disallowedTools: [] },
+      systemPrompt: '',
+    };
+    const called = { ...hello, subject: { kind: 'agent', slug: 'revisor' } } as const;
+    const answers: Record<string, unknown> = {
+      'chats:list': ok({ chats: [], invalid: [] }),
+      'connections:list': ok({ connections: [personal] }),
+      'settings:composer': ok({}),
+      'chats:call': ok(called),
+      'chats:send': ok({ id: 'ola', ok: true }),
+      'chats:history': ok({
+        chat: called,
+        events: [asked, replied],
+        connection: 'claude-code-pessoal',
+        running: false,
+      }),
+    };
+    const calls = mainAnswering(answers);
+    const { container } = render(<Harness crew={{ agents: [revisor], rooms: [] }} />);
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'Talk with' }));
+    fireEvent.click(view.getByRole('button', { name: 'Agents' }));
+    fireEvent.click(view.getByText('Revisor'));
+    expect(view.getByRole('button', { name: 'Talk with' }).textContent).toBe('Revisor');
+    expect(view.queryByRole('button', { name: 'Model' })).toBe(null);
+    fireEvent.change(view.getByLabelText('Message'), { target: { value: 'Oi' } });
+    fireEvent.click(view.getByRole('button', { name: 'Send' }));
+    expect((await view.findByText('Olá! Como posso ajudar?')).tagName).toBe('P');
+    expect(calls.filter((call) => call.channel.startsWith('chats:c'))).toStrictEqual([
+      { channel: 'chats:call', input: { subject: { kind: 'agent', slug: 'revisor' } } },
+    ]);
   });
 });

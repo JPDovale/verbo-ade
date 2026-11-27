@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import imagoMark from '../../../assets/imago.svg';
+import verboMark from '../../../assets/verbo.svg';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Image } from '../../../design-system/primitives/image.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -14,7 +14,7 @@ export function WelcomeComponent({ onConnect }: { readonly onConnect: () => void
   const wording = useWording();
   return (
     <Stack gap="medium">
-      <Image description="Imago" size="hero" source={imagoMark} />
+      <Image description="Verbo ADE" size="hero" source={verboMark} />
       <Stack gap="tiny">
         <Text size="heading">{wording.welcomeTitle}</Text>
         <Text size="small" tone="faint">

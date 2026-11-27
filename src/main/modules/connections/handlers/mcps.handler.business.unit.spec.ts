@@ -25,7 +25,7 @@ const GITHUB = {
 
 /** A conta `claude-casa`, com o servidor `github`. */
 function handler(): McpsHandler {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-mcps-handler-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-mcps-handler-'));
   dirs.push(dir);
   const registry = new RegistryRepository(new FsAdapter(dir));
   registry.add({ id: 'claude-casa', provider: 'claude-code', label: 'Casa', auth: 'subscription' });

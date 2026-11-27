@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 function app(files: Readonly<Record<string, string>>, manifest: Manifest = MANIFEST): AppProject {
-  const root = mkdtempSync(join(tmpdir(), 'imago-project-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-project-'));
   roots.push(root);
   Object.entries(files).forEach(([path, code]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });

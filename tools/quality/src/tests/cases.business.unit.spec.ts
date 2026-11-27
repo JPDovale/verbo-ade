@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 function sourceOf(code: string): SourceFile {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-cases-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-cases-'));
   dirs.push(dir);
   writeFileSync(join(dir, 'x.spec.ts'), code);
   return readSource(dir, 'x.spec.ts');

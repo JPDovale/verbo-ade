@@ -34,7 +34,7 @@ const weekly: Quota = {
 
 /** Uma conta por assinatura no Claude Code (que responde o uso) e uma no Codex (que não responde). */
 function world(): { dir: string; handler: UsageHandler } {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-usage-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-usage-'));
   dirs.push(dir);
   const documents = new FsAdapter(dir);
   const registry = new RegistryRepository(documents);

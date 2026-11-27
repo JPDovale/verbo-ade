@@ -49,7 +49,7 @@ function apply(editor: DraftEditor, saved: Composer): void {
 
 /**
  * As escolhas da caixa de mensagem de um chat novo, lembradas entre um chat e outro: quando as contas
- * chegam, as guardadas em `~/.imago/config/composer.yaml` (e a conta, na pasta privada) voltam ao
+ * chegam, as guardadas em `~/.verbo-ade/config/composer.yaml` (e a conta, na pasta privada) voltam ao
  * rascunho; o que não serve mais fica no padrão, que é o primeiro modelo de um provedor conectado.
  * Daí em diante, cada troca (modelo, esforço, conta, aprovações) é guardada.
  */
@@ -67,7 +67,7 @@ export function useChoices(
   });
   useEffect(() => {
     if (!ready) return;
-    void window.imago.settings
+    void window.verbo.settings
       .composer({})
       .then((result) => restore(result.ok ? result.value : {}));
   }, [ready]);
@@ -84,7 +84,7 @@ export function useChoices(
     const first = last.current === undefined;
     last.current = key;
     if (first && same(snapshot, saved)) return;
-    void window.imago.settings.remember({ composer: snapshot });
+    void window.verbo.settings.remember({ composer: snapshot });
   });
   return { all: accounts ?? [], usable, account, chooseAccount: setChoice };
 }

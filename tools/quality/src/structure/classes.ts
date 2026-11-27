@@ -34,7 +34,7 @@ function exportProblems(
   if (exported.length === 1 && only?.name === name && only.kind === KINDS[shape]) return [];
   return [
     problem(
-      'IMAGO-S008',
+      'VERBO-S008',
       file.path,
       `O arquivo exporta ${exported.map((item) => item.name).join(', ') || 'nada'}; deve exportar só ${KINDS[shape] === 'class' ? 'a classe' : 'a função'} ${name}.`,
       'Um arquivo, uma coisa: o export tem o nome do arquivo (tipos podem acompanhar).',
@@ -66,7 +66,7 @@ function methodProblems(file: AppFile, source: SourceFile, method: string): Prob
   if (methods.length === 1 && methods[0] === method) return [];
   return [
     problem(
-      'IMAGO-S008',
+      'VERBO-S008',
       at(file.path, lineOf(source.code, declared.node.start)),
       `${declared.name} tem os métodos públicos ${methods.join(', ') || '(nenhum)'}; deve ter só ${method}().`,
       `Um caso de uso por ${file.folder?.role ?? 'classe'}: divida em outra classe, ou torne o resto private.`,
@@ -74,7 +74,7 @@ function methodProblems(file: AppFile, source: SourceFile, method: string): Prob
   ];
 }
 
-/** IMAGO-S008: um export por arquivo, com o nome do arquivo; services e handlers com um método público. */
+/** VERBO-S008: um export por arquivo, com o nome do arquivo; services e handlers com um método público. */
 export function classProblems(project: AppProject): Problem[] {
   return roleSources(project).flatMap(({ file, source, rule }) => {
     if (!rule.exports) return [];

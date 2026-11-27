@@ -3,13 +3,13 @@
 @import '@fontsource-variable/inter';
 
 /*
- * Os tokens do Imago: toda cor e fonte existe aqui, uma vez. A paleta padrão do Tailwind e as
+ * Os tokens do Verbo ADE: toda cor e fonte existe aqui, uma vez. A paleta padrão do Tailwind e as
  * sombras ficam desligadas: uma classe de cor só existe se o token existir (bg-surface, text-muted…).
  */
 @theme {
   /*
-   * Os tokens de cor (IMAGO-S020): os nomes são do Imago, os valores vêm do tema escolhido. Aqui,
-   * o padrão (Imago Dark); cada tema, abaixo, redefine todos eles.
+   * Os tokens de cor (VERBO-S020): os nomes são do Verbo ADE, os valores vêm do tema escolhido. Aqui,
+   * o padrão (Verbo Dark); cada tema, abaixo, redefine todos eles.
    */
   --color-*: initial;
   --color-chrome: #070708;
@@ -167,7 +167,7 @@
  * Os temas: cada um redefine todos os tokens de cor. Vale na página inteira (`data-theme` no
  * <html>) ou num pedaço dela (a amostra de cada tema na Aparência).
  */
-[data-theme='imago-dark'] {
+[data-theme='verbo-dark'] {
   color-scheme: dark;
   --color-chrome: #070708;
   --color-canvas: #0e0e10;
@@ -201,7 +201,7 @@
   --color-mascot-glint: #ffffff;
 }
 
-[data-theme='imago-light'] {
+[data-theme='verbo-light'] {
   color-scheme: light;
   --color-chrome: #f3f1ee;
   --color-canvas: #fbfaf8;

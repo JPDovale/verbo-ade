@@ -11,7 +11,7 @@ type Call<O> = O extends Operation
   ? (input: InputOf<O>) => Promise<Result<OutputOf<O>, AppError>>
   : never;
 
-/** A API que o renderer enxerga em `window.imago`: um método por operação de cada contrato. */
+/** A API que o renderer enxerga em `window.verbo`: um método por operação de cada contrato. */
 export type BridgeOf<C extends Contracts> = {
   readonly [M in keyof C]: { readonly [K in keyof C[M]]: Call<C[M][K]> };
 };

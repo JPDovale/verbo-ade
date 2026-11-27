@@ -9,7 +9,7 @@ import { GetService } from './get.service';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-agents-get-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-agents-get-'));
   roots.push(dir);
   return dir;
 }

@@ -66,7 +66,7 @@ function hexProblems(css: string, colors: readonly Color[]): Problem[] {
     .filter((color) => !PALETTE_HEX.test(color.value))
     .map((color) =>
       problem(
-        'IMAGO-S020',
+        'VERBO-S020',
         at(TOKENS_FILE, lineOf(css, color.index)),
         `A cor --color-${color.name} não é um hex (${color.value}).`,
         'Escreva cada cor da paleta como #rrggbb: uma forma só, sem transparência nem funções.',
@@ -88,7 +88,7 @@ function variantProblems(css: string): Problem[] {
       ...(repeated
         ? [
             problem(
-              'IMAGO-S020',
+              'VERBO-S020',
               location,
               `O tema ${variant.id} aparece mais de uma vez.`,
               VARIANT_HINT,
@@ -99,7 +99,7 @@ function variantProblems(css: string): Problem[] {
         .filter((name) => !names.has(name))
         .map((name) =>
           problem(
-            'IMAGO-S020',
+            'VERBO-S020',
             location,
             `O tema ${variant.id} não define --color-${name}.`,
             VARIANT_HINT,
@@ -109,7 +109,7 @@ function variantProblems(css: string): Problem[] {
         .filter((color) => !tokens.has(color.name))
         .map((color) =>
           problem(
-            'IMAGO-S020',
+            'VERBO-S020',
             at(TOKENS_FILE, lineOf(css, variant.open + color.index)),
             `O tema ${variant.id} define --color-${color.name}, que não existe no @theme.`,
             VARIANT_HINT,
@@ -132,7 +132,7 @@ function literals(text: string, palette: ReadonlySet<string>): { value: string; 
 }
 
 function strayProblem(path: string, line: number, value: string): Problem {
-  return problem('IMAGO-S020', at(path, line), `Cor fora da paleta: ${value}.`, PALETTE_HINT);
+  return problem('VERBO-S020', at(path, line), `Cor fora da paleta: ${value}.`, PALETTE_HINT);
 }
 
 /** Nos tokens, fora das declarações da paleta, nenhuma cor escrita: só var(--color-…). */
@@ -171,7 +171,7 @@ function sourceProblems(source: SourceFile, palette: ReadonlySet<string>): Probl
 }
 
 /**
- * IMAGO-S020: a paleta é a única fonte de cor. Cada cor dos tokens é um `#rrggbb`, cada tema define
+ * VERBO-S020: a paleta é a única fonte de cor. Cada cor dos tokens é um `#rrggbb`, cada tema define
  * exatamente os tokens do `@theme`, e nenhum outro arquivo escreve uma cor fora da paleta.
  */
 export function paletteProblems(project: AppProject): Problem[] {

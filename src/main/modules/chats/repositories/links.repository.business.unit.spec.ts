@@ -9,7 +9,7 @@ import { LinksRepository } from './links.repository';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-links-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-links-'));
   roots.push(dir);
   return dir;
 }

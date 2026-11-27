@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 function app(files: Readonly<Record<string, string>>): AppProject {
-  const root = mkdtempSync(join(tmpdir(), 'imago-window-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-window-'));
   roots.push(root);
   Object.entries(files).forEach(([path, code]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -44,23 +44,23 @@ const VIEW = 'src/renderer/src/modules/home/views/welcome.view.tsx';
 const ENTRY = 'src/renderer/src/main.tsx';
 
 const BRIDGE_CALL =
-  'export function useVersions() {\n  return window.imago.system.versions({});\n}\n';
+  'export function useVersions() {\n  return window.verbo.system.versions({});\n}\n';
 
 function outside(location: string) {
   return {
-    code: 'IMAGO-S013',
+    code: 'VERBO-S013',
     location,
-    message: 'window.imago usado fora de um hook.',
+    message: 'window.verbo usado fora de um hook.',
     hint: 'Chame a ponte num hook (renderer/src/modules/<módulo>/hooks) e use o hook aqui.',
   };
 }
 
 function legacy(location: string, name: string) {
   return {
-    code: 'IMAGO-S013',
+    code: 'VERBO-S013',
     location,
-    message: `${name} não existe: a ponte é window.imago.`,
-    hint: 'Use um hook que chame window.imago.<módulo>.<operação>().',
+    message: `${name} não existe: a ponte é window.verbo.`,
+    hint: 'Use um hook que chame window.verbo.<módulo>.<operação>().',
   };
 }
 
@@ -74,11 +74,11 @@ describe('windowProblems', () => {
     expect(windowProblems(project)).toStrictEqual([]);
   });
 
-  test('[WINDOW-BUS-U02] window.imago in a view or in the entry is reported with its line', () => {
+  test('[WINDOW-BUS-U02] window.verbo in a view or in the entry is reported with its line', () => {
     const project = app({
       [HOOK]: BRIDGE_CALL,
-      [VIEW]: 'export function WelcomeView() {\n  return window.imago.system.versions({});\n}\n',
-      [ENTRY]: 'const a = 1;\n\nvoid window.imago;\n',
+      [VIEW]: 'export function WelcomeView() {\n  return window.verbo.system.versions({});\n}\n',
+      [ENTRY]: 'const a = 1;\n\nvoid window.verbo;\n',
     });
     expect(windowProblems(project)).toStrictEqual([outside(`${ENTRY}:3`), outside(`${VIEW}:2`)]);
   });
@@ -86,7 +86,7 @@ describe('windowProblems', () => {
   test('[WINDOW-BUS-U03] window.electron and window.api are reported anywhere in the renderer', () => {
     const project = app({
       [HOOK]: 'export function useVersions() {\n  return window.electron.versions;\n}\n',
-      [VIEW]: 'export function WelcomeView() {\n  window.imago;\n  return window.api;\n}\n',
+      [VIEW]: 'export function WelcomeView() {\n  window.verbo;\n  return window.api;\n}\n',
     });
     expect(windowProblems(project)).toStrictEqual([
       legacy(`${VIEW}:3`, 'window.api'),
@@ -98,7 +98,7 @@ describe('windowProblems', () => {
   test('[WINDOW-BUS-U04] outside the renderer the rule does not apply', () => {
     const project = app({
       'src/main/modules/system/services/versions.service.ts':
-        'export const a = window.imago;\nexport const b = window.electron;\n',
+        'export const a = window.verbo;\nexport const b = window.electron;\n',
       'src/preload/index.ts': 'export const c = window.api;\n',
     });
     expect(windowProblems(project)).toStrictEqual([]);
@@ -106,16 +106,16 @@ describe('windowProblems', () => {
 
   test('[WINDOW-BUS-U05] files that are not read as code, like the page and the specs, are skipped', () => {
     const project = app({
-      'src/renderer/index.html': '<script>window.imago; window.api;</script>\n',
+      'src/renderer/index.html': '<script>window.verbo; window.api;</script>\n',
       'src/renderer/src/modules/home/views/welcome.view.business.unit.spec.tsx':
-        'window.imago;\nwindow.electron;\n',
+        'window.verbo;\nwindow.electron;\n',
     });
     expect(windowProblems(project)).toStrictEqual([]);
   });
 
   test('[WINDOW-BUS-U06] other members of window and a computed access are not the bridge', () => {
     const project = app({
-      [VIEW]: 'window.location;\nwindow["imago"];\nother.imago;\nimago.window;\n',
+      [VIEW]: 'window.location;\nwindow["verbo"];\nother.verbo;\nverbo.window;\n',
     });
     expect(windowProblems(project)).toStrictEqual([]);
   });

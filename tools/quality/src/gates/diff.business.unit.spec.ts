@@ -24,16 +24,16 @@ function write(root: string, path: string, content: string): void {
 
 /** Um repositório com um commit (o README). */
 function repository(): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-diff-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-diff-'));
   made.push(root);
   gitIn(root, ['init', '-q']);
   write(root, 'README.md', '# fixture\n');
   gitIn(root, ['add', '.']);
   gitIn(root, [
     '-c',
-    'user.name=Imago',
+    'user.name=Verbo ADE',
     '-c',
-    'user.email=imago@example.com',
+    'user.email=verbo@example.com',
     '-c',
     'commit.gpgsign=false',
     'commit',
@@ -55,7 +55,7 @@ const guarded = {
   code: 'diff-human',
   location: '.quality/quality.json',
   message: 'Mudança num arquivo que define os gates de qualidade.',
-  hint: 'Uma pessoa revisa e aprova (IMAGO_APPROVED=1 no commit).',
+  hint: 'Uma pessoa revisa e aprova (VERBO_APPROVED=1 no commit).',
   level: 'HUMAN',
 };
 

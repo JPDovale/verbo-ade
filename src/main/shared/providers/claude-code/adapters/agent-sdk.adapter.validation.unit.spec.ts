@@ -191,7 +191,7 @@ describe('AgentSdkAdapter.converse (permissions)', () => {
     });
     expect(await permit('AskUserQuestion', { questions: [] }, context())).toStrictEqual({
       behavior: 'deny',
-      message: 'O Imago não entendeu as perguntas do Claude Code.',
+      message: 'O Verbo ADE não entendeu as perguntas do Claude Code.',
     });
     const asked = {
       kind: 'questions',

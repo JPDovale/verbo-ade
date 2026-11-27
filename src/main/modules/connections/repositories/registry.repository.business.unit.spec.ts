@@ -11,7 +11,7 @@ import { RegistryRepository } from './registry.repository';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-registry-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-registry-'));
   roots.push(dir);
   return dir;
 }

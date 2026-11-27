@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 function app(files: Readonly<Record<string, string>>): AppProject {
-  const root = mkdtempSync(join(tmpdir(), 'imago-injection-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-injection-'));
   roots.push(root);
   Object.entries(files).forEach(([path, code]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -52,7 +52,7 @@ const HANDLER_HINT = 'Um handler recebe só services.';
 
 function created(location: string, name: string) {
   return {
-    code: 'IMAGO-S007',
+    code: 'VERBO-S007',
     location,
     message: `new ${name}(): dependência criada à mão.`,
     hint: CREATED_HINT,
@@ -60,7 +60,7 @@ function created(location: string, name: string) {
 }
 
 function received(location: string, message: string, hint: string) {
-  return { code: 'IMAGO-S007', location, message, hint };
+  return { code: 'VERBO-S007', location, message, hint };
 }
 
 describe('injectionProblems', () => {

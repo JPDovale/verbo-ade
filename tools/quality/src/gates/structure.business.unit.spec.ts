@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 function emptyRepository(): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-structure-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-structure-'));
   made.push(root);
   return root;
 }
@@ -47,7 +47,7 @@ describe('checkStructure', () => {
       detail: '1 problema(s)',
       problems: [
         {
-          code: 'IMAGO-S001',
+          code: 'VERBO-S001',
           location: '.quality/quality.json',
           message: 'A entrada src/main/index.ts está declarada, mas não existe.',
           hint: 'Remova a declaração, ou crie a entrada.',

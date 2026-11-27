@@ -32,7 +32,7 @@ export class ScriptedMock extends ClaudeCodeProvider {
     readonly method: 'status' | 'login' | 'ask' | 'converse' | 'usage' | 'tools';
     readonly account: AccountEnvironment;
     readonly question?: Question;
-    readonly turn?: Omit<Turn, 'onStop' | 'ask'>;
+    readonly turn?: Omit<Turn, 'onStop' | 'ask' | 'calls'>;
     readonly servers?: readonly McpServer[];
   }[] = [];
 
@@ -51,6 +51,8 @@ export class ScriptedMock extends ClaudeCodeProvider {
       readonly tools?: Result<McpInventory[], AppError>;
       /** O que o turno pede à pessoa antes de emitir os eventos, um pedido por vez. */
       readonly asks?: readonly Ask[];
+      /** As conversas que o turno abre (pela ferramenta do chat livre); a resposta vira texto. */
+      readonly opens?: readonly { kind: 'agent' | 'room'; slug: string; message: string }[];
       /** O uso do plano (sem roteiro, tudo bem e sem janelas). */
       readonly usage?: Result<Quota, AppError>;
       /** Os eventos que o turno emite, na ordem. */
@@ -96,12 +98,14 @@ export class ScriptedMock extends ClaudeCodeProvider {
     turn: Turn,
     emit: (event: TurnEvent) => void,
   ): Promise<Result<TurnOutcome, AppError>> {
-    const { onStop, ask, ...rest } = turn;
+    const { onStop, ask, calls, ...rest } = turn;
     this.calls.push({ method: 'converse', account, turn: rest });
     onStop(() => {
       this.stops += 1;
     });
     for (const request of this.script.asks ?? []) this.answers.push(await ask(request));
+    for (const call of this.script.opens ?? [])
+      emit({ type: 'text', text: (await calls?.start(call)) ?? 'sem conversas' });
     (this.script.events ?? []).forEach(emit);
     await this.script.hold;
     return this.script.outcome ?? ok({ session: 'session-1', ok: true });

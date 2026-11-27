@@ -35,7 +35,7 @@ function writeJson(value: unknown): void {
 }
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'imago-manifest-'));
+  root = mkdtempSync(join(tmpdir(), 'verbo-manifest-'));
 });
 
 afterEach(() => {

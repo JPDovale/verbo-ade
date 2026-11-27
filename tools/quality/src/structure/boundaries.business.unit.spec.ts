@@ -68,7 +68,7 @@ afterEach(() => {
 });
 
 function appOf(files: Readonly<Record<string, string>>, packages: Packages = PACKAGES): AppProject {
-  const root = mkdtempSync(join(tmpdir(), 'imago-boundaries-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-boundaries-'));
   roots.push(root);
   Object.entries(files).forEach(([path, code]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -122,25 +122,25 @@ describe('boundaryProblems', () => {
     });
     expect(boundaryProblems(project)).toStrictEqual([
       found(
-        'IMAGO-S003',
+        'VERBO-S003',
         `${LOOSE_MAIN}:1`,
         `O processo main importa ${LOOSE_RENDERER}, do processo renderer.`,
         CROSSING_HINT,
       ),
       found(
-        'IMAGO-S003',
+        'VERBO-S003',
         `${LOOSE_PRELOAD}:1`,
         `O processo preload importa ${LOOSE_RENDERER}, do processo renderer.`,
         CROSSING_HINT,
       ),
       found(
-        'IMAGO-S003',
+        'VERBO-S003',
         `${LOOSE_RENDERER}:2`,
         `O processo renderer importa ${LOOSE_PRELOAD}, do processo preload.`,
         CROSSING_HINT,
       ),
       found(
-        'IMAGO-S003',
+        'VERBO-S003',
         `${KERNEL}:1`,
         `O processo shared importa ${LOOSE_MAIN}, do processo main.`,
         CROSSING_HINT,
@@ -160,21 +160,21 @@ describe('boundaryProblems', () => {
       ].join('\n'),
     });
     expect(boundaryProblems(project)).toStrictEqual([
-      found('IMAGO-S005', `${SERVICE}:2`, 'service (main) não importa "fs".', MAIN_PACKAGE_HINT),
+      found('VERBO-S005', `${SERVICE}:2`, 'service (main) não importa "fs".', MAIN_PACKAGE_HINT),
       found(
-        'IMAGO-S005',
+        'VERBO-S005',
         `${SERVICE}:3`,
         'service (main) não importa "node:path".',
         MAIN_PACKAGE_HINT,
       ),
       found(
-        'IMAGO-S005',
+        'VERBO-S005',
         `${SERVICE}:4`,
         'service (main) não importa "lodash".',
         MAIN_PACKAGE_HINT,
       ),
       found(
-        'IMAGO-S005',
+        'VERBO-S005',
         `${SERVICE}:5`,
         'service (main) não importa "@scope/other".',
         MAIN_PACKAGE_HINT,
@@ -189,13 +189,13 @@ describe('boundaryProblems', () => {
     });
     expect(boundaryProblems(project)).toStrictEqual([
       found(
-        'IMAGO-S003',
+        'VERBO-S003',
         `${COMPONENT}:1`,
         'component (renderer) não importa "electron".',
         'O processo renderer só importa react, react-dom: o resto chega pela ponte (contratos) ou mora em outro processo.',
       ),
       found(
-        'IMAGO-S003',
+        'VERBO-S003',
         `${KERNEL}:1`,
         'kernel (shared) não importa "lodash".',
         'O processo shared só importa zod: o resto chega pela ponte (contratos) ou mora em outro processo.',
@@ -207,7 +207,7 @@ describe('boundaryProblems', () => {
     const project = appOf({ [KERNEL]: "import { z } from 'zod';\n" }, { ...PACKAGES, shared: [] });
     expect(boundaryProblems(project)).toStrictEqual([
       found(
-        'IMAGO-S003',
+        'VERBO-S003',
         `${KERNEL}:1`,
         'kernel (shared) não importa "zod".',
         'O processo shared só importa o próprio código: o resto chega pela ponte (contratos) ou mora em outro processo.',
@@ -236,17 +236,17 @@ describe('boundaryProblems', () => {
     });
     expect(boundaryProblems(project)).toStrictEqual([
       found(
-        'IMAGO-S005',
+        'VERBO-S005',
         `${LOOSE_MAIN}:1`,
         'Este arquivo (main) lê a global "Buffer".',
         NODE_HINT,
       ),
-      found('IMAGO-S005', `${SERVICE}:1`, 'service (main) lê a global "process".', NODE_HINT),
-      found('IMAGO-S003', `${SERVICE}:2`, 'service (main) lê a global "window".', DOM_HINT),
-      found('IMAGO-S005', `${SERVICE}:3`, 'service (main) lê a global "__dirname".', NODE_HINT),
-      found('IMAGO-S005', `${SERVICE}:3`, 'service (main) lê a global "__filename".', NODE_HINT),
-      found('IMAGO-S005', `${SERVICE}:3`, 'service (main) lê a global "global".', NODE_HINT),
-      found('IMAGO-S003', `${SERVICE}:3`, 'service (main) lê a global "sessionStorage".', DOM_HINT),
+      found('VERBO-S005', `${SERVICE}:1`, 'service (main) lê a global "process".', NODE_HINT),
+      found('VERBO-S003', `${SERVICE}:2`, 'service (main) lê a global "window".', DOM_HINT),
+      found('VERBO-S005', `${SERVICE}:3`, 'service (main) lê a global "__dirname".', NODE_HINT),
+      found('VERBO-S005', `${SERVICE}:3`, 'service (main) lê a global "__filename".', NODE_HINT),
+      found('VERBO-S005', `${SERVICE}:3`, 'service (main) lê a global "global".', NODE_HINT),
+      found('VERBO-S003', `${SERVICE}:3`, 'service (main) lê a global "sessionStorage".', DOM_HINT),
     ]);
   });
 
@@ -256,8 +256,8 @@ describe('boundaryProblems', () => {
       [CONFIG]: 'export const c = process.env.A;\nexport const d = localStorage.length;\n',
     });
     expect(boundaryProblems(project)).toStrictEqual([
-      found('IMAGO-S003', `${CONFIG}:2`, 'config (main) lê a global "localStorage".', DOM_HINT),
-      found('IMAGO-S003', `${ADAPTER}:2`, 'adapter (main) lê a global "document".', DOM_HINT),
+      found('VERBO-S003', `${CONFIG}:2`, 'config (main) lê a global "localStorage".', DOM_HINT),
+      found('VERBO-S003', `${ADAPTER}:2`, 'adapter (main) lê a global "document".', DOM_HINT),
     ]);
   });
 
@@ -266,8 +266,8 @@ describe('boundaryProblems', () => {
       [KERNEL]: 'export const a = process.platform;\nexport const b = navigator.language;\n',
     });
     expect(boundaryProblems(project)).toStrictEqual([
-      found('IMAGO-S003', `${KERNEL}:1`, 'kernel (shared) lê a global "process".', NODE_HINT),
-      found('IMAGO-S003', `${KERNEL}:2`, 'kernel (shared) lê a global "navigator".', DOM_HINT),
+      found('VERBO-S003', `${KERNEL}:1`, 'kernel (shared) lê a global "process".', NODE_HINT),
+      found('VERBO-S003', `${KERNEL}:2`, 'kernel (shared) lê a global "navigator".', DOM_HINT),
     ]);
   });
 
@@ -278,13 +278,13 @@ describe('boundaryProblems', () => {
     });
     expect(boundaryProblems(project)).toStrictEqual([
       found(
-        'IMAGO-S003',
+        'VERBO-S003',
         `${LOOSE_PRELOAD}:2`,
         'Este arquivo (preload) lê a global "require".',
         NODE_HINT,
       ),
       found(
-        'IMAGO-S003',
+        'VERBO-S003',
         `${COMPONENT}:2`,
         'component (renderer) lê a global "process".',
         NODE_HINT,
@@ -326,7 +326,7 @@ describe('boundaryProblems', () => {
     };
     expect(boundaryProblems(withSpec)).toStrictEqual([
       found(
-        'IMAGO-S003',
+        'VERBO-S003',
         `${spec}:1`,
         `O processo main importa ${LOOSE_RENDERER}, do processo renderer.`,
         CROSSING_HINT,
@@ -344,19 +344,19 @@ describe('boundaryProblems', () => {
       'Bibliotecas de UI entram só numa primitive (design-system/primitives): use a primitive que a embrulha, ou crie uma.';
     expect(boundaryProblems(project)).toStrictEqual([
       found(
-        'IMAGO-S019',
+        'VERBO-S019',
         `${COMPONENT}:2`,
         'component importa a biblioteca de UI "@radix-ui/react-dialog".',
         hint,
       ),
       found(
-        'IMAGO-S019',
+        'VERBO-S019',
         `${COMPONENT}:3`,
         'component importa a biblioteca de UI "@radix-ui/react-dialog/title".',
         hint,
       ),
       found(
-        'IMAGO-S019',
+        'VERBO-S019',
         `${KERNEL}:1`,
         'kernel importa a biblioteca de UI "@radix-ui/react-dialog".',
         hint,
@@ -375,7 +375,7 @@ describe('boundaryProblems', () => {
     });
     expect(boundaryProblems(project)).toStrictEqual([
       found(
-        'IMAGO-S003',
+        'VERBO-S003',
         `${PRIMITIVE}:3`,
         'primitive (renderer) não importa "lodash".',
         'O processo renderer só importa react, react-dom, @radix-ui/react-dialog: o resto chega pela ponte (contratos) ou mora em outro processo.',

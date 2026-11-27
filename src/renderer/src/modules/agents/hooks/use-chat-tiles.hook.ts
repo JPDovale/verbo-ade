@@ -1,4 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
+import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import type { Room } from '../../../../../shared/schemas/room.schema';
 import type { Moves } from './use-moves.hook';
 import type { Context, Tiles } from './use-tiles.hook';
 
@@ -16,17 +18,24 @@ export interface ChatTile {
   readonly opened: (id: string) => void;
 }
 
+/** Os agentes e as salas da seção, que os chats mostram (com quem cada um conversa) e oferecem. */
+export interface Crew {
+  readonly agents: readonly Agent[];
+  readonly rooms: readonly Room[];
+}
+
 /**
  * Os chats dentro da seção (vindos de fora, para os módulos não se importarem em ciclo): a parte
  * deles na barra lateral, com quais estão abertos (`undefined`, o começo de um novo) e como abrir um
- * (sem id, um novo), e a janela.
+ * (sem id, um novo), e a janela; as duas recebem os agentes e as salas.
  */
 export interface ChatsSlot {
   readonly renderSection: (
     opened: readonly (string | undefined)[],
     open: (id?: string) => void,
+    crew: Crew,
   ) => ReactNode;
-  readonly renderWindow: (tile: ChatTile) => ReactElement;
+  readonly renderWindow: (tile: ChatTile, crew: Crew) => ReactElement;
 }
 
 /** O chat de uma janela, se ela mostra um (ou o começo de um: `undefined`); nenhum, se não. */

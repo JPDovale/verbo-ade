@@ -50,7 +50,7 @@ function contractOf(source: SourceFile): DeclaredContract | Problem {
     schemas?.type !== 'ObjectExpression'
   )
     return problem(
-      'IMAGO-S004',
+      'VERBO-S004',
       source.path,
       `O contrato exporta só const ${name} = defineContract('${stemOf(source.path)}', { … }).`,
       'O namespace é o nome do arquivo: o canal de cada operação sai daí, nunca escrito à mão.',
@@ -115,7 +115,7 @@ function handlerProblems(project: AppProject, contracts: readonly DeclaredContra
       }
       return [
         problem(
-          'IMAGO-S004',
+          'VERBO-S004',
           file.path,
           'O handler não declara a operação que atende.',
           'Declare readonly contract = <x>Contract.<operação>, importando o contrato de src/shared/contracts.',
@@ -135,7 +135,7 @@ function coverage(
       if (handlers.length === 1) return [];
       return [
         problem(
-          'IMAGO-S004',
+          'VERBO-S004',
           contract.file,
           handlers.length === 0
             ? `A operação ${operation} não tem handler.`
@@ -163,10 +163,10 @@ function bridgeProblems(project: AppProject, contracts: readonly DeclaredContrac
     .filter((contract) => !exposed.has(contract.name))
     .map((contract) =>
       problem(
-        'IMAGO-S004',
+        'VERBO-S004',
         contract.file,
         `${contract.name} não está exposto na ponte.`,
-        'Inclua o contrato em src/shared/bridge/imago.bridge.ts (é por ali que o renderer o enxerga).',
+        'Inclua o contrato em src/shared/bridge/verbo.bridge.ts (é por ali que o renderer o enxerga).',
       ),
     );
 }
@@ -184,7 +184,7 @@ function channelLiterals(project: AppProject, channels: ReadonlySet<string>): Pr
         return;
       found.push(
         problem(
-          'IMAGO-S004',
+          'VERBO-S004',
           at(source.path, lineOf(source.code, node.start)),
           `O canal "${node['value']}" está escrito à mão.`,
           'Use o canal da operação do contrato (<x>Contract.<operação>.channel), ou a ponte.',
@@ -195,7 +195,7 @@ function channelLiterals(project: AppProject, channels: ReadonlySet<string>): Pr
   });
 }
 
-/** IMAGO-S004: IPC só por contrato: canal derivado, um handler por operação e tudo exposto na ponte. */
+/** VERBO-S004: IPC só por contrato: canal derivado, um handler por operação e tudo exposto na ponte. */
 export function ipcProblems(project: AppProject): Problem[] {
   const declared = roleSources(project)
     .filter(({ file }) => file.folder.role === 'contract')

@@ -1,13 +1,14 @@
 import type { ReactElement } from 'react';
-import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
 import { NavSection } from '../../../design-system/primitives/nav-section.primitive';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
+import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useText } from '../../language/hooks/use-text.hook';
 import type { Activity } from '../hooks/use-activity.hook';
-import { useWording } from '../hooks/use-wording.hook';
+import { useWording, type Wording } from '../hooks/use-wording.hook';
+import { FaceComponent } from './face.component';
 
 export interface SidebarProps {
   readonly chats: readonly Chat[];
@@ -15,6 +16,8 @@ export interface SidebarProps {
   readonly opened: readonly (string | undefined)[];
   /** O que os chats estão fazendo: cada um aparece na seção do que faz. */
   readonly activity: Activity;
+  /** Os agentes e as salas: uma conversa com um deles aparece com o rosto dele. */
+  readonly crew: Crew;
   /** Abre um chat; sem id, começa um novo. */
   readonly onOpen: (id?: string) => void;
 }
@@ -29,13 +32,32 @@ function groupOf(activity: Activity, id: string): Group | undefined {
   return GROUPS.find((group) => activity[group].includes(id));
 }
 
-/** Um chat na barra: a marca do provedor, o título e, embaixo, o modelo. */
+/** O que vai embaixo do título: com quem o chat conversa (o agente, a sala) ou, livre, o modelo. */
+function detailOf(chat: Chat, crew: Crew, wording: Wording): string {
+  const { subject } = chat;
+  if (subject?.kind === 'agent') {
+    const agent = crew.agents.find((candidate) => candidate.slug === subject.slug);
+    if (agent) return agent.name;
+  }
+  if (subject?.kind === 'room') {
+    const room = crew.rooms.find((candidate) => candidate.slug === subject.slug);
+    if (room) return wording.room(room.name);
+  }
+  return chat.runtime.model;
+}
+
+/**
+ * Um chat na barra: com quem ele conversa (o mascote do agente, a marca da sala ou a do provedor), o
+ * título e, embaixo, o agente, a sala ou o modelo.
+ */
 function Item({
   chat,
+  crew,
   opened,
   onOpen,
 }: {
   readonly chat: Chat;
+  readonly crew: Crew;
   readonly opened: SidebarProps['opened'];
   readonly onOpen: SidebarProps['onOpen'];
 }): ReactElement {
@@ -43,10 +65,10 @@ function Item({
   return (
     <NavItem
       active={opened.includes(chat.id)}
-      detail={chat.runtime.model}
+      detail={detailOf(chat, crew, wording)}
       height="roomy"
       label={chat.title.trim() || wording.untitled}
-      leading={<Brand name={chat.runtime.provider} size="large" />}
+      leading={<FaceComponent chat={chat} crew={crew} size="large" />}
       onPress={() => onOpen(chat.id)}
     />
   );
@@ -57,7 +79,13 @@ function Item({
  * que precisam de aprovação, os que estão trabalhando e os não lidos; depois, os outros, do mais
  * novo ao mais velho, com o "+" de começar outro (o chat novo aberto aparece no topo, destacado).
  */
-export function SidebarComponent({ chats, opened, activity, onOpen }: SidebarProps): ReactElement {
+export function SidebarComponent({
+  chats,
+  opened,
+  activity,
+  crew,
+  onOpen,
+}: SidebarProps): ReactElement {
   const text = useText();
   const wording = useWording();
   const titles: Readonly<Record<Group, string>> = {
@@ -74,7 +102,7 @@ export function SidebarComponent({ chats, opened, activity, onOpen }: SidebarPro
         return (
           <NavSection key={group} title={titles[group]}>
             {members.map((chat) => (
-              <Item chat={chat} key={chat.id} onOpen={onOpen} opened={opened} />
+              <Item chat={chat} crew={crew} key={chat.id} onOpen={onOpen} opened={opened} />
             ))}
           </NavSection>
         );
@@ -95,7 +123,7 @@ export function SidebarComponent({ chats, opened, activity, onOpen }: SidebarPro
           />
         )}
         {rest.map((chat) => (
-          <Item chat={chat} key={chat.id} onOpen={onOpen} opened={opened} />
+          <Item chat={chat} crew={crew} key={chat.id} onOpen={onOpen} opened={opened} />
         ))}
       </NavSection>
     </>

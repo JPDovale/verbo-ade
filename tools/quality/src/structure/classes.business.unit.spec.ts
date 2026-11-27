@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 function app(files: Readonly<Record<string, string>>): AppProject {
-  const root = mkdtempSync(join(tmpdir(), 'imago-classes-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-classes-'));
   roots.push(root);
   Object.entries(files).forEach(([path, code]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -60,12 +60,12 @@ const EXPORT_HINT =
   'Um arquivo, uma coisa: o export tem o nome do arquivo (tipos podem acompanhar).';
 
 function wrongExport(location: string, message: string) {
-  return { code: 'IMAGO-S008', location, message, hint: EXPORT_HINT };
+  return { code: 'VERBO-S008', location, message, hint: EXPORT_HINT };
 }
 
 function wrongMethods(location: string, message: string, role: string) {
   return {
-    code: 'IMAGO-S008',
+    code: 'VERBO-S008',
     location,
     message,
     hint: `Um caso de uso por ${role}: divida em outra classe, ou torne o resto private.`,

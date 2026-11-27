@@ -13,7 +13,7 @@ import { SaveHandler } from './save.handler';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-agents-save-handler-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-agents-save-handler-'));
   roots.push(dir);
   return dir;
 }

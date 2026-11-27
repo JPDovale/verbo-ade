@@ -18,7 +18,7 @@ export interface Usage {
 export function useUsage(every = EVERY): Usage {
   const [accounts, setAccounts] = useState<readonly AccountUsage[]>([]);
   const refresh = useCallback(() => {
-    void window.imago.connections.usage({}).then((result) => {
+    void window.verbo.connections.usage({}).then((result) => {
       if (result.ok) setAccounts(result.value.accounts);
     });
   }, []);

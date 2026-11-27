@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 function tempRoot(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-baseline-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-baseline-'));
   dirs.push(dir);
   return dir;
 }
@@ -91,13 +91,13 @@ describe('baselineProblems', () => {
       }),
     ).toStrictEqual([
       {
-        code: 'IMAGO-T015',
+        code: 'VERBO-T015',
         location: 'pkg/b.json',
         message: 'Perda de teste: o caso A-BUS-U01 caiu de 2 para 1 asserções.',
         hint: T015_HINT,
       },
       {
-        code: 'IMAGO-T015',
+        code: 'VERBO-T015',
         location: 'pkg/b.json',
         message: 'Perda de teste: o caso B-BUS-U01 (src/b.business.unit.spec.ts) sumiu.',
         hint: T015_HINT,
@@ -112,7 +112,7 @@ describe('baselineProblems', () => {
       }),
     ).toStrictEqual([
       {
-        code: 'IMAGO-T016',
+        code: 'VERBO-T016',
         location: 'pkg/b.json',
         message: 'A baseline não bate com as specs atuais.',
         hint: 'Rode `pnpm test` para gravá-la.',

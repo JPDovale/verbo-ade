@@ -1,6 +1,12 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { BriefService } from '../services/brief.service';
+import { CreateService } from '../services/create.service';
+import { LineupService } from '../services/lineup.service';
+import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
+import { PlansRepository } from '../../rooms/repositories/plans.repository';
+import { BindingsRepository } from '../../connections/repositories/bindings.repository';
 import { afterEach, describe, expect, test } from 'vitest';
 import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
@@ -33,7 +39,7 @@ const CODEX = {
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-chats-send-business-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-send-business-'));
   roots.push(dir);
   return dir;
 }
@@ -77,16 +83,31 @@ function world(): {
 function handler(w: ReturnType<typeof world>): SendHandler {
   return new SendHandler(
     new SendService(
-      new ResolveService(
-        w.transcripts,
-        w.links,
-        new AccountService(
-          w.registry,
-          new MemoryMock({}),
-          new FsAdapter(w.secret),
-          new McpsRepository(new MemoryMock()),
+      new BriefService(
+        new ResolveService(
+          w.transcripts,
+          w.links,
+          new AccountService(
+            w.registry,
+            new MemoryMock({}),
+            new FsAdapter(w.secret),
+            new McpsRepository(new MemoryMock()),
+          ),
+          new RetargetService(w.transcripts, w.links, w.registry, new FixedMock()),
         ),
-        new RetargetService(w.transcripts, w.links, w.registry, new FixedMock()),
+        new DefinitionsRepository(new FsAdapter(w.config)),
+        new PlansRepository(new FsAdapter(w.config)),
+        new CreateService(
+          w.transcripts,
+          w.links,
+          new FixedMock(),
+          new LineupService(
+            new DefinitionsRepository(new FsAdapter(w.config)),
+            new PlansRepository(new FsAdapter(w.config)),
+            new BindingsRepository(new FsAdapter(w.secret)),
+            w.registry,
+          ),
+        ),
       ),
       new RecordService(
         w.transcripts,

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { slugSchema } from './agent.schema';
 
-/** Os provedores de agentes que o Imago conecta. */
+/** Os provedores de agentes que o Verbo ADE conecta. */
 export const providerSchema = z.enum(['claude-code', 'codex']);
 
 /**

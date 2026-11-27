@@ -9,7 +9,7 @@ import { ComposerService } from './composer.service';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-composer-service-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-composer-service-'));
   roots.push(dir);
   return dir;
 }

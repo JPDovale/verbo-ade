@@ -31,7 +31,7 @@ const AT = '2026-11-27T12:00:00.000Z';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-retarget-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-retarget-'));
   roots.push(dir);
   return dir;
 }

@@ -45,7 +45,7 @@ export function caseLosses(before: Baseline['cases'], after: Baseline['cases']):
   });
 }
 
-/** IMAGO-T015 (perdas sem aprovação) e IMAGO-T016 (baseline que não bate com as specs). */
+/** VERBO-T015 (perdas sem aprovação) e VERBO-T016 (baseline que não bate com as specs). */
 export function baselineProblems(
   location: string,
   recorded: Baseline,
@@ -53,7 +53,7 @@ export function baselineProblems(
 ): Problem[] {
   const losses = caseLosses(recorded.cases, current).map((loss) =>
     problem(
-      'IMAGO-T015',
+      'VERBO-T015',
       location,
       `Perda de teste: ${loss}.`,
       'Restaure o caso. Se a perda é intencional, uma pessoa roda `pnpm test --accept-losses` e aprova o commit.',
@@ -64,7 +64,7 @@ export function baselineProblems(
   return stale
     ? [
         problem(
-          'IMAGO-T016',
+          'VERBO-T016',
           location,
           'A baseline não bate com as specs atuais.',
           'Rode `pnpm test` para gravá-la.',

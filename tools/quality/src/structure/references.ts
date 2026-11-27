@@ -111,7 +111,7 @@ export function memberPath(node: AstNode): readonly [string, string] | undefined
   return typeof left === 'string' && typeof right === 'string' ? [left, right] : undefined;
 }
 
-/** Todo `a.b` do arquivo cujo texto está em `paths` (`process.env`, `window.imago`). */
+/** Todo `a.b` do arquivo cujo texto está em `paths` (`process.env`, `window.verbo`). */
 export function memberReads(source: SourceFile, paths: ReadonlySet<string>): Reference[] {
   const found: Reference[] = [];
   walk(source.program, (node) => {

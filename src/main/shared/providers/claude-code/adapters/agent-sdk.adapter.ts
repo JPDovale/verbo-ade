@@ -1,12 +1,13 @@
-import type {
-  McpServerStatus,
-  Options,
-  PermissionResult,
-  PermissionUpdate,
-  Query,
-  SDKControlGetUsageResponse,
-  SDKMessage,
-  SDKUserMessage,
+import {
+  createSdkMcpServer,
+  tool as sdkTool,
+  type McpServerStatus,
+  type Options,
+  type PermissionResult,
+  type PermissionUpdate,
+  type Query,
+  type SDKMessage,
+  type SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -33,9 +34,12 @@ import type {
   AccountEnvironment,
   Question,
   Quota,
-  QuotaWindow,
   SignInStatus,
 } from '../../../../../shared/schemas/connection.schema';
+import {
+  claudeQuestionsSchema,
+  claudeUsageSchema,
+} from '../../../../../shared/schemas/claude.schema';
 import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { ClaudeCodeProvider } from '../claude-code.provider';
 
@@ -69,44 +73,6 @@ async function within<T>(promise: Promise<T>, limit: number): Promise<T> {
   } finally {
     clearTimeout(timer);
   }
-}
-
-type PlanLimits = NonNullable<SDKControlGetUsageResponse['rate_limits']>;
-
-/** As janelas do plano que o Imago mostra, com o nome de cada uma no Claude Code. */
-const LIMITS: readonly (readonly [keyof PlanLimits, QuotaWindow['kind']])[] = [
-  ['five_hour', 'session'],
-  ['seven_day', 'weekly'],
-  ['seven_day_opus', 'opus'],
-  ['seven_day_sonnet', 'sonnet'],
-];
-
-/** As janelas do plano que têm uso, na ordem do Imago. */
-function windowsOf(limits: PlanLimits): QuotaWindow[] {
-  return LIMITS.flatMap(([name, kind]) => {
-    const limit = limits[name];
-    if (!limit || typeof limit !== 'object' || !('utilization' in limit)) return [];
-    if (limit.utilization === null) return [];
-    const used = Math.min(100, Math.max(0, limit.utilization));
-    const resetsAt = 'resets_at' in limit ? limit.resets_at : null;
-    return typeof resetsAt === 'string' ? [{ kind, used, resetsAt }] : [{ kind, used }];
-  });
-}
-
-/** No limite, perto dele (85%) ou tudo bem, pela janela mais usada. */
-function levelOf(most: number): Quota['status'] {
-  if (most >= 100) return 'limited';
-  return most >= 85 ? 'warning' : 'ok';
-}
-
-/** O uso da conta pelo relatório do SDK: o plano, as janelas e se está perto do limite ou nele. */
-function claudeQuota(report: SDKControlGetUsageResponse): Quota {
-  if (!report.rate_limits_available || !report.rate_limits)
-    return { status: 'ok', windows: [], detail: 'Sem limites de plano nesta conta.' };
-  const windows = windowsOf(report.rate_limits);
-  const status = levelOf(Math.max(0, ...windows.map((window) => window.used)));
-  const plan = report.subscription_type;
-  return plan ? { status, plan, windows } : { status, windows };
 }
 
 /** Uma conversa que não manda nada: só deixa a sessão aberta até ser encerrada. */
@@ -313,7 +279,7 @@ function mcpOptions(servers: readonly McpServer[]): Options {
   };
 }
 
-/** O estado de um servidor MCP no Imago (um servidor desligado não conectou). */
+/** O estado de um servidor MCP no Verbo ADE (um servidor desligado não conectou). */
 function inventoryOf(status: McpServerStatus): McpInventory {
   const tools = (status.tools ?? []).map(({ name, description }) =>
     description === undefined ? { name } : { name, description },
@@ -337,17 +303,36 @@ async function settled(read: () => Promise<McpServerStatus[]>): Promise<McpServe
   return statuses;
 }
 
-const optionSchema = z.object({ label: z.string().min(1), description: z.string() });
+/** O servidor do app no turno e a ferramenta dele, que abre conversas com os agentes e as salas. */
+const APP_SERVER = 'verbo';
+const CALL_SHAPE = {
+  kind: z.enum(['agent', 'room']),
+  slug: z.string().min(1),
+  message: z.string().min(1),
+};
 
-/** Uma pergunta do `AskUserQuestion`, como o Claude Code a manda (o resto, como as prévias, fica de fora). */
-const questionSchema = z.object({
-  question: z.string().min(1),
-  header: z.string(),
-  options: z.array(optionSchema),
-  multiSelect: z.boolean(),
-});
-
-const questionsInputSchema = z.object({ questions: z.array(questionSchema).min(1) });
+/**
+ * O que o turno leva além do runtime: as instruções (somadas ao prompt do Claude Code), os agentes
+ * que o líder de uma sala chama, os MCPs e, num chat livre, a ferramenta `conversar` (sem pedir).
+ */
+function turnOptions(turn: Turn, allowed: readonly string[]): Options {
+  const { instructions, crew, calls } = turn;
+  const call =
+    calls &&
+    sdkTool('conversar', calls.description, CALL_SHAPE, async (input) => ({
+      content: [{ type: 'text' as const, text: await calls.start(input) }],
+    }));
+  const app = call && { [APP_SERVER]: createSdkMcpServer({ name: APP_SERVER, tools: [call] }) };
+  const servers = { ...mcpOptions(turn.mcp).mcpServers, ...app };
+  return {
+    ...(Object.keys(servers).length === 0 ? {} : { mcpServers: servers }),
+    ...(instructions && {
+      systemPrompt: { type: 'preset', preset: 'claude_code', append: instructions },
+    }),
+    ...(crew && { agents: Object.fromEntries(crew.map(({ name, ...agent }) => [name, agent])) }),
+    allowedTools: call ? [...allowed, `mcp__${APP_SERVER}__conversar`] : [...allowed],
+  };
+}
 
 type Permit = NonNullable<Options['canUseTool']>;
 type Input = Record<string, unknown>;
@@ -375,9 +360,9 @@ function verdictOf(answer: Answer, input: Input, updates?: PermissionUpdate[]): 
 
 /** As perguntas do assistente para a pessoa; as respostas voltam na entrada da ferramenta. */
 async function questioning(answering: Answering, input: Input): Promise<PermissionResult> {
-  const parsed = questionsInputSchema.safeParse(input);
+  const parsed = claudeQuestionsSchema.safeParse(input);
   if (!parsed.success)
-    return { behavior: 'deny', message: 'O Imago não entendeu as perguntas do Claude Code.' };
+    return { behavior: 'deny', message: 'O Verbo ADE não entendeu as perguntas do Claude Code.' };
   const answer = await answering({ kind: 'questions', questions: parsed.data.questions });
   if (answer.kind !== 'questions') return DENIED;
   return { behavior: 'allow', updatedInput: { ...input, answers: answer.answers } };
@@ -502,7 +487,7 @@ export class AgentSdkAdapter extends ClaudeCodeProvider {
       if (!read)
         return fail({ code: 'usage-unavailable', message: 'Este Claude Code não dá o uso.' });
       const report = await within(read.call(session, { skipBehaviors: true }), USAGE_TIMEOUT);
-      return ok(claudeQuota(report));
+      return ok(claudeUsageSchema.parse(report));
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       return fail({ code: 'usage-unavailable', message: `O Claude Code não deu o uso: ${reason}` });
@@ -586,7 +571,7 @@ export class AgentSdkAdapter extends ClaudeCodeProvider {
     turn.onStop(() => controller.abort());
     const options: Options = {
       ...chatOptions(runtime, turn.session),
-      ...mcpOptions(turn.mcp),
+      ...turnOptions(turn, runtime.allowedTools),
       canUseTool: permitting(turn.ask),
       cwd: turn.cwd,
       env: this.environment(account),

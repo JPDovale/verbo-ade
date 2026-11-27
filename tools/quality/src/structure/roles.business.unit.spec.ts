@@ -56,7 +56,7 @@ function appOf(
   files: Readonly<Record<string, string>>,
   entries: Readonly<Record<string, string>> = {},
 ): AppProject {
-  const root = mkdtempSync(join(tmpdir(), 'imago-roles-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-roles-'));
   roots.push(root);
   Object.entries({ ...BASE, ...files }).forEach(([path, code]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -66,7 +66,7 @@ function appOf(
 }
 
 function refused(location: string, message: string, hint: string) {
-  return { code: 'IMAGO-S006', location, message, hint };
+  return { code: 'VERBO-S006', location, message, hint };
 }
 
 const SERVICE_HINT = 'service importa só: provider, repository, service, schema, kernel, contract.';

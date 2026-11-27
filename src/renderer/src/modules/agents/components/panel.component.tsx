@@ -176,13 +176,17 @@ export function PanelComponent({
         opened={contexts}
         plan={has('new-room') ? plan.plan : undefined}
         rooms={rooms}
-        top={chats?.renderSection(chatTiles.opened, chatTiles.open)}
+        top={chats?.renderSection(chatTiles.opened, chatTiles.open, { agents, rooms })}
       />
       <TilesView tiles={tiles}>
         {(tile) => {
           const shown = chatTiles.tileOf(tile);
           if (shown && chats)
-            return <Fragment key={`${tile.id}:chat`}>{chats.renderWindow(shown)}</Fragment>;
+            return (
+              <Fragment key={`${tile.id}:chat`}>
+                {chats.renderWindow(shown, { agents, rooms })}
+              </Fragment>
+            );
           return (
             <WindowComponent
               actions={actionsOf(tile.id)}

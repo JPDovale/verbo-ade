@@ -7,13 +7,13 @@ describe('WelcomeComponent (chats)', () => {
     document.documentElement.lang = 'en';
     const { container } = render(<WelcomeComponent onConnect={() => {}} />);
     const view = within(container);
-    expect(view.getByRole('img', { name: 'Imago' }).tagName).toBe('IMG');
+    expect(view.getByRole('img', { name: 'Verbo ADE' }).tagName).toBe('IMG');
     expect(view.getByText('Connect a provider', { selector: 'p' }).className).toBe(
       'text-base font-semibold text-text',
     );
     expect(
       view.getByText(
-        'Imago chats through your own Claude Code or Codex account. Connect one to start talking.',
+        'Verbo ADE chats through your own Claude Code or Codex account. Connect one to start talking.',
       ).className,
     ).toBe('text-xs text-faint');
     expect(view.queryByRole('textbox')).toBe(null);

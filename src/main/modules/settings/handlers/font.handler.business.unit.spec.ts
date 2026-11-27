@@ -11,7 +11,7 @@ const roots: string[] = [];
 
 /** Uma pasta de configuração vazia. */
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-font-handler-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-font-handler-'));
   roots.push(dir);
   return dir;
 }

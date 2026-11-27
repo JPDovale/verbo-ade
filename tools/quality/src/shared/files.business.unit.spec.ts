@@ -12,7 +12,7 @@ function touch(path: string): void {
 }
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'imago-files-'));
+  root = mkdtempSync(join(tmpdir(), 'verbo-files-'));
 });
 
 afterEach(() => {

@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 function app(files: Readonly<Record<string, string>>): AppProject {
-  const root = mkdtempSync(join(tmpdir(), 'imago-ipc-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-ipc-'));
   roots.push(root);
   Object.entries(files).forEach(([path, code]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -41,7 +41,7 @@ function app(files: Readonly<Record<string, string>>): AppProject {
 
 const CONTRACTS = 'src/shared/contracts';
 const CONTRACT = `${CONTRACTS}/system.contract.ts`;
-const BRIDGE = 'src/shared/bridge/imago.bridge.ts';
+const BRIDGE = 'src/shared/bridge/verbo.bridge.ts';
 const HANDLERS = 'src/main/modules/system/handlers';
 const HANDLER = `${HANDLERS}/versions.handler.ts`;
 const IMPORT = "import { systemContract } from '../../../../shared/contracts/system.contract';";
@@ -62,7 +62,7 @@ function handlerOf(lines: readonly string[]): string {
 }
 
 const BRIDGE_CODE =
-  "import { systemContract } from '../contracts/system.contract';\nexport const imagoContracts = { system: systemContract };\n";
+  "import { systemContract } from '../contracts/system.contract';\nexport const verboContracts = { system: systemContract };\n";
 
 function serving(operation: string): string {
   return handlerOf([
@@ -75,7 +75,7 @@ function serving(operation: string): string {
 }
 
 function S004(location: string, message: string, hint: string) {
-  return { code: 'IMAGO-S004', location, message, hint };
+  return { code: 'VERBO-S004', location, message, hint };
 }
 
 const COVERAGE_HINT =
@@ -164,7 +164,7 @@ describe('ipcProblems', () => {
     const project = app({
       [`${CONTRACTS}/user-tags.contract.ts`]:
         "export const userTagsContract = defineContract('user-tags', {});\n",
-      [BRIDGE]: 'export const imagoContracts = { userTags: userTagsContract };\n',
+      [BRIDGE]: 'export const verboContracts = { userTags: userTagsContract };\n',
     });
     expect(ipcProblems(project)).toStrictEqual([]);
   });
@@ -274,12 +274,12 @@ describe('ipcProblems', () => {
         "export const notesContract = defineContract('notes', {});\n",
       [`${CONTRACTS}/tags.contract.ts`]:
         "export const tagsContract = defineContract('tags', {});\n",
-      [BRIDGE]: "export const imagoContracts = { system: 'systemContract' };\n",
+      [BRIDGE]: "export const verboContracts = { system: 'systemContract' };\n",
       'src/shared/bridge/other.bridge.ts': 'export const more = [tagsContract];\n',
       'src/main/modules/system/services/versions.service.ts': 'export const n = notesContract;\n',
     });
     const hint =
-      'Inclua o contrato em src/shared/bridge/imago.bridge.ts (é por ali que o renderer o enxerga).';
+      'Inclua o contrato em src/shared/bridge/verbo.bridge.ts (é por ali que o renderer o enxerga).';
     expect(ipcProblems(project)).toStrictEqual([
       S004(`${CONTRACTS}/notes.contract.ts`, 'notesContract não está exposto na ponte.', hint),
       S004(CONTRACT, 'systemContract não está exposto na ponte.', hint),
@@ -328,7 +328,7 @@ describe('ipcProblems', () => {
       S004(
         CONTRACT,
         'systemContract não está exposto na ponte.',
-        'Inclua o contrato em src/shared/bridge/imago.bridge.ts (é por ali que o renderer o enxerga).',
+        'Inclua o contrato em src/shared/bridge/verbo.bridge.ts (é por ali que o renderer o enxerga).',
       ),
       literal('src/main/index.ts:1', 'system:versions'),
     ]);

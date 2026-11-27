@@ -17,7 +17,7 @@ export const appearanceSchema = z.strictObject({
   language: languageSchema.optional(),
 });
 
-/** `~/.imago/config/appearance.yaml`: a aparência, com a versão do formato do arquivo. */
+/** `~/.verbo-ade/config/appearance.yaml`: a aparência, com a versão do formato do arquivo. */
 export const appearanceFileSchema = appearanceSchema.extend({ version: z.literal(1) });
 
 const [claudeCode, codex] = runtimeSchema.options;
@@ -36,7 +36,7 @@ export const composerSchema = z.strictObject({
 });
 
 /**
- * `~/.imago/config/composer.yaml`: as escolhas da caixa de mensagem, menos a conta (que é de cada
+ * `~/.verbo-ade/config/composer.yaml`: as escolhas da caixa de mensagem, menos a conta (que é de cada
  * máquina e mora na pasta privada), com a versão do formato do arquivo.
  */
 export const composerFileSchema = composerSchema

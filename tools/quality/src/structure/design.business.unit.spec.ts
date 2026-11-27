@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 function app(files: Readonly<Record<string, string>>): AppProject {
-  const root = mkdtempSync(join(tmpdir(), 'imago-design-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-design-'));
   roots.push(root);
   Object.entries({ [TOKENS_FILE]: "@import 'tailwindcss';\n", ...files }).forEach(
     ([path, code]) => {
@@ -68,7 +68,7 @@ const RENDER_HINT =
 
 function markup(location: string, what: string) {
   return {
-    code: 'IMAGO-S014',
+    code: 'VERBO-S014',
     location,
     message: `${what} fora de uma primitive.`,
     hint: PRIMITIVES_HINT,
@@ -77,7 +77,7 @@ function markup(location: string, what: string) {
 
 function composerSheet(location: string, specifier: string) {
   return {
-    code: 'IMAGO-S014',
+    code: 'VERBO-S014',
     location,
     message: `O CSS ${specifier} importado fora da entrada.`,
     hint: 'O único CSS é src/renderer/src/design-system/tokens.css, importado pela entrada do renderer.',
@@ -86,7 +86,7 @@ function composerSheet(location: string, specifier: string) {
 
 function stylesheet(location: string) {
   return {
-    code: 'IMAGO-S015',
+    code: 'VERBO-S015',
     location,
     message: 'Um CSS além do tokens.css.',
     hint: 'Cores, fontes e estilos de base vão em src/renderer/src/design-system/tokens.css (@theme, @layer base); o resto é className numa primitive.',
@@ -94,7 +94,7 @@ function stylesheet(location: string) {
 }
 
 function impure(location: string, what: string) {
-  return { code: 'IMAGO-S018', location, message: `${what} no render.`, hint: RENDER_HINT };
+  return { code: 'VERBO-S018', location, message: `${what} no render.`, hint: RENDER_HINT };
 }
 
 describe('designProblems', () => {
@@ -211,13 +211,13 @@ describe('designProblems', () => {
     });
     expect(designProblems(project)).toStrictEqual([
       {
-        code: 'IMAGO-S014',
+        code: 'VERBO-S014',
         location: `${PRIMITIVE}:4`,
         message: 'O atributo style numa primitive.',
         hint: 'Estilo é só className, com as classes do Tailwind (e os tokens do tema).',
       },
       {
-        code: 'IMAGO-S014',
+        code: 'VERBO-S014',
         location: `${PRIMITIVE}:1`,
         message: 'O CSS ./stack.css importado numa primitive.',
         hint: 'Estilo é só className; o que vale para o app inteiro mora em src/renderer/src/design-system/tokens.css.',

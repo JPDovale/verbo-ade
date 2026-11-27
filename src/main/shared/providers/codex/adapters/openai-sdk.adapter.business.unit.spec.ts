@@ -502,7 +502,7 @@ describe('OpenaiSdkAdapter.converse (asks)', () => {
       mcp,
       { kind: 'permission', tool: 'patch', input: '/work' },
     ]);
-    const message = 'O Imago não atende item/fileChange/requestApproval.';
+    const message = 'O Verbo ADE não atende item/fileChange/requestApproval.';
     expect(server.written.slice(4)).toStrictEqual([
       { id: 25, error: { code: -32601, message } },
       { id: 20, result: { decision: 'acceptForSession' } },
@@ -543,10 +543,10 @@ describe('OpenaiSdkAdapter.converse (asks)', () => {
       { kind: 'questions', questions: listed },
     ]);
     expect(server.written.slice(4)).toStrictEqual([
-      { id: 30, error: { code: -32601, message: 'O Imago não atende item/tool/call.' } },
+      { id: 30, error: { code: -32601, message: 'O Verbo ADE não atende item/tool/call.' } },
       {
         id: 33,
-        error: { code: -32601, message: 'O Imago não atende item/tool/requestUserInput.' },
+        error: { code: -32601, message: 'O Verbo ADE não atende item/tool/requestUserInput.' },
       },
       { id: 31, result: { answers: { db: { answers: ['Postgres'] }, name: { answers: [''] } } } },
       { id: 32, result: { answers: { db: { answers: [''] }, name: { answers: [''] } } } },

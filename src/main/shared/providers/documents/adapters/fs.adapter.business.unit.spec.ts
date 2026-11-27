@@ -16,7 +16,7 @@ const roots: string[] = [];
 
 /** Uma raiz nova numa pasta temporária, com os arquivos dados (caminho relativo → texto). */
 function rootWith(files: Readonly<Record<string, string>> = {}): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-fs-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-fs-'));
   roots.push(root);
   Object.entries(files).forEach(([path, text]) => {
     mkdirSync(join(root, path, '..'), { recursive: true });

@@ -61,7 +61,7 @@ function folderGraph(graph: ReadonlyMap<string, readonly string[]>): Map<string,
   return new Map([...folders.entries()].map(([folder, edges]) => [folder, [...edges].toSorted()]));
 }
 
-/** IMAGO-S012: sem ciclo de import entre arquivos nem entre pastas. */
+/** VERBO-S012: sem ciclo de import entre arquivos nem entre pastas. */
 export function cycleProblems(
   sources: ReadonlyMap<string, SourceFile>,
   files: ReadonlySet<string>,
@@ -69,7 +69,7 @@ export function cycleProblems(
   const graph = importGraph(sources, files);
   const fileCycles = findCycles(graph).map((cycle) =>
     problem(
-      'IMAGO-S012',
+      'VERBO-S012',
       cycle[0] ?? '',
       `Ciclo de imports: ${cycle.join(' → ')}.`,
       'Quebre o ciclo: o que os dois usam desce para um arquivo que nenhum deles importa de volta.',
@@ -77,7 +77,7 @@ export function cycleProblems(
   );
   const folderCycles = findCycles(folderGraph(graph)).map((cycle) =>
     problem(
-      'IMAGO-S012',
+      'VERBO-S012',
       cycle[0] ?? '',
       `Ciclo entre pastas: ${cycle.join(' → ')}.`,
       'Uma pasta depende da outra, nunca as duas uma da outra: mova o que é comum para uma pasta abaixo das duas.',

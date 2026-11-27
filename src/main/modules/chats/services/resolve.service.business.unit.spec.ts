@@ -25,7 +25,7 @@ const CODEX = {
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-resolve-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-resolve-'));
   roots.push(dir);
   return dir;
 }

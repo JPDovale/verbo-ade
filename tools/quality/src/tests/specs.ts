@@ -32,7 +32,7 @@ function hasSpec(specs: ReadonlySet<string>, base: string): boolean {
   return specs.has(`${base}.ts`) || specs.has(`${base}.tsx`);
 }
 
-/** IMAGO-T002: toda categoria ligada de um alvo tem a sua spec, ao lado dele. */
+/** VERBO-T002: toda categoria ligada de um alvo tem a sua spec, ao lado dele. */
 export function missingSpecs(
   prefix: string,
   targets: readonly Target[],
@@ -48,7 +48,7 @@ export function missingSpecs(
       .map((category) => {
         const base = specBase(target.file, category, definition.level);
         return problem(
-          'IMAGO-T002',
+          'VERBO-T002',
           `${prefix}${base}.ts`,
           `Falta a spec ${category} de ${target.file}.`,
           `Crie-a com os casos [${definition.code}-${CATEGORY_CODES[category]}-${LEVEL_CODES[definition.level]}01]…`,
@@ -74,7 +74,7 @@ function targetOf(
   return target && category && match?.[3] ? { target, category, level: match[3] } : undefined;
 }
 
-/** IMAGO-T003: a spec tem o nome de um alvo, de uma categoria ligada e do nível da definição. */
+/** VERBO-T003: a spec tem o nome de um alvo, de uma categoria ligada e do nível da definição. */
 export function nameSpec(
   prefix: string,
   file: string,
@@ -85,14 +85,14 @@ export function nameSpec(
   const definition = found ? definitions.targets[found.target.file] : undefined;
   if (!found || !definition)
     return problem(
-      'IMAGO-T003',
+      'VERBO-T003',
       `${prefix}${file}`,
       'A spec não é de nenhum alvo de teste.',
       'Specs se chamam <alvo>.<business|validation|contract>.<unit|e2e>.spec.ts, ao lado do alvo.',
     );
   if (!definition.categories[found.category] || found.level !== definition.level)
     return problem(
-      'IMAGO-T003',
+      'VERBO-T003',
       `${prefix}${file}`,
       `A categoria ${found.category} (${found.level}) não está ligada para ${found.target.file}.`,
       'Ligue-a em .quality/tests/definitions.json, ou apague a spec.',
@@ -210,13 +210,13 @@ function realTime(node: AstNode): string | undefined {
 
 const RULES: readonly Rule[] = [
   {
-    code: 'IMAGO-T004',
+    code: 'VERBO-T004',
     test: (node) =>
       BRANCHES.has(node.type) ? 'lógica condicional (if, laço, switch, ternário, try)' : undefined,
     hint: 'Uma spec é uma lista de fatos: um caso por situação, sem lógica.',
   },
   {
-    code: 'IMAGO-T005',
+    code: 'VERBO-T005',
     test: (node) => {
       const name = modifierOf(node);
       return name && ['skip', 'only', 'todo', 'skipIf', 'runIf'].includes(name)
@@ -226,12 +226,12 @@ const RULES: readonly Rule[] = [
     hint: 'Todo caso roda sempre: apague o modificador.',
   },
   {
-    code: 'IMAGO-T006',
+    code: 'VERBO-T006',
     test: (node) => weakAssertion(node) ?? constantAssertion(node) ?? emptyThrow(node),
     hint: 'Afirme o valor inteiro e exato: toStrictEqual, toBe, toThrow(<mensagem>).',
   },
   {
-    code: 'IMAGO-T007',
+    code: 'VERBO-T007',
     test: (node) => {
       const path = memberPath(node);
       return path?.[0] === 'vi' && BANNED_VI.has(path[1]) ? `vi.${path[1]}` : undefined;
@@ -239,12 +239,12 @@ const RULES: readonly Rule[] = [
     hint: 'Sem mocks de módulo: use o dublê do provider (providers/<n>/mocks) ou passe a dependência.',
   },
   {
-    code: 'IMAGO-T008',
+    code: 'VERBO-T008',
     test: realTime,
     hint: 'Sem tempo real nem aleatoriedade: injete um Clock/IdGenerator fixo.',
   },
   {
-    code: 'IMAGO-T009',
+    code: 'VERBO-T009',
     test: (node) => (CASTS.has(node.type) && !isConstCast(node) ? 'cast de tipo' : undefined),
     hint: 'Monte o valor com o tipo certo, sem cast.',
   },
@@ -280,7 +280,7 @@ function importProblems(
   if (!uses.some((use) => resolveImport(named.file, use.specifier, files) === named.target))
     problems.push(
       problem(
-        'IMAGO-T010',
+        'VERBO-T010',
         location,
         `A spec não importa o arquivo que testa (${named.target}).`,
         `Importe-o: import { … } from './${posix.basename(named.target).replace(/\.tsx?$/, '')}';`,
@@ -289,7 +289,7 @@ function importProblems(
   if (!uses.some((use) => use.specifier === 'vitest'))
     problems.push(
       problem(
-        'IMAGO-T011',
+        'VERBO-T011',
         location,
         'A spec não importa describe/test/expect de vitest.',
         "import { describe, expect, test } from 'vitest';",
@@ -308,7 +308,7 @@ function caseProblems(source: SourceFile, named: NamedSpec, location: string): P
     if (item.id === undefined || !item.id.startsWith(`${prefix}`))
       found.push(
         problem(
-          'IMAGO-T012',
+          'VERBO-T012',
           where,
           `O caso "${item.title}" não começa com o ID [${prefix}NN].`,
           `Comece o título com [${prefix}01], [${prefix}02]…`,
@@ -317,7 +317,7 @@ function caseProblems(source: SourceFile, named: NamedSpec, location: string): P
     if (item.id !== undefined && seen.has(item.id))
       found.push(
         problem(
-          'IMAGO-T012',
+          'VERBO-T012',
           where,
           `O ID ${item.id} se repete na spec.`,
           'Cada caso tem o seu ID.',
@@ -327,7 +327,7 @@ function caseProblems(source: SourceFile, named: NamedSpec, location: string): P
     if (item.assertions === 0)
       found.push(
         problem(
-          'IMAGO-T013',
+          'VERBO-T013',
           where,
           `O caso "${item.title}" não afirma nada.`,
           'Todo caso tem pelo menos um expect.',
@@ -337,12 +337,12 @@ function caseProblems(source: SourceFile, named: NamedSpec, location: string): P
   });
   if (cases.length === 0)
     problems.push(
-      problem('IMAGO-T013', location, 'A spec não tem casos.', 'Escreva os casos com test(…).'),
+      problem('VERBO-T013', location, 'A spec não tem casos.', 'Escreva os casos com test(…).'),
     );
   return problems;
 }
 
-/** IMAGO-T004…T013 sobre uma spec já nomeada. */
+/** VERBO-T004…T013 sobre uma spec já nomeada. */
 export function specProblems(
   prefix: string,
   source: SourceFile,

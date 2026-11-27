@@ -11,7 +11,7 @@ import { SaveHandler } from './save.handler';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-agents-save-validation-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-agents-save-validation-'));
   roots.push(dir);
   return dir;
 }
@@ -59,7 +59,7 @@ describe('SaveHandler (validation)', () => {
     });
   });
 
-  test('[AGSAVH-VAL-U03] refuses a provider the Imago does not know', async () => {
+  test('[AGSAVH-VAL-U03] refuses a provider the Verbo ADE does not know', async () => {
     expect(
       await dispatch(handler(root()), { ...writer, runtime: { provider: 'gemini' } }),
     ).toStrictEqual({

@@ -8,7 +8,7 @@ import { windowContract } from '../contracts/window.contract';
 import type { BridgeOf } from '../kernel/bridge';
 
 /** Todos os contratos expostos ao renderer, por módulo. */
-export const imagoContracts = {
+export const verboContracts = {
   agents: agentsContract,
   chats: chatsContract,
   connections: connectionsContract,
@@ -18,4 +18,4 @@ export const imagoContracts = {
   window: windowContract,
 };
 
-export type ImagoBridge = BridgeOf<typeof imagoContracts>;
+export type VerboBridge = BridgeOf<typeof verboContracts>;

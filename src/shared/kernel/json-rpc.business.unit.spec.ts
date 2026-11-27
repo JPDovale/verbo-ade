@@ -89,11 +89,11 @@ describe('JsonRpc', () => {
 
   test('[JSONRP-BUS-U04] the handshake introduces itself and, accepted, says it is ready; refused, says nothing more', async () => {
     const accepted = talking();
-    const hello = accepted.rpc.handshake({ clientInfo: { name: 'imago' } });
+    const hello = accepted.rpc.handshake({ clientInfo: { name: 'verbo' } });
     accepted.say('{"id":1,"result":{"userAgent":"codex"}}\n');
     expect(await hello).toStrictEqual({ id: 1, result: { userAgent: 'codex' } });
     expect(accepted.written).toStrictEqual([
-      '{"method":"initialize","id":1,"params":{"clientInfo":{"name":"imago"}}}\n',
+      '{"method":"initialize","id":1,"params":{"clientInfo":{"name":"verbo"}}}\n',
       '{"method":"initialized"}\n',
     ]);
     const refused = talking();

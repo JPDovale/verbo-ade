@@ -11,7 +11,7 @@ import { LayoutRepository } from './layout.repository';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-layout-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-layout-'));
   roots.push(dir);
   return dir;
 }
@@ -91,10 +91,10 @@ describe('LayoutRepository', () => {
     });
   });
 
-  test('[STLAYR-BUS-U06] unknown entries, the old imago.yaml and known names of the wrong kind are strays', () => {
+  test('[STLAYR-BUS-U06] unknown entries, the old verbo.yaml and known names of the wrong kind are strays', () => {
     const dir = root();
     writeFileSync(join(dir, 'config'), '');
-    writeFileSync(join(dir, 'imago.yaml'), 'version: 1\n');
+    writeFileSync(join(dir, 'verbo.yaml'), 'version: 1\n');
     writeFileSync(join(dir, 'agents'), '');
     writeFileSync(join(dir, '.git'), '');
     mkdirSync(join(dir, '.gitignore'));
@@ -102,7 +102,7 @@ describe('LayoutRepository', () => {
     mkdirSync(join(dir, 'cache'));
     expect(new LayoutRepository(new FsAdapter(dir)).strays()).toStrictEqual({
       ok: true,
-      value: ['.git', '.gitignore', 'agents', 'cache', 'config', 'imago.yaml', 'notes.md'],
+      value: ['.git', '.gitignore', 'agents', 'cache', 'config', 'notes.md', 'verbo.yaml'],
     });
   });
 

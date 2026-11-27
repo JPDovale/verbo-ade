@@ -11,7 +11,7 @@ import {
 import type { Finding } from '../../../../shared/schemas/settings.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 
-/** A pasta dos chats, na pasta de configuração (`~/.imago`): uma pasta por chat. */
+/** A pasta dos chats, na pasta de configuração (`~/.verbo-ade`): uma pasta por chat. */
 const FOLDER = 'chats';
 /** Na pasta de um chat: o título, o provedor, o modelo e a sessão (frontmatter). */
 const FILE = 'chat.md';

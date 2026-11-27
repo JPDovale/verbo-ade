@@ -13,7 +13,7 @@ function misplaced(file: AppFile): Problem[] {
   if (file.entry || file.folder) return [];
   return [
     problem(
-      'IMAGO-S001',
+      'VERBO-S001',
       file.path,
       `A pasta src/${posix.dirname(file.inner)} não está declarada em .quality/quality.json.`,
       'Mova o arquivo para uma pasta declarada (com o papel certo), ou declare a pasta com uma frase dizendo o que mora nela.',
@@ -27,7 +27,7 @@ function wrongKind(file: AppFile): Problem[] {
   if (asset !== file.code) return [];
   return [
     problem(
-      'IMAGO-S001',
+      'VERBO-S001',
       file.path,
       asset
         ? 'Uma pasta de assets não guarda código.'
@@ -43,7 +43,7 @@ function unusedDeclarations(project: AppProject): Problem[] {
     .filter((pattern) => !folders.some((folder) => matchFolder(pattern, folder) !== null))
     .map((pattern) =>
       problem(
-        'IMAGO-S001',
+        'VERBO-S001',
         '.quality/quality.json',
         `A pasta ${pattern} está declarada, mas não existe arquivo nela.`,
         'Remova a declaração, ou crie o arquivo que mora ali.',
@@ -56,7 +56,7 @@ function missingEntries(project: AppProject): Problem[] {
     .filter((entry) => !project.byPath.has(entry))
     .map((entry) =>
       problem(
-        'IMAGO-S001',
+        'VERBO-S001',
         '.quality/quality.json',
         `A entrada ${entry} está declarada, mas não existe.`,
         'Remova a declaração, ou crie a entrada.',
@@ -70,7 +70,7 @@ function kebabFolders(file: AppFile): Problem[] {
   if (bad === undefined) return [];
   return [
     problem(
-      'IMAGO-S002',
+      'VERBO-S002',
       file.path,
       `A pasta "${bad}" não está em kebab-case.`,
       'Renomeie a pasta em kebab-case (letras minúsculas, dígitos e hífens).',
@@ -115,18 +115,18 @@ function fileName(file: AppFile): Problem[] {
       ? []
       : [
           problem(
-            'IMAGO-S002',
+            'VERBO-S002',
             file.path,
             'O nome da spec não segue <alvo>.<categoria>.<nível>.spec.ts.',
             'Renomeie a spec com o nome do arquivo que ela testa.',
           ),
         ];
   const message = isRoleCode(file) ? nameProblem(file) : assetNameProblem(name);
-  if (message) return [problem('IMAGO-S002', file.path, message, 'Renomeie o arquivo.')];
+  if (message) return [problem('VERBO-S002', file.path, message, 'Renomeie o arquivo.')];
   if (!repeatsFolder(file)) return [];
   return [
     problem(
-      'IMAGO-S002',
+      'VERBO-S002',
       file.path,
       `O nome do arquivo repete a pasta "${file.folder.wildcard ?? ''}".`,
       'Tire o nome da pasta do nome do arquivo (a pasta já diz).',
@@ -134,7 +134,7 @@ function fileName(file: AppFile): Problem[] {
   ];
 }
 
-/** IMAGO-S001 (tudo numa pasta declarada) e IMAGO-S002 (nomes em kebab-case, com o sufixo do papel). */
+/** VERBO-S001 (tudo numa pasta declarada) e VERBO-S002 (nomes em kebab-case, com o sufixo do papel). */
 export function layoutProblems(project: AppProject): Problem[] {
   return [
     ...missingEntries(project),

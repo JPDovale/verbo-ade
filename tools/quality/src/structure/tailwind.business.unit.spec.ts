@@ -61,7 +61,7 @@ function lines(...code: string[]): string {
 
 function arbitrary(location: string, name: string) {
   return {
-    code: 'IMAGO-S016',
+    code: 'VERBO-S016',
     location,
     message: `Valor arbitrário na classe ${name}.`,
     hint: 'Use um token do tema (tokens.css, @theme): cores, espaços e tamanhos vêm de lá, nunca escritos à mão.',
@@ -70,7 +70,7 @@ function arbitrary(location: string, name: string) {
 
 function unknown(location: string, name: string) {
   return {
-    code: 'IMAGO-S017',
+    code: 'VERBO-S017',
     location,
     message: `O Tailwind não gera a classe ${name} com os tokens do tema.`,
     hint: 'Corrija a classe, ou declare o token que falta em tokens.css (@theme).',
@@ -79,7 +79,7 @@ function unknown(location: string, name: string) {
 
 function called(location: string) {
   return {
-    code: 'IMAGO-S017',
+    code: 'VERBO-S017',
     location,
     message: 'Classes montadas por uma chamada.',
     hint: 'Escreva as classes como texto (ou num mapa const de variantes): o Tailwind e a régua precisam lê-las sem rodar o código.',
@@ -88,7 +88,7 @@ function called(location: string) {
 
 function offPalette(location: string, name: string) {
   return {
-    code: 'IMAGO-S020',
+    code: 'VERBO-S020',
     location,
     message: `A classe ${name} cria uma cor fora da paleta (degradê, transparência ou cor fixa).`,
     hint: 'Use as cores da paleta como estão: sem degradê, sem /opacidade e sem sombras com cor própria.',

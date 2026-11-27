@@ -16,7 +16,7 @@ function handler(dir: string): RemoveHandler {
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-rooms-remove-contract-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-rooms-remove-contract-'));
   roots.push(dir);
   return dir;
 }

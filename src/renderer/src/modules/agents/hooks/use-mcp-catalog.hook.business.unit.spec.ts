@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useMcpCatalog } from './use-mcp-catalog.hook';
@@ -32,7 +32,7 @@ function mainWith(tools: unknown): Call[] {
     'claude-firma': [server('github'), server('sentry')],
     'codex-trabalho': [server('figma')],
   };
-  window.imago = bridgeOf(imagoContracts, (channel, input) => {
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
     const id: unknown = Reflect.get(Object(input), 'id');
     const answers: Record<string, unknown> = {

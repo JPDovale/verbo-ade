@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import imagoMark from '../../../assets/imago.svg';
+import verboMark from '../../../assets/verbo.svg';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Image } from '../../../design-system/primitives/image.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -29,7 +29,7 @@ export function WelcomeComponent({
   const text = useText();
   return (
     <Stack gap="medium">
-      <Image description="Imago" size="hero" source={imagoMark} />
+      <Image description="Verbo ADE" size="hero" source={verboMark} />
       <Stack gap="tiny">
         <Text size="heading">{text.welcomeTitle}</Text>
         <Text size="small" tone="faint">

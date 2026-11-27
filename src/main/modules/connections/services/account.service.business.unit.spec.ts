@@ -17,7 +17,7 @@ afterEach(() => {
 
 /** Uma pasta privada com duas contas: uma por assinatura e uma com API key. */
 function privateDir(): { dir: string; registry: RegistryRepository } {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-account-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-account-'));
   dirs.push(dir);
   const registry = new RegistryRepository(new FsAdapter(dir));
   registry.add({

@@ -496,4 +496,38 @@ describe('AgentSdkAdapter.converse (contract)', () => {
     );
     expect(params[0]?.options?.mcpServers).toStrictEqual(MCP_SERVERS);
   });
+
+  test('[CLAUDE-CTR-U10] adds the instructions to the prompt of Claude Code and hands the lead the agents of the room', async () => {
+    const { query, params } = querying(success('ok'));
+    const crew = [
+      { name: 'escritor', description: 'Escreve.', prompt: 'Escreva.', model: 'sonnet' },
+    ];
+    await adapter(scripted().runner, query).converse(
+      SUBSCRIPTION,
+      turnOf({ instructions: 'Lidere a sala.', crew }),
+      () => {},
+    );
+    const options = params[0]?.options;
+    expect([options?.systemPrompt, options?.agents, options?.mcpServers]).toStrictEqual([
+      { type: 'preset', preset: 'claude_code', append: 'Lidere a sala.' },
+      { escritor: { description: 'Escreve.', prompt: 'Escreva.', model: 'sonnet' } },
+      undefined,
+    ]);
+  });
+
+  test('[CLAUDE-CTR-U11] a free chat gets the server of the app, whose tool opens conversations without asking', async () => {
+    const { query, params } = querying(success('ok'));
+    const calls = { description: 'Abre conversas.', start: () => Promise.resolve('aberta') };
+    await adapter(scripted().runner, query).converse(
+      SUBSCRIPTION,
+      turnOf({ mcp: SERVERS, calls }),
+      () => {},
+    );
+    const options = params[0]?.options;
+    expect(Object.keys(options?.mcpServers ?? {})).toStrictEqual(['github', 'docs', 'verbo']);
+    expect([options?.mcpServers?.['verbo']?.type, options?.allowedTools]).toStrictEqual([
+      'sdk',
+      ['Read', 'mcp__verbo__conversar'],
+    ]);
+  });
 });

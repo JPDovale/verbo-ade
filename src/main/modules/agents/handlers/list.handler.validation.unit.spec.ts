@@ -11,7 +11,7 @@ import { ListHandler } from './list.handler';
 const roots: string[] = [];
 
 function handler(): ListHandler {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-agents-list-validation-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-agents-list-validation-'));
   roots.push(dir);
   return new ListHandler(new ListService(new DefinitionsRepository(new FsAdapter(dir))));
 }

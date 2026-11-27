@@ -1,13 +1,13 @@
 # Pastas do usuário
 
-O Imago guarda tudo em arquivos (YAML, JSON, JSONL e Markdown), nunca num banco: o usuário pode ler, editar e versionar o que é dele, e não depende de infraestrutura nenhuma. São duas pastas, separadas de propósito.
+O Verbo ADE guarda tudo em arquivos (YAML, JSON, JSONL e Markdown), nunca num banco: o usuário pode ler, editar e versionar o que é dele, e não depende de infraestrutura nenhuma. São duas pastas, separadas de propósito.
 
-## `~/.imago/` — configuração (pode ser versionada)
+## `~/.verbo-ade/` — configuração (pode ser versionada)
 
 Só o que pode ir para um repositório git (o `git init` fica a cargo do usuário). Nenhuma credencial mora aqui: os schemas são estritos e recusam qualquer chave que não conhecem.
 
 ```
-~/.imago/
+~/.verbo-ade/
   config/              as preferências, um arquivo por área
     appearance.yaml    tema, fonte e idioma (version: 1); opcional
   agents/<slug>/       uma pasta por agente (o slug é o codinome)
@@ -23,11 +23,11 @@ Só o que pode ir para um repositório git (o `git init` fica a cargo do usuári
   .git/ .gitignore     permitidos, para quem versionar a pasta
 ```
 
-Sem `config/appearance.yaml`, vale a aparência padrão: tema Imago Dark, fonte Inter (embutida no app) e interface em inglês. Cada troca feita em Configurações → Aparência grava o arquivo inteiro:
+Sem `config/appearance.yaml`, vale a aparência padrão: tema Verbo Dark, fonte Inter (embutida no app) e interface em inglês. Cada troca feita em Configurações → Aparência grava o arquivo inteiro:
 
 ```yaml
 version: 1
-theme: imago-dark # o id de um dos temas do app (imago-dark, imago-light, tomorrow-night…)
+theme: verbo-dark # o id de um dos temas do app (verbo-dark, verbo-light, tomorrow-night…)
 font: Fira Sans # uma família instalada no sistema; sem ela, a Inter
 language: pt # en | pt
 ```
@@ -123,7 +123,7 @@ Cada linha do `messages.jsonl` é um evento, igual para qualquer provedor: cada 
 O resultado de uma ferramenta guarda só um resumo (a primeira linha); a saída inteira vai para `outputs/`, que cresce rápido e por isso não é versionada. A cada mensagem, antes de gravar qualquer coisa, o app garante que o `.gitignore` da raiz tenha a linha abaixo, sem tocar no resto do arquivo:
 
 ```gitignore
-# Imago: a saída dos comandos dos chats fica só nesta máquina
+# Verbo ADE: a saída dos comandos dos chats fica só nesta máquina
 chats/*/outputs/
 ```
 
@@ -133,7 +133,7 @@ Ao começar um chat, a tela usa os mesmos seletores da criação de um agente: o
 
 ## Pasta privada — contas e credenciais (nunca versionada)
 
-Fica fora de `~/.imago`, na pasta de dados do app (`app.getPath('userData')/private`: `~/.config/Imago/private` no Linux).
+Fica fora de `~/.verbo-ade`, na pasta de dados do app (`app.getPath('userData')/private`: `~/.config/Verbo ADE/private` no Linux).
 
 ```
 private/
@@ -159,24 +159,24 @@ Os CLIs são os que vêm com os SDKs oficiais (`@anthropic-ai/claude-agent-sdk` 
 
 ## Validação
 
-`settings:validate` (pela ponte, `window.imago.settings.validate({})`) confere as duas pastas e a ligação entre elas: `config/appearance.yaml`, o que não pertence a `~/.imago`, cada agente, `connections.yaml`, `bindings.yaml`, e cada ligação (agente e conta existem, mesmo provedor).
+`settings:validate` (pela ponte, `window.verbo.settings.validate({})`) confere as duas pastas e a ligação entre elas: `config/appearance.yaml`, o que não pertence a `~/.verbo-ade`, cada agente, `connections.yaml`, `bindings.yaml`, e cada ligação (agente e conta existem, mesmo provedor).
 
 ## Testar pela ponte (DevTools do app)
 
 ```js
-await window.imago.connections.add({
+await window.verbo.connections.add({
   provider: 'claude-code',
   label: 'Pessoal',
   auth: 'subscription',
 });
-await window.imago.connections.login({ id: 'claude-code-pessoal' }); // abre o navegador
-await window.imago.connections.status({ id: 'claude-code-pessoal' });
-await window.imago.connections.test({ id: 'claude-code-pessoal' }); // "ok"
-await window.imago.connections.add({
+await window.verbo.connections.login({ id: 'claude-code-pessoal' }); // abre o navegador
+await window.verbo.connections.status({ id: 'claude-code-pessoal' });
+await window.verbo.connections.test({ id: 'claude-code-pessoal' }); // "ok"
+await window.verbo.connections.add({
   provider: 'codex',
   label: 'Trabalho',
   auth: 'api-key',
   apiKey: '…',
 });
-await window.imago.settings.validate({});
+await window.verbo.settings.validate({});
 ```

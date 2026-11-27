@@ -25,13 +25,13 @@ describe('ChildProcessAdapter', () => {
     const script =
       'process.stdout.write(JSON.stringify({ args: process.argv.slice(1), env: process.env }))';
     const result = await new ChildProcessAdapter().run(node, ['-e', script, 'a', 'b c'], {
-      IMAGO_ONLY: 'sim',
+      VERBO_ONLY: 'sim',
     });
     expect(result).toStrictEqual({
       ok: true,
       value: {
         code: 0,
-        stdout: JSON.stringify({ args: ['a', 'b c'], env: { IMAGO_ONLY: 'sim' } }),
+        stdout: JSON.stringify({ args: ['a', 'b c'], env: { VERBO_ONLY: 'sim' } }),
         stderr: '',
       },
     });
@@ -55,11 +55,11 @@ describe('ChildProcessAdapter', () => {
   });
 
   test('[CHILD-BUS-U06] a program that does not exist fails without an exception', async () => {
-    expect(await new ChildProcessAdapter().run('/imago/missing', ['x'], {})).toStrictEqual({
+    expect(await new ChildProcessAdapter().run('/verbo/missing', ['x'], {})).toStrictEqual({
       ok: false,
       error: {
         code: 'command-failed',
-        message: '/imago/missing não rodou: spawn /imago/missing ENOENT',
+        message: '/verbo/missing não rodou: spawn /verbo/missing ENOENT',
       },
     });
   });
@@ -70,7 +70,7 @@ describe('ChildProcessAdapter.start', () => {
     const script =
       "process.stdout.write(JSON.stringify({ args: process.argv.slice(1), env: process.env })); process.stdin.once('data', (data) => { process.stderr.write('recebi ' + data); process.exit(4) })";
     const started = new ChildProcessAdapter().start(node, ['-e', script, 'a'], {
-      IMAGO_ONLY: 'sim',
+      VERBO_ONLY: 'sim',
     });
     assert(started.ok);
     const running = started.value;
@@ -80,7 +80,7 @@ describe('ChildProcessAdapter.start', () => {
       running.onOutput(resolve);
     });
     running.write('código\n');
-    const printed = JSON.stringify({ args: ['a'], env: { IMAGO_ONLY: 'sim' } });
+    const printed = JSON.stringify({ args: ['a'], env: { VERBO_ONLY: 'sim' } });
     expect(await running.exit).toStrictEqual({
       ok: true,
       value: { code: 4, stdout: printed, stderr: 'recebi código\n' },
@@ -103,13 +103,13 @@ describe('ChildProcessAdapter.start', () => {
   });
 
   test('[CHILD-BUS-U09] a program that does not exist ends in a failure without an exception', async () => {
-    const started = new ChildProcessAdapter().start('/imago/missing', ['x'], {});
+    const started = new ChildProcessAdapter().start('/verbo/missing', ['x'], {});
     assert(started.ok);
     expect(await started.value.exit).toStrictEqual({
       ok: false,
       error: {
         code: 'command-failed',
-        message: '/imago/missing não rodou: spawn /imago/missing ENOENT',
+        message: '/verbo/missing não rodou: spawn /verbo/missing ENOENT',
       },
     });
   });

@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 function sourceOf(path: string, code: string): SourceFile {
-  const root = mkdtempSync(join(tmpdir(), 'imago-environment-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-environment-'));
   roots.push(root);
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), code);
@@ -29,13 +29,13 @@ describe('environmentProblems', () => {
     const hint = `Declare a variável (com schema zod) em ${ENV_FILE} e use o valor validado.`;
     expect(environmentProblems(source, ENV_FILE)).toStrictEqual([
       {
-        code: 'IMAGO-S010',
+        code: 'VERBO-S010',
         location: 'src/main/x.ts:1',
         message: 'process.env lido fora da configuração.',
         hint,
       },
       {
-        code: 'IMAGO-S010',
+        code: 'VERBO-S010',
         location: 'src/main/x.ts:3',
         message: 'process.env lido fora da configuração.',
         hint,
@@ -57,7 +57,7 @@ describe('environmentProblems', () => {
     const source = sourceOf('src/x.ts', 'process.env.X;\n');
     expect(environmentProblems(source, 'src/config.ts')).toStrictEqual([
       {
-        code: 'IMAGO-S010',
+        code: 'VERBO-S010',
         location: 'src/x.ts:1',
         message: 'process.env lido fora da configuração.',
         hint: 'Declare a variável (com schema zod) em src/config.ts e use o valor validado.',

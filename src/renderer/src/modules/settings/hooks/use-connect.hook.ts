@@ -48,7 +48,7 @@ function nextLabel(base: string, provider: Provider, connections: readonly Conne
 export function useConnect(connections: readonly Connection[], onChange: () => void): Connect {
   const [state, setState] = useState<ConnectState>({ step: 'closed' });
   const flow = useRef<Flow | undefined>(undefined);
-  const imago = window.imago.connections;
+  const verbo = window.verbo.connections;
   const text = useText();
 
   const failed = (provider: Provider, message: string) =>
@@ -56,13 +56,13 @@ export function useConnect(connections: readonly Connection[], onChange: () => v
 
   /** Desfaz o que o login criou (a conta nova), e avisa a lista. */
   const discard = async (current: Flow) => {
-    if (current.created) await imago.remove({ id: current.id });
+    if (current.created) await verbo.remove({ id: current.id });
     onChange();
   };
 
   const signIn = async (provider: Provider, current: Flow) => {
     flow.current = current;
-    const started = await imago.login({ id: current.id });
+    const started = await verbo.login({ id: current.id });
     if (flow.current !== current) return;
     if (!started.ok) {
       flow.current = undefined;
@@ -72,7 +72,7 @@ export function useConnect(connections: readonly Connection[], onChange: () => v
     }
     window.open(started.value.url, '_blank');
     setState({ step: 'browser', provider, ...started.value });
-    const finished = await imago.finish({ id: current.id });
+    const finished = await verbo.finish({ id: current.id });
     if (flow.current !== current) return;
     flow.current = undefined;
     if (finished.ok && finished.value.signedIn) {
@@ -87,7 +87,7 @@ export function useConnect(connections: readonly Connection[], onChange: () => v
   const subscribe = async (provider: Provider) => {
     setState({ step: 'starting', provider });
     const label = nextLabel(text.subscription, provider, connections);
-    const added = await imago.add({ provider, auth: 'subscription', label });
+    const added = await verbo.add({ provider, auth: 'subscription', label });
     if (!added.ok) {
       failed(provider, added.error.message);
       return;
@@ -99,7 +99,7 @@ export function useConnect(connections: readonly Connection[], onChange: () => v
   const sendCode = async (code: string) => {
     const current = flow.current;
     if (!current) return;
-    const sent = await imago.answer({ id: current.id, code });
+    const sent = await verbo.answer({ id: current.id, code });
     if (!sent.ok)
       setState((now) => (now.step === 'browser' ? { ...now, error: sent.error.message } : now));
   };
@@ -108,7 +108,7 @@ export function useConnect(connections: readonly Connection[], onChange: () => v
     const current = flow.current;
     flow.current = undefined;
     setState({ step: 'closed' });
-    if (current) void imago.cancel({ id: current.id }).then(() => discard(current));
+    if (current) void verbo.cancel({ id: current.id }).then(() => discard(current));
   };
 
   return {

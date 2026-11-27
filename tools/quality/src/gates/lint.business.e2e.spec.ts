@@ -18,7 +18,7 @@ const CONFIG = JSON.stringify({ rules: { 'no-debugger': 'error', 'no-empty': 'wa
 
 /** Uma raiz com o `.oxlintrc.json` dado e os arquivos. */
 function fixture(files: Readonly<Record<string, string>>, config = CONFIG): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-lint-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-lint-'));
   roots.push(root);
   Object.entries({ '.oxlintrc.json': config, ...files }).forEach(([path, content]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });

@@ -7,7 +7,7 @@ const schema = z.object({
 
 export type Env = z.infer<typeof schema>;
 
-/** As variáveis de ambiente do app, validadas: o único lugar que lê process.env (IMAGO-S010). */
+/** As variáveis de ambiente do app, validadas: o único lugar que lê process.env (VERBO-S010). */
 export function readEnv(source: Readonly<Record<string, string | undefined>> = process.env): Env {
   return schema.parse(source);
 }

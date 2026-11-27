@@ -12,7 +12,7 @@ import { ComposerHandler } from './composer.handler';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-composer-contract-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-composer-contract-'));
   roots.push(dir);
   return dir;
 }

@@ -10,6 +10,7 @@ import {
   mediaTypeSchema,
   partialSchema,
   pendingSchema,
+  subjectSchema,
 } from '../schemas/chat.schema';
 import { findingSchema } from '../schemas/settings.schema';
 import { defineContract } from '../kernel/contract';
@@ -17,7 +18,7 @@ import { defineContract } from '../kernel/contract';
 const byId = z.strictObject({ id: chatIdSchema });
 
 /**
- * Os chats independentes (sem agente), guardados em `~/.imago/chats/<id>/`. O `send` espera o turno
+ * Os chats (livres, com um agente ou com uma sala), guardados em `~/.verbo-ade/chats/<id>/`. O `send` espera o turno
  * inteiro; enquanto ele roda, cada evento já está no histórico, e o `history` mostra o que chegou.
  */
 export const chatsContract = defineContract('chats', {
@@ -33,6 +34,11 @@ export const chatsContract = defineContract('chats', {
     input: z.strictObject({ connection: slugSchema, runtime: runtimeSchema }),
     output: chatSchema,
   },
+  /**
+   * Chama uma conversa com um agente ou uma sala: um chat novo que roda como o agente (numa sala, o
+   * líder, que delega como o fluxo dela prevê), na conta ligada a ele.
+   */
+  call: { input: z.strictObject({ subject: subjectSchema }), output: chatSchema },
   /**
    * O chat, o histórico inteiro, a conta que ele usa nesta máquina, se há um turno rodando, o texto
    * que está chegando nele (ainda não gravado) e o pedido que espera a pessoa responder.

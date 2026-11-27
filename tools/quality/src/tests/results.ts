@@ -54,13 +54,13 @@ export function caseResults(root: string, report: VitestReport): CaseResult[] {
   });
 }
 
-/** IMAGO-T014: todo caso passa. */
+/** VERBO-T014: todo caso passa. */
 export function failureProblems(prefix: string, results: readonly CaseResult[]): Problem[] {
   return results
     .filter((item) => item.status !== 'passed')
     .map((item) =>
       problem(
-        'IMAGO-T014',
+        'VERBO-T014',
         `${prefix}${item.spec}`,
         `O caso "${item.title}" ${item.status === 'failed' ? 'falhou' : `não passou (${item.status})`}: ${item.failure.split('\n')[0] ?? ''}`,
         'Corrija o código (ou a spec, se ela estiver errada).',

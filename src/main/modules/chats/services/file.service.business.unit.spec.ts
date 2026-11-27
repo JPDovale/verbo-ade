@@ -17,7 +17,7 @@ const CODEX = {
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-chats-file-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-file-'));
   roots.push(dir);
   return dir;
 }

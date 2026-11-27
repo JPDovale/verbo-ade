@@ -23,7 +23,7 @@ const CODEX = {
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-record-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-record-'));
   roots.push(dir);
   return dir;
 }
@@ -87,7 +87,7 @@ describe('RecordService', () => {
       value: { ...CHAT, title: 'Liste os arquivos' },
     });
     expect(readFileSync(join(dir, '.gitignore'), 'utf8')).toBe(
-      '# Imago: a saída dos comandos dos chats fica só nesta máquina\nchats/*/outputs/\n',
+      '# Verbo ADE: a saída dos comandos dos chats fica só nesta máquina\nchats/*/outputs/\n',
     );
   });
 

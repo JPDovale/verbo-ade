@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Appearance, Language } from '../../../../../shared/schemas/settings.schema';
 
 /** O tema de quem nunca escolheu um (o mesmo que os tokens trazem por padrão). */
-const DEFAULT_THEME = 'imago-dark';
+const DEFAULT_THEME = 'verbo-dark';
 
 /** O idioma de quem nunca escolheu um. */
 const DEFAULT_LANGUAGE: Language = 'en';
@@ -13,7 +13,7 @@ export interface PreferencesState {
   /** A família da fonte escolhida; sem ela, a padrão. */
   readonly font: string | undefined;
   readonly language: Language;
-  /** Cada troca vale na hora e fica guardada em `~/.imago/config/appearance.yaml`. */
+  /** Cada troca vale na hora e fica guardada em `~/.verbo-ade/config/appearance.yaml`. */
   readonly chooseTheme: (theme: string) => void;
   /** `null` volta à fonte padrão. */
   readonly chooseFont: (font: string | null) => void;
@@ -27,14 +27,14 @@ function withFont(appearance: Appearance, font: string | null): Appearance {
 }
 
 /**
- * A aparência do app: a guardada em `~/.imago/config/appearance.yaml`, aplicada à página inteira. O tema vai no
+ * A aparência do app: a guardada em `~/.verbo-ade/config/appearance.yaml`, aplicada à página inteira. O tema vai no
  * `data-theme` do <html>, o idioma no `lang` (de onde o useText o lê) e a fonte na variável
  * `--font-app`, que o corpo usa antes da fonte padrão.
  */
 export function usePreferences(): PreferencesState {
   const [appearance, setAppearance] = useState<Appearance>({});
   useEffect(() => {
-    void window.imago.settings.appearance({}).then((result) => {
+    void window.verbo.settings.appearance({}).then((result) => {
       if (result.ok) setAppearance(result.value);
     });
   }, []);
@@ -58,15 +58,15 @@ export function usePreferences(): PreferencesState {
     language,
     chooseTheme: (next) => {
       setAppearance((now) => ({ ...now, theme: next }));
-      void window.imago.settings.theme({ theme: next });
+      void window.verbo.settings.theme({ theme: next });
     },
     chooseFont: (next) => {
       setAppearance((now) => withFont(now, next));
-      void window.imago.settings.font({ font: next });
+      void window.verbo.settings.font({ font: next });
     },
     chooseLanguage: (next) => {
       setAppearance((now) => ({ ...now, language: next }));
-      void window.imago.settings.language({ language: next });
+      void window.verbo.settings.language({ language: next });
     },
   };
 }

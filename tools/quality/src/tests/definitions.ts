@@ -64,7 +64,7 @@ function definitionProblems(
   if (!CODE.test(definition.code))
     problems.push(
       problem(
-        'IMAGO-T001',
+        'VERBO-T001',
         location,
         `Código "${definition.code}" inválido (2 a 6 letras maiúsculas ou dígitos).`,
         hint,
@@ -73,14 +73,14 @@ function definitionProblems(
   const owner = owners.get(definition.code);
   if (owner !== undefined && owner !== target.file)
     problems.push(
-      problem('IMAGO-T001', location, `O código "${definition.code}" também é de ${owner}.`, hint),
+      problem('VERBO-T001', location, `O código "${definition.code}" também é de ${owner}.`, hint),
     );
   required(target)
     .filter((category) => !definition.categories[category])
     .forEach((category) =>
       problems.push(
         problem(
-          'IMAGO-T001',
+          'VERBO-T001',
           location,
           `A categoria ${category} é obrigatória para ${target.file} e não pode ser desligada.`,
           hint,
@@ -90,7 +90,7 @@ function definitionProblems(
   return problems;
 }
 
-/** IMAGO-T001: as definições batem com os alvos: um por alvo, código único, categorias obrigatórias ligadas. */
+/** VERBO-T001: as definições batem com os alvos: um por alvo, código único, categorias obrigatórias ligadas. */
 export function validateDefinitions(
   prefix: string,
   targets: readonly Target[],
@@ -106,7 +106,7 @@ export function validateDefinitions(
     .filter((target) => !(target.file in definitions.targets))
     .map((target) =>
       problem(
-        'IMAGO-T001',
+        'VERBO-T001',
         `${prefix}${target.file}`,
         'O arquivo não tem definição de teste.',
         'Rode `pnpm test sync` e escreva as specs.',
@@ -116,7 +116,7 @@ export function validateDefinitions(
     .filter((file) => !byFile.has(file))
     .map((file) =>
       problem(
-        'IMAGO-T001',
+        'VERBO-T001',
         location,
         `${file} está nas definições, mas não é (mais) um alvo de teste.`,
         'Rode `pnpm test sync`.',

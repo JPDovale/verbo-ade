@@ -16,7 +16,7 @@ function versionOf(name: string): string {
 }
 
 beforeEach(() => {
-  cwd = mkdtempSync(join(tmpdir(), 'imago-tools-'));
+  cwd = mkdtempSync(join(tmpdir(), 'verbo-tools-'));
 });
 
 afterEach(() => {

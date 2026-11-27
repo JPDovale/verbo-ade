@@ -11,7 +11,7 @@ const roots: string[] = [];
 
 /** Uma pasta de configuração vazia. */
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-theme-handler-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-theme-handler-'));
   roots.push(dir);
   return dir;
 }

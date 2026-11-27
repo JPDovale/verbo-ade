@@ -43,7 +43,7 @@ function contractProblems(file: AppFile, source: SourceFile): Problem[] {
   const problems = notAbstract
     ? [
         problem(
-          'IMAGO-S005',
+          'VERBO-S005',
           file.path,
           `${declared.name} é a interface da integração: classe abstrata, só com métodos abstratos.`,
           'A implementação mora no adapter da pasta adapters/.',
@@ -56,7 +56,7 @@ function contractProblems(file: AppFile, source: SourceFile): Problem[] {
       .filter((member) => !returnsResult(member))
       .map((member) =>
         problem(
-          'IMAGO-S005',
+          'VERBO-S005',
           at(file.path, lineOf(source.code, member.start)),
           `${nameOf(member['key']) ?? 'O método'}() não retorna Result.`,
           'Falhar faz parte do contrato de uma integração: retorne Result<…, AppError> (ou Promise<Result<…>>).',
@@ -71,7 +71,7 @@ function implementationProblems(file: AppFile, source: SourceFile): Problem[] {
   if (!declared || superName(declared.node) === expected) return [];
   return [
     problem(
-      'IMAGO-S005',
+      'VERBO-S005',
       file.path,
       `${declared.name} precisa estender ${expected}.`,
       `Um ${file.folder?.role ?? 'adapter'} implementa o provider da própria pasta: class … extends ${expected}.`,
@@ -92,7 +92,7 @@ function adapterCount(project: AppProject): Problem[] {
     if (adapters.length === 1) return [];
     return [
       problem(
-        'IMAGO-S005',
+        'VERBO-S005',
         provider.path,
         `O provider tem ${adapters.length} adapters.`,
         'Cada provider tem exatamente um adapter, em adapters/<biblioteca>.adapter.ts.',
@@ -101,7 +101,7 @@ function adapterCount(project: AppProject): Problem[] {
   });
 }
 
-/** IMAGO-S005: cada integração é um provider abstrato com um adapter (e mocks) que o estendem. */
+/** VERBO-S005: cada integração é um provider abstrato com um adapter (e mocks) que o estendem. */
 export function providerProblems(project: AppProject): Problem[] {
   return [
     ...adapterCount(project),

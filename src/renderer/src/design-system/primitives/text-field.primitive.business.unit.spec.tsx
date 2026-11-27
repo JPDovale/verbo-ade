@@ -33,8 +33,8 @@ describe('TextField', () => {
       <TextField label="Nome" onChange={(value) => typed.push(value)} value="" />,
       'Nome',
     );
-    fireEvent.change(input, { target: { value: 'Imago' } });
-    expect(typed).toStrictEqual(['Imago']);
+    fireEvent.change(input, { target: { value: 'Verbo ADE' } });
+    expect(typed).toStrictEqual(['Verbo ADE']);
   });
 
   test('[FIELD-BUS-U04] hides the text of a secret', () => {

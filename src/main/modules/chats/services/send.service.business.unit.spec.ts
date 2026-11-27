@@ -1,6 +1,12 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { BriefService } from './brief.service';
+import { CreateService } from './create.service';
+import { LineupService } from './lineup.service';
+import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
+import { PlansRepository } from '../../rooms/repositories/plans.repository';
+import { BindingsRepository } from '../../connections/repositories/bindings.repository';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
@@ -37,7 +43,7 @@ const CODEX = {
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-send-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-send-'));
   roots.push(dir);
   return dir;
 }
@@ -67,7 +73,14 @@ interface Script {
 }
 
 /** Um chat do Codex (`c1`) ligado à conta `codex-trabalho`, com o Codex roteirizado. */
-function world(script: Script = {}, failures: Readonly<Record<string, AppError>> = {}) {
+/** O roteiro do Claude Code: as conversas que o turno abre. */
+type ClaudeScript = ConstructorParameters<typeof ClaudeMock>[0];
+
+function world(
+  script: Script = {},
+  failures: Readonly<Record<string, AppError>> = {},
+  claudeScript: ClaudeScript = {},
+) {
   const config = root();
   const secret = root();
   const registry = new RegistryRepository(new FsAdapter(secret));
@@ -78,6 +91,7 @@ function world(script: Script = {}, failures: Readonly<Record<string, AppError>>
   const links = new LinksRepository(new FsAdapter(secret));
   links.link('c1', 'codex-trabalho');
   const codex = new CodexMock(script);
+  const claude = new ClaudeMock(claudeScript);
   const turns = new TurnsRepository();
   const accounts = new AccountService(
     registry,
@@ -87,11 +101,26 @@ function world(script: Script = {}, failures: Readonly<Record<string, AppError>>
   );
   const faulty = new FaultyMock(new FsAdapter(config), failures);
   const send = new SendService(
-    new ResolveService(
-      transcripts,
-      links,
-      accounts,
-      new RetargetService(transcripts, links, registry, new FixedMock(AT)),
+    new BriefService(
+      new ResolveService(
+        transcripts,
+        links,
+        accounts,
+        new RetargetService(transcripts, links, registry, new FixedMock(AT)),
+      ),
+      new DefinitionsRepository(new FsAdapter(config)),
+      new PlansRepository(new FsAdapter(config)),
+      new CreateService(
+        transcripts,
+        links,
+        new FixedMock(),
+        new LineupService(
+          new DefinitionsRepository(new FsAdapter(config)),
+          new PlansRepository(new FsAdapter(config)),
+          new BindingsRepository(new FsAdapter(secret)),
+          registry,
+        ),
+      ),
     ),
     new RecordService(
       new TranscriptsRepository(faulty),
@@ -99,10 +128,10 @@ function world(script: Script = {}, failures: Readonly<Record<string, AppError>>
       new FixedMock(AT),
       new PicturesService(new TranscriptsRepository(faulty), faulty, new FixedMock(AT)),
     ),
-    new RuntimeService(new ClaudeMock(), codex),
+    new RuntimeService(claude, codex),
     turns,
   );
-  return { config, secret, codex, turns, links, transcripts, send };
+  return { config, secret, codex, claude, turns, links, transcripts, send };
 }
 
 function lines(config: string): unknown[] {
@@ -326,5 +355,73 @@ describe('SendService', () => {
     expect(lines(config).slice(1, 2)).toStrictEqual([
       { type: 'ask', ask: RUN, answer: { kind: 'permission', decision: 'deny' }, at: AT },
     ]);
+  });
+
+  test('[CHSNDS-BUS-U12] a chat with an agent carries its prompt to the provider, with only the MCPs it was given', async () => {
+    const { config, codex, links, transcripts, send } = world();
+    new DefinitionsRepository(new FsAdapter(config)).write({
+      slug: 'escritor',
+      name: 'Escritor',
+      description: '',
+      runtime: CODEX,
+      systemPrompt: 'Escreva.',
+    });
+    transcripts.save({
+      id: 'c2',
+      title: '',
+      runtime: CODEX,
+      createdAt: AT,
+      subject: { kind: 'agent', slug: 'escritor' },
+    });
+    links.link('c2', 'codex-trabalho');
+    expect(await send.execute({ id: 'c2', text: 'Um conto', images: [] })).toStrictEqual({
+      ok: true,
+      value: { id: 'c2', ok: true },
+    });
+    expect(codex.calls.map((call) => [call.turn?.mcp, call.turn?.instructions])).toStrictEqual([
+      [[], 'Escreva.'],
+    ]);
+  });
+
+  test('[CHSNDS-BUS-U13] a free chat of Claude Code opens a conversation with an agent, which runs on its own', async () => {
+    const claudeRuntime = {
+      provider: 'claude-code' as const,
+      model: 'claude-opus-5-5',
+      effort: 'high' as const,
+      permissionMode: 'acceptEdits' as const,
+      allowedTools: [],
+      disallowedTools: [],
+    };
+    const opens = [{ kind: 'agent' as const, slug: 'revisor', message: 'Revise o PR' }];
+    const { config, claude, links, transcripts, turns, send } = world({}, {}, { opens });
+    new DefinitionsRepository(new FsAdapter(config)).write({
+      slug: 'revisor',
+      name: 'Revisor',
+      description: '',
+      runtime: claudeRuntime,
+      systemPrompt: 'Revise.',
+    });
+    transcripts.save({ id: 'c3', title: '', runtime: claudeRuntime, createdAt: AT });
+    links.link('c3', 'claude-casa');
+    expect(await send.execute({ id: 'c3', text: 'Chame o revisor', images: [] })).toStrictEqual({
+      ok: true,
+      value: { id: 'c3', ok: true },
+    });
+    await vi.waitFor(() => expect(turns.activity().working).toStrictEqual([]));
+    expect(claude.calls.map((call) => [call.turn?.prompt, call.turn?.instructions])).toStrictEqual([
+      ['Chame o revisor', undefined],
+      ['Revise o PR', 'Revise.'],
+    ]);
+    expect(transcripts.read('2026-11-26-t1')).toStrictEqual({
+      ok: true,
+      value: {
+        id: '2026-11-26-t1',
+        title: 'Revise o PR',
+        runtime: claudeRuntime,
+        createdAt: AT,
+        session: 'session-1',
+        subject: { kind: 'agent', slug: 'revisor' },
+      },
+    });
   });
 });

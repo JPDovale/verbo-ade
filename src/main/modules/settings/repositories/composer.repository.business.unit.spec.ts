@@ -10,7 +10,7 @@ import { ComposerRepository } from './composer.repository';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-composer-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-composer-'));
   roots.push(dir);
   return dir;
 }

@@ -17,7 +17,7 @@ const KNOWN: Readonly<Record<string, 'file' | 'folder'>> = {
   '.gitignore': 'file',
 };
 
-/** A pasta de configuração (`~/.imago`): os arquivos de preferências e o que não devia estar ali. */
+/** A pasta de configuração (`~/.verbo-ade`): os arquivos de preferências e o que não devia estar ali. */
 export class LayoutRepository {
   constructor(private readonly documents: DocumentsProvider) {}
 

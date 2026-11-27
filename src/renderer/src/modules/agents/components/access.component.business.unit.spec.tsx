@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import { useDraft } from '../hooks/use-draft.hook';
@@ -45,7 +45,7 @@ function mainWith(servers: readonly unknown[]): void {
       ],
     }),
   };
-  window.imago = bridgeOf(imagoContracts, (channel) => Promise.resolve(answers[channel]));
+  window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
 }
 
 describe('AccessComponent', () => {

@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
@@ -14,7 +14,7 @@ interface Call {
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.imago = bridgeOf(imagoContracts, (channel, input) => {
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
     return Promise.resolve(answers[channel]);
   });
@@ -66,13 +66,15 @@ describe('useLibrary (chats)', () => {
     await waitFor(() => expect(calls).toHaveLength(1));
     answers['chats:list'] = ok({ chats: [hello], invalid: [] });
     expect(
-      await act(() => result.current.create('claude-code-pessoal', hello.runtime)),
+      await act(() =>
+        result.current.create({ connection: 'claude-code-pessoal', runtime: hello.runtime }),
+      ),
     ).toStrictEqual(ok(hello));
     expect(result.current.state).toStrictEqual({ status: 'ready', chats: [hello] });
     answers['chats:create'] = fail(refused);
-    expect(await act(() => result.current.create('codex-x', hello.runtime))).toStrictEqual(
-      fail(refused),
-    );
+    expect(
+      await act(() => result.current.create({ connection: 'codex-x', runtime: hello.runtime })),
+    ).toStrictEqual(fail(refused));
     expect(calls).toStrictEqual([
       list,
       {
@@ -100,6 +102,26 @@ describe('useLibrary (chats)', () => {
       list,
       { channel: 'chats:remove', input: { id: 'ola-mundo' } },
       list,
+      list,
+    ]);
+  });
+
+  test('[CHLSTK-BUS-U05] a conversation with an agent or a room is called, not created, and lists again', async () => {
+    const called = { ...hello, subject: { kind: 'agent' as const, slug: 'revisor' } };
+    const answers: Record<string, unknown> = {
+      'chats:list': ok({ chats: [], invalid: [] }),
+      'chats:call': ok(called),
+    };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(calls).toHaveLength(1));
+    answers['chats:list'] = ok({ chats: [called], invalid: [] });
+    expect(
+      await act(() => result.current.create({ subject: { kind: 'agent', slug: 'revisor' } })),
+    ).toStrictEqual(ok(called));
+    expect(calls).toStrictEqual([
+      list,
+      { channel: 'chats:call', input: { subject: { kind: 'agent', slug: 'revisor' } } },
       list,
     ]);
   });

@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 function sourceOf(lines: readonly string[]): SourceFile {
-  const root = mkdtempSync(join(tmpdir(), 'imago-purity-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-purity-'));
   roots.push(root);
   writeFileSync(join(root, 'clock.ts'), `${lines.join('\n')}\n`);
   return { ...readSource(root, 'clock.ts'), path: 'src/main/x.ts' };
@@ -23,7 +23,7 @@ const HINT =
 
 function impure(what: string, line: number) {
   return {
-    code: 'IMAGO-S011',
+    code: 'VERBO-S011',
     location: `src/main/x.ts:${line}`,
     message: `${what}: relógio, aleatoriedade ou timer lido direto.`,
     hint: HINT,

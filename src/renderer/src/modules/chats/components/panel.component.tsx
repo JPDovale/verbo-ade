@@ -1,15 +1,15 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Window } from '../../../design-system/patterns/window.pattern';
-import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Ring } from '../../../design-system/primitives/ring.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { AppError } from '../../../../../shared/kernel/error';
-import type { Chat, ChatEvent, Pending } from '../../../../../shared/schemas/chat.schema';
+import type { Runtime } from '../../../../../shared/schemas/agent.schema';
+import type { Chat, ChatEvent, Pending, Subject } from '../../../../../shared/schemas/chat.schema';
 import type { Connection } from '../../../../../shared/schemas/connection.schema';
 import { useConnections } from '../../settings/hooks/use-connections.hook';
-import type { useLibrary } from '../hooks/use-library.hook';
+import type { Opening, useLibrary } from '../hooks/use-library.hook';
 import { useChoices, type Choices } from '../hooks/use-choices.hook';
 import { useSession, type Session } from '../hooks/use-session.hook';
 import { useConversation, type Conversation, type Message } from '../hooks/use-conversation.hook';
@@ -17,10 +17,12 @@ import { useWording } from '../hooks/use-wording.hook';
 import { AskComponent } from './ask.component';
 import { ComposerComponent } from './composer.component';
 import { ConversationComponent } from './conversation.component';
+import { FaceComponent } from './face.component';
 import { SetupComponent } from './setup.component';
 import { StarterComponent } from './starter.component';
+import { SubjectComponent } from './subject.component';
 import { WelcomeComponent } from './welcome.component';
-import type { ChatTile } from '../../agents/hooks/use-chat-tiles.hook';
+import type { ChatTile, Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useDraft, type DraftEditor } from '../../agents/hooks/use-draft.hook';
 import { useText } from '../../language/hooks/use-text.hook';
 
@@ -49,10 +51,12 @@ function Frame({ tile }: { readonly tile: ChatTile }): ReactElement {
  */
 function Heading({
   chat,
+  crew,
   tile,
   onRemove,
 }: {
   readonly chat: Chat | undefined;
+  readonly crew: Crew;
   readonly tile: ChatTile;
   readonly onRemove: (id: string) => void;
 }): ReactElement {
@@ -67,7 +71,7 @@ function Heading({
     );
   return (
     <>
-      <Brand name={chat.runtime.provider} size="small" />
+      <FaceComponent chat={chat} crew={crew} size="small" />
       <Text inline>{chat.title.trim() || wording.untitled}</Text>
       <Text inline size="small" tone="faint">
         {chat.runtime.model}
@@ -165,10 +169,13 @@ function Body({
   return shown === 'opened' ? <Opened conversation={conversation} /> : undefined;
 }
 
-/** Os seletores de um chat: o rascunho e a conta. */
+/** Os seletores de um chat novo: com quem ele conversa, o rascunho e a conta. */
 interface Setup {
   readonly editor: DraftEditor;
   readonly choices: Choices;
+  readonly crew: Crew;
+  readonly subject: Subject | undefined;
+  readonly onSubject: (subject?: Subject) => void;
 }
 
 /**
@@ -184,7 +191,17 @@ function Controls({
   readonly fresh: Setup;
   readonly live: Session | undefined;
 }): ReactElement | null {
-  if (shown === 'starter') return <SetupComponent {...fresh} />;
+  if (shown === 'starter')
+    return (
+      <>
+        {(fresh.crew.agents.length > 0 || fresh.crew.rooms.length > 0) && (
+          <SubjectComponent crew={fresh.crew} onChoose={fresh.onSubject} subject={fresh.subject} />
+        )}
+        {fresh.subject === undefined && (
+          <SetupComponent choices={fresh.choices} editor={fresh.editor} />
+        )}
+      </>
+    );
   if (!live) return null;
   return (
     <>
@@ -192,6 +209,32 @@ function Controls({
       <Context usage={live.usage} />
     </>
   );
+}
+
+/** Embaixo da janela: o pedido que o turno espera a pessoa responder, ou a caixa de mensagem. */
+function footerOf(
+  pending: Pending | null,
+  conversation: Conversation,
+  composer: ReactElement | undefined,
+): ReactElement | undefined {
+  if (!pending) return composer;
+  return (
+    <AskComponent
+      onAnswer={(answer) => void conversation.answer(pending.id, answer)}
+      pending={pending}
+    />
+  );
+}
+
+/** Como o chat novo nasce: com quem ele conversa ou, livre, o modelo e a conta (nada, sem conta). */
+function openingOf(
+  subject: Subject | undefined,
+  account: string | undefined,
+  runtime: Runtime | undefined,
+): Opening | undefined {
+  if (subject !== undefined) return { subject };
+  if (account === undefined || runtime === undefined) return undefined;
+  return { connection: account, runtime };
 }
 
 /** O pedido que o turno do chat aberto espera a pessoa responder (nenhum). */
@@ -205,15 +248,20 @@ function pendingOf(conversation: Conversation): Pending | null {
  * embaixo. Sem nenhum provedor conectado, ela só dá as boas-vindas e leva às conexões, sem caixa.
  * Sem chat, ela começa um novo: o modelo, o esforço, as aprovações e a conta se escolhem dentro da
  * caixa (lembrados para o próximo), e a primeira mensagem cria o chat e a janela passa a mostrá-lo.
+ * O chat novo pode conversar com um agente (que roda com o modelo, o prompt e a conta dele) ou com
+ * uma sala (o líder conduz e delega aos outros, como o fluxo da sala prevê).
  * Quando o turno pede algo à pessoa (uma permissão, perguntas), o pedido toma o lugar da caixa.
  */
 export function PanelComponent({
   tile,
+  crew,
   library,
   onConnect,
 }: {
   /** A janela: o chat que ela mostra (nenhum, o começo de um novo) e como ela fecha e cresce. */
   readonly tile: ChatTile;
+  /** Os agentes e as salas: com quem um chat novo pode conversar. */
+  readonly crew: Crew;
   /** Os chats: criar, apagar e reler a lista (a barra lateral mostra a mesma). */
   readonly library: Library;
   /** Leva às conexões das configurações, para conectar um provedor. */
@@ -228,6 +276,7 @@ export function PanelComponent({
     (accounts ?? []).map((connection) => connection.provider),
   );
   const choices = useChoices(editor, accounts);
+  const [subject, setSubject] = useState<Subject>();
   const conversation = useConversation(opened);
   const { session, change } = useSession(opened, conversation, accounts);
   const list = library.state.status === 'ready' ? library.state.chats : [];
@@ -237,17 +286,25 @@ export function PanelComponent({
   const send = async (message: Message): Promise<AppError | undefined> => {
     if (opened !== undefined)
       return conversation.send(message, opened, change).finally(library.reload);
-    if (account === undefined || editor.runtime === undefined)
-      return { code: 'no-account', message: wording.noAccounts };
-    const created = await library.create(account, editor.runtime);
+    const opening = openingOf(subject, account, editor.runtime);
+    if (!opening) return { code: 'no-account', message: wording.noAccounts };
+    const created = await library.create(opening);
     if (!created.ok) return created.error;
     tile.opened(created.value.id);
     return conversation.send(message, created.value.id).finally(library.reload);
   };
   const composer = boxed(shown) ? (
     <ComposerComponent
-      controls={<Controls fresh={{ editor, choices }} live={session} shown={shown} />}
-      disabled={opened === undefined ? account === undefined : change === undefined}
+      controls={
+        <Controls
+          fresh={{ editor, choices, crew, subject, onSubject: setSubject }}
+          live={session}
+          shown={shown}
+        />
+      }
+      disabled={
+        opened === undefined ? subject === undefined && account === undefined : change === undefined
+      }
       onSend={send}
       onStop={() => void conversation.stop()}
       running={conversation.running}
@@ -257,19 +314,11 @@ export function PanelComponent({
     <Window
       centered={shown !== 'opened'}
       follow={shown === 'opened'}
-      footer={
-        pending ? (
-          <AskComponent
-            onAnswer={(answer) => void conversation.answer(pending.id, answer)}
-            pending={pending}
-          />
-        ) : (
-          composer
-        )
-      }
+      footer={footerOf(pending, conversation, composer)}
       header={
         <Heading
           chat={openedChat(opened, conversation, list)}
+          crew={crew}
           onRemove={(id) => {
             tile.close();
             void library.remove(id);

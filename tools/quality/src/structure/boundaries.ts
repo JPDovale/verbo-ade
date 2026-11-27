@@ -31,9 +31,9 @@ function isBuiltin(name: string): boolean {
   return name.startsWith('node:') || BUILTINS.has(name);
 }
 
-/** IMAGO-S003 fora do main (fronteira de processo) e IMAGO-S005 no main (integração por adapter). */
+/** VERBO-S003 fora do main (fronteira de processo) e VERBO-S005 no main (integração por adapter). */
 function packageCode(zone: Zone): string {
-  return zone === 'main' ? 'IMAGO-S005' : 'IMAGO-S003';
+  return zone === 'main' ? 'VERBO-S005' : 'VERBO-S003';
 }
 
 interface PackageRules {
@@ -49,7 +49,7 @@ type RoleFile = AppFile & { readonly folder: NonNullable<AppFile['folder']> };
 function packageProblem(file: RoleFile, zone: Zone, use: ImportUse, rules: PackageRules): Problem {
   if (rules.libraries.has(packageOf(use.specifier)))
     return problem(
-      'IMAGO-S019',
+      'VERBO-S019',
       at(file.path, use.line),
       `${file.folder.role} importa a biblioteca de UI "${use.specifier}".`,
       'Bibliotecas de UI entram só numa primitive (design-system/primitives): use a primitive que a embrulha, ou crie uma.',
@@ -90,7 +90,7 @@ function crossingProblems(project: AppProject, file: AppFile, source: SourceFile
     if (!targetZone || REACHES[zone].includes(targetZone)) return [];
     return [
       problem(
-        'IMAGO-S003',
+        'VERBO-S003',
         at(file.path, use.line),
         `O processo ${zone} importa ${target ?? use.specifier}, do processo ${targetZone}.`,
         'Processos só conversam pelo IPC: declare a operação num contrato (src/shared/contracts) e chame-a pela ponte.',
@@ -112,7 +112,7 @@ function globalProblems(file: AppFile, source: SourceFile): Problem[] {
   if (file.spec || !file.zone) return [];
   return globalReads(source, globalsFor(file)).map((read) =>
     problem(
-      NODE_GLOBALS.has(read.name) && file.zone === 'main' ? 'IMAGO-S005' : 'IMAGO-S003',
+      NODE_GLOBALS.has(read.name) && file.zone === 'main' ? 'VERBO-S005' : 'VERBO-S003',
       at(file.path, read.line),
       `${roleOf(file) ?? 'Este arquivo'} (${file.zone}) lê a global "${read.name}".`,
       NODE_GLOBALS.has(read.name)
@@ -122,7 +122,7 @@ function globalProblems(file: AppFile, source: SourceFile): Problem[] {
   );
 }
 
-/** IMAGO-S003 (fronteira entre processos) e a parte de pacotes e globais da IMAGO-S005. */
+/** VERBO-S003 (fronteira entre processos) e a parte de pacotes e globais da VERBO-S005. */
 export function boundaryProblems(project: AppProject): Problem[] {
   return project.files.flatMap((file) => {
     const source = project.sources.get(file.path);

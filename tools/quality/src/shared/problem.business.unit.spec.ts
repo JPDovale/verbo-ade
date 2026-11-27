@@ -3,8 +3,8 @@ import { at, problem } from './problem.js';
 
 describe('problem', () => {
   test('[PROBLE-BUS-U01] a problem keeps the code, the location, the message and the hint', () => {
-    expect(problem('IMAGO-X001', 'src/a.ts:3', 'Algo errado.', 'Corrija.')).toStrictEqual({
-      code: 'IMAGO-X001',
+    expect(problem('VERBO-X001', 'src/a.ts:3', 'Algo errado.', 'Corrija.')).toStrictEqual({
+      code: 'VERBO-X001',
       location: 'src/a.ts:3',
       message: 'Algo errado.',
       hint: 'Corrija.',

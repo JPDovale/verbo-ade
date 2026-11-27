@@ -89,7 +89,7 @@ describe('WindowComponent', () => {
       <Harness agents={[vega]} asked={asked} context={{ kind: 'welcome' }} />,
     );
     const view = within(container);
-    expect(view.getByRole('banner').textContent).toBe('Imago');
+    expect(view.getByRole('banner').textContent).toBe('Verbo ADE');
     expect(container.querySelector('main > div > div')?.className).toBe(
       'flex flex-1 flex-col items-center justify-center gap-5 py-5 motion-safe:animate-enter',
     );

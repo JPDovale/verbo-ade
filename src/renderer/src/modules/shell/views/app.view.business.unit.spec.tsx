@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import { AppView } from './app.view';
@@ -13,7 +13,7 @@ interface Call {
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.imago = bridgeOf(imagoContracts, (channel, input) => {
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
     return Promise.resolve(answers[channel]);
   });
@@ -64,7 +64,7 @@ describe('AppView', () => {
     expect(view.getByRole('banner').textContent).toBe('Connections');
     expect(view.getByLabelText('Agents').getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(view.getByLabelText('Agents'));
-    expect(await view.findByText('Welcome to Imago')).toBeInstanceOf(HTMLParagraphElement);
+    expect(await view.findByText('Welcome to Verbo ADE')).toBeInstanceOf(HTMLParagraphElement);
     expect(view.queryByText('Codex')).toBe(null);
   });
 

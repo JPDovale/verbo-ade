@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 function sourceOf(code: string): SourceFile {
-  const root = mkdtempSync(join(tmpdir(), 'imago-state-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-state-'));
   roots.push(root);
   writeFileSync(join(root, 'x.ts'), code);
   return readSource(root, 'x.ts');
@@ -20,7 +20,7 @@ function sourceOf(code: string): SourceFile {
 
 function moduleState(kind: string, location: string) {
   return {
-    code: 'IMAGO-S009',
+    code: 'VERBO-S009',
     location,
     message: `${kind} no nível do módulo: estado que sobrevive entre chamadas.`,
     hint: 'Use const (com valor imutável) ou passe o estado por parâmetro.',
@@ -29,7 +29,7 @@ function moduleState(kind: string, location: string) {
 
 function mutableStatic(location: string) {
   return {
-    code: 'IMAGO-S009',
+    code: 'VERBO-S009',
     location,
     message: 'Campo estático mutável: estado que sobrevive entre chamadas.',
     hint: 'Marque como static readonly, ou leve o estado para uma instância injetada.',

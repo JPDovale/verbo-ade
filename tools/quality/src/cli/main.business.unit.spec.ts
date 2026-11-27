@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { main } from './main.js';
 
 const TYPES = 'feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert';
-const USAGE = `Uso: imago-quality <comando>
+const USAGE = `Uso: verbo-quality <comando>
   check [gates…] [--full] [--base <ref>]
   test [sync] [--accept-losses]
   format
@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 function repository(files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-main-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-main-'));
   made.push(root);
   Object.entries(files).forEach(([path, content]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });

@@ -10,7 +10,7 @@ import { RememberHandler } from './remember.handler';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-remember-handler-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-remember-handler-'));
   roots.push(dir);
   return dir;
 }

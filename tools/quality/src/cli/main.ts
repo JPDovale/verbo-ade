@@ -1,7 +1,7 @@
 import { parseArgs } from './args.js';
 import { check, commitMsg, format, hooks, syncTests, test, type Write } from './commands.js';
 
-const USAGE = `Uso: imago-quality <comando>
+const USAGE = `Uso: verbo-quality <comando>
   check [gates…] [--full] [--base <ref>]
   test [sync] [--accept-losses]
   format

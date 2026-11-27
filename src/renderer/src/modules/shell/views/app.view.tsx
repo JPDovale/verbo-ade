@@ -24,15 +24,18 @@ export function AppView(): ReactElement {
   const activity = useActivity();
   const connect = (): void => setSection('settings');
   const chats: ChatsSlot = {
-    renderSection: (opened, open) => (
+    renderSection: (opened, open, crew) => (
       <ChatsSidebar
         activity={activity}
         chats={library.state.status === 'ready' ? library.state.chats : []}
+        crew={crew}
         onOpen={open}
         opened={opened}
       />
     ),
-    renderWindow: (tile) => <ChatPanel library={library} onConnect={connect} tile={tile} />,
+    renderWindow: (tile, crew) => (
+      <ChatPanel crew={crew} library={library} onConnect={connect} tile={tile} />
+    ),
   };
   return (
     <Layout variant="window">

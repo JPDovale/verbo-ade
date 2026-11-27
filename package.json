@@ -1,10 +1,10 @@
 {
-  "name": "imago-ade",
-  "productName": "Imago",
+  "name": "verbo-ade",
+  "productName": "Verbo ADE",
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "description": "Imago — ADE (Agentic Development Environment) com agentes no centro do fluxo de desenvolvimento",
+  "description": "Verbo ADE — ADE (Agentic Development Environment) com agentes no centro do fluxo de desenvolvimento",
   "main": "./out/main/index.js",
   "author": "JPDovale",
   "packageManager": "pnpm@10.27.0",

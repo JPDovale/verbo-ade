@@ -20,7 +20,7 @@ import { DefinitionsRepository } from './definitions.repository';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-definitions-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-definitions-'));
   roots.push(dir);
   return dir;
 }

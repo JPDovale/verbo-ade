@@ -14,9 +14,9 @@ import { globalReads, memberPath } from './references.js';
 /** O único CSS do app: os tokens do Tailwind (`@theme`) e os estilos de base. */
 export const TOKENS_FILE = 'src/renderer/src/design-system/tokens.css';
 
-/** Quem renderiza: o corpo deles roda a cada render, e precisa ser puro (IMAGO-S018). */
+/** Quem renderiza: o corpo deles roda a cada render, e precisa ser puro (VERBO-S018). */
 const RENDERERS = new Set(['view', 'component', 'pattern', 'primitive']);
-/** Quem compõe primitives: não escreve HTML nem estilo (IMAGO-S014). */
+/** Quem compõe primitives: não escreve HTML nem estilo (VERBO-S014). */
 const COMPOSERS = new Set(['view', 'component', 'pattern', 'hook']);
 
 const PRIMITIVES_HINT =
@@ -50,7 +50,7 @@ function composerProblems(path: string, source: SourceFile): Problem[] {
     if (what)
       found.push(
         problem(
-          'IMAGO-S014',
+          'VERBO-S014',
           at(path, lineOf(source.code, node.start)),
           `${what} fora de uma primitive.`,
           PRIMITIVES_HINT,
@@ -62,7 +62,7 @@ function composerProblems(path: string, source: SourceFile): Problem[] {
     ...found,
     ...sheets.map((use) =>
       problem(
-        'IMAGO-S014',
+        'VERBO-S014',
         at(path, use.line),
         `O CSS ${use.specifier} importado fora da entrada.`,
         `O único CSS é ${TOKENS_FILE}, importado pela entrada do renderer.`,
@@ -78,7 +78,7 @@ function primitiveProblems(path: string, source: SourceFile): Problem[] {
     if (attributeName(node) === 'style')
       found.push(
         problem(
-          'IMAGO-S014',
+          'VERBO-S014',
           at(path, lineOf(source.code, node.start)),
           'O atributo style numa primitive.',
           'Estilo é só className, com as classes do Tailwind (e os tokens do tema).',
@@ -90,7 +90,7 @@ function primitiveProblems(path: string, source: SourceFile): Problem[] {
     ...found,
     ...sheets.map((use) =>
       problem(
-        'IMAGO-S014',
+        'VERBO-S014',
         at(path, use.line),
         `O CSS ${use.specifier} importado numa primitive.`,
         `Estilo é só className; o que vale para o app inteiro mora em ${TOKENS_FILE}.`,
@@ -99,13 +99,13 @@ function primitiveProblems(path: string, source: SourceFile): Problem[] {
   ];
 }
 
-/** IMAGO-S015: nenhum CSS além do `tokens.css`. */
+/** VERBO-S015: nenhum CSS além do `tokens.css`. */
 function stylesheetProblems(project: AppProject): Problem[] {
   return project.files
     .filter((file) => file.path.endsWith('.css') && file.path !== TOKENS_FILE)
     .map((file) =>
       problem(
-        'IMAGO-S015',
+        'VERBO-S015',
         file.path,
         'Um CSS além do tokens.css.',
         `Cores, fontes e estilos de base vão em ${TOKENS_FILE} (@theme, @layer base); o resto é className numa primitive.`,
@@ -161,7 +161,7 @@ function impureCall(node: AstNode): string | undefined {
   return node.type === 'CallExpression' ? 'Date()' : undefined;
 }
 
-/** IMAGO-S018: o render não lê relógio, aleatoriedade, rede, storage nem globais do navegador. */
+/** VERBO-S018: o render não lê relógio, aleatoriedade, rede, storage nem globais do navegador. */
 function purityProblems(path: string, source: SourceFile): Problem[] {
   const found: { what: string; line: number }[] = [];
   walk(source.program, (node, ancestors) => {
@@ -173,7 +173,7 @@ function purityProblems(path: string, source: SourceFile): Problem[] {
   );
   return found.map(({ what, line }) =>
     problem(
-      'IMAGO-S018',
+      'VERBO-S018',
       at(path, line),
       `${what} no render.`,
       'O render só transforma props e estado: leia isso num efeito (useEffect) ou num handler de evento, ou num hook.',
@@ -186,7 +186,7 @@ function markupProblems(role: string, path: string, source: SourceFile): Problem
   return COMPOSERS.has(role) ? composerProblems(path, source) : [];
 }
 
-/** IMAGO-S014, S015 e S018: o design system como o único lugar de HTML e estilo, e o render puro. */
+/** VERBO-S014, S015 e S018: o design system como o único lugar de HTML e estilo, e o render puro. */
 export function designProblems(project: AppProject): Problem[] {
   return [
     ...stylesheetProblems(project),

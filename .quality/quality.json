@@ -3,10 +3,10 @@
   "app": {
     "entries": {
       "src/main/index.ts": "A montagem do processo principal: cria a janela, os adapters, os services e os handlers.",
-      "src/preload/index.ts": "A ponte: expõe window.imago ao renderer, um método por operação dos contratos.",
+      "src/preload/index.ts": "A ponte: expõe window.verbo ao renderer, um método por operação dos contratos.",
       "src/renderer/index.html": "A página que o renderer carrega.",
       "src/renderer/src/main.tsx": "A entrada do renderer: monta o React na página.",
-      "src/renderer/src/env.d.ts": "Os tipos globais do renderer: os do Vite e o window.imago."
+      "src/renderer/src/env.d.ts": "Os tipos globais do renderer: os do Vite e o window.verbo."
     },
     "folders": {
       "shared/kernel": {
@@ -23,7 +23,7 @@
       },
       "shared/bridge": {
         "role": "bridge",
-        "description": "Os contratos expostos ao renderer em window.imago, e o tipo da ponte."
+        "description": "Os contratos expostos ao renderer em window.verbo, e o tipo da ponte."
       },
       "main/shared/ipc": {
         "role": "ipc",
@@ -67,7 +67,7 @@
       },
       "renderer/src/modules/*/hooks": {
         "role": "hook",
-        "description": "Os hooks do módulo: o único lugar do renderer que chama a ponte (window.imago)."
+        "description": "Os hooks do módulo: o único lugar do renderer que chama a ponte (window.verbo)."
       },
       "main/modules/*/repositories": {
         "role": "repository",
@@ -101,8 +101,8 @@
         "cli": "Os comandos (check, test, format, hooks, pre-commit, commit-msg) e a leitura dos argumentos.",
         "shared": "O que todo gate usa: arquivos, leitura de código, caminhos, problemas, papéis e o manifesto.",
         "shared/config": "As variáveis de ambiente da ferramenta.",
-        "structure": "As regras de estrutura IMAGO-S001 a S013.",
-        "tests": "O motor de testes: definições, regras das specs (IMAGO-T), execução, baselines e mutação.",
+        "structure": "As regras de estrutura VERBO-S001 a S013.",
+        "tests": "O motor de testes: definições, regras das specs (VERBO-T), execução, baselines e mutação.",
         "gates": "Cada gate do pnpm check e a ordem em que rodam.",
         "diff": "A política de diff: achados FIX e HUMAN sobre o que mudou."
       }

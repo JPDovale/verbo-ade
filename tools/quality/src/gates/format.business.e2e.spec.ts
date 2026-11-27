@@ -12,14 +12,14 @@ afterEach(() => {
 });
 
 /**
- * Uma raiz com o `.prettierrc.json` (aspas simples) e os arquivos dados. Como no Imago, o
+ * Uma raiz com o `.prettierrc.json` (aspas simples) e os arquivos dados. Como no Verbo ADE, o
  * `.prettierignore` deixa de fora o cache do próprio Prettier (`.quality/cache`).
  */
 function fixture(
   files: Readonly<Record<string, string>>,
   config = '{ "singleQuote": true }\n',
 ): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-format-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-format-'));
   roots.push(root);
   Object.entries({
     '.prettierrc.json': config,

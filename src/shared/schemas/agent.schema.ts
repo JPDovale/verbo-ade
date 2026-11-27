@@ -43,7 +43,7 @@ export const runtimeSchema = z.discriminatedUnion('provider', [
   codexRuntimeSchema,
 ]);
 
-/** O frontmatter de `~/.imago/agents/<slug>.md`: o corpo do arquivo é o prompt de sistema. */
+/** O frontmatter de `~/.verbo-ade/agents/<slug>.md`: o corpo do arquivo é o prompt de sistema. */
 export const agentFrontmatterSchema = z.strictObject({
   name: z.string().min(1),
   description: z.string().default(''),

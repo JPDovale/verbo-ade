@@ -18,7 +18,7 @@ export function useConnections(): Connections {
   const [state, setState] = useState<ConnectionsState>({ status: 'loading' });
   const reload = useCallback(
     () =>
-      window.imago.connections
+      window.verbo.connections
         .list({})
         .then((result) =>
           setState(
@@ -35,6 +35,6 @@ export function useConnections(): Connections {
   return {
     state,
     reload,
-    remove: (id) => window.imago.connections.remove({ id }).then(reload),
+    remove: (id) => window.verbo.connections.remove({ id }).then(reload),
   };
 }

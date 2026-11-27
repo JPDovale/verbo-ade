@@ -21,7 +21,7 @@ afterEach(() => {
 
 /** Uma conta por assinatura no Claude Code e uma com API key no Codex. */
 function accounts(): { dir: string; service: AccountService } {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-test-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-test-'));
   dirs.push(dir);
   const documents = new FsAdapter(dir);
   const registry = new RegistryRepository(documents);

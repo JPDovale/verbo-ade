@@ -1,13 +1,13 @@
 import { render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { PictureComponent } from './picture.component';
 
 /** A ponte de verdade, com o processo principal respondendo por canal. */
 function mainAnswering(answers: Record<string, unknown>): void {
-  window.imago = bridgeOf(imagoContracts, (channel) => Promise.resolve(answers[channel]));
+  window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
 }
 
 describe('PictureComponent', () => {

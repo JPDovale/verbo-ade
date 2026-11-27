@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 function sourceOf(code: string): SourceFile {
-  const root = mkdtempSync(join(tmpdir(), 'imago-references-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-references-'));
   roots.push(root);
   writeFileSync(join(root, 'x.ts'), code);
   return readSource(root, 'x.ts');
@@ -317,10 +317,10 @@ describe('memberPath', () => {
 
 describe('memberReads', () => {
   test('[REFERE-BUS-U13] reports each listed a.b with its line', () => {
-    const source = sourceOf('const a = process.env.X;\nprocess.argv;\n\nwindow.imago.call();\n');
-    expect(memberReads(source, new Set(['process.env', 'window.imago']))).toStrictEqual([
+    const source = sourceOf('const a = process.env.X;\nprocess.argv;\n\nwindow.verbo.call();\n');
+    expect(memberReads(source, new Set(['process.env', 'window.verbo']))).toStrictEqual([
       { name: 'process.env', line: 1 },
-      { name: 'window.imago', line: 4 },
+      { name: 'window.verbo', line: 4 },
     ]);
   });
 

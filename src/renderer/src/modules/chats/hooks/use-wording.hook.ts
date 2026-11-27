@@ -47,6 +47,12 @@ export interface Wording {
   readonly asking: string;
   readonly busy: string;
   readonly unread: string;
+  /** Com quem um chat novo conversa: livre, com um agente ou com uma sala. */
+  readonly withWhom: string;
+  readonly withWhomHint: string;
+  readonly freeChat: string;
+  /** O que aparece embaixo do nome de uma conversa com uma sala, na barra. */
+  readonly room: (name: string) => string;
 }
 
 /** Uma contagem de tokens curta: 950, 12,4k, 1,2M (com o ponto, em inglês). */
@@ -63,10 +69,10 @@ const EN: Wording = {
   chatFailed: 'Could not read this chat.',
   starterTitle: 'A chat of its own',
   starterHint:
-    'Talk straight to Claude Code or Codex, without an agent. The whole history is saved in ~/.imago/chats.',
+    'Talk straight to Claude Code or Codex, without an agent. The whole history is saved in ~/.verbo-ade/chats.',
   welcomeTitle: 'Connect a provider',
   welcomeHint:
-    'Imago chats through your own Claude Code or Codex account. Connect one to start talking.',
+    'Verbo ADE chats through your own Claude Code or Codex account. Connect one to start talking.',
   connect: 'Connect a provider',
   account: 'Account',
   accountHint: 'The account of the provider the chat runs in.',
@@ -102,6 +108,11 @@ const EN: Wording = {
   asking: 'Needs approval',
   busy: 'Working',
   unread: 'Unread',
+  withWhom: 'Talk with',
+  withWhomHint:
+    "A free chat, an agent or a room: a room's lead hands the parts out as its flow says.",
+  freeChat: 'Free chat',
+  room: (name) => `Room ${name}`,
 };
 
 const PT: Wording = {
@@ -111,10 +122,10 @@ const PT: Wording = {
   chatFailed: 'Não deu para ler este chat.',
   starterTitle: 'Um chat avulso',
   starterHint:
-    'Converse direto com o Claude Code ou o Codex, sem agente. O histórico inteiro fica em ~/.imago/chats.',
+    'Converse direto com o Claude Code ou o Codex, sem agente. O histórico inteiro fica em ~/.verbo-ade/chats.',
   welcomeTitle: 'Conecte um provedor',
   welcomeHint:
-    'O Imago conversa pela sua própria conta do Claude Code ou do Codex. Conecte uma para começar.',
+    'O Verbo ADE conversa pela sua própria conta do Claude Code ou do Codex. Conecte uma para começar.',
   connect: 'Conectar um provedor',
   account: 'Conta',
   accountHint: 'A conta do provedor em que o chat roda.',
@@ -150,6 +161,11 @@ const PT: Wording = {
   asking: 'Precisa de aprovação',
   busy: 'Trabalhando',
   unread: 'Não lidos',
+  withWhom: 'Conversar com',
+  withWhomHint:
+    'Um chat livre, um agente ou uma sala: o líder da sala reparte o trabalho como o fluxo dela prevê.',
+  freeChat: 'Chat livre',
+  room: (name) => `Sala ${name}`,
 };
 
 const WORDINGS: Readonly<Record<Language, Wording>> = { en: EN, pt: PT };

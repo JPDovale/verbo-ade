@@ -4,10 +4,10 @@ import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
 import { Swatch } from '../../../design-system/primitives/swatch.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
 
-/** Os temas do app (as cores de cada um estão em tokens.css): os do Imago primeiro (o escuro é o padrão), depois os outros, dos escuros aos claros. */
+/** Os temas do app (as cores de cada um estão em tokens.css): os do Verbo ADE primeiro (o escuro é o padrão), depois os outros, dos escuros aos claros. */
 const THEMES = [
-  { id: 'imago-dark', name: 'Imago Dark' },
-  { id: 'imago-light', name: 'Imago Light' },
+  { id: 'verbo-dark', name: 'Verbo Dark' },
+  { id: 'verbo-light', name: 'Verbo Light' },
   { id: 'tomorrow-night', name: 'Tomorrow Night' },
   { id: 'github-dark', name: 'GitHub Dark' },
   { id: 'dark-modern', name: 'Dark Modern' },

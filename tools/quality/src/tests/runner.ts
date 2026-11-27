@@ -19,7 +19,7 @@ export function runSpecs(
   related?: readonly string[],
   env: Readonly<Record<string, string | undefined>> = specEnv(),
 ): CaseResult[] {
-  const output = mkdtempSync(join(tmpdir(), 'imago-vitest-'));
+  const output = mkdtempSync(join(tmpdir(), 'verbo-vitest-'));
   const file = join(output, 'report.json');
   try {
     const result = spawnSync(

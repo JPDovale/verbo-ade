@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { runtimeSchema, slugSchema, type Runtime } from './agent.schema';
 import type { McpServer } from './mcp.schema';
 
-/** O id de um chat: o nome da pasta dele em `~/.imago/chats/` (kebab-case, nunca sai da pasta). */
+/** O id de um chat: o nome da pasta dele em `~/.verbo-ade/chats/` (kebab-case, nunca sai da pasta). */
 export const chatIdSchema = slugSchema;
 
 /** Um caminho relativo à pasta do chat (`attachments/…`, `outputs/…`), sem subir de pasta. */
@@ -12,6 +12,15 @@ export const chatPathSchema = z
 
 /** Os tipos de imagem que o chat aceita. */
 export const mediaTypeSchema = z.enum(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+
+/**
+ * Com quem o chat conversa: um agente (o chat roda com o prompt e os MCPs dele) ou uma sala (o
+ * líder dela conversa e delega as partes aos outros agentes, como o fluxo da sala prevê).
+ */
+export const subjectSchema = z.strictObject({
+  kind: z.enum(['agent', 'room']),
+  slug: slugSchema,
+});
 
 /**
  * O frontmatter de `chats/<id>/chat.md`. Diz como o chat roda (o `runtime`, igual ao de um agente:
@@ -25,6 +34,8 @@ export const chatFrontmatterSchema = z.strictObject({
   createdAt: z.string().min(1),
   /** A sessão do provedor (o `session_id` do Claude Code, a thread do Codex), para continuar a conversa. */
   session: z.string().min(1).optional(),
+  /** Com quem o chat conversa (sem ele, um chat livre com o modelo). */
+  subject: subjectSchema.optional(),
 });
 
 /** Um chat: o frontmatter e o id (a pasta). */
@@ -151,6 +162,29 @@ export type Arriving = z.infer<typeof partialSchema>;
 export type Ask = z.infer<typeof askSchema>;
 export type Answer = z.infer<typeof answerSchema>;
 export type Pending = z.infer<typeof pendingSchema>;
+export type Subject = z.infer<typeof subjectSchema>;
+
+/** Um agente da sala que o líder pode chamar: o nome (o slug), quando chamá-lo, o prompt e o modelo. */
+interface Crewmate {
+  readonly name: string;
+  readonly description: string;
+  readonly prompt: string;
+  readonly model: string;
+}
+
+/**
+ * As conversas que um chat livre pode abrir com os agentes e as salas: o que dizer ao modelo (o que
+ * a ferramenta faz e com quem ela abre conversas) e como abrir uma. A mensagem vai para a conversa
+ * nova, que roda sozinha; a resposta é o que contar ao modelo.
+ */
+export interface Calls {
+  readonly description: string;
+  readonly start: (call: {
+    kind: Subject['kind'];
+    slug: string;
+    message: string;
+  }) => Promise<string>;
+}
 
 /** Uma imagem de um turno, já gravada: o caminho absoluto (o Codex lê do disco) e os bytes. */
 export interface TurnImage {
@@ -168,8 +202,14 @@ export interface Turn {
   readonly runtime: Runtime;
   /** A sessão do provedor a continuar; sem ela, uma conversa nova. */
   readonly session: string | undefined;
-  /** Os servidores MCP que o turno pode usar (num chat, todos os da conta). */
+  /** Os servidores MCP que o turno pode usar (num chat livre, todos os da conta; com um agente, os dele). */
   readonly mcp: readonly McpServer[];
+  /** O que o provedor soma ao prompt de sistema: o do agente, ou o do líder com o fluxo da sala. */
+  readonly instructions?: string;
+  /** Os agentes da sala que o líder pode chamar (só com um provedor que delega). */
+  readonly crew?: readonly Crewmate[];
+  /** As conversas que um chat livre pode abrir com os agentes e as salas. */
+  readonly calls?: Calls;
   /** Recebe como interromper o turno (o provedor chama logo ao começar). */
   readonly onStop: (stop: () => void) => void;
   /**

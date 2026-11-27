@@ -9,7 +9,7 @@ import { ListService } from './list.service';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-rooms-list-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-rooms-list-'));
   roots.push(dir);
   return dir;
 }

@@ -12,7 +12,7 @@ import type {
   Entry,
 } from '../../../shared/providers/documents/documents.provider';
 
-/** A pasta dos agentes, na pasta de configuração (`~/.imago`): uma pasta por agente. */
+/** A pasta dos agentes, na pasta de configuração (`~/.verbo-ade`): uma pasta por agente. */
 const FOLDER = 'agents';
 /** Na pasta de um agente: a configuração (frontmatter) com o prompt de sistema (corpo). */
 const FILE = 'agent.md';

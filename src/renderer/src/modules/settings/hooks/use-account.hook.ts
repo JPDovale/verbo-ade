@@ -27,7 +27,7 @@ export function useAccount(id: string, onChecked?: () => void): Account {
   const checked = useEffectEvent(() => onChecked?.());
   const check = useCallback(
     () =>
-      window.imago.connections.status({ id }).then((result) =>
+      window.verbo.connections.status({ id }).then((result) =>
         setState((current) => ({
           ...current,
           status: result.ok ? result.value : { signedIn: false, detail: result.error.message },
@@ -42,7 +42,7 @@ export function useAccount(id: string, onChecked?: () => void): Account {
     ...state,
     test: () => {
       setState((current) => ({ ...current, testing: true, tested: undefined }));
-      void window.imago.connections.test({ id }).then((result) =>
+      void window.verbo.connections.test({ id }).then((result) =>
         setState((current) => ({
           ...current,
           testing: false,

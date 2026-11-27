@@ -63,7 +63,7 @@ function guarded(change: Change): Finding[] {
       'HUMAN',
       change.path,
       'Mudança num arquivo que define os gates de qualidade.',
-      'Uma pessoa revisa e aprova (IMAGO_APPROVED=1 no commit).',
+      'Uma pessoa revisa e aprova (VERBO_APPROVED=1 no commit).',
     ),
   ];
 }
@@ -107,7 +107,7 @@ function dependencies(change: Change): Finding[] {
         'HUMAN',
         change.path,
         `Dependência nova: ${name}.`,
-        'Uma pessoa aprova cada dependência nova (IMAGO_APPROVED=1 no commit).',
+        'Uma pessoa aprova cada dependência nova (VERBO_APPROVED=1 no commit).',
       ),
     );
   return [...ranges, ...added];
@@ -129,7 +129,7 @@ function definitionLosses(change: Change): Finding[] {
           'HUMAN',
           change.path,
           `O alvo ${file} saiu das definições.`,
-          'Uma pessoa confirma que o arquivo deixou de existir (IMAGO_APPROVED=1).',
+          'Uma pessoa confirma que o arquivo deixou de existir (VERBO_APPROVED=1).',
         ),
       ];
     return (['business', 'validation', 'contract'] as const)
@@ -139,7 +139,7 @@ function definitionLosses(change: Change): Finding[] {
           'HUMAN',
           change.path,
           `A categoria ${category} de ${file} foi desligada.`,
-          'Uma pessoa aprova desligar uma categoria (IMAGO_APPROVED=1).',
+          'Uma pessoa aprova desligar uma categoria (VERBO_APPROVED=1).',
         ),
       );
   });
@@ -156,7 +156,7 @@ function baselineLosses(change: Change): Finding[] {
       'HUMAN',
       change.path,
       `Perda na baseline: ${loss}.`,
-      'Uma pessoa aprova a perda (IMAGO_APPROVED=1).',
+      'Uma pessoa aprova a perda (VERBO_APPROVED=1).',
     ),
   );
 }

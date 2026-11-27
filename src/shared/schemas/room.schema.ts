@@ -11,7 +11,7 @@ const linkSchema = z.strictObject({
   kind: z.enum(['call', 'report']),
 });
 
-/** O frontmatter de `~/.imago/rooms/<slug>/room.md`: o corpo do arquivo é a missão da sala. */
+/** O frontmatter de `~/.verbo-ade/rooms/<slug>/room.md`: o corpo do arquivo é a missão da sala. */
 export const roomFrontmatterSchema = z.strictObject({
   name: z.string().min(1),
   description: z.string().default(''),

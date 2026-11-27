@@ -1,11 +1,11 @@
 {
-  "name": "@imago/quality",
+  "name": "@verbo/quality",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Os gates de qualidade do Imago: estrutura, tipos, lint, formatação, código morto, duplicação, testes e política de diff.",
+  "description": "Os gates de qualidade do Verbo ADE: estrutura, tipos, lint, formatação, código morto, duplicação, testes e política de diff.",
   "bin": {
-    "imago-quality": "./dist/entries/cli.js"
+    "verbo-quality": "./dist/entries/cli.js"
   },
   "scripts": {
     "build": "tsc -b"

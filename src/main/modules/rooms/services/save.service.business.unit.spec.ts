@@ -11,7 +11,7 @@ import { SaveService } from './save.service';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-rooms-save-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-rooms-save-'));
   roots.push(dir);
   return dir;
 }

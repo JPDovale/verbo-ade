@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import imagoMark from '../../../assets/imago.svg';
+import verboMark from '../../../assets/verbo.svg';
 import { Bar } from '../../../design-system/primitives/bar.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Image } from '../../../design-system/primitives/image.primitive';
@@ -17,7 +17,7 @@ export function TitleBarComponent(): ReactElement {
   const usage = useUsage();
   return (
     <Bar orientation="horizontal">
-      <Image description="Imago" size="small" source={imagoMark} />
+      <Image description="Verbo ADE" size="small" source={verboMark} />
       <Spacer />
       <UsageComponent accounts={usage.accounts} />
       <Stack direction="row" gap="hair">

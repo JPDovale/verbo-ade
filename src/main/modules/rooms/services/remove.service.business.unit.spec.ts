@@ -9,7 +9,7 @@ import { RemoveService } from './remove.service';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-rooms-remove-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-rooms-remove-'));
   roots.push(dir);
   return dir;
 }

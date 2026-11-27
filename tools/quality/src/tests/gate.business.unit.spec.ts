@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 function fixture(files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-gate-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-gate-'));
   dirs.push(root);
   Object.entries(files).forEach(([file, code]) => {
     mkdirSync(join(root, dirname(file)), { recursive: true });
@@ -139,11 +139,11 @@ describe('checkTests', () => {
       runs.map((run) => run.problems.map((item) => `${item.code} ${item.location}`)),
     ).toStrictEqual([
       [
-        `IMAGO-T001 ${CONFIG}/extra.ts`,
-        `IMAGO-T003 ${CONFIG}/other.business.unit.spec.ts`,
-        `IMAGO-T012 ${ENV_SPEC}:4`,
-        `IMAGO-T014 ${ENV_SPEC}`,
-        'IMAGO-T016 .quality/tests/baseline.json',
+        `VERBO-T001 ${CONFIG}/extra.ts`,
+        `VERBO-T003 ${CONFIG}/other.business.unit.spec.ts`,
+        `VERBO-T012 ${ENV_SPEC}:4`,
+        `VERBO-T014 ${ENV_SPEC}`,
+        'VERBO-T016 .quality/tests/baseline.json',
       ],
     ]);
     expect(runs[0]?.problems[3]?.message).toBe('O caso "dobra" falhou: AssertionError: x');
@@ -181,7 +181,7 @@ describe('checkTests', () => {
         pkg: app(root),
         problems: [
           {
-            code: 'IMAGO-T002',
+            code: 'VERBO-T002',
             location: `${CONFIG}/en.business.unit.spec.ts`,
             message: `Falta a spec business de ${CONFIG}/en.ts.`,
             hint: 'Crie-a com os casos [EN-BUS-U01]…',

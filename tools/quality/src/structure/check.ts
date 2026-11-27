@@ -32,7 +32,7 @@ function mustBePure(project: AppProject, path: string): boolean {
   return file.zone === 'shared' || file.zone === 'main';
 }
 
-/** As regras IMAGO-S001…S013 sobre o `src` do app. */
+/** As regras VERBO-S001…S013 sobre o `src` do app. */
 async function appProblems(root: string, manifest: Manifest): Promise<Problem[]> {
   const project = loadApp(root, manifest);
   const sources = [...project.sources.values()];
@@ -68,7 +68,7 @@ function toolFolderProblems(
     .filter((file) => !(posix.dirname(file.slice(`${dir}/src/`.length)) in folders))
     .map((file) =>
       problem(
-        'IMAGO-S001',
+        'VERBO-S001',
         file,
         'A pasta não está declarada em .quality/quality.json (tools).',
         'Mova o arquivo para uma pasta declarada, ou declare a pasta com uma frase.',
@@ -78,7 +78,7 @@ function toolFolderProblems(
     .filter((folder) => !used.has(folder))
     .map((folder) =>
       problem(
-        'IMAGO-S001',
+        'VERBO-S001',
         '.quality/quality.json',
         `A pasta ${dir}/src/${folder} está declarada, mas não existe arquivo nela.`,
         'Remova a declaração, ou crie o arquivo.',
@@ -100,7 +100,7 @@ function toolFolderProblems(
     })
     .map((file) =>
       problem(
-        'IMAGO-S002',
+        'VERBO-S002',
         file,
         'Nome fora de kebab-case, ou repetindo a pasta.',
         'Renomeie em kebab-case, sem repetir o nome da pasta.',

@@ -111,13 +111,13 @@ describe('failureProblems', () => {
     const hint = 'Corrija o código (ou a spec, se ela estiver errada).';
     expect(failureProblems('tools/q/', results)).toStrictEqual([
       {
-        code: 'IMAGO-T014',
+        code: 'VERBO-T014',
         location: 'tools/q/src/a.spec.ts',
         message: 'O caso "quebra" falhou: Erro: x',
         hint,
       },
       {
-        code: 'IMAGO-T014',
+        code: 'VERBO-T014',
         location: 'tools/q/src/b.spec.ts',
         message: 'O caso "pula" não passou (skipped): ',
         hint,

@@ -11,7 +11,7 @@ const IMPURE_CALLS = new Set([
 ]);
 const TIMERS = new Set(['setTimeout', 'setInterval', 'setImmediate']);
 
-/** IMAGO-S011: relógio, aleatoriedade e timers só por provider (fora dos adapters, nada disso). */
+/** VERBO-S011: relógio, aleatoriedade e timers só por provider (fora dos adapters, nada disso). */
 export function purityProblems(source: SourceFile): Problem[] {
   const found: { what: string; line: number }[] = [];
   walk(source.program, (node) => {
@@ -28,7 +28,7 @@ export function purityProblems(source: SourceFile): Problem[] {
   globalReads(source, TIMERS).forEach((read) => found.push({ what: read.name, line: read.line }));
   return found.map(({ what, line }) =>
     problem(
-      'IMAGO-S011',
+      'VERBO-S011',
       at(source.path, line),
       `${what}: relógio, aleatoriedade ou timer lido direto.`,
       'Injete um provider (Clock, IdGenerator, Scheduler) para o código ser determinístico nos testes.',

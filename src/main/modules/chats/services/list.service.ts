@@ -4,7 +4,7 @@ import type { Chat } from '../../../../shared/schemas/chat.schema';
 import type { Finding } from '../../../../shared/schemas/settings.schema';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 
-/** Os chats de `~/.imago/chats`, do mais novo para o mais antigo, e o que lá não é um chat válido. */
+/** Os chats de `~/.verbo-ade/chats`, do mais novo para o mais antigo, e o que lá não é um chat válido. */
 export class ListService {
   constructor(private readonly transcripts: TranscriptsRepository) {}
 

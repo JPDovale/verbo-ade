@@ -41,7 +41,7 @@ function pkgRun(name: string, cases: number, extra: Partial<PackageRun> = {}): P
 }
 
 const STALE = {
-  code: 'IMAGO-T016',
+  code: 'VERBO-T016',
   location: 'tools/mini/.quality/tests/baseline.json',
   message: 'A baseline não bate com as specs atuais.',
   hint: 'Rode `pnpm test` para gravá-la.',
@@ -127,7 +127,7 @@ describe('checkTestsGate', () => {
   });
 
   test('[TESTS-BUS-U07] by default it reads git and runs the real gate, which has nothing to run for a change outside the code', () => {
-    const root = mkdtempSync(join(tmpdir(), 'imago-tests-gate-'));
+    const root = mkdtempSync(join(tmpdir(), 'verbo-tests-gate-'));
     made.push(root);
     execFileSync('git', ['init', '-q'], { cwd: root, stdio: 'ignore' });
     writeFileSync(join(root, 'notes.md'), '# notas\n');

@@ -21,7 +21,7 @@ const CODEX = {
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-chats-stop-business-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-stop-business-'));
   roots.push(dir);
   return dir;
 }

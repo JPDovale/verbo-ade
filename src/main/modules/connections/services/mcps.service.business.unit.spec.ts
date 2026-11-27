@@ -23,7 +23,7 @@ const LINEAR = {
 
 /** A conta `codex-trabalho`, com um servidor MCP. */
 function service(): McpsService {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-mcps-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-mcps-'));
   dirs.push(dir);
   const registry = new RegistryRepository(new FsAdapter(dir));
   registry.add({

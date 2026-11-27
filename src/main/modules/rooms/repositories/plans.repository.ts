@@ -6,7 +6,7 @@ import { roomFrontmatterSchema, type Room } from '../../../../shared/schemas/roo
 import type { Finding } from '../../../../shared/schemas/settings.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 
-/** As salas, na pasta de configuração (`~/.imago`): uma pasta por sala, com o `room.md`. */
+/** As salas, na pasta de configuração (`~/.verbo-ade`): uma pasta por sala, com o `room.md`. */
 const ROOT = 'rooms';
 const PLAN = 'room.md';
 

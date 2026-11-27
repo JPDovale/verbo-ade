@@ -14,6 +14,7 @@ import { GetService as GetAgentService } from './modules/agents/services/get.ser
 import { ListService as ListAgentsService } from './modules/agents/services/list.service';
 import { RemoveService as RemoveAgentService } from './modules/agents/services/remove.service';
 import { SaveService as SaveAgentService } from './modules/agents/services/save.service';
+import { CallHandler as CallChatHandler } from './modules/chats/handlers/call.handler';
 import { CreateHandler as CreateChatHandler } from './modules/chats/handlers/create.handler';
 import { FileHandler as ChatFileHandler } from './modules/chats/handlers/file.handler';
 import { HistoryHandler as ChatHistoryHandler } from './modules/chats/handlers/history.handler';
@@ -41,6 +42,8 @@ import { SendService as SendChatService } from './modules/chats/services/send.se
 import { StopService as StopChatService } from './modules/chats/services/stop.service';
 import { AnswerService as AnswerChatService } from './modules/chats/services/answer.service';
 import { ActivityService } from './modules/chats/services/activity.service';
+import { BriefService } from './modules/chats/services/brief.service';
+import { LineupService } from './modules/chats/services/lineup.service';
 import { SeenService } from './modules/chats/services/seen.service';
 import { AddHandler } from './modules/connections/handlers/add.handler';
 import { ListHandler as ListRoomsHandler } from './modules/rooms/handlers/list.handler';
@@ -120,11 +123,14 @@ import { SafeStorageAdapter } from './shared/providers/secrets/adapters/safe-sto
 import { BrowserAdapter } from './shared/providers/window/adapters/browser.adapter';
 
 /**
- * As duas pastas do usuário: a de configuração (`~/.imago`, só o que pode ser versionado) e a
+ * As duas pastas do usuário: a de configuração (`~/.verbo-ade`, só o que pode ser versionado) e a
  * privada (contas, credenciais e as pastas isoladas de cada conta), fora dela.
  */
 function folders(): { config: string; secret: string } {
-  return { config: join(homedir(), '.imago'), secret: join(app.getPath('userData'), 'private') };
+  return {
+    config: join(homedir(), '.verbo-ade'),
+    secret: join(app.getPath('userData'), 'private'),
+  };
 }
 
 /** O chaveiro do sistema; no Linux sem chaveiro, o Electron só ofusca: aí a chave não é salva. */
@@ -136,7 +142,11 @@ const cipher = {
   decryptString: (encrypted: Buffer) => safeStorage.decryptString(encrypted),
 };
 
-function connectionHandlers(definitions: DefinitionsRepository, secret: string): Handler[] {
+function connectionHandlers(
+  definitions: DefinitionsRepository,
+  plans: PlansRepository,
+  secret: string,
+): Handler[] {
   const documents = new FsAdapter(secret);
   const secrets = new SafeStorageAdapter(cipher, join(secret, 'secrets'));
   const registry = new RegistryRepository(documents);
@@ -158,7 +168,7 @@ function connectionHandlers(definitions: DefinitionsRepository, secret: string):
   const composer = new ComposerRepository(config, documents);
   const status = new StatusService(accounts, runtimes, registry);
   return [
-    ...chatHandlers({ accounts, runtimes, registry, documents }),
+    ...chatHandlers({ accounts, runtimes, registry, documents, definitions, plans, bindings }),
     new ListConnectionsHandler(new ListConnectionsService(registry)),
     new AddHandler(new AddService(registry, secrets, documents)),
     new RemoveConnectionHandler(
@@ -186,7 +196,7 @@ function connectionHandlers(definitions: DefinitionsRepository, secret: string):
 }
 
 /**
- * Os chats independentes: o histórico em `~/.imago/chats` (só a saída dos comandos fica fora do git)
+ * Os chats (livres, com um agente ou com uma sala): o histórico em `~/.verbo-ade/chats` (só a saída dos comandos fica fora do git)
  * e a conta de cada chat na pasta privada. Todo provedor grava pelo mesmo `RecordService`.
  */
 function chatHandlers(connections: {
@@ -194,6 +204,9 @@ function chatHandlers(connections: {
   readonly runtimes: RuntimeService;
   readonly registry: RegistryRepository;
   readonly documents: FsAdapter;
+  readonly definitions: DefinitionsRepository;
+  readonly plans: PlansRepository;
+  readonly bindings: BindingsRepository;
 }): Handler[] {
   const config = new FsAdapter(folders().config);
   const transcripts = new TranscriptsRepository(config);
@@ -212,11 +225,24 @@ function chatHandlers(connections: {
     connections.accounts,
     new RetargetService(transcripts, links, connections.registry, clock),
   );
+  const create = new CreateChatService(
+    transcripts,
+    links,
+    clock,
+    new LineupService(
+      connections.definitions,
+      connections.plans,
+      connections.bindings,
+      connections.registry,
+    ),
+  );
+  const brief = new BriefService(resolve, connections.definitions, connections.plans, create);
   return [
     new ListChatsHandler(new ListChatsService(transcripts)),
-    new CreateChatHandler(new CreateChatService(transcripts, links, connections.registry, clock)),
+    new CreateChatHandler(create),
+    new CallChatHandler(create),
     new ChatHistoryHandler(new ChatHistoryService(transcripts, links, turns)),
-    new SendChatHandler(new SendChatService(resolve, record, connections.runtimes, turns)),
+    new SendChatHandler(new SendChatService(brief, record, connections.runtimes, turns)),
     new StopChatHandler(new StopChatService(turns)),
     new AnswerChatHandler(new AnswerChatService(turns)),
     new ActivityHandler(new ActivityService(turns)),
@@ -240,7 +266,7 @@ function windowHandlers(): Handler[] {
   ];
 }
 
-/** A montagem: o único lugar que cria adapters, repositórios, services e handlers (IMAGO-S007). */
+/** A montagem: o único lugar que cria adapters, repositórios, services e handlers (VERBO-S007). */
 function serveIpc(): void {
   const { config, secret } = folders();
   const definitions = new DefinitionsRepository(new FsAdapter(config));
@@ -256,7 +282,7 @@ function serveIpc(): void {
     new ListRoomsHandler(new ListRoomsService(plans)),
     new SaveRoomHandler(new SaveRoomService(plans, definitions)),
     new RemoveRoomHandler(new RemoveRoomService(plans)),
-    ...connectionHandlers(definitions, secret),
+    ...connectionHandlers(definitions, plans, secret),
     ...windowHandlers(),
   ]);
   if (!served.ok) throw new Error(served.error.message);
@@ -289,7 +315,7 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
-  electronApp.setAppUserModelId('com.jpdovale.imago');
+  electronApp.setAppUserModelId('com.jpdovale.verbo');
   app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window));
   serveIpc();
   createWindow();

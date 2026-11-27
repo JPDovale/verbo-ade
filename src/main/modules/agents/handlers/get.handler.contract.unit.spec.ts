@@ -12,7 +12,7 @@ import { GetHandler } from './get.handler';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-agents-get-contract-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-agents-get-contract-'));
   roots.push(dir);
   return dir;
 }

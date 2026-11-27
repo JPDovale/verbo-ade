@@ -1,6 +1,6 @@
 import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { PreferencesState } from '../../appearance/hooks/use-preferences.hook';
@@ -8,7 +8,7 @@ import { PanelComponent } from './panel.component';
 
 /** A ponte de verdade, com o processo principal respondendo por canal. */
 function mainAnswering(answers: Record<string, unknown>): void {
-  window.imago = bridgeOf(imagoContracts, (channel) => Promise.resolve(answers[channel]));
+  window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
 }
 
 /** A aparência em uso (Nord, a fonte padrão, inglês), anotando cada troca em `chosen`. */

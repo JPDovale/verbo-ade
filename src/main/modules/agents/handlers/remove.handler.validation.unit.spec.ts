@@ -12,7 +12,7 @@ import { RemoveHandler } from './remove.handler';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-agents-remove-validation-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-agents-remove-validation-'));
   roots.push(dir);
   return dir;
 }

@@ -15,9 +15,9 @@ function run(...args: string[]): string {
     'git',
     [
       '-c',
-      'user.name=Imago',
+      'user.name=Verbo ADE',
       '-c',
-      'user.email=imago@example.com',
+      'user.email=verbo@example.com',
       '-c',
       'commit.gpgsign=false',
       '-c',
@@ -39,7 +39,7 @@ function commitAll(message: string): void {
 }
 
 beforeEach(() => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), 'imago-git-')));
+  root = realpathSync(mkdtempSync(join(tmpdir(), 'verbo-git-')));
 });
 
 afterEach(() => {

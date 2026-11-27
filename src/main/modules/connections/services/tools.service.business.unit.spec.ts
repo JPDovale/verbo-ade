@@ -38,7 +38,7 @@ const SEEN: McpInventory[] = [
 
 /** A conta `codex-trabalho` com o servidor `github`, e o Codex roteirizado. */
 function world(codex: CodexMock): { dir: string; service: ToolsService } {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-tools-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-tools-'));
   dirs.push(dir);
   const documents = new FsAdapter(dir);
   const registry = new RegistryRepository(documents);

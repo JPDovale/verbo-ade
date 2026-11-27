@@ -77,9 +77,9 @@ function clip(text: string): string {
   return line.length > SUMMARY_LIMIT ? `${line.slice(0, SUMMARY_LIMIT)}…` : line;
 }
 
-/** Quem o Imago é, no `initialize` do app-server. */
+/** Quem o Verbo ADE é, no `initialize` do app-server. */
 const HELLO = {
-  clientInfo: { name: 'imago', title: 'Imago', version: '0.1.0' },
+  clientInfo: { name: 'verbo', title: 'Verbo ADE', version: '0.1.0' },
   capabilities: null,
 };
 
@@ -158,6 +158,8 @@ function threadParams(runtime: CodexRuntime, turn: Turn): Record<string, unknown
     approvalPolicy: runtime.approvalPolicy === 'on-failure' ? 'on-request' : runtime.approvalPolicy,
     sandbox: runtime.sandbox,
     config: { ...network, ...search, mcp_servers: codexMcpConfigSchema.parse(turn.mcp) },
+    // O prompt do agente (ou o do líder, com o fluxo da sala), somado às instruções do Codex.
+    ...(turn.instructions === undefined ? {} : { developerInstructions: turn.instructions }),
   };
 }
 
@@ -349,7 +351,7 @@ class Conversation {
   /** Um pedido do app-server: uma pergunta à pessoa, ou a recusa do que o chat não sabe responder. */
   private async requested(id: JsonRpcId, method: string, params: unknown): Promise<void> {
     const prompt = PROMPTS[method]?.(params, this.changes);
-    if (!prompt) return this.rpc.refuse(id, `O Imago não atende ${method}.`);
+    if (!prompt) return this.rpc.refuse(id, `O Verbo ADE não atende ${method}.`);
     const answer = await this.turn.ask(prompt.ask);
     if (!this.stopped) this.rpc.answer(id, prompt.reply(answer));
   }

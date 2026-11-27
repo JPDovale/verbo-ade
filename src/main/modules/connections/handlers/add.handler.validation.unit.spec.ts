@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-handler-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-handler-'));
   dirs.push(dir);
   return dir;
 }
@@ -45,7 +45,7 @@ describe('AddHandler (validation)', () => {
     });
   });
 
-  test('[CNADDH-VAL-U02] refuses a provider the Imago does not connect', async () => {
+  test('[CNADDH-VAL-U02] refuses a provider the Verbo ADE does not connect', async () => {
     expect(
       await dispatch(handler(), { provider: 'gemini', label: 'Casa', auth: 'subscription' }),
     ).toStrictEqual({

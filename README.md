@@ -1,8 +1,8 @@
-# Imago ADE
+# Verbo ADE
 
-> _Imago Dei_ — criados à imagem do Criador, criamos à nossa imagem.
+> _No princípio era o Verbo._ — e é pela palavra que os agentes trabalham.
 
-Imago é uma **ADE (Agentic Development Environment)**: um ambiente de desenvolvimento
+Verbo ADE é uma **ADE (Agentic Development Environment)**: um ambiente de desenvolvimento
 para o dia a dia de engenharia de software, com os agentes no centro do fluxo.
 
 ## Stack
@@ -17,7 +17,7 @@ para o dia a dia de engenharia de software, com os agentes no centro do fluxo.
 src/
   shared/    código universal: kernel (Result, contratos, ponte), contratos do IPC, a ponte
   main/      processo principal: montagem, módulos (handlers, services), providers e adapters
-  preload/   a ponte segura: expõe window.imago a partir dos contratos
+  preload/   a ponte segura: expõe window.verbo a partir dos contratos
   renderer/  UI em React: módulos com views, components e hooks
 tools/quality/  os gates de qualidade (estrutura, testes, política de diff…)
 ```

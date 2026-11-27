@@ -22,9 +22,9 @@ function manifest(fields: Readonly<Record<string, unknown>>): string {
   return `${JSON.stringify({ version: '0.0.0', private: true, type: 'module', ...fields }, null, 2)}\n`;
 }
 
-/** Um app com a mesma forma do Imago (entradas do Electron, configs, specs, mocks e a ferramenta), sem nada morto. */
+/** Um app com a mesma forma do Verbo ADE (entradas do Electron, configs, specs, mocks e a ferramenta), sem nada morto. */
 function fixture(files: Readonly<Record<string, string>> = {}): string {
-  const root = mkdtempSync(join(tmpdir(), 'imago-knip-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-knip-'));
   roots.push(root);
   write(root, {
     'package.json': manifest({

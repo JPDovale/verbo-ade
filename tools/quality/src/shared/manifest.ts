@@ -20,7 +20,7 @@ const manifestSchema = z.strictObject({
       main: z.array(z.string()),
       preload: z.array(z.string()),
       renderer: z.array(z.string()),
-      /** Bibliotecas de UI: só as primitives as importam (IMAGO-S019). */
+      /** Bibliotecas de UI: só as primitives as importam (VERBO-S019). */
       primitives: z.array(z.string()),
     }),
   }),

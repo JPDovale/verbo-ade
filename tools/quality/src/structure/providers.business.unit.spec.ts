@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 function app(files: Readonly<Record<string, string>>): AppProject {
-  const root = mkdtempSync(join(tmpdir(), 'imago-providers-'));
+  const root = mkdtempSync(join(tmpdir(), 'verbo-providers-'));
   roots.push(root);
   Object.entries(files).forEach(([path, code]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -55,7 +55,7 @@ const RUNTIME_PROVIDER = [
 const PROCESS_ADAPTER = 'export class ProcessAdapter extends RuntimeProvider {}\n';
 
 function S005(location: string, message: string, hint: string) {
-  return { code: 'IMAGO-S005', location, message, hint };
+  return { code: 'VERBO-S005', location, message, hint };
 }
 
 const COUNT_HINT = 'Cada provider tem exatamente um adapter, em adapters/<biblioteca>.adapter.ts.';

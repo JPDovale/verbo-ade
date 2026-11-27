@@ -26,7 +26,7 @@ const CLAUDE = {
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-chats-list-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-list-'));
   roots.push(dir);
   return dir;
 }

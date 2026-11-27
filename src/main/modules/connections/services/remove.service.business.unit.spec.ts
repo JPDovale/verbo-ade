@@ -17,7 +17,7 @@ afterEach(() => {
 
 /** Uma pasta privada com a conta `codex-trabalho` (pasta, chave e um agente ligado) e outra conta. */
 function privateDir(): { dir: string; registry: RegistryRepository; bindings: BindingsRepository } {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-remove-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-remove-'));
   dirs.push(dir);
   const documents = new FsAdapter(dir);
   const registry = new RegistryRepository(documents);

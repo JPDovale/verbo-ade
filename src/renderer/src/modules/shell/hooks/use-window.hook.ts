@@ -11,17 +11,17 @@ export interface WindowControls {
 export function useWindow(): WindowControls {
   const [maximized, setMaximized] = useState(false);
   useEffect(() => {
-    void window.imago.window.state({}).then((result) => {
+    void window.verbo.window.state({}).then((result) => {
       if (result.ok) setMaximized(result.value.maximized);
     });
   }, []);
   return {
     maximized,
-    minimize: () => void window.imago.window.minimize({}),
+    minimize: () => void window.verbo.window.minimize({}),
     toggleMaximize: () =>
-      void window.imago.window.maximize({}).then((result) => {
+      void window.verbo.window.maximize({}).then((result) => {
         if (result.ok) setMaximized(result.value.maximized);
       }),
-    close: () => void window.imago.window.close({}),
+    close: () => void window.verbo.window.close({}),
   };
 }

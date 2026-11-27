@@ -1,6 +1,6 @@
 import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { ChatEvent } from '../../../../../shared/schemas/chat.schema';
@@ -14,7 +14,7 @@ interface Call {
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.imago = bridgeOf(imagoContracts, (channel, input) => {
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
     return Promise.resolve(answers[channel]);
   });
@@ -100,7 +100,7 @@ describe('ConversationComponent', () => {
           { type: 'result', at, call: 'a', ok: true, summary: 'ok' },
           { type: 'tool', at, call: 'b', name: 'Read', input: 'a.txt' },
           { type: 'result', at, call: 'b', ok: true, summary: 'ok' },
-          { type: 'tool', at, call: 'c', name: 'Grep', input: 'imago' },
+          { type: 'tool', at, call: 'c', name: 'Grep', input: 'verbo' },
           { type: 'text', at, text: 'Pronto.' },
           { type: 'tool', at, call: 'd', name: 'Bash', input: 'pwd' },
         ]}
@@ -114,8 +114,8 @@ describe('ConversationComponent', () => {
     fireEvent.click(group);
     expect(
       view.getAllByRole('button', { name: /^(?:Bash|Read|Grep)$/ }).map((line) => line.textContent),
-    ).toStrictEqual(['Bashls', 'Reada.txt', 'Grepimago', 'Bashpwd']);
-    expect(container.textContent).toBe('Running 3 commands…BashlsReada.txtGrepimagoPronto.Bashpwd');
+    ).toStrictEqual(['Bashls', 'Reada.txt', 'Grepverbo', 'Bashpwd']);
+    expect(container.textContent).toBe('Running 3 commands…BashlsReada.txtGrepverboPronto.Bashpwd');
   });
 
   test('[CHCONC-BUS-U05] the text arriving appears little by little, until all of it is there', async () => {

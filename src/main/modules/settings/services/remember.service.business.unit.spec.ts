@@ -11,7 +11,7 @@ import { RememberService } from './remember.service';
 const roots: string[] = [];
 
 function root(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-remember-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-remember-'));
   roots.push(dir);
   return dir;
 }

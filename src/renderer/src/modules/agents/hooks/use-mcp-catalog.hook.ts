@@ -25,12 +25,12 @@ export interface McpCatalog {
 
 /** Os servidores de todas as contas do provedor, sem repetir nome. */
 async function serversOf(provider: Provider): Promise<Offered[]> {
-  const listed = await window.imago.connections.list({});
+  const listed = await window.verbo.connections.list({});
   if (!listed.ok) return [];
   const accounts = listed.value.connections.filter((item) => item.provider === provider);
   const each = await Promise.all(
     accounts.map(async (account) => {
-      const read = await window.imago.connections.mcps({ id: account.id });
+      const read = await window.verbo.connections.mcps({ id: account.id });
       return read.ok ? read.value.servers.map((server) => ({ server, account: account.id })) : [];
     }),
   );
@@ -67,7 +67,7 @@ export function useMcpCatalog(provider: Provider): McpCatalog {
       const offered = servers.find((item) => item.server.name === name);
       if (!offered || tools[name]) return;
       setTools((current) => ({ ...current, [name]: { status: 'loading' } }));
-      void window.imago.connections.tools({ id: offered.account }).then((result) => {
+      void window.verbo.connections.tools({ id: offered.account }).then((result) => {
         const found = result.ok
           ? toolsOf(result.value.servers, name)
           : ({ status: 'failed', message: result.error.message } as const);

@@ -5,7 +5,7 @@ import { defineContract } from '../kernel/contract';
 
 const bySlug = z.strictObject({ slug: slugSchema });
 
-/** Os agentes definidos em `~/.imago/agents`. */
+/** Os agentes definidos em `~/.verbo-ade/agents`. */
 export const agentsContract = defineContract('agents', {
   list: {
     input: z.strictObject({}),

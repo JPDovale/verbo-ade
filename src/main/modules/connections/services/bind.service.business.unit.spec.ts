@@ -22,7 +22,7 @@ function machine(): {
   registry: RegistryRepository;
   bindings: BindingsRepository;
 } {
-  const dir = mkdtempSync(join(tmpdir(), 'imago-bind-'));
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-bind-'));
   dirs.push(dir);
   const definitions = new DefinitionsRepository(new FsAdapter(join(dir, 'config')));
   definitions.write({

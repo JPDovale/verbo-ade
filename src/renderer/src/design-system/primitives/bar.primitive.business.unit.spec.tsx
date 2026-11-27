@@ -8,11 +8,11 @@ describe('Bar', () => {
   test('[BAR-BUS-U01] horizontal, is the title bar: a short borderless row that drags the window', () => {
     const { container } = render(
       <Bar orientation="horizontal">
-        <span>Imago</span>
+        <span>Verbo ADE</span>
       </Bar>,
     );
     expect(container.innerHTML).toBe(
-      `<div class="${BASE} drag-region h-9 flex-row px-3"><span>Imago</span></div>`,
+      `<div class="${BASE} drag-region h-9 flex-row px-3"><span>Verbo ADE</span></div>`,
     );
   });
 
