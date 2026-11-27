@@ -24,6 +24,8 @@ export interface Texts {
   readonly settings: string;
   readonly connections: string;
   readonly appearance: string;
+  /** A página dos servidores (o desta máquina e os remotos) e das máquinas pareadas. */
+  readonly machines: string;
   readonly theme: string;
   readonly themeHint: string;
   readonly font: string;
@@ -125,6 +127,7 @@ const EN: Texts = {
   settings: 'Settings',
   connections: 'Connections',
   appearance: 'Appearance',
+  machines: 'Machines',
   theme: 'Theme',
   themeHint: 'The colours of the whole app.',
   font: 'Font',
@@ -299,6 +302,7 @@ const PT: Texts = {
   settings: 'Configurações',
   connections: 'Conexões',
   appearance: 'Aparência',
+  machines: 'Máquinas',
   theme: 'Tema',
   themeHint: 'As cores do app inteiro.',
   font: 'Fonte',

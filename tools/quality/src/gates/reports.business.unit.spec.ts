@@ -291,6 +291,7 @@ describe('duplicationOutcome', () => {
 describe('knipConfig', () => {
   const entry = [
     'src/main/index.ts',
+    'src/server/index.ts',
     'src/preload/index.ts',
     'src/renderer/src/main.tsx',
     'src/renderer/src/env.d.ts',

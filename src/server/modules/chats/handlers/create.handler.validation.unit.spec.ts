@@ -1,0 +1,112 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { LineupService } from '../services/lineup.service';
+import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
+import { PlansRepository } from '../../rooms/repositories/plans.repository';
+import { BindingsRepository } from '../../connections/repositories/bindings.repository';
+import { afterEach, describe, expect, test } from 'vitest';
+import { dispatch } from '../../../../shared/kernel/dispatch';
+import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { RegistryRepository } from '../../connections/repositories/registry.repository';
+import { LinksRepository } from '../repositories/links.repository';
+import { TranscriptsRepository } from '../repositories/transcripts.repository';
+import { TurnsRepository } from '../repositories/turns.repository';
+import { CreateService } from '../services/create.service';
+import { CreateHandler } from './create.handler';
+
+const CODEX = {
+  provider: 'codex' as const,
+  model: 'gpt-5.5',
+  reasoningEffort: 'high' as const,
+  approvalPolicy: 'never' as const,
+  sandbox: 'workspace-write' as const,
+};
+
+const roots: string[] = [];
+
+function root(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-create-validation-'));
+  roots.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+const CHAT = {
+  id: 'c1',
+  title: 'Oi',
+  runtime: CODEX,
+  createdAt: '2026-11-26T12:00:00.000Z',
+};
+
+/** Uma pasta de configuração com o chat `c1` e uma privada com a conta `codex-trabalho`, ligada a ele. */
+function world(): {
+  config: string;
+  secret: string;
+  registry: RegistryRepository;
+  transcripts: TranscriptsRepository;
+  links: LinksRepository;
+  turns: TurnsRepository;
+} {
+  const config = root();
+  const secret = root();
+  const registry = new RegistryRepository(new FsAdapter(secret));
+  registry.add({
+    id: 'codex-trabalho',
+    provider: 'codex',
+    label: 'Trabalho',
+    auth: 'subscription',
+  });
+  const transcripts = new TranscriptsRepository(new FsAdapter(config));
+  transcripts.save(CHAT);
+  const links = new LinksRepository(new FsAdapter(secret));
+  links.link('c1', 'codex-trabalho');
+  return { config, secret, registry, transcripts, links, turns: new TurnsRepository() };
+}
+
+function handler(w: ReturnType<typeof world>): CreateHandler {
+  return new CreateHandler(
+    new CreateService(
+      w.transcripts,
+      w.links,
+      new FixedMock('2026-11-27T09:00:00.000Z'),
+      new LineupService(
+        new DefinitionsRepository(new FsAdapter(w.config)),
+        new PlansRepository(new FsAdapter(w.config)),
+        new BindingsRepository(new FsAdapter(w.secret)),
+        w.registry,
+      ),
+    ),
+  );
+}
+
+describe('CreateHandler (validation)', () => {
+  test('[CHCREH-VAL-U01] refuses an input without the account and the runtime', async () => {
+    expect(await dispatch(handler(world()), {})).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-input',
+        message:
+          'connection: Invalid input: expected string, received undefined; runtime: Invalid input: expected object, received undefined',
+      },
+    });
+  });
+
+  test('[CHCREH-VAL-U02] refuses a permission the provider does not accept', async () => {
+    const runtime = { ...CODEX, sandbox: 'everything' };
+    expect(
+      await dispatch(handler(world()), { connection: 'codex-trabalho', runtime }),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-input',
+        message:
+          'runtime.sandbox: Invalid option: expected one of "read-only"|"workspace-write"|"danger-full-access"',
+      },
+    });
+  });
+});

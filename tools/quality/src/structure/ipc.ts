@@ -140,7 +140,7 @@ function coverage(
           handlers.length === 0
             ? `A operação ${operation} não tem handler.`
             : `A operação ${operation} tem ${handlers.length} handlers: ${handlers.join(', ')}.`,
-          'Toda operação de contrato tem exatamente um handler em src/main/modules/<módulo>/handlers.',
+          'Toda operação de contrato tem exatamente um handler em src/<main|server>/modules/<módulo>/handlers.',
         ),
       ];
     }),

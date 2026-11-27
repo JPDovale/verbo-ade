@@ -1,0 +1,94 @@
+import { spawn } from 'node:child_process';
+import { readFileSync, statSync } from 'node:fs';
+import type { AppError } from '../../../../../shared/kernel/error';
+import { fail, ok, type Result } from '../../../../../shared/kernel/result';
+import { LauncherProvider } from '../launcher.provider';
+
+/** Onde está o servidor que vem com o app e como rodá-lo. */
+export interface Launch {
+  /** O binário do Electron, que roda o servidor em modo Node. */
+  readonly execPath: string;
+  /** O script do servidor (`out/main/server.js`). */
+  readonly script: string;
+  /** O `package.json` do app, de onde sai a versão. */
+  readonly packageFile: string;
+  /** O ambiente do servidor (o do app, com a pasta privada). */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** Pode instalar o serviço do sistema (fora do modo de desenvolvimento). */
+  readonly managed: boolean;
+}
+
+/** O erro de um processo solto: ninguém espera por ele. */
+function ignore(): void {
+  // Nada a fazer.
+}
+
+/**
+ * O servidor rodado pelo binário do próprio Electron com `ELECTRON_RUN_AS_NODE` (Node puro, sem
+ * janela): `install` espera o comando acabar; `start` solta o processo, que não morre com o app.
+ */
+export class SpawnAdapter extends LauncherProvider {
+  constructor(private readonly launch: Launch) {
+    super();
+  }
+
+  private env(): Record<string, string | undefined> {
+    return { ...this.launch.env, ELECTRON_RUN_AS_NODE: '1' };
+  }
+
+  override build(): Result<string, AppError> {
+    try {
+      const manifest: unknown = JSON.parse(readFileSync(this.launch.packageFile, 'utf8'));
+      const version =
+        typeof manifest === 'object' && manifest !== null && 'version' in manifest
+          ? String(manifest.version)
+          : '0.0.0';
+      const script = statSync(this.launch.script);
+      return ok(`${version}-${String(script.size)}-${String(Math.trunc(script.mtimeMs))}`);
+    } catch (error) {
+      return fail({ code: 'build-unknown', message: String(error) });
+    }
+  }
+
+  override install(): Promise<Result<string, AppError>> {
+    if (!this.launch.managed)
+      return Promise.resolve(
+        fail({ code: 'unmanaged', message: 'Em desenvolvimento o serviço não é instalado.' }),
+      );
+    return new Promise((resolve) => {
+      const child = spawn(this.launch.execPath, [this.launch.script, 'install'], {
+        env: this.env(),
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      const output: string[] = [];
+      child.stdout.on('data', (chunk: Buffer) => output.push(chunk.toString()));
+      child.stderr.on('data', (chunk: Buffer) => output.push(chunk.toString()));
+      child.once('error', (error) =>
+        resolve(fail({ code: 'install-failed', message: error.message })),
+      );
+      child.once('close', (code) =>
+        resolve(
+          code === 0
+            ? ok(output.join('').trim())
+            : fail({ code: 'install-failed', message: output.join('').trim() }),
+        ),
+      );
+    });
+  }
+
+  override start(): Result<boolean, AppError> {
+    try {
+      const child = spawn(this.launch.execPath, [this.launch.script, 'serve'], {
+        env: this.env(),
+        detached: true,
+        stdio: 'ignore',
+      });
+      // Um executável que falta falha depois: a conexão, que não volta, é quem mostra.
+      child.once('error', ignore);
+      child.unref();
+      return ok(true);
+    } catch (error) {
+      return fail({ code: 'start-failed', message: String(error) });
+    }
+  }
+}

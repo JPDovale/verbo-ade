@@ -24,6 +24,7 @@ import {
   Plug,
   Play,
   Plus,
+  Server,
   Settings,
   Shuffle,
   Sparkles,
@@ -70,6 +71,8 @@ const ICONS = {
   mcp: Blocks,
   /** Um pedido do assistente esperando a pessoa (uma permissão, perguntas). */
   ask: ShieldQuestion,
+  /** Os servidores: o desta máquina e os remotos. */
+  machines: Server,
 } as const;
 
 /* Cada classe opcional já traz o espaço antes dela: a classe final não sobra espaço nenhum. */

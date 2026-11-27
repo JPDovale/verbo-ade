@@ -1,6 +1,6 @@
 # Qualidade do Verbo ADE
 
-O Verbo ADE cobra de si mesmo estrutura, tipos, lint, formatação, código morto, duplicação, testes e uma política de diff. **Não existe legado nem baseline de violações:** todo gate começa em zero e fica em zero. A régua é a mesma do Trellis, adaptada aos três processos do Electron.
+O Verbo ADE cobra de si mesmo estrutura, tipos, lint, formatação, código morto, duplicação, testes e uma política de diff. **Não existe legado nem baseline de violações:** todo gate começa em zero e fica em zero. A régua é a mesma do Trellis, adaptada aos três processos do Electron e ao servidor (Node puro).
 
 ## Gates
 
@@ -41,19 +41,20 @@ pnpm format                      # formata tudo
 
 ```
 src/
-  shared/kernel/              Result, AppError, defineContract, bridgeOf (universal: sem Node, Electron ou DOM)
+  shared/kernel/              Result, AppError, defineContract, bridgeOf, dispatch, Handler (universal: sem Node, Electron ou DOM)
   shared/schemas/<n>.schema.ts       os schemas zod do domínio (arquivos do usuário e o que atravessa o IPC)
   shared/contracts/<m>.contract.ts   o contrato IPC de um módulo: operações com schemas zod de entrada e saída
   shared/bridge/verbo.bridge.ts      os contratos expostos em window.verbo, e o tipo da ponte
-  main/index.ts               a montagem: o único lugar que faz `new` de adapter, service e handler
-  main/shared/config/env.ts   o único arquivo que lê process.env (validado com zod)
-  main/shared/ipc/            o dispatch: valida entrada e saída de cada handler contra o contrato
-  main/shared/providers/<n>/<n>.provider.ts          a interface (classe abstrata) de uma integração
-  main/shared/providers/<n>/adapters/<lib>.adapter.ts  a implementação: o único lugar com pacotes e Node
-  main/shared/providers/<n>/mocks/<variante>.mock.ts   dublês para as specs
-  main/modules/<m>/handlers/<op>.handler.ts   atende uma operação do contrato chamando um service
-  main/modules/<m>/services/<caso>.service.ts um caso de uso, falando com o mundo só por providers e repositórios
-  main/modules/<m>/repositories/<n>.repository.ts  os arquivos do módulo nas pastas do usuário, já validados
+  server/index.ts             a montagem do servidor (Node puro, sem Electron): o único lugar que faz `new` ali
+  main/index.ts               a montagem do processo principal (a janela, a lista de servidores e o repasse ao servidor)
+  <p>/shared/config/env.ts    o único arquivo de cada processo de Node que lê process.env (validado com zod)
+  <p>/shared/providers/<n>/<n>.provider.ts          a interface (classe abstrata) de uma integração
+  <p>/shared/providers/<n>/adapters/<lib>.adapter.ts  a implementação: o único lugar com pacotes e Node
+  <p>/shared/providers/<n>/mocks/<variante>.mock.ts   dublês para as specs
+  <p>/modules/<m>/handlers/<op>.handler.ts   atende uma operação do contrato chamando um service
+  <p>/modules/<m>/services/<caso>.service.ts um caso de uso, falando com o mundo só por providers e repositórios
+  <p>/modules/<m>/repositories/<n>.repository.ts  os arquivos do módulo nas pastas do usuário, já validados
+                              (<p> é `main` ou `server`: os dois seguem as mesmas regras)
   preload/index.ts            expõe window.verbo (bridgeOf dos contratos)
   renderer/src/main.tsx       monta o React
   renderer/src/modules/<m>/{views,components,hooks}   telas, componentes e o único lugar que chama window.verbo
@@ -70,7 +71,7 @@ As pastas (com o papel e uma frase) são declaradas em `.quality/quality.json`, 
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S001   | Todo arquivo de `src` está numa pasta declarada (ou é uma entrada declarada). Pasta de assets não tem código, as outras só têm código. Declaração sem arquivo reprova                                                                                                                             |
 | S002   | Pastas e arquivos em kebab-case, com o sufixo do papel (`.handler.ts`, `.adapter.ts`, `.view.tsx`…). O provider se chama como a pasta, o hook começa com `use-`, e o nome não repete o módulo/provider (`system/services/versions.service.ts`, não `system-versions`)                             |
-| S003   | Fronteira entre processos: o renderer não importa main/preload, `electron` nem Node; o main não importa o renderer; o preload só importa `electron` e `shared`; o `shared` não usa Node, Electron nem DOM                                                                                         |
+| S003   | Fronteira entre processos: o renderer não importa main/server/preload, `electron` nem Node; main e server não se importam (nem o renderer); o server não importa `electron`; o preload só importa `electron` e `shared`; o `shared` não usa Node, Electron nem DOM                                |
 | S004   | IPC só por contrato: cada contrato exporta só `const <m>Contract = defineContract('<m>', …)`, cada operação tem exatamente um handler (`readonly contract = <m>Contract.<op>`), todo contrato está na ponte, e nome de canal nunca é escrito à mão                                                |
 | S005   | Integração por interface: pacotes, módulos e globais do Node só nos adapters (e nas entradas). Cada provider é uma classe abstrata com métodos abstratos que retornam `Result`, com exatamente um adapter que a estende; mocks também a estendem                                                  |
 | S006   | Quem importa quem: handler → service; service → repository/provider/service; repository → provider; adapter e mock → o próprio provider; ninguém importa adapter, mock ou entrada                                                                                                                 |

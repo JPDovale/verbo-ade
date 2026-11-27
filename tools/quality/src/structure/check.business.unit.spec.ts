@@ -486,4 +486,22 @@ describe('structureProblems', () => {
       ),
     ]);
   });
+
+  test('[CHECK-BUS-U10] the server reads process.env only in its own env file, and its code is pure', async () => {
+    const problems = await check({
+      'src/server/shared/config/env.ts': 'export const env = process.env;',
+      'src/server/stray.ts': "export const now = Date.now() + Number(process.env['X']);",
+    });
+    expect(problems.map(({ code, location }) => `${code} ${location}`)).toStrictEqual([
+      'VERBO-S001 src/server/shared/config/env.ts',
+      'VERBO-S001 src/server/stray.ts',
+      'VERBO-S005 src/server/shared/config/env.ts:1',
+      'VERBO-S005 src/server/stray.ts:1',
+      'VERBO-S010 src/server/stray.ts:1',
+      'VERBO-S011 src/server/stray.ts:1',
+    ]);
+    expect(problems[4]?.hint).toBe(
+      'Declare a variável (com schema zod) em src/server/shared/config/env.ts e use o valor validado.',
+    );
+  });
 });

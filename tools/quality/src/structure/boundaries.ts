@@ -1,6 +1,6 @@
 import { builtinModules } from 'node:module';
 import { at, problem, type Problem } from '../shared/problem.js';
-import { ROLES, zoneOf, type Zone } from '../shared/roles.js';
+import { isNodeZone, ROLES, zoneOf, type Zone } from '../shared/roles.js';
 import { resolveImport } from '../shared/paths.js';
 import {
   importsOf,
@@ -18,6 +18,7 @@ const BUILTINS = new Set(builtinModules);
 const REACHES: Readonly<Record<Zone, readonly Zone[]>> = {
   shared: ['shared'],
   main: ['main', 'shared'],
+  server: ['server', 'shared'],
   preload: ['preload', 'shared'],
   renderer: ['renderer', 'shared'],
 };
@@ -31,9 +32,9 @@ function isBuiltin(name: string): boolean {
   return name.startsWith('node:') || BUILTINS.has(name);
 }
 
-/** VERBO-S003 fora do main (fronteira de processo) e VERBO-S005 no main (integração por adapter). */
+/** VERBO-S003 fora do main e do servidor (fronteira de processo) e VERBO-S005 neles (integração por adapter). */
 function packageCode(zone: Zone): string {
-  return zone === 'main' ? 'VERBO-S005' : 'VERBO-S003';
+  return isNodeZone(zone) ? 'VERBO-S005' : 'VERBO-S003';
 }
 
 interface PackageRules {
@@ -58,8 +59,8 @@ function packageProblem(file: RoleFile, zone: Zone, use: ImportUse, rules: Packa
     packageCode(zone),
     at(file.path, use.line),
     `${file.folder.role} (${zone}) não importa "${use.specifier}".`,
-    zone === 'main'
-      ? 'Pacotes e módulos do Node só entram por um adapter: crie (ou use) um provider em main/shared/providers e injete-o.'
+    isNodeZone(zone)
+      ? `Pacotes e módulos do Node só entram por um adapter: crie (ou use) um provider em ${zone}/shared/providers e injete-o.`
       : `O processo ${zone} só importa ${[...rules.allowed].join(', ') || 'o próprio código'}: o resto chega pela ponte (contratos) ou mora em outro processo.`,
   );
 }
@@ -70,7 +71,7 @@ function packageProblems(project: AppProject, file: AppFile, source: SourceFile)
   const { packages } = project.manifest.app;
   const primitive = file.folder.role === 'primitive';
   const rules: PackageRules = {
-    allowed: new Set([...packages[zone], ...(primitive ? packages.primitives : [])]),
+    allowed: new Set([...(packages[zone] ?? []), ...(primitive ? packages.primitives : [])]),
     // Numa primitive, as bibliotecas já estão em `allowed`: nunca caem aqui.
     libraries: new Set(packages.primitives),
   };
@@ -104,7 +105,7 @@ function globalsFor(file: AppFile): ReadonlySet<string> {
   if (file.entry) return new Set();
   const role = roleOf(file);
   const node = role === 'adapter' || role === 'config' ? [] : [...NODE_GLOBALS];
-  const dom = file.zone === 'shared' || file.zone === 'main' ? [...DOM_GLOBALS] : [];
+  const dom = file.zone === 'shared' || isNodeZone(file.zone) ? [...DOM_GLOBALS] : [];
   return new Set([...node, ...dom]);
 }
 
@@ -112,12 +113,12 @@ function globalProblems(file: AppFile, source: SourceFile): Problem[] {
   if (file.spec || !file.zone) return [];
   return globalReads(source, globalsFor(file)).map((read) =>
     problem(
-      NODE_GLOBALS.has(read.name) && file.zone === 'main' ? 'VERBO-S005' : 'VERBO-S003',
+      NODE_GLOBALS.has(read.name) && isNodeZone(file.zone) ? 'VERBO-S005' : 'VERBO-S003',
       at(file.path, read.line),
       `${roleOf(file) ?? 'Este arquivo'} (${file.zone}) lê a global "${read.name}".`,
       NODE_GLOBALS.has(read.name)
-        ? 'O processo do Node só é lido num adapter (injetado pela montagem em src/main/index.ts).'
-        : 'Código universal e do main não supõe navegador.',
+        ? `O processo do Node só é lido num adapter (injetado pela montagem em src/${file.zone === 'server' ? 'server' : 'main'}/index.ts).`
+        : 'Código universal, do main e do servidor não supõe navegador.',
     ),
   );
 }

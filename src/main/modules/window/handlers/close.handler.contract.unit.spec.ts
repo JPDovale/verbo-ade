@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { windowContract } from '../../../../shared/contracts/window.contract';
-import { dispatch } from '../../../shared/ipc/dispatch';
+import { dispatch } from '../../../../shared/kernel/dispatch';
 import { RecordedMock } from '../../../shared/providers/window/mocks/recorded.mock';
 import { ControlService } from '../services/control.service';
 import { CloseHandler } from './close.handler';

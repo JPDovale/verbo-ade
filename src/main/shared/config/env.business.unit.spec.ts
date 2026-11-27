@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { inheritedEnv, readEnv } from './env';
+import { launchEnv, readEnv } from './env';
 
 describe('readEnv', () => {
   test('[ENV-BUS-U01] reads the renderer server of development', () => {
@@ -19,17 +19,27 @@ describe('readEnv', () => {
   });
 });
 
-describe('inheritedEnv', () => {
-  test('[ENV-BUS-U04] passes on every variable of the app, as it is', () => {
+describe('launchEnv', () => {
+  test('[ENV-BUS-U04] passes on every variable of the app, as it is, with the private folder', () => {
     expect(
-      inheritedEnv({ PATH: '/usr/bin', ANTHROPIC_API_KEY: 'sk-1', EMPTY: undefined }),
-    ).toStrictEqual({ PATH: '/usr/bin', ANTHROPIC_API_KEY: 'sk-1', EMPTY: undefined });
+      launchEnv('/home/x/.verbo-ade', {
+        PATH: '/usr/bin',
+        ANTHROPIC_API_KEY: 'sk-1',
+        EMPTY: undefined,
+      }),
+    ).toStrictEqual({
+      PATH: '/usr/bin',
+      ANTHROPIC_API_KEY: 'sk-1',
+      EMPTY: undefined,
+      VERBO_PRIVATE_DIR: '/home/x/.verbo-ade',
+    });
   });
 
   test('[ENV-BUS-U05] is a copy of the source, not the source itself', () => {
-    const source = { HOME: '/home/x' };
-    const copy = inheritedEnv(source);
+    const source = { HOME: '/home/x', VERBO_PRIVATE_DIR: '/old' };
+    const copy = launchEnv('/home/x/.verbo-ade', source);
     expect(copy).not.toBe(source);
-    expect(copy).toStrictEqual({ HOME: '/home/x' });
+    expect(copy).toStrictEqual({ HOME: '/home/x', VERBO_PRIVATE_DIR: '/home/x/.verbo-ade' });
+    expect(source).toStrictEqual({ HOME: '/home/x', VERBO_PRIVATE_DIR: '/old' });
   });
 });

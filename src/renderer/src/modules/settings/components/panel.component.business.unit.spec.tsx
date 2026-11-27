@@ -52,11 +52,12 @@ describe('PanelComponent', () => {
     expect(pagesOf(container)).toStrictEqual([
       { label: 'Connections', current: 'page' },
       { label: 'Appearance', current: null },
+      { label: 'Machines', current: null },
     ]);
     const bar = view.getByRole('navigation');
     expect(
       Array.from(bar.firstElementChild?.children ?? []).map((part) => part.textContent),
-    ).toStrictEqual(['SettingsConnectionsAppearance']);
+    ).toStrictEqual(['SettingsConnectionsAppearanceMachines']);
     expect(view.getByRole('banner').textContent).toBe('Connections');
     expect(pageOf(container)).toStrictEqual(['Claude CodeConnectCodexConnect']);
   });
@@ -73,6 +74,7 @@ describe('PanelComponent', () => {
     expect(pagesOf(container)).toStrictEqual([
       { label: 'Connections', current: null },
       { label: 'Appearance', current: 'page' },
+      { label: 'Machines', current: null },
     ]);
     expect(pageOf(container)).toHaveLength(1);
     expect(view.getByRole('banner').textContent).toBe('Appearance');
@@ -144,5 +146,31 @@ describe('PanelComponent', () => {
     expect(windows).toStrictEqual(['Connections', 'MCP · Casa']);
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
     expect(view.queryByText('MCP · Casa')).toBeNull();
+  });
+
+  test('[STPANC-BUS-U07] Machines lists the known servers, this machine first, in the page window', async () => {
+    mainAnswering({
+      ...answers,
+      'servers:list': ok({
+        active: 'local',
+        servers: [
+          {
+            id: 'local',
+            name: 'Esta máquina',
+            address: null,
+            state: 'offline',
+            info: null,
+            error: 'Sem servidor.',
+          },
+        ],
+      }),
+    });
+    const { container } = render(<PanelComponent appearance={appearance([])} collapsed={false} />);
+    const view = within(container);
+    fireEvent.click(view.getByText('Machines'));
+    expect((await view.findByText('This machine')).tagName).toBe('SPAN');
+    expect(view.getByRole('banner').textContent).toBe('Machines');
+    expect(view.getByText('Sem servidor.').tagName).toBe('P');
+    expect(view.queryByText('Server in use')).toBe(null);
   });
 });

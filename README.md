@@ -16,13 +16,14 @@ para o dia a dia de engenharia de software, com os agentes no centro do fluxo.
 ```
 src/
   shared/    código universal: kernel (Result, contratos, ponte), contratos do IPC, a ponte
-  main/      processo principal: montagem, módulos (handlers, services), providers e adapters
+  server/    o servidor (Node puro): agentes, salas, chats e contas; sobe no boot e segue sem a interface
+  main/      processo principal: a janela, a lista de servidores e o repasse de tudo ao servidor
   preload/   a ponte segura: expõe window.verbo a partir dos contratos
   renderer/  UI em React: módulos com views, components e hooks
 tools/quality/  os gates de qualidade (estrutura, testes, política de diff…)
 ```
 
-A arquitetura e as regras que a sustentam estão em [docs/qualidade.md](docs/qualidade.md); as pastas do usuário (agentes, contas, isolamento), em [docs/pastas-do-usuario.md](docs/pastas-do-usuario.md).
+A arquitetura e as regras que a sustentam estão em [docs/qualidade.md](docs/qualidade.md); as pastas do usuário (agentes, contas, isolamento), em [docs/pastas-do-usuario.md](docs/pastas-do-usuario.md); o servidor (boot, rede, pareamento, VM), em [docs/servidor.md](docs/servidor.md).
 
 ## Comandos
 

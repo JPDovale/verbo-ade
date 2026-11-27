@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ROLE_NAMES, ROLES, zoneOf } from './roles.js';
+import { isNodeZone, ROLE_NAMES, ROLES, zoneOf } from './roles.js';
 
 describe('ROLE_NAMES', () => {
   test('[ROLES-BUS-U01] the roles are the nineteen known ones, in order', () => {
@@ -227,5 +227,20 @@ describe('zoneOf', () => {
 
   test('[ROLES-BUS-U10] a file at the root of a process folder name is that process', () => {
     expect(zoneOf('main')).toBe('main');
+  });
+});
+
+describe('server zone', () => {
+  test('[ROLES-BUS-U15] the server folder is its own process', () => {
+    expect(zoneOf('server/index.ts')).toBe('server');
+    expect(zoneOf('server/modules/host/services/status.service.ts')).toBe('server');
+    expect(zoneOf('server')).toBe('server');
+    expect(zoneOf('servers/x.ts')).toBeUndefined();
+  });
+
+  test('[ROLES-BUS-U16] main and server are the Node processes, the others are not', () => {
+    expect(
+      (['main', 'server', 'shared', 'preload', 'renderer', undefined] as const).map(isNodeZone),
+    ).toStrictEqual([true, true, false, false, false, false]);
   });
 });

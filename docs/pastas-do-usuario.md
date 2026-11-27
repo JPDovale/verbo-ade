@@ -133,7 +133,7 @@ Ao começar um chat, a tela usa os mesmos seletores da criação de um agente: o
 
 ## Pasta privada — contas e credenciais (nunca versionada)
 
-Fica fora de `~/.verbo-ade`, na pasta de dados do app (`app.getPath('userData')/private`: `~/.config/Verbo ADE/private` no Linux).
+Fica fora de `~/.verbo-ade`, na pasta de dados do app (`app.getPath('userData')/private`: `~/.config/Verbo ADE/private` no Linux). Quem lê e escreve nela é o servidor (veja [servidor.md](servidor.md)), que calcula o mesmo caminho sem o Electron (ou usa `VERBO_PRIVATE_DIR`).
 
 ```
 private/
@@ -142,7 +142,19 @@ private/
   chats.yaml                       chat → conta, nesta máquina
   connections/<id>/home/           a pasta isolada da conta (CLAUDE_CONFIG_DIR ou CODEX_HOME)
   connections/<id>/workspace/      onde a conta trabalha nos testes (até as sandboxes)
-  secrets/<id>.bin                 a API key, criptografada pelo chaveiro do sistema (safeStorage)
+  secrets/<nome>.sec               os segredos (API keys, segredos dos MCPs, tokens das máquinas pareadas), selados com AES-256-GCM
+  vault.key                        a chave do cofre (0600): o servidor sobe no boot e roda em VMs sem chaveiro
+  server.json                      quem é o servidor (id, nome), o acesso pela rede e o TLS dele
+  devices.json                     as máquinas pareadas com este servidor (o token de cada uma fica no cofre)
+  pairings.json                    os códigos de pareamento ainda não usados
+  server.sock                      o socket local, onde a interface desta máquina conecta (0600)
+```
+
+A interface guarda, na pasta de dados do app (fora de `private/`), só o que é dela:
+
+```
+servers.json                       os servidores que ela conhece (o desta máquina e os remotos) e o ativo
+tokens/server-<id>.bin             o token desta máquina em cada servidor remoto, no chaveiro do sistema (safeStorage)
 ```
 
 ### Isolamento entre contas
@@ -153,7 +165,6 @@ Cada conta roda o CLI do provedor com um ambiente próprio:
 - **Codex:** `CODEX_HOME=connections/<id>/home`; com API key, `CODEX_API_KEY` (pelo SDK).
 - Do ambiente do app, nenhuma variável `ANTHROPIC_*`/`CLAUDE_*` (resp. `OPENAI_*`/`CODEX_*`) passa para a conta: nada vaza do app para a conta, nem de uma conta para a outra.
 - O login por assinatura roda o próprio CLI (`claude auth login`, `codex login`) dentro da pasta da conta; o login, o histórico e as sessões ficam lá.
-- No Linux sem chaveiro, o Electron só ofuscaria a chave: nesse caso ela não é salva (a conta por assinatura continua funcionando).
 
 Os CLIs são os que vêm com os SDKs oficiais (`@anthropic-ai/claude-agent-sdk` e `@openai/codex-sdk`), na mesma versão para todo mundo. As futuras sandboxes entram pelo `cwd` de cada execução.
 

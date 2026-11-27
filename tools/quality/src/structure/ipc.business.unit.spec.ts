@@ -79,7 +79,7 @@ function S004(location: string, message: string, hint: string) {
 }
 
 const COVERAGE_HINT =
-  'Toda operação de contrato tem exatamente um handler em src/main/modules/<módulo>/handlers.';
+  'Toda operação de contrato tem exatamente um handler em src/<main|server>/modules/<módulo>/handlers.';
 const UNDECLARED_HINT =
   'Declare readonly contract = <x>Contract.<operação>, importando o contrato de src/shared/contracts.';
 const LITERAL_HINT =

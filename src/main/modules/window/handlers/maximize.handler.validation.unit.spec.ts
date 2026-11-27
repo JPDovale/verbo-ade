@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { dispatch } from '../../../shared/ipc/dispatch';
+import { dispatch } from '../../../../shared/kernel/dispatch';
 import { RecordedMock } from '../../../shared/providers/window/mocks/recorded.mock';
 import { ControlService } from '../services/control.service';
 import { MaximizeHandler } from './maximize.handler';

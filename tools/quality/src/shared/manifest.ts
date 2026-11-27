@@ -18,6 +18,8 @@ const manifestSchema = z.strictObject({
     packages: z.strictObject({
       shared: z.array(z.string()),
       main: z.array(z.string()),
+      /** O servidor: sem ele, o servidor não importa pacote nenhum fora dos adapters. */
+      server: z.array(z.string()).optional(),
       preload: z.array(z.string()),
       renderer: z.array(z.string()),
       /** Bibliotecas de UI: só as primitives as importam (VERBO-S019). */

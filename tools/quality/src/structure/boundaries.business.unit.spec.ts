@@ -18,6 +18,9 @@ const LOOSE_PRELOAD = 'src/preload/loose.ts';
 const LOOSE_RENDERER = 'src/renderer/loose.ts';
 const MAIN_ENTRY = 'src/main/index.ts';
 const PRELOAD_ENTRY = 'src/preload/index.ts';
+const SERVER_SERVICE = 'src/server/modules/host/services/status.service.ts';
+const SERVER_ADAPTER = 'src/server/shared/providers/transport/adapters/websocket.adapter.ts';
+const LOOSE_SERVER = 'src/server/loose.ts';
 
 type Packages = Manifest['app']['packages'];
 
@@ -41,6 +44,11 @@ const MANIFEST: Manifest = {
       'main/shared/config': { role: 'config', description: 'As variáveis de ambiente.' },
       'main/shared/providers/*/adapters': { role: 'adapter', description: 'As integrações.' },
       'main/modules/*/services': { role: 'service', description: 'Os casos de uso.' },
+      'server/shared/providers/*/adapters': {
+        role: 'adapter',
+        description: 'As integrações do servidor.',
+      },
+      'server/modules/*/services': { role: 'service', description: 'Os casos do servidor.' },
       'renderer/src/modules/*/components': { role: 'component', description: 'Os componentes.' },
       'renderer/src/design-system/primitives': {
         role: 'primitive',
@@ -59,7 +67,7 @@ const CROSSING_HINT =
   'Processos só conversam pelo IPC: declare a operação num contrato (src/shared/contracts) e chame-a pela ponte.';
 const NODE_HINT =
   'O processo do Node só é lido num adapter (injetado pela montagem em src/main/index.ts).';
-const DOM_HINT = 'Código universal e do main não supõe navegador.';
+const DOM_HINT = 'Código universal, do main e do servidor não supõe navegador.';
 
 const roots: string[] = [];
 
@@ -379,6 +387,91 @@ describe('boundaryProblems', () => {
         `${PRIMITIVE}:3`,
         'primitive (renderer) não importa "lodash".',
         'O processo renderer só importa react, react-dom, @radix-ui/react-dialog: o resto chega pela ponte (contratos) ou mora em outro processo.',
+      ),
+    ]);
+  });
+
+  test('[BOUNDA-BUS-U17] server code reaches its own and shared code, never another process', () => {
+    const project = appOf({
+      [SERVER_SERVICE]: [
+        "import { ok } from '../../../../shared/kernel/result';",
+        "import { loose } from '../../../loose';",
+        "import { x } from '../../../../main/loose';",
+        '',
+      ].join('\n'),
+      [LOOSE_SERVER]: "import '../renderer/loose';\n",
+      [KERNEL]: "import '../../server/loose';\n",
+      [LOOSE_MAIN]: "import '../server/loose';\n",
+      [LOOSE_RENDERER]: 'export const loose = 1;\n',
+    });
+    expect(boundaryProblems(project)).toStrictEqual([
+      found(
+        'VERBO-S003',
+        `${LOOSE_MAIN}:1`,
+        `O processo main importa ${LOOSE_SERVER}, do processo server.`,
+        CROSSING_HINT,
+      ),
+      found(
+        'VERBO-S003',
+        `${LOOSE_SERVER}:1`,
+        `O processo server importa ${LOOSE_RENDERER}, do processo renderer.`,
+        CROSSING_HINT,
+      ),
+      found(
+        'VERBO-S003',
+        `${SERVER_SERVICE}:3`,
+        'O processo server importa src/main/loose.ts, do processo main.',
+        CROSSING_HINT,
+      ),
+      found(
+        'VERBO-S003',
+        `${KERNEL}:1`,
+        `O processo shared importa ${LOOSE_SERVER}, do processo server.`,
+        CROSSING_HINT,
+      ),
+    ]);
+  });
+
+  test('[BOUNDA-BUS-U18] server code outside adapters takes packages only through an adapter of the server', () => {
+    const hint =
+      'Pacotes e módulos do Node só entram por um adapter: crie (ou use) um provider em server/shared/providers e injete-o.';
+    const files = {
+      [SERVER_SERVICE]: "import { z } from 'zod';\nimport { join } from 'node:path';\n",
+      [SERVER_ADAPTER]:
+        "import { WebSocketServer } from 'ws';\nimport { join } from 'node:path';\n",
+    };
+    expect(boundaryProblems(appOf(files))).toStrictEqual([
+      found('VERBO-S005', `${SERVER_SERVICE}:1`, 'service (server) não importa "zod".', hint),
+      found('VERBO-S005', `${SERVER_SERVICE}:2`, 'service (server) não importa "node:path".', hint),
+    ]);
+    expect(boundaryProblems(appOf(files, { ...PACKAGES, server: ['zod'] }))).toStrictEqual([
+      found('VERBO-S005', `${SERVER_SERVICE}:2`, 'service (server) não importa "node:path".', hint),
+    ]);
+  });
+
+  test('[BOUNDA-BUS-U19] server code reads Node globals only in adapters, and never browser ones', () => {
+    const project = appOf({
+      [SERVER_SERVICE]: 'export const a = process.cwd();\nexport const b = window.name;\n',
+      [SERVER_ADAPTER]: 'export const c = process.pid;\nexport const d = document.title;\n',
+    });
+    expect(boundaryProblems(project)).toStrictEqual([
+      found(
+        'VERBO-S005',
+        `${SERVER_SERVICE}:1`,
+        'service (server) lê a global "process".',
+        'O processo do Node só é lido num adapter (injetado pela montagem em src/server/index.ts).',
+      ),
+      found(
+        'VERBO-S003',
+        `${SERVER_SERVICE}:2`,
+        'service (server) lê a global "window".',
+        DOM_HINT,
+      ),
+      found(
+        'VERBO-S003',
+        `${SERVER_ADAPTER}:2`,
+        'adapter (server) lê a global "document".',
+        DOM_HINT,
       ),
     ]);
   });

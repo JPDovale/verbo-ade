@@ -124,4 +124,17 @@ describe('readManifest', () => {
   test('[MANIFE-BUS-U09] a project without a manifest cannot be read', () => {
     expect(() => readManifest(root)).toThrow('ENOENT');
   });
+
+  test('[MANIFE-BUS-U11] the server package list is optional, and holds package names', () => {
+    const server = { ...VALID.app.packages, server: ['ws'] };
+    writeJson({ ...VALID, app: { ...VALID.app, packages: server } });
+    expect(readManifest(root)).toStrictEqual({
+      ...VALID,
+      app: { ...VALID.app, packages: server },
+    });
+    writeJson({ ...VALID, app: { ...VALID.app, packages: { ...server, server: [1] } } });
+    expect(() => readManifest(root)).toThrow(
+      '.quality/quality.json inválido: app.packages.server.0: Invalid input: expected string, received number',
+    );
+  });
 });

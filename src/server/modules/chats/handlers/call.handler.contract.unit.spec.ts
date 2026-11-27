@@ -1,0 +1,105 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
+import { chatsContract } from '../../../../shared/contracts/chats.contract';
+import { dispatch } from '../../../../shared/kernel/dispatch';
+import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
+import { BindingsRepository } from '../../connections/repositories/bindings.repository';
+import { RegistryRepository } from '../../connections/repositories/registry.repository';
+import { PlansRepository } from '../../rooms/repositories/plans.repository';
+import { LinksRepository } from '../repositories/links.repository';
+import { TranscriptsRepository } from '../repositories/transcripts.repository';
+import { CreateService } from '../services/create.service';
+import { LineupService } from '../services/lineup.service';
+import { CallHandler } from './call.handler';
+
+const CLAUDE = {
+  provider: 'claude-code' as const,
+  model: 'claude-opus-5-5',
+  effort: 'high' as const,
+  permissionMode: 'acceptEdits' as const,
+  allowedTools: [],
+  disallowedTools: [],
+};
+
+const roots: string[] = [];
+
+function root(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-call-contract-'));
+  roots.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+/** O agente `revisor` e a sala `entrega` (liderada por ele), com uma conta do Claude Code. */
+function world(): { config: string; secret: string; links: LinksRepository } {
+  const config = root();
+  const secret = root();
+  new RegistryRepository(new FsAdapter(secret)).add({
+    id: 'claude-casa',
+    provider: 'claude-code',
+    label: 'Casa',
+    auth: 'subscription',
+  });
+  new DefinitionsRepository(new FsAdapter(config)).write({
+    slug: 'revisor',
+    name: 'Revisor',
+    description: 'Revisa o código.',
+    runtime: CLAUDE,
+    systemPrompt: 'Revise com cuidado.',
+  });
+  new PlansRepository(new FsAdapter(config)).write({
+    slug: 'entrega',
+    name: 'Entrega',
+    description: '',
+    lead: 'revisor',
+    members: ['revisor'],
+    links: [],
+    brief: 'Entregar.',
+  });
+  return { config, secret, links: new LinksRepository(new FsAdapter(secret)) };
+}
+
+function handler(w: ReturnType<typeof world>): CallHandler {
+  const registry = new RegistryRepository(new FsAdapter(w.secret));
+  return new CallHandler(
+    new CreateService(
+      new TranscriptsRepository(new FsAdapter(w.config)),
+      w.links,
+      new FixedMock('2026-11-27T09:00:00.000Z'),
+      new LineupService(
+        new DefinitionsRepository(new FsAdapter(w.config)),
+        new PlansRepository(new FsAdapter(w.config)),
+        new BindingsRepository(new FsAdapter(w.secret)),
+        registry,
+      ),
+    ),
+  );
+}
+
+describe('CallHandler (contract)', () => {
+  test('[CALL-CTR-U01] serves the call operation of the chats contract', () => {
+    expect(handler(world()).contract).toBe(chatsContract.call);
+  });
+
+  test('[CALL-CTR-U02] what comes back through the IPC is the output of the contract', async () => {
+    expect(
+      await dispatch(handler(world()), { subject: { kind: 'room', slug: 'entrega' } }),
+    ).toStrictEqual({
+      ok: true,
+      value: {
+        id: '2026-11-27-t1',
+        title: '',
+        runtime: CLAUDE,
+        createdAt: '2026-11-27T09:00:00.000Z',
+        subject: { kind: 'room', slug: 'entrega' },
+      },
+    });
+  });
+});

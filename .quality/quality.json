@@ -6,7 +6,8 @@
       "src/preload/index.ts": "A ponte: expõe window.verbo ao renderer, um método por operação dos contratos.",
       "src/renderer/index.html": "A página que o renderer carrega.",
       "src/renderer/src/main.tsx": "A entrada do renderer: monta o React na página.",
-      "src/renderer/src/env.d.ts": "Os tipos globais do renderer: os do Vite e o window.verbo."
+      "src/renderer/src/env.d.ts": "Os tipos globais do renderer: os do Vite e o window.verbo.",
+      "src/server/index.ts": "A montagem do servidor: cria os adapters, os services e os handlers, e atende os clientes (a interface, local ou remota)."
     },
     "folders": {
       "shared/kernel": {
@@ -25,33 +26,53 @@
         "role": "bridge",
         "description": "Os contratos expostos ao renderer em window.verbo, e o tipo da ponte."
       },
-      "main/shared/ipc": {
-        "role": "ipc",
-        "description": "O despacho do IPC: valida a entrada e a saída de cada handler contra o contrato."
-      },
       "main/shared/config": {
         "role": "config",
-        "description": "As variáveis de ambiente do processo principal, validadas com zod."
+        "description": "As variáveis de ambiente do processo principal (Electron), validadas com zod."
+      },
+      "server/shared/config": {
+        "role": "config",
+        "description": "As variáveis de ambiente do servidor, validadas com zod (no servidor)."
       },
       "main/shared/providers/*": {
         "role": "provider",
         "description": "A interface (classe abstrata) de cada integração: o que os services enxergam."
       },
+      "server/shared/providers/*": {
+        "role": "provider",
+        "description": "A interface (classe abstrata) de cada integração: o que os services enxergam (no servidor)."
+      },
       "main/shared/providers/*/adapters": {
         "role": "adapter",
         "description": "A implementação de cada integração: o único lugar que importa pacotes e o Node."
+      },
+      "server/shared/providers/*/adapters": {
+        "role": "adapter",
+        "description": "A implementação de cada integração: o único lugar que importa pacotes e o Node (no servidor)."
       },
       "main/shared/providers/*/mocks": {
         "role": "mock",
         "description": "Dublês dos providers para as specs, estendendo o provider da pasta."
       },
+      "server/shared/providers/*/mocks": {
+        "role": "mock",
+        "description": "Dublês dos providers para as specs, estendendo o provider da pasta (no servidor)."
+      },
       "main/modules/*/handlers": {
         "role": "handler",
         "description": "A entrada de cada operação do IPC no módulo: atende o contrato chamando um service."
       },
+      "server/modules/*/handlers": {
+        "role": "handler",
+        "description": "A entrada de cada operação do IPC no módulo: atende o contrato chamando um service (no servidor)."
+      },
       "main/modules/*/services": {
         "role": "service",
         "description": "Os casos de uso do módulo: a regra, falando com o mundo só por providers."
+      },
+      "server/modules/*/services": {
+        "role": "service",
+        "description": "Os casos de uso do módulo: a regra, falando com o mundo só por providers (no servidor)."
       },
       "renderer/src/assets": {
         "role": "asset",
@@ -73,6 +94,10 @@
         "role": "repository",
         "description": "Os arquivos do módulo nas pastas do usuário, lidos e escritos já validados pelos schemas."
       },
+      "server/modules/*/repositories": {
+        "role": "repository",
+        "description": "Os arquivos do módulo nas pastas do usuário, lidos e escritos já validados pelos schemas (no servidor)."
+      },
       "renderer/src/design-system": {
         "role": "tokens",
         "description": "Os tokens do Tailwind (@theme) e os estilos de base: o único CSS do app."
@@ -89,6 +114,7 @@
     "packages": {
       "shared": ["zod"],
       "main": ["zod"],
+      "server": ["zod"],
       "preload": ["electron", "zod"],
       "renderer": ["react", "react-dom", "zod"],
       "primitives": ["lucide-react", "react-markdown", "remark-gfm"]

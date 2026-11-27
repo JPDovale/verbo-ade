@@ -15,6 +15,7 @@ import { ipcProblems } from './ipc.js';
 import { layoutProblems } from './layout.js';
 import { paletteProblems } from './palette.js';
 import { loadApp, roleOf, type AppProject } from './project.js';
+import { isNodeZone } from '../shared/roles.js';
 import { providerProblems } from './providers.js';
 import { purityProblems } from './purity.js';
 import { roleImportProblems } from './roles.js';
@@ -22,14 +23,25 @@ import { stateProblems } from './state.js';
 import { tailwindProblems } from './tailwind.js';
 import { windowProblems } from './window.js';
 
-const APP_ENV = 'src/main/shared/config/env.ts';
+/** O arquivo de configuração de cada processo de Node: o único que lê process.env. */
+const APP_ENVS: Readonly<Record<string, string>> = {
+  main: 'src/main/shared/config/env.ts',
+  server: 'src/server/shared/config/env.ts',
+};
+const APP_ENV = APP_ENVS.main ?? 'src/main/shared/config/env.ts';
 const TOOL_ENV = 'src/shared/config/env.ts';
 
-/** Onde relógio e aleatoriedade são proibidos: shared e main, fora dos adapters e entradas. */
+/** Onde relógio e aleatoriedade são proibidos: shared, main e servidor, fora dos adapters e entradas. */
 function mustBePure(project: AppProject, path: string): boolean {
   const file = project.byPath.get(path);
   if (!file || file.entry || roleOf(file) === 'adapter') return false;
-  return file.zone === 'shared' || file.zone === 'main';
+  return file.zone === 'shared' || isNodeZone(file.zone);
+}
+
+/** O arquivo de configuração do processo do arquivo (o do main fora do servidor). */
+function envOf(project: AppProject, path: string): string {
+  const zone = project.byPath.get(path)?.zone;
+  return (zone === undefined ? undefined : APP_ENVS[zone]) ?? APP_ENV;
 }
 
 /** As regras VERBO-S001…S013 sobre o `src` do app. */
@@ -49,7 +61,7 @@ async function appProblems(root: string, manifest: Manifest): Promise<Problem[]>
     ...classProblems(project),
     ...sources.flatMap((source) => [
       ...stateProblems(source),
-      ...environmentProblems(source, APP_ENV),
+      ...environmentProblems(source, envOf(project, source.path)),
       ...elseIfProblems(source),
       ...(mustBePure(project, source.path) ? purityProblems(source) : []),
     ]),

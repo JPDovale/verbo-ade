@@ -145,6 +145,18 @@
       "spec": "src/structure/boundaries.business.unit.spec.ts",
       "assertions": 1
     },
+    "BOUNDA-BUS-U17": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BOUNDA-BUS-U18": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "BOUNDA-BUS-U19": {
+      "spec": "src/structure/boundaries.business.unit.spec.ts",
+      "assertions": 1
+    },
     "BRANCH-BUS-U01": {
       "spec": "src/structure/branches.business.unit.spec.ts",
       "assertions": 1
@@ -280,6 +292,10 @@
     "CHECK-BUS-U09": {
       "spec": "src/structure/check.business.unit.spec.ts",
       "assertions": 1
+    },
+    "CHECK-BUS-U10": {
+      "spec": "src/structure/check.business.unit.spec.ts",
+      "assertions": 2
     },
     "CLASSE-BUS-U01": {
       "spec": "src/structure/classes.business.unit.spec.ts",
@@ -1217,6 +1233,10 @@
       "spec": "src/shared/manifest.business.unit.spec.ts",
       "assertions": 2
     },
+    "MANIFE-BUS-U11": {
+      "spec": "src/shared/manifest.business.unit.spec.ts",
+      "assertions": 2
+    },
     "OUTCOM-BUS-U01": {
       "spec": "src/gates/outcome.business.unit.spec.ts",
       "assertions": 1
@@ -1950,6 +1970,14 @@
       "assertions": 1
     },
     "ROLES-BUS-U14": {
+      "spec": "src/shared/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROLES-BUS-U15": {
+      "spec": "src/shared/roles.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "ROLES-BUS-U16": {
       "spec": "src/shared/roles.business.unit.spec.ts",
       "assertions": 1
     },

@@ -154,6 +154,7 @@ export function knipConfig(withSpecs: boolean): Record<string, unknown> {
       '.': {
         entry: [
           'src/main/index.ts',
+          'src/server/index.ts',
           'src/preload/index.ts',
           'src/renderer/src/main.tsx',
           'src/renderer/src/env.d.ts',

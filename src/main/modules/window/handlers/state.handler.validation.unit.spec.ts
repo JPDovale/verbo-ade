@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { dispatch } from '../../../shared/ipc/dispatch';
+import { dispatch } from '../../../../shared/kernel/dispatch';
 import { RecordedMock } from '../../../shared/providers/window/mocks/recorded.mock';
 import { StateService } from '../services/state.service';
 import { StateHandler } from './state.handler';

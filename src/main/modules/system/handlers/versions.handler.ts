@@ -2,7 +2,7 @@ import { systemContract } from '../../../../shared/contracts/system.contract';
 import type { InputOf, OutputOf } from '../../../../shared/kernel/contract';
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
-import type { Handler } from '../../../shared/ipc/handler';
+import type { Handler } from '../../../../shared/kernel/handler';
 import type { VersionsService } from '../services/versions.service';
 
 type Versions = typeof systemContract.versions;

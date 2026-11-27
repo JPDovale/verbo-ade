@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
-/** As specs do processo principal e do shared rodam em Node; as do renderer, num DOM (happy-dom). */
+/** As specs do processo principal, do servidor e do shared rodam em Node; as do renderer, num DOM (happy-dom). */
 export default defineConfig({
   test: {
     projects: [
@@ -9,7 +9,7 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
-          include: ['src/main/**/*.spec.ts', 'src/shared/**/*.spec.ts'],
+          include: ['src/main/**/*.spec.ts', 'src/server/**/*.spec.ts', 'src/shared/**/*.spec.ts'],
         },
       },
       {

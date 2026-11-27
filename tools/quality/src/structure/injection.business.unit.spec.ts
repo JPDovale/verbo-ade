@@ -44,7 +44,7 @@ const ADAPTER = 'src/main/shared/providers/runtime/adapters/process.adapter.ts';
 const REPOSITORY = 'src/main/modules/system/repositories/versions.repository.ts';
 
 const CREATED_HINT =
-  'Receba-a pelo construtor; só a montagem (src/main/index.ts) cria adapters, services e handlers.';
+  'Receba-a pelo construtor; só a montagem (src/main/index.ts, src/server/index.ts) cria adapters, services e handlers.';
 const SERVICE_HINT =
   'Um service recebe só providers (a interface, nunca o adapter), repositories e services.';
 const REPOSITORY_HINT = 'Um repository recebe só providers (a interface, nunca o adapter).';

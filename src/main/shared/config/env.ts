@@ -12,9 +12,13 @@ export function readEnv(source: Readonly<Record<string, string | undefined>> = p
   return schema.parse(source);
 }
 
-/** O ambiente do app, para os processos filhos (os adapters tiram dele o que não pode vazar). */
-export function inheritedEnv(
+/**
+ * O ambiente do servidor que o app sobe: o do app, com a pasta privada dele (o servidor roda sem o
+ * Electron e não sabe onde o Electron guarda os dados).
+ */
+export function launchEnv(
+  secret: string,
   source: Readonly<Record<string, string | undefined>> = process.env,
 ): Readonly<Record<string, string | undefined>> {
-  return { ...source };
+  return { ...source, VERBO_PRIVATE_DIR: secret };
 }

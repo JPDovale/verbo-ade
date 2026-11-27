@@ -4,6 +4,7 @@
     "electron.vite.config.mts",
     "vitest.config.mts",
     "src/main/**/*",
+    "src/server/**/*",
     "src/preload/**/*",
     "src/shared/**/*"
   ],

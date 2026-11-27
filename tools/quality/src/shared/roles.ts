@@ -1,5 +1,13 @@
-/** Os processos do Electron (e o código universal que os três compartilham). */
-export type Zone = 'shared' | 'main' | 'preload' | 'renderer';
+/**
+ * Os processos: os três do Electron, o servidor (Node puro, sem Electron) e o código universal que
+ * todos compartilham.
+ */
+export type Zone = 'shared' | 'main' | 'server' | 'preload' | 'renderer';
+
+/** Os processos de Node com a arquitetura de handlers, services e providers: o main e o servidor. */
+export function isNodeZone(zone: Zone | undefined): boolean {
+  return zone === 'main' || zone === 'server';
+}
 
 export const ROLE_NAMES = [
   'kernel',
@@ -165,7 +173,11 @@ export const ROLES: Readonly<Record<Role, RoleRule>> = {
 /** O processo de um caminho de `src` (`main/x.ts` → `main`). */
 export function zoneOf(path: string): Zone | undefined {
   const first = path.split('/')[0];
-  return first === 'shared' || first === 'main' || first === 'preload' || first === 'renderer'
+  return first === 'shared' ||
+    first === 'main' ||
+    first === 'server' ||
+    first === 'preload' ||
+    first === 'renderer'
     ? first
     : undefined;
 }

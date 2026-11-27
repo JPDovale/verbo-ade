@@ -29,7 +29,7 @@ function creations(source: SourceFile): Problem[] {
         'VERBO-S007',
         at(source.path, lineOf(source.code, node.start)),
         `new ${name}(): dependência criada à mão.`,
-        'Receba-a pelo construtor; só a montagem (src/main/index.ts) cria adapters, services e handlers.',
+        'Receba-a pelo construtor; só a montagem (src/main/index.ts, src/server/index.ts) cria adapters, services e handlers.',
       ),
     );
   });

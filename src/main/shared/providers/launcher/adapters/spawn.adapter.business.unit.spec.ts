@@ -1,0 +1,127 @@
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
+import { SpawnAdapter, type Launch } from './spawn.adapter';
+
+const roots: string[] = [];
+
+function tempFolder(): string {
+  const root = mkdtempSync(join(tmpdir(), 'verbo-launch-'));
+  roots.push(root);
+  return root;
+}
+
+afterEach(() => {
+  roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true }));
+});
+
+/** Um app de mentira: o script do servidor (rodado pelo Node) e o package.json. */
+function app(script: string, manifest = '{"version":"1.2.3"}', managed = true): Launch {
+  const folder = tempFolder();
+  writeFileSync(join(folder, 'server.js'), script);
+  utimesSync(join(folder, 'server.js'), 1_700_000_000, 1_700_000_000);
+  writeFileSync(join(folder, 'package.json'), manifest);
+  return {
+    execPath: process.execPath,
+    script: join(folder, 'server.js'),
+    packageFile: join(folder, 'package.json'),
+    env: { VERBO_PRIVATE_DIR: folder },
+    managed,
+  };
+}
+
+function readRan(launch: Launch): string {
+  return readFileSync(join(launch.env.VERBO_PRIVATE_DIR ?? '', 'ran.json'), 'utf8');
+}
+
+/** Escreve num arquivo o que recebeu (argumentos e ambiente) e sai com o código dado. */
+const RECORDER = `
+const { writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+writeFileSync(join(process.env.VERBO_PRIVATE_DIR, 'ran.json'), JSON.stringify({
+  args: process.argv.slice(2),
+  node: process.env.ELECTRON_RUN_AS_NODE,
+}));
+`;
+
+describe('SpawnAdapter', () => {
+  test('[SPAWN-BUS-U01] the build is the version, the size and the time of the script', () => {
+    const launch = app('// 12 bytes\n');
+    expect(new SpawnAdapter(launch).build()).toStrictEqual({
+      ok: true,
+      value: '1.2.3-12-1700000000000',
+    });
+  });
+
+  test('[SPAWN-BUS-U02] a package.json without a version counts as 0.0.0', () => {
+    expect(new SpawnAdapter(app('x', '{}')).build()).toStrictEqual({
+      ok: true,
+      value: '0.0.0-1-1700000000000',
+    });
+    expect(new SpawnAdapter(app('x', 'null')).build()).toStrictEqual({
+      ok: true,
+      value: '0.0.0-1-1700000000000',
+    });
+  });
+
+  test('[SPAWN-BUS-U03] an unreadable app is build-unknown', () => {
+    const launch = { ...app('x'), packageFile: join(tempFolder(), 'missing.json') };
+    expect(new SpawnAdapter(launch).build()).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'build-unknown',
+        message: `Error: ENOENT: no such file or directory, open '${launch.packageFile}'`,
+      },
+    });
+  });
+
+  test('[SPAWN-BUS-U04] install runs the script with install, as Node, and answers its output', async () => {
+    const launch = app(`${RECORDER}\nconsole.log('instalado');\nconsole.error('aviso');\n`);
+    expect(await new SpawnAdapter(launch).install()).toStrictEqual({
+      ok: true,
+      value: 'instalado\naviso',
+    });
+    expect(JSON.parse(readRan(launch))).toStrictEqual({ args: ['install'], node: '1' });
+  });
+
+  test('[SPAWN-BUS-U05] an install that exits with an error is install-failed, with the output', async () => {
+    const launch = app("console.error('sem systemd');\nprocess.exit(3);\n");
+    expect(await new SpawnAdapter(launch).install()).toStrictEqual({
+      ok: false,
+      error: { code: 'install-failed', message: 'sem systemd' },
+    });
+  });
+
+  test('[SPAWN-BUS-U06] an executable that does not exist is install-failed', async () => {
+    const launch = { ...app('x'), execPath: join(tempFolder(), 'no-electron') };
+    expect(await new SpawnAdapter(launch).install()).toStrictEqual({
+      ok: false,
+      error: { code: 'install-failed', message: `spawn ${launch.execPath} ENOENT` },
+    });
+  });
+
+  test('[SPAWN-BUS-U07] in development the service is not installed', async () => {
+    const launch = app(RECORDER, '{"version":"1.0.0"}', false);
+    expect(await new SpawnAdapter(launch).install()).toStrictEqual({
+      ok: false,
+      error: { code: 'unmanaged', message: 'Em desenvolvimento o serviço não é instalado.' },
+    });
+  });
+
+  test('[SPAWN-BUS-U08] start lets the server loose with serve', () => {
+    expect(new SpawnAdapter(app('')).start()).toStrictEqual({ ok: true, value: true });
+  });
+
+  test('[SPAWN-BUS-U09] a launch that cannot be spawned is start-failed', () => {
+    const launch = { ...app(''), execPath: 'no\0de' };
+    expect(new SpawnAdapter(launch).start()).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'start-failed',
+        message:
+          "TypeError [ERR_INVALID_ARG_VALUE]: The argument 'file' must be a string without null bytes. Received 'no\\x00de'",
+      },
+    });
+  });
+});

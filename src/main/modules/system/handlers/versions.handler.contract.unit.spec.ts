@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { systemContract } from '../../../../shared/contracts/system.contract';
 import { ok } from '../../../../shared/kernel/result';
-import { dispatch } from '../../../shared/ipc/dispatch';
+import { dispatch } from '../../../../shared/kernel/dispatch';
 import { FixedMock } from '../../../shared/providers/runtime/mocks/fixed.mock';
 import { VersionsService } from '../services/versions.service';
 import { VersionsHandler } from './versions.handler';
