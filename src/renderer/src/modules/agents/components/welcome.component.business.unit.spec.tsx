@@ -1,0 +1,26 @@
+import { fireEvent, render, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { WelcomeComponent } from './welcome.component';
+
+describe('WelcomeComponent', () => {
+  test('[WELCOM-BUS-U01] shows the mark and the name of the app, a line, and the button to create an agent', () => {
+    const { container } = render(<WelcomeComponent onCreate={() => {}} />);
+    const view = within(container);
+    expect(view.getByRole('img', { name: 'Imago' }).getAttribute('class')).toBe('size-20');
+    expect(view.getByText('Welcome to Imago').tagName).toBe('P');
+    expect(
+      view.getByText('Your agents and their rooms, side by side. Start by creating an agent.')
+        .className,
+    ).toBe('text-xs text-faint');
+    expect(view.getByRole('button', { name: 'Create a new agent' }).className).toBe(
+      'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition disabled:pointer-events-none disabled:opacity-40 bg-accent text-chrome hover:brightness-110',
+    );
+  });
+
+  test('[WELCOM-BUS-U02] the button asks to create an agent', () => {
+    const asked: string[] = [];
+    const { container } = render(<WelcomeComponent onCreate={() => asked.push('create')} />);
+    fireEvent.click(within(container).getByRole('button', { name: 'Create a new agent' }));
+    expect(asked).toStrictEqual(['create']);
+  });
+});

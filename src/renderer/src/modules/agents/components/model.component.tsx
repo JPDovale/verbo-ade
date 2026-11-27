@@ -5,9 +5,15 @@ import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
-import type { DraftEditor } from '../hooks/use-draft.hook';
+import type { RuntimeEditor } from '../hooks/use-runtime.hook';
 
-type Model = DraftEditor['models'][number];
+/** O que o seletor usa: serve ao rascunho de um agente e ao começo de um chat. */
+type Choices = Pick<
+  RuntimeEditor,
+  'draft' | 'models' | 'efforts' | 'chooseModel' | 'chooseEffort' | 'permissions'
+>;
+
+type Model = RuntimeEditor['models'][number];
 
 /** Os provedores, na ordem da barra do seletor: a marca e o nome de cada um. */
 const PROVIDERS = [
@@ -29,7 +35,7 @@ function ModelName({ model }: { readonly model: Model }): ReactElement {
  * O modelo do agente novo, num seletor com a marca dos provedores à esquerda e os modelos do aberto
  * à direita, e o esforço, entre os que esse modelo aceita: duas linhas de Card.
  */
-export function ModelComponent({ editor }: { readonly editor: DraftEditor }): ReactElement {
+export function ModelComponent({ editor }: { readonly editor: Choices }): ReactElement {
   const text = useText();
   const { draft, models, efforts } = editor;
   const chosen = models.find((model) => model.id === draft.model);

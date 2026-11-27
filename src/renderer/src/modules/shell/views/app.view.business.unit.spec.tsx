@@ -28,6 +28,7 @@ const answers = {
   'connections:list': ok({ connections: [] }),
   'agents:list': ok({ agents: [], invalid: [] }),
   'rooms:list': ok({ rooms: [], invalid: [] }),
+  'chats:list': ok({ chats: [], invalid: [] }),
 };
 
 const FRAME =
@@ -57,7 +58,7 @@ describe('AppView', () => {
     fireEvent.click(settings);
     expect(await view.findByText('Codex')).toBeInstanceOf(HTMLSpanElement);
     expect(settings.getAttribute('aria-pressed')).toBe('true');
-    expect(view.getByRole('main').textContent?.startsWith('Connections')).toBe(true);
+    expect(view.getByRole('banner').textContent).toBe('Connections');
     expect(view.getByLabelText('Agents').getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(view.getByLabelText('Agents'));
     expect(await view.findByText('Your first agent')).toBeInstanceOf(HTMLParagraphElement);
@@ -101,8 +102,8 @@ describe('AppView', () => {
     fireEvent.click(view.getByText('Appearance'));
     fireEvent.click(view.getByRole('button', { name: 'Language' }));
     fireEvent.click(view.getByText('Português'));
-    expect(await view.findByText('Aparência', { selector: 'p' })).toBeInstanceOf(
-      HTMLParagraphElement,
+    expect(await view.findByText('Aparência', { selector: 'header span' })).toBeInstanceOf(
+      HTMLSpanElement,
     );
     expect(document.documentElement.lang).toBe('pt');
     expect(view.getByLabelText('Agentes').getAttribute('aria-pressed')).toBe('false');
@@ -122,5 +123,17 @@ describe('AppView', () => {
     fireEvent.click(view.getByRole('button', { name: 'Rooms' }));
     expect(await view.findByText('Your first room')).toBeInstanceOf(HTMLParagraphElement);
     expect(view.getByRole('button', { name: 'Rooms' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  test('[SHAPPV-BUS-U07] the Chats section opens on a new chat, with the box to write it', async () => {
+    mainAnswering(answers);
+    const { container } = render(<AppView />);
+    const view = within(container);
+    await waitFor(() => expect(document.documentElement.lang).toBe('en'));
+    fireEvent.click(view.getByRole('button', { name: 'Chats' }));
+    expect(await view.findByText('A chat of its own')).toBeInstanceOf(HTMLParagraphElement);
+    expect(view.getByRole('button', { name: 'Chats' }).getAttribute('aria-pressed')).toBe('true');
+    expect(view.getByRole('navigation', { name: 'Chats' }).textContent).toBe('ChatsNew chat');
+    expect(view.getByLabelText('Message').tagName).toBe('TEXTAREA');
   });
 });

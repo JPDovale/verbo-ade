@@ -1,0 +1,120 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
+import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.mock';
+import { RegistryRepository } from '../../connections/repositories/registry.repository';
+import { LinksRepository } from '../repositories/links.repository';
+import { TranscriptsRepository } from '../repositories/transcripts.repository';
+import { CreateService } from './create.service';
+
+const CLAUDE = {
+  provider: 'claude-code' as const,
+  model: 'claude-opus-5-5',
+  effort: 'high' as const,
+  permissionMode: 'acceptEdits' as const,
+  allowedTools: ['Bash'],
+  disallowedTools: [],
+};
+
+const roots: string[] = [];
+
+function root(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'imago-chats-create-'));
+  roots.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+const AT = '2026-11-26T12:00:00.000Z';
+const BROKEN = { code: 'io-failed', message: 'disco cheio' };
+
+function world(failures: Readonly<Record<string, typeof BROKEN>> = {}) {
+  const config = root();
+  const secret = root();
+  const registry = new RegistryRepository(new FsAdapter(secret));
+  registry.add({ id: 'claude-casa', provider: 'claude-code', label: 'Casa', auth: 'subscription' });
+  const links = new LinksRepository(new FaultyMock(new FsAdapter(secret), failures));
+  const create = new CreateService(
+    new TranscriptsRepository(new FaultyMock(new FsAdapter(config), failures)),
+    links,
+    registry,
+    new FixedMock(AT),
+  );
+  return { config, links, create };
+}
+
+describe('CreateService', () => {
+  test('[CHCRES-BUS-U01] creates the chat folder with the chosen runtime and links the account', () => {
+    const { config, links, create } = world();
+    expect(create.execute({ connection: 'claude-casa', runtime: CLAUDE })).toStrictEqual({
+      ok: true,
+      value: { id: '2026-11-26-t1', title: '', runtime: CLAUDE, createdAt: AT },
+    });
+    expect(readFileSync(join(config, 'chats/2026-11-26-t1/chat.md'), 'utf8')).toBe(
+      [
+        '---',
+        'title: ""',
+        'runtime:',
+        '  provider: claude-code',
+        '  model: claude-opus-5-5',
+        '  effort: high',
+        '  permissionMode: acceptEdits',
+        '  allowedTools:',
+        '    - Bash',
+        '  disallowedTools: []',
+        `createdAt: ${AT}`,
+        '---',
+        '',
+        '',
+      ].join('\n'),
+    );
+    expect(links.find('2026-11-26-t1')).toStrictEqual({ ok: true, value: 'claude-casa' });
+  });
+
+  test('[CHCRES-BUS-U02] a runtime of another provider than the account creates nothing', () => {
+    const { config, create } = world();
+    const codex = {
+      provider: 'codex' as const,
+      model: 'gpt-5.5',
+      reasoningEffort: 'low' as const,
+      approvalPolicy: 'never' as const,
+      sandbox: 'read-only' as const,
+    };
+    expect(create.execute({ connection: 'claude-casa', runtime: codex })).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'provider-mismatch',
+        message: 'A conta claude-casa é do claude-code, mas o chat roda no codex.',
+      },
+    });
+    expect(existsSync(join(config, 'chats'))).toBe(false);
+  });
+
+  test('[CHCRES-BUS-U03] an account that does not exist creates nothing', () => {
+    const { config, create } = world();
+    expect(create.execute({ connection: 'sumiu', runtime: CLAUDE })).toStrictEqual({
+      ok: false,
+      error: { code: 'not-found', message: 'Não há conta "sumiu".' },
+    });
+    expect(existsSync(join(config, 'chats'))).toBe(false);
+  });
+
+  test('[CHCRES-BUS-U04] a failure saving the chat or the link comes back', () => {
+    const unsaved = world({ 'chats/2026-11-26-t1/chat.md': BROKEN });
+    const unlinked = world({ 'chats.yaml': BROKEN });
+    expect(unsaved.create.execute({ connection: 'claude-casa', runtime: CLAUDE })).toStrictEqual({
+      ok: false,
+      error: BROKEN,
+    });
+    expect(unlinked.create.execute({ connection: 'claude-casa', runtime: CLAUDE })).toStrictEqual({
+      ok: false,
+      error: BROKEN,
+    });
+  });
+});

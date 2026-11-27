@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Appearance, Language } from '../../../../../shared/schemas/settings.schema';
 
 /** O tema de quem nunca escolheu um (o mesmo que os tokens trazem por padrão). */
-const DEFAULT_THEME = 'tomorrow-night';
+const DEFAULT_THEME = 'imago-dark';
 
 /** O idioma de quem nunca escolheu um. */
 const DEFAULT_LANGUAGE: Language = 'en';

@@ -1,0 +1,93 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
+import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { RegistryRepository } from '../../connections/repositories/registry.repository';
+import { LinksRepository } from '../repositories/links.repository';
+import { TranscriptsRepository } from '../repositories/transcripts.repository';
+import { TurnsRepository } from '../repositories/turns.repository';
+import { CreateService } from '../services/create.service';
+import { CreateHandler } from './create.handler';
+
+const CODEX = {
+  provider: 'codex' as const,
+  model: 'gpt-5.5',
+  reasoningEffort: 'high' as const,
+  approvalPolicy: 'never' as const,
+  sandbox: 'workspace-write' as const,
+};
+
+const roots: string[] = [];
+
+function root(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'imago-chats-create-business-'));
+  roots.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+const CHAT = {
+  id: 'c1',
+  title: 'Oi',
+  runtime: CODEX,
+  createdAt: '2026-11-26T12:00:00.000Z',
+};
+
+/** Uma pasta de configuração com o chat `c1` e uma privada com a conta `codex-trabalho`, ligada a ele. */
+function world(): {
+  config: string;
+  secret: string;
+  registry: RegistryRepository;
+  transcripts: TranscriptsRepository;
+  links: LinksRepository;
+  turns: TurnsRepository;
+} {
+  const config = root();
+  const secret = root();
+  const registry = new RegistryRepository(new FsAdapter(secret));
+  registry.add({
+    id: 'codex-trabalho',
+    provider: 'codex',
+    label: 'Trabalho',
+    auth: 'subscription',
+  });
+  const transcripts = new TranscriptsRepository(new FsAdapter(config));
+  transcripts.save(CHAT);
+  const links = new LinksRepository(new FsAdapter(secret));
+  links.link('c1', 'codex-trabalho');
+  return { config, secret, registry, transcripts, links, turns: new TurnsRepository() };
+}
+
+function handler(w: ReturnType<typeof world>): CreateHandler {
+  return new CreateHandler(
+    new CreateService(
+      w.transcripts,
+      w.links,
+      w.registry,
+      new FixedMock('2026-11-27T09:00:00.000Z'),
+    ),
+  );
+}
+
+describe('CreateHandler', () => {
+  test('[CHCREH-BUS-U01] creates a chat on the account', async () => {
+    const w = world();
+    expect(await handler(w).handle({ connection: 'codex-trabalho', runtime: CODEX })).toStrictEqual(
+      {
+        ok: true,
+        value: {
+          id: '2026-11-27-t1',
+          title: '',
+          runtime: CODEX,
+          createdAt: '2026-11-27T09:00:00.000Z',
+        },
+      },
+    );
+    expect(w.links.find('2026-11-27-t1')).toStrictEqual({ ok: true, value: 'codex-trabalho' });
+  });
+});

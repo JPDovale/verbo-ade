@@ -78,7 +78,8 @@ describe('useDraft', () => {
     act(() =>
       result.current.change({ name: ' Revisora ', prompt: ' Revisa PRs. ', shape: 'flower' }),
     );
-    act(() => result.current.change({ color: 'coral', effort: 'max' }));
+    act(() => result.current.change({ color: 'coral' }));
+    act(() => result.current.chooseEffort('max'));
     expect(result.current.agent).toStrictEqual({
       slug: 'acamar',
       name: 'Revisora',
@@ -115,7 +116,7 @@ describe('useDraft', () => {
   test('[USEDRA-BUS-U06] an effort the new model does not accept falls back to medium', () => {
     const { result } = renderHook(() => useDraft([], FIRST));
     act(() => result.current.chooseModel('gpt-6-luna'));
-    act(() => result.current.change({ effort: 'minimal' }));
+    act(() => result.current.chooseEffort('minimal'));
     act(() => result.current.chooseModel('claude-haiku-5-5'));
     expect(result.current.draft.effort).toBe('medium');
     expect(result.current.agent?.runtime).toStrictEqual({

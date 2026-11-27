@@ -60,7 +60,10 @@ export class ValidateService {
       findings: [
         ...(appearance.ok ? [] : [config('config/appearance.yaml', appearance.error.message)]),
         ...(strays.ok ? strays.value : []).map((name) =>
-          config(name, 'Não pertence à pasta de configuração (só config/ e agents/).'),
+          config(
+            name,
+            'Não pertence à pasta de configuração (só config/, agents/, rooms/ e chats/).',
+          ),
         ),
         ...(library.ok ? library.value.invalid : [config('agents', library.error.message)]),
         ...(connections.ok ? [] : [secret('connections.yaml', connections.error.message)]),

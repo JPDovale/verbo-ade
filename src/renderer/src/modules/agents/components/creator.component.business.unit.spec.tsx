@@ -35,7 +35,7 @@ describe('CreatorComponent', () => {
     expect(view.getByText('Your first agent').tagName).toBe('P');
     expect(view.getByText('Acamar').tagName).toBe('P');
     expect(container.querySelector('[data-mascot]')?.getAttribute('class')).toBe(
-      'shrink-0 overflow-visible size-28 motion-safe:animate-float',
+      'shrink-0 overflow-visible size-36 motion-safe:animate-float',
     );
     expect(view.queryByRole('button', { name: 'Cancel' })).toBe(null);
     expect(view.getByRole('button', { name: 'Create agent' }).className).toBe(

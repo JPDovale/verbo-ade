@@ -1585,6 +1585,10 @@
       "spec": "src/main/shared/providers/documents/adapters/fs.adapter.business.unit.spec.ts",
       "assertions": 1
     },
+    "HEADER-BUS-U01": {
+      "spec": "src/renderer/src/design-system/primitives/header.primitive.business.unit.spec.tsx",
+      "assertions": 1
+    },
     "ICOBTN-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/icon-button.primitive.business.unit.spec.tsx",
       "assertions": 1
@@ -2659,7 +2663,7 @@
     },
     "STPANC-BUS-U01": {
       "spec": "src/renderer/src/modules/settings/components/panel.component.business.unit.spec.tsx",
-      "assertions": 4
+      "assertions": 5
     },
     "STPANC-BUS-U02": {
       "spec": "src/renderer/src/modules/settings/components/panel.component.business.unit.spec.tsx",
@@ -3027,6 +3031,10 @@
     },
     "WNSTAS-BUS-U03": {
       "spec": "src/main/modules/window/services/state.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "WORKSP-BUS-U01": {
+      "spec": "src/renderer/src/design-system/patterns/workspace.pattern.business.unit.spec.tsx",
       "assertions": 1
     }
   }

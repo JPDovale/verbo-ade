@@ -3,6 +3,10 @@ import type { ReactElement } from 'react';
 const SIZES = {
   icon: 'size-6',
   small: 'size-4',
+  /** A marca em destaque (as boas-vindas). */
+  hero: 'size-20',
+  /** Uma imagem de um chat: inteira, até a largura da coluna. */
+  preview: 'max-h-80 max-w-full rounded-lg',
 } as const;
 
 export interface ImageProps {

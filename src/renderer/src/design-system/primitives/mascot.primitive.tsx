@@ -69,11 +69,11 @@ const COLORS = {
 
 const SIZES = {
   /** Numa linha (a barra lateral). */
-  small: 'size-5',
+  small: 'size-7',
   /** Uma escolha de formato. */
-  medium: 'size-9',
+  medium: 'size-10',
   /** O mascote em destaque (a criação, a página do agente). */
-  large: 'size-28',
+  large: 'size-36',
 } as const;
 
 export interface MascotProps {

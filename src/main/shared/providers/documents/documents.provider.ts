@@ -26,6 +26,16 @@ export abstract class DocumentsProvider {
   /** Um `.md` com frontmatter YAML. */
   abstract readMarkdown(path: string): Result<MarkdownDocument, AppError>;
   abstract writeMarkdown(path: string, document: MarkdownDocument): Result<string, AppError>;
+  /** Um arquivo de texto qualquer (`not-found` quando ele não existe). */
+  abstract readText(path: string): Result<string, AppError>;
+  /** Grava o texto inteiro (criando as pastas de cima). */
+  abstract writeText(path: string, text: string): Result<string, AppError>;
+  /** Acrescenta o texto ao fim do arquivo, sem reescrever o resto (criando-o, se faltar). */
+  abstract appendText(path: string, text: string): Result<string, AppError>;
+  /** Os bytes de um arquivo, em base64 (`not-found` quando ele não existe). */
+  abstract readBytes(path: string): Result<string, AppError>;
+  /** Grava os bytes dados em base64 (criando as pastas de cima). */
+  abstract writeBytes(path: string, data: string): Result<string, AppError>;
   /** Apaga um arquivo ou uma pasta inteira (nada a fazer quando não existe). */
   abstract remove(path: string): Result<string, AppError>;
   /** Cria a pasta (e as de cima) e devolve o caminho absoluto dela. */

@@ -23,7 +23,7 @@ describe('Mascot', () => {
     const { container } = render(<Mascot color="orange" shape="classic" />);
     const svg = container.querySelector('svg');
     expect(svg?.getAttribute('aria-hidden')).toBe('true');
-    expect(svg?.getAttribute('class')).toBe('shrink-0 overflow-visible size-9');
+    expect(svg?.getAttribute('class')).toBe('shrink-0 overflow-visible size-10');
     expect(svg?.getAttribute('data-mascot')).toBe('classic');
     expect(svg?.getAttribute('viewBox')).toBe('0 0 64 64');
     expect(partsOf(container).map((part) => part.tagName)).toStrictEqual([
@@ -75,7 +75,7 @@ describe('Mascot', () => {
   test('[MASCOT-BUS-U06] takes the colour and the size it is given; the floating one bobs slowly', () => {
     const { container } = render(<Mascot color="violet" floating shape="flower" size="large" />);
     expect(container.querySelector('svg')?.getAttribute('class')).toBe(
-      'shrink-0 overflow-visible size-28 motion-safe:animate-float',
+      'shrink-0 overflow-visible size-36 motion-safe:animate-float',
     );
     expect(partsOf(container)[1]?.getAttribute('class')).toBe(
       'fill-mascot-violet stroke-mascot-violet',

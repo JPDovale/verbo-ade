@@ -5,29 +5,45 @@ import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
 
 /** As seções do app. */
-export type Section = 'agents' | 'rooms' | 'settings';
+export type Section = 'agents' | 'chats' | 'settings';
 
 export interface ActivityBarProps {
   readonly section: Section;
   readonly onSelect: (section: Section) => void;
+  /** A barra lateral da seção está recolhida. */
+  readonly collapsed: boolean;
+  readonly onToggle: () => void;
 }
 
-/** A barra de atividades: as seções do app (Agentes, Salas) em cima, as configurações embaixo. */
-export function ActivityBarComponent({ section, onSelect }: ActivityBarProps): ReactElement {
+/**
+ * A barra de atividades: em cima, o botão de recolher (ou mostrar) a barra lateral e as seções do app;
+ * embaixo, as configurações.
+ */
+export function ActivityBarComponent({
+  section,
+  onSelect,
+  collapsed,
+  onToggle,
+}: ActivityBarProps): ReactElement {
   const text = useText();
   return (
     <Bar orientation="vertical">
+      <IconButton
+        icon={collapsed ? 'reveal' : 'collapse'}
+        label={collapsed ? text.revealSidebar : text.collapseSidebar}
+        onPress={onToggle}
+      />
+      <IconButton
+        active={section === 'chats'}
+        icon="chats"
+        label={text.chats}
+        onPress={() => onSelect('chats')}
+      />
       <IconButton
         active={section === 'agents'}
         icon="agents"
         label={text.agents}
         onPress={() => onSelect('agents')}
-      />
-      <IconButton
-        active={section === 'rooms'}
-        icon="rooms"
-        label={text.rooms}
-        onPress={() => onSelect('rooms')}
       />
       <Spacer />
       <IconButton

@@ -36,7 +36,8 @@ const codexRuntimeSchema = z.strictObject({
   webSearch: z.enum(['disabled', 'cached', 'live']).optional(),
 });
 
-const runtimeSchema = z.discriminatedUnion('provider', [
+/** Como algo roda num provedor (um agente, um chat): o modelo, o esforço e as permissões. */
+export const runtimeSchema = z.discriminatedUnion('provider', [
   claudeCodeRuntimeSchema,
   codexRuntimeSchema,
 ]);
@@ -59,3 +60,4 @@ export const agentSchema = agentFrontmatterSchema.extend({
 });
 
 export type Agent = z.infer<typeof agentSchema>;
+export type Runtime = z.infer<typeof runtimeSchema>;

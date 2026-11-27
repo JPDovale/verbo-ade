@@ -11,6 +11,8 @@ const APPEARANCE = 'config/appearance.yaml';
 const KNOWN: Readonly<Record<string, 'file' | 'folder'>> = {
   config: 'folder',
   agents: 'folder',
+  rooms: 'folder',
+  chats: 'folder',
   '.git': 'folder',
   '.gitignore': 'file',
 };

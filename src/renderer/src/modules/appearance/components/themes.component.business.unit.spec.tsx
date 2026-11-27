@@ -11,8 +11,10 @@ function optionsOf(container: HTMLElement) {
   }));
 }
 
-/** Os temas: o padrão primeiro, depois dos escuros aos claros. */
+/** Os temas: os do Imago primeiro (o escuro é o padrão), depois dos escuros aos claros. */
 const THEMES = [
+  { theme: 'imago-dark', name: 'Imago Dark' },
+  { theme: 'imago-light', name: 'Imago Light' },
   { theme: 'tomorrow-night', name: 'Tomorrow Night' },
   { theme: 'github-dark', name: 'GitHub Dark' },
   { theme: 'dark-modern', name: 'Dark Modern' },
@@ -66,7 +68,7 @@ describe('ThemesComponent', () => {
     expect(chosen).toStrictEqual(['ayu-light', 'synthwave']);
   });
 
-  test('[APTHMC-BUS-U03] the open list has a swatch per theme, the default first and then from the dark to the light ones, marking the one in use', () => {
+  test('[APTHMC-BUS-U03] the open list has a swatch per theme, the Imago ones first and then from the dark to the light ones, marking the one in use', () => {
     const { container } = render(<ThemesComponent onChoose={() => {}} theme="nord" />);
     fireEvent.click(within(container).getByRole('button', { name: 'Theme' }));
     expect(optionsOf(container)).toStrictEqual(
@@ -74,9 +76,9 @@ describe('ThemesComponent', () => {
     );
   });
 
-  test('[APTHMC-BUS-U04] an unknown theme shows Tomorrow Night, the default', () => {
+  test('[APTHMC-BUS-U04] an unknown theme shows Imago Dark, the default', () => {
     const { container } = render(<ThemesComponent onChoose={() => {}} theme="sumiu" />);
     const trigger = within(container).getByRole('button', { name: 'Theme' });
-    expect(trigger.textContent).toBe('Tomorrow Night');
+    expect(trigger.textContent).toBe('Imago Dark');
   });
 });

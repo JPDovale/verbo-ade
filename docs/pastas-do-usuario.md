@@ -1,6 +1,6 @@
 # Pastas do usuário
 
-O Imago guarda tudo em arquivos (YAML, JSON e Markdown), nunca num banco: o usuário pode ler, editar e versionar o que é dele, e não depende de infraestrutura nenhuma. São duas pastas, separadas de propósito.
+O Imago guarda tudo em arquivos (YAML, JSON, JSONL e Markdown), nunca num banco: o usuário pode ler, editar e versionar o que é dele, e não depende de infraestrutura nenhuma. São duas pastas, separadas de propósito.
 
 ## `~/.imago/` — configuração (pode ser versionada)
 
@@ -15,14 +15,19 @@ Só o que pode ir para um repositório git (o `git init` fica a cargo do usuári
     memories/          as memórias do agente (por enquanto, só a pasta)
   rooms/<slug>/        uma pasta por sala (o slug vem do nome)
     room.md            os agentes, o líder, o fluxo entre eles e a missão
+  chats/<id>/          uma pasta por chat independente (o id é a data e um sufixo)
+    chat.md            o título, o runtime (provedor, modelo, esforço, permissões) e a sessão
+    messages.jsonl     o histórico: um evento por linha, só de acréscimo
+    attachments/       as imagens (as enviadas e as que o assistente trouxe)
+    outputs/           a saída inteira de cada comando (só nesta máquina, ignorada pelo git)
   .git/ .gitignore     permitidos, para quem versionar a pasta
 ```
 
-Sem `config/appearance.yaml`, vale a aparência padrão: tema Tomorrow Night, fonte Inter (embutida no app) e interface em inglês. Cada troca feita em Configurações → Aparência grava o arquivo inteiro:
+Sem `config/appearance.yaml`, vale a aparência padrão: tema Imago Dark, fonte Inter (embutida no app) e interface em inglês. Cada troca feita em Configurações → Aparência grava o arquivo inteiro:
 
 ```yaml
 version: 1
-theme: tomorrow-night # o id de um dos temas do app
+theme: imago-dark # o id de um dos temas do app (imago-dark, imago-light, tomorrow-night…)
 font: Fira Sans # uma família instalada no sistema; sem ela, a Inter
 language: pt # en | pt
 ```
@@ -82,6 +87,50 @@ Gravar uma sala confere que ela fecha: os agentes existem e não se repetem, o l
 
 O agente diz o provedor, mas não a conta: a conta é uma escolha de cada máquina (abaixo), e o arquivo continua portátil.
 
+## Chats
+
+Um chat é uma conversa direta com um provedor, sem agente. A pasta dele é o histórico: o app não guarda a conversa em nenhum outro lugar, e a tela lê o `messages.jsonl` enquanto o turno roda.
+
+```markdown
+---
+title: Liste os arquivos da pasta
+runtime: # o mesmo runtime do agent.md: provedor, modelo, esforço e permissões
+  provider: codex
+  model: gpt-6.2-sol
+  reasoningEffort: high
+  approvalPolicy: on-request
+  sandbox: workspace-write
+  networkAccess: false
+  webSearch: disabled
+createdAt: 2026-11-26T12:00:00.000Z
+session: 019a… # a sessão do provedor (o session_id do Claude Code, a thread do Codex), para continuar a conversa
+---
+```
+
+Cada linha do `messages.jsonl` é um evento, igual para qualquer provedor: cada um só traduz o que o SDK dele manda para estes eventos, e quem grava é sempre o chat (o `RecordService`). Um provedor novo só precisa do tradutor.
+
+```jsonl
+{"type":"user","at":"…","text":"Liste os arquivos","images":["attachments/3fa1c2d0.png"]}
+{"type":"reasoning","text":"…","at":"…"}
+{"type":"tool","call":"item_1","name":"command","input":"ls","at":"…"}
+{"type":"result","call":"item_1","ok":true,"summary":"a.txt","at":"…","output":"outputs/9b2e-item_1.log"}
+{"type":"text","text":"Há dois arquivos.","at":"…"}
+{"type":"image","at":"…","path":"attachments/77c0aa01.webp"}
+{"type":"error","at":"…","message":"…"}
+{"type":"end","at":"…","ok":true}
+```
+
+O resultado de uma ferramenta guarda só um resumo (a primeira linha); a saída inteira vai para `outputs/`, que cresce rápido e por isso não é versionada. A cada mensagem, antes de gravar qualquer coisa, o app garante que o `.gitignore` da raiz tenha a linha abaixo, sem tocar no resto do arquivo:
+
+```gitignore
+# Imago: a saída dos comandos dos chats fica só nesta máquina
+chats/*/outputs/
+```
+
+Uma linha do histórico que não vale (editada à mão, cortada) aparece como um erro no lugar dela, sem esconder as outras. Apagar um chat apaga a pasta inteira.
+
+Ao começar um chat, a tela usa os mesmos seletores da criação de um agente: o modelo (com a barra dos provedores, e o provedor vem dele), o esforço que esse modelo aceita, a conta (só as do provedor do modelo) e as permissões na forma do provedor. Tudo vai para o `runtime` do `chat.md`, e cada turno passa ao SDK exatamente isso: no Claude Code, `model`, `effort`, `permissionMode` (com `bypassPermissions`, também o `allowDangerouslySkipPermissions` que o SDK exige), `allowedTools` e `disallowedTools`; no Codex, `model`, `modelReasoningEffort`, `approvalPolicy`, `sandboxMode`, `networkAccessEnabled` e `webSearchMode`. O chat roda na pasta de trabalho da conta (`connections/<id>/workspace`). Ele ainda não mostra pedidos de aprovação: o que o modo escolhido mandaria perguntar não é autorizado.
+
 ## Pasta privada — contas e credenciais (nunca versionada)
 
 Fica fora de `~/.imago`, na pasta de dados do app (`app.getPath('userData')/private`: `~/.config/Imago/private` no Linux).
@@ -90,6 +139,7 @@ Fica fora de `~/.imago`, na pasta de dados do app (`app.getPath('userData')/priv
 private/
   connections.yaml                 as contas: id, provedor, rótulo, modo de login
   bindings.yaml                    agente → conta, nesta máquina
+  chats.yaml                       chat → conta, nesta máquina
   connections/<id>/home/           a pasta isolada da conta (CLAUDE_CONFIG_DIR ou CODEX_HOME)
   connections/<id>/workspace/      onde a conta trabalha nos testes (até as sandboxes)
   secrets/<id>.bin                 a API key, criptografada pelo chaveiro do sistema (safeStorage)

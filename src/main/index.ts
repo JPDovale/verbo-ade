@@ -14,6 +14,26 @@ import { GetService as GetAgentService } from './modules/agents/services/get.ser
 import { ListService as ListAgentsService } from './modules/agents/services/list.service';
 import { RemoveService as RemoveAgentService } from './modules/agents/services/remove.service';
 import { SaveService as SaveAgentService } from './modules/agents/services/save.service';
+import { CreateHandler as CreateChatHandler } from './modules/chats/handlers/create.handler';
+import { FileHandler as ChatFileHandler } from './modules/chats/handlers/file.handler';
+import { HistoryHandler as ChatHistoryHandler } from './modules/chats/handlers/history.handler';
+import { ListHandler as ListChatsHandler } from './modules/chats/handlers/list.handler';
+import { RemoveHandler as RemoveChatHandler } from './modules/chats/handlers/remove.handler';
+import { SendHandler as SendChatHandler } from './modules/chats/handlers/send.handler';
+import { StopHandler as StopChatHandler } from './modules/chats/handlers/stop.handler';
+import { IgnoreRepository } from './modules/chats/repositories/ignore.repository';
+import { LinksRepository } from './modules/chats/repositories/links.repository';
+import { TranscriptsRepository } from './modules/chats/repositories/transcripts.repository';
+import { TurnsRepository } from './modules/chats/repositories/turns.repository';
+import { CreateService as CreateChatService } from './modules/chats/services/create.service';
+import { FileService as ChatFileService } from './modules/chats/services/file.service';
+import { HistoryService as ChatHistoryService } from './modules/chats/services/history.service';
+import { ListService as ListChatsService } from './modules/chats/services/list.service';
+import { RecordService } from './modules/chats/services/record.service';
+import { RemoveService as RemoveChatService } from './modules/chats/services/remove.service';
+import { ResolveService } from './modules/chats/services/resolve.service';
+import { SendService as SendChatService } from './modules/chats/services/send.service';
+import { StopService as StopChatService } from './modules/chats/services/stop.service';
 import { AddHandler } from './modules/connections/handlers/add.handler';
 import { ListHandler as ListRoomsHandler } from './modules/rooms/handlers/list.handler';
 import { RemoveHandler as RemoveRoomHandler } from './modules/rooms/handlers/remove.handler';
@@ -67,6 +87,7 @@ import { StateService } from './modules/window/services/state.service';
 import { VersionsService } from './modules/system/services/versions.service';
 import { inheritedEnv, readEnv } from './shared/config/env';
 import type { Handler } from './shared/ipc/handler';
+import { SystemAdapter } from './shared/providers/clock/adapters/system.adapter';
 import { AgentSdkAdapter } from './shared/providers/claude-code/adapters/agent-sdk.adapter';
 import { OpenaiSdkAdapter } from './shared/providers/codex/adapters/openai-sdk.adapter';
 import { FsAdapter } from './shared/providers/documents/adapters/fs.adapter';
@@ -112,6 +133,7 @@ function connectionHandlers(definitions: DefinitionsRepository, secret: string):
   const layout = new LayoutRepository(new FsAdapter(folders().config));
   const status = new StatusService(accounts, runtimes);
   return [
+    ...chatHandlers({ accounts, runtimes, registry, documents }),
     new ListConnectionsHandler(new ListConnectionsService(registry)),
     new AddHandler(new AddService(registry, secrets, documents)),
     new RemoveConnectionHandler(
@@ -129,6 +151,34 @@ function connectionHandlers(definitions: DefinitionsRepository, secret: string):
     new ThemeHandler(new ThemeService(layout)),
     new FontHandler(new FontService(layout)),
     new LanguageHandler(new LanguageService(layout)),
+  ];
+}
+
+/**
+ * Os chats independentes: o histórico em `~/.imago/chats` (só a saída dos comandos fica fora do git)
+ * e a conta de cada chat na pasta privada. Todo provedor grava pelo mesmo `RecordService`.
+ */
+function chatHandlers(connections: {
+  readonly accounts: AccountService;
+  readonly runtimes: RuntimeService;
+  readonly registry: RegistryRepository;
+  readonly documents: FsAdapter;
+}): Handler[] {
+  const config = new FsAdapter(folders().config);
+  const transcripts = new TranscriptsRepository(config);
+  const links = new LinksRepository(connections.documents);
+  const turns = new TurnsRepository();
+  const clock = new SystemAdapter();
+  const record = new RecordService(transcripts, new IgnoreRepository(config), clock);
+  const resolve = new ResolveService(transcripts, links, connections.accounts);
+  return [
+    new ListChatsHandler(new ListChatsService(transcripts)),
+    new CreateChatHandler(new CreateChatService(transcripts, links, connections.registry, clock)),
+    new ChatHistoryHandler(new ChatHistoryService(transcripts, links, turns)),
+    new SendChatHandler(new SendChatService(resolve, record, connections.runtimes, turns)),
+    new StopChatHandler(new StopChatService(turns)),
+    new RemoveChatHandler(new RemoveChatService(transcripts, links, turns)),
+    new ChatFileHandler(new ChatFileService(transcripts)),
   ];
 }
 
@@ -177,7 +227,7 @@ function createWindow(): void {
     show: false,
     // A barra de título é do próprio app (o shell do renderer), com os seus botões.
     frame: false,
-    backgroundColor: '#161719',
+    backgroundColor: '#070708',
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.mjs'),

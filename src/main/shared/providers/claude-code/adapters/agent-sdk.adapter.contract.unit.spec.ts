@@ -1,0 +1,348 @@
+import type {
+  SDKAssistantMessage,
+  SDKMessage,
+  SDKResultError,
+  SDKResultSuccess,
+  SDKUserMessage,
+} from '@anthropic-ai/claude-agent-sdk';
+import { assert, describe, expect, test } from 'vitest';
+import type { CommandOutput, CommandRunner } from '../../../../../shared/kernel/command';
+import type { AppError } from '../../../../../shared/kernel/error';
+import { fail, type Result } from '../../../../../shared/kernel/result';
+import type { Turn, TurnEvent } from '../../../../../shared/schemas/chat.schema';
+import { AgentSdkAdapter, type AgentSdkOptions } from './agent-sdk.adapter';
+
+interface Call {
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly env: Readonly<Record<string, string>>;
+}
+
+type QueryParams = Parameters<AgentSdkOptions['query']>[0];
+
+/** Um runner que anota cada chamada e devolve as saídas na ordem. */
+function scripted(...outputs: Result<CommandOutput, AppError>[]): {
+  runner: CommandRunner;
+  calls: Call[];
+} {
+  const calls: Call[] = [];
+  return {
+    runner: {
+      run: (command, args, env) => {
+        calls.push({ command, args, env });
+        return Promise.resolve(
+          outputs[calls.length - 1] ?? fail({ code: 'unscripted', message: 'Sem saída.' }),
+        );
+      },
+      start: () => fail({ code: 'unscripted', message: 'Sem programa.' }),
+    },
+    calls,
+  };
+}
+
+async function* stream(messages: readonly SDKMessage[]): AsyncGenerator<SDKMessage> {
+  yield* messages;
+}
+
+/** Um `query` que anota os parâmetros e devolve as mensagens dadas. */
+function querying(...messages: SDKMessage[]): {
+  query: AgentSdkOptions['query'];
+  params: QueryParams[];
+} {
+  const params: QueryParams[] = [];
+  return {
+    query: (input) => {
+      params.push(input);
+      return stream(messages);
+    },
+    params,
+  };
+}
+
+const RESULT: Omit<SDKResultSuccess, 'subtype' | 'is_error' | 'result'> = {
+  type: 'result',
+  duration_ms: 1,
+  duration_api_ms: 1,
+  num_turns: 1,
+  stop_reason: null,
+  total_cost_usd: 0,
+  usage: {
+    cache_creation: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 0 },
+    cache_creation_input_tokens: 0,
+    cache_read_input_tokens: 0,
+    fallback_credit: null,
+    inference_geo: 'us',
+    input_tokens: 1,
+    iterations: [],
+    output_tokens: 1,
+    output_tokens_details: { thinking_tokens: 0 },
+    server_tool_use: { web_fetch_requests: 0, web_search_requests: 0 },
+    service_tier: 'standard',
+    speed: 'standard',
+  },
+  modelUsage: {},
+  permission_denials: [],
+  uuid: '0-0-0-0-1',
+  session_id: 's1',
+};
+
+function success(result: string, isError = false): SDKResultSuccess {
+  return { ...RESULT, subtype: 'success', is_error: isError, result };
+}
+
+function failure(errors: string[], isError = true): SDKResultError {
+  return { ...RESULT, subtype: 'error_max_turns', is_error: isError, errors };
+}
+
+const STATUS: SDKMessage = {
+  type: 'system',
+  subtype: 'status',
+  status: 'requesting',
+  uuid: '0-0-0-0-2',
+  session_id: 's1',
+};
+
+const BASE_ENV = {
+  PATH: '/usr/bin',
+  HOME: '/home/u',
+  ANTHROPIC_API_KEY: 'sk-app',
+  ANTHROPIC_BASE_URL: 'https://proxy',
+  CLAUDE_CONFIG_DIR: '/home/u/.claude',
+  CLAUDE_CODE_USE_BEDROCK: '1',
+  EMPTY: undefined,
+  MY_CLAUDE_NOTE: 'fica',
+};
+
+const ISOLATED = {
+  PATH: '/usr/bin',
+  HOME: '/home/u',
+  MY_CLAUDE_NOTE: 'fica',
+  CLAUDE_CONFIG_DIR: '/accounts/main',
+};
+
+const SUBSCRIPTION = { home: '/accounts/main', apiKey: undefined };
+const WITH_KEY = { home: '/accounts/key', apiKey: 'sk-own' };
+function adapter(
+  runner: CommandRunner,
+  query: AgentSdkOptions['query'] = querying().query,
+): AgentSdkAdapter {
+  return new AgentSdkAdapter({ baseEnv: BASE_ENV, runner, query, binary: '/bin/claude' });
+}
+
+type AssistantContent = SDKAssistantMessage['message']['content'];
+type UserContent = SDKUserMessage['message']['content'];
+
+/** Uma mensagem do assistente com os blocos dados. */
+function assistant(content: AssistantContent): SDKAssistantMessage {
+  return {
+    type: 'assistant',
+    message: {
+      id: 'msg-1',
+      container: null,
+      content,
+      context_management: null,
+      diagnostics: null,
+      model: 'claude-opus-5-5',
+      role: 'assistant',
+      stop_details: null,
+      stop_reason: null,
+      stop_sequence: null,
+      type: 'message',
+      usage: RESULT.usage,
+    },
+    parent_tool_use_id: null,
+    uuid: '0-0-0-0-3',
+    session_id: 's1',
+  };
+}
+
+/** Uma mensagem do usuário que o CLI acrescenta (os resultados das ferramentas). */
+function user(content: UserContent): SDKUserMessage {
+  return {
+    type: 'user',
+    message: { role: 'user', content },
+    parent_tool_use_id: null,
+    session_id: 's1',
+  };
+}
+
+const RUNTIME = {
+  provider: 'claude-code' as const,
+  model: 'claude-opus-5-5',
+  effort: 'xhigh' as const,
+  permissionMode: 'default' as const,
+  allowedTools: ['Read'],
+  disallowedTools: ['Bash'],
+};
+
+/** Um turno de chat; `stops` recebe a função de interromper que o adapter entrega. */
+function turnOf(overrides: Partial<Turn> = {}, stops: (() => void)[] = []): Turn {
+  return {
+    prompt: 'Liste os arquivos',
+    images: [],
+    cwd: '/work',
+    runtime: RUNTIME,
+    session: undefined,
+    onStop: (stop) => stops.push(stop),
+    ...overrides,
+  };
+}
+
+const breaking: AgentSdkOptions['query'] = () => {
+  throw new Error('CLI sumiu');
+};
+
+describe('AgentSdkAdapter.converse (contract)', () => {
+  test('[CLAUDE-CTR-U01] runs the turn with the model, effort and permissions of the chat and translates each message', async () => {
+    const { query, params } = querying(
+      STATUS,
+      assistant([
+        { type: 'thinking', thinking: 'Vou listar.', signature: 'sig' },
+        { type: 'text', text: 'Listando.', citations: null },
+        { type: 'tool_use', id: 'tu1', name: 'Bash', input: { command: 'ls -la' } },
+      ]),
+      user([{ type: 'tool_result', tool_use_id: 'tu1', content: 'a.txt\nb.txt' }]),
+      success('Pronto.'),
+    );
+    const emitted: TurnEvent[] = [];
+    const image = {
+      path: '/chat/attachments/a.png',
+      mediaType: 'image/png' as const,
+      data: 'AA==',
+    };
+    const outcome = await adapter(scripted().runner, query).converse(
+      SUBSCRIPTION,
+      turnOf({ images: [image] }),
+      (event) => emitted.push(event),
+    );
+    expect(outcome).toStrictEqual({ ok: true, value: { session: 's1', ok: true } });
+    const { abortController: _controller, ...options } = params[0]?.options ?? {};
+    expect(options).toStrictEqual({
+      cwd: '/work',
+      env: ISOLATED,
+      pathToClaudeCodeExecutable: '/bin/claude',
+      settingSources: [],
+      model: 'claude-opus-5-5',
+      effort: 'xhigh',
+      permissionMode: 'default',
+      allowedTools: ['Read'],
+      disallowedTools: ['Bash'],
+    });
+    const prompt = params[0]?.prompt;
+    assert(typeof prompt === 'object', 'o chat manda as mensagens, não um texto');
+    const messages = prompt[Symbol.asyncIterator]();
+    expect((await messages.next()).value?.message).toStrictEqual({
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AA==' } },
+        { type: 'text', text: 'Liste os arquivos' },
+      ],
+    });
+    expect(await messages.next()).toStrictEqual({ done: true, value: undefined });
+    expect(emitted).toStrictEqual([
+      { type: 'reasoning', text: 'Vou listar.' },
+      { type: 'text', text: 'Listando.' },
+      { type: 'tool', call: 'tu1', name: 'Bash', input: 'ls -la' },
+      { type: 'result', call: 'tu1', ok: true, summary: 'a.txt', output: 'a.txt\nb.txt' },
+    ]);
+  });
+
+  test('[CLAUDE-CTR-U02] resumes the session, a bypass is allowed explicitly, and an error result fails the turn', async () => {
+    const { query, params } = querying(
+      assistant([
+        { type: 'tool_use', id: 'tu2', name: 'Read', input: { file_path: '/work/a.txt' } },
+        { type: 'tool_use', id: 'tu3', name: 'Other', input: { size: 2 } },
+      ]),
+      user([
+        {
+          type: 'tool_result',
+          tool_use_id: 'tu2',
+          is_error: true,
+          content: [
+            { type: 'text', text: 'linha 1' },
+            { type: 'text', text: 'linha 2' },
+            { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'BB==' } },
+            { type: 'image', source: { type: 'url', url: 'https://img' } },
+          ],
+        },
+        { type: 'text', text: 'ignorado' },
+      ]),
+      user('texto solto'),
+      failure(['max turns']),
+    );
+    const emitted: TurnEvent[] = [];
+    const outcome = await adapter(scripted().runner, query).converse(
+      WITH_KEY,
+      turnOf({ session: 's0', runtime: { ...RUNTIME, permissionMode: 'bypassPermissions' } }),
+      (event) => emitted.push(event),
+    );
+    expect(outcome).toStrictEqual({ ok: true, value: { session: 's1', ok: false } });
+    expect([
+      params[0]?.options?.resume,
+      params[0]?.options?.permissionMode,
+      params[0]?.options?.allowDangerouslySkipPermissions,
+    ]).toStrictEqual(['s0', 'bypassPermissions', true]);
+    expect(emitted).toStrictEqual([
+      { type: 'tool', call: 'tu2', name: 'Read', input: '/work/a.txt' },
+      { type: 'tool', call: 'tu3', name: 'Other', input: '{"size":2}' },
+      { type: 'result', call: 'tu2', ok: false, summary: 'linha 1', output: 'linha 1\nlinha 2' },
+      { type: 'image', mediaType: 'image/png', data: 'BB==' },
+      { type: 'error', message: 'max turns' },
+    ]);
+  });
+
+  test('[CLAUDE-CTR-U03] a success marked as error is an error, and no result fails the turn', async () => {
+    const marked: TurnEvent[] = [];
+    const flagged = await adapter(
+      scripted().runner,
+      querying(success('recusado', true)).query,
+    ).converse(SUBSCRIPTION, turnOf(), (event) => marked.push(event));
+    const silent = await adapter(scripted().runner, querying(STATUS).query).converse(
+      SUBSCRIPTION,
+      turnOf({ session: 's7' }),
+      () => {},
+    );
+    expect(flagged).toStrictEqual({ ok: true, value: { session: 's1', ok: false } });
+    expect(marked).toStrictEqual([{ type: 'error', message: 'recusado' }]);
+    expect(silent).toStrictEqual({ ok: true, value: { session: 's1', ok: false } });
+  });
+
+  test('[CLAUDE-CTR-U04] a conversation that breaks, or a runtime of another provider, is a failure to converse', async () => {
+    expect(
+      await adapter(scripted().runner, breaking).converse(SUBSCRIPTION, turnOf(), () => {}),
+    ).toStrictEqual({
+      ok: false,
+      error: { code: 'converse-failed', message: 'O Claude Code parou: CLI sumiu' },
+    });
+    const codex = {
+      provider: 'codex' as const,
+      model: 'gpt-5.5',
+      reasoningEffort: 'low' as const,
+      approvalPolicy: 'never' as const,
+      sandbox: 'read-only' as const,
+    };
+    expect(
+      await adapter(scripted().runner).converse(SUBSCRIPTION, turnOf({ runtime: codex }), () => {}),
+    ).toStrictEqual({
+      ok: false,
+      error: { code: 'wrong-provider', message: 'Este chat roda no codex, não no Claude Code.' },
+    });
+  });
+
+  test('[CLAUDE-CTR-U05] stopping aborts the turn, which ends without being a failure', async () => {
+    const stops: (() => void)[] = [];
+    const seen: (AbortController | undefined)[] = [];
+    const query: AgentSdkOptions['query'] = (input) => {
+      seen.push(input.options?.abortController);
+      stops.forEach((stop) => stop());
+      throw new Error('aborted');
+    };
+    const outcome = await adapter(scripted().runner, query).converse(
+      SUBSCRIPTION,
+      turnOf({ session: 's3' }, stops),
+      () => {},
+    );
+    expect(outcome).toStrictEqual({ ok: true, value: { session: 's3', ok: false } });
+    expect(seen.map((controller) => controller?.signal.aborted)).toStrictEqual([true]);
+  });
+});

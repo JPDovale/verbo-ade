@@ -8,36 +8,10 @@ import {
   type StarColor,
   type StarShape,
 } from '../../../../../shared/schemas/star.schema';
-import { usePermissions, type PermissionsEditor } from './use-permissions.hook';
+import type { PermissionsEditor } from './use-permissions.hook';
+import { useRuntime, type RuntimeEditor } from './use-runtime.hook';
 
-type Runtime = Agent['runtime'];
-type ClaudeEffort = Extract<Runtime, { provider: 'claude-code' }>['effort'];
-type CodexEffort = Extract<Runtime, { provider: 'codex' }>['reasoningEffort'];
-
-/** Um modelo que o agente pode usar, e o harness que o roda. */
-interface Model {
-  readonly id: string;
-  readonly name: string;
-  readonly provider: Runtime['provider'];
-}
-
-const DEFAULT_MODEL: Model = { id: 'claude-opus-5-5', name: 'Opus 5.5', provider: 'claude-code' };
-
-/** Os modelos oferecidos na criação: os do Claude Code e os do Codex. */
-const MODELS: readonly Model[] = [
-  { id: 'claude-fable-5-2', name: 'Fable 5.2', provider: 'claude-code' },
-  DEFAULT_MODEL,
-  { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5', provider: 'claude-code' },
-  { id: 'claude-haiku-5-5', name: 'Haiku 5.5', provider: 'claude-code' },
-  { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', provider: 'codex' },
-  { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', provider: 'codex' },
-  { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', provider: 'codex' },
-  { id: 'gpt-6-luna', name: 'GPT-6 Luna', provider: 'codex' },
-];
-
-const CLAUDE_EFFORTS: readonly ClaudeEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
-const CODEX_EFFORTS: readonly CodexEffort[] = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
-const EFFORTS = { 'claude-code': CLAUDE_EFFORTS, codex: CODEX_EFFORTS } as const;
+type Effort = RuntimeEditor['draft']['effort'];
 
 /** O que o diálogo de criação junta, campo a campo. */
 interface Draft {
@@ -48,16 +22,19 @@ interface Draft {
   readonly color: StarColor;
   readonly prompt: string;
   readonly model: string;
-  readonly effort: ClaudeEffort | CodexEffort;
+  readonly effort: Effort;
 }
 
-type Editable = Pick<Draft, 'name' | 'shape' | 'color' | 'prompt' | 'effort'>;
+/** O que o rascunho guarda; o modelo, o esforço e as permissões ficam no `useRuntime`. */
+type Look = Omit<Draft, 'model' | 'effort'>;
+
+type Editable = Pick<Draft, 'name' | 'shape' | 'color' | 'prompt'>;
 
 export interface DraftEditor {
   readonly draft: Draft;
-  readonly models: readonly Model[];
+  readonly models: RuntimeEditor['models'];
   /** Os esforços que o modelo escolhido aceita. */
-  readonly efforts: readonly (ClaudeEffort | CodexEffort)[];
+  readonly efforts: readonly Effort[];
   readonly change: (patch: Partial<Editable>) => void;
   /** Troca o modelo; o esforço que o novo não aceita volta para o médio. */
   readonly chooseModel: (id: string) => void;
@@ -77,48 +54,26 @@ function pick<T>(options: readonly T[], random: () => number): T | undefined {
   return options[Math.floor(random() * options.length)];
 }
 
-function modelOf(id: string): Model {
-  return MODELS.find((model) => model.id === id) ?? DEFAULT_MODEL;
-}
-
-function runtimeOf(model: Model, effort: string, permissions: PermissionsEditor): Runtime {
-  if (model.provider === 'codex')
-    return {
-      provider: 'codex',
-      model: model.id,
-      reasoningEffort: CODEX_EFFORTS.find((option) => option === effort) ?? 'medium',
-      ...permissions.codex,
-    };
-  return {
-    provider: 'claude-code',
-    model: model.id,
-    effort: CLAUDE_EFFORTS.find((option) => option === effort) ?? 'medium',
-    ...permissions.claude,
-  };
-}
-
-function agentOf(draft: Draft, permissions: PermissionsEditor): Agent {
+function agentOf(draft: Look, runtime: RuntimeEditor['runtime']): Agent {
   return {
     slug: slugify(draft.codename),
     name: draft.name.trim() || draft.codename,
     description: '',
     codename: draft.codename,
     avatar: { shape: draft.shape, color: draft.color },
-    runtime: runtimeOf(modelOf(draft.model), draft.effort, permissions),
+    runtime,
     systemPrompt: draft.prompt.trim(),
   };
 }
 
-/** Um rascunho novo: codinome, corpo e cor sorteados, sem nome nem prompt, no modelo padrão. */
-function fresh(free: readonly string[], random: () => number): Draft {
+/** Um rascunho novo: codinome, corpo e cor sorteados, sem nome nem prompt. */
+function fresh(free: readonly string[], random: () => number): Look {
   return {
     codename: pick(free, random) ?? '',
     name: '',
     shape: pick(starShapeSchema.options, random) ?? 'classic',
     color: pick(starColorSchema.options, random) ?? 'yellow',
     prompt: '',
-    model: DEFAULT_MODEL.id,
-    effort: 'high',
   };
 }
 
@@ -132,37 +87,25 @@ export function useDraft(
 ): DraftEditor {
   const taken = new Set(agents.flatMap((agent) => [agent.slug, slugify(agent.codename ?? '')]));
   const free = STAR_NAMES.filter((star) => !taken.has(slugify(star)));
-  const [draft, setDraft] = useState<Draft>(() => fresh(free, random));
-  const permissions = usePermissions();
-  const provider = modelOf(draft.model).provider;
+  const [look, setLook] = useState<Look>(() => fresh(free, random));
+  const runtime = useRuntime();
   return {
-    draft,
-    models: MODELS,
-    efforts: EFFORTS[provider],
-    change: (patch) => setDraft((current) => ({ ...current, ...patch })),
-    chooseModel: (id) =>
-      setDraft((current) => {
-        const efforts: readonly string[] = EFFORTS[modelOf(id).provider];
-        return {
-          ...current,
-          model: id,
-          effort: efforts.includes(current.effort) ? current.effort : 'medium',
-        };
-      }),
-    chooseEffort: (id) => {
-      const effort = EFFORTS[provider].find((option) => option === id);
-      if (effort) setDraft((current) => ({ ...current, effort }));
-    },
+    draft: { ...look, ...runtime.draft },
+    models: runtime.models,
+    efforts: runtime.efforts,
+    change: (patch) => setLook((current) => ({ ...current, ...patch })),
+    chooseModel: runtime.chooseModel,
+    chooseEffort: runtime.chooseEffort,
     reroll: () => {
-      const others = free.filter((star) => star !== draft.codename);
+      const others = free.filter((star) => star !== look.codename);
       const next = pick(others, random);
-      if (next) setDraft((current) => ({ ...current, codename: next }));
+      if (next) setLook((current) => ({ ...current, codename: next }));
     },
     restart: () => {
-      setDraft(fresh(free, random));
-      permissions.reset();
+      setLook(fresh(free, random));
+      runtime.reset();
     },
-    permissions,
-    agent: draft.codename === '' ? undefined : agentOf(draft, permissions),
+    permissions: runtime.permissions,
+    agent: look.codename === '' ? undefined : agentOf(look, runtime.runtime),
   };
 }

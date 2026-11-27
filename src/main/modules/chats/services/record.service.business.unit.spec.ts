@@ -1,0 +1,220 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
+import type { Chat } from '../../../../shared/schemas/chat.schema';
+import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.mock';
+import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
+import { IgnoreRepository } from '../repositories/ignore.repository';
+import { TranscriptsRepository } from '../repositories/transcripts.repository';
+import { RecordService } from './record.service';
+
+const CODEX = {
+  provider: 'codex' as const,
+  model: 'gpt-5.5',
+  reasoningEffort: 'high' as const,
+  approvalPolicy: 'never' as const,
+  sandbox: 'workspace-write' as const,
+};
+
+const roots: string[] = [];
+
+function root(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'imago-record-'));
+  roots.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+const AT = '2026-11-26T12:00:00.000Z';
+
+const CHAT: Chat = { id: 'c1', title: '', runtime: CODEX, createdAt: AT };
+
+function service(documents: DocumentsProvider): {
+  record: RecordService;
+  transcripts: TranscriptsRepository;
+} {
+  const transcripts = new TranscriptsRepository(documents);
+  transcripts.save(CHAT);
+  return {
+    record: new RecordService(transcripts, new IgnoreRepository(documents), new FixedMock(AT)),
+    transcripts,
+  };
+}
+
+function history(dir: string): string {
+  return readFileSync(join(dir, 'chats/c1/messages.jsonl'), 'utf8');
+}
+
+describe('RecordService', () => {
+  test('[CHRECS-BUS-U01] the user message saves the images, names the chat and ignores the outputs', () => {
+    const dir = root();
+    const { record, transcripts } = service(new FsAdapter(dir));
+    const recorded = record.execute(CHAT, {
+      kind: 'user',
+      text: '  Liste os arquivos\nda pasta',
+      images: [{ name: 'tela.png', mediaType: 'image/png', data: 'iVBORw0K' }],
+    });
+    expect(recorded).toStrictEqual({
+      ok: true,
+      value: {
+        chat: { ...CHAT, title: 'Liste os arquivos' },
+        images: [
+          {
+            path: `${join(dir, 'chats/c1/attachments')}/t1.png`,
+            mediaType: 'image/png',
+            data: 'iVBORw0K',
+          },
+        ],
+      },
+    });
+    expect(history(dir)).toBe(
+      `{"type":"user","at":"${AT}","text":"  Liste os arquivos\\nda pasta","images":["attachments/t1.png"]}\n`,
+    );
+    expect(transcripts.read('c1')).toStrictEqual({
+      ok: true,
+      value: { ...CHAT, title: 'Liste os arquivos' },
+    });
+    expect(readFileSync(join(dir, '.gitignore'), 'utf8')).toBe(
+      '# Imago: a saída dos comandos dos chats fica só nesta máquina\nchats/*/outputs/\n',
+    );
+  });
+
+  test('[CHRECS-BUS-U02] a chat with a title keeps it; only images name it "Imagem"; long lines are cut', () => {
+    const { record } = service(new FsAdapter(root()));
+    const titled = record.execute(
+      { ...CHAT, title: 'Antigo' },
+      { kind: 'user', text: 'oi', images: [] },
+    );
+    const pictured = record.execute(CHAT, { kind: 'user', text: ' ', images: [] });
+    const long = record.execute(CHAT, { kind: 'user', text: 'a'.repeat(70), images: [] });
+    expect(titled.ok && titled.value.chat.title).toBe('Antigo');
+    expect(pictured.ok && pictured.value.chat.title).toBe('Imagem');
+    expect(long.ok && long.value.chat.title).toBe(`${'a'.repeat(60)}…`);
+  });
+
+  test('[CHRECS-BUS-U03] a provider event gets the time; a command output goes to outputs/', () => {
+    const dir = root();
+    const { record } = service(new FsAdapter(dir));
+    record.execute(CHAT, { kind: 'event', event: { type: 'text', text: 'Olá' } });
+    expect(
+      record.execute(CHAT, {
+        kind: 'event',
+        event: { type: 'result', call: 'item/1', ok: true, summary: 'a.txt', output: 'a.txt\n' },
+      }),
+    ).toStrictEqual({ ok: true, value: { chat: CHAT, images: [] } });
+    record.execute(CHAT, {
+      kind: 'event',
+      event: { type: 'result', call: 'p1', ok: true, summary: 'ok', output: '' },
+    });
+    expect(history(dir)).toBe(
+      [
+        `{"type":"text","text":"Olá","at":"${AT}"}`,
+        `{"type":"result","call":"item/1","ok":true,"summary":"a.txt","at":"${AT}","output":"outputs/t1-item_1.log"}`,
+        `{"type":"result","call":"p1","ok":true,"summary":"ok","at":"${AT}"}`,
+        '',
+      ].join('\n'),
+    );
+    expect(readFileSync(join(dir, 'chats/c1/outputs/t1-item_1.log'), 'utf8')).toBe('a.txt\n');
+  });
+
+  test('[CHRECS-BUS-U04] an image from the provider goes to attachments/', () => {
+    const dir = root();
+    const { record } = service(new FsAdapter(dir));
+    record.execute(CHAT, {
+      kind: 'event',
+      event: { type: 'image', mediaType: 'image/webp', data: 'UklGRg==' },
+    });
+    expect(history(dir)).toBe(`{"type":"image","at":"${AT}","path":"attachments/t1.webp"}\n`);
+    expect(existsSync(join(dir, 'chats/c1/attachments/t1.webp'))).toBe(true);
+  });
+
+  test('[CHRECS-BUS-U05] the end of the turn is recorded, and a new provider session is saved', () => {
+    const dir = root();
+    const { record, transcripts } = service(new FsAdapter(dir));
+    const same = record.execute(
+      { ...CHAT, session: 's1' },
+      { kind: 'end', ok: true, session: 's1' },
+    );
+    const none = record.execute(CHAT, { kind: 'end', ok: false, session: undefined });
+    const fresh = record.execute(CHAT, { kind: 'end', ok: true, session: 'th-9' });
+    expect(same).toStrictEqual({
+      ok: true,
+      value: { chat: { ...CHAT, session: 's1' }, images: [] },
+    });
+    expect(none).toStrictEqual({ ok: true, value: { chat: CHAT, images: [] } });
+    expect(fresh).toStrictEqual({
+      ok: true,
+      value: { chat: { ...CHAT, session: 'th-9' }, images: [] },
+    });
+    expect(transcripts.read('c1')).toStrictEqual({ ok: true, value: { ...CHAT, session: 'th-9' } });
+    expect(history(dir)).toBe(
+      [true, false, true].map((ok) => `{"type":"end","at":"${AT}","ok":${ok}}\n`).join(''),
+    );
+  });
+
+  test('[CHRECS-BUS-U06] a failure writing the history, an image or an output comes back', () => {
+    const dir = root();
+    const broken = { code: 'io-failed', message: 'disco cheio' };
+    const { record } = service(
+      new FaultyMock(new FsAdapter(dir), {
+        'chats/c1/messages.jsonl': broken,
+        'chats/c1/attachments/t1.png': broken,
+        'chats/c1/outputs/t2-c.log': broken,
+        '.gitignore': broken,
+      }),
+    );
+    const failed = { ok: false, error: broken };
+    expect(record.execute(CHAT, { kind: 'user', text: 'oi', images: [] })).toStrictEqual(failed);
+    expect(
+      record.execute(CHAT, {
+        kind: 'event',
+        event: { type: 'image', mediaType: 'image/png', data: 'AA==' },
+      }),
+    ).toStrictEqual(failed);
+    expect(
+      record.execute(CHAT, {
+        kind: 'event',
+        event: { type: 'result', call: 'c', ok: true, summary: '', output: 'x' },
+      }),
+    ).toStrictEqual(failed);
+    expect(record.execute(CHAT, { kind: 'end', ok: true, session: undefined })).toStrictEqual(
+      failed,
+    );
+  });
+
+  test('[CHRECS-BUS-U07] a failure saving an image of the user or the chat.md stops the recording', () => {
+    const dir = root();
+    const broken = { code: 'io-failed', message: 'disco cheio' };
+    const { record } = service(new FsAdapter(dir));
+    const faulty = new RecordService(
+      new TranscriptsRepository(
+        new FaultyMock(new FsAdapter(dir), {
+          'chats/c1/attachments/t1.jpg': broken,
+          'chats/c1/chat.md': broken,
+        }),
+      ),
+      new IgnoreRepository(new FsAdapter(dir)),
+      new FixedMock(AT),
+    );
+    const image = { name: 'a.jpg', mediaType: 'image/jpeg' as const, data: 'AA==' };
+    expect(faulty.execute(CHAT, { kind: 'user', text: 'oi', images: [image] })).toStrictEqual({
+      ok: false,
+      error: broken,
+    });
+    expect(faulty.execute(CHAT, { kind: 'user', text: 'oi', images: [] })).toStrictEqual({
+      ok: false,
+      error: broken,
+    });
+    expect(faulty.execute(CHAT, { kind: 'end', ok: true, session: 's' })).toStrictEqual({
+      ok: false,
+      error: broken,
+    });
+    expect(record.execute(CHAT, { kind: 'end', ok: true, session: undefined }).ok).toBe(true);
+  });
+});

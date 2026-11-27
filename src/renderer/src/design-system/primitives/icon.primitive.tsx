@@ -1,5 +1,11 @@
 import {
+  ArrowUp,
   Bot,
+  ChevronRight,
+  CircleStop,
+  ImagePlus,
+  MessagesSquare,
+  SquareTerminal,
   Check,
   ChevronsUpDown,
   Copy,
@@ -7,8 +13,10 @@ import {
   LoaderCircle,
   LogIn,
   Minus,
-  Network,
+  DoorOpen,
   Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plug,
   Play,
   Plus,
@@ -25,7 +33,7 @@ import type { ReactElement } from 'react';
 /** Os ícones do app, pelo que significam (o desenho vem do lucide). */
 const ICONS = {
   agents: Bot,
-  rooms: Network,
+  rooms: DoorOpen,
   settings: Settings,
   minimize: Minus,
   maximize: Square,
@@ -42,12 +50,20 @@ const ICONS = {
   connections: Plug,
   appearance: Palette,
   expand: ChevronsUpDown,
+  collapse: PanelLeftClose,
+  reveal: PanelLeftOpen,
   shuffle: Shuffle,
   star: Sparkles,
+  chats: MessagesSquare,
+  attach: ImagePlus,
+  send: ArrowUp,
+  stop: CircleStop,
+  terminal: SquareTerminal,
+  more: ChevronRight,
 } as const;
 
 /* Cada classe opcional já traz o espaço antes dela: a classe final não sobra espaço nenhum. */
-const SIZES = { tiny: 'size-3.5', small: 'size-4', medium: 'size-5.5' } as const;
+const SIZES = { tiny: 'size-3.5', small: 'size-4', medium: 'size-5.5', large: 'size-6' } as const;
 const TONES = {
   inherit: '',
   faint: ' text-faint',

@@ -289,4 +289,48 @@ describe('FsAdapter', () => {
       },
     });
   });
+
+  test('[FSADP-BUS-U21] writes and reads plain text, creating the folders above', () => {
+    const root = rootWith();
+    const documents = new FsAdapter(root);
+    expect(documents.writeText('a/b/notes.txt', 'olá\n')).toStrictEqual({
+      ok: true,
+      value: 'a/b/notes.txt',
+    });
+    expect(documents.readText('a/b/notes.txt')).toStrictEqual({ ok: true, value: 'olá\n' });
+    expect(documents.readText('nope.txt')).toStrictEqual(missing('nope.txt'));
+  });
+
+  test('[FSADP-BUS-U22] appends to the end without rewriting, creating the file when missing', () => {
+    const root = rootWith({ 'log.jsonl': '{"a":1}\n' });
+    const documents = new FsAdapter(root);
+    expect(documents.appendText('log.jsonl', '{"b":2}\n')).toStrictEqual({
+      ok: true,
+      value: 'log.jsonl',
+    });
+    expect(documents.appendText('new/log.jsonl', 'x\n').ok).toBe(true);
+    expect(readFileSync(join(root, 'log.jsonl'), 'utf8')).toBe('{"a":1}\n{"b":2}\n');
+    expect(readFileSync(join(root, 'new/log.jsonl'), 'utf8')).toBe('x\n');
+  });
+
+  test('[FSADP-BUS-U23] writes and reads bytes as base64', () => {
+    const root = rootWith();
+    const documents = new FsAdapter(root);
+    expect(documents.writeBytes('img/a.png', 'iVBORw0K')).toStrictEqual({
+      ok: true,
+      value: 'img/a.png',
+    });
+    expect([...readFileSync(join(root, 'img/a.png'))]).toStrictEqual([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a,
+    ]);
+    expect(documents.readBytes('img/a.png')).toStrictEqual({ ok: true, value: 'iVBORw0K' });
+    expect(documents.readBytes('img/b.png')).toStrictEqual(missing('img/b.png'));
+  });
+
+  test('[FSADP-BUS-U24] the new writes refuse a path out of the root', () => {
+    const documents = new FsAdapter(rootWith());
+    expect(documents.appendText('../x.txt', 'x').ok).toBe(false);
+    expect(documents.writeBytes('../x.png', 'AA==').ok).toBe(false);
+    expect(documents.readBytes('../x.png').ok).toBe(false);
+  });
 });

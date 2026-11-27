@@ -71,18 +71,23 @@ function answering(answer: () => Promise<{ finalResponse: string }>): {
   seen: CodexCall[];
 } {
   const seen: CodexCall[] = [];
+  const thread = (codex: CodexOptions, options: ThreadOptions | undefined): CodexThread => ({
+    run: (input) => {
+      seen.push({ codex, thread: options, input });
+      return answer();
+    },
+    runStreamed: () => Promise.reject(new Error('só no chat')),
+  });
   return {
     codex: (codex) => ({
-      startThread: (thread) => ({
-        run: (input) => {
-          seen.push({ codex, thread, input });
-          return answer();
-        },
-      }),
+      startThread: (options) => thread(codex, options),
+      resumeThread: (_id, options) => thread(codex, options),
     }),
     seen,
   };
 }
+
+type CodexThread = ReturnType<ReturnType<OpenaiSdkOptions['codex']>['startThread']>;
 
 const replying =
   (text: string): (() => Promise<{ finalResponse: string }>) =>
@@ -91,6 +96,9 @@ const replying =
 
 const unstartable: OpenaiSdkOptions['codex'] = () => ({
   startThread: () => {
+    throw new Error('sem binário');
+  },
+  resumeThread: () => {
     throw new Error('sem binário');
   },
 });

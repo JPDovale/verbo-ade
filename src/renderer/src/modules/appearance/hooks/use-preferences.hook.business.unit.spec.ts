@@ -38,7 +38,7 @@ function stale(): void {
   root.style.setProperty('--font-app', '"Antiga", sans-serif');
 }
 
-const DEFAULTS = { theme: 'tomorrow-night', language: 'en', font: '' };
+const DEFAULTS = { theme: 'imago-dark', language: 'en', font: '' };
 
 describe('usePreferences', () => {
   test('[APAPPK-BUS-U01] starts on the defaults, applied to the page, then adopts the saved appearance', async () => {
@@ -48,7 +48,7 @@ describe('usePreferences', () => {
     });
     const { result } = renderHook(() => usePreferences());
     expect(calls).toStrictEqual([{ channel: 'settings:appearance', input: {} }]);
-    expect(result.current.theme).toBe('tomorrow-night');
+    expect(result.current.theme).toBe('imago-dark');
     await waitFor(() => expect(result.current.theme).toBe('nord'));
     expect(result.current.font).toBe('Fira Sans');
     expect(result.current.language).toBe('pt');
@@ -59,7 +59,7 @@ describe('usePreferences', () => {
     });
   });
 
-  test('[APAPPK-BUS-U02] with nothing saved, keeps Tomorrow Night, English and the default font', async () => {
+  test('[APAPPK-BUS-U02] with nothing saved, keeps Imago Dark, English and the default font', async () => {
     stale();
     const calls = mainAnswering({ 'settings:appearance': ok({}) });
     const { result } = renderHook(() => usePreferences());
@@ -76,7 +76,7 @@ describe('usePreferences', () => {
     });
     const { result } = renderHook(() => usePreferences());
     await act(() => Promise.resolve());
-    expect(result.current.theme).toBe('tomorrow-night');
+    expect(result.current.theme).toBe('imago-dark');
     expect(page()).toStrictEqual(DEFAULTS);
   });
 

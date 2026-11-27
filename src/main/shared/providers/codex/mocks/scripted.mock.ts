@@ -1,6 +1,7 @@
 import type { SignInFlow } from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../../shared/kernel/result';
+import type { Turn, TurnEvent, TurnOutcome } from '../../../../../shared/schemas/chat.schema';
 import type {
   AccountEnvironment,
   Question,
@@ -20,16 +21,25 @@ const FLOW: SignInFlow = {
 /** Responde o roteiro recebido e anota cada chamada (o método, a conta e a pergunta). */
 export class ScriptedMock extends CodexProvider {
   readonly calls: {
-    readonly method: 'status' | 'login' | 'ask';
+    readonly method: 'status' | 'login' | 'ask' | 'converse';
     readonly account: AccountEnvironment;
     readonly question?: Question;
+    readonly turn?: Omit<Turn, 'onStop'>;
   }[] = [];
+
+  /** Quantas vezes alguém interrompeu um turno (pela função que o turno recebeu). */
+  stops = 0;
 
   constructor(
     private readonly script: {
       readonly status?: Result<SignInStatus, AppError>;
       readonly login?: Result<SignInFlow, AppError>;
       readonly ask?: Result<string, AppError>;
+      /** Os eventos que o turno emite, na ordem. */
+      readonly events?: readonly TurnEvent[];
+      readonly outcome?: Result<TurnOutcome, AppError>;
+      /** Antes de terminar, o turno espera esta promessa (para testar o que acontece enquanto roda). */
+      readonly hold?: Promise<void>;
     } = {},
   ) {
     super();
@@ -48,5 +58,20 @@ export class ScriptedMock extends CodexProvider {
   override ask(account: AccountEnvironment, question: Question): Promise<Result<string, AppError>> {
     this.calls.push({ method: 'ask', account, question });
     return Promise.resolve(this.script.ask ?? ok('ok'));
+  }
+
+  override async converse(
+    account: AccountEnvironment,
+    turn: Turn,
+    emit: (event: TurnEvent) => void,
+  ): Promise<Result<TurnOutcome, AppError>> {
+    const { onStop, ...rest } = turn;
+    this.calls.push({ method: 'converse', account, turn: rest });
+    onStop(() => {
+      this.stops += 1;
+    });
+    (this.script.events ?? []).forEach(emit);
+    await this.script.hold;
+    return this.script.outcome ?? ok({ session: 'session-1', ok: true });
   }
 }

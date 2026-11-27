@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, extname, isAbsolute, relative, resolve } from 'node:path';
 import { parse, stringify } from 'yaml';
 import type { AppError } from '../../../../../shared/kernel/error';
@@ -39,21 +47,47 @@ export class FsAdapter extends DocumentsProvider {
     return ok(absolute);
   }
 
-  private readText(path: string): Result<string, AppError> {
+  /** O caminho absoluto de um arquivo que existe (`not-found` quando não existe). */
+  private existing(path: string): Result<string, AppError> {
     const absolute = this.locate(path);
     if (!absolute.ok) return absolute;
     if (!existsSync(absolute.value)) return failure('not-found', `${path} não existe.`);
-    return attempt(path, () => readFileSync(absolute.value, 'utf8'));
+    return absolute;
   }
 
-  private writeText(path: string, text: string): Result<string, AppError> {
+  /** Grava no arquivo (criando as pastas de cima) com a escrita dada. */
+  private put(path: string, write: (absolute: string) => void): Result<string, AppError> {
     const absolute = this.locate(path);
     if (!absolute.ok) return absolute;
     return attempt(path, () => {
       mkdirSync(dirname(absolute.value), { recursive: true });
-      writeFileSync(absolute.value, text);
+      write(absolute.value);
       return path;
     });
+  }
+
+  override readText(path: string): Result<string, AppError> {
+    const absolute = this.existing(path);
+    if (!absolute.ok) return absolute;
+    return attempt(path, () => readFileSync(absolute.value, 'utf8'));
+  }
+
+  override writeText(path: string, text: string): Result<string, AppError> {
+    return this.put(path, (absolute) => writeFileSync(absolute, text));
+  }
+
+  override appendText(path: string, text: string): Result<string, AppError> {
+    return this.put(path, (absolute) => appendFileSync(absolute, text));
+  }
+
+  override readBytes(path: string): Result<string, AppError> {
+    const absolute = this.existing(path);
+    if (!absolute.ok) return absolute;
+    return attempt(path, () => readFileSync(absolute.value).toString('base64'));
+  }
+
+  override writeBytes(path: string, data: string): Result<string, AppError> {
+    return this.put(path, (absolute) => writeFileSync(absolute, Buffer.from(data, 'base64')));
   }
 
   override list(folder: string): Result<readonly Entry[], AppError> {

@@ -41,7 +41,7 @@ function pageOf(container: HTMLElement) {
 const answers = { 'connections:list': ok({ connections: [] }) };
 
 describe('PanelComponent', () => {
-  test('[STPANC-BUS-U01] opens on Connections, with only the pages in the bar on the left', async () => {
+  test('[STPANC-BUS-U01] opens on Connections: the bar titled Settings with the pages, and the page named in the header', async () => {
     mainAnswering(answers);
     const { container } = render(<PanelComponent appearance={appearance([])} />);
     const view = within(container);
@@ -53,10 +53,11 @@ describe('PanelComponent', () => {
     ]);
     const bar = view.getByRole('navigation');
     expect(Array.from(bar.children).map((part) => part.textContent)).toStrictEqual([
-      'Connections',
-      'Appearance',
+      'Settings',
+      'ConnectionsAppearance',
     ]);
-    expect(pageOf(container)).toStrictEqual(['Connections', 'Claude CodeConnectCodexConnect']);
+    expect(view.getByRole('banner').textContent).toBe('Connections');
+    expect(pageOf(container)).toStrictEqual(['Claude CodeConnectCodexConnect']);
   });
 
   test('[STPANC-BUS-U02] Appearance shows the theme dropdown, the one in use marked, and choosing one hands it to chooseTheme', async () => {
@@ -70,8 +71,8 @@ describe('PanelComponent', () => {
       { label: 'Connections', current: null },
       { label: 'Appearance', current: 'page' },
     ]);
-    expect(pageOf(container)).toHaveLength(2);
-    expect(pageOf(container)[0]).toBe('Appearance');
+    expect(pageOf(container)).toHaveLength(1);
+    expect(view.getByRole('banner').textContent).toBe('Appearance');
     fireEvent.click(view.getByRole('button', { name: 'Theme' }));
     expect(view.getByRole('button', { name: 'Nord' }).getAttribute('aria-pressed')).toBe('true');
     expect(view.queryByText('Codex')).toBe(null);
@@ -87,7 +88,7 @@ describe('PanelComponent', () => {
     fireEvent.click(view.getAllByText('Connections')[0] ?? container);
     await view.findByText('Codex');
     expect(view.queryByText('Nord')).toBe(null);
-    expect(pageOf(container)).toStrictEqual(['Connections', 'Claude CodeConnectCodexConnect']);
+    expect(pageOf(container)).toStrictEqual(['Claude CodeConnectCodexConnect']);
   });
 
   test('[STPANC-BUS-U04] Appearance is a card with the theme, the font and the language, each handing its choice on', () => {
@@ -96,7 +97,7 @@ describe('PanelComponent', () => {
     const { container } = render(<PanelComponent appearance={appearance(chosen)} />);
     const view = within(container);
     fireEvent.click(view.getByText('Appearance'));
-    const card = within(container).getByRole('main').firstElementChild?.children[1];
+    const card = within(container).getByRole('main').firstElementChild?.children[0];
     expect(Array.from(card?.children ?? []).map((row) => row.textContent)).toStrictEqual([
       'ThemeThe colours of the whole app.Nord',
       'FontThe typeface of the whole app, from the ones installed.Inter (default)',

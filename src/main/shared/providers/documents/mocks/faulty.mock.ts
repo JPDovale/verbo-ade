@@ -36,6 +36,26 @@ export class FaultyMock extends DocumentsProvider {
     return this.failureOf(path) ?? this.inner.writeMarkdown(path, document);
   }
 
+  override readText(path: string): Result<string, AppError> {
+    return this.failureOf(path) ?? this.inner.readText(path);
+  }
+
+  override writeText(path: string, text: string): Result<string, AppError> {
+    return this.failureOf(path) ?? this.inner.writeText(path, text);
+  }
+
+  override appendText(path: string, text: string): Result<string, AppError> {
+    return this.failureOf(path) ?? this.inner.appendText(path, text);
+  }
+
+  override readBytes(path: string): Result<string, AppError> {
+    return this.failureOf(path) ?? this.inner.readBytes(path);
+  }
+
+  override writeBytes(path: string, data: string): Result<string, AppError> {
+    return this.failureOf(path) ?? this.inner.writeBytes(path, data);
+  }
+
   override remove(path: string): Result<string, AppError> {
     return this.failureOf(path) ?? this.inner.remove(path);
   }

@@ -31,4 +31,22 @@ describe('TextArea', () => {
     });
     expect(typed).toStrictEqual(['Linha 1\nLinha 2']);
   });
+
+  test('[TEXTAR-BUS-U04] Ctrl+Enter or Cmd+Enter hands the text over; a plain Enter only types', () => {
+    const submitted: string[] = [];
+    const { container } = render(
+      <TextArea
+        label="Mensagem"
+        onChange={() => {}}
+        onSubmit={() => submitted.push('submit')}
+        value="Oi"
+      />,
+    );
+    const field = within(container).getByLabelText('Mensagem');
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(submitted).toStrictEqual([]);
+    fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true });
+    expect(submitted).toStrictEqual(['submit', 'submit']);
+  });
 });

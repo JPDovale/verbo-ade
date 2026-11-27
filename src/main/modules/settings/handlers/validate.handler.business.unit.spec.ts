@@ -48,7 +48,7 @@ describe('ValidateHandler', () => {
           {
             scope: 'config',
             path: 'todo.md',
-            message: 'Não pertence à pasta de configuração (só config/ e agents/).',
+            message: 'Não pertence à pasta de configuração (só config/, agents/, rooms/ e chats/).',
           },
           {
             scope: 'config',
