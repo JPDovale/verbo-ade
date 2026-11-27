@@ -7,11 +7,11 @@ const TONES = {
 } as const;
 const SHAPES = {
   /** A barra de atividades. */
-  square: 'size-8 rounded-md',
+  square: 'size-9 rounded-lg',
   /** Os controles da janela: pequenos e juntos, no canto da barra de título. */
-  window: 'size-6 rounded',
+  window: 'size-7 rounded-md',
   /** As ações de uma linha (testar, remover). */
-  small: 'size-7 rounded-md',
+  small: 'size-8 rounded-md',
 } as const;
 const ICON_SIZES = { square: 'medium', window: 'tiny', small: 'small' } as const;
 

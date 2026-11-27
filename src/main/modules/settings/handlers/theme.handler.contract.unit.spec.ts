@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -18,10 +18,11 @@ function root(): string {
   return dir;
 }
 
-/** Uma pasta de configuração com o `imago.yaml` dado. */
+/** Uma pasta de configuração com o `config/appearance.yaml` dado. */
 function configured(text: string): string {
   const dir = root();
-  writeFileSync(join(dir, 'imago.yaml'), text);
+  mkdirSync(join(dir, 'config'));
+  writeFileSync(join(dir, 'config/appearance.yaml'), text);
   return dir;
 }
 

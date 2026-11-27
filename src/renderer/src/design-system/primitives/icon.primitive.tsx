@@ -1,16 +1,20 @@
 import {
   Bot,
   Check,
+  ChevronsUpDown,
   Copy,
   KeyRound,
   LoaderCircle,
   LogIn,
   Minus,
+  Network,
   Palette,
   Plug,
   Play,
   Plus,
   Settings,
+  Shuffle,
+  Sparkles,
   Square,
   Trash2,
   UserRound,
@@ -21,6 +25,7 @@ import type { ReactElement } from 'react';
 /** Os ícones do app, pelo que significam (o desenho vem do lucide). */
 const ICONS = {
   agents: Bot,
+  rooms: Network,
   settings: Settings,
   minimize: Minus,
   maximize: Square,
@@ -36,14 +41,18 @@ const ICONS = {
   loading: LoaderCircle,
   connections: Plug,
   appearance: Palette,
+  expand: ChevronsUpDown,
+  shuffle: Shuffle,
+  star: Sparkles,
 } as const;
 
-const SIZES = { tiny: 'size-3', small: 'size-3.5', medium: 'size-4.5' } as const;
+/* Cada classe opcional já traz o espaço antes dela: a classe final não sobra espaço nenhum. */
+const SIZES = { tiny: 'size-3.5', small: 'size-4', medium: 'size-5.5' } as const;
 const TONES = {
   inherit: '',
-  faint: 'text-faint',
-  positive: 'text-positive',
-  accent: 'text-accent',
+  faint: ' text-faint',
+  positive: ' text-positive',
+  accent: ' text-accent',
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -55,14 +64,15 @@ export interface IconProps {
   readonly tone?: keyof typeof TONES;
 }
 
-/** Um ícone, decorativo (quem o usa dá o nome acessível). O de carregando gira. */
+/** Um ícone, decorativo (quem o usa dá o nome acessível), num traço fino. O de carregando gira. */
 export function Icon({ name, size = 'medium', tone = 'inherit' }: IconProps): ReactElement {
   const Drawing = ICONS[name];
-  const spin = name === 'loading' ? 'animate-spin' : '';
+  const spin = name === 'loading' ? ' animate-spin' : '';
   return (
     <Drawing
       aria-hidden
-      className={`shrink-0 ${SIZES[size]} ${TONES[tone]} ${spin}`}
+      className={`shrink-0 ${SIZES[size]}${TONES[tone]}${spin}`}
+      data-icon={name}
       strokeWidth={1.75}
     />
   );

@@ -2,19 +2,18 @@ import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { ThemesComponent } from './themes.component';
 
-/** As amostras como quem usa o app as vê: o tema que pintam, o nome e se estão marcadas. */
-function swatchesOf(container: HTMLElement) {
-  return within(container)
-    .getAllByRole('button')
-    .map((button) => ({
-      theme: button.firstElementChild?.getAttribute('data-theme'),
-      name: button.textContent,
-      pressed: button.getAttribute('aria-pressed'),
-    }));
+/** As opções abertas como quem usa o app as vê: o tema que pintam, o nome e se estão marcadas. */
+function optionsOf(container: HTMLElement) {
+  return Array.from(container.querySelectorAll('button[aria-pressed]')).map((button) => ({
+    theme: button.querySelector('[data-theme]')?.getAttribute('data-theme'),
+    name: button.textContent,
+    pressed: button.getAttribute('aria-pressed'),
+  }));
 }
 
-/** Os temas, dos escuros aos claros. */
+/** Os temas: o padrão primeiro, depois dos escuros aos claros. */
 const THEMES = [
+  { theme: 'tomorrow-night', name: 'Tomorrow Night' },
   { theme: 'github-dark', name: 'GitHub Dark' },
   { theme: 'dark-modern', name: 'Dark Modern' },
   { theme: 'one-dark', name: 'One Dark' },
@@ -31,7 +30,6 @@ const THEMES = [
   { theme: 'night-owl', name: 'Night Owl' },
   { theme: 'palenight', name: 'Palenight' },
   { theme: 'ayu-dark', name: 'Ayu Dark' },
-  { theme: 'tomorrow-night', name: 'Tomorrow Night' },
   { theme: 'cobalt2', name: 'Cobalt2' },
   { theme: 'synthwave', name: "Synthwave '84" },
   { theme: 'horizon', name: 'Horizon' },
@@ -44,24 +42,41 @@ const THEMES = [
 ] as const;
 
 describe('ThemesComponent', () => {
-  test('[APTHMC-BUS-U01] shows a swatch per theme in a grid, from the dark to the light ones, marking the one in use', () => {
+  test('[APTHMC-BUS-U01] is a setting row with the label and, closed, the dropdown showing the theme in use', () => {
     const { container } = render(<ThemesComponent onChoose={() => {}} theme="nord" />);
     expect(container.firstElementChild?.className).toBe(
-      'grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4',
+      'flex min-h-11 items-center gap-2.5 px-3 py-1.5',
     );
-    expect(swatchesOf(container)).toStrictEqual(
+    expect(container.firstElementChild?.textContent).toBe('ThemeThe colours of the whole app.Nord');
+    const trigger = within(container).getByRole('button', { name: 'Theme' });
+    expect(trigger.querySelector('[data-theme]')?.getAttribute('data-theme')).toBe('nord');
+    expect(optionsOf(container)).toStrictEqual([]);
+  });
+
+  test('[APTHMC-BUS-U02] choosing a theme in the open list hands it to onChoose', () => {
+    const chosen: string[] = [];
+    const { container } = render(
+      <ThemesComponent onChoose={(theme) => chosen.push(theme)} theme="tomorrow-night" />,
+    );
+    const view = within(container);
+    fireEvent.click(view.getByRole('button', { name: 'Theme' }));
+    fireEvent.click(view.getByText('Ayu Light'));
+    fireEvent.click(view.getByRole('button', { name: 'Theme' }));
+    fireEvent.click(view.getByText("Synthwave '84"));
+    expect(chosen).toStrictEqual(['ayu-light', 'synthwave']);
+  });
+
+  test('[APTHMC-BUS-U03] the open list has a swatch per theme, the default first and then from the dark to the light ones, marking the one in use', () => {
+    const { container } = render(<ThemesComponent onChoose={() => {}} theme="nord" />);
+    fireEvent.click(within(container).getByRole('button', { name: 'Theme' }));
+    expect(optionsOf(container)).toStrictEqual(
       THEMES.map((item) => ({ ...item, pressed: String(item.theme === 'nord') })),
     );
   });
 
-  test('[APTHMC-BUS-U02] pressing a swatch hands its theme to onChoose', () => {
-    const chosen: string[] = [];
-    const { container } = render(
-      <ThemesComponent onChoose={(theme) => chosen.push(theme)} theme="github-dark" />,
-    );
-    const view = within(container);
-    fireEvent.click(view.getByText('Ayu Light'));
-    fireEvent.click(view.getByText("Synthwave '84"));
-    expect(chosen).toStrictEqual(['ayu-light', 'synthwave']);
+  test('[APTHMC-BUS-U04] an unknown theme shows Tomorrow Night, the default', () => {
+    const { container } = render(<ThemesComponent onChoose={() => {}} theme="sumiu" />);
+    const trigger = within(container).getByRole('button', { name: 'Theme' });
+    expect(trigger.textContent).toBe('Tomorrow Night');
   });
 });

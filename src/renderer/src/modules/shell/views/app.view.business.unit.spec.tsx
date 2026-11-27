@@ -24,53 +24,103 @@ const answers = {
   'window:state': ok({ maximized: false }),
   'settings:appearance': ok({ theme: 'nord' }),
   'settings:theme': ok({ theme: 'dracula' }),
-  'agents:list': ok({ agents: [], invalid: [] }),
+  'settings:language': ok({ theme: 'nord', language: 'pt' }),
   'connections:list': ok({ connections: [] }),
-  'system:versions': ok({ electron: '44', chrome: '140', node: '24' }),
+  'agents:list': ok({ agents: [], invalid: [] }),
+  'rooms:list': ok({ rooms: [], invalid: [] }),
 };
 
+const FRAME =
+  'flex mr-2 mb-2 min-w-0 flex-1 flex-row overflow-hidden rounded-xl border border-line bg-canvas';
+
 describe('AppView', () => {
-  test('[SHAPPV-BUS-U01] opens on the Agents section, inside the window frame, in the saved theme', async () => {
+  test('[SHAPPV-BUS-U01] opens on the Agents section, straight on the creation of the first agent, in the saved theme and in English', async () => {
     mainAnswering(answers);
     const { container } = render(<AppView />);
     const view = within(container);
-    expect(await view.findByText('Nenhum agente ainda.')).toBeInstanceOf(HTMLParagraphElement);
-    expect(view.getByLabelText('Agentes').getAttribute('aria-pressed')).toBe('true');
-    const frame = container.firstElementChild;
-    expect(frame?.className).toBe('flex h-screen flex-col');
-    expect(frame?.children[1]?.className).toBe('flex min-h-0 flex-1 flex-row');
-    expect(view.getByRole('main').textContent?.startsWith('Agentes')).toBe(true);
     await waitFor(() => expect(document.documentElement.dataset['theme']).toBe('nord'));
+    expect(view.getByRole('button', { name: 'Agents' }).getAttribute('aria-pressed')).toBe('true');
+    expect(await view.findByText('Your first agent')).toBeInstanceOf(HTMLParagraphElement);
+    const root = container.firstElementChild;
+    expect(root?.className).toBe('flex h-screen flex-col');
+    expect(root?.children[1]?.className).toBe('flex min-h-0 flex-1 flex-row');
+    expect(root?.children[1]?.children[1]?.className).toBe(FRAME);
+    expect(root?.children[1]?.children[1]?.children).toHaveLength(1);
+    expect(document.documentElement.lang).toBe('en');
   });
 
   test('[SHAPPV-BUS-U02] switches to the Settings section and back to the Agents section', async () => {
     mainAnswering(answers);
     const { container } = render(<AppView />);
     const view = within(container);
-    const settings = view.getByRole('button', { name: 'Configurações' });
+    const settings = view.getByRole('button', { name: 'Settings' });
     fireEvent.click(settings);
-    expect(await view.findByText('Electron v44')).toBeInstanceOf(HTMLLIElement);
+    expect(await view.findByText('Codex')).toBeInstanceOf(HTMLSpanElement);
     expect(settings.getAttribute('aria-pressed')).toBe('true');
-    expect(view.getByRole('main').textContent?.startsWith('Conexões')).toBe(true);
-    expect(view.queryByText('Nenhum agente ainda.')).toBe(null);
-    fireEvent.click(view.getByLabelText('Agentes'));
-    expect(await view.findByText('Nenhum agente ainda.')).toBeInstanceOf(HTMLParagraphElement);
-    expect(view.queryByText('Electron v44')).toBe(null);
+    expect(view.getByRole('main').textContent?.startsWith('Connections')).toBe(true);
+    expect(view.getByLabelText('Agents').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(view.getByLabelText('Agents'));
+    expect(await view.findByText('Your first agent')).toBeInstanceOf(HTMLParagraphElement);
+    expect(view.queryByText('Codex')).toBe(null);
   });
 
-  test('[SHAPPV-BUS-U03] a theme chosen in Aparência is applied to the page and saved', async () => {
+  test('[SHAPPV-BUS-U03] a theme chosen in Appearance is applied to the page and saved', async () => {
     const calls = mainAnswering(answers);
     const { container } = render(<AppView />);
     const view = within(container);
     await waitFor(() => expect(document.documentElement.dataset['theme']).toBe('nord'));
-    fireEvent.click(view.getByRole('button', { name: 'Configurações' }));
-    fireEvent.click(view.getByText('Aparência'));
+    fireEvent.click(view.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(view.getByText('Appearance'));
+    fireEvent.click(view.getByRole('button', { name: 'Theme' }));
     fireEvent.click(view.getByText('Dracula'));
     expect(document.documentElement.dataset['theme']).toBe('dracula');
-    expect(view.getByText('Dracula').closest('button')?.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(view.getByRole('button', { name: 'Theme' }));
+    expect(view.getByRole('button', { name: 'Dracula' }).getAttribute('aria-pressed')).toBe('true');
     expect(calls.filter((call) => call.channel.startsWith('settings:'))).toStrictEqual([
       { channel: 'settings:appearance', input: {} },
       { channel: 'settings:theme', input: { theme: 'dracula' } },
     ]);
+  });
+
+  test('[SHAPPV-BUS-U04] a saved font is applied to the page through --font-app', async () => {
+    mainAnswering({ ...answers, 'settings:appearance': ok({ font: 'Fira Sans' }) });
+    render(<AppView />);
+    await waitFor(() =>
+      expect(document.documentElement.style.getPropertyValue('--font-app')).toBe(
+        '"Fira Sans", sans-serif',
+      ),
+    );
+  });
+
+  test('[SHAPPV-BUS-U05] choosing Português turns the whole interface to Portuguese and saves it', async () => {
+    const calls = mainAnswering(answers);
+    const { container } = render(<AppView />);
+    const view = within(container);
+    await waitFor(() => expect(document.documentElement.dataset['theme']).toBe('nord'));
+    fireEvent.click(view.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(view.getByText('Appearance'));
+    fireEvent.click(view.getByRole('button', { name: 'Language' }));
+    fireEvent.click(view.getByText('Português'));
+    expect(await view.findByText('Aparência', { selector: 'p' })).toBeInstanceOf(
+      HTMLParagraphElement,
+    );
+    expect(document.documentElement.lang).toBe('pt');
+    expect(view.getByLabelText('Agentes').getAttribute('aria-pressed')).toBe('false');
+    expect(view.getByRole('button', { name: 'Configurações' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(calls.filter((call) => call.channel === 'settings:language')).toStrictEqual([
+      { channel: 'settings:language', input: { language: 'pt' } },
+    ]);
+  });
+
+  test('[SHAPPV-BUS-U06] the Rooms section opens on the creation of the first room', async () => {
+    mainAnswering(answers);
+    const { container } = render(<AppView />);
+    const view = within(container);
+    await waitFor(() => expect(document.documentElement.lang).toBe('en'));
+    fireEvent.click(view.getByRole('button', { name: 'Rooms' }));
+    expect(await view.findByText('Your first room')).toBeInstanceOf(HTMLParagraphElement);
+    expect(view.getByRole('button', { name: 'Rooms' }).getAttribute('aria-pressed')).toBe('true');
   });
 });

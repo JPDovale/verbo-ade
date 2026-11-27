@@ -34,8 +34,9 @@ describe('ListService', () => {
   test('[AGLISS-BUS-U01] answers the valid agents and the files that are not one', () => {
     const dir = root();
     mkdirSync(join(dir, 'agents'));
+    mkdirSync(join(dir, 'agents/writer'), { recursive: true });
     writeFileSync(
-      join(dir, 'agents/writer.md'),
+      join(dir, 'agents/writer/agent.md'),
       '---\nname: Escritor\nruntime:\n  provider: codex\n  model: gpt-5\n  reasoningEffort: low\n  approvalPolicy: never\n  sandbox: read-only\n---\nEscreva.',
     );
     writeFileSync(join(dir, 'agents/notes.txt'), 'Anotações.');
@@ -61,7 +62,7 @@ describe('ListService', () => {
           {
             scope: 'config',
             path: 'agents/notes.txt',
-            message: 'agents/notes.txt: a pasta agents só guarda arquivos .md.',
+            message: 'agents/notes.txt: a pasta agents só guarda uma pasta por agente.',
           },
         ],
       },

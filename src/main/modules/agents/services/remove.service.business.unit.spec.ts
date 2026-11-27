@@ -27,7 +27,8 @@ function folders(bindings: string): { config: string; secret: string; service: R
   const config = root();
   const secret = root();
   mkdirSync(join(config, 'agents'));
-  writeFileSync(join(config, 'agents/writer.md'), WRITER);
+  mkdirSync(join(config, 'agents/writer'), { recursive: true });
+  writeFileSync(join(config, 'agents/writer/agent.md'), WRITER);
   writeFileSync(join(secret, 'bindings.yaml'), bindings);
   const service = new RemoveService(
     new DefinitionsRepository(new FsAdapter(config)),
@@ -42,7 +43,7 @@ describe('RemoveService', () => {
       'version: 1\nagents:\n  writer: home\n  reviewer: work\n',
     );
     expect(service.execute('writer')).toStrictEqual({ ok: true, value: 'writer' });
-    expect(existsSync(join(config, 'agents/writer.md'))).toBe(false);
+    expect(existsSync(join(config, 'agents/writer/agent.md'))).toBe(false);
     expect(readFileSync(join(secret, 'bindings.yaml'), 'utf8')).toBe(
       'version: 1\nagents:\n  reviewer: work\n',
     );
@@ -52,7 +53,7 @@ describe('RemoveService', () => {
     const { secret, service } = folders('version: 1\nagents:\n  ghost: home\n');
     expect(service.execute('ghost')).toStrictEqual({
       ok: false,
-      error: { code: 'not-found', message: 'agents/ghost.md não existe.' },
+      error: { code: 'not-found', message: 'agents/ghost/agent.md não existe.' },
     });
     expect(readFileSync(join(secret, 'bindings.yaml'), 'utf8')).toBe(
       'version: 1\nagents:\n  ghost: home\n',
@@ -68,6 +69,6 @@ describe('RemoveService', () => {
         message: 'bindings.yaml: version: Invalid input: expected 1',
       },
     });
-    expect(existsSync(join(config, 'agents/writer.md'))).toBe(false);
+    expect(existsSync(join(config, 'agents/writer/agent.md'))).toBe(false);
   });
 });

@@ -20,7 +20,7 @@ describe('NavItem', () => {
     expect(button.getAttribute('aria-current')).toBe(null);
     expect(button.className).toBe(`${BASE} text-muted hover:bg-line hover:text-text`);
     expect(button.querySelector('svg')?.getAttribute('class')).toBe(
-      'lucide lucide-plug shrink-0 size-3.5',
+      'lucide lucide-plug shrink-0 size-4',
     );
     expect(button.textContent).toBe('Conexões');
   });
@@ -45,5 +45,20 @@ describe('NavItem', () => {
     );
     fireEvent.click(button);
     expect(calls).toStrictEqual(['press']);
+  });
+
+  test('[NAVITM-BUS-U04] a drawing takes the place of the icon, and a detail sits faint at the right of the name', () => {
+    const button = buttonOf(
+      <NavItem
+        active={false}
+        detail="Vega"
+        label="Revisora"
+        leading={<span data-drawing="star" />}
+        onPress={NOTHING}
+      />,
+    );
+    expect(button.innerHTML).toBe(
+      '<span data-drawing="star"></span>Revisora<span class="ml-auto truncate text-xs text-faint">Vega</span>',
+    );
   });
 });

@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -107,8 +115,8 @@ class ReadOnlyAdapter extends FsAdapter {
 describe('DefinitionsRepository', () => {
   test('[AGDEFR-BUS-U01] reads an agent: the frontmatter, with defaults, and the body as the system prompt', () => {
     const dir = root();
-    put(dir, 'agents/reviewer.md', REVIEWER);
-    put(dir, 'agents/writer.md', WRITER);
+    put(dir, 'agents/reviewer/agent.md', REVIEWER);
+    put(dir, 'agents/writer/agent.md', WRITER);
     const repository = new DefinitionsRepository(new FsAdapter(dir));
     expect(repository.read('reviewer')).toStrictEqual({ ok: true, value: reviewer });
     expect(repository.read('writer')).toStrictEqual({ ok: true, value: writer });
@@ -129,18 +137,18 @@ describe('DefinitionsRepository', () => {
     const repository = new DefinitionsRepository(new FsAdapter(root()));
     expect(repository.read('ghost')).toStrictEqual({
       ok: false,
-      error: { code: 'not-found', message: 'agents/ghost.md não existe.' },
+      error: { code: 'not-found', message: 'agents/ghost/agent.md não existe.' },
     });
   });
 
   test('[AGDEFR-BUS-U04] a file without a frontmatter is not an agent', () => {
     const dir = root();
-    put(dir, 'agents/plain.md', 'Só texto.');
+    put(dir, 'agents/plain/agent.md', 'Só texto.');
     expect(new DefinitionsRepository(new FsAdapter(dir)).read('plain')).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-format',
-        message: 'agents/plain.md não começa com um frontmatter (---).',
+        message: 'agents/plain/agent.md não começa com um frontmatter (---).',
       },
     });
   });
@@ -149,7 +157,7 @@ describe('DefinitionsRepository', () => {
     const dir = root();
     put(
       dir,
-      'agents/mixed.md',
+      'agents/mixed/agent.md',
       [
         '---',
         'name: Misto',
@@ -170,19 +178,19 @@ describe('DefinitionsRepository', () => {
       error: {
         code: 'invalid-agent',
         message:
-          'agents/mixed.md: runtime: Unrecognized key: "effort"; (raiz): Unrecognized key: "color"',
+          'agents/mixed/agent.md: runtime: Unrecognized key: "effort"; (raiz): Unrecognized key: "color"',
       },
     });
   });
 
-  test('[AGDEFR-BUS-U06] lists the valid agents and reports every file that is not one', () => {
+  test('[AGDEFR-BUS-U06] lists the valid agents and reports every entry that is not one', () => {
     const dir = root();
-    put(dir, 'agents/reviewer.md', REVIEWER);
-    put(dir, 'agents/writer.md', WRITER);
-    put(dir, 'agents/broken.md', '---\nname: Quebrado\n---\nPrompt.');
+    put(dir, 'agents/reviewer/agent.md', REVIEWER);
+    put(dir, 'agents/writer/agent.md', WRITER);
+    put(dir, 'agents/broken/agent.md', '---\nname: Quebrado\n---\nPrompt.');
     put(dir, 'agents/notes.txt', 'Anotações.');
-    put(dir, 'agents/Bad_Name.md', REVIEWER);
-    mkdirSync(join(dir, 'agents/drafts.md'));
+    put(dir, 'agents/Bad_Name/agent.md', REVIEWER);
+    mkdirSync(join(dir, 'agents/drafts'));
     expect(new DefinitionsRepository(new FsAdapter(dir)).list()).toStrictEqual({
       ok: true,
       value: {
@@ -190,24 +198,24 @@ describe('DefinitionsRepository', () => {
         invalid: [
           {
             scope: 'config',
-            path: 'agents/Bad_Name.md',
+            path: 'agents/Bad_Name/agent.md',
             message: '(raiz): Use kebab-case: letras minúsculas, dígitos e hífens.',
           },
           {
             scope: 'config',
-            path: 'agents/broken.md',
+            path: 'agents/broken/agent.md',
             message:
-              'agents/broken.md: runtime: Invalid input: expected object, received undefined',
+              'agents/broken/agent.md: runtime: Invalid input: expected object, received undefined',
           },
           {
             scope: 'config',
-            path: 'agents/drafts.md',
-            message: 'agents/drafts.md: a pasta agents só guarda arquivos .md.',
+            path: 'agents/drafts/agent.md',
+            message: 'agents/drafts/agent.md não existe.',
           },
           {
             scope: 'config',
             path: 'agents/notes.txt',
-            message: 'agents/notes.txt: a pasta agents só guarda arquivos .md.',
+            message: 'agents/notes.txt: a pasta agents só guarda uma pasta por agente.',
           },
         ],
       },
@@ -232,7 +240,7 @@ describe('DefinitionsRepository', () => {
     const dir = root();
     const repository = new DefinitionsRepository(new FsAdapter(dir));
     expect(repository.write(reviewer)).toStrictEqual({ ok: true, value: reviewer });
-    expect(readFileSync(join(dir, 'agents/reviewer.md'), 'utf8')).toBe(
+    expect(readFileSync(join(dir, 'agents/reviewer/agent.md'), 'utf8')).toBe(
       [
         '---',
         'name: Revisor',
@@ -261,33 +269,35 @@ describe('DefinitionsRepository', () => {
     });
   });
 
-  test('[AGDEFR-BUS-U11] removes the file of an agent and answers its name', () => {
+  test('[AGDEFR-BUS-U11] removes the whole folder of an agent, memories included, and answers its name', () => {
     const dir = root();
-    put(dir, 'agents/writer.md', WRITER);
+    put(dir, 'agents/writer/agent.md', WRITER);
+    put(dir, 'agents/writer/memories/note.md', 'Lembrar.');
     expect(new DefinitionsRepository(new FsAdapter(dir)).remove('writer')).toStrictEqual({
       ok: true,
       value: 'writer',
     });
-    expect(existsSync(join(dir, 'agents/writer.md'))).toBe(false);
+    expect(existsSync(join(dir, 'agents/writer/agent.md'))).toBe(false);
+    expect(existsSync(join(dir, 'agents/writer'))).toBe(false);
   });
 
   test('[AGDEFR-BUS-U12] does not remove what is not a valid agent', () => {
     const dir = root();
-    put(dir, 'agents/broken.md', 'Sem frontmatter.');
+    put(dir, 'agents/broken/agent.md', 'Sem frontmatter.');
     const repository = new DefinitionsRepository(new FsAdapter(dir));
     expect(repository.remove('broken')).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-format',
-        message: 'agents/broken.md não começa com um frontmatter (---).',
+        message: 'agents/broken/agent.md não começa com um frontmatter (---).',
       },
     });
-    expect(existsSync(join(dir, 'agents/broken.md'))).toBe(true);
+    expect(existsSync(join(dir, 'agents/broken/agent.md'))).toBe(true);
   });
 
   test('[AGDEFR-BUS-U13] a removal the disk refuses fails the same way', () => {
     const dir = root();
-    put(dir, 'agents/writer.md', WRITER);
+    put(dir, 'agents/writer/agent.md', WRITER);
     expect(new DefinitionsRepository(new ReadOnlyAdapter(dir)).remove('writer')).toStrictEqual({
       ok: false,
       error: unreadable,
@@ -305,5 +315,27 @@ describe('DefinitionsRepository', () => {
       },
     });
     expect(existsSync(join(dir, 'escape.md'))).toBe(false);
+  });
+
+  test('[AGDEFR-BUS-U15] a new agent is a folder with its agent.md and an empty memories folder', () => {
+    const dir = root();
+    expect(new DefinitionsRepository(new FsAdapter(dir)).write(writer)).toStrictEqual({
+      ok: true,
+      value: writer,
+    });
+    expect(readdirSync(join(dir, 'agents'))).toStrictEqual(['writer']);
+    expect(readdirSync(join(dir, 'agents/writer')).toSorted()).toStrictEqual([
+      'agent.md',
+      'memories',
+    ]);
+    expect(readdirSync(join(dir, 'agents/writer/memories'))).toStrictEqual([]);
+  });
+
+  test('[AGDEFR-BUS-U16] rewriting an agent keeps what its memories folder already holds', () => {
+    const dir = root();
+    put(dir, 'agents/writer/memories/note.md', 'Lembrar.');
+    const repository = new DefinitionsRepository(new FsAdapter(dir));
+    expect(repository.write(writer)).toStrictEqual({ ok: true, value: writer });
+    expect(readFileSync(join(dir, 'agents/writer/memories/note.md'), 'utf8')).toBe('Lembrar.');
   });
 });

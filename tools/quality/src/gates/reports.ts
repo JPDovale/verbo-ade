@@ -162,9 +162,9 @@ export function knipConfig(withSpecs: boolean): Record<string, unknown> {
         ],
         project: ['src/**/*.{ts,tsx}', '*.config.mts'],
         ignore: withSpecs ? [] : SPECS,
-        // Par do @testing-library/react: instalado para ele, nunca importado. O tailwindcss entra
-        // pelo CSS (`@import 'tailwindcss'` no tokens.css), que o Knip não lê.
-        ignoreDependencies: ['@testing-library/dom', 'tailwindcss'],
+        // Par do @testing-library/react: instalado para ele, nunca importado. O tailwindcss e a fonte
+        // entram pelo CSS (os `@import` do tokens.css), que o Knip não lê.
+        ignoreDependencies: ['@testing-library/dom', 'tailwindcss', '@fontsource-variable/inter'],
         ...plugins,
       },
       'tools/quality': {

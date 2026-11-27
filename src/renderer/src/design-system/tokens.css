@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* A fonte do app, embutida (variável, de 100 a 900): a mesma em qualquer sistema. */
+@import '@fontsource-variable/inter';
 
 /*
  * Os tokens do Imago: toda cor e fonte existe aqui, uma vez. A paleta padrão do Tailwind e as
@@ -7,30 +9,100 @@
 @theme {
   /*
    * Os tokens de cor (IMAGO-S020): os nomes são do Imago, os valores vêm do tema escolhido. Aqui,
-   * o padrão (GitHub Dark); cada tema, abaixo, redefine todos eles.
+   * o padrão (Tomorrow Night); cada tema, abaixo, redefine todos eles.
    */
   --color-*: initial;
-  --color-chrome: #010409;
-  --color-canvas: #0d1117;
-  --color-surface: #161b22;
-  --color-line: #21262d;
-  --color-line-strong: #30363d;
-  --color-faint: #6e7681;
-  --color-muted: #8b949e;
-  --color-text: #e6edf3;
-  --color-accent: #58a6ff;
-  --color-on-accent: #0d1117;
-  --color-positive: #3fb950;
-  --color-danger: #f85149;
+  --color-chrome: #161719;
+  --color-canvas: #1d1f21;
+  --color-surface: #282a2e;
+  --color-line: #373b41;
+  --color-line-strong: #4b4e55;
+  --color-faint: #707880;
+  --color-muted: #969896;
+  --color-text: #c5c8c6;
+  --color-accent: #81a2be;
+  --color-on-accent: #1d1f21;
+  --color-positive: #b5bd68;
+  --color-danger: #cc6666;
+  /* Os mascotes dos agentes (as cores do corpo, a dos olhos e a do brilho do vidro): os mesmos em todo tema. */
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 
   --shadow-*: initial;
   --drop-shadow-*: initial;
   --inset-shadow-*: initial;
   --text-shadow-*: initial;
 
+  /* Os mascotes: flutuam devagar, piscam de vez em quando e olham em volta. */
+  --animate-float: float 3.2s ease-in-out infinite;
+  --animate-blink: blink 4.6s ease-in-out infinite;
+  --animate-glance: glance 8s ease-in-out infinite;
+
+  @keyframes glance {
+    0%,
+    16%,
+    92%,
+    100% {
+      transform: translate(0, 0);
+    }
+    22%,
+    38% {
+      transform: translate(-3px, 0);
+    }
+    44%,
+    58% {
+      transform: translate(3px, -2px);
+    }
+    64%,
+    74% {
+      transform: translate(1px, 2.5px);
+    }
+    80%,
+    86% {
+      transform: translate(-2px, -1.5px);
+    }
+  }
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-6%);
+    }
+  }
+
+  @keyframes blink {
+    0%,
+    92%,
+    100% {
+      transform: scaleY(1);
+    }
+    95% {
+      transform: scaleY(0.1);
+    }
+  }
+
   --font-sans:
-    Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell,
-    'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+    'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu,
+    Cantarell, 'Helvetica Neue', sans-serif;
   --font-mono:
     ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 }
@@ -53,6 +125,24 @@
   --color-on-accent: #0d1117;
   --color-positive: #3fb950;
   --color-danger: #f85149;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='github-light'] {
@@ -69,6 +159,24 @@
   --color-on-accent: #ffffff;
   --color-positive: #1a7f37;
   --color-danger: #cf222e;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='dark-modern'] {
@@ -85,6 +193,24 @@
   --color-on-accent: #ffffff;
   --color-positive: #2ea043;
   --color-danger: #f85149;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='light-modern'] {
@@ -101,6 +227,24 @@
   --color-on-accent: #ffffff;
   --color-positive: #2ea043;
   --color-danger: #d1242f;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='one-dark'] {
@@ -117,6 +261,24 @@
   --color-on-accent: #282c34;
   --color-positive: #98c379;
   --color-danger: #e06c75;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='dracula'] {
@@ -133,6 +295,24 @@
   --color-on-accent: #282a36;
   --color-positive: #50fa7b;
   --color-danger: #ff5555;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='monokai'] {
@@ -149,6 +329,24 @@
   --color-on-accent: #272822;
   --color-positive: #a6e22e;
   --color-danger: #f92672;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='solarized-dark'] {
@@ -165,6 +363,24 @@
   --color-on-accent: #fdf6e3;
   --color-positive: #859900;
   --color-danger: #dc322f;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='solarized-light'] {
@@ -181,6 +397,24 @@
   --color-on-accent: #fdf6e3;
   --color-positive: #859900;
   --color-danger: #dc322f;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='nord'] {
@@ -197,6 +431,24 @@
   --color-on-accent: #2e3440;
   --color-positive: #a3be8c;
   --color-danger: #bf616a;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='gruvbox-dark'] {
@@ -213,6 +465,24 @@
   --color-on-accent: #282828;
   --color-positive: #b8bb26;
   --color-danger: #fb4934;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='gruvbox-light'] {
@@ -229,6 +499,24 @@
   --color-on-accent: #fbf1c7;
   --color-positive: #79740e;
   --color-danger: #9d0006;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='tokyo-night'] {
@@ -245,6 +533,24 @@
   --color-on-accent: #1a1b26;
   --color-positive: #9ece6a;
   --color-danger: #f7768e;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='catppuccin-mocha'] {
@@ -261,6 +567,24 @@
   --color-on-accent: #1e1e2e;
   --color-positive: #a6e3a1;
   --color-danger: #f38ba8;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='catppuccin-latte'] {
@@ -277,6 +601,24 @@
   --color-on-accent: #eff1f5;
   --color-positive: #40a02b;
   --color-danger: #d20f39;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='rose-pine'] {
@@ -293,6 +635,24 @@
   --color-on-accent: #191724;
   --color-positive: #9ccfd8;
   --color-danger: #eb6f92;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='kanagawa'] {
@@ -309,6 +669,24 @@
   --color-on-accent: #1f1f28;
   --color-positive: #98bb6c;
   --color-danger: #e46876;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='everforest'] {
@@ -325,6 +703,24 @@
   --color-on-accent: #2d353b;
   --color-positive: #83c092;
   --color-danger: #e67e80;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='night-owl'] {
@@ -341,6 +737,24 @@
   --color-on-accent: #011627;
   --color-positive: #addb67;
   --color-danger: #ef5350;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='palenight'] {
@@ -357,6 +771,24 @@
   --color-on-accent: #292d3e;
   --color-positive: #c3e88d;
   --color-danger: #f07178;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='ayu-dark'] {
@@ -373,6 +805,24 @@
   --color-on-accent: #0b0e14;
   --color-positive: #aad94c;
   --color-danger: #d95757;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='ayu-light'] {
@@ -389,6 +839,24 @@
   --color-on-accent: #fcfcfc;
   --color-positive: #86b300;
   --color-danger: #e65050;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='tomorrow-night'] {
@@ -405,6 +873,24 @@
   --color-on-accent: #1d1f21;
   --color-positive: #b5bd68;
   --color-danger: #cc6666;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='cobalt2'] {
@@ -421,6 +907,24 @@
   --color-on-accent: #193549;
   --color-positive: #3ad900;
   --color-danger: #ff628c;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='synthwave'] {
@@ -437,6 +941,24 @@
   --color-on-accent: #262335;
   --color-positive: #72f1b8;
   --color-danger: #fe4450;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 [data-theme='horizon'] {
@@ -453,6 +975,24 @@
   --color-on-accent: #1c1e26;
   --color-positive: #29d398;
   --color-danger: #e95678;
+  --color-mascot-red: #ff6b6b;
+  --color-mascot-coral: #ff8a65;
+  --color-mascot-orange: #ffa94d;
+  --color-mascot-amber: #ffc94d;
+  --color-mascot-yellow: #ffe066;
+  --color-mascot-lime: #b5e655;
+  --color-mascot-green: #69db7c;
+  --color-mascot-mint: #4fd1a5;
+  --color-mascot-teal: #38d9c9;
+  --color-mascot-cyan: #4dc9f6;
+  --color-mascot-sky: #74b4ff;
+  --color-mascot-blue: #748ffc;
+  --color-mascot-indigo: #9775fa;
+  --color-mascot-violet: #c084fc;
+  --color-mascot-pink: #f783ac;
+  --color-mascot-rose: #ff8fab;
+  --color-mascot-ink: #2f2a3b;
+  --color-mascot-glint: #ffffff;
 }
 
 /* A janela não tem moldura: a barra de título do app é por onde ela é arrastada. */
@@ -464,14 +1004,19 @@
   -webkit-app-region: no-drag;
 }
 
+/* Uma lista que rola sem mostrar a barra (a de opções do Dropdown). */
+@utility scrollbar-none {
+  scrollbar-width: none;
+}
+
 /* Os estilos de base: o que vale para a página inteira, antes de qualquer primitive. */
 @layer base {
   body {
     min-height: 100vh;
     overflow: hidden;
     color: var(--color-text);
-    background: var(--color-canvas);
-    font-family: var(--font-sans);
+    background: var(--color-chrome);
+    font-family: var(--font-app, var(--font-sans));
     font-size: 13px;
     line-height: 1.5;
     user-select: none;

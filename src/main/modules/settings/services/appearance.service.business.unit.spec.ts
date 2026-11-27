@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -15,10 +15,11 @@ function root(): string {
   return dir;
 }
 
-/** Uma pasta de configuração com o `imago.yaml` dado. */
+/** Uma pasta de configuração com o `config/appearance.yaml` dado. */
 function configured(text: string): string {
   const dir = root();
-  writeFileSync(join(dir, 'imago.yaml'), text);
+  mkdirSync(join(dir, 'config'));
+  writeFileSync(join(dir, 'config/appearance.yaml'), text);
   return dir;
 }
 
@@ -31,10 +32,8 @@ function service(dir: string): AppearanceService {
 }
 
 describe('AppearanceService', () => {
-  test('[SEAPPS-BUS-U01] answers the appearance saved in imago.yaml', () => {
-    expect(
-      service(configured('version: 1\nappearance:\n  theme: escuro\n')).execute(),
-    ).toStrictEqual({
+  test('[SEAPPS-BUS-U01] answers the appearance saved in config/appearance.yaml', () => {
+    expect(service(configured('version: 1\ntheme: escuro\n')).execute()).toStrictEqual({
       ok: true,
       value: { theme: 'escuro' },
     });
@@ -45,15 +44,13 @@ describe('AppearanceService', () => {
     expect(service(root()).execute()).toStrictEqual({ ok: true, value: {} });
   });
 
-  test('[SEAPPS-BUS-U03] an invalid imago.yaml is the failure', () => {
-    expect(
-      service(configured('version: 1\nappearance:\n  theme: Escuro\n')).execute(),
-    ).toStrictEqual({
+  test('[SEAPPS-BUS-U03] an invalid config/appearance.yaml is the failure', () => {
+    expect(service(configured('version: 1\ntheme: Escuro\n')).execute()).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-settings',
         message:
-          'imago.yaml: appearance.theme: Use kebab-case: letras minúsculas, dígitos e hífens.',
+          'config/appearance.yaml: theme: Use kebab-case: letras minúsculas, dígitos e hífens.',
       },
     });
   });

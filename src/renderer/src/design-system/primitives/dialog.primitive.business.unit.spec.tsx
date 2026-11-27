@@ -3,9 +3,9 @@ import { describe, expect, test } from 'vitest';
 import { Dialog } from './dialog.primitive';
 
 describe('Dialog', () => {
-  test('[DIALOG-BUS-U01] is an open modal dialog, named by the label, in a box over a darkened background that is a button out of the tab order', () => {
+  test('[DIALOG-BUS-U01] is an open modal dialog, named by the label, in a box over a darkened background that is a button named by closeLabel, out of the tab order', () => {
     const { container } = render(
-      <Dialog label="Conectar Codex" onClose={() => {}}>
+      <Dialog closeLabel="Fechar" label="Conectar Codex" onClose={() => {}}>
         <span>conteúdo</span>
       </Dialog>,
     );
@@ -17,7 +17,7 @@ describe('Dialog', () => {
   test('[DIALOG-BUS-U02] closes on a click on the background, but not on the box', () => {
     const closed: string[] = [];
     const { container } = render(
-      <Dialog label="Conectar" onClose={() => closed.push('close')}>
+      <Dialog closeLabel="Fechar" label="Conectar" onClose={() => closed.push('close')}>
         <span>conteúdo</span>
       </Dialog>,
     );
@@ -31,7 +31,7 @@ describe('Dialog', () => {
   test('[DIALOG-BUS-U03] closes on Esc, and not on other keys', () => {
     const closed: string[] = [];
     const { container } = render(
-      <Dialog label="Conectar" onClose={() => closed.push('close')}>
+      <Dialog closeLabel="Fechar" label="Conectar" onClose={() => closed.push('close')}>
         <span>conteúdo</span>
       </Dialog>,
     );

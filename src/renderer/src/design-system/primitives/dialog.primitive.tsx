@@ -4,16 +4,18 @@ export interface DialogProps {
   readonly children: ReactNode;
   /** O nome do diálogo, para quem não o vê. */
   readonly label: string;
+  /** O nome do fundo escurecido, que fecha o diálogo, para quem não o vê. */
+  readonly closeLabel: string;
   /** Fecha (clique fora ou Esc). */
   readonly onClose: () => void;
 }
 
 /** Um diálogo sobre o app: o fundo escurece (clicar nele fecha) e o conteúdo fica numa caixa no centro. */
-export function Dialog({ children, label, onClose }: DialogProps): ReactElement {
+export function Dialog({ children, label, closeLabel, onClose }: DialogProps): ReactElement {
   return (
     <div className="fixed inset-0 z-10 flex items-center justify-center">
       <button
-        aria-label="Fechar"
+        aria-label={closeLabel}
         className="absolute inset-0 cursor-default bg-chrome opacity-80"
         onClick={onClose}
         tabIndex={-1}

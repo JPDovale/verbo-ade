@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { avatarSchema, codenameSchema } from './star.schema';
 
 /** Um identificador legível e estável: o nome do arquivo de um agente, o id de uma conta. */
 export const slugSchema = z
@@ -22,13 +23,17 @@ const claudeCodeRuntimeSchema = z.strictObject({
   disallowedTools: z.array(z.string().min(1)).default([]),
 });
 
-/** Como o agente roda no Codex: modelo, esforço de raciocínio, aprovações e sandbox. */
+/** Como o agente roda no Codex: modelo, esforço de raciocínio, aprovações, sandbox, rede e busca na web. */
 const codexRuntimeSchema = z.strictObject({
   provider: z.literal('codex'),
   model: z.string().min(1),
   reasoningEffort: z.enum(['minimal', 'low', 'medium', 'high', 'xhigh', 'max']),
   approvalPolicy: z.enum(['untrusted', 'on-failure', 'on-request', 'never']),
   sandbox: z.enum(['read-only', 'workspace-write', 'danger-full-access']),
+  /** Se os comandos da sandbox podem usar a rede (o `networkAccessEnabled` do Codex). */
+  networkAccess: z.boolean().optional(),
+  /** A busca na web do Codex: desligada, do cache ou ao vivo (o `webSearchMode`). */
+  webSearch: z.enum(['disabled', 'cached', 'live']).optional(),
 });
 
 const runtimeSchema = z.discriminatedUnion('provider', [
@@ -40,6 +45,10 @@ const runtimeSchema = z.discriminatedUnion('provider', [
 export const agentFrontmatterSchema = z.strictObject({
   name: z.string().min(1),
   description: z.string().default(''),
+  /** O codinome, um nome de estrela do catálogo (o `name` é o que o usuário escolheu). */
+  codename: codenameSchema.optional(),
+  /** O corpo e a cor do mascote (uma estrelinha) que representa o agente. */
+  avatar: avatarSchema.optional(),
   runtime: runtimeSchema,
 });
 

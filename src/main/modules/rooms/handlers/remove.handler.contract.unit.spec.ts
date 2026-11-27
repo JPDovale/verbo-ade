@@ -1,0 +1,68 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
+import { roomsContract } from '../../../../shared/contracts/rooms.contract';
+import { dispatch } from '../../../shared/ipc/dispatch';
+import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { PlansRepository } from '../repositories/plans.repository';
+import { RemoveService } from '../services/remove.service';
+import { RemoveHandler } from './remove.handler';
+
+function handler(dir: string): RemoveHandler {
+  return new RemoveHandler(new RemoveService(new PlansRepository(new FsAdapter(dir))));
+}
+
+const roots: string[] = [];
+
+function root(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'imago-rooms-remove-contract-'));
+  roots.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+function put(dir: string, path: string, text: string): void {
+  mkdirSync(dirname(join(dir, path)), { recursive: true });
+  writeFileSync(join(dir, path), text);
+}
+
+/** Uma pasta de configuração com dois agentes. */
+function config(): string {
+  const dir = root();
+  ['vega', 'sirius'].forEach((slug) =>
+    put(
+      dir,
+      `agents/${slug}/agent.md`,
+      '---\nname: Agente\nruntime:\n  provider: claude-code\n  model: sonnet\n  effort: low\n  permissionMode: plan\n---\nTrabalhe.',
+    ),
+  );
+  return dir;
+}
+
+/** Uma pasta de configuração com dois agentes e a sala deles. */
+function configWithRoom(): string {
+  const dir = config();
+  put(
+    dir,
+    'rooms/review/room.md',
+    '---\nname: Revisão\nlead: vega\nmembers: [vega, sirius]\nlinks:\n  - { from: vega, to: sirius, kind: call }\n---\nRevisar.',
+  );
+  return dir;
+}
+
+describe('RemoveHandler (contract)', () => {
+  test('[RMREMH-CTR-U01] serves the remove operation of the rooms contract', () => {
+    expect(handler(root()).contract).toBe(roomsContract.remove);
+  });
+
+  test('[RMREMH-CTR-U02] what comes back through the IPC is the output of the contract', async () => {
+    expect(await dispatch(handler(configWithRoom()), { slug: 'review' })).toStrictEqual({
+      ok: true,
+      value: { slug: 'review' },
+    });
+  });
+});

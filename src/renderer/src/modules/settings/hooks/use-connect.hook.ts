@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Connection, Provider } from '../../../../../shared/schemas/connection.schema';
+import { useText } from '../../language/hooks/use-text.hook';
 
 export type ConnectState =
   | { readonly step: 'closed' }
@@ -48,6 +49,7 @@ export function useConnect(connections: readonly Connection[], onChange: () => v
   const [state, setState] = useState<ConnectState>({ step: 'closed' });
   const flow = useRef<Flow | undefined>(undefined);
   const imago = window.imago.connections;
+  const text = useText();
 
   const failed = (provider: Provider, message: string) =>
     setState({ step: 'failed', provider, message });
@@ -84,7 +86,7 @@ export function useConnect(connections: readonly Connection[], onChange: () => v
 
   const subscribe = async (provider: Provider) => {
     setState({ step: 'starting', provider });
-    const label = nextLabel('Assinatura', provider, connections);
+    const label = nextLabel(text.subscription, provider, connections);
     const added = await imago.add({ provider, auth: 'subscription', label });
     if (!added.ok) {
       failed(provider, added.error.message);

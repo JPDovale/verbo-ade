@@ -49,7 +49,7 @@ export class ValidateService {
   ) {}
 
   execute(): Result<{ findings: Finding[] }, AppError> {
-    const settings = this.layout.settings();
+    const appearance = this.layout.appearance();
     const strays = this.layout.strays();
     const library = this.definitions.list();
     const connections = this.registry.list();
@@ -58,9 +58,9 @@ export class ValidateService {
     const accounts = connections.ok ? connections.value : [];
     return ok({
       findings: [
-        ...(settings.ok ? [] : [config('imago.yaml', settings.error.message)]),
+        ...(appearance.ok ? [] : [config('config/appearance.yaml', appearance.error.message)]),
         ...(strays.ok ? strays.value : []).map((name) =>
-          config(name, 'Não pertence à pasta de configuração (só imago.yaml e agents/).'),
+          config(name, 'Não pertence à pasta de configuração (só config/ e agents/).'),
         ),
         ...(library.ok ? library.value.invalid : [config('agents', library.error.message)]),
         ...(connections.ok ? [] : [secret('connections.yaml', connections.error.message)]),

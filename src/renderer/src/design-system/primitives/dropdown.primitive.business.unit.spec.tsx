@@ -1,0 +1,175 @@
+import { fireEvent, render, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { Dropdown } from './dropdown.primitive';
+
+const ITEMS = [
+  { id: 'dusk', content: 'Crepúsculo' },
+  { id: 'dawn', content: 'Aurora' },
+  { id: 'noon', content: 'Meio-dia' },
+] as const;
+
+const TRIGGER =
+  'flex h-8 w-56 items-center gap-2 rounded-lg bg-line px-2 text-left transition-colors hover:bg-line-strong';
+const LIST =
+  'scrollbar-none absolute top-full right-0 z-10 mt-1.5 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1';
+const OPTION = 'flex h-9 shrink-0 items-center gap-2 rounded-lg px-1.5 text-left transition-colors';
+
+/** Monta o Dropdown com as três opções, anotando cada escolha. */
+function dropdown(selected: string) {
+  const chosen: string[] = [];
+  const { container } = render(
+    <Dropdown
+      items={ITEMS}
+      label="Hora"
+      onChoose={(id) => chosen.push(id)}
+      selected={selected}
+      value="Crepúsculo"
+    />,
+  );
+  const view = within(container);
+  return { chosen, container, view, trigger: view.getByRole('button', { name: 'Hora' }) };
+}
+
+/** As opções abertas como quem usa o app as vê: o texto, se está marcada e o estilo. */
+function optionsOf(container: HTMLElement) {
+  return Array.from(container.querySelectorAll('button[aria-pressed]')).map((button) => ({
+    text: button.textContent,
+    pressed: button.getAttribute('aria-pressed'),
+    check: button.querySelector('svg')?.getAttribute('class') ?? null,
+    className: button.className,
+  }));
+}
+
+describe('Dropdown', () => {
+  test('[DROPDO-BUS-U01] closed, is a button named by the label showing the chosen option and a chevron', () => {
+    const { container, trigger } = dropdown('dusk');
+    expect(container.firstElementChild?.className).toBe('no-drag relative shrink-0');
+    expect(trigger.className).toBe(TRIGGER);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.textContent).toBe('Crepúsculo');
+    expect(trigger.firstElementChild?.className).toBe('min-w-0 flex-1 truncate');
+    expect(trigger.querySelector('svg')?.getAttribute('class')).toBe(
+      'lucide lucide-chevrons-up-down shrink-0 size-4 text-faint',
+    );
+    expect(optionsOf(container)).toStrictEqual([]);
+  });
+
+  test('[DROPDO-BUS-U02] pressing it opens, below, a list with every option, one per line (cut short, never scrolling sideways, with no visible scrollbar), the chosen one marked with a check', () => {
+    const { container, trigger } = dropdown('dawn');
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const list = container.firstElementChild?.children[1];
+    expect(list?.className).toBe(LIST);
+    expect(list?.children).toHaveLength(3);
+    expect(optionsOf(container)).toStrictEqual([
+      { text: 'Crepúsculo', pressed: 'false', check: null, className: `${OPTION} hover:bg-line` },
+      {
+        text: 'Aurora',
+        pressed: 'true',
+        check: 'lucide lucide-check shrink-0 size-4 text-accent',
+        className: `${OPTION} bg-line`,
+      },
+      { text: 'Meio-dia', pressed: 'false', check: null, className: `${OPTION} hover:bg-line` },
+    ]);
+  });
+
+  test('[DROPDO-BUS-U03] choosing an option hands its id to onChoose and closes the list', () => {
+    const { chosen, container, view, trigger } = dropdown('dusk');
+    fireEvent.click(trigger);
+    fireEvent.click(view.getByText('Meio-dia'));
+    expect(chosen).toStrictEqual(['noon']);
+    expect(optionsOf(container)).toStrictEqual([]);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  test('[DROPDO-BUS-U04] pressing the button again closes the list without choosing', () => {
+    const { chosen, container, trigger } = dropdown('dusk');
+    fireEvent.click(trigger);
+    fireEvent.click(trigger);
+    expect(optionsOf(container)).toStrictEqual([]);
+    expect(chosen).toStrictEqual([]);
+  });
+
+  test('[DROPDO-BUS-U05] Esc, on the button or on an option, closes the list without choosing', () => {
+    const { chosen, container, view, trigger } = dropdown('dusk');
+    fireEvent.click(trigger);
+    fireEvent.keyDown(view.getByText('Aurora'), { key: 'Escape' });
+    expect(optionsOf(container)).toStrictEqual([]);
+    fireEvent.click(trigger);
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    expect(optionsOf(container)).toHaveLength(3);
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+    expect(optionsOf(container)).toStrictEqual([]);
+    expect(chosen).toStrictEqual([]);
+  });
+
+  test('[DROPDO-BUS-U06] a press outside closes the list, a press inside it does not', () => {
+    const { container, view, trigger } = dropdown('dusk');
+    fireEvent.click(trigger);
+    fireEvent.pointerDown(view.getByText('Aurora'));
+    expect(optionsOf(container)).toHaveLength(3);
+    fireEvent.pointerDown(document.body);
+    expect(optionsOf(container)).toStrictEqual([]);
+  });
+
+  test('[DROPDO-BUS-U07] with groups, opens on the group of the chosen option, the groups as icons in a bar on the left', () => {
+    const { container } = render(
+      <Dropdown
+        groups={[
+          {
+            id: 'claude-code',
+            label: 'Claude Code',
+            content: 'C',
+            items: [{ id: 'opus', content: 'Opus' }],
+          },
+          { id: 'codex', label: 'Codex', content: 'X', items: [{ id: 'sol', content: 'Sol' }] },
+        ]}
+        label="Modelo"
+        onChoose={() => {}}
+        selected="sol"
+        value="Sol"
+      />,
+    );
+    const view = within(container);
+    fireEvent.click(view.getByRole('button', { name: 'Modelo' }));
+    expect(view.getByRole('button', { name: 'Codex' }).getAttribute('aria-current')).toBe('true');
+    expect(view.getByRole('button', { name: 'Claude Code' }).getAttribute('aria-current')).toBe(
+      null,
+    );
+    expect(view.getByRole('button', { name: 'Sol' }).getAttribute('aria-pressed')).toBe('true');
+    expect(view.queryByRole('button', { name: 'Opus' })).toBe(null);
+    expect(view.getByRole('button', { name: 'Codex' }).textContent).toBe('X');
+    expect(view.getByRole('button', { name: 'Codex' }).getAttribute('title')).toBe('Codex');
+    expect(container.firstElementChild?.children[1]?.className).toBe(
+      'absolute top-full right-0 z-10 mt-1.5 flex w-72 overflow-hidden rounded-xl border border-line bg-canvas',
+    );
+  });
+
+  test('[DROPDO-BUS-U08] a group swaps the options without closing; choosing one closes', () => {
+    const chosen: string[] = [];
+    const { container } = render(
+      <Dropdown
+        groups={[
+          {
+            id: 'claude-code',
+            label: 'Claude Code',
+            content: 'C',
+            items: [{ id: 'opus', content: 'Opus' }],
+          },
+          { id: 'codex', label: 'Codex', content: 'X', items: [{ id: 'sol', content: 'Sol' }] },
+        ]}
+        label="Modelo"
+        onChoose={(id) => chosen.push(id)}
+        selected="opus"
+        value="Opus"
+      />,
+    );
+    const view = within(container);
+    fireEvent.click(view.getByRole('button', { name: 'Modelo' }));
+    fireEvent.click(view.getByRole('button', { name: 'Codex' }));
+    expect(view.queryByRole('button', { name: 'Opus' })).toBe(null);
+    fireEvent.click(view.getByRole('button', { name: 'Sol' }));
+    expect(chosen).toStrictEqual(['sol']);
+    expect(view.queryByRole('button', { name: 'Codex' })).toBe(null);
+  });
+});

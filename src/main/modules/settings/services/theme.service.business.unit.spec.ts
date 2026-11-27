@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -17,10 +17,11 @@ function root(): string {
   return dir;
 }
 
-/** Uma pasta de configuração com o `imago.yaml` dado. */
+/** Uma pasta de configuração com o `config/appearance.yaml` dado. */
 function configured(text: string): string {
   const dir = root();
-  writeFileSync(join(dir, 'imago.yaml'), text);
+  mkdirSync(join(dir, 'config'));
+  writeFileSync(join(dir, 'config/appearance.yaml'), text);
   return dir;
 }
 
@@ -42,29 +43,29 @@ function service(dir: string): ThemeService {
 }
 
 function saved(dir: string): string {
-  return readFileSync(join(dir, 'imago.yaml'), 'utf8');
+  return readFileSync(join(dir, 'config/appearance.yaml'), 'utf8');
 }
 
 describe('ThemeService', () => {
-  test('[SETHMS-BUS-U01] changes the theme in imago.yaml and answers the new appearance', () => {
-    const dir = configured('version: 1\nappearance:\n  theme: claro\n');
+  test('[SETHMS-BUS-U01] changes the theme in config/appearance.yaml and answers the new appearance', () => {
+    const dir = configured('version: 1\ntheme: claro\n');
     expect(service(dir).execute('escuro')).toStrictEqual({ ok: true, value: { theme: 'escuro' } });
-    expect(saved(dir)).toBe('version: 1\nappearance:\n  theme: escuro\n');
+    expect(saved(dir)).toBe('version: 1\ntheme: escuro\n');
   });
 
-  test('[SETHMS-BUS-U02] without imago.yaml, creates it with the default settings and the theme', () => {
+  test('[SETHMS-BUS-U02] without config/appearance.yaml, creates it with the default settings and the theme', () => {
     const dir = root();
     expect(service(dir).execute('sepia')).toStrictEqual({ ok: true, value: { theme: 'sepia' } });
-    expect(saved(dir)).toBe('version: 1\nappearance:\n  theme: sepia\n');
+    expect(saved(dir)).toBe('version: 1\ntheme: sepia\n');
   });
 
-  test('[SETHMS-BUS-U03] an invalid imago.yaml is the failure, and stays as it was', () => {
+  test('[SETHMS-BUS-U03] an invalid config/appearance.yaml is the failure, and stays as it was', () => {
     const dir = configured('version: 2\n');
     expect(service(dir).execute('escuro')).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-settings',
-        message: 'imago.yaml: version: Invalid input: expected 1',
+        message: 'config/appearance.yaml: version: Invalid input: expected 1',
       },
     });
     expect(saved(dir)).toBe('version: 2\n');

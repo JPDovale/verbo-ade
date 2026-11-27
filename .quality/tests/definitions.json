@@ -307,8 +307,89 @@
       },
       "level": "unit"
     },
+    "src/main/modules/rooms/handlers/list.handler.ts": {
+      "code": "RMLISH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/rooms/handlers/remove.handler.ts": {
+      "code": "RMREMH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/rooms/handlers/save.handler.ts": {
+      "code": "RMSAVH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/rooms/repositories/plans.repository.ts": {
+      "code": "RMPLNR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/rooms/services/list.service.ts": {
+      "code": "RMLISS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/rooms/services/remove.service.ts": {
+      "code": "RMREMS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/rooms/services/save.service.ts": {
+      "code": "RMSAVS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/modules/settings/handlers/appearance.handler.ts": {
       "code": "SEAPPH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/settings/handlers/font.handler.ts": {
+      "code": "SEFONH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/settings/handlers/language.handler.ts": {
+      "code": "SELANH",
       "categories": {
         "business": true,
         "validation": true,
@@ -345,6 +426,24 @@
     },
     "src/main/modules/settings/services/appearance.service.ts": {
       "code": "SEAPPS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/settings/services/font.service.ts": {
+      "code": "SEFONS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/settings/services/language.service.ts": {
+      "code": "SELANS",
       "categories": {
         "business": true,
         "validation": false,
@@ -532,6 +631,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/patterns/field.pattern.tsx": {
+      "code": "FIEL0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/patterns/section-header.pattern.tsx": {
       "code": "SECHDR",
       "categories": {
@@ -541,8 +649,8 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/badge.primitive.tsx": {
-      "code": "BADGE",
+    "src/renderer/src/design-system/patterns/setting-row.pattern.tsx": {
+      "code": "SETROW",
       "categories": {
         "business": true,
         "validation": false,
@@ -586,8 +694,17 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/code.primitive.tsx": {
-      "code": "CODE",
+    "src/renderer/src/design-system/primitives/choice.primitive.tsx": {
+      "code": "CHOICE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/color-choice.primitive.tsx": {
+      "code": "COLORC",
       "categories": {
         "business": true,
         "validation": false,
@@ -613,8 +730,8 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/grid.primitive.tsx": {
-      "code": "GRID",
+    "src/renderer/src/design-system/primitives/dropdown.primitive.tsx": {
+      "code": "DROPDO",
       "categories": {
         "business": true,
         "validation": false,
@@ -667,17 +784,8 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/list-item.primitive.tsx": {
-      "code": "LITEM",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/design-system/primitives/list.primitive.tsx": {
-      "code": "LIST",
+    "src/renderer/src/design-system/primitives/mascot.primitive.tsx": {
+      "code": "MASCOT",
       "categories": {
         "business": true,
         "validation": false,
@@ -748,6 +856,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/text-area.primitive.tsx": {
+      "code": "TEXTAR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/text-field.primitive.tsx": {
       "code": "FIELD",
       "categories": {
@@ -766,8 +883,8 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/agents/components/panel.component.tsx": {
-      "code": "AGPANC",
+    "src/renderer/src/modules/agents/components/agent.component.tsx": {
+      "code": "AGENT",
       "categories": {
         "business": true,
         "validation": false,
@@ -775,8 +892,80 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/agents/hooks/use-definitions.hook.ts": {
-      "code": "AGDEFK",
+    "src/renderer/src/modules/agents/components/creator.component.tsx": {
+      "code": "CREATO",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/components/look.component.tsx": {
+      "code": "LOOK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/components/model.component.tsx": {
+      "code": "MODEL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/components/panel.component.tsx": {
+      "code": "PANE0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/components/permissions.component.tsx": {
+      "code": "AGPRMC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/hooks/use-draft.hook.ts": {
+      "code": "USEDRA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/hooks/use-library.hook.ts": {
+      "code": "USELIB",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/hooks/use-permissions.hook.ts": {
+      "code": "AGPRMK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/appearance/components/fonts.component.tsx": {
+      "code": "APFONC",
       "categories": {
         "business": true,
         "validation": false,
@@ -793,8 +982,107 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/appearance/hooks/use-theme.hook.ts": {
-      "code": "APTHMK",
+    "src/renderer/src/modules/appearance/hooks/use-fonts.hook.ts": {
+      "code": "APFONK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/appearance/hooks/use-preferences.hook.ts": {
+      "code": "APAPPK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/language/components/select.component.tsx": {
+      "code": "LASELC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/language/hooks/use-text.hook.ts": {
+      "code": "LATEXK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/rooms/components/editor.component.tsx": {
+      "code": "RMEDTC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/rooms/components/flow.component.tsx": {
+      "code": "RMFLWC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/rooms/components/member.component.tsx": {
+      "code": "RMMBRC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/rooms/components/members.component.tsx": {
+      "code": "RMMBSC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/rooms/components/panel.component.tsx": {
+      "code": "RMPANC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/rooms/components/room.component.tsx": {
+      "code": "RMROMC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/rooms/hooks/use-library.hook.ts": {
+      "code": "RMLIBK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/rooms/hooks/use-plan.hook.ts": {
+      "code": "RMPLNK",
       "categories": {
         "business": true,
         "validation": false,
@@ -903,24 +1191,6 @@
     },
     "src/renderer/src/modules/shell/views/app.view.tsx": {
       "code": "SHAPPV",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/system/components/versions.component.tsx": {
-      "code": "VERCMP",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/system/hooks/use-versions.hook.ts": {
-      "code": "USEVER",
       "categories": {
         "business": true,
         "validation": false,

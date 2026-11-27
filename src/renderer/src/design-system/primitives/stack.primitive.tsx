@@ -21,6 +21,8 @@ export interface StackProps {
   readonly direction?: keyof typeof DIRECTIONS;
   readonly gap?: keyof typeof GAPS;
   readonly align?: keyof typeof ALIGNMENTS;
+  /** Ocupa a largura que sobra na linha (um campo ao lado de um desenho). */
+  readonly fill?: boolean;
 }
 
 /** Filhos empilhados, com o espaço entre eles vindo da escala do tema. */
@@ -29,9 +31,12 @@ export function Stack({
   direction = 'column',
   gap = 'medium',
   align = 'center',
+  fill = false,
 }: StackProps): ReactElement {
   return (
-    <div className={`flex ${DIRECTIONS[direction]} ${GAPS[gap]} ${ALIGNMENTS[align]}`}>
+    <div
+      className={`flex ${DIRECTIONS[direction]} ${GAPS[gap]} ${ALIGNMENTS[align]}${fill ? ' min-w-0 flex-1' : ''}`}
+    >
       {children}
     </div>
   );

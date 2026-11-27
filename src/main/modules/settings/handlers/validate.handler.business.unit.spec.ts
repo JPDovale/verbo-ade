@@ -48,12 +48,12 @@ describe('ValidateHandler', () => {
           {
             scope: 'config',
             path: 'todo.md',
-            message: 'Não pertence à pasta de configuração (só imago.yaml e agents/).',
+            message: 'Não pertence à pasta de configuração (só config/ e agents/).',
           },
           {
             scope: 'config',
             path: 'agents/notes.txt',
-            message: 'agents/notes.txt: a pasta agents só guarda arquivos .md.',
+            message: 'agents/notes.txt: a pasta agents só guarda uma pasta por agente.',
           },
           {
             scope: 'private',

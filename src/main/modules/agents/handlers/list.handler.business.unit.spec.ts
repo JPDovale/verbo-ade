@@ -35,8 +35,9 @@ describe('ListHandler', () => {
   test('[AGLISH-BUS-U01] answers the agents of the folder and the files that are not one', async () => {
     const dir = root();
     mkdirSync(join(dir, 'agents/drafts'), { recursive: true });
+    mkdirSync(join(dir, 'agents/reviewer'), { recursive: true });
     writeFileSync(
-      join(dir, 'agents/reviewer.md'),
+      join(dir, 'agents/reviewer/agent.md'),
       '---\nname: Revisor\nruntime:\n  provider: claude-code\n  model: sonnet\n  effort: low\n  permissionMode: plan\n---\nRevise.',
     );
     const handler = new ListHandler(new ListService(new DefinitionsRepository(new FsAdapter(dir))));
@@ -62,8 +63,8 @@ describe('ListHandler', () => {
         invalid: [
           {
             scope: 'config',
-            path: 'agents/drafts',
-            message: 'agents/drafts: a pasta agents só guarda arquivos .md.',
+            path: 'agents/drafts/agent.md',
+            message: 'agents/drafts/agent.md não existe.',
           },
         ],
       },

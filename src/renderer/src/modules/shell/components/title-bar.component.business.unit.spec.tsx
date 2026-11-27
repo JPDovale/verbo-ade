@@ -33,29 +33,29 @@ function controlsOf(container: HTMLElement) {
 }
 
 const WINDOW_BUTTON =
-  'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-6 rounded';
+  'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-7 rounded-md';
 const minimize = {
-  label: 'Minimizar',
-  title: 'Minimizar',
-  icon: 'lucide lucide-minus shrink-0 size-3',
+  label: 'Minimize',
+  title: 'Minimize',
+  icon: 'lucide lucide-minus shrink-0 size-3.5',
   className: `${WINDOW_BUTTON} text-faint hover:bg-line hover:text-text`,
 };
 const close = {
-  label: 'Fechar',
-  title: 'Fechar',
-  icon: 'lucide lucide-x shrink-0 size-3',
+  label: 'Close',
+  title: 'Close',
+  icon: 'lucide lucide-x shrink-0 size-3.5',
   className: `${WINDOW_BUTTON} text-faint hover:bg-danger hover:text-canvas`,
 };
 const maximize = {
-  label: 'Maximizar',
-  title: 'Maximizar',
-  icon: 'lucide lucide-square shrink-0 size-3',
+  label: 'Maximize',
+  title: 'Maximize',
+  icon: 'lucide lucide-square shrink-0 size-3.5',
   className: `${WINDOW_BUTTON} text-faint hover:bg-line hover:text-text`,
 };
 const restore = {
-  label: 'Restaurar',
-  title: 'Restaurar',
-  icon: 'lucide lucide-copy shrink-0 size-3',
+  label: 'Restore',
+  title: 'Restore',
+  icon: 'lucide lucide-copy shrink-0 size-3.5',
   className: `${WINDOW_BUTTON} text-faint hover:bg-line hover:text-text`,
 };
 
@@ -66,7 +66,7 @@ describe('TitleBarComponent', () => {
     await waitFor(() => expect(calls).toStrictEqual([{ channel: 'window:state', input: {} }]));
     const bar = container.firstElementChild;
     expect(bar?.className).toBe(
-      'flex shrink-0 items-center border-line bg-chrome drag-region h-8 flex-row border-b px-2.5',
+      'flex shrink-0 items-center bg-chrome drag-region h-9 flex-row px-3',
     );
     expect(Array.from(bar?.children ?? []).map((part) => part.nodeName)).toStrictEqual([
       'IMG',
@@ -82,14 +82,14 @@ describe('TitleBarComponent', () => {
     expect(controlsOf(container)).toStrictEqual([minimize, maximize, close]);
   });
 
-  test('[SHTITC-BUS-U02] a maximized window offers Restaurar instead of Maximizar', async () => {
+  test('[SHTITC-BUS-U02] a maximized window offers Restore instead of Maximize', async () => {
     mainAnswering({ 'window:state': ok({ maximized: true }) });
     const { container } = render(<TitleBarComponent />);
-    await within(container).findByLabelText('Restaurar');
+    await within(container).findByLabelText('Restore');
     expect(controlsOf(container)).toStrictEqual([minimize, restore, close]);
   });
 
-  test('[SHTITC-BUS-U03] Minimizar and Fechar call their channels', async () => {
+  test('[SHTITC-BUS-U03] Minimize and Close call their channels', async () => {
     const calls = mainAnswering({
       'window:state': ok({ maximized: false }),
       'window:minimize': ok({ maximized: false }),
@@ -97,8 +97,8 @@ describe('TitleBarComponent', () => {
     });
     const { container } = render(<TitleBarComponent />);
     const view = within(container);
-    fireEvent.click(view.getByLabelText('Minimizar'));
-    fireEvent.click(view.getByLabelText('Fechar'));
+    fireEvent.click(view.getByLabelText('Minimize'));
+    fireEvent.click(view.getByLabelText('Close'));
     await waitFor(() =>
       expect(calls).toStrictEqual([
         { channel: 'window:state', input: {} },
@@ -108,7 +108,7 @@ describe('TitleBarComponent', () => {
     );
   });
 
-  test('[SHTITC-BUS-U04] Maximizar calls window:maximize and turns into Restaurar', async () => {
+  test('[SHTITC-BUS-U04] Maximize calls window:maximize and turns into Restore', async () => {
     const calls = mainAnswering({
       'window:state': ok({ maximized: false }),
       'window:maximize': ok({ maximized: true }),
@@ -116,8 +116,8 @@ describe('TitleBarComponent', () => {
     const { container } = render(<TitleBarComponent />);
     const view = within(container);
     await waitFor(() => expect(calls).toHaveLength(1));
-    fireEvent.click(view.getByLabelText('Maximizar'));
-    await view.findByLabelText('Restaurar');
+    fireEvent.click(view.getByLabelText('Maximize'));
+    await view.findByLabelText('Restore');
     expect(controlsOf(container)).toStrictEqual([minimize, restore, close]);
     expect(calls).toStrictEqual([
       { channel: 'window:state', input: {} },

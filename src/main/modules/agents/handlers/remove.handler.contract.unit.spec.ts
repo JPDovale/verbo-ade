@@ -39,8 +39,9 @@ describe('RemoveHandler (contract)', () => {
   test('[AGREMH-CTR-U02] what comes back through the IPC is the output of the contract', async () => {
     const config = root();
     mkdirSync(join(config, 'agents'));
+    mkdirSync(join(config, 'agents/reviewer'), { recursive: true });
     writeFileSync(
-      join(config, 'agents/reviewer.md'),
+      join(config, 'agents/reviewer/agent.md'),
       '---\nname: Revisor\nruntime:\n  provider: claude-code\n  model: sonnet\n  effort: low\n  permissionMode: plan\n---\nRevise.',
     );
     expect(await dispatch(handler(config), { slug: 'reviewer' })).toStrictEqual({

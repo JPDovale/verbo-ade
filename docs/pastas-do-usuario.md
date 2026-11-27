@@ -8,17 +8,37 @@ Só o que pode ir para um repositório git (o `git init` fica a cargo do usuári
 
 ```
 ~/.imago/
-  imago.yaml           preferências gerais (version: 1); opcional
-  agents/<slug>.md     um agente por arquivo
+  config/              as preferências, um arquivo por área
+    appearance.yaml    tema, fonte e idioma (version: 1); opcional
+  agents/<slug>/       uma pasta por agente (o slug é o codinome)
+    agent.md           a configuração e o prompt de sistema
+    memories/          as memórias do agente (por enquanto, só a pasta)
+  rooms/<slug>/        uma pasta por sala (o slug vem do nome)
+    room.md            os agentes, o líder, o fluxo entre eles e a missão
   .git/ .gitignore     permitidos, para quem versionar a pasta
 ```
 
-Um agente é um Markdown com frontmatter: o frontmatter diz como ele roda, o corpo é o prompt de sistema.
+Sem `config/appearance.yaml`, vale a aparência padrão: tema Tomorrow Night, fonte Inter (embutida no app) e interface em inglês. Cada troca feita em Configurações → Aparência grava o arquivo inteiro:
+
+```yaml
+version: 1
+theme: tomorrow-night # o id de um dos temas do app
+font: Fira Sans # uma família instalada no sistema; sem ela, a Inter
+language: pt # en | pt
+```
+
+Um agente é uma pasta. O `agent.md` dela é um Markdown com frontmatter: o frontmatter diz quem ele é (o nome, o codinome, o mascote) e como ele roda, o corpo é o prompt de sistema. A pasta `memories/` nasce junto com o agente, vazia, e apagar o agente apaga a pasta inteira.
+
+O codinome é um nome de estrela do catálogo da IAU (`src/shared/schemas/star.schema.ts`), sorteado entre os que nenhum agente usa; sem nome, o agente usa o codinome. O mascote é o corpo da estrela e a cor.
 
 ```markdown
 ---
 name: Revisor
 description: Revisa pull requests
+codename: Vega
+avatar:
+  shape: hexa # classic | chubby | pointy | sparkle | twinkle | hexa | hepta | burst | sun | flower
+  color: cyan # red | coral | orange | amber | yellow | lime | green | mint | teal | cyan | sky | blue | indigo | violet | pink | rose
 runtime:
   provider: claude-code
   model: claude-opus-5-5
@@ -39,6 +59,26 @@ runtime:
   approvalPolicy: on-request # untrusted | on-failure | on-request | never
   sandbox: workspace-write # read-only | workspace-write | danger-full-access
 ```
+
+As permissões ficam no `runtime`, na forma que cada provedor aceita: no Claude Code, `permissionMode` (o `PermissionMode` do SDK) e as listas `allowedTools`/`disallowedTools` com os nomes das ferramentas (`Read`, `Bash`…); no Codex, `approvalPolicy`, `sandbox`, `networkAccess` (o `networkAccessEnabled`) e `webSearch` (o `webSearchMode`: `disabled`, `cached` ou `live`), os dois últimos opcionais.
+
+Uma sala junta agentes para trabalharem juntos. O `room.md` dela tem, no frontmatter, os agentes (`members`, pelo slug), quem lidera (`lead`, o agente que recebe a tarefa da sala) e o fluxo (`links`): `call` diz que um agente pode chamar outro para fazer uma parte do trabalho, `report` diz que ele manda relatos do que fez a outro. O corpo é a missão da sala. Por enquanto a sala é só a definição: ninguém roda ainda.
+
+```markdown
+---
+name: Revisão de PRs
+description: ''
+lead: vega
+members: [vega, sirius, altair]
+links:
+  - { from: vega, to: sirius, kind: call }
+  - { from: sirius, to: vega, kind: report }
+---
+
+Revisar cada PR aberto: a Vega distribui, o Sirius testa e reporta.
+```
+
+Gravar uma sala confere que ela fecha: os agentes existem e não se repetem, o líder está na sala, e cada ligação vai de um agente da sala para outro (nunca para si mesmo), sem repetir. Apagar uma sala apaga só a pasta dela; os agentes ficam.
 
 O agente diz o provedor, mas não a conta: a conta é uma escolha de cada máquina (abaixo), e o arquivo continua portátil.
 
@@ -69,7 +109,7 @@ Os CLIs são os que vêm com os SDKs oficiais (`@anthropic-ai/claude-agent-sdk` 
 
 ## Validação
 
-`settings:validate` (pela ponte, `window.imago.settings.validate({})`) confere as duas pastas e a ligação entre elas: `imago.yaml`, o que não pertence a `~/.imago`, cada agente, `connections.yaml`, `bindings.yaml`, e cada ligação (agente e conta existem, mesmo provedor).
+`settings:validate` (pela ponte, `window.imago.settings.validate({})`) confere as duas pastas e a ligação entre elas: `config/appearance.yaml`, o que não pertence a `~/.imago`, cada agente, `connections.yaml`, `bindings.yaml`, e cada ligação (agente e conta existem, mesmo provedor).
 
 ## Testar pela ponte (DevTools do app)
 

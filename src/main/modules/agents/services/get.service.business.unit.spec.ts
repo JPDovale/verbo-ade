@@ -22,8 +22,9 @@ describe('GetService', () => {
   test('[AGGETS-BUS-U01] answers the agent of the file', () => {
     const dir = root();
     mkdirSync(join(dir, 'agents'));
+    mkdirSync(join(dir, 'agents/reviewer'), { recursive: true });
     writeFileSync(
-      join(dir, 'agents/reviewer.md'),
+      join(dir, 'agents/reviewer/agent.md'),
       '---\nname: Revisor\nruntime:\n  provider: claude-code\n  model: opus\n  effort: max\n  permissionMode: default\n---\n\nRevise.\n',
     );
     expect(
@@ -52,7 +53,7 @@ describe('GetService', () => {
       new GetService(new DefinitionsRepository(new FsAdapter(root()))).execute('ghost'),
     ).toStrictEqual({
       ok: false,
-      error: { code: 'not-found', message: 'agents/ghost.md não existe.' },
+      error: { code: 'not-found', message: 'agents/ghost/agent.md não existe.' },
     });
   });
 });

@@ -7,14 +7,15 @@ import { Row } from '../../../design-system/primitives/row.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { useAccount, type AccountState } from '../hooks/use-account.hook';
+import { useText, type Texts } from '../../language/hooks/use-text.hook';
 
 const AUTHS = { subscription: 'subscription', 'api-key': 'key' } as const;
 
 /** O ponto de estado da conta: verificando, conectada ou fora. */
-function dotOf(status: AccountState['status']) {
-  if (status === undefined) return { tone: 'pending', label: 'Verificando' } as const;
+function dotOf(status: AccountState['status'], text: Texts) {
+  if (status === undefined) return { tone: 'pending', label: text.checking } as const;
   return status.signedIn
-    ? ({ tone: 'positive', label: 'Conectada' } as const)
+    ? ({ tone: 'positive', label: text.connected } as const)
     : ({ tone: 'danger', label: status.detail } as const);
 }
 
@@ -43,7 +44,8 @@ export function AccountComponent({
   onRemove,
 }: AccountProps): ReactElement {
   const account = useAccount(connection.id);
-  const dot = dotOf(account.status);
+  const text = useText();
+  const dot = dotOf(account.status, text);
   const signedIn = account.status?.signedIn === true;
   const canSignIn = connection.auth === 'subscription' && account.status?.signedIn === false;
   return (
@@ -58,7 +60,7 @@ export function AccountComponent({
       {canSignIn && (
         <IconButton
           icon="login"
-          label="Entrar de novo"
+          label={text.signInAgain}
           onPress={() => onReconnect(connection)}
           shape="small"
         />
@@ -66,13 +68,13 @@ export function AccountComponent({
       <IconButton
         disabled={!signedIn || account.testing}
         icon={account.testing ? 'loading' : 'test'}
-        label="Testar"
+        label={text.test}
         onPress={account.test}
         shape="small"
       />
       <IconButton
         icon="remove"
-        label="Remover"
+        label={text.remove}
         onPress={() => onRemove(connection.id)}
         shape="small"
         tone="danger"

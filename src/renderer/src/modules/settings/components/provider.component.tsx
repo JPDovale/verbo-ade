@@ -8,6 +8,7 @@ import { Row } from '../../../design-system/primitives/row.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { AccountComponent } from './account.component';
+import { useText } from '../../language/hooks/use-text.hook';
 
 const NAMES = { 'claude-code': 'Claude Code', codex: 'Codex' } as const;
 
@@ -27,6 +28,7 @@ export function ProviderComponent({
   onReconnect,
   onRemove,
 }: ProviderProps): ReactElement {
+  const text = useText();
   return (
     <Card>
       <Row>
@@ -35,10 +37,10 @@ export function ProviderComponent({
         <Spacer />
         {connections.length === 0 ? (
           <Button icon="add" onPress={onConnect}>
-            Conectar
+            {text.connect}
           </Button>
         ) : (
-          <IconButton icon="add" label="Conectar outra conta" onPress={onConnect} shape="small" />
+          <IconButton icon="add" label={text.connectAnother} onPress={onConnect} shape="small" />
         )}
       </Row>
       {connections.map((connection) => (

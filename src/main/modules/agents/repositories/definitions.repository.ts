@@ -7,10 +7,17 @@ import {
   type Agent,
 } from '../../../../shared/schemas/agent.schema';
 import type { Finding } from '../../../../shared/schemas/settings.schema';
-import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
+import type {
+  DocumentsProvider,
+  Entry,
+} from '../../../shared/providers/documents/documents.provider';
 
-/** A pasta dos agentes, na pasta de configuração (`~/.imago`). */
+/** A pasta dos agentes, na pasta de configuração (`~/.imago`): uma pasta por agente. */
 const FOLDER = 'agents';
+/** Na pasta de um agente: a configuração (frontmatter) com o prompt de sistema (corpo). */
+const FILE = 'agent.md';
+/** Na pasta de um agente: as memórias dele (por enquanto, só a pasta). */
+const MEMORIES = 'memories';
 
 export interface Library {
   readonly agents: readonly Agent[];
@@ -26,11 +33,24 @@ function checkSlug(slug: string): Result<string, AppError> {
     : fail({ code: 'invalid-slug', message: describeIssues(name.error) });
 }
 
-function pathOf(slug: string): string {
-  return `${FOLDER}/${slug}.md`;
+/** Onde um problema da listagem aponta: o `agent.md` de uma pasta, ou a entrada que não é uma pasta. */
+function findingPath(entry: Entry | undefined): string {
+  if (!entry) return FOLDER;
+  return entry.kind === 'folder' ? pathOf(entry.name) : `${FOLDER}/${entry.name}`;
 }
 
-/** Os agentes como arquivos `agents/<slug>.md`: frontmatter validado e o prompt de sistema no corpo. */
+function folderOf(slug: string): string {
+  return `${FOLDER}/${slug}`;
+}
+
+function pathOf(slug: string): string {
+  return `${folderOf(slug)}/${FILE}`;
+}
+
+/**
+ * Os agentes como pastas `agents/<slug>/`: o `agent.md` (frontmatter validado e o prompt de sistema no
+ * corpo) e a pasta `memories/`, criada junto com o agente.
+ */
 export class DefinitionsRepository {
   constructor(private readonly documents: DocumentsProvider) {}
 
@@ -52,10 +72,12 @@ export class DefinitionsRepository {
     const entries = this.documents.list(FOLDER);
     if (!entries.ok) return entries;
     const results = entries.value.map((entry) => {
-      const path = `${FOLDER}/${entry.name}`;
-      if (entry.kind !== 'file' || !entry.name.endsWith('.md'))
-        return fail({ code: 'stray', message: `${path}: a pasta agents só guarda arquivos .md.` });
-      return this.read(entry.name.slice(0, -'.md'.length));
+      if (entry.kind !== 'folder')
+        return fail({
+          code: 'stray',
+          message: `${FOLDER}/${entry.name}: a pasta agents só guarda uma pasta por agente.`,
+        });
+      return this.read(entry.name);
     });
     return ok({
       agents: results.flatMap((result) => (result.ok ? [result.value] : [])),
@@ -65,7 +87,7 @@ export class DefinitionsRepository {
           : [
               {
                 scope: 'config',
-                path: `${FOLDER}/${entries.value[index]?.name ?? ''}`,
+                path: findingPath(entries.value[index]),
                 message: result.error.message,
               },
             ],
@@ -81,13 +103,15 @@ export class DefinitionsRepository {
       data: frontmatter,
       body: systemPrompt,
     });
-    return written.ok ? ok(agent) : written;
+    if (!written.ok) return written;
+    const memories = this.documents.prepare(`${folderOf(slug)}/${MEMORIES}`);
+    return memories.ok ? ok(agent) : memories;
   }
 
   remove(slug: string): Result<string, AppError> {
     const current = this.read(slug);
     if (!current.ok) return current;
-    const removed = this.documents.remove(pathOf(slug));
+    const removed = this.documents.remove(folderOf(slug));
     return removed.ok ? ok(slug) : removed;
   }
 }

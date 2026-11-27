@@ -1,9 +1,12 @@
 import type { ReactElement } from 'react';
-import { Grid } from '../../../design-system/primitives/grid.primitive';
+import { SettingRow } from '../../../design-system/patterns/setting-row.pattern';
+import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
 import { Swatch } from '../../../design-system/primitives/swatch.primitive';
+import { useText } from '../../language/hooks/use-text.hook';
 
-/** Os temas do app (as cores de cada um estão em tokens.css), dos escuros aos claros. */
+/** Os temas do app (as cores de cada um estão em tokens.css): o padrão primeiro, depois dos escuros aos claros. */
 const THEMES = [
+  { id: 'tomorrow-night', name: 'Tomorrow Night' },
   { id: 'github-dark', name: 'GitHub Dark' },
   { id: 'dark-modern', name: 'Dark Modern' },
   { id: 'one-dark', name: 'One Dark' },
@@ -20,7 +23,6 @@ const THEMES = [
   { id: 'night-owl', name: 'Night Owl' },
   { id: 'palenight', name: 'Palenight' },
   { id: 'ayu-dark', name: 'Ayu Dark' },
-  { id: 'tomorrow-night', name: 'Tomorrow Night' },
   { id: 'cobalt2', name: 'Cobalt2' },
   { id: 'synthwave', name: "Synthwave '84" },
   { id: 'horizon', name: 'Horizon' },
@@ -37,19 +39,22 @@ export interface ThemesProps {
   readonly onChoose: (theme: string) => void;
 }
 
-/** A escolha do tema: uma amostra de cada, a do tema em uso marcada. */
+/** A escolha do tema: uma linha com o tema em uso, que abre a lista de todos, cada um com a sua amostrinha. */
 export function ThemesComponent({ theme, onChoose }: ThemesProps): ReactElement {
+  const text = useText();
+  const current = THEMES.find((item) => item.id === theme) ?? THEMES[0];
   return (
-    <Grid>
-      {THEMES.map((item) => (
-        <Swatch
-          key={item.id}
-          name={item.name}
-          onPress={() => onChoose(item.id)}
-          selected={item.id === theme}
-          theme={item.id}
-        />
-      ))}
-    </Grid>
+    <SettingRow description={text.themeHint} title={text.theme}>
+      <Dropdown
+        items={THEMES.map((item) => ({
+          id: item.id,
+          content: <Swatch name={item.name} theme={item.id} />,
+        }))}
+        label={text.theme}
+        onChoose={onChoose}
+        selected={current.id}
+        value={<Swatch name={current.name} theme={current.id} />}
+      />
+    </SettingRow>
   );
 }

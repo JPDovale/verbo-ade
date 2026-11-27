@@ -38,7 +38,7 @@ describe('SaveService', () => {
     const dir = root();
     const service = new SaveService(new DefinitionsRepository(new FsAdapter(dir)));
     expect(service.execute(writer)).toStrictEqual({ ok: true, value: writer });
-    expect(readFileSync(join(dir, 'agents/writer.md'), 'utf8')).toBe(
+    expect(readFileSync(join(dir, 'agents/writer/agent.md'), 'utf8')).toBe(
       '---\nname: Escritor\ndescription: Escreve docs.\nruntime:\n  provider: codex\n  model: gpt-5\n  reasoningEffort: high\n  approvalPolicy: on-request\n  sandbox: workspace-write\n---\n\nEscreva.',
     );
   });

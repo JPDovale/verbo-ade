@@ -42,7 +42,7 @@ function headerOf(container: HTMLElement) {
   }));
 }
 
-const CARD = 'flex w-full flex-col divide-y divide-line rounded-lg border border-line bg-surface';
+const CARD = 'flex w-full flex-col divide-y divide-line rounded-xl bg-surface';
 const brand = (label: string) => ({
   tag: 'svg',
   label,
@@ -67,7 +67,7 @@ const personal = {
 const work = { id: 'work', provider: 'codex', label: 'Trabalho', auth: 'api-key' } as const;
 
 describe('ProviderComponent', () => {
-  test('[STPRVC-BUS-U01] with no account, is a card with the mark, the name and a Conectar button', () => {
+  test('[STPRVC-BUS-U01] with no account, is a card with the mark, the name and a Connect button', () => {
     mainAnswering({});
     const { container, actions, view } = providerOf('claude-code', []);
     expect(container.firstElementChild?.className).toBe(CARD);
@@ -80,12 +80,12 @@ describe('ProviderComponent', () => {
         label: null,
         className:
           'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition disabled:pointer-events-none disabled:opacity-40 border border-line text-text hover:bg-surface',
-        icon: 'lucide lucide-plus shrink-0 size-3.5',
-        text: 'Conectar',
+        icon: 'lucide lucide-plus shrink-0 size-4',
+        text: 'Connect',
       },
     ]);
-    expect(rowsOf(container)).toStrictEqual(['Claude CodeConectar']);
-    fireEvent.click(view.getByText('Conectar'));
+    expect(rowsOf(container)).toStrictEqual(['Claude CodeConnect']);
+    fireEvent.click(view.getByText('Connect'));
     expect(actions).toStrictEqual(['connect']);
   });
 
@@ -98,17 +98,17 @@ describe('ProviderComponent', () => {
       spacer,
       {
         tag: 'BUTTON',
-        label: 'Conectar outra conta',
+        label: 'Connect another account',
         className:
-          'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-7 rounded-md text-faint hover:bg-line hover:text-text',
-        icon: 'lucide lucide-plus shrink-0 size-3.5',
+          'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-8 rounded-md text-faint hover:bg-line hover:text-text',
+        icon: 'lucide lucide-plus shrink-0 size-4',
         text: '',
       },
     ]);
-    expect(rowsOf(container)).toStrictEqual(['Codex', 'VerificandoPessoal', 'VerificandoTrabalho']);
-    fireEvent.click(view.getByLabelText('Conectar outra conta'));
-    fireEvent.click(await view.findByLabelText('Entrar de novo'));
-    fireEvent.click(view.getAllByLabelText('Remover')[1] ?? container);
+    expect(rowsOf(container)).toStrictEqual(['Codex', 'CheckingPessoal', 'CheckingTrabalho']);
+    fireEvent.click(view.getByLabelText('Connect another account'));
+    fireEvent.click(await view.findByLabelText('Sign in again'));
+    fireEvent.click(view.getAllByLabelText('Remove')[1] ?? container);
     expect(actions).toStrictEqual(['connect', ['reconnect', 'personal'], ['remove', 'work']]);
   });
 });

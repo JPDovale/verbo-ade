@@ -50,14 +50,14 @@ function connecting(connections: readonly Connection[]) {
 const created = {
   id: 'assinatura',
   provider: 'claude-code',
-  label: 'Assinatura',
+  label: 'Subscription',
   auth: 'subscription',
 } as const;
 const page = { id: 'assinatura', url: 'https://claude.ai/login', needsCode: true } as const;
 const browser = { step: 'browser', provider: 'claude-code', ...page } as const;
 const add = {
   channel: 'connections:add',
-  input: { provider: 'claude-code', auth: 'subscription', label: 'Assinatura' },
+  input: { provider: 'claude-code', auth: 'subscription', label: 'Subscription' },
 } as const;
 const login = { channel: 'connections:login', input: { id: 'assinatura' } } as const;
 const finish = { channel: 'connections:finish', input: { id: 'assinatura' } } as const;
@@ -73,7 +73,7 @@ describe('useConnect', () => {
     expect(changes).toStrictEqual([]);
   });
 
-  test('[STCNTK-BUS-U02] open creates the "Assinatura" account, opens the login in the browser and closes once signed in', async () => {
+  test('[STCNTK-BUS-U02] open creates the "Subscription" account, opens the login in the browser and closes once signed in', async () => {
     const done = held();
     const calls = mainAnswering({
       'connections:add': ok(created),
@@ -93,20 +93,20 @@ describe('useConnect', () => {
     expect(calls).toStrictEqual([add, login, finish]);
   });
 
-  test('[STCNTK-BUS-U03] labels the new account with the first free "Assinatura N" of the provider', () => {
+  test('[STCNTK-BUS-U03] labels the new account with the first free "Subscription N" of the provider', () => {
     const calls = mainAnswering({ 'connections:add': new Promise(() => {}) });
     const { result } = connecting([
       { ...created, id: 'a1' },
-      { ...created, id: 'a2', label: 'Assinatura 2' },
-      { ...created, id: 'a3', provider: 'codex', label: 'Assinatura 3' },
+      { ...created, id: 'a2', label: 'Subscription 2' },
+      { ...created, id: 'a3', provider: 'codex', label: 'Subscription 3' },
     ]);
     act(() => result.current.open('claude-code'));
-    expect(calls).toStrictEqual([{ ...add, input: { ...add.input, label: 'Assinatura 3' } }]);
+    expect(calls).toStrictEqual([{ ...add, input: { ...add.input, label: 'Subscription 3' } }]);
   });
 
   test('[STCNTK-BUS-U04] reuses a label that is free, even before the taken ones', () => {
     const calls = mainAnswering({ 'connections:add': new Promise(() => {}) });
-    const { result } = connecting([{ ...created, id: 'a2', label: 'Assinatura 2' }]);
+    const { result } = connecting([{ ...created, id: 'a2', label: 'Subscription 2' }]);
     act(() => result.current.open('claude-code'));
     expect(calls).toStrictEqual([add]);
   });
@@ -238,10 +238,10 @@ describe('useConnect', () => {
     act(() => result.current.sendCode('123'));
     await act(() => Promise.resolve());
     expect(result.current.state).toStrictEqual(browser);
-    answers['connections:answer'] = fail({ code: 'login-failed', message: 'Código errado.' });
+    answers['connections:answer'] = fail({ code: 'login-failed', message: 'Code errado.' });
     act(() => result.current.sendCode('456'));
     await waitFor(() =>
-      expect(result.current.state).toStrictEqual({ ...browser, error: 'Código errado.' }),
+      expect(result.current.state).toStrictEqual({ ...browser, error: 'Code errado.' }),
     );
     expect(calls).toStrictEqual([
       add,
@@ -338,7 +338,7 @@ describe('useConnect', () => {
     act(() => result.current.sendCode('123'));
     act(() => result.current.close());
     await waitFor(() => expect(changes).toStrictEqual(['change', 'change']));
-    answered.release(fail({ code: 'login-failed', message: 'Código errado.' }));
+    answered.release(fail({ code: 'login-failed', message: 'Code errado.' }));
     await act(() => Promise.resolve());
     expect(result.current.state).toStrictEqual({ step: 'closed' });
   });

@@ -1,0 +1,51 @@
+import { fireEvent, render, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { useDraft } from '../hooks/use-draft.hook';
+import { ModelComponent } from './model.component';
+
+/** O componente com um rascunho de verdade. */
+function Harness() {
+  const editor = useDraft([], () => 0);
+  return <ModelComponent editor={editor} />;
+}
+
+describe('ModelComponent', () => {
+  test('[MODEL-BUS-U01] two rows with the app dropdowns: Opus 5.5 and the high effort', () => {
+    const { container } = render(<Harness />);
+    const view = within(container);
+    expect(view.getByRole('button', { name: 'Model' }).textContent).toBe('Opus 5.5');
+    expect(view.getByRole('button', { name: 'Effort' }).textContent).toBe('High');
+    expect(view.getByText('Who does the thinking.').tagName).toBe('SPAN');
+    expect(view.getByText('How much it thinks before acting.').tagName).toBe('SPAN');
+  });
+
+  test('[MODEL-BUS-U02] the model picker shows the providers on the left and the models of the open one', () => {
+    const { container } = render(<Harness />);
+    const view = within(container);
+    fireEvent.click(view.getByRole('button', { name: 'Model' }));
+    expect(view.getByRole('button', { name: 'Claude Code' }).getAttribute('aria-current')).toBe(
+      'true',
+    );
+    expect(view.getByRole('button', { name: 'Codex' }).getAttribute('aria-current')).toBe(null);
+    expect(
+      view.getAllByRole('button', { pressed: false }).map((button) => button.textContent),
+    ).toStrictEqual(['Fable 5.2', 'Sonnet 5.5', 'Haiku 5.5']);
+    fireEvent.click(view.getByRole('button', { name: 'Codex' }));
+    fireEvent.click(view.getByRole('button', { name: 'GPT-6.2 Sol' }));
+    expect(view.getByRole('button', { name: 'Model' }).textContent).toBe('GPT-6.2 Sol');
+  });
+
+  test('[MODEL-BUS-U03] the effort list follows the model, and the choice sticks', () => {
+    const { container } = render(<Harness />);
+    const view = within(container);
+    fireEvent.click(view.getByRole('button', { name: 'Effort' }));
+    expect(view.queryByRole('button', { name: 'Minimal' })).toBe(null);
+    fireEvent.click(view.getByRole('button', { name: 'Extra high' }));
+    expect(view.getByRole('button', { name: 'Effort' }).textContent).toBe('Extra high');
+    fireEvent.click(view.getByRole('button', { name: 'Model' }));
+    fireEvent.click(view.getByRole('button', { name: 'Codex' }));
+    fireEvent.click(view.getByRole('button', { name: 'GPT-6 Luna' }));
+    fireEvent.click(view.getByRole('button', { name: 'Effort' }));
+    expect(view.getByRole('button', { name: 'Minimal' }).textContent).toBe('Minimal');
+  });
+});

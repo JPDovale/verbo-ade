@@ -1,40 +1,42 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { describeIssues } from '../../../../shared/kernel/issues';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import { settingsFileSchema, type SettingsFile } from '../../../../shared/schemas/settings.schema';
+import { appearanceFileSchema, type Appearance } from '../../../../shared/schemas/settings.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 
-const SETTINGS = 'imago.yaml';
+/** As preferências moram em `config/`, um arquivo por área; a aparência é a primeira. */
+const APPEARANCE = 'config/appearance.yaml';
 
 /** O que mora na raiz da pasta de configuração (inclusive o git, para versioná-la); o resto não pertence a ela. */
 const KNOWN: Readonly<Record<string, 'file' | 'folder'>> = {
-  [SETTINGS]: 'file',
+  config: 'folder',
   agents: 'folder',
   '.git': 'folder',
   '.gitignore': 'file',
 };
 
-/** A raiz da pasta de configuração (`~/.imago`): as preferências e o que não devia estar ali. */
+/** A pasta de configuração (`~/.imago`): os arquivos de preferências e o que não devia estar ali. */
 export class LayoutRepository {
   constructor(private readonly documents: DocumentsProvider) {}
 
-  /** `imago.yaml` validado (sem arquivo, as preferências padrão). */
-  settings(): Result<SettingsFile, AppError> {
-    const data = this.documents.readData(SETTINGS);
-    if (!data.ok) return data.error.code === 'not-found' ? ok({ version: 1 }) : data;
-    const file = settingsFileSchema.safeParse(data.value);
+  /** `config/appearance.yaml` validado (sem arquivo, a aparência padrão). */
+  appearance(): Result<Appearance, AppError> {
+    const data = this.documents.readData(APPEARANCE);
+    if (!data.ok) return data.error.code === 'not-found' ? ok({}) : data;
+    const file = appearanceFileSchema.safeParse(data.value);
     if (!file.success)
       return fail({
         code: 'invalid-settings',
-        message: `${SETTINGS}: ${describeIssues(file.error)}`,
+        message: `${APPEARANCE}: ${describeIssues(file.error)}`,
       });
-    return ok(file.data);
+    const { version: _version, ...appearance } = file.data;
+    return ok(appearance);
   }
 
-  /** Grava `imago.yaml` inteiro. */
-  save(settings: SettingsFile): Result<SettingsFile, AppError> {
-    const written = this.documents.writeData(SETTINGS, settings);
-    return written.ok ? ok(settings) : written;
+  /** Grava `config/appearance.yaml` inteiro (criando `config/`, se faltar). */
+  saveAppearance(appearance: Appearance): Result<Appearance, AppError> {
+    const written = this.documents.writeData(APPEARANCE, { version: 1, ...appearance });
+    return written.ok ? ok(appearance) : written;
   }
 
   /** As entradas da raiz que não são nenhuma das conhecidas (ou são do tipo errado). */

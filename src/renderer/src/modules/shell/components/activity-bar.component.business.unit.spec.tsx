@@ -15,47 +15,57 @@ function sectionsOf(container: HTMLElement) {
 }
 
 const SQUARE =
-  'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-8 rounded-md';
+  'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-9 rounded-lg';
 const ACTIVE = `${SQUARE} bg-line text-text`;
 const IDLE = `${SQUARE} text-faint hover:bg-line hover:text-text`;
 
 describe('ActivityBarComponent', () => {
-  test('[SHACTC-BUS-U01] marks Agentes as the active section, with Configurações at the bottom', () => {
+  test('[SHACTC-BUS-U01] marks Agents as the active section, Rooms below it, and Settings at the bottom', () => {
     const { container } = render(<ActivityBarComponent onSelect={() => {}} section="agents" />);
     expect(sectionsOf(container)).toStrictEqual([
       {
-        label: 'Agentes',
+        label: 'Agents',
         pressed: 'true',
-        icon: 'lucide lucide-bot shrink-0 size-4.5',
+        icon: 'lucide lucide-bot shrink-0 size-5.5',
         className: ACTIVE,
       },
       {
-        label: 'Configurações',
+        label: 'Rooms',
         pressed: 'false',
-        icon: 'lucide lucide-settings shrink-0 size-4.5',
+        icon: 'lucide lucide-network shrink-0 size-5.5',
+        className: IDLE,
+      },
+      {
+        label: 'Settings',
+        pressed: 'false',
+        icon: 'lucide lucide-settings shrink-0 size-5.5',
         className: IDLE,
       },
     ]);
     const bar = container.firstElementChild;
-    expect(bar?.className).toBe(
-      'flex shrink-0 items-center border-line bg-chrome w-12 flex-col gap-1 border-r py-2',
-    );
-    expect(bar?.children[1]?.className).toBe('flex-1');
+    expect(bar?.className).toBe('flex shrink-0 items-center bg-chrome w-12 flex-col gap-1 pb-2');
+    expect(bar?.children[2]?.className).toBe('flex-1');
   });
 
-  test('[SHACTC-BUS-U02] marks Configurações as the active section', () => {
+  test('[SHACTC-BUS-U02] marks Settings as the active section', () => {
     const { container } = render(<ActivityBarComponent onSelect={() => {}} section="settings" />);
     expect(sectionsOf(container)).toStrictEqual([
       {
-        label: 'Agentes',
+        label: 'Agents',
         pressed: 'false',
-        icon: 'lucide lucide-bot shrink-0 size-4.5',
+        icon: 'lucide lucide-bot shrink-0 size-5.5',
         className: IDLE,
       },
       {
-        label: 'Configurações',
+        label: 'Rooms',
+        pressed: 'false',
+        icon: 'lucide lucide-network shrink-0 size-5.5',
+        className: IDLE,
+      },
+      {
+        label: 'Settings',
         pressed: 'true',
-        icon: 'lucide lucide-settings shrink-0 size-4.5',
+        icon: 'lucide lucide-settings shrink-0 size-5.5',
         className: ACTIVE,
       },
     ]);
@@ -67,8 +77,19 @@ describe('ActivityBarComponent', () => {
       <ActivityBarComponent onSelect={(section) => chosen.push(section)} section="agents" />,
     );
     const view = within(container);
-    fireEvent.click(view.getByLabelText('Configurações'));
-    fireEvent.click(view.getByLabelText('Agentes'));
+    fireEvent.click(view.getByLabelText('Settings'));
+    fireEvent.click(view.getByLabelText('Agents'));
     expect(chosen).toStrictEqual(['settings', 'agents']);
+  });
+
+  test('[SHACTC-BUS-U04] marks Rooms as the active section and opens it on press', () => {
+    const chosen: Section[] = [];
+    const { container } = render(
+      <ActivityBarComponent onSelect={(section) => chosen.push(section)} section="rooms" />,
+    );
+    const rooms = within(container).getByRole('button', { name: 'Rooms' });
+    expect(rooms.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(rooms);
+    expect(chosen).toStrictEqual(['rooms']);
   });
 });

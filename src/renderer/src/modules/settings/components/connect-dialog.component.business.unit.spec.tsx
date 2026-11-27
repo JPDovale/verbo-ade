@@ -30,14 +30,14 @@ function stepOf(container: HTMLElement): string | undefined {
 }
 
 const LOADER =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-loader-circle lucide-loader-2 shrink-0 size-3.5 text-accent animate-spin" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-loader-circle lucide-loader-2 shrink-0 size-4 text-accent animate-spin" aria-hidden="true" data-icon="loading"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>';
 const SPACER = '<div aria-hidden="true" class="flex-1"></div>';
 const BUTTON =
   'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition disabled:pointer-events-none disabled:opacity-40';
 const INPUT =
   'h-8 w-full min-w-0 rounded-md border border-line bg-chrome px-2.5 text-sm text-text outline-none placeholder:text-faint focus:border-accent';
 const CLOSE =
-  '<button aria-label="Fechar" aria-pressed="false" class="no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-7 rounded-md text-faint hover:bg-line hover:text-text" title="Fechar" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x shrink-0 size-3.5" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>';
+  '<button aria-label="Close" aria-pressed="false" class="no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-8 rounded-md text-faint hover:bg-line hover:text-text" title="Close" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x shrink-0 size-4" aria-hidden="true" data-icon="close"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>';
 const URL = 'https://claude.ai/login';
 const browser = { step: 'browser', provider: 'claude-code', url: URL, needsCode: false } as const;
 
@@ -45,17 +45,17 @@ const browser = { step: 'browser', provider: 'claude-code', url: URL, needsCode:
 function browserStep(rest: string): string {
   return (
     `<div class="flex flex-col gap-2 items-stretch"><div class="flex flex-row gap-2 items-center">${LOADER}` +
-    `<p class="text-xs text-muted">Continue no navegador</p>${SPACER}` +
-    `<a class="text-xs text-muted underline-offset-2 hover:text-text hover:underline" href="${URL}" rel="noreferrer" target="_blank">Abrir de novo</a>` +
+    `<p class="text-xs text-muted">Continue in the browser</p>${SPACER}` +
+    `<a class="text-xs text-muted underline-offset-2 hover:text-text hover:underline" href="${URL}" rel="noreferrer" target="_blank">Open again</a>` +
     `</div>${rest}</div>`
   );
 }
 
-/** A linha do código: o campo com o valor e o botão Enviar. */
+/** A linha do código: o campo com o valor e o botão Send. */
 function codeEntry(value: string, disabled: string): string {
   return (
-    `<div class="flex flex-row gap-2 items-center"><input aria-label="Código" class="${INPUT}" placeholder="Código" spellcheck="false" type="text" value="${value}">` +
-    `<button class="${BUTTON} bg-accent text-chrome hover:brightness-110"${disabled} type="button">Enviar</button></div>`
+    `<div class="flex flex-row gap-2 items-center"><input aria-label="Code" class="${INPUT}" placeholder="Code" spellcheck="false" type="text" value="${value}">` +
+    `<button class="${BUTTON} bg-accent text-chrome hover:brightness-110"${disabled} type="button">Send</button></div>`
   );
 }
 
@@ -69,18 +69,18 @@ describe('ConnectDialogComponent', () => {
     const brand = render(<Brand name="claude-code" size="small" />).container.innerHTML;
     const { container } = dialogOf({ step: 'starting', provider: 'claude-code' });
     expect(container.innerHTML).toBe(
-      '<div class="fixed inset-0 z-10 flex items-center justify-center"><button aria-label="Fechar" class="absolute inset-0 cursor-default bg-chrome opacity-80" tabindex="-1" type="button"></button>' +
-        '<dialog aria-label="Conectar Claude Code" aria-modal="true" class="relative m-0 flex w-80 flex-col gap-4 rounded-xl border border-line-strong bg-canvas p-4 text-text" open="">' +
+      '<div class="fixed inset-0 z-10 flex items-center justify-center"><button aria-label="Close" class="absolute inset-0 cursor-default bg-chrome opacity-80" tabindex="-1" type="button"></button>' +
+        '<dialog aria-label="Connect Claude Code" aria-modal="true" class="relative m-0 flex w-80 flex-col gap-4 rounded-xl border border-line-strong bg-canvas p-4 text-text" open="">' +
         `<div class="flex flex-row gap-2 items-center">${brand}<span class="min-w-0 truncate text-sm text-text">Claude Code</span>${SPACER}${CLOSE}</div>` +
-        `<div class="flex flex-row gap-2 items-center">${LOADER}<p class="text-xs text-muted">Abrindo o login…</p></div>` +
+        `<div class="flex flex-row gap-2 items-center">${LOADER}<p class="text-xs text-muted">Opening the sign-in…</p></div>` +
         '</dialog></div>',
     );
   });
 
-  test('[STDLGC-BUS-U03] Fechar, a click outside and Esc close the dialog', () => {
+  test('[STDLGC-BUS-U03] Close, a click outside and Esc close the dialog', () => {
     const { actions, view } = dialogOf({ step: 'starting', provider: 'codex' });
-    const dialog = view.getByRole('dialog', { name: 'Conectar Codex' });
-    fireEvent.click(within(dialog).getByLabelText('Fechar'));
+    const dialog = view.getByRole('dialog', { name: 'Connect Codex' });
+    fireEvent.click(within(dialog).getByLabelText('Close'));
     fireEvent.click(dialog.previousElementSibling ?? dialog);
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(actions).toStrictEqual([['close'], ['close'], ['close']]);
@@ -91,10 +91,10 @@ describe('ConnectDialogComponent', () => {
     expect(stepOf(container)).toBe(browserStep(''));
   });
 
-  test('[STDLGC-BUS-U05] when the login may show a code, asks for it; Enviar stays off while it is blank', () => {
+  test('[STDLGC-BUS-U05] when the login may show a code, asks for it; Send stays off while it is blank', () => {
     const { container, actions, view } = dialogOf({ ...browser, needsCode: true });
     expect(stepOf(container)).toBe(browserStep(codeEntry('', ' disabled=""')));
-    const field = view.getByLabelText('Código');
+    const field = view.getByLabelText('Code');
     expect(document.activeElement).toBe(field);
     fireEvent.change(field, { target: { value: '   ' } });
     expect(stepOf(container)).toBe(browserStep(codeEntry('   ', ' disabled=""')));
@@ -102,12 +102,12 @@ describe('ConnectDialogComponent', () => {
     expect(actions).toStrictEqual([]);
   });
 
-  test('[STDLGC-BUS-U06] Enviar and Enter hand the code, trimmed, to sendCode', () => {
+  test('[STDLGC-BUS-U06] Send and Enter hand the code, trimmed, to sendCode', () => {
     const { container, actions, view } = dialogOf({ ...browser, needsCode: true });
-    const field = view.getByLabelText('Código');
+    const field = view.getByLabelText('Code');
     fireEvent.change(field, { target: { value: ' 12 ' } });
     expect(stepOf(container)).toBe(browserStep(codeEntry(' 12 ', '')));
-    fireEvent.click(view.getByText('Enviar'));
+    fireEvent.click(view.getByText('Send'));
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(actions).toStrictEqual([
       ['sendCode', '12'],
@@ -116,10 +116,10 @@ describe('ConnectDialogComponent', () => {
   });
 
   test('[STDLGC-BUS-U07] shows the error of the browser step below it', () => {
-    const { container } = dialogOf({ ...browser, needsCode: true, error: 'Código errado.' });
+    const { container } = dialogOf({ ...browser, needsCode: true, error: 'Code errado.' });
     expect(stepOf(container)).toBe(
       browserStep(
-        `${codeEntry('', ' disabled=""')}<p class="text-xs text-danger">Código errado.</p>`,
+        `${codeEntry('', ' disabled=""')}<p class="text-xs text-danger">Code errado.</p>`,
       ),
     );
   });
@@ -132,16 +132,16 @@ describe('ConnectDialogComponent', () => {
     });
     expect(stepOf(container)).toBe(
       '<div class="flex flex-col gap-2 items-stretch"><p class="text-xs text-danger">CLI ausente.</p>' +
-        `<button class="${BUTTON} border border-line text-text hover:bg-surface" type="button">Tentar de novo</button></div>`,
+        `<button class="${BUTTON} border border-line text-text hover:bg-surface" type="button">Try again</button></div>`,
     );
-    fireEvent.click(view.getByText('Tentar de novo'));
+    fireEvent.click(view.getByText('Try again'));
     expect(actions).toStrictEqual([['open', 'codex']]);
   });
 
   test('[STDLGC-BUS-U09] a new step starts clean: the code typed before is gone', () => {
     const typing = connectOf({ ...browser, needsCode: true });
     const { container, rerender } = render(<ConnectDialogComponent connect={typing.connect} />);
-    fireEvent.change(within(container).getByLabelText('Código'), { target: { value: '12' } });
+    fireEvent.change(within(container).getByLabelText('Code'), { target: { value: '12' } });
     rerender(
       <ConnectDialogComponent
         connect={connectOf({ step: 'starting', provider: 'claude-code' }).connect}

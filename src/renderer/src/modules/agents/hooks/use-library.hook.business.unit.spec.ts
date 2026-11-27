@@ -1,0 +1,88 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { fail, ok } from '../../../../../shared/kernel/result';
+import { useLibrary } from './use-library.hook';
+
+interface Call {
+  readonly channel: string;
+  readonly input: unknown;
+}
+
+/** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
+function mainAnswering(answers: Record<string, unknown>): Call[] {
+  const calls: Call[] = [];
+  window.imago = bridgeOf(imagoContracts, (channel, input) => {
+    calls.push({ channel, input });
+    return Promise.resolve(answers[channel]);
+  });
+  return calls;
+}
+
+const vega: Agent = {
+  slug: 'vega',
+  name: 'Revisora',
+  description: '',
+  codename: 'Vega',
+  avatar: { shape: 'hexa', color: 'cyan' },
+  runtime: {
+    provider: 'claude-code',
+    model: 'claude-opus-5-5',
+    effort: 'high',
+    permissionMode: 'default',
+    allowedTools: [],
+    disallowedTools: [],
+  },
+  systemPrompt: 'Revisa PRs.',
+};
+const refused = { code: 'invalid-slug', message: 'Use kebab-case.' };
+const list = { channel: 'agents:list', input: {} } as const;
+
+describe('useLibrary', () => {
+  test('[USELIB-BUS-U01] starts loading, then lists the agents once', async () => {
+    const calls = mainAnswering({ 'agents:list': ok({ agents: [vega], invalid: [] }) });
+    const { result } = renderHook(() => useLibrary());
+    expect(result.current.state).toStrictEqual({ status: 'loading' });
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'ready', agents: [vega] }),
+    );
+    expect(calls).toStrictEqual([list]);
+  });
+
+  test('[USELIB-BUS-U02] a failed list becomes the failed state, with the error', async () => {
+    mainAnswering({ 'agents:list': fail(refused) });
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: refused }),
+    );
+  });
+
+  test('[USELIB-BUS-U03] create saves the agent and lists the agents again', async () => {
+    const answers: Record<string, unknown> = {
+      'agents:list': ok({ agents: [], invalid: [] }),
+      'agents:save': ok(vega),
+    };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(calls).toHaveLength(1));
+    answers['agents:list'] = ok({ agents: [vega], invalid: [] });
+    const failure = await act(() => result.current.create(vega));
+    expect(failure).toBe(undefined);
+    expect(result.current.state).toStrictEqual({ status: 'ready', agents: [vega] });
+    expect(calls).toStrictEqual([list, { channel: 'agents:save', input: vega }, list]);
+  });
+
+  test('[USELIB-BUS-U04] a refused create hands back the error and does not list again', async () => {
+    const calls = mainAnswering({
+      'agents:list': ok({ agents: [], invalid: [] }),
+      'agents:save': fail(refused),
+    });
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(calls).toHaveLength(1));
+    const failure = await act(() => result.current.create(vega));
+    expect(failure).toStrictEqual(refused);
+    expect(calls).toStrictEqual([list, { channel: 'agents:save', input: vega }]);
+  });
+});

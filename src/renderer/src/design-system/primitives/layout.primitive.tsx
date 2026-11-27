@@ -5,6 +5,9 @@ const VARIANTS = {
   window: 'h-screen flex-col',
   /** Abaixo da barra de título: a barra de atividades e a seção ativa. */
   workspace: 'min-h-0 flex-1 flex-row',
+  /** O quadro arredondado ao lado da barra de atividades, onde a seção ativa aparece. */
+  frame:
+    'mr-2 mb-2 min-w-0 flex-1 flex-row overflow-hidden rounded-xl border border-line bg-canvas',
 } as const;
 
 export interface LayoutProps {

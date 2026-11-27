@@ -33,8 +33,9 @@ describe('GetHandler (contract)', () => {
   test('[AGGETH-CTR-U02] what comes back through the IPC is the output of the contract', async () => {
     const dir = root();
     mkdirSync(join(dir, 'agents'));
+    mkdirSync(join(dir, 'agents/reviewer'), { recursive: true });
     writeFileSync(
-      join(dir, 'agents/reviewer.md'),
+      join(dir, 'agents/reviewer/agent.md'),
       '---\nname: Revisor\ndescription: Revisa.\nruntime:\n  provider: claude-code\n  model: opus\n  effort: xhigh\n  permissionMode: acceptEdits\n  disallowedTools: [Bash]\n---\nRevise.',
     );
     expect(await dispatch(handler(dir), { slug: 'reviewer' })).toStrictEqual({
@@ -59,7 +60,7 @@ describe('GetHandler (contract)', () => {
   test('[AGGETH-CTR-U03] a failure comes back through the IPC as it is', async () => {
     expect(await dispatch(handler(root()), { slug: 'ghost' })).toStrictEqual({
       ok: false,
-      error: { code: 'not-found', message: 'agents/ghost.md não existe.' },
+      error: { code: 'not-found', message: 'agents/ghost/agent.md não existe.' },
     });
   });
 });

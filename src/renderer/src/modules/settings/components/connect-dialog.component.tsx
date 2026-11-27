@@ -10,6 +10,7 @@ import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { TextField } from '../../../design-system/primitives/text-field.primitive';
 import type { Connect, ConnectState } from '../hooks/use-connect.hook';
+import { useText } from '../../language/hooks/use-text.hook';
 
 const NAMES = { 'claude-code': 'Claude Code', codex: 'Codex' } as const;
 
@@ -49,12 +50,13 @@ function Entry({
 
 /** O passo do diálogo: abrindo o login, acompanhando-o no navegador, ou o erro. */
 function Step({ state, connect }: { readonly state: Open; readonly connect: Connect }) {
+  const text = useText();
   if (state.step === 'starting')
     return (
       <Stack direction="row" gap="small">
         <Icon name="loading" size="small" tone="accent" />
         <Text size="small" tone="muted">
-          Abrindo o login…
+          {text.openingLogin}
         </Text>
       </Stack>
     );
@@ -64,19 +66,21 @@ function Step({ state, connect }: { readonly state: Open; readonly connect: Conn
         <Stack direction="row" gap="small">
           <Icon name="loading" size="small" tone="accent" />
           <Text size="small" tone="muted">
-            Continue no navegador
+            {text.continueInBrowser}
           </Text>
           <Spacer />
-          <Link href={state.url}>Abrir de novo</Link>
+          <Link href={state.url}>{text.openAgain}</Link>
         </Stack>
-        {state.needsCode && <Entry action="Enviar" label="Código" onSubmit={connect.sendCode} />}
+        {state.needsCode && (
+          <Entry action={text.send} label={text.code} onSubmit={connect.sendCode} />
+        )}
         <Failure message={state.error} />
       </Stack>
     );
   return (
     <Stack align="stretch" gap="small">
       <Failure message={state.message} />
-      <Button onPress={() => connect.open(state.provider)}>Tentar de novo</Button>
+      <Button onPress={() => connect.open(state.provider)}>{text.tryAgain}</Button>
     </Stack>
   );
 }
@@ -88,15 +92,16 @@ export function ConnectDialogComponent({
   readonly connect: Connect;
 }): ReactElement | null {
   const { state } = connect;
+  const text = useText();
   if (state.step === 'closed') return null;
   const name = NAMES[state.provider];
   return (
-    <Dialog label={`Conectar ${name}`} onClose={connect.close}>
+    <Dialog closeLabel={text.close} label={text.connectTo(name)} onClose={connect.close}>
       <Stack direction="row" gap="small">
         <Brand name={state.provider} size="small" />
         <Text inline>{name}</Text>
         <Spacer />
-        <IconButton icon="close" label="Fechar" onPress={connect.close} shape="small" />
+        <IconButton icon="close" label={text.close} onPress={connect.close} shape="small" />
       </Stack>
       <Step connect={connect} key={state.step} state={state} />
     </Dialog>

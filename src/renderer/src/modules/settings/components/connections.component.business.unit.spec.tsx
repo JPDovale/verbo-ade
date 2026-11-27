@@ -76,19 +76,19 @@ describe('ConnectionsComponent', () => {
     const { container } = render(<ConnectionsComponent />);
     await within(container).findByText('Trabalho');
     expect(partsOf(container)).toStrictEqual([
-      'Claude CodeVerificandoPessoal',
-      'CodexVerificandoTrabalho',
+      'Claude CodeCheckingPessoal',
+      'CodexCheckingTrabalho',
     ]);
   });
 
-  test('[STCNSC-BUS-U04] Conectar creates the account, reloads the list and follows the login in the dialog', async () => {
+  test('[STCNSC-BUS-U04] Connect creates the account, reloads the list and follows the login in the dialog', async () => {
     const answers: Record<string, unknown> = {
       'connections:list': ok({ connections: [] }),
       'connections:status': new Promise(() => {}),
       'connections:add': ok({
         ...work,
         id: 'assinatura',
-        label: 'Assinatura',
+        label: 'Subscription',
         auth: 'subscription',
       }),
       'connections:login': ok({
@@ -104,20 +104,20 @@ describe('ConnectionsComponent', () => {
     const view = within(container);
     await view.findByText('Codex');
     answers['connections:list'] = ok({
-      connections: [{ ...work, id: 'assinatura', label: 'Assinatura', auth: 'subscription' }],
+      connections: [{ ...work, id: 'assinatura', label: 'Subscription', auth: 'subscription' }],
     });
     fireEvent.click(
-      within(view.getByText('Codex').closest('section') ?? container).getByText('Conectar'),
+      within(view.getByText('Codex').closest('section') ?? container).getByText('Connect'),
     );
-    await view.findByText('Continue no navegador');
-    expect(view.getByRole('dialog').getAttribute('aria-label')).toBe('Conectar Codex');
-    expect(await view.findByText('Assinatura')).toBeInstanceOf(HTMLSpanElement);
+    await view.findByText('Continue in the browser');
+    expect(view.getByRole('dialog').getAttribute('aria-label')).toBe('Connect Codex');
+    expect(await view.findByText('Subscription')).toBeInstanceOf(HTMLSpanElement);
     expect(opened).toStrictEqual(['https://openai.com/login']);
     expect(withoutStatus(calls)).toStrictEqual([
       list,
       {
         channel: 'connections:add',
-        input: { provider: 'codex', auth: 'subscription', label: 'Assinatura' },
+        input: { provider: 'codex', auth: 'subscription', label: 'Subscription' },
       },
       list,
       { channel: 'connections:login', input: { id: 'assinatura' } },
@@ -125,7 +125,7 @@ describe('ConnectionsComponent', () => {
     ]);
   });
 
-  test('[STCNSC-BUS-U05] Remover removes the account and reloads the list without it', async () => {
+  test('[STCNSC-BUS-U05] Remove removes the account and reloads the list without it', async () => {
     const answers: Record<string, unknown> = {
       'connections:list': ok({ connections: [personal, work] }),
       'connections:status': new Promise(() => {}),
@@ -136,9 +136,9 @@ describe('ConnectionsComponent', () => {
     const view = within(container);
     await view.findByText('Trabalho');
     answers['connections:list'] = ok({ connections: [personal] });
-    fireEvent.click(view.getAllByLabelText('Remover')[1] ?? container);
+    fireEvent.click(view.getAllByLabelText('Remove')[1] ?? container);
     await waitFor(() => expect(view.queryByText('Trabalho')).toBe(null));
-    expect(partsOf(container)).toStrictEqual(['Claude CodeVerificandoPessoal', 'CodexConectar']);
+    expect(partsOf(container)).toStrictEqual(['Claude CodeCheckingPessoal', 'CodexConnect']);
     expect(withoutStatus(calls)).toStrictEqual([
       list,
       { channel: 'connections:remove', input: { id: 'work' } },
@@ -146,7 +146,7 @@ describe('ConnectionsComponent', () => {
     ]);
   });
 
-  test('[STCNSC-BUS-U06] Entrar de novo signs the account in again in the dialog', async () => {
+  test('[STCNSC-BUS-U06] Sign in again signs the account in again in the dialog', async () => {
     const calls = mainAnswering({
       'connections:list': ok({ connections: [personal] }),
       'connections:status': signedOut,
@@ -154,9 +154,9 @@ describe('ConnectionsComponent', () => {
     });
     const { container } = render(<ConnectionsComponent />);
     const view = within(container);
-    fireEvent.click(await view.findByLabelText('Entrar de novo'));
-    expect(view.getByRole('dialog').getAttribute('aria-label')).toBe('Conectar Claude Code');
-    expect(view.getByText('Abrindo o login…').nodeName).toBe('P');
+    fireEvent.click(await view.findByLabelText('Sign in again'));
+    expect(view.getByRole('dialog').getAttribute('aria-label')).toBe('Connect Claude Code');
+    expect(view.getByText('Opening the sign-in…').nodeName).toBe('P');
     expect(withoutStatus(calls)).toStrictEqual([
       list,
       { channel: 'connections:login', input: { id: 'personal' } },

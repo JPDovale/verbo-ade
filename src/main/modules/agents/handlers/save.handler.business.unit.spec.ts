@@ -51,7 +51,7 @@ describe('SaveHandler', () => {
     const dir = root();
     const handler = new SaveHandler(new SaveService(new DefinitionsRepository(new FsAdapter(dir))));
     expect(await handler.handle(reviewer)).toStrictEqual({ ok: true, value: reviewer });
-    expect(readFileSync(join(dir, 'agents/reviewer.md'), 'utf8')).toBe(
+    expect(readFileSync(join(dir, 'agents/reviewer/agent.md'), 'utf8')).toBe(
       '---\nname: Revisor\ndescription: ""\nruntime:\n  provider: claude-code\n  model: sonnet\n  effort: medium\n  permissionMode: dontAsk\n  allowedTools:\n    - Read\n    - Grep\n  disallowedTools: []\n---\n\nRevise com cuidado.\n',
     );
   });
@@ -68,5 +68,20 @@ describe('SaveHandler', () => {
       new SaveService(new DefinitionsRepository(new FsAdapter(root()))),
     );
     expect(handler.contract.channel).toBe('agents:save');
+  });
+
+  test('[AGSAVH-BUS-U04] keeps the codename and the star of the avatar in the frontmatter', async () => {
+    const dir = root();
+    const handler = new SaveHandler(new SaveService(new DefinitionsRepository(new FsAdapter(dir))));
+    const vega: Agent = {
+      ...reviewer,
+      slug: 'vega',
+      codename: 'Vega',
+      avatar: { shape: 'hexa', color: 'cyan' },
+    };
+    expect(await handler.handle(vega)).toStrictEqual({ ok: true, value: vega });
+    expect(readFileSync(join(dir, 'agents/vega/agent.md'), 'utf8')).toBe(
+      '---\nname: Revisor\ndescription: ""\nruntime:\n  provider: claude-code\n  model: sonnet\n  effort: medium\n  permissionMode: dontAsk\n  allowedTools:\n    - Read\n    - Grep\n  disallowedTools: []\ncodename: Vega\navatar:\n  shape: hexa\n  color: cyan\n---\n\nRevise com cuidado.\n',
+    );
   });
 });

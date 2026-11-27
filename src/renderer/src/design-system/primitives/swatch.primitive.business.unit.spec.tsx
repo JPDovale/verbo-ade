@@ -1,50 +1,31 @@
-import type { ReactElement } from 'react';
-import { fireEvent, render, within } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { Swatch } from './swatch.primitive';
 
-const NOTHING = (): void => undefined;
-const BASE = 'flex flex-col gap-1.5 rounded-lg border p-1.5 text-left transition-colors';
 const WINDOW =
-  '<span class="flex h-14 w-full overflow-hidden rounded-md border border-line bg-canvas" data-theme="dusk">' +
-  '<span class="w-3 shrink-0 bg-chrome"></span><span class="flex flex-1 flex-col gap-1 p-2">' +
-  '<span class="h-1.5 w-3/4 rounded-full bg-text"></span><span class="h-1.5 w-1/2 rounded-full bg-muted"></span>' +
-  '<span class="mt-auto flex gap-1"><span class="size-2 rounded-full bg-accent"></span>' +
-  '<span class="size-2 rounded-full bg-positive"></span><span class="size-2 rounded-full bg-danger"></span>' +
+  '<span class="flex h-6 w-9 shrink-0 overflow-hidden rounded bg-chrome p-0.5" data-theme="dusk">' +
+  '<span class="w-1.5 shrink-0"></span><span class="flex flex-1 flex-col gap-0.5 rounded-sm bg-canvas p-1">' +
+  '<span class="h-0.5 w-3/4 rounded-full bg-text"></span><span class="h-0.5 w-1/2 rounded-full bg-muted"></span>' +
+  '<span class="mt-auto flex gap-0.5"><span class="size-1 rounded-full bg-accent"></span>' +
+  '<span class="size-1 rounded-full bg-positive"></span><span class="size-1 rounded-full bg-danger"></span>' +
   '</span></span></span>';
 
-/** O botão que o Swatch produz. */
-function buttonOf(swatch: ReactElement): HTMLElement {
-  return within(render(swatch).container).getByRole('button');
-}
-
 describe('Swatch', () => {
-  test('[SWATCH-BUS-U01] is a little window painted with the colours of the theme, and its name', () => {
-    const { container } = render(
-      <Swatch name="Crepúsculo" onPress={NOTHING} selected={false} theme="dusk" />,
-    );
+  test('[SWATCH-BUS-U01] is a little window painted with the colours of the theme, beside its name', () => {
+    const { container } = render(<Swatch name="Crepúsculo" theme="dusk" />);
     expect(container.innerHTML).toBe(
-      `<button aria-pressed="false" class="${BASE} border-line hover:border-line-strong" type="button">${WINDOW}<span class="truncate px-0.5 text-xs text-muted">Crepúsculo</span></button>`,
+      `<span class="flex min-w-0 flex-1 flex-row items-center gap-2.5">${WINDOW}<span class="truncate text-sm text-text">Crepúsculo</span></span>`,
     );
   });
 
-  test('[SWATCH-BUS-U02] the chosen theme is pressed, with the accent border', () => {
-    const button = buttonOf(<Swatch name="Crepúsculo" onPress={NOTHING} selected theme="dusk" />);
-    expect(button.getAttribute('aria-pressed')).toBe('true');
-    expect(button.className).toBe(`${BASE} border-accent`);
+  test('[SWATCH-BUS-U02] only the window takes the theme; the name keeps the colours of the app', () => {
+    const { container } = render(<Swatch name="Crepúsculo" theme="dusk" />);
+    expect(container.querySelectorAll('[data-theme]')).toHaveLength(1);
+    expect(container.querySelector('.truncate')?.closest('[data-theme]')).toBe(null);
   });
 
-  test('[SWATCH-BUS-U03] calls onPress when pressed', () => {
-    const calls: string[] = [];
-    const button = buttonOf(
-      <Swatch
-        name="Crepúsculo"
-        onPress={() => calls.push('press')}
-        selected={false}
-        theme="dusk"
-      />,
-    );
-    fireEvent.click(button);
-    expect(calls).toStrictEqual(['press']);
+  test('[SWATCH-BUS-U03] paints the window with the theme it is given', () => {
+    const { container } = render(<Swatch name="Aurora" theme="dawn" />);
+    expect(container.querySelector('[data-theme]')?.getAttribute('data-theme')).toBe('dawn');
   });
 });

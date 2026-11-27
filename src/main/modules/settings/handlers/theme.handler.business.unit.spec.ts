@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -16,10 +16,11 @@ function root(): string {
   return dir;
 }
 
-/** Uma pasta de configuração com o `imago.yaml` dado. */
+/** Uma pasta de configuração com o `config/appearance.yaml` dado. */
 function configured(text: string): string {
   const dir = root();
-  writeFileSync(join(dir, 'imago.yaml'), text);
+  mkdirSync(join(dir, 'config'));
+  writeFileSync(join(dir, 'config/appearance.yaml'), text);
   return dir;
 }
 
@@ -38,8 +39,8 @@ describe('ThemeHandler', () => {
       ok: true,
       value: { theme: 'escuro' },
     });
-    expect(readFileSync(join(dir, 'imago.yaml'), 'utf8')).toBe(
-      'version: 1\nappearance:\n  theme: escuro\n',
+    expect(readFileSync(join(dir, 'config/appearance.yaml'), 'utf8')).toBe(
+      'version: 1\ntheme: escuro\n',
     );
   });
 
@@ -48,7 +49,7 @@ describe('ThemeHandler', () => {
       ok: false,
       error: {
         code: 'invalid-settings',
-        message: 'imago.yaml: version: Invalid input: expected 1',
+        message: 'config/appearance.yaml: version: Invalid input: expected 1',
       },
     });
   });

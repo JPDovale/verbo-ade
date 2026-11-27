@@ -64,10 +64,10 @@ const CONNECTIONS =
   'version: 1\nconnections:\n  - id: work\n    provider: claude-code\n    label: Trabalho\n    auth: subscription\n  - id: home\n    provider: codex\n    label: Casa\n    auth: api-key\n';
 
 const config: Files = {
-  'imago.yaml': 'version: 1\n',
+  'config/appearance.yaml': 'version: 1\n',
   '.gitignore': '',
-  'agents/reviewer.md': REVIEWER,
-  'agents/writer.md': WRITER,
+  'agents/reviewer/agent.md': REVIEWER,
+  'agents/writer/agent.md': WRITER,
 };
 
 describe('ValidateService', () => {
@@ -88,10 +88,10 @@ describe('ValidateService', () => {
     expect(
       service(
         {
-          'imago.yaml': 'version: 2\n',
+          'config/appearance.yaml': 'version: 2\n',
           'notes.md': '',
-          'agents/broken.md': '---\nname: Quebrado\n---\n',
-          'agents/writer.md': WRITER,
+          'agents/broken/agent.md': '---\nname: Quebrado\n---\n',
+          'agents/writer/agent.md': WRITER,
         },
         { 'connections.yaml': 'version: 1\n', 'bindings.yaml': 'agents: {}\n' },
       ).execute(),
@@ -101,19 +101,19 @@ describe('ValidateService', () => {
         findings: [
           {
             scope: 'config',
-            path: 'imago.yaml',
-            message: 'imago.yaml: version: Invalid input: expected 1',
+            path: 'config/appearance.yaml',
+            message: 'config/appearance.yaml: version: Invalid input: expected 1',
           },
           {
             scope: 'config',
             path: 'notes.md',
-            message: 'Não pertence à pasta de configuração (só imago.yaml e agents/).',
+            message: 'Não pertence à pasta de configuração (só config/ e agents/).',
           },
           {
             scope: 'config',
-            path: 'agents/broken.md',
+            path: 'agents/broken/agent.md',
             message:
-              'agents/broken.md: runtime: Invalid input: expected object, received undefined',
+              'agents/broken/agent.md: runtime: Invalid input: expected object, received undefined',
           },
           {
             scope: 'private',

@@ -37,20 +37,21 @@ describe('RemoveHandler', () => {
     const config = root();
     const secret = root();
     mkdirSync(join(config, 'agents'));
-    writeFileSync(join(config, 'agents/writer.md'), WRITER);
+    mkdirSync(join(config, 'agents/writer'), { recursive: true });
+    writeFileSync(join(config, 'agents/writer/agent.md'), WRITER);
     writeFileSync(join(secret, 'bindings.yaml'), 'version: 1\nagents:\n  writer: home\n');
     expect(await handler(config, secret).handle({ slug: 'writer' })).toStrictEqual({
       ok: true,
       value: { slug: 'writer' },
     });
-    expect(existsSync(join(config, 'agents/writer.md'))).toBe(false);
+    expect(existsSync(join(config, 'agents/writer/agent.md'))).toBe(false);
     expect(readFileSync(join(secret, 'bindings.yaml'), 'utf8')).toBe('version: 1\nagents: {}\n');
   });
 
   test('[AGREMH-BUS-U02] an agent that does not exist fails the same way', async () => {
     expect(await handler(root(), root()).handle({ slug: 'ghost' })).toStrictEqual({
       ok: false,
-      error: { code: 'not-found', message: 'agents/ghost.md não existe.' },
+      error: { code: 'not-found', message: 'agents/ghost/agent.md não existe.' },
     });
   });
 

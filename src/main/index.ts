@@ -15,6 +15,13 @@ import { ListService as ListAgentsService } from './modules/agents/services/list
 import { RemoveService as RemoveAgentService } from './modules/agents/services/remove.service';
 import { SaveService as SaveAgentService } from './modules/agents/services/save.service';
 import { AddHandler } from './modules/connections/handlers/add.handler';
+import { ListHandler as ListRoomsHandler } from './modules/rooms/handlers/list.handler';
+import { RemoveHandler as RemoveRoomHandler } from './modules/rooms/handlers/remove.handler';
+import { SaveHandler as SaveRoomHandler } from './modules/rooms/handlers/save.handler';
+import { PlansRepository } from './modules/rooms/repositories/plans.repository';
+import { ListService as ListRoomsService } from './modules/rooms/services/list.service';
+import { RemoveService as RemoveRoomService } from './modules/rooms/services/remove.service';
+import { SaveService as SaveRoomService } from './modules/rooms/services/save.service';
 import { AnswerHandler } from './modules/connections/handlers/answer.handler';
 import { BindHandler } from './modules/connections/handlers/bind.handler';
 import { CancelHandler } from './modules/connections/handlers/cancel.handler';
@@ -40,10 +47,14 @@ import { RuntimeService } from './modules/connections/services/runtime.service';
 import { StatusService } from './modules/connections/services/status.service';
 import { TestService } from './modules/connections/services/test.service';
 import { AppearanceHandler } from './modules/settings/handlers/appearance.handler';
+import { FontHandler } from './modules/settings/handlers/font.handler';
+import { LanguageHandler } from './modules/settings/handlers/language.handler';
 import { ThemeHandler } from './modules/settings/handlers/theme.handler';
 import { ValidateHandler } from './modules/settings/handlers/validate.handler';
 import { LayoutRepository } from './modules/settings/repositories/layout.repository';
 import { AppearanceService } from './modules/settings/services/appearance.service';
+import { FontService } from './modules/settings/services/font.service';
+import { LanguageService } from './modules/settings/services/language.service';
 import { ThemeService } from './modules/settings/services/theme.service';
 import { ValidateService } from './modules/settings/services/validate.service';
 import { VersionsHandler } from './modules/system/handlers/versions.handler';
@@ -116,6 +127,8 @@ function connectionHandlers(definitions: DefinitionsRepository, secret: string):
     new ValidateHandler(new ValidateService(layout, definitions, registry, bindings)),
     new AppearanceHandler(new AppearanceService(layout)),
     new ThemeHandler(new ThemeService(layout)),
+    new FontHandler(new FontService(layout)),
+    new LanguageHandler(new LanguageService(layout)),
   ];
 }
 
@@ -137,6 +150,7 @@ function windowHandlers(): Handler[] {
 function serveIpc(): void {
   const { config, secret } = folders();
   const definitions = new DefinitionsRepository(new FsAdapter(config));
+  const plans = new PlansRepository(new FsAdapter(config));
   const bindings = new BindingsRepository(new FsAdapter(secret));
   const ipc = new ElectronAdapter(ipcMain);
   const served = ipc.serve([
@@ -145,6 +159,9 @@ function serveIpc(): void {
     new GetAgentHandler(new GetAgentService(definitions)),
     new SaveAgentHandler(new SaveAgentService(definitions)),
     new RemoveAgentHandler(new RemoveAgentService(definitions, bindings)),
+    new ListRoomsHandler(new ListRoomsService(plans)),
+    new SaveRoomHandler(new SaveRoomService(plans, definitions)),
+    new RemoveRoomHandler(new RemoveRoomService(plans)),
     ...connectionHandlers(definitions, secret),
     ...windowHandlers(),
   ]);
@@ -160,7 +177,7 @@ function createWindow(): void {
     show: false,
     // A barra de título é do próprio app (o shell do renderer), com os seus botões.
     frame: false,
-    backgroundColor: '#0d1117',
+    backgroundColor: '#161719',
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.mjs'),

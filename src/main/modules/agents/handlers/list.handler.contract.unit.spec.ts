@@ -33,8 +33,9 @@ describe('ListHandler (contract)', () => {
   test('[AGLISH-CTR-U02] what comes back through the IPC is the output of the contract', async () => {
     const dir = root();
     mkdirSync(join(dir, 'agents'));
+    mkdirSync(join(dir, 'agents/writer'), { recursive: true });
     writeFileSync(
-      join(dir, 'agents/writer.md'),
+      join(dir, 'agents/writer/agent.md'),
       '---\nname: Escritor\ndescription: Escreve.\nruntime:\n  provider: codex\n  model: gpt-5\n  reasoningEffort: low\n  approvalPolicy: never\n  sandbox: read-only\n---\nEscreva.',
     );
     writeFileSync(join(dir, 'agents/README'), '');
@@ -60,7 +61,7 @@ describe('ListHandler (contract)', () => {
           {
             scope: 'config',
             path: 'agents/README',
-            message: 'agents/README: a pasta agents só guarda arquivos .md.',
+            message: 'agents/README: a pasta agents só guarda uma pasta por agente.',
           },
         ],
       },

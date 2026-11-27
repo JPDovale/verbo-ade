@@ -19,7 +19,7 @@ describe('IconButton', () => {
   test('[ICOBTN-BUS-U01] is a square button with only the icon, named by the label for whoever does not see it', () => {
     const { container } = render(<IconButton icon="close" label="Fechar" onPress={NOTHING} />);
     expect(container.innerHTML).toBe(
-      `<button aria-label="Fechar" aria-pressed="false" class="${BASE} size-8 rounded-md ${DEFAULT}" title="Fechar" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x shrink-0 size-4.5" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>`,
+      `<button aria-label="Fechar" aria-pressed="false" class="${BASE} size-9 rounded-lg ${DEFAULT}" title="Fechar" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x shrink-0 size-5.5" aria-hidden="true" data-icon="close"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>`,
     );
   });
 
@@ -35,29 +35,29 @@ describe('IconButton', () => {
 
   test('[ICOBTN-BUS-U03] takes the square, window or small shape, with the icon in its size', () => {
     const square = buttonOf(<IconButton icon="close" label="x" onPress={NOTHING} shape="square" />);
-    expect(square.className).toBe(`${BASE} size-8 rounded-md ${DEFAULT}`);
+    expect(square.className).toBe(`${BASE} size-9 rounded-lg ${DEFAULT}`);
     expect(square.querySelector('svg')?.getAttribute('class')).toBe(
-      'lucide lucide-x shrink-0 size-4.5',
+      'lucide lucide-x shrink-0 size-5.5',
     );
     const window = buttonOf(<IconButton icon="close" label="x" onPress={NOTHING} shape="window" />);
-    expect(window.className).toBe(`${BASE} size-6 rounded ${DEFAULT}`);
+    expect(window.className).toBe(`${BASE} size-7 rounded-md ${DEFAULT}`);
     expect(window.querySelector('svg')?.getAttribute('class')).toBe(
-      'lucide lucide-x shrink-0 size-3',
+      'lucide lucide-x shrink-0 size-3.5',
     );
     const small = buttonOf(<IconButton icon="close" label="x" onPress={NOTHING} shape="small" />);
-    expect(small.className).toBe(`${BASE} size-7 rounded-md ${DEFAULT}`);
+    expect(small.className).toBe(`${BASE} size-8 rounded-md ${DEFAULT}`);
     expect(small.querySelector('svg')?.getAttribute('class')).toBe(
-      'lucide lucide-x shrink-0 size-3.5',
+      'lucide lucide-x shrink-0 size-4',
     );
   });
 
   test('[ICOBTN-BUS-U04] takes the default or danger tone on hover', () => {
     expect(
       buttonOf(<IconButton icon="close" label="x" onPress={NOTHING} tone="default" />).className,
-    ).toBe(`${BASE} size-8 rounded-md ${DEFAULT}`);
+    ).toBe(`${BASE} size-9 rounded-lg ${DEFAULT}`);
     expect(
       buttonOf(<IconButton icon="close" label="x" onPress={NOTHING} tone="danger" />).className,
-    ).toBe(`${BASE} size-8 rounded-md ${DANGER}`);
+    ).toBe(`${BASE} size-9 rounded-lg ${DANGER}`);
   });
 
   test('[ICOBTN-BUS-U05] when active, is pressed and highlighted whatever the tone', () => {
@@ -65,7 +65,7 @@ describe('IconButton', () => {
       <IconButton active icon="agents" label="Agentes" onPress={NOTHING} tone="danger" />,
     );
     expect(button.getAttribute('aria-pressed')).toBe('true');
-    expect(button.className).toBe(`${BASE} size-8 rounded-md ${ACTIVE}`);
+    expect(button.className).toBe(`${BASE} size-9 rounded-lg ${ACTIVE}`);
   });
 
   test('[ICOBTN-BUS-U06] when explicitly not active, is not pressed and keeps the tone', () => {
@@ -75,7 +75,7 @@ describe('IconButton', () => {
     expect(button.getAttribute('aria-pressed')).toBe('false');
     expect(button.getAttribute('aria-label')).toBe('Agentes');
     expect(button.getAttribute('title')).toBe('Agentes');
-    expect(button.className).toBe(`${BASE} size-8 rounded-md ${DEFAULT}`);
+    expect(button.className).toBe(`${BASE} size-9 rounded-lg ${DEFAULT}`);
   });
 
   test('[ICOBTN-BUS-U07] when disabled, cannot be pressed', () => {

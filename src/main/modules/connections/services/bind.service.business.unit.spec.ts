@@ -87,7 +87,7 @@ describe('BindService', () => {
     expect(service.execute({ agent: 'fantasma', connection: 'claude-code-pessoal' })).toStrictEqual(
       {
         ok: false,
-        error: { code: 'not-found', message: 'agents/fantasma.md não existe.' },
+        error: { code: 'not-found', message: 'agents/fantasma/agent.md não existe.' },
       },
     );
     expect(bindings.all()).toStrictEqual({ ok: true, value: {} });

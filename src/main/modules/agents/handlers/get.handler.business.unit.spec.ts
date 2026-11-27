@@ -27,8 +27,9 @@ describe('GetHandler', () => {
   test('[AGGETH-BUS-U01] answers the agent of the slug', async () => {
     const dir = root();
     mkdirSync(join(dir, 'agents'));
+    mkdirSync(join(dir, 'agents/writer'), { recursive: true });
     writeFileSync(
-      join(dir, 'agents/writer.md'),
+      join(dir, 'agents/writer/agent.md'),
       '---\nname: Escritor\nruntime:\n  provider: codex\n  model: gpt-5\n  reasoningEffort: minimal\n  approvalPolicy: untrusted\n  sandbox: danger-full-access\n---\n\nEscreva.\n',
     );
     expect(await handler(dir).handle({ slug: 'writer' })).toStrictEqual({
@@ -52,8 +53,9 @@ describe('GetHandler', () => {
   test('[AGGETH-BUS-U02] an invalid agent file fails with its problems', async () => {
     const dir = root();
     mkdirSync(join(dir, 'agents'));
+    mkdirSync(join(dir, 'agents/writer'), { recursive: true });
     writeFileSync(
-      join(dir, 'agents/writer.md'),
+      join(dir, 'agents/writer/agent.md'),
       '---\nname: Escritor\nruntime:\n  provider: codex\n  model: gpt-5\n  effort: low\n---\nEscreva.',
     );
     expect(await handler(dir).handle({ slug: 'writer' })).toStrictEqual({
@@ -61,7 +63,7 @@ describe('GetHandler', () => {
       error: {
         code: 'invalid-agent',
         message:
-          'agents/writer.md: runtime.reasoningEffort: Invalid option: expected one of "minimal"|"low"|"medium"|"high"|"xhigh"|"max"; runtime.approvalPolicy: Invalid option: expected one of "untrusted"|"on-failure"|"on-request"|"never"; runtime.sandbox: Invalid option: expected one of "read-only"|"workspace-write"|"danger-full-access"; runtime: Unrecognized key: "effort"',
+          'agents/writer/agent.md: runtime.reasoningEffort: Invalid option: expected one of "minimal"|"low"|"medium"|"high"|"xhigh"|"max"; runtime.approvalPolicy: Invalid option: expected one of "untrusted"|"on-failure"|"on-request"|"never"; runtime.sandbox: Invalid option: expected one of "read-only"|"workspace-write"|"danger-full-access"; runtime: Unrecognized key: "effort"',
       },
     });
   });
@@ -69,7 +71,7 @@ describe('GetHandler', () => {
   test('[AGGETH-BUS-U03] an agent without a file is not found', async () => {
     expect(await handler(root()).handle({ slug: 'ghost' })).toStrictEqual({
       ok: false,
-      error: { code: 'not-found', message: 'agents/ghost.md não existe.' },
+      error: { code: 'not-found', message: 'agents/ghost/agent.md não existe.' },
     });
   });
 

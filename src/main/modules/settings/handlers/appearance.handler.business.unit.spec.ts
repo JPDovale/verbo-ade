@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -16,10 +16,11 @@ function root(): string {
   return dir;
 }
 
-/** Uma pasta de configuração com o `imago.yaml` dado. */
+/** Uma pasta de configuração com o `config/appearance.yaml` dado. */
 function configured(text: string): string {
   const dir = root();
-  writeFileSync(join(dir, 'imago.yaml'), text);
+  mkdirSync(join(dir, 'config'));
+  writeFileSync(join(dir, 'config/appearance.yaml'), text);
   return dir;
 }
 
@@ -33,9 +34,7 @@ function handler(dir: string): AppearanceHandler {
 
 describe('AppearanceHandler', () => {
   test('[SEAPPH-BUS-U01] answers the appearance the service finds', async () => {
-    expect(
-      await handler(configured('version: 1\nappearance:\n  theme: escuro\n')).handle({}),
-    ).toStrictEqual({
+    expect(await handler(configured('version: 1\ntheme: escuro\n')).handle({})).toStrictEqual({
       ok: true,
       value: { theme: 'escuro' },
     });
@@ -46,7 +45,7 @@ describe('AppearanceHandler', () => {
       ok: false,
       error: {
         code: 'invalid-settings',
-        message: 'imago.yaml: version: Invalid input: expected 1',
+        message: 'config/appearance.yaml: version: Invalid input: expected 1',
       },
     });
   });

@@ -95,4 +95,27 @@ describe('SaveHandler (validation)', () => {
       },
     });
   });
+
+  test('[AGSAVH-VAL-U06] refuses a codename outside the star catalogue, and an unknown star shape', async () => {
+    const dir = root();
+    expect(await dispatch(handler(dir), { ...writer, codename: 'Krypton' })).toStrictEqual({
+      ok: false,
+      error: { code: 'invalid-input', message: 'codename: Use um nome do catálogo de estrelas.' },
+    });
+    expect(
+      await dispatch(handler(dir), {
+        ...writer,
+        codename: 'Vega',
+        avatar: { shape: 'moon', color: 'amber' },
+      }),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-input',
+        message:
+          'avatar.shape: Invalid option: expected one of "classic"|"chubby"|"pointy"|"sparkle"|"twinkle"|"hexa"|"hepta"|"burst"|"sun"|"flower"',
+      },
+    });
+    expect(existsSync(join(dir, 'agents'))).toBe(false);
+  });
 });

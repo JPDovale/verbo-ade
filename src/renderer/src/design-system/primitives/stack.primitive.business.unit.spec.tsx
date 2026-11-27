@@ -51,4 +51,8 @@ describe('Stack', () => {
       ),
     ).toBe('flex flex-row gap-8 items-end');
   });
+
+  test('[STACK-BUS-U06] fill takes the width left in the row', () => {
+    expect(classOf(<Stack fill>um</Stack>)).toBe('flex flex-col gap-4 items-center min-w-0 flex-1');
+  });
 });
