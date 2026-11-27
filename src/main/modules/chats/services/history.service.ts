@@ -1,6 +1,6 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
-import type { Chat, ChatEvent } from '../../../../shared/schemas/chat.schema';
+import type { Arriving, Chat, ChatEvent, Pending } from '../../../../shared/schemas/chat.schema';
 import type { LinksRepository } from '../repositories/links.repository';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { TurnsRepository } from '../repositories/turns.repository';
@@ -10,9 +10,11 @@ export interface History {
   events: ChatEvent[];
   connection: string | null;
   running: boolean;
+  partial: Arriving | null;
+  pending: Pending | null;
 }
 
-/** O chat lido do disco: o histórico inteiro, a conta nesta máquina e se há um turno rodando. */
+/** O chat lido do disco: o histórico inteiro, a conta nesta máquina, se há um turno rodando, o texto que está chegando e o pedido que espera a pessoa. */
 export class HistoryService {
   constructor(
     private readonly transcripts: TranscriptsRepository,
@@ -32,6 +34,8 @@ export class HistoryService {
       events: events.value,
       connection: connection.value,
       running: this.turns.isRunning(id),
+      partial: this.turns.arriving(id),
+      pending: this.turns.pending(id),
     });
   }
 }

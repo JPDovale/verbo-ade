@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { runtimeSchema, slugSchema, type Runtime } from './agent.schema';
+import type { McpServer } from './mcp.schema';
 
 /** O id de um chat: o nome da pasta dele em `~/.imago/chats/` (kebab-case, nunca sai da pasta). */
 export const chatIdSchema = slugSchema;
@@ -30,6 +31,41 @@ export const chatFrontmatterSchema = z.strictObject({
 export const chatSchema = chatFrontmatterSchema.extend({ id: chatIdSchema });
 
 const at = z.string().min(1);
+
+/** Uma pergunta que o assistente faz no meio do turno: o texto, um rótulo curto e as opções. */
+const questionSchema = z.strictObject({
+  question: z.string().min(1),
+  header: z.string(),
+  options: z.array(z.strictObject({ label: z.string().min(1), description: z.string() })),
+  /** Se dá para escolher mais de uma opção. */
+  multiSelect: z.boolean(),
+});
+
+/**
+ * O que o assistente pede à pessoa no meio de um turno, e o turno espera a resposta: permissão para
+ * usar uma ferramenta (o nome, um resumo da entrada e o porquê) ou respostas para perguntas.
+ */
+const askSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('permission'),
+    tool: z.string().min(1),
+    input: z.string(),
+    reason: z.string().optional(),
+  }),
+  z.strictObject({ kind: z.literal('questions'), questions: z.array(questionSchema).min(1) }),
+]);
+
+/**
+ * A resposta da pessoa: permitir uma vez, permitir sempre neste chat ou negar; ou, para perguntas, a
+ * resposta de cada uma (pelo texto da pergunta; várias opções, separadas por vírgula).
+ */
+export const answerSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('permission'), decision: z.enum(['allow', 'always', 'deny']) }),
+  z.strictObject({ kind: z.literal('questions'), answers: z.record(z.string(), z.string()) }),
+]);
+
+/** Um pedido esperando resposta num turno: o id (para responder a ele) e o pedido. */
+export const pendingSchema = z.strictObject({ id: z.string().min(1), ask: askSchema });
 
 /**
  * Um evento do histórico, uma linha de `chats/<id>/messages.jsonl`. É o mesmo para todo provedor:
@@ -70,6 +106,20 @@ export const chatEventSchema = z.discriminatedUnion('type', [
   /** Uma imagem que o assistente produziu ou mostrou (em `attachments/`). */
   z.strictObject({ type: z.literal('image'), at, path: chatPathSchema }),
   z.strictObject({ type: z.literal('error'), at, message: z.string() }),
+  /**
+   * Quanto da janela de contexto a conversa ocupa ao fim de um turno: os tokens usados e, quando o
+   * provedor diz, o tamanho da janela.
+   */
+  z.strictObject({
+    type: z.literal('usage'),
+    at,
+    used: z.number().int().nonnegative(),
+    limit: z.number().int().positive().optional(),
+  }),
+  /** O chat passou a rodar de outro jeito (outro modelo, esforço, permissões ou provedor) daqui em diante. */
+  z.strictObject({ type: z.literal('retarget'), at, from: runtimeSchema, to: runtimeSchema }),
+  /** O assistente pediu algo à pessoa no meio do turno, e o que ela respondeu. */
+  z.strictObject({ type: z.literal('ask'), at, ask: askSchema, answer: answerSchema }),
   /** O fim de um turno: se ele terminou bem. */
   z.strictObject({ type: z.literal('end'), at, ok: z.boolean() }),
 ]);
@@ -79,6 +129,12 @@ export const imageInputSchema = z.strictObject({
   name: z.string().min(1),
   mediaType: mediaTypeSchema,
   data: z.base64().max(14_000_000),
+});
+
+/** O texto que está chegando num turno, antes de o provedor fechar o bloco: o tipo e o texto até aqui. */
+export const partialSchema = z.strictObject({
+  kind: z.enum(['text', 'reasoning']),
+  text: z.string(),
 });
 
 /** `chats.yaml`, na pasta privada: qual conta cada chat usa nesta máquina. */
@@ -91,6 +147,10 @@ export type Chat = z.infer<typeof chatSchema>;
 export type ChatEvent = z.infer<typeof chatEventSchema>;
 export type ImageInput = z.infer<typeof imageInputSchema>;
 export type MediaType = z.infer<typeof mediaTypeSchema>;
+export type Arriving = z.infer<typeof partialSchema>;
+export type Ask = z.infer<typeof askSchema>;
+export type Answer = z.infer<typeof answerSchema>;
+export type Pending = z.infer<typeof pendingSchema>;
 
 /** Uma imagem de um turno, já gravada: o caminho absoluto (o Codex lê do disco) e os bytes. */
 export interface TurnImage {
@@ -108,8 +168,15 @@ export interface Turn {
   readonly runtime: Runtime;
   /** A sessão do provedor a continuar; sem ela, uma conversa nova. */
   readonly session: string | undefined;
+  /** Os servidores MCP que o turno pode usar (num chat, todos os da conta). */
+  readonly mcp: readonly McpServer[];
   /** Recebe como interromper o turno (o provedor chama logo ao começar). */
   readonly onStop: (stop: () => void) => void;
+  /**
+   * Pede algo à pessoa (uma permissão, respostas) e espera: a resposta dela, ou a negativa quando o
+   * turno é interrompido antes.
+   */
+  readonly ask: (ask: Ask) => Promise<Answer>;
 }
 
 /**
@@ -128,7 +195,12 @@ export type TurnEvent =
       readonly output: string;
     }
   | { readonly type: 'image'; readonly mediaType: MediaType; readonly data: string }
-  | { readonly type: 'error'; readonly message: string };
+  | { readonly type: 'error'; readonly message: string }
+  | { readonly type: 'usage'; readonly used: number; readonly limit?: number }
+  /** O texto (ou o raciocínio) que está chegando, inteiro até aqui; não é gravado, só mostrado. */
+  | { readonly type: 'partial'; readonly kind: Arriving['kind']; readonly text: string }
+  /** Um pedido do turno já respondido (o chat o grava ao receber a resposta, por `Turn.ask`). */
+  | { readonly type: 'ask'; readonly ask: Ask; readonly answer: Answer };
 
 /** Como um turno terminou: a sessão do provedor (para o próximo turno) e se deu certo. */
 export interface TurnOutcome {

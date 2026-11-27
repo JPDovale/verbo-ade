@@ -40,4 +40,59 @@ describe('TurnsRepository', () => {
     expect(turns.stop('a')).toBe(false);
     expect(stopped).toStrictEqual([]);
   });
+
+  test('[CHTURN-BUS-U05] keeps the text arriving in a running turn, until it is cleared or the turn ends', () => {
+    const turns = new TurnsRepository();
+    turns.arrive('a', { kind: 'text', text: 'nada' });
+    expect(turns.arriving('a')).toBe(null);
+    turns.start('a');
+    turns.arrive('a', { kind: 'reasoning', text: 'Pens' });
+    expect(turns.arriving('a')).toStrictEqual({ kind: 'reasoning', text: 'Pens' });
+    turns.arrive('a', null);
+    expect(turns.arriving('a')).toBe(null);
+    turns.arrive('a', { kind: 'text', text: 'Ol' });
+    turns.finish('a');
+    expect(turns.arriving('a')).toBe(null);
+  });
+
+  test('[CHTURN-BUS-U06] a request waits for its answer, which reaches the turn once', async () => {
+    const turns = new TurnsRepository();
+    turns.start('c1');
+    const ask = { kind: 'permission' as const, tool: 'Bash', input: 'ls' };
+    const answered = turns.ask('c1', ask);
+    expect(turns.pending('c1')).toStrictEqual({ id: 'ask-1', ask });
+    expect(turns.answer('c1', 'ask-1', { kind: 'questions', answers: {} })).toBe(false);
+    expect(turns.answer('c1', 'ask-2', { kind: 'permission', decision: 'allow' })).toBe(false);
+    expect(turns.answer('c1', 'ask-1', { kind: 'permission', decision: 'allow' })).toBe(true);
+    expect(await answered).toStrictEqual({ kind: 'permission', decision: 'allow' });
+    expect(turns.pending('c1')).toBeNull();
+    expect(turns.answer('c1', 'ask-1', { kind: 'permission', decision: 'deny' })).toBe(false);
+  });
+
+  test('[CHTURN-BUS-U07] stopping denies the request waiting; without a turn, or stopped, a request is denied at once', async () => {
+    const turns = new TurnsRepository();
+    const questions = {
+      kind: 'questions' as const,
+      questions: [{ question: 'Qual?', header: '', options: [], multiSelect: false }],
+    };
+    expect(await turns.ask('c1', questions)).toStrictEqual({ kind: 'questions', answers: {} });
+    turns.start('c1');
+    const answered = turns.ask('c1', { kind: 'permission', tool: 'Bash', input: 'ls' });
+    expect(turns.stop('c1')).toBe(true);
+    expect(await answered).toStrictEqual({ kind: 'permission', decision: 'deny' });
+    expect(await turns.ask('c1', questions)).toStrictEqual({ kind: 'questions', answers: {} });
+  });
+
+  test('[CHTURN-BUS-U08] the activity: turns working, turns asking and chats finished without being seen', () => {
+    const turns = new TurnsRepository();
+    turns.start('c1');
+    turns.start('c2');
+    void turns.ask('c2', { kind: 'permission', tool: 'Bash', input: 'ls' });
+    expect(turns.activity()).toStrictEqual({ working: ['c1'], asking: ['c2'], unread: [] });
+    turns.finish('c1');
+    expect(turns.activity()).toStrictEqual({ working: [], asking: ['c2'], unread: ['c1'] });
+    expect(turns.seen('c1')).toBe(true);
+    expect(turns.seen('c1')).toBe(false);
+    expect(turns.activity()).toStrictEqual({ working: [], asking: ['c2'], unread: [] });
+  });
 });

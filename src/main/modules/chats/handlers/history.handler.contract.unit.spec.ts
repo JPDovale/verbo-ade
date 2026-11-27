@@ -77,7 +77,14 @@ describe('HistoryHandler (contract)', () => {
     const w = world();
     expect(await dispatch(handler(w), { id: 'c1' })).toStrictEqual({
       ok: true,
-      value: { chat: CHAT, events: [], connection: 'codex-trabalho', running: false },
+      value: {
+        chat: CHAT,
+        events: [],
+        connection: 'codex-trabalho',
+        running: false,
+        partial: null,
+        pending: null,
+      },
     });
   });
 });

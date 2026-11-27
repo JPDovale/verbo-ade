@@ -2,7 +2,7 @@ import { query } from '@anthropic-ai/claude-agent-sdk';
 import { Codex } from '@openai/codex-sdk';
 import { app, BrowserWindow, ipcMain, safeStorage, shell } from 'electron';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, parse } from 'node:path';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
 import icon from '../../resources/icon.png?asset';
 import { GetHandler as GetAgentHandler } from './modules/agents/handlers/get.handler';
@@ -21,6 +21,9 @@ import { ListHandler as ListChatsHandler } from './modules/chats/handlers/list.h
 import { RemoveHandler as RemoveChatHandler } from './modules/chats/handlers/remove.handler';
 import { SendHandler as SendChatHandler } from './modules/chats/handlers/send.handler';
 import { StopHandler as StopChatHandler } from './modules/chats/handlers/stop.handler';
+import { AnswerHandler as AnswerChatHandler } from './modules/chats/handlers/answer.handler';
+import { ActivityHandler } from './modules/chats/handlers/activity.handler';
+import { SeenHandler } from './modules/chats/handlers/seen.handler';
 import { IgnoreRepository } from './modules/chats/repositories/ignore.repository';
 import { LinksRepository } from './modules/chats/repositories/links.repository';
 import { TranscriptsRepository } from './modules/chats/repositories/transcripts.repository';
@@ -29,11 +32,16 @@ import { CreateService as CreateChatService } from './modules/chats/services/cre
 import { FileService as ChatFileService } from './modules/chats/services/file.service';
 import { HistoryService as ChatHistoryService } from './modules/chats/services/history.service';
 import { ListService as ListChatsService } from './modules/chats/services/list.service';
+import { PicturesService } from './modules/chats/services/pictures.service';
 import { RecordService } from './modules/chats/services/record.service';
 import { RemoveService as RemoveChatService } from './modules/chats/services/remove.service';
 import { ResolveService } from './modules/chats/services/resolve.service';
+import { RetargetService } from './modules/chats/services/retarget.service';
 import { SendService as SendChatService } from './modules/chats/services/send.service';
 import { StopService as StopChatService } from './modules/chats/services/stop.service';
+import { AnswerService as AnswerChatService } from './modules/chats/services/answer.service';
+import { ActivityService } from './modules/chats/services/activity.service';
+import { SeenService } from './modules/chats/services/seen.service';
 import { AddHandler } from './modules/connections/handlers/add.handler';
 import { ListHandler as ListRoomsHandler } from './modules/rooms/handlers/list.handler';
 import { RemoveHandler as RemoveRoomHandler } from './modules/rooms/handlers/remove.handler';
@@ -51,10 +59,18 @@ import { LoginHandler } from './modules/connections/handlers/login.handler';
 import { RemoveHandler as RemoveConnectionHandler } from './modules/connections/handlers/remove.handler';
 import { StatusHandler } from './modules/connections/handlers/status.handler';
 import { TestHandler } from './modules/connections/handlers/test.handler';
+import { UsageHandler } from './modules/connections/handlers/usage.handler';
 import { BindingsRepository } from './modules/connections/repositories/bindings.repository';
 import { LoginsRepository } from './modules/connections/repositories/logins.repository';
 import { RegistryRepository } from './modules/connections/repositories/registry.repository';
 import { AccountService } from './modules/connections/services/account.service';
+import { McpsRepository } from './modules/connections/repositories/mcps.repository';
+import { McpsHandler } from './modules/connections/handlers/mcps.handler';
+import { ConfigureHandler } from './modules/connections/handlers/configure.handler';
+import { ToolsHandler } from './modules/connections/handlers/tools.handler';
+import { McpsService } from './modules/connections/services/mcps.service';
+import { ConfigureService } from './modules/connections/services/configure.service';
+import { ToolsService } from './modules/connections/services/tools.service';
 import { AddService } from './modules/connections/services/add.service';
 import { AnswerService } from './modules/connections/services/answer.service';
 import { BindService } from './modules/connections/services/bind.service';
@@ -66,15 +82,21 @@ import { RemoveService as RemoveConnectionService } from './modules/connections/
 import { RuntimeService } from './modules/connections/services/runtime.service';
 import { StatusService } from './modules/connections/services/status.service';
 import { TestService } from './modules/connections/services/test.service';
+import { UsageService } from './modules/connections/services/usage.service';
 import { AppearanceHandler } from './modules/settings/handlers/appearance.handler';
+import { ComposerHandler } from './modules/settings/handlers/composer.handler';
 import { FontHandler } from './modules/settings/handlers/font.handler';
 import { LanguageHandler } from './modules/settings/handlers/language.handler';
+import { RememberHandler } from './modules/settings/handlers/remember.handler';
 import { ThemeHandler } from './modules/settings/handlers/theme.handler';
 import { ValidateHandler } from './modules/settings/handlers/validate.handler';
+import { ComposerRepository } from './modules/settings/repositories/composer.repository';
 import { LayoutRepository } from './modules/settings/repositories/layout.repository';
 import { AppearanceService } from './modules/settings/services/appearance.service';
+import { ComposerService } from './modules/settings/services/composer.service';
 import { FontService } from './modules/settings/services/font.service';
 import { LanguageService } from './modules/settings/services/language.service';
+import { RememberService } from './modules/settings/services/remember.service';
 import { ThemeService } from './modules/settings/services/theme.service';
 import { ValidateService } from './modules/settings/services/validate.service';
 import { VersionsHandler } from './modules/system/handlers/versions.handler';
@@ -128,10 +150,13 @@ function connectionHandlers(definitions: DefinitionsRepository, secret: string):
       codex: (options) => new Codex(options),
     }),
   );
-  const accounts = new AccountService(registry, secrets, documents);
+  const mcps = new McpsRepository(secrets);
+  const accounts = new AccountService(registry, secrets, documents, mcps);
   const logins = new LoginsRepository();
-  const layout = new LayoutRepository(new FsAdapter(folders().config));
-  const status = new StatusService(accounts, runtimes);
+  const config = new FsAdapter(folders().config);
+  const layout = new LayoutRepository(config);
+  const composer = new ComposerRepository(config, documents);
+  const status = new StatusService(accounts, runtimes, registry);
   return [
     ...chatHandlers({ accounts, runtimes, registry, documents }),
     new ListConnectionsHandler(new ListConnectionsService(registry)),
@@ -145,12 +170,18 @@ function connectionHandlers(definitions: DefinitionsRepository, secret: string):
     new CancelHandler(new CancelService(logins)),
     new StatusHandler(status),
     new TestHandler(new TestService(accounts, runtimes)),
+    new UsageHandler(new UsageService(registry, accounts, runtimes)),
+    new McpsHandler(new McpsService(registry, mcps)),
+    new ConfigureHandler(new ConfigureService(registry, mcps)),
+    new ToolsHandler(new ToolsService(accounts, runtimes)),
     new BindHandler(new BindService(definitions, registry, bindings)),
     new ValidateHandler(new ValidateService(layout, definitions, registry, bindings)),
     new AppearanceHandler(new AppearanceService(layout)),
     new ThemeHandler(new ThemeService(layout)),
     new FontHandler(new FontService(layout)),
     new LanguageHandler(new LanguageService(layout)),
+    new ComposerHandler(new ComposerService(composer)),
+    new RememberHandler(new RememberService(composer)),
   ];
 }
 
@@ -169,14 +200,27 @@ function chatHandlers(connections: {
   const links = new LinksRepository(connections.documents);
   const turns = new TurnsRepository();
   const clock = new SystemAdapter();
-  const record = new RecordService(transcripts, new IgnoreRepository(config), clock);
-  const resolve = new ResolveService(transcripts, links, connections.accounts);
+  const record = new RecordService(
+    transcripts,
+    new IgnoreRepository(config),
+    clock,
+    new PicturesService(transcripts, new FsAdapter(parse(homedir()).root), clock),
+  );
+  const resolve = new ResolveService(
+    transcripts,
+    links,
+    connections.accounts,
+    new RetargetService(transcripts, links, connections.registry, clock),
+  );
   return [
     new ListChatsHandler(new ListChatsService(transcripts)),
     new CreateChatHandler(new CreateChatService(transcripts, links, connections.registry, clock)),
     new ChatHistoryHandler(new ChatHistoryService(transcripts, links, turns)),
     new SendChatHandler(new SendChatService(resolve, record, connections.runtimes, turns)),
     new StopChatHandler(new StopChatService(turns)),
+    new AnswerChatHandler(new AnswerChatService(turns)),
+    new ActivityHandler(new ActivityService(turns)),
+    new SeenHandler(new SeenService(turns)),
     new RemoveChatHandler(new RemoveChatService(transcripts, links, turns)),
     new ChatFileHandler(new ChatFileService(transcripts)),
   ];

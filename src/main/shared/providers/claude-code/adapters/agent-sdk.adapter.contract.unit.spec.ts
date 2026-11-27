@@ -1,5 +1,7 @@
 import type {
   SDKAssistantMessage,
+  SDKControlGetUsageResponse,
+  SDKPartialAssistantMessage,
   SDKMessage,
   SDKResultError,
   SDKResultSuccess,
@@ -10,6 +12,7 @@ import type { CommandOutput, CommandRunner } from '../../../../../shared/kernel/
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../../shared/kernel/result';
 import type { Turn, TurnEvent } from '../../../../../shared/schemas/chat.schema';
+import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { AgentSdkAdapter, type AgentSdkOptions } from './agent-sdk.adapter';
 
 interface Call {
@@ -183,8 +186,31 @@ function turnOf(overrides: Partial<Turn> = {}, stops: (() => void)[] = []): Turn
     cwd: '/work',
     runtime: RUNTIME,
     session: undefined,
+    mcp: [],
     onStop: (stop) => stops.push(stop),
+    ask: () => Promise.resolve({ kind: 'permission', decision: 'deny' }),
     ...overrides,
+  };
+}
+
+const SERVERS: McpServer[] = [
+  { name: 'github', transport: 'stdio', command: 'npx', args: ['gh-mcp'], env: { TOKEN: 't' } },
+  { name: 'docs', transport: 'http', url: 'https://docs.example/mcp', headers: { A: 'b' } },
+];
+
+const MCP_SERVERS = {
+  github: { type: 'stdio', command: 'npx', args: ['gh-mcp'], env: { TOKEN: 't' } },
+  docs: { type: 'http', url: 'https://docs.example/mcp', headers: { A: 'b' } },
+};
+
+/** Um pedaço do stream de uma resposta. */
+function piece(event: SDKPartialAssistantMessage['event']): SDKPartialAssistantMessage {
+  return {
+    type: 'stream_event',
+    event,
+    parent_tool_use_id: null,
+    uuid: '0-0-0-0-9',
+    session_id: 's1',
   };
 }
 
@@ -216,7 +242,12 @@ describe('AgentSdkAdapter.converse (contract)', () => {
       (event) => emitted.push(event),
     );
     expect(outcome).toStrictEqual({ ok: true, value: { session: 's1', ok: true } });
-    const { abortController: _controller, ...options } = params[0]?.options ?? {};
+    const {
+      abortController: _controller,
+      canUseTool: permit,
+      ...options
+    } = params[0]?.options ?? {};
+    expect(typeof permit).toBe('function');
     expect(options).toStrictEqual({
       cwd: '/work',
       env: ISOLATED,
@@ -227,6 +258,7 @@ describe('AgentSdkAdapter.converse (contract)', () => {
       permissionMode: 'default',
       allowedTools: ['Read'],
       disallowedTools: ['Bash'],
+      includePartialMessages: true,
     });
     const prompt = params[0]?.prompt;
     assert(typeof prompt === 'object', 'o chat manda as mensagens, não um texto');
@@ -244,6 +276,7 @@ describe('AgentSdkAdapter.converse (contract)', () => {
       { type: 'text', text: 'Listando.' },
       { type: 'tool', call: 'tu1', name: 'Bash', input: 'ls -la' },
       { type: 'result', call: 'tu1', ok: true, summary: 'a.txt', output: 'a.txt\nb.txt' },
+      { type: 'usage', used: 2 },
     ]);
   });
 
@@ -287,6 +320,7 @@ describe('AgentSdkAdapter.converse (contract)', () => {
       { type: 'tool', call: 'tu3', name: 'Other', input: '{"size":2}' },
       { type: 'result', call: 'tu2', ok: false, summary: 'linha 1', output: 'linha 1\nlinha 2' },
       { type: 'image', mediaType: 'image/png', data: 'BB==' },
+      { type: 'usage', used: 2 },
       { type: 'error', message: 'max turns' },
     ]);
   });
@@ -344,5 +378,122 @@ describe('AgentSdkAdapter.converse (contract)', () => {
     );
     expect(outcome).toStrictEqual({ ok: true, value: { session: 's3', ok: false } });
     expect(seen.map((controller) => controller?.signal.aborted)).toStrictEqual([true]);
+  });
+
+  test('[CLAUDE-CTR-U06] streams the text of the open block as it arrives, block by block, and the context window at the end', async () => {
+    const window = {
+      inputTokens: 10,
+      outputTokens: 5,
+      cacheReadInputTokens: 0,
+      cacheCreationInputTokens: 0,
+      webSearchRequests: 0,
+      costUSD: 0,
+      contextWindow: 200_000,
+      maxOutputTokens: 32_000,
+    };
+    const { query } = querying(
+      piece({
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'thinking_delta', thinking: 'Pen', estimated_tokens: null },
+      }),
+      piece({
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'thinking_delta', thinking: 'so', estimated_tokens: null },
+      }),
+      piece({
+        type: 'content_block_start',
+        index: 1,
+        content_block: { type: 'text', text: '', citations: null },
+      }),
+      piece({ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'Ol' } }),
+      piece({ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'á' } }),
+      assistant([{ type: 'text', text: 'Olá', citations: null }]),
+      { ...success('Olá'), modelUsage: { 'claude-opus-5-5': window } },
+    );
+    const emitted: TurnEvent[] = [];
+    await adapter(scripted().runner, query).converse(SUBSCRIPTION, turnOf(), (event) =>
+      emitted.push(event),
+    );
+    expect(emitted).toStrictEqual([
+      { type: 'partial', kind: 'reasoning', text: 'Pen' },
+      { type: 'partial', kind: 'reasoning', text: 'Penso' },
+      { type: 'partial', kind: 'text', text: 'Ol' },
+      { type: 'partial', kind: 'text', text: 'Olá' },
+      { type: 'text', text: 'Olá' },
+      { type: 'usage', used: 2, limit: 200_000 },
+    ]);
+  });
+
+  test('[CLAUDE-CTR-U07] reads the usage of the plan from a session that sends nothing, and closes it', async () => {
+    const params: QueryParams[] = [];
+    const report: SDKControlGetUsageResponse = {
+      session: {
+        total_cost_usd: 0,
+        total_api_duration_ms: 0,
+        total_duration_ms: 0,
+        total_lines_added: 0,
+        total_lines_removed: 0,
+        model_usage: {},
+      },
+      subscription_type: 'max',
+      rate_limits_available: true,
+      rate_limits: {
+        five_hour: { utilization: 40, resets_at: '2026-11-27T15:00:00.000Z' },
+        seven_day: { utilization: 100, resets_at: null },
+        seven_day_opus: { utilization: null, resets_at: null },
+        seven_day_sonnet: null,
+      },
+      behaviors: null,
+    };
+    const asked: unknown[] = [];
+    const query: AgentSdkOptions['query'] = (input) => {
+      params.push(input);
+      return Object.assign(stream([]), {
+        usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: (options?: unknown) => {
+          asked.push(options);
+          return Promise.resolve(report);
+        },
+      });
+    };
+    expect(await adapter(scripted().runner, query).usage(SUBSCRIPTION)).toStrictEqual({
+      ok: true,
+      value: {
+        status: 'limited',
+        plan: 'max',
+        windows: [
+          { kind: 'session', used: 40, resetsAt: '2026-11-27T15:00:00.000Z' },
+          { kind: 'weekly', used: 100 },
+        ],
+      },
+    });
+    expect(asked).toStrictEqual([{ skipBehaviors: true }]);
+    expect(params[0]?.options?.abortController?.signal.aborted).toBe(true);
+    expect(params[0]?.options?.env).toStrictEqual(ISOLATED);
+  });
+
+  test('[CLAUDE-CTR-U08] an API key has no plan limits; a session that cannot read the usage fails', async () => {
+    const { query, params } = querying();
+    const claude = adapter(scripted().runner, query);
+    expect(await claude.usage(WITH_KEY)).toStrictEqual({
+      ok: true,
+      value: { status: 'ok', windows: [], detail: 'API key: sem limites de plano.' },
+    });
+    expect(params).toStrictEqual([]);
+    expect(await claude.usage(SUBSCRIPTION)).toStrictEqual({
+      ok: false,
+      error: { code: 'usage-unavailable', message: 'Este Claude Code não dá o uso.' },
+    });
+  });
+
+  test('[CLAUDE-CTR-U09] gives the turn the MCP servers of the account, by name, in the shape of the SDK', async () => {
+    const { query, params } = querying(success('ok'));
+    await adapter(scripted().runner, query).converse(
+      SUBSCRIPTION,
+      turnOf({ mcp: SERVERS }),
+      () => {},
+    );
+    expect(params[0]?.options?.mcpServers).toStrictEqual(MCP_SERVERS);
   });
 });

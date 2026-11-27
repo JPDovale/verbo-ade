@@ -6,8 +6,26 @@ import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
 
-/** As boas-vindas: a marca e o nome do app, uma frase, e o botão de criar um agente. */
-export function WelcomeComponent({ onCreate }: { readonly onCreate: () => void }): ReactElement {
+export interface WelcomeProps {
+  /** Há uma conta conectada; sem nenhuma, o único caminho é conectar uma. */
+  readonly connected?: boolean;
+  readonly onCreate: () => void;
+  /** Começa um chat (sem isto, só o botão de criar um agente). */
+  readonly onChat?: (() => void) | undefined;
+  /** Leva às conexões das configurações. */
+  readonly onConnect?: (() => void) | undefined;
+}
+
+/**
+ * As boas-vindas: a marca e o nome do app, uma frase e o que fazer. Sem conta conectada, o botão de
+ * conectar uma; com conta, o de criar um agente e o de começar um chat.
+ */
+export function WelcomeComponent({
+  connected = true,
+  onCreate,
+  onChat,
+  onConnect,
+}: WelcomeProps): ReactElement {
   const text = useText();
   return (
     <Stack gap="medium">
@@ -15,12 +33,25 @@ export function WelcomeComponent({ onCreate }: { readonly onCreate: () => void }
       <Stack gap="tiny">
         <Text size="heading">{text.welcomeTitle}</Text>
         <Text size="small" tone="faint">
-          {text.welcomeHint}
+          {connected ? text.welcomeHint : text.welcomeConnectHint}
         </Text>
       </Stack>
-      <Button icon="add" onPress={onCreate} variant="primary">
-        {text.createNewAgent}
-      </Button>
+      {connected ? (
+        <Stack direction="row" gap="small">
+          <Button icon="add" onPress={onCreate} variant="primary">
+            {text.createNewAgent}
+          </Button>
+          {onChat && (
+            <Button icon="chats" onPress={onChat}>
+              {text.newChat}
+            </Button>
+          )}
+        </Stack>
+      ) : (
+        <Button icon="connections" onPress={() => onConnect?.()} variant="primary">
+          {text.connectAccount}
+        </Button>
+      )}
     </Stack>
   );
 }

@@ -1,7 +1,18 @@
-import type { Options, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type {
+  McpServerStatus,
+  Options,
+  PermissionResult,
+  PermissionUpdate,
+  Query,
+  SDKControlGetUsageResponse,
+  SDKMessage,
+  SDKUserMessage,
+} from '@anthropic-ai/claude-agent-sdk';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
 import {
   isolatedEnv,
   startSignIn,
@@ -11,6 +22,8 @@ import {
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type {
+  Answer,
+  Ask,
   MediaType,
   Turn,
   TurnEvent,
@@ -19,15 +32,90 @@ import type {
 import type {
   AccountEnvironment,
   Question,
+  Quota,
+  QuotaWindow,
   SignInStatus,
 } from '../../../../../shared/schemas/connection.schema';
+import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { ClaudeCodeProvider } from '../claude-code.provider';
 
-/** O `query` do Claude Agent SDK: uma pergunta em texto, ou as mensagens de um chat. */
+/** O método do `Query` que lê o uso do plano (experimental no SDK: pode faltar). */
+const READ_USAGE = 'usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET';
+
+/**
+ * O `query` do Claude Agent SDK: uma pergunta em texto, ou as mensagens de um chat; a sessão pode
+ * ler o uso do plano e o estado dos servidores MCP.
+ */
 type ClaudeQuery = (params: {
   prompt: string | AsyncIterable<SDKUserMessage>;
   options?: Options;
-}) => AsyncIterable<SDKMessage>;
+}) => AsyncIterable<SDKMessage> & Partial<Pick<Query, typeof READ_USAGE | 'mcpServerStatus'>>;
+
+/** Quanto esperar o Claude Code responder o uso, em milissegundos. */
+const USAGE_TIMEOUT = 20_000;
+/** Quanto esperar os servidores MCP conectarem para listar as ferramentas, em milissegundos. */
+const TOOLS_TIMEOUT = 20_000;
+/** De quanto em quanto tempo perguntar de novo pelos servidores MCP que ainda conectam. */
+const TOOLS_POLL = 250;
+
+/** A promessa, ou a falha "sem resposta a tempo" depois de `limit` milissegundos. */
+async function within<T>(promise: Promise<T>, limit: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('sem resposta a tempo')), limit);
+  });
+  try {
+    return await Promise.race([promise, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+type PlanLimits = NonNullable<SDKControlGetUsageResponse['rate_limits']>;
+
+/** As janelas do plano que o Imago mostra, com o nome de cada uma no Claude Code. */
+const LIMITS: readonly (readonly [keyof PlanLimits, QuotaWindow['kind']])[] = [
+  ['five_hour', 'session'],
+  ['seven_day', 'weekly'],
+  ['seven_day_opus', 'opus'],
+  ['seven_day_sonnet', 'sonnet'],
+];
+
+/** As janelas do plano que têm uso, na ordem do Imago. */
+function windowsOf(limits: PlanLimits): QuotaWindow[] {
+  return LIMITS.flatMap(([name, kind]) => {
+    const limit = limits[name];
+    if (!limit || typeof limit !== 'object' || !('utilization' in limit)) return [];
+    if (limit.utilization === null) return [];
+    const used = Math.min(100, Math.max(0, limit.utilization));
+    const resetsAt = 'resets_at' in limit ? limit.resets_at : null;
+    return typeof resetsAt === 'string' ? [{ kind, used, resetsAt }] : [{ kind, used }];
+  });
+}
+
+/** No limite, perto dele (85%) ou tudo bem, pela janela mais usada. */
+function levelOf(most: number): Quota['status'] {
+  if (most >= 100) return 'limited';
+  return most >= 85 ? 'warning' : 'ok';
+}
+
+/** O uso da conta pelo relatório do SDK: o plano, as janelas e se está perto do limite ou nele. */
+function claudeQuota(report: SDKControlGetUsageResponse): Quota {
+  if (!report.rate_limits_available || !report.rate_limits)
+    return { status: 'ok', windows: [], detail: 'Sem limites de plano nesta conta.' };
+  const windows = windowsOf(report.rate_limits);
+  const status = levelOf(Math.max(0, ...windows.map((window) => window.used)));
+  const plan = report.subscription_type;
+  return plan ? { status, plan, windows } : { status, windows };
+}
+
+/** Uma conversa que não manda nada: só deixa a sessão aberta até ser encerrada. */
+async function* idle(signal: AbortSignal): AsyncIterable<SDKUserMessage> {
+  await new Promise<void>((resolve) => {
+    signal.addEventListener('abort', () => resolve());
+  });
+  yield* [];
+}
 
 /** O quanto da entrada de uma ferramenta vira resumo no histórico. */
 const INPUT_LIMIT = 400;
@@ -123,6 +211,67 @@ function eventsOf(message: SDKMessage): TurnEvent[] {
   );
 }
 
+type StreamEvent = Extract<SDKMessage, { type: 'stream_event' }>['event'];
+
+/** O pedaço de texto (ou de raciocínio) que um evento do stream traz, se traz. */
+function deltaOf(event: StreamEvent): { kind: 'text' | 'reasoning'; text: string } | undefined {
+  if (event.type !== 'content_block_delta') return undefined;
+  if (event.delta.type === 'text_delta') return { kind: 'text', text: event.delta.text };
+  if (event.delta.type === 'thinking_delta')
+    return { kind: 'reasoning', text: event.delta.thinking };
+  return undefined;
+}
+
+/**
+ * O texto que está chegando: junta os pedaços do bloco aberto e recomeça a cada bloco novo, e conta
+ * quanto da janela de contexto a última chamada ao modelo ocupou.
+ */
+class Arrival {
+  private kind: 'text' | 'reasoning' = 'text';
+  private text = '';
+  private used: number | undefined;
+
+  /** O que a mensagem traz de novo: o texto do bloco até aqui (anotando os tokens de cada resposta). */
+  observe(message: SDKMessage): TurnEvent[] {
+    this.count(message);
+    const partial = this.partial(message);
+    return partial ? [partial] : [];
+  }
+
+  /** O texto inteiro do bloco até aqui, se o evento trouxe um pedaço. */
+  private partial(message: SDKMessage): TurnEvent | undefined {
+    if (message.type !== 'stream_event' || message.parent_tool_use_id !== null) return undefined;
+    if (message.event.type === 'content_block_start') this.text = '';
+    const delta = deltaOf(message.event);
+    if (!delta) return undefined;
+    if (delta.kind !== this.kind) this.text = '';
+    this.kind = delta.kind;
+    this.text += delta.text;
+    return { type: 'partial', kind: this.kind, text: this.text };
+  }
+
+  /** Anota os tokens de uma resposta do modelo (a entrada inteira, com o cache, e a saída). */
+  private count(message: SDKMessage): void {
+    if (message.type !== 'assistant' || message.parent_tool_use_id !== null) return;
+    const usage = message.message.usage;
+    this.used =
+      usage.input_tokens +
+      (usage.cache_creation_input_tokens ?? 0) +
+      (usage.cache_read_input_tokens ?? 0) +
+      usage.output_tokens;
+  }
+
+  /** O uso da janela no fim do turno, com o tamanho dela que o SDK informa (o maior entre os modelos). */
+  usage(message: Extract<SDKMessage, { type: 'result' }>): TurnEvent | undefined {
+    if (this.used === undefined) return undefined;
+    const windows = Object.values(message.modelUsage).map((model) => model.contextWindow);
+    const limit = Math.max(0, ...windows);
+    return limit > 0
+      ? { type: 'usage', used: this.used, limit }
+      : { type: 'usage', used: this.used };
+  }
+}
+
 type ClaudeRuntime = Extract<Turn['runtime'], { provider: 'claude-code' }>;
 
 /** O que o chat escolheu, nas opções do SDK: modelo, esforço, permissões e a sessão a continuar. */
@@ -147,6 +296,110 @@ function ending(message: Extract<SDKMessage, { type: 'result' }>): TurnEvent | u
   return { type: 'error', message: message.errors.join('; ') || message.subtype };
 }
 
+type McpConfig = NonNullable<Options['mcpServers']>[string];
+
+/** Um servidor MCP da conta na forma do SDK: um processo local ou um endereço HTTP. */
+function mcpConfigOf(server: McpServer): McpConfig {
+  if (server.transport === 'http')
+    return { type: 'http', url: server.url, headers: { ...server.headers } };
+  return { type: 'stdio', command: server.command, args: [...server.args], env: { ...server.env } };
+}
+
+/** Os servidores MCP nas opções do SDK, pelo nome (sem servidores, nada). */
+function mcpOptions(servers: readonly McpServer[]): Options {
+  if (servers.length === 0) return {};
+  return {
+    mcpServers: Object.fromEntries(servers.map((server) => [server.name, mcpConfigOf(server)])),
+  };
+}
+
+/** O estado de um servidor MCP no Imago (um servidor desligado não conectou). */
+function inventoryOf(status: McpServerStatus): McpInventory {
+  const tools = (status.tools ?? []).map(({ name, description }) =>
+    description === undefined ? { name } : { name, description },
+  );
+  const { name: server, status: state, error: detail } = status;
+  if (state === 'disabled')
+    return { server, status: 'failed', detail: 'Desligado no Claude Code.', tools };
+  return detail === undefined
+    ? { server, status: state, tools }
+    : { server, status: state, detail, tools };
+}
+
+/** Pergunta pelos servidores até nenhum estar conectando, ou o tempo acabar. */
+async function settled(read: () => Promise<McpServerStatus[]>): Promise<McpServerStatus[]> {
+  const deadline = Date.now() + TOOLS_TIMEOUT;
+  let statuses = await within(read(), TOOLS_TIMEOUT);
+  while (statuses.some((status) => status.status === 'pending') && Date.now() < deadline) {
+    await pause(TOOLS_POLL);
+    statuses = await within(read(), Math.max(1, deadline - Date.now()));
+  }
+  return statuses;
+}
+
+const optionSchema = z.object({ label: z.string().min(1), description: z.string() });
+
+/** Uma pergunta do `AskUserQuestion`, como o Claude Code a manda (o resto, como as prévias, fica de fora). */
+const questionSchema = z.object({
+  question: z.string().min(1),
+  header: z.string(),
+  options: z.array(optionSchema),
+  multiSelect: z.boolean(),
+});
+
+const questionsInputSchema = z.object({ questions: z.array(questionSchema).min(1) });
+
+type Permit = NonNullable<Options['canUseTool']>;
+type Input = Record<string, unknown>;
+/** Pergunta à pessoa e espera; se o SDK desistir do pedido antes, a negativa. */
+type Answering = (ask: Ask) => Promise<Answer>;
+
+const DENIED: PermissionResult = { behavior: 'deny', message: 'A pessoa negou.' };
+
+/** A negativa, quando o SDK desiste do pedido (o turno parou): nenhum pedido fica esperando. */
+function untilAborted(signal: AbortSignal): Promise<Answer> {
+  return new Promise((resolve) => {
+    const deny = (): void => resolve({ kind: 'permission', decision: 'deny' });
+    if (signal.aborted) deny();
+    signal.addEventListener('abort', deny, { once: true });
+  });
+}
+
+/** O que a resposta da pessoa vira para o SDK: permitir (de vez, neste chat) ou negar. */
+function verdictOf(answer: Answer, input: Input, updates?: PermissionUpdate[]): PermissionResult {
+  if (answer.kind !== 'permission' || answer.decision === 'deny') return DENIED;
+  if (answer.decision === 'always' && updates)
+    return { behavior: 'allow', updatedInput: input, updatedPermissions: updates };
+  return { behavior: 'allow', updatedInput: input };
+}
+
+/** As perguntas do assistente para a pessoa; as respostas voltam na entrada da ferramenta. */
+async function questioning(answering: Answering, input: Input): Promise<PermissionResult> {
+  const parsed = questionsInputSchema.safeParse(input);
+  if (!parsed.success)
+    return { behavior: 'deny', message: 'O Imago não entendeu as perguntas do Claude Code.' };
+  const answer = await answering({ kind: 'questions', questions: parsed.data.questions });
+  if (answer.kind !== 'questions') return DENIED;
+  return { behavior: 'allow', updatedInput: { ...input, answers: answer.answers } };
+}
+
+/** Cada pedido de permissão do Claude Code vira um pedido à pessoa, e o turno espera a resposta. */
+function permitting(ask: Turn['ask']): Permit {
+  return async (tool, input, { signal, suggestions, decisionReason, description }) => {
+    const answering: Answering = (request) => Promise.race([ask(request), untilAborted(signal)]);
+    if (tool === 'AskUserQuestion') return questioning(answering, input);
+    const reason = decisionReason ?? description;
+    const detail = reason ? { reason } : {};
+    const answer = await answering({
+      kind: 'permission',
+      tool,
+      input: describeInput(input),
+      ...detail,
+    });
+    return verdictOf(answer, input, suggestions);
+  };
+}
+
 export interface AgentSdkOptions {
   /** O ambiente do app: dele só passam as variáveis que não são do Claude (nem do Anthropic). */
   readonly baseEnv: Readonly<Record<string, string | undefined>>;
@@ -158,6 +411,8 @@ export interface AgentSdkOptions {
 
 /** As variáveis que mudam de conta (credencial, pasta, endpoint): nunca vazam do app para a conta. */
 const ACCOUNT_VARIABLES = /^(?:ANTHROPIC_|CLAUDE_)/;
+
+const TOOLS_FAILED = 'O Claude Code não listou os MCPs: ';
 
 const API_KEY_DETAIL = 'Conectada com uma API key (guardada criptografada).';
 
@@ -172,6 +427,7 @@ function bundledBinary(): string {
 interface AuthStatus {
   readonly loggedIn?: unknown;
   readonly authMethod?: unknown;
+  readonly email?: unknown;
 }
 
 /** O Claude Code do Agent SDK, isolado por conta com `CLAUDE_CONFIG_DIR`. */
@@ -191,6 +447,25 @@ export class AgentSdkAdapter extends ClaudeCodeProvider {
     });
   }
 
+  /** Uma sessão que não manda mensagem nenhuma, aberta na pasta da conta até `controller` abortar. */
+  private quiet(
+    account: AccountEnvironment,
+    controller: AbortController,
+    extra: Options = {},
+  ): ReturnType<ClaudeQuery> {
+    return this.options.query({
+      prompt: idle(controller.signal),
+      options: {
+        cwd: account.home,
+        env: this.environment(account),
+        pathToClaudeCodeExecutable: this.binary,
+        settingSources: [],
+        abortController: controller,
+        ...extra,
+      },
+    });
+  }
+
   override async status(account: AccountEnvironment): Promise<Result<SignInStatus, AppError>> {
     if (account.apiKey !== undefined) return ok({ signedIn: true, detail: API_KEY_DETAIL });
     const output = await this.options.runner.run(
@@ -201,16 +476,63 @@ export class AgentSdkAdapter extends ClaudeCodeProvider {
     if (!output.ok) return output;
     try {
       const status = JSON.parse(output.value.stdout) as AuthStatus;
-      const signedIn = status.loggedIn === true;
-      const detail = signedIn
-        ? `Conectada (${String(status.authMethod)}).`
-        : 'Não conectada: faça o login.';
-      return ok({ signedIn, detail });
+      if (status.loggedIn !== true)
+        return ok({ signedIn: false, detail: 'Não conectada: faça o login.' });
+      const email = typeof status.email === 'string' ? { email: status.email } : {};
+      return ok({ signedIn: true, detail: `Conectada (${String(status.authMethod)}).`, ...email });
     } catch {
       return fail({
         code: 'unexpected-output',
         message: `O Claude Code respondeu algo inesperado: ${output.value.stderr || output.value.stdout}`,
       });
+    }
+  }
+
+  /**
+   * O uso do plano (as janelas de 5 horas, semanal e por modelo) pela sessão do SDK, sem mandar
+   * mensagem nenhuma. Uma conta de API key não tem limite de plano.
+   */
+  override async usage(account: AccountEnvironment): Promise<Result<Quota, AppError>> {
+    if (account.apiKey !== undefined)
+      return ok({ status: 'ok', windows: [], detail: 'API key: sem limites de plano.' });
+    const controller = new AbortController();
+    const session = this.quiet(account, controller);
+    try {
+      const read = session[READ_USAGE];
+      if (!read)
+        return fail({ code: 'usage-unavailable', message: 'Este Claude Code não dá o uso.' });
+      const report = await within(read.call(session, { skipBehaviors: true }), USAGE_TIMEOUT);
+      return ok(claudeQuota(report));
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      return fail({ code: 'usage-unavailable', message: `O Claude Code não deu o uso: ${reason}` });
+    } finally {
+      controller.abort();
+    }
+  }
+
+  /**
+   * Os servidores MCP dados, numa sessão que não manda nada: espera cada um conectar (ou falhar) e
+   * lê as ferramentas. Sem servidores, nem abre o Claude Code.
+   */
+  override async tools(
+    account: AccountEnvironment,
+    servers: readonly McpServer[],
+  ): Promise<Result<McpInventory[], AppError>> {
+    if (servers.length === 0) return ok([]);
+    const controller = new AbortController();
+    const session = this.quiet(account, controller, mcpOptions(servers));
+    try {
+      const read = session.mcpServerStatus;
+      if (!read) return fail({ code: 'tools-unavailable', message: TOOLS_FAILED + 'sem estado.' });
+      const names = new Set(servers.map((server) => server.name));
+      const statuses = await settled(() => read.call(session));
+      return ok(statuses.filter((status) => names.has(status.name)).map(inventoryOf));
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      return fail({ code: 'tools-unavailable', message: TOOLS_FAILED + reason });
+    } finally {
+      controller.abort();
     }
   }
 
@@ -264,19 +586,24 @@ export class AgentSdkAdapter extends ClaudeCodeProvider {
     turn.onStop(() => controller.abort());
     const options: Options = {
       ...chatOptions(runtime, turn.session),
+      ...mcpOptions(turn.mcp),
+      canUseTool: permitting(turn.ask),
       cwd: turn.cwd,
       env: this.environment(account),
       pathToClaudeCodeExecutable: this.binary,
       settingSources: [],
       abortController: controller,
+      includePartialMessages: true,
     };
     let session = turn.session;
+    const arrival = new Arrival();
     try {
       const messages = this.options.query({ prompt: promptOf(turn), options });
       for await (const message of messages) {
         session = message.session_id || session;
-        eventsOf(message).forEach(emit);
+        [...arrival.observe(message), ...eventsOf(message)].forEach(emit);
         if (message.type !== 'result') continue;
+        [arrival.usage(message)].forEach((usage) => usage && emit(usage));
         const failure = ending(message);
         if (failure) emit(failure);
         return ok({ session, ok: failure === undefined });

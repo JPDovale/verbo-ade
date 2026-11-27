@@ -5,6 +5,7 @@ import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
+import type { ChatsSlot } from '../hooks/use-chat-tiles.hook';
 import { PanelComponent } from './panel.component';
 
 interface Call {
@@ -184,5 +185,42 @@ describe('PanelComponent', () => {
       'text-sm text-danger',
     );
     expect(view.queryByRole('navigation')).toBe(null);
+  });
+
+  test('[PANE0-BUS-U08] with chats, their part sits on top of the sidebar, the welcome starts one and it opens in its window', async () => {
+    mainAnswering(listed);
+    const opened: (readonly (string | undefined)[])[] = [];
+    const chats: ChatsSlot = {
+      renderSection: (current, open) => {
+        opened.push(current);
+        return (
+          <button onClick={() => open('ola')} type="button">{`chats:${current.length}`}</button>
+        );
+      },
+      renderWindow: (tile) => <p>{`janela:${tile.chat ?? 'nova'}`}</p>,
+    };
+    const { container } = render(
+      <PanelComponent chats={chats} collapsed={false} onConnect={() => {}} />,
+    );
+    const view = within(container);
+    expect(
+      view.getByRole('navigation', { name: 'Agents' }).firstElementChild?.firstElementChild
+        ?.textContent,
+    ).toBe('chats:0');
+    fireEvent.click(await view.findByText('New chat', { selector: 'button' }));
+    expect(view.getByText('janela:nova').tagName).toBe('P');
+    expect(opened.at(-1)).toStrictEqual([undefined]);
+    fireEvent.click(view.getByText('chats:1'));
+    expect(view.getByText('janela:ola').tagName).toBe('P');
+  });
+
+  test('[PANE0-BUS-U09] with no account connected, the welcome asks to connect one', async () => {
+    const connects: string[] = [];
+    mainAnswering({ ...listed, 'connections:list': ok({ connections: [] }) });
+    const { container } = render(
+      <PanelComponent collapsed={false} onConnect={() => connects.push('connect')} />,
+    );
+    fireEvent.click(await within(container).findByRole('button', { name: 'Connect an account' }));
+    expect(connects).toStrictEqual(['connect']);
   });
 });

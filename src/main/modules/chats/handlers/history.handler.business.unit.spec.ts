@@ -77,6 +77,8 @@ describe('HistoryHandler', () => {
         events: [{ type: 'end', at: 'a', ok: true }],
         connection: 'codex-trabalho',
         running: false,
+        partial: null,
+        pending: null,
       },
     });
   });

@@ -21,7 +21,7 @@ const IDLE = `${SQUARE} text-faint hover:bg-line hover:text-text`;
 const NOTHING = (): void => undefined;
 
 describe('ActivityBarComponent', () => {
-  test('[SHACTC-BUS-U01] the sidebar toggle above Chats and Agents, the active section, and Settings at the bottom', () => {
+  test('[SHACTC-BUS-U01] the sidebar toggle above the work section (chats, agents and rooms), the active one, and Settings at the bottom', () => {
     const { container } = render(
       <ActivityBarComponent
         collapsed={false}
@@ -35,12 +35,6 @@ describe('ActivityBarComponent', () => {
         label: 'Hide the sidebar',
         pressed: 'false',
         icon: 'lucide lucide-panel-left-close lucide-sidebar-close shrink-0 size-5.5',
-        className: IDLE,
-      },
-      {
-        label: 'Chats',
-        pressed: 'false',
-        icon: 'lucide lucide-messages-square shrink-0 size-5.5',
         className: IDLE,
       },
       {
@@ -58,7 +52,7 @@ describe('ActivityBarComponent', () => {
     ]);
     const bar = container.firstElementChild;
     expect(bar?.className).toBe('flex shrink-0 items-center bg-chrome w-16 flex-col gap-2 pb-3');
-    expect(bar?.children[3]?.className).toBe('flex-1');
+    expect(bar?.children[2]?.className).toBe('flex-1');
   });
 
   test('[SHACTC-BUS-U02] marks Settings as the active section', () => {
@@ -71,7 +65,6 @@ describe('ActivityBarComponent', () => {
       />,
     );
     expect(buttonsOf(container).map((button) => button.pressed)).toStrictEqual([
-      'false',
       'false',
       'false',
       'true',
@@ -90,9 +83,9 @@ describe('ActivityBarComponent', () => {
     );
     const view = within(container);
     fireEvent.click(view.getByLabelText('Settings'));
-    fireEvent.click(view.getByLabelText('Chats'));
     fireEvent.click(view.getByLabelText('Agents'));
-    expect(chosen).toStrictEqual(['settings', 'chats', 'agents']);
+    expect(chosen).toStrictEqual(['settings', 'agents']);
+    expect(view.queryByLabelText('Chats')).toBe(null);
   });
 
   test('[SHACTC-BUS-U04] with the sidebar hidden, the toggle offers to show it, and pressing it asks to toggle', () => {

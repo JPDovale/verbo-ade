@@ -1,9 +1,15 @@
-import type { SDKMessage, SDKResultError, SDKResultSuccess } from '@anthropic-ai/claude-agent-sdk';
+import type {
+  McpServerStatus,
+  SDKMessage,
+  SDKResultError,
+  SDKResultSuccess,
+} from '@anthropic-ai/claude-agent-sdk';
 import { existsSync } from 'node:fs';
 import { assert, describe, expect, test } from 'vitest';
 import type { CommandOutput, CommandRunner } from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
+import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { AgentSdkAdapter, type AgentSdkOptions } from './agent-sdk.adapter';
 
 interface Call {
@@ -145,6 +151,43 @@ const SUBSCRIPTION = { home: '/accounts/main', apiKey: undefined };
 const WITH_KEY = { home: '/accounts/key', apiKey: 'sk-own' };
 const QUESTION = { prompt: 'Quem é você?', cwd: '/work' };
 
+const SERVERS: McpServer[] = [
+  { name: 'github', transport: 'stdio', command: 'npx', args: ['gh-mcp'], env: { TOKEN: 't' } },
+  { name: 'docs', transport: 'http', url: 'https://docs.example/mcp', headers: { A: 'b' } },
+];
+
+const MCP_SERVERS = {
+  github: { type: 'stdio', command: 'npx', args: ['gh-mcp'], env: { TOKEN: 't' } },
+  docs: { type: 'http', url: 'https://docs.example/mcp', headers: { A: 'b' } },
+};
+
+/** Um `query` cuja sessão responde o estado dos servidores MCP, um relatório por pergunta. */
+function reporting(...reports: McpServerStatus[][]): {
+  query: AgentSdkOptions['query'];
+  params: QueryParams[];
+} {
+  const params: QueryParams[] = [];
+  let asked = 0;
+  return {
+    query: (input) => {
+      params.push(input);
+      return Object.assign(stream([]), {
+        mcpServerStatus: () => {
+          asked += 1;
+          return Promise.resolve(reports[Math.min(asked, reports.length) - 1] ?? []);
+        },
+      });
+    },
+    params,
+  };
+}
+
+/** Um `query` cuja sessão quebra ao dar o estado dos servidores MCP. */
+const broken: AgentSdkOptions['query'] = () =>
+  Object.assign(stream([]), {
+    mcpServerStatus: () => Promise.reject(new Error('CLI caiu')),
+  });
+
 function adapter(
   runner: CommandRunner,
   query: AgentSdkOptions['query'] = querying().query,
@@ -162,6 +205,16 @@ describe('AgentSdkAdapter.status', () => {
     expect(calls).toStrictEqual([
       { command: '/bin/claude', args: ['auth', 'status', '--json'], env: ISOLATED },
     ]);
+  });
+
+  test('[CLAUDE-BUS-U19] the e-mail of the account comes with the status, when the CLI says it', async () => {
+    const { runner } = scripted(
+      printing(0, '{"loggedIn":true,"authMethod":"claude.ai","email":"ana@exemplo.com"}'),
+    );
+    expect(await adapter(runner).status(SUBSCRIPTION)).toStrictEqual({
+      ok: true,
+      value: { signedIn: true, detail: 'Conectada (claude.ai).', email: 'ana@exemplo.com' },
+    });
   });
 
   test('[CLAUDE-BUS-U02] only loggedIn true is signed in', async () => {
@@ -343,5 +396,71 @@ describe('AgentSdkAdapter binary', () => {
     expect(params.map((param) => param.options?.pathToClaudeCodeExecutable)).toStrictEqual([
       binary,
     ]);
+  });
+});
+
+describe('AgentSdkAdapter.tools', () => {
+  test('[CLAUDE-BUS-U17] lists the tools of the MCP servers from a session that sends nothing, waiting while they connect', async () => {
+    const tool = { name: 'search', description: 'Busca nos docs.' };
+    const { query, params } = reporting(
+      [
+        { name: 'github', status: 'pending' },
+        { name: 'docs', status: 'connected', tools: [tool] },
+      ],
+      [
+        { name: 'github', status: 'failed', error: 'npx: não achou gh-mcp' },
+        { name: 'docs', status: 'connected', tools: [tool, { name: 'read' }] },
+        { name: 'claude.ai Gmail', status: 'needs-auth' },
+        { name: 'other', status: 'disabled' },
+      ],
+    );
+    const claude = adapter(scripted().runner, query);
+    expect(await claude.tools(SUBSCRIPTION, [])).toStrictEqual({ ok: true, value: [] });
+    expect(params).toStrictEqual([]);
+    const disabled = reporting([{ name: 'github', status: 'disabled', tools: [{ name: 'x' }] }]);
+    expect(await claude.tools(SUBSCRIPTION, SERVERS)).toStrictEqual({
+      ok: true,
+      value: [
+        { server: 'github', status: 'failed', detail: 'npx: não achou gh-mcp', tools: [] },
+        { server: 'docs', status: 'connected', tools: [tool, { name: 'read' }] },
+      ],
+    });
+    expect(await adapter(scripted().runner, disabled.query).tools(WITH_KEY, SERVERS)).toStrictEqual(
+      {
+        ok: true,
+        value: [
+          {
+            server: 'github',
+            status: 'failed',
+            detail: 'Desligado no Claude Code.',
+            tools: [{ name: 'x' }],
+          },
+        ],
+      },
+    );
+    const options = params[0]?.options;
+    expect([
+      options?.mcpServers,
+      options?.cwd,
+      options?.env,
+      options?.settingSources,
+    ]).toStrictEqual([MCP_SERVERS, '/accounts/main', ISOLATED, []]);
+    expect(options?.abortController?.signal.aborted).toBe(true);
+  });
+
+  test('[CLAUDE-BUS-U18] a session that cannot tell the state of the MCP servers, or breaks, fails to list them', async () => {
+    const { query } = querying();
+    const silent = await adapter(scripted().runner, query).tools(SUBSCRIPTION, SERVERS);
+    expect(silent).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'tools-unavailable',
+        message: 'O Claude Code não listou os MCPs: sem estado.',
+      },
+    });
+    expect(await adapter(scripted().runner, broken).tools(SUBSCRIPTION, SERVERS)).toStrictEqual({
+      ok: false,
+      error: { code: 'tools-unavailable', message: 'O Claude Code não listou os MCPs: CLI caiu' },
+    });
   });
 });

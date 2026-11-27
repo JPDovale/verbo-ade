@@ -6,7 +6,11 @@ export type Context =
   | { readonly kind: 'agent'; readonly slug: string }
   | { readonly kind: 'room'; readonly slug: string }
   | { readonly kind: 'new-agent' }
-  | { readonly kind: 'new-room' };
+  | { readonly kind: 'new-room' }
+  /** Um chat (o slug é o id dele). */
+  | { readonly kind: 'chat'; readonly slug: string }
+  /** O começo de um chat novo. */
+  | { readonly kind: 'new-chat' };
 
 /** Os lados de uma janela onde outra pode ser solta. */
 type Edge = 'left' | 'right' | 'top' | 'bottom';

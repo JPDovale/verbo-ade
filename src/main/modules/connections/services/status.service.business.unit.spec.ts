@@ -11,6 +11,10 @@ import { RegistryRepository } from '../repositories/registry.repository';
 import { AccountService } from './account.service';
 import { RuntimeService } from './runtime.service';
 import { StatusService } from './status.service';
+import { McpsRepository } from '../repositories/mcps.repository';
+
+/** Os nomes das contas, para quando o provedor diz o e-mail (os roteiros aqui não dizem). */
+const NAMES = new RegistryRepository(new FsAdapter(tmpdir()));
 
 const dirs: string[] = [];
 
@@ -19,7 +23,7 @@ afterEach(() => {
 });
 
 /** Uma conta por assinatura no Claude Code e uma com API key no Codex. */
-function accounts(): { dir: string; service: AccountService } {
+function accounts(): { dir: string; service: AccountService; registry: RegistryRepository } {
   const dir = mkdtempSync(join(tmpdir(), 'imago-status-'));
   dirs.push(dir);
   const documents = new FsAdapter(dir);
@@ -33,7 +37,13 @@ function accounts(): { dir: string; service: AccountService } {
   registry.add({ id: 'codex-trabalho', provider: 'codex', label: 'Trabalho', auth: 'api-key' });
   return {
     dir,
-    service: new AccountService(registry, new MemoryMock({ 'codex-trabalho': 'sk-1' }), documents),
+    registry,
+    service: new AccountService(
+      registry,
+      new MemoryMock({ 'codex-trabalho': 'sk-1' }),
+      documents,
+      new McpsRepository(new MemoryMock()),
+    ),
   };
 }
 
@@ -42,7 +52,7 @@ describe('StatusService', () => {
     const { dir, service: accountService } = accounts();
     const claude = new ClaudeMock({ status: ok({ signedIn: false, detail: 'Sem login.' }) });
     const codex = new CodexMock();
-    const service = new StatusService(accountService, new RuntimeService(claude, codex));
+    const service = new StatusService(accountService, new RuntimeService(claude, codex), NAMES);
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: true,
       value: { id: 'claude-code-pessoal', signedIn: false, detail: 'Sem login.' },
@@ -64,7 +74,7 @@ describe('StatusService', () => {
     const broken = { code: 'cli-missing', message: 'O codex não está instalado.' };
     const claude = new ClaudeMock();
     const codex = new CodexMock({ status: fail(broken) });
-    const service = new StatusService(accountService, new RuntimeService(claude, codex));
+    const service = new StatusService(accountService, new RuntimeService(claude, codex), NAMES);
     expect(await service.execute('codex-trabalho')).toStrictEqual({ ok: false, error: broken });
     expect(codex.calls).toStrictEqual([
       {
@@ -79,11 +89,36 @@ describe('StatusService', () => {
     const { service: accountService } = accounts();
     const claude = new ClaudeMock();
     const codex = new CodexMock();
-    const service = new StatusService(accountService, new RuntimeService(claude, codex));
+    const service = new StatusService(accountService, new RuntimeService(claude, codex), NAMES);
     expect(await service.execute('codex-fantasma')).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'Não há conta "codex-fantasma".' },
     });
     expect([...claude.calls, ...codex.calls]).toStrictEqual([]);
+  });
+
+  test('[CNSTAS-BUS-U04] when the provider tells the e-mail of the account, the account is named by it', async () => {
+    const { registry, service: accountService } = accounts();
+    const claude = new ClaudeMock({
+      status: ok({ signedIn: true, detail: 'Conectada.', email: 'ana@exemplo.com' }),
+    });
+    const service = new StatusService(
+      accountService,
+      new RuntimeService(claude, new CodexMock()),
+      registry,
+    );
+    expect(await service.execute('claude-code-pessoal')).toStrictEqual({
+      ok: true,
+      value: { id: 'claude-code-pessoal', signedIn: true, detail: 'Conectada.' },
+    });
+    expect(registry.find('claude-code-pessoal')).toStrictEqual({
+      ok: true,
+      value: {
+        id: 'claude-code-pessoal',
+        provider: 'claude-code',
+        label: 'ana@exemplo.com',
+        auth: 'subscription',
+      },
+    });
   });
 });

@@ -112,6 +112,7 @@ describe('SidebarComponent', () => {
           prompt: '',
           model: 'claude-opus-5-5',
           effort: 'high',
+          mcp: [],
         }}
         onNewAgent={() => asked.push('agent')}
         onNewRoom={() => asked.push('room')}

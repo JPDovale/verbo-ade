@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Mascot } from '../../../design-system/primitives/mascot.primitive';
 import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
@@ -33,6 +33,8 @@ export interface SidebarProps {
   readonly onNewAgent: () => void;
   readonly onNewRoom: () => void;
   readonly onOpen: (opened: Opened) => void;
+  /** O que vem antes dos agentes, no topo da barra (os chats). */
+  readonly top?: ReactNode;
 }
 
 /** Um agente na barra: o mascote, o nome e, embaixo e discreto, o codinome. */
@@ -60,7 +62,7 @@ function AgentEntry({
 }
 
 /**
- * A barra lateral da seção: os agentes e, separadas por um fio, as salas, cada seção com o "+" de
+ * A barra lateral da seção: o que vier no topo (os chats), os agentes e, separadas por um fio, as salas, cada seção com o "+" de
  * criar; cada sala com a marca dos mascotes dos agentes dela. Enquanto cria, o rascunho aparece no
  * topo da sua seção, com o nome (e, na sala, os agentes) que vai ganhando.
  */
@@ -73,6 +75,7 @@ export function SidebarComponent(props: SidebarProps): ReactElement {
     slugs.flatMap((slug) => agents.filter((agent) => agent.slug === slug));
   return (
     <Sidebar collapsed={props.collapsed} label={text.agents}>
+      {props.top}
       <NavSection
         action={
           <IconButton icon="add" label={text.newAgent} onPress={props.onNewAgent} shape="small" />

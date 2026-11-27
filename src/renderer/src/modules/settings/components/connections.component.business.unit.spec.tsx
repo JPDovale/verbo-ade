@@ -15,7 +15,7 @@ function Harness() {
   const connect = useConnect(all, () => void connections.reload());
   return (
     <>
-      <ConnectionsComponent connect={connect} connections={connections} />
+      <ConnectionsComponent connect={connect} connections={connections} onMcps={() => {}} />
       <ConnectStepComponent connect={connect} />
     </>
   );
@@ -162,7 +162,7 @@ describe('ConnectionsComponent', () => {
     ]);
   });
 
-  test('[STCNSC-BUS-U06] Sign in again signs the account in again in its own window, without a dialog', async () => {
+  test('[STCNSC-BUS-U06] Sign in again signs the account in again in its own window, without a dialog; the status read, the list is read again (the name may be the e-mail now)', async () => {
     const calls = mainAnswering({
       'connections:list': ok({ connections: [personal] }),
       'connections:status': signedOut,
@@ -174,6 +174,7 @@ describe('ConnectionsComponent', () => {
     expect(view.queryByRole('dialog')).toBe(null);
     expect(view.getByText('Opening the sign-in…').closest('section')).toBe(null);
     expect(withoutStatus(calls)).toStrictEqual([
+      list,
       list,
       { channel: 'connections:login', input: { id: 'personal' } },
     ]);

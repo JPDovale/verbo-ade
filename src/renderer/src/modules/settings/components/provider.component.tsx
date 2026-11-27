@@ -18,6 +18,8 @@ export interface ProviderProps {
   readonly onConnect: () => void;
   readonly onReconnect: (connection: Connection) => void;
   readonly onRemove: (id: string) => void;
+  readonly onMcps: (connection: Connection) => void;
+  readonly onChecked?: (() => void) | undefined;
 }
 
 /** Um harness: a marca, o botão de conectar e as contas dele, uma por linha. */
@@ -27,6 +29,8 @@ export function ProviderComponent({
   onConnect,
   onReconnect,
   onRemove,
+  onMcps,
+  onChecked,
 }: ProviderProps): ReactElement {
   const text = useText();
   return (
@@ -47,6 +51,8 @@ export function ProviderComponent({
         <AccountComponent
           connection={connection}
           key={connection.id}
+          onChecked={onChecked}
+          onMcps={onMcps}
           onReconnect={onReconnect}
           onRemove={onRemove}
         />

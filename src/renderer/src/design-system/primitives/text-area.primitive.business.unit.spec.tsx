@@ -8,7 +8,7 @@ describe('TextArea', () => {
       <TextArea label="Prompt" onChange={() => {}} value="Revisa PRs." />,
     );
     expect(container.innerHTML).toBe(
-      '<textarea aria-label="Prompt" class="min-h-28 w-full min-w-0 resize-y rounded-md border border-line bg-chrome px-2.5 py-2 text-sm text-text outline-none placeholder:text-faint focus:border-accent" placeholder="Prompt" rows="5" spellcheck="false">Revisa PRs.</textarea>',
+      '<textarea aria-label="Prompt" class="w-full min-w-0 text-sm text-text outline-none placeholder:text-faint min-h-28 resize-y rounded-md border border-line bg-chrome px-2.5 py-2 focus:border-accent" placeholder="Prompt" rows="5" spellcheck="false">Revisa PRs.</textarea>',
     );
   });
 
@@ -32,21 +32,37 @@ describe('TextArea', () => {
     expect(typed).toStrictEqual(['Linha 1\nLinha 2']);
   });
 
-  test('[TEXTAR-BUS-U04] Ctrl+Enter or Cmd+Enter hands the text over; a plain Enter only types', () => {
+  test('[TEXTAR-BUS-U04] Enter hands the text over; Shift+Enter only types; Ctrl+Enter or Cmd+Enter breaks the line where the caret is', () => {
     const submitted: string[] = [];
+    const typed: string[] = [];
     const { container } = render(
       <TextArea
         label="Mensagem"
-        onChange={() => {}}
+        onChange={(value) => typed.push(value)}
         onSubmit={() => submitted.push('submit')}
-        value="Oi"
+        value="OiTudo"
       />,
     );
-    const field = within(container).getByLabelText('Mensagem');
+    const field = within(container).getByLabelText<HTMLTextAreaElement>('Mensagem');
     fireEvent.keyDown(field, { key: 'Enter' });
-    expect(submitted).toStrictEqual([]);
+    expect(submitted).toStrictEqual(['submit']);
+    fireEvent.keyDown(field, { key: 'Enter', shiftKey: true });
+    expect(submitted).toStrictEqual(['submit']);
+    field.setSelectionRange(2, 2);
     fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
     fireEvent.keyDown(field, { key: 'Enter', metaKey: true });
-    expect(submitted).toStrictEqual(['submit', 'submit']);
+    expect(typed).toStrictEqual(['Oi\nTudo', 'Oi\nTudo']);
+    expect(submitted).toStrictEqual(['submit']);
+  });
+
+  test('[TEXTAR-BUS-U05] bare, has no border nor background and does not resize, to live inside a box', () => {
+    const { container } = render(
+      <TextArea label="Mensagem" onChange={() => {}} value="" variant="bare" />,
+    );
+    const field = within(container).getByLabelText('Mensagem');
+    expect(field.className).toBe(
+      'w-full min-w-0 text-sm text-text outline-none placeholder:text-faint max-h-60 min-h-12 resize-none bg-transparent px-1 py-1',
+    );
+    expect(field.getAttribute('rows')).toBe('2');
   });
 });

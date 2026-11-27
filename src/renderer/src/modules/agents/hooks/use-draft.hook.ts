@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { slugify } from '../../../../../shared/kernel/slug';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import type { McpAccess } from '../../../../../shared/schemas/mcp.schema';
 import {
   STAR_NAMES,
   starColorSchema,
@@ -49,9 +50,11 @@ interface Draft {
   readonly prompt: string;
   readonly model: string;
   readonly effort: ClaudeEffort | CodexEffort;
+  /** Os servidores MCP (da conta do agente) que ele pode usar, e quais ferramentas de cada um. */
+  readonly mcp: readonly McpAccess[];
 }
 
-type Editable = Pick<Draft, 'name' | 'shape' | 'color' | 'prompt' | 'effort'>;
+type Editable = Pick<Draft, 'name' | 'shape' | 'color' | 'prompt' | 'effort' | 'mcp'>;
 
 export interface DraftEditor {
   readonly draft: Draft;
@@ -59,7 +62,7 @@ export interface DraftEditor {
   /** Os modelos dos provedores com conta conectada (nenhum, sem conta). */
   readonly efforts: readonly (ClaudeEffort | CodexEffort)[];
   readonly change: (patch: Partial<Editable>) => void;
-  /** Troca o modelo; o esforço que o novo não aceita volta para o médio. */
+  /** Troca o modelo; o esforço que o novo não aceita volta para o médio, e outro provedor limpa os MCPs. */
   readonly chooseModel: (id: string) => void;
   /** Troca o esforço, se o modelo escolhido o aceita. */
   readonly chooseEffort: (id: string) => void;
@@ -114,6 +117,7 @@ function runtimeFor(
 }
 
 function agentOf(draft: Draft, permissions: PermissionsEditor): Agent {
+  const mcp = draft.mcp.length === 0 ? {} : { mcp: [...draft.mcp] };
   return {
     slug: slugify(draft.codename),
     name: draft.name.trim(),
@@ -122,6 +126,7 @@ function agentOf(draft: Draft, permissions: PermissionsEditor): Agent {
     avatar: { shape: draft.shape, color: draft.color },
     runtime: runtimeOf(modelOf(draft.model), draft.effort, permissions),
     systemPrompt: draft.prompt.trim(),
+    ...mcp,
   };
 }
 
@@ -135,6 +140,7 @@ function fresh(free: readonly string[], random: () => number): Draft {
     prompt: '',
     model: DEFAULT_MODEL.id,
     effort: 'high',
+    mcp: [],
   };
 }
 
@@ -164,11 +170,13 @@ export function useDraft(
     chooseModel: (id) =>
       models.some((model) => model.id === id) &&
       setDraft((current) => {
-        const efforts: readonly string[] = EFFORTS[modelOf(id).provider];
+        const next = modelOf(id).provider;
+        const efforts: readonly string[] = EFFORTS[next];
         return {
           ...current,
           model: id,
           effort: efforts.includes(current.effort) ? current.effort : 'medium',
+          mcp: next === modelOf(current.model).provider ? current.mcp : [],
         };
       }),
     chooseEffort: (id) => {

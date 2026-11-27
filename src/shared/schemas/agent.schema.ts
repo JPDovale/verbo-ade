@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mcpAccessSchema } from './mcp.schema';
 import { avatarSchema, codenameSchema } from './star.schema';
 
 /** Um identificador legível e estável: o nome do arquivo de um agente, o id de uma conta. */
@@ -51,6 +52,11 @@ export const agentFrontmatterSchema = z.strictObject({
   /** O corpo e a cor do mascote (uma estrelinha) que representa o agente. */
   avatar: avatarSchema.optional(),
   runtime: runtimeSchema,
+  /**
+   * Os servidores MCP da conta que o agente pode usar e, em cada um, quais ferramentas (sem a
+   * lista, nenhum: o chat da conta usa todos, o agente só o que recebeu).
+   */
+  mcp: z.array(mcpAccessSchema).optional(),
 });
 
 /** Um agente: o arquivo inteiro, com o nome dele (`slug`) e o prompt de sistema. */

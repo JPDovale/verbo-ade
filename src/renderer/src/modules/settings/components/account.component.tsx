@@ -8,6 +8,7 @@ import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { useAccount, type AccountState } from '../hooks/use-account.hook';
 import { useText, type Texts } from '../../language/hooks/use-text.hook';
+import { useWording } from '../hooks/use-wording.hook';
 
 const AUTHS = { subscription: 'subscription', 'api-key': 'key' } as const;
 
@@ -35,16 +36,23 @@ export interface AccountProps {
   readonly connection: Connection;
   readonly onReconnect: (connection: Connection) => void;
   readonly onRemove: (id: string) => void;
+  /** Abre os servidores MCP da conta, numa janela ao lado. */
+  readonly onMcps: (connection: Connection) => void;
+  /** O status da conta foi conferido (o nome dela pode ter virado o e-mail). */
+  readonly onChecked?: (() => void) | undefined;
 }
 
-/** Uma conta, numa linha: o estado, o nome e as ações (entrar de novo, testar, remover). */
+/** Uma conta, numa linha: o estado, o nome e as ações (entrar de novo, os MCPs, testar, remover). */
 export function AccountComponent({
   connection,
   onReconnect,
   onRemove,
+  onMcps,
+  onChecked,
 }: AccountProps): ReactElement {
-  const account = useAccount(connection.id);
+  const account = useAccount(connection.id, onChecked);
   const text = useText();
+  const wording = useWording();
   const dot = dotOf(account.status, text);
   const signedIn = account.status?.signedIn === true;
   const canSignIn = connection.auth === 'subscription' && account.status?.signedIn === false;
@@ -65,6 +73,12 @@ export function AccountComponent({
           shape="small"
         />
       )}
+      <IconButton
+        icon="mcp"
+        label={wording.mcps}
+        onPress={() => onMcps(connection)}
+        shape="small"
+      />
       <IconButton
         disabled={!signedIn || account.testing}
         icon={account.testing ? 'loading' : 'test'}

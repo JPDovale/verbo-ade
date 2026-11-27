@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from 'react';
 import { Button } from '../../../design-system/primitives/button.primitive';
+import { Disclosure } from '../../../design-system/primitives/disclosure.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { Output } from '../../../design-system/primitives/output.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -43,22 +44,49 @@ export interface ToolProps {
   readonly result: ResultEvent | undefined;
 }
 
+/** A primeira linha da entrada (o comando), para a linha fechada. */
+function firstLine(input: string): string {
+  return input.split('\n', 1)[0] ?? '';
+}
+
+/** Como a ferramenta está: rodando, deu certo ou falhou. */
+function Status({ result }: { readonly result: ResultEvent | undefined }): ReactElement {
+  if (!result) return <Icon name="loading" size="tiny" tone="faint" />;
+  return result.ok ? (
+    <Icon name="ok" size="tiny" tone="positive" />
+  ) : (
+    <Icon name="close" size="tiny" tone="danger" />
+  );
+}
+
 /**
- * Uma ferramenta que o assistente chamou: o nome, a entrada (o comando), o resumo do resultado e,
- * quando houve saída, o botão de ver a saída inteira.
+ * Uma ferramenta que o assistente chamou, fechada numa linha: o ícone, o nome, o começo do comando e
+ * como ela está (rodando, certo, falhou). Aberta, a entrada inteira, o resumo do resultado e, quando
+ * houve saída, o botão de ver a saída inteira.
  */
 export function ToolComponent({ chat, tool, result }: ToolProps): ReactElement {
   const wording = useWording();
+  const [expanded, setExpanded] = useState(false);
   const [open, setOpen] = useState(false);
   const output = result?.output;
   return (
-    <Stack align="stretch" gap="tiny">
-      <Stack direction="row" gap="small">
-        <Icon name="terminal" size="small" tone="faint" />
-        <Text inline size="small" tone="muted">
-          {tool.name}
-        </Text>
-      </Stack>
+    <Disclosure
+      label={tool.name}
+      onToggle={() => setExpanded(!expanded)}
+      open={expanded}
+      summary={
+        <>
+          <Icon name="terminal" size="tiny" tone="faint" />
+          <Text inline size="small" tone="muted">
+            {tool.name}
+          </Text>
+          <Text inline size="small" tone="faint">
+            {firstLine(tool.input)}
+          </Text>
+          <Status result={result} />
+        </>
+      }
+    >
       {tool.input && <Output text={tool.input} />}
       {result && (
         <Text size="small" tone={result.ok ? 'faint' : 'danger'}>
@@ -73,6 +101,6 @@ export function ToolComponent({ chat, tool, result }: ToolProps): ReactElement {
         </Stack>
       )}
       {output && open && <FullOutput chat={chat} path={output} />}
-    </Stack>
+    </Disclosure>
   );
 }

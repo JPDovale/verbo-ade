@@ -1,5 +1,13 @@
 import type { ReactElement } from 'react';
 
+const VARIANTS = {
+  /** Um campo com borda própria (o prompt de um agente). */
+  boxed:
+    'min-h-28 resize-y rounded-md border border-line bg-chrome px-2.5 py-2 focus:border-accent',
+  /** Sem borda nem fundo, para morar dentro de uma caixa (a mensagem de um chat). */
+  bare: 'max-h-60 min-h-12 resize-none bg-transparent px-1 py-1',
+} as const;
+
 export interface TextAreaProps {
   /** O que o campo pede, para quem não o vê. */
   readonly label: string;
@@ -7,8 +15,9 @@ export interface TextAreaProps {
   readonly onChange: (value: string) => void;
   /** Um exemplo do que escrever, enquanto o campo está vazio. */
   readonly placeholder?: string;
-  /** Ctrl+Enter (Cmd+Enter no Mac) entrega o texto, como num chat. */
+  /** Enter entrega o texto, como num chat; Ctrl+Enter (Cmd+Enter no Mac) ou Shift+Enter quebra a linha. */
   readonly onSubmit?: () => void;
+  readonly variant?: keyof typeof VARIANTS;
 }
 
 /** Um campo de texto de várias linhas (o prompt de um agente, a mensagem de um chat), que cresce para baixo se arrastado. */
@@ -18,19 +27,25 @@ export function TextArea({
   onChange,
   placeholder = label,
   onSubmit,
+  variant = 'boxed',
 }: TextAreaProps): ReactElement {
   return (
     <textarea
       aria-label={label}
-      className="min-h-28 w-full min-w-0 resize-y rounded-md border border-line bg-chrome px-2.5 py-2 text-sm text-text outline-none placeholder:text-faint focus:border-accent"
+      className={`w-full min-w-0 text-sm text-text outline-none placeholder:text-faint ${VARIANTS[variant]}`}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
-        if (!onSubmit || event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+        if (!onSubmit || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+        if (event.shiftKey) return;
         event.preventDefault();
-        onSubmit();
+        if (!(event.ctrlKey || event.metaKey)) return onSubmit();
+        const field = event.currentTarget;
+        const start = field.selectionStart;
+        onChange(`${value.slice(0, start)}\n${value.slice(field.selectionEnd)}`);
+        requestAnimationFrame(() => field.setSelectionRange(start + 1, start + 1));
       }}
       placeholder={placeholder}
-      rows={5}
+      rows={variant === 'bare' ? 2 : 5}
       spellCheck={false}
       value={value}
     />

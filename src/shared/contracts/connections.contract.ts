@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { slugSchema } from '../schemas/agent.schema';
-import { connectionSchema, providerSchema } from '../schemas/connection.schema';
+import { accountUsageSchema, connectionSchema, providerSchema } from '../schemas/connection.schema';
+import { mcpInventorySchema, mcpServersSchema } from '../schemas/mcp.schema';
 import { defineContract } from '../kernel/contract';
 
 const byId = z.strictObject({ id: slugSchema });
+const serversOf = z.strictObject({ id: slugSchema, servers: mcpServersSchema });
 const signInOutput = z.strictObject({ id: slugSchema, signedIn: z.boolean(), detail: z.string() });
 
 /** Uma conta nova: por assinatura (login do CLI) ou com a API key, que só passa por aqui. */
@@ -27,6 +29,11 @@ export const connectionsContract = defineContract('connections', {
     input: z.strictObject({}),
     output: z.strictObject({ connections: z.array(connectionSchema) }),
   },
+  /** O uso do plano de cada conta agora (as janelas de 5 horas, semanal…), perguntado ao provedor. */
+  usage: {
+    input: z.strictObject({}),
+    output: z.strictObject({ accounts: z.array(accountUsageSchema) }),
+  },
   add: { input: addInput, output: connectionSchema },
   remove: { input: byId, output: byId },
   /** Começa o login por assinatura: a página do provedor (e se ele pode mostrar um código). */
@@ -46,6 +53,15 @@ export const connectionsContract = defineContract('connections', {
   test: {
     input: z.strictObject({ id: slugSchema, prompt: z.string().min(1).optional() }),
     output: z.strictObject({ id: slugSchema, reply: z.string() }),
+  },
+  /** Os servidores MCP da conta (o chat dela usa todos; um agente, os que recebeu). */
+  mcps: { input: byId, output: serversOf },
+  /** Troca os servidores MCP da conta pelos dados (guardados criptografados). */
+  configure: { input: serversOf, output: serversOf },
+  /** Os servidores MCP da conta como o provedor os vê agora: se conectam e as ferramentas de cada um. */
+  tools: {
+    input: byId,
+    output: z.strictObject({ id: slugSchema, servers: z.array(mcpInventorySchema) }),
   },
   bind: {
     input: z.strictObject({ agent: slugSchema, connection: slugSchema.nullable() }),

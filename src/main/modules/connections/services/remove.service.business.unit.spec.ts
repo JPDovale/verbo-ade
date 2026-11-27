@@ -34,9 +34,9 @@ const denied = { code: 'denied', message: 'Sem permissão.' };
 const locked = { code: 'locked', message: 'Chaveiro bloqueado.' };
 
 describe('RemoveService', () => {
-  test('[CNREMS-BUS-U01] removes the account, its key, its folder and the agents bound to it', () => {
+  test('[CNREMS-BUS-U01] removes the account, its key, its MCP servers, its folder and the agents bound to it', () => {
     const { dir, registry, bindings } = privateDir();
-    const secrets = new MemoryMock({ 'codex-trabalho': 'sk-1' });
+    const secrets = new MemoryMock({ 'codex-trabalho': 'sk-1', 'mcp-codex-trabalho': '[]' });
     const service = new RemoveService(registry, secrets, new FsAdapter(dir), bindings);
     expect(service.execute('codex-trabalho')).toStrictEqual({ ok: true, value: 'codex-trabalho' });
     expect(registry.list()).toStrictEqual({
@@ -46,6 +46,10 @@ describe('RemoveService', () => {
     expect(secrets.read('codex-trabalho')).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'Não há segredo "codex-trabalho".' },
+    });
+    expect(secrets.read('mcp-codex-trabalho')).toStrictEqual({
+      ok: false,
+      error: { code: 'not-found', message: 'Não há segredo "mcp-codex-trabalho".' },
     });
     expect(existsSync(join(dir, 'connections', 'codex-trabalho'))).toBe(false);
     expect(bindings.all()).toStrictEqual({ ok: true, value: { autor: 'codex-casa' } });

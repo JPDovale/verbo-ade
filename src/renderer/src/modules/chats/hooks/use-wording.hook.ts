@@ -9,9 +9,11 @@ export interface Wording {
   readonly chatFailed: string;
   readonly starterTitle: string;
   readonly starterHint: string;
+  readonly welcomeTitle: string;
+  readonly welcomeHint: string;
+  readonly connect: string;
   readonly account: string;
   readonly accountHint: string;
-  readonly chooseAccount: string;
   readonly noAccounts: string;
   readonly unlinked: string;
   readonly message: string;
@@ -22,10 +24,36 @@ export interface Wording {
   readonly removeImage: (name: string) => string;
   readonly removeChat: string;
   readonly working: string;
+  readonly context: (used: number, limit: number | undefined) => string;
+  readonly ranTools: (count: number) => string;
+  readonly runningTools: (count: number) => string;
   readonly output: string;
   readonly hideOutput: string;
   readonly loading: string;
   readonly fileFailed: string;
+  /** O título de um pedido de permissão: usar a ferramenta. */
+  readonly askPermission: (tool: string) => string;
+  readonly allow: string;
+  readonly allowAlways: string;
+  readonly deny: string;
+  /** Como a pessoa respondeu um pedido de permissão, no histórico. */
+  readonly decisions: Readonly<Record<'allow' | 'always' | 'deny', string>>;
+  readonly askQuestions: string;
+  readonly otherAnswer: string;
+  readonly reply: string;
+  /** Uma pergunta sem resposta (o turno parou antes), no histórico. */
+  readonly unanswered: string;
+  /** As seções da barra lateral, pelo que o chat está fazendo. */
+  readonly asking: string;
+  readonly busy: string;
+  readonly unread: string;
+}
+
+/** Uma contagem de tokens curta: 950, 12,4k, 1,2M (com o ponto, em inglês). */
+function tokens(count: number): string {
+  if (count < 1000) return String(count);
+  if (count < 1_000_000) return `${Math.round(count / 100) / 10}k`;
+  return `${Math.round(count / 100_000) / 10}M`;
 }
 
 const EN: Wording = {
@@ -36,23 +64,44 @@ const EN: Wording = {
   starterTitle: 'A chat of its own',
   starterHint:
     'Talk straight to Claude Code or Codex, without an agent. The whole history is saved in ~/.imago/chats.',
+  welcomeTitle: 'Connect a provider',
+  welcomeHint:
+    'Imago chats through your own Claude Code or Codex account. Connect one to start talking.',
+  connect: 'Connect a provider',
   account: 'Account',
-  accountHint: 'An account of the provider of the model: the chat runs in its workspace.',
-  chooseAccount: 'Choose an account',
+  accountHint: 'The account of the provider the chat runs in.',
   noAccounts: 'Connect an account in Settings to start a chat.',
   unlinked: 'This chat has no account on this machine.',
   message: 'Message',
-  messageHint: 'Ask anything… (Ctrl+Enter sends)',
+  messageHint: 'Ask anything… (Enter sends, Ctrl+Enter breaks the line)',
   send: 'Send',
   stop: 'Stop',
   attach: 'Attach images',
   removeImage: (name) => `Remove ${name}`,
   removeChat: 'Delete chat',
   working: 'Working…',
+  context: (used, limit) =>
+    limit === undefined
+      ? `Context: ${tokens(used)} tokens`
+      : `Context: ${tokens(used)} of ${tokens(limit)} tokens (${Math.round((used / limit) * 100)}%)`,
+  ranTools: (count) => (count === 1 ? 'Ran 1 command' : `Ran ${count} commands`),
+  runningTools: (count) => `Running ${count} commands…`,
   output: 'Full output',
   hideOutput: 'Hide output',
   loading: 'Loading…',
   fileFailed: 'Could not read the file.',
+  askPermission: (tool) => `Allow ${tool}?`,
+  allow: 'Allow',
+  allowAlways: 'Always allow in this chat',
+  deny: 'Deny',
+  decisions: { allow: 'Allowed', always: 'Always allowed', deny: 'Denied' },
+  askQuestions: 'The assistant has a question',
+  otherAnswer: 'Another answer',
+  reply: 'Reply',
+  unanswered: 'No answer',
+  asking: 'Needs approval',
+  busy: 'Working',
+  unread: 'Unread',
 };
 
 const PT: Wording = {
@@ -63,23 +112,44 @@ const PT: Wording = {
   starterTitle: 'Um chat avulso',
   starterHint:
     'Converse direto com o Claude Code ou o Codex, sem agente. O histórico inteiro fica em ~/.imago/chats.',
+  welcomeTitle: 'Conecte um provedor',
+  welcomeHint:
+    'O Imago conversa pela sua própria conta do Claude Code ou do Codex. Conecte uma para começar.',
+  connect: 'Conectar um provedor',
   account: 'Conta',
-  accountHint: 'Uma conta do provedor do modelo: o chat roda na pasta de trabalho dela.',
-  chooseAccount: 'Escolha uma conta',
+  accountHint: 'A conta do provedor em que o chat roda.',
   noAccounts: 'Conecte uma conta em Configurações para começar um chat.',
   unlinked: 'Este chat não tem conta nesta máquina.',
   message: 'Mensagem',
-  messageHint: 'Pergunte qualquer coisa… (Ctrl+Enter envia)',
+  messageHint: 'Pergunte qualquer coisa… (Enter envia, Ctrl+Enter quebra a linha)',
   send: 'Enviar',
   stop: 'Parar',
   attach: 'Anexar imagens',
   removeImage: (name) => `Tirar ${name}`,
   removeChat: 'Apagar chat',
   working: 'Trabalhando…',
+  context: (used, limit) =>
+    limit === undefined
+      ? `Contexto: ${tokens(used)} tokens`
+      : `Contexto: ${tokens(used)} de ${tokens(limit)} tokens (${Math.round((used / limit) * 100)}%)`,
+  ranTools: (count) => (count === 1 ? 'Executou 1 comando' : `Executou ${count} comandos`),
+  runningTools: (count) => `Executando ${count} comandos…`,
   output: 'Saída completa',
   hideOutput: 'Esconder saída',
   loading: 'Carregando…',
   fileFailed: 'Não deu para ler o arquivo.',
+  askPermission: (tool) => `Permitir ${tool}?`,
+  allow: 'Permitir',
+  allowAlways: 'Permitir sempre neste chat',
+  deny: 'Negar',
+  decisions: { allow: 'Permitido', always: 'Permitido sempre', deny: 'Negado' },
+  askQuestions: 'O assistente tem uma pergunta',
+  otherAnswer: 'Outra resposta',
+  reply: 'Responder',
+  unanswered: 'Sem resposta',
+  asking: 'Precisa de aprovação',
+  busy: 'Trabalhando',
+  unread: 'Não lidos',
 };
 
 const WORDINGS: Readonly<Record<Language, Wording>> = { en: EN, pt: PT };

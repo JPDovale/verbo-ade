@@ -10,12 +10,16 @@ interface Call {
   readonly input: unknown;
 }
 
-/** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
+/**
+ * A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada (sem
+ * resposta dada, nenhuma conta para mostrar o uso).
+ */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
+  const all: Record<string, unknown> = { 'connections:usage': ok({ accounts: [] }), ...answers };
   window.imago = bridgeOf(imagoContracts, (channel, input) => {
     calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
+    return Promise.resolve(all[channel]);
   });
   return calls;
 }
@@ -60,10 +64,15 @@ const restore = {
 };
 
 describe('TitleBarComponent', () => {
-  test('[SHTITC-BUS-U01] shows the mark and, in the corner, the window controls close together, asking the state on mount', async () => {
+  test('[SHTITC-BUS-U01] shows the mark and, in the corner, the usage of the accounts and the window controls close together, asking both on mount', async () => {
     const calls = mainAnswering({ 'window:state': ok({ maximized: false }) });
     const { container } = render(<TitleBarComponent />);
-    await waitFor(() => expect(calls).toStrictEqual([{ channel: 'window:state', input: {} }]));
+    await waitFor(() =>
+      expect(calls).toStrictEqual([
+        { channel: 'window:state', input: {} },
+        { channel: 'connections:usage', input: {} },
+      ]),
+    );
     const bar = container.firstElementChild;
     expect(bar?.className).toBe(
       'flex shrink-0 items-center bg-chrome drag-region h-9 flex-row px-3',
@@ -72,12 +81,13 @@ describe('TitleBarComponent', () => {
       'IMG',
       'DIV',
       'DIV',
+      'DIV',
     ]);
     const mark = within(container).getByRole('img');
     expect(mark.getAttribute('alt')).toBe('Imago');
     expect(mark.className).toBe('size-4');
     expect(bar?.children[1]?.className).toBe('flex-1');
-    expect(bar?.children[2]?.className).toBe('flex flex-row gap-0.5 items-center');
+    expect(bar?.children[3]?.className).toBe('flex flex-row gap-0.5 items-center');
     expect(bar?.textContent).toBe('');
     expect(controlsOf(container)).toStrictEqual([minimize, maximize, close]);
   });
@@ -100,7 +110,7 @@ describe('TitleBarComponent', () => {
     fireEvent.click(view.getByLabelText('Minimize'));
     fireEvent.click(view.getByLabelText('Close'));
     await waitFor(() =>
-      expect(calls).toStrictEqual([
+      expect(calls.filter((call) => call.channel.startsWith('window:'))).toStrictEqual([
         { channel: 'window:state', input: {} },
         { channel: 'window:minimize', input: {} },
         { channel: 'window:close', input: {} },
@@ -115,11 +125,11 @@ describe('TitleBarComponent', () => {
     });
     const { container } = render(<TitleBarComponent />);
     const view = within(container);
-    await waitFor(() => expect(calls).toHaveLength(1));
+    await waitFor(() => expect(calls).toHaveLength(2));
     fireEvent.click(view.getByLabelText('Maximize'));
     await view.findByLabelText('Restore');
     expect(controlsOf(container)).toStrictEqual([minimize, restore, close]);
-    expect(calls).toStrictEqual([
+    expect(calls.filter((call) => call.channel.startsWith('window:'))).toStrictEqual([
       { channel: 'window:state', input: {} },
       { channel: 'window:maximize', input: {} },
     ]);

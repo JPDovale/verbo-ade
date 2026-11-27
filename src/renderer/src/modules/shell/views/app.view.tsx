@@ -2,20 +2,38 @@ import { useState, type ReactElement } from 'react';
 import { Layout } from '../../../design-system/primitives/layout.primitive';
 import { PanelComponent as AgentsPanel } from '../../agents/components/panel.component';
 import { usePreferences } from '../../appearance/hooks/use-preferences.hook';
-import { PanelComponent as ChatsPanel } from '../../chats/components/panel.component';
+import type { ChatsSlot } from '../../agents/hooks/use-chat-tiles.hook';
+import { PanelComponent as ChatPanel } from '../../chats/components/panel.component';
+import { SidebarComponent as ChatsSidebar } from '../../chats/components/sidebar.component';
+import { useActivity } from '../../chats/hooks/use-activity.hook';
+import { useLibrary as useChats } from '../../chats/hooks/use-library.hook';
 import { PanelComponent as SettingsPanel } from '../../settings/components/panel.component';
 import { ActivityBarComponent, type Section } from '../components/activity-bar.component';
 import { TitleBarComponent } from '../components/title-bar.component';
 
 /**
  * O app: a aparência, a barra de título e a barra de atividades direto no fundo da janela, e a seção
- * escolhida (Chats, Agentes ou Configurações) em quadros flutuantes que ocupam o resto: a barra lateral, que
- * pode ser recolhida, e as janelas.
+ * escolhida em quadros flutuantes que ocupam o resto (a barra lateral, que pode ser recolhida, e as
+ * janelas): a de trabalho (os chats, os agentes e as salas, juntos) ou as Configurações.
  */
 export function AppView(): ReactElement {
   const [section, setSection] = useState<Section>('agents');
   const [collapsed, setCollapsed] = useState(false);
   const appearance = usePreferences();
+  const library = useChats();
+  const activity = useActivity();
+  const connect = (): void => setSection('settings');
+  const chats: ChatsSlot = {
+    renderSection: (opened, open) => (
+      <ChatsSidebar
+        activity={activity}
+        chats={library.state.status === 'ready' ? library.state.chats : []}
+        onOpen={open}
+        opened={opened}
+      />
+    ),
+    renderWindow: (tile) => <ChatPanel library={library} onConnect={connect} tile={tile} />,
+  };
   return (
     <Layout variant="window">
       <TitleBarComponent />
@@ -27,11 +45,8 @@ export function AppView(): ReactElement {
           section={section}
         />
         <Layout variant="stage">
-          {section === 'chats' && (
-            <ChatsPanel collapsed={collapsed} onConnect={() => setSection('settings')} />
-          )}
           {section === 'agents' && (
-            <AgentsPanel collapsed={collapsed} onConnect={() => setSection('settings')} />
+            <AgentsPanel chats={chats} collapsed={collapsed} onConnect={connect} />
           )}
           {section === 'settings' && (
             <SettingsPanel appearance={appearance} collapsed={collapsed} />

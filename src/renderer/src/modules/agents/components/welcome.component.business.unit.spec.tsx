@@ -23,4 +23,33 @@ describe('WelcomeComponent', () => {
     fireEvent.click(within(container).getByRole('button', { name: 'Create a new agent' }));
     expect(asked).toStrictEqual(['create']);
   });
+
+  test('[WELCOM-BUS-U03] with no account connected, the only way is to connect one', () => {
+    const asked: string[] = [];
+    const { container } = render(
+      <WelcomeComponent
+        connected={false}
+        onConnect={() => asked.push('connect')}
+        onCreate={() => asked.push('create')}
+      />,
+    );
+    const view = within(container);
+    expect(
+      view.getByText(
+        'Imago works through your own Claude Code or Codex account. Connect one to start.',
+      ).className,
+    ).toBe('text-xs text-faint');
+    expect(view.queryByRole('button', { name: 'Create a new agent' })).toBe(null);
+    fireEvent.click(view.getByRole('button', { name: 'Connect an account' }));
+    expect(asked).toStrictEqual(['connect']);
+  });
+
+  test('[WELCOM-BUS-U04] with chats in the section, a second button starts a chat', () => {
+    const asked: string[] = [];
+    const { container } = render(
+      <WelcomeComponent onChat={() => asked.push('chat')} onCreate={() => asked.push('create')} />,
+    );
+    fireEvent.click(within(container).getByRole('button', { name: 'New chat' }));
+    expect(asked).toStrictEqual(['chat']);
+  });
 });

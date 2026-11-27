@@ -217,4 +217,17 @@ describe('RegistryRepository', () => {
     });
     expect(saved(dir)).toBe(CONNECTIONS);
   });
+
+  test('[CNREGR-BUS-U17] renames a connection in its place; an unknown one changes nothing', () => {
+    const { dir, repository } = registry(CONNECTIONS);
+    expect(repository.relabel('work', 'ana@exemplo.com')).toStrictEqual({
+      ok: true,
+      value: { ...work, label: 'ana@exemplo.com' },
+    });
+    expect(saved(dir)).toBe(CONNECTIONS.replace('label: Trabalho', 'label: ana@exemplo.com'));
+    expect(repository.relabel('lab', 'x@y.z')).toStrictEqual({
+      ok: false,
+      error: { code: 'not-found', message: 'Não há conta "lab".' },
+    });
+  });
 });

@@ -1,5 +1,4 @@
 import type { ReactElement, ReactNode } from 'react';
-import { Footer } from '../primitives/footer.primitive';
 import { Header } from '../primitives/header.primitive';
 import { Panel } from '../primitives/panel.primitive';
 import { Tile, type Edge } from '../primitives/tile.primitive';
@@ -22,8 +21,10 @@ export interface WindowProps {
   readonly centered?: boolean;
   /** Arrastável pelo cabeçalho, e com lugar para soltar outras janelas. */
   readonly moves?: WindowMoves | undefined;
-  /** O que fica preso embaixo, fora do que rola (a caixa de mensagem de um chat). */
+  /** O que fica preso no fundo, na coluna do conteúdo (a caixa de mensagem de um chat). */
   readonly footer?: ReactNode;
+  /** Acompanha o conteúdo que cresce, enquanto a pessoa estiver no fim (um chat respondendo). */
+  readonly follow?: boolean;
 }
 
 /**
@@ -37,6 +38,7 @@ export function Window({
   centered = false,
   moves,
   footer,
+  follow = false,
 }: WindowProps): ReactElement {
   return (
     <Tile
@@ -48,8 +50,9 @@ export function Window({
       <Header onDragEnd={moves?.onDragEnd} onDragStart={moves?.onDragStart}>
         {header}
       </Header>
-      <Panel layout={centered ? 'centered' : 'column'}>{children}</Panel>
-      {footer !== undefined && <Footer>{footer}</Footer>}
+      <Panel follow={follow} footer={footer} layout={centered ? 'centered' : 'column'}>
+        {children}
+      </Panel>
     </Tile>
   );
 }

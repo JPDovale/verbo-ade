@@ -14,6 +14,10 @@ import { FinishService } from '../services/finish.service';
 import { RuntimeService } from '../services/runtime.service';
 import { StatusService } from '../services/status.service';
 import { FinishHandler } from './finish.handler';
+import { McpsRepository } from '../repositories/mcps.repository';
+
+/** Os nomes das contas, para quando o provedor diz o e-mail (os roteiros aqui não dizem). */
+const NAMES = new RegistryRepository(new FsAdapter(tmpdir()));
 
 const dirs: string[] = [];
 
@@ -38,14 +42,26 @@ function account(): { dir: string; accounts: AccountService } {
     label: 'Pessoal',
     auth: 'subscription',
   });
-  return { dir, accounts: new AccountService(registry, new MemoryMock(), documents) };
+  return {
+    dir,
+    accounts: new AccountService(
+      registry,
+      new MemoryMock(),
+      documents,
+      new McpsRepository(new MemoryMock()),
+    ),
+  };
 }
 
 function handler(): FinishHandler {
   return new FinishHandler(
     new FinishService(
       new LoginsRepository(),
-      new StatusService(account().accounts, new RuntimeService(new ClaudeMock(), new CodexMock())),
+      new StatusService(
+        account().accounts,
+        new RuntimeService(new ClaudeMock(), new CodexMock()),
+        NAMES,
+      ),
     ),
   );
 }

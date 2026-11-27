@@ -14,6 +14,7 @@ import { AccountService } from '../services/account.service';
 import { RuntimeService } from '../services/runtime.service';
 import { TestService } from '../services/test.service';
 import { TestHandler } from './test.handler';
+import { McpsRepository } from '../repositories/mcps.repository';
 
 const dirs: string[] = [];
 
@@ -35,7 +36,12 @@ function account(): { dir: string; accounts: AccountService } {
   registry.add({ id: 'codex-trabalho', provider: 'codex', label: 'Trabalho', auth: 'api-key' });
   return {
     dir,
-    accounts: new AccountService(registry, new MemoryMock({ 'codex-trabalho': 'sk-1' }), documents),
+    accounts: new AccountService(
+      registry,
+      new MemoryMock({ 'codex-trabalho': 'sk-1' }),
+      documents,
+      new McpsRepository(new MemoryMock()),
+    ),
   };
 }
 

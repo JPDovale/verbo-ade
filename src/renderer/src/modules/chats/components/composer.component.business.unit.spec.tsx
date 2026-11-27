@@ -30,14 +30,16 @@ describe('ComposerComponent', () => {
     const send = view.getByRole('button', { name: 'Send' });
     expect(send.hasAttribute('disabled')).toBe(true);
     const field = view.getByLabelText('Message');
-    expect(field.getAttribute('placeholder')).toBe('Ask anything… (Ctrl+Enter sends)');
+    expect(field.getAttribute('placeholder')).toBe(
+      'Ask anything… (Enter sends, Ctrl+Enter breaks the line)',
+    );
     fireEvent.change(field, { target: { value: 'Oi' } });
     fireEvent.click(send);
     await waitFor(() => expect(sent).toStrictEqual([{ text: 'Oi', images: [] }]));
     expect(view.queryByDisplayValue('Oi')).toBe(null);
   });
 
-  test('[CHCMPC-BUS-U02] Ctrl+Enter sends; a refusal shows its message', async () => {
+  test('[CHCMPC-BUS-U02] Enter sends; a refusal shows its message', async () => {
     const { sent, onSend } = receiver({ code: 'busy', message: 'Já há um turno rodando.' });
     const { container } = render(
       <ComposerComponent disabled={false} onSend={onSend} onStop={() => {}} running={false} />,
@@ -45,7 +47,7 @@ describe('ComposerComponent', () => {
     const view = within(container);
     const field = view.getByLabelText('Message');
     fireEvent.change(field, { target: { value: 'De novo' } });
-    fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
+    fireEvent.keyDown(field, { key: 'Enter' });
     expect((await view.findByText('Já há um turno rodando.')).className).toBe(
       'text-xs text-danger',
     );
@@ -73,14 +75,14 @@ describe('ComposerComponent', () => {
     );
     const field = within(container).getByLabelText('Message');
     fireEvent.change(field, { target: { value: 'Oi' } });
-    fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
+    fireEvent.keyDown(field, { key: 'Enter' });
     expect(within(container).getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(
       true,
     );
     expect(sent).toStrictEqual([]);
   });
 
-  test('[CHCMPC-BUS-U04] attached images join the message and can be taken out; other files are ignored', async () => {
+  test('[CHCMPC-BUS-U04] attached images show as thumbnails, join the message and can be taken out; other files are ignored', async () => {
     const { sent, onSend } = receiver();
     const { container } = render(
       <ComposerComponent disabled={false} onSend={onSend} onStop={() => {}} running={false} />,
@@ -97,16 +99,43 @@ describe('ComposerComponent', () => {
         ],
       },
     });
-    await view.findByText('a.png');
+    expect((await view.findByAltText('a.png')).getAttribute('src')).toBe(
+      'data:image/png;base64,b2k=',
+    );
     fireEvent.click(view.getByRole('button', { name: 'Remove b.png' }));
-    expect(view.queryByText('b.png')).toBe(null);
-    expect(view.queryByText('notas.txt')).toBe(null);
+    expect(view.queryByAltText('b.png')).toBe(null);
+    expect(view.queryByAltText('notas.txt')).toBe(null);
     fireEvent.click(view.getByRole('button', { name: 'Send' }));
     await waitFor(() =>
       expect(sent).toStrictEqual([
         { text: '', images: [{ name: 'a.png', mediaType: 'image/png', data: 'b2k=' }] },
       ]),
     );
-    expect(view.queryByText('a.png')).toBe(null);
+    expect(view.queryByAltText('a.png')).toBe(null);
+  });
+
+  test('[CHCMPC-BUS-U05] everything lives inside the box: the field, the + to attach, the given controls and Send', () => {
+    const { container } = render(
+      <ComposerComponent
+        controls={<span>Opus 5.5</span>}
+        disabled={false}
+        onSend={receiver().onSend}
+        onStop={() => {}}
+        running={false}
+      />,
+    );
+    const box = container.firstElementChild;
+    expect(box?.className).toBe(
+      'flex w-full min-w-0 flex-col gap-1.5 rounded-xl border border-line bg-chrome p-2 transition-colors focus-within:border-accent',
+    );
+    const view = within(container);
+    expect(box?.contains(view.getByLabelText('Message'))).toBe(true);
+    expect(box?.contains(view.getByText('Opus 5.5'))).toBe(true);
+    expect(view.getByTitle('Attach images').querySelector('svg')?.getAttribute('data-icon')).toBe(
+      'add',
+    );
+    expect(view.getByRole('button', { name: 'Send' }).className).toBe(
+      'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-8 rounded-md bg-accent text-chrome hover:brightness-110',
+    );
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import type { SignInStatus } from '../../../../../shared/schemas/connection.schema';
 
 export interface AccountState {
@@ -14,13 +14,17 @@ export interface Account extends AccountState {
   readonly test: () => void;
 }
 
-/** Uma conta: o status dela no CLI do harness e um teste de verdade (uma pergunta curta). */
-export function useAccount(id: string): Account {
+/**
+ * Uma conta: o status dela no CLI do harness e um teste de verdade (uma pergunta curta). Conferido o
+ * status, avisa `onChecked` (a conta pode ter ganhado o nome do e-mail).
+ */
+export function useAccount(id: string, onChecked?: () => void): Account {
   const [state, setState] = useState<AccountState>({
     status: undefined,
     testing: false,
     tested: undefined,
   });
+  const checked = useEffectEvent(() => onChecked?.());
   const check = useCallback(
     () =>
       window.imago.connections.status({ id }).then((result) =>
@@ -32,7 +36,7 @@ export function useAccount(id: string): Account {
     [id],
   );
   useEffect(() => {
-    void check();
+    void check().then(() => checked());
   }, [check]);
   return {
     ...state,

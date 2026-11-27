@@ -1,10 +1,11 @@
-import { useState, type ReactElement } from 'react';
-import { Button } from '../../../design-system/primitives/button.primitive';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import {
   FilePicker,
   type PickedFile,
 } from '../../../design-system/primitives/file-picker.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
+import { Image } from '../../../design-system/primitives/image.primitive';
+import { InputBox } from '../../../design-system/primitives/input-box.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
@@ -23,7 +24,7 @@ function imagesOf(file: PickedFile): ImageInput[] {
   return mediaType.success ? [{ name: file.name, mediaType: mediaType.data, data: file.data }] : [];
 }
 
-/** As imagens anexadas, cada uma com o botão de tirar. */
+/** As imagens anexadas, em miniatura, cada uma com o botão de tirar. */
 function Attachments({
   images,
   onRemove,
@@ -35,15 +36,17 @@ function Attachments({
   return (
     <Stack direction="row" gap="small" wrap>
       {images.map((image, index) => (
-        <Stack direction="row" gap="none" key={`${image.name}-${index}`}>
-          <Text inline size="small" tone="muted">
-            {image.name}
-          </Text>
+        <Stack align="start" direction="row" gap="none" key={`${image.name}-${index}`}>
+          <Image
+            description={image.name}
+            size="thumbnail"
+            source={`data:${image.mediaType};base64,${image.data}`}
+          />
           <IconButton
             icon="close"
             label={wording.removeImage(image.name)}
             onPress={() => onRemove(index)}
-            shape="small"
+            shape="tiny"
           />
         </Stack>
       ))}
@@ -58,17 +61,21 @@ export interface ComposerProps {
   readonly disabled: boolean;
   readonly onSend: (message: Message) => Promise<AppError | undefined>;
   readonly onStop: () => void;
+  /** Os seletores de como o chat roda, na linha de baixo da caixa (num chat aberto, nenhum). */
+  readonly controls?: ReactNode;
 }
 
 /**
- * A caixa de mensagem, presa embaixo da janela: o texto (Ctrl+Enter envia), as imagens anexadas, o
- * botão de anexar e o de enviar, que vira o de parar enquanto o turno roda.
+ * A caixa de mensagem, presa embaixo da janela, com tudo dentro: as imagens anexadas, o texto
+ * (Enter envia; Ctrl+Enter quebra a linha) e, embaixo, o + de anexar, os seletores de como o chat roda e o botão de enviar,
+ * que vira o de parar enquanto o turno roda.
  */
 export function ComposerComponent({
   running,
   disabled,
   onSend,
   onStop,
+  controls,
 }: ComposerProps): ReactElement {
   const wording = useWording();
   const [text, setText] = useState('');
@@ -85,43 +92,45 @@ export function ComposerComponent({
   };
   return (
     <>
-      {images.length > 0 && (
-        <Attachments
-          images={images}
-          onRemove={(index) => setImages(images.filter((_, position) => position !== index))}
-        />
-      )}
-      <TextArea
-        label={wording.message}
-        onChange={setText}
-        onSubmit={() => void submit()}
-        placeholder={wording.messageHint}
-        value={text}
-      />
-      <Stack direction="row" gap="small">
-        <FilePicker
-          accept={ACCEPT}
-          disabled={disabled}
-          icon="attach"
-          label={wording.attach}
-          onPick={(files) => setImages([...images, ...files.flatMap(imagesOf)])}
-        />
-        <Spacer />
-        {running ? (
-          <Button icon="stop" onPress={onStop}>
-            {wording.stop}
-          </Button>
-        ) : (
-          <Button
-            disabled={disabled || empty}
-            icon="send"
-            onPress={() => void submit()}
-            variant="primary"
-          >
-            {wording.send}
-          </Button>
+      <InputBox>
+        {images.length > 0 && (
+          <Attachments
+            images={images}
+            onRemove={(index) => setImages(images.filter((_, position) => position !== index))}
+          />
         )}
-      </Stack>
+        <TextArea
+          label={wording.message}
+          onChange={setText}
+          onSubmit={() => void submit()}
+          placeholder={wording.messageHint}
+          value={text}
+          variant="bare"
+        />
+        <Stack direction="row" gap="hair">
+          <FilePicker
+            accept={ACCEPT}
+            disabled={disabled}
+            icon="add"
+            label={wording.attach}
+            onPick={(files) => setImages([...images, ...files.flatMap(imagesOf)])}
+          />
+          {controls}
+          <Spacer />
+          {running ? (
+            <IconButton icon="stop" label={wording.stop} onPress={onStop} shape="small" />
+          ) : (
+            <IconButton
+              disabled={disabled || empty}
+              icon="send"
+              label={wording.send}
+              onPress={() => void submit()}
+              shape="small"
+              tone="accent"
+            />
+          )}
+        </Stack>
+      </InputBox>
       {failure && (
         <Text size="small" tone="danger">
           {failure}

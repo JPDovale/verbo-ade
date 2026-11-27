@@ -1,119 +1,77 @@
-import type { CodexOptions, Input, ThreadEvent, ThreadOptions } from '@openai/codex-sdk';
-import { describe, expect, test } from 'vitest';
-import type { CommandOutput, CommandRunner } from '../../../../../shared/kernel/command';
+import { describe, expect, test, vi } from 'vitest';
+import { z } from 'zod';
+import type {
+  CommandOutput,
+  CommandRunner,
+  RunningCommand,
+} from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
-import { fail, type Result } from '../../../../../shared/kernel/result';
-import type { Turn, TurnEvent } from '../../../../../shared/schemas/chat.schema';
+import { fail, ok, type Result } from '../../../../../shared/kernel/result';
+import type { Answer, Ask, Turn, TurnEvent } from '../../../../../shared/schemas/chat.schema';
+import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { OpenaiSdkAdapter, type OpenaiSdkOptions } from './openai-sdk.adapter';
 
-interface Call {
-  readonly command: string;
-  readonly args: readonly string[];
-  readonly env: Readonly<Record<string, string>>;
+/** O que o app-server de mentira lê de cada mensagem escrita: o método, ou o id da resposta. */
+const keySchema = z.object({ id: z.unknown().optional(), method: z.string().optional() });
+
+type Script = Readonly<Record<string, readonly string[]>>;
+
+/**
+ * Um app-server de mentira: cada mensagem escrita recebe as linhas do roteiro pela chave dela (o
+ * método, ou `reply:<id>` para a resposta a um pedido dele); anota o que foi iniciado, as mensagens
+ * escritas e se o processo foi encerrado.
+ */
+function appServer(
+  script: Script,
+  exit: Promise<Result<CommandOutput, AppError>> = new Promise(() => {}),
+) {
+  const started: unknown[] = [];
+  const written: unknown[] = [];
+  const killed: string[] = [];
+  const listeners: ((text: string) => void)[] = [];
+  const reply = (line: string): void => {
+    const message: unknown = JSON.parse(line);
+    written.push(message);
+    const { id, method } = keySchema.parse(message);
+    const lines = script[method ?? `reply:${String(id)}`] ?? [];
+    lines.forEach((out) => listeners.forEach((listener) => listener(`${out}\n`)));
+  };
+  const process: RunningCommand = {
+    onOutput: (listener) => listeners.push(listener),
+    write: (text) => text.split('\n').filter(Boolean).forEach(reply),
+    kill: () => killed.push('kill'),
+    exit,
+  };
+  const runner: CommandRunner = {
+    run: () => Promise.resolve(fail({ code: 'unscripted', message: 'Sem saída.' })),
+    start: (command, args, env) => {
+      started.push([command, args, env]);
+      return ok(process);
+    },
+  };
+  return { runner, started, written, killed };
 }
 
-/** Um runner que anota cada chamada e devolve as saídas na ordem. */
-function scripted(...outputs: Result<CommandOutput, AppError>[]): {
-  runner: CommandRunner;
-  calls: Call[];
-} {
-  const calls: Call[] = [];
+const result = (id: number, value: unknown): string => JSON.stringify({ id, result: value });
+const refusal = (id: number, message: string): string => JSON.stringify({ id, error: { message } });
+const notice = (method: string, params: unknown): string => JSON.stringify({ method, params });
+const asking = (id: number, method: string, params: unknown): string =>
+  JSON.stringify({ id, method, params });
+const begun = (value: object): string => notice('item/started', { item: value, threadId: 'th-1' });
+const done = (value: object): string => notice('item/completed', { item: value, threadId: 'th-1' });
+const ended = (status: string, error: unknown = null): string =>
+  notice('turn/completed', { threadId: 'th-1', turn: { id: 'tu-1', status, error } });
+
+/** O começo de todo turno: apresentar-se, abrir a thread e começar o turno, que traz `events`. */
+function turnScript(events: readonly string[], more: Script = {}): Script {
   return {
-    runner: {
-      run: (command, args, env) => {
-        calls.push({ command, args, env });
-        return Promise.resolve(
-          outputs[calls.length - 1] ?? fail({ code: 'unscripted', message: 'Sem saída.' }),
-        );
-      },
-      start: () => fail({ code: 'unscripted', message: 'Sem programa.' }),
-    },
-    calls,
+    initialize: [result(1, { userAgent: 'codex' })],
+    'thread/start': [result(2, { thread: { id: 'th-1' } })],
+    'thread/resume': [result(2, { thread: { id: 'th-9' } })],
+    'turn/start': [result(3, { turn: { id: 'tu-1' } }), ...events],
+    ...more,
   };
 }
-
-interface CodexCall {
-  readonly codex: CodexOptions;
-  readonly thread: ThreadOptions | undefined;
-  readonly input: string;
-}
-
-/** Um `Codex` que anota as opções e o pedido de cada turno e responde com `answer`. */
-function answering(answer: () => Promise<{ finalResponse: string }>): {
-  codex: OpenaiSdkOptions['codex'];
-  seen: CodexCall[];
-} {
-  const seen: CodexCall[] = [];
-  const thread = (codex: CodexOptions, options: ThreadOptions | undefined): CodexThread => ({
-    run: (input) => {
-      seen.push({ codex, thread: options, input });
-      return answer();
-    },
-    runStreamed: () => Promise.reject(new Error('só no chat')),
-  });
-  return {
-    codex: (codex) => ({
-      startThread: (options) => thread(codex, options),
-      resumeThread: (_id, options) => thread(codex, options),
-    }),
-    seen,
-  };
-}
-
-type CodexThread = ReturnType<ReturnType<OpenaiSdkOptions['codex']>['startThread']>;
-
-interface StreamCall {
-  readonly codex: CodexOptions;
-  readonly resumed: string | undefined;
-  readonly thread: ThreadOptions | undefined;
-  readonly input: Input;
-}
-
-async function* emitting(events: readonly ThreadEvent[]): AsyncIterable<ThreadEvent> {
-  yield* events;
-}
-
-type Streamed = () => Promise<{ events: AsyncIterable<ThreadEvent> }>;
-
-const events =
-  (...items: readonly ThreadEvent[]): Streamed =>
-  () =>
-    Promise.resolve({ events: emitting(items) });
-
-/** Um `Codex` cujo turno do chat responde com `respond` (os eventos, ou uma falha). */
-function streaming(respond: Streamed): {
-  codex: OpenaiSdkOptions['codex'];
-  seen: StreamCall[];
-  signals: (AbortSignal | undefined)[];
-} {
-  const seen: StreamCall[] = [];
-  const signals: (AbortSignal | undefined)[] = [];
-  const thread = (
-    codex: CodexOptions,
-    resumed: string | undefined,
-    options: ThreadOptions | undefined,
-  ): CodexThread => ({
-    run: () => Promise.reject(new Error('só no teste')),
-    runStreamed: (input, turn) => {
-      seen.push({ codex, resumed, thread: options, input });
-      signals.push(turn?.signal);
-      return respond();
-    },
-  });
-  return {
-    codex: (codex) => ({
-      startThread: (options) => thread(codex, undefined, options),
-      resumeThread: (id, options) => thread(codex, id, options),
-    }),
-    seen,
-    signals,
-  };
-}
-
-const replying =
-  (text: string): (() => Promise<{ finalResponse: string }>) =>
-  () =>
-    Promise.resolve({ finalResponse: text });
 
 const BASE_ENV = {
   PATH: '/usr/bin',
@@ -124,21 +82,33 @@ const BASE_ENV = {
   EMPTY: undefined,
   MY_CODEX_NOTE: 'fica',
 };
-
 const ISOLATED = {
   PATH: '/usr/bin',
   HOME: '/home/u',
   MY_CODEX_NOTE: 'fica',
   CODEX_HOME: '/accounts/main',
 };
-
-const SUBSCRIPTION = { home: '/accounts/main', apiKey: undefined };
+const SUBSCRIPTION: { home: string; apiKey: string | undefined } = {
+  home: '/accounts/main',
+  apiKey: undefined,
+};
 const WITH_KEY = { home: '/accounts/key', apiKey: 'sk-own' };
-function adapter(
-  runner: CommandRunner,
-  codex: OpenaiSdkOptions['codex'] = answering(replying('')).codex,
-): OpenaiSdkAdapter {
-  return new OpenaiSdkAdapter({ baseEnv: BASE_ENV, runner, codex, binary: '/bin/codex' });
+const HELLO = {
+  method: 'initialize',
+  id: 1,
+  params: { clientInfo: { name: 'imago', title: 'Imago', version: '0.1.0' }, capabilities: null },
+};
+const unusedSdk: OpenaiSdkOptions['codex'] = () => ({
+  startThread: () => ({ run: () => Promise.reject(new Error('só no teste da conta')) }),
+});
+
+function adapter(runner: CommandRunner): OpenaiSdkAdapter {
+  return new OpenaiSdkAdapter({
+    baseEnv: BASE_ENV,
+    runner,
+    codex: unusedSdk,
+    binary: '/bin/codex',
+  });
 }
 
 const RUNTIME = {
@@ -148,6 +118,21 @@ const RUNTIME = {
   approvalPolicy: 'on-request' as const,
   sandbox: 'read-only' as const,
 };
+const DENY: Answer = { kind: 'permission', decision: 'deny' };
+const decide = (decision: 'allow' | 'always' | 'deny'): Answer => ({
+  kind: 'permission',
+  decision,
+});
+
+/** Quem responde os pedidos do turno: anota cada um e responde com `answers`, na ordem. */
+function answering(...answers: Answer[]): { asked: Ask[]; ask: Turn['ask'] } {
+  const asked: Ask[] = [];
+  const ask: Turn['ask'] = (request) => {
+    asked.push(request);
+    return Promise.resolve(answers.shift() ?? DENY);
+  };
+  return { asked, ask };
+}
 
 /** Um turno de chat; `stops` recebe a função de interromper que o adapter entrega. */
 function turnOf(overrides: Partial<Turn> = {}, stops: (() => void)[] = []): Turn {
@@ -157,179 +142,211 @@ function turnOf(overrides: Partial<Turn> = {}, stops: (() => void)[] = []): Turn
     cwd: '/work',
     runtime: RUNTIME,
     session: undefined,
+    mcp: [],
     onStop: (stop) => stops.push(stop),
+    ask: () => Promise.resolve(DENY),
     ...overrides,
   };
 }
 
-const LS = { id: 'c1', type: 'command_execution' as const, command: 'ls' };
+/** Roda um turno no app-server de mentira: o resultado, o que foi emitido e o servidor. */
+async function converse(script: Script, turn: Turn = turnOf(), account = SUBSCRIPTION) {
+  const server = appServer(script);
+  const emitted: TurnEvent[] = [];
+  const outcome = await adapter(server.runner).converse(account, turn, (event) =>
+    emitted.push(event),
+  );
+  return { outcome, emitted, server };
+}
+
+const DOCS: McpServer = {
+  name: 'docs',
+  transport: 'stdio',
+  command: 'npx',
+  args: ['-y'],
+  env: { TOKEN: 't' },
+};
+const WEB: McpServer = {
+  name: 'web',
+  transport: 'http',
+  url: 'https://mcp.example/mcp',
+  headers: { A: 'b' },
+};
+const LS = {
+  type: 'commandExecution',
+  id: 'c1',
+  command: "zsh -lc 'ls'",
+  commandActions: [{ command: 'ls' }],
+};
+const PERMISSION = { kind: 'permission', tool: 'command', input: 'touch a' };
+
+const approval = (id: number, extra: object = {}): string =>
+  asking(id, 'item/commandExecution/requestApproval', {
+    itemId: `c${id}`,
+    command: "zsh -lc 'touch a'",
+    commandActions: [{ type: 'unknown', command: 'touch a' }],
+    ...extra,
+  });
+
+const failure = (message: string) => ({ ok: false, error: { code: 'converse-failed', message } });
 
 describe('OpenaiSdkAdapter.converse (contract)', () => {
-  test('[CODEX-CTR-U01] starts a thread with the model, effort and permissions of the chat and translates each event', async () => {
-    const { codex, seen } = streaming(
-      events(
-        { type: 'thread.started', thread_id: 'th-1' },
-        { type: 'turn.started' },
-        { type: 'item.started', item: { ...LS, aggregated_output: '', status: 'in_progress' } },
-        {
-          type: 'item.completed',
-          item: { ...LS, aggregated_output: 'a.txt\nb.txt\n', exit_code: 0, status: 'completed' },
-        },
-        {
-          type: 'item.completed',
-          item: { id: 'm1', type: 'agent_message', text: 'Dois arquivos.' },
-        },
-      ),
-    );
-    const emitted: TurnEvent[] = [];
+  test('[CODEX-CTR-U01] opens a thread with the model, permissions and MCPs of the chat, starts the turn with the effort and the images, and translates each item', async () => {
     const image = {
       path: '/chat/attachments/a.png',
       mediaType: 'image/png' as const,
       data: 'AA==',
     };
-    const outcome = await adapter(scripted().runner, codex).converse(
-      SUBSCRIPTION,
-      turnOf({ images: [image] }),
-      (event) => emitted.push(event),
+    const { outcome, emitted, server } = await converse(
+      turnScript([
+        begun({ ...LS, status: 'inProgress', aggregatedOutput: null }),
+        done({ ...LS, status: 'completed', aggregatedOutput: 'a.txt\nb.txt\n', exitCode: 0 }),
+        done({ type: 'agentMessage', id: 'm1', text: 'Dois arquivos.' }),
+        ended('completed'),
+      ]),
+      turnOf({ images: [image], mcp: [DOCS, WEB] }),
     );
     expect(outcome).toStrictEqual({ ok: true, value: { session: 'th-1', ok: true } });
-    expect(seen).toStrictEqual([
-      {
-        codex: { codexPathOverride: '/bin/codex', env: ISOLATED },
-        resumed: undefined,
-        thread: {
-          workingDirectory: '/work',
-          skipGitRepoCheck: true,
-          model: 'gpt-6.2-sol',
-          modelReasoningEffort: 'xhigh',
-          sandboxMode: 'read-only',
-          approvalPolicy: 'on-request',
-        },
-        input: [
-          { type: 'text', text: 'Liste os arquivos' },
-          { type: 'local_image', path: '/chat/attachments/a.png' },
-        ],
-      },
+    expect(server.started).toStrictEqual([['/bin/codex', ['app-server'], ISOLATED]]);
+    const mcp = {
+      docs: { command: 'npx', args: ['-y'], env: { TOKEN: 't' } },
+      web: { url: 'https://mcp.example/mcp', http_headers: { A: 'b' } },
+    };
+    const thread = {
+      cwd: '/work',
+      model: 'gpt-6.2-sol',
+      approvalPolicy: 'on-request',
+      sandbox: 'read-only',
+    };
+    const input = [
+      { type: 'text', text: 'Liste os arquivos' },
+      { type: 'localImage', path: '/chat/attachments/a.png' },
+    ];
+    expect(server.written).toStrictEqual([
+      HELLO,
+      { method: 'initialized' },
+      { method: 'thread/start', id: 2, params: { ...thread, config: { mcp_servers: mcp } } },
+      { method: 'turn/start', id: 3, params: { threadId: 'th-1', input, effort: 'xhigh' } },
     ]);
     expect(emitted).toStrictEqual([
       { type: 'tool', call: 'c1', name: 'command', input: 'ls' },
       { type: 'result', call: 'c1', ok: true, summary: 'a.txt', output: 'a.txt\nb.txt\n' },
       { type: 'text', text: 'Dois arquivos.' },
     ]);
+    expect(server.killed).toStrictEqual(['kill']);
   });
 
-  test('[CODEX-CTR-U02] resumes the session with network and web search and translates the other items', async () => {
-    const { codex, seen } = streaming(
-      events(
-        { type: 'item.completed', item: { id: 'r1', type: 'reasoning', text: 'Pensando.' } },
-        {
-          type: 'item.completed',
-          item: {
-            id: 'c2',
-            type: 'command_execution',
-            command: 'false',
-            aggregated_output: '',
-            exit_code: 1,
-            status: 'failed',
-          },
+  test('[CODEX-CTR-U02] resumes the session with the API key, network and web search, and translates the other items', async () => {
+    const command = { type: 'commandExecution', command: 'false', commandActions: [] };
+    const changes = [
+      { path: 'a.txt', kind: { type: 'update', move_path: null } },
+      { path: 'b.txt', kind: { type: 'add' } },
+    ];
+    const { outcome, emitted, server } = await converse(
+      turnScript([
+        done({ type: 'reasoning', id: 'r1', summary: ['Resumo.'], content: ['Pensando.'] }),
+        done({ type: 'reasoning', id: 'r2' }),
+        done({ ...command, id: 'c2', status: 'failed', aggregatedOutput: '', exitCode: 1 }),
+        done({ ...command, id: 'c3', status: 'declined', aggregatedOutput: null, exitCode: null }),
+        done({ type: 'fileChange', id: 'p1', changes, status: 'completed' }),
+        done({ type: 'webSearch', id: 'w1', query: 'imago' }),
+        done({ type: 'plan', id: 't1', text: 'passos' }),
+        notice('item/started', { nothing: true }),
+        ended('completed'),
+      ]),
+      turnOf({
+        session: 'th-9',
+        runtime: {
+          ...RUNTIME,
+          approvalPolicy: 'on-failure',
+          networkAccess: true,
+          webSearch: 'live',
         },
-        {
-          type: 'item.completed',
-          item: {
-            id: 'p1',
-            type: 'file_change',
-            changes: [
-              { path: 'a.txt', kind: 'update' },
-              { path: 'b.txt', kind: 'add' },
-            ],
-            status: 'completed',
-          },
-        },
-        { type: 'item.completed', item: { id: 'w1', type: 'web_search', query: 'imago' } },
-        { type: 'item.completed', item: { id: 'e1', type: 'error', message: 'aviso' } },
-        { type: 'item.completed', item: { id: 't1', type: 'todo_list', items: [] } },
-      ),
-    );
-    const emitted: TurnEvent[] = [];
-    const outcome = await adapter(scripted().runner, codex).converse(
+      }),
       WITH_KEY,
-      turnOf({ session: 'th-9', runtime: { ...RUNTIME, networkAccess: true, webSearch: 'live' } }),
-      (event) => emitted.push(event),
     );
     expect(outcome).toStrictEqual({ ok: true, value: { session: 'th-9', ok: true } });
-    expect(seen.map((call) => [call.resumed, call.codex.apiKey])).toStrictEqual([
-      ['th-9', 'sk-own'],
-    ]);
-    expect([seen[0]?.thread?.networkAccessEnabled, seen[0]?.thread?.webSearchMode]).toStrictEqual([
-      true,
-      'live',
+    const env = { ...ISOLATED, CODEX_HOME: '/accounts/key', CODEX_API_KEY: 'sk-own' };
+    expect(server.started).toStrictEqual([['/bin/codex', ['app-server'], env]]);
+    const config = {
+      sandbox_workspace_write: { network_access: true },
+      web_search: 'live',
+      mcp_servers: {},
+    };
+    const thread = {
+      cwd: '/work',
+      model: 'gpt-6.2-sol',
+      approvalPolicy: 'on-request',
+      sandbox: 'read-only',
+    };
+    expect(server.written.slice(2, 3)).toStrictEqual([
+      { method: 'thread/resume', id: 2, params: { ...thread, config, threadId: 'th-9' } },
     ]);
     expect(emitted).toStrictEqual([
-      { type: 'reasoning', text: 'Pensando.' },
+      { type: 'reasoning', text: 'Resumo.\n\nPensando.' },
       { type: 'result', call: 'c2', ok: false, summary: 'exit 1', output: '' },
+      { type: 'result', call: 'c3', ok: false, summary: 'declined', output: '' },
       { type: 'tool', call: 'p1', name: 'patch', input: 'update a.txt\nadd b.txt' },
       { type: 'result', call: 'p1', ok: true, summary: 'ok', output: '' },
       { type: 'tool', call: 'w1', name: 'web_search', input: 'imago' },
       { type: 'result', call: 'w1', ok: true, summary: 'ok', output: '' },
-      { type: 'error', message: 'aviso' },
     ]);
   });
 
-  test('[CODEX-CTR-U03] an MCP tool opens a call and its error is the result', async () => {
-    const call = {
-      id: 'x1',
-      type: 'mcp_tool_call' as const,
-      server: 'docs',
-      tool: 'search',
-      arguments: { q: 'a' },
-    };
-    const { codex } = streaming(
-      events(
-        { type: 'item.started', item: { ...call, status: 'in_progress' } },
-        {
-          type: 'item.completed',
-          item: { ...call, status: 'failed', error: { message: 'sem rede' } },
-        },
-      ),
+  test('[CODEX-CTR-U03] an MCP tool opens a call; its error, or its content, is the result', async () => {
+    const call = { type: 'mcpToolCall', server: 'docs', tool: 'search', arguments: { q: 'a' } };
+    const content = [{ type: 'text', text: 'achei' }];
+    const { emitted } = await converse(
+      turnScript([
+        begun({ ...call, id: 'x1', status: 'inProgress' }),
+        done({ ...call, id: 'x1', status: 'failed', error: { message: 'sem rede' } }),
+        done({ ...call, id: 'x2', status: 'completed', error: null, result: { content } }),
+        ended('completed'),
+      ]),
     );
-    const emitted: TurnEvent[] = [];
-    await adapter(scripted().runner, codex).converse(SUBSCRIPTION, turnOf(), (event) =>
-      emitted.push(event),
-    );
+    const found = JSON.stringify(content);
     expect(emitted).toStrictEqual([
       { type: 'tool', call: 'x1', name: 'docs.search', input: '{"q":"a"}' },
       { type: 'result', call: 'x1', ok: false, summary: 'sem rede', output: 'sem rede' },
+      { type: 'result', call: 'x2', ok: true, summary: found, output: found },
     ]);
   });
 
-  test('[CODEX-CTR-U04] a failed turn or a thread error marks the turn as failed', async () => {
-    const { codex } = streaming(
-      events(
-        { type: 'turn.failed', error: { message: 'quota' } },
-        { type: 'error', message: 'conexão caiu' },
-      ),
+  test('[CODEX-CTR-U04] a failed turn or an error the Codex will not retry marks the turn as failed', async () => {
+    const { outcome, emitted } = await converse(
+      turnScript([
+        notice('error', { error: { message: 'tentando de novo' }, willRetry: true }),
+        notice('error', { error: { message: 'conexão caiu' }, willRetry: false }),
+        ended('failed', { message: 'quota' }),
+      ]),
     );
-    const emitted: TurnEvent[] = [];
-    const outcome = await adapter(scripted().runner, codex).converse(
-      SUBSCRIPTION,
-      turnOf(),
-      (event) => emitted.push(event),
-    );
-    expect(outcome).toStrictEqual({ ok: true, value: { session: undefined, ok: false } });
+    expect(outcome).toStrictEqual({ ok: true, value: { session: 'th-1', ok: false } });
     expect(emitted).toStrictEqual([
-      { type: 'error', message: 'quota' },
       { type: 'error', message: 'conexão caiu' },
+      { type: 'error', message: 'quota' },
     ]);
   });
 
-  test('[CODEX-CTR-U05] a thread that breaks, or a runtime of another provider, is a failure to converse', async () => {
-    const { codex } = streaming(() => Promise.reject(new Error('binário sumiu')));
-    expect(
-      await adapter(scripted().runner, codex).converse(SUBSCRIPTION, turnOf(), () => {}),
-    ).toStrictEqual({
-      ok: false,
-      error: { code: 'converse-failed', message: 'O Codex parou: binário sumiu' },
+  test('[CODEX-CTR-U05] an app-server that does not start, a thread that does not open, one that ends before the turn, or a runtime of another provider, is a failure to converse', async () => {
+    const broken: CommandRunner = {
+      run: () => Promise.resolve(fail({ code: 'unscripted', message: 'Sem saída.' })),
+      start: () => fail({ code: 'spawn-failed', message: 'binário sumiu' }),
+    };
+    expect(await adapter(broken).converse(SUBSCRIPTION, turnOf(), () => {})).toStrictEqual(
+      failure('O Codex parou: binário sumiu'),
+    );
+    const rejected = await converse({
+      initialize: [result(1, {})],
+      'thread/start': [refusal(2, 'modelo?')],
     });
+    expect(rejected.outcome).toStrictEqual(failure('O Codex parou: modelo?'));
+    const gone = appServer(
+      turnScript([]),
+      Promise.resolve(ok({ code: 1, stdout: '', stderr: 'x' })),
+    );
+    expect(await adapter(gone.runner).converse(SUBSCRIPTION, turnOf(), () => {})).toStrictEqual(
+      failure('O Codex parou antes do fim do turno.'),
+    );
     const claude = {
       provider: 'claude-code' as const,
       model: 'sonnet',
@@ -338,30 +355,177 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       allowedTools: [],
       disallowedTools: [],
     };
-    expect(
-      await adapter(scripted().runner).converse(
-        SUBSCRIPTION,
-        turnOf({ runtime: claude }),
-        () => {},
-      ),
-    ).toStrictEqual({
+    const other = await converse({}, turnOf({ runtime: claude }));
+    expect(other.outcome).toStrictEqual({
       ok: false,
       error: { code: 'wrong-provider', message: 'Este chat roda no claude-code, não no Codex.' },
     });
   });
 
-  test('[CODEX-CTR-U06] stopping aborts the turn, which ends without being a failure', async () => {
+  test('[CODEX-CTR-U06] stopping interrupts the turn and ends it without being a failure', async () => {
     const stops: (() => void)[] = [];
-    const { codex, signals } = streaming(() => {
-      stops.forEach((stop) => stop());
-      return Promise.reject(new Error('aborted'));
-    });
-    const outcome = await adapter(scripted().runner, codex).converse(
-      SUBSCRIPTION,
-      turnOf({ session: 'th-2' }, stops),
-      () => {},
+    const server = appServer(turnScript([]));
+    const running = adapter(server.runner).converse(SUBSCRIPTION, turnOf({}, stops), () => {});
+    await vi.waitFor(() => expect(stops).toHaveLength(1));
+    stops.forEach((stop) => stop());
+    expect(await running).toStrictEqual({ ok: true, value: { session: 'th-1', ok: false } });
+    expect(server.written.slice(4)).toStrictEqual([
+      { method: 'turn/interrupt', id: 4, params: { threadId: 'th-1', turnId: 'tu-1' } },
+    ]);
+    expect(server.killed).toStrictEqual(['kill']);
+  });
+
+  test('[CODEX-CTR-U07] a message, a reasoning or an output still arriving grows piece by piece; the end of the turn tells the context of the last request', async () => {
+    const delta = (kind: string, itemId: string, text: string): string =>
+      notice(`item/${kind}`, { itemId, delta: text });
+    const tokens = (totalTokens: number, modelContextWindow: number | null): string =>
+      notice('thread/tokenUsage/updated', {
+        tokenUsage: { last: { totalTokens }, modelContextWindow },
+      });
+    const { emitted } = await converse(
+      turnScript([
+        delta('reasoning/summaryTextDelta', 'r1', 'Pens'),
+        delta('reasoning/textDelta', 'r1', 'ando'),
+        delta('agentMessage/delta', 'm1', 'Um '),
+        delta('agentMessage/delta', 'm1', 'arq'),
+        delta('commandExecution/outputDelta', 'c1', 'a.txt\n'),
+        notice('item/agentMessage/delta', { broken: true }),
+        tokens(9000, null),
+        done({ ...LS, status: 'completed', aggregatedOutput: null, exitCode: 0 }),
+        done({ type: 'agentMessage', id: 'm1', text: 'Um arquivo.' }),
+        tokens(5400, 258_400),
+        notice('thread/tokenUsage/updated', { broken: true }),
+        ended('completed'),
+      ]),
     );
-    expect(outcome).toStrictEqual({ ok: true, value: { session: 'th-2', ok: false } });
-    expect(signals.map((signal) => signal?.aborted)).toStrictEqual([true]);
+    expect(emitted).toStrictEqual([
+      { type: 'partial', kind: 'reasoning', text: 'Pens' },
+      { type: 'partial', kind: 'reasoning', text: 'Pensando' },
+      { type: 'partial', kind: 'text', text: 'Um ' },
+      { type: 'partial', kind: 'text', text: 'Um arq' },
+      { type: 'result', call: 'c1', ok: true, summary: 'a.txt', output: 'a.txt\n' },
+      { type: 'text', text: 'Um arquivo.' },
+      { type: 'usage', used: 5400, limit: 258_400 },
+    ]);
+  });
+
+  test('[CODEX-CTR-U10] a command that needs approval asks the person; allow accepts, always takes the session or the proposed rule, and deny declines (or cancels when declining is not offered)', async () => {
+    const offered = {
+      availableDecisions: ['accept', { acceptWithExecpolicyAmendment: {} }, 'cancel'],
+    };
+    const people = answering(
+      decide('allow'),
+      decide('always'),
+      decide('always'),
+      decide('always'),
+      decide('deny'),
+      { kind: 'questions', answers: {} },
+    );
+    const { outcome, server } = await converse(
+      turnScript(
+        [
+          approval(10, { reason: 'Precisa escrever.' }),
+          approval(11),
+          approval(12, { ...offered, proposedExecpolicyAmendment: ['touch', 'a'] }),
+          approval(13, offered),
+          approval(14, offered),
+          approval(15),
+        ],
+        { 'reply:15': [ended('completed')] },
+      ),
+      turnOf({ ask: people.ask }),
+    );
+    expect(outcome).toStrictEqual({ ok: true, value: { session: 'th-1', ok: true } });
+    expect(people.asked).toStrictEqual([
+      { ...PERMISSION, reason: 'Precisa escrever.' },
+      PERMISSION,
+      PERMISSION,
+      PERMISSION,
+      PERMISSION,
+      PERMISSION,
+    ]);
+    const amendment = { acceptWithExecpolicyAmendment: { execpolicy_amendment: ['touch', 'a'] } };
+    expect(server.written.slice(4)).toStrictEqual([
+      { id: 10, result: { decision: 'accept' } },
+      { id: 11, result: { decision: 'acceptForSession' } },
+      { id: 12, result: { decision: amendment } },
+      { id: 13, result: { decision: 'accept' } },
+      { id: 14, result: { decision: 'cancel' } },
+      { id: 15, result: { decision: 'decline' } },
+    ]);
+  });
+
+  test('[CODEX-CTR-U13] a request still waiting when the turn stops gets no answer', async () => {
+    const stops: (() => void)[] = [];
+    const late: Turn['ask'] = () => {
+      stops.forEach((stop) => stop());
+      return Promise.resolve(decide('allow'));
+    };
+    const { outcome, server } = await converse(
+      turnScript([asking(40, 'item/fileChange/requestApproval', { itemId: 'p1' })]),
+      turnOf({ ask: late }, stops),
+    );
+    expect(outcome).toStrictEqual({ ok: true, value: { session: 'th-1', ok: false } });
+    expect(server.written.slice(4)).toStrictEqual([
+      { method: 'turn/interrupt', id: 4, params: { threadId: 'th-1', turnId: 'tu-1' } },
+    ]);
+  });
+
+  test('[CODEX-CTR-U08] reads the usage of the plan from the app-server: introduces itself, asks the limits and closes', async () => {
+    const rateLimits = {
+      primary: { usedPercent: 5, windowDurationMins: 300, resetsAt: 1_795_763_454 },
+      secondary: { usedPercent: 91, windowDurationMins: 10_080, resetsAt: null },
+      planType: 'plus',
+      rateLimitReachedType: null,
+    };
+    const server = appServer({
+      initialize: ['log solto', result(1, {})],
+      'account/rateLimits/read': [result(2, { ordinaryUsageAllowed: true, rateLimits })],
+    });
+    expect(await adapter(server.runner).usage(SUBSCRIPTION)).toStrictEqual({
+      ok: true,
+      value: {
+        status: 'warning',
+        plan: 'plus',
+        windows: [
+          { kind: 'session', used: 5, resetsAt: '2026-11-27T07:10:54.000Z' },
+          { kind: 'weekly', used: 91 },
+        ],
+      },
+    });
+    expect(server.started).toStrictEqual([['/bin/codex', ['app-server'], ISOLATED]]);
+    expect(server.written).toStrictEqual([
+      HELLO,
+      { method: 'initialized' },
+      { method: 'account/rateLimits/read', id: 2, params: { excludeResetCreditDetails: true } },
+    ]);
+    expect(server.killed).toStrictEqual(['kill']);
+  });
+
+  test('[CODEX-CTR-U09] an API key has no plan limits; a refused read is the failure; a reached limit is the limit', async () => {
+    const quiet = appServer({});
+    expect(await adapter(quiet.runner).usage(WITH_KEY)).toStrictEqual({
+      ok: true,
+      value: { status: 'ok', windows: [], detail: 'API key: sem limites de plano.' },
+    });
+    expect(quiet.started).toStrictEqual([]);
+    const reading = (answer: string) =>
+      adapter(
+        appServer({ initialize: [result(1, {})], 'account/rateLimits/read': [answer] }).runner,
+      ).usage(SUBSCRIPTION);
+    expect(await reading(refusal(2, 'not logged in'))).toStrictEqual({
+      ok: false,
+      error: { code: 'usage-unavailable', message: 'O Codex não deu o uso: not logged in' },
+    });
+    const rateLimits = {
+      primary: null,
+      secondary: null,
+      planType: null,
+      rateLimitReachedType: 'primary',
+    };
+    expect(await reading(result(2, { ordinaryUsageAllowed: false, rateLimits }))).toStrictEqual({
+      ok: true,
+      value: { status: 'limited', windows: [] },
+    });
   });
 });

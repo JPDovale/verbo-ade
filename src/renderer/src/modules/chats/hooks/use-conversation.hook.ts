@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { chatsContract } from '../../../../../shared/contracts/chats.contract';
 import type { OutputOf } from '../../../../../shared/kernel/contract';
 import type { AppError } from '../../../../../shared/kernel/error';
-import type { ImageInput } from '../../../../../shared/schemas/chat.schema';
+import type { Runtime } from '../../../../../shared/schemas/agent.schema';
+import type { Answer, ImageInput } from '../../../../../shared/schemas/chat.schema';
 
 /** O chat aberto como o processo principal o devolve: o chat, os eventos, a conta e se está rodando. */
 type History = OutputOf<typeof chatsContract.history>;
@@ -20,18 +21,33 @@ export interface Message {
   readonly images: readonly ImageInput[];
 }
 
+/** Como o chat passa a rodar a partir da mensagem: o runtime e a conta (do provedor dele). */
+export interface Change {
+  readonly runtime: Runtime;
+  readonly connection: string;
+}
+
 export interface Conversation {
   readonly state: ConversationState;
   /** Há um turno rodando (mandado daqui ou ainda rodando no processo principal). */
   readonly running: boolean;
-  /** Manda a mensagem ao chat (por padrão, o aberto) e espera o turno: o erro, se não deu. */
-  readonly send: (message: Message, target?: string) => Promise<AppError | undefined>;
+  /**
+   * Manda a mensagem ao chat (por padrão, o aberto) e espera o turno: o erro, se não deu. Com uma
+   * troca, o chat passa a rodar assim a partir desta mensagem.
+   */
+  readonly send: (
+    message: Message,
+    target?: string,
+    change?: Change,
+  ) => Promise<AppError | undefined>;
   /** Interrompe o turno do chat aberto. */
   readonly stop: () => Promise<void>;
+  /** Responde o pedido que o turno do chat aberto fez (uma permissão, perguntas). */
+  readonly answer: (ask: string, answer: Answer) => Promise<void>;
 }
 
-/** De quanto em quanto tempo o histórico é relido enquanto um turno roda. */
-const POLL_MS = 400;
+/** De quanto em quanto tempo o histórico é relido enquanto um turno roda (o texto chegando aparece assim). */
+const POLL_MS = 150;
 
 /** O estado do chat aberto: nenhum, o que foi lido para ele, ou ainda lendo (o lido é de outro chat). */
 function stateOf(
@@ -44,7 +60,8 @@ function stateOf(
 
 /**
  * O chat aberto (`id`): o histórico, lido ao abrir e relido a cada `poll` milissegundos enquanto um
- * turno roda, para que cada evento gravado apareça; mandar uma mensagem e interromper o turno.
+ * turno roda, para que cada evento gravado apareça; mandar uma mensagem, responder o pedido do turno
+ * e interrompê-lo. Aberto e parado, o chat conta como visto (deixa de ser não lido).
  */
 export function useConversation(id: string | undefined, poll = POLL_MS): Conversation {
   const [loaded, setLoaded] = useState<{ readonly id: string; readonly state: Loaded }>();
@@ -66,6 +83,10 @@ export function useConversation(id: string | undefined, poll = POLL_MS): Convers
   }, [id, load]);
   const state = stateOf(id, loaded);
   const running = sending || (state.status === 'ready' && state.history.running);
+  const idle = state.status === 'ready' && !state.history.running;
+  useEffect(() => {
+    if (id !== undefined && idle) void window.imago.chats.seen({ id });
+  }, [id, idle]);
   useEffect(() => {
     if (id === undefined || !running) return;
     const timer = setInterval(() => void load(id), poll);
@@ -74,13 +95,14 @@ export function useConversation(id: string | undefined, poll = POLL_MS): Convers
   return {
     state,
     running,
-    send: async (message, target = id) => {
+    send: async (message, target = id, change) => {
       if (target === undefined) return { code: 'no-chat', message: 'Nenhum chat aberto.' };
       setSending(true);
       const sent = await window.imago.chats.send({
         id: target,
         text: message.text,
         images: [...message.images],
+        ...change,
       });
       setSending(false);
       await load(target);
@@ -88,6 +110,11 @@ export function useConversation(id: string | undefined, poll = POLL_MS): Convers
     },
     stop: async () => {
       if (id !== undefined) await window.imago.chats.stop({ id });
+    },
+    answer: async (ask, answer) => {
+      if (id === undefined) return;
+      await window.imago.chats.answer({ id, ask, answer });
+      await load(id);
     },
   };
 }

@@ -54,7 +54,7 @@ describe('useConversation', () => {
     expect(calls).toStrictEqual([]);
   });
 
-  test('[CHCNVK-BUS-U02] opening a chat loads its history', async () => {
+  test('[CHCNVK-BUS-U02] opening a chat loads its history and, not running, counts as seen', async () => {
     const calls = mainAnswering({ 'chats:history': () => historyOf([asked, replied]) });
     const { result } = renderHook(() => useConversation('ola'));
     expect(result.current.state).toStrictEqual({ status: 'loading' });
@@ -64,7 +64,10 @@ describe('useConversation', () => {
         history: { chat, events: [asked, replied], connection: 'codex-trabalho', running: false },
       }),
     );
-    expect(calls).toStrictEqual([{ channel: 'chats:history', input: { id: 'ola' } }]);
+    expect(calls).toStrictEqual([
+      { channel: 'chats:history', input: { id: 'ola' } },
+      { channel: 'chats:seen', input: { id: 'ola' } },
+    ]);
   });
 
   test('[CHCNVK-BUS-U03] a history that could not be read becomes the failed state', async () => {
@@ -146,5 +149,21 @@ describe('useConversation', () => {
     await act(() => result.current.stop());
     expect(calls.at(-1)).toStrictEqual({ channel: 'chats:stop', input: { id: 'ola' } });
     expect(calls.filter((call) => call.channel === 'chats:history').length).toBeGreaterThan(1);
+  });
+
+  test('[CHCNVK-BUS-U07] answering the request of the turn reaches the main process and reads the history again', async () => {
+    const calls = mainAnswering({
+      'chats:history': () => historyOf([asked], true),
+      'chats:answer': () => ok({ id: 'ola', answered: true }),
+    });
+    const { result } = renderHook(() => useConversation('ola', 60_000));
+    await waitFor(() => expect(result.current.running).toBe(true));
+    const answer = { kind: 'permission', decision: 'allow' } as const;
+    await act(() => result.current.answer('ask-1', answer));
+    expect(calls).toStrictEqual([
+      { channel: 'chats:history', input: { id: 'ola' } },
+      { channel: 'chats:answer', input: { id: 'ola', ask: 'ask-1', answer } },
+      { channel: 'chats:history', input: { id: 'ola' } },
+    ]);
   });
 });

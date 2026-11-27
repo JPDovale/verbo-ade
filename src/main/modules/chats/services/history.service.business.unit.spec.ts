@@ -33,7 +33,7 @@ const CHAT = { id: 'c1', title: 'Oi', runtime: CODEX, createdAt: 'agora' };
 const BROKEN = { code: 'io-failed', message: 'sem permissão' };
 
 describe('HistoryService', () => {
-  test('[CHHISS-BUS-U01] the chat, its events, its account and whether a turn is running', () => {
+  test('[CHHISS-BUS-U01] the chat, its events, its account, whether a turn is running and the text arriving in it', () => {
     const transcripts = new TranscriptsRepository(new FsAdapter(root()));
     transcripts.save(CHAT);
     transcripts.append('c1', { type: 'text', at: 'a', text: 'olá' });
@@ -48,9 +48,12 @@ describe('HistoryService', () => {
         events: [{ type: 'text', at: 'a', text: 'olá' }],
         connection: 'codex-trabalho',
         running: false,
+        partial: null,
+        pending: null,
       },
     });
     turns.start('c1');
+    turns.arrive('c1', { kind: 'text', text: 'Pens' });
     expect(history.execute('c1')).toStrictEqual({
       ok: true,
       value: {
@@ -58,6 +61,20 @@ describe('HistoryService', () => {
         events: [{ type: 'text', at: 'a', text: 'olá' }],
         connection: 'codex-trabalho',
         running: true,
+        partial: { kind: 'text', text: 'Pens' },
+        pending: null,
+      },
+    });
+    void turns.ask('c1', { kind: 'permission', tool: 'Bash', input: 'ls' });
+    expect(history.execute('c1')).toStrictEqual({
+      ok: true,
+      value: {
+        chat: CHAT,
+        events: [{ type: 'text', at: 'a', text: 'olá' }],
+        connection: 'codex-trabalho',
+        running: true,
+        partial: { kind: 'text', text: 'Pens' },
+        pending: { id: 'ask-1', ask: { kind: 'permission', tool: 'Bash', input: 'ls' } },
       },
     });
   });

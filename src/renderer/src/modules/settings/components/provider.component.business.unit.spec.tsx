@@ -20,6 +20,7 @@ function providerOf(provider: Provider, connections: readonly Connection[]) {
       onConnect={() => actions.push('connect')}
       onReconnect={(connection) => actions.push(['reconnect', connection.id])}
       onRemove={(id) => actions.push(['remove', id])}
+      onMcps={(connection) => actions.push(['mcps', connection.id])}
       provider={provider}
     />,
   );

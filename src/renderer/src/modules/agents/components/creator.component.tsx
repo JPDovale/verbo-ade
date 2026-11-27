@@ -14,6 +14,7 @@ import type { AppError } from '../../../../../shared/kernel/error';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import { useText } from '../../language/hooks/use-text.hook';
 import type { DraftEditor } from '../hooks/use-draft.hook';
+import { AccessComponent } from './access.component';
 import { LookComponent } from './look.component';
 import { ModelComponent } from './model.component';
 import { PermissionsComponent } from './permissions.component';
@@ -63,7 +64,8 @@ function Hero({ editor }: { readonly editor: DraftEditor }): ReactElement {
 
 /**
  * A criação de um agente, na própria tela (sem diálogo): o mascote com o codinome e o nome, o formato
- * e a cor, o modelo e o esforço, as permissões do provedor, o prompt do que ele faz, e criar (ou cancelar).
+ * e a cor, o modelo e o esforço, as permissões do provedor, os servidores MCP que ele pode usar, o
+ * prompt do que ele faz, e criar (ou cancelar).
  */
 export function CreatorComponent({
   editor,
@@ -95,6 +97,7 @@ export function CreatorComponent({
         <ModelComponent editor={editor} onConnect={onConnect} />
       </Card>
       <PermissionsComponent editor={editor} />
+      <AccessComponent editor={editor} />
       <Field title={text.prompt}>
         <TextArea
           label={text.prompt}

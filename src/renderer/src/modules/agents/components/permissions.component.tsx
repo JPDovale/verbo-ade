@@ -2,10 +2,9 @@ import type { ReactElement } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
 import { SettingRow } from '../../../design-system/patterns/setting-row.pattern';
 import { Card } from '../../../design-system/primitives/card.primitive';
-import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
-import { Text } from '../../../design-system/primitives/text.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
 import type { DraftEditor } from '../hooks/use-draft.hook';
+import { OptionsComponent as Options } from './options.component';
 
 type Permissions = DraftEditor['permissions'];
 type Choice = keyof Permissions['options'];
@@ -15,33 +14,6 @@ const CHOICES: Readonly<Record<'claude-code' | 'codex', readonly Choice[]>> = {
   'claude-code': ['permissionMode'],
   codex: ['approvalPolicy', 'sandbox', 'network', 'webSearch'],
 };
-
-/** Um Dropdown de opções com os nomes dos textos. */
-function Options({
-  label,
-  names,
-  options,
-  selected,
-  onChoose,
-}: {
-  readonly label: string;
-  /** O nome de cada opção, nos textos. */
-  readonly names: Readonly<Record<string, string>>;
-  readonly options: readonly string[];
-  readonly selected: string;
-  readonly onChoose: (id: string) => void;
-}): ReactElement {
-  const name = (id: string): string => names[id] ?? id;
-  return (
-    <Dropdown
-      items={options.map((id) => ({ id, content: <Text inline>{name(id)}</Text> }))}
-      label={label}
-      onChoose={onChoose}
-      selected={selected}
-      value={<Text inline>{name(selected)}</Text>}
-    />
-  );
-}
 
 /**
  * As permissões do agente novo, na forma do provedor do modelo escolhido: no Claude Code, o modo de

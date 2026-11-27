@@ -1,5 +1,5 @@
 import type { AppError } from '../../../../shared/kernel/error';
-import { ok, type Result } from '../../../../shared/kernel/result';
+import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type {
   Chat,
   ChatEvent,
@@ -11,6 +11,7 @@ import type {
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { IgnoreRepository } from '../repositories/ignore.repository';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
+import type { PicturesService } from './pictures.service';
 
 /** O que entra no histórico: a mensagem da pessoa, um evento do provedor ou o fim do turno. */
 export type Entry =
@@ -49,13 +50,15 @@ function fileNameOf(call: string): string {
 /**
  * Grava no histórico de um chat, do mesmo jeito para qualquer provedor: a hora em cada evento, as
  * imagens em `attachments/`, a saída inteira dos comandos em `outputs/` (fora do git, garantido pelo
- * `.gitignore`), o título na primeira mensagem e a sessão do provedor no fim do turno.
+ * `.gitignore`), as imagens do disco que uma resposta mostra em `attachments/`, o título na primeira
+ * mensagem e a sessão do provedor no fim do turno.
  */
 export class RecordService {
   constructor(
     private readonly transcripts: TranscriptsRepository,
     private readonly ignore: IgnoreRepository,
     private readonly clock: ClockProvider,
+    private readonly pictures: PicturesService,
   ) {}
 
   execute(chat: Chat, entry: Entry): Result<Recorded, AppError> {
@@ -113,11 +116,12 @@ export class RecordService {
 
   /** O evento do provedor como ele fica no histórico: a saída e as imagens viram arquivos. */
   private persisted(id: string, event: TurnEvent, at: string): Result<ChatEvent, AppError> {
-    if (event.type === 'image') {
-      const name = this.fileName(EXTENSIONS[event.mediaType]);
-      if (!name.ok) return name;
-      const written = this.transcripts.saveImage(id, name.value, event.data);
-      return written.ok ? ok({ type: 'image', at, path: written.value.path }) : written;
+    if (event.type === 'image') return this.image(id, event, at);
+    if (event.type === 'partial')
+      return fail({ code: 'not-recorded', message: 'O texto que está chegando não é gravado.' });
+    if (event.type === 'text') {
+      const text = this.pictures.execute(id, event.text);
+      return text.ok ? ok({ type: 'text', text: text.value, at }) : text;
     }
     if (event.type !== 'result') return ok({ ...event, at });
     const { output, ...result } = event;
@@ -126,6 +130,18 @@ export class RecordService {
     if (!name.ok) return name;
     const written = this.transcripts.saveOutput(id, name.value, output);
     return written.ok ? ok({ ...result, at, output: written.value }) : written;
+  }
+
+  /** Uma imagem do provedor, gravada em `attachments/`. */
+  private image(
+    id: string,
+    event: Extract<TurnEvent, { type: 'image' }>,
+    at: string,
+  ): Result<ChatEvent, AppError> {
+    const name = this.fileName(EXTENSIONS[event.mediaType]);
+    if (!name.ok) return name;
+    const written = this.transcripts.saveImage(id, name.value, event.data);
+    return written.ok ? ok({ type: 'image', at, path: written.value.path }) : written;
   }
 
   /** Um nome de arquivo que não se repete: o sufixo aleatório (e o nome dado), com a extensão. */

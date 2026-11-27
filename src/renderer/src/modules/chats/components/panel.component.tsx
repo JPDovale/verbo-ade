@@ -1,32 +1,70 @@
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { Window } from '../../../design-system/patterns/window.pattern';
 import { Brand } from '../../../design-system/primitives/brand.primitive';
+import { Ring } from '../../../design-system/primitives/ring.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { AppError } from '../../../../../shared/kernel/error';
-import type { Chat } from '../../../../../shared/schemas/chat.schema';
+import type { Chat, ChatEvent, Pending } from '../../../../../shared/schemas/chat.schema';
 import type { Connection } from '../../../../../shared/schemas/connection.schema';
 import { useConnections } from '../../settings/hooks/use-connections.hook';
-import { useLibrary } from '../hooks/use-library.hook';
+import type { useLibrary } from '../hooks/use-library.hook';
+import { useChoices, type Choices } from '../hooks/use-choices.hook';
+import { useSession, type Session } from '../hooks/use-session.hook';
 import { useConversation, type Conversation, type Message } from '../hooks/use-conversation.hook';
 import { useWording } from '../hooks/use-wording.hook';
+import { AskComponent } from './ask.component';
 import { ComposerComponent } from './composer.component';
 import { ConversationComponent } from './conversation.component';
-import { SidebarComponent } from './sidebar.component';
+import { SetupComponent } from './setup.component';
 import { StarterComponent } from './starter.component';
-import { useDraft } from '../../agents/hooks/use-draft.hook';
+import { WelcomeComponent } from './welcome.component';
+import type { ChatTile } from '../../agents/hooks/use-chat-tiles.hook';
+import { useDraft, type DraftEditor } from '../../agents/hooks/use-draft.hook';
+import { useText } from '../../language/hooks/use-text.hook';
 
-/** O cabeçalho da janela: o chat aberto (a marca do provedor, o título e apagar) ou o chat novo. */
+type Usage = Extract<ChatEvent, { type: 'usage' }>;
+type Library = ReturnType<typeof useLibrary>;
+
+/** Os botões de maximizar e fechar a janela, no canto do cabeçalho (como nas outras janelas). */
+function Frame({ tile }: { readonly tile: ChatTile }): ReactElement {
+  const text = useText();
+  return (
+    <>
+      <IconButton
+        icon={tile.maximized ? 'shrink' : 'enlarge'}
+        label={tile.maximized ? text.restore : text.maximize}
+        onPress={tile.toggleMaximize}
+        shape="tiny"
+      />
+      <IconButton icon="close" label={text.close} onPress={tile.close} shape="tiny" />
+    </>
+  );
+}
+
+/**
+ * O cabeçalho da janela: o chat aberto (a marca do provedor, o título, o modelo e apagar) ou o chat
+ * novo, e os botões da janela.
+ */
 function Heading({
   chat,
+  tile,
   onRemove,
 }: {
   readonly chat: Chat | undefined;
+  readonly tile: ChatTile;
   readonly onRemove: (id: string) => void;
 }): ReactElement {
   const wording = useWording();
-  if (!chat) return <Text inline>{wording.newChat}</Text>;
+  if (!chat)
+    return (
+      <>
+        <Text inline>{wording.newChat}</Text>
+        <Spacer />
+        <Frame tile={tile} />
+      </>
+    );
   return (
     <>
       <Brand name={chat.runtime.provider} size="small" />
@@ -39,9 +77,10 @@ function Heading({
         icon="remove"
         label={wording.removeChat}
         onPress={() => onRemove(chat.id)}
-        shape="small"
+        shape="tiny"
         tone="danger"
       />
+      <Frame tile={tile} />
     </>
   );
 }
@@ -57,10 +96,10 @@ function Opened({ conversation }: { readonly conversation: Conversation }): Reac
         {wording.loading}
       </Text>
     );
-  const { chat, events, connection } = state.history;
+  const { chat, events, connection, partial } = state.history;
   return (
     <>
-      <ConversationComponent chat={chat.id} events={events} running={running} />
+      <ConversationComponent arriving={partial} chat={chat.id} events={events} running={running} />
       {connection === null && (
         <Text size="small" tone="danger">
           {wording.unlinked}
@@ -70,14 +109,12 @@ function Opened({ conversation }: { readonly conversation: Conversation }): Reac
   );
 }
 
-/** Se dá para mandar uma mensagem: o chat aberto tem conta nesta máquina; o novo, uma conta escolhida. */
-function canSend(
-  opened: string | undefined,
-  conversation: Conversation,
-  account: string | undefined,
-): boolean {
-  if (opened === undefined) return account !== undefined;
-  return conversation.state.status === 'ready' && conversation.state.history.connection !== null;
+/** A janela de contexto do chat aberto, num anel dentro da caixa (nada antes do primeiro turno). */
+function Context({ usage }: { readonly usage: Usage | undefined }): ReactElement | null {
+  const wording = useWording();
+  if (!usage) return null;
+  const value = usage.limit === undefined ? undefined : usage.used / usage.limit;
+  return <Ring label={wording.context(usage.used, usage.limit)} value={value} />;
 }
 
 /** O chat aberto: o do histórico (que já traz o título novo enquanto o turno roda) ou o da lista. */
@@ -92,91 +129,158 @@ function openedChat(
   return list.find((chat) => chat.id === opened);
 }
 
-/** As contas desta máquina, quando chegaram. */
-function accountsOf(state: ReturnType<typeof useConnections>['state']): readonly Connection[] {
+/** As contas desta máquina, quando chegaram (sem conseguir lê-las, nenhuma). */
+function accountsOf(
+  state: ReturnType<typeof useConnections>['state'],
+): readonly Connection[] | undefined {
+  if (state.status === 'loading') return undefined;
   return state.status === 'ready' ? state.connections : [];
 }
 
-/**
- * A seção Chats: a barra lateral (os chats, que pode ser recolhida) e a janela do chat aberto, com a
- * caixa de mensagem presa embaixo. Sem chat aberto, a janela começa um chat novo: o modelo, o esforço, a
- * conta do provedor e as permissões escolhidos, e a primeira mensagem, que cria o chat e o abre.
- */
-export function PanelComponent({
-  collapsed,
+/** O que a janela mostra sem chat aberto: nada enquanto as contas chegam, as boas-vindas sem nenhuma, ou o começo de um chat. */
+function blank(accounts: readonly Connection[] | undefined): 'loading' | 'welcome' | 'starter' {
+  if (accounts === undefined) return 'loading';
+  return accounts.length === 0 ? 'welcome' : 'starter';
+}
+
+type Shown = ReturnType<typeof blank> | 'opened';
+
+/** Se a janela tem a caixa de mensagem: num chat aberto ou começando um. */
+function boxed(shown: Shown): boolean {
+  return shown === 'opened' || shown === 'starter';
+}
+
+/** O que a janela mostra: as boas-vindas, o começo de um chat ou o chat aberto (nada enquanto as contas chegam). */
+function Body({
+  shown,
+  conversation,
   onConnect,
 }: {
-  readonly collapsed: boolean;
+  readonly shown: Shown;
+  readonly conversation: Conversation;
+  readonly onConnect: () => void;
+}): ReactElement | undefined {
+  if (shown === 'welcome') return <WelcomeComponent onConnect={onConnect} />;
+  if (shown === 'starter') return <StarterComponent />;
+  return shown === 'opened' ? <Opened conversation={conversation} /> : undefined;
+}
+
+/** Os seletores de um chat: o rascunho e a conta. */
+interface Setup {
+  readonly editor: DraftEditor;
+  readonly choices: Choices;
+}
+
+/**
+ * Os seletores dentro da caixa: os do chat novo (lembrados) ou, num chat aberto, os dele e a janela
+ * de contexto.
+ */
+function Controls({
+  shown,
+  fresh,
+  live,
+}: {
+  readonly shown: Shown;
+  readonly fresh: Setup;
+  readonly live: Session | undefined;
+}): ReactElement | null {
+  if (shown === 'starter') return <SetupComponent {...fresh} />;
+  if (!live) return null;
+  return (
+    <>
+      <SetupComponent choices={live.choices} editor={live.editor} />
+      <Context usage={live.usage} />
+    </>
+  );
+}
+
+/** O pedido que o turno do chat aberto espera a pessoa responder (nenhum). */
+function pendingOf(conversation: Conversation): Pending | null {
+  const { state } = conversation;
+  return state.status === 'ready' ? state.history.pending : null;
+}
+
+/**
+ * A janela de um chat, entre as janelas da seção: o chat aberto, com a caixa de mensagem presa
+ * embaixo. Sem nenhum provedor conectado, ela só dá as boas-vindas e leva às conexões, sem caixa.
+ * Sem chat, ela começa um novo: o modelo, o esforço, as aprovações e a conta se escolhem dentro da
+ * caixa (lembrados para o próximo), e a primeira mensagem cria o chat e a janela passa a mostrá-lo.
+ * Quando o turno pede algo à pessoa (uma permissão, perguntas), o pedido toma o lugar da caixa.
+ */
+export function PanelComponent({
+  tile,
+  library,
+  onConnect,
+}: {
+  /** A janela: o chat que ela mostra (nenhum, o começo de um novo) e como ela fecha e cresce. */
+  readonly tile: ChatTile;
+  /** Os chats: criar, apagar e reler a lista (a barra lateral mostra a mesma). */
+  readonly library: Library;
   /** Leva às conexões das configurações, para conectar um provedor. */
   readonly onConnect: () => void;
 }): ReactElement {
   const wording = useWording();
-  const chats = useLibrary();
   const accounts = accountsOf(useConnections().state);
-  const [opened, setOpened] = useState<string>();
-  const [choice, setChoice] = useState<string>();
+  const opened = tile.chat;
   const editor = useDraft(
     [],
     undefined,
-    accounts.map((connection) => connection.provider),
+    (accounts ?? []).map((connection) => connection.provider),
   );
+  const choices = useChoices(editor, accounts);
   const conversation = useConversation(opened);
-  const list = chats.state.status === 'ready' ? chats.state.chats : [];
-  const usable = accounts.filter((connection) => connection.provider === editor.runtime?.provider);
-  const account = usable.find((connection) => connection.id === choice)?.id ?? usable[0]?.id;
+  const { session, change } = useSession(opened, conversation, accounts);
+  const list = library.state.status === 'ready' ? library.state.chats : [];
+  const { account } = choices;
+  const shown: Shown = opened === undefined ? blank(accounts) : 'opened';
+  const pending = pendingOf(conversation);
   const send = async (message: Message): Promise<AppError | undefined> => {
-    if (opened !== undefined) return conversation.send(message).finally(chats.reload);
+    if (opened !== undefined)
+      return conversation.send(message, opened, change).finally(library.reload);
     if (account === undefined || editor.runtime === undefined)
       return { code: 'no-account', message: wording.noAccounts };
-    const created = await chats.create(account, editor.runtime);
+    const created = await library.create(account, editor.runtime);
     if (!created.ok) return created.error;
-    setOpened(created.value.id);
-    return conversation.send(message, created.value.id).finally(chats.reload);
+    tile.opened(created.value.id);
+    return conversation.send(message, created.value.id).finally(library.reload);
   };
+  const composer = boxed(shown) ? (
+    <ComposerComponent
+      controls={<Controls fresh={{ editor, choices }} live={session} shown={shown} />}
+      disabled={opened === undefined ? account === undefined : change === undefined}
+      onSend={send}
+      onStop={() => void conversation.stop()}
+      running={conversation.running}
+    />
+  ) : undefined;
   return (
-    <>
-      {!collapsed && (
-        <SidebarComponent
-          chats={list}
-          onNew={() => {
-            editor.restart();
-            setOpened(undefined);
+    <Window
+      centered={shown !== 'opened'}
+      follow={shown === 'opened'}
+      footer={
+        pending ? (
+          <AskComponent
+            onAnswer={(answer) => void conversation.answer(pending.id, answer)}
+            pending={pending}
+          />
+        ) : (
+          composer
+        )
+      }
+      header={
+        <Heading
+          chat={openedChat(opened, conversation, list)}
+          onRemove={(id) => {
+            tile.close();
+            void library.remove(id);
           }}
-          onOpen={setOpened}
-          opened={opened}
+          tile={tile}
         />
-      )}
-      <Window
-        footer={
-          <ComposerComponent
-            disabled={!canSend(opened, conversation, account)}
-            onSend={send}
-            onStop={() => void conversation.stop()}
-            running={conversation.running}
-          />
-        }
-        header={
-          <Heading
-            chat={openedChat(opened, conversation, list)}
-            onRemove={(id) => {
-              setOpened(undefined);
-              void chats.remove(id);
-            }}
-          />
-        }
-      >
-        {chats.state.status === 'failed' && <Text tone="danger">{wording.chatsFailed}</Text>}
-        {opened === undefined && (
-          <StarterComponent
-            connections={usable}
-            editor={editor}
-            onChoose={setChoice}
-            onConnect={onConnect}
-            selected={account}
-          />
-        )}
-        {opened !== undefined && <Opened conversation={conversation} />}
-      </Window>
-    </>
+      }
+      moves={tile.moves}
+    >
+      {library.state.status === 'failed' && <Text tone="danger">{wording.chatsFailed}</Text>}
+      <Body conversation={conversation} onConnect={onConnect} shown={shown} />
+    </Window>
   );
 }

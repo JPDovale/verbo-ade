@@ -8,6 +8,22 @@ import {
 } from 'react';
 import { Icon } from './icon.primitive';
 
+/** O botão e onde a lista abre, em cada jeito do seletor. */
+const VARIANTS = {
+  /** Uma linha de configuração: o botão largo, a lista embaixo, alinhada à direita. */
+  field: {
+    button: 'h-8 w-56 max-w-full gap-2 rounded-lg bg-line px-2 hover:bg-line-strong',
+    popup: 'top-full right-0 mt-1.5',
+  },
+  /** Dentro de uma caixa (a mensagem de um chat): o botão do tamanho do texto, a lista em cima, alinhada à esquerda. */
+  chip: {
+    button: 'h-7 max-w-48 gap-1 rounded-md px-1.5 hover:bg-line',
+    popup: 'bottom-full left-0 mb-1.5',
+  },
+} as const;
+
+type Variant = keyof typeof VARIANTS;
+
 interface DropdownItem {
   readonly id: string;
   /** O que a opção mostra (uma amostra, um nome). */
@@ -35,6 +51,9 @@ export interface DropdownProps {
   /** O id da opção escolhida, marcada na lista. */
   readonly selected: string;
   readonly onChoose: (id: string) => void;
+  readonly variant?: Variant;
+  /** Um título pequeno no topo da lista, dizendo do que se trata a escolha (e uma frase, se houver). */
+  readonly heading?: { readonly title: string; readonly hint?: string } | undefined;
 }
 
 interface OptionsProps {
@@ -61,19 +80,39 @@ function Options({ items, selected, onChoose, onKeyDown }: OptionsProps): ReactE
   ));
 }
 
-interface GroupedProps extends Omit<OptionsProps, 'items'> {
-  readonly groups: readonly DropdownGroup[];
+/** O topo da lista: do que se trata a escolha, e uma frase discreta embaixo. */
+function Heading({
+  title,
+  hint,
+}: {
+  readonly title: string;
+  readonly hint?: string;
+}): ReactElement {
+  return (
+    <div className="flex flex-col gap-0.5 border-b border-line px-1.5 pt-1 pb-2">
+      <span className="text-xs font-medium text-text">{title}</span>
+      {hint && <span className="text-xs text-faint">{hint}</span>}
+    </div>
+  );
 }
 
-/** Os grupos numa barra estreita à esquerda, só o ícone (o aberto destacado), e as opções do grupo aberto à direita. */
-function Grouped({ groups, selected, onChoose, onKeyDown }: GroupedProps): ReactElement {
+interface GroupedProps extends Omit<OptionsProps, 'items'> {
+  readonly groups: readonly DropdownGroup[];
+  readonly variant: Variant;
+}
+
+/** Os grupos numa barra estreita à esquerda, só o ícone (o aberto destacado), e à direita o nome do grupo aberto e as opções dele. */
+function Grouped({ groups, selected, onChoose, onKeyDown, variant }: GroupedProps): ReactElement {
   const [open, setOpen] = useState(
     () =>
       (groups.find((group) => group.items.some((item) => item.id === selected)) ?? groups[0])?.id,
   );
-  const items = groups.find((group) => group.id === open)?.items ?? [];
+  const current = groups.find((group) => group.id === open);
+  const items = current?.items ?? [];
   return (
-    <div className="absolute top-full right-0 z-10 mt-1.5 flex w-72 overflow-hidden rounded-xl border border-line bg-canvas">
+    <div
+      className={`absolute z-10 flex w-72 overflow-hidden rounded-xl border border-line bg-canvas ${VARIANTS[variant].popup}`}
+    >
       <div className="flex shrink-0 flex-col gap-0.5 border-r border-line p-1">
         {groups.map((group) => (
           <button
@@ -91,6 +130,9 @@ function Grouped({ groups, selected, onChoose, onKeyDown }: GroupedProps): React
         ))}
       </div>
       <div className="scrollbar-none flex max-h-80 min-w-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1">
+        {current && (
+          <span className="truncate px-1.5 pt-1 pb-0.5 text-xs text-faint">{current.label}</span>
+        )}
         <Options items={items} onChoose={onChoose} onKeyDown={onKeyDown} selected={selected} />
       </div>
     </div>
@@ -109,6 +151,8 @@ export function Dropdown({
   groups,
   selected,
   onChoose,
+  variant = 'field',
+  heading,
 }: DropdownProps): ReactElement {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -133,7 +177,7 @@ export function Dropdown({
       <button
         aria-expanded={open}
         aria-label={label}
-        className="flex h-8 w-56 max-w-full items-center gap-2 rounded-lg bg-line px-2 text-left transition-colors hover:bg-line-strong"
+        className={`flex items-center text-left transition-colors ${VARIANTS[variant].button}`}
         onClick={() => setOpen(!open)}
         onKeyDown={closeOnEscape}
         type="button"
@@ -141,9 +185,12 @@ export function Dropdown({
         <span className="min-w-0 flex-1 truncate">{value}</span>
         <Icon name="expand" size="small" tone="faint" />
       </button>
-      {open && groups && <Grouped groups={groups} {...options} />}
+      {open && groups && <Grouped groups={groups} variant={variant} {...options} />}
       {open && !groups && (
-        <div className="scrollbar-none absolute top-full right-0 z-10 mt-1.5 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1">
+        <div
+          className={`scrollbar-none absolute z-10 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1 ${VARIANTS[variant].popup}`}
+        >
+          {heading && <Heading {...heading} />}
           <Options items={items} {...options} />
         </div>
       )}

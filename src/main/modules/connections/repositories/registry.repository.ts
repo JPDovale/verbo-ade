@@ -41,6 +41,19 @@ export class RegistryRepository {
     return this.save([...connections.value, connection], connection);
   }
 
+  /** Troca o nome da conta (o e-mail dela, quando o provedor o diz). */
+  relabel(id: string, label: string): Result<Connection, AppError> {
+    const found = this.find(id);
+    if (!found.ok) return found;
+    const connections = this.list();
+    if (!connections.ok) return connections;
+    const renamed = { ...found.value, label };
+    return this.save(
+      connections.value.map((item) => (item.id === id ? renamed : item)),
+      renamed,
+    );
+  }
+
   remove(id: string): Result<Connection, AppError> {
     const found = this.find(id);
     if (!found.ok) return found;

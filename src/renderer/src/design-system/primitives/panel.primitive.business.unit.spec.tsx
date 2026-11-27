@@ -1,12 +1,12 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { Panel } from './panel.primitive';
 
 const COLUMN =
-  '<div class="mx-auto flex w-full max-w-2xl flex-col gap-5 motion-safe:animate-enter">';
+  '<div class="mx-auto flex min-h-full w-full max-w-2xl flex-col"><div class="flex flex-col gap-5 py-5 motion-safe:animate-enter">';
 
 describe('Panel', () => {
-  test('[PANEL-BUS-U01] is the content of a window, scrolling on its own, in a reading column that enters with the app transition', () => {
+  test('[PANEL-BUS-U01] is the content of a window, scrolling on its own with the place of the bar kept, in a reading column that enters with the app transition', () => {
     const { container } = render(
       <Panel>
         <span>um</span>
@@ -14,7 +14,7 @@ describe('Panel', () => {
       </Panel>,
     );
     expect(container.innerHTML).toBe(
-      `<main class="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6 py-5">${COLUMN}<span>um</span><span>dois</span></div></main>`,
+      `<main class="scrollbar-stable min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6">${COLUMN}<span>um</span><span>dois</span></div></div></main>`,
     );
   });
 
@@ -24,8 +24,48 @@ describe('Panel', () => {
         <span>bem-vindo</span>
       </Panel>,
     );
-    expect(container.querySelector('main')?.className).toBe(
-      'flex min-w-0 flex-1 items-center justify-center overflow-x-hidden overflow-y-auto px-6 py-5',
+    expect(container.querySelector('main > div > div')?.className).toBe(
+      'flex flex-1 flex-col items-center justify-center gap-5 py-5 motion-safe:animate-enter',
     );
+  });
+
+  test('[PANEL-BUS-U03] the footer sits at the bottom of the same scrolling column as the content', () => {
+    const { container } = render(
+      <Panel footer={<span>caixa</span>}>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const column = container.querySelector('main > div');
+    expect(column?.children).toHaveLength(2);
+    expect(column?.children[1]?.outerHTML).toBe(
+      '<footer class="sticky bottom-0 mt-auto flex flex-col gap-2 bg-canvas pt-1 pb-4"><span>caixa</span></footer>',
+    );
+  });
+
+  test('[PANEL-BUS-U04] following, starts at the end and stays there while the content grows, unless the reader scrolled up', () => {
+    const observed: (() => void)[] = [];
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(() => callback([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    const { container } = render(
+      <Panel follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const main = container.querySelector('main');
+    expect(main?.scrollTop).toBe(0);
+    Object.defineProperty(main, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(900);
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 100 } });
+    Object.defineProperty(main, 'scrollHeight', { value: 1500, configurable: true });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(100);
   });
 });

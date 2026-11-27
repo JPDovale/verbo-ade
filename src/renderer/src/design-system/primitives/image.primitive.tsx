@@ -7,6 +7,8 @@ const SIZES = {
   hero: 'size-20',
   /** Uma imagem de um chat: inteira, até a largura da coluna. */
   preview: 'max-h-80 max-w-full rounded-lg',
+  /** A miniatura de uma imagem anexada, recortada num quadrado. */
+  thumbnail: 'size-14 rounded-md border border-line object-cover',
 } as const;
 
 export interface ImageProps {

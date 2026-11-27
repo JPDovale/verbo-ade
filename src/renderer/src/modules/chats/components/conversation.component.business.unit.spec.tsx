@@ -1,4 +1,4 @@
-import { render, within } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
@@ -33,16 +33,17 @@ const events: ChatEvent[] = [
 ];
 
 describe('ConversationComponent', () => {
-  test('[CHCONC-BUS-U01] shows the history in order, each tool with its result once, and not the end of a turn', () => {
+  test('[CHCONC-BUS-U01] shows the history in order (the answer in Markdown, a tool closed in one line), and not the end of a turn', () => {
     document.documentElement.lang = 'en';
     mainAnswering({});
     const { container } = render(
       <ConversationComponent chat="ola" events={events} running={false} />,
     );
     expect(container.textContent).toBe(
-      'Liste a pastaVou rodar ls.BashlsSaiu com 0.A pasta está vazia.A conta saiu.',
+      'Liste a pastaVou rodar ls.BashlsA pasta está vazia.A conta saiu.',
     );
     const view = within(container);
+    expect(view.getByText('A pasta está vazia.').tagName).toBe('P');
     expect(view.getByText('Liste a pasta').className).toBe(
       'text-sm break-words whitespace-pre-wrap max-w-md self-end rounded-xl bg-surface px-3 py-2 text-text',
     );
@@ -87,5 +88,92 @@ describe('ConversationComponent', () => {
       { channel: 'chats:file', input: { id: 'ola', path: 'attachments/a.png' } },
       { channel: 'chats:file', input: { id: 'ola', path: 'attachments/b.png' } },
     ]);
+  });
+
+  test('[CHCONC-BUS-U04] tools in a row become one item with how many ran; opened, each tool in its own line', () => {
+    mainAnswering({});
+    const { container } = render(
+      <ConversationComponent
+        chat="ola"
+        events={[
+          { type: 'tool', at, call: 'a', name: 'Bash', input: 'ls' },
+          { type: 'result', at, call: 'a', ok: true, summary: 'ok' },
+          { type: 'tool', at, call: 'b', name: 'Read', input: 'a.txt' },
+          { type: 'result', at, call: 'b', ok: true, summary: 'ok' },
+          { type: 'tool', at, call: 'c', name: 'Grep', input: 'imago' },
+          { type: 'text', at, text: 'Pronto.' },
+          { type: 'tool', at, call: 'd', name: 'Bash', input: 'pwd' },
+        ]}
+        running={false}
+      />,
+    );
+    const view = within(container);
+    const group = view.getByRole('button', { name: 'Running 3 commands…' });
+    expect(group.getAttribute('aria-expanded')).toBe('false');
+    expect(view.queryByRole('button', { name: 'Read' })).toBe(null);
+    fireEvent.click(group);
+    expect(
+      view.getAllByRole('button', { name: /^(?:Bash|Read|Grep)$/ }).map((line) => line.textContent),
+    ).toStrictEqual(['Bashls', 'Reada.txt', 'Grepimago', 'Bashpwd']);
+    expect(container.textContent).toBe('Running 3 commands…BashlsReada.txtGrepimagoPronto.Bashpwd');
+  });
+
+  test('[CHCONC-BUS-U05] the text arriving appears little by little, until all of it is there', async () => {
+    mainAnswering({});
+    const { container } = render(
+      <ConversationComponent
+        arriving={{ kind: 'text', text: 'Uma resposta que chega aos poucos.' }}
+        chat="ola"
+        events={[]}
+        running
+      />,
+    );
+    expect(container.textContent).toBe('Working…');
+    expect((await within(container).findByText('Uma resposta que chega aos poucos.')).tagName).toBe(
+      'P',
+    );
+  });
+
+  test('[CHCONC-BUS-U06] an image of the chat folder in the answer is read from the chat', async () => {
+    const calls = mainAnswering({
+      'chats:file': ok({ kind: 'image', mediaType: 'image/png', data: 'iVBO' }),
+    });
+    const { container } = render(
+      <ConversationComponent
+        chat="ola"
+        events={[{ type: 'text', at, text: 'Veja ![foto](attachments/t1.png)' }]}
+        running={false}
+      />,
+    );
+    expect((await within(container).findByRole('img')).getAttribute('src')).toBe(
+      'data:image/png;base64,iVBO',
+    );
+    expect(calls).toStrictEqual([
+      { channel: 'chats:file', input: { id: 'ola', path: 'attachments/t1.png' } },
+    ]);
+  });
+
+  test('[CHCONC-BUS-U07] a change of how the chat runs is a line that divides the conversation', () => {
+    mainAnswering({});
+    const runtime = {
+      provider: 'codex' as const,
+      model: 'gpt-6-luna',
+      reasoningEffort: 'low' as const,
+      approvalPolicy: 'never' as const,
+      sandbox: 'read-only' as const,
+    };
+    const { container } = render(
+      <ConversationComponent
+        chat="ola"
+        events={[
+          { type: 'user', at, text: 'Oi', images: [] },
+          { type: 'retarget', at, from: runtime, to: { ...runtime, sandbox: 'workspace-write' } },
+        ]}
+        running={false}
+      />,
+    );
+    expect(within(container).getAllByRole('separator')[0]?.parentElement?.textContent).toBe(
+      'Sandbox: Read only → Write in the folder',
+    );
   });
 });

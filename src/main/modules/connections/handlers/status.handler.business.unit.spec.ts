@@ -12,6 +12,10 @@ import { AccountService } from '../services/account.service';
 import { RuntimeService } from '../services/runtime.service';
 import { StatusService } from '../services/status.service';
 import { StatusHandler } from './status.handler';
+import { McpsRepository } from '../repositories/mcps.repository';
+
+/** Os nomes das contas, para quando o provedor diz o e-mail (os roteiros aqui não dizem). */
+const NAMES = new RegistryRepository(new FsAdapter(tmpdir()));
 
 const dirs: string[] = [];
 
@@ -33,7 +37,12 @@ function account(): { dir: string; accounts: AccountService } {
   registry.add({ id: 'codex-trabalho', provider: 'codex', label: 'Trabalho', auth: 'api-key' });
   return {
     dir,
-    accounts: new AccountService(registry, new MemoryMock({ 'codex-trabalho': 'sk-1' }), documents),
+    accounts: new AccountService(
+      registry,
+      new MemoryMock({ 'codex-trabalho': 'sk-1' }),
+      documents,
+      new McpsRepository(new MemoryMock()),
+    ),
   };
 }
 
@@ -42,7 +51,7 @@ describe('StatusHandler', () => {
     const { dir, accounts } = account();
     const codex = new CodexMock({ status: ok({ signedIn: false, detail: 'Sem login.' }) });
     const handler = new StatusHandler(
-      new StatusService(accounts, new RuntimeService(new ClaudeMock(), codex)),
+      new StatusService(accounts, new RuntimeService(new ClaudeMock(), codex), NAMES),
     );
     expect(await handler.handle({ id: 'codex-trabalho' })).toStrictEqual({
       ok: true,
@@ -58,7 +67,11 @@ describe('StatusHandler', () => {
 
   test('[CNSTAH-BUS-U02] a failure of the service is the answer', async () => {
     const handler = new StatusHandler(
-      new StatusService(account().accounts, new RuntimeService(new ClaudeMock(), new CodexMock())),
+      new StatusService(
+        account().accounts,
+        new RuntimeService(new ClaudeMock(), new CodexMock()),
+        NAMES,
+      ),
     );
     expect(await handler.handle({ id: 'codex-fantasma' })).toStrictEqual({
       ok: false,
@@ -72,6 +85,7 @@ describe('StatusHandler', () => {
       new StatusService(
         account().accounts,
         new RuntimeService(new ClaudeMock(), new CodexMock({ status: fail(broken) })),
+        NAMES,
       ),
     );
     expect(await handler.handle({ id: 'codex-trabalho' })).toStrictEqual({

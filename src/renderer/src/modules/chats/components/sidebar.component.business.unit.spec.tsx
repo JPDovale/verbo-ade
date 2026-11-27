@@ -29,15 +29,17 @@ const blank: Chat = {
   createdAt: '2026-11-26T09:00:00.000Z',
 };
 
+const IDLE = { working: [], asking: [], unread: [] };
+
 describe('SidebarComponent (chats)', () => {
-  test('[CHSIDC-BUS-U01] with no chat open, the new chat sits on top, highlighted, above the chats', () => {
+  test('[CHSIDC-BUS-U01] the chats in the same card as the agents: the mark of the provider, the title and the model; a new chat open sits on top, highlighted', () => {
     document.documentElement.lang = 'en';
     const { container } = render(
       <SidebarComponent
+        activity={IDLE}
         chats={[hello, blank]}
-        onNew={() => {}}
         onOpen={() => {}}
-        opened={undefined}
+        opened={[undefined, 'ola']}
       />,
     );
     const items = within(container)
@@ -50,29 +52,63 @@ describe('SidebarComponent (chats)', () => {
     expect(items).toStrictEqual([
       { label: '', name: 'New chat', current: null },
       { label: 'New chat', name: null, current: 'page' },
-      { label: 'Olá', name: null, current: null },
-      { label: 'Untitled chat', name: null, current: null },
+      { label: 'Oláclaude-opus-5-5', name: null, current: 'page' },
+      { label: 'Untitled chatgpt-6.2-sol', name: null, current: null },
     ]);
-    expect(within(container).getByRole('navigation').getAttribute('aria-label')).toBe('Chats');
+    const card = within(container).getByText('Olá').closest('button');
+    expect(card?.className).toBe(
+      'flex shrink-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm transition-colors h-14 bg-line text-text',
+    );
+    expect(card?.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toBe('Claude Code');
   });
 
-  test('[CHSIDC-BUS-U02] the open chat is highlighted; pressing a chat opens it and the + starts a new one', () => {
-    const opened: string[] = [];
-    const started: string[] = [];
+  test('[CHSIDC-BUS-U02] pressing a chat opens it and the + starts a new one', () => {
+    const opened: (string | undefined)[] = [];
     const { container } = render(
       <SidebarComponent
+        activity={IDLE}
         chats={[hello, blank]}
-        onNew={() => started.push('new')}
         onOpen={(id) => opened.push(id)}
-        opened="ola"
+        opened={['ola']}
       />,
     );
     const view = within(container);
-    expect(view.getByRole('button', { name: 'Olá' }).getAttribute('aria-current')).toBe('page');
-    expect(view.queryByRole('button', { name: 'New chat', current: 'page' })).toBe(null);
+    expect(view.queryByText('New chat', { selector: 'span' })).toBe(null);
+    expect(view.getAllByRole('button')).toHaveLength(3);
     fireEvent.click(view.getByText('Untitled chat'));
     fireEvent.click(view.getByRole('button', { name: 'New chat' }));
-    expect(opened).toStrictEqual(['vazio']);
-    expect(started).toStrictEqual(['new']);
+    expect(opened).toStrictEqual(['vazio', undefined]);
+    expect(
+      view
+        .getByText('Untitled chat')
+        .closest('button')
+        ?.querySelector('svg[role="img"]')
+        ?.getAttribute('aria-label'),
+    ).toBe('Codex');
+  });
+
+  test('[CHSIDC-BUS-U03] above the chats, a section for each thing they are doing: needs approval, working, unread', () => {
+    document.documentElement.lang = 'en';
+    const third: Chat = { ...hello, id: 'tres', title: 'Três' };
+    const { container } = render(
+      <SidebarComponent
+        activity={{ working: ['ola'], asking: ['vazio'], unread: ['tres', 'ola'] }}
+        chats={[hello, blank, third]}
+        onOpen={() => {}}
+        opened={[]}
+      />,
+    );
+    const sections = Array.from(container.querySelectorAll('section')).map((section) => ({
+      title: section.firstElementChild?.textContent,
+      chats: Array.from(section.querySelectorAll('button:not([aria-label])')).map(
+        (button) => button.textContent,
+      ),
+    }));
+    expect(sections).toStrictEqual([
+      { title: 'Needs approval', chats: ['Untitled chatgpt-6.2-sol'] },
+      { title: 'Working', chats: ['Oláclaude-opus-5-5'] },
+      { title: 'Unread', chats: ['Trêsclaude-opus-5-5'] },
+      { title: 'Chats', chats: [] },
+    ]);
   });
 });

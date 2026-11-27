@@ -9,6 +9,7 @@ import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.moc
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 import { IgnoreRepository } from '../repositories/ignore.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
+import { PicturesService } from './pictures.service';
 import { RecordService } from './record.service';
 
 const CODEX = {
@@ -42,7 +43,12 @@ function service(documents: DocumentsProvider): {
   const transcripts = new TranscriptsRepository(documents);
   transcripts.save(CHAT);
   return {
-    record: new RecordService(transcripts, new IgnoreRepository(documents), new FixedMock(AT)),
+    record: new RecordService(
+      transcripts,
+      new IgnoreRepository(documents),
+      new FixedMock(AT),
+      new PicturesService(transcripts, documents, new FixedMock(AT)),
+    ),
     transcripts,
   };
 }
@@ -201,6 +207,11 @@ describe('RecordService', () => {
       ),
       new IgnoreRepository(new FsAdapter(dir)),
       new FixedMock(AT),
+      new PicturesService(
+        new TranscriptsRepository(new FsAdapter(dir)),
+        new FsAdapter(dir),
+        new FixedMock(AT),
+      ),
     );
     const image = { name: 'a.jpg', mediaType: 'image/jpeg' as const, data: 'AA==' };
     expect(faulty.execute(CHAT, { kind: 'user', text: 'oi', images: [image] })).toStrictEqual({
@@ -216,5 +227,25 @@ describe('RecordService', () => {
       error: broken,
     });
     expect(record.execute(CHAT, { kind: 'end', ok: true, session: undefined }).ok).toBe(true);
+  });
+
+  test('[CHRECS-BUS-U08] the usage is recorded with its time; the text arriving is never recorded', () => {
+    const dir = root();
+    const { record } = service(new FsAdapter(dir));
+    expect(
+      record.execute(CHAT, { kind: 'event', event: { type: 'usage', used: 900, limit: 1000 } }),
+    ).toStrictEqual({ ok: true, value: { chat: CHAT, images: [] } });
+    expect(
+      record.execute(CHAT, {
+        kind: 'event',
+        event: { type: 'partial', kind: 'text', text: 'Ol' },
+      }),
+    ).toStrictEqual({
+      ok: false,
+      error: { code: 'not-recorded', message: 'O texto que está chegando não é gravado.' },
+    });
+    expect(history(dir)).toBe(
+      `${JSON.stringify({ type: 'usage', used: 900, limit: 1000, at: AT })}\n`,
+    );
   });
 });

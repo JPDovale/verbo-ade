@@ -15,6 +15,10 @@ import { AccountService } from './account.service';
 import { FinishService } from './finish.service';
 import { RuntimeService } from './runtime.service';
 import { StatusService } from './status.service';
+import { McpsRepository } from '../repositories/mcps.repository';
+
+/** Os nomes das contas, para quando o provedor diz o e-mail (os roteiros aqui não dizem). */
+const NAMES = new RegistryRepository(new FsAdapter(tmpdir()));
 
 const dirs: string[] = [];
 
@@ -34,7 +38,15 @@ function accounts(): { dir: string; service: AccountService } {
     label: 'Pessoal',
     auth: 'subscription',
   });
-  return { dir, service: new AccountService(registry, new MemoryMock(), documents) };
+  return {
+    dir,
+    service: new AccountService(
+      registry,
+      new MemoryMock(),
+      documents,
+      new McpsRepository(new MemoryMock()),
+    ),
+  };
 }
 
 /** Um login de mentira que termina com `done`. */
@@ -58,7 +70,7 @@ describe('FinishService', () => {
     logins.save('claude-code-pessoal', flow({ ok: true, value: undefined }));
     const service = new FinishService(
       logins,
-      new StatusService(accountService, new RuntimeService(claude, new CodexMock())),
+      new StatusService(accountService, new RuntimeService(claude, new CodexMock()), NAMES),
     );
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: true,
@@ -83,7 +95,7 @@ describe('FinishService', () => {
     logins.save('claude-code-pessoal', flow(fail(failed)));
     const service = new FinishService(
       logins,
-      new StatusService(accounts().service, new RuntimeService(claude, new CodexMock())),
+      new StatusService(accounts().service, new RuntimeService(claude, new CodexMock()), NAMES),
     );
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: false,
@@ -97,7 +109,7 @@ describe('FinishService', () => {
     const claude = new ClaudeMock();
     const service = new FinishService(
       new LoginsRepository(),
-      new StatusService(accounts().service, new RuntimeService(claude, new CodexMock())),
+      new StatusService(accounts().service, new RuntimeService(claude, new CodexMock()), NAMES),
     );
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: false,

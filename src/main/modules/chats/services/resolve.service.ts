@@ -4,6 +4,7 @@ import type { Chat } from '../../../../shared/schemas/chat.schema';
 import type { Account, AccountService } from '../../connections/services/account.service';
 import type { LinksRepository } from '../repositories/links.repository';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
+import type { Retarget, RetargetService } from './retarget.service';
 
 /** Um chat pronto para rodar: ele e a conta que ele usa nesta máquina. */
 export interface Target {
@@ -17,9 +18,15 @@ export class ResolveService {
     private readonly transcripts: TranscriptsRepository,
     private readonly links: LinksRepository,
     private readonly accounts: AccountService,
+    private readonly retarget: RetargetService,
   ) {}
 
-  execute(id: string): Result<Target, AppError> {
+  /** Com uma troca (outro runtime, outra conta), o chat passa a rodar assim antes de ser resolvido. */
+  execute(id: string, change?: Omit<Retarget, 'id'>): Result<Target, AppError> {
+    if (change !== undefined) {
+      const moved = this.retarget.execute({ id, ...change });
+      if (!moved.ok) return moved;
+    }
     const chat = this.transcripts.read(id);
     if (!chat.ok) return chat;
     const connection = this.links.find(id);

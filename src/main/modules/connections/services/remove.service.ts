@@ -5,7 +5,10 @@ import type { SecretsProvider } from '../../../shared/providers/secrets/secrets.
 import type { BindingsRepository } from '../repositories/bindings.repository';
 import type { RegistryRepository } from '../repositories/registry.repository';
 
-/** Remove a conta: o registro, a chave, a pasta isolada (login e histórico) e as ligações. */
+/**
+ * Remove a conta: o registro, a chave, os servidores MCP (o segredo `mcp-<id>`), a pasta isolada
+ * (login e histórico) e as ligações.
+ */
 export class RemoveService {
   constructor(
     private readonly registry: RegistryRepository,
@@ -19,6 +22,7 @@ export class RemoveService {
     if (!removed.ok) return removed;
     const steps = [
       this.secrets.remove(id),
+      this.secrets.remove(`mcp-${id}`),
       this.folders.remove(`connections/${id}`),
       this.bindings.release(id),
     ];

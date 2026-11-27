@@ -35,6 +35,10 @@ export interface WindowActions {
   readonly toggleMaximize: () => void;
   /** Leva às conexões das configurações. */
   readonly connect: () => void;
+  /** Começa um chat nesta janela (sem chats na seção, nenhum). */
+  readonly newChat?: (() => void) | undefined;
+  /** Há uma conta conectada (sem nenhuma, as boas-vindas pedem uma). */
+  readonly connected?: boolean;
 }
 
 export interface WindowComponentProps {
@@ -106,7 +110,14 @@ function welcome(props: WindowComponentProps): Shown {
         <Close actions={props.actions} maximized={props.maximized ?? false} />
       </>
     ),
-    body: <WelcomeComponent onCreate={props.actions.newAgent} />,
+    body: (
+      <WelcomeComponent
+        connected={props.actions.connected ?? true}
+        onChat={props.actions.newChat}
+        onConnect={props.actions.connect}
+        onCreate={props.actions.newAgent}
+      />
+    ),
     centered: true,
   };
 }

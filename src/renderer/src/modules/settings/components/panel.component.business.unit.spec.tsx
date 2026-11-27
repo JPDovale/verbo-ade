@@ -102,7 +102,8 @@ describe('PanelComponent', () => {
     );
     const view = within(container);
     fireEvent.click(view.getByText('Appearance'));
-    const card = within(container).getByRole('main').firstElementChild?.children[0];
+    const card =
+      within(container).getByRole('main').firstElementChild?.firstElementChild?.children[0];
     expect(Array.from(card?.children ?? []).map((row) => row.textContent)).toStrictEqual([
       'ThemeThe colours of the whole app.Nord',
       'FontThe typeface of the whole app, from the ones installed.Inter (default)',
@@ -122,5 +123,26 @@ describe('PanelComponent', () => {
     await view.findByText('Codex');
     expect(view.queryByRole('navigation')).toBe(null);
     expect(view.getByRole('banner').textContent).toBe('Connections');
+  });
+
+  test('[STPANC-BUS-U06] the MCP servers of an account open in a window beside the connections, and close', async () => {
+    mainAnswering({
+      'connections:list': ok({
+        connections: [
+          { id: 'claude-casa', provider: 'claude-code', label: 'Casa', auth: 'subscription' },
+        ],
+      }),
+      'connections:status': ok({ id: 'claude-casa', signedIn: true, detail: 'Logado.' }),
+      'connections:mcps': ok({ id: 'claude-casa', servers: [] }),
+    });
+    const { container } = render(<PanelComponent appearance={appearance([])} collapsed={false} />);
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'MCP servers' }));
+    expect((await view.findByText('MCP · Casa')).tagName).toBe('SPAN');
+    expect((await view.findByText('No MCP server connected yet')).tagName).toBe('P');
+    const windows = view.getAllByRole('banner').map((header) => header.textContent);
+    expect(windows).toStrictEqual(['Connections', 'MCP · Casa']);
+    fireEvent.click(view.getByRole('button', { name: 'Close' }));
+    expect(view.queryByText('MCP · Casa')).toBeNull();
   });
 });

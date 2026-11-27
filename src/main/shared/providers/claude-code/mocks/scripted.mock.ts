@@ -1,12 +1,20 @@
 import type { SignInFlow } from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../../shared/kernel/result';
-import type { Turn, TurnEvent, TurnOutcome } from '../../../../../shared/schemas/chat.schema';
+import type {
+  Answer,
+  Ask,
+  Turn,
+  TurnEvent,
+  TurnOutcome,
+} from '../../../../../shared/schemas/chat.schema';
 import type {
   AccountEnvironment,
   Question,
+  Quota,
   SignInStatus,
 } from '../../../../../shared/schemas/connection.schema';
+import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { ClaudeCodeProvider } from '../claude-code.provider';
 
 /** O login que já terminou bem, quando o roteiro não diz outro. */
@@ -21,11 +29,15 @@ const FLOW: SignInFlow = {
 /** Responde o roteiro recebido e anota cada chamada (o método, a conta e a pergunta). */
 export class ScriptedMock extends ClaudeCodeProvider {
   readonly calls: {
-    readonly method: 'status' | 'login' | 'ask' | 'converse';
+    readonly method: 'status' | 'login' | 'ask' | 'converse' | 'usage' | 'tools';
     readonly account: AccountEnvironment;
     readonly question?: Question;
-    readonly turn?: Omit<Turn, 'onStop'>;
+    readonly turn?: Omit<Turn, 'onStop' | 'ask'>;
+    readonly servers?: readonly McpServer[];
   }[] = [];
+
+  /** O que a pessoa respondeu a cada pedido do roteiro, na ordem. */
+  readonly answers: Answer[] = [];
 
   /** Quantas vezes alguém interrompeu um turno (pela função que o turno recebeu). */
   stops = 0;
@@ -35,6 +47,12 @@ export class ScriptedMock extends ClaudeCodeProvider {
       readonly status?: Result<SignInStatus, AppError>;
       readonly login?: Result<SignInFlow, AppError>;
       readonly ask?: Result<string, AppError>;
+      /** Os servidores MCP como o provedor os vê (sem roteiro, nenhum). */
+      readonly tools?: Result<McpInventory[], AppError>;
+      /** O que o turno pede à pessoa antes de emitir os eventos, um pedido por vez. */
+      readonly asks?: readonly Ask[];
+      /** O uso do plano (sem roteiro, tudo bem e sem janelas). */
+      readonly usage?: Result<Quota, AppError>;
       /** Os eventos que o turno emite, na ordem. */
       readonly events?: readonly TurnEvent[];
       readonly outcome?: Result<TurnOutcome, AppError>;
@@ -55,6 +73,19 @@ export class ScriptedMock extends ClaudeCodeProvider {
     return Promise.resolve(this.script.login ?? ok(FLOW));
   }
 
+  override usage(account: AccountEnvironment): Promise<Result<Quota, AppError>> {
+    this.calls.push({ method: 'usage', account });
+    return Promise.resolve(this.script.usage ?? ok({ status: 'ok', windows: [] }));
+  }
+
+  override tools(
+    account: AccountEnvironment,
+    servers: readonly McpServer[],
+  ): Promise<Result<McpInventory[], AppError>> {
+    this.calls.push({ method: 'tools', account, servers });
+    return Promise.resolve(this.script.tools ?? ok([]));
+  }
+
   override ask(account: AccountEnvironment, question: Question): Promise<Result<string, AppError>> {
     this.calls.push({ method: 'ask', account, question });
     return Promise.resolve(this.script.ask ?? ok('ok'));
@@ -65,11 +96,12 @@ export class ScriptedMock extends ClaudeCodeProvider {
     turn: Turn,
     emit: (event: TurnEvent) => void,
   ): Promise<Result<TurnOutcome, AppError>> {
-    const { onStop, ...rest } = turn;
+    const { onStop, ask, ...rest } = turn;
     this.calls.push({ method: 'converse', account, turn: rest });
     onStop(() => {
       this.stops += 1;
     });
+    for (const request of this.script.asks ?? []) this.answers.push(await ask(request));
     (this.script.events ?? []).forEach(emit);
     await this.script.hold;
     return this.script.outcome ?? ok({ session: 'session-1', ok: true });

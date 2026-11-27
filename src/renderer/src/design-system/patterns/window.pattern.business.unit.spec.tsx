@@ -14,7 +14,7 @@ describe('Window', () => {
       '<header class="flex h-10 shrink-0 items-center gap-2.5 border-b border-line px-3" draggable="false"><span>Vega</span></header>',
     );
     expect(frame?.children[1]?.className).toBe(
-      'min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6 py-5',
+      'scrollbar-stable min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6',
     );
     expect(frame?.textContent).toBe('Vegaconteúdo');
   });
@@ -25,8 +25,8 @@ describe('Window', () => {
         <p>bem-vindo</p>
       </Window>,
     );
-    expect(container.querySelector('main')?.className).toBe(
-      'flex min-w-0 flex-1 items-center justify-center overflow-x-hidden overflow-y-auto px-6 py-5',
+    expect(container.querySelector('main > div > div')?.className).toBe(
+      'flex flex-1 flex-col items-center justify-center gap-5 py-5 motion-safe:animate-enter',
     );
   });
 

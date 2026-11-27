@@ -9,9 +9,9 @@ const ITEMS = [
 ] as const;
 
 const TRIGGER =
-  'flex h-8 w-56 max-w-full items-center gap-2 rounded-lg bg-line px-2 text-left transition-colors hover:bg-line-strong';
+  'flex items-center text-left transition-colors h-8 w-56 max-w-full gap-2 rounded-lg bg-line px-2 hover:bg-line-strong';
 const LIST =
-  'scrollbar-none absolute top-full right-0 z-10 mt-1.5 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1';
+  'scrollbar-none absolute z-10 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1 top-full right-0 mt-1.5';
 const OPTION = 'flex h-9 shrink-0 items-center gap-2 rounded-lg px-1.5 text-left transition-colors';
 
 /** Monta o Dropdown com as três opções, anotando cada escolha. */
@@ -141,7 +141,7 @@ describe('Dropdown', () => {
     expect(view.getByRole('button', { name: 'Codex' }).textContent).toBe('X');
     expect(view.getByRole('button', { name: 'Codex' }).getAttribute('title')).toBe('Codex');
     expect(container.firstElementChild?.children[1]?.className).toBe(
-      'absolute top-full right-0 z-10 mt-1.5 flex w-72 overflow-hidden rounded-xl border border-line bg-canvas',
+      'absolute z-10 flex w-72 overflow-hidden rounded-xl border border-line bg-canvas top-full right-0 mt-1.5',
     );
   });
 
@@ -171,5 +171,44 @@ describe('Dropdown', () => {
     fireEvent.click(view.getByRole('button', { name: 'Sol' }));
     expect(chosen).toStrictEqual(['sol']);
     expect(view.queryByRole('button', { name: 'Codex' })).toBe(null);
+  });
+
+  test('[DROPDO-BUS-U09] as a chip, the button is as wide as its text and the list opens above, on the left', () => {
+    const { container } = render(
+      <Dropdown
+        items={ITEMS}
+        label="Hora"
+        onChoose={() => {}}
+        selected="dusk"
+        value="Crepúsculo"
+        variant="chip"
+      />,
+    );
+    const trigger = within(container).getByRole('button', { name: 'Hora' });
+    expect(trigger.className).toBe(
+      'flex items-center text-left transition-colors h-7 max-w-48 gap-1 rounded-md px-1.5 hover:bg-line',
+    );
+    fireEvent.click(trigger);
+    expect(container.firstElementChild?.children[1]?.className).toBe(
+      'scrollbar-none absolute z-10 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1 bottom-full left-0 mb-1.5',
+    );
+  });
+
+  test('[DROPDO-BUS-U10] with a heading, the open list starts with what the choice is about, and a line below', () => {
+    const { container } = render(
+      <Dropdown
+        heading={{ title: 'Sandbox', hint: 'O que os comandos podem tocar.' }}
+        items={ITEMS}
+        label="Sandbox"
+        onChoose={() => {}}
+        selected="dusk"
+        value="Crepúsculo"
+      />,
+    );
+    fireEvent.click(within(container).getByRole('button', { name: 'Sandbox' }));
+    const heading = within(container).getByText('Sandbox', { selector: 'span' }).parentElement;
+    expect(heading?.className).toBe('flex flex-col gap-0.5 border-b border-line px-1.5 pt-1 pb-2');
+    expect(heading?.textContent).toBe('SandboxO que os comandos podem tocar.');
+    expect(heading?.parentElement?.firstElementChild).toBe(heading);
   });
 });

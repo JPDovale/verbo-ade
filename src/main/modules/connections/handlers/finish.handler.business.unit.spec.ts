@@ -16,6 +16,10 @@ import { FinishService } from '../services/finish.service';
 import { RuntimeService } from '../services/runtime.service';
 import { StatusService } from '../services/status.service';
 import { FinishHandler } from './finish.handler';
+import { McpsRepository } from '../repositories/mcps.repository';
+
+/** Os nomes das contas, para quando o provedor diz o e-mail (os roteiros aqui não dizem). */
+const NAMES = new RegistryRepository(new FsAdapter(tmpdir()));
 
 const dirs: string[] = [];
 
@@ -40,7 +44,15 @@ function account(): { dir: string; accounts: AccountService } {
     label: 'Pessoal',
     auth: 'subscription',
   });
-  return { dir, accounts: new AccountService(registry, new MemoryMock(), documents) };
+  return {
+    dir,
+    accounts: new AccountService(
+      registry,
+      new MemoryMock(),
+      documents,
+      new McpsRepository(new MemoryMock()),
+    ),
+  };
 }
 
 /** Um login de mentira que já terminou com `done`. */
@@ -65,7 +77,7 @@ describe('FinishHandler', () => {
     const handler = new FinishHandler(
       new FinishService(
         logins,
-        new StatusService(accounts, new RuntimeService(claude, new CodexMock())),
+        new StatusService(accounts, new RuntimeService(claude, new CodexMock()), NAMES),
       ),
     );
     expect(await handler.handle({ id: 'claude-code-pessoal' })).toStrictEqual({
@@ -93,6 +105,7 @@ describe('FinishHandler', () => {
         new StatusService(
           account().accounts,
           new RuntimeService(new ClaudeMock(), new CodexMock()),
+          NAMES,
         ),
       ),
     );
@@ -109,6 +122,7 @@ describe('FinishHandler', () => {
         new StatusService(
           account().accounts,
           new RuntimeService(new ClaudeMock(), new CodexMock()),
+          NAMES,
         ),
       ),
     );

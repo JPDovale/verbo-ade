@@ -24,7 +24,7 @@ const at = '2026-11-26T10:00:00.000Z';
 const tool = { type: 'tool', at, call: 'c1', name: 'Bash', input: 'ls -la' } as const;
 
 describe('ToolComponent', () => {
-  test('[CHTOOC-BUS-U01] shows the tool, its input and the summary of the result; without output, no button', () => {
+  test('[CHTOOC-BUS-U01] closed in one line (the tool, the start of its input, how it went); opened, its input and the summary; without output, no button', () => {
     document.documentElement.lang = 'en';
     const calls = mainAnswering({});
     const { container } = render(
@@ -34,10 +34,16 @@ describe('ToolComponent', () => {
         tool={tool}
       />,
     );
-    expect(container.textContent).toBe('Bashls -laSaiu com 2.');
-    expect(within(container).getByText('ls -la').tagName).toBe('PRE');
+    const line = within(container).getByRole('button', { name: 'Bash' });
+    expect(line.getAttribute('aria-expanded')).toBe('false');
+    expect(container.textContent).toBe('Bashls -la');
+    expect(line.querySelector('[data-icon="close"]')?.getAttribute('class')).toBe(
+      'lucide lucide-x shrink-0 size-3.5 text-danger',
+    );
+    fireEvent.click(line);
+    expect(within(container).getByText('ls -la', { selector: 'pre' }).tagName).toBe('PRE');
     expect(within(container).getByText('Saiu com 2.').className).toBe('text-xs text-danger');
-    expect(within(container).queryByRole('button')).toBe(null);
+    expect(within(container).queryByRole('button', { name: 'Full output' })).toBe(null);
     expect(calls).toStrictEqual([]);
   });
 
@@ -59,6 +65,7 @@ describe('ToolComponent', () => {
     );
     const view = within(container);
     expect(calls).toStrictEqual([]);
+    fireEvent.click(view.getByRole('button', { name: 'Bash' }));
     fireEvent.click(view.getByRole('button', { name: 'Full output' }));
     expect((await view.findByText('total 0')).tagName).toBe('PRE');
     expect(calls).toStrictEqual([
@@ -68,10 +75,13 @@ describe('ToolComponent', () => {
     expect(view.queryByText('total 0')).toBe(null);
   });
 
-  test('[CHTOOC-BUS-U03] still running, only the tool shows; an output that cannot be read says so', async () => {
+  test('[CHTOOC-BUS-U03] still running, the line spins; an output that cannot be read says so', async () => {
     mainAnswering({ 'chats:file': fail({ code: 'not-found', message: 'não existe' }) });
     const running = render(<ToolComponent chat="ola" result={undefined} tool={tool} />);
     expect(running.container.textContent).toBe('Bashls -la');
+    expect(running.container.querySelector('[data-icon="loading"]')?.getAttribute('class')).toBe(
+      'lucide lucide-loader-circle lucide-loader-2 shrink-0 size-3.5 text-faint animate-spin',
+    );
     running.unmount();
     const { container } = render(
       <ToolComponent
@@ -87,6 +97,7 @@ describe('ToolComponent', () => {
         tool={tool}
       />,
     );
+    fireEvent.click(within(container).getByRole('button', { name: 'Bash' }));
     fireEvent.click(within(container).getByRole('button', { name: 'Full output' }));
     expect((await within(container).findByText('Could not read the file.')).tagName).toBe('P');
   });

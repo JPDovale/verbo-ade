@@ -7,6 +7,7 @@ import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.moc
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { RegistryRepository } from '../repositories/registry.repository';
 import { AccountService } from './account.service';
+import { McpsRepository } from '../repositories/mcps.repository';
 
 const dirs: string[] = [];
 
@@ -31,11 +32,24 @@ function privateDir(): { dir: string; registry: RegistryRepository } {
 
 const denied = { code: 'denied', message: 'Sem permissão.' };
 
+/** Um servidor MCP por HTTP, com o token no cabeçalho. */
+const LINEAR = {
+  name: 'linear',
+  transport: 'http' as const,
+  url: 'https://mcp.linear.app/mcp',
+  headers: { Authorization: 'Bearer lin-1' },
+};
+
 describe('AccountService', () => {
   test('[CNACCS-BUS-U01] prepares the home and the workspace of a subscription account, without reading a key', () => {
     const { dir, registry } = privateDir();
     const secrets = new MemoryMock({ 'claude-code-pessoal': 'sk-perdida' }, { read: denied });
-    const service = new AccountService(registry, secrets, new FsAdapter(dir));
+    const service = new AccountService(
+      registry,
+      secrets,
+      new FsAdapter(dir),
+      new McpsRepository(new MemoryMock()),
+    );
     expect(service.execute('claude-code-pessoal')).toStrictEqual({
       ok: true,
       value: {
@@ -50,29 +64,66 @@ describe('AccountService', () => {
           apiKey: undefined,
         },
         workspace: join(dir, 'connections', 'claude-code-pessoal', 'workspace'),
+        mcp: [],
       },
     });
     expect(existsSync(join(dir, 'connections', 'claude-code-pessoal', 'home'))).toBe(true);
     expect(existsSync(join(dir, 'connections', 'claude-code-pessoal', 'workspace'))).toBe(true);
   });
 
-  test('[CNACCS-BUS-U02] an api-key account carries its key in the environment', () => {
+  test('[CNACCS-BUS-U02] an api-key account carries its key in the environment, and its MCP servers', () => {
     const { dir, registry } = privateDir();
-    const secrets = new MemoryMock({ 'codex-trabalho': 'sk-1' });
-    const service = new AccountService(registry, secrets, new FsAdapter(dir));
+    const secrets = new MemoryMock({
+      'codex-trabalho': 'sk-1',
+      'mcp-codex-trabalho': JSON.stringify([LINEAR]),
+    });
+    const service = new AccountService(
+      registry,
+      secrets,
+      new FsAdapter(dir),
+      new McpsRepository(secrets),
+    );
     expect(service.execute('codex-trabalho')).toStrictEqual({
       ok: true,
       value: {
         connection: { id: 'codex-trabalho', provider: 'codex', label: 'Trabalho', auth: 'api-key' },
         environment: { home: join(dir, 'connections', 'codex-trabalho', 'home'), apiKey: 'sk-1' },
         workspace: join(dir, 'connections', 'codex-trabalho', 'workspace'),
+        mcp: [LINEAR],
+      },
+    });
+  });
+
+  test('[CNACCS-BUS-U07] MCP servers that no longer make sense fail the account', () => {
+    const { dir, registry } = privateDir();
+    const secrets = new MemoryMock({
+      'codex-trabalho': 'sk-1',
+      'mcp-codex-trabalho': JSON.stringify([{ name: 'linear', transport: 'ftp' }]),
+    });
+    const service = new AccountService(
+      registry,
+      secrets,
+      new FsAdapter(dir),
+      new McpsRepository(secrets),
+    );
+    expect(service.execute('codex-trabalho')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-mcps',
+        message:
+          "Os MCPs de codex-trabalho: 0.transport: Invalid discriminator value. Expected 'stdio' | 'http'",
       },
     });
   });
 
   test('[CNACCS-BUS-U03] an api-key account whose key is gone fails', () => {
     const { dir, registry } = privateDir();
-    const service = new AccountService(registry, new MemoryMock(), new FsAdapter(dir));
+    const service = new AccountService(
+      registry,
+      new MemoryMock(),
+      new FsAdapter(dir),
+      new McpsRepository(new MemoryMock()),
+    );
     expect(service.execute('codex-trabalho')).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'Não há segredo "codex-trabalho".' },
@@ -81,7 +132,12 @@ describe('AccountService', () => {
 
   test('[CNACCS-BUS-U04] an unknown account fails before any folder is created', () => {
     const { dir, registry } = privateDir();
-    const service = new AccountService(registry, new MemoryMock(), new FsAdapter(dir));
+    const service = new AccountService(
+      registry,
+      new MemoryMock(),
+      new FsAdapter(dir),
+      new McpsRepository(new MemoryMock()),
+    );
     expect(service.execute('codex-fantasma')).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'Não há conta "codex-fantasma".' },
@@ -98,6 +154,7 @@ describe('AccountService', () => {
       registry,
       new MemoryMock({ 'codex-trabalho': 'sk-1' }),
       folders,
+      new McpsRepository(new MemoryMock()),
     );
     expect(service.execute('codex-trabalho')).toStrictEqual({ ok: false, error: denied });
     expect(existsSync(join(dir, 'connections', 'codex-trabalho', 'workspace'))).toBe(false);
@@ -112,6 +169,7 @@ describe('AccountService', () => {
       registry,
       new MemoryMock({ 'codex-trabalho': 'sk-1' }),
       folders,
+      new McpsRepository(new MemoryMock()),
     );
     expect(service.execute('codex-trabalho')).toStrictEqual({ ok: false, error: denied });
   });

@@ -29,18 +29,22 @@ const answers = {
   'agents:list': ok({ agents: [], invalid: [] }),
   'rooms:list': ok({ rooms: [], invalid: [] }),
   'chats:list': ok({ chats: [], invalid: [] }),
+  'settings:composer': ok({}),
+  'connections:usage': ok({ accounts: [] }),
 };
 
 const STAGE = 'flex mr-2 mb-2 min-w-0 flex-1 flex-row';
 
 describe('AppView', () => {
-  test('[SHAPPV-BUS-U01] opens on the Agents section, on the welcome, in the saved theme and in English', async () => {
+  test('[SHAPPV-BUS-U01] opens on the work section, on the welcome that asks to connect an account, in the saved theme and in English', async () => {
     mainAnswering(answers);
     const { container } = render(<AppView />);
     const view = within(container);
     await waitFor(() => expect(document.documentElement.dataset['theme']).toBe('nord'));
     expect(view.getByRole('button', { name: 'Agents' }).getAttribute('aria-pressed')).toBe('true');
-    expect(await view.findByText('Welcome to Imago')).toBeInstanceOf(HTMLParagraphElement);
+    expect((await view.findByRole('button', { name: 'Connect an account' })).tagName).toBe(
+      'BUTTON',
+    );
     const root = container.firstElementChild;
     expect(root?.className).toBe('flex h-screen flex-col');
     expect(root?.children[1]?.className).toBe('flex min-h-0 flex-1 flex-row');
@@ -114,11 +118,12 @@ describe('AppView', () => {
     ]);
   });
 
-  test('[SHAPPV-BUS-U06] the toggle above Agents hides the sidebar and shows it again', async () => {
+  test('[SHAPPV-BUS-U06] the toggle above the sections hides the sidebar and shows it again', async () => {
     mainAnswering(answers);
     const { container } = render(<AppView />);
     const view = within(container);
     await waitFor(() => expect(document.documentElement.lang).toBe('en'));
+    fireEvent.click(view.getByRole('button', { name: 'Agents' }));
     expect(await view.findByRole('navigation', { name: 'Agents' })).toBeInstanceOf(HTMLElement);
     fireEvent.click(view.getByRole('button', { name: 'Hide the sidebar' }));
     expect(view.queryByRole('navigation')).toBe(null);
@@ -126,15 +131,24 @@ describe('AppView', () => {
     expect(view.getByRole('navigation', { name: 'Agents' })).toBeInstanceOf(HTMLElement);
   });
 
-  test('[SHAPPV-BUS-U07] the Chats section opens on a new chat, with the box to write it', async () => {
-    mainAnswering(answers);
+  test('[SHAPPV-BUS-U07] with a provider connected, the welcome starts a chat in its window, with the box to write it, and the chats sit above the agents', async () => {
+    mainAnswering({
+      ...answers,
+      'connections:list': ok({
+        connections: [
+          { id: 'codex-pessoal', provider: 'codex', label: 'Pessoal', auth: 'subscription' },
+        ],
+      }),
+    });
     const { container } = render(<AppView />);
     const view = within(container);
     await waitFor(() => expect(document.documentElement.lang).toBe('en'));
-    fireEvent.click(view.getByRole('button', { name: 'Chats' }));
+    expect(view.getByRole('button', { name: 'Agents' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(await view.findByText('New chat', { selector: 'button' }));
     expect(await view.findByText('A chat of its own')).toBeInstanceOf(HTMLParagraphElement);
-    expect(view.getByRole('button', { name: 'Chats' }).getAttribute('aria-pressed')).toBe('true');
-    expect(view.getByRole('navigation', { name: 'Chats' }).textContent).toBe('ChatsNew chat');
+    expect(view.getByRole('navigation', { name: 'Agents' }).textContent).toBe(
+      'ChatsNew chatAgentsRooms',
+    );
     expect(view.getByLabelText('Message').tagName).toBe('TEXTAREA');
   });
 });

@@ -5,8 +5,10 @@ import type { Turn, TurnEvent, TurnOutcome } from '../../../../shared/schemas/ch
 import type {
   AccountEnvironment,
   Question,
+  Quota,
   SignInStatus,
 } from '../../../../shared/schemas/connection.schema';
+import type { McpInventory, McpServer } from '../../../../shared/schemas/mcp.schema';
 
 /** O Claude Code, numa conta: cada chamada roda isolada na pasta da conta. */
 export abstract class ClaudeCodeProvider {
@@ -21,4 +23,11 @@ export abstract class ClaudeCodeProvider {
     turn: Turn,
     emit: (event: TurnEvent) => void,
   ): Promise<Result<TurnOutcome, AppError>>;
+  /** O uso do plano da conta agora: as janelas (de 5 horas, semanal…) e se está no limite. */
+  abstract usage(account: AccountEnvironment): Promise<Result<Quota, AppError>>;
+  /** Os servidores MCP dados, como o provedor os vê na conta: se conectam e as ferramentas de cada um. */
+  abstract tools(
+    account: AccountEnvironment,
+    servers: readonly McpServer[],
+  ): Promise<Result<McpInventory[], AppError>>;
 }

@@ -5,7 +5,7 @@ import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
 
 /** As seções do app. */
-export type Section = 'chats' | 'agents' | 'settings';
+export type Section = 'agents' | 'settings';
 
 export interface ActivityBarProps {
   readonly section: Section;
@@ -17,7 +17,7 @@ export interface ActivityBarProps {
 
 /**
  * A barra de atividades: em cima, o botão de recolher (ou mostrar) a barra lateral e as seções do app
- * (Chats, depois Agentes); embaixo, as configurações.
+ * (a de trabalho: chats, agentes e salas); embaixo, as configurações.
  */
 export function ActivityBarComponent({
   section,
@@ -32,12 +32,6 @@ export function ActivityBarComponent({
         icon={collapsed ? 'reveal' : 'collapse'}
         label={collapsed ? text.revealSidebar : text.collapseSidebar}
         onPress={onToggle}
-      />
-      <IconButton
-        active={section === 'chats'}
-        icon="chats"
-        label={text.chats}
-        onPress={() => onSelect('chats')}
       />
       <IconButton
         active={section === 'agents'}

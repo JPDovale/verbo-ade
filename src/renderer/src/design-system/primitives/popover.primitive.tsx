@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+
+export interface PopoverProps {
+  /** O que o botão mostra (a marca de uma conta e o uso dela). */
+  readonly trigger: ReactNode;
+  /** O que o botão abre, para quem não o vê (e na dica ao passar o mouse). */
+  readonly label: string;
+  /** O que aparece embaixo, ao abrir. */
+  readonly children: ReactNode;
+  /** Abriu (para buscar o que mostrar de novo). */
+  readonly onOpen?: () => void;
+}
+
+/**
+ * Um botão pequeno que abre, embaixo e alinhado à direita, um painel no fundo do app (os detalhes do
+ * uso de uma conta): ao passar o mouse, fechando quando ele sai do botão e do painel, ou pelo clique
+ * (o teclado). Clicar fora, apertar Esc ou o botão de novo fecha.
+ */
+export function Popover({ trigger, label, children, onOpen }: PopoverProps): ReactElement {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent): void => {
+      const inside = event.target instanceof Node && root.current?.contains(event.target);
+      if (!inside) setOpen(false);
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+  const show = (): void => {
+    if (!open) onOpen?.();
+    setOpen(true);
+  };
+  return (
+    <div
+      className="no-drag relative"
+      onPointerEnter={show}
+      onPointerLeave={() => setOpen(false)}
+      ref={root}
+    >
+      <button
+        aria-expanded={open}
+        aria-label={label}
+        className="flex h-7 items-center gap-1.5 rounded-md px-1.5 transition-colors hover:bg-line"
+        onClick={() => (open ? setOpen(false) : show())}
+        onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
+        type="button"
+      >
+        {trigger}
+      </button>
+      {open && (
+        <div className="absolute top-full right-0 z-20 pt-1.5">
+          <div className="flex w-72 flex-col gap-3 rounded-xl border border-line bg-canvas p-3">
+            {children}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

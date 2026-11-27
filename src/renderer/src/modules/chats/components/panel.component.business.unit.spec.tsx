@@ -3,6 +3,8 @@ import { describe, expect, test } from 'vitest';
 import { imagoContracts } from '../../../../../shared/bridge/imago.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
+import { useState } from 'react';
+import { useLibrary } from '../hooks/use-library.hook';
 import { PanelComponent } from './panel.component';
 
 interface Call {
@@ -43,12 +45,44 @@ const at = '2026-11-26T10:00:01.000Z';
 const asked = { type: 'user', at, text: 'Oi', images: [] } as const;
 const replied = { type: 'text', at, text: 'Olá! Como posso ajudar?' } as const;
 
+/**
+ * A janela de chat como a seção a usa: a biblioteca de verdade e a janela, que passa a mostrar o chat
+ * que nasce; `closes` anota cada vez que ela pede para fechar.
+ */
+function Harness({
+  start,
+  closes = [],
+  onConnect = () => {},
+}: {
+  readonly start?: string;
+  readonly closes?: string[];
+  readonly onConnect?: () => void;
+}) {
+  const library = useLibrary();
+  const [chat, setChat] = useState(start);
+  return (
+    <PanelComponent
+      library={library}
+      onConnect={onConnect}
+      tile={{
+        chat,
+        close: () => closes.push('close'),
+        toggleMaximize: () => {},
+        maximized: false,
+        moves: undefined,
+        opened: setChat,
+      }}
+    />
+  );
+}
+
 describe('PanelComponent (chats)', () => {
-  test('[CHPANC-BUS-U01] opens on a new chat in the first account; the first message creates the chat, sends it and opens it', async () => {
+  test('[CHPANC-BUS-U01] opens on a new chat in the first model and account, chosen inside the box; the first message creates the chat, sends it and opens it', async () => {
     document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = {
       'chats:list': ok({ chats: [], invalid: [] }),
       'connections:list': ok({ connections: [personal] }),
+      'settings:composer': ok({}),
       'chats:create': ok(hello),
       'chats:send': ok({ id: 'ola', ok: true }),
       'chats:history': ok({
@@ -59,16 +93,17 @@ describe('PanelComponent (chats)', () => {
       }),
     };
     const calls = mainAnswering(answers);
-    const { container } = render(<PanelComponent collapsed={false} onConnect={() => {}} />);
+    const { container } = render(<Harness />);
     const view = within(container);
     expect(view.getByRole('banner').textContent).toBe('New chat');
-    expect((await view.findByRole('button', { name: 'Account' })).textContent).toBe('Pessoal');
+    expect(view.getByRole('button', { name: 'Close' }).tagName).toBe('BUTTON');
+    expect((await view.findByRole('button', { name: 'Model' })).textContent).toBe('Opus 5.5');
+    expect(view.queryByRole('button', { name: 'Account' })).toBe(null);
     answers['chats:list'] = ok({ chats: [hello], invalid: [] });
     fireEvent.change(view.getByLabelText('Message'), { target: { value: 'Oi' } });
     fireEvent.click(view.getByRole('button', { name: 'Send' }));
-    expect((await view.findByText('Olá! Como posso ajudar?')).tagName).toBe('DIV');
+    expect((await view.findByText('Olá! Como posso ajudar?')).tagName).toBe('P');
     await waitFor(() => expect(view.getByRole('banner').textContent).toBe('Oláclaude-opus-5-5'));
-    expect(view.getByRole('button', { name: 'Olá' }).getAttribute('aria-current')).toBe('page');
     expect(calls.filter((call) => call.channel.startsWith('chats:c'))).toStrictEqual([
       {
         channel: 'chats:create',
@@ -80,7 +115,7 @@ describe('PanelComponent (chats)', () => {
     ]);
   });
 
-  test('[CHPANC-BUS-U02] opening a chat shows its history; deleting it goes back to a new chat', async () => {
+  test('[CHPANC-BUS-U02] a chat window shows its history; deleting the chat closes the window', async () => {
     const answers: Record<string, unknown> = {
       'chats:list': ok({ chats: [hello], invalid: [] }),
       'connections:list': ok({ connections: [personal] }),
@@ -91,42 +126,46 @@ describe('PanelComponent (chats)', () => {
         running: false,
       }),
       'chats:remove': ok({ id: 'ola' }),
+      'settings:composer': ok({}),
     };
     const calls = mainAnswering(answers);
-    const { container } = render(<PanelComponent collapsed={false} onConnect={() => {}} />);
+    const closes: string[] = [];
+    const { container } = render(<Harness closes={closes} start="ola" />);
     const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 'Olá' }));
-    expect((await view.findByText('Olá! Como posso ajudar?')).tagName).toBe('DIV');
+    expect((await view.findByText('Olá! Como posso ajudar?')).tagName).toBe('P');
     answers['chats:list'] = ok({ chats: [], invalid: [] });
     fireEvent.click(view.getByRole('button', { name: 'Delete chat' }));
-    await waitFor(() => expect(view.getByRole('banner').textContent).toBe('New chat'));
+    await waitFor(() => expect(closes).toStrictEqual(['close']));
     expect(calls.filter((call) => call.channel === 'chats:remove')).toStrictEqual([
       { channel: 'chats:remove', input: { id: 'ola' } },
     ]);
   });
 
-  test('[CHPANC-BUS-U03] with no account connected, the new chat offers to connect one and cannot send', async () => {
+  test('[CHPANC-BUS-U03] with no account connected, the new chat is only a welcome that leads to the connections, with no box', async () => {
     mainAnswering({
       'chats:list': ok({ chats: [hello], invalid: [] }),
       'connections:list': ok({ connections: [] }),
+      'settings:composer': ok({}),
       'chats:history': ok({ chat: hello, events: [asked], connection: null, running: false }),
     });
-    const { container } = render(<PanelComponent collapsed onConnect={() => {}} />);
+    const connects: string[] = [];
+    const { container } = render(<Harness onConnect={() => connects.push('connect')} />);
     const view = within(container);
     expect(view.queryByRole('navigation')).toBe(null);
-    expect((await view.findByRole('button', { name: 'Model' })).textContent).toBe(
-      'No account connected',
-    );
-    expect(view.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(await view.findByRole('button', { name: 'Connect a provider' }));
+    expect(connects).toStrictEqual(['connect']);
+    expect(view.queryByRole('textbox')).toBe(null);
+    expect(view.queryByRole('button', { name: 'Send' })).toBe(null);
   });
 
   test('[CHPANC-BUS-U04] says when the chats could not be read, or a chat could not be opened', async () => {
     const answers: Record<string, unknown> = {
       'chats:list': fail({ code: 'io-failed', message: 'sem permissão' }),
       'connections:list': ok({ connections: [] }),
+      'settings:composer': ok({}),
     };
     mainAnswering(answers);
-    const first = render(<PanelComponent collapsed={false} onConnect={() => {}} />);
+    const first = render(<Harness />);
     expect((await within(first.container).findByText('Could not read the chats.')).tagName).toBe(
       'P',
     );
@@ -138,14 +177,44 @@ describe('PanelComponent (chats)', () => {
       connection: null,
       running: false,
     });
-    const { container } = render(<PanelComponent collapsed={false} onConnect={() => {}} />);
-    const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 'Olá' }));
+    const second = render(<Harness start="ola" />);
+    const view = within(second.container);
     expect((await view.findByText('This chat has no account on this machine.')).tagName).toBe('P');
     expect(view.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
+    second.unmount();
     answers['chats:history'] = fail({ code: 'not-found', message: 'não existe' });
-    fireEvent.click(view.getByRole('button', { name: 'New chat' }));
-    fireEvent.click(view.getByRole('button', { name: 'Olá' }));
-    expect((await view.findByText('Could not read this chat.')).tagName).toBe('P');
+    const { container } = render(<Harness start="ola" />);
+    expect((await within(container).findByText('Could not read this chat.')).tagName).toBe('P');
+  });
+
+  test('[CHPANC-BUS-U05] a request of the turn takes the place of the box, and the answer goes to the main process', async () => {
+    const ask = { kind: 'permission', tool: 'Bash', input: 'npm test' } as const;
+    const calls = mainAnswering({
+      'chats:list': ok({ chats: [hello], invalid: [] }),
+      'connections:list': ok({ connections: [personal] }),
+      'chats:history': ok({
+        chat: hello,
+        events: [asked],
+        connection: 'claude-code-pessoal',
+        running: true,
+        partial: null,
+        pending: { id: 'ask-1', ask },
+      }),
+      'chats:answer': ok({ id: 'ola', answered: true }),
+      'settings:composer': ok({}),
+    });
+    const { container } = render(<Harness start="ola" />);
+    const view = within(container);
+    expect((await view.findByText('Allow Bash?')).tagName).toBe('SPAN');
+    expect(view.queryByLabelText('Message')).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Allow' }));
+    await waitFor(() =>
+      expect(calls.filter((call) => call.channel === 'chats:answer')).toStrictEqual([
+        {
+          channel: 'chats:answer',
+          input: { id: 'ola', ask: 'ask-1', answer: { kind: 'permission', decision: 'allow' } },
+        },
+      ]),
+    );
   });
 });

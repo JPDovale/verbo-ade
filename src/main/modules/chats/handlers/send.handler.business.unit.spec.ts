@@ -14,10 +14,13 @@ import { IgnoreRepository } from '../repositories/ignore.repository';
 import { LinksRepository } from '../repositories/links.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { TurnsRepository } from '../repositories/turns.repository';
+import { PicturesService } from '../services/pictures.service';
 import { RecordService } from '../services/record.service';
 import { ResolveService } from '../services/resolve.service';
+import { RetargetService } from '../services/retarget.service';
 import { SendService } from '../services/send.service';
 import { SendHandler } from './send.handler';
+import { McpsRepository } from '../../connections/repositories/mcps.repository';
 
 const CODEX = {
   provider: 'codex' as const,
@@ -77,12 +80,19 @@ function handler(w: ReturnType<typeof world>): SendHandler {
       new ResolveService(
         w.transcripts,
         w.links,
-        new AccountService(w.registry, new MemoryMock({}), new FsAdapter(w.secret)),
+        new AccountService(
+          w.registry,
+          new MemoryMock({}),
+          new FsAdapter(w.secret),
+          new McpsRepository(new MemoryMock()),
+        ),
+        new RetargetService(w.transcripts, w.links, w.registry, new FixedMock()),
       ),
       new RecordService(
         w.transcripts,
         new IgnoreRepository(new FsAdapter(w.config)),
         new FixedMock(),
+        new PicturesService(w.transcripts, new FsAdapter(w.config), new FixedMock()),
       ),
       new RuntimeService(
         new ClaudeMock(),

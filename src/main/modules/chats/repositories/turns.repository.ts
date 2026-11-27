@@ -1,17 +1,48 @@
-/** Um turno rodando: como interrompê-lo, quando o provedor já entregou. */
+import type { Answer, Arriving, Ask, Pending } from '../../../../shared/schemas/chat.schema';
+
+/** Um pedido esperando a pessoa: o id, o pedido e como entregar a resposta ao turno. */
+interface Waiting extends Pending {
+  readonly reply: (answer: Answer) => void;
+}
+
+/**
+ * Um turno rodando: como interrompê-lo, quando o provedor já entregou, o texto que está chegando e o
+ * pedido que espera a pessoa.
+ */
 interface Running {
   stop: (() => void) | undefined;
   stopped: boolean;
+  arriving: Arriving | null;
+  waiting: Waiting | null;
 }
 
-/** Os turnos em andamento, por chat. Só na memória: um turno não sobrevive ao app. */
+/** O que os chats estão fazendo agora: respondendo, esperando a pessoa, e os que terminaram sem ela ver. */
+export interface Activity {
+  readonly working: string[];
+  readonly asking: string[];
+  readonly unread: string[];
+}
+
+/** A negativa de um pedido, quando o turno para antes da resposta. */
+function refusalOf(ask: Ask): Answer {
+  return ask.kind === 'permission'
+    ? { kind: 'permission', decision: 'deny' }
+    : { kind: 'questions', answers: {} };
+}
+
+/**
+ * Os turnos em andamento, por chat, e os chats cujo turno terminou sem a pessoa ver. Só na memória:
+ * um turno não sobrevive ao app.
+ */
 export class TurnsRepository {
   private readonly running = new Map<string, Running>();
+  private readonly unread = new Set<string>();
+  private asked = 0;
 
   /** Marca o chat como ocupado; `false` quando ele já tem um turno rodando. */
   start(chat: string): boolean {
     if (this.running.has(chat)) return false;
-    this.running.set(chat, { stop: undefined, stopped: false });
+    this.running.set(chat, { stop: undefined, stopped: false, arriving: null, waiting: null });
     return true;
   }
 
@@ -23,12 +54,54 @@ export class TurnsRepository {
     if (turn.stopped) stop();
   }
 
-  /** Pede para o turno parar; `false` quando nenhum está rodando. */
+  /** Pede para o turno parar (negando o pedido que espera); `false` quando nenhum está rodando. */
   stop(chat: string): boolean {
     const turn = this.running.get(chat);
     if (!turn) return false;
     turn.stopped = true;
+    if (turn.waiting) this.answer(chat, turn.waiting.id, refusalOf(turn.waiting.ask));
     turn.stop?.();
+    return true;
+  }
+
+  /** Guarda o texto que está chegando (`null` quando o bloco foi gravado). */
+  arrive(chat: string, arriving: Arriving | null): void {
+    const turn = this.running.get(chat);
+    if (turn) turn.arriving = arriving;
+  }
+
+  /** O texto que está chegando no turno do chat (nenhum sem turno rodando). */
+  arriving(chat: string): Arriving | null {
+    return this.running.get(chat)?.arriving ?? null;
+  }
+
+  /**
+   * Deixa o pedido esperando a pessoa e devolve a resposta dela. Sem turno rodando, ou com ele já
+   * interrompido, a negativa na hora.
+   */
+  ask(chat: string, ask: Ask): Promise<Answer> {
+    const turn = this.running.get(chat);
+    if (!turn || turn.stopped) return Promise.resolve(refusalOf(ask));
+    this.asked += 1;
+    const id = `ask-${String(this.asked)}`;
+    return new Promise((reply) => {
+      turn.waiting = { id, ask, reply };
+    });
+  }
+
+  /** O pedido que espera a pessoa no turno do chat (nenhum). */
+  pending(chat: string): Pending | null {
+    const waiting = this.running.get(chat)?.waiting;
+    return waiting ? { id: waiting.id, ask: waiting.ask } : null;
+  }
+
+  /** Entrega a resposta ao pedido; `false` quando ele não espera mais ou é de outro tipo. */
+  answer(chat: string, id: string, answer: Answer): boolean {
+    const turn = this.running.get(chat);
+    const waiting = turn?.waiting;
+    if (!turn || waiting?.id !== id || waiting.ask.kind !== answer.kind) return false;
+    turn.waiting = null;
+    waiting.reply(answer);
     return true;
   }
 
@@ -36,7 +109,23 @@ export class TurnsRepository {
     return this.running.has(chat);
   }
 
+  /** O turno acabou: o chat fica não lido até a pessoa vê-lo. */
   finish(chat: string): void {
     this.running.delete(chat);
+    this.unread.add(chat);
+  }
+
+  /** A pessoa viu o chat; `false` quando ele já estava lido. */
+  seen(chat: string): boolean {
+    return this.unread.delete(chat);
+  }
+
+  activity(): Activity {
+    const chats = [...this.running.entries()];
+    return {
+      working: chats.filter(([, turn]) => turn.waiting === null).map(([chat]) => chat),
+      asking: chats.filter(([, turn]) => turn.waiting !== null).map(([chat]) => chat),
+      unread: [...this.unread],
+    };
   }
 }

@@ -1,0 +1,100 @@
+import { fireEvent, render, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import type { Answer } from '../../../../../shared/schemas/chat.schema';
+import { AskComponent } from './ask.component';
+
+/** O pedido na tela, com as respostas anotadas. */
+function asked(pending: Parameters<typeof AskComponent>[0]['pending']) {
+  document.documentElement.lang = 'en';
+  const answers: Answer[] = [];
+  const { container } = render(
+    <AskComponent onAnswer={(answer) => answers.push(answer)} pending={pending} />,
+  );
+  return { view: within(container), container, answers };
+}
+
+describe('AskComponent', () => {
+  test('[CHASKC-BUS-U01] a permission shows the tool, what it will run and why; each button answers', () => {
+    const { view, container, answers } = asked({
+      id: 'ask-1',
+      ask: { kind: 'permission', tool: 'Bash', input: 'rm -rf build', reason: 'Limpar a pasta' },
+    });
+    expect(container.textContent).toBe(
+      'Allow Bash?rm -rf buildLimpar a pastaDenyAlways allow in this chatAllow',
+    );
+    expect(container.querySelector('pre')?.textContent).toBe('rm -rf build');
+    fireEvent.click(view.getByText('Allow'));
+    fireEvent.click(view.getByText('Always allow in this chat'));
+    fireEvent.click(view.getByText('Deny'));
+    expect(answers).toStrictEqual([
+      { kind: 'permission', decision: 'allow' },
+      { kind: 'permission', decision: 'always' },
+      { kind: 'permission', decision: 'deny' },
+    ]);
+  });
+
+  test('[CHASKC-BUS-U02] a permission without input nor reason shows only the title and the buttons', () => {
+    const { container } = asked({
+      id: 'ask-2',
+      ask: { kind: 'permission', tool: 'WebFetch', input: '' },
+    });
+    expect(container.querySelector('pre')).toBeNull();
+    expect(container.textContent).toBe('Allow WebFetch?DenyAlways allow in this chatAllow');
+  });
+
+  test('[CHASKC-BUS-U03] questions offer their options; reply sends every answer once all have one', () => {
+    const { view, answers } = asked({
+      id: 'ask-3',
+      ask: {
+        kind: 'questions',
+        questions: [
+          {
+            question: 'Qual banco?',
+            header: 'Banco',
+            options: [
+              { label: 'Postgres', description: 'Relacional' },
+              { label: 'SQLite', description: '' },
+            ],
+            multiSelect: false,
+          },
+          {
+            question: 'Quais recursos?',
+            header: '',
+            options: [
+              { label: 'Login', description: '' },
+              { label: 'Busca', description: '' },
+            ],
+            multiSelect: true,
+          },
+        ],
+      },
+    });
+    const reply = view.getByRole('button', { name: 'Reply' });
+    expect(reply.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(view.getByText('Postgres'));
+    expect(view.getByText('Postgres').closest('button')?.getAttribute('aria-pressed')).toBe('true');
+    expect(reply.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(view.getByText('Login'));
+    fireEvent.click(view.getByText('Busca'));
+    fireEvent.click(reply);
+    expect(answers).toStrictEqual([
+      {
+        kind: 'questions',
+        answers: { 'Qual banco?': 'Postgres', 'Quais recursos?': 'Login, Busca' },
+      },
+    ]);
+  });
+
+  test('[CHASKC-BUS-U04] a written answer takes the place of the options', () => {
+    const { view, answers } = asked({
+      id: 'ask-4',
+      ask: {
+        kind: 'questions',
+        questions: [{ question: 'Qual nome?', header: '', options: [], multiSelect: false }],
+      },
+    });
+    fireEvent.change(view.getByLabelText('Another answer'), { target: { value: 'loja' } });
+    fireEvent.click(view.getByRole('button', { name: 'Reply' }));
+    expect(answers).toStrictEqual([{ kind: 'questions', answers: { 'Qual nome?': 'loja' } }]);
+  });
+});

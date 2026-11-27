@@ -1,12 +1,15 @@
 import { z } from 'zod';
 import { runtimeSchema, slugSchema } from '../schemas/agent.schema';
 import {
+  answerSchema,
   chatEventSchema,
   chatIdSchema,
   chatPathSchema,
   chatSchema,
   imageInputSchema,
   mediaTypeSchema,
+  partialSchema,
+  pendingSchema,
 } from '../schemas/chat.schema';
 import { findingSchema } from '../schemas/settings.schema';
 import { defineContract } from '../kernel/contract';
@@ -30,7 +33,10 @@ export const chatsContract = defineContract('chats', {
     input: z.strictObject({ connection: slugSchema, runtime: runtimeSchema }),
     output: chatSchema,
   },
-  /** O chat, o histórico inteiro, a conta que ele usa nesta máquina e se há um turno rodando. */
+  /**
+   * O chat, o histórico inteiro, a conta que ele usa nesta máquina, se há um turno rodando, o texto
+   * que está chegando nele (ainda não gravado) e o pedido que espera a pessoa responder.
+   */
   history: {
     input: byId,
     output: z.strictObject({
@@ -38,14 +44,41 @@ export const chatsContract = defineContract('chats', {
       events: z.array(chatEventSchema),
       connection: slugSchema.nullable(),
       running: z.boolean(),
+      partial: partialSchema.nullable(),
+      pending: pendingSchema.nullable(),
     }),
   },
-  /** Manda uma mensagem e espera o turno terminar. */
+  /** Responde o pedido que o turno fez (`answered: false` quando ele não espera mais). */
+  answer: {
+    input: z.strictObject({ id: chatIdSchema, ask: z.string().min(1), answer: answerSchema }),
+    output: z.strictObject({ id: chatIdSchema, answered: z.boolean() }),
+  },
+  /**
+   * O que os chats estão fazendo agora: os que respondem, os que esperam a pessoa e os que terminaram
+   * sem ela ver.
+   */
+  activity: {
+    input: z.strictObject({}),
+    output: z.strictObject({
+      working: z.array(chatIdSchema),
+      asking: z.array(chatIdSchema),
+      unread: z.array(chatIdSchema),
+    }),
+  },
+  /** A pessoa viu o chat: ele deixa de ser não lido (`seen: false` quando já era lido). */
+  seen: { input: byId, output: z.strictObject({ id: chatIdSchema, seen: z.boolean() }) },
+  /**
+   * Manda uma mensagem e espera o turno terminar. Com `runtime` e `connection`, o chat passa a rodar
+   * assim (outro modelo, esforço, permissões, até outro provedor, que começa uma sessão nova) a
+   * partir desta mensagem.
+   */
   send: {
     input: z.strictObject({
       id: chatIdSchema,
       text: z.string(),
       images: z.array(imageInputSchema).max(8),
+      runtime: runtimeSchema.optional(),
+      connection: slugSchema.optional(),
     }),
     output: z.strictObject({ id: chatIdSchema, ok: z.boolean() }),
   },

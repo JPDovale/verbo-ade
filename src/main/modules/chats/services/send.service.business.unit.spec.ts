@@ -1,10 +1,11 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import type { TurnEvent, TurnOutcome } from '../../../../shared/schemas/chat.schema';
+import type { Ask, TurnEvent, TurnOutcome } from '../../../../shared/schemas/chat.schema';
+import type { McpServer } from '../../../../shared/schemas/mcp.schema';
 import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
@@ -18,9 +19,12 @@ import { IgnoreRepository } from '../repositories/ignore.repository';
 import { LinksRepository } from '../repositories/links.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { TurnsRepository } from '../repositories/turns.repository';
+import { PicturesService } from './pictures.service';
 import { RecordService } from './record.service';
 import { ResolveService } from './resolve.service';
+import { RetargetService } from './retarget.service';
 import { SendService } from './send.service';
+import { McpsRepository } from '../../connections/repositories/mcps.repository';
 
 const CODEX = {
   provider: 'codex' as const,
@@ -44,10 +48,22 @@ afterEach(() => {
 
 const AT = '2026-11-26T12:00:00.000Z';
 
+/** O servidor MCP da conta do chat: o turno o recebe. */
+const GITHUB: McpServer = {
+  name: 'github',
+  transport: 'stdio',
+  command: 'npx',
+  args: ['-y', 'server-github'],
+  env: { GITHUB_TOKEN: 'ghp-1' },
+};
+
+const RUN: Ask = { kind: 'permission', tool: 'Bash', input: 'rm -rf build', reason: 'Limpar' };
+
 interface Script {
   readonly events?: readonly TurnEvent[];
   readonly outcome?: Result<TurnOutcome, AppError>;
   readonly hold?: Promise<void>;
+  readonly asks?: readonly Ask[];
 }
 
 /** Um chat do Codex (`c1`) ligado à conta `codex-trabalho`, com o Codex roteirizado. */
@@ -67,14 +83,21 @@ function world(script: Script = {}, failures: Readonly<Record<string, AppError>>
     registry,
     new MemoryMock({ 'codex-trabalho': 'sk-1' }),
     new FsAdapter(secret),
+    new McpsRepository(new MemoryMock({ 'mcp-codex-trabalho': JSON.stringify([GITHUB]) })),
   );
   const faulty = new FaultyMock(new FsAdapter(config), failures);
   const send = new SendService(
-    new ResolveService(transcripts, links, accounts),
+    new ResolveService(
+      transcripts,
+      links,
+      accounts,
+      new RetargetService(transcripts, links, registry, new FixedMock(AT)),
+    ),
     new RecordService(
       new TranscriptsRepository(faulty),
       new IgnoreRepository(faulty),
       new FixedMock(AT),
+      new PicturesService(new TranscriptsRepository(faulty), faulty, new FixedMock(AT)),
     ),
     new RuntimeService(new ClaudeMock(), codex),
     turns,
@@ -120,6 +143,7 @@ describe('SendService', () => {
           cwd: join(secret, 'connections/codex-trabalho/workspace'),
           runtime: CODEX,
           session: undefined,
+          mcp: [GITHUB],
         },
       },
     ]);
@@ -222,6 +246,85 @@ describe('SendService', () => {
     expect(lines(config).slice(1)).toStrictEqual([
       { type: 'text', at: AT, text: 'fim' },
       { type: 'end', at: AT, ok: false },
+    ]);
+  });
+
+  test('[CHSNDS-BUS-U08] the text arriving is kept only in memory, until its block is recorded; the usage is recorded', async () => {
+    const release = Promise.withResolvers<void>();
+    const { config, turns, send } = world({
+      events: [
+        { type: 'partial', kind: 'text', text: 'Um' },
+        { type: 'partial', kind: 'text', text: 'Um arq' },
+      ],
+      hold: release.promise,
+    });
+    const running = send.execute({ id: 'c1', text: 'Liste', images: [] });
+    expect(turns.arriving('c1')).toStrictEqual({ kind: 'text', text: 'Um arq' });
+    release.resolve();
+    await running;
+    expect(lines(config)).toStrictEqual([
+      { type: 'user', at: AT, text: 'Liste', images: [] },
+      { type: 'end', at: AT, ok: true },
+    ]);
+    const done = world({
+      events: [
+        { type: 'partial', kind: 'text', text: 'Pronto' },
+        { type: 'text', text: 'Pronto.' },
+        { type: 'usage', used: 1200, limit: 200_000 },
+      ],
+    });
+    await done.send.execute({ id: 'c1', text: 'Oi', images: [] });
+    expect(lines(done.config)).toStrictEqual([
+      { type: 'user', at: AT, text: 'Oi', images: [] },
+      { type: 'text', at: AT, text: 'Pronto.' },
+      { type: 'usage', at: AT, used: 1200, limit: 200_000 },
+      { type: 'end', at: AT, ok: true },
+    ]);
+  });
+
+  test('[CHSNDS-BUS-U09] with a runtime, the chat runs as asked from this message on', async () => {
+    const { codex, send } = world();
+    const faster = { ...CODEX, model: 'gpt-6-luna', reasoningEffort: 'low' as const };
+    expect(
+      await send.execute({
+        id: 'c1',
+        text: 'oi',
+        images: [],
+        runtime: faster,
+        connection: 'codex-trabalho',
+      }),
+    ).toStrictEqual({ ok: true, value: { id: 'c1', ok: true } });
+    expect(codex.calls.map((call) => call.turn?.runtime)).toStrictEqual([faster]);
+  });
+
+  test('[CHSNDS-BUS-U10] a request of the turn waits for the answer, which goes to the provider and to the history', async () => {
+    const { config, codex, turns, send } = world({ asks: [RUN] });
+    const running = send.execute({ id: 'c1', text: 'Limpe', images: [] });
+    await vi.waitFor(() => expect(turns.pending('c1')).toStrictEqual({ id: 'ask-1', ask: RUN }));
+    expect(turns.activity()).toStrictEqual({ working: [], asking: ['c1'], unread: [] });
+    expect(turns.answer('c1', 'ask-1', { kind: 'permission', decision: 'always' })).toBe(true);
+    expect(await running).toStrictEqual({ ok: true, value: { id: 'c1', ok: true } });
+    expect(codex.answers).toStrictEqual([{ kind: 'permission', decision: 'always' }]);
+    expect(lines(config).slice(1, 2)).toStrictEqual([
+      {
+        type: 'ask',
+        ask: RUN,
+        answer: { kind: 'permission', decision: 'always' },
+        at: AT,
+      },
+    ]);
+    expect(turns.activity()).toStrictEqual({ working: [], asking: [], unread: ['c1'] });
+  });
+
+  test('[CHSNDS-BUS-U11] stopping the turn while it asks denies the request', async () => {
+    const { config, codex, turns, send } = world({ asks: [RUN] });
+    const running = send.execute({ id: 'c1', text: 'Limpe', images: [] });
+    await vi.waitFor(() => expect(turns.pending('c1')).toStrictEqual({ id: 'ask-1', ask: RUN }));
+    expect(turns.stop('c1')).toBe(true);
+    await running;
+    expect(codex.answers).toStrictEqual([{ kind: 'permission', decision: 'deny' }]);
+    expect(lines(config).slice(1, 2)).toStrictEqual([
+      { type: 'ask', ask: RUN, answer: { kind: 'permission', decision: 'deny' }, at: AT },
     ]);
   });
 });

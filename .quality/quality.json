@@ -91,7 +91,7 @@
       "main": ["zod"],
       "preload": ["electron", "zod"],
       "renderer": ["react", "react-dom", "zod"],
-      "primitives": ["lucide-react"]
+      "primitives": ["lucide-react", "react-markdown", "remark-gfm"]
     }
   },
   "tools": {

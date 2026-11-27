@@ -1,6 +1,8 @@
 import {
   ArrowUp,
+  Blocks,
   Bot,
+  ShieldQuestion,
   ChevronRight,
   CircleStop,
   ImagePlus,
@@ -64,6 +66,10 @@ const ICONS = {
   stop: CircleStop,
   terminal: SquareTerminal,
   more: ChevronRight,
+  /** Os servidores MCP de uma conta. */
+  mcp: Blocks,
+  /** Um pedido do assistente esperando a pessoa (uma permissão, perguntas). */
+  ask: ShieldQuestion,
 } as const;
 
 /* Cada classe opcional já traz o espaço antes dela: a classe final não sobra espaço nenhum. */
@@ -73,6 +79,7 @@ const TONES = {
   faint: ' text-faint',
   positive: ' text-positive',
   accent: ' text-accent',
+  danger: ' text-danger',
 } as const;
 
 export type IconName = keyof typeof ICONS;

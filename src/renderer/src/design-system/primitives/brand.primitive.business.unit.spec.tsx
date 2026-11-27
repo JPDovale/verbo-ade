@@ -48,4 +48,22 @@ describe('Brand', () => {
       'shrink-0 fill-current text-text size-5',
     );
   });
+
+  test('[BRAND-BUS-U04] the large size is the size of the small mascot (a chat in the sidebar)', () => {
+    const { container } = render(<Brand name="codex" size="large" />);
+    expect(container.querySelector('svg')?.getAttribute('class')).toBe(
+      'shrink-0 fill-current text-text size-7',
+    );
+  });
+
+  test('[BRAND-BUS-U05] with a badge, the number of the account sits in the corner of the mark', () => {
+    const { container } = render(<Brand badge="2" name="codex" size="small" />);
+    const wrapper = container.firstElementChild;
+    expect(wrapper?.className).toBe('relative flex shrink-0');
+    expect(wrapper?.querySelector('svg')?.getAttribute('aria-label')).toBe('Codex');
+    expect(wrapper?.lastElementChild?.textContent).toBe('2');
+    expect(wrapper?.lastElementChild?.className).toBe(
+      'absolute -right-1.5 -bottom-1.5 flex size-3.5 items-center justify-center rounded-full border border-canvas bg-accent text-xs leading-none font-semibold text-chrome',
+    );
+  });
 });

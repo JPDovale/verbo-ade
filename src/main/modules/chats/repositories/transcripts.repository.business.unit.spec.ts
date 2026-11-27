@@ -145,7 +145,7 @@ describe('TranscriptsRepository', () => {
           type: 'error',
           at: CHAT.createdAt,
           message:
-            "messages.jsonl, linha 4: type: Invalid discriminator value. Expected 'user' | 'text' | 'reasoning' | 'tool' | 'result' | 'image' | 'error' | 'end'",
+            "messages.jsonl, linha 4: type: Invalid discriminator value. Expected 'user' | 'text' | 'reasoning' | 'tool' | 'result' | 'image' | 'error' | 'usage' | 'retarget' | 'ask' | 'end'",
         },
       ],
     });

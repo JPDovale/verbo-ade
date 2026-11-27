@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { slugSchema } from '../schemas/agent.schema';
 import {
   appearanceSchema,
+  composerSchema,
   findingSchema,
   fontSchema,
   languageSchema,
@@ -22,4 +23,8 @@ export const settingsContract = defineContract('settings', {
   font: { input: z.strictObject({ font: fontSchema.nullable() }), output: appearanceSchema },
   /** Troca o idioma da interface (e o guarda em `config/appearance.yaml`). */
   language: { input: z.strictObject({ language: languageSchema }), output: appearanceSchema },
+  /** As últimas escolhas da caixa de mensagem (`config/composer.yaml` e a conta, na pasta privada). */
+  composer: { input: z.strictObject({}), output: composerSchema },
+  /** Guarda as escolhas da caixa de mensagem, inteiras, para o próximo chat. */
+  remember: { input: z.strictObject({ composer: composerSchema }), output: composerSchema },
 });

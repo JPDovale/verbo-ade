@@ -15,17 +15,24 @@ const MARKS = {
   },
 } as const;
 
-const SIZES = { small: 'size-4', medium: 'size-5' } as const;
+const SIZES = {
+  small: 'size-4',
+  medium: 'size-5',
+  /** Do tamanho do mascote de um agente (um chat na barra lateral). */
+  large: 'size-7',
+} as const;
 
 export interface BrandProps {
   readonly name: keyof typeof MARKS;
   readonly size?: keyof typeof SIZES;
+  /** Um número no canto, separando contas do mesmo provedor (a segunda assinatura do Codex). */
+  readonly badge?: string | undefined;
 }
 
-/** A marca de um harness (Claude Code, Codex). */
-export function Brand({ name, size = 'medium' }: BrandProps): ReactElement {
+/** A marca de um harness (Claude Code, Codex) e, com várias contas dele, o número da conta no canto. */
+export function Brand({ name, size = 'medium', badge }: BrandProps): ReactElement {
   const mark = MARKS[name];
-  return (
+  const drawing = (
     <svg
       aria-label={mark.title}
       className={`shrink-0 fill-current text-text ${SIZES[size]}`}
@@ -34,5 +41,14 @@ export function Brand({ name, size = 'medium' }: BrandProps): ReactElement {
     >
       <path d={mark.path} fillRule="evenodd" />
     </svg>
+  );
+  if (badge === undefined) return drawing;
+  return (
+    <span className="relative flex shrink-0">
+      {drawing}
+      <span className="absolute -right-1.5 -bottom-1.5 flex size-3.5 items-center justify-center rounded-full border border-canvas bg-accent text-xs leading-none font-semibold text-chrome">
+        {badge}
+      </span>
+    </span>
   );
 }

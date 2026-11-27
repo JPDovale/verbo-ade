@@ -1,5 +1,6 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
+import type { Runtime } from '../../../../shared/schemas/agent.schema';
 import type { Chat, ImageInput, TurnEvent } from '../../../../shared/schemas/chat.schema';
 import type { RuntimeService } from '../../connections/services/runtime.service';
 import type { TurnsRepository } from '../repositories/turns.repository';
@@ -10,11 +11,18 @@ export interface Message {
   readonly id: string;
   readonly text: string;
   readonly images: readonly ImageInput[];
+  /** Como o chat passa a rodar a partir desta mensagem (sem ele, como já rodava). */
+  readonly runtime?: Runtime | undefined;
+  /** A conta do chat a partir desta mensagem (do provedor do runtime). */
+  readonly connection?: string | undefined;
 }
 
 /**
- * Manda uma mensagem e espera o turno inteiro. Todo evento passa pelo `RecordService` assim que o
- * provedor o emite: o histórico em disco é a conversa, e é dele que a tela lê enquanto o turno roda.
+ * Manda uma mensagem e espera o turno inteiro; com um runtime (e uma conta), o chat passa a rodar
+ * assim antes. O turno usa todos os servidores MCP da conta. Todo evento passa pelo `RecordService`
+ * assim que o provedor o emite: o histórico em disco é a conversa, e é dele que a tela lê enquanto o
+ * turno roda. Um pedido do provedor (uma permissão, perguntas) espera a pessoa responder, e o pedido
+ * com a resposta também vai para o histórico.
  */
 export class SendService {
   constructor(
@@ -27,7 +35,16 @@ export class SendService {
   async execute(message: Message): Promise<Result<{ id: string; ok: boolean }, AppError>> {
     if (message.text.trim() === '' && message.images.length === 0)
       return fail({ code: 'empty-message', message: 'Escreva uma mensagem ou anexe uma imagem.' });
-    const target = this.resolve.execute(message.id);
+    if (this.turns.isRunning(message.id))
+      return fail({
+        code: 'busy',
+        message: 'Este chat já está respondendo: espere ou interrompa.',
+      });
+    const change =
+      message.runtime === undefined
+        ? undefined
+        : { runtime: message.runtime, connection: message.connection };
+    const target = this.resolve.execute(message.id, change);
     if (!target.ok) return target;
     if (!this.turns.start(message.id))
       return fail({
@@ -52,6 +69,9 @@ export class SendService {
     const current: Chat = opened.value.chat;
     let broken: AppError | undefined;
     const emit = (event: TurnEvent): void => {
+      if (event.type === 'partial')
+        return this.turns.arrive(chat.id, { kind: event.kind, text: event.text });
+      if (event.type === 'text' || event.type === 'reasoning') this.turns.arrive(chat.id, null);
       const recorded = this.record.execute(current, { kind: 'event', event });
       if (!recorded.ok) broken ??= recorded.error;
     };
@@ -63,7 +83,13 @@ export class SendService {
         cwd: account.workspace,
         runtime: chat.runtime,
         session: chat.session,
+        mcp: account.mcp,
         onStop: (stop) => this.turns.bind(chat.id, stop),
+        ask: async (request) => {
+          const answer = await this.turns.ask(chat.id, request);
+          emit({ type: 'ask', ask: request, answer });
+          return answer;
+        },
       },
       emit,
     );

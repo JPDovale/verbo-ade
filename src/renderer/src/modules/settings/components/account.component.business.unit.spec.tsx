@@ -50,6 +50,7 @@ function accountOf(connection: Connection) {
       connection={connection}
       onReconnect={(account) => actions.push(['reconnect', account])}
       onRemove={(id) => actions.push(['remove', id])}
+      onMcps={(account) => actions.push(['mcps', account])}
     />,
   );
   return { container, actions };
@@ -92,6 +93,13 @@ const relogin = {
   className: `${BUTTON} hover:bg-line hover:text-text`,
   icon: 'login',
 };
+const mcps = {
+  ...part,
+  tag: 'BUTTON',
+  label: 'MCP servers',
+  className: `${BUTTON} hover:bg-line hover:text-text`,
+  icon: 'mcp',
+};
 const tester = (disabled: boolean, icon = 'test') => ({
   ...part,
   tag: 'BUTTON',
@@ -129,6 +137,7 @@ describe('AccountComponent', () => {
       auth(SUBSCRIPTION, 'lucide-user-round lucide-user-2'),
       name('Pessoal', 'text-text'),
       spacer,
+      mcps,
       tester(true),
       remover,
     ]);
@@ -144,6 +153,7 @@ describe('AccountComponent', () => {
       auth(SUBSCRIPTION, 'lucide-user-round lucide-user-2'),
       name('Pessoal', 'text-text'),
       spacer,
+      mcps,
       tester(false),
       remover,
     ]);
@@ -160,6 +170,7 @@ describe('AccountComponent', () => {
       name('Pessoal', 'text-text'),
       spacer,
       relogin,
+      mcps,
       tester(true),
       remover,
     ]);
@@ -177,6 +188,7 @@ describe('AccountComponent', () => {
       auth('key', 'lucide-key-round'),
       name('Trabalho', 'text-text'),
       spacer,
+      mcps,
       tester(true),
       remover,
     ]);
@@ -197,6 +209,7 @@ describe('AccountComponent', () => {
       auth(SUBSCRIPTION, 'lucide-user-round lucide-user-2'),
       name('Pessoal', 'text-text'),
       spacer,
+      mcps,
       tester(true, 'loading'),
       remover,
     ]);
@@ -208,6 +221,7 @@ describe('AccountComponent', () => {
         name('Pessoal', 'text-text'),
         spacer,
         checked,
+        mcps,
         tester(false),
         remover,
       ]),
@@ -234,6 +248,7 @@ describe('AccountComponent', () => {
       name('Pessoal', 'text-text'),
       spacer,
       name('Sem créditos.', 'text-danger'),
+      mcps,
       tester(false),
       remover,
     ]);
@@ -244,5 +259,12 @@ describe('AccountComponent', () => {
     const { container, actions } = accountOf(work);
     fireEvent.click(within(container).getByLabelText('Remove'));
     expect(actions).toStrictEqual([['remove', 'work']]);
+  });
+
+  test('[STACOC-BUS-U08] MCP servers hands the account to onMcps', () => {
+    mainAnswering({ 'connections:status': new Promise(() => {}) });
+    const { container, actions } = accountOf(work);
+    fireEvent.click(within(container).getByLabelText('MCP servers'));
+    expect(actions).toStrictEqual([['mcps', work]]);
   });
 });

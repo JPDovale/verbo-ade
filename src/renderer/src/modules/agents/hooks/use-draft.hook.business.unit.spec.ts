@@ -40,6 +40,7 @@ describe('useDraft', () => {
       prompt: '',
       model: 'claude-opus-5-5',
       effort: 'high',
+      mcp: [],
     });
     expect(result.current.efforts).toStrictEqual(['low', 'medium', 'high', 'xhigh', 'max']);
     expect(result.current.models.map((model) => model.id)).toStrictEqual([
@@ -158,6 +159,7 @@ describe('useDraft', () => {
       prompt: '',
       model: 'claude-opus-5-5',
       effort: 'high',
+      mcp: [],
     });
   });
 
@@ -201,5 +203,25 @@ describe('useDraft', () => {
     });
     const none = renderHook(() => useDraft([], FIRST, []));
     expect(none.result.current.runtime).toBe(undefined);
+  });
+
+  test('[USEDRA-BUS-U13] the MCP servers given go into the agent; another provider clears them', () => {
+    const { result } = renderHook(() => useDraft([], FIRST));
+    const mcp = [{ server: 'github' }, { server: 'linear', tools: ['create_issue'] }];
+    act(() => result.current.change({ name: 'Revisora', mcp }));
+    expect(result.current.agent?.mcp).toStrictEqual(mcp);
+    act(() => result.current.chooseModel('claude-sonnet-5-5'));
+    expect(result.current.draft.mcp).toStrictEqual(mcp);
+    act(() => result.current.chooseModel('gpt-6-luna'));
+    expect(result.current.draft.mcp).toStrictEqual([]);
+    expect(Object.keys(result.current.agent ?? {})).toStrictEqual([
+      'slug',
+      'name',
+      'description',
+      'codename',
+      'avatar',
+      'runtime',
+      'systemPrompt',
+    ]);
   });
 });

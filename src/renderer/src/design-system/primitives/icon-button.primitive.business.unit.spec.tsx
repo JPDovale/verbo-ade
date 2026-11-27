@@ -102,4 +102,13 @@ describe('IconButton', () => {
     expect(button.disabled).toBe(false);
     expect(calls).toStrictEqual(['press']);
   });
+
+  test('[ICOBTN-BUS-U09] the accent tone fills it with the accent colour, for the main action of a box', () => {
+    const button = buttonOf(
+      <IconButton icon="send" label="Enviar" onPress={NOTHING} shape="small" tone="accent" />,
+    );
+    expect(button.className).toBe(
+      `${BASE} size-8 rounded-md bg-accent text-chrome hover:brightness-110`,
+    );
+  });
 });

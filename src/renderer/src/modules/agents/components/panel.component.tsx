@@ -8,6 +8,7 @@ import { useConnections } from '../../settings/hooks/use-connections.hook';
 import { usePlan } from '../../rooms/hooks/use-plan.hook';
 import { useDraft } from '../hooks/use-draft.hook';
 import { useLibrary } from '../hooks/use-library.hook';
+import { useChatTiles, type ChatsSlot } from '../hooks/use-chat-tiles.hook';
 import { useMoves } from '../hooks/use-moves.hook';
 import { useTiles, type Context, type Tiles } from '../hooks/use-tiles.hook';
 import { SidebarComponent } from './sidebar.component';
@@ -83,35 +84,21 @@ function keyOf(id: string, context: Context): string {
   return `${id}:${context.kind}:${'slug' in context ? context.slug : ''}`;
 }
 
-/**
- * A seção Agentes, em quadros flutuantes: a barra lateral (os agentes e as salas), que pode ser
- * recolhida, e as janelas, em colunas lado a lado. Começa numa janela só, nas boas-vindas; abrir pela
- * barra troca o que uma janela mostra (ou abre outra ao lado), e segurar o cabeçalho de uma janela e
- * soltar sobre outra a leva para o lado que acender.
- */
-export function PanelComponent({
-  collapsed,
-  onConnect,
-  random,
-}: {
-  readonly collapsed: boolean;
-  /** Leva às conexões das configurações (criar um agente pede um provedor conectado). */
+/** O que as ações de uma janela usam: as janelas, o rascunho, as bibliotecas e as conexões. */
+interface Deps {
+  readonly tiles: Tiles;
+  readonly editor: ReturnType<typeof useDraft>;
+  readonly library: ReturnType<typeof useLibrary>;
+  readonly roomsLibrary: ReturnType<typeof useRooms>;
   readonly onConnect: () => void;
-  readonly random?: (() => number) | undefined;
-}): ReactElement {
-  const text = useText();
-  const library = useLibrary();
-  const roomsLibrary = useRooms();
-  const agents = library.state.status === 'ready' ? library.state.agents : [];
-  const rooms = roomsLibrary.state.status === 'ready' ? roomsLibrary.state.rooms : [];
-  const editor = useDraft(agents, random, providersOf(useConnections().state));
-  const plan = usePlan(rooms);
-  const tiles = useTiles();
-  const movesOf = useMoves(tiles.move);
-  const contexts = tiles.columns.flat().map((tile) => tile.context);
-  const has = (kind: Context['kind']): boolean => contexts.some((context) => context.kind === kind);
-  const failed = failureOf(text, library.state.status, roomsLibrary.state.status);
-  const actionsOf = (id: string): WindowActions => ({
+  readonly chats: ChatsSlot | undefined;
+  readonly connected: boolean;
+}
+
+/** O que uma janela pode pedir à seção: trocar, fechar, criar e o resto, sempre na própria janela. */
+function actionsFor(id: string, deps: Deps): WindowActions {
+  const { tiles, editor, library, roomsLibrary } = deps;
+  return {
     show: (context) => tiles.show(id, context),
     close: () => tiles.close(id),
     newAgent: () => {
@@ -125,9 +112,50 @@ export function PanelComponent({
       void roomsLibrary.remove(slug);
     },
     toggleMaximize: () => tiles.toggleMaximize(id),
-    connect: onConnect,
-  });
+    connect: deps.onConnect,
+    newChat: deps.chats && (() => tiles.show(id, { kind: 'new-chat' })),
+    connected: deps.connected,
+  };
+}
+
+/**
+ * A seção Agentes, em quadros flutuantes: a barra lateral (os agentes e as salas), que pode ser
+ * recolhida, e as janelas, em colunas lado a lado. Começa numa janela só, nas boas-vindas; abrir pela
+ * barra troca o que uma janela mostra (ou abre outra ao lado), e segurar o cabeçalho de uma janela e
+ * soltar sobre outra a leva para o lado que acender.
+ */
+export function PanelComponent({
+  collapsed,
+  onConnect,
+  random,
+  chats,
+}: {
+  readonly collapsed: boolean;
+  /** Leva às conexões das configurações (criar um agente pede um provedor conectado). */
+  readonly onConnect: () => void;
+  readonly random?: (() => number) | undefined;
+  /** Os chats, na barra e nas janelas (sem eles, só agentes e salas). */
+  readonly chats?: ChatsSlot | undefined;
+}): ReactElement {
+  const text = useText();
+  const library = useLibrary();
+  const roomsLibrary = useRooms();
+  const agents = library.state.status === 'ready' ? library.state.agents : [];
+  const rooms = roomsLibrary.state.status === 'ready' ? roomsLibrary.state.rooms : [];
+  const connections = useConnections().state;
+  const providers = providersOf(connections);
+  const editor = useDraft(agents, random, providers);
+  const plan = usePlan(rooms);
+  const tiles = useTiles();
+  const movesOf = useMoves(tiles.move);
+  const contexts = tiles.columns.flat().map((tile) => tile.context);
+  const has = (kind: Context['kind']): boolean => contexts.some((context) => context.kind === kind);
+  const failed = failureOf(text, library.state.status, roomsLibrary.state.status);
+  const connected = connections.status !== 'ready' || providers.length > 0;
+  const actionsOf = (id: string): WindowActions =>
+    actionsFor(id, { tiles, editor, library, roomsLibrary, onConnect, chats, connected });
   const many = contexts.length > 1;
+  const chatTiles = useChatTiles(tiles, many ? movesOf : undefined);
   const newAgent = (): void => {
     if (!has('new-agent')) editor.restart();
     tiles.open({ kind: 'new-agent' });
@@ -148,22 +176,28 @@ export function PanelComponent({
         opened={contexts}
         plan={has('new-room') ? plan.plan : undefined}
         rooms={rooms}
+        top={chats?.renderSection(chatTiles.opened, chatTiles.open)}
       />
       <TilesView tiles={tiles}>
-        {(tile) => (
-          <WindowComponent
-            actions={actionsOf(tile.id)}
-            agents={agents}
-            context={tile.context}
-            editor={editor}
-            failed={tile.id === tiles.columns[0]?.[0]?.id ? failed : undefined}
-            key={keyOf(tile.id, tile.context)}
-            maximized={tiles.maximized === tile.id}
-            moves={many ? movesOf(tile.id) : undefined}
-            plan={plan}
-            rooms={rooms}
-          />
-        )}
+        {(tile) => {
+          const shown = chatTiles.tileOf(tile);
+          if (shown && chats)
+            return <Fragment key={`${tile.id}:chat`}>{chats.renderWindow(shown)}</Fragment>;
+          return (
+            <WindowComponent
+              actions={actionsOf(tile.id)}
+              agents={agents}
+              context={tile.context}
+              editor={editor}
+              failed={tile.id === tiles.columns[0]?.[0]?.id ? failed : undefined}
+              key={keyOf(tile.id, tile.context)}
+              maximized={tiles.maximized === tile.id}
+              moves={many ? movesOf(tile.id) : undefined}
+              plan={plan}
+              rooms={rooms}
+            />
+          );
+        }}
       </TilesView>
     </>
   );
