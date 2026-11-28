@@ -16,7 +16,9 @@ export type Context =
   /** A criação de um sandbox no projeto (o slug é a raiz dele). */
   | { readonly kind: 'new-sandbox'; readonly slug: string }
   /** Os testes do projeto (o slug é a raiz dele). */
-  | { readonly kind: 'tests'; readonly slug: string };
+  | { readonly kind: 'tests'; readonly slug: string }
+  /** O navegador embutido. */
+  | { readonly kind: 'browser' };
 
 /** Os lados de uma janela onde outra pode ser solta. */
 type Edge = 'left' | 'right' | 'top' | 'bottom';
@@ -111,13 +113,18 @@ function without(columns: Columns, id: string): Columns {
     .filter((column) => column.length > 0);
 }
 
+/** O que fica numa janela só sua: a criação de algo e o navegador (nada toma o lugar deles, nem eles o de outra). */
+function apart(context: Context): boolean {
+  return creating(context) || context.kind === 'browser';
+}
+
 /** A janela onde algo aberto pela barra deve aparecer, se alguma serve. */
 function slotFor(state: State, context: Context): string | undefined {
   const ids = state.columns.flat();
   const contextOf = (id: string): Context => state.contexts[id] ?? { kind: 'welcome' };
   const welcome = ids.find((id) => contextOf(id).kind === 'welcome');
-  if (welcome || creating(context)) return welcome;
-  return ids.find((id) => !creating(contextOf(id)));
+  if (welcome || apart(context)) return welcome;
+  return ids.find((id) => !apart(contextOf(id)));
 }
 
 function opened(state: State, context: Context): State {

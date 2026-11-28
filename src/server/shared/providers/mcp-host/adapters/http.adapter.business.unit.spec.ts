@@ -15,7 +15,7 @@ async function send(url: string, body?: string, method = 'POST'): Promise<Answer
   const response = await fetch(url, {
     method,
     headers: { 'content-type': 'application/json' },
-    body,
+    ...(body !== undefined && { body }),
   });
   return {
     status: response.status,
@@ -25,7 +25,12 @@ async function send(url: string, body?: string, method = 'POST'): Promise<Answer
 }
 
 /** Um pedido JSON-RPC ao servidor MCP: o corpo da resposta, já lido do JSON. */
-async function rpc(url: string, id: number, method: string, params?: unknown): Promise<unknown> {
+async function rpc(
+  url: string,
+  id: number | string,
+  method: string,
+  params?: unknown,
+): Promise<unknown> {
   const answered = await send(url, JSON.stringify({ jsonrpc: '2.0', id, method, params }));
   const body: unknown = JSON.parse(answered.text);
   return body;
@@ -246,5 +251,31 @@ describe('HttpAdapter', () => {
       error: { code: -32602, message: 'O Verbo ADE não tem essa ferramenta.' },
     });
     expect(tests.started).toStrictEqual([]);
+  });
+
+  test('[HTTP-BUS-U12] a tool that answers text and an image (a screenshot) comes back with both blocks', async () => {
+    const image = { mediaType: 'image/jpeg' as const, data: '/9j/AA==' };
+    const tools: AppTool[] = [
+      {
+        name: 'browser_screenshot',
+        description: 'Captura a página.',
+        input: z.object({}),
+        start: () => Promise.resolve({ text: 'Captura da aba b1', image }),
+      },
+    ];
+    const { url } = await exposed(tools);
+    expect(
+      await rpc(url, 7, 'tools/call', { name: 'browser_screenshot', arguments: {} }),
+    ).toStrictEqual({
+      jsonrpc: '2.0',
+      id: 7,
+      result: {
+        content: [
+          { type: 'text', text: 'Captura da aba b1' },
+          { type: 'image', data: '/9j/AA==', mimeType: 'image/jpeg' },
+        ],
+        isError: false,
+      },
+    });
   });
 });

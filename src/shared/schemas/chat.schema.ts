@@ -250,15 +250,26 @@ export interface Calls {
 }
 
 /**
+ * O que uma ferramenta do app responde ao modelo: o texto, ou o texto e uma imagem (a captura de uma
+ * página do navegador embutido).
+ */
+export type ToolAnswer =
+  | string
+  | {
+      readonly text: string;
+      readonly image: { readonly mediaType: MediaType; readonly data: string };
+    };
+
+/**
  * Uma ferramenta do app a mais no turno (além da `delegate`): o nome, o que dizer ao modelo, a forma
  * da entrada (o Claude Code recebe a forma, o Codex o JSON Schema) e o que fazer com ela; a resposta
- * é o texto que volta ao modelo.
+ * é o que volta ao modelo.
  */
 export interface AppTool {
   readonly name: string;
   readonly description: string;
   readonly input: z.ZodObject<z.ZodRawShape>;
-  readonly start: (input: Record<string, unknown>) => Promise<string>;
+  readonly start: (input: Record<string, unknown>) => Promise<ToolAnswer>;
 }
 
 /** Uma imagem de um turno, já gravada: o caminho absoluto (o Codex lê do disco) e os bytes. */

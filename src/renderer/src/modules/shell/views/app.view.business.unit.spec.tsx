@@ -10,12 +10,17 @@ interface Call {
   readonly input: unknown;
 }
 
+/** O navegador embutido, sem abas nem agente mexendo nele (o painel o relê). */
+const QUIET: Record<string, unknown> = {
+  'browser:state': ok({ tabs: [], active: null, driven: 0 }),
+};
+
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
+    return Promise.resolve({ ...QUIET, ...answers }[channel]);
   });
   return calls;
 }
@@ -159,7 +164,7 @@ describe('AppView', () => {
     fireEvent.click(await view.findByText('New chat', { selector: 'button' }));
     expect(await view.findByText('A chat of its own')).toBeInstanceOf(HTMLParagraphElement);
     expect(view.getByRole('navigation', { name: 'Agents' }).textContent).toBe(
-      'WorkspacePersonal~/.verbo-adeChatsNew chatAgentsRooms',
+      'WorkspacePersonal~/.verbo-adeBrowserChatsNew chatAgentsRooms',
     );
     expect(view.getByLabelText('Message').tagName).toBe('TEXTAREA');
   });

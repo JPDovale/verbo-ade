@@ -94,7 +94,7 @@ type Place = ReturnType<typeof place>;
  * memória (os comandos, o docker, o relógio) é novo a cada um.
  */
 function world(at: Place = place(), records = new RecordsRepository(new FsAdapter(at.registry))) {
-  const { project, git, copies } = at;
+  const { git, copies } = at;
   const disk = new FsAdapter('/');
   const supervisor = new ScriptedMock({ 'pnpm install': 0 });
   supervisors.push(supervisor);

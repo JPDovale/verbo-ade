@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, WebContentsView } from 'electron';
 import { hostname, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
@@ -6,6 +6,19 @@ import icon from '../../resources/icon.png?asset';
 import { verboContracts } from '../shared/bridge/verbo.bridge';
 import type { Handler } from '../shared/kernel/handler';
 import { localSocket } from '../shared/kernel/socket';
+import { CloseHandler as CloseTabHandler } from './modules/browser/handlers/close.handler';
+import { GoHandler } from './modules/browser/handlers/go.handler';
+import { OpenHandler } from './modules/browser/handlers/open.handler';
+import { PlaceHandler } from './modules/browser/handlers/place.handler';
+import { SelectHandler as SelectTabHandler } from './modules/browser/handlers/select.handler';
+import { StateHandler as BrowserStateHandler } from './modules/browser/handlers/state.handler';
+import { CloseService as CloseTabService } from './modules/browser/services/close.service';
+import { GoService } from './modules/browser/services/go.service';
+import { OpenService } from './modules/browser/services/open.service';
+import { PilotService } from './modules/browser/services/pilot.service';
+import { PlaceService } from './modules/browser/services/place.service';
+import { SelectService as SelectTabService } from './modules/browser/services/select.service';
+import { StateService as BrowserStateService } from './modules/browser/services/state.service';
 import { AddHandler } from './modules/servers/handlers/add.handler';
 import { ListHandler } from './modules/servers/handlers/list.handler';
 import { RemoveHandler } from './modules/servers/handlers/remove.handler';
@@ -27,12 +40,17 @@ import { ControlService } from './modules/window/services/control.service';
 import { FolderService } from './modules/window/services/folder.service';
 import { StateService } from './modules/window/services/state.service';
 import { launchEnv, readEnv } from './shared/config/env';
+import {
+  WebContentsAdapter,
+  type PageSource,
+} from './shared/providers/browser/adapters/web-contents.adapter';
 import { ElectronAdapter } from './shared/providers/ipc/adapters/electron.adapter';
 import { SafeStorageAdapter } from './shared/providers/keychain/adapters/safe-storage.adapter';
 import { SpawnAdapter } from './shared/providers/launcher/adapters/spawn.adapter';
 import { WebsocketAdapter } from './shared/providers/link/adapters/websocket.adapter';
 import { ProcessAdapter } from './shared/providers/runtime/adapters/process.adapter';
 import { JsonFileAdapter } from './shared/providers/store/adapters/json-file.adapter';
+import { TimeoutAdapter } from './shared/providers/timer/adapters/timeout.adapter';
 import { BrowserAdapter } from './shared/providers/window/adapters/browser.adapter';
 
 /**
@@ -90,6 +108,87 @@ function windowHandlers(): Handler[] {
 }
 
 /**
+ * As páginas do navegador embutido: uma `WebContentsView` por aba, na janela principal, numa sessão
+ * só delas (os cookies e o armazenamento ficam fora do app), isolada e sem Node. O protocolo do
+ * Chromium (o debugger da página) dá ao adapter o mouse, o teclado, os scripts, o console e a rede.
+ */
+function pageSource(): PageSource {
+  return {
+    create: (events) => {
+      const view = new WebContentsView({
+        webPreferences: {
+          partition: 'persist:browser',
+          sandbox: true,
+          contextIsolation: true,
+          backgroundThrottling: false,
+        },
+      });
+      const contents = view.webContents;
+      contents.setWindowOpenHandler(({ url }) => {
+        events.popup(url);
+        return { action: 'deny' };
+      });
+      contents.debugger.attach('1.3');
+      contents.debugger.on('message', (_event, method, params) => events.protocol(method, params));
+      const host = BrowserWindow.getAllWindows()[0];
+      host?.contentView.addChildView(view);
+      view.setVisible(false);
+      const history = contents.navigationHistory;
+      return {
+        load: (url) => contents.loadURL(url),
+        back: () => history.goBack(),
+        forward: () => history.goForward(),
+        reload: () => contents.reload(),
+        stop: () => contents.stop(),
+        url: () => contents.getURL(),
+        title: () => contents.getTitle(),
+        loading: () => contents.isLoading(),
+        canGoBack: () => history.canGoBack(),
+        canGoForward: () => history.canGoForward(),
+        show: (bounds, visible) => {
+          view.setBounds(bounds);
+          view.setVisible(visible);
+        },
+        send: (method, params) => contents.debugger.sendCommand(method, params),
+        capture: async () => {
+          const image = await contents.capturePage();
+          // Numa tela de alta densidade a captura vem maior: no tamanho da página, os pontos batem com os cliques.
+          const { width } = view.getBounds();
+          const sized =
+            width > 0 && image.getSize().width > width ? image.resize({ width }) : image;
+          return { mediaType: 'image/jpeg', data: sized.toJPEG(80).toString('base64') };
+        },
+        destroy: () => {
+          host?.contentView.removeChildView(view);
+          contents.close();
+        },
+      };
+    },
+  };
+}
+
+/**
+ * O navegador embutido: as abas (que a pessoa usa na janela do navegador) e o piloto, que atende os
+ * pedidos dos agentes do servidor ativo, uma rodada atrás da outra.
+ */
+function browserHandlers(link: WebsocketAdapter): Handler[] {
+  const browser = new WebContentsAdapter(pageSource());
+  const pilot = new PilotService(link, browser, new TimeoutAdapter());
+  const id = `ui-${String(process.pid)}`;
+  void (async () => {
+    for (;;) await pilot.execute(id);
+  })();
+  return [
+    new BrowserStateHandler(new BrowserStateService(browser)),
+    new OpenHandler(new OpenService(browser)),
+    new SelectTabHandler(new SelectTabService(browser)),
+    new CloseTabHandler(new CloseTabService(browser)),
+    new GoHandler(new GoService(browser)),
+    new PlaceHandler(new PlaceService(browser)),
+  ];
+}
+
+/**
  * A montagem: o único lugar que cria adapters, repositórios, services e handlers (VERBO-S007). Este
  * processo atende só a janela, as versões e a lista de servidores; todo o resto (agentes, salas,
  * chats, contas) é repassado ao servidor ativo, que roda fora da interface e continua com ela fechada.
@@ -121,6 +220,7 @@ function serveIpc(): void {
     new RemoveHandler(new RemoveService(profiles, connect, list)),
     new SelectHandler(new SelectService(profiles, connect, list)),
     ...windowHandlers(),
+    ...browserHandlers(link),
   ];
   const served = local.map((handler) => handler.contract.channel);
   const operations = Object.values(verboContracts)

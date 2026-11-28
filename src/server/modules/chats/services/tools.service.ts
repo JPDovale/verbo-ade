@@ -1,10 +1,10 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { AppTool, Calls, Chat } from '../../../../shared/schemas/chat.schema';
-import type { ToolsService as GithubToolsService } from '../../github/services/tools.service';
 import type { TestToolsService } from '../../tests/services/test-tools.service';
 import type { ContinueService } from './continue.service';
 import type { Launch } from '../../../../shared/schemas/chat.schema';
+import type { BenchService } from './bench.service';
 import type { DelegateService } from './delegate.service';
 
 /** As ferramentas do app num turno: a `delegate` (se o chat delega) e as outras. */
@@ -16,15 +16,16 @@ export interface Toolbox {
 /**
  * As ferramentas do app que o turno de um chat leva: a quem ele delega (o `DelegateService`), retomar
  * a conversa de um agente que parou (a `continue_agent`), num projeto com testes, pedir e
- * acompanhar os testes do código em que ele trabalha e, num projeto com a conta do GitHub
- * conectada, mandar a branch, abrir o pull request, esperar o CI e ler o GitHub.
+ * acompanhar os testes do código em que ele trabalha e a bancada: num projeto com a conta do GitHub
+ * conectada, mandar a branch, abrir o pull request, esperar o CI e ler o GitHub; com uma interface
+ * aberta, usar o navegador embutido.
  */
 export class ToolsService {
   constructor(
     private readonly delegate: DelegateService,
     private readonly tests: TestToolsService,
     private readonly resume: ContinueService,
-    private readonly github: GithubToolsService,
+    private readonly bench: BenchService,
   ) {}
 
   execute(chat: Chat, launch: Launch): Result<Toolbox, AppError> {
@@ -35,7 +36,7 @@ export class ToolsService {
     const own = resume.value === null ? [] : [resume.value];
     return ok({
       calls: calls.value,
-      tools: [...own, ...this.tests.execute(chat), ...this.github.execute(chat)],
+      tools: [...own, ...this.tests.execute(chat), ...this.bench.execute(chat)],
     });
   }
 }

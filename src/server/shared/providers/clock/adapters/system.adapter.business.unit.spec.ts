@@ -19,4 +19,8 @@ describe('SystemAdapter', () => {
     const clock = new SystemAdapter(8);
     expect(clock.token()).not.toStrictEqual(clock.token());
   });
+
+  test('[CLKSYS-BUS-U04] the sleep ends with true after the time asked', async () => {
+    expect(await new SystemAdapter().sleep(1)).toStrictEqual({ ok: true, value: true });
+  });
 });

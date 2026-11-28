@@ -13,6 +13,7 @@ import { useText } from '../../language/hooks/use-text.hook';
 import { EditorComponent } from '../../rooms/components/editor.component';
 import { MarkComponent } from '../../rooms/components/mark.component';
 import { MemberComponent } from '../../rooms/components/member.component';
+import { WindowComponent as BrowserWindowComponent } from '../../browser/components/window.component';
 import { SandboxWindowComponent } from '../../projects/components/sandbox-window.component';
 import { RoomComponent } from '../../rooms/components/room.component';
 import type { PlanEditor } from '../../rooms/hooks/use-plan.hook';
@@ -266,8 +267,8 @@ function shownOf(props: WindowComponentProps, text: ReturnType<typeof useText>):
 
 /**
  * Uma janela da seção Agentes, pelo que ela mostra: as boas-vindas (no centro), um agente, uma sala
- * (com a marca dos agentes dela), a criação de um agente ou de uma sala, ou um sandbox (e a criação
- * de um), que vêm do módulo dos projetos. Trocar o que ela mostra
+ * (com a marca dos agentes dela), a criação de um agente ou de uma sala, um sandbox (e a criação
+ * de um), que vêm do módulo dos projetos, ou o navegador embutido. Trocar o que ela mostra
  * troca o conteúdo no lugar, com a transição do app.
  */
 export function WindowComponent(props: WindowComponentProps): ReactElement {
@@ -282,6 +283,13 @@ export function WindowComponent(props: WindowComponentProps): ReactElement {
         onShow={props.actions.show}
         place={props.project}
         target={context}
+      />
+    );
+  if (context.kind === 'browser')
+    return (
+      <BrowserWindowComponent
+        close={<Close actions={props.actions} maximized={props.maximized ?? false} />}
+        moves={props.moves}
       />
     );
   const shown = shownOf(props, text);

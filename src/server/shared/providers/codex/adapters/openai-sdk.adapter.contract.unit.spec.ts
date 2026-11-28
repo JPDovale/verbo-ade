@@ -308,9 +308,13 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
     ]);
   });
 
-  test('[CODEX-CTR-U03] an MCP tool opens a call; its error, or its content, is the result', async () => {
+  test('[CODEX-CTR-U03] an MCP tool opens a call; its error, or its content as text (an image as a mark), is the result', async () => {
     const call = { type: 'mcpToolCall', server: 'docs', tool: 'search', arguments: { q: 'a' } };
-    const content = [{ type: 'text', text: 'achei' }];
+    const content = [
+      { type: 'text', text: 'achei' },
+      { type: 'image', data: 'iVBORw0KGgo=', mimeType: 'image/png' },
+      { type: 'resource', uri: 'docs://a' },
+    ];
     const { emitted } = await converse(
       turnScript([
         begun({ ...call, id: 'x1', status: 'inProgress' }),
@@ -319,11 +323,11 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
         ended('completed'),
       ]),
     );
-    const found = JSON.stringify(content);
+    const found = 'achei\n[imagem]\n{"type":"resource","uri":"docs://a"}';
     expect(emitted).toStrictEqual([
       { type: 'tool', call: 'x1', name: 'docs.search', input: '{"q":"a"}' },
       { type: 'result', call: 'x1', ok: false, summary: 'sem rede', output: 'sem rede' },
-      { type: 'result', call: 'x2', ok: true, summary: found, output: found },
+      { type: 'result', call: 'x2', ok: true, summary: 'achei', output: found },
     ]);
   });
 
@@ -350,7 +354,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       expose,
     }).converse(SUBSCRIPTION, turnOf({ calls }), (event) => emitted.push(event));
     expect(outcome).toStrictEqual({ ok: true, value: { session: 'th-1', ok: true } });
-    const found = JSON.stringify(PASSED);
+    const found = 'Passada';
     expect(emitted).toStrictEqual([
       {
         type: 'tool',

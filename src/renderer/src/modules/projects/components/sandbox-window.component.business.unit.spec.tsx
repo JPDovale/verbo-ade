@@ -190,7 +190,7 @@ describe('SandboxWindowComponent', () => {
     );
     expect(calls.filter((call) => call.channel === 'tests:list').at(0)).toStrictEqual({
       channel: 'tests:list',
-      input: { project: shop },
+      input: { project: shop, limit: 50 },
     });
     nowhere.unmount();
   });

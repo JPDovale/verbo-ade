@@ -1,6 +1,123 @@
 {
   "version": 1,
   "targets": {
+    "src/main/modules/browser/handlers/close.handler.ts": {
+      "code": "CLOSE",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/browser/handlers/go.handler.ts": {
+      "code": "GO",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/browser/handlers/open.handler.ts": {
+      "code": "OPEN",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/browser/handlers/place.handler.ts": {
+      "code": "PLAC0",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/browser/handlers/select.handler.ts": {
+      "code": "SELE1",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/browser/handlers/state.handler.ts": {
+      "code": "STATE",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/browser/services/close.service.ts": {
+      "code": "CLOS0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/browser/services/go.service.ts": {
+      "code": "GO0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/browser/services/open.service.ts": {
+      "code": "OPEN0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/browser/services/pilot.service.ts": {
+      "code": "PILOT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/browser/services/place.service.ts": {
+      "code": "PLAC1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/browser/services/select.service.ts": {
+      "code": "SELE2",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/browser/services/state.service.ts": {
+      "code": "STAT2",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/modules/servers/handlers/add.handler.ts": {
       "code": "ADD",
       "categories": {
@@ -190,6 +307,15 @@
       },
       "level": "unit"
     },
+    "src/main/shared/providers/browser/adapters/web-contents.adapter.ts": {
+      "code": "WEBCON",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/shared/providers/ipc/adapters/electron.adapter.ts": {
       "code": "ELEC",
       "categories": {
@@ -237,6 +363,15 @@
     },
     "src/main/shared/providers/store/adapters/json-file.adapter.ts": {
       "code": "JSONFI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/shared/providers/timer/adapters/timeout.adapter.ts": {
+      "code": "TIMEOU",
       "categories": {
         "business": true,
         "validation": false,
@@ -658,8 +793,26 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/strip.primitive.tsx": {
+      "code": "STRIP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/swatch.primitive.tsx": {
       "code": "SWATCH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/tab.primitive.tsx": {
+      "code": "TAB",
       "categories": {
         "business": true,
         "validation": false,
@@ -696,6 +849,15 @@
     },
     "src/renderer/src/design-system/primitives/tile.primitive.tsx": {
       "code": "TILE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/viewport.primitive.tsx": {
+      "code": "VIEWPO",
       "categories": {
         "business": true,
         "validation": false,
@@ -939,6 +1101,51 @@
     },
     "src/renderer/src/modules/appearance/hooks/use-preferences.hook.ts": {
       "code": "APAPPK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/browser/components/entry.component.tsx": {
+      "code": "ENTRY",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/browser/components/window.component.tsx": {
+      "code": "WIND1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/browser/hooks/use-driven.hook.ts": {
+      "code": "USEDRI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/browser/hooks/use-tabs.hook.ts": {
+      "code": "USETAB",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/browser/hooks/use-wording.hook.ts": {
+      "code": "USEWOR",
       "categories": {
         "business": true,
         "validation": false,
@@ -1846,6 +2053,69 @@
       },
       "level": "unit"
     },
+    "src/server/modules/browser/handlers/answer.handler.ts": {
+      "code": "ANSWER",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/browser/handlers/wait.handler.ts": {
+      "code": "WAIT0",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/browser/repositories/relay.repository.ts": {
+      "code": "RELAY",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/browser/services/answer.service.ts": {
+      "code": "ANSW0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/browser/services/drive.service.ts": {
+      "code": "DRIVE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/browser/services/tools.service.ts": {
+      "code": "TOOL0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/browser/services/wait.service.ts": {
+      "code": "WAIT1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/handlers/activity.handler.ts": {
       "code": "CHACTH",
       "categories": {
@@ -1992,6 +2262,15 @@
     },
     "src/server/modules/chats/services/answer.service.ts": {
       "code": "CHANSS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/bench.service.ts": {
+      "code": "BENCH",
       "categories": {
         "business": true,
         "validation": false,
@@ -3909,6 +4188,15 @@
     },
     "src/shared/kernel/json-rpc.ts": {
       "code": "JSONRP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/keys.ts": {
+      "code": "KEYS",
       "categories": {
         "business": true,
         "validation": false,

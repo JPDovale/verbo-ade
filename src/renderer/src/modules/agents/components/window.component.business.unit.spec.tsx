@@ -250,8 +250,28 @@ describe('WindowComponent', () => {
     expect(asked).toStrictEqual(['close']);
     expect(calls.filter((call) => call.channel === 'tests:list').at(0)).toStrictEqual({
       channel: 'tests:list',
-      input: { project: '/home/ana/loja' },
+      input: { project: '/home/ana/loja', limit: 50 },
     });
+    unmount();
+  });
+
+  test('[WIND0-BUS-U10] the browser opens its own window, with the small buttons to maximize and close', async () => {
+    document.documentElement.lang = 'en';
+    window.verbo = bridgeOf(verboContracts, () =>
+      Promise.resolve(ok({ tabs: [], active: null, driven: 0 })),
+    );
+    const asked: string[] = [];
+    const { container, unmount } = render(
+      <Harness agents={[vega]} asked={asked} context={{ kind: 'browser' }} />,
+    );
+    const view = within(container);
+    expect(await view.findByRole('textbox', { name: 'Address or search' })).toBeInstanceOf(
+      HTMLInputElement,
+    );
+    expect(view.getByRole('banner').textContent).toBe('Browser');
+    fireEvent.click(view.getByRole('button', { name: 'Maximize' }));
+    fireEvent.click(view.getByRole('button', { name: 'Close' }));
+    expect(asked).toStrictEqual(['maximize', 'close']);
     unmount();
   });
 });

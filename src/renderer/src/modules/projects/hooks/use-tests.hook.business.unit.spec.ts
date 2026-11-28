@@ -55,7 +55,7 @@ describe('useTests', () => {
       }),
     );
     unmount();
-    expect(calls).toStrictEqual([{ channel: 'tests:list', input: { project: shop } }]);
+    expect(calls).toStrictEqual([{ channel: 'tests:list', input: { project: shop, limit: 50 } }]);
   });
 
   test('[USET0-BUS-U02] a board that does not come is the failed state', async () => {
@@ -109,11 +109,11 @@ describe('useTests', () => {
     });
     unmount();
     expect(calls).toStrictEqual([
-      { channel: 'tests:list', input: { project: shop } },
+      { channel: 'tests:list', input: { project: shop, limit: 50 } },
       { channel: 'tests:run', input: { source: shop, suites: ['unit'] } },
-      { channel: 'tests:list', input: { project: shop } },
+      { channel: 'tests:list', input: { project: shop, limit: 50 } },
       { channel: 'tests:run', input: { source: '/home/ana/outra', suites: [] } },
-      { channel: 'tests:list', input: { project: shop } },
+      { channel: 'tests:list', input: { project: shop, limit: 50 } },
     ]);
   });
 

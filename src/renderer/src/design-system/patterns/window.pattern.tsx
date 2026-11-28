@@ -25,12 +25,34 @@ export interface WindowProps {
   readonly footer?: ReactNode;
   /** Acompanha o conteúdo que cresce, enquanto a pessoa estiver no fim (um chat respondendo). */
   readonly follow?: boolean;
+  /**
+   * O conteúdo ocupa a janela inteira, sem a coluna de leitura nem a rolagem (o navegador: as faixas
+   * e a página). Aí o `footer` e o `follow` não valem.
+   */
+  readonly fill?: boolean;
+}
+
+/** O conteúdo: na coluna de leitura que rola, ou ocupando a janela inteira (`fill`). */
+function Content({
+  children,
+  fill,
+  centered,
+  follow,
+  footer,
+}: Required<Pick<WindowProps, 'children' | 'fill' | 'centered' | 'follow'>> &
+  Pick<WindowProps, 'footer'>): ReactNode {
+  if (fill) return children;
+  return (
+    <Panel follow={follow} footer={footer} layout={centered ? 'centered' : 'column'}>
+      {children}
+    </Panel>
+  );
 }
 
 /**
  * Uma janela flutuante de uma seção: o cabeçalho e o conteúdo, que rola. Com `moves`, segurar o
  * cabeçalho e soltar sobre outra janela a leva para o lado dela que acender. Um `footer` fica preso
- * embaixo, fora do que rola.
+ * embaixo, fora do que rola; com `fill`, o conteúdo ocupa a janela inteira.
  */
 export function Window({
   header,
@@ -39,6 +61,7 @@ export function Window({
   moves,
   footer,
   follow = false,
+  fill = false,
 }: WindowProps): ReactElement {
   return (
     <Tile
@@ -50,9 +73,9 @@ export function Window({
       <Header onDragEnd={moves?.onDragEnd} onDragStart={moves?.onDragStart}>
         {header}
       </Header>
-      <Panel follow={follow} footer={footer} layout={centered ? 'centered' : 'column'}>
+      <Content centered={centered} fill={fill} follow={follow} footer={footer}>
         {children}
-      </Panel>
+      </Content>
     </Tile>
   );
 }

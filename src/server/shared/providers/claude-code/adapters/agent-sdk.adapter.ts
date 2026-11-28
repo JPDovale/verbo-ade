@@ -26,6 +26,7 @@ import {
   type Answer,
   type Ask,
   type MediaType,
+  type ToolAnswer,
   type Turn,
   type TurnEvent,
   type TurnOutcome,
@@ -316,6 +317,18 @@ const DELEGATE = 'delegate';
 /** Uma ferramenta do app pode segurar a resposta por horas (esperar os testes): 24 horas. */
 const APP_TOOL_TIMEOUT = 86_400_000;
 
+/** A resposta de uma ferramenta do app no formato do MCP: o texto e, se veio, a imagem. */
+function contentOf(answer: ToolAnswer) {
+  if (typeof answer === 'string') return { content: [{ type: 'text' as const, text: answer }] };
+  const { text, image } = answer;
+  return {
+    content: [
+      { type: 'text' as const, text },
+      { type: 'image' as const, data: image.data, mimeType: image.mediaType },
+    ],
+  };
+}
+
 /**
  * O que o turno leva além do runtime: as instruções (somadas ao prompt do Claude Code), os agentes
  * que o líder de uma sala chama, os MCPs, a ferramenta `delegate` (sem pedir), que passa tarefas
@@ -329,9 +342,9 @@ function turnOptions(turn: Turn, allowed: readonly string[]): Options {
       content: [{ type: 'text' as const, text: await calls.start(input) }],
     }));
   const extra = (turn.tools ?? []).map((tool) =>
-    sdkTool(tool.name, tool.description, tool.input.shape, async (input) => ({
-      content: [{ type: 'text' as const, text: await tool.start(input) }],
-    })),
+    sdkTool(tool.name, tool.description, tool.input.shape, async (input) =>
+      contentOf(await tool.start(input)),
+    ),
   );
   const tools = [...(call ? [call] : []), ...extra];
   const app = tools.length > 0 && {

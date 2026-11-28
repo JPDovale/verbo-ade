@@ -26,4 +26,9 @@ export class ScriptedMock extends ClockProvider {
       ? fail({ code: 'no-token', message: 'O relógio de mentira não tem mais tokens.' })
       : ok(token);
   }
+
+  /** As esperas acabam na hora. */
+  override sleep(): Promise<Result<true, AppError>> {
+    return Promise.resolve(ok(true));
+  }
 }

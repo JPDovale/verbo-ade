@@ -1,5 +1,9 @@
 import {
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
+  Globe,
+  RotateCw,
   Blocks,
   Bot,
   ShieldQuestion,
@@ -73,6 +77,12 @@ const ICONS = {
   ask: ShieldQuestion,
   /** Os servidores: o desta máquina e os remotos. */
   machines: Server,
+  /** O navegador embutido. */
+  browser: Globe,
+  /** Voltar e avançar no histórico, e recarregar (no navegador). */
+  back: ArrowLeft,
+  forward: ArrowRight,
+  reload: RotateCw,
 } as const;
 
 /* Cada classe opcional já traz o espaço antes dela: a classe final não sobra espaço nenhum. */

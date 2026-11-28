@@ -6,6 +6,10 @@ import { CheckService } from '../../tests/services/check.service';
 import { RoundsService } from './rounds.service';
 import { EvalsService } from '../../agents/services/evals.service';
 import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
+import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
+import { DriveService } from '../../browser/services/drive.service';
+import { RelayRepository } from '../../browser/repositories/relay.repository';
+import { BenchService } from './bench.service';
 import { AccountsRepository as GithubAccountsRepository } from '../../github/repositories/accounts.repository';
 import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
 import { ReachService } from './reach.service';
@@ -78,6 +82,9 @@ import { SuiteService } from '../../tests/services/suite.service';
 import { TestToolsService } from '../../tests/services/test-tools.service';
 import { WaitService } from '../../tests/services/wait.service';
 import { ToolsService } from './tools.service';
+
+/** O revezamento do navegador sem interface nenhuma: os chats não ganham as ferramentas dele. */
+const browserRelay = new RelayRepository(new FixedMock());
 
 const CODEX = {
   provider: 'codex' as const,
@@ -226,9 +233,12 @@ function world(
             new FixedMock(),
           ),
         ),
-        new GithubToolsService(
-          new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
-          new GithubMock(),
+        new BenchService(
+          new GithubToolsService(
+            new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
+            new GithubMock(),
+          ),
+          new BrowserToolsService(browserRelay, new DriveService(browserRelay, new FixedMock())),
         ),
       ),
       new CastService(

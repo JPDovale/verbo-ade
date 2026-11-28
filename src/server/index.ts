@@ -199,6 +199,14 @@ import { SuiteService } from './modules/tests/services/suite.service';
 import { TestToolsService } from './modules/tests/services/test-tools.service';
 import { WaitService } from './modules/tests/services/wait.service';
 import { ToolsService as ChatToolsService } from './modules/chats/services/tools.service';
+import { BenchService } from './modules/chats/services/bench.service';
+import { AnswerHandler as AnswerBrowserHandler } from './modules/browser/handlers/answer.handler';
+import { WaitHandler as WaitBrowserHandler } from './modules/browser/handlers/wait.handler';
+import { RelayRepository } from './modules/browser/repositories/relay.repository';
+import { AnswerService as AnswerBrowserService } from './modules/browser/services/answer.service';
+import { DriveService } from './modules/browser/services/drive.service';
+import { ToolsService as BrowserToolsService } from './modules/browser/services/tools.service';
+import { WaitService as WaitBrowserService } from './modules/browser/services/wait.service';
 import { ListHandler as ListRoomsHandler } from './modules/rooms/handlers/list.handler';
 import { RemoveHandler as RemoveRoomHandler } from './modules/rooms/handlers/remove.handler';
 import { SaveHandler as SaveRoomHandler } from './modules/rooms/handlers/save.handler';
@@ -324,11 +332,14 @@ function foundations(env: Env) {
 
 type Foundations = ReturnType<typeof foundations>;
 
-/** As ferramentas dos chats que vêm de outros módulos: os testes, a cópia das tarefas e o GitHub. */
+/**
+ * As ferramentas dos chats que vêm de outros módulos: os testes, a cópia das tarefas e a bancada (o
+ * GitHub e o navegador embutido).
+ */
 interface Workbench {
   readonly tests: TestToolsService;
   readonly assign: AssignService;
-  readonly github: GithubToolsService;
+  readonly bench: BenchService;
   readonly evals: EvalsService;
 }
 
@@ -428,7 +439,7 @@ function chatHandlers(
       new DelegateService(reach, new HandoffService(create, assign), transcripts, rounds),
       tests,
       new ContinueService(reach, transcripts, turns, rounds),
-      workbench.github,
+      workbench.bench,
     ),
     cast,
   );
@@ -637,6 +648,22 @@ function testing(base: Foundations, kit: Kit) {
   };
 }
 
+/**
+ * O navegador embutido: ele mora na interface, e os agentes o pilotam pelo revezamento (a interface
+ * espera os pedidos e devolve as respostas). As ferramentas dele entram nos chats enquanto uma
+ * interface o oferece.
+ */
+function browsing(base: Foundations) {
+  const relay = new RelayRepository(base.clock);
+  return {
+    tools: new BrowserToolsService(relay, new DriveService(relay, base.clock)),
+    handlers: [
+      new WaitBrowserHandler(new WaitBrowserService(relay)),
+      new AnswerBrowserHandler(new AnswerBrowserService(relay)),
+    ],
+  };
+}
+
 /** O próprio servidor e as máquinas pareadas com ele. */
 function hostHandlers(base: Foundations, transport: WebsocketAdapter, info: IdentityService) {
   const status = new HostStatusService(base.identity, info, base.turns);
@@ -660,6 +687,7 @@ async function serve(env: Env): Promise<void> {
   const kit = sandboxKit(base, env);
   const tests = testing(base, kit);
   const gh = githubKit(base);
+  const browser = browsing(base);
   // A cópia de trabalho de cada tarefa que a pessoa delega num projeto: um sandbox da tarefa.
   const assign = new AssignService(
     base.git,
@@ -680,10 +708,11 @@ async function serve(env: Env): Promise<void> {
     ...githubHandlers(base, gh),
     ...sandboxHandlers(base, kit),
     ...tests.handlers,
+    ...browser.handlers,
     ...connectionHandlers(base, {
       tests: tests.tools,
       assign,
-      github: new GithubToolsService(gh.accounts, gh.github),
+      bench: new BenchService(new GithubToolsService(gh.accounts, gh.github), browser.tools),
       evals: new EvalsService(base.definitions, kit.supervisor, tests.check),
     }),
     ...hostHandlers(base, transport, info),

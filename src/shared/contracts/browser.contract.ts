@@ -1,0 +1,56 @@
+import { z } from 'zod';
+import {
+  boundsSchema,
+  browserCommandSchema,
+  browserReplySchema,
+  browserStateSchema,
+  destinationSchema,
+  pilotIdSchema,
+  tabIdSchema,
+} from '../schemas/browser.schema';
+import { defineContract } from '../kernel/contract';
+
+const byTab = z.strictObject({ tab: tabIdSchema });
+
+/**
+ * O navegador embutido. Ele mora na interface (o processo principal do Electron, com uma página de
+ * verdade que a pessoa usa na janela do navegador), e as operações das abas são atendidas lá. Os
+ * agentes rodam no servidor: o servidor pede ao navegador pela espera longa (`wait`), e a interface
+ * devolve o que fez (`answer`); essas duas são atendidas no servidor.
+ */
+export const browserContract = defineContract('browser', {
+  /** As abas, a que está à mostra e quantas vezes um agente mexeu nele. */
+  state: { input: z.strictObject({}), output: browserStateSchema },
+  /** Abre uma aba (num endereço, ou em branco) e a põe à mostra. */
+  open: {
+    input: z.strictObject({ url: z.string().min(1).max(8000).optional() }),
+    output: browserStateSchema,
+  },
+  /** Põe uma aba à mostra. */
+  select: { input: byTab, output: browserStateSchema },
+  /** Fecha uma aba. */
+  close: { input: byTab, output: browserStateSchema },
+  /** Leva uma aba a um endereço, ou anda no histórico dela (voltar, avançar, recarregar, parar). */
+  go: {
+    input: z.strictObject({ tab: tabIdSchema, to: destinationSchema }),
+    output: browserStateSchema,
+  },
+  /**
+   * Onde a página à mostra aparece na janela do app (a área da janela do navegador); `null` a
+   * esconde (a janela do navegador fechou ou saiu da tela).
+   */
+  place: { input: z.strictObject({ bounds: boundsSchema.nullable() }), output: browserStateSchema },
+  /**
+   * A interface se oferece para atender os agentes e espera o próximo pedido ao navegador; sem
+   * nenhum em alguns segundos, `null` (e ela pergunta de novo).
+   */
+  wait: {
+    input: z.strictObject({ pilot: pilotIdSchema }),
+    output: browserCommandSchema.nullable(),
+  },
+  /** A resposta da interface a um pedido; `false` quando ninguém esperava mais por ela. */
+  answer: {
+    input: z.strictObject({ id: browserCommandSchema.shape.id, reply: browserReplySchema }),
+    output: z.strictObject({ delivered: z.boolean() }),
+  },
+});

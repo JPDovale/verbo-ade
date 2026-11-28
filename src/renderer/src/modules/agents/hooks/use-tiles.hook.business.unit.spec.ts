@@ -113,4 +113,17 @@ describe('useTiles', () => {
       ['w1:new-sandbox:/home/ana/loja'],
     ]);
   });
+
+  test('[USETIL-BUS-U10] the browser opens in a window of its own (or in the welcome), and nothing takes its place', () => {
+    const { result } = renderHook(() => useTiles());
+    act(() => result.current.open({ kind: 'browser' }));
+    expect(layoutOf(result.current.columns)).toStrictEqual([['w0:browser']]);
+    act(() => result.current.open({ kind: 'agent', slug: 'vega' }));
+    act(() => result.current.open({ kind: 'browser' }));
+    act(() => result.current.open({ kind: 'room', slug: 'revisao' }));
+    expect(layoutOf(result.current.columns)).toStrictEqual([['w0:browser'], ['w1:room:revisao']]);
+    act(() => result.current.close('w0'));
+    act(() => result.current.open({ kind: 'browser' }));
+    expect(layoutOf(result.current.columns)).toStrictEqual([['w1:room:revisao'], ['w2:browser']]);
+  });
 });

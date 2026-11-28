@@ -1,0 +1,24 @@
+import { render } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { Strip } from './strip.primitive';
+
+describe('Strip', () => {
+  test('[STRIP-BUS-U01] the tabs are a row that scrolls sideways', () => {
+    const { container } = render(
+      <Strip variant="tabs">
+        <span>b1</span>
+      </Strip>,
+    );
+    expect(container.innerHTML).toBe(
+      '<div class="flex shrink-0 items-center gap-1 overflow-x-auto px-2 pt-1.5"><span>b1</span></div>',
+    );
+  });
+
+  test('[STRIP-BUS-U02] the tools are a row with the line below, before the content', () => {
+    const { container } = render(<Strip variant="tools">voltar</Strip>);
+    expect(container.firstElementChild?.className).toBe(
+      'flex shrink-0 items-center gap-1 border-b border-line px-2 py-1.5',
+    );
+    expect(container.textContent).toBe('voltar');
+  });
+});

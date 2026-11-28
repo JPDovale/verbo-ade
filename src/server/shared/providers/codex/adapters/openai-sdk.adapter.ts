@@ -2,6 +2,7 @@ import type { CodexOptions, ThreadOptions } from '@openai/codex-sdk';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
 import type { ZodType } from 'zod';
 import {
   isolatedEnv,
@@ -122,8 +123,23 @@ function commandResult(item: CodexCommand, streamed: string): TurnEvent {
   return { type: 'result', call: item.id, ok: done, summary: clip(output) || exit, output };
 }
 
+/** Um bloco de texto do resultado de uma ferramenta MCP. */
+const textBlock = z.object({ type: z.literal('text'), text: z.string() });
+
+/** O que uma ferramenta MCP devolveu, em texto: os textos, e cada imagem como uma marca. */
+function contentText(content: readonly unknown[]): string {
+  return content
+    .map((block) => {
+      const text = textBlock.safeParse(block);
+      if (text.success) return text.data.text;
+      const kind = z.object({ type: z.string() }).safeParse(block);
+      return kind.success && kind.data.type === 'image' ? '[imagem]' : JSON.stringify(block);
+    })
+    .join('\n');
+}
+
 function mcpResult(item: CodexMcpCall): TurnEvent {
-  const output = item.error?.message ?? JSON.stringify(item.result?.content ?? []);
+  const output = item.error?.message ?? contentText(item.result?.content ?? []);
   const done = item.status === 'completed' && !item.error;
   return { type: 'result', call: item.id, ok: done, summary: clip(output), output };
 }
@@ -170,8 +186,13 @@ function threadParams(
       ...search,
       mcp_servers: {
         ...codexMcpConfigSchema.parse(turn.mcp),
+        // As ferramentas do app rodam sem pedir, como no Claude Code (o turno já as escolheu).
         ...(exposure && {
-          [APP_SERVER]: { url: exposure.url, tool_timeout_sec: APP_TOOL_TIMEOUT },
+          [APP_SERVER]: {
+            url: exposure.url,
+            tool_timeout_sec: APP_TOOL_TIMEOUT,
+            default_tools_approval_mode: 'approve',
+          },
         }),
       },
     },

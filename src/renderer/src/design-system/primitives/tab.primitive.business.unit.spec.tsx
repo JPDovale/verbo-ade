@@ -1,0 +1,50 @@
+import { fireEvent, render, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { Tab } from './tab.primitive';
+
+const BASE =
+  'flex h-7 max-w-48 min-w-28 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors';
+
+describe('Tab', () => {
+  test('[TAB-BUS-U01] the name with its icon picks the tab, and the corner button closes it', () => {
+    const pressed: string[] = [];
+    const { container } = render(
+      <Tab
+        active={false}
+        closeLabel="Fechar aba"
+        icon="browser"
+        label="Loja"
+        onClose={() => pressed.push('close')}
+        onPress={() => pressed.push('press')}
+      />,
+    );
+    const view = within(container);
+    expect(container.firstElementChild?.className).toBe(
+      `${BASE} text-muted hover:bg-line hover:text-text`,
+    );
+    const pick = view.getByTitle('Loja');
+    expect(pick.getAttribute('aria-current')).toBe(null);
+    expect(pick.querySelector('svg')?.getAttribute('data-icon')).toBe('browser');
+    fireEvent.click(pick);
+    fireEvent.click(view.getByRole('button', { name: 'Fechar aba' }));
+    expect(pressed).toStrictEqual(['press', 'close']);
+  });
+
+  test('[TAB-BUS-U02] the tab on show is highlighted, and a loading one spins', () => {
+    const { container } = render(
+      <Tab
+        active
+        busy
+        closeLabel="Close tab"
+        icon="agents"
+        label="Example"
+        onClose={() => {}}
+        onPress={() => {}}
+      />,
+    );
+    expect(container.firstElementChild?.className).toBe(`${BASE} bg-line text-text`);
+    const pick = within(container).getByTitle('Example');
+    expect(pick.getAttribute('aria-current')).toBe('page');
+    expect(pick.querySelector('svg')?.getAttribute('data-icon')).toBe('loading');
+  });
+});

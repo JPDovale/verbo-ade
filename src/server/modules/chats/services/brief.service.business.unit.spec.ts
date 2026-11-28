@@ -6,6 +6,10 @@ import { CheckService } from '../../tests/services/check.service';
 import { RoundsService } from './rounds.service';
 import { EvalsService } from '../../agents/services/evals.service';
 import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
+import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
+import { DriveService } from '../../browser/services/drive.service';
+import { RelayRepository } from '../../browser/repositories/relay.repository';
+import { BenchService } from './bench.service';
 import { AccountsRepository as GithubAccountsRepository } from '../../github/repositories/accounts.repository';
 import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
 import { ReachService } from './reach.service';
@@ -71,6 +75,9 @@ import { SuiteService } from '../../tests/services/suite.service';
 import { TestToolsService } from '../../tests/services/test-tools.service';
 import { WaitService } from '../../tests/services/wait.service';
 import { ToolsService } from './tools.service';
+
+/** O revezamento do navegador sem interface nenhuma: os chats não ganham as ferramentas dele. */
+const browserRelay = new RelayRepository(new FixedMock());
 
 const CLAUDE = {
   provider: 'claude-code' as const,
@@ -298,9 +305,12 @@ function world() {
           new FixedMock(),
         ),
       ),
-      new GithubToolsService(
-        new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
-        new GithubMock(),
+      new BenchService(
+        new GithubToolsService(
+          new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
+          new GithubMock(),
+        ),
+        new BrowserToolsService(browserRelay, new DriveService(browserRelay, new FixedMock())),
       ),
     ),
     new CastService(
@@ -622,10 +632,10 @@ describe('BriefService', () => {
     const tools = briefed.ok && briefed.value.brief.tools;
     expect(tools && tools.map((tool) => tool.name)).toStrictEqual(['run_tests', 'test_run']);
     expect(tools && tools[0]?.description).toBe(
-      'Roda os testes do projeto numa cópia isolada do código desta pasta como está agora (inclusive o que ainda não foi commitado), com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execuções rodam ao mesmo tempo; as outras esperam na fila. Baterias: unit (Unitários), e2e. Por padrão espera e devolve o resultado de cada bateria (com o fim da saída das que falharam).',
+      'Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: unit (Unitários), e2e. Devolve o resultado de cada bateria (com o fim da saída das que falharam). Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run.',
     );
     expect(tools && tools[1]?.description).toBe(
-      'Como está uma execução de testes (pelo id que a run_tests devolveu); com wait, espera ela terminar.',
+      'Como está uma execução de testes (pelo id que a run_tests devolveu): na fila (e quantas na frente), rodando, ou o resultado. Com wait: true, espera ela terminar e devolve o resultado.',
     );
   });
 

@@ -581,10 +581,11 @@ function refusing(broken: AppError) {
 /** Um adapter com as ferramentas do app expostas por `expose`. */
 function exposingAdapter(
   runner: CommandRunner,
-  expose: OpenaiSdkOptions['expose'],
+  expose?: OpenaiSdkOptions['expose'],
 ): OpenaiSdkAdapter {
   const codex = answering(replying('')).codex;
-  return new OpenaiSdkAdapter({ baseEnv: BASE_ENV, runner, codex, binary: '/bin/codex', expose });
+  const base = { baseEnv: BASE_ENV, runner, codex, binary: '/bin/codex' };
+  return new OpenaiSdkAdapter({ ...base, ...(expose && { expose }) });
 }
 
 /** Um turno que delega, com quem responde os pedidos dele. */
@@ -594,7 +595,9 @@ function delegatingTurn(ask: Turn['ask'], fields: Partial<Turn> = {}): Turn {
 }
 
 /** O servidor MCP do Verbo na configuração da thread. */
-const VERBO = { verbo: { url: URL, tool_timeout_sec: 86_400 } };
+const VERBO = {
+  verbo: { url: URL, tool_timeout_sec: 86_400, default_tools_approval_mode: 'approve' },
+};
 
 const THREAD = {
   cwd: '/work',
@@ -602,6 +605,15 @@ const THREAD = {
   approvalPolicy: 'untrusted',
   sandbox: 'read-only',
 };
+
+/** Uma confirmação pedida pelo servidor MCP do Verbo. */
+function verbo(id: number, mode: string): string {
+  return asking(id, 'mcpServer/elicitation/request', {
+    serverName: 'verbo',
+    message: 'Rodar?',
+    mode,
+  });
+}
 
 describe('OpenaiSdkAdapter.converse (app tools)', () => {
   test('[CODEX-BUS-U20] the app tools are exposed for the turn: the Verbo MCP server joins the MCPs of a new thread and of a resumed one, and the exposure closes at the end', async () => {
@@ -659,7 +671,7 @@ describe('OpenaiSdkAdapter.converse (app tools)', () => {
       params: { ...THREAD, config: { mcp_servers: {} } },
     });
     const hidden = appServer(turnScript([ended('completed')]));
-    await exposingAdapter(hidden.runner, undefined).converse(
+    await exposingAdapter(hidden.runner).converse(
       SUBSCRIPTION,
       delegatingTurn(people.ask),
       () => {},
@@ -674,8 +686,6 @@ describe('OpenaiSdkAdapter.converse (app tools)', () => {
 
   test('[CODEX-BUS-U22] a confirmation asked by the Verbo MCP server is accepted without asking the person; one from another server still asks', async () => {
     const people = deciding(decide('deny'));
-    const verbo = (id: number, mode: string): string =>
-      asking(id, 'mcpServer/elicitation/request', { serverName: 'verbo', message: 'Rodar?', mode });
     const server = appServer(
       turnScript([verbo(40, 'form'), verbo(41, 'url'), elicit(42, 'form')], {
         'reply:42': [ended('completed')],

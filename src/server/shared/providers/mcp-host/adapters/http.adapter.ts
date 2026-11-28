@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { z } from 'zod';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
-import type { AppTool } from '../../../../../shared/schemas/chat.schema';
+import type { AppTool, ToolAnswer } from '../../../../../shared/schemas/chat.schema';
 import { McpHostProvider, type Exposed } from '../mcp-host.provider';
 
 /** A versão do protocolo MCP que o servidor diz falar (o cliente pede a dele; esta é a de referência). */
@@ -25,6 +25,15 @@ const callSchema = z.object({ name: z.string(), arguments: z.unknown().optional(
 function schemaOf(tool: AppTool): Record<string, unknown> {
   const { $schema: _dialect, ...schema } = z.toJSONSchema(tool.input);
   return schema;
+}
+
+/** A resposta de uma ferramenta no formato do MCP: o texto e, se veio, a imagem. */
+function contentOf(said: ToolAnswer): unknown[] {
+  if (typeof said === 'string') return [{ type: 'text', text: said }];
+  return [
+    { type: 'text', text: said.text },
+    { type: 'image', data: said.image.data, mimeType: said.image.mediaType },
+  ];
 }
 
 /** O corpo inteiro de um pedido HTTP. */
@@ -91,8 +100,7 @@ async function answer(
         isError: true,
       },
     };
-  const text = await tool.start(input.data);
-  return { result: { content: [{ type: 'text', text }], isError: false } };
+  return { result: { content: contentOf(await tool.start(input.data)), isError: false } };
 }
 
 /**

@@ -216,12 +216,12 @@ describe('TestToolsService', () => {
     ).toStrictEqual([
       [
         'run_tests',
-        'Roda os testes do projeto numa cópia isolada do código desta pasta como está agora (inclusive o que ainda não foi commitado), com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execuções rodam ao mesmo tempo; as outras esperam na fila. Baterias: unit (Unitários), e2e. Por padrão espera e devolve o resultado de cada bateria (com o fim da saída das que falharam).',
-        ['suites', 'wait'],
+        'Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: unit (Unitários), e2e. Devolve o resultado de cada bateria (com o fim da saída das que falharam). Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run.',
+        ['path', 'suites', 'wait'],
       ],
       [
         'test_run',
-        'Como está uma execução de testes (pelo id que a run_tests devolveu); com wait, espera ela terminar.',
+        'Como está uma execução de testes (pelo id que a run_tests devolveu): na fila (e quantas na frente), rodando, ou o resultado. Com wait: true, espera ela terminar e devolve o resultado.',
         ['id', 'wait'],
       ],
     ]);
@@ -245,7 +245,7 @@ describe('TestToolsService', () => {
     w.supervisor.spawned[2]?.say('boom\n');
     await end(w, 2, 2);
     expect(await report).toBe(
-      `Execução t-t1: failed\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nBaterias:\n- unit: passed (0s, código 0)\n- e2e: failed (0s, código 2)\n\`\`\`\nboom\n\n\`\`\``,
+      `Execução t-t1: failed\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nBaterias:\n- unit: passed (0s, código 0)\n- e2e: failed (0s, código 2)\n\`\`\`\nboom\n\`\`\``,
     );
     expect(w.queue.get('t-t1')?.requester).toBe('revisao');
   });
@@ -290,7 +290,7 @@ describe('TestToolsService', () => {
     w.supervisor.spawned[1]?.expire();
     await settle();
     expect(await report).toBe(
-      `Execução t-t1: failed\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nBaterias:\n- unit: timeout (0s)\n\`\`\`\ntravou\n\n\`\`\``,
+      `Execução t-t1: failed\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nBaterias:\n- unit: timeout (0s)\n\`\`\`\ntravou\n\`\`\``,
     );
   });
 

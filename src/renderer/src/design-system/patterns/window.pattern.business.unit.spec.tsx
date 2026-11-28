@@ -58,4 +58,17 @@ describe('Window', () => {
       container.querySelector('[aria-hidden]')?.className.endsWith('inset-y-0 left-0 w-1/2'),
     ).toBe(true);
   });
+
+  test('[WINDOW-BUS-U04] filled, the content takes the whole window, with no reading column nor scroll', () => {
+    const { container } = render(
+      <Window fill header={<span>Navegador</span>}>
+        <p>faixa</p>
+        <p>página</p>
+      </Window>,
+    );
+    const frame = container.firstElementChild;
+    expect(frame?.children.length).toBe(3);
+    expect(frame?.children[1]?.outerHTML).toBe('<p>faixa</p>');
+    expect(container.querySelector('main')).toBe(null);
+  });
 });

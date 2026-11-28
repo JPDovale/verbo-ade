@@ -1,4 +1,5 @@
 import { agentsContract } from '../contracts/agents.contract';
+import { browserContract } from '../contracts/browser.contract';
 import { chatsContract } from '../contracts/chats.contract';
 import { connectionsContract } from '../contracts/connections.contract';
 import { devicesContract } from '../contracts/devices.contract';
@@ -17,6 +18,7 @@ import type { BridgeOf } from '../kernel/bridge';
 /** Todos os contratos expostos ao renderer, por módulo. */
 export const verboContracts = {
   agents: agentsContract,
+  browser: browserContract,
   chats: chatsContract,
   connections: connectionsContract,
   devices: devicesContract,

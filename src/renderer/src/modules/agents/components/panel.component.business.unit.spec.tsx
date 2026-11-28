@@ -13,12 +13,17 @@ interface Call {
   readonly input: unknown;
 }
 
+/** O navegador embutido, sem abas nem agente mexendo nele (o painel o relê). */
+const QUIET: Record<string, unknown> = {
+  'browser:state': ok({ tabs: [], active: null, driven: 0 }),
+};
+
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
+    return Promise.resolve({ ...QUIET, ...answers }[channel]);
   });
   return calls;
 }
@@ -87,7 +92,7 @@ describe('PanelComponent', () => {
     expect(windowsOf(container)).toStrictEqual(['Verbo ADE']);
     expect(view.getByRole('button', { name: 'Create a new agent' }).tagName).toBe('BUTTON');
     expect(view.getByRole('navigation', { name: 'Agents' }).textContent).toBe(
-      'AgentsRevisoraVegaSiriusSiriusRoomsRevisão',
+      'BrowserAgentsRevisoraVegaSiriusSiriusRoomsRevisão',
     );
   });
 
@@ -207,10 +212,9 @@ describe('PanelComponent', () => {
       <PanelComponent chats={chats} collapsed={false} onConnect={() => {}} />,
     );
     const view = within(container);
-    expect(
-      view.getByRole('navigation', { name: 'Agents' }).firstElementChild?.firstElementChild
-        ?.textContent,
-    ).toBe('chats:0');
+    const top = view.getByRole('navigation', { name: 'Agents' }).firstElementChild;
+    expect(top?.children[0]?.textContent).toBe('Browser');
+    expect(top?.children[1]?.textContent).toBe('chats:0');
     fireEvent.click(await view.findByText('New chat', { selector: 'button' }));
     expect(view.getByText('janela:nova').tagName).toBe('P');
     expect(opened.at(-1)).toStrictEqual([undefined]);

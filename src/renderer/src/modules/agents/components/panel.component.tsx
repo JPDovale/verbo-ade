@@ -2,6 +2,8 @@ import { Fragment, type ReactElement } from 'react';
 import type { Provider } from '../../../../../shared/schemas/connection.schema';
 import { Area } from '../../../design-system/primitives/area.primitive';
 import { Splitter } from '../../../design-system/primitives/splitter.primitive';
+import { EntryComponent as BrowserEntry } from '../../browser/components/entry.component';
+import { useDriven } from '../../browser/hooks/use-driven.hook';
 import { useText } from '../../language/hooks/use-text.hook';
 import { PlaceComponent } from '../../projects/components/place.component';
 import { useLibrary as useRooms } from '../../rooms/hooks/use-library.hook';
@@ -122,14 +124,22 @@ function actionsFor(id: string, deps: Deps): WindowActions {
   };
 }
 
-/** O seletor de onde se trabalha, no topo da barra (sem quem troque, nenhum). */
+/**
+ * O topo da barra: o seletor de onde se trabalha (sem quem troque, nenhum) e o navegador embutido,
+ * que abre a janela dele.
+ */
 function placeOf(
   tiles: Tiles,
   project: string | undefined,
   onProject: ((project: string | undefined) => void) | undefined,
-): ReactElement | undefined {
-  if (!onProject) return undefined;
-  return <PlaceComponent onOpen={tiles.open} onSelect={onProject} project={project} />;
+): ReactElement {
+  const browsing = tiles.columns.flat().some((tile) => tile.context.kind === 'browser');
+  return (
+    <>
+      {onProject && <PlaceComponent onOpen={tiles.open} onSelect={onProject} project={project} />}
+      <BrowserEntry active={browsing} onOpen={() => tiles.open({ kind: 'browser' })} />
+    </>
+  );
 }
 
 /** O que a seção recebe do app. */
@@ -150,7 +160,8 @@ export interface PanelProps {
  * A seção Agentes, em quadros flutuantes: a barra lateral (os agentes e as salas), que pode ser
  * recolhida, e as janelas, em colunas lado a lado. Começa numa janela só, nas boas-vindas; abrir pela
  * barra troca o que uma janela mostra (ou abre outra ao lado), e segurar o cabeçalho de uma janela e
- * soltar sobre outra a leva para o lado que acender.
+ * soltar sobre outra a leva para o lado que acender. O navegador embutido abre numa janela à parte,
+ * pela barra ou sozinho, quando um agente começa a mexer nele.
  */
 export function PanelComponent({
   collapsed,
@@ -179,6 +190,8 @@ export function PanelComponent({
   const actionsOf = (id: string): WindowActions => actionsFor(id, { ...deps, onProject });
   const many = contexts.length > 1;
   const chatTiles = useChatTiles(tiles, many ? movesOf : undefined);
+  // Um agente começou a mexer no navegador: a janela dele abre, para a pessoa acompanhar.
+  useDriven(() => tiles.open({ kind: 'browser' }));
   const newAgent = (): void => {
     if (!has('new-agent')) editor.restart();
     tiles.open({ kind: 'new-agent' });
