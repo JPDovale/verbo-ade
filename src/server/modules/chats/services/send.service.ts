@@ -40,9 +40,12 @@ const CONTINUE =
   'restarted). Continue the task from where you stopped. Check the current state first and do not ' +
   'redo work that is already done.';
 
-/** Onde o turno trabalha: na pasta do projeto do chat, senão na pasta de trabalho da conta. */
+/**
+ * Onde o turno trabalha: na cópia de trabalho da tarefa, senão na pasta do projeto do chat, senão na
+ * pasta de trabalho da conta.
+ */
 function workspaceOf(chat: Chat, workspace: string): string {
-  return chat.project ?? workspace;
+  return chat.worktree?.path ?? chat.project ?? workspace;
 }
 
 /**

@@ -5,6 +5,7 @@ import { Card } from '../../../design-system/primitives/card.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Layout } from '../../../design-system/primitives/layout.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
+import { Stack } from '../../../design-system/primitives/stack.primitive';
 import type { Connection, Provider } from '../../../../../shared/schemas/connection.schema';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
@@ -18,8 +19,11 @@ import { SelectComponent as LanguageSelect } from '../../language/components/sel
 import { useText } from '../../language/hooks/use-text.hook';
 import { useConnect } from '../hooks/use-connect.hook';
 import { useConnections } from '../hooks/use-connections.hook';
+import { useGithub } from '../hooks/use-github.hook';
 import { ConnectStepComponent } from './connect-step.component';
 import { ConnectionsComponent } from './connections.component';
+import { GithubStepComponent } from './github-step.component';
+import { GithubComponent } from './github.component';
 import { MachinesComponent } from './machines.component';
 import { McpsComponent } from './mcps.component';
 import { useWording } from '../hooks/use-wording.hook';
@@ -60,6 +64,20 @@ function ConnectHeading({
   );
 }
 
+/** O cabeçalho da janela de conectar ao GitHub: a marca, o título e o botão de fechar. */
+function GithubHeading({ onClose }: { readonly onClose: () => void }): ReactElement {
+  const text = useText();
+  const wording = useWording();
+  return (
+    <>
+      <Brand name="github" size="small" />
+      <Text inline>{wording.connectGithub}</Text>
+      <Spacer />
+      <IconButton icon="close" label={text.close} onPress={onClose} shape="tiny" />
+    </>
+  );
+}
+
 /** O cabeçalho da janela dos MCPs de uma conta: a marca, o título e o botão de fechar. */
 function McpsHeading({
   connection,
@@ -82,8 +100,8 @@ function McpsHeading({
 
 /**
  * A seção Configurações: a barra das páginas (Conexões, Aparência, Máquinas), que pode ser recolhida, a página
- * aberta numa janela e, conectando uma conta, uma janela nova ao lado com o login; os servidores MCP
- * de uma conta também abrem ao lado.
+ * aberta numa janela e, conectando uma conta (de um harness ou do GitHub), uma janela nova ao lado
+ * com o login; os servidores MCP de uma conta também abrem ao lado.
  */
 export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElement {
   const text = useText();
@@ -91,6 +109,7 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
   const connections = useConnections();
   const all = connections.state.status === 'ready' ? connections.state.connections : [];
   const connect = useConnect(all, () => void connections.reload());
+  const github = useGithub();
   const [mcps, setMcps] = useState<Connection | undefined>();
   const opened = all.find((connection) => connection.id === mcps?.id);
   return (
@@ -118,7 +137,10 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
           }
         >
           {page.id === 'connections' && (
-            <ConnectionsComponent connect={connect} connections={connections} onMcps={setMcps} />
+            <Stack align="stretch" gap="small">
+              <ConnectionsComponent connect={connect} connections={connections} onMcps={setMcps} />
+              <GithubComponent github={github} />
+            </Stack>
           )}
           {page.id === 'appearance' && (
             <Card>
@@ -134,6 +156,11 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
             header={<ConnectHeading onClose={connect.close} provider={connect.state.provider} />}
           >
             <ConnectStepComponent connect={connect} />
+          </Window>
+        )}
+        {github.flow.step !== 'closed' && (
+          <Window header={<GithubHeading onClose={github.close} />}>
+            <GithubStepComponent github={github} />
           </Window>
         )}
         {page.id === 'connections' && opened && (

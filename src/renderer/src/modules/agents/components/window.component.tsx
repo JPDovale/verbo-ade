@@ -13,6 +13,7 @@ import { useText } from '../../language/hooks/use-text.hook';
 import { EditorComponent } from '../../rooms/components/editor.component';
 import { MarkComponent } from '../../rooms/components/mark.component';
 import { MemberComponent } from '../../rooms/components/member.component';
+import { SandboxWindowComponent } from '../../projects/components/sandbox-window.component';
 import { RoomComponent } from '../../rooms/components/room.component';
 import type { PlanEditor } from '../../rooms/hooks/use-plan.hook';
 import type { DraftEditor } from '../hooks/use-draft.hook';
@@ -40,6 +41,8 @@ export interface WindowActions {
   readonly newChat?: (() => void) | undefined;
   /** Há uma conta conectada (sem nenhuma, as boas-vindas pedem uma). */
   readonly connected?: boolean;
+  /** Troca onde se trabalha (um projeto, a cópia de um sandbox; sem nenhum, a pasta pessoal). */
+  readonly select?: ((project: string | undefined) => void) | undefined;
 }
 
 export interface WindowComponentProps {
@@ -250,11 +253,24 @@ function shownOf(props: WindowComponentProps, text: ReturnType<typeof useText>):
 
 /**
  * Uma janela da seção Agentes, pelo que ela mostra: as boas-vindas (no centro), um agente, uma sala
- * (com a marca dos agentes dela), ou a criação de um agente ou de uma sala. Trocar o que ela mostra
+ * (com a marca dos agentes dela), a criação de um agente ou de uma sala, ou um sandbox (e a criação
+ * de um), que vêm do módulo dos projetos. Trocar o que ela mostra
  * troca o conteúdo no lugar, com a transição do app.
  */
 export function WindowComponent(props: WindowComponentProps): ReactElement {
   const text = useText();
+  const { context } = props;
+  if (context.kind === 'sandbox' || context.kind === 'new-sandbox' || context.kind === 'tests')
+    return (
+      <SandboxWindowComponent
+        close={<Close actions={props.actions} maximized={props.maximized ?? false} />}
+        moves={props.moves}
+        onSelect={props.actions.select}
+        onShow={props.actions.show}
+        place={props.project}
+        target={context}
+      />
+    );
   const shown = shownOf(props, text);
   return (
     <Window centered={shown.centered ?? false} header={shown.header} moves={props.moves}>

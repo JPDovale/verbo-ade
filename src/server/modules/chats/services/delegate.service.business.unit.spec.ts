@@ -1,7 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { ReachService } from './reach.service';
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
 import type { Calls, Chat } from '../../../../shared/schemas/chat.schema';
@@ -21,6 +22,12 @@ import { PeopleRepository } from '../../projects/repositories/people.repository'
 import { CastService } from '../../projects/services/cast.service';
 import { MineService } from '../../projects/services/mine.service';
 import { PersonService } from '../../projects/services/person.service';
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
+import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
+import { AssignService } from '../../sandboxes/services/assign.service';
+import { CheckoutService } from '../../sandboxes/services/checkout.service';
+import { BranchesService } from '../../projects/services/branches.service';
+import { HandoffService } from './handoff.service';
 
 const CLAUDE = {
   provider: 'claude-code' as const,
@@ -116,13 +123,28 @@ function world() {
     ),
   );
   const create = new CreateService(transcripts, links, new FixedMock(AT), lineup);
-  const delegate = new DelegateService(definitions, plans, create, transcripts);
+  // Um projeto (um repositório com as branches main e develop, na main) e as cópias das tarefas.
+  const project = root();
+  const copies = root();
+  const git = new GitMock([project], 'Ana Souza', { all: ['main', 'develop'], current: 'main' });
+  const records = new RecordsRepository(new FsAdapter(secret));
+  const assign = new AssignService(
+    git,
+    new BranchesService(git, new ManifestsRepository(new FsAdapter('/'))),
+    new CheckoutService(git, new FsAdapter(copies), new FixedMock(AT)),
+    records,
+  );
+  const delegate = new DelegateService(
+    new ReachService(definitions, plans, transcripts),
+    new HandoffService(create, assign),
+    transcripts,
+  );
   const launched: (readonly [string, string])[] = [];
   const launch: Launch = (id, text) => {
     launched.push([id, text]);
     return { ok: true, value: Promise.resolve({ ok: true, value: { ok: true, text: 'Pronto.' } }) };
   };
-  return { delegate, launch, launched, transcripts };
+  return { delegate, launch, launched, transcripts, project, copies, git, records };
 }
 
 /** Os agentes que a ferramenta lista, pela descrição dela. */
@@ -184,19 +206,108 @@ describe('DelegateService', () => {
     expect(listed(back)).toBe('- `arte`: Arte');
   });
 
-  test('[DELEGA-BUS-U05] a chat of a project delegates to the agents of the project, and the task stays in it', async () => {
-    const { delegate, launch, transcripts } = world();
-    const project = root();
-    const disk = new FsAdapter('/');
-    new DefinitionsRepository(new FsAdapter(root()), disk).write(agent('dev', 'Dev'), project);
+  test('[DELEGA-BUS-U05] the person delegates in a project: the task gets a worktree of its own, on a new branch from the current one', async () => {
+    const { delegate, launch, transcripts, project, copies, git, records } = world();
+    new DefinitionsRepository(new FsAdapter(root()), new FsAdapter('/')).write(
+      agent('dev', 'Dev'),
+      project,
+    );
     const own: Chat = { ...FREE, id: 'projeto', project };
     const calls = delegate.execute(own, launch);
     expect(listed(calls)).toBe('- `dev`: Dev');
     const started = calls.ok && calls.value;
-    await (started && started.start({ agent: 'dev', task: 'Rode os testes' }));
+    const worktree = {
+      path: join(copies, 'rode-os-testes-t1'),
+      branch: 'verbo/rode-os-testes',
+      from: 'main',
+    };
+    const told =
+      'Tarefa passada a Dev (conversation: 2026-11-27-t1). Ele trabalha numa cópia de trabalho só desta tarefa, na branch verbo/rode-os-testes (saída de main), e num chat próprio, na barra lateral, onde a pessoa acompanha. Não espere por ele: termine o seu turno contando à pessoa o que delegou.';
+    expect(await (started && started.start({ agent: 'dev', task: 'Rode os testes' }))).toBe(told);
     expect(transcripts.read('2026-11-27-t1')).toStrictEqual({
       ok: true,
-      value: { ...chat('2026-11-27-t1', 'dev', 'projeto'), project },
+      value: { ...chat('2026-11-27-t1', 'dev', 'projeto'), project, worktree },
     });
+    expect(git.worktrees).toStrictEqual([
+      { path: worktree.path, checkout: { from: 'main', branch: 'verbo/rode-os-testes' } },
+    ]);
+    expect(records.all()).toStrictEqual({
+      ok: true,
+      value: [
+        {
+          id: 'rode-os-testes-t1',
+          project,
+          name: 'Rode os testes',
+          path: worktree.path,
+          from: 'main',
+          branch: 'verbo/rode-os-testes',
+          ports: {},
+          open: null,
+          prepared: false,
+          created: AT,
+          kind: 'task',
+        },
+      ],
+    });
+    // Mais uma mensagem à mesma tarefa continua na mesma cópia, sem criar outra.
+    expect(
+      await (started &&
+        started.start({ agent: 'dev', task: 'E o lint?', conversation: '2026-11-27-t1' })),
+    ).toBe(told);
+    expect(git.worktrees.length).toBe(1);
+  });
+
+  test('[DELEGA-BUS-U06] the task leaves from the base of the project, named by its first line, and the agents it calls work in the same copy', async () => {
+    const { delegate, launch, transcripts, project, copies, git } = world();
+    new ManifestsRepository(new FsAdapter('/')).write(project, {
+      version: 1,
+      name: 'Loja',
+      base: 'develop',
+    });
+    new DefinitionsRepository(new FsAdapter(root()), new FsAdapter('/')).write(
+      agent('dev', 'Dev'),
+      project,
+    );
+    const calls = delegate.execute({ ...FREE, id: 'projeto', project }, launch);
+    const started = calls.ok && calls.value;
+    await (started &&
+      started.start({
+        agent: 'dev',
+        task: '\n## Corrija o login quando a senha expira e a sessão cai no meio do pagamento\nDetalhes: …',
+      }));
+    const worktree = {
+      path: join(copies, 'corrija-o-login-quando-a-senha-expira-e-a-sessao-cai-no-t1'),
+      branch: 'verbo/corrija-o-login-quando-a-senha-expira-e',
+      from: 'develop',
+    };
+    expect(transcripts.read('2026-11-27-t1')).toStrictEqual({
+      ok: true,
+      value: { ...chat('2026-11-27-t1', 'dev', 'projeto'), project, worktree },
+    });
+    const writer = delegate.execute({ ...chat('texto', 'redator', 'pauta'), worktree }, launch);
+    const nested = writer.ok && writer.value;
+    await (nested && nested.start({ agent: 'revisor', task: 'Revise o texto' }));
+    expect(transcripts.read('2026-11-27-t2')).toStrictEqual({
+      ok: true,
+      value: { ...chat('2026-11-27-t2', 'revisor', 'texto'), worktree },
+    });
+    expect(git.worktrees.length).toBe(1);
+  });
+
+  test('[DELEGA-BUS-U07] with no copy for the task, the agent does not get it, and nothing runs', async () => {
+    const { delegate, launch, launched, transcripts, copies } = world();
+    const stranger = root();
+    new DefinitionsRepository(new FsAdapter(root()), new FsAdapter('/')).write(
+      agent('dev', 'Dev'),
+      stranger,
+    );
+    const calls = delegate.execute({ ...FREE, id: 'fora', project: stranger }, launch);
+    const started = calls.ok && calls.value;
+    expect(await (started && started.start({ agent: 'dev', task: 'Rode os testes' }))).toBe(
+      `Dev não recebeu a tarefa: a cópia de trabalho dela não foi criada (${stranger} não está num repositório git.).`,
+    );
+    expect(launched).toStrictEqual([]);
+    expect(transcripts.read('2026-11-27-t1').ok).toBe(false);
+    expect(readdirSync(copies)).toStrictEqual([]);
   });
 });

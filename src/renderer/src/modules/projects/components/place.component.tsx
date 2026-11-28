@@ -5,8 +5,22 @@ import { NavSection } from '../../../design-system/primitives/nav-section.primit
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Project } from '../../../../../shared/schemas/project.schema';
+import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
+import { useBranches } from '../hooks/use-branches.hook';
 import { useOpened } from '../hooks/use-opened.hook';
+import { useSandboxes } from '../hooks/use-sandboxes.hook';
 import { useWording } from '../hooks/use-wording.hook';
+import { BaseComponent } from './base.component';
+import { StatusComponent } from './status.component';
+
+/**
+ * Uma janela dos sandboxes: a de um sandbox (o slug é o id), a de criar um no projeto ou a dos
+ * testes do projeto (o slug é a raiz).
+ */
+export type SandboxWindow =
+  | { readonly kind: 'sandbox'; readonly slug: string }
+  | { readonly kind: 'new-sandbox'; readonly slug: string }
+  | { readonly kind: 'tests'; readonly slug: string };
 
 /** Um projeto aberto: o nome, quem é a pessoa nele e o botão de fechá-lo nesta máquina. */
 function ProjectEntry({
@@ -41,22 +55,122 @@ function ProjectEntry({
   );
 }
 
+/** Um sandbox na barra: o estado, o nome e a branch; pressioná-lo passa a trabalhar na cópia dele. */
+function SandboxEntry({
+  sandbox,
+  active,
+  onPress,
+  onOpen,
+}: {
+  readonly sandbox: Sandbox;
+  readonly active: boolean;
+  readonly onPress: () => void;
+  readonly onOpen: () => void;
+}): ReactElement {
+  const wording = useWording();
+  return (
+    <Stack direction="row" gap="tiny">
+      <Stack align="stretch" fill>
+        <NavItem
+          active={active}
+          detail={`${sandbox.branch ?? wording.detached(sandbox.from)} · ${wording.status(sandbox.status)}`}
+          label={sandbox.name}
+          leading={<StatusComponent status={sandbox.status} />}
+          onPress={onPress}
+        />
+      </Stack>
+      <IconButton
+        icon="terminal"
+        label={wording.openSandbox(sandbox.name)}
+        onPress={onOpen}
+        shape="small"
+      />
+    </Stack>
+  );
+}
+
+/**
+ * O projeto em que se trabalha (ou o de um sandbox dele), aberto na barra: a branch base e os
+ * sandboxes, com o "+" que abre a janela de criar um.
+ */
+function ProjectDetail({
+  root,
+  place,
+  sandboxes,
+  onSelect,
+  onOpen,
+}: {
+  readonly root: string;
+  readonly place: string | undefined;
+  readonly sandboxes: readonly Sandbox[];
+  readonly onSelect: (project?: string) => void;
+  readonly onOpen: (target: SandboxWindow) => void;
+}): ReactElement {
+  const wording = useWording();
+  const branches = useBranches(root);
+  return (
+    <Stack align="stretch" gap="small">
+      <BaseComponent branches={branches} />
+      <NavItem
+        active={false}
+        icon="test"
+        label={wording.tests}
+        onPress={() => onOpen({ kind: 'tests', slug: root })}
+      />
+      <Stack direction="row" gap="tiny" align="center">
+        <Stack align="stretch" fill>
+          <Text size="small" tone="faint">
+            {wording.sandboxes}
+          </Text>
+        </Stack>
+        <IconButton
+          icon="add"
+          label={wording.newSandbox}
+          onPress={() => onOpen({ kind: 'new-sandbox', slug: root })}
+          shape="small"
+        />
+      </Stack>
+      {sandboxes.map((sandbox) => (
+        <SandboxEntry
+          active={sandbox.path === place}
+          key={sandbox.id}
+          onOpen={() => onOpen({ kind: 'sandbox', slug: sandbox.id })}
+          onPress={() => onSelect(sandbox.path)}
+          sandbox={sandbox}
+        />
+      ))}
+    </Stack>
+  );
+}
+
+/** A raiz do projeto em que se trabalha: o próprio lugar, ou o projeto do sandbox escolhido. */
+function rootOf(place: string | undefined, sandboxes: readonly Sandbox[]): string | undefined {
+  return sandboxes.find((sandbox) => sandbox.path === place)?.project ?? place;
+}
+
 /**
  * Onde se trabalha, no topo da barra: a pasta pessoal (`~/.verbo-ade`) ou um dos projetos abertos
  * nesta máquina (repositórios git com a `.verbo`). O "+" abre o diálogo de pasta do sistema e abre o
  * repositório da pasta escolhida, que passa a ser o ambiente; fechar um projeto só o tira da lista
- * (e, se era o escolhido, volta à pasta pessoal).
+ * (e, se era o escolhido, volta à pasta pessoal). O projeto escolhido (ou o de um sandbox dele) se
+ * abre embaixo: a branch base e os sandboxes, cada um uma cópia limpa onde também se pode trabalhar.
  */
 export function PlaceComponent({
   project,
   onSelect,
+  onOpen,
 }: {
   /** O projeto escolhido (a raiz dele); sem ele, a pasta pessoal. */
   readonly project: string | undefined;
   readonly onSelect: (project?: string) => void;
+  /** Abre uma janela dos sandboxes; sem quem abra, a barra não mostra a branch base nem os sandboxes. */
+  readonly onOpen?: ((target: SandboxWindow) => void) | undefined;
 }): ReactElement {
   const wording = useWording();
   const projects = useOpened();
+  const sandboxes = useSandboxes();
+  const all = sandboxes.state.status === 'ready' ? sandboxes.state.sandboxes : [];
+  const root = rootOf(project, all);
   const [error, setError] = useState<string | undefined>();
   const listed = projects.state.status === 'ready' ? projects.state.projects : [];
   const open = async (): Promise<void> => {
@@ -88,16 +202,26 @@ export function PlaceComponent({
         onPress={() => onSelect()}
       />
       {listed.map((entry) => (
-        <ProjectEntry
-          active={entry.path === project}
-          key={entry.path}
-          onClose={() => {
-            if (entry.path === project) onSelect();
-            void projects.remove(entry.path);
-          }}
-          onPress={() => onSelect(entry.path)}
-          project={entry}
-        />
+        <Stack align="stretch" gap="small" key={entry.path}>
+          <ProjectEntry
+            active={entry.path === project}
+            onClose={() => {
+              if (entry.path === root) onSelect();
+              void projects.remove(entry.path);
+            }}
+            onPress={() => onSelect(entry.path)}
+            project={entry}
+          />
+          {onOpen && entry.path === root && (
+            <ProjectDetail
+              onOpen={onOpen}
+              onSelect={onSelect}
+              place={project}
+              root={entry.path}
+              sandboxes={sandboxes.of(entry.path)}
+            />
+          )}
+        </Stack>
       ))}
       {projects.state.status === 'failed' && (
         <Text size="small" tone="danger">

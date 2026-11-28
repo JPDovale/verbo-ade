@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { runtimeSchema, slugSchema, type Runtime } from './agent.schema';
 import type { McpServer } from './mcp.schema';
-import { projectPathSchema } from './project.schema';
+import { branchSchema, projectPathSchema } from './project.schema';
 
 /** O id de um chat: o nome da pasta dele em `~/.verbo-ade/chats/` (kebab-case, nunca sai da pasta). */
 export const chatIdSchema = slugSchema;
@@ -21,6 +21,16 @@ export const mediaTypeSchema = z.enum(['image/png', 'image/jpeg', 'image/gif', '
 export const subjectSchema = z.strictObject({
   kind: z.enum(['agent', 'room']),
   slug: slugSchema,
+});
+
+/**
+ * A cópia de trabalho de uma tarefa delegada: uma worktree do projeto só dela (registrada como um
+ * sandbox), a branch dela e a branch de onde ela saiu.
+ */
+const worktreeSchema = z.strictObject({
+  path: projectPathSchema,
+  branch: branchSchema,
+  from: branchSchema,
 });
 
 /**
@@ -44,6 +54,12 @@ export const chatFrontmatterSchema = z.strictObject({
    * `.verbo` dele. Sem ele, os da pasta de configuração, na pasta de trabalho da conta.
    */
   project: projectPathSchema.optional(),
+  /**
+   * A cópia de trabalho da tarefa (num projeto, a tarefa que a pessoa delega ganha uma, e os agentes
+   * que trabalham nela também usam essa): o chat trabalha nela, no lugar da raiz do projeto; os
+   * agentes e as salas continuam os da `.verbo` do projeto.
+   */
+  worktree: worktreeSchema.optional(),
 });
 
 /** Um chat: o frontmatter e o id (a pasta). */
@@ -176,6 +192,7 @@ export type Ask = z.infer<typeof askSchema>;
 export type Answer = z.infer<typeof answerSchema>;
 export type Pending = z.infer<typeof pendingSchema>;
 export type Subject = z.infer<typeof subjectSchema>;
+export type Worktree = z.infer<typeof worktreeSchema>;
 
 /** Um agente da sala que o líder pode chamar: o nome (o slug), quando chamá-lo, o prompt e o modelo. */
 interface Crewmate {
@@ -187,7 +204,7 @@ interface Crewmate {
 
 /**
  * A entrada da ferramenta `delegate`, que passa uma tarefa a um agente (igual nos dois provedores:
- * o Claude Code recebe a forma, o Codex o JSON Schema).
+ * o Claude Code a recebe no MCP do turno, o Codex no servidor MCP do Verbo).
  */
 export const delegateCallSchema = z.object({
   agent: z.string().min(1).describe('O slug do agente, como na lista.'),
@@ -199,12 +216,6 @@ export const delegateCallSchema = z.object({
     .describe('O id de uma conversa a continuar; sem ele, nova.'),
 });
 
-/** A entrada da `delegate` em JSON Schema (para o Codex), sem o dialeto. */
-export const delegateJsonSchema = (() => {
-  const { $schema: _dialect, ...schema } = z.toJSONSchema(delegateCallSchema);
-  return schema;
-})();
-
 /**
  * Os agentes a quem um chat delega tarefas: o que dizer ao modelo (o que a ferramenta faz e a quem
  * ele pode delegar) e como delegar. A tarefa vai para um chat próprio do agente (novo, ou o que o
@@ -213,6 +224,18 @@ export const delegateJsonSchema = (() => {
 export interface Calls {
   readonly description: string;
   readonly start: (call: z.infer<typeof delegateCallSchema>) => Promise<string>;
+}
+
+/**
+ * Uma ferramenta do app a mais no turno (além da `delegate`): o nome, o que dizer ao modelo, a forma
+ * da entrada (o Claude Code recebe a forma, o Codex o JSON Schema) e o que fazer com ela; a resposta
+ * é o texto que volta ao modelo.
+ */
+export interface AppTool {
+  readonly name: string;
+  readonly description: string;
+  readonly input: z.ZodObject<z.ZodRawShape>;
+  readonly start: (input: Record<string, unknown>) => Promise<string>;
 }
 
 /** Uma imagem de um turno, já gravada: o caminho absoluto (o Codex lê do disco) e os bytes. */
@@ -239,6 +262,8 @@ export interface Turn {
   readonly crew?: readonly Crewmate[];
   /** Os agentes a quem o chat delega tarefas. */
   readonly calls?: Calls;
+  /** As outras ferramentas do app no turno (os testes do projeto). */
+  readonly tools?: readonly AppTool[];
   /**
    * Recebe a sessão do provedor assim que ele a conhece (no começo do turno, não só no fim): com ela
    * gravada, um turno interrompido pode ser retomado na mesma conversa.

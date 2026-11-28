@@ -1,7 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { Agent, Runtime } from '../../../../shared/schemas/agent.schema';
-import type { Subject } from '../../../../shared/schemas/chat.schema';
+import type { Subject, Worktree } from '../../../../shared/schemas/chat.schema';
 import type { BindingsRepository } from '../../connections/repositories/bindings.repository';
 import type { RegistryRepository } from '../../connections/repositories/registry.repository';
 import type { CastService } from '../../projects/services/cast.service';
@@ -20,11 +20,16 @@ interface Placed {
 
 /**
  * O chat novo: como ele roda e em que conta, ou com quem ele conversa (que já diz os dois) e, numa
- * tarefa delegada, o chat que delegou; nos dois, o projeto em que ele trabalha.
+ * tarefa delegada, o chat que delegou e a cópia de trabalho da tarefa; nos dois, o projeto em que
+ * ele trabalha.
  */
 export type Opening =
   | (Lineup & Placed)
-  | ({ readonly subject: Subject; readonly parent?: string | undefined } & Placed);
+  | ({
+      readonly subject: Subject;
+      readonly parent?: string | undefined;
+      readonly worktree?: Worktree | undefined;
+    } & Placed);
 
 /**
  * Como um chat novo roda. Escolhido pela pessoa, a conta precisa existir e ser do provedor do

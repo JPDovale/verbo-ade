@@ -4,27 +4,34 @@ import type { DocumentsProvider } from '../../../shared/providers/documents/docu
 
 /** O `.gitignore` da raiz da pasta de configuração. */
 const FILE = '.gitignore';
-/** O padrão que deixa a saída dos comandos dos chats fora do git (ela só fica nesta máquina). */
-const OUTPUTS_PATTERN = 'chats/*/outputs/';
-const BLOCK = `# Verbo ADE: a saída dos comandos dos chats fica só nesta máquina\n${OUTPUTS_PATTERN}\n`;
+/**
+ * Os padrões que deixam fora do git o que cresce rápido e só vale nesta máquina: a saída dos
+ * comandos dos chats e a das execuções de testes. Cada um com a linha que o explica.
+ */
+const PATTERNS: readonly (readonly [string, string])[] = [
+  ['chats/*/outputs/', '# Verbo ADE: a saída dos comandos dos chats fica só nesta máquina'],
+  ['tests/*/output.log', '# Verbo ADE: a saída das execuções de testes fica só nesta máquina'],
+];
 
 /**
- * O `.gitignore` de `~/.verbo-ade`: garante que ele ignora a saída dos comandos dos chats, sem tocar no
- * que o usuário já escreveu nele.
+ * O `.gitignore` de `~/.verbo-ade`: garante que ele ignora a saída dos comandos dos chats e a dos
+ * testes, sem tocar no que o usuário já escreveu nele.
  */
 export class IgnoreRepository {
   constructor(private readonly documents: DocumentsProvider) {}
 
-  /** Acrescenta o padrão quando falta; `true` quando precisou mudar o arquivo. */
+  /** Acrescenta os padrões que faltam; `true` quando precisou mudar o arquivo. */
   ensure(): Result<boolean, AppError> {
     const current = this.documents.readText(FILE);
     if (!current.ok && current.error.code !== 'not-found') return current;
     const text = current.ok ? current.value : '';
     const lines = text.split(/\r?\n/).map((line) => line.trim());
-    if (lines.includes(OUTPUTS_PATTERN)) return ok(false);
+    const missing = PATTERNS.filter(([pattern]) => !lines.includes(pattern));
+    if (missing.length === 0) return ok(false);
     const separator = text === '' || text.endsWith('\n') ? '' : '\n';
     const gap = text === '' ? '' : '\n';
-    const written = this.documents.appendText(FILE, `${separator}${gap}${BLOCK}`);
+    const blocks = missing.map(([pattern, note]) => `${note}\n${pattern}\n`).join('\n');
+    const written = this.documents.appendText(FILE, `${separator}${gap}${blocks}`);
     return written.ok ? ok(true) : written;
   }
 }

@@ -20,8 +20,7 @@ import {
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import {
   delegateCallSchema,
-  delegateJsonSchema,
-  type Calls,
+  type AppTool,
   type Turn,
   type TurnEvent,
   type TurnOutcome,
@@ -42,7 +41,6 @@ import {
   codexRateLimitsSchema,
   codexThreadSchema,
   codexTokensSchema,
-  codexToolCallSchema,
   codexTurnSchema,
   type CodexCommand,
   type CodexItem,
@@ -151,7 +149,11 @@ function completedEvents(item: CodexItem, streamed: string): TurnEvent[] {
 type CodexRuntime = Extract<Turn['runtime'], { provider: 'codex' }>;
 
 /** O que o chat escolheu, na thread: pasta, modelo, aprovações, sandbox, rede, busca e os MCPs. */
-function threadParams(runtime: CodexRuntime, turn: Turn): Record<string, unknown> {
+function threadParams(
+  runtime: CodexRuntime,
+  turn: Turn,
+  exposure?: Exposure,
+): Record<string, unknown> {
   const network =
     runtime.networkAccess === undefined
       ? {}
@@ -163,18 +165,50 @@ function threadParams(runtime: CodexRuntime, turn: Turn): Record<string, unknown
     // O "só quando falhar" do `exec` não existe no app-server: lá, ele pede quando precisa.
     approvalPolicy: runtime.approvalPolicy === 'on-failure' ? 'on-request' : runtime.approvalPolicy,
     sandbox: runtime.sandbox,
-    config: { ...network, ...search, mcp_servers: codexMcpConfigSchema.parse(turn.mcp) },
+    config: {
+      ...network,
+      ...search,
+      mcp_servers: {
+        ...codexMcpConfigSchema.parse(turn.mcp),
+        ...(exposure && {
+          [APP_SERVER]: { url: exposure.url, tool_timeout_sec: APP_TOOL_TIMEOUT },
+        }),
+      },
+    },
     // O prompt do agente (ou o do líder, com o fluxo da sala), somado às instruções do Codex.
     ...(turn.instructions === undefined ? {} : { developerInstructions: turn.instructions }),
   };
 }
 
-/** As ferramentas do app, que só entram ao abrir a thread (o Codex as guarda com ela). */
-function toolsOf(calls: Calls | undefined): Record<string, unknown> {
-  if (!calls) return {};
-  const tool = { name: DELEGATE, description: calls.description, inputSchema: delegateJsonSchema };
-  return { dynamicTools: [{ type: 'function', ...tool }] };
+/** As ferramentas do app no turno: a `delegate` (se o chat delega), como as outras, e as outras. */
+function appToolsOf({ calls, tools = [] }: Pick<Turn, 'calls' | 'tools'>): AppTool[] {
+  const delegate: AppTool[] = calls
+    ? [
+        {
+          name: DELEGATE,
+          description: calls.description,
+          input: delegateCallSchema,
+          start: (entry) => calls.start(delegateCallSchema.parse(entry)),
+        },
+      ]
+    : [];
+  return [...delegate, ...tools];
 }
+
+/** Ferramentas do app expostas a um turno, num servidor MCP do Verbo. */
+interface Exposure {
+  readonly url: string;
+  readonly close: () => void;
+}
+
+/** Como expor as ferramentas do app de um turno. */
+type Expose = (tools: readonly AppTool[]) => Promise<Result<Exposure, AppError>>;
+
+/** O nome do servidor MCP do Verbo na thread (as ferramentas aparecem como `verbo.<nome>`). */
+const APP_SERVER = 'verbo';
+
+/** Uma ferramenta do app pode segurar a resposta por horas (os testes): o limite do Codex sobe junto. */
+const APP_TOOL_TIMEOUT = 86_400;
 
 /** Os pedidos do app-server que viram perguntas no chat, por método. */
 const PROMPTS: Readonly<Record<string, ZodType<CodexPrompt, unknown>>> = {
@@ -209,6 +243,7 @@ class Conversation {
     server: RunningCommand,
     private readonly turn: Turn,
     private readonly emit: (event: TurnEvent) => void,
+    private readonly expose: Expose | undefined,
   ) {
     this.session = turn.session;
     this.rpc = new JsonRpc(server, (message) => this.received(message), later);
@@ -218,7 +253,23 @@ class Conversation {
   /** O turno inteiro: como ele terminou, ou por que o Codex parou. */
   async execute(runtime: CodexRuntime): Promise<Result<TurnOutcome, AppError>> {
     this.turn.onStop(() => this.stop());
-    const failure = await this.open(runtime);
+    const tools = appToolsOf(this.turn);
+    const exposed = tools.length > 0 && this.expose ? await this.expose(tools) : undefined;
+    if (exposed && !exposed.ok)
+      return fail({ code: 'converse-failed', message: exposed.error.message });
+    try {
+      return await this.run(runtime, exposed?.value);
+    } finally {
+      exposed?.value.close();
+    }
+  }
+
+  /** O turno com as ferramentas do app (se houver) no servidor MCP do Verbo. */
+  private async run(
+    runtime: CodexRuntime,
+    exposure: Exposure | undefined,
+  ): Promise<Result<TurnOutcome, AppError>> {
+    const failure = await this.open(runtime, exposure);
     if (this.session && this.session !== this.turn.session) this.turn.onSession?.(this.session);
     if (!failure && !this.stopped) await this.finished;
     if (this.stopped) return ok({ session: this.session, ok: false });
@@ -230,12 +281,15 @@ class Conversation {
   }
 
   /** Apresenta-se, abre a thread e começa o turno: o erro, se algum passo falhou. */
-  private async open(runtime: CodexRuntime): Promise<string | undefined> {
+  private async open(
+    runtime: CodexRuntime,
+    exposure: Exposure | undefined,
+  ): Promise<string | undefined> {
     const hello = await this.rpc.handshake(HELLO);
     if (hello.error) return hello.error.message;
-    const params = threadParams(runtime, this.turn);
+    const params = threadParams(runtime, this.turn, exposure);
     const thread = await (this.session === undefined
-      ? this.rpc.request('thread/start', { ...params, ...toolsOf(this.turn.calls) })
+      ? this.rpc.request('thread/start', params)
       : this.rpc.request('thread/resume', { ...params, threadId: this.session }));
     const opened = codexThreadSchema.safeParse(thread.result);
     if (!opened.success) return thread.error?.message ?? 'a thread não abriu';
@@ -273,45 +327,17 @@ class Conversation {
 
   /** Um pedido do app-server: uma pergunta à pessoa, ou a recusa do que o chat não sabe responder. */
   private async requested(id: JsonRpcId, method: string, params: unknown): Promise<void> {
-    const { calls } = this.turn;
-    if (method === 'item/tool/call' && calls) return this.delegated(id, params, calls);
     const parsed = PROMPTS[method]?.safeParse(params);
     if (!parsed?.success) return this.rpc.refuse(id, `O Verbo ADE não atende ${method}.`);
     const prompt = parsed.data;
+    // As ferramentas do próprio Verbo (a `delegate`, os testes) não pedem licença à pessoa.
+    if (prompt.ask.kind === 'permission' && prompt.ask.tool === `mcp:${APP_SERVER}`)
+      return this.rpc.answer(id, prompt.reply({ kind: 'permission', decision: 'allow' }));
     const change = prompt.item === undefined ? undefined : this.changes.get(prompt.item);
     const ask =
       prompt.ask.kind === 'permission' && change ? { ...prompt.ask, input: change } : prompt.ask;
     const answer = await this.turn.ask(ask);
     if (!this.stopped) this.rpc.answer(id, prompt.reply(answer));
-  }
-
-  /** Uma ferramenta do app (só a `delegate`): roda com os argumentos e devolve a resposta ao modelo. */
-  private async delegated(id: JsonRpcId, params: unknown, calls: Calls): Promise<void> {
-    const call = codexToolCallSchema.safeParse(params);
-    const {
-      tool,
-      callId,
-      arguments: input,
-    } = call.success ? call.data : { tool: '?', callId: '?' };
-    const parsed = delegateCallSchema.safeParse(tool === DELEGATE ? input : undefined);
-    this.emit({
-      type: 'tool',
-      call: callId,
-      name: `verbo.${tool}`,
-      input: JSON.stringify(input) ?? '',
-    });
-    const text = parsed.success
-      ? await calls.start(parsed.data)
-      : `O Verbo ADE não tem a ferramenta ${tool}, ou a entrada não serve.`;
-    this.emit({
-      type: 'result',
-      call: callId,
-      ok: parsed.success,
-      summary: clip(text),
-      output: text,
-    });
-    if (!this.stopped)
-      this.rpc.answer(id, { contentItems: [{ type: 'inputText', text }], success: parsed.success });
   }
 
   /** Acumula o texto que chega aos poucos de um item: o texto até aqui. */
@@ -372,6 +398,11 @@ export interface OpenaiSdkOptions {
   readonly codex: CodexFactory;
   /** O binário do Codex; por padrão, o que vem com o `@openai/codex` do SDK. */
   readonly binary?: string;
+  /**
+   * Expõe as ferramentas do app de um turno num servidor MCP do Verbo (o endereço dele e como
+   * tirá-las): é por ele que o Codex as recebe, numa thread nova ou retomada.
+   */
+  readonly expose?: Expose;
 }
 
 const ACCOUNT_VARIABLES = /^(?:OPENAI_|CODEX_)/;
@@ -512,7 +543,9 @@ export class OpenaiSdkAdapter extends CodexProvider {
     if (!started.ok)
       return fail({ code: 'converse-failed', message: `O Codex parou: ${started.error.message}` });
     try {
-      return await new Conversation(started.value, turn, emit).execute(runtime);
+      return await new Conversation(started.value, turn, emit, this.options.expose).execute(
+        runtime,
+      );
     } finally {
       started.value.kill();
     }

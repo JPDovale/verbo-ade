@@ -1,0 +1,346 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
+import type { Chat } from '../../../../shared/schemas/chat.schema';
+import type { TestRun } from '../../../../shared/schemas/sandbox.schema';
+import { FixedMock as FixedClock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { FixedMock as FixedGit } from '../../../shared/providers/git/mocks/fixed.mock';
+import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
+import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
+import { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
+import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
+import { RunsRepository } from '../../sandboxes/repositories/runs.repository';
+import { CopyService } from '../../sandboxes/services/copy.service';
+import { IsolateService } from '../../sandboxes/services/isolate.service';
+import { LeaseService } from '../../sandboxes/services/lease.service';
+import { PlanService } from '../../sandboxes/services/plan.service';
+import { PrepareService } from '../../sandboxes/services/prepare.service';
+import { RunService } from '../../sandboxes/services/run.service';
+import { StageService } from '../../sandboxes/services/stage.service';
+import { QueueRepository } from '../repositories/queue.repository';
+import { BatteryService } from './battery.service';
+import { CancelService } from './cancel.service';
+import { EnqueueService } from './enqueue.service';
+import { ExecuteService } from './execute.service';
+import { FinishService } from './finish.service';
+import { ListService } from './list.service';
+import { LocateService } from './locate.service';
+import { LogService } from './log.service';
+import { PrimeService } from './prime.service';
+import { ProvisionService } from './provision.service';
+import { PumpService } from './pump.service';
+import { RequestService } from './request.service';
+import { SlotService } from './slot.service';
+import { SuiteService } from './suite.service';
+import { TestToolsService } from './test-tools.service';
+import { WaitService } from './wait.service';
+
+const roots: string[] = [];
+const supervisors: ScriptedMock[] = [];
+
+function folder(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-tests-'));
+  roots.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  // As baterias de mentira que ficaram rodando terminam aqui, para nada ficar esperando.
+  supervisors.splice(0).forEach((supervisor) => supervisor.spawned.forEach((run) => run.finish(0)));
+  roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+/** Deixa rodar tudo o que já está na fila das promessas (sem esperar tempo nenhum). */
+function settle(): Promise<void> {
+  return new Promise<void>((done) => {
+    setImmediate(() => {
+      done();
+    });
+  });
+}
+
+/** A hora do relógio parado. */
+const AT = '2026-11-26T12:00:00.000Z';
+
+/**
+ * A receita do projeto: instala com `pnpm install` (que termina sozinho, com 0), uma porta e os
+ * testes: duas vagas, a bateria `unit` (com nome e limite de 60 s) e a `e2e` (o limite padrão).
+ */
+const RECIPE =
+  'version: 1\nsetup:\n  - pnpm install\nrun: pnpm dev\nports:\n  - env: PORT\ntests:\n  parallel: 2\n  suites:\n    - id: unit\n      name: Unitários\n      run: pnpm test\n      timeout: 60\n    - id: e2e\n      run: pnpm e2e\n';
+
+/** A mesma receita, sem os testes. */
+const UNTESTED = 'version: 1\nsetup:\n  - pnpm install\nrun: pnpm dev\nports:\n  - env: PORT\n';
+
+/**
+ * O projeto `loja` (com a receita dada), a pasta das cópias e a fila de testes montada como no
+ * servidor (`testing`), com dublês: o git conhece o projeto e as fotos `foto-1`…`foto-6`, os
+ * comandos de `quick` terminam sozinhos (as baterias rodam até alguém as terminar) e os ids saem do
+ * relógio parado (`t1`, `t2`…).
+ */
+function world(
+  recipe = RECIPE,
+  quick: Readonly<Record<string, number>> = { 'pnpm install': 0 },
+  broken: readonly string[] = [],
+) {
+  const project = join(folder(), 'loja');
+  const copies = folder();
+  mkdirSync(join(project, '.verbo'), { recursive: true });
+  writeFileSync(join(project, '.verbo/sandbox.yaml'), recipe);
+  const disk = new FsAdapter('/');
+  const git = new FixedGit([project], 'Ana Souza', {
+    all: ['main', 'foto-1', 'foto-2', 'foto-3', 'foto-4', 'foto-5', 'foto-6'],
+    current: 'main',
+  });
+  const supervisor = new ScriptedMock(quick, broken);
+  supervisors.push(supervisor);
+  const ports = new TableMock();
+  const docker = new RecordedDocker();
+  const compose = new YamlAdapter();
+  const clock = new FixedClock(AT);
+  const records = new RecordsRepository(new FsAdapter(folder()));
+  const recipes = new RecipesRepository(disk);
+  const runs = new RunsRepository();
+  const queue = new QueueRepository(new FsAdapter(folder()));
+  const run = new RunService(runs, supervisor, ports);
+  const prepare = new PrepareService(
+    records,
+    new PlanService(recipes, disk, compose),
+    new LeaseService(records, ports),
+    runs,
+  );
+  const stage = new StageService(
+    new CopyService(disk, runs),
+    new IsolateService(disk, compose, docker),
+  );
+  const prime = new PrimeService(git, records, run);
+  const provision = new ProvisionService(prepare, stage, prime);
+  const finish = new FinishService(queue, git, clock, runs);
+  const suite = new SuiteService(runs, supervisor, clock);
+  const battery = new BatteryService(suite, queue, docker);
+  const slots = new SlotService(git, new FsAdapter(copies), records, clock);
+  const execute = new ExecuteService(slots, provision, battery, finish);
+  const pump = new PumpService(queue, recipes, execute, clock);
+  const enqueue = new EnqueueService(git, recipes, queue, clock);
+  const request = new RequestService(enqueue, pump, queue);
+  const locate = new LocateService(records);
+  const cancel = new CancelService(queue, runs, locate, finish);
+  const board = new ListService(queue, recipes);
+  const log = new LogService(queue, runs, locate);
+  const wait = new WaitService(queue);
+  const tools = new TestToolsService(request, wait, board, git);
+  return {
+    project,
+    copies,
+    git,
+    supervisor,
+    docker,
+    records,
+    runs,
+    queue,
+    clock,
+    prime,
+    provision,
+    finish,
+    suite,
+    battery,
+    slots,
+    execute,
+    pump,
+    enqueue,
+    request,
+    locate,
+    cancel,
+    board,
+    log,
+    wait,
+    tools,
+  };
+}
+
+type World = ReturnType<typeof world>;
+
+/** Uma execução como a fila a mostra: a primeira (`t-t1`), de todas as baterias, pedida pela pessoa. */
+function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
+  return {
+    id: 't-t1',
+    project: w.project,
+    source: w.project,
+    branch: 'main',
+    commit: 'foto-1',
+    suites: ['unit', 'e2e'],
+    requester: null,
+    status: 'running',
+    slot: 1,
+    ahead: 0,
+    created: AT,
+    started: AT,
+    finished: null,
+    results: [],
+    error: null,
+    ...fields,
+  };
+}
+
+/** Termina o comando rodado de número `at` com o código dado, e deixa a fila andar. */
+async function end(w: World, at: number, code: number | null): Promise<void> {
+  w.supervisor.spawned[at]?.finish(code);
+  await settle();
+}
+
+/** O runtime de um chat do Claude Code. */
+const CLAUDE = {
+  provider: 'claude-code' as const,
+  model: 'claude-opus-5-5',
+  effort: 'high' as const,
+  permissionMode: 'acceptEdits' as const,
+  allowedTools: [],
+  disallowedTools: [],
+};
+
+/** Um chat que trabalha na pasta dada (sem ela, um chat livre). */
+function chatIn(project?: string): Chat {
+  return { id: 'revisao', title: 'Revisão', runtime: CLAUDE, createdAt: AT, project };
+}
+
+describe('TestToolsService', () => {
+  test('[TESTTO-BUS-U01] a chat in a project with tests gets run_tests and test_run, describing the slots and suites', () => {
+    const w = world();
+    const tools = w.tools.execute(chatIn(join(w.project, 'apps')));
+    expect(
+      tools.map((tool) => [tool.name, tool.description, Object.keys(tool.input.shape)]),
+    ).toStrictEqual([
+      [
+        'run_tests',
+        'Roda os testes do projeto numa cópia isolada do código desta pasta como está agora (inclusive o que ainda não foi commitado), com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execuções rodam ao mesmo tempo; as outras esperam na fila. Baterias: unit (Unitários), e2e. Por padrão espera e devolve o resultado de cada bateria (com o fim da saída das que falharam).',
+        ['suites', 'wait'],
+      ],
+      [
+        'test_run',
+        'Como está uma execução de testes (pelo id que a run_tests devolveu); com wait, espera ela terminar.',
+        ['id', 'wait'],
+      ],
+    ]);
+  });
+
+  test('[TESTTO-BUS-U02] no tools without a project, outside a repository or without tests', () => {
+    const w = world();
+    const untested = world(UNTESTED);
+    expect(w.tools.execute(chatIn())).toStrictEqual([]);
+    expect(w.tools.execute(chatIn(folder()))).toStrictEqual([]);
+    expect(untested.tools.execute(chatIn(untested.project))).toStrictEqual([]);
+  });
+
+  test('[TESTTO-BUS-U03] run_tests waits and reports each suite, with the end of the output of the ones that failed', async () => {
+    const w = world();
+    const [run] = w.tools.execute(chatIn(w.project));
+    const report = run?.start({});
+    await settle();
+    w.supervisor.spawned[1]?.say('12 passed\n');
+    await end(w, 1, 0);
+    w.supervisor.spawned[2]?.say('boom\n');
+    await end(w, 2, 2);
+    expect(await report).toBe(
+      `Execução t-t1: failed\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nBaterias:\n- unit: passed (0s, código 0)\n- e2e: failed (0s, código 2)\n\`\`\`\nboom\n\n\`\`\``,
+    );
+    expect(w.queue.get('t-t1')?.requester).toBe('revisao');
+  });
+
+  test('[TESTTO-BUS-U04] with wait false, run_tests only queues and says where the run is', async () => {
+    const w = world(RECIPE.replace('  parallel: 2\n', ''));
+    const [run] = w.tools.execute(chatIn(w.project));
+    expect(await run?.start({ suites: ['unit'], wait: false })).toBe(
+      `Execução t-t1: running\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nAinda vão rodar: unit`,
+    );
+    expect(await run?.start({ wait: false })).toBe(
+      `Execução t-t3: queued\nCódigo: main (foto foto-2), em ${w.project}\nNa fila: 0 na frente.\nAinda vão rodar: unit, e2e`,
+    );
+  });
+
+  test('[TESTTO-BUS-U05] a refused run_tests answers why', async () => {
+    const w = world();
+    const [run] = w.tools.execute(chatIn(w.project));
+    expect(await run?.start({ suites: ['lint'], wait: false })).toBe(
+      'Baterias que o projeto não tem: lint. As que tem: unit, e2e.',
+    );
+  });
+
+  test('[TESTTO-BUS-U06] run_tests with an input it does not understand runs every suite', async () => {
+    const w = world();
+    const [run] = w.tools.execute(chatIn(w.project));
+    const report = run?.start({ suites: 'unit' });
+    await settle();
+    await end(w, 1, 0);
+    await end(w, 2, 0);
+    expect(await report).toBe(
+      `Execução t-t1: passed\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nBaterias:\n- unit: passed (0s, código 0)\n- e2e: passed (0s, código 0)`,
+    );
+  });
+
+  test('[TESTTO-BUS-U07] a suite past its limit shows the end of its output', async () => {
+    const w = world();
+    const [run] = w.tools.execute(chatIn(w.project));
+    const report = run?.start({ suites: ['unit'] });
+    await settle();
+    w.supervisor.spawned[1]?.say('travou\n');
+    w.supervisor.spawned[1]?.expire();
+    await settle();
+    expect(await report).toBe(
+      `Execução t-t1: failed\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nBaterias:\n- unit: timeout (0s)\n\`\`\`\ntravou\n\n\`\`\``,
+    );
+  });
+
+  test('[TESTTO-BUS-U08] test_run looks at a run, or waits for it with wait', async () => {
+    const w = world();
+    const [run, look] = w.tools.execute(chatIn(w.project));
+    await run?.start({ suites: ['unit'], wait: false });
+    expect(await look?.start({ id: 't-t1' })).toBe(
+      `Execução t-t1: running\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nAinda vão rodar: unit`,
+    );
+    const waited = look?.start({ id: 't-t1', wait: true });
+    await settle();
+    await end(w, 1, 0);
+    expect(await waited).toBe(
+      `Execução t-t1: passed\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nBaterias:\n- unit: passed (0s, código 0)`,
+    );
+  });
+
+  test('[TESTTO-BUS-U09] test_run of a detached, failed or cancelled run says so, without what was left to run', async () => {
+    const w = world();
+    const [, look] = w.tools.execute(chatIn(w.project));
+    w.queue.add(
+      testRun(w, { id: 't-x1', branch: null, status: 'error', slot: null, error: 'Sem vaga.' }),
+    );
+    w.queue.add(testRun(w, { id: 't-x2', status: 'cancelled' }));
+    expect(await look?.start({ id: 't-x1' })).toBe(
+      `Execução t-x1: error\nCódigo: HEAD solto (foto foto-1), em ${w.project}\nErro: Sem vaga.`,
+    );
+    expect(await look?.start({ id: 't-x2' })).toBe(
+      `Execução t-x2: cancelled\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1`,
+    );
+  });
+
+  test('[TESTTO-BUS-U10] test_run without the id, or of a run that does not exist, says so', async () => {
+    const w = world();
+    const [, look] = w.tools.execute(chatIn(w.project));
+    expect(await look?.start({})).toBe('Diga o id da execução.');
+    expect(await look?.start({ id: 't-nada', wait: true })).toBe('A execução t-nada não existe.');
+  });
+  test('[TESTTO-BUS-U11] a task with a worktree tests the code of its copy, not the one of the root', async () => {
+    const w = world(RECIPE.replace('  parallel: 2\n', ''));
+    const copy = join(w.project, '.copias/busca');
+    const task: Chat = {
+      ...chatIn(w.project),
+      worktree: { path: copy, branch: 'verbo/busca-t1', from: 'main' },
+    };
+    const [run] = w.tools.execute(task);
+    expect(await run?.start({ suites: ['unit'], wait: false })).toBe(
+      `Execução t-t1: running\nCódigo: main (foto foto-1), em ${copy}\nVaga: 1\nAinda vão rodar: unit`,
+    );
+    expect(w.queue.get('t-t1')?.source).toBe(copy);
+  });
+});

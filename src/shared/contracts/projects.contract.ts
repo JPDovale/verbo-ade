@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { runtimeSchema, slugSchema } from '../schemas/agent.schema';
-import { projectPathSchema, projectSchema } from '../schemas/project.schema';
+import { branchSchema, projectPathSchema, projectSchema } from '../schemas/project.schema';
 import { findingSchema } from '../schemas/settings.schema';
 import { defineContract } from '../kernel/contract';
 
@@ -34,5 +34,22 @@ export const projectsContract = defineContract('projects', {
       runtime: runtimeSchema.nullable(),
     }),
     output: z.strictObject({ runtimes }),
+  },
+  /**
+   * As branches do repositório (as locais e as `origin/…`), a em que ele está e a base do projeto
+   * (a do `verbo.yaml`; `null` enquanto ninguém a escolheu).
+   */
+  branches: {
+    input: byPath,
+    output: z.strictObject({
+      branches: z.array(branchSchema),
+      current: branchSchema.nullable(),
+      base: branchSchema.nullable(),
+    }),
+  },
+  /** Escolhe a branch base do projeto (uma que existe), gravada no `verbo.yaml`; `null` a tira. */
+  base: {
+    input: z.strictObject({ path: projectPathSchema, branch: branchSchema.nullable() }),
+    output: z.strictObject({ base: branchSchema.nullable() }),
   },
 });

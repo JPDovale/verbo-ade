@@ -1,0 +1,115 @@
+# Branch base e sandboxes
+
+Um projeto (um repositório git com a `.verbo`) tem uma **branch base** e pode ter vários **sandboxes**: cópias limpas do repositório, cada uma a partir de qualquer branch, onde a aplicação sobe com portas só dela. Vários sandboxes do mesmo projeto rodam ao mesmo tempo, sem um depender do outro nem da pasta do projeto.
+
+Na barra lateral, em **Ambiente**, o projeto escolhido se abre embaixo dele: o seletor da branch base, a lista dos sandboxes (o ponto diz o estado) e o "+" que abre a janela de criar um. Pressionar um sandbox passa a trabalhar nele: os chats e os agentes rodam na cópia dele (o `cwd` é a pasta do sandbox, e a `.verbo` lida é a dele). O ícone de terminal ao lado abre a janela do sandbox: estado, portas, endereço, subir/parar, trabalhar nele, apagar e a saída da aplicação.
+
+## A branch base
+
+Fica no `.verbo/verbo.yaml` (`base: main`), versionada: é a base do time, não de uma pessoa. É de onde a janela de criar um sandbox começa. Só uma branch que existe no repositório é aceita; sem escolha, vale a branch em que a pasta do projeto está.
+
+## A receita: `.verbo/sandbox.yaml`
+
+Como a aplicação sobe, versionado com o projeto:
+
+```yaml
+version: 1
+setup: # antes da primeira subida, na ordem
+  - pnpm install
+run: pnpm dev # uma linha do shell, na raiz da cópia
+ports: # cada sandbox recebe portas só dele nessas variáveis
+  - env: PORT
+    open: true # a que diz que a aplicação subiu (vira o endereço); sem open, a primeira
+    default: 3333 # a porta de sempre: localhost:3333 nos .env copiados vira a do sandbox
+  - env: API_PORT
+env: # variáveis a mais; ${VARIAVEL} vira o valor do sandbox
+  DATABASE_URL: postgres://localhost:5432/app_${SANDBOX_ID}
+  VITE_API_URL: http://localhost:${API_PORT}
+copy: # arquivos de fora do git, copiados da pasta do projeto (com as variáveis trocadas)
+  - .env
+  - apps/api/.env
+compose: # os composes que o sandbox isola (veja abaixo)
+  - apps/api/docker-compose.yml
+  - apps/api/docker-compose.observability.yml
+```
+
+- As portas de sempre viram as do sandbox onde aparecem como porta, nos `.env` copiados, nos valores de `env` e nos composes: num endereço (`localhost:5432`, `127.0.0.1:4317`, `host.docker.internal:4317`), no padrão de uma variável (`${GRPC_PORT:-4317}`) e numa linha de porta (`REDIS_PORT=6379`, `PORT=3333`). As portas de sempre são as `default` da receita e as publicadas nos composes. Porta fixa no código (fora disso) o sandbox não reescreve: ela precisa vir de uma variável.
+- Além das portas, o sandbox recebe `SANDBOX_ID`, `SANDBOX_NAME` e `COMPOSE_PROJECT_NAME=verbo-<id>` (os containers de um sandbox não se misturam com os de outro).
+- O ambiente da aplicação é o do servidor sem as variáveis do Verbo e as credenciais dos provedores e do git (`VERBO_`, `ANTHROPIC_`, `CLAUDE*`, `OPENAI_`, `CODEX_`, `GH_`, `GITHUB_`, `GIT_`, `ELECTRON_`), mais as da receita.
+- Sem receita, a janela de criar mostra uma **mapeada do repositório** (o gerenciador de pacotes pelo lockfile, o script `dev` ou `start` do `package.json`, as variáveis `*PORT` dos `.env` de exemplo e o `.env`, para copiar), para ajustar e gravar. A receita só grava se for válida. Um agente também pode escrevê-la: é um arquivo do repositório.
+- Vale a receita da **pasta do projeto** (a que a interface mostra e grava), para qualquer sandbox, de qualquer branch.
+
+## Vários containers: `compose`
+
+Um projeto com docker compose costuma fixar tudo o que impede dois ambientes lado a lado: `container_name`, o `name:` do projeto, as portas publicadas no host e os endereços entre os containers e o host (`host.docker.internal:4317`). Os scripts do projeto ainda chamam o compose de jeitos diferentes (`docker compose up` na pasta, `docker compose -p observabilidade -f outro.yml up`). Para cada arquivo de `compose`, o sandbox:
+
+1. **Reescreve uma cópia** (em `sandboxes/<id>.docker/`, fora da cópia do repositório, que fica limpa no git): sem `container_name`, com o `name:` do sandbox, cada porta publicada numa porta reservada do sandbox (curta, longa, com intervalo ou com variável, `${BIND:-0.0.0.0}:${GRPC:-4317}:4317`) e as portas de sempre trocadas nos valores. Âncoras e comentários ficam.
+2. **Põe um `docker` do sandbox à frente no PATH** da aplicação: todo `docker compose` rodado no sandbox (pelos scripts, pelo turbo, por um agente) é levado à cópia reescrita do arquivo que ele usaria (com `-f`, pelo `COMPOSE_FILE` ou pelo arquivo padrão da pasta), com a pasta do projeto de sempre (`--project-directory`, para os caminhos relativos, as montagens e o `.env` valerem) e num projeto só do sandbox (`<projeto>-<id>`, inclusive quando o script passa `-p`). O resto do `docker` passa direto.
+3. **Dá uma variável a cada porta publicada** (`COMPOSE_POSTGRES_5432`, `COMPOSE_OTEL_COLLECTOR_4317`…), para usar na receita.
+
+Os containers falam entre si pelo nome do serviço (a rede é do projeto do sandbox), e com o host pelas portas do sandbox. Parar o sandbox para os containers dele (os dados ficam); apagar derruba os projetos dele com os volumes e devolve à pessoa a posse do que os containers criaram como root na cópia (as pastas montadas), usando uma imagem que o próprio sandbox já tinha.
+
+Testado no bravocop: dois sandboxes ao mesmo tempo, de branches diferentes, cada um com postgres, redis, o simulador de e-mail e a observabilidade (grafana, prometheus, loki, tempo, otel), a API Nest com as migrations aplicadas no próprio banco e o front Vite apontando para a própria API, sem tocar nos containers `brave-*` de fora.
+
+## A fila de testes
+
+Num projeto com várias threads (agentes, cada um na sua worktree), cada uma precisa rodar os seus testes sem atrapalhar as outras. A receita diz quais são as baterias e quantas execuções rodam ao mesmo tempo nesta máquina:
+
+```yaml
+tests:
+  parallel: 2 # vagas: execuções ao mesmo tempo; as outras esperam na fila
+  suites:
+    - id: unit
+      name: Unitários
+      run: pnpm --filter api test
+      timeout: 1200 # segundos (padrão 1800); passou, a bateria para e conta como falha
+    - id: e2e
+      run: pnpm --filter api docker:test:up && pnpm --filter api test:e2e
+      timeout: 3600
+```
+
+- **O pedido** testa o código da pasta de quem pede (o projeto, um sandbox, a worktree de um agente) **como está no momento do pedido**: uma foto com o que está commitado, no stage, fora dele e os arquivos novos (menos os ignorados), presa em `refs/verbo/tests/<id>` até a execução acabar. O índice e os arquivos de quem pede não mudam, e o que ele mudar depois não entra nessa execução.
+- **A fila** é do projeto, nesta máquina: a execução mais antiga ganha a vaga livre de número menor. Dar a vaga acontece numa volta só do servidor: duas execuções nunca pegam a mesma vaga.
+- **Cada vaga** é uma worktree reaproveitada (`sandboxes/tests-<projeto>-<n>-…`), registrada como um sandbox de tipo `slot`: reserva portas na mesma fila dos sandboxes (as portas de uma nunca vão para outra) e tem o mesmo isolamento, com os `copy` (com as portas dela), os composes (num projeto só dela) e o `env` da receita. A foto entra no lugar a cada execução (`checkout --detach --force` e `clean`, sem apagar os ignorados: as dependências ficam). O `setup` só roda de novo quando ele ou um lockfile muda.
+- **As baterias** rodam uma depois da outra, cada uma com o seu limite. No fim, os containers da vaga caem com os volumes: a próxima execução começa com bancos e filas limpos.
+- **Os agentes** pedem pelas ferramentas `run_tests` (as baterias, ou todas; por padrão espera e devolve o resultado de cada uma, com o fim da saída das que falharam; com `wait: false`, só põe na fila) e `test_run` (como está uma execução, ou espera ela acabar). Elas aparecem nos chats de um projeto que tem `tests` na receita, nos dois provedores e em qualquer conversa, nova ou retomada. No Claude Code, entram pelo MCP do próprio turno; no Codex, por um servidor MCP do Verbo nesta máquina (`http://127.0.0.1:<porta>/mcp/<segredo do turno>`), que o servidor sobe na primeira vez e que vai na configuração da thread a cada turno (o app-server do Codex só aceita ferramentas próprias ao abrir uma thread, mas aceita servidores MCP também ao retomar). As ferramentas do Verbo não pedem licença à pessoa; as de outros servidores MCP continuam pedindo, como o modo de aprovação manda.
+- **A janela Testes** (no projeto, na barra) mostra as vagas e as baterias, roda todas com o código de onde se trabalha agora, e lista as execuções (de quem pediu, a fila, a vaga, cada bateria e a saída), com cancelar.
+- **A fila fica gravada** em `~/.verbo-ade/tests/<id>/`: `run.yaml` (a execução, com os resultados e o pedido de cancelar) e `output.log` (a saída, só desta máquina: entra no `.gitignore` da pasta, como a dos chats). Todas as execuções ficam, sem limite; a janela mostra as 50 mais novas e traz mais sob pedido.
+- **Quando o servidor sai**, a fila para de gravar e os comandos das vagas são parados: o que rodava continua gravado como rodando. **Quando ele sobe**, a fila se recupera: o que estava na fila continua nela, e o que rodava volta para a fila no mesmo lugar (a foto do código dele continua presa até ele acabar), depois de os containers que ele deixou na vaga caírem; o que tinha pedido para cancelar fica cancelado. Quem esperava o resultado (um agente na `run_tests`) pode pedir pelo id, na `test_run`.
+
+## A cópia de trabalho de uma tarefa
+
+Quando a pessoa delega uma tarefa num projeto (a ferramenta `delegate`, do chat dela), a tarefa ganha uma cópia de trabalho só dela, antes de o agente receber a mensagem:
+
+- **Uma worktree numa branch nova**, `verbo/<as primeiras palavras da tarefa>-<sufixo>`, saída da branch base do projeto (sem base escolhida, da branch em que a raiz está). O nome vem da primeira linha da tarefa.
+- **Registrada como um sandbox de tipo `task`**: aparece na lista dos sandboxes do projeto, com a branch, e pode subir a aplicação como os outros (as portas, o `copy` e os composes só dela). Ela nasce **parada**: nada roda ao criar, nem o `setup`; o agente instala o que a tarefa precisar.
+- **O chat do agente trabalha nela** (o `worktree` do `chat.md` vira o `cwd` do turno), e as instruções dele dizem onde ele está, a branch, que ele commita nela e que a cópia é limpa. Os agentes e as salas continuam os da `.verbo` da raiz (os que a pessoa vê, mesmo sem commit).
+- **Quem trabalha na tarefa trabalha na mesma cópia**: os agentes que o agente chama recebem o mesmo `worktree`, e mandar mais uma mensagem à tarefa (`conversation`) continua nela. A `run_tests` de quem está numa tarefa testa o código da cópia.
+- **Sem cópia, sem tarefa**: se a cópia não nasce (a pasta não é um repositório, a raiz está sem branch e o projeto sem base), o agente não recebe a tarefa e o motivo volta ao chat que delegou. Fora de um projeto, a tarefa não ganha cópia.
+- **Sai quando a pessoa apaga o sandbox** da tarefa; a branch fica no repositório. Um chat cuja cópia foi apagada não tem mais onde trabalhar.
+
+## Como um sandbox nasce, sobe e some
+
+1. **Criar:** `git worktree add` numa pasta só dele (`sandboxes/<id>`, ao lado da pasta privada), a partir de `from`. A branch dele: uma nova (`sandbox/<nome>`, o padrão), a própria `from` (uma branch local que nenhuma outra worktree usa) ou nenhuma (o HEAD solto em `from`, que nunca disputa branch com ninguém). Com receita, ele já sobe.
+2. **Subir:** reserva as portas, copia os arquivos de `copy`, roda o `setup` (só na primeira vez da cópia), roda o `run` no próprio grupo de processos e espera a porta `open` responder (`localhost`, IPv4 ou IPv6). Estados: `preparing` → `starting` → `running`; `stopping` → `stopped`; `failed`, com o motivo (um passo ou a aplicação saiu com erro).
+3. **Parar:** SIGTERM no grupo inteiro e SIGKILL depois de 10 s. A cópia e as portas continuam dele. Quando o servidor sai, as aplicações saem com ele.
+4. **Apagar:** para, tira a worktree (com o que só existia nela) e o registro; a branch fica no repositório, e as portas voltam a ficar livres.
+
+## Portas sem disputa
+
+O que o sandbox do Verbum fazia e dava concorrência: escolher uma porta "livre" abrindo e fechando um socket (`listen(0)`) e só depois anotá-la, com registros separados que não se enxergavam; outro sandbox subindo no meio pegava a mesma porta. Aqui:
+
+- **Uma reserva só, no servidor:** as portas de cada sandbox ficam no registro dele (`sandboxes.yaml`), da criação até ele ser apagado, rodando ou não. Nenhum outro sandbox recebe uma porta reservada.
+- **Uma fila:** cada pedido de portas espera o anterior; conferir as portas e gravá-las no registro acontecem na mesma vez da fila. Dois sandboxes subindo juntos nunca escolhem a mesma porta.
+- **Uma faixa própria (20000–31999):** abaixo das portas efêmeras do sistema (32768+ no Linux, 49152+ no macOS e no Windows), então o sistema não entrega uma delas a outro programa que pede "qualquer porta".
+- **Conferida em todo endereço:** uma porta só é livre se abre em `0.0.0.0`, `127.0.0.1`, `::` e `::1` (o Vite no `localhost` só em IPv6 conta como ocupado).
+- **Estável:** subir de novo volta às mesmas portas; só uma que outro programa pegou nesse meio-tempo é trocada.
+- **Todas as portas são do sandbox:** não há porta fixa compartilhada; os `.env` copiados (também os das subpastas) e as variáveis derivadas recebem as portas do sandbox.
+
+## O que ainda não faz
+
+- Scripts que chamam o docker pelo caminho absoluto (`/usr/bin/docker compose`) passam por fora do `docker` do sandbox.
+- Um mesmo número de porta publicado em dois composes vira a porta do sandbox do primeiro, nos valores.
+- Rodar o `setup` de novo quando o lockfile muda (hoje ele roda só na primeira subida da cópia).
+- Buscar as branches remotas (`git fetch`): a lista é a das referências que o repositório já tem.
+- A saída e o estado ficam só na memória do servidor: depois de reiniciá-lo, todo sandbox começa parado (a cópia, a branch e as portas continuam).

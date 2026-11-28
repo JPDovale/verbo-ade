@@ -1,7 +1,18 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
+import { AccountsRepository as GithubAccountsRepository } from '../../github/repositories/accounts.repository';
+import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
+import { ReachService } from './reach.service';
+import { ContinueService } from './continue.service';
+import { TurnsRepository } from '../repositories/turns.repository';
+import { HandoffService } from './handoff.service';
+import { BranchesService } from '../../projects/services/branches.service';
+import { AssignService } from '../../sandboxes/services/assign.service';
+import { CheckoutService } from '../../sandboxes/services/checkout.service';
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import type { McpServer } from '../../../../shared/schemas/mcp.schema';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
@@ -27,6 +38,35 @@ import { PeopleRepository } from '../../projects/repositories/people.repository'
 import { CastService } from '../../projects/services/cast.service';
 import { MineService } from '../../projects/services/mine.service';
 import { PersonService } from '../../projects/services/person.service';
+import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
+import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
+import { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
+import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
+import { RunsRepository } from '../../sandboxes/repositories/runs.repository';
+import { CopyService } from '../../sandboxes/services/copy.service';
+import { IsolateService } from '../../sandboxes/services/isolate.service';
+import { LeaseService } from '../../sandboxes/services/lease.service';
+import { PlanService } from '../../sandboxes/services/plan.service';
+import { PrepareService } from '../../sandboxes/services/prepare.service';
+import { RunService } from '../../sandboxes/services/run.service';
+import { StageService } from '../../sandboxes/services/stage.service';
+import { QueueRepository } from '../../tests/repositories/queue.repository';
+import { BatteryService } from '../../tests/services/battery.service';
+import { EnqueueService } from '../../tests/services/enqueue.service';
+import { ExecuteService } from '../../tests/services/execute.service';
+import { FinishService } from '../../tests/services/finish.service';
+import { ListService } from '../../tests/services/list.service';
+import { PrimeService } from '../../tests/services/prime.service';
+import { ProvisionService } from '../../tests/services/provision.service';
+import { PumpService } from '../../tests/services/pump.service';
+import { RequestService } from '../../tests/services/request.service';
+import { SlotService } from '../../tests/services/slot.service';
+import { SuiteService } from '../../tests/services/suite.service';
+import { TestToolsService } from '../../tests/services/test-tools.service';
+import { WaitService } from '../../tests/services/wait.service';
+import { ToolsService } from './tools.service';
 
 const CLAUDE = {
   provider: 'claude-code' as const,
@@ -65,6 +105,23 @@ const DELEGATED = [
 const CONTEXT =
   'O agente não vê esta conversa: escreva a tarefa completa, com todo o contexto de que ele precisa. Para mandar mais uma mensagem a um agente que você já chamou, passe em `conversation` o id que a chamada deu.';
 
+/** A receita de um projeto com duas baterias, até duas execuções ao mesmo tempo. */
+const TESTED = [
+  'version: 1',
+  'run: pnpm dev',
+  'ports:',
+  '  - env: PORT',
+  'tests:',
+  '  parallel: 2',
+  '  suites:',
+  '    - id: unit',
+  '      name: Unitários',
+  '      run: pnpm test',
+  '    - id: e2e',
+  '      run: pnpm e2e',
+  '',
+].join('\n');
+
 const roots: string[] = [];
 
 function root(): string {
@@ -90,6 +147,10 @@ const refusing: Launch = () => ({
  */
 function world() {
   const config = root();
+  const tested = root();
+  mkdirSync(join(tested, '.verbo'));
+  writeFileSync(join(tested, '.verbo/sandbox.yaml'), TESTED);
+  const untested = root();
   const secret = root();
   const registry = new RegistryRepository(new FsAdapter(secret));
   registry.add({ id: 'claude-casa', provider: 'claude-code', label: 'Casa', auth: 'subscription' });
@@ -161,6 +222,10 @@ function world() {
   links.link('solto', 'codex-casa');
   links.link('agente', 'claude-casa');
   links.link('sala', 'claude-casa');
+  transcripts.save({ id: 'testado', title: '', runtime: CLAUDE, createdAt: AT, project: tested });
+  transcripts.save({ id: 'cru', title: '', runtime: CLAUDE, createdAt: AT, project: untested });
+  links.link('testado', 'claude-casa');
+  links.link('cru', 'claude-casa');
   DELEGATED.map(([id, slug, parent]) =>
     transcripts.save({
       id,
@@ -186,27 +251,41 @@ function world() {
       new RetargetService(transcripts, links, registry, new FixedMock(AT)),
     ),
     plans,
-    new DelegateService(
-      definitions,
-      plans,
-      new CreateService(
-        transcripts,
-        links,
-        new FixedMock(AT),
-        new LineupService(
-          plans,
-          new BindingsRepository(new FsAdapter(secret)),
-          registry,
-          new CastService(
-            definitions,
-            new MineService(
-              new PersonService(new GitMock([])),
-              new PeopleRepository(new FsAdapter('/')),
+    new ToolsService(
+      new DelegateService(
+        new ReachService(definitions, plans, transcripts),
+        new HandoffService(
+          new CreateService(
+            transcripts,
+            links,
+            new FixedMock(AT),
+            new LineupService(
+              plans,
+              new BindingsRepository(new FsAdapter(secret)),
+              registry,
+              new CastService(
+                definitions,
+                new MineService(
+                  new PersonService(new GitMock([])),
+                  new PeopleRepository(new FsAdapter('/')),
+                ),
+              ),
             ),
           ),
+          assigner(),
         ),
+        transcripts,
       ),
-      transcripts,
+      testTools(new GitMock([tested, untested]), secret),
+      new ContinueService(
+        new ReachService(definitions, plans, transcripts),
+        transcripts,
+        new TurnsRepository(),
+      ),
+      new GithubToolsService(
+        new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
+        new GithubMock(),
+      ),
     ),
     new CastService(
       definitions,
@@ -234,6 +313,63 @@ const DELEGATE = [
   'Quem conversa com a pessoa é você. Divida o trabalho como o fluxo prevê: para cada parte, chame o agente responsável com a ferramenta de agentes, pelo slug dele, passando o contexto de que ele precisa.',
   'Quando o fluxo diz que um agente chama outro, você faz a ponte: chame o segundo com o que o primeiro produziu. Os relatos voltam para você; junte-os e responda à pessoa.',
 ];
+
+/**
+ * As ferramentas de testes montadas como no servidor (`testing`): o git dado diz os projetos, e as
+ * cópias das vagas ficam na pasta dada.
+ */
+/** A cópia de trabalho das tarefas, fora de qualquer projeto (nenhuma pasta é um repositório). */
+function assigner(): AssignService {
+  const git = new GitMock([]);
+  const nowhere = new FsAdapter('/');
+  return new AssignService(
+    git,
+    new BranchesService(git, new ManifestsRepository(nowhere)),
+    new CheckoutService(git, nowhere, new FixedMock()),
+    new RecordsRepository(nowhere),
+  );
+}
+
+function testTools(git: GitMock, copies: string): TestToolsService {
+  const disk = new FsAdapter('/');
+  const records = new RecordsRepository(new FsAdapter(copies));
+  const recipes = new RecipesRepository(disk);
+  const compose = new YamlAdapter();
+  const docker = new RecordedDocker();
+  const ports = new TableMock();
+  const supervisor = new SupervisorMock();
+  const clock = new FixedMock();
+  const runs = new RunsRepository();
+  const queue = new QueueRepository(new FsAdapter(root()));
+  const prepare = new PrepareService(
+    records,
+    new PlanService(recipes, disk, compose),
+    new LeaseService(records, ports),
+    runs,
+  );
+  const provision = new ProvisionService(
+    prepare,
+    new StageService(new CopyService(disk, runs), new IsolateService(disk, compose, docker)),
+    new PrimeService(git, records, new RunService(runs, supervisor, ports)),
+  );
+  const execute = new ExecuteService(
+    new SlotService(git, new FsAdapter(copies), records, clock),
+    provision,
+    new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker),
+    new FinishService(queue, git, clock, runs),
+  );
+  const request = new RequestService(
+    new EnqueueService(git, recipes, queue, clock),
+    new PumpService(queue, recipes, execute, clock),
+    queue,
+  );
+  return new TestToolsService(
+    request,
+    new WaitService(queue),
+    new ListService(queue, recipes),
+    git,
+  );
+}
 
 describe('BriefService', () => {
   test('[BRIEF-BUS-U01] a free chat of Claude Code uses every MCP of the account and delegates to any agent, without waiting', () => {
@@ -425,5 +561,57 @@ describe('BriefService', () => {
       ok: false,
       error: { code: 'not-found', message: 'agents/sumido/agent.md não existe.' },
     });
+  });
+
+  test('[BRIEF-BUS-U11] a chat in a project with tests carries run_tests and test_run, which know its suites', () => {
+    const { brief, launch } = world();
+    const briefed = brief.execute('testado', undefined, launch);
+    const tools = briefed.ok && briefed.value.brief.tools;
+    expect(tools && tools.map((tool) => tool.name)).toStrictEqual(['run_tests', 'test_run']);
+    expect(tools && tools[0]?.description).toBe(
+      'Roda os testes do projeto numa cópia isolada do código desta pasta como está agora (inclusive o que ainda não foi commitado), com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execuções rodam ao mesmo tempo; as outras esperam na fila. Baterias: unit (Unitários), e2e. Por padrão espera e devolve o resultado de cada bateria (com o fim da saída das que falharam).',
+    );
+    expect(tools && tools[1]?.description).toBe(
+      'Como está uma execução de testes (pelo id que a run_tests devolveu); com wait, espera ela terminar.',
+    );
+  });
+
+  test('[BRIEF-BUS-U12] a chat outside a project, or in one without tests, carries no test tool; continue_agent only where there are conversations of agents', () => {
+    const { brief, launch } = world();
+    const free = brief.execute('livre', undefined, launch);
+    const untested = brief.execute('cru', undefined, launch);
+    expect(free.ok && free.value.brief.tools?.map((tool) => tool.name)).toStrictEqual([
+      'continue_agent',
+    ]);
+    expect(free.ok && free.value.brief.calls?.description.startsWith('Passa uma tarefa')).toBe(
+      true,
+    );
+    expect(untested.ok && untested.value.brief.tools).toBe(undefined);
+    expect(untested.ok).toBe(true);
+  });
+  test('[BRIEF-BUS-U13] an agent with a task in a worktree knows where it works, on which branch, and that the copy is clean', () => {
+    const { brief, launch, transcripts, links } = world();
+    transcripts.save({
+      id: 'tarefa',
+      title: '',
+      runtime: CLAUDE,
+      createdAt: AT,
+      subject: { kind: 'agent', slug: 'revisor' },
+      parent: 'livre',
+      worktree: { path: '/sandboxes/busca-t2', branch: 'verbo/busca-t1', from: 'develop' },
+    });
+    links.link('tarefa', 'claude-casa');
+    const briefed = brief.execute('tarefa', undefined, launch);
+    const turn = briefed.ok && briefed.value.brief;
+    expect(turn && turn.instructions).toBe(
+      [
+        'Revise com cuidado.',
+        '# Uma tarefa delegada',
+        'Você é Revisor, chamado por outra conversa do Verbo ADE para fazer uma tarefa do seu papel. Ela não vê esta conversa: quando terminar, responda com um resumo do que fez e do resultado, que é o que volta para quem chamou.',
+        '## Onde você trabalha',
+        'Esta tarefa tem uma cópia de trabalho só dela: uma worktree do projeto em `/sandboxes/busca-t2`, na branch `verbo/busca-t1`, que saiu de `develop`. Trabalhe nela e faça os commits do que mudar nessa branch; não mexa na pasta original do projeto nem em outras branches. Os agentes que você chamar trabalham nesta mesma cópia.',
+        'A cópia é limpa: as dependências e os arquivos fora do git (um `.env`, por exemplo) não vêm junto. Instale ou crie o que a tarefa precisar.',
+      ].join('\n\n'),
+    );
   });
 });

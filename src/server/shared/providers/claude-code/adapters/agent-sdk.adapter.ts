@@ -313,11 +313,13 @@ async function settled(read: () => Promise<McpServerStatus[]>): Promise<McpServe
 /** O servidor do app no turno e a ferramenta dele, que delega tarefas aos agentes. */
 const APP_SERVER = 'verbo';
 const DELEGATE = 'delegate';
+/** Uma ferramenta do app pode segurar a resposta por horas (esperar os testes): 24 horas. */
+const APP_TOOL_TIMEOUT = 86_400_000;
 
 /**
  * O que o turno leva além do runtime: as instruções (somadas ao prompt do Claude Code), os agentes
- * que o líder de uma sala chama, os MCPs e a ferramenta `delegate` (sem pedir), que passa tarefas
- * aos agentes.
+ * que o líder de uma sala chama, os MCPs, a ferramenta `delegate` (sem pedir), que passa tarefas
+ * aos agentes, e as outras ferramentas do app (os testes), também sem pedir.
  */
 function turnOptions(turn: Turn, allowed: readonly string[]): Options {
   const { instructions, crew, calls } = turn;
@@ -326,7 +328,21 @@ function turnOptions(turn: Turn, allowed: readonly string[]): Options {
     sdkTool(DELEGATE, calls.description, delegateCallSchema.shape, async (input) => ({
       content: [{ type: 'text' as const, text: await calls.start(input) }],
     }));
-  const app = call && { [APP_SERVER]: createSdkMcpServer({ name: APP_SERVER, tools: [call] }) };
+  const extra = (turn.tools ?? []).map((tool) =>
+    sdkTool(tool.name, tool.description, tool.input.shape, async (input) => ({
+      content: [{ type: 'text' as const, text: await tool.start(input) }],
+    })),
+  );
+  const tools = [...(call ? [call] : []), ...extra];
+  const app = tools.length > 0 && {
+    [APP_SERVER]: createSdkMcpServer({
+      name: APP_SERVER,
+      tools,
+      // Sempre à vista (nunca atrás da busca de ferramentas) e sem cortar uma espera longa (os testes).
+      alwaysLoad: true,
+      timeout: APP_TOOL_TIMEOUT,
+    }),
+  };
   const servers = { ...mcpOptions(turn.mcp).mcpServers, ...app };
   return {
     ...(Object.keys(servers).length === 0 ? {} : { mcpServers: servers }),
@@ -334,7 +350,11 @@ function turnOptions(turn: Turn, allowed: readonly string[]): Options {
       systemPrompt: { type: 'preset', preset: 'claude_code', append: instructions },
     }),
     ...(crew && { agents: Object.fromEntries(crew.map(({ name, ...agent }) => [name, agent])) }),
-    allowedTools: call ? [...allowed, `mcp__${APP_SERVER}__${DELEGATE}`] : [...allowed],
+    allowedTools: [
+      ...allowed,
+      ...(call ? [`mcp__${APP_SERVER}__${DELEGATE}`] : []),
+      ...(turn.tools ?? []).map((tool) => `mcp__${APP_SERVER}__${tool.name}`),
+    ],
   };
 }
 

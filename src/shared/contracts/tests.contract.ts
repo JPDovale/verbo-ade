@@ -1,0 +1,39 @@
+import { z } from 'zod';
+import { projectPathSchema } from '../schemas/project.schema';
+import { suiteSchema, testRunSchema } from '../schemas/sandbox.schema';
+import { defineContract } from '../kernel/contract';
+
+const byId = z.strictObject({ id: testRunSchema.shape.id });
+
+/**
+ * A fila de testes: cada pedido testa a foto do código de uma pasta do projeto (a dele, a de um
+ * sandbox, a worktree de um agente) numa vaga só dele, com portas e containers só dela; o
+ * `parallel` dos testes da receita diz quantas rodam ao mesmo tempo, e o resto espera na fila.
+ */
+export const testsContract = defineContract('tests', {
+  /**
+   * As vagas e as baterias do projeto, e as execuções (da mais nova): as `limit` primeiras, e
+   * quantas o projeto tem ao todo (todas ficam gravadas).
+   */
+  list: {
+    input: z.strictObject({
+      project: projectPathSchema,
+      limit: z.number().int().min(1).max(10_000).optional(),
+    }),
+    output: z.strictObject({
+      parallel: z.number().int().min(0),
+      suites: z.array(suiteSchema),
+      runs: z.array(testRunSchema),
+      total: z.number().int().min(0),
+    }),
+  },
+  /** Pede testes do código da pasta como está agora (sem baterias, todas). */
+  run: {
+    input: z.strictObject({ source: projectPathSchema, suites: z.array(z.string().min(1)) }),
+    output: testRunSchema,
+  },
+  /** Cancela uma execução (na fila, ou a bateria que roda). */
+  cancel: { input: byId, output: testRunSchema },
+  /** A saída de uma execução (a de agora, se ela roda). */
+  log: { input: byId, output: z.strictObject({ text: z.string() }) },
+});

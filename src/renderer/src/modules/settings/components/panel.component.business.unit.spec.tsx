@@ -6,9 +6,18 @@ import { ok } from '../../../../../shared/kernel/result';
 import type { PreferencesState } from '../../appearance/hooks/use-preferences.hook';
 import { PanelComponent } from './panel.component';
 
-/** A ponte de verdade, com o processo principal respondendo por canal. */
-function mainAnswering(answers: Record<string, unknown>): void {
-  window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+/** O que o processo principal responde quando a spec não diz outra coisa: nenhuma conta do GitHub. */
+const QUIET: Record<string, unknown> = { 'github:list': ok({ accounts: [] }) };
+
+/** A ponte de verdade, com o processo principal respondendo por canal (e anotando os canais). */
+function mainAnswering(answers: Record<string, unknown>): string[] {
+  const channels: string[] = [];
+  const all = { ...QUIET, ...answers };
+  window.verbo = bridgeOf(verboContracts, (channel) => {
+    channels.push(channel);
+    return Promise.resolve(all[channel]);
+  });
+  return channels;
 }
 
 /** A aparência em uso (Nord, a fonte padrão, inglês), anotando cada troca em `chosen`. */
@@ -59,7 +68,9 @@ describe('PanelComponent', () => {
       Array.from(bar.firstElementChild?.children ?? []).map((part) => part.textContent),
     ).toStrictEqual(['SettingsConnectionsAppearanceMachines']);
     expect(view.getByRole('banner').textContent).toBe('Connections');
-    expect(pageOf(container)).toStrictEqual(['Claude CodeConnectCodexConnect']);
+    expect(pageOf(container)).toStrictEqual([
+      'Claude CodeConnectCodexConnectGitHubConnectThe account the agents use for pull requests, checks and issues.',
+    ]);
   });
 
   test('[STPANC-BUS-U02] Appearance shows the theme dropdown, the one in use marked, and choosing one hands it to chooseTheme', async () => {
@@ -93,7 +104,9 @@ describe('PanelComponent', () => {
     fireEvent.click(view.getAllByText('Connections')[0] ?? container);
     await view.findByText('Codex');
     expect(view.queryByText('Nord')).toBe(null);
-    expect(pageOf(container)).toStrictEqual(['Claude CodeConnectCodexConnect']);
+    expect(pageOf(container)).toStrictEqual([
+      'Claude CodeConnectCodexConnectGitHubConnectThe account the agents use for pull requests, checks and issues.',
+    ]);
   });
 
   test('[STPANC-BUS-U04] Appearance is a card with the theme, the font and the language, each handing its choice on', () => {
@@ -172,5 +185,39 @@ describe('PanelComponent', () => {
     expect(view.getByRole('banner').textContent).toBe('Machines');
     expect(view.getByText('Sem servidor.').tagName).toBe('P');
     expect(view.queryByText('Server in use')).toBe(null);
+  });
+
+  test('[STPANC-BUS-U08] connecting GitHub opens a window beside with the code to type on its page; closing gives up the login', async () => {
+    const channels = mainAnswering({
+      ...answers,
+      'github:login': ok({
+        id: 'github-t1',
+        url: 'https://github.com/login/device',
+        code: 'ABCD-1234',
+      }),
+      'github:finish': new Promise(() => {}),
+      'github:cancel': ok({ id: 'github-t1' }),
+    });
+    const { container } = render(<PanelComponent appearance={appearance([])} collapsed={false} />);
+    const view = within(container);
+    await view.findByText('GitHub');
+    const [, , connectGithub] = view.getAllByRole('button', { name: 'Connect' });
+    fireEvent.click(connectGithub ?? container);
+    expect((await view.findByText('ABCD-1234')).tagName).toBe('P');
+    expect(view.getAllByRole('banner').map((header) => header.textContent)).toStrictEqual([
+      'Connections',
+      'Connect to GitHub',
+    ]);
+    expect(view.getByRole('link', { name: 'Open GitHub' }).getAttribute('href')).toBe(
+      'https://github.com/login/device',
+    );
+    fireEvent.click(view.getByRole('button', { name: 'Close' }));
+    expect(view.queryByText('ABCD-1234')).toBeNull();
+    expect(channels.filter((channel) => channel.startsWith('github:'))).toStrictEqual([
+      'github:list',
+      'github:login',
+      'github:finish',
+      'github:cancel',
+    ]);
   });
 });

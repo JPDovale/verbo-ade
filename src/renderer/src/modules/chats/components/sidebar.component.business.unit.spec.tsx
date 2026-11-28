@@ -163,4 +163,26 @@ describe('SidebarComponent (chats)', () => {
       cards.map((card) => card.querySelector('svg')?.getAttribute('aria-label') ?? null),
     ).toStrictEqual([null, null, 'Codex']);
   });
+  test('[CHSIDC-BUS-U05] a task with a worktree shows the branch of its copy beside the agent', () => {
+    const task: Chat = {
+      ...hello,
+      id: 't',
+      title: 'Busca',
+      subject: { kind: 'agent', slug: 'revisor' },
+      parent: 'ola',
+      project: '/repos/loja',
+      worktree: { path: '/sandboxes/busca-t2', branch: 'verbo/busca-t1', from: 'main' },
+    };
+    const { container } = render(
+      <SidebarComponent
+        activity={IDLE}
+        chats={[task]}
+        crew={{ agents: [REVISOR], rooms: [] }}
+        onOpen={() => {}}
+        opened={[]}
+      />,
+    );
+    const cards = Array.from(container.querySelectorAll('button:not([aria-label])'));
+    expect(cards.map((card) => card.textContent)).toStrictEqual(['BuscaRevisor · verbo/busca-t1']);
+  });
 });

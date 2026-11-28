@@ -9,6 +9,16 @@ import { DefinitionsRepository } from '../../agents/repositories/definitions.rep
 import { PlansRepository } from '../../rooms/repositories/plans.repository';
 import { BindingsRepository } from '../../connections/repositories/bindings.repository';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
+import { AccountsRepository as GithubAccountsRepository } from '../../github/repositories/accounts.repository';
+import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
+import { ReachService } from './reach.service';
+import { ContinueService } from './continue.service';
+import { HandoffService } from './handoff.service';
+import { BranchesService } from '../../projects/services/branches.service';
+import { AssignService } from '../../sandboxes/services/assign.service';
+import { CheckoutService } from '../../sandboxes/services/checkout.service';
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { Ask, TurnEvent, TurnOutcome } from '../../../../shared/schemas/chat.schema';
@@ -37,6 +47,35 @@ import { PeopleRepository } from '../../projects/repositories/people.repository'
 import { CastService } from '../../projects/services/cast.service';
 import { MineService } from '../../projects/services/mine.service';
 import { PersonService } from '../../projects/services/person.service';
+import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
+import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
+import { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
+import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
+import { RunsRepository } from '../../sandboxes/repositories/runs.repository';
+import { CopyService } from '../../sandboxes/services/copy.service';
+import { IsolateService } from '../../sandboxes/services/isolate.service';
+import { LeaseService } from '../../sandboxes/services/lease.service';
+import { PlanService } from '../../sandboxes/services/plan.service';
+import { PrepareService } from '../../sandboxes/services/prepare.service';
+import { RunService } from '../../sandboxes/services/run.service';
+import { StageService } from '../../sandboxes/services/stage.service';
+import { QueueRepository } from '../../tests/repositories/queue.repository';
+import { BatteryService } from '../../tests/services/battery.service';
+import { EnqueueService } from '../../tests/services/enqueue.service';
+import { ExecuteService } from '../../tests/services/execute.service';
+import { FinishService } from '../../tests/services/finish.service';
+import { ListService } from '../../tests/services/list.service';
+import { PrimeService } from '../../tests/services/prime.service';
+import { ProvisionService } from '../../tests/services/provision.service';
+import { PumpService } from '../../tests/services/pump.service';
+import { RequestService } from '../../tests/services/request.service';
+import { SlotService } from '../../tests/services/slot.service';
+import { SuiteService } from '../../tests/services/suite.service';
+import { TestToolsService } from '../../tests/services/test-tools.service';
+import { WaitService } from '../../tests/services/wait.service';
+import { ToolsService } from './tools.service';
 
 const CODEX = {
   provider: 'codex' as const,
@@ -125,16 +164,35 @@ function world(
         new RetargetService(transcripts, links, registry, new FixedMock(AT)),
       ),
       plans,
-      new DelegateService(
-        definitions,
-        plans,
-        new CreateService(
+      new ToolsService(
+        new DelegateService(
+          new ReachService(definitions, plans, transcripts),
+          new HandoffService(
+            new CreateService(
+              transcripts,
+              links,
+              new FixedMock(),
+              new LineupService(
+                plans,
+                new BindingsRepository(new FsAdapter(secret)),
+                registry,
+                cast,
+              ),
+            ),
+            assigner(),
+          ),
           transcripts,
-          links,
-          new FixedMock(),
-          new LineupService(plans, new BindingsRepository(new FsAdapter(secret)), registry, cast),
         ),
-        transcripts,
+        testTools(new GitMock([]), secret),
+        new ContinueService(
+          new ReachService(definitions, plans, transcripts),
+          transcripts,
+          new TurnsRepository(),
+        ),
+        new GithubToolsService(
+          new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
+          new GithubMock(),
+        ),
       ),
       cast,
     ),
@@ -155,6 +213,63 @@ function lines(config: string): unknown[] {
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line));
+}
+
+/**
+ * As ferramentas de testes montadas como no servidor (`testing`): o git dado diz os projetos, e as
+ * cópias das vagas ficam na pasta dada.
+ */
+/** A cópia de trabalho das tarefas, fora de qualquer projeto (nenhuma pasta é um repositório). */
+function assigner(): AssignService {
+  const git = new GitMock([]);
+  const nowhere = new FsAdapter('/');
+  return new AssignService(
+    git,
+    new BranchesService(git, new ManifestsRepository(nowhere)),
+    new CheckoutService(git, nowhere, new FixedMock()),
+    new RecordsRepository(nowhere),
+  );
+}
+
+function testTools(git: GitMock, copies: string): TestToolsService {
+  const disk = new FsAdapter('/');
+  const records = new RecordsRepository(new FsAdapter(copies));
+  const recipes = new RecipesRepository(disk);
+  const compose = new YamlAdapter();
+  const docker = new RecordedDocker();
+  const ports = new TableMock();
+  const supervisor = new SupervisorMock();
+  const clock = new FixedMock();
+  const runs = new RunsRepository();
+  const queue = new QueueRepository(new FsAdapter(root()));
+  const prepare = new PrepareService(
+    records,
+    new PlanService(recipes, disk, compose),
+    new LeaseService(records, ports),
+    runs,
+  );
+  const provision = new ProvisionService(
+    prepare,
+    new StageService(new CopyService(disk, runs), new IsolateService(disk, compose, docker)),
+    new PrimeService(git, records, new RunService(runs, supervisor, ports)),
+  );
+  const execute = new ExecuteService(
+    new SlotService(git, new FsAdapter(copies), records, clock),
+    provision,
+    new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker),
+    new FinishService(queue, git, clock, runs),
+  );
+  const request = new RequestService(
+    new EnqueueService(git, recipes, queue, clock),
+    new PumpService(queue, recipes, execute, clock),
+    queue,
+  );
+  return new TestToolsService(
+    request,
+    new WaitService(queue),
+    new ListService(queue, recipes),
+    git,
+  );
 }
 
 describe('SendService', () => {
@@ -527,6 +642,39 @@ describe('SendService', () => {
     expect(lines(config)).toStrictEqual([
       { type: 'resume', at: AT },
       { type: 'end', at: AT, ok: false },
+    ]);
+  });
+  test('[CHSNDS-BUS-U18] a task with a worktree runs its turn in the copy, not in the root of the project', async () => {
+    const { secret, codex, transcripts, send } = world({
+      outcome: ok({ session: 'th-1', ok: true }),
+    });
+    const worktree = {
+      path: '/sandboxes/busca-t2',
+      branch: 'verbo/busca-t1',
+      from: 'main',
+    };
+    transcripts.save({
+      id: 'c1',
+      title: '',
+      runtime: CODEX,
+      createdAt: AT,
+      project: '/repos/loja',
+      worktree,
+    });
+    await send.execute({ id: 'c1', text: 'Busque', images: [] });
+    expect(codex.calls).toStrictEqual([
+      {
+        method: 'converse',
+        account: { home: join(secret, 'connections/codex-trabalho/home'), apiKey: 'sk-1' },
+        turn: {
+          prompt: 'Busque',
+          images: [],
+          cwd: '/sandboxes/busca-t2',
+          runtime: CODEX,
+          session: undefined,
+          mcp: [GITHUB],
+        },
+      },
     ]);
   });
 });

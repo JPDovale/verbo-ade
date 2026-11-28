@@ -94,6 +94,7 @@ interface Deps {
   readonly onConnect: () => void;
   readonly chats: ChatsSlot | undefined;
   readonly connected: boolean;
+  readonly onProject: ((project: string | undefined) => void) | undefined;
 }
 
 /** O que uma janela pode pedir à seção: trocar, fechar, criar e o resto, sempre na própria janela. */
@@ -116,7 +117,18 @@ function actionsFor(id: string, deps: Deps): WindowActions {
     connect: deps.onConnect,
     newChat: deps.chats && (() => tiles.show(id, { kind: 'new-chat' })),
     connected: deps.connected,
+    select: deps.onProject,
   };
+}
+
+/** O seletor de onde se trabalha, no topo da barra (sem quem troque, nenhum). */
+function placeOf(
+  tiles: Tiles,
+  project: string | undefined,
+  onProject: ((project: string | undefined) => void) | undefined,
+): ReactElement | undefined {
+  if (!onProject) return undefined;
+  return <PlaceComponent onOpen={tiles.open} onSelect={onProject} project={project} />;
 }
 
 /** O que a seção recebe do app. */
@@ -162,8 +174,8 @@ export function PanelComponent({
   const has = (kind: Context['kind']): boolean => contexts.some((context) => context.kind === kind);
   const failed = failureOf(text, library.state.status, roomsLibrary.state.status);
   const connected = connections.status !== 'ready' || providers.length > 0;
-  const actionsOf = (id: string): WindowActions =>
-    actionsFor(id, { tiles, editor, library, roomsLibrary, onConnect, chats, connected });
+  const deps = { tiles, editor, library, roomsLibrary, onConnect, chats, connected };
+  const actionsOf = (id: string): WindowActions => actionsFor(id, { ...deps, onProject });
   const many = contexts.length > 1;
   const chatTiles = useChatTiles(tiles, many ? movesOf : undefined);
   const newAgent = (): void => {
@@ -186,7 +198,7 @@ export function PanelComponent({
         opened={contexts}
         plan={has('new-room') ? plan.plan : undefined}
         rooms={rooms}
-        place={onProject && <PlaceComponent onSelect={onProject} project={project} />}
+        place={placeOf(tiles, project, onProject)}
         top={chats?.renderSection(chatTiles.opened, chatTiles.open, { agents, rooms })}
       />
       <TilesView tiles={tiles}>

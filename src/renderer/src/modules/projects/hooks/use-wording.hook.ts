@@ -1,8 +1,12 @@
 import type { Provider } from '../../../../../shared/schemas/connection.schema';
+import type { SandboxStatus, TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import type { Language } from '../../../../../shared/schemas/settings.schema';
 import { useText } from '../../language/hooks/use-text.hook';
 
-/** Os textos dos projetos: o seletor de onde se trabalha e como cada agente roda para a pessoa. */
+/**
+ * Os textos dos projetos: o seletor de onde se trabalha, como cada agente roda para a pessoa, a
+ * branch base e os sandboxes.
+ */
 export interface Wording {
   readonly places: string;
   /** A pasta de configuração do usuário, fora de qualquer projeto. */
@@ -23,11 +27,109 @@ export interface Wording {
   readonly noAccountFor: (provider: Provider) => string;
   readonly whoYouAre: (person: string) => string;
   readonly noPersonHint: string;
+  /** A branch de onde os sandboxes saem quando não se diz outra. */
+  readonly base: string;
+  readonly baseHint: string;
+  readonly branchesFailed: string;
+  readonly sandboxes: string;
+  readonly newSandbox: string;
+  readonly openSandbox: (name: string) => string;
+  readonly status: (status: SandboxStatus) => string;
+  readonly sandboxName: string;
+  readonly from: string;
+  readonly sandboxBranch: string;
+  /** Sem branch, a cópia fica solta (HEAD solto) na referência de onde sai. */
+  readonly detachedHint: (from: string) => string;
+  readonly createSandbox: string;
+  readonly creating: string;
+  readonly start: string;
+  readonly stop: string;
+  readonly useAsPlace: string;
+  readonly inUse: string;
+  readonly removeSandbox: string;
+  readonly folder: string;
+  readonly ports: string;
+  readonly address: string;
+  readonly branch: string;
+  readonly detached: (from: string) => string;
+  readonly output: string;
+  readonly noOutput: string;
+  readonly sandboxGone: string;
+  readonly recipe: string;
+  readonly recipeHint: string;
+  readonly recipeSuggested: string;
+  readonly saveRecipe: string;
+  readonly recipeSaved: string;
+  readonly needsRecipe: string;
+  readonly tests: string;
+  readonly loading: string;
+  readonly testsDetail: (parallel: number) => string;
+  readonly noTests: string;
+  readonly runTests: string;
+  readonly runFrom: (place: string) => string;
+  readonly cancelRun: string;
+  readonly noRuns: string;
+  readonly moreRuns: (shown: number, total: number) => string;
+  readonly runStatus: (status: TestRun['status']) => string;
+  readonly runLine: (run: TestRun) => string;
+  readonly suiteLine: (result: TestRun['results'][number]) => string;
+  readonly byAgent: string;
+  readonly byYou: string;
 }
 
 const PROVIDERS: Readonly<Record<Provider, string>> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
+};
+
+const STATUS_EN: Readonly<Record<SandboxStatus, string>> = {
+  stopped: 'stopped',
+  preparing: 'preparing',
+  starting: 'starting',
+  running: 'running',
+  stopping: 'stopping',
+  failed: 'failed',
+};
+
+const STATUS_PT: Readonly<Record<SandboxStatus, string>> = {
+  stopped: 'parado',
+  preparing: 'preparando',
+  starting: 'subindo',
+  running: 'no ar',
+  stopping: 'parando',
+  failed: 'caiu',
+};
+
+const RUN_EN: Readonly<Record<TestRun['status'], string>> = {
+  queued: 'queued',
+  running: 'running',
+  passed: 'passed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+  error: 'error',
+};
+
+const RUN_PT: Readonly<Record<TestRun['status'], string>> = {
+  queued: 'na fila',
+  running: 'rodando',
+  passed: 'passou',
+  failed: 'falhou',
+  cancelled: 'cancelada',
+  error: 'erro',
+};
+
+const SUITE_EN: Readonly<Record<TestRun['results'][number]['status'], string>> = {
+  passed: 'passed',
+  failed: 'failed',
+  timeout: 'timed out',
+  skipped: 'skipped',
+};
+
+const SUITE_PT: Readonly<Record<TestRun['results'][number]['status'], string>> = {
+  passed: 'passou',
+  failed: 'falhou',
+  timeout: 'passou do limite',
+  skipped: 'pulada',
 };
 
 const EN: Wording = {
@@ -48,6 +150,56 @@ const EN: Wording = {
     `No ${PROVIDERS[provider]} account is connected here: pick another provider below or connect one.`,
   whoYouAre: (person) => `Saved in .verbo/people/${person}.yaml, versioned with the project.`,
   noPersonHint: 'Git does not say who you are here: set git config user.name to choose your own.',
+  base: 'Base branch',
+  baseHint: 'Where new sandboxes start from. Saved in .verbo/verbo.yaml, for the whole team.',
+  branchesFailed: 'Could not read the branches.',
+  sandboxes: 'Sandboxes',
+  newSandbox: 'New sandbox',
+  openSandbox: (name) => `Open ${name}`,
+  status: (status) => STATUS_EN[status],
+  sandboxName: 'Name',
+  from: 'Start from',
+  sandboxBranch: 'Sandbox branch',
+  detachedHint: (from) => `Leave it empty to work on a detached copy of ${from}.`,
+  createSandbox: 'Create and start',
+  creating: 'Creating the copy…',
+  start: 'Start',
+  stop: 'Stop',
+  useAsPlace: 'Work here',
+  inUse: 'You are working here',
+  removeSandbox: 'Delete sandbox',
+  folder: 'Folder',
+  ports: 'Ports',
+  address: 'Address',
+  branch: 'Branch',
+  detached: (from) => `detached at ${from}`,
+  output: 'Output',
+  noOutput: 'Nothing yet.',
+  sandboxGone: 'This sandbox no longer exists.',
+  recipe: 'How the app starts',
+  recipeHint:
+    'The recipe in .verbo/sandbox.yaml, versioned with the project. Every sandbox gets its own ports in the port variables.',
+  recipeSuggested:
+    'The project has no recipe yet: this one was mapped from the repository. Adjust it and save.',
+  saveRecipe: 'Save recipe',
+  recipeSaved: 'Recipe saved.',
+  needsRecipe: 'Write the recipe below to start it.',
+  tests: 'Tests',
+  loading: 'Loading…',
+  testsDetail: (parallel) => `Up to ${String(parallel)} at a time, each in a copy of its own`,
+  noTests: 'The project does not say what its tests are yet: write `tests` in the recipe below.',
+  runTests: 'Run all',
+  runFrom: (place) => `The code of ${place}, as it is now.`,
+  cancelRun: 'Cancel',
+  noRuns: 'No runs yet.',
+  moreRuns: (shown, total) => `Show more (${String(shown)} of ${String(total)})`,
+  runStatus: (status) => RUN_EN[status],
+  runLine: (run) =>
+    `${run.branch ?? 'detached'} · ${RUN_EN[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} ahead)` : ''}${run.slot === null ? '' : ` · slot ${String(run.slot)}`}`,
+  suiteLine: (result) =>
+    `${result.suite}: ${SUITE_EN[result.status]} in ${String(result.seconds)}s`,
+  byAgent: 'asked by an agent',
+  byYou: 'asked by you',
 };
 
 const PT: Wording = {
@@ -69,6 +221,56 @@ const PT: Wording = {
   whoYouAre: (person) => `Fica em .verbo/people/${person}.yaml, versionado com o projeto.`,
   noPersonHint:
     'O git não diz quem você é aqui: configure o git config user.name para escolher o seu.',
+  base: 'Branch base',
+  baseHint: 'De onde os sandboxes novos saem. Fica no .verbo/verbo.yaml, para o time todo.',
+  branchesFailed: 'Não deu para ler as branches.',
+  sandboxes: 'Sandboxes',
+  newSandbox: 'Novo sandbox',
+  openSandbox: (name) => `Abrir ${name}`,
+  status: (status) => STATUS_PT[status],
+  sandboxName: 'Nome',
+  from: 'A partir de',
+  sandboxBranch: 'Branch do sandbox',
+  detachedHint: (from) => `Deixe vazio para trabalhar numa cópia solta de ${from}.`,
+  createSandbox: 'Criar e subir',
+  creating: 'Criando a cópia…',
+  start: 'Subir',
+  stop: 'Parar',
+  useAsPlace: 'Trabalhar aqui',
+  inUse: 'Você está trabalhando aqui',
+  removeSandbox: 'Apagar sandbox',
+  folder: 'Pasta',
+  ports: 'Portas',
+  address: 'Endereço',
+  branch: 'Branch',
+  detached: (from) => `solta em ${from}`,
+  output: 'Saída',
+  noOutput: 'Nada ainda.',
+  sandboxGone: 'Este sandbox não existe mais.',
+  recipe: 'Como a aplicação sobe',
+  recipeHint:
+    'A receita em .verbo/sandbox.yaml, versionada com o projeto. Cada sandbox recebe portas só dele nas variáveis de porta.',
+  recipeSuggested:
+    'O projeto ainda não tem receita: esta foi mapeada do repositório. Ajuste e grave.',
+  saveRecipe: 'Gravar receita',
+  recipeSaved: 'Receita gravada.',
+  needsRecipe: 'Escreva a receita abaixo para subir.',
+  tests: 'Testes',
+  loading: 'Carregando…',
+  testsDetail: (parallel) => `Até ${String(parallel)} ao mesmo tempo, cada um numa cópia só dele`,
+  noTests: 'O projeto ainda não diz quais são os testes: escreva `tests` na receita abaixo.',
+  runTests: 'Rodar todas',
+  runFrom: (place) => `O código de ${place}, como está agora.`,
+  cancelRun: 'Cancelar',
+  noRuns: 'Nenhuma execução ainda.',
+  moreRuns: (shown, total) => `Mostrar mais (${String(shown)} de ${String(total)})`,
+  runStatus: (status) => RUN_PT[status],
+  runLine: (run) =>
+    `${run.branch ?? 'solta'} · ${RUN_PT[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} na frente)` : ''}${run.slot === null ? '' : ` · vaga ${String(run.slot)}`}`,
+  suiteLine: (result) =>
+    `${result.suite}: ${SUITE_PT[result.status]} em ${String(result.seconds)}s`,
+  byAgent: 'pedida por um agente',
+  byYou: 'pedida por você',
 };
 
 const WORDINGS: Readonly<Record<Language, Wording>> = { en: EN, pt: PT };

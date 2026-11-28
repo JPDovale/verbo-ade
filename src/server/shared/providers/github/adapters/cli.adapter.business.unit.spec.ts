@@ -1,0 +1,422 @@
+import { describe, expect, test } from 'vitest';
+import type { CommandOutput, CommandRunner } from '../../../../../shared/kernel/command';
+import type { AppError } from '../../../../../shared/kernel/error';
+import { fail, ok, type Result } from '../../../../../shared/kernel/result';
+import { CliAdapter } from './cli.adapter';
+
+interface Call {
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly env: Readonly<Record<string, string>>;
+}
+
+/** O ambiente do app: com um token e a pasta de outro `gh`, que nunca chegam à conta. */
+const BASE = {
+  PATH: '/usr/bin',
+  HOME: '/home/ana',
+  GH_TOKEN: 'ghp_do_app',
+  GH_CONFIG_DIR: '/home/ana/.config/gh',
+  GITHUB_TOKEN: 'ghp_do_ci',
+  VAZIA: undefined,
+};
+
+/** O ambiente que o `gh` da conta recebe. */
+const ACCOUNT_ENV = {
+  PATH: '/usr/bin',
+  HOME: '/home/ana',
+  GH_CONFIG_DIR: '/privada/github/conta',
+  GH_NO_UPDATE_NOTIFIER: '1',
+};
+
+const LOGIN_ARGS = [
+  'auth',
+  'login',
+  '--hostname',
+  'github.com',
+  '--git-protocol',
+  'https',
+  '--web',
+  '--skip-ssh-key',
+  '--scopes',
+  'workflow',
+];
+
+/** Um runner com um `gh` interativo que diz as falas `lines` e termina com `exit`. */
+function starting(
+  lines: readonly string[],
+  exit: Promise<Result<CommandOutput, AppError>> = new Promise(() => {}),
+): { runner: CommandRunner; calls: Call[]; killed: number[] } {
+  const calls: Call[] = [];
+  const killed: number[] = [];
+  return {
+    runner: {
+      run: () => Promise.resolve(fail({ code: 'unscripted', message: 'Sem saída.' })),
+      start: (command, args, env) => {
+        calls.push({ command, args, env });
+        return ok({
+          onOutput: (listener) => lines.forEach((line) => listener(line)),
+          write: () => {},
+          kill: () => killed.push(calls.length),
+          exit,
+        });
+      },
+    },
+    calls,
+    killed,
+  };
+}
+
+/** Um runner que anota cada chamada e devolve as saídas na ordem. */
+function scripted(...outputs: Result<CommandOutput, AppError>[]): {
+  runner: CommandRunner;
+  calls: Call[];
+} {
+  const calls: Call[] = [];
+  return {
+    runner: {
+      run: (command, args, env) => {
+        calls.push({ command, args, env });
+        return Promise.resolve(
+          outputs[calls.length - 1] ?? fail({ code: 'unscripted', message: 'Sem saída.' }),
+        );
+      },
+      start: () => fail({ code: 'unscripted', message: 'Sem programa.' }),
+    },
+    calls,
+  };
+}
+
+function printing(code: number, stdout: string, stderr = ''): Result<CommandOutput, AppError> {
+  return ok({ code, stdout, stderr });
+}
+
+describe('CliAdapter (github)', () => {
+  test('[GHCLI-BUS-U01] the login shows the page and the code as gh prints them, in the folder of the account and with nothing of the app that swaps accounts', async () => {
+    const { runner, calls } = starting(
+      [
+        '\n! First copy your one-time ',
+        'code: 7ec0-6b91\nOpen this URL to continue in your web browser: https://github.com/lo',
+        'gin/device\n',
+      ],
+      Promise.resolve(printing(0, '')),
+    );
+    const login = await new CliAdapter({ runner, baseEnv: BASE }).login('/privada/github/conta');
+    expect(login.ok && [login.value.url, login.value.code]).toStrictEqual([
+      'https://github.com/login/device',
+      '7EC0-6B91',
+    ]);
+    expect(await (login.ok && login.value.done)).toStrictEqual({ ok: true, value: undefined });
+    expect(calls).toStrictEqual([{ command: 'gh', args: LOGIN_ARGS, env: ACCOUNT_ENV }]);
+  });
+
+  test('[GHCLI-BUS-U02] a login that gh ends badly says why, and one that ends without the code fails', async () => {
+    const refused = starting(
+      ['! First copy your one-time code: ABCD-1234\nOpen: https://github.com/login/device\n'],
+      Promise.resolve(printing(1, '', 'Iniciando…\nerror: the device code expired\n')),
+    );
+    const silent = starting(['gh: algo deu errado\n'], Promise.resolve(printing(0, '')));
+    const broken = starting([], Promise.resolve(printing(4, '', 'gh: sem rede')));
+    const login = await new CliAdapter({ runner: refused.runner, baseEnv: {} }).login('/c');
+    expect(await (login.ok && login.value.done)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'login-failed',
+        message: 'O login no GitHub não terminou: error: the device code expired',
+      },
+    });
+    expect(await new CliAdapter({ runner: silent.runner, baseEnv: {} }).login('/c')).toStrictEqual({
+      ok: false,
+      error: { code: 'login-failed', message: 'O gh terminou sem mostrar o código do login.' },
+    });
+    expect(await new CliAdapter({ runner: broken.runner, baseEnv: {} }).login('/c')).toStrictEqual({
+      ok: false,
+      error: { code: 'login-failed', message: 'O login no GitHub não terminou: gh: sem rede' },
+    });
+  });
+
+  test('[GHCLI-BUS-U03] cancelling the login ends gh, and a gh that does not start is the answer', async () => {
+    const { runner, killed } = starting([
+      '! First copy your one-time code: ABCD-1234\nOpen: https://github.com/login/device\n',
+    ]);
+    const login = await new CliAdapter({ runner, baseEnv: {}, binary: '/opt/gh' }).login('/c');
+    expect(login.ok && login.value.cancel()).toBeUndefined();
+    expect(killed).toStrictEqual([1]);
+    const missing = scripted();
+    expect(await new CliAdapter({ runner: missing.runner, baseEnv: {} }).login('/c')).toStrictEqual(
+      {
+        ok: false,
+        error: { code: 'unscripted', message: 'Sem programa.' },
+      },
+    );
+  });
+
+  test('[GHCLI-BUS-U04] whoami is the login of the account; no login (or a dead token) is null; anything else fails', async () => {
+    const { runner, calls } = scripted(
+      printing(0, 'ana-souza\n'),
+      printing(4, '', 'To get started with GitHub CLI, please run:  gh auth login\n'),
+      printing(1, '', 'gh: Bad credentials (HTTP 401)\n'),
+      printing(1, '', 'error connecting to api.github.com\n'),
+      fail({ code: 'spawn-failed', message: 'Não deu para rodar o gh.' }),
+    );
+    const github = new CliAdapter({ runner, baseEnv: BASE });
+    expect(await github.whoami('/privada/github/conta')).toStrictEqual({
+      ok: true,
+      value: 'ana-souza',
+    });
+    expect(await github.whoami('/privada/github/conta')).toStrictEqual({ ok: true, value: null });
+    expect(await github.whoami('/privada/github/conta')).toStrictEqual({ ok: true, value: null });
+    expect(await github.whoami('/privada/github/conta')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'github-failed',
+        message: 'O gh não disse quem está conectado: error connecting to api.github.com',
+      },
+    });
+    expect(await github.whoami('/privada/github/conta')).toStrictEqual({
+      ok: false,
+      error: { code: 'spawn-failed', message: 'Não deu para rodar o gh.' },
+    });
+    expect(calls[0]).toStrictEqual({
+      command: 'gh',
+      args: ['api', 'user', '--jq', '.login'],
+      env: ACCOUNT_ENV,
+    });
+  });
+
+  test('[GHCLI-BUS-U05] checkout reads the branch, the origin and what is not committed, with no account at all', async () => {
+    const { runner, calls } = scripted(
+      printing(0, 'verbo/busca\n'),
+      printing(0, 'git@github.com:ana/loja.git\n'),
+      printing(0, ' M a.ts\n?? b.ts\n'),
+      printing(1, ''),
+      printing(2, '', 'error: No such remote'),
+      printing(0, ''),
+      printing(0, 'x\n'),
+      printing(0, ''),
+      printing(128, '', 'fatal: not a git repository'),
+    );
+    const github = new CliAdapter({ runner, baseEnv: BASE });
+    expect(await github.checkout('/copias/busca')).toStrictEqual({
+      ok: true,
+      value: {
+        branch: 'verbo/busca',
+        origin: 'git@github.com:ana/loja.git',
+        dirty: [' M a.ts', '?? b.ts'],
+      },
+    });
+    expect(await github.checkout('/copias/solta')).toStrictEqual({
+      ok: true,
+      value: { branch: null, origin: null, dirty: [] },
+    });
+    expect(await github.checkout('/fora')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'not-a-repository',
+        message: '/fora não é uma pasta do git: fatal: not a git repository',
+      },
+    });
+    expect(calls.slice(0, 3)).toStrictEqual([
+      {
+        command: 'git',
+        args: ['-C', '/copias/busca', 'symbolic-ref', '--quiet', '--short', 'HEAD'],
+        env: { PATH: '/usr/bin', HOME: '/home/ana' },
+      },
+      {
+        command: 'git',
+        args: ['-C', '/copias/busca', 'remote', 'get-url', 'origin'],
+        env: { PATH: '/usr/bin', HOME: '/home/ana' },
+      },
+      {
+        command: 'git',
+        args: ['-C', '/copias/busca', 'status', '--porcelain'],
+        env: { PATH: '/usr/bin', HOME: '/home/ana' },
+      },
+    ]);
+  });
+
+  test('[GHCLI-BUS-U06] push goes by the HTTPS of GitHub with gh as the credential of the account, never forced', async () => {
+    const { runner, calls } = scripted(
+      printing(0, '', 'To https://github.com/ana/loja.git\n * [new branch] HEAD -> verbo/busca\n'),
+      printing(1, '', ' ! [rejected] HEAD -> verbo/busca (non-fast-forward)\n'),
+    );
+    const github = new CliAdapter({ runner, baseEnv: BASE });
+    const target = { repository: 'ana/loja', branch: 'verbo/busca' };
+    expect(await github.push('/privada/github/conta', '/copias/busca', target)).toStrictEqual({
+      ok: true,
+      value: 'To https://github.com/ana/loja.git\n * [new branch] HEAD -> verbo/busca',
+    });
+    expect(await github.push('/privada/github/conta', '/copias/busca', target)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'push-failed',
+        message: 'O push não foi: ! [rejected] HEAD -> verbo/busca (non-fast-forward)',
+      },
+    });
+    expect(calls[0]).toStrictEqual({
+      command: 'git',
+      args: [
+        '-C',
+        '/copias/busca',
+        '-c',
+        'credential.helper=',
+        '-c',
+        'credential.helper=!gh auth git-credential',
+        'push',
+        'https://github.com/ana/loja.git',
+        'HEAD:refs/heads/verbo/busca',
+      ],
+      env: { ...ACCOUNT_ENV, GIT_TERMINAL_PROMPT: '0' },
+    });
+  });
+
+  test('[GHCLI-BUS-U07] open creates the pull request, finds the one that already exists, or says why it did not open', async () => {
+    const { runner, calls } = scripted(
+      printing(0, 'https://github.com/ana/loja/pull/7\n'),
+      printing(
+        1,
+        '',
+        'a pull request for branch "verbo/busca" into branch "main" already exists:\nhttps://github.com/ana/loja/pull/5\n',
+      ),
+      printing(
+        1,
+        '',
+        'pull request create failed: GraphQL: No commits between main and verbo/busca\n',
+      ),
+    );
+    const github = new CliAdapter({ runner, baseEnv: BASE });
+    const pull = {
+      repository: 'ana/loja',
+      head: 'verbo/busca',
+      base: 'develop',
+      title: 'Busca',
+      body: 'Texto',
+      draft: true,
+    };
+    expect(await github.open('/privada/github/conta', pull)).toStrictEqual({
+      ok: true,
+      value: 'https://github.com/ana/loja/pull/7',
+    });
+    expect(
+      await github.open('/privada/github/conta', { ...pull, base: null, draft: false }),
+    ).toStrictEqual({
+      ok: true,
+      value: 'https://github.com/ana/loja/pull/5',
+    });
+    expect(await github.open('/privada/github/conta', pull)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'pull-request-failed',
+        message:
+          'O pull request não abriu: pull request create failed: GraphQL: No commits between main and verbo/busca',
+      },
+    });
+    expect(calls.slice(0, 2).map((call) => call.args)).toStrictEqual([
+      [
+        'pr',
+        'create',
+        '--repo',
+        'ana/loja',
+        '--head',
+        'verbo/busca',
+        '--title',
+        'Busca',
+        '--body',
+        'Texto',
+        '--base',
+        'develop',
+        '--draft',
+      ],
+      [
+        'pr',
+        'create',
+        '--repo',
+        'ana/loja',
+        '--head',
+        'verbo/busca',
+        '--title',
+        'Busca',
+        '--body',
+        'Texto',
+      ],
+    ]);
+  });
+
+  test('[GHCLI-BUS-U08] checks reads the JSON of gh even while pending or failing; none reported is none', async () => {
+    const json = JSON.stringify([
+      { name: 'unit', workflow: 'CI', bucket: 'pass', link: 'https://x/runs/1' },
+      { name: 'e2e', bucket: 'pending' },
+      { name: 'estranho', bucket: 'talvez' },
+    ]);
+    const { runner, calls } = scripted(
+      printing(8, json),
+      printing(1, '', "no checks reported on the 'verbo/busca' branch\n"),
+      printing(1, '', 'HTTP 404: Not Found\n'),
+    );
+    const github = new CliAdapter({ runner, baseEnv: BASE });
+    expect(await github.checks('/privada/github/conta', 'ana/loja', 'verbo/busca')).toStrictEqual({
+      ok: true,
+      value: [
+        { name: 'unit', workflow: 'CI', bucket: 'pass', link: 'https://x/runs/1' },
+        { name: 'e2e', workflow: '', bucket: 'pending', link: '' },
+      ],
+    });
+    expect(await github.checks('/privada/github/conta', 'ana/loja', 'verbo/busca')).toStrictEqual({
+      ok: true,
+      value: [],
+    });
+    expect(await github.checks('/privada/github/conta', 'ana/loja', 'verbo/busca')).toStrictEqual({
+      ok: false,
+      error: { code: 'checks-failed', message: 'O gh não disse os checks: HTTP 404: Not Found' },
+    });
+    expect(calls[0]?.args).toStrictEqual([
+      'pr',
+      'checks',
+      'verbo/busca',
+      '--repo',
+      'ana/loja',
+      '--json',
+      'name,workflow,bucket,link',
+    ]);
+  });
+
+  test('[GHCLI-BUS-U09] the failed log of a run and the commands that read are what gh wrote, or why it failed; pause waits the time given', async () => {
+    const { runner, calls } = scripted(
+      printing(0, 'e2e\tFAIL\n'),
+      printing(1, '', 'run 12 not found\n'),
+      printing(0, '[]\n'),
+      printing(1, '', 'no pull requests found\n'),
+    );
+    const waited: number[] = [];
+    const github = new CliAdapter({
+      runner,
+      baseEnv: BASE,
+      pause: (ms) => {
+        waited.push(ms);
+        return Promise.resolve();
+      },
+    });
+    expect(await github.failedLog('/c', 'ana/loja', '12')).toStrictEqual({
+      ok: true,
+      value: 'e2e\tFAIL\n',
+    });
+    expect(await github.failedLog('/c', 'ana/loja', '12')).toStrictEqual({
+      ok: false,
+      error: { code: 'log-failed', message: 'O gh não deu o log: run 12 not found' },
+    });
+    expect(await github.read('/c', ['pr', 'list'])).toStrictEqual({ ok: true, value: '[]\n' });
+    expect(await github.read('/c', ['pr', 'list'])).toStrictEqual({
+      ok: false,
+      error: { code: 'gh-failed', message: 'no pull requests found' },
+    });
+    await github.pause(30_000);
+    expect(waited).toStrictEqual([30_000]);
+    expect(calls[0]?.args).toStrictEqual([
+      'run',
+      'view',
+      '12',
+      '--repo',
+      'ana/loja',
+      '--log-failed',
+    ]);
+  });
+});

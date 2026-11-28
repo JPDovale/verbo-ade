@@ -2,15 +2,26 @@
 const VERBO = '.verbo';
 
 /**
- * Onde a `.verbo` de um projeto fica, relativo à raiz do disco (`/`, ou `C:\` no Windows): o caminho
- * que um provider de documentos com raiz no disco aceita. As barras do Windows viram `/`.
+ * Um caminho absoluto relativo à raiz do disco (`/`, ou `C:\` no Windows): o caminho que um provider
+ * de documentos com raiz no disco aceita (vazio na própria raiz). As barras do Windows viram `/`.
  */
-export function verboFolderOf(project: string): string {
-  const inside = project
+function diskPathOf(path: string): string {
+  return path
     .replace(/^(?:[A-Za-z]:)?[\\/]+/, '')
     .replace(/\\/g, '/')
     .replace(/\/+$/, '');
-  return inside === '' ? VERBO : `${inside}/${VERBO}`;
+}
+
+/** Um arquivo (ou pasta) dentro de uma pasta, pelo provider com raiz no disco. */
+export function diskPathIn(folder: string, inside: string): string {
+  const base = diskPathOf(folder);
+  const rest = inside.replace(/\\/g, '/').replace(/^\/+/, '');
+  return base === '' ? rest : `${base}/${rest}`;
+}
+
+/** Onde a `.verbo` de um projeto fica, relativo à raiz do disco (como em `diskPathOf`). */
+export function verboFolderOf(project: string): string {
+  return diskPathIn(project, VERBO);
 }
 
 /**

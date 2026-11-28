@@ -1,0 +1,61 @@
+import type { AppError } from '../../../../shared/kernel/error';
+import { ok, type Result } from '../../../../shared/kernel/result';
+import { relocate } from '../../../../shared/kernel/relocate';
+import { fill } from '../../../../shared/kernel/template';
+import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
+import type { CopyService } from './copy.service';
+import type { IsolateService } from './isolate.service';
+import type { Plan } from './plan.service';
+
+/** As variáveis que dizem qual é o sandbox: as portas dele, o id, o nome e o projeto do compose. */
+function varsOf(record: SandboxRecord): Record<string, string> {
+  return {
+    ...Object.fromEntries(Object.entries(record.ports).map(([name, port]) => [name, String(port)])),
+    SANDBOX_ID: record.id,
+    SANDBOX_NAME: record.name,
+    // Os containers de um sandbox não se misturam com os de outro (nem com os da pasta do projeto).
+    COMPOSE_PROJECT_NAME: `verbo-${record.id}`,
+  };
+}
+
+/** As portas de sempre → as do sandbox (a primeira que diz uma porta de sempre fica com ela). */
+function movesOf(record: SandboxRecord, plan: Plan): Record<number, number> {
+  const moves: Record<number, number> = {};
+  for (const wanted of plan.wanted) {
+    const leased = record.ports[wanted.name];
+    if (wanted.usual !== null && leased !== undefined && moves[wanted.usual] === undefined)
+      moves[wanted.usual] = leased;
+  }
+  return moves;
+}
+
+/**
+ * Prepara a cópia de um sandbox para subir: copia os arquivos de fora do git e isola os composes,
+ * com as portas dele no lugar das de sempre. Devolve o ambiente da aplicação: as variáveis da
+ * receita (com as portas do sandbox), as que dizem qual é o sandbox e o PATH com o `docker` dele.
+ */
+export class StageService {
+  constructor(
+    private readonly copy: CopyService,
+    private readonly isolate: IsolateService,
+  ) {}
+
+  execute(record: SandboxRecord, plan: Plan): Result<Record<string, string>, AppError> {
+    const vars = varsOf(record);
+    const moves = movesOf(record, plan);
+    this.copy.execute(record, plan.recipe.copy, vars, moves);
+    const isolated = this.isolate.execute(record, plan.composes, moves);
+    if (!isolated.ok) return isolated;
+    const own: Record<string, string> = Object.fromEntries(
+      Object.entries(plan.recipe.env).map(([name, value]) => [
+        name,
+        relocate(fill(value, vars), moves),
+      ]),
+    );
+    // O `docker` do sandbox vai à frente do PATH da receita, se ela diz um.
+    const { PATH: path, ...isolation } = isolated.value;
+    const joined =
+      path === undefined ? {} : { PATH: path.replace('${PATH}', own.PATH ?? '${PATH}') };
+    return ok({ ...own, ...isolation, ...joined, ...vars });
+  }
+}

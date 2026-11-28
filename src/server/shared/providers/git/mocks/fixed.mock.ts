@@ -1,15 +1,30 @@
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
-import { GitProvider } from '../git.provider';
+import { GitProvider, type Checkout, type Snapshot } from '../git.provider';
+
+/** As branches que o dublê conhece e a em que o repositório está. */
+export interface FixedBranches {
+  readonly all: readonly string[];
+  readonly current: string | null;
+}
 
 /**
  * Um git que conhece os repositórios dados (a pasta é a raiz, ou fica dentro dela) e diz sempre o
- * mesmo autor; uma pasta fora deles não é um repositório.
+ * mesmo autor e as mesmas branches; uma pasta fora deles não é um repositório. As worktrees pedidas
+ * ficam anotadas (`worktrees`), sem tocar no disco; uma branch nova que já existe é recusada. As
+ * fotos são `foto-1`, `foto-2`… (anotadas em `refs`, até serem soltas), e os checkouts também ficam
+ * anotados (`checkouts`).
  */
 export class FixedMock extends GitProvider {
+  readonly worktrees: { path: string; checkout: Checkout }[] = [];
+  readonly refs: string[] = [];
+  readonly checkouts: { path: string; commit: string }[] = [];
+  private taken = 0;
+
   constructor(
     private readonly repositories: readonly string[],
     private readonly name: string | null = 'Ana Souza',
+    private readonly known: FixedBranches = { all: ['main'], current: 'main' },
   ) {
     super();
   }
@@ -25,5 +40,67 @@ export class FixedMock extends GitProvider {
 
   override author(): Result<string | null, AppError> {
     return ok(this.name);
+  }
+
+  override branches(folder: string): Result<readonly string[], AppError> {
+    const root = this.root(folder);
+    return root.ok ? ok(this.known.all) : root;
+  }
+
+  override current(folder: string): Result<string | null, AppError> {
+    const root = this.root(folder);
+    return root.ok ? ok(this.known.current) : root;
+  }
+
+  override addWorktree(folder: string, path: string, checkout: Checkout): Result<string, AppError> {
+    const root = this.root(folder);
+    if (!root.ok) return root;
+    if (!this.known.all.includes(checkout.from))
+      return fail({ code: 'worktree-failed', message: `A worktree não nasceu: ${checkout.from}?` });
+    if (
+      checkout.branch !== null &&
+      checkout.branch !== checkout.from &&
+      this.known.all.includes(checkout.branch)
+    )
+      return fail({
+        code: 'worktree-failed',
+        message: `A worktree não nasceu: a branch ${checkout.branch} já existe.`,
+      });
+    this.worktrees.push({ path, checkout });
+    return ok(path);
+  }
+
+  override removeWorktree(_folder: string, path: string): Result<string, AppError> {
+    const index = this.worktrees.findIndex((worktree) => worktree.path === path);
+    if (index >= 0) this.worktrees.splice(index, 1);
+    return ok(path);
+  }
+
+  override main(folder: string): Result<string, AppError> {
+    return this.root(folder);
+  }
+
+  override snapshot(folder: string, ref: string): Result<Snapshot, AppError> {
+    const root = this.root(folder);
+    if (!root.ok) return root;
+    this.taken += 1;
+    this.refs.push(ref);
+    return ok({ commit: `foto-${String(this.taken)}`, branch: this.known.current });
+  }
+
+  override release(_folder: string, ref: string): Result<string, AppError> {
+    const at = this.refs.indexOf(ref);
+    if (at >= 0) this.refs.splice(at, 1);
+    return ok(ref);
+  }
+
+  override fingerprint(path: string, files: readonly string[]): Result<string, AppError> {
+    const last = this.checkouts.filter((checkout) => checkout.path === path).at(-1);
+    return ok(files.map((file) => `${file}=${last?.commit ?? '-'}`).join(' '));
+  }
+
+  override checkout(path: string, commit: string): Result<string, AppError> {
+    this.checkouts.push({ path, commit });
+    return ok(commit);
   }
 }

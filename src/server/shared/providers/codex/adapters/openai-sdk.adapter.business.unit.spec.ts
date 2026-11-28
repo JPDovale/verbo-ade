@@ -553,3 +553,174 @@ describe('OpenaiSdkAdapter.converse (asks)', () => {
     ]);
   });
 });
+
+/** O endereço do servidor MCP do Verbo no turno. */
+const URL = 'http://127.0.0.1:4100/mcp/segredo';
+
+/** Expõe as ferramentas do app de mentira: anota as ferramentas de cada turno e cada fechamento. */
+function exposing() {
+  const exposed: string[][] = [];
+  const closes: string[] = [];
+  const expose: NonNullable<OpenaiSdkOptions['expose']> = (tools) => {
+    exposed.push(tools.map((tool) => tool.name));
+    return Promise.resolve(ok({ url: URL, close: () => void closes.push('close') }));
+  };
+  return { expose, exposed, closes };
+}
+
+/** Uma exposição que falha com `broken`: anota as ferramentas que tentaram entrar. */
+function refusing(broken: AppError) {
+  const exposed: string[][] = [];
+  const expose: NonNullable<OpenaiSdkOptions['expose']> = (tools) => {
+    exposed.push(tools.map((tool) => tool.name));
+    return Promise.resolve(fail(broken));
+  };
+  return { expose, exposed };
+}
+
+/** Um adapter com as ferramentas do app expostas por `expose`. */
+function exposingAdapter(
+  runner: CommandRunner,
+  expose: OpenaiSdkOptions['expose'],
+): OpenaiSdkAdapter {
+  const codex = answering(replying('')).codex;
+  return new OpenaiSdkAdapter({ baseEnv: BASE_ENV, runner, codex, binary: '/bin/codex', expose });
+}
+
+/** Um turno que delega, com quem responde os pedidos dele. */
+function delegatingTurn(ask: Turn['ask'], fields: Partial<Turn> = {}): Turn {
+  const calls = { description: 'Passa tarefas.', start: () => Promise.resolve('ok') };
+  return { ...turnOf({ ask }), calls, ...fields };
+}
+
+/** O servidor MCP do Verbo na configuração da thread. */
+const VERBO = { verbo: { url: URL, tool_timeout_sec: 86_400 } };
+
+const THREAD = {
+  cwd: '/work',
+  model: 'gpt-6.2-sol',
+  approvalPolicy: 'untrusted',
+  sandbox: 'read-only',
+};
+
+describe('OpenaiSdkAdapter.converse (app tools)', () => {
+  test('[CODEX-BUS-U20] the app tools are exposed for the turn: the Verbo MCP server joins the MCPs of a new thread and of a resumed one, and the exposure closes at the end', async () => {
+    const people = deciding();
+    const fresh = appServer(turnScript([ended('completed')]));
+    const host = exposing();
+    expect(
+      await exposingAdapter(fresh.runner, host.expose).converse(
+        SUBSCRIPTION,
+        delegatingTurn(people.ask, { mcp: [DOCS] }),
+        () => {},
+      ),
+    ).toStrictEqual({ ok: true, value: { session: 'th-1', ok: true } });
+    const docs = { command: 'x', args: [], env: {} };
+    expect(fresh.written[2]).toStrictEqual({
+      method: 'thread/start',
+      id: 2,
+      params: { ...THREAD, config: { mcp_servers: { docs, ...VERBO } } },
+    });
+    const resumed = appServer(
+      turnScript([ended('completed')], {
+        'thread/resume': [result(2, { thread: { id: 'th-9' } })],
+      }),
+    );
+    expect(
+      await exposingAdapter(resumed.runner, host.expose).converse(
+        SUBSCRIPTION,
+        delegatingTurn(people.ask, { session: 'th-9' }),
+        () => {},
+      ),
+    ).toStrictEqual({ ok: true, value: { session: 'th-9', ok: true } });
+    expect(resumed.written[2]).toStrictEqual({
+      method: 'thread/resume',
+      id: 2,
+      params: { ...THREAD, config: { mcp_servers: VERBO }, threadId: 'th-9' },
+    });
+    expect(host.exposed).toStrictEqual([['delegate'], ['delegate']]);
+    expect(host.closes).toStrictEqual(['close', 'close']);
+    expect(people.asked).toStrictEqual([]);
+  });
+
+  test('[CODEX-BUS-U21] a turn without app tools, or an adapter without a way to expose them, opens the thread without the Verbo MCP server', async () => {
+    const people = deciding();
+    const host = exposing();
+    const bare = appServer(turnScript([ended('completed')]));
+    await exposingAdapter(bare.runner, host.expose).converse(
+      SUBSCRIPTION,
+      turnOf({ ask: people.ask }),
+      () => {},
+    );
+    expect(host.exposed).toStrictEqual([]);
+    expect(bare.written[2]).toStrictEqual({
+      method: 'thread/start',
+      id: 2,
+      params: { ...THREAD, config: { mcp_servers: {} } },
+    });
+    const hidden = appServer(turnScript([ended('completed')]));
+    await exposingAdapter(hidden.runner, undefined).converse(
+      SUBSCRIPTION,
+      delegatingTurn(people.ask),
+      () => {},
+    );
+    expect(hidden.written[2]).toStrictEqual({
+      method: 'thread/start',
+      id: 2,
+      params: { ...THREAD, config: { mcp_servers: {} } },
+    });
+    expect(host.closes).toStrictEqual([]);
+  });
+
+  test('[CODEX-BUS-U22] a confirmation asked by the Verbo MCP server is accepted without asking the person; one from another server still asks', async () => {
+    const people = deciding(decide('deny'));
+    const verbo = (id: number, mode: string): string =>
+      asking(id, 'mcpServer/elicitation/request', { serverName: 'verbo', message: 'Rodar?', mode });
+    const server = appServer(
+      turnScript([verbo(40, 'form'), verbo(41, 'url'), elicit(42, 'form')], {
+        'reply:42': [ended('completed')],
+      }),
+    );
+    const host = exposing();
+    await exposingAdapter(server.runner, host.expose).converse(
+      SUBSCRIPTION,
+      delegatingTurn(people.ask),
+      () => {},
+    );
+    expect(people.asked).toStrictEqual([{ kind: 'permission', tool: 'mcp:docs', input: 'Rodar?' }]);
+    expect(server.written.slice(4)).toStrictEqual([
+      { id: 40, result: { action: 'accept', content: {} } },
+      { id: 41, result: { action: 'accept' } },
+      { id: 42, result: { action: 'decline' } },
+    ]);
+    expect(host.closes).toStrictEqual(['close']);
+  });
+
+  test('[CODEX-BUS-U23] tools that cannot be exposed fail the turn with the reason, before talking to the Codex', async () => {
+    const broken = { code: 'expose-failed', message: 'A porta do MCP do Verbo não abriu.' };
+    const server = appServer(turnScript([ended('completed')]));
+    const host = refusing(broken);
+    const tools = [
+      {
+        name: 'run_tests',
+        description: 'Roda os testes.',
+        input: z.object({}),
+        start: () => Promise.resolve('ok'),
+      },
+    ];
+    expect(
+      await exposingAdapter(server.runner, host.expose).converse(
+        SUBSCRIPTION,
+        { ...turnOf({ ask: deciding().ask }), tools },
+        () => {},
+      ),
+    ).toStrictEqual({
+      ok: false,
+      error: { code: 'converse-failed', message: 'A porta do MCP do Verbo não abriu.' },
+    });
+    expect(host.exposed).toStrictEqual([['run_tests']]);
+    expect(server.written).toStrictEqual([]);
+    expect(server.killed).toStrictEqual(['kill']);
+    expect(server.started).toStrictEqual([['/bin/codex', ['app-server'], ISOLATED]]);
+  });
+});

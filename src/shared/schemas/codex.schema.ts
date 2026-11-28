@@ -337,13 +337,6 @@ export const codexElicitationSchema = z
     },
   }));
 
-/** `item/tool/call`: o Codex pede ao app para rodar uma das ferramentas dele, com os argumentos. */
-export const codexToolCallSchema = z.object({
-  callId: z.string(),
-  tool: z.string(),
-  arguments: z.unknown(),
-});
-
 /** `item/tool/requestUserInput`: perguntas com opções; a resposta de cada uma, pelo id dela. */
 export const codexInputAskSchema = z
   .object({

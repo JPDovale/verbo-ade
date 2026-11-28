@@ -6,12 +6,23 @@ import type { LinksRepository } from '../repositories/links.repository';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { LineupService, Opening } from './lineup.service';
 
+/** Com quem o chat conversa e, numa tarefa delegada, quem delegou e a cópia de trabalho dela. */
+function talkOf(opening: Opening): Pick<Chat, 'subject' | 'parent' | 'worktree'> {
+  if (!('subject' in opening)) return {};
+  const { subject, parent, worktree } = opening;
+  return {
+    subject,
+    ...(parent === undefined ? {} : { parent }),
+    ...(worktree === undefined ? {} : { worktree }),
+  };
+}
+
 /**
  * Um chat novo: a pasta `chats/<data>-<sufixo>/` com o `chat.md` (o runtime; o título vem da
  * primeira mensagem) e a ligação com a conta, do mesmo provedor, na pasta privada. Com um agente ou
  * uma sala, o chat guarda com quem conversa e roda como o agente (numa sala, o líder), na conta dele;
  * numa tarefa delegada, guarda também o chat que delegou. Num projeto, guarda a raiz dele: o chat
- * trabalha ali.
+ * trabalha ali, ou na cópia de trabalho da tarefa, quando ela tem uma.
  */
 export class CreateService {
   constructor(
@@ -33,8 +44,7 @@ export class CreateService {
       title: '',
       runtime: lineup.value.runtime,
       createdAt: now.value,
-      ...('subject' in opening ? { subject: opening.subject } : {}),
-      ...('parent' in opening && opening.parent !== undefined ? { parent: opening.parent } : {}),
+      ...talkOf(opening),
       ...(opening.project === undefined ? {} : { project: opening.project }),
     };
     const saved = this.transcripts.save(chat);

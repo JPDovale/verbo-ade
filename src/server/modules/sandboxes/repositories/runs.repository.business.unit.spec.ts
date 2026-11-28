@@ -1,0 +1,83 @@
+import { describe, expect, test } from 'vitest';
+import type { Supervised } from '../../../shared/providers/supervisor/supervisor.provider';
+import { RunsRepository } from './runs.repository';
+
+/** O tanto de saída que o repositório guarda por sandbox. */
+const KEEP = 256 * 1024;
+
+/** Um comando rodando, para ligar a um sandbox. */
+const supervised: Supervised = {
+  onOutput: () => null,
+  stop: () => Promise.resolve(),
+  exit: Promise.resolve(0),
+  expired: () => false,
+};
+
+describe('RunsRepository', () => {
+  test('[RUNS-BUS-U01] a sandbox nobody started is stopped, without error, output or command', () => {
+    const runs = new RunsRepository();
+    expect(runs.status('a')).toBe('stopped');
+    expect(runs.error('a')).toBe(null);
+    expect(runs.log('a')).toBe('');
+    expect(runs.current('a')).toBe(undefined);
+    expect(runs.active()).toStrictEqual([]);
+  });
+
+  test('[RUNS-BUS-U02] the error stays only with failed', () => {
+    const runs = new RunsRepository();
+    runs.set('a', 'running', 'ignorado');
+    expect(runs.status('a')).toBe('running');
+    expect(runs.error('a')).toBe(null);
+    runs.set('a', 'failed', 'A aplicação saiu com o código 1.');
+    expect(runs.status('a')).toBe('failed');
+    expect(runs.error('a')).toBe('A aplicação saiu com o código 1.');
+    runs.set('a', 'starting');
+    expect(runs.error('a')).toBe(null);
+    expect(runs.status('b')).toBe('stopped');
+  });
+
+  test('[RUNS-BUS-U03] the output loses the terminal colors, titles and carriage returns', () => {
+    const runs = new RunsRepository();
+    runs.append('a', '\u001b[32m✓\u001b[0m pronto\r\n');
+    runs.append('a', '\u001b]0;vite\u0007\u001b[2K\u001b[1Gporta 20000\rfim\n');
+    expect(runs.log('a')).toBe('✓ pronto\nporta 20000\nfim\n');
+    expect(runs.log('b')).toBe('');
+  });
+
+  test('[RUNS-BUS-U04] past the limit only the end of the output is kept', () => {
+    const runs = new RunsRepository();
+    runs.append('a', `começo${'a'.repeat(KEEP)}`);
+    expect(runs.log('a')).toBe('a'.repeat(KEEP));
+    runs.append('a', 'b');
+    expect(runs.log('a')).toBe(`${'a'.repeat(KEEP - 1)}b`);
+  });
+
+  test('[RUNS-BUS-U05] the bound command makes the sandbox active until it is unbound', () => {
+    const runs = new RunsRepository();
+    runs.bind('a', supervised);
+    runs.set('b', 'failed', 'caiu');
+    expect(runs.current('a')).toBe(supervised);
+    expect(runs.active()).toStrictEqual(['a']);
+    runs.bind('a', undefined);
+    expect(runs.current('a')).toBe(undefined);
+    expect(runs.active()).toStrictEqual([]);
+  });
+
+  test('[RUNS-BUS-U06] forget erases everything a sandbox had in memory', () => {
+    const runs = new RunsRepository();
+    runs.set('a', 'failed', 'caiu');
+    runs.append('a', 'saída\n');
+    runs.forget('a');
+    expect(runs.status('a')).toBe('stopped');
+    expect(runs.error('a')).toBe(null);
+    expect(runs.log('a')).toBe('');
+  });
+
+  test('[RUNS-BUS-U07] a sandbox on its way up is active even before a command is bound', () => {
+    const runs = new RunsRepository();
+    runs.set('a', 'preparing');
+    runs.set('b', 'stopped');
+    runs.set('c', 'running');
+    expect(runs.active()).toStrictEqual(['a', 'c']);
+  });
+});

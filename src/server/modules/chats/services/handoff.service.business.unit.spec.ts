@@ -1,0 +1,188 @@
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
+import type { Chat } from '../../../../shared/schemas/chat.schema';
+import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
+import { BindingsRepository } from '../../connections/repositories/bindings.repository';
+import { RegistryRepository } from '../../connections/repositories/registry.repository';
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
+import { PeopleRepository } from '../../projects/repositories/people.repository';
+import { BranchesService } from '../../projects/services/branches.service';
+import { CastService } from '../../projects/services/cast.service';
+import { MineService } from '../../projects/services/mine.service';
+import { PersonService } from '../../projects/services/person.service';
+import { PlansRepository } from '../../rooms/repositories/plans.repository';
+import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
+import { AssignService } from '../../sandboxes/services/assign.service';
+import { CheckoutService } from '../../sandboxes/services/checkout.service';
+import { LinksRepository } from '../repositories/links.repository';
+import { TranscriptsRepository } from '../repositories/transcripts.repository';
+import { CreateService } from './create.service';
+import { HandoffService } from './handoff.service';
+import { LineupService } from './lineup.service';
+
+const CLAUDE = {
+  provider: 'claude-code' as const,
+  model: 'claude-opus-5-5',
+  effort: 'high' as const,
+  permissionMode: 'acceptEdits' as const,
+  allowedTools: [],
+  disallowedTools: [],
+};
+
+const AT = '2026-11-28T09:00:00.000Z';
+
+const roots: string[] = [];
+
+function root(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-handoff-'));
+  roots.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+/** O agente `dev`, do Claude Code. */
+const DEV = { slug: 'dev', name: 'Dev', description: '', runtime: CLAUDE, systemPrompt: '' };
+
+/** O chat livre da pessoa, sem projeto. */
+const FREE: Chat = { id: 'livre', title: '', runtime: CLAUDE, createdAt: AT };
+
+/**
+ * O agente `dev` na pasta de configuração e num projeto (um repositório na main), uma conta do
+ * Claude Code e a pasta das cópias das tarefas.
+ */
+function world() {
+  const config = root();
+  const secret = root();
+  const project = root();
+  const copies = root();
+  new RegistryRepository(new FsAdapter(secret)).add({
+    id: 'claude-casa',
+    provider: 'claude-code',
+    label: 'Casa',
+    auth: 'subscription',
+  });
+  const definitions = new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/'));
+  definitions.write(DEV);
+  definitions.write(DEV, project);
+  const plans = new PlansRepository(new FsAdapter(config), new FsAdapter('/'));
+  const transcripts = new TranscriptsRepository(new FsAdapter(config));
+  const lineup = new LineupService(
+    plans,
+    new BindingsRepository(new FsAdapter(secret)),
+    new RegistryRepository(new FsAdapter(secret)),
+    new CastService(
+      definitions,
+      new MineService(new PersonService(new GitMock([])), new PeopleRepository(new FsAdapter('/'))),
+    ),
+  );
+  const links = new LinksRepository(new FsAdapter(secret));
+  const create = new CreateService(transcripts, links, new FixedMock(AT), lineup);
+  const git = new GitMock([project]);
+  const records = new RecordsRepository(new FsAdapter(secret));
+  const assign = new AssignService(
+    git,
+    new BranchesService(git, new ManifestsRepository(new FsAdapter('/'))),
+    new CheckoutService(git, new FsAdapter(copies), new FixedMock(AT)),
+    records,
+  );
+  return {
+    handoff: new HandoffService(create, assign),
+    transcripts,
+    project,
+    copies,
+    git,
+    records,
+  };
+}
+
+/** O chat do `dev` com a tarefa, como fica gravado. */
+function child(id: string, parent: string): Chat {
+  return {
+    id,
+    title: '',
+    runtime: CLAUDE,
+    createdAt: AT,
+    subject: { kind: 'agent', slug: 'dev' },
+    parent,
+  };
+}
+
+describe('HandoffService', () => {
+  test('[HANDOF-BUS-U01] outside a project the task goes to a new chat of the agent, with no copy', () => {
+    const { handoff, transcripts, copies } = world();
+    expect(handoff.execute(FREE, DEV, 'Rode os testes')).toStrictEqual({
+      ok: true,
+      value: { id: '2026-11-28-t1', worktree: null },
+    });
+    expect(transcripts.read('2026-11-28-t1')).toStrictEqual({
+      ok: true,
+      value: child('2026-11-28-t1', 'livre'),
+    });
+    expect(readdirSync(copies)).toStrictEqual([]);
+  });
+
+  test('[HANDOF-BUS-U02] the person delegating in a project gives the task a copy named by its first line', () => {
+    const { handoff, transcripts, project, copies, records } = world();
+    const task =
+      '\n> Ajuste a busca por CEP para aceitar números com traço e sem traço, nos dois formulários\nDetalhes…';
+    const worktree = {
+      path: join(copies, 'ajuste-a-busca-por-cep-para-aceitar-numeros-com-traco-e-sem-t1'),
+      branch: 'verbo/ajuste-a-busca-por-cep-para-aceitar-nume',
+      from: 'main',
+    };
+    expect(handoff.execute({ ...FREE, project }, DEV, task)).toStrictEqual({
+      ok: true,
+      value: { id: '2026-11-28-t1', worktree },
+    });
+    expect(transcripts.read('2026-11-28-t1')).toStrictEqual({
+      ok: true,
+      value: { ...child('2026-11-28-t1', 'livre'), project, worktree },
+    });
+    const saved = records.all();
+    expect(saved.ok && saved.value.map((record) => [record.name, record.kind])).toStrictEqual([
+      ['Ajuste a busca por CEP para aceitar números com traço e sem…', 'task'],
+    ]);
+  });
+
+  test('[HANDOF-BUS-U03] an agent already in a copy passes the same one to the agent it calls', () => {
+    const { handoff, transcripts, git } = world();
+    const worktree = { path: '/sandboxes/busca-t1', branch: 'verbo/busca', from: 'main' };
+    const caller: Chat = { ...child('busca', 'livre'), worktree };
+    expect(handoff.execute(caller, DEV, 'Revise')).toStrictEqual({
+      ok: true,
+      value: { id: '2026-11-28-t1', worktree },
+    });
+    expect(transcripts.read('2026-11-28-t1')).toStrictEqual({
+      ok: true,
+      value: { ...child('2026-11-28-t1', 'busca'), worktree },
+    });
+    expect(git.worktrees).toStrictEqual([]);
+  });
+
+  test('[HANDOF-BUS-U04] with no copy, or no chat for the agent, the task is not handed and says why', () => {
+    const { handoff, copies } = world();
+    const stranger = root();
+    const gone = { ...DEV, slug: 'sumido', name: 'Sumido' };
+    expect(handoff.execute({ ...FREE, project: stranger }, DEV, 'Busca')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'not-a-repository',
+        message: `Dev não recebeu a tarefa: a cópia de trabalho dela não foi criada (${stranger} não está num repositório git.).`,
+      },
+    });
+    expect(readdirSync(copies)).toStrictEqual([]);
+    const refused = handoff.execute({ ...FREE, id: 'outro' }, gone, 'Busca');
+    expect(refused.ok).toBe(false);
+    expect(!refused.ok && refused.error.message.startsWith('Sumido não recebeu a tarefa: ')).toBe(
+      true,
+    );
+  });
+});

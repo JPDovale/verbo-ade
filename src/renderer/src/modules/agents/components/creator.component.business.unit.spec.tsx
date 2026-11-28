@@ -1,5 +1,8 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { ok } from '../../../../../shared/kernel/result';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import { useDraft } from '../hooks/use-draft.hook';
@@ -11,6 +14,13 @@ interface HarnessProps {
   readonly saved: Agent[];
   readonly cancelled: string[];
 }
+
+/** As contas que o catálogo de MCPs do editor pergunta: nenhuma. */
+const answers: Record<string, unknown> = { 'connections:list': ok({ connections: [] }) };
+
+beforeEach(() => {
+  window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+});
 
 /** A criação com um rascunho de verdade; gravar anota o agente e responde com o erro dado. */
 function Harness({ first, failure, saved, cancelled }: HarnessProps) {

@@ -22,4 +22,22 @@ describe('useWording (settings)', () => {
     expect(result.current.emptyTitle).toBe('Nenhum MCP conectado ainda');
     document.documentElement.lang = 'en';
   });
+
+  test('[STWRDH-BUS-U03] says how to connect GitHub, in both languages', () => {
+    document.documentElement.lang = 'en';
+    const english = renderHook(() => useWording()).result.current;
+    expect([english.connectGithub, english.typeCode, english.waitingGithub]).toStrictEqual([
+      'Connect to GitHub',
+      'Type this code on the GitHub page:',
+      'Waiting for you to sign in on GitHub…',
+    ]);
+    document.documentElement.lang = 'pt';
+    const portuguese = renderHook(() => useWording()).result.current;
+    expect([portuguese.connectGithub, portuguese.openGithub, portuguese.githubHint]).toStrictEqual([
+      'Conectar ao GitHub',
+      'Abrir o GitHub',
+      'A conta que os agentes usam para pull requests, checks e issues.',
+    ]);
+    document.documentElement.lang = 'en';
+  });
 });

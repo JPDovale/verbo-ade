@@ -10,12 +10,22 @@ export const projectPathSchema = z
   .regex(/^(?:\/|[A-Za-z]:[\\/])/, 'Use o caminho absoluto da pasta do projeto.');
 
 /**
- * O `.verbo/verbo.yaml` de um projeto: a versão e o nome do ambiente. É o que marca a pasta como um
- * projeto do Verbo ADE (sem ele, o nome é o da pasta).
+ * O nome de uma branch (ou de uma referência, como `origin/main`) do git: sem espaços, sem `..`, sem
+ * os caracteres que o git recusa e sem começar por `-` (que viraria uma opção).
+ */
+export const branchSchema = z
+  .string()
+  .regex(/^(?!-)(?!.*\.\.)(?!.*\/$)[^\s~^:?*[\\]+$/, 'Use um nome de branch do git.');
+
+/**
+ * O `.verbo/verbo.yaml` de um projeto: a versão, o nome do ambiente e a branch base (de onde os
+ * sandboxes saem, quando não se diz outra). É o que marca a pasta como um projeto do Verbo ADE (sem
+ * ele, o nome é o da pasta).
  */
 export const manifestSchema = z.strictObject({
   version: z.literal(1),
   name: z.string().min(1),
+  base: branchSchema.optional(),
 });
 
 /**

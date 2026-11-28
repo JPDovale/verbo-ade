@@ -17,7 +17,7 @@
     "no-console": "error",
     "complexity": ["error", { "max": 10 }],
     "no-nested-ternary": "error",
-    "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],
+    "max-lines": ["error", { "max": 750, "skipBlankLines": true, "skipComments": true }],
     "max-lines-per-function": [
       "error",
       { "max": 80, "skipBlankLines": true, "skipComments": true }

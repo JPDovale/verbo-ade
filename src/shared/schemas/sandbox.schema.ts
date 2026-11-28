@@ -1,0 +1,213 @@
+import { z } from 'zod';
+import { branchSchema, projectPathSchema } from './project.schema';
+
+/** O nome de uma variável de ambiente: letras, dígitos e `_`, sem começar por dígito. */
+const envNameSchema = z
+  .string()
+  .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'Use um nome de variável: letras, dígitos e _.');
+
+/** Uma porta TCP fora das reservadas ao sistema. */
+const portSchema = z.number().int().min(1024).max(65535);
+
+/** Um caminho dentro do repositório (relativo à raiz, sem sair dela). */
+const insideSchema = z
+  .string()
+  .regex(/^(?![\\/])(?!.*(?:^|[\\/])\.\.(?:[\\/]|$)).+$/, 'Use um caminho relativo à raiz, sem ..');
+
+/**
+ * Uma porta da aplicação: a variável que a diz. Cada sandbox ganha a sua, só dele, reservada desde a
+ * criação até ele ser apagado; a `open` é a que diz que a aplicação subiu (e vira o endereço).
+ */
+const recipePortSchema = z.strictObject({
+  env: envNameSchema,
+  open: z.boolean().optional(),
+  /**
+   * A porta que o projeto usa fora do sandbox (`localhost:3333` nos `.env`): nos arquivos copiados e
+   * nos composes, ela vira a porta do sandbox.
+   */
+  default: portSchema.optional(),
+});
+
+/** Uma bateria de testes do projeto: o id (que os agentes pedem), o nome, o comando e o limite. */
+export const suiteSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use kebab-case no id da bateria.'),
+  name: z.string().min(1).optional(),
+  run: z.string().min(1),
+  /** Em segundos; passou disso, a bateria é parada e conta como falha. */
+  timeout: z.number().int().min(1).max(86_400).default(1800),
+});
+
+/**
+ * Os testes do projeto: quantas execuções rodam ao mesmo tempo nesta máquina (cada uma numa cópia
+ * só dela, com portas e containers só dela) e as baterias.
+ */
+const testsSchema = z.strictObject({
+  parallel: z.number().int().min(1).max(10).default(1),
+  suites: z
+    .array(suiteSchema)
+    .min(1)
+    .refine(
+      (suites) => new Set(suites.map((suite) => suite.id)).size === suites.length,
+      'Cada bateria com um id diferente.',
+    ),
+});
+
+/**
+ * O `.verbo/sandbox.yaml` de um projeto, versionado com ele: como a aplicação sobe num sandbox.
+ * - `setup`: os comandos que preparam a cópia (instalar as dependências), na ordem, antes da primeira
+ *   subida;
+ * - `run`: o comando que sobe a aplicação (uma linha do shell, na raiz da cópia);
+ * - `ports`: as variáveis de porta; cada sandbox recebe portas só dele;
+ * - `env`: variáveis a mais, onde `${PORTA}` vira a porta do sandbox (`DATABASE_URL`, `VITE_API_URL`…);
+ * - `copy`: arquivos fora do git (um `.env`) copiados da pasta do projeto para a cópia, também com as
+ *   portas do sandbox no lugar das variáveis.
+ * - `compose`: os arquivos do docker compose que o sandbox isola: cada porta publicada ganha uma
+ *   porta do sandbox, os nomes fixos de container saem e o projeto do compose é só dele; todo
+ *   `docker compose` rodado no sandbox (pelos scripts do projeto ou por um agente) usa essa cópia.
+ * - `tests`: as baterias de testes e quantas execuções rodam em paralelo; cada execução roda numa
+ *   cópia do código de quem pediu, com o mesmo isolamento (portas, `copy`, `compose`) dos sandboxes.
+ * Em `env` e em `copy`, `${SANDBOX_ID}` e `${SANDBOX_NAME}` dizem qual é o sandbox; e as portas de
+ * sempre (`default`, as publicadas nos composes) viram as do sandbox (`localhost:5432`, `PORT=3333`).
+ */
+export const recipeSchema = z.strictObject({
+  version: z.literal(1),
+  setup: z.array(z.string().min(1)).default([]),
+  run: z.string().min(1),
+  ports: z
+    .array(recipePortSchema)
+    .min(1)
+    .max(20)
+    .refine(
+      (ports) => new Set(ports.map((port) => port.env)).size === ports.length,
+      'Cada porta numa variável diferente.',
+    )
+    .refine(
+      (ports) => ports.filter((port) => port.open === true).length <= 1,
+      'Só uma porta é a open.',
+    ),
+  env: z.record(envNameSchema, z.string()).default({}),
+  copy: z.array(insideSchema).default([]),
+  compose: z.array(insideSchema).default([]),
+  tests: testsSchema.optional(),
+});
+
+/**
+ * Um sandbox, na pasta privada: uma worktree limpa do projeto, numa pasta só dele, com as portas que
+ * ele reservou. `branch` é a branch criada para ele (`null`: o HEAD solto em `from`).
+ */
+const sandboxRecordSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  project: projectPathSchema,
+  name: z.string().min(1),
+  path: projectPathSchema,
+  from: branchSchema,
+  branch: branchSchema.nullable(),
+  ports: z.record(envNameSchema, portSchema),
+  /** A variável da porta que diz que a aplicação subiu (`null` antes da primeira subida). */
+  open: envNameSchema.nullable(),
+  /** O `setup` da receita já rodou nesta cópia. */
+  prepared: z.boolean(),
+  created: z.string().min(1),
+  /**
+   * Um sandbox de verdade; a cópia de trabalho de uma tarefa delegada a um agente (que aparece na
+   * lista como os sandboxes); ou a cópia de uma vaga da fila de testes (que não aparece na lista dos
+   * sandboxes, mas reserva portas como eles). Sem ele, um sandbox.
+   */
+  kind: z.enum(['sandbox', 'task', 'slot']).optional(),
+  /** Numa vaga de testes: o que já preparou a cópia (o setup e os lockfiles); muda, roda de novo. */
+  fingerprint: z.string().optional(),
+});
+
+/** O `sandboxes.yaml` da pasta privada: os sandboxes desta máquina. */
+export const sandboxesFileSchema = z.strictObject({
+  version: z.literal(1),
+  sandboxes: z.array(sandboxRecordSchema),
+});
+
+/** Em que pé um sandbox está: parado, preparando a cópia, subindo, no ar, parando ou caído. */
+const sandboxStatusSchema = z.enum([
+  'stopped',
+  'preparing',
+  'starting',
+  'running',
+  'stopping',
+  'failed',
+]);
+
+/**
+ * Um sandbox como a interface o vê: o registro (e se é a cópia de uma tarefa), o estado agora, o
+ * endereço e o erro, se caiu.
+ */
+export const sandboxSchema = z.strictObject({
+  id: sandboxRecordSchema.shape.id,
+  kind: z.enum(['sandbox', 'task']),
+  project: projectPathSchema,
+  name: z.string().min(1),
+  path: projectPathSchema,
+  from: branchSchema,
+  branch: branchSchema.nullable(),
+  ports: z.record(envNameSchema, portSchema),
+  status: sandboxStatusSchema,
+  url: z.string().nullable(),
+  error: z.string().nullable(),
+});
+
+export type Recipe = z.infer<typeof recipeSchema>;
+export type SandboxRecord = z.infer<typeof sandboxRecordSchema>;
+export type SandboxStatus = z.infer<typeof sandboxStatusSchema>;
+export type Sandbox = z.infer<typeof sandboxSchema>;
+
+/** Em que pé uma execução de testes está. */
+const testStatusSchema = z.enum(['queued', 'running', 'passed', 'failed', 'cancelled', 'error']);
+
+/** O resultado de uma bateria numa execução. */
+const suiteResultSchema = z.strictObject({
+  suite: z.string().min(1),
+  status: z.enum(['passed', 'failed', 'timeout', 'skipped']),
+  code: z.number().int().nullable(),
+  seconds: z.number().min(0),
+  /** O fim do que a bateria escreveu (o que importa quando ela falha). */
+  tail: z.string(),
+});
+
+/**
+ * Uma execução de testes: de que projeto, a pasta de quem pediu (o projeto, um sandbox, a worktree
+ * de um agente) e a foto do código dela no momento do pedido, as baterias, quem pediu, a vaga em que
+ * roda e os resultados.
+ */
+export const testRunSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  project: projectPathSchema,
+  source: projectPathSchema,
+  /** A branch de quem pediu (`null` com o HEAD solto) e o commit da foto. */
+  branch: branchSchema.nullable(),
+  commit: z.string().min(1),
+  suites: z.array(z.string().min(1)),
+  /** Quem pediu: um chat (o id) ou a pessoa (`null`). */
+  requester: z.string().nullable(),
+  status: testStatusSchema,
+  /** A vaga (1…parallel) em que roda ou rodou; `null` na fila. */
+  slot: z.number().int().nullable(),
+  /** Quantas execuções estão na frente dela na fila (0 fora da fila). */
+  ahead: z.number().int().min(0),
+  created: z.string().min(1),
+  started: z.string().nullable(),
+  finished: z.string().nullable(),
+  results: z.array(suiteResultSchema),
+  /** Por que deu erro (a cópia não ficou pronta, o setup falhou…). */
+  error: z.string().nullable(),
+});
+
+/**
+ * O `tests/<id>/run.yaml` da pasta de configuração: uma execução gravada (a saída fica no
+ * `output.log` ao lado), com o pedido de cancelar. A fila se recupera disso quando o servidor sobe.
+ */
+export const testRunFileSchema = z.strictObject({
+  version: z.literal(1),
+  run: testRunSchema.omit({ ahead: true }),
+  cancelled: z.boolean(),
+});
+
+export type Suite = z.infer<typeof suiteSchema>;
+export type SuiteResult = z.infer<typeof suiteResultSchema>;
+export type TestRun = z.infer<typeof testRunSchema>;

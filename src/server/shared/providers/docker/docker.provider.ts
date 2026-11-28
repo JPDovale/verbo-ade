@@ -1,0 +1,33 @@
+import type { AppError } from '../../../../shared/kernel/error';
+import type { Result } from '../../../../shared/kernel/result';
+
+/** Um compose do projeto e a cópia dele no sandbox. */
+export interface Route {
+  /** O arquivo do projeto, na cópia do sandbox (o caminho absoluto). */
+  readonly file: string;
+  /** A cópia reescrita para o sandbox (o caminho absoluto). */
+  readonly rewritten: string;
+  /** O nome do projeto do compose fora do sandbox (o `name:`, senão a pasta do arquivo). */
+  readonly project: string;
+}
+
+/**
+ * O docker de um sandbox: um `docker` só dele, que vai à frente no PATH e leva todo `docker
+ * compose` à cópia reescrita do compose (com a pasta do projeto de sempre) e a um projeto só do
+ * sandbox; e parar ou derrubar os containers que ele subiu.
+ */
+export abstract class DockerProvider {
+  /** Grava o `docker` do sandbox na pasta (que vai à frente no PATH); devolve a pasta. */
+  abstract shim(
+    folder: string,
+    sandbox: string,
+    routes: readonly Route[],
+  ): Result<string, AppError>;
+  /** Para os containers dos projetos que o sandbox subiu (eles e os dados ficam). */
+  abstract stop(folder: string): Promise<Result<readonly string[], AppError>>;
+  /**
+   * Derruba os projetos que o sandbox subiu, com os volumes, e devolve à pessoa a posse do que os
+   * containers criaram na cópia (`worktree`) como root (as pastas montadas), para ela poder sair.
+   */
+  abstract down(folder: string, worktree: string): Promise<Result<readonly string[], AppError>>;
+}

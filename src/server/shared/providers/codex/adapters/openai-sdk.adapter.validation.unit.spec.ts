@@ -2,8 +2,12 @@ import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import type { CommandRunner, RunningCommand } from '../../../../../shared/kernel/command';
 import { fail, ok } from '../../../../../shared/kernel/result';
-import { delegateJsonSchema, type Turn } from '../../../../../shared/schemas/chat.schema';
-import { OpenaiSdkAdapter } from './openai-sdk.adapter';
+import {
+  delegateCallSchema,
+  type AppTool,
+  type Turn,
+} from '../../../../../shared/schemas/chat.schema';
+import { OpenaiSdkAdapter, type OpenaiSdkOptions } from './openai-sdk.adapter';
 
 type Script = Readonly<Record<string, readonly string[]>>;
 
@@ -44,14 +48,35 @@ const ended = JSON.stringify({
   params: { turn: { status: 'completed' } },
 });
 
-const REFUSED = 'O Verbo ADE não tem a ferramenta outra, ou a entrada não serve.';
-const BAD_INPUT = 'O Verbo ADE não tem a ferramenta delegate, ou a entrada não serve.';
+/** O que o app-server ouve quando pede uma ferramenta pelo caminho antigo (`item/tool/call`). */
+const UNHANDLED = { code: -32601, message: 'O Verbo ADE não atende item/tool/call.' };
 
-/** O que o app responde ao modelo por uma ferramenta dele. */
-const answer = (text: string, success: boolean) => ({
-  contentItems: [{ type: 'inputText', text }],
-  success,
-});
+/** O endereço do servidor MCP do Verbo no turno. */
+const URL = 'http://127.0.0.1:4100/mcp/segredo';
+
+/** Expõe as ferramentas do app de mentira: anota as ferramentas de cada turno e cada fechamento. */
+function exposing() {
+  const exposed: AppTool[][] = [];
+  const closes: string[] = [];
+  const expose: NonNullable<OpenaiSdkOptions['expose']> = (tools) => {
+    exposed.push([...tools]);
+    return Promise.resolve(ok({ url: URL, close: () => void closes.push('close') }));
+  };
+  return { expose, exposed, closes };
+}
+
+/** A thread nova com só o servidor MCP do Verbo na configuração (nada de `dynamicTools`). */
+const STARTED = {
+  method: 'thread/start',
+  id: 2,
+  params: {
+    cwd: '/work',
+    model: 'gpt-6.2-sol',
+    approvalPolicy: 'untrusted',
+    sandbox: 'read-only',
+    config: { mcp_servers: { verbo: { url: URL, tool_timeout_sec: 86_400 } } },
+  },
+};
 
 /** Um turno do Codex que pode delegar: anota cada tarefa e responde com a posição dela. */
 function delegating(tasks: unknown[]): Turn {
@@ -78,7 +103,7 @@ function delegating(tasks: unknown[]): Turn {
 }
 
 describe('OpenaiSdkAdapter.converse (validation)', () => {
-  test('[CODEX-VAL-U01] the delegate tool goes to the thread; a valid call runs the delegation, an unknown tool or a bad input is refused to the model', async () => {
+  test('[CODEX-VAL-U01] the delegate tool goes to the Verbo MCP server, which checks its input and runs the delegation; a call the old way is refused', async () => {
     const args = { agent: 'revisor', task: 'Revise' };
     const server = appServer({
       initialize: [result(1, {})],
@@ -87,42 +112,89 @@ describe('OpenaiSdkAdapter.converse (validation)', () => {
         result(3, { turn: { id: 'tu-1' } }),
         asking(50, 'item/tool/call', { callId: 'd1', tool: 'delegate', arguments: args }),
         asking(51, 'item/tool/call', { callId: 'd2', tool: 'outra', arguments: {} }),
-        asking(52, 'item/tool/call', { callId: 'd3', tool: 'delegate', arguments: { agent: 'x' } }),
+        ended,
       ],
-      'reply:50': [ended],
     });
     const tasks: unknown[] = [];
     const emitted: unknown[] = [];
+    const host = exposing();
+    expect(
+      await new OpenaiSdkAdapter({
+        baseEnv: {},
+        runner: server.runner,
+        codex: () => ({ startThread: () => ({ run: () => Promise.reject(new Error('nunca')) }) }),
+        binary: '/bin/codex',
+        expose: host.expose,
+      }).converse({ home: '/accounts/main', apiKey: undefined }, delegating(tasks), (event) =>
+        emitted.push(event),
+      ),
+    ).toStrictEqual({ ok: true, value: { session: 'th-1', ok: true } });
+    expect(server.written[2]).toStrictEqual(STARTED);
+    expect(
+      host.exposed.map((tools) => tools.map(({ name, description }) => [name, description])),
+    ).toStrictEqual([[['delegate', 'Passa tarefas.']]]);
+    const [delegate] = host.exposed[0] ?? [];
+    expect(delegate?.input).toBe(delegateCallSchema);
+    expect(delegate?.input.safeParse({ agent: 'x' }).success).toBe(false);
+    expect(await delegate?.start(args)).toBe('Passada: 1');
+    expect(tasks).toStrictEqual([args]);
+    expect(server.written.slice(4)).toStrictEqual([
+      { id: 50, error: UNHANDLED },
+      { id: 51, error: UNHANDLED },
+    ]);
+    expect(emitted).toStrictEqual([]);
+    expect(host.closes).toStrictEqual(['close']);
+  });
+
+  test('[CODEX-VAL-U02] the other tools of the app go to the Verbo MCP server after delegate, each with its own input; a call the old way is refused', async () => {
+    const server = appServer({
+      initialize: [result(1, {})],
+      'thread/start': [result(2, { thread: { id: 'th-1' } })],
+      'turn/start': [
+        result(3, { turn: { id: 'tu-1' } }),
+        asking(60, 'item/tool/call', {
+          callId: 'r1',
+          tool: 'run_tests',
+          arguments: { suites: ['unit'] },
+        }),
+        ended,
+      ],
+    });
+    const asked: unknown[] = [];
+    const emitted: unknown[] = [];
+    const input = z.object({ suites: z.array(z.string()).optional() });
+    const tools = [
+      {
+        name: 'run_tests',
+        description: 'Roda os testes.',
+        input,
+        start: (wanted: Record<string, unknown>) =>
+          Promise.resolve(`Na fila: ${asked.push(wanted)}`),
+      },
+    ];
+    const host = exposing();
     await new OpenaiSdkAdapter({
       baseEnv: {},
       runner: server.runner,
       codex: () => ({ startThread: () => ({ run: () => Promise.reject(new Error('nunca')) }) }),
       binary: '/bin/codex',
-    }).converse({ home: '/accounts/main', apiKey: undefined }, delegating(tasks), (event) =>
-      emitted.push(event),
+      expose: host.expose,
+    }).converse(
+      { home: '/accounts/main', apiKey: undefined },
+      { ...delegating([]), tools },
+      (event) => emitted.push(event),
     );
-    const thread = z.object({ params: z.object({ dynamicTools: z.unknown() }) });
-    expect(thread.parse(server.written[2]).params.dynamicTools).toStrictEqual([
-      {
-        type: 'function',
-        name: 'delegate',
-        description: 'Passa tarefas.',
-        inputSchema: delegateJsonSchema,
-      },
+    expect(server.written[2]).toStrictEqual(STARTED);
+    expect(host.exposed.map((exposed) => exposed.map((tool) => tool.name))).toStrictEqual([
+      ['delegate', 'run_tests'],
     ]);
-    expect(tasks).toStrictEqual([args]);
-    expect(server.written.slice(4)).toStrictEqual([
-      { id: 51, result: answer(REFUSED, false) },
-      { id: 52, result: answer(BAD_INPUT, false) },
-      { id: 50, result: answer('Passada: 1', true) },
-    ]);
-    expect(emitted).toStrictEqual([
-      { type: 'tool', call: 'd1', name: 'verbo.delegate', input: JSON.stringify(args) },
-      { type: 'tool', call: 'd2', name: 'verbo.outra', input: '{}' },
-      { type: 'result', call: 'd2', ok: false, summary: REFUSED, output: REFUSED },
-      { type: 'tool', call: 'd3', name: 'verbo.delegate', input: '{"agent":"x"}' },
-      { type: 'result', call: 'd3', ok: false, summary: BAD_INPUT, output: BAD_INPUT },
-      { type: 'result', call: 'd1', ok: true, summary: 'Passada: 1', output: 'Passada: 1' },
-    ]);
+    const [, runTests] = host.exposed[0] ?? [];
+    expect(runTests).toBe(tools[0]);
+    expect(runTests?.input.safeParse({ suites: 'unit' }).success).toBe(false);
+    expect(await runTests?.start({ suites: ['unit'] })).toBe('Na fila: 1');
+    expect(asked).toStrictEqual([{ suites: ['unit'] }]);
+    expect(server.written.slice(4)).toStrictEqual([{ id: 60, error: UNHANDLED }]);
+    expect(emitted).toStrictEqual([]);
+    expect(host.closes).toStrictEqual(['close']);
   });
 });

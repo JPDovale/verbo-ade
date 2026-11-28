@@ -32,12 +32,15 @@ function groupOf(activity: Activity, id: string): Group | undefined {
   return GROUPS.find((group) => activity[group].includes(id));
 }
 
-/** O que vai embaixo do título: com quem o chat conversa (o agente, a sala) ou, livre, o modelo. */
+/**
+ * O que vai embaixo do título: com quem o chat conversa (o agente, com a branch da cópia de trabalho
+ * da tarefa, se ela tem uma; a sala) ou, livre, o modelo.
+ */
 function detailOf(chat: Chat, crew: Crew, wording: Wording): string {
   const { subject } = chat;
   if (subject?.kind === 'agent') {
     const agent = crew.agents.find((candidate) => candidate.slug === subject.slug);
-    if (agent) return agent.name;
+    if (agent) return chat.worktree ? `${agent.name} · ${chat.worktree.branch}` : agent.name;
   }
   if (subject?.kind === 'room') {
     const room = crew.rooms.find((candidate) => candidate.slug === subject.slug);
@@ -48,7 +51,7 @@ function detailOf(chat: Chat, crew: Crew, wording: Wording): string {
 
 /**
  * Um chat na barra: com quem ele conversa (o mascote do agente, a marca da sala ou a do provedor), o
- * título e, embaixo, o agente, a sala ou o modelo.
+ * título e, embaixo, o agente (com a branch da tarefa), a sala ou o modelo.
  */
 function Item({
   chat,

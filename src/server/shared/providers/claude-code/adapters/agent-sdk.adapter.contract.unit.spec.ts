@@ -8,6 +8,7 @@ import type {
   SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 import { assert, describe, expect, test } from 'vitest';
+import { z } from 'zod';
 import type { CommandOutput, CommandRunner } from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../../shared/kernel/result';
@@ -528,6 +529,33 @@ describe('AgentSdkAdapter.converse (contract)', () => {
     expect([options?.mcpServers?.['verbo']?.type, options?.allowedTools]).toStrictEqual([
       'sdk',
       ['Read', 'mcp__verbo__delegate'],
+    ]);
+  });
+
+  test('[CLAUDE-CTR-U12] the other tools of the app go to the same server and also run without asking, with or without delegate', async () => {
+    const { query, params } = querying(success('ok'));
+    const calls = { description: 'Passa tarefas.', start: () => Promise.resolve('passada') };
+    const tools = [
+      {
+        name: 'run_tests',
+        description: 'Roda os testes.',
+        input: z.object({ suites: z.array(z.string()).optional() }),
+        start: () => Promise.resolve('passou'),
+      },
+    ];
+    const claude = adapter(scripted().runner, query);
+    await claude.converse(SUBSCRIPTION, turnOf({ tools }), () => {});
+    await claude.converse(SUBSCRIPTION, turnOf({ calls, tools }), () => {});
+    const [alone, both] = params.map((param) => param.options);
+    expect(Object.keys(alone?.mcpServers ?? {})).toStrictEqual(['verbo']);
+    expect([alone?.mcpServers?.['verbo']?.type, alone?.allowedTools]).toStrictEqual([
+      'sdk',
+      ['Read', 'mcp__verbo__run_tests'],
+    ]);
+    expect(both?.allowedTools).toStrictEqual([
+      'Read',
+      'mcp__verbo__delegate',
+      'mcp__verbo__run_tests',
     ]);
   });
 });

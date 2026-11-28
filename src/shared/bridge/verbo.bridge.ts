@@ -2,12 +2,15 @@ import { agentsContract } from '../contracts/agents.contract';
 import { chatsContract } from '../contracts/chats.contract';
 import { connectionsContract } from '../contracts/connections.contract';
 import { devicesContract } from '../contracts/devices.contract';
+import { githubContract } from '../contracts/github.contract';
 import { hostContract } from '../contracts/host.contract';
 import { projectsContract } from '../contracts/projects.contract';
 import { roomsContract } from '../contracts/rooms.contract';
+import { sandboxesContract } from '../contracts/sandboxes.contract';
 import { serversContract } from '../contracts/servers.contract';
 import { settingsContract } from '../contracts/settings.contract';
 import { systemContract } from '../contracts/system.contract';
+import { testsContract } from '../contracts/tests.contract';
 import { windowContract } from '../contracts/window.contract';
 import type { BridgeOf } from '../kernel/bridge';
 
@@ -17,12 +20,15 @@ export const verboContracts = {
   chats: chatsContract,
   connections: connectionsContract,
   devices: devicesContract,
+  github: githubContract,
   host: hostContract,
   projects: projectsContract,
   rooms: roomsContract,
+  sandboxes: sandboxesContract,
   servers: serversContract,
   settings: settingsContract,
   system: systemContract,
+  tests: testsContract,
   window: windowContract,
 };
 

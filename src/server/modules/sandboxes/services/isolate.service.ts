@@ -1,0 +1,71 @@
+import type { AppError } from '../../../../shared/kernel/error';
+import { diskPathIn } from '../../../../shared/kernel/place';
+import { ok, type Result } from '../../../../shared/kernel/result';
+import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
+import type { ComposeProvider } from '../../../shared/providers/compose/compose.provider';
+import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
+import type { DockerProvider, Route } from '../../../shared/providers/docker/docker.provider';
+import type { Composed } from './plan.service';
+
+/** A pasta do docker de um sandbox, ao lado da cópia dele (fora do git dela). */
+function dockerFolderOf(record: SandboxRecord): string {
+  return `${record.path}.docker`;
+}
+
+/**
+ * O nome do projeto de um compose fora do sandbox: o `name:`, senão a pasta do arquivo (na raiz, a
+ * pasta do repositório).
+ */
+function projectOf(composed: Composed, record: SandboxRecord): string {
+  const folders = [...record.project.split(/[\\/]/), ...composed.file.split('/').slice(0, -1)];
+  return composed.name ?? folders.filter((folder) => folder !== '').at(-1) ?? 'sandbox';
+}
+
+/** O nome do arquivo, sem as pastas. */
+function baseName(file: string): string {
+  return file.split('/').at(-1) ?? file;
+}
+
+/**
+ * Isola os composes de um sandbox: grava a cópia reescrita de cada um (sem nome fixo de container,
+ * com as portas do sandbox e um projeto só dele) e o `docker` do sandbox, que leva todo `docker
+ * compose` rodado na cópia a essas cópias. Devolve o que o ambiente da aplicação ganha (o `docker`
+ * do sandbox à frente no PATH); sem composes na receita, nada.
+ */
+export class IsolateService {
+  constructor(
+    private readonly disk: DocumentsProvider,
+    private readonly compose: ComposeProvider,
+    private readonly docker: DockerProvider,
+  ) {}
+
+  execute(
+    record: SandboxRecord,
+    composes: readonly Composed[],
+    moves: Readonly<Record<number, number>>,
+  ): Result<Record<string, string>, AppError> {
+    if (composes.length === 0) return ok({});
+    const folder = dockerFolderOf(record);
+    const routes: Route[] = [];
+    for (const [at, composed] of composes.entries()) {
+      const project = projectOf(composed, record);
+      const ports = composed.published.flatMap((port) => {
+        const leased = record.ports[port.name];
+        return leased === undefined ? [] : [{ ...port, port: leased }];
+      });
+      const rewritten = this.compose.rewrite(composed.text, {
+        project: `${project}-${record.id}`,
+        ports,
+        moves,
+      });
+      if (!rewritten.ok) return rewritten;
+      const name = `${String(at + 1)}-${baseName(composed.file)}`;
+      const copy = `${folder}/${name}`;
+      const written = this.disk.writeText(diskPathIn(folder, name), rewritten.value);
+      if (!written.ok) return written;
+      routes.push({ file: `${record.path}/${composed.file}`, rewritten: copy, project });
+    }
+    const shim = this.docker.shim(folder, record.id, routes);
+    return shim.ok ? ok({ PATH: `${folder}:\${PATH}` }) : shim;
+  }
+}

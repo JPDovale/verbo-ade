@@ -127,6 +127,8 @@ describe('WindowComponent', () => {
   });
 
   test('[WIND0-BUS-U04] creating an agent, the created one replaces the creation in the window', async () => {
+    const answers: Record<string, unknown> = { 'connections:list': ok({ connections: [] }) };
+    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
     const asked: string[] = [];
     const { container } = render(
       <Harness agents={[vega]} asked={asked} context={{ kind: 'new-agent' }} />,
@@ -175,5 +177,81 @@ describe('WindowComponent', () => {
       />,
     );
     expect(await within(container).findByText('How you run it')).toBeInstanceOf(HTMLElement);
+  });
+
+  test('[WIND0-BUS-U08] a sandbox opens the window of the sandboxes, with the small buttons to maximize and close', async () => {
+    document.documentElement.lang = 'en';
+    const answers: Record<string, unknown> = {
+      'sandboxes:list': ok({
+        sandboxes: [
+          {
+            id: 'login',
+            kind: 'sandbox',
+            project: '/home/ana/loja',
+            name: 'Login',
+            path: '/home/ana/.verbo-ade/sandboxes/login',
+            from: 'main',
+            branch: 'sandbox/login',
+            ports: { PORT: 4100 },
+            status: 'stopped',
+            url: null,
+            error: null,
+          },
+        ],
+      }),
+      'sandboxes:log': ok({ text: '' }),
+      'connections:list': ok({ connections: [] }),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+    const asked: string[] = [];
+    const { container, unmount } = render(
+      <Harness agents={[vega]} asked={asked} context={{ kind: 'sandbox', slug: 'login' }} />,
+    );
+    const view = within(container);
+    expect(await view.findByRole('button', { name: 'Start' })).toBeInstanceOf(HTMLButtonElement);
+    expect(view.getByRole('banner').textContent).toBe('stoppedLogin');
+    fireEvent.click(view.getByRole('button', { name: 'Maximize' }));
+    fireEvent.click(view.getByRole('button', { name: 'Close' }));
+    expect(asked).toStrictEqual(['maximize', 'close']);
+    unmount();
+  });
+
+  test('[WIND0-BUS-U09] the tests of a project open in the window of the sandboxes, testing the code of the place', async () => {
+    document.documentElement.lang = 'en';
+    const calls: { channel: string; input: unknown }[] = [];
+    const answers: Record<string, unknown> = {
+      'sandboxes:list': ok({ sandboxes: [] }),
+      'tests:list': ok({
+        parallel: 1,
+        suites: [{ id: 'unit', run: 'pnpm test', timeout: 1800 }],
+        runs: [],
+      }),
+      'connections:list': ok({ connections: [] }),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(answers[channel]);
+    });
+    const asked: string[] = [];
+    const { container, unmount } = render(
+      <Harness
+        agents={[vega]}
+        asked={asked}
+        context={{ kind: 'tests', slug: '/home/ana/loja' }}
+        project="/home/ana/loja"
+      />,
+    );
+    const view = within(container);
+    expect(await view.findByText('The code of /home/ana/loja, as it is now.')).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(view.getByRole('banner').textContent).toBe('Tests');
+    fireEvent.click(view.getByRole('button', { name: 'Close' }));
+    expect(asked).toStrictEqual(['close']);
+    expect(calls.filter((call) => call.channel === 'tests:list').at(0)).toStrictEqual({
+      channel: 'tests:list',
+      input: { project: '/home/ana/loja' },
+    });
+    unmount();
   });
 });

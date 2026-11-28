@@ -87,4 +87,30 @@ describe('useTiles', () => {
     act(() => result.current.close('w0'));
     expect(result.current.maximized).toBe(undefined);
   });
+
+  test('[USETIL-BUS-U08] creating a sandbox opens beside, once per project; a sandbox replaces the main window', () => {
+    const { result } = renderHook(() => useTiles());
+    act(() => result.current.open({ kind: 'agent', slug: 'vega' }));
+    act(() => result.current.open({ kind: 'new-sandbox', slug: '/home/ana/loja' }));
+    act(() => result.current.open({ kind: 'new-sandbox', slug: '/home/ana/loja' }));
+    act(() => result.current.open({ kind: 'new-sandbox', slug: '/home/ana/blog' }));
+    act(() => result.current.open({ kind: 'sandbox', slug: 'login' }));
+    expect(layoutOf(result.current.columns)).toStrictEqual([
+      ['w0:sandbox:login'],
+      ['w1:new-sandbox:/home/ana/loja'],
+      ['w2:new-sandbox:/home/ana/blog'],
+    ]);
+  });
+
+  test('[USETIL-BUS-U09] the tests of a project replace the main window, and opening them again changes nothing', () => {
+    const { result } = renderHook(() => useTiles());
+    act(() => result.current.open({ kind: 'agent', slug: 'vega' }));
+    act(() => result.current.open({ kind: 'new-sandbox', slug: '/home/ana/loja' }));
+    act(() => result.current.open({ kind: 'tests', slug: '/home/ana/loja' }));
+    act(() => result.current.open({ kind: 'tests', slug: '/home/ana/loja' }));
+    expect(layoutOf(result.current.columns)).toStrictEqual([
+      ['w0:tests:/home/ana/loja'],
+      ['w1:new-sandbox:/home/ana/loja'],
+    ]);
+  });
 });

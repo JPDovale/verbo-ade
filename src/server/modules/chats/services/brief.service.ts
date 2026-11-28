@@ -1,12 +1,13 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Agent } from '../../../../shared/schemas/agent.schema';
-import type { Chat, Turn } from '../../../../shared/schemas/chat.schema';
+import type { Chat, Turn, Worktree } from '../../../../shared/schemas/chat.schema';
 import type { McpServer } from '../../../../shared/schemas/mcp.schema';
 import type { Link, Room } from '../../../../shared/schemas/room.schema';
 import type { CastService } from '../../projects/services/cast.service';
 import type { PlansRepository } from '../../rooms/repositories/plans.repository';
-import type { DelegateService, Launch } from './delegate.service';
+import type { Launch } from './delegate.service';
+import type { ToolsService } from './tools.service';
 import type { ResolveService, Target } from './resolve.service';
 import type { Retarget } from './retarget.service';
 
@@ -15,7 +16,7 @@ import type { Retarget } from './retarget.service';
  * agente, ou o do líder com o fluxo da sala), os agentes que o líder chama e os agentes a quem o
  * chat delega tarefas.
  */
-type Brief = Pick<Turn, 'mcp' | 'instructions' | 'crew' | 'calls'>;
+type Brief = Pick<Turn, 'mcp' | 'instructions' | 'crew' | 'calls' | 'tools'>;
 
 /** Um chat pronto para o turno: ele, a conta e o que o turno leva. */
 export interface Briefed extends Target {
@@ -101,11 +102,21 @@ function crewmateOf(room: Room, lead: Agent, member: Agent): NonNullable<Turn['c
 /** O provedor que chama subagentes (os agentes da sala, pelo líder): o Claude Code. */
 const DELEGATES = 'claude-code';
 
-/** O que um agente com uma tarefa delegada sabe: quem chamou e o que devolver. */
-function delegatedInstructions(agent: Agent): string {
+/** Onde a tarefa trabalha: a cópia só dela, a branch e como trabalhar nela. */
+function worktreeInstructions(worktree: Worktree): string {
+  return [
+    '## Onde você trabalha',
+    `Esta tarefa tem uma cópia de trabalho só dela: uma worktree do projeto em \`${worktree.path}\`, na branch \`${worktree.branch}\`, que saiu de \`${worktree.from}\`. Trabalhe nela e faça os commits do que mudar nessa branch; não mexa na pasta original do projeto nem em outras branches. Os agentes que você chamar trabalham nesta mesma cópia.`,
+    'A cópia é limpa: as dependências e os arquivos fora do git (um `.env`, por exemplo) não vêm junto. Instale ou crie o que a tarefa precisar.',
+  ].join('\n\n');
+}
+
+/** O que um agente com uma tarefa delegada sabe: quem chamou, o que devolver e onde trabalha. */
+function delegatedInstructions(agent: Agent, worktree: Worktree | undefined): string {
   return [
     '# Uma tarefa delegada',
     `Você é ${agent.name}, chamado por outra conversa do Verbo ADE para fazer uma tarefa do seu papel. Ela não vê esta conversa: quando terminar, responda com um resumo do que fez e do resultado, que é o que volta para quem chamou.`,
+    ...(worktree === undefined ? [] : [worktreeInstructions(worktree)]),
   ].join('\n\n');
 }
 
@@ -113,8 +124,8 @@ function delegatedInstructions(agent: Agent): string {
  * Prepara o turno de um chat: resolve o chat e a conta (como o `ResolveService`) e diz o que o turno
  * leva, pelo que o chat é: livre (todos os MCPs da conta), com um agente (o prompt e os MCPs dele)
  * ou com uma sala (o líder, com a missão, o fluxo e os agentes que ele chama); um agente com uma
- * tarefa delegada sabe quem chamou e o que devolver. A quem o chat passa tarefas, o
- * `DelegateService` diz. Lido a cada turno: mudar o agente ou a sala muda a conversa a partir do
+ * tarefa delegada sabe quem chamou e o que devolver. As ferramentas do app (a quem o chat passa
+ * tarefas, os testes do projeto), o `ToolsService` diz. Lido a cada turno: mudar o agente ou a sala muda a conversa a partir do
  * próximo. Num projeto, os agentes e a sala são os da `.verbo` dele, cada agente com o runtime que a
  * pessoa escolheu (senão, o padrão).
  */
@@ -122,7 +133,7 @@ export class BriefService {
   constructor(
     private readonly resolve: ResolveService,
     private readonly plans: PlansRepository,
-    private readonly delegate: DelegateService,
+    private readonly tools: ToolsService,
     private readonly cast: CastService,
   ) {}
 
@@ -136,9 +147,14 @@ export class BriefService {
     if (!target.ok) return target;
     const brief = this.briefOf(target.value.chat, target.value.account.mcp);
     if (!brief.ok) return brief;
-    const calls = this.delegate.execute(target.value.chat, launch);
-    if (!calls.ok) return calls;
-    const briefed = calls.value === null ? brief.value : { ...brief.value, calls: calls.value };
+    const toolbox = this.tools.execute(target.value.chat, launch);
+    if (!toolbox.ok) return toolbox;
+    const { calls, tools } = toolbox.value;
+    const briefed = {
+      ...brief.value,
+      ...(calls === null ? {} : { calls }),
+      ...(tools.length === 0 ? {} : { tools }),
+    };
     return ok({ ...target.value, brief: briefed });
   }
 
@@ -152,7 +168,8 @@ export class BriefService {
   private agent(chat: Chat, slug: string, mcp: readonly McpServer[]): Result<Brief, AppError> {
     const agent = this.member(slug, chat.project);
     if (!agent.ok) return agent;
-    const delegated = chat.parent === undefined ? '' : delegatedInstructions(agent.value);
+    const delegated =
+      chat.parent === undefined ? '' : delegatedInstructions(agent.value, chat.worktree);
     const instructions = [agent.value.systemPrompt.trim(), delegated]
       .filter((part) => part !== '')
       .join('\n\n');

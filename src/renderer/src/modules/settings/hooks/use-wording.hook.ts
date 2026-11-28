@@ -1,7 +1,7 @@
 import type { Language } from '../../../../../shared/schemas/settings.schema';
 import { useText } from '../../language/hooks/use-text.hook';
 
-/** Os textos dos servidores MCP de uma conta, nas conexões. */
+/** Os textos das conexões: os servidores MCP de uma conta e a conta do GitHub. */
 export interface Wording {
   /** O botão de uma conta que abre os MCPs dela. */
   readonly mcps: string;
@@ -26,6 +26,13 @@ export interface Wording {
   /** O que a janela diz quando a conta ainda não tem servidor nenhum. */
   readonly emptyTitle: string;
   readonly emptyHint: string;
+  /** O cartão do GitHub e a janela de conectar uma conta dele. */
+  readonly github: string;
+  readonly githubHint: string;
+  readonly connectGithub: string;
+  readonly typeCode: string;
+  readonly openGithub: string;
+  readonly waitingGithub: string;
 }
 
 const EN: Wording = {
@@ -53,6 +60,12 @@ const EN: Wording = {
   cancel: 'Cancel',
   emptyTitle: 'No MCP server connected yet',
   emptyHint: 'Pick one from the list below, or add any server by its HTTP address.',
+  github: 'GitHub',
+  githubHint: 'The account the agents use for pull requests, checks and issues.',
+  connectGithub: 'Connect to GitHub',
+  typeCode: 'Type this code on the GitHub page:',
+  openGithub: 'Open GitHub',
+  waitingGithub: 'Waiting for you to sign in on GitHub…',
 };
 
 const PT: Wording = {
@@ -80,11 +93,17 @@ const PT: Wording = {
   cancel: 'Cancelar',
   emptyTitle: 'Nenhum MCP conectado ainda',
   emptyHint: 'Escolha um da lista abaixo, ou adicione qualquer servidor pelo endereço HTTP.',
+  github: 'GitHub',
+  githubHint: 'A conta que os agentes usam para pull requests, checks e issues.',
+  connectGithub: 'Conectar ao GitHub',
+  typeCode: 'Digite este código na página do GitHub:',
+  openGithub: 'Abrir o GitHub',
+  waitingGithub: 'Esperando você entrar no GitHub…',
 };
 
 const WORDINGS: Readonly<Record<Language, Wording>> = { en: EN, pt: PT };
 
-/** Os textos dos MCPs das conexões, no idioma da interface (o mesmo do useText). */
+/** Os textos das conexões (os MCPs e o GitHub), no idioma da interface (o mesmo do useText). */
 export function useWording(): Wording {
   return WORDINGS[useText().locale];
 }

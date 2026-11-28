@@ -32,6 +32,9 @@ const answers = {
   'projects:list': ok({ projects: [], invalid: [] }),
   'settings:composer': ok({}),
   'connections:usage': ok({ accounts: [] }),
+  'chats:activity': ok({ working: [], asking: [], unread: [] }),
+  'sandboxes:list': ok({ sandboxes: [] }),
+  'projects:branches': ok({ branches: ['main'], current: 'main', base: null }),
 };
 
 const CHAT_RUNTIME = {

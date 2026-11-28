@@ -40,7 +40,24 @@ import { StopService as StopChatService } from './modules/chats/services/stop.se
 import { AnswerService as AnswerChatService } from './modules/chats/services/answer.service';
 import { ActivityService } from './modules/chats/services/activity.service';
 import { BriefService } from './modules/chats/services/brief.service';
+import { CancelHandler as CancelGithubHandler } from './modules/github/handlers/cancel.handler';
+import { FinishHandler as FinishGithubHandler } from './modules/github/handlers/finish.handler';
+import { ListHandler as ListGithubHandler } from './modules/github/handlers/list.handler';
+import { LoginHandler as LoginGithubHandler } from './modules/github/handlers/login.handler';
+import { RemoveHandler as RemoveGithubHandler } from './modules/github/handlers/remove.handler';
+import { AccountsRepository as GithubAccountsRepository } from './modules/github/repositories/accounts.repository';
+import { FlowsRepository } from './modules/github/repositories/flows.repository';
+import { CancelService as CancelGithubService } from './modules/github/services/cancel.service';
+import { FinishService as FinishGithubService } from './modules/github/services/finish.service';
+import { ListService as ListGithubService } from './modules/github/services/list.service';
+import { LoginService as LoginGithubService } from './modules/github/services/login.service';
+import { RemoveService as RemoveGithubService } from './modules/github/services/remove.service';
+import { ToolsService as GithubToolsService } from './modules/github/services/tools.service';
+import { CliAdapter as GhAdapter } from './shared/providers/github/adapters/cli.adapter';
+import { ContinueService } from './modules/chats/services/continue.service';
 import { DelegateService } from './modules/chats/services/delegate.service';
+import { ReachService } from './modules/chats/services/reach.service';
+import { HandoffService } from './modules/chats/services/handoff.service';
 import { LineupService } from './modules/chats/services/lineup.service';
 import { RecoverService } from './modules/chats/services/recover.service';
 import { SeenService } from './modules/chats/services/seen.service';
@@ -101,6 +118,8 @@ import { ServeService } from './modules/host/services/serve.service';
 import { StatusService as HostStatusService } from './modules/host/services/status.service';
 import { UninstallService } from './modules/host/services/uninstall.service';
 import { AddHandler as AddProjectHandler } from './modules/projects/handlers/add.handler';
+import { BaseHandler } from './modules/projects/handlers/base.handler';
+import { BranchesHandler } from './modules/projects/handlers/branches.handler';
 import { ChooseHandler } from './modules/projects/handlers/choose.handler';
 import { ListHandler as ListProjectsHandler } from './modules/projects/handlers/list.handler';
 import { MineHandler } from './modules/projects/handlers/mine.handler';
@@ -109,6 +128,8 @@ import { ManifestsRepository } from './modules/projects/repositories/manifests.r
 import { OpenedRepository } from './modules/projects/repositories/opened.repository';
 import { PeopleRepository } from './modules/projects/repositories/people.repository';
 import { AddService as AddProjectService } from './modules/projects/services/add.service';
+import { BaseService } from './modules/projects/services/base.service';
+import { BranchesService } from './modules/projects/services/branches.service';
 import { CastService } from './modules/projects/services/cast.service';
 import { ChooseService } from './modules/projects/services/choose.service';
 import { DescribeService } from './modules/projects/services/describe.service';
@@ -116,6 +137,63 @@ import { ListService as ListProjectsService } from './modules/projects/services/
 import { MineService } from './modules/projects/services/mine.service';
 import { PersonService } from './modules/projects/services/person.service';
 import { RemoveService as RemoveProjectService } from './modules/projects/services/remove.service';
+import { CreateHandler as CreateSandboxHandler } from './modules/sandboxes/handlers/create.handler';
+import { ListHandler as ListSandboxesHandler } from './modules/sandboxes/handlers/list.handler';
+import { LogHandler as SandboxLogHandler } from './modules/sandboxes/handlers/log.handler';
+import { RecipeHandler } from './modules/sandboxes/handlers/recipe.handler';
+import { RemoveHandler as RemoveSandboxHandler } from './modules/sandboxes/handlers/remove.handler';
+import { SaveHandler as SaveRecipeHandler } from './modules/sandboxes/handlers/save.handler';
+import { StartHandler as StartSandboxHandler } from './modules/sandboxes/handlers/start.handler';
+import { StopHandler as StopSandboxHandler } from './modules/sandboxes/handlers/stop.handler';
+import { RecipesRepository } from './modules/sandboxes/repositories/recipes.repository';
+import { RecordsRepository } from './modules/sandboxes/repositories/records.repository';
+import { RunsRepository } from './modules/sandboxes/repositories/runs.repository';
+import { AssignService } from './modules/sandboxes/services/assign.service';
+import { CheckoutService } from './modules/sandboxes/services/checkout.service';
+import { CopyService } from './modules/sandboxes/services/copy.service';
+import { CreateService as CreateSandboxService } from './modules/sandboxes/services/create.service';
+import { DiscardService } from './modules/sandboxes/services/discard.service';
+import { LaunchService } from './modules/sandboxes/services/launch.service';
+import { LeaseService } from './modules/sandboxes/services/lease.service';
+import { ListService as ListSandboxesService } from './modules/sandboxes/services/list.service';
+import { LogService as SandboxLogService } from './modules/sandboxes/services/log.service';
+import { IsolateService } from './modules/sandboxes/services/isolate.service';
+import { PlanService } from './modules/sandboxes/services/plan.service';
+import { PrepareService } from './modules/sandboxes/services/prepare.service';
+import { RecipeService } from './modules/sandboxes/services/recipe.service';
+import { RemoveService as RemoveSandboxService } from './modules/sandboxes/services/remove.service';
+import { RunService } from './modules/sandboxes/services/run.service';
+import { SaveService as SaveRecipeService } from './modules/sandboxes/services/save.service';
+import { ShutdownService } from './modules/sandboxes/services/shutdown.service';
+import { StageService } from './modules/sandboxes/services/stage.service';
+import { StartService as StartSandboxService } from './modules/sandboxes/services/start.service';
+import { StopService as StopSandboxService } from './modules/sandboxes/services/stop.service';
+import { SuggestService } from './modules/sandboxes/services/suggest.service';
+import { ViewService as SandboxViewService } from './modules/sandboxes/services/view.service';
+import { CancelHandler as CancelTestsHandler } from './modules/tests/handlers/cancel.handler';
+import { ListHandler as ListTestsHandler } from './modules/tests/handlers/list.handler';
+import { LogHandler as TestLogHandler } from './modules/tests/handlers/log.handler';
+import { RunHandler as RunTestsHandler } from './modules/tests/handlers/run.handler';
+import { QueueRepository } from './modules/tests/repositories/queue.repository';
+import { BatteryService } from './modules/tests/services/battery.service';
+import { CancelService as CancelTestsService } from './modules/tests/services/cancel.service';
+import { EnqueueService } from './modules/tests/services/enqueue.service';
+import { ExecuteService } from './modules/tests/services/execute.service';
+import { FinishService as FinishTestsService } from './modules/tests/services/finish.service';
+import { ListService as ListTestsService } from './modules/tests/services/list.service';
+import { HaltService } from './modules/tests/services/halt.service';
+import { LocateService } from './modules/tests/services/locate.service';
+import { LogService as TestLogService } from './modules/tests/services/log.service';
+import { PrimeService } from './modules/tests/services/prime.service';
+import { ProvisionService } from './modules/tests/services/provision.service';
+import { PumpService } from './modules/tests/services/pump.service';
+import { RecoverService as RecoverTestsService } from './modules/tests/services/recover.service';
+import { RequestService } from './modules/tests/services/request.service';
+import { SlotService } from './modules/tests/services/slot.service';
+import { SuiteService } from './modules/tests/services/suite.service';
+import { TestToolsService } from './modules/tests/services/test-tools.service';
+import { WaitService } from './modules/tests/services/wait.service';
+import { ToolsService as ChatToolsService } from './modules/chats/services/tools.service';
 import { ListHandler as ListRoomsHandler } from './modules/rooms/handlers/list.handler';
 import { RemoveHandler as RemoveRoomHandler } from './modules/rooms/handlers/remove.handler';
 import { SaveHandler as SaveRoomHandler } from './modules/rooms/handlers/save.handler';
@@ -147,12 +225,17 @@ import { localSocket } from '../shared/kernel/socket';
 import { SystemAdapter } from './shared/providers/clock/adapters/system.adapter';
 import { AgentSdkAdapter } from './shared/providers/claude-code/adapters/agent-sdk.adapter';
 import { OpenaiSdkAdapter } from './shared/providers/codex/adapters/openai-sdk.adapter';
+import { YamlAdapter } from './shared/providers/compose/adapters/yaml.adapter';
+import { CliAdapter } from './shared/providers/docker/adapters/cli.adapter';
 import { FsAdapter } from './shared/providers/documents/adapters/fs.adapter';
 import { ExecFileAdapter } from './shared/providers/git/adapters/exec-file.adapter';
 import { NodeProcessAdapter } from './shared/providers/lifecycle/adapters/node-process.adapter';
+import { HttpAdapter as McpHttpAdapter } from './shared/providers/mcp-host/adapters/http.adapter';
+import { NetAdapter } from './shared/providers/ports/adapters/net.adapter';
 import { ChildProcessAdapter } from './shared/providers/processes/adapters/child-process.adapter';
 import { SealedFileAdapter } from './shared/providers/secrets/adapters/sealed-file.adapter';
 import { OsServiceAdapter } from './shared/providers/services/adapters/os-service.adapter';
+import { ChildProcessAdapter as SupervisorAdapter } from './shared/providers/supervisor/adapters/child-process.adapter';
 import { WebsocketAdapter } from './shared/providers/transport/adapters/websocket.adapter';
 
 /** O nome do app, que o Electron usa na pasta de dados (a privada fica dentro dela). */
@@ -202,7 +285,7 @@ function foundations(env: Env) {
   const clock = new SystemAdapter();
   /** O disco inteiro, a partir da raiz: as `.verbo` dos projetos (e as imagens que o chat lê). */
   const disk = new FsAdapter(parse(homedir()).root);
-  const git = new ExecFileAdapter();
+  const git = new ExecFileAdapter(inheritedEnv());
   const people = new PeopleRepository(disk);
   const person = new PersonService(git);
   const mine = new MineService(person, people);
@@ -236,15 +319,25 @@ function foundations(env: Env) {
 
 type Foundations = ReturnType<typeof foundations>;
 
-function connectionHandlers(base: Foundations): Handler[] {
+/** As ferramentas dos chats que vêm de outros módulos: os testes, a cópia das tarefas e o GitHub. */
+interface Workbench {
+  readonly tests: TestToolsService;
+  readonly assign: AssignService;
+  readonly github: GithubToolsService;
+}
+
+function connectionHandlers(base: Foundations, workbench: Workbench): Handler[] {
   const { documents, secrets, definitions, bindings } = base;
   const registry = new RegistryRepository(documents);
   const runner = new ChildProcessAdapter();
+  // As ferramentas do app chegam ao Codex por um servidor MCP do Verbo, nesta máquina.
+  const host = new McpHttpAdapter();
   const runtimes = new RuntimeService(
     new AgentSdkAdapter({ baseEnv: inheritedEnv(), runner, query }),
     new OpenaiSdkAdapter({
       baseEnv: inheritedEnv(),
       runner,
+      expose: (tools) => host.expose(tools),
       codex: (options) => new Codex(options),
     }),
   );
@@ -256,7 +349,7 @@ function connectionHandlers(base: Foundations): Handler[] {
   const composer = new ComposerRepository(config, documents);
   const status = new StatusService(accounts, runtimes, registry);
   return [
-    ...chatHandlers(base, { accounts, runtimes, registry }),
+    ...chatHandlers(base, { accounts, runtimes, registry }, workbench),
     new ListConnectionsHandler(new ListConnectionsService(registry)),
     new AddHandler(new AddService(registry, secrets, documents)),
     new RemoveConnectionHandler(
@@ -295,8 +388,10 @@ function chatHandlers(
     readonly runtimes: RuntimeService;
     readonly registry: RegistryRepository;
   },
+  workbench: Workbench,
 ): Handler[] {
   const { documents, definitions, plans, bindings, turns, clock, cast } = base;
+  const { tests, assign } = workbench;
   const config = new FsAdapter(base.config);
   const transcripts = new TranscriptsRepository(config);
   const links = new LinksRepository(documents);
@@ -318,10 +413,16 @@ function chatHandlers(
     clock,
     new LineupService(plans, bindings, connections.registry, cast),
   );
+  const reach = new ReachService(definitions, plans, transcripts);
   const brief = new BriefService(
     resolve,
     plans,
-    new DelegateService(definitions, plans, create, transcripts),
+    new ChatToolsService(
+      new DelegateService(reach, new HandoffService(create, assign), transcripts),
+      tests,
+      new ContinueService(reach, transcripts, turns),
+      workbench.github,
+    ),
     cast,
   );
   const send = new SendChatService(brief, record, connections.runtimes, turns);
@@ -356,6 +457,29 @@ function chatHandlers(
 }
 
 /**
+ * As contas do GitHub desta máquina: cada uma numa pasta da pasta privada (`github/<id>`), que o
+ * `gh` usa como `GH_CONFIG_DIR`; o login é o fluxo de dispositivo, pelo navegador da pessoa.
+ */
+function githubKit(base: Foundations) {
+  return {
+    accounts: new GithubAccountsRepository(base.documents),
+    github: new GhAdapter({ runner: new ChildProcessAdapter(), baseEnv: inheritedEnv() }),
+  };
+}
+
+function githubHandlers(base: Foundations, kit: ReturnType<typeof githubKit>): Handler[] {
+  const { accounts, github } = kit;
+  const flows = new FlowsRepository();
+  return [
+    new ListGithubHandler(new ListGithubService(accounts)),
+    new LoginGithubHandler(new LoginGithubService(accounts, github, flows, base.clock)),
+    new FinishGithubHandler(new FinishGithubService(flows, github, accounts)),
+    new CancelGithubHandler(new CancelGithubService(flows, accounts)),
+    new RemoveGithubHandler(new RemoveGithubService(accounts)),
+  ];
+}
+
+/**
  * Os projetos: repositórios git com a `.verbo` (os agentes e as salas deles passam pelos módulos de
  * agentes e salas), a lista dos abertos nesta máquina e o arquivo de cada pessoa em `.verbo/people/`.
  */
@@ -369,7 +493,140 @@ function projectHandlers(base: Foundations): Handler[] {
     new RemoveProjectHandler(new RemoveProjectService(opened)),
     new MineHandler(base.mine),
     new ChooseHandler(new ChooseService(base.person, base.people, base.definitions)),
+    new BranchesHandler(new BranchesService(base.git, manifests)),
+    new BaseHandler(new BaseService(base.git, manifests, describe)),
   ];
+}
+
+/**
+ * O que os sandboxes e a fila de testes dividem: os registros (as portas de um não vão para o
+ * outro), a reserva de portas (uma fila só no servidor), as receitas, a pasta das cópias, o compose
+ * e o docker.
+ */
+function sandboxKit(base: Foundations, env: Env) {
+  const records = new RecordsRepository(base.documents);
+  const recipes = new RecipesRepository(base.disk);
+  const ports = new NetAdapter();
+  const compose = new YamlAdapter();
+  return {
+    records,
+    recipes,
+    ports,
+    compose,
+    docker: new CliAdapter(),
+    supervisor: new SupervisorAdapter(inheritedEnv()),
+    copies: new FsAdapter(join(folders(env).secret, '..', 'sandboxes')),
+    lease: new LeaseService(records, ports),
+    plans: new PlanService(recipes, base.disk, compose),
+  };
+}
+
+type Kit = ReturnType<typeof sandboxKit>;
+
+/** Copiar os arquivos e isolar os composes, com a saída indo para os `runs` dados. */
+function staging(base: Foundations, kit: Kit, runs: RunsRepository): StageService {
+  const isolate = new IsolateService(base.disk, kit.compose, kit.docker);
+  return new StageService(new CopyService(base.disk, runs), isolate);
+}
+
+/**
+ * Os sandboxes: worktrees limpas dos projetos (na pasta `sandboxes`, ao lado da privada), cada uma
+ * com portas só dela, onde a aplicação sobe como a receita do projeto manda. Quando o servidor sai,
+ * as aplicações saem com ele.
+ */
+function sandboxHandlers(base: Foundations, kit: Kit): Handler[] {
+  const { records, recipes, docker, copies } = kit;
+  const runs = new RunsRepository();
+  const view = new SandboxViewService(runs);
+  const run = new RunService(runs, kit.supervisor, kit.ports);
+  const launch = new LaunchService(records, runs, staging(base, kit, runs), run);
+  const prepare = new PrepareService(records, kit.plans, kit.lease, runs);
+  const start = new StartSandboxService(prepare, launch, view);
+  const stop = new StopSandboxService(records, runs, view, docker);
+  const shutdown = new ShutdownService(runs, stop);
+  base.jobs.push({
+    name: 'sandboxes',
+    start: () => Promise.resolve(ok('prontos')),
+    stop: async () => {
+      const stopped = await shutdown.execute();
+      return stopped.ok ? ok(`${String(stopped.value.length)} sandbox(es) parado(s)`) : stopped;
+    },
+  });
+  const checkout = new CheckoutService(base.git, copies, base.clock);
+  const discard = new DiscardService(base.git, copies, docker);
+  return [
+    new ListSandboxesHandler(new ListSandboxesService(records, view)),
+    new CreateSandboxHandler(new CreateSandboxService(checkout, records, start, view)),
+    new StartSandboxHandler(start),
+    new StopSandboxHandler(stop),
+    new RemoveSandboxHandler(new RemoveSandboxService(records, runs, discard, stop)),
+    new SandboxLogHandler(new SandboxLogService(records, runs)),
+    new RecipeHandler(new RecipeService(recipes, new SuggestService(base.disk))),
+    new SaveRecipeHandler(new SaveRecipeService(recipes)),
+  ];
+}
+
+/**
+ * A fila de testes: cada pedido testa a foto do código de uma pasta numa vaga do projeto (uma
+ * worktree reaproveitada, registrada como os sandboxes, com o mesmo isolamento), até `parallel` ao
+ * mesmo tempo. Os agentes pedem pelas ferramentas `run_tests` e `test_run`.
+ */
+function testing(base: Foundations, kit: Kit) {
+  const { records, recipes, docker } = kit;
+  const runs = new RunsRepository();
+  // A fila fica na pasta de configuração (`tests/<id>/`), como os chats: ela se recupera ao subir.
+  const queue = new QueueRepository(new FsAdapter(base.config));
+  const run = new RunService(runs, kit.supervisor, kit.ports);
+  const prepare = new PrepareService(records, kit.plans, kit.lease, runs);
+  const provision = new ProvisionService(
+    prepare,
+    staging(base, kit, runs),
+    new PrimeService(base.git, records, run),
+  );
+  const finish = new FinishTestsService(queue, base.git, base.clock, runs);
+  const battery = new BatteryService(
+    new SuiteService(runs, kit.supervisor, base.clock),
+    queue,
+    docker,
+  );
+  const slots = new SlotService(base.git, kit.copies, records, base.clock);
+  const execute = new ExecuteService(slots, provision, battery, finish);
+  const pump = new PumpService(queue, recipes, execute, base.clock);
+  const request = new RequestService(
+    new EnqueueService(base.git, recipes, queue, base.clock),
+    pump,
+    queue,
+  );
+  const locate = new LocateService(records);
+  const cancel = new CancelTestsService(queue, runs, locate, finish);
+  const board = new ListTestsService(queue, recipes);
+  const recover = new RecoverTestsService(queue, records, docker, pump);
+  const halt = new HaltService(queue, runs, locate);
+  base.jobs.push({
+    name: 'tests',
+    start: async () => {
+      const recovered = await recover.execute();
+      if (!recovered.ok) return recovered;
+      const { requeued, cancelled } = recovered.value;
+      return ok(
+        `${String(requeued.length)} execução(ões) de volta à fila, ${String(cancelled.length)} cancelada(s)`,
+      );
+    },
+    stop: async () => {
+      // O que roda é parado e volta para a fila quando o servidor subir de novo.
+      const halted = await halt.execute();
+      return ok(`${String(halted.length)} execução(ões) de testes interrompida(s)`);
+    },
+  });
+  return {
+    tools: new TestToolsService(request, new WaitService(queue), board, base.git),
+    handlers: [
+      new ListTestsHandler(board),
+      new RunTestsHandler(request),
+      new CancelTestsHandler(cancel),
+      new TestLogHandler(new TestLogService(queue, runs, locate)),
+    ],
+  };
 }
 
 /** O próprio servidor e as máquinas pareadas com ele. */
@@ -392,6 +649,16 @@ async function serve(env: Env): Promise<void> {
   base.lifecycle.identity();
   const transport = new WebsocketAdapter();
   const info = new IdentityService(base.identity, base.lifecycle);
+  const kit = sandboxKit(base, env);
+  const tests = testing(base, kit);
+  const gh = githubKit(base);
+  // A cópia de trabalho de cada tarefa que a pessoa delega num projeto: um sandbox da tarefa.
+  const assign = new AssignService(
+    base.git,
+    new BranchesService(base.git, new ManifestsRepository(base.disk)),
+    new CheckoutService(base.git, kit.copies, base.clock),
+    kit.records,
+  );
   const handlers: Handler[] = [
     new ListAgentsHandler(new ListAgentsService(base.definitions)),
     new GetAgentHandler(new GetAgentService(base.definitions)),
@@ -401,7 +668,14 @@ async function serve(env: Env): Promise<void> {
     new SaveRoomHandler(new SaveRoomService(base.plans, base.definitions)),
     new RemoveRoomHandler(new RemoveRoomService(base.plans)),
     ...projectHandlers(base),
-    ...connectionHandlers(base),
+    ...githubHandlers(base, gh),
+    ...sandboxHandlers(base, kit),
+    ...tests.handlers,
+    ...connectionHandlers(base, {
+      tests: tests.tools,
+      assign,
+      github: new GithubToolsService(gh.accounts, gh.github),
+    }),
     ...hostHandlers(base, transport, info),
   ];
   const authorize = new AuthorizeService(base.devices, base.clock);

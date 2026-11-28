@@ -1,0 +1,22 @@
+import type { AppError } from '../../../../shared/kernel/error';
+import { ok, type Result } from '../../../../shared/kernel/result';
+import type { TestRun } from '../../../../shared/schemas/sandbox.schema';
+import type { QueueRepository } from '../repositories/queue.repository';
+import type { EnqueueService, Request } from './enqueue.service';
+import type { PumpService } from './pump.service';
+
+/** Pede testes: o pedido entra na fila do projeto, e a fila anda (começa já, se há vaga livre). */
+export class RequestService {
+  constructor(
+    private readonly enqueue: EnqueueService,
+    private readonly pump: PumpService,
+    private readonly queue: QueueRepository,
+  ) {}
+
+  execute(request: Request): Result<TestRun, AppError> {
+    const queued = this.enqueue.execute(request);
+    if (!queued.ok) return queued;
+    this.pump.execute(queued.value.project);
+    return ok(this.queue.get(queued.value.id) ?? queued.value);
+  }
+}

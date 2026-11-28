@@ -1,0 +1,69 @@
+import { describe, expect, test } from 'vitest';
+import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
+import { RunsRepository } from '../repositories/runs.repository';
+import { ViewService } from './view.service';
+
+const RECORD: SandboxRecord = {
+  id: 'loja-t1',
+  project: '/repos/loja',
+  name: 'Loja',
+  path: '/sandboxes/loja-t1',
+  from: 'main',
+  branch: 'loja',
+  ports: { API_PORT: 20000, WEB_PORT: 20001 },
+  open: 'WEB_PORT',
+  prepared: true,
+  created: '2026-11-26T12:00:00.000Z',
+};
+
+describe('ViewService', () => {
+  test('[VIEW-BUS-U01] a sandbox is seen with the state of now and the address of the open port', () => {
+    const runs = new RunsRepository();
+    runs.set('loja-t1', 'running');
+    expect(new ViewService(runs).execute(RECORD)).toStrictEqual({
+      id: 'loja-t1',
+      kind: 'sandbox',
+      project: '/repos/loja',
+      name: 'Loja',
+      path: '/sandboxes/loja-t1',
+      from: 'main',
+      branch: 'loja',
+      ports: { API_PORT: 20000, WEB_PORT: 20001 },
+      status: 'running',
+      url: 'http://localhost:20001',
+      error: null,
+    });
+  });
+
+  test('[VIEW-BUS-U02] a sandbox that never went up has no address', () => {
+    const view = new ViewService(new RunsRepository());
+    expect(view.execute({ ...RECORD, ports: {}, open: null, branch: null })).toStrictEqual({
+      id: 'loja-t1',
+      kind: 'sandbox',
+      project: '/repos/loja',
+      name: 'Loja',
+      path: '/sandboxes/loja-t1',
+      from: 'main',
+      branch: null,
+      ports: {},
+      status: 'stopped',
+      url: null,
+      error: null,
+    });
+  });
+
+  test('[VIEW-BUS-U03] an open port without a lease has no address, and a failure shows its error', () => {
+    const runs = new RunsRepository();
+    runs.set('loja-t1', 'failed', 'A aplicação saiu com o código 1.');
+    const seen = new ViewService(runs).execute({ ...RECORD, ports: { API_PORT: 20000 } });
+    expect(seen.url).toBe(null);
+    expect(seen.status).toBe('failed');
+    expect(seen.error).toBe('A aplicação saiu com o código 1.');
+  });
+  test('[VIEW-BUS-U04] the copy of a task is seen as a task; a test slot or an old record, as a sandbox', () => {
+    const view = new ViewService(new RunsRepository());
+    expect(view.execute({ ...RECORD, kind: 'task' }).kind).toBe('task');
+    expect(view.execute({ ...RECORD, kind: 'slot' }).kind).toBe('sandbox');
+    expect(view.execute(RECORD).kind).toBe('sandbox');
+  });
+});

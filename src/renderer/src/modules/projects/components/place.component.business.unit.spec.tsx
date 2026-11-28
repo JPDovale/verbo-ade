@@ -4,6 +4,7 @@ import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Project } from '../../../../../shared/schemas/project.schema';
+import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
 import { PlaceComponent } from './place.component';
 
 interface Call {
@@ -11,17 +12,58 @@ interface Call {
   readonly input: unknown;
 }
 
+/**
+ * A ponte de verdade, com o servidor respondendo por canal e anotando cada chamada. Sem resposta
+ * dada para os sandboxes, não há nenhum.
+ */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
+  const fallback: Record<string, unknown> = { 'sandboxes:list': ok({ sandboxes: [] }) };
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
+    return Promise.resolve(answers[channel] ?? fallback[channel]);
   });
   return calls;
 }
 
+/** As chamadas fora as dos sandboxes (relidos de tempos em tempos). */
+function withoutSandboxes(calls: readonly Call[]): Call[] {
+  return calls.filter((call) => !call.channel.startsWith('sandboxes:'));
+}
+
 const shop: Project = { path: '/home/ana/loja', name: 'Loja', person: 'ana' };
 const blog: Project = { path: '/home/ana/blog', name: 'Blog', person: null };
+const login: Sandbox = {
+  id: 'login',
+  kind: 'sandbox',
+  project: shop.path,
+  name: 'Login',
+  path: '/home/ana/.verbo-ade/sandboxes/login',
+  from: 'main',
+  branch: 'sandbox/login',
+  ports: { PORT: 4100 },
+  status: 'running',
+  url: 'http://localhost:4100',
+  error: null,
+};
+const draft: Sandbox = {
+  id: 'rascunho',
+  kind: 'sandbox',
+  project: blog.path,
+  name: 'Rascunho',
+  path: '/home/ana/.verbo-ade/sandboxes/rascunho',
+  from: 'dev',
+  branch: null,
+  ports: { PORT: 4200 },
+  status: 'stopped',
+  url: null,
+  error: null,
+};
+const listed = {
+  'projects:list': ok({ projects: [shop, blog], invalid: [] }),
+  'sandboxes:list': ok({ sandboxes: [login, draft] }),
+  'projects:branches': ok({ branches: ['main', 'dev'], current: 'dev', base: 'main' }),
+};
 
 describe('PlaceComponent', () => {
   test('[PJPLCC-BUS-U01] lists the personal folder and the open projects, with who the person is in each', async () => {
@@ -59,7 +101,9 @@ describe('PlaceComponent', () => {
     await waitFor(() => expect(onSelect.mock.calls).toStrictEqual([[shop.path]]));
     expect(view.queryByText('/tmp não está num repositório git.')).toBe(null);
     expect(
-      calls.filter((call) => call.channel !== 'projects:list').map((call) => call.input),
+      withoutSandboxes(calls)
+        .filter((call) => call.channel !== 'projects:list')
+        .map((call) => call.input),
     ).toStrictEqual([
       { title: 'Open project' },
       { path: '/tmp' },
@@ -82,7 +126,7 @@ describe('PlaceComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'Close Loja' }));
     await waitFor(() => expect(view.queryByText('Loja')).toBe(null));
     expect(onSelect.mock.calls).toStrictEqual([[]]);
-    expect(calls.map((call) => call.channel)).toStrictEqual([
+    expect(withoutSandboxes(calls).map((call) => call.channel)).toStrictEqual([
       'projects:list',
       'projects:remove',
       'projects:list',
@@ -95,5 +139,91 @@ describe('PlaceComponent', () => {
     expect(await within(container).findByText('Could not read the projects.')).toBeInstanceOf(
       HTMLElement,
     );
+  });
+
+  test('[PJPLCC-BUS-U05] the chosen project opens below with its base branch and its own sandboxes, each with its branch and state', async () => {
+    const calls = mainAnswering(listed);
+    const onOpen = vi.fn();
+    const { container, unmount } = render(
+      <PlaceComponent onOpen={onOpen} onSelect={vi.fn()} project={shop.path} />,
+    );
+    const view = within(container);
+    await view.findByText('Login');
+    await waitFor(() =>
+      expect(view.getByRole('button', { name: 'Base branch' }).textContent).toBe('main'),
+    );
+    expect(container.textContent).toBe(
+      'WorkspacePersonal~/.verbo-adeLojaana' +
+        'Base branchmainTestsSandboxes' +
+        'runningLoginsandbox/login · running' +
+        'Blogno git user.name',
+    );
+    expect(view.queryByText('Rascunho')).toBe(null);
+    expect(withoutSandboxes(calls).map((call) => call.input)).toStrictEqual([
+      {},
+      { path: shop.path },
+    ]);
+    unmount();
+  });
+
+  test('[PJPLCC-BUS-U06] the + of the sandboxes opens the creation window in the project; a sandbox works in its copy, and its terminal opens its window', async () => {
+    mainAnswering(listed);
+    const onOpen = vi.fn();
+    const onSelect = vi.fn();
+    const { container, unmount } = render(
+      <PlaceComponent onOpen={onOpen} onSelect={onSelect} project={shop.path} />,
+    );
+    const view = within(container);
+    fireEvent.click(await view.findByText('Login'));
+    fireEvent.click(view.getByRole('button', { name: 'New sandbox' }));
+    fireEvent.click(view.getByRole('button', { name: 'Open Login' }));
+    expect(onSelect.mock.calls).toStrictEqual([[login.path]]);
+    expect(onOpen.mock.calls).toStrictEqual([
+      [{ kind: 'new-sandbox', slug: shop.path }],
+      [{ kind: 'sandbox', slug: 'login' }],
+    ]);
+    unmount();
+  });
+
+  test('[PJPLCC-BUS-U09] the Tests item of the chosen project opens the tests window of its root, also while working in one of its sandboxes', async () => {
+    mainAnswering(listed);
+    const onOpen = vi.fn();
+    const { container, unmount } = render(
+      <PlaceComponent onOpen={onOpen} onSelect={vi.fn()} project={login.path} />,
+    );
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'Tests' }));
+    expect(onOpen.mock.calls).toStrictEqual([[{ kind: 'tests', slug: shop.path }]]);
+    unmount();
+  });
+
+  test('[PJPLCC-BUS-U07] working in a sandbox keeps its project open, the sandbox marked; closing that project goes back to the personal folder', async () => {
+    mainAnswering({ ...listed, 'projects:remove': ok({ path: shop.path }) });
+    const onSelect = vi.fn();
+    const { container, unmount } = render(
+      <PlaceComponent onOpen={vi.fn()} onSelect={onSelect} project={login.path} />,
+    );
+    const view = within(container);
+    const sandbox = await view.findByRole('button', {
+      name: 'running Login sandbox/login · running',
+    });
+    expect(sandbox.getAttribute('aria-current')).toBe('page');
+    expect(view.getByText('Loja').closest('button')?.getAttribute('aria-current')).toBe(null);
+    expect(view.getByText('Personal').closest('button')?.getAttribute('aria-current')).toBe(null);
+    expect(view.getByRole('button', { name: 'New sandbox' })).toBeInstanceOf(HTMLButtonElement);
+    fireEvent.click(view.getByRole('button', { name: 'Close Loja' }));
+    expect(onSelect.mock.calls).toStrictEqual([[]]);
+    unmount();
+  });
+
+  test('[PJPLCC-BUS-U08] with no one to open the windows, the chosen project shows neither the base nor the sandboxes', async () => {
+    const calls = mainAnswering(listed);
+    const { container, unmount } = render(
+      <PlaceComponent onSelect={vi.fn()} project={shop.path} />,
+    );
+    await within(container).findByText('Loja');
+    expect(container.textContent).toBe('WorkspacePersonal~/.verbo-adeLojaanaBlogno git user.name');
+    expect(withoutSandboxes(calls).map((call) => call.channel)).toStrictEqual(['projects:list']);
+    unmount();
   });
 });

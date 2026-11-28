@@ -93,7 +93,8 @@ Um repositório git com a pasta `.verbo` é um ambiente do Verbo ADE, como o `.v
 
 ```
 <projeto>/.verbo/
-  verbo.yaml                 version: 1 e o nome do ambiente
+  verbo.yaml                 version: 1, o nome do ambiente e a branch base (base), de onde os sandboxes saem
+  sandbox.yaml               como a aplicação sobe num sandbox (veja sandboxes.md)
   agents/<slug>/agent.md     o mesmo formato de ~/.verbo-ade/agents (o runtime é o padrão do projeto)
   rooms/<slug>/room.md       o mesmo formato de ~/.verbo-ade/rooms, só com agentes do projeto
   people/<pessoa>.yaml       como cada agente roda para cada pessoa (um arquivo por pessoa)
@@ -114,7 +115,9 @@ runtimes:
 
 Qual runtime vale num chat do projeto: o da pessoa em `people/`, senão o padrão do `agent.md`. A janela do agente mostra os dois (“Como você roda”), troca o da pessoa ou volta ao padrão, e avisa quando não há conta conectada do provedor com que o agente roda para ela. A conta continua sendo uma escolha da máquina (`bindings.yaml`).
 
-Os chats de um projeto ficam em `~/.verbo-ade/chats`, como os outros (o histórico é de cada pessoa, não do repositório), com a raiz do projeto no `project` do `chat.md`. Eles trabalham na pasta do projeto (o `cwd` do turno), e os agentes e as salas que eles chamam ou a quem delegam são os da `.verbo`; uma tarefa delegada fica no mesmo projeto. A barra lateral mostra só os chats do ambiente escolhido.
+Um agente que se perdeu não precisa recomeçar: a ferramenta `continue_agent` (ao lado da `delegate`) retoma a conversa de um agente que parou, no meio de um turno, com erro ou com a tarefa pela metade, na mesma sessão do provedor e na mesma cópia de trabalho. Ela lista as conversas dos agentes que o chat alcança (os mesmos da `delegate`), no mesmo lugar, das mais novas para as mais antigas, cada uma com o pé em que está; a que está rodando agora não é retomada. Como na `delegate`, o chat da pessoa segue sem esperar, e um agente com uma tarefa delegada espera a resposta.
+
+Os chats de um projeto ficam em `~/.verbo-ade/chats`, como os outros (o histórico é de cada pessoa, não do repositório), com a raiz do projeto no `project` do `chat.md`. Eles trabalham na pasta do projeto (o `cwd` do turno), e os agentes e as salas que eles chamam ou a quem delegam são os da `.verbo`; uma tarefa delegada fica no mesmo projeto. A tarefa que a pessoa delega ganha uma **cópia de trabalho** só dela (o `worktree` do `chat.md`): uma worktree numa branch nova `verbo/<nome>-<sufixo>`, saída da branch base do projeto, onde o agente trabalha e commita; os agentes que ele chama trabalham na mesma cópia (veja [sandboxes.md](sandboxes.md#a-cópia-de-trabalho-de-uma-tarefa)). A barra lateral mostra só os chats do ambiente escolhido, e o chat da tarefa continua no projeto, com a branch embaixo do nome do agente.
 
 ## Chats
 
@@ -133,6 +136,10 @@ runtime: # o mesmo runtime do agent.md: provedor, modelo, esforço e permissões
   webSearch: disabled
 createdAt: 2026-11-26T12:00:00.000Z
 project: /home/ana/loja # num projeto, a raiz dele: o chat trabalha ali
+worktree: # numa tarefa delegada num projeto, a cópia de trabalho dela: o chat trabalha nela, no lugar da raiz
+  path: /home/ana/.config/Verbo ADE/sandboxes/busca-por-cep-a1b2c3
+  branch: verbo/busca-por-cep-t9x8y7
+  from: main
 session: 019a… # a sessão do provedor (o session_id do Claude Code, a thread do Codex), gravada assim que ele a informa, para continuar a conversa
 ---
 ```
@@ -156,7 +163,12 @@ O resultado de uma ferramenta guarda só um resumo (a primeira linha); a saída 
 ```gitignore
 # Verbo ADE: a saída dos comandos dos chats fica só nesta máquina
 chats/*/outputs/
+
+# Verbo ADE: a saída das execuções de testes fica só nesta máquina
+tests/*/output.log
 ```
+
+As execuções da fila de testes ficam em `tests/<id>/` (`run.yaml` e `output.log`), ao lado dos chats; veja [sandboxes.md](sandboxes.md).
 
 Uma linha do histórico que não vale (editada à mão, cortada) aparece como um erro no lugar dela, sem esconder as outras. Apagar um chat apaga a pasta inteira.
 
@@ -172,8 +184,11 @@ private/
   bindings.yaml                    agente → conta, nesta máquina
   chats.yaml                       chat → conta, nesta máquina
   projects.yaml                    os projetos abertos nesta máquina (os caminhos das raízes)
+  sandboxes.yaml                   os sandboxes desta máquina: a pasta, a branch e as portas reservadas de cada um
   connections/<id>/home/           a pasta isolada da conta (CLAUDE_CONFIG_DIR ou CODEX_HOME)
   connections/<id>/workspace/      onde a conta trabalha nos testes (até as sandboxes)
+  github.yaml                      as contas do GitHub: id e login
+  github/<id>/                     a pasta isolada da conta do GitHub (o GH_CONFIG_DIR do gh, com o token dela)
   secrets/<nome>.sec               os segredos (API keys, segredos dos MCPs, tokens das máquinas pareadas), selados com AES-256-GCM
   vault.key                        a chave do cofre (0600): o servidor sobe no boot e roda em VMs sem chaveiro
   server.json                      quem é o servidor (id, nome), o acesso pela rede e o TLS dele
@@ -181,6 +196,8 @@ private/
   pairings.json                    os códigos de pareamento ainda não usados
   server.sock                      o socket local, onde a interface desta máquina conecta (0600)
 ```
+
+Ao lado da `private/`, a pasta `sandboxes/<id>/` guarda a cópia (a worktree do git) de cada sandbox; veja [sandboxes.md](sandboxes.md).
 
 A interface guarda, na pasta de dados do app (fora de `private/`), só o que é dela:
 
@@ -197,6 +214,14 @@ Cada conta roda o CLI do provedor com um ambiente próprio:
 - **Codex:** `CODEX_HOME=connections/<id>/home`; com API key, `CODEX_API_KEY` (pelo SDK).
 - Do ambiente do app, nenhuma variável `ANTHROPIC_*`/`CLAUDE_*` (resp. `OPENAI_*`/`CODEX_*`) passa para a conta: nada vaza do app para a conta, nem de uma conta para a outra.
 - O login por assinatura roda o próprio CLI (`claude auth login`, `codex login`) dentro da pasta da conta; o login, o histórico e as sessões ficam lá.
+- **GitHub:** `GH_CONFIG_DIR=github/<id>`, e nenhuma variável `GH_*`/`GITHUB_*` do app (um `GH_TOKEN`, por exemplo) passa para o `gh` da conta. O login é o fluxo de dispositivo (`gh auth login --web`, com os escopos de sempre mais `workflow`): sem terminal, o `gh` mostra um código e a página `github.com/login/device`; a janela "Conectar ao GitHub", nas Contas, mostra o código e o link, e a conta fica registrada com o login do GitHub (`gh api user`) quando a pessoa termina. Remover a conta apaga a pasta dela; o token continua valendo no GitHub até a pessoa revogá-lo lá. Precisa do GitHub CLI (`gh`) instalado na máquina do servidor.
+
+Com uma conta do GitHub conectada, todo chat num projeto (o da pessoa e o de cada agente, na cópia de trabalho da tarefa, se ela tem uma) recebe as ferramentas do GitHub, que usam essa conta (a primeira conectada):
+
+- `push_branch`: manda os commits da branch em que o chat trabalha para o repositório do `origin` da pasta, pelo HTTPS do GitHub, com o `gh` da conta como credencial do git (`credential.helper=!gh auth git-credential`, com o `GH_CONFIG_DIR` dela). Um `origin` por SSH também serve: o push vai para o HTTPS do mesmo repositório. Nada é forçado, e a base da tarefa, `main` e `master` não recebem push direto (nem um HEAD solto).
+- `open_pull_request {title, body, draft?}`: recusa com mudanças sem commit; senão manda a branch e abre o pull request dela para a base da tarefa (sem tarefa, a branch padrão do repositório). Se a branch já tem um, devolve o que existe. O merge fica com a pessoa.
+- `wait_pull_request_checks {timeoutMinutes?}`: olha os checks do pull request da branch a cada 30 s, por até 30 min (ou o tempo dado), e devolve cada um; dos que falharam, traz o log dos passos que falharam (`gh run view --log-failed`), para o agente corrigir, commitar e mandar de novo.
+- `github {args}`: roda os comandos do `gh` que só leem, no repositório da pasta: `pr` (view, list, diff, checks, status), `issue` (view, list, status), `run` e `workflow` (view, list), `release` (view, list), `repo view`, `search` e `api` só no GET.
 
 Os CLIs são os que vêm com os SDKs oficiais (`@anthropic-ai/claude-agent-sdk` e `@openai/codex-sdk`), na mesma versão para todo mundo. As futuras sandboxes entram pelo `cwd` de cada execução.
 

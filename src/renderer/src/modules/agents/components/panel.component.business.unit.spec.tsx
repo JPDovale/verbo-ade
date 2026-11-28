@@ -67,6 +67,8 @@ const listed = {
       { id: 'personal', provider: 'claude-code', label: 'Pessoal', auth: 'subscription' },
     ],
   }),
+  // O catálogo de MCPs do editor de agente pergunta os servidores da conta.
+  'connections:mcps': ok({ id: 'personal', servers: [] }),
 };
 
 /** O texto do cabeçalho de cada janela, na ordem. */

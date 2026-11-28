@@ -10,7 +10,13 @@ export type Context =
   /** Um chat (o slug é o id dele). */
   | { readonly kind: 'chat'; readonly slug: string }
   /** O começo de um chat novo. */
-  | { readonly kind: 'new-chat' };
+  | { readonly kind: 'new-chat' }
+  /** Um sandbox (o slug é o id dele). */
+  | { readonly kind: 'sandbox'; readonly slug: string }
+  /** A criação de um sandbox no projeto (o slug é a raiz dele). */
+  | { readonly kind: 'new-sandbox'; readonly slug: string }
+  /** Os testes do projeto (o slug é a raiz dele). */
+  | { readonly kind: 'tests'; readonly slug: string };
 
 /** Os lados de uma janela onde outra pode ser solta. */
 type Edge = 'left' | 'right' | 'top' | 'bottom';
@@ -93,7 +99,9 @@ function same(a: Context, b: Context): boolean {
 }
 
 function creating(context: Context): boolean {
-  return context.kind === 'new-agent' || context.kind === 'new-room';
+  return (
+    context.kind === 'new-agent' || context.kind === 'new-room' || context.kind === 'new-sandbox'
+  );
 }
 
 /** As colunas sem a janela, e sem as colunas que ficarem vazias. */

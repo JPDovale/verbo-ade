@@ -4,6 +4,8 @@ const TONES = {
   positive: 'text-positive',
   danger: 'text-danger',
   pending: 'animate-pulse text-faint',
+  /** Parado: nem no ar, nem esperando. */
+  idle: 'text-faint',
 } as const;
 
 export interface DotProps {

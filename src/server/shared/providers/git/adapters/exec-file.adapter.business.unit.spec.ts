@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { inheritedEnv } from '../../../config/env';
 import { ExecFileAdapter } from './exec-file.adapter';
 
 const roots: string[] = [];
@@ -21,6 +22,62 @@ function repository(name: string): string {
   return dir;
 }
 
+/** O que o git escreveu, sem a quebra de linha do fim. */
+function run(dir: string, ...args: readonly string[]): string {
+  return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
+}
+
+/** Um repositório com um commit na `main`. */
+function committed(): string {
+  const dir = folder();
+  execFileSync('git', ['init', '-q', '-b', 'main', dir]);
+  run(
+    dir,
+    '-c',
+    'user.name=Ana',
+    '-c',
+    'user.email=ana@example.com',
+    '-c',
+    'commit.gpgsign=false',
+    'commit',
+    '-q',
+    '--allow-empty',
+    '-m',
+    'início',
+  );
+  return dir;
+}
+
+/** As pastas das worktrees que o git conhece no repositório. */
+function worktrees(dir: string): string[] {
+  return run(dir, 'worktree', 'list', '--porcelain')
+    .split('\n')
+    .filter((line) => line.startsWith('worktree '));
+}
+
+/**
+ * Um repositório com identidade própria e um commit na `main` com o `.gitignore` (que ignora o
+ * `node_modules`), o `tracked.txt` e o `staged.txt`.
+ */
+function project(): string {
+  const dir = folder();
+  execFileSync('git', ['init', '-q', '-b', 'main', dir]);
+  run(dir, 'config', 'user.name', 'Ana');
+  run(dir, 'config', 'user.email', 'ana@example.com');
+  run(dir, 'config', 'commit.gpgsign', 'false');
+  writeFileSync(join(dir, '.gitignore'), 'node_modules/\n');
+  writeFileSync(join(dir, 'tracked.txt'), 'v1');
+  writeFileSync(join(dir, 'staged.txt'), 'v1');
+  run(dir, 'add', '-A');
+  run(dir, 'commit', '-q', '-m', 'início');
+  return dir;
+}
+
+/** O conteúdo de um arquivo num commit. */
+function shown(dir: string, commit: string, file: string): string {
+  return run(dir, 'show', `${commit}:${file}`);
+}
+
 afterEach(() => {
   roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
 });
@@ -29,7 +86,7 @@ describe('ExecFileAdapter', () => {
   test('[GITEFA-BUS-U01] the root of a repository is its top folder, even from a subfolder', () => {
     const dir = repository('Ana');
     mkdirSync(join(dir, 'src', 'app'), { recursive: true });
-    expect(new ExecFileAdapter().root(join(dir, 'src', 'app'))).toStrictEqual({
+    expect(new ExecFileAdapter(inheritedEnv()).root(join(dir, 'src', 'app'))).toStrictEqual({
       ok: true,
       value: dir,
     });
@@ -37,20 +94,350 @@ describe('ExecFileAdapter', () => {
 
   test('[GITEFA-BUS-U02] a folder outside any repository is refused', () => {
     const dir = folder();
-    expect(new ExecFileAdapter().root(dir)).toStrictEqual({
+    expect(new ExecFileAdapter(inheritedEnv()).root(dir)).toStrictEqual({
       ok: false,
       error: { code: 'not-a-repository', message: `${dir} não está num repositório git.` },
     });
   });
 
   test('[GITEFA-BUS-U03] the author is the user.name of the repository', () => {
-    expect(new ExecFileAdapter().author(repository('Ana Souza'))).toStrictEqual({
+    expect(new ExecFileAdapter(inheritedEnv()).author(repository('Ana Souza'))).toStrictEqual({
       ok: true,
       value: 'Ana Souza',
     });
   });
 
   test('[GITEFA-BUS-U04] an empty user.name means no author', () => {
-    expect(new ExecFileAdapter().author(repository(''))).toStrictEqual({ ok: true, value: null });
+    expect(new ExecFileAdapter(inheritedEnv()).author(repository(''))).toStrictEqual({
+      ok: true,
+      value: null,
+    });
+  });
+
+  test('[GITEFA-BUS-U05] the branches are the local and the remote-tracking ones, sorted, without origin/HEAD', () => {
+    const dir = committed();
+    run(dir, 'branch', 'feature/x');
+    run(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    run(dir, 'update-ref', 'refs/remotes/origin/zeta', 'HEAD');
+    run(dir, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+    expect(new ExecFileAdapter(inheritedEnv()).branches(dir)).toStrictEqual({
+      ok: true,
+      value: ['feature/x', 'main', 'origin/main', 'origin/zeta'],
+    });
+  });
+
+  test('[GITEFA-BUS-U06] a repository without commits has no branches', () => {
+    expect(new ExecFileAdapter(inheritedEnv()).branches(repository('Ana'))).toStrictEqual({
+      ok: true,
+      value: [],
+    });
+  });
+
+  test('[GITEFA-BUS-U07] the branches of a folder outside any repository fail with what git said last', () => {
+    expect(new ExecFileAdapter(inheritedEnv()).branches(folder())).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'git-failed',
+        message: 'fatal: not a git repository (or any of the parent directories): .git',
+      },
+    });
+  });
+
+  test('[GITEFA-BUS-U08] the current branch is the one checked out', () => {
+    const dir = committed();
+    run(dir, 'switch', '-q', '-c', 'feature/x');
+    expect(new ExecFileAdapter(inheritedEnv()).current(dir)).toStrictEqual({
+      ok: true,
+      value: 'feature/x',
+    });
+  });
+
+  test('[GITEFA-BUS-U09] a repository without commits has no current branch', () => {
+    expect(new ExecFileAdapter(inheritedEnv()).current(repository('Ana'))).toStrictEqual({
+      ok: true,
+      value: null,
+    });
+  });
+
+  test('[GITEFA-BUS-U10] a detached HEAD has no current branch', () => {
+    const dir = committed();
+    run(dir, 'switch', '-q', '--detach');
+    expect(new ExecFileAdapter(inheritedEnv()).current(dir)).toStrictEqual({
+      ok: true,
+      value: null,
+    });
+  });
+
+  test('[GITEFA-BUS-U11] the current branch of a folder outside any repository fails', () => {
+    expect(new ExecFileAdapter(inheritedEnv()).current(folder())).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'git-failed',
+        message: 'fatal: not a git repository (or any of the parent directories): .git',
+      },
+    });
+  });
+
+  test('[GITEFA-BUS-U12] a worktree without a branch is born with a detached HEAD at the reference', () => {
+    const dir = committed();
+    const path = join(folder(), 'sandbox');
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    expect(adapter.addWorktree(dir, path, { from: 'main', branch: null })).toStrictEqual({
+      ok: true,
+      value: path,
+    });
+    expect(adapter.current(path)).toStrictEqual({ ok: true, value: null });
+    expect(run(path, 'rev-parse', 'HEAD')).toBe(run(dir, 'rev-parse', 'main'));
+    expect(adapter.branches(dir)).toStrictEqual({ ok: true, value: ['main'] });
+  });
+
+  test('[GITEFA-BUS-U13] a worktree whose branch is the reference checks out that local branch', () => {
+    const dir = committed();
+    run(dir, 'branch', 'feature/x');
+    const path = join(folder(), 'sandbox');
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    expect(
+      adapter.addWorktree(dir, path, { from: 'feature/x', branch: 'feature/x' }),
+    ).toStrictEqual({ ok: true, value: path });
+    expect(adapter.current(path)).toStrictEqual({ ok: true, value: 'feature/x' });
+    expect(adapter.branches(dir)).toStrictEqual({ ok: true, value: ['feature/x', 'main'] });
+  });
+
+  test('[GITEFA-BUS-U14] a worktree with another branch creates that branch at the reference', () => {
+    const dir = committed();
+    const path = join(folder(), 'sandbox');
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    expect(adapter.addWorktree(dir, path, { from: 'main', branch: 'sandbox/um' })).toStrictEqual({
+      ok: true,
+      value: path,
+    });
+    expect(adapter.current(path)).toStrictEqual({ ok: true, value: 'sandbox/um' });
+    expect(run(dir, 'rev-parse', 'sandbox/um')).toBe(run(dir, 'rev-parse', 'main'));
+    expect(adapter.branches(dir)).toStrictEqual({ ok: true, value: ['main', 'sandbox/um'] });
+  });
+
+  test('[GITEFA-BUS-U15] a worktree from a reference that does not exist is not born', () => {
+    const dir = committed();
+    const path = join(folder(), 'sandbox');
+    expect(
+      new ExecFileAdapter(inheritedEnv()).addWorktree(dir, path, { from: 'nada', branch: null }),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'worktree-failed',
+        message: 'A worktree não nasceu: fatal: invalid reference: nada',
+      },
+    });
+    expect(existsSync(path)).toBe(false);
+  });
+
+  test('[GITEFA-BUS-U16] removing a worktree takes its folder, even with changes, and keeps its branch', () => {
+    const dir = committed();
+    const path = join(folder(), 'sandbox');
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    adapter.addWorktree(dir, path, { from: 'main', branch: 'sandbox/um' });
+    writeFileSync(join(path, 'rascunho.md'), 'mudança');
+    expect(adapter.removeWorktree(dir, path)).toStrictEqual({ ok: true, value: path });
+    expect(existsSync(path)).toBe(false);
+    expect(worktrees(dir)).toStrictEqual([`worktree ${dir}`]);
+    expect(adapter.branches(dir)).toStrictEqual({ ok: true, value: ['main', 'sandbox/um'] });
+  });
+
+  test('[GITEFA-BUS-U17] removing a worktree whose folder was already deleted makes git forget it', () => {
+    const dir = committed();
+    const path = join(folder(), 'sandbox');
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    adapter.addWorktree(dir, path, { from: 'main', branch: null });
+    rmSync(path, { recursive: true, force: true });
+    expect(adapter.removeWorktree(dir, path)).toStrictEqual({ ok: true, value: path });
+    expect(worktrees(dir)).toStrictEqual([`worktree ${dir}`]);
+  });
+
+  test('[GITEFA-BUS-U18] removing a worktree from a folder outside any repository fails with what git said', () => {
+    const dir = folder();
+    const path = join(dir, 'sandbox');
+    expect(new ExecFileAdapter(inheritedEnv()).removeWorktree(dir, path)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'worktree-failed',
+        message:
+          'A worktree não saiu: fatal: not a git repository (or any of the parent directories): .git',
+      },
+    });
+  });
+
+  test('[GITEFA-BUS-U19] with the environment of the server, git runs in it (and answers in English)', () => {
+    const dir = repository('Ana Souza');
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    expect(adapter.author(dir)).toStrictEqual({ ok: true, value: 'Ana Souza' });
+    expect(
+      adapter.addWorktree(dir, join(dir, 'copia'), { from: 'nada', branch: null }),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'worktree-failed',
+        message: 'A worktree não nasceu: fatal: invalid reference: nada',
+      },
+    });
+  });
+
+  test('[GITEFA-BUS-U20] the main root of a linked worktree is the folder of its repository', () => {
+    const dir = committed();
+    const path = join(folder(), 'agente');
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    adapter.addWorktree(dir, path, { from: 'main', branch: null });
+    mkdirSync(join(path, 'src'));
+    expect(adapter.main(join(path, 'src'))).toStrictEqual({ ok: true, value: dir });
+    expect(adapter.main(dir)).toStrictEqual({ ok: true, value: dir });
+    expect(adapter.root(path)).toStrictEqual({ ok: true, value: path });
+  });
+
+  test('[GITEFA-BUS-U21] the main root of a folder outside any repository fails', () => {
+    expect(new ExecFileAdapter(inheritedEnv()).main(folder())).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'git-failed',
+        message: 'fatal: not a git repository (or any of the parent directories): .git',
+      },
+    });
+  });
+
+  test('[GITEFA-BUS-U22] a snapshot holds the staged, unstaged and untracked files, not the ignored ones, pinned by its ref', () => {
+    const dir = project();
+    writeFileSync(join(dir, 'tracked.txt'), 'v2');
+    writeFileSync(join(dir, 'staged.txt'), 'no stage');
+    run(dir, 'add', 'staged.txt');
+    writeFileSync(join(dir, 'new.txt'), 'novo');
+    mkdirSync(join(dir, 'node_modules'));
+    writeFileSync(join(dir, 'node_modules', 'dep.js'), 'dependência');
+    const snapshot = new ExecFileAdapter(inheritedEnv()).snapshot(dir, 'tests/t-1');
+    const commit = run(dir, 'rev-parse', 'refs/verbo/tests/t-1');
+    expect(snapshot).toStrictEqual({ ok: true, value: { commit, branch: 'main' } });
+    expect(run(dir, 'ls-tree', '--name-only', commit).split('\n')).toStrictEqual([
+      '.gitignore',
+      'new.txt',
+      'staged.txt',
+      'tracked.txt',
+    ]);
+    expect([
+      shown(dir, commit, 'tracked.txt'),
+      shown(dir, commit, 'staged.txt'),
+      shown(dir, commit, 'new.txt'),
+    ]).toStrictEqual(['v2', 'no stage', 'novo']);
+    expect(run(dir, 'rev-parse', `${commit}^`)).toBe(run(dir, 'rev-parse', 'HEAD'));
+  });
+
+  test('[GITEFA-BUS-U23] taking a snapshot leaves the index, the status and the branch of the folder as they were', () => {
+    const dir = project();
+    writeFileSync(join(dir, 'tracked.txt'), 'v2');
+    writeFileSync(join(dir, 'staged.txt'), 'no stage');
+    run(dir, 'add', 'staged.txt');
+    writeFileSync(join(dir, 'new.txt'), 'novo');
+    const index = run(dir, 'ls-files', '--stage');
+    const status = run(dir, 'status', '--porcelain');
+    const head = run(dir, 'rev-parse', 'HEAD');
+    new ExecFileAdapter(inheritedEnv()).snapshot(dir, 'tests/t-1');
+    expect(run(dir, 'ls-files', '--stage')).toBe(index);
+    expect(run(dir, 'status', '--porcelain')).toBe(status);
+    expect(status).toBe('M  staged.txt\n M tracked.txt\n?? new.txt');
+    expect(run(dir, 'rev-parse', 'HEAD')).toBe(head);
+    expect(run(dir, 'branch', '--show-current')).toBe('main');
+  });
+
+  test('[GITEFA-BUS-U24] a snapshot of a detached HEAD has no branch, and one of a repository without commits fails', () => {
+    const dir = project();
+    run(dir, 'switch', '-q', '--detach');
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    const snapshot = adapter.snapshot(dir, 'tests/t-2');
+    expect(snapshot).toStrictEqual({
+      ok: true,
+      value: { commit: run(dir, 'rev-parse', 'refs/verbo/tests/t-2'), branch: null },
+    });
+    expect(adapter.snapshot(repository('Ana'), 'tests/t-3')).toStrictEqual({
+      ok: false,
+      error: { code: 'git-failed', message: 'fatal: Needed a single revision' },
+    });
+  });
+
+  test('[GITEFA-BUS-U25] releasing a snapshot deletes its ref and keeps the others', () => {
+    const dir = project();
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    adapter.snapshot(dir, 'tests/t-1');
+    adapter.snapshot(dir, 'tests/t-2');
+    expect(adapter.release(dir, 'tests/t-1')).toStrictEqual({ ok: true, value: 'tests/t-1' });
+    expect(run(dir, 'for-each-ref', '--format=%(refname)', 'refs/verbo')).toBe(
+      'refs/verbo/tests/t-2',
+    );
+  });
+
+  test('[GITEFA-BUS-U26] the fingerprint names each file by its blob in the commit, a missing one by a dash, and changes with it', () => {
+    const dir = project();
+    writeFileSync(join(dir, 'pnpm-lock.yaml'), 'lock: 1');
+    run(dir, 'add', '-A');
+    run(dir, 'commit', '-q', '-m', 'lock');
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    const before = run(dir, 'rev-parse', 'HEAD:pnpm-lock.yaml');
+    expect(adapter.fingerprint(dir, ['pnpm-lock.yaml', 'yarn.lock'])).toStrictEqual({
+      ok: true,
+      value: `pnpm-lock.yaml=${before} yarn.lock=-`,
+    });
+    writeFileSync(join(dir, 'pnpm-lock.yaml'), 'lock: 2');
+    run(dir, 'commit', '-q', '-am', 'lock 2');
+    const after = run(dir, 'rev-parse', 'HEAD:pnpm-lock.yaml');
+    expect(adapter.fingerprint(dir, ['pnpm-lock.yaml'])).toStrictEqual({
+      ok: true,
+      value: `pnpm-lock.yaml=${after}`,
+    });
+    expect(after === before).toBe(false);
+  });
+
+  test('[GITEFA-BUS-U27] checkout moves a detached worktree to the commit and cleans the untracked files, keeping the ignored ones', () => {
+    const dir = project();
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    const path = join(folder(), 'vaga');
+    adapter.addWorktree(dir, path, { from: 'main', branch: null });
+    writeFileSync(join(dir, 'tracked.txt'), 'v2');
+    const snapshot = adapter.snapshot(dir, 'tests/t-1');
+    const commit = run(dir, 'rev-parse', 'refs/verbo/tests/t-1');
+    writeFileSync(join(path, 'staged.txt'), 'sujo');
+    writeFileSync(join(path, 'lixo.txt'), 'de antes');
+    mkdirSync(join(path, 'node_modules'));
+    writeFileSync(join(path, 'node_modules', 'dep.js'), 'dependência');
+    expect(snapshot.ok).toBe(true);
+    expect(adapter.checkout(path, commit)).toStrictEqual({ ok: true, value: commit });
+    expect(run(path, 'rev-parse', 'HEAD')).toBe(commit);
+    expect(adapter.current(path)).toStrictEqual({ ok: true, value: null });
+    expect(run(path, 'status', '--porcelain')).toBe('');
+    expect(existsSync(join(path, 'lixo.txt'))).toBe(false);
+    expect(existsSync(join(path, 'node_modules', 'dep.js'))).toBe(true);
+    expect(run(path, 'show', 'HEAD:tracked.txt')).toBe('v2');
+  });
+
+  test('[GITEFA-BUS-U28] checkout to a commit that does not exist fails with what git said', () => {
+    const dir = project();
+    expect(new ExecFileAdapter(inheritedEnv()).checkout(dir, 'nada')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'git-failed',
+        message: "fatal: git checkout: --detach does not take a path argument 'nada'",
+      },
+    });
+  });
+
+  test('[GITEFA-BUS-U29] a snapshot needs no git identity on the machine and never signs', () => {
+    const dir = committed();
+    const home = folder();
+    writeFileSync(
+      join(home, '.gitconfig'),
+      '[commit]\n\tgpgSign = true\n[gpg]\n\tprogram = false\n',
+    );
+    writeFileSync(join(dir, 'novo.txt'), 'novo');
+    const env = { ...inheritedEnv(), HOME: home, XDG_CONFIG_HOME: home, GIT_CONFIG_NOSYSTEM: '1' };
+    const snapshot = new ExecFileAdapter(env).snapshot(dir, 'tests/t-9');
+    const commit = run(dir, 'rev-parse', 'refs/verbo/tests/t-9');
+    expect(snapshot).toStrictEqual({ ok: true, value: { commit, branch: 'main' } });
+    expect(run(dir, 'log', '-1', '--format=%an <%ae>', commit)).toBe(
+      'Verbo ADE <verbo-ade@localhost>',
+    );
   });
 });

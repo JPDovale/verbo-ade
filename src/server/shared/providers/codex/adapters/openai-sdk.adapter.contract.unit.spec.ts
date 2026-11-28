@@ -189,6 +189,16 @@ const approval = (id: number, extra: object = {}): string =>
     ...extra,
   });
 
+/** Uma chamada à `delegate` do Verbo, como o Codex a mostra (um item de MCP), e o que ela respondeu. */
+const DELEGATED = {
+  type: 'mcpToolCall',
+  id: 'v1',
+  server: 'verbo',
+  tool: 'delegate',
+  arguments: { agent: 'revisor', task: 'Revise' },
+};
+const PASSED = [{ type: 'text', text: 'Passada' }];
+
 const failure = (message: string) => ({ ok: false, error: { code: 'converse-failed', message } });
 
 describe('OpenaiSdkAdapter.converse (contract)', () => {
@@ -315,6 +325,42 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       { type: 'result', call: 'x1', ok: false, summary: 'sem rede', output: 'sem rede' },
       { type: 'result', call: 'x2', ok: true, summary: found, output: found },
     ]);
+  });
+
+  test('[CODEX-CTR-U14] a call to an app tool comes back as an item of the Verbo MCP server, translated like any MCP call', async () => {
+    const server = appServer(
+      turnScript([
+        begun({ ...DELEGATED, status: 'inProgress' }),
+        done({ ...DELEGATED, status: 'completed', error: null, result: { content: PASSED } }),
+        ended('completed'),
+      ]),
+    );
+    const emitted: TurnEvent[] = [];
+    const closes: string[] = [];
+    const expose: NonNullable<OpenaiSdkOptions['expose']> = () =>
+      Promise.resolve(
+        ok({ url: 'http://127.0.0.1:4100/mcp/s', close: () => void closes.push('x') }),
+      );
+    const calls = { description: 'Passa tarefas.', start: () => Promise.resolve('Passada') };
+    const outcome = await new OpenaiSdkAdapter({
+      baseEnv: BASE_ENV,
+      runner: server.runner,
+      codex: unusedSdk,
+      binary: '/bin/codex',
+      expose,
+    }).converse(SUBSCRIPTION, turnOf({ calls }), (event) => emitted.push(event));
+    expect(outcome).toStrictEqual({ ok: true, value: { session: 'th-1', ok: true } });
+    const found = JSON.stringify(PASSED);
+    expect(emitted).toStrictEqual([
+      {
+        type: 'tool',
+        call: 'v1',
+        name: 'verbo.delegate',
+        input: '{"agent":"revisor","task":"Revise"}',
+      },
+      { type: 'result', call: 'v1', ok: true, summary: found, output: found },
+    ]);
+    expect(closes).toStrictEqual(['x']);
   });
 
   test('[CODEX-CTR-U04] a failed turn or an error the Codex will not retry marks the turn as failed', async () => {

@@ -2,6 +2,16 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
+import { AccountsRepository as GithubAccountsRepository } from '../../github/repositories/accounts.repository';
+import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
+import { ReachService } from './reach.service';
+import { ContinueService } from './continue.service';
+import { HandoffService } from './handoff.service';
+import { BranchesService } from '../../projects/services/branches.service';
+import { AssignService } from '../../sandboxes/services/assign.service';
+import { CheckoutService } from '../../sandboxes/services/checkout.service';
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Chat, ChatEvent } from '../../../../shared/schemas/chat.schema';
 import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
@@ -36,6 +46,35 @@ import { PeopleRepository } from '../../projects/repositories/people.repository'
 import { CastService } from '../../projects/services/cast.service';
 import { MineService } from '../../projects/services/mine.service';
 import { PersonService } from '../../projects/services/person.service';
+import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
+import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
+import { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
+import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
+import { RunsRepository } from '../../sandboxes/repositories/runs.repository';
+import { CopyService } from '../../sandboxes/services/copy.service';
+import { IsolateService } from '../../sandboxes/services/isolate.service';
+import { LeaseService } from '../../sandboxes/services/lease.service';
+import { PlanService } from '../../sandboxes/services/plan.service';
+import { PrepareService } from '../../sandboxes/services/prepare.service';
+import { RunService } from '../../sandboxes/services/run.service';
+import { StageService } from '../../sandboxes/services/stage.service';
+import { QueueRepository } from '../../tests/repositories/queue.repository';
+import { BatteryService } from '../../tests/services/battery.service';
+import { EnqueueService } from '../../tests/services/enqueue.service';
+import { ExecuteService } from '../../tests/services/execute.service';
+import { FinishService } from '../../tests/services/finish.service';
+import { ListService } from '../../tests/services/list.service';
+import { PrimeService } from '../../tests/services/prime.service';
+import { ProvisionService } from '../../tests/services/provision.service';
+import { PumpService } from '../../tests/services/pump.service';
+import { RequestService } from '../../tests/services/request.service';
+import { SlotService } from '../../tests/services/slot.service';
+import { SuiteService } from '../../tests/services/suite.service';
+import { TestToolsService } from '../../tests/services/test-tools.service';
+import { WaitService } from '../../tests/services/wait.service';
+import { ToolsService } from './tools.service';
 
 const CODEX = {
   provider: 'codex' as const,
@@ -125,27 +164,49 @@ function world(
         new RetargetService(transcripts, links, registry, new FixedMock(AT)),
       ),
       new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
-      new DelegateService(
-        new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
-        new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
-        new CreateService(
-          transcripts,
-          links,
-          new FixedMock(),
-          new LineupService(
+      new ToolsService(
+        new DelegateService(
+          new ReachService(
+            new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
             new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
-            new BindingsRepository(new FsAdapter(secret)),
-            registry,
-            new CastService(
-              new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
-              new MineService(
-                new PersonService(new GitMock([])),
-                new PeopleRepository(new FsAdapter('/')),
+            transcripts,
+          ),
+          new HandoffService(
+            new CreateService(
+              transcripts,
+              links,
+              new FixedMock(),
+              new LineupService(
+                new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
+                new BindingsRepository(new FsAdapter(secret)),
+                registry,
+                new CastService(
+                  new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
+                  new MineService(
+                    new PersonService(new GitMock([])),
+                    new PeopleRepository(new FsAdapter('/')),
+                  ),
+                ),
               ),
             ),
+            assigner(),
           ),
+          transcripts,
         ),
-        transcripts,
+        testTools(new GitMock([]), secret),
+        new ContinueService(
+          new ReachService(
+            new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
+            new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
+            transcripts,
+          ),
+          transcripts,
+          new TurnsRepository(),
+        ),
+        new GithubToolsService(
+          new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
+          new GithubMock(),
+        ),
       ),
       new CastService(
         new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
@@ -173,6 +234,63 @@ function lines(config: string, id: string): unknown[] {
 
 const ASKED = { type: 'user' as const, at: AT, text: 'Liste', images: [] };
 const HALF = { type: 'text' as const, at: AT, text: 'Olhando…' };
+
+/**
+ * As ferramentas de testes montadas como no servidor (`testing`): o git dado diz os projetos, e as
+ * cópias das vagas ficam na pasta dada.
+ */
+/** A cópia de trabalho das tarefas, fora de qualquer projeto (nenhuma pasta é um repositório). */
+function assigner(): AssignService {
+  const git = new GitMock([]);
+  const nowhere = new FsAdapter('/');
+  return new AssignService(
+    git,
+    new BranchesService(git, new ManifestsRepository(nowhere)),
+    new CheckoutService(git, nowhere, new FixedMock()),
+    new RecordsRepository(nowhere),
+  );
+}
+
+function testTools(git: GitMock, copies: string): TestToolsService {
+  const disk = new FsAdapter('/');
+  const records = new RecordsRepository(new FsAdapter(copies));
+  const recipes = new RecipesRepository(disk);
+  const compose = new YamlAdapter();
+  const docker = new RecordedDocker();
+  const ports = new TableMock();
+  const supervisor = new SupervisorMock();
+  const clock = new FixedMock();
+  const runs = new RunsRepository();
+  const queue = new QueueRepository(new FsAdapter(root()));
+  const prepare = new PrepareService(
+    records,
+    new PlanService(recipes, disk, compose),
+    new LeaseService(records, ports),
+    runs,
+  );
+  const provision = new ProvisionService(
+    prepare,
+    new StageService(new CopyService(disk, runs), new IsolateService(disk, compose, docker)),
+    new PrimeService(git, records, new RunService(runs, supervisor, ports)),
+  );
+  const execute = new ExecuteService(
+    new SlotService(git, new FsAdapter(copies), records, clock),
+    provision,
+    new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker),
+    new FinishService(queue, git, clock, runs),
+  );
+  const request = new RequestService(
+    new EnqueueService(git, recipes, queue, clock),
+    new PumpService(queue, recipes, execute, clock),
+    queue,
+  );
+  return new TestToolsService(
+    request,
+    new WaitService(queue),
+    new ListService(queue, recipes),
+    git,
+  );
+}
 
 describe('RecoverService', () => {
   test('[RECOVE-BUS-U01] an interrupted turn with a session is resumed, asking the provider to continue', async () => {

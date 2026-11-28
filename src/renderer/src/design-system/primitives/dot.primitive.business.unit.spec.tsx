@@ -29,4 +29,8 @@ describe('Dot', () => {
       dotHtml('Verificando', 'animate-pulse text-faint'),
     );
   });
+
+  test('[DOT-BUS-U03] takes the idle tone, faint and still, for something stopped', () => {
+    expect(htmlOf(<Dot label="Parado" tone="idle" />)).toBe(dotHtml('Parado', 'text-faint'));
+  });
 });

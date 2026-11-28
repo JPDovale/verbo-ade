@@ -169,4 +169,29 @@ describe('CreateService', () => {
       value: { id: '2026-11-26-t1', title: '', runtime: CLAUDE, createdAt: AT, project },
     });
   });
+  test('[CHCRES-BUS-U07] a delegated task keeps who delegated and the worktree it works in', () => {
+    const { config, create } = world();
+    new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')).write({
+      slug: 'revisor',
+      name: 'Revisor',
+      description: '',
+      runtime: CLAUDE,
+      systemPrompt: '',
+    });
+    const worktree = { path: '/sandboxes/busca-t2', branch: 'verbo/busca-t1', from: 'main' };
+    expect(
+      create.execute({ subject: { kind: 'agent', slug: 'revisor' }, parent: 'livre', worktree }),
+    ).toStrictEqual({
+      ok: true,
+      value: {
+        id: '2026-11-26-t1',
+        title: '',
+        runtime: CLAUDE,
+        createdAt: AT,
+        subject: { kind: 'agent', slug: 'revisor' },
+        parent: 'livre',
+        worktree,
+      },
+    });
+  });
 });

@@ -1,0 +1,227 @@
+import { execFile } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
+import type { AppError } from '../../../../../shared/kernel/error';
+import { fail, ok, type Result } from '../../../../../shared/kernel/result';
+import { DockerProvider, type Route } from '../docker.provider';
+
+/** Onde o `docker` do sandbox anota cada projeto do compose que usou. */
+const PROJECTS = 'projects';
+
+/** Um texto entre aspas simples do shell. */
+function quoted(text: string): string {
+  return `'${text.replaceAll("'", "'\\''")}'`;
+}
+
+/** O caminho real (sem links), para bater com o que o `docker` do sandbox calcula. */
+function real(path: string): string {
+  return existsSync(path) ? realpathSync(path) : path;
+}
+
+/** A tabela das rotas, em `case`: o arquivo do projeto → a cópia, a pasta e o nome do projeto. */
+function table(routes: readonly Route[]): string {
+  return routes
+    .map(
+      (route) =>
+        `    ${quoted(real(route.file))}) printf '%s\\n' ${quoted(`${route.rewritten}|${dirname(real(route.file))}|${route.project}`)} ;;`,
+    )
+    .join('\n');
+}
+
+/**
+ * O `docker` do sandbox, em sh: tira a si mesmo do PATH, deixa passar o que não é `docker compose`
+ * e, no compose, troca cada arquivo do projeto pela cópia do sandbox (com a pasta do projeto de
+ * sempre, para os caminhos relativos e o `.env` valerem), e o projeto por um só do sandbox.
+ */
+function script(folder: string, sandbox: string, routes: readonly Route[]): string {
+  return `#!/bin/sh
+# O docker do sandbox ${sandbox} do Verbo ADE (gerado a cada subida: não edite).
+# Todo \`docker compose\` daqui usa a cópia do compose do sandbox e um projeto só dele.
+here=${quoted(folder)}
+sandbox=${quoted(sandbox)}
+PATH=$(printf '%s' "$PATH" | tr ':' '\\n' | grep -vxF "$here" | paste -sd: -)
+export PATH
+if [ "$1" != compose ]; then exec docker "$@"; fi
+shift
+route() {
+  case "$1" in
+${table(routes)}
+    *) return 1 ;;
+  esac
+}
+absolute() {
+  ( cd "$(dirname -- "$1")" 2>/dev/null && printf '%s/%s\\n' "$(pwd -P)" "$(basename -- "$1")" ) || printf '%s\\n' "$1"
+}
+project=''; directory=''; files=''
+count=$#; seen=0
+while [ "$seen" -lt "$count" ]; do
+  arg=$1; shift; seen=$((seen + 1))
+  case "$arg" in
+    -p|--project-name) project=$1; shift; seen=$((seen + 1)) ;;
+    --project-name=*) project=\${arg#*=} ;;
+    -f|--file) files="$files$1
+"; shift; seen=$((seen + 1)) ;;
+    --file=*) files="$files\${arg#*=}
+" ;;
+    --project-directory) directory=$1; shift; seen=$((seen + 1)) ;;
+    --project-directory=*) directory=\${arg#*=} ;;
+    --env-file|--profile|--ansi|--progress|--parallel)
+      set -- "$@" "$arg" "$1"; shift; seen=$((seen + 1)) ;;
+    -*) set -- "$@" "$arg" ;;
+    *)
+      set -- "$@" "$arg"
+      while [ "$seen" -lt "$count" ]; do set -- "$@" "$1"; shift; seen=$((seen + 1)); done ;;
+  esac
+done
+if [ -z "$files" ] && [ -n "\${COMPOSE_FILE:-}" ]; then
+  files=$(printf '%s' "$COMPOSE_FILE" | tr "\${COMPOSE_PATH_SEPARATOR:-:}" '\\n')
+fi
+if [ -z "$files" ]; then
+  for name in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do
+    if [ -f "\${directory:-.}/$name" ]; then files="\${directory:-.}/$name"; break; fi
+  done
+fi
+kept=$#
+named=''
+old_ifs=$IFS
+IFS='
+'
+for file in $files; do
+  [ -n "$file" ] || continue
+  found=$(route "$(absolute "$file")") || found=''
+  if [ -n "$found" ]; then
+    copy=\${found%%|*}; rest=\${found#*|}
+    [ -n "$directory" ] || directory=\${rest%%|*}
+    [ -n "$named" ] || named=\${rest#*|}
+    set -- "$@" -f "$copy"
+  else
+    set -- "$@" -f "$file"
+  fi
+done
+IFS=$old_ifs
+base=\${project:-\${named:-\${COMPOSE_PROJECT_NAME:-$(basename -- "$(pwd -P)")}}}
+case "$base" in
+  *"$sandbox") final=$base ;;
+  *) final="$base-$sandbox" ;;
+esac
+set -- "$@" -p "$final"
+[ -z "$directory" ] || set -- "$@" --project-directory "$directory"
+printf '%s\\n' "$final" >> "$here/${PROJECTS}"
+i=0
+while [ "$i" -lt "$kept" ]; do set -- "$@" "$1"; shift; i=$((i + 1)); done
+exec docker compose "$@"
+`;
+}
+
+/** Roda o docker e espera: o que ele escreveu, ou o erro com o que ele disse. */
+function docker(args: readonly string[]): Promise<Result<string, AppError>> {
+  return new Promise((done) => {
+    execFile('docker', [...args], (error, stdout, stderr) => {
+      done(
+        error
+          ? fail({
+              code: 'docker-failed',
+              message: `docker ${args.join(' ')}: ${stderr.trim() || error.message}`,
+            })
+          : ok(stdout.trim()),
+      );
+    });
+  });
+}
+
+/** O docker da máquina, pelo CLI: o `docker` do sandbox é um sh na pasta dele. */
+export class CliAdapter extends DockerProvider {
+  override shim(
+    folder: string,
+    sandbox: string,
+    routes: readonly Route[],
+  ): Result<string, AppError> {
+    try {
+      mkdirSync(folder, { recursive: true });
+      const file = join(folder, 'docker');
+      writeFileSync(file, script(folder, sandbox, routes));
+      chmodSync(file, 0o755);
+      return ok(folder);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return fail({
+        code: 'shim-failed',
+        message: `O docker do sandbox não foi gravado: ${message}`,
+      });
+    }
+  }
+
+  override stop(folder: string): Promise<Result<readonly string[], AppError>> {
+    return this.each(folder, (project) => ['compose', '-p', project, 'stop']);
+  }
+
+  override async down(
+    folder: string,
+    worktree: string,
+  ): Promise<Result<readonly string[], AppError>> {
+    // Uma imagem que o próprio sandbox usou serve para devolver a posse depois (nada é baixado).
+    const images = await Promise.all(
+      this.projectsOf(folder).map((project) => docker(['compose', '-p', project, 'images', '-q'])),
+    );
+    const image = images
+      .flatMap((found) => (found.ok ? found.value.split('\n') : []))
+      .find(Boolean);
+    const downed = await this.each(folder, (project) => [
+      'compose',
+      '-p',
+      project,
+      'down',
+      '--volumes',
+      '--remove-orphans',
+    ]);
+    if (!downed.ok || image === undefined || !existsSync(worktree)) return downed;
+    const owner = `${String(process.getuid?.() ?? 0)}:${String(process.getgid?.() ?? 0)}`;
+    const reclaimed = await docker([
+      'run',
+      '--rm',
+      '--user',
+      '0',
+      '--entrypoint',
+      'chown',
+      '-v',
+      `${worktree}:/sandbox`,
+      image,
+      '-R',
+      owner,
+      '/sandbox',
+    ]);
+    return reclaimed.ok ? downed : reclaimed;
+  }
+
+  /** Os projetos anotados pelo `docker` do sandbox, sem repetir. */
+  private projectsOf(folder: string): string[] {
+    const file = join(folder, PROJECTS);
+    return existsSync(file)
+      ? [
+          ...new Set(
+            readFileSync(file, 'utf8')
+              .split('\n')
+              .filter((line) => line !== ''),
+          ),
+        ]
+      : [];
+  }
+
+  /** O comando dado em cada projeto anotado (sem repetir), em paralelo. */
+  private async each(
+    folder: string,
+    args: (project: string) => readonly string[],
+  ): Promise<Result<readonly string[], AppError>> {
+    const projects = this.projectsOf(folder);
+    const done = await Promise.all(projects.map((project) => docker(args(project))));
+    const failed = done.find((result) => !result.ok);
+    return failed && !failed.ok ? failed : ok(projects);
+  }
+}

@@ -66,4 +66,15 @@ describe('Brand', () => {
       'absolute -right-1.5 -bottom-1.5 flex size-3.5 items-center justify-center rounded-full border border-canvas bg-accent font-mono text-micro font-semibold text-chrome tabular-nums',
     );
   });
+
+  test('[BRAND-BUS-U06] draws the mark of GitHub too', () => {
+    expect(markOf(<Brand name="github" size="small" />)).toStrictEqual({
+      label: 'GitHub',
+      role: 'img',
+      viewBox: '0 0 24 24',
+      className: 'shrink-0 fill-current text-text size-4',
+      fillRule: 'evenodd',
+      path: 'M12 .297c-6.63 0-12 5.37',
+    });
+  });
 });

@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
+import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import { useWording } from './use-wording.hook';
 
 describe('useWording (projects)', () => {
@@ -24,6 +25,121 @@ describe('useWording (projects)', () => {
     expect(result.current.noAccountFor('claude-code')).toBe(
       'Nenhuma conta do Claude Code conectada aqui: escolha outro provedor abaixo ou conecte uma.',
     );
+    document.documentElement.lang = 'en';
+  });
+
+  test('[PJWRDK-BUS-U03] names the base branch and the sandboxes in English', () => {
+    document.documentElement.lang = 'en';
+    const { result } = renderHook(() => useWording());
+    expect(result.current.base).toBe('Base branch');
+    expect(result.current.newSandbox).toBe('New sandbox');
+    expect(result.current.openSandbox('Login')).toBe('Open Login');
+    expect(result.current.status('running')).toBe('running');
+    expect(result.current.status('failed')).toBe('failed');
+    expect(result.current.detached('main')).toBe('detached at main');
+    expect(result.current.detachedHint('main')).toBe(
+      'Leave it empty to work on a detached copy of main.',
+    );
+    expect(result.current.recipeSaved).toBe('Recipe saved.');
+  });
+
+  test('[PJWRDK-BUS-U04] names the base branch and the sandboxes in Portuguese', () => {
+    document.documentElement.lang = 'pt';
+    const { result } = renderHook(() => useWording());
+    expect(result.current.base).toBe('Branch base');
+    expect(result.current.newSandbox).toBe('Novo sandbox');
+    expect(result.current.openSandbox('Login')).toBe('Abrir Login');
+    expect(result.current.status('running')).toBe('no ar');
+    expect(result.current.status('stopped')).toBe('parado');
+    expect(result.current.status('failed')).toBe('caiu');
+    expect(result.current.detached('main')).toBe('solta em main');
+    expect(result.current.detachedHint('dev')).toBe(
+      'Deixe vazio para trabalhar numa cópia solta de dev.',
+    );
+    document.documentElement.lang = 'en';
+  });
+
+  test('[PJWRDK-BUS-U05] names the tests, the runs and their suites in English', () => {
+    document.documentElement.lang = 'en';
+    const { result } = renderHook(() => useWording());
+    const run: TestRun = {
+      id: 't-t1',
+      project: '/home/ana/loja',
+      source: '/home/ana/loja',
+      branch: 'main',
+      commit: 'abc123',
+      suites: ['unit'],
+      requester: null,
+      status: 'queued',
+      slot: null,
+      ahead: 2,
+      created: '2026-11-26T12:00:00.000Z',
+      started: null,
+      finished: null,
+      results: [],
+      error: null,
+    };
+    expect(result.current.tests).toBe('Tests');
+    expect(result.current.testsDetail(3)).toBe('Up to 3 at a time, each in a copy of its own');
+    expect(result.current.runFrom('/home/ana/loja')).toBe(
+      'The code of /home/ana/loja, as it is now.',
+    );
+    expect(result.current.runStatus('cancelled')).toBe('cancelled');
+    expect(result.current.runLine(run)).toBe('main · queued (2 ahead)');
+    expect(result.current.runLine({ ...run, branch: null, status: 'running', slot: 1 })).toBe(
+      'detached · running · slot 1',
+    );
+    expect(
+      result.current.suiteLine({
+        suite: 'e2e',
+        status: 'timeout',
+        code: null,
+        seconds: 9,
+        tail: '',
+      }),
+    ).toBe('e2e: timed out in 9s');
+    expect(result.current.byYou).toBe('asked by you');
+    expect(result.current.byAgent).toBe('asked by an agent');
+  });
+
+  test('[PJWRDK-BUS-U06] names the tests, the runs and their suites in Portuguese', () => {
+    document.documentElement.lang = 'pt';
+    const { result } = renderHook(() => useWording());
+    const run: TestRun = {
+      id: 't-t1',
+      project: '/home/ana/loja',
+      source: '/home/ana/loja',
+      branch: 'main',
+      commit: 'abc123',
+      suites: ['unit'],
+      requester: 'chat-1',
+      status: 'queued',
+      slot: null,
+      ahead: 0,
+      created: '2026-11-26T12:00:00.000Z',
+      started: null,
+      finished: null,
+      results: [],
+      error: null,
+    };
+    expect(result.current.tests).toBe('Testes');
+    expect(result.current.testsDetail(2)).toBe('Até 2 ao mesmo tempo, cada um numa cópia só dele');
+    expect(result.current.runTests).toBe('Rodar todas');
+    expect(result.current.runStatus('passed')).toBe('passou');
+    expect(result.current.runLine(run)).toBe('main · na fila (0 na frente)');
+    expect(result.current.runLine({ ...run, branch: null, status: 'error', slot: 2 })).toBe(
+      'solta · erro · vaga 2',
+    );
+    expect(
+      result.current.suiteLine({
+        suite: 'unit',
+        status: 'skipped',
+        code: null,
+        seconds: 0,
+        tail: '',
+      }),
+    ).toBe('unit: pulada em 0s');
+    expect(result.current.byAgent).toBe('pedida por um agente');
     document.documentElement.lang = 'en';
   });
 });

@@ -13,7 +13,7 @@ describe('useActivity', () => {
       calls.push(channel);
       return Promise.resolve(main.answer);
     });
-    const { result } = renderHook(() => useActivity(5));
+    const { result, unmount } = renderHook(() => useActivity(5));
     await waitFor(() =>
       expect(result.current).toStrictEqual({ working: ['c1'], asking: [], unread: [] }),
     );
@@ -22,6 +22,8 @@ describe('useActivity', () => {
       expect(result.current).toStrictEqual({ working: [], asking: [], unread: ['c1'] }),
     );
     expect(calls.every((channel) => channel === 'chats:activity')).toBe(true);
+    // Sem desmontar, o relógio de 5 ms seguiria lendo depois que o DOM do teste já se foi.
+    unmount();
   });
 
   test('[CHACTK-BUS-U02] a failed read keeps what there was (nothing, at first)', async () => {
@@ -30,8 +32,9 @@ describe('useActivity', () => {
       calls.push(channel);
       return Promise.resolve(fail({ code: 'io-failed', message: 'sem processo' }));
     });
-    const { result } = renderHook(() => useActivity(60_000));
+    const { result, unmount } = renderHook(() => useActivity(60_000));
     await waitFor(() => expect(calls).toStrictEqual(['chats:activity']));
     expect(result.current).toStrictEqual({ working: [], asking: [], unread: [] });
+    unmount();
   });
 });
