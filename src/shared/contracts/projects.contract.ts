@@ -6,6 +6,7 @@ import { defineContract } from '../kernel/contract';
 
 const byPath = z.strictObject({ path: projectPathSchema });
 const runtimes = z.record(slugSchema, runtimeSchema);
+const accounts = z.record(slugSchema, slugSchema);
 
 /**
  * Os projetos: repositórios git com a pasta `.verbo` (os agentes e as salas do projeto, versionados
@@ -21,10 +22,13 @@ export const projectsContract = defineContract('projects', {
   add: { input: byPath, output: projectSchema },
   /** Fecha o projeto nesta máquina: os arquivos dele ficam. */
   remove: { input: byPath, output: byPath },
-  /** Quem é a pessoa no projeto e como cada agente roda para ela (os que ela trocou). */
+  /**
+   * Quem é a pessoa no projeto, como cada agente roda para ela (os que ela trocou) e qual conta cada
+   * um usa (os em que ela escolheu uma).
+   */
   mine: {
     input: byPath,
-    output: z.strictObject({ person: slugSchema.nullable(), runtimes }),
+    output: z.strictObject({ person: slugSchema.nullable(), runtimes, accounts }),
   },
   /** Como um agente do projeto roda para a pessoa, ou de volta ao padrão dele (`null`). */
   choose: {
@@ -34,6 +38,19 @@ export const projectsContract = defineContract('projects', {
       runtime: runtimeSchema.nullable(),
     }),
     output: z.strictObject({ runtimes }),
+  },
+  /**
+   * A conta (desta máquina, do provedor com que o agente roda para a pessoa) que um agente do
+   * projeto usa, ou nenhuma escolhida (`null`): com mais de uma conta do provedor, o agente fica
+   * pendente até a pessoa escolher.
+   */
+  pick: {
+    input: z.strictObject({
+      path: projectPathSchema,
+      agent: slugSchema,
+      connection: slugSchema.nullable(),
+    }),
+    output: z.strictObject({ accounts }),
   },
   /**
    * As branches do repositório (as locais e as `origin/…`), a em que ele está e a base do projeto

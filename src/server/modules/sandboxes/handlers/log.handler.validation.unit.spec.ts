@@ -13,7 +13,6 @@ import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripte
 import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
-import { CheckoutService } from '../services/checkout.service';
 import { CopyService } from '../services/copy.service';
 import { CreateService } from '../services/create.service';
 import { DiscardService } from '../services/discard.service';
@@ -42,6 +41,7 @@ import { SaveHandler } from './save.handler';
 import { StartHandler } from './start.handler';
 import { StopHandler } from './stop.handler';
 
+import { RegisterService } from '../services/register.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -105,14 +105,15 @@ function world(
   );
   const start = new StartService(prepare, launch, view);
   const stop = new StopService(records, runs, view, docker);
-  const checkout = new CheckoutService(git, folders, new FixedClock());
   return {
     repo,
     copies,
     git,
     supervisor,
     list: new ListHandler(new ListService(records, view)),
-    create: new CreateHandler(new CreateService(checkout, records, start, view)),
+    create: new CreateHandler(
+      new CreateService(new RegisterService(records, git, folders, new FixedClock()), start, view),
+    ),
     start: new StartHandler(start),
     stop: new StopHandler(stop),
     remove: new RemoveHandler(

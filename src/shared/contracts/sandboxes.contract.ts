@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { branchSchema, projectPathSchema } from '../schemas/project.schema';
+import { projectPathSchema } from '../schemas/project.schema';
 import { sandboxSchema } from '../schemas/sandbox.schema';
 import { defineContract } from '../kernel/contract';
 
@@ -7,9 +7,10 @@ const byId = z.strictObject({ id: sandboxSchema.shape.id });
 const byProject = z.strictObject({ project: projectPathSchema });
 
 /**
- * Os sandboxes: cópias limpas de um projeto (uma worktree do git, a partir de qualquer branch), cada
- * uma numa pasta e com portas só dela, onde a aplicação sobe como a receita do projeto
- * (`.verbo/sandbox.yaml`) manda. Vários rodam ao mesmo tempo, sem um disputar a porta do outro.
+ * Os sandboxes: a aplicação de uma pasta (a raiz do projeto, a worktree de um agente) subindo como a
+ * receita do projeto (`.verbo/sandbox.yaml`) manda, com portas e containers só dela. Vários rodam ao
+ * mesmo tempo, sem um disputar a porta do outro; quem cria as pastas (as cópias de trabalho) são os
+ * agentes, nas tarefas.
  */
 export const sandboxesContract = defineContract('sandboxes', {
   /** Os sandboxes desta máquina (de todos os projetos), com o estado de cada um agora. */
@@ -18,23 +19,22 @@ export const sandboxesContract = defineContract('sandboxes', {
     output: z.strictObject({ sandboxes: z.array(sandboxSchema) }),
   },
   /**
-   * Cria um sandbox do projeto a partir de `from` e já o sobe. `branch` é a branch nova dele (igual a
-   * `from`, a própria `from`; `null`, o HEAD solto em `from`).
+   * Sobe a aplicação na pasta dada (onde se trabalha agora: a raiz do projeto ou a worktree de um
+   * agente), no sandbox dela: o que ela já tem, ou um novo, na branch em que ela está. Nada de cópia
+   * nem de branch nova.
    */
   create: {
-    input: z.strictObject({
-      project: projectPathSchema,
-      name: z.string().trim().min(1, 'Dê um nome ao sandbox.').max(60),
-      from: branchSchema,
-      branch: branchSchema.nullable(),
-    }),
+    input: z.strictObject({ folder: projectPathSchema }),
     output: sandboxSchema,
   },
   /** Sobe a aplicação do sandbox (prepara a cópia na primeira vez). */
   start: { input: byId, output: sandboxSchema },
   /** Para a aplicação: a cópia e as portas continuam dele. */
   stop: { input: byId, output: sandboxSchema },
-  /** Para e apaga o sandbox: a worktree sai (a branch fica) e as portas voltam a ficar livres. */
+  /**
+   * Para e apaga o sandbox: os containers saem e as portas voltam a ficar livres. A pasta de quem
+   * chamou fica; só a cópia de uma tarefa (ou uma cópia antiga, na pasta dos sandboxes) sai.
+   */
   remove: { input: byId, output: byId },
   /** O que a aplicação escreveu (o fim, quando é muito). */
   log: { input: byId, output: z.strictObject({ text: z.string() }) },

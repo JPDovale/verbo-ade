@@ -87,6 +87,8 @@ import { LookService } from '../../sandboxes/services/look.service';
 import { RenameService } from '../../sandboxes/services/rename.service';
 import { ReadService } from './read.service';
 
+import { CreateService as SandboxCreateService } from '../../sandboxes/services/create.service';
+import { RegisterService } from '../../sandboxes/services/register.service';
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
   return new RenameService(
@@ -123,7 +125,16 @@ function sandboxTools(): SandboxToolsService {
   const launch = new LaunchService(records, runs, stage, run);
   return new SandboxToolsService(
     new LookService(records, runs, view, plans),
-    new SandboxStartService(prepare, launch, view),
+    new SandboxCreateService(
+      new RegisterService(
+        records,
+        new GitMock([]),
+        new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes')),
+        new FixedMock(),
+      ),
+      new SandboxStartService(prepare, launch, view),
+      view,
+    ),
     new SandboxStopService(records, runs, view, docker),
     new FixedMock(),
   );
@@ -690,7 +701,13 @@ describe('BriefService', () => {
     const { brief, launch } = world();
     const briefed = brief.execute('testado', undefined, launch);
     const tools = briefed.ok && briefed.value.brief.tools;
-    expect(tools && tools.map((tool) => tool.name)).toStrictEqual(['run_tests', 'test_run']);
+    expect(tools && tools.map((tool) => tool.name)).toStrictEqual([
+      'run_tests',
+      'test_run',
+      'sandbox_start',
+      'sandbox_status',
+      'sandbox_stop',
+    ]);
     expect(tools && tools[0]?.description).toBe(
       'Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: unit (Unitários), e2e. Devolve o resultado de cada bateria (com o fim da saída das que falharam). Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run.',
     );
@@ -709,7 +726,11 @@ describe('BriefService', () => {
     expect(free.ok && free.value.brief.calls?.description.startsWith('Passa uma tarefa')).toBe(
       true,
     );
-    expect(untested.ok && untested.value.brief.tools).toBe(undefined);
+    expect(untested.ok && untested.value.brief.tools?.map((tool) => tool.name)).toStrictEqual([
+      'sandbox_start',
+      'sandbox_status',
+      'sandbox_stop',
+    ]);
     expect(untested.ok).toBe(true);
   });
   test('[BRIEF-BUS-U13] an agent with a task in a worktree knows where it works, on which branch, and that the copy is clean', () => {

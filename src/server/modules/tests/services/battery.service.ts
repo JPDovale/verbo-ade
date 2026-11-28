@@ -1,3 +1,4 @@
+import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import type { SuiteResult, TestRun } from '../../../../shared/schemas/sandbox.schema';
 import type { DockerProvider } from '../../../shared/providers/docker/docker.provider';
 import type { QueueRepository } from '../repositories/queue.repository';
@@ -25,7 +26,7 @@ export class BatteryService {
 
   async execute(run: TestRun, ready: Ready): Promise<Outcome> {
     const outcome = await this.each(run, ready);
-    const downed = await this.docker.down(`${ready.slot.path}.docker`, ready.slot.path);
+    const downed = await this.docker.down(sidecarOf(ready.slot), ready.slot.path);
     return downed.ok || outcome.status !== 'passed'
       ? outcome
       : { status: 'error', error: downed.error.message };

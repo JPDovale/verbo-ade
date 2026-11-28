@@ -1,3 +1,4 @@
+import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { DockerProvider } from '../../../shared/providers/docker/docker.provider';
@@ -37,7 +38,7 @@ export class RecoverService {
         (record) =>
           record.kind === 'slot' && record.project === run.project && record.name === name,
       );
-      if (slot) await this.docker.down(`${slot.path}.docker`, slot.path);
+      if (slot) await this.docker.down(sidecarOf(slot), slot.path);
       if (this.queue.cancelled(run.id)) {
         this.queue.update(run.id, { status: 'cancelled' });
         cancelled.push(run.id);

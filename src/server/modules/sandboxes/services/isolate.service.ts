@@ -1,3 +1,4 @@
+import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import type { AppError } from '../../../../shared/kernel/error';
 import { diskPathIn } from '../../../../shared/kernel/place';
 import { ok, type Result } from '../../../../shared/kernel/result';
@@ -7,9 +8,9 @@ import type { DocumentsProvider } from '../../../shared/providers/documents/docu
 import type { DockerProvider, Route } from '../../../shared/providers/docker/docker.provider';
 import type { Composed } from './plan.service';
 
-/** A pasta do docker de um sandbox, ao lado da cópia dele (fora do git dela). */
+/** A pasta do docker de um sandbox: ao lado da cópia dele, ou a que o registro guarda (fora do git). */
 function dockerFolderOf(record: SandboxRecord): string {
-  return `${record.path}.docker`;
+  return sidecarOf(record);
 }
 
 /**

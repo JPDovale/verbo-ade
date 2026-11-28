@@ -48,7 +48,8 @@ export class StageService {
   ): Result<Record<string, string>, AppError> {
     const vars = varsOf(record);
     const moves = movesOf(record, plan);
-    this.copy.execute(record, plan.recipe.copy, vars, moves);
+    // Na pasta do projeto, os arquivos não são reescritos: as variáveis deles vêm no ambiente.
+    const copied = this.copy.execute(record, plan.recipe.copy, vars, moves);
     const isolated = this.isolate.execute(record, plan.composes, moves);
     if (!isolated.ok) return isolated;
     const placed = (values: Readonly<Record<string, string>>): Record<string, string> =>
@@ -61,6 +62,6 @@ export class StageService {
     const joined =
       path === undefined ? {} : { PATH: path.replace('${PATH}', own.PATH ?? '${PATH}') };
     // As variáveis a mais (as dos testes) valem por cima de todas, com as portas no lugar.
-    return ok({ ...own, ...isolation, ...joined, ...vars, ...placed(extra) });
+    return ok({ ...copied, ...own, ...isolation, ...joined, ...vars, ...placed(extra) });
   }
 }

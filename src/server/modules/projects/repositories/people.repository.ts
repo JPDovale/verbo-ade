@@ -11,26 +11,42 @@ const FOLDER = 'people';
 
 export type Runtimes = Readonly<Record<string, Runtime>>;
 
+/** Qual conta cada agente usa (o id dela), quando a pessoa tem mais de uma do provedor. */
+export type Accounts = Readonly<Record<string, string>>;
+
+/** O arquivo de uma pessoa: os runtimes e as contas que ela escolheu, por agente. */
+interface Person {
+  readonly runtimes: Runtimes;
+  readonly accounts: Accounts;
+}
+
+/** Tira o agente das escolhas, ou troca a escolha dele (`null` só tira). */
+function replaced<T>(
+  choices: Readonly<Record<string, T>>,
+  agent: string,
+  choice: T | null,
+): Readonly<Record<string, T>> {
+  const others = Object.entries(choices).filter(([slug]) => slug !== agent);
+  return Object.fromEntries(choice === null ? others : [...others, [agent, choice]]);
+}
+
 /**
- * `.verbo/people/<pessoa>.yaml`: como cada agente do projeto roda para a pessoa. Mexe só no arquivo
- * dela, nunca no `agent.md` nem no arquivo de outra pessoa.
+ * `.verbo/people/<pessoa>.yaml`: como cada agente do projeto roda para a pessoa e com que conta. Mexe
+ * só no arquivo dela, nunca no `agent.md` nem no arquivo de outra pessoa.
  */
 export class PeopleRepository {
   constructor(private readonly disk: DocumentsProvider) {}
 
   /** Os runtimes da pessoa, por agente (sem arquivo, nenhum). */
   read(project: string, person: string): Result<Runtimes, AppError> {
-    const path = this.pathOf(person);
-    if (!path.ok) return path;
-    const data = this.disk.readData(`${verboFolderOf(project)}/${path.value}`);
-    if (!data.ok) return data.error.code === 'not-found' ? ok({}) : data;
-    const file = personFileSchema.safeParse(data.value);
-    if (!file.success)
-      return fail({
-        code: 'invalid-person',
-        message: `.verbo/${path.value}: ${describeIssues(file.error)}`,
-      });
-    return ok(file.data.runtimes);
+    const file = this.load(project, person);
+    return file.ok ? ok(file.value.runtimes) : file;
+  }
+
+  /** As contas que a pessoa escolheu, por agente (sem arquivo, nenhuma). */
+  accounts(project: string, person: string): Result<Accounts, AppError> {
+    const file = this.load(project, person);
+    return file.ok ? ok(file.value.accounts) : file;
   }
 
   /** Grava como o agente roda para a pessoa, ou volta ao padrão do agente (`null`). */
@@ -40,19 +56,53 @@ export class PeopleRepository {
     agent: string,
     runtime: Runtime | null,
   ): Result<Runtimes, AppError> {
-    const current = this.read(project, person);
+    const current = this.load(project, person);
     if (!current.ok) return current;
-    const others = Object.entries(current.value).filter(([slug]) => slug !== agent);
-    const runtimes: Runtimes = Object.fromEntries(
-      runtime === null ? others : [...others, [agent, runtime]],
-    );
+    const runtimes = replaced(current.value.runtimes, agent, runtime);
+    const saved = this.save(project, person, { ...current.value, runtimes });
+    return saved.ok ? ok(runtimes) : saved;
+  }
+
+  /** Grava a conta que o agente usa para a pessoa, ou desfaz a escolha (`null`). */
+  pick(
+    project: string,
+    person: string,
+    agent: string,
+    connection: string | null,
+  ): Result<Accounts, AppError> {
+    const current = this.load(project, person);
+    if (!current.ok) return current;
+    const accounts = replaced(current.value.accounts, agent, connection);
+    const saved = this.save(project, person, { ...current.value, accounts });
+    return saved.ok ? ok(accounts) : saved;
+  }
+
+  private load(project: string, person: string): Result<Person, AppError> {
     const path = this.pathOf(person);
     if (!path.ok) return path;
+    const data = this.disk.readData(`${verboFolderOf(project)}/${path.value}`);
+    if (!data.ok)
+      return data.error.code === 'not-found' ? ok({ runtimes: {}, accounts: {} }) : data;
+    const file = personFileSchema.safeParse(data.value);
+    if (!file.success)
+      return fail({
+        code: 'invalid-person',
+        message: `.verbo/${path.value}: ${describeIssues(file.error)}`,
+      });
+    return ok({ runtimes: file.data.runtimes, accounts: file.data.accounts ?? {} });
+  }
+
+  /** As contas só entram no arquivo quando há alguma escolhida. */
+  private save(project: string, person: string, file: Person): Result<Person, AppError> {
+    const path = this.pathOf(person);
+    if (!path.ok) return path;
+    const { runtimes, accounts } = file;
     const written = this.disk.writeData(`${verboFolderOf(project)}/${path.value}`, {
       version: 1,
       runtimes,
+      ...(Object.keys(accounts).length > 0 && { accounts }),
     });
-    return written.ok ? ok(runtimes) : written;
+    return written.ok ? ok(file) : written;
   }
 
   /** O arquivo da pessoa, conferido antes de tocar no disco (nada de `../` saindo de `people/`). */

@@ -3,7 +3,7 @@ import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
 import type { Sandbox } from '../../../../shared/schemas/sandbox.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { Look, LookService, Service } from './look.service';
-import type { StartService } from './start.service';
+import type { CreateService } from './create.service';
 import type { StopService } from './stop.service';
 
 const startInput = z.object({
@@ -66,8 +66,8 @@ function describe(sandbox: Sandbox, services: readonly Service[]): string {
   ].join('\n');
 }
 
-/** O que dizer quando a cópia deixou de ser um sandbox (a pessoa o apagou). */
-const GONE = 'A cópia de trabalho desta tarefa não é mais um sandbox: ela foi apagada.';
+/** O que dizer de uma pasta sem sandbox (ainda não subiu, ou a pessoa o apagou). */
+const GONE = 'Esta pasta ainda não tem um sandbox: suba a aplicação com sandbox_start.';
 
 /** O estado com o fim da saída da aplicação, quando há o que mostrar. */
 function withLog({ sandbox, services, log }: Look, lines: number): string {
@@ -85,64 +85,70 @@ function settled(look: Look): string {
 }
 
 /**
- * As ferramentas de sandbox de um chat que trabalha na cópia de uma tarefa: `sandbox_start` sobe a
- * aplicação dessa cópia como a receita do projeto diz (o setup na primeira vez, as portas e os
- * containers só dela) e devolve o endereço e as portas, para o agente testar à mão; `sandbox_status`
- * diz como ela está, com o fim da saída; `sandbox_stop` a para, com os containers. Fora da cópia de
- * uma tarefa registrada como sandbox, nenhuma.
+ * As ferramentas de sandbox de um chat num projeto, sobre a pasta em que ele trabalha (a cópia da
+ * tarefa, ou a pasta do projeto): `sandbox_start` sobe a aplicação dela como a receita do projeto
+ * diz (o setup na primeira vez, as portas e os containers só dela, sem cópia nem branch nova) e
+ * devolve o endereço e cada serviço com a porta, para o agente testar à mão; `sandbox_status` diz
+ * como ela está, com o fim da saída; `sandbox_stop` a para, com os containers. Fora de um projeto,
+ * nenhuma.
  */
 export class ToolsService {
   constructor(
     private readonly look: LookService,
-    private readonly start: StartService,
+    private readonly create: CreateService,
     private readonly stop: StopService,
     private readonly clock: ClockProvider,
   ) {}
 
   execute(chat: Chat): AppTool[] {
-    const { worktree } = chat;
-    if (worktree === undefined) return [];
-    const found = this.look.execute(worktree.path);
-    if (found === null) return [];
-    const { id } = found.sandbox;
-    const where = `a cópia de trabalho desta tarefa (branch ${worktree.branch})`;
+    const folder = chat.worktree?.path ?? chat.project;
+    if (folder === undefined) return [];
+    const where =
+      chat.worktree === undefined
+        ? 'a pasta do projeto, na branch em que ela está'
+        : `a cópia de trabalho desta tarefa (branch ${chat.worktree.branch})`;
     return [
       {
         name: 'sandbox_start',
-        description: `Sobe a aplicação d${where} como a receita do projeto (.verbo/sandbox.yaml) diz: o setup na primeira vez, as portas e os containers só dela. Espera ela responder e devolve o endereço e as portas (uma por variável), para você testar à mão (pelo navegador, por requisições). Já no ar, devolve como está. Pare com sandbox_stop quando terminar.`,
+        description: `Sobe a aplicação d${where}, como a receita do projeto (.verbo/sandbox.yaml) diz: o setup na primeira vez, as portas e os containers só dela, sem cópia nem branch nova. Espera ela responder e devolve o endereço e cada serviço com a porta dele, para você testar à mão (pelo navegador, por requisições). Já no ar, devolve como está. Pare com sandbox_stop quando terminar.`,
         input: startInput,
         start: (input) => {
           const parsed = startInput.safeParse(input);
           const wanted = parsed.success ? parsed.data : {};
           const minutes = wanted.timeoutMinutes ?? DEFAULT_MINUTES;
-          return this.started(id, worktree.path, wanted.wait ?? true, minutes);
+          return this.started(folder, wanted.wait ?? true, minutes);
         },
       },
       {
         name: 'sandbox_status',
-        description: `Como está a aplicação d${where}: parada, subindo, no ar ou caída, o endereço, as portas e o fim do que ela escreveu.`,
+        description: `Como está a aplicação d${where}: parada, subindo, no ar ou caída, o endereço, os serviços com as portas e o fim do que ela escreveu.`,
         input: statusInput,
         start: (input) => {
           const parsed = statusInput.safeParse(input);
           const lines = (parsed.success ? parsed.data.lines : undefined) ?? DEFAULT_LINES;
-          return Promise.resolve(this.status(worktree.path, lines));
+          return Promise.resolve(this.status(folder, lines));
         },
       },
       {
         name: 'sandbox_stop',
-        description: `Para a aplicação d${where} e os containers dela. A cópia e as portas continuam: subir de novo volta às mesmas portas.`,
+        description: `Para a aplicação d${where} e os containers dela. A pasta e as portas continuam: subir de novo volta às mesmas portas.`,
         input: stopInput,
-        start: async () => {
-          const stopped = await this.stop.execute(id);
-          return stopped.ok ? this.described(stopped.value, worktree.path) : stopped.error.message;
-        },
+        start: () => this.stopped(folder),
       },
     ];
   }
 
+  /** Para a aplicação da pasta, se ela tem um sandbox. */
+  private async stopped(folder: string): Promise<string> {
+    const current = this.look.execute(folder);
+    if (current === null) return GONE;
+    const stopped = await this.stop.execute(current.sandbox.id);
+    return stopped.ok ? describe(stopped.value, current.services) : stopped.error.message;
+  }
+
   /** Manda subir e, se pedirem, espera a subida acabar (no ar, caída ou parada) ou o tempo passar. */
-  private async started(id: string, path: string, wait: boolean, minutes: number): Promise<string> {
-    const begun = await this.start.execute(id);
+  private async started(path: string, wait: boolean, minutes: number): Promise<string> {
+    const begun = await this.create.execute(path);
     if (!begun.ok) return begun.error.message;
     // Sem esperar, ou já no ar: como está agora.
     if (!wait || begun.value.status === 'running') return this.described(begun.value, path);

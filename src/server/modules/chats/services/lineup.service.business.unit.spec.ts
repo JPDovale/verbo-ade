@@ -81,14 +81,16 @@ function world(failures: Readonly<Record<string, typeof BROKEN>> = {}) {
     brief: '',
   });
   const bindings = new BindingsRepository(new FaultyMock(new FsAdapter(secret), failures));
+  const mine = new MineService(
+    new PersonService(new GitMock([])),
+    new PeopleRepository(new FsAdapter('/')),
+  );
   const lineups = new LineupService(
     new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
     bindings,
     registry,
-    new CastService(
-      definitions,
-      new MineService(new PersonService(new GitMock([])), new PeopleRepository(new FsAdapter('/'))),
-    ),
+    new CastService(definitions, mine),
+    mine,
   );
   return { bindings, registry, lineups };
 }
@@ -171,13 +173,35 @@ describe('LineupService', () => {
         message: 'Nenhuma conta do codex para conversar com Dev: conecte uma nas configurações.',
       },
     });
-    new PeopleRepository(disk).choose(project, 'ana-souza', 'dev', CLAUDE);
-    expect(lineups.execute(opening)).toStrictEqual({
-      ok: true,
-      value: { runtime: CLAUDE, connection: 'claude-casa' },
-    });
+    new PeopleRepository(disk).choose(project, 'ana-souza', 'dev', CODEX);
+    expect(lineups.execute(opening).ok).toBe(false);
     expect(lineups.execute({ subject: { kind: 'agent', slug: 'revisor' }, project }).ok).toBe(
       false,
     );
+  });
+
+  test('[LINEUP-BUS-U07] in a project, an agent with more than one account of its provider is pending until the person picks one', () => {
+    const { bindings, lineups } = world();
+    const project = root();
+    const disk = new FsAdapter('/');
+    new DefinitionsRepository(new FsAdapter(root()), disk).write(
+      { slug: 'dev', name: 'Dev', description: '', runtime: CLAUDE, systemPrompt: '' },
+      project,
+    );
+    bindings.bind('dev', 'claude-obra');
+    const opening = { subject: { kind: 'agent' as const, slug: 'dev' }, project };
+    expect(lineups.execute(opening)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'account-pending',
+        message:
+          'Dev está pendente: você tem mais de uma conta do claude-code. Escolha qual ele usa em Suas configurações, no projeto.',
+      },
+    });
+    new PeopleRepository(disk).pick(project, 'ana-souza', 'dev', 'claude-obra');
+    expect(lineups.execute(opening)).toStrictEqual({
+      ok: true,
+      value: { runtime: CLAUDE, connection: 'claude-obra' },
+    });
   });
 });

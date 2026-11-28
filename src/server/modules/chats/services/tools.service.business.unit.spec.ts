@@ -81,6 +81,8 @@ import { LookService } from '../../sandboxes/services/look.service';
 import { RenameService } from '../../sandboxes/services/rename.service';
 import { ReadService } from './read.service';
 
+import { CreateService as SandboxCreateService } from '../../sandboxes/services/create.service';
+import { RegisterService } from '../../sandboxes/services/register.service';
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
   return new RenameService(
@@ -117,7 +119,16 @@ function sandboxTools(): SandboxToolsService {
   const launch = new LaunchService(records, runs, stage, run);
   return new SandboxToolsService(
     new LookService(records, runs, view, plans),
-    new SandboxStartService(prepare, launch, view),
+    new SandboxCreateService(
+      new RegisterService(
+        records,
+        new GitMock([]),
+        new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes')),
+        new FixedMock(),
+      ),
+      new SandboxStartService(prepare, launch, view),
+      view,
+    ),
     new SandboxStopService(records, runs, view, docker),
     new FixedMock(),
   );
@@ -352,6 +363,9 @@ describe('ToolsService', () => {
     expect(toolbox.ok && toolbox.value.tools.map((tool) => tool.name)).toStrictEqual([
       'run_tests',
       'test_run',
+      'sandbox_start',
+      'sandbox_status',
+      'sandbox_stop',
     ]);
   });
 

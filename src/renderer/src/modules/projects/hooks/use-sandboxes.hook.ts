@@ -10,21 +10,14 @@ type SandboxesState =
   | { readonly status: 'ready'; readonly sandboxes: readonly Sandbox[] }
   | { readonly status: 'failed'; readonly error: AppError };
 
-/** O que cria um sandbox: o projeto, o nome, de onde ele sai e a branch dele (`null`: solta). */
-export interface Creation {
-  readonly project: string;
-  readonly name: string;
-  readonly from: string;
-  readonly branch: string | null;
-}
-
 export interface Sandboxes {
   readonly state: SandboxesState;
   /** Os sandboxes de um projeto (a raiz dele). */
   readonly of: (project: string) => readonly Sandbox[];
   /** O sandbox de um id, se existe. */
   readonly find: (id: string) => Sandbox | undefined;
-  readonly create: (creation: Creation) => Promise<{ sandbox?: Sandbox; error?: AppError }>;
+  /** Sobe a aplicação na pasta dada (a raiz do projeto, uma worktree), no sandbox dela. */
+  readonly create: (folder: string) => Promise<{ sandbox?: Sandbox; error?: AppError }>;
   readonly start: (id: string) => Promise<AppError | undefined>;
   readonly stop: (id: string) => Promise<AppError | undefined>;
   readonly remove: (id: string) => Promise<AppError | undefined>;
@@ -68,8 +61,8 @@ export function useSandboxes(poll = POLL_MS): Sandboxes {
     state,
     of: (project) => all.filter((sandbox) => sandbox.project === project),
     find: (id) => all.find((sandbox) => sandbox.id === id),
-    create: async (creation) => {
-      const created = await window.verbo.sandboxes.create(creation);
+    create: async (folder) => {
+      const created = await window.verbo.sandboxes.create({ folder });
       await reload();
       return created.ok ? { sandbox: created.value } : { error: created.error };
     },

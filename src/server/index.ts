@@ -157,6 +157,7 @@ import { AssignService } from './modules/sandboxes/services/assign.service';
 import { CheckoutService } from './modules/sandboxes/services/checkout.service';
 import { CopyService } from './modules/sandboxes/services/copy.service';
 import { CreateService as CreateSandboxService } from './modules/sandboxes/services/create.service';
+import { RegisterService } from './modules/sandboxes/services/register.service';
 import { DiscardService } from './modules/sandboxes/services/discard.service';
 import { LaunchService } from './modules/sandboxes/services/launch.service';
 import { LeaseService } from './modules/sandboxes/services/lease.service';
@@ -576,13 +577,14 @@ function sandboxing(base: Foundations, kit: Kit) {
       return stopped.ok ? ok(`${String(stopped.value.length)} sandbox(es) parado(s)`) : stopped;
     },
   });
-  const checkout = new CheckoutService(base.git, copies, base.clock);
   const discard = new DiscardService(base.git, copies, docker);
+  const register = new RegisterService(records, base.git, copies, base.clock);
+  const create = new CreateSandboxService(register, start, view);
   const look = new LookService(records, runs, view, kit.plans);
-  const tools = new SandboxToolsService(look, start, stop, base.clock);
+  const tools = new SandboxToolsService(look, create, stop, base.clock);
   const handlers: Handler[] = [
     new ListSandboxesHandler(new ListSandboxesService(records, view)),
-    new CreateSandboxHandler(new CreateSandboxService(checkout, records, start, view)),
+    new CreateSandboxHandler(create),
     new StartSandboxHandler(start),
     new StopSandboxHandler(stop),
     new RemoveSandboxHandler(new RemoveSandboxService(records, runs, discard, stop)),

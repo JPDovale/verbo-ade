@@ -7,13 +7,13 @@ import type { CreateService } from '../services/create.service';
 
 type Operation = typeof sandboxesContract.create;
 
-/** `sandboxes:create`: cria um sandbox do projeto (uma worktree limpa) e o sobe. */
+/** `sandboxes:create`: sobe a aplicação na pasta dada, no sandbox dela (sem cópia nem branch). */
 export class CreateHandler implements Handler {
   readonly contract = sandboxesContract.create;
 
   constructor(private readonly service: CreateService) {}
 
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    return this.service.execute(input);
+    return this.service.execute(input.folder);
   }
 }

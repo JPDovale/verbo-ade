@@ -13,7 +13,6 @@ import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripte
 import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
-import { CheckoutService } from '../services/checkout.service';
 import { CopyService } from '../services/copy.service';
 import { CreateService } from '../services/create.service';
 import { DiscardService } from '../services/discard.service';
@@ -42,6 +41,7 @@ import { SaveHandler } from './save.handler';
 import { StartHandler } from './start.handler';
 import { StopHandler } from './stop.handler';
 
+import { RegisterService } from '../services/register.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -105,14 +105,15 @@ function world(
   );
   const start = new StartService(prepare, launch, view);
   const stop = new StopService(records, runs, view, docker);
-  const checkout = new CheckoutService(git, folders, new FixedClock());
   return {
     repo,
     copies,
     git,
     supervisor,
     list: new ListHandler(new ListService(records, view)),
-    create: new CreateHandler(new CreateService(checkout, records, start, view)),
+    create: new CreateHandler(
+      new CreateService(new RegisterService(records, git, folders, new FixedClock()), start, view),
+    ),
     start: new StartHandler(start),
     stop: new StopHandler(stop),
     remove: new RemoveHandler(
@@ -125,80 +126,56 @@ function world(
 }
 
 describe('CreateHandler (validation)', () => {
-  test('[CREATE-VAL-U01] refuses a relative project path, and creates nothing', async () => {
+  test('[CREATE-VAL-U01] refuses a relative folder, and registers nothing', async () => {
     const w = world();
-    expect(
-      await dispatch(w.create, {
-        project: 'loja',
-        name: 'Vitrine',
-        from: 'main',
-        branch: 'vitrine',
-      }),
-    ).toStrictEqual({
+    expect(await dispatch(w.create, { folder: 'loja' })).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-input',
-        message: 'project: Use o caminho absoluto da pasta do projeto.',
+        message: 'folder: Use o caminho absoluto da pasta do projeto.',
       },
     });
     expect(await dispatch(w.list, {})).toStrictEqual({ ok: true, value: { sandboxes: [] } });
   });
 
-  test('[CREATE-VAL-U02] refuses a blank name', async () => {
-    const w = world();
-    expect(
-      await dispatch(w.create, { project: w.repo, name: '   ', from: 'main', branch: 'vitrine' }),
-    ).toStrictEqual({
-      ok: false,
-      error: { code: 'invalid-input', message: 'name: Dê um nome ao sandbox.' },
-    });
-  });
-
-  test('[CREATE-VAL-U03] refuses a base with ..', async () => {
-    const w = world();
-    expect(
-      await dispatch(w.create, {
-        project: w.repo,
-        name: 'Vitrine',
-        from: 'main..develop',
-        branch: null,
-      }),
-    ).toStrictEqual({
-      ok: false,
-      error: { code: 'invalid-input', message: 'from: Use um nome de branch do git.' },
-    });
-  });
-
-  test('[CREATE-VAL-U04] refuses a new branch with spaces', async () => {
-    const w = world();
-    expect(
-      await dispatch(w.create, {
-        project: w.repo,
-        name: 'Vitrine',
-        from: 'main',
-        branch: 'minha vitrine',
-      }),
-    ).toStrictEqual({
-      ok: false,
-      error: { code: 'invalid-input', message: 'branch: Use um nome de branch do git.' },
-    });
-    expect(w.git.worktrees).toStrictEqual([]);
-  });
-
-  test('[CREATE-VAL-U05] refuses a name longer than 60 characters', async () => {
-    const w = world();
-    expect(
-      await dispatch(w.create, {
-        project: w.repo,
-        name: 'v'.repeat(61),
-        from: 'main',
-        branch: 'vitrine',
-      }),
-    ).toStrictEqual({
+  test('[CREATE-VAL-U02] refuses an input without the folder', async () => {
+    expect(await dispatch(world().create, {})).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-input',
-        message: 'name: Too big: expected string to have <=60 characters',
+        message: 'folder: Invalid input: expected string, received undefined',
+      },
+    });
+  });
+
+  test('[CREATE-VAL-U03] refuses the fields of the old creation (a name, a branch)', async () => {
+    const w = world();
+    expect(
+      await dispatch(w.create, { folder: w.repo, name: 'Vitrine', branch: 'vitrine' }),
+    ).toStrictEqual({
+      ok: false,
+      error: { code: 'invalid-input', message: '(raiz): Unrecognized keys: "name", "branch"' },
+    });
+  });
+
+  test('[CREATE-VAL-U04] refuses an empty folder, and registers nothing', async () => {
+    const w = world();
+    expect(await dispatch(w.create, { folder: '' })).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-input',
+        message: 'folder: Use o caminho absoluto da pasta do projeto.',
+      },
+    });
+    expect(await dispatch(w.list, {})).toStrictEqual({ ok: true, value: { sandboxes: [] } });
+  });
+
+  test('[CREATE-VAL-U05] refuses a folder that is not a text', async () => {
+    expect(await dispatch(world().create, { folder: 42 })).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-input',
+        message: 'folder: Invalid input: expected string, received number',
       },
     });
   });

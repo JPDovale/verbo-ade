@@ -97,14 +97,8 @@ describe('useSandboxes', () => {
     expect(calls.every((call) => call.channel === 'sandboxes:list')).toBe(true);
   });
 
-  test('[USESAN-BUS-U04] create asks for the sandbox and lists again, handing back the sandbox or the error', async () => {
-    const refused = { code: 'branch-exists', message: 'A branch sandbox/login já existe.' };
-    const creation = {
-      project: login.project,
-      name: 'Login',
-      from: 'main',
-      branch: 'sandbox/login',
-    };
+  test('[USESAN-BUS-U04] create asks for the sandbox of the folder and lists again, handing back the sandbox or the error', async () => {
+    const refused = { code: 'not-a-repository', message: '/fora não está num repositório git.' };
     const answers: Record<string, unknown> = {
       'sandboxes:list': ok({ sandboxes: [] }),
       'sandboxes:create': ok(login),
@@ -113,18 +107,18 @@ describe('useSandboxes', () => {
     const { result, unmount } = renderHook(() => useSandboxes(60_000));
     await waitFor(() => expect(result.current.state.status).toBe('ready'));
     answers['sandboxes:list'] = ok({ sandboxes: [login] });
-    expect(await act(() => result.current.create(creation))).toStrictEqual({ sandbox: login });
+    expect(await act(() => result.current.create(login.project))).toStrictEqual({ sandbox: login });
     expect(result.current.find('login')).toStrictEqual(login);
     answers['sandboxes:create'] = fail(refused);
-    expect(await act(() => result.current.create({ ...creation, branch: null }))).toStrictEqual({
+    expect(await act(() => result.current.create('/fora'))).toStrictEqual({
       error: refused,
     });
     unmount();
     expect(calls).toStrictEqual([
       { channel: 'sandboxes:list', input: {} },
-      { channel: 'sandboxes:create', input: creation },
+      { channel: 'sandboxes:create', input: { folder: login.project } },
       { channel: 'sandboxes:list', input: {} },
-      { channel: 'sandboxes:create', input: { ...creation, branch: null } },
+      { channel: 'sandboxes:create', input: { folder: '/fora' } },
       { channel: 'sandboxes:list', input: {} },
     ]);
   });

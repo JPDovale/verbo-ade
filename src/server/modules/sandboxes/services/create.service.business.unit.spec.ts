@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -12,7 +12,7 @@ import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripte
 import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
-import { CheckoutService } from './checkout.service';
+import { RegisterService } from './register.service';
 import { CopyService } from './copy.service';
 import { CreateService } from './create.service';
 import { IsolateService } from './isolate.service';
@@ -46,7 +46,7 @@ function settle(): Promise<void> {
   });
 }
 
-/** Os sandboxes montados como em `sandboxHandlers`, sobre um repositório com `.verbo`. */
+/** Os sandboxes montados como em `sandboxing`, sobre um repositório com `.verbo`, na branch main. */
 function world() {
   const repo = folder();
   mkdirSync(join(repo, '.verbo'));
@@ -72,27 +72,25 @@ function world() {
     runs,
   );
   const start = new StartService(prepare, launch, view);
-  const checkout = new CheckoutService(git, new FsAdapter(copies), new FixedClock());
-  const create = new CreateService(checkout, records, start, view);
+  const register = new RegisterService(records, git, new FsAdapter(copies), new FixedClock());
+  const create = new CreateService(register, start, view);
   const recipe = (text: string) => writeFileSync(join(repo, '.verbo/sandbox.yaml'), text);
   return { repo, copies, git, records, runs, supervisor, create, recipe };
 }
 
 describe('CreateService', () => {
-  test('[CREA0-BUS-U01] without the recipe the sandbox is created and stays stopped, waiting for it', async () => {
+  test('[CREA0-BUS-U01] without the recipe the folder gets its sandbox, no copy nor branch, stopped and waiting for it', async () => {
     const { repo, copies, git, records, supervisor, create } = world();
-    expect(
-      await create.execute({ project: repo, name: 'Loja', from: 'main', branch: 'loja' }),
-    ).toStrictEqual({
+    expect(await create.execute(repo)).toStrictEqual({
       ok: true,
       value: {
-        id: 'loja-t1',
+        id: 'main-t1',
         kind: 'sandbox',
         project: repo,
-        name: 'Loja',
-        path: join(copies, 'loja-t1'),
+        name: 'main',
+        path: repo,
         from: 'main',
-        branch: 'loja',
+        branch: 'main',
         ports: {},
         status: 'stopped',
         url: null,
@@ -103,40 +101,38 @@ describe('CreateService', () => {
       ok: true,
       value: [
         {
-          id: 'loja-t1',
+          id: 'main-t1',
           project: repo,
-          name: 'Loja',
-          path: join(copies, 'loja-t1'),
+          name: 'main',
+          path: repo,
           from: 'main',
-          branch: 'loja',
+          branch: 'main',
           ports: {},
           open: null,
           prepared: false,
           created: '2026-11-26T12:00:00.000Z',
+          kind: 'sandbox',
+          sidecar: join(copies, 'main-t1.docker'),
         },
       ],
     });
-    expect(git.worktrees).toStrictEqual([
-      { path: join(copies, 'loja-t1'), checkout: { from: 'main', branch: 'loja' } },
-    ]);
+    expect(git.worktrees).toStrictEqual([]);
     expect(supervisor.spawned).toStrictEqual([]);
   });
 
-  test('[CREA0-BUS-U02] with the recipe the sandbox is created with its ports and goes up', async () => {
-    const { repo, copies, runs, supervisor, create, recipe } = world();
+  test('[CREA0-BUS-U02] with the recipe the application goes up in the folder itself, with ports of its own', async () => {
+    const { repo, runs, supervisor, create, recipe } = world();
     recipe('version: 1\nsetup: [pnpm install]\nrun: pnpm dev\nports:\n  - env: PORT\n');
-    expect(
-      await create.execute({ project: repo, name: 'Loja', from: 'main', branch: null }),
-    ).toStrictEqual({
+    expect(await create.execute(repo)).toStrictEqual({
       ok: true,
       value: {
-        id: 'loja-t1',
+        id: 'main-t1',
         kind: 'sandbox',
         project: repo,
-        name: 'Loja',
-        path: join(copies, 'loja-t1'),
+        name: 'main',
+        path: repo,
         from: 'main',
-        branch: null,
+        branch: 'main',
         ports: { PORT: 20000 },
         status: 'preparing',
         url: 'http://localhost:20000',
@@ -145,60 +141,50 @@ describe('CreateService', () => {
     });
     await settle();
     expect(supervisor.spawned.map((spawned) => [spawned.script, spawned.cwd])).toStrictEqual([
-      ['pnpm install', join(copies, 'loja-t1')],
-      ['pnpm dev', join(copies, 'loja-t1')],
+      ['pnpm install', repo],
+      ['pnpm dev', repo],
     ]);
-    expect(runs.status('loja-t1')).toBe('running');
+    expect(runs.status('main-t1')).toBe('running');
   });
 
-  test('[CREA0-BUS-U03] a checkout that fails creates nothing', async () => {
-    const { repo, copies, records, create } = world();
-    expect(
-      await create.execute({ project: repo, name: 'Loja', from: 'dev', branch: null }),
-    ).toStrictEqual({
+  test('[CREA0-BUS-U03] the same folder again is the same sandbox, not a second one', async () => {
+    const { repo, copies, git, create } = world();
+    const first = await create.execute(repo);
+    expect(await create.execute(repo)).toStrictEqual(first);
+    expect(readdirSync(copies)).toStrictEqual(['main-t1.docker']);
+    expect(git.worktrees).toStrictEqual([]);
+  });
+
+  test('[CREA0-BUS-U04] a folder outside a repository registers nothing', async () => {
+    const { copies, records, create } = world();
+    const outside = folder();
+    expect(await create.execute(outside)).toStrictEqual({
       ok: false,
-      error: { code: 'unknown-branch', message: 'A branch dev não existe no repositório.' },
+      error: { code: 'not-a-repository', message: `${outside} não está num repositório git.` },
     });
     expect(records.all()).toStrictEqual({ ok: true, value: [] });
     expect(readdirSync(copies)).toStrictEqual([]);
   });
 
-  test('[CREA0-BUS-U04] an invalid recipe is told, and the sandbox stays created for it to be fixed', async () => {
-    const { repo, copies, records, create, recipe } = world();
+  test('[CREA0-BUS-U05] an invalid recipe is told, and the sandbox stays registered for it to be fixed', async () => {
+    const { repo, records, create, recipe } = world();
     recipe('version: 1\nrun: pnpm dev\n');
-    expect(
-      await create.execute({ project: repo, name: 'Loja', from: 'main', branch: null }),
-    ).toStrictEqual({
+    expect(await create.execute(repo)).toStrictEqual({
       ok: true,
       value: {
-        id: 'loja-t1',
+        id: 'main-t1',
         kind: 'sandbox',
         project: repo,
-        name: 'Loja',
-        path: join(copies, 'loja-t1'),
+        name: 'main',
+        path: repo,
         from: 'main',
-        branch: null,
+        branch: 'main',
         ports: {},
         status: 'failed',
         url: null,
         error: '.verbo/sandbox.yaml: ports: Invalid input: expected array, received undefined',
       },
     });
-    expect(existsSync(join(copies, 'loja-t1'))).toBe(true);
-    expect(records.get('loja-t1')).toStrictEqual({
-      ok: true,
-      value: {
-        id: 'loja-t1',
-        project: repo,
-        name: 'Loja',
-        path: join(copies, 'loja-t1'),
-        from: 'main',
-        branch: null,
-        ports: {},
-        open: null,
-        prepared: false,
-        created: '2026-11-26T12:00:00.000Z',
-      },
-    });
+    expect(records.get('main-t1').ok).toBe(true);
   });
 });

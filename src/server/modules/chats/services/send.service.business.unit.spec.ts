@@ -95,6 +95,8 @@ import { LookService } from '../../sandboxes/services/look.service';
 import { RenameService } from '../../sandboxes/services/rename.service';
 import { ReadService } from './read.service';
 
+import { CreateService as SandboxCreateService } from '../../sandboxes/services/create.service';
+import { RegisterService } from '../../sandboxes/services/register.service';
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
   return new RenameService(
@@ -114,7 +116,8 @@ function readings(): ReadService {
 /** As ferramentas de sandbox, sem nenhum sandbox registrado: nenhum chat daqui trabalha numa cópia. */
 function sandboxTools(): SandboxToolsService {
   const disk = new FsAdapter('/');
-  const records = new RecordsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes')));
+  const sandboxes = new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes'));
+  const records = new RecordsRepository(sandboxes);
   const runs = new RunsRepository();
   const view = new SandboxViewService(runs);
   const compose = new YamlAdapter();
@@ -123,15 +126,15 @@ function sandboxTools(): SandboxToolsService {
   const plans = new PlanService(new RecipesRepository(disk), disk, compose);
   const lease = new LeaseService(records, ports, docker);
   const prepare = new PrepareService(records, plans, lease, runs);
-  const stage = new StageService(
-    new CopyService(disk, runs),
-    new IsolateService(disk, compose, docker),
-  );
+  const isolate = new IsolateService(disk, compose, docker);
+  const stage = new StageService(new CopyService(disk, runs), isolate);
   const run = new RunService(runs, new SupervisorMock(), ports);
   const launch = new LaunchService(records, runs, stage, run);
+  const register = new RegisterService(records, new GitMock([]), sandboxes, new FixedMock());
+  const start = new SandboxStartService(prepare, launch, view);
   return new SandboxToolsService(
     new LookService(records, runs, view, plans),
-    new SandboxStartService(prepare, launch, view),
+    new SandboxCreateService(register, start, view),
     new SandboxStopService(records, runs, view, docker),
     new FixedMock(),
   );
@@ -784,19 +787,16 @@ describe('SendService', () => {
       worktree,
     });
     await send.execute({ id: 'c1', text: 'Busque', images: [] });
-    expect(codex.calls).toStrictEqual([
-      {
-        method: 'converse',
-        account: { home: join(secret, 'connections/codex-trabalho/home'), apiKey: 'sk-1' },
-        turn: {
-          prompt: 'Busque',
-          images: [],
-          cwd: '/sandboxes/busca-t2',
-          runtime: CODEX,
-          session: undefined,
-          mcp: [GITHUB],
-        },
-      },
-    ]);
+    const { tools, ...turn } = codex.calls[0]?.turn ?? {};
+    expect(codex.calls[0]?.account.home).toBe(join(secret, 'connections/codex-trabalho/home'));
+    expect(turn).toStrictEqual({
+      prompt: 'Busque',
+      images: [],
+      cwd: '/sandboxes/busca-t2',
+      runtime: CODEX,
+      session: undefined,
+      mcp: [GITHUB],
+    });
+    expect(tools?.length).toBe(3);
   });
 });

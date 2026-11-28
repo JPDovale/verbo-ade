@@ -126,6 +126,12 @@ const sandboxRecordSchema = z.strictObject({
    * sandboxes, mas reserva portas como eles). Sem ele, um sandbox.
    */
   kind: z.enum(['sandbox', 'task', 'slot']).optional(),
+  /**
+   * A pasta do `docker` do sandbox (os composes reescritos e o shim), quando ela não fica ao lado da
+   * cópia: um sandbox na pasta de quem chamou (a raiz do projeto, a worktree de um agente) a guarda
+   * na pasta dos sandboxes. Sem ela, `<path>.docker`.
+   */
+  sidecar: projectPathSchema.optional(),
   /** Numa vaga de testes: o que já preparou a cópia (o setup e a árvore do código); muda, roda de novo. */
   fingerprint: z.string().optional(),
 });

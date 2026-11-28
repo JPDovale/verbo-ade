@@ -13,7 +13,6 @@ import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripte
 import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
-import { CheckoutService } from '../services/checkout.service';
 import { CopyService } from '../services/copy.service';
 import { CreateService } from '../services/create.service';
 import { DiscardService } from '../services/discard.service';
@@ -42,6 +41,7 @@ import { SaveHandler } from './save.handler';
 import { StartHandler } from './start.handler';
 import { StopHandler } from './stop.handler';
 
+import { RegisterService } from '../services/register.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -105,14 +105,15 @@ function world(
   );
   const start = new StartService(prepare, launch, view);
   const stop = new StopService(records, runs, view, docker);
-  const checkout = new CheckoutService(git, folders, new FixedClock());
   return {
     repo,
     copies,
     git,
     supervisor,
     list: new ListHandler(new ListService(records, view)),
-    create: new CreateHandler(new CreateService(checkout, records, start, view)),
+    create: new CreateHandler(
+      new CreateService(new RegisterService(records, git, folders, new FixedClock()), start, view),
+    ),
     start: new StartHandler(start),
     stop: new StopHandler(stop),
     remove: new RemoveHandler(
@@ -126,16 +127,16 @@ function world(
 
 type World = ReturnType<typeof world>;
 
-/** O sandbox Vitrine, o primeiro criado (`vitrine-t1`), saindo de `main` na branch `vitrine`. */
+/** O sandbox da pasta do repositório, o primeiro criado (`main-t1`), na branch `main` em que ela está. */
 function vitrine(w: World, fields: Record<string, unknown> = {}) {
   return {
-    id: 'vitrine-t1',
+    id: 'main-t1',
     kind: 'sandbox',
     project: w.repo,
-    name: 'Vitrine',
-    path: join(w.copies, 'vitrine-t1'),
+    name: 'main',
+    path: w.repo,
     from: 'main',
-    branch: 'vitrine',
+    branch: 'main',
     ports: { PORT: 20000, API_PORT: 20001 },
     status: 'preparing',
     url: 'http://localhost:20000',
@@ -146,7 +147,7 @@ function vitrine(w: World, fields: Record<string, unknown> = {}) {
 
 /** Cria o Vitrine e espera a aplicação dele ficar no ar. */
 async function running(w: World) {
-  await dispatch(w.create, { project: w.repo, name: 'Vitrine', from: 'main', branch: 'vitrine' });
+  await dispatch(w.create, { folder: w.repo });
   await vi.waitFor(async () =>
     expect(await dispatch(w.list, {})).toStrictEqual({
       ok: true,
@@ -156,39 +157,37 @@ async function running(w: World) {
 }
 
 describe('RemoveHandler', () => {
-  test('[REMO2-BUS-U01] stops the application, takes the worktree and the folder out, and forgets the sandbox', async () => {
+  test('[REMO2-BUS-U01] stops the application, takes the containers and the docker folder out, keeps the folder, and forgets the sandbox', async () => {
     const w = world();
     await running(w);
-    expect(await dispatch(w.remove, { id: 'vitrine-t1' })).toStrictEqual({
+    expect(await dispatch(w.remove, { id: 'main-t1' })).toStrictEqual({
       ok: true,
-      value: { id: 'vitrine-t1' },
+      value: { id: 'main-t1' },
     });
     expect(w.supervisor.spawned[1]?.stopped).toBe(true);
-    expect(w.git.worktrees).toStrictEqual([]);
-    expect(existsSync(join(w.copies, 'vitrine-t1'))).toBe(false);
+    expect(existsSync(w.repo)).toBe(true);
+    expect(existsSync(join(w.copies, 'main-t1.docker'))).toBe(false);
     expect(await dispatch(w.list, {})).toStrictEqual({ ok: true, value: { sandboxes: [] } });
-    expect(await dispatch(w.log, { id: 'vitrine-t1' })).toStrictEqual({
+    expect(await dispatch(w.log, { id: 'main-t1' })).toStrictEqual({
       ok: false,
-      error: { code: 'not-found', message: 'O sandbox vitrine-t1 não existe.' },
+      error: { code: 'not-found', message: 'O sandbox main-t1 não existe.' },
     });
   });
 
   test('[REMO2-BUS-U02] the ports of the removed sandbox are free again for the next one', async () => {
     const w = world();
     await running(w);
-    await dispatch(w.remove, { id: 'vitrine-t1' });
-    expect(
-      await dispatch(w.create, { project: w.repo, name: 'Outro', from: 'main', branch: 'outro' }),
-    ).toStrictEqual({
+    await dispatch(w.remove, { id: 'main-t1' });
+    expect(await dispatch(w.create, { folder: join(w.repo, 'copias/outro') })).toStrictEqual({
       ok: true,
       value: {
-        id: 'outro-t2',
+        id: 'main-t2',
         kind: 'sandbox',
         project: w.repo,
-        name: 'Outro',
-        path: join(w.copies, 'outro-t2'),
+        name: 'main',
+        path: join(w.repo, 'copias/outro'),
         from: 'main',
-        branch: 'outro',
+        branch: 'main',
         ports: { PORT: 20000, API_PORT: 20001 },
         status: 'preparing',
         url: 'http://localhost:20000',
@@ -200,10 +199,10 @@ describe('RemoveHandler', () => {
   test('[REMO2-BUS-U03] a stopped sandbox is removed without running anything', async () => {
     const w = world();
     rmSync(join(w.repo, '.verbo/sandbox.yaml'));
-    await dispatch(w.create, { project: w.repo, name: 'Vitrine', from: 'main', branch: 'vitrine' });
-    expect(await dispatch(w.remove, { id: 'vitrine-t1' })).toStrictEqual({
+    await dispatch(w.create, { folder: w.repo });
+    expect(await dispatch(w.remove, { id: 'main-t1' })).toStrictEqual({
       ok: true,
-      value: { id: 'vitrine-t1' },
+      value: { id: 'main-t1' },
     });
     expect(w.supervisor.spawned).toStrictEqual([]);
     expect(await dispatch(w.list, {})).toStrictEqual({ ok: true, value: { sandboxes: [] } });

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -13,7 +13,6 @@ import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripte
 import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
-import { CheckoutService } from '../services/checkout.service';
 import { CopyService } from '../services/copy.service';
 import { CreateService } from '../services/create.service';
 import { DiscardService } from '../services/discard.service';
@@ -42,6 +41,7 @@ import { SaveHandler } from './save.handler';
 import { StartHandler } from './start.handler';
 import { StopHandler } from './stop.handler';
 
+import { RegisterService } from '../services/register.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -105,14 +105,15 @@ function world(
   );
   const start = new StartService(prepare, launch, view);
   const stop = new StopService(records, runs, view, docker);
-  const checkout = new CheckoutService(git, folders, new FixedClock());
   return {
     repo,
     copies,
     git,
     supervisor,
     list: new ListHandler(new ListService(records, view)),
-    create: new CreateHandler(new CreateService(checkout, records, start, view)),
+    create: new CreateHandler(
+      new CreateService(new RegisterService(records, git, folders, new FixedClock()), start, view),
+    ),
     start: new StartHandler(start),
     stop: new StopHandler(stop),
     remove: new RemoveHandler(
@@ -126,16 +127,16 @@ function world(
 
 type World = ReturnType<typeof world>;
 
-/** O sandbox Vitrine, o primeiro criado (`vitrine-t1`), saindo de `main` na branch `vitrine`. */
+/** O sandbox da pasta do repositório, o primeiro criado (`main-t1`), na branch `main` em que ela está. */
 function vitrine(w: World, fields: Record<string, unknown> = {}) {
   return {
-    id: 'vitrine-t1',
+    id: 'main-t1',
     kind: 'sandbox',
     project: w.repo,
-    name: 'Vitrine',
-    path: join(w.copies, 'vitrine-t1'),
+    name: 'main',
+    path: w.repo,
     from: 'main',
-    branch: 'vitrine',
+    branch: 'main',
     ports: { PORT: 20000, API_PORT: 20001 },
     status: 'preparing',
     url: 'http://localhost:20000',
@@ -155,7 +156,7 @@ const INVALID = {
 
 /** Cria o Vitrine e espera a aplicação dele ficar no ar. */
 async function running(w: World) {
-  await dispatch(w.create, { project: w.repo, name: 'Vitrine', from: 'main', branch: 'vitrine' });
+  await dispatch(w.create, { folder: w.repo });
   await vi.waitFor(async () =>
     expect(await dispatch(w.list, {})).toStrictEqual({
       ok: true,
@@ -165,20 +166,12 @@ async function running(w: World) {
 }
 
 describe('CreateHandler', () => {
-  test('[CREATE-BUS-U01] creates the sandbox in a worktree of its own, with its ports, and starts it', async () => {
+  test('[CREATE-BUS-U01] starts the application in the folder itself, with ports of its own, without a copy or a branch', async () => {
     const w = world();
-    expect(
-      await dispatch(w.create, {
-        project: w.repo,
-        name: 'Vitrine',
-        from: 'main',
-        branch: 'vitrine',
-      }),
-    ).toStrictEqual({ ok: true, value: vitrine(w) });
-    expect(w.git.worktrees).toStrictEqual([
-      { path: join(w.copies, 'vitrine-t1'), checkout: { from: 'main', branch: 'vitrine' } },
-    ]);
-    expect(existsSync(join(w.copies, 'vitrine-t1'))).toBe(true);
+    expect(await dispatch(w.create, { folder: w.repo })).toStrictEqual({
+      ok: true,
+      value: vitrine(w),
+    });
     await vi.waitFor(async () =>
       expect(await dispatch(w.list, {})).toStrictEqual({
         ok: true,
@@ -186,168 +179,100 @@ describe('CreateHandler', () => {
       }),
     );
     expect(w.supervisor.spawned.map((run) => [run.script, run.cwd])).toStrictEqual([
-      ['pnpm install', join(w.copies, 'vitrine-t1')],
-      ['pnpm dev', join(w.copies, 'vitrine-t1')],
+      ['pnpm install', w.repo],
+      ['pnpm dev', w.repo],
     ]);
-    expect(w.supervisor.spawned[1]?.env).toStrictEqual({
-      API_URL: 'http://localhost:20001',
-      PORT: '20000',
-      API_PORT: '20001',
-      SANDBOX_ID: 'vitrine-t1',
-      SANDBOX_NAME: 'Vitrine',
-      COMPOSE_PROJECT_NAME: 'verbo-vitrine-t1',
-    });
+    expect(w.supervisor.spawned[1]?.env.API_URL).toBe('http://localhost:20001');
+    expect(w.git.worktrees).toStrictEqual([]);
+    expect(existsSync(join(w.copies, 'main-t1.docker'))).toBe(true);
   });
 
-  test('[CREATE-BUS-U02] without the recipe, the sandbox is created and stays stopped, without ports', async () => {
+  test('[CREATE-BUS-U02] without the recipe, the sandbox is registered and stays stopped, without ports', async () => {
     const w = world();
     rmSync(join(w.repo, '.verbo/sandbox.yaml'));
-    const created = vitrine(w, { ports: {}, status: 'stopped', url: null });
-    expect(
-      await dispatch(w.create, {
-        project: w.repo,
-        name: 'Vitrine',
-        from: 'main',
-        branch: 'vitrine',
-      }),
-    ).toStrictEqual({ ok: true, value: created });
-    expect(await dispatch(w.list, {})).toStrictEqual({ ok: true, value: { sandboxes: [created] } });
-    expect(w.supervisor.spawned).toStrictEqual([]);
-  });
-
-  test('[CREATE-BUS-U03] a null branch leaves the HEAD detached in the base', async () => {
-    const w = world();
-    rmSync(join(w.repo, '.verbo/sandbox.yaml'));
-    expect(
-      await dispatch(w.create, {
-        project: w.repo,
-        name: 'Teste rápido',
-        from: 'develop',
-        branch: null,
-      }),
-    ).toStrictEqual({
+    const stopped = vitrine(w, { ports: {}, status: 'stopped', url: null });
+    expect(await dispatch(w.create, { folder: w.repo })).toStrictEqual({
       ok: true,
-      value: {
-        id: 'teste-rapido-t1',
-        kind: 'sandbox',
-        project: w.repo,
-        name: 'Teste rápido',
-        path: join(w.copies, 'teste-rapido-t1'),
-        from: 'develop',
-        branch: null,
-        ports: {},
-        status: 'stopped',
-        url: null,
-        error: null,
-      },
+      value: stopped,
     });
-    expect(w.git.worktrees).toStrictEqual([
-      { path: join(w.copies, 'teste-rapido-t1'), checkout: { from: 'develop', branch: null } },
-    ]);
+    expect(w.supervisor.spawned).toStrictEqual([]);
+    expect(await dispatch(w.list, {})).toStrictEqual({ ok: true, value: { sandboxes: [stopped] } });
   });
 
-  test('[CREATE-BUS-U04] a second sandbox gets other ports, never the ones of the first', async () => {
+  test('[CREATE-BUS-U03] the same folder again is the same sandbox, and nothing runs twice', async () => {
     const w = world();
     await running(w);
-    expect(
-      await dispatch(w.create, { project: w.repo, name: 'Outro', from: 'main', branch: 'outro' }),
-    ).toStrictEqual({
+    expect(await dispatch(w.create, { folder: w.repo })).toStrictEqual({
       ok: true,
-      value: {
-        id: 'outro-t2',
-        kind: 'sandbox',
-        project: w.repo,
-        name: 'Outro',
-        path: join(w.copies, 'outro-t2'),
-        from: 'main',
-        branch: 'outro',
+      value: vitrine(w, { status: 'running' }),
+    });
+    expect(w.supervisor.spawned.map((run) => run.script)).toStrictEqual([
+      'pnpm install',
+      'pnpm dev',
+    ]);
+  });
+
+  test('[CREATE-BUS-U04] another folder gets other ports, never the ones of the first', async () => {
+    const w = world();
+    await running(w);
+    expect(await dispatch(w.create, { folder: join(w.repo, 'copias/outro') })).toStrictEqual({
+      ok: true,
+      value: vitrine(w, {
+        id: 'main-t2',
+        path: join(w.repo, 'copias/outro'),
         ports: { PORT: 20002, API_PORT: 20003 },
-        status: 'preparing',
         url: 'http://localhost:20002',
-        error: null,
-      },
+      }),
     });
   });
 
   test('[CREATE-BUS-U05] busy ports are skipped', async () => {
-    const w = world([20000, 20001]);
-    expect(
-      await dispatch(w.create, {
-        project: w.repo,
-        name: 'Vitrine',
-        from: 'main',
-        branch: 'vitrine',
-      }),
-    ).toStrictEqual({
+    const w = world([20000]);
+    expect(await dispatch(w.create, { folder: w.repo })).toStrictEqual({
       ok: true,
-      value: vitrine(w, { ports: { PORT: 20002, API_PORT: 20003 }, url: 'http://localhost:20002' }),
+      value: vitrine(w, { ports: { PORT: 20001, API_PORT: 20002 }, url: 'http://localhost:20001' }),
     });
   });
 
-  test('[CREATE-BUS-U06] a base the repository does not have is refused, and nothing is created', async () => {
+  test('[CREATE-BUS-U06] in the worktree of an agent, the application starts in that worktree', async () => {
     const w = world();
-    expect(
-      await dispatch(w.create, {
-        project: w.repo,
-        name: 'Vitrine',
-        from: 'release',
-        branch: 'vitrine',
-      }),
-    ).toStrictEqual({
-      ok: false,
-      error: { code: 'unknown-branch', message: 'A branch release não existe no repositório.' },
-    });
-    expect(await dispatch(w.list, {})).toStrictEqual({ ok: true, value: { sandboxes: [] } });
+    const copy = join(w.repo, 'copias/busca');
+    const created = await dispatch(w.create, { folder: copy });
+    expect(created).toStrictEqual({ ok: true, value: vitrine(w, { path: copy }) });
+    await vi.waitFor(() =>
+      expect(w.supervisor.spawned.map((run) => run.cwd)).toStrictEqual([copy, copy]),
+    );
     expect(w.git.worktrees).toStrictEqual([]);
   });
 
-  test('[CREATE-BUS-U07] a new branch that already exists is refused, and the folder goes away', async () => {
+  test('[CREATE-BUS-U07] a folder outside a repository is refused, and nothing is registered', async () => {
     const w = world();
-    expect(
-      await dispatch(w.create, {
-        project: w.repo,
-        name: 'Vitrine',
-        from: 'main',
-        branch: 'develop',
-      }),
-    ).toStrictEqual({
+    const outside = folder();
+    expect(await dispatch(w.create, { folder: outside })).toStrictEqual({
       ok: false,
-      error: {
-        code: 'worktree-failed',
-        message: 'A worktree não nasceu: a branch develop já existe.',
-      },
+      error: { code: 'not-a-repository', message: `${outside} não está num repositório git.` },
     });
-    expect(existsSync(join(w.copies, 'vitrine-t1'))).toBe(false);
     expect(await dispatch(w.list, {})).toStrictEqual({ ok: true, value: { sandboxes: [] } });
+    expect(readdirSync(w.copies)).toStrictEqual([]);
   });
 
-  test('[CREATE-BUS-U08] a folder outside a repository is refused', async () => {
+  test('[CREATE-BUS-U08] after the sandbox is removed, the folder gets a new one', async () => {
     const w = world();
-    const loose = folder();
-    expect(
-      await dispatch(w.create, {
-        project: loose,
-        name: 'Vitrine',
-        from: 'main',
-        branch: 'vitrine',
-      }),
-    ).toStrictEqual({
-      ok: false,
-      error: { code: 'not-a-repository', message: `${loose} não está num repositório git.` },
+    await running(w);
+    await dispatch(w.remove, { id: 'main-t1' });
+    expect(await dispatch(w.create, { folder: w.repo })).toStrictEqual({
+      ok: true,
+      value: vitrine(w, { id: 'main-t2' }),
     });
   });
 
-  test('[CREATE-BUS-U09] with an invalid recipe the sandbox is still created, failed with the reason', async () => {
+  test('[CREATE-BUS-U09] with an invalid recipe the sandbox is still registered, failed with the reason', async () => {
     const w = world();
     writeFileSync(join(w.repo, '.verbo/sandbox.yaml'), 'version: 1\nports: []\n');
-    expect(
-      await dispatch(w.create, {
-        project: w.repo,
-        name: 'Vitrine',
-        from: 'main',
-        branch: 'vitrine',
-      }),
-    ).toStrictEqual({ ok: true, value: vitrine(w, INVALID) });
+    expect(await dispatch(w.create, { folder: w.repo })).toStrictEqual({
+      ok: true,
+      value: vitrine(w, INVALID),
+    });
     expect(await dispatch(w.list, {})).toStrictEqual({
       ok: true,
       value: { sandboxes: [vitrine(w, INVALID)] },

@@ -22,6 +22,9 @@ import { PrepareService } from './prepare.service';
 import { RunService } from './run.service';
 import { StageService } from './stage.service';
 import { StartService } from './start.service';
+import { CreateService } from './create.service';
+import { RegisterService } from './register.service';
+import { FixedMock as FixedGit } from '../../../shared/providers/git/mocks/fixed.mock';
 import { StopService } from './stop.service';
 import { ToolsService } from './tools.service';
 import { ViewService } from './view.service';
@@ -95,13 +98,16 @@ function world(setup = 0, answering = true) {
     kind: 'task',
   };
   records.put(record);
+  // O projeto também é um repositório: a pasta dele ganha um sandbox na hora em que sobe.
+  const git = new FixedGit([project], 'Ana', { all: ['main'], current: 'main' });
+  const register = new RegisterService(records, git, new FsAdapter(folder()), clock);
   const tools = new ToolsService(
     new LookService(records, runs, view, plans),
-    new StartService(prepare, launch, view),
+    new CreateService(register, new StartService(prepare, launch, view), view),
     new StopService(records, runs, view, docker),
     clock,
   );
-  return { project, record, runs, supervisor, clock, tools };
+  return { project, record, records, runs, supervisor, clock, tools };
 }
 
 /** Um chat do projeto, fora da cópia de uma tarefa. */
@@ -139,10 +145,14 @@ function call(
 }
 
 describe('ToolsService (sandboxes)', () => {
-  test('[TOOL1-BUS-U01] a chat outside a task copy, or in a copy that is not recorded, gets no sandbox tools', () => {
+  test('[TOOL1-BUS-U01] a chat outside a project gets no sandbox tools', () => {
     const { project, tools } = world();
-    expect(tools.execute(outside(project))).toStrictEqual([]);
-    expect(tools.execute(chatIn('/outra/copia', project))).toStrictEqual([]);
+    expect(tools.execute({ ...outside(project), project: undefined })).toStrictEqual([]);
+    expect(tools.execute(outside(project)).map((tool) => tool.name)).toStrictEqual([
+      'sandbox_start',
+      'sandbox_status',
+      'sandbox_stop',
+    ]);
   });
 
   test('[TOOL1-BUS-U02] a chat in the task copy gets sandbox_start, sandbox_status and sandbox_stop', () => {
@@ -282,5 +292,28 @@ describe('ToolsService (sandboxes)', () => {
         '- REDIS_PORT (REDIS_PORT): localhost:20001',
       ].join('\n'),
     );
+  });
+
+  test('[TOOL1-BUS-U09] a chat in the project folder starts the application right there, without a copy', async () => {
+    const { project, records, clock, tools } = world();
+    const chat = outside(project);
+    expect(await call(tools, chat, 'sandbox_status', {})).toBe(
+      'Esta pasta ainda não tem um sandbox: suba a aplicação com sandbox_start.',
+    );
+    const answer = call(tools, chat, 'sandbox_start', {});
+    await settle();
+    await clock.elapse();
+    await settle();
+    expect(await answer).toBe(
+      [
+        'Sandbox main (main-t1), branch main: running',
+        'Endereço: http://localhost:20000',
+        'Serviços e portas:',
+        '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
+        '- REDIS_PORT (REDIS_PORT): localhost:20001',
+      ].join('\n'),
+    );
+    const created = records.get('main-t1');
+    expect(created.ok && created.value.path).toBe(project);
   });
 });

@@ -84,4 +84,23 @@ describe('CopyService', () => {
     );
     expect(runs.log('loja-t1')).toBe('▸ .env copiado\n');
   });
+
+  test('[COPY-BUS-U05] in the project folder itself the files stay as they are, and the variables the ports changed come back for the environment', () => {
+    const { project, runs, record, copy } = world();
+    writeFileSync(
+      join(project, '.env'),
+      'API_URL=http://localhost:6060/v1\nDB=postgres://localhost:5432/loja\nNAME=loja-web\n',
+    );
+    const inPlace = { ...record, path: project };
+    expect(
+      copy.execute(inPlace, ['.env', 'sumiu.env'], {}, { 6060: 20000, 5432: 20001 }),
+    ).toStrictEqual({
+      API_URL: 'http://localhost:20000/v1',
+      DB: 'postgres://localhost:20001/loja',
+    });
+    expect(readFileSync(join(project, '.env'), 'utf8')).toBe(
+      'API_URL=http://localhost:6060/v1\nDB=postgres://localhost:5432/loja\nNAME=loja-web\n',
+    );
+    expect(runs.log('loja-t1').split('\n')[0]).toBe('▸ .env no ambiente');
+  });
 });

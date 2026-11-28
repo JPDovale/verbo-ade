@@ -16,7 +16,13 @@ export class MineHandler implements Handler {
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
     const mine = this.service.execute(input.path);
     return Promise.resolve(
-      mine.ok ? ok({ person: mine.value.person, runtimes: { ...mine.value.runtimes } }) : mine,
+      mine.ok
+        ? ok({
+            person: mine.value.person,
+            runtimes: { ...mine.value.runtimes },
+            accounts: { ...mine.value.accounts },
+          })
+        : mine,
     );
   }
 }

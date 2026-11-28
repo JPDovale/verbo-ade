@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -13,7 +13,6 @@ import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripte
 import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
-import { CheckoutService } from '../services/checkout.service';
 import { CopyService } from '../services/copy.service';
 import { CreateService } from '../services/create.service';
 import { DiscardService } from '../services/discard.service';
@@ -42,6 +41,7 @@ import { SaveHandler } from './save.handler';
 import { StartHandler } from './start.handler';
 import { StopHandler } from './stop.handler';
 
+import { RegisterService } from '../services/register.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -105,14 +105,15 @@ function world(
   );
   const start = new StartService(prepare, launch, view);
   const stop = new StopService(records, runs, view, docker);
-  const checkout = new CheckoutService(git, folders, new FixedClock());
   return {
     repo,
     copies,
     git,
     supervisor,
     list: new ListHandler(new ListService(records, view)),
-    create: new CreateHandler(new CreateService(checkout, records, start, view)),
+    create: new CreateHandler(
+      new CreateService(new RegisterService(records, git, folders, new FixedClock()), start, view),
+    ),
     start: new StartHandler(start),
     stop: new StopHandler(stop),
     remove: new RemoveHandler(
@@ -137,7 +138,7 @@ describe('RemoveHandler (validation)', () => {
 
   test('[REMO2-VAL-U02] refuses an id that is not in kebab-case, and the sandbox stays', async () => {
     const w = world();
-    await dispatch(w.create, { project: w.repo, name: 'Vitrine', from: 'main', branch: 'vitrine' });
+    await dispatch(w.create, { folder: w.repo });
     expect(await dispatch(w.remove, { id: 'Vitrine-T1' })).toStrictEqual({
       ok: false,
       error: {
@@ -145,8 +146,7 @@ describe('RemoveHandler (validation)', () => {
         message: 'id: Invalid string: must match pattern /^[a-z0-9]+(?:-[a-z0-9]+)*$/',
       },
     });
-    expect(w.git.worktrees).toStrictEqual([
-      { path: join(w.copies, 'vitrine-t1'), checkout: { from: 'main', branch: 'vitrine' } },
-    ]);
+    // O sandbox continua: a pasta do docker dele, que apagar levaria junto, está lá.
+    expect(existsSync(join(w.copies, 'main-t1.docker'))).toBe(true);
   });
 });

@@ -6,8 +6,8 @@ import type { DiscardService } from './discard.service';
 import type { StopService } from './stop.service';
 
 /**
- * Apaga um sandbox: para a aplicação, tira a cópia (a branch fica no repositório) e o registro, e as
- * portas dele voltam a ficar livres para os outros.
+ * Apaga um sandbox: para a aplicação, tira os containers e o registro (e a cópia, se ele é uma; a
+ * pasta de quem chamou fica), e as portas dele voltam a ficar livres para os outros.
  */
 export class RemoveService {
   constructor(

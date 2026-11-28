@@ -60,39 +60,31 @@ function asked(calls: readonly Call[]): Call[] {
 }
 
 describe('SandboxWindowComponent', () => {
-  test('[SANDBO-BUS-U01] the creation window creates the sandbox in the project and then shows it; a refusal stays, showing why', async () => {
+  test('[SANDBO-BUS-U01] the creation window starts the application in the folder of where one works and then shows it; a refusal stays, showing why', async () => {
     document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = {
       'sandboxes:list': ok({ sandboxes: [] }),
       'projects:branches': ok({ branches: ['main'], current: 'main', base: null }),
       'sandboxes:recipe': ok({ text: null, suggested: 'version: 1\n' }),
-      'sandboxes:create': fail({ code: 'branch-exists', message: 'A branch já existe.' }),
+      'sandboxes:create': fail({ code: 'no-recipe', message: 'O projeto não tem a receita.' }),
     };
     const calls = mainAnswering(answers);
     const { onShow, view, unmount } = windowOf({ kind: 'new-sandbox', slug: shop }, shop);
     expect(view.getByText('New sandbox')).toBeInstanceOf(HTMLElement);
     expect(view.getByRole('button', { name: 'Fechar' })).toBeInstanceOf(HTMLButtonElement);
-    const from = view.getByRole('button', { name: 'Start from' });
-    await waitFor(() => expect(from.textContent).toBe('main'));
-    fireEvent.change(view.getByRole('textbox', { name: 'Name' }), { target: { value: 'Login' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create and start' }));
-    expect(await view.findByText('A branch já existe.')).toBeInstanceOf(HTMLElement);
+    expect(view.getByText(shop)).toBeInstanceOf(HTMLElement);
+    fireEvent.click(view.getByRole('button', { name: 'Start here' }));
+    expect(await view.findByText('O projeto não tem a receita.')).toBeInstanceOf(HTMLElement);
     expect(onShow.mock.calls).toStrictEqual([]);
     answers['sandboxes:create'] = ok(login);
-    fireEvent.click(view.getByRole('button', { name: 'Create and start' }));
+    fireEvent.click(view.getByRole('button', { name: 'Start here' }));
     await waitFor(() =>
       expect(onShow.mock.calls).toStrictEqual([[{ kind: 'sandbox', slug: 'login' }]]),
     );
     unmount();
     expect(asked(calls).filter((call) => call.channel === 'sandboxes:create')).toStrictEqual([
-      {
-        channel: 'sandboxes:create',
-        input: { project: shop, name: 'Login', from: 'main', branch: 'sandbox/login' },
-      },
-      {
-        channel: 'sandboxes:create',
-        input: { project: shop, name: 'Login', from: 'main', branch: 'sandbox/login' },
-      },
+      { channel: 'sandboxes:create', input: { folder: shop } },
+      { channel: 'sandboxes:create', input: { folder: shop } },
     ]);
   });
 
@@ -157,7 +149,7 @@ describe('SandboxWindowComponent', () => {
   test('[SANDBO-BUS-U05] a sandbox not listed yet is still being made; once the list comes without it, it is gone', async () => {
     mainAnswering({ 'sandboxes:list': ok({ sandboxes: [] }) });
     const { container, view, unmount } = windowOf({ kind: 'sandbox', slug: 'nada' }, shop);
-    expect(container.textContent).toBe('SandboxesFecharCreating the copy…');
+    expect(container.textContent).toBe('SandboxesFecharStarting…');
     expect(await view.findByText('This sandbox no longer exists.')).toBeInstanceOf(HTMLElement);
     expect(container.textContent).toBe('SandboxesFecharThis sandbox no longer exists.');
     unmount();

@@ -1,3 +1,4 @@
+import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Sandbox } from '../../../../shared/schemas/sandbox.schema';
@@ -27,8 +28,7 @@ export class StopService {
       this.runs.set(id, 'stopping');
       await this.runs.current(id)?.stop();
     }
-    // A pasta do docker do sandbox fica ao lado da cópia (veja o IsolateService).
-    const containers = await this.docker.stop(`${record.value.path}.docker`);
+    const containers = await this.docker.stop(sidecarOf(record.value));
     if (!containers.ok) this.runs.append(id, `▸ ${containers.error.message}\n`);
     return ok(this.view.execute(record.value));
   }

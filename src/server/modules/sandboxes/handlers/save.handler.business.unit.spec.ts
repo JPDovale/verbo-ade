@@ -13,7 +13,6 @@ import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripte
 import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
-import { CheckoutService } from '../services/checkout.service';
 import { CopyService } from '../services/copy.service';
 import { CreateService } from '../services/create.service';
 import { DiscardService } from '../services/discard.service';
@@ -42,6 +41,7 @@ import { SaveHandler } from './save.handler';
 import { StartHandler } from './start.handler';
 import { StopHandler } from './stop.handler';
 
+import { RegisterService } from '../services/register.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -105,14 +105,15 @@ function world(
   );
   const start = new StartService(prepare, launch, view);
   const stop = new StopService(records, runs, view, docker);
-  const checkout = new CheckoutService(git, folders, new FixedClock());
   return {
     repo,
     copies,
     git,
     supervisor,
     list: new ListHandler(new ListService(records, view)),
-    create: new CreateHandler(new CreateService(checkout, records, start, view)),
+    create: new CreateHandler(
+      new CreateService(new RegisterService(records, git, folders, new FixedClock()), start, view),
+    ),
     start: new StartHandler(start),
     stop: new StopHandler(stop),
     remove: new RemoveHandler(
@@ -126,16 +127,16 @@ function world(
 
 type World = ReturnType<typeof world>;
 
-/** O sandbox Vitrine, o primeiro criado (`vitrine-t1`), saindo de `main` na branch `vitrine`. */
+/** O sandbox da pasta do repositório, o primeiro criado (`main-t1`), na branch `main` em que ela está. */
 function vitrine(w: World, fields: Record<string, unknown> = {}) {
   return {
-    id: 'vitrine-t1',
+    id: 'main-t1',
     kind: 'sandbox',
     project: w.repo,
-    name: 'Vitrine',
-    path: join(w.copies, 'vitrine-t1'),
+    name: 'main',
+    path: w.repo,
     from: 'main',
-    branch: 'vitrine',
+    branch: 'main',
     ports: { PORT: 20000, API_PORT: 20001 },
     status: 'preparing',
     url: 'http://localhost:20000',
@@ -165,12 +166,12 @@ describe('SaveHandler', () => {
   test('[SAVE-BUS-U02] the saved recipe is the one that starts the sandbox', async () => {
     const w = world();
     rmSync(join(w.repo, '.verbo/sandbox.yaml'));
-    await dispatch(w.create, { project: w.repo, name: 'Vitrine', from: 'main', branch: 'vitrine' });
+    await dispatch(w.create, { folder: w.repo });
     await dispatch(w.save, {
       project: w.repo,
       text: 'version: 1\nrun: make dev\nports:\n  - env: WEB\n',
     });
-    expect(await dispatch(w.start, { id: 'vitrine-t1' })).toStrictEqual({
+    expect(await dispatch(w.start, { id: 'main-t1' })).toStrictEqual({
       ok: true,
       value: vitrine(w, { ports: { WEB: 20000 } }),
     });

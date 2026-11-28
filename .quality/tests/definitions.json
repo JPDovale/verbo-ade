@@ -3565,6 +3565,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/register.service.ts": {
+      "code": "REGIST",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/remove.service.ts": {
       "code": "REMO3",
       "categories": {
@@ -4278,6 +4287,15 @@
     },
     "src/shared/kernel/result.ts": {
       "code": "RES",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/sidecar.ts": {
+      "code": "SIDECA",
       "categories": {
         "business": true,
         "validation": false,

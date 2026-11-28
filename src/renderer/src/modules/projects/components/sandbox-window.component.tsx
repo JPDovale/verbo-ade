@@ -77,8 +77,9 @@ export function SandboxWindowComponent({
     return (
       <Titled close={close} moves={moves} title={wording.newSandbox}>
         <NewSandboxComponent
-          onCreate={async (creation) => {
-            const created = await sandboxes.create(creation);
+          place={place}
+          onCreate={async (folder) => {
+            const created = await sandboxes.create(folder);
             if (created.sandbox) onShow({ kind: 'sandbox', slug: created.sandbox.id });
             return created.error?.message;
           }}

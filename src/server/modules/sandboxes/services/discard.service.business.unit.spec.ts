@@ -117,4 +117,30 @@ describe('DiscardService', () => {
     expect(existsSync(path)).toBe(true);
     expect(existsSync(`${path}.docker`)).toBe(true);
   });
+
+  test('[DISCAR-BUS-U06] a sandbox in the folder of who called keeps the folder and the worktree; only the docker folder goes', async () => {
+    const { git, copies, record } = world();
+    const project = folder();
+    const sidecar = join(copies, 'main-t2.docker');
+    mkdirSync(sidecar);
+    const docker = new RecordedDocker();
+    const inPlace: SandboxRecord = {
+      ...record,
+      id: 'main-t2',
+      project,
+      path: project,
+      sidecar,
+      kind: 'sandbox',
+    };
+    expect(
+      await new DiscardService(git, new FsAdapter(copies), docker).execute(inPlace),
+    ).toStrictEqual({
+      ok: true,
+      value: project,
+    });
+    expect(existsSync(project)).toBe(true);
+    expect(existsSync(sidecar)).toBe(false);
+    expect(git.worktrees.length).toBe(1);
+    expect(docker.downed).toStrictEqual([sidecar]);
+  });
 });

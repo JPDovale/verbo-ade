@@ -37,9 +37,7 @@ describe('useWording (projects)', () => {
     expect(result.current.status('running')).toBe('running');
     expect(result.current.status('failed')).toBe('failed');
     expect(result.current.detached('main')).toBe('detached at main');
-    expect(result.current.detachedHint('main')).toBe(
-      'Leave it empty to work on a detached copy of main.',
-    );
+    expect(result.current.createSandbox).toBe('Start here');
     expect(result.current.recipeSaved).toBe('Recipe saved.');
   });
 
@@ -53,9 +51,7 @@ describe('useWording (projects)', () => {
     expect(result.current.status('stopped')).toBe('parado');
     expect(result.current.status('failed')).toBe('caiu');
     expect(result.current.detached('main')).toBe('solta em main');
-    expect(result.current.detachedHint('dev')).toBe(
-      'Deixe vazio para trabalhar numa cópia solta de dev.',
-    );
+    expect(result.current.createSandbox).toBe('Subir aqui');
     document.documentElement.lang = 'en';
   });
 

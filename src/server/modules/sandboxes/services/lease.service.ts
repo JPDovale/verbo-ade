@@ -1,3 +1,4 @@
+import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
@@ -87,8 +88,7 @@ export class LeaseService {
   private async keeps(port: number, own: SandboxRecord | undefined): Promise<boolean> {
     if (await this.isFree(port)) return true;
     if (own === undefined) return false;
-    // A pasta do docker do sandbox fica ao lado da cópia (veja o IsolateService).
-    const published = await this.docker.published(`${own.path}.docker`);
+    const published = await this.docker.published(sidecarOf(own));
     return published.ok && published.value.includes(port);
   }
 

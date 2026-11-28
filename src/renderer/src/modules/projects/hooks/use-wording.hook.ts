@@ -35,11 +35,9 @@ export interface Wording {
   readonly newSandbox: string;
   readonly openSandbox: (name: string) => string;
   readonly status: (status: SandboxStatus) => string;
-  readonly sandboxName: string;
-  readonly from: string;
-  readonly sandboxBranch: string;
+  readonly runFolder: string;
+  readonly runHint: string;
   /** Sem branch, a cópia fica solta (HEAD solto) na referência de onde sai. */
-  readonly detachedHint: (from: string) => string;
   readonly createSandbox: string;
   readonly creating: string;
   readonly start: string;
@@ -157,12 +155,11 @@ const EN: Wording = {
   newSandbox: 'New sandbox',
   openSandbox: (name) => `Open ${name}`,
   status: (status) => STATUS_EN[status],
-  sandboxName: 'Name',
-  from: 'Start from',
-  sandboxBranch: 'Sandbox branch',
-  detachedHint: (from) => `Leave it empty to work on a detached copy of ${from}.`,
-  createSandbox: 'Create and start',
-  creating: 'Creating the copy…',
+  runFolder: 'Folder',
+  runHint:
+    'The application starts in this folder, on the branch it is on: no copy and no new branch. Ports and containers of its own keep it apart from the other runs.',
+  createSandbox: 'Start here',
+  creating: 'Starting…',
   start: 'Start',
   stop: 'Stop',
   useAsPlace: 'Work here',
@@ -228,12 +225,11 @@ const PT: Wording = {
   newSandbox: 'Novo sandbox',
   openSandbox: (name) => `Abrir ${name}`,
   status: (status) => STATUS_PT[status],
-  sandboxName: 'Nome',
-  from: 'A partir de',
-  sandboxBranch: 'Branch do sandbox',
-  detachedHint: (from) => `Deixe vazio para trabalhar numa cópia solta de ${from}.`,
-  createSandbox: 'Criar e subir',
-  creating: 'Criando a cópia…',
+  runFolder: 'Pasta',
+  runHint:
+    'A aplicação sobe nesta pasta, na branch em que ela está: sem cópia nem branch nova. Portas e containers só dela a separam das outras execuções.',
+  createSandbox: 'Subir aqui',
+  creating: 'Subindo…',
   start: 'Subir',
   stop: 'Parar',
   useAsPlace: 'Trabalhar aqui',

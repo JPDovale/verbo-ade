@@ -1,8 +1,8 @@
 # Branch base e sandboxes
 
-Um projeto (um repositório git com a `.verbo`) tem uma **branch base** e pode ter vários **sandboxes**: cópias limpas do repositório, cada uma a partir de qualquer branch, onde a aplicação sobe com portas só dela. Vários sandboxes do mesmo projeto rodam ao mesmo tempo, sem um depender do outro nem da pasta do projeto.
+Um projeto (um repositório git com a `.verbo`) tem uma **branch base** e pode ter vários **sandboxes**: a aplicação subindo numa pasta que já existe (a pasta do projeto, ou a worktree de um agente), na branch em que ela está, com portas e containers só dela. O sandbox não cria cópia nem branch: quem cria os ambientes de execução são os agentes, nas worktrees das tarefas. Vários sandboxes do mesmo projeto rodam ao mesmo tempo, sem disputar portas nem containers entre si nem com quem desenvolve.
 
-Na barra lateral, em **Ambiente**, o projeto escolhido se abre embaixo dele: o seletor da branch base, a lista dos sandboxes (o ponto diz o estado) e o "+" que abre a janela de criar um. Pressionar um sandbox passa a trabalhar nele: os chats e os agentes rodam na cópia dele (o `cwd` é a pasta do sandbox, e a `.verbo` lida é a dele). O ícone de terminal ao lado abre a janela do sandbox: estado, portas, endereço, subir/parar, trabalhar nele, apagar e a saída da aplicação.
+Na barra lateral, em **Ambiente**, o projeto escolhido se abre embaixo dele: o seletor da branch base, a lista dos sandboxes (o ponto diz o estado) e o "+" que abre a janela de criar um. Pressionar um sandbox passa a trabalhar nele: os chats e os agentes rodam na cópia dele (o `cwd` é a pasta do sandbox, e a `.verbo` lida é a dele). O "+" sobe a aplicação na pasta em que se trabalha agora. O ícone de terminal ao lado abre a janela do sandbox: estado, portas, endereço, subir/parar, trabalhar nele, apagar e a saída da aplicação.
 
 ## A branch base
 
@@ -100,10 +100,12 @@ Quando a pessoa delega uma tarefa num projeto (a ferramenta `delegate`, do chat 
 
 ## Como um sandbox nasce, sobe e some
 
-1. **Criar:** `git worktree add` numa pasta só dele (`sandboxes/<id>`, ao lado da pasta privada), a partir de `from`. A branch dele: uma nova (`sandbox/<nome>`, o padrão), a própria `from` (uma branch local que nenhuma outra worktree usa) ou nenhuma (o HEAD solto em `from`, que nunca disputa branch com ninguém). Com receita, ele já sobe.
+1. **Criar:** registra a pasta de quem chamou (a da pessoa: a pasta do projeto, ou a worktree em que ela trabalha; a de um agente: a cópia da tarefa, ou a pasta do projeto) como um sandbox, na branch em que ela está. Nada de `git worktree add` nem de branch nova. Uma pasta tem um sandbox só: pedir de novo sobe o mesmo. A pasta do `docker` dele (os composes reescritos, o shim) fica na pasta dos sandboxes (`sandboxes/<id>.docker`), nunca ao lado da pasta de quem chamou. Com receita, ele já sobe.
+   - **Na pasta do projeto**, os arquivos de `copy` não são reescritos (são os `.env` de quem desenvolve): as variáveis deles, com as portas do sandbox no lugar, vão no ambiente da aplicação, que vale por cima do `.env` (o Nest, o Vite e os scripts leem o ambiente primeiro). Numa worktree, eles são copiados para ela, como antes.
+   - A cópia de trabalho de uma tarefa (abaixo) e as vagas da fila de testes continuam sendo worktrees que o Verbo ADE cria: são os ambientes das tarefas e dos testes, não sandboxes da pessoa.
 2. **Subir:** reserva as portas, copia os arquivos de `copy`, roda o `setup` (só na primeira vez da cópia), roda o `run` no próprio grupo de processos e espera a porta `open` responder (`localhost`, IPv4 ou IPv6). Estados: `preparing` → `starting` → `running`; `stopping` → `stopped`; `failed`, com o motivo (um passo ou a aplicação saiu com erro).
 3. **Parar:** SIGTERM no grupo inteiro e SIGKILL depois de 10 s. A cópia e as portas continuam dele. Quando o servidor sai, as aplicações saem com ele.
-4. **Apagar:** para, tira a worktree (com o que só existia nela) e o registro; a branch fica no repositório, e as portas voltam a ficar livres.
+4. **Apagar:** para, derruba os containers (com os volumes) e tira o registro e a pasta do `docker`; as portas voltam a ficar livres. A pasta de quem chamou fica como está. Só a cópia de uma tarefa (ou uma cópia antiga, de antes desta mudança, na pasta dos sandboxes) sai também do repositório (a worktree sai, a branch fica).
 
 ## Portas sem disputa
 
