@@ -6,13 +6,14 @@ import { Disclosure } from '../../../design-system/primitives/disclosure.primiti
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent, Runtime } from '../../../../../shared/schemas/agent.schema';
+import { seatOf } from '../../../../../shared/kernel/seat';
 import type { Provider } from '../../../../../shared/schemas/connection.schema';
 import { ModelComponent } from './model.component';
 import { PermissionsComponent } from './permissions.component';
 import { useDraft } from '../hooks/use-draft.hook';
 import { useText } from '../../language/hooks/use-text.hook';
 import { useConnections } from '../../settings/hooks/use-connections.hook';
-import { useMine, type Mine } from '../../projects/hooks/use-mine.hook';
+import type { Mine } from '../../projects/hooks/use-mine.hook';
 import { useWording } from '../../projects/hooks/use-wording.hook';
 
 /** Um runtime numa linha: a marca do provedor, o modelo e o esforço. */
@@ -108,13 +109,19 @@ function Choices({
   );
 }
 
-/** Os avisos: sem conta do provedor com que o agente roda, ou sem quem a pessoa é no git. */
+/**
+ * Os avisos: sem conta do provedor com que o agente roda, pendente (mais de uma conta do provedor e
+ * nenhuma escolhida) ou sem quem a pessoa é no git.
+ */
 function Notes({
   missing,
+  pending,
   person,
 }: {
   /** O provedor sem conta conectada (nenhum, quando há conta). */
   readonly missing: Provider | undefined;
+  /** O provedor em que a pessoa tem mais de uma conta e não escolheu (nenhum, quando não falta). */
+  readonly pending: Provider | undefined;
   readonly person: string | null | undefined;
 }): ReactElement {
   const wording = useWording();
@@ -123,6 +130,11 @@ function Notes({
       {missing && (
         <Text size="small" tone="danger">
           {wording.noAccountFor(missing)}
+        </Text>
+      )}
+      {pending && (
+        <Text size="small" tone="danger">
+          {`${wording.pendingHint(pending)} ${wording.pendingWhere}`}
         </Text>
       )}
       {person === null && (
@@ -139,12 +151,30 @@ function connectedOf(state: ReturnType<typeof useConnections>['state']): readonl
   return state.status === 'ready' ? state.connections.map((entry) => entry.provider) : [];
 }
 
-/** O que a seção mostra: o runtime que a pessoa escolheu, quem ela é e o provedor sem conta. */
+/**
+ * O que a seção mostra: o runtime que a pessoa escolheu, quem ela é, o provedor sem conta e o
+ * provedor em que a conta está pendente.
+ */
 interface View {
   readonly own: Runtime | undefined;
   readonly person: string | null | undefined;
   /** Só depois que as contas chegam: antes, nada falta. */
   readonly missing: Provider | undefined;
+  readonly pending: Provider | undefined;
+}
+
+/** A conta do agente no provedor: o que falta (nenhuma conta) ou o que espera (mais de uma). */
+function lackOf(
+  provider: Provider,
+  chosen: string | undefined,
+  connections: ReturnType<typeof useConnections>['state'],
+): Pick<View, 'missing' | 'pending'> {
+  if (connections.status !== 'ready') return { missing: undefined, pending: undefined };
+  const { status } = seatOf(provider, connections.connections, chosen);
+  return {
+    missing: status === 'missing' ? provider : undefined,
+    pending: status === 'pending' ? provider : undefined,
+  };
 }
 
 function viewOf(
@@ -152,33 +182,37 @@ function viewOf(
   mine: Mine['state'],
   connections: ReturnType<typeof useConnections>['state'],
 ): View {
-  const ready = mine.status === 'ready' ? mine : undefined;
-  const own = ready?.runtimes[agent.slug];
+  if (mine.status !== 'ready')
+    return {
+      own: undefined,
+      person: undefined,
+      ...lackOf(agent.runtime.provider, undefined, connections),
+    };
+  const own = mine.runtimes[agent.slug];
   const { provider } = own ?? agent.runtime;
-  const lacking = connections.status === 'ready' && !connectedOf(connections).includes(provider);
-  return { own, person: ready?.person, missing: lacking ? provider : undefined };
+  return { own, person: mine.person, ...lackOf(provider, mine.accounts[agent.slug], connections) };
 }
 
 /**
  * Como um agente do projeto roda para a pessoa: o padrão do `agent.md`, o dela (em
  * `.verbo/people/<pessoa>.yaml`, quando ela trocou) e, aberto, o editor para trocar ou voltar ao
- * padrão. Sem conta conectada do provedor com que ele roda, um aviso diz o que fazer.
+ * padrão. Sem conta conectada do provedor com que ele roda, ou com a conta pendente, um aviso diz o
+ * que fazer.
  */
 export function RuntimeComponent({
   agent,
-  project,
+  mine,
   onConnect,
 }: {
   readonly agent: Agent;
-  /** A raiz do projeto do agente. */
-  readonly project: string;
+  /** O arquivo da pessoa no projeto do agente. */
+  readonly mine: Mine;
   readonly onConnect: () => void;
 }): ReactElement {
   const wording = useWording();
-  const mine = useMine(project);
   const connections = useConnections().state;
   const [error, setError] = useState<string | undefined>();
-  const { own, person, missing } = viewOf(agent, mine.state, connections);
+  const { own, person, missing, pending } = viewOf(agent, mine.state, connections);
   const choose = async (next: Runtime | null): Promise<boolean> => {
     const failed = await mine.choose(agent.slug, next);
     setError(failed?.message);
@@ -189,7 +223,7 @@ export function RuntimeComponent({
       <Stack align="stretch" gap="small">
         <Line runtime={agent.runtime} title={wording.projectDefault} />
         {own && <Line runtime={own} title={wording.yours} />}
-        <Notes missing={missing} person={person} />
+        <Notes missing={missing} pending={pending} person={person} />
         {person && (
           <Choices
             onChoose={choose}

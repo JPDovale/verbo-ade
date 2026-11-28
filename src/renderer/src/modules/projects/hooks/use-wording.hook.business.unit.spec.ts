@@ -140,4 +140,29 @@ describe('useWording (projects)', () => {
     expect(result.current.byAgent).toBe('pedida por um agente');
     document.documentElement.lang = 'en';
   });
+
+  test('[PJWRDK-BUS-U07] names your settings and the pending agents in English', () => {
+    document.documentElement.lang = 'en';
+    const { result } = renderHook(() => useWording());
+    expect(result.current.yourSettings).toBe('Your settings');
+    expect(result.current.pendingCount(0)).toBe('All set');
+    expect(result.current.pendingCount(1)).toBe('1 agent waits for an account');
+    expect(result.current.pendingCount(2)).toBe('2 agents wait for an account');
+    expect(result.current.pendingHint('codex')).toBe(
+      'You have more than one Codex account: the agent only runs once you choose one.',
+    );
+    expect(result.current.onlyAccount('Casa')).toBe('Casa, the only account of this provider');
+  });
+
+  test('[PJWRDK-BUS-U08] names your settings and the pending agents in Portuguese', () => {
+    document.documentElement.lang = 'pt';
+    const { result } = renderHook(() => useWording());
+    expect(result.current.pending).toBe('Pendente: escolha a conta');
+    expect(result.current.pendingCount(1)).toBe('1 agente espera uma conta');
+    expect(result.current.pendingCount(3)).toBe('3 agentes esperam uma conta');
+    expect(result.current.noAccount('claude-code')).toBe(
+      'Nenhuma conta do Claude Code conectada aqui.',
+    );
+    document.documentElement.lang = 'en';
+  });
 });

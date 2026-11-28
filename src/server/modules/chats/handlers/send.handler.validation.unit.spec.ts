@@ -5,6 +5,7 @@ import { BriefService } from '../services/brief.service';
 import { DelegateService } from '../services/delegate.service';
 import { CreateService } from '../services/create.service';
 import { LineupService } from '../services/lineup.service';
+import { SeatService } from '../services/seat.service';
 import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
 import { PlansRepository } from '../../rooms/repositories/plans.repository';
 import { BindingsRepository } from '../../connections/repositories/bindings.repository';
@@ -230,10 +231,17 @@ function handler(w: ReturnType<typeof world>): SendHandler {
                 new FixedMock(),
                 new LineupService(
                   new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
-                  new BindingsRepository(new FsAdapter(w.secret)),
                   w.registry,
                   new CastService(
                     new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+                    new MineService(
+                      new PersonService(new GitMock([])),
+                      new PeopleRepository(new FsAdapter('/')),
+                    ),
+                  ),
+                  new SeatService(
+                    new BindingsRepository(new FsAdapter(w.secret)),
+                    w.registry,
                     new MineService(
                       new PersonService(new GitMock([])),
                       new PeopleRepository(new FsAdapter('/')),

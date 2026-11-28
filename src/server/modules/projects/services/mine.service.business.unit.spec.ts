@@ -30,13 +30,17 @@ const CODEX: Runtime = {
 };
 
 describe('MineService', () => {
-  test('[PJMINS-BUS-U01] the runtimes of the person come from their file in .verbo/people', () => {
+  test('[PJMINS-BUS-U01] the runtimes and the accounts of the person come from their file in .verbo/people', () => {
     const dir = project();
     const people = new PeopleRepository(new FsAdapter('/'));
     people.choose(dir, 'ana-souza', 'vega', CODEX);
+    people.pick(dir, 'ana-souza', 'vega', 'codex-obra');
     expect(
       new MineService(new PersonService(new FixedMock([], 'Ana Souza')), people).execute(dir),
-    ).toStrictEqual({ ok: true, value: { person: 'ana-souza', runtimes: { vega: CODEX } } });
+    ).toStrictEqual({
+      ok: true,
+      value: { person: 'ana-souza', runtimes: { vega: CODEX }, accounts: { vega: 'codex-obra' } },
+    });
   });
 
   test('[PJMINS-BUS-U02] without a git user.name, there is no person and no runtime of their own', () => {
@@ -45,6 +49,6 @@ describe('MineService', () => {
     people.choose(dir, 'ana-souza', 'vega', CODEX);
     expect(
       new MineService(new PersonService(new FixedMock([], null)), people).execute(dir),
-    ).toStrictEqual({ ok: true, value: { person: null, runtimes: {} } });
+    ).toStrictEqual({ ok: true, value: { person: null, runtimes: {}, accounts: {} } });
   });
 });

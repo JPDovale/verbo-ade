@@ -22,6 +22,9 @@ export type SandboxWindow =
   | { readonly kind: 'new-sandbox'; readonly slug: string }
   | { readonly kind: 'tests'; readonly slug: string };
 
+/** Uma janela que o projeto abre: a dos sandboxes, ou a das configurações da pessoa nele. */
+type ProjectWindow = SandboxWindow | { readonly kind: 'mine'; readonly slug: string };
+
 /** Um projeto aberto: o nome, quem é a pessoa nele e o botão de fechá-lo nesta máquina. */
 function ProjectEntry({
   project,
@@ -90,26 +93,36 @@ function SandboxEntry({
 }
 
 /**
- * O projeto em que se trabalha (ou o de um sandbox dele), aberto na barra: a branch base e os
- * sandboxes, com o "+" que abre a janela de criar um.
+ * O projeto em que se trabalha (ou o de um sandbox dele), aberto na barra: as configurações da
+ * pessoa (com quantos agentes esperam uma conta), a branch base e os sandboxes, com o "+" que abre a
+ * janela de criar um.
  */
 function ProjectDetail({
   root,
   place,
   sandboxes,
+  pending,
   onSelect,
   onOpen,
 }: {
   readonly root: string;
   readonly place: string | undefined;
   readonly sandboxes: readonly Sandbox[];
+  readonly pending: number;
   readonly onSelect: (project?: string) => void;
-  readonly onOpen: (target: SandboxWindow) => void;
+  readonly onOpen: (target: ProjectWindow) => void;
 }): ReactElement {
   const wording = useWording();
   const branches = useBranches(root);
   return (
     <Stack align="stretch" gap="small">
+      <NavItem
+        active={false}
+        detail={wording.pendingCount(pending)}
+        icon="settings"
+        label={wording.yourSettings}
+        onPress={() => onOpen({ kind: 'mine', slug: root })}
+      />
       <BaseComponent branches={branches} />
       <NavItem
         active={false}
@@ -157,14 +170,20 @@ function rootOf(place: string | undefined, sandboxes: readonly Sandbox[]): strin
  */
 export function PlaceComponent({
   project,
+  pending = 0,
   onSelect,
   onOpen,
 }: {
   /** O projeto escolhido (a raiz dele); sem ele, a pasta pessoal. */
   readonly project: string | undefined;
+  /** Quantos agentes do projeto esperam a pessoa escolher a conta. */
+  readonly pending?: number;
   readonly onSelect: (project?: string) => void;
-  /** Abre uma janela dos sandboxes; sem quem abra, a barra não mostra a branch base nem os sandboxes. */
-  readonly onOpen?: ((target: SandboxWindow) => void) | undefined;
+  /**
+   * Abre uma janela do projeto (os sandboxes, as configurações da pessoa); sem quem abra, a barra não
+   * mostra o resto do projeto.
+   */
+  readonly onOpen?: ((target: ProjectWindow) => void) | undefined;
 }): ReactElement {
   const wording = useWording();
   const projects = useOpened();
@@ -216,6 +235,7 @@ export function PlaceComponent({
             <ProjectDetail
               onOpen={onOpen}
               onSelect={onSelect}
+              pending={pending}
               place={project}
               root={entry.path}
               sandboxes={sandboxes.of(entry.path)}

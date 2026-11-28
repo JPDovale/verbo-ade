@@ -1,13 +1,11 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import { seatOf } from '../../../../shared/kernel/seat';
 import type { Agent, Runtime } from '../../../../shared/schemas/agent.schema';
 import type { Subject, Worktree } from '../../../../shared/schemas/chat.schema';
-import type { BindingsRepository } from '../../connections/repositories/bindings.repository';
 import type { RegistryRepository } from '../../connections/repositories/registry.repository';
 import type { CastService } from '../../projects/services/cast.service';
-import type { MineService } from '../../projects/services/mine.service';
 import type { PlansRepository } from '../../rooms/repositories/plans.repository';
+import type { SeatService } from './seat.service';
 
 /** Como um chat roda: o runtime e a conta (do mesmo provedor). */
 export interface Lineup {
@@ -44,10 +42,9 @@ export type Opening =
 export class LineupService {
   constructor(
     private readonly plans: PlansRepository,
-    private readonly bindings: BindingsRepository,
     private readonly registry: RegistryRepository,
     private readonly cast: CastService,
-    private readonly mine: MineService,
+    private readonly seats: SeatService,
   ) {}
 
   execute(opening: Opening): Result<Lineup, AppError> {
@@ -55,7 +52,7 @@ export class LineupService {
       return this.chosen({ runtime: opening.runtime, connection: opening.connection });
     const agent = this.agentOf(opening.subject, opening.project);
     if (!agent.ok) return agent;
-    const connection = this.connectionOf(agent.value, opening.project);
+    const connection = this.seats.execute(agent.value, opening.project);
     if (!connection.ok) return connection;
     return ok({ runtime: agent.value.runtime, connection: connection.value });
   }
@@ -81,40 +78,5 @@ export class LineupService {
   private leadOf(room: string, project: string | undefined): Result<string, AppError> {
     const plan = this.plans.read(room, project);
     return plan.ok ? ok(plan.value.lead) : plan;
-  }
-
-  /** A escolha de conta do agente: a da pessoa, num projeto; a desta máquina, fora dele. */
-  private chosenOf(agent: string, project: string | undefined): Result<string | undefined, AppError> {
-    if (project === undefined) {
-      const bindings = this.bindings.all();
-      return bindings.ok ? ok(bindings.value[agent]) : bindings;
-    }
-    const mine = this.mine.execute(project);
-    return mine.ok ? ok(mine.value.accounts[agent]) : mine;
-  }
-
-  /**
-   * A conta escolhida para o agente (se ainda é do provedor dele), senão a única do provedor. Com
-   * mais de uma e nenhuma escolhida, fora de um projeto vai a primeira; num projeto, fica pendente.
-   */
-  private connectionOf(agent: Agent, project: string | undefined): Result<string, AppError> {
-    const { provider } = agent.runtime;
-    const chosen = this.chosenOf(agent.slug, project);
-    if (!chosen.ok) return chosen;
-    const connections = this.registry.list();
-    if (!connections.ok) return connections;
-    const seat = seatOf(provider, connections.value, chosen.value);
-    if (seat.status === 'ready') return ok(seat.connection);
-    if (seat.status === 'missing')
-      return fail({
-        code: 'no-account',
-        message: `Nenhuma conta do ${provider} para conversar com ${agent.name}: conecte uma nas configurações.`,
-      });
-    const [first] = seat.options;
-    if (project === undefined && first !== undefined) return ok(first);
-    return fail({
-      code: 'account-pending',
-      message: `${agent.name} está pendente: você tem mais de uma conta do ${provider}. Escolha qual ele usa em Suas configurações, no projeto.`,
-    });
   }
 }

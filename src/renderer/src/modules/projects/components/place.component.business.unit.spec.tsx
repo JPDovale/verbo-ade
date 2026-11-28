@@ -154,6 +154,7 @@ describe('PlaceComponent', () => {
     );
     expect(container.textContent).toBe(
       'WorkspacePersonal~/.verbo-adeLojaana' +
+        'Your settingsAll set' +
         'Base branchmainTestsSandboxes' +
         'runningLoginsandbox/login · running' +
         'Blogno git user.name',
@@ -194,6 +195,20 @@ describe('PlaceComponent', () => {
     const view = within(container);
     fireEvent.click(await view.findByRole('button', { name: 'Tests' }));
     expect(onOpen.mock.calls).toStrictEqual([[{ kind: 'tests', slug: shop.path }]]);
+    unmount();
+  });
+
+  test('[PJPLCC-BUS-U10] Your settings of the chosen project say how many agents wait for an account, and open the window of the root', async () => {
+    mainAnswering(listed);
+    const onOpen = vi.fn();
+    const { container, unmount } = render(
+      <PlaceComponent onOpen={onOpen} onSelect={vi.fn()} pending={2} project={login.path} />,
+    );
+    const view = within(container);
+    fireEvent.click(
+      await view.findByRole('button', { name: 'Your settings 2 agents wait for an account' }),
+    );
+    expect(onOpen.mock.calls).toStrictEqual([[{ kind: 'mine', slug: shop.path }]]);
     unmount();
   });
 

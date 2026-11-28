@@ -17,6 +17,8 @@ export type Context =
   | { readonly kind: 'new-sandbox'; readonly slug: string }
   /** Os testes do projeto (o slug é a raiz dele). */
   | { readonly kind: 'tests'; readonly slug: string }
+  /** As configurações da pessoa no projeto (o slug é a raiz dele). */
+  | { readonly kind: 'mine'; readonly slug: string }
   /** O navegador embutido. */
   | { readonly kind: 'browser' };
 

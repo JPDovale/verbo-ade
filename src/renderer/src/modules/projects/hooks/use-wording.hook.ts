@@ -27,6 +27,22 @@ export interface Wording {
   readonly noAccountFor: (provider: Provider) => string;
   readonly whoYouAre: (person: string) => string;
   readonly noPersonHint: string;
+  /** As configurações da pessoa no projeto: como cada agente roda para ela e com que conta. */
+  readonly yourSettings: string;
+  /** Quantos agentes esperam a pessoa escolher a conta (nenhum: tudo pronto). */
+  readonly pendingCount: (count: number) => string;
+  readonly yourSettingsHint: string;
+  readonly account: string;
+  /** O agente roda num provedor em que a pessoa tem mais de uma conta e não escolheu nenhuma. */
+  readonly pending: string;
+  readonly pendingHint: (provider: Provider) => string;
+  /** Onde a pessoa escolhe a conta do agente pendente. */
+  readonly pendingWhere: string;
+  /** A única conta do provedor: não há o que escolher. */
+  readonly onlyAccount: (label: string) => string;
+  readonly noAccount: (provider: Provider) => string;
+  readonly connect: string;
+  readonly noAgents: string;
   /** A branch de onde os sandboxes saem quando não se diz outra. */
   readonly base: string;
   readonly baseHint: string;
@@ -148,6 +164,22 @@ const EN: Wording = {
     `No ${PROVIDERS[provider]} account is connected here: pick another provider below or connect one.`,
   whoYouAre: (person) => `Saved in .verbo/people/${person}.yaml, versioned with the project.`,
   noPersonHint: 'Git does not say who you are here: set git config user.name to choose your own.',
+  yourSettings: 'Your settings',
+  pendingCount: (count) =>
+    count === 0
+      ? 'All set'
+      : `${String(count)} ${count === 1 ? 'agent waits' : 'agents wait'} for an account`,
+  yourSettingsHint:
+    'Which account each agent of this project uses for you, when you have more than one of its provider.',
+  account: 'Account',
+  pending: 'Pending: choose the account',
+  pendingHint: (provider) =>
+    `You have more than one ${PROVIDERS[provider]} account: the agent only runs once you choose one.`,
+  pendingWhere: 'Choose it in Your settings, under the project in the sidebar.',
+  onlyAccount: (label) => `${label}, the only account of this provider`,
+  noAccount: (provider) => `No ${PROVIDERS[provider]} account is connected here.`,
+  connect: 'Connect an account',
+  noAgents: 'This project has no agents yet.',
   base: 'Base branch',
   baseHint: 'Where new sandboxes start from. Saved in .verbo/verbo.yaml, for the whole team.',
   branchesFailed: 'Could not read the branches.',
@@ -218,6 +250,22 @@ const PT: Wording = {
   whoYouAre: (person) => `Fica em .verbo/people/${person}.yaml, versionado com o projeto.`,
   noPersonHint:
     'O git não diz quem você é aqui: configure o git config user.name para escolher o seu.',
+  yourSettings: 'Suas configurações',
+  pendingCount: (count) =>
+    count === 0
+      ? 'Tudo pronto'
+      : `${String(count)} ${count === 1 ? 'agente espera' : 'agentes esperam'} uma conta`,
+  yourSettingsHint:
+    'Qual conta cada agente deste projeto usa para você, quando você tem mais de uma do provedor dele.',
+  account: 'Conta',
+  pending: 'Pendente: escolha a conta',
+  pendingHint: (provider) =>
+    `Você tem mais de uma conta do ${PROVIDERS[provider]}: o agente só roda depois que você escolher uma.`,
+  pendingWhere: 'Escolha em Suas configurações, embaixo do projeto na barra.',
+  onlyAccount: (label) => `${label}, a única conta deste provedor`,
+  noAccount: (provider) => `Nenhuma conta do ${PROVIDERS[provider]} conectada aqui.`,
+  connect: 'Conectar uma conta',
+  noAgents: 'Este projeto ainda não tem agentes.',
   base: 'Branch base',
   baseHint: 'De onde os sandboxes novos saem. Fica no .verbo/verbo.yaml, para o time todo.',
   branchesFailed: 'Não deu para ler as branches.',

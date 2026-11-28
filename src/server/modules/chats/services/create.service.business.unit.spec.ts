@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LineupService } from './lineup.service';
+import { SeatService } from './seat.service';
 import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
 import { PlansRepository } from '../../rooms/repositories/plans.repository';
 import { BindingsRepository } from '../../connections/repositories/bindings.repository';
@@ -55,10 +56,17 @@ function world(failures: Readonly<Record<string, typeof BROKEN>> = {}) {
     new FixedMock(AT),
     new LineupService(
       new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
-      new BindingsRepository(new FsAdapter(secret)),
       registry,
       new CastService(
         new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
+        new MineService(
+          new PersonService(new GitMock([])),
+          new PeopleRepository(new FsAdapter('/')),
+        ),
+      ),
+      new SeatService(
+        new BindingsRepository(new FsAdapter(secret)),
+        registry,
         new MineService(
           new PersonService(new GitMock([])),
           new PeopleRepository(new FsAdapter('/')),

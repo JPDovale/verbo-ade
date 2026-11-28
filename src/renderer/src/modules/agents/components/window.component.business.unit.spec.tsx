@@ -3,6 +3,8 @@ import { describe, expect, test } from 'vitest';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
+import { useSeats } from '../../projects/hooks/use-seats.hook';
+import type { Connections } from '../../settings/hooks/use-connections.hook';
 import { usePlan } from '../../rooms/hooks/use-plan.hook';
 import { useDraft } from '../hooks/use-draft.hook';
 import type { Context } from '../hooks/use-tiles.hook';
@@ -53,12 +55,22 @@ interface HarnessProps {
   readonly agents: readonly Agent[];
   readonly asked: string[];
   readonly project?: string;
+  /** As contas desta máquina, como a seção as passa (por padrão, ainda chegando). */
+  readonly connections?: Connections['state'];
 }
 
 /** A janela com rascunhos de verdade; cada pedido à seção fica anotado em `asked`. */
-function Harness({ failure, context, agents, asked, project }: HarnessProps) {
+function Harness({
+  failure,
+  context,
+  agents,
+  asked,
+  project,
+  connections = { status: 'loading' },
+}: HarnessProps) {
   const editor = useDraft(agents, () => 0);
   const plan = usePlan([review]);
+  const seats = useSeats(project, agents, connections);
   return (
     <WindowComponent
       actions={{
@@ -83,6 +95,7 @@ function Harness({ failure, context, agents, asked, project }: HarnessProps) {
       plan={plan}
       project={project}
       rooms={[review]}
+      seats={seats}
     />
   );
 }
@@ -164,7 +177,7 @@ describe('WindowComponent', () => {
 
   test('[WIND0-BUS-U07] an agent of a project shows how it runs for the person, under its runtime', async () => {
     const answers: Record<string, unknown> = {
-      'projects:mine': ok({ person: 'ana', runtimes: {} }),
+      'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
       'connections:list': ok({ connections: [] }),
     };
     window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
@@ -179,9 +192,40 @@ describe('WindowComponent', () => {
     expect(await within(container).findByText('How you run it')).toBeInstanceOf(HTMLElement);
   });
 
+  test('[WIND0-BUS-U11] the settings of the person in the project open in a window with each agent and its account', async () => {
+    document.documentElement.lang = 'en';
+    const answers: Record<string, unknown> = {
+      'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+    const asked: string[] = [];
+    const { container } = render(
+      <Harness
+        agents={[vega]}
+        asked={asked}
+        connections={{
+          status: 'ready',
+          connections: [
+            { id: 'claude-casa', provider: 'claude-code', label: 'Casa', auth: 'subscription' },
+          ],
+        }}
+        context={{ kind: 'mine', slug: '/home/ana/loja' }}
+        project="/home/ana/loja"
+      />,
+    );
+    const view = within(container);
+    expect(await view.findByText('Casa, the only account of this provider')).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(view.getByText('Your settings')).toBeInstanceOf(HTMLElement);
+    fireEvent.click(view.getByRole('button', { name: 'Close' }));
+    expect(asked).toStrictEqual(['close']);
+  });
+
   test('[WIND0-BUS-U08] a sandbox opens the window of the sandboxes, with the small buttons to maximize and close', async () => {
     document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = {
+      'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
       'sandboxes:list': ok({
         sandboxes: [
           {
@@ -220,6 +264,7 @@ describe('WindowComponent', () => {
     document.documentElement.lang = 'en';
     const calls: { channel: string; input: unknown }[] = [];
     const answers: Record<string, unknown> = {
+      'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
       'sandboxes:list': ok({ sandboxes: [] }),
       'tests:list': ok({
         parallel: 1,

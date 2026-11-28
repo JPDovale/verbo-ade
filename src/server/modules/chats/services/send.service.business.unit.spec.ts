@@ -5,6 +5,7 @@ import { BriefService } from './brief.service';
 import { DelegateService } from './delegate.service';
 import { CreateService } from './create.service';
 import { LineupService } from './lineup.service';
+import { SeatService } from './seat.service';
 import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
 import { PlansRepository } from '../../rooms/repositories/plans.repository';
 import { BindingsRepository } from '../../connections/repositories/bindings.repository';
@@ -221,6 +222,7 @@ function world(
   const plans = new PlansRepository(new FsAdapter(config), disk);
   const mine = new MineService(new PersonService(new GitMock([])), new PeopleRepository(disk));
   const cast = new CastService(definitions, mine);
+  const seats = new SeatService(new BindingsRepository(new FsAdapter(secret)), registry, mine);
   const send = new SendService(
     new BriefService(
       new ResolveService(
@@ -238,12 +240,7 @@ function world(
               transcripts,
               links,
               new FixedMock(),
-              new LineupService(
-                plans,
-                new BindingsRepository(new FsAdapter(secret)),
-                registry,
-                cast,
-              ),
+              new LineupService(plans, registry, cast, seats),
             ),
             assigner(),
           ),

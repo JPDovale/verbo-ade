@@ -14,7 +14,9 @@ import { EditorComponent } from '../../rooms/components/editor.component';
 import { MarkComponent } from '../../rooms/components/mark.component';
 import { MemberComponent } from '../../rooms/components/member.component';
 import { WindowComponent as BrowserWindowComponent } from '../../browser/components/window.component';
+import { MineWindowComponent } from '../../projects/components/mine-window.component';
 import { SandboxWindowComponent } from '../../projects/components/sandbox-window.component';
+import type { Seats } from '../../projects/hooks/use-seats.hook';
 import { RoomComponent } from '../../rooms/components/room.component';
 import type { PlanEditor } from '../../rooms/hooks/use-plan.hook';
 import type { DraftEditor } from '../hooks/use-draft.hook';
@@ -64,6 +66,8 @@ export interface WindowComponentProps {
   readonly maximized?: boolean;
   /** O projeto dos agentes e das salas (a raiz dele); sem ele, a pasta pessoal. */
   readonly project?: string | undefined;
+  /** Como os agentes do projeto rodam para a pessoa e com que conta (o arquivo dela e as contas). */
+  readonly seats?: Seats | undefined;
 }
 
 interface Shown {
@@ -145,11 +149,11 @@ function agentShown(props: WindowComponentProps, slug: string): Shown {
     ),
     body: agent ? (
       <AgentComponent agent={agent}>
-        {props.project !== undefined && (
+        {props.project !== undefined && props.seats && (
           <RuntimeComponent
             agent={agent}
+            mine={props.seats.mine}
             onConnect={props.actions.connect}
-            project={props.project}
           />
         )}
         {props.actions.saveAgent && (
@@ -265,6 +269,33 @@ function shownOf(props: WindowComponentProps, text: ReturnType<typeof useText>):
   return welcome(props);
 }
 
+/** As janelas que vêm do módulo dos projetos: os sandboxes, os testes e as configurações da pessoa. */
+function projectWindowOf(props: WindowComponentProps): ReactElement | undefined {
+  const { context } = props;
+  const close = <Close actions={props.actions} maximized={props.maximized ?? false} />;
+  if (context.kind === 'sandbox' || context.kind === 'new-sandbox' || context.kind === 'tests')
+    return (
+      <SandboxWindowComponent
+        close={close}
+        moves={props.moves}
+        onSelect={props.actions.select}
+        onShow={props.actions.show}
+        place={props.project}
+        target={context}
+      />
+    );
+  if (context.kind !== 'mine' || !props.seats) return undefined;
+  return (
+    <MineWindowComponent
+      agents={props.agents}
+      close={close}
+      moves={props.moves}
+      onConnect={props.actions.connect}
+      seats={props.seats}
+    />
+  );
+}
+
 /**
  * Uma janela da seção Agentes, pelo que ela mostra: as boas-vindas (no centro), um agente, uma sala
  * (com a marca dos agentes dela), a criação de um agente ou de uma sala, um sandbox (e a criação
@@ -274,17 +305,8 @@ function shownOf(props: WindowComponentProps, text: ReturnType<typeof useText>):
 export function WindowComponent(props: WindowComponentProps): ReactElement {
   const text = useText();
   const { context } = props;
-  if (context.kind === 'sandbox' || context.kind === 'new-sandbox' || context.kind === 'tests')
-    return (
-      <SandboxWindowComponent
-        close={<Close actions={props.actions} maximized={props.maximized ?? false} />}
-        moves={props.moves}
-        onSelect={props.actions.select}
-        onShow={props.actions.show}
-        place={props.project}
-        target={context}
-      />
-    );
+  const fromProject = projectWindowOf(props);
+  if (fromProject) return fromProject;
   if (context.kind === 'browser')
     return (
       <BrowserWindowComponent

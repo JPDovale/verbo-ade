@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LineupService } from '../services/lineup.service';
+import { SeatService } from '../services/seat.service';
 import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
 import { PlansRepository } from '../../rooms/repositories/plans.repository';
 import { BindingsRepository } from '../../connections/repositories/bindings.repository';
@@ -81,10 +82,17 @@ function handler(w: ReturnType<typeof world>): CreateHandler {
       new FixedMock('2026-11-27T09:00:00.000Z'),
       new LineupService(
         new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
-        new BindingsRepository(new FsAdapter(w.secret)),
         w.registry,
         new CastService(
           new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+          new MineService(
+            new PersonService(new GitMock([])),
+            new PeopleRepository(new FsAdapter('/')),
+          ),
+        ),
+        new SeatService(
+          new BindingsRepository(new FsAdapter(w.secret)),
+          w.registry,
           new MineService(
             new PersonService(new GitMock([])),
             new PeopleRepository(new FsAdapter('/')),

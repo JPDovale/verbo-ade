@@ -64,6 +64,7 @@ import { CheckService } from './modules/tests/services/check.service';
 import { ReachService } from './modules/chats/services/reach.service';
 import { HandoffService } from './modules/chats/services/handoff.service';
 import { LineupService } from './modules/chats/services/lineup.service';
+import { SeatService } from './modules/chats/services/seat.service';
 import { RecoverService } from './modules/chats/services/recover.service';
 import { SeenService } from './modules/chats/services/seen.service';
 import { AddHandler } from './modules/connections/handlers/add.handler';
@@ -128,6 +129,7 @@ import { BranchesHandler } from './modules/projects/handlers/branches.handler';
 import { ChooseHandler } from './modules/projects/handlers/choose.handler';
 import { ListHandler as ListProjectsHandler } from './modules/projects/handlers/list.handler';
 import { MineHandler } from './modules/projects/handlers/mine.handler';
+import { PickHandler } from './modules/projects/handlers/pick.handler';
 import { RemoveHandler as RemoveProjectHandler } from './modules/projects/handlers/remove.handler';
 import { ManifestsRepository } from './modules/projects/repositories/manifests.repository';
 import { OpenedRepository } from './modules/projects/repositories/opened.repository';
@@ -141,6 +143,7 @@ import { DescribeService } from './modules/projects/services/describe.service';
 import { ListService as ListProjectsService } from './modules/projects/services/list.service';
 import { MineService } from './modules/projects/services/mine.service';
 import { PersonService } from './modules/projects/services/person.service';
+import { PickService } from './modules/projects/services/pick.service';
 import { RemoveService as RemoveProjectService } from './modules/projects/services/remove.service';
 import { CreateHandler as CreateSandboxHandler } from './modules/sandboxes/handlers/create.handler';
 import { ListHandler as ListSandboxesHandler } from './modules/sandboxes/handlers/list.handler';
@@ -324,6 +327,7 @@ function foundations(env: Env) {
     cast: new CastService(definitions, mine),
     plans: new PlansRepository(new FsAdapter(config), disk),
     bindings: new BindingsRepository(documents),
+    registry: new RegistryRepository(documents),
     identity: new IdentityRepository(documents, clock, lifecycle),
     devices: new PairedRepository(documents, secrets),
     codes: new CodesRepository(documents),
@@ -350,8 +354,7 @@ interface Workbench {
 }
 
 function connectionHandlers(base: Foundations, workbench: Workbench): Handler[] {
-  const { documents, secrets, definitions, bindings } = base;
-  const registry = new RegistryRepository(documents);
+  const { documents, secrets, definitions, bindings, registry } = base;
   const runner = new ChildProcessAdapter();
   // As ferramentas do app chegam ao Codex por um servidor MCP do Verbo, nesta máquina.
   const host = new McpHttpAdapter();
@@ -372,7 +375,7 @@ function connectionHandlers(base: Foundations, workbench: Workbench): Handler[] 
   const composer = new ComposerRepository(config, documents);
   const status = new StatusService(accounts, runtimes, registry);
   return [
-    ...chatHandlers(base, { accounts, runtimes, registry }, workbench),
+    ...chatHandlers(base, { accounts, runtimes }, workbench),
     new ListConnectionsHandler(new ListConnectionsService(registry)),
     new AddHandler(new AddService(registry, secrets, documents)),
     new RemoveConnectionHandler(
@@ -409,11 +412,10 @@ function chatHandlers(
   connections: {
     readonly accounts: AccountService;
     readonly runtimes: RuntimeService;
-    readonly registry: RegistryRepository;
   },
   workbench: Workbench,
 ): Handler[] {
-  const { documents, definitions, plans, bindings, turns, clock, cast } = base;
+  const { documents, definitions, plans, bindings, turns, clock, cast, mine, registry } = base;
   const { tests, assign } = workbench;
   const config = new FsAdapter(base.config);
   const transcripts = new TranscriptsRepository(config);
@@ -428,14 +430,11 @@ function chatHandlers(
     transcripts,
     links,
     connections.accounts,
-    new RetargetService(transcripts, links, connections.registry, clock),
+    new RetargetService(transcripts, links, registry, clock),
   );
-  const create = new CreateChatService(
-    transcripts,
-    links,
-    clock,
-    new LineupService(plans, bindings, connections.registry, cast),
-  );
+  const seats = new SeatService(bindings, registry, mine);
+  const lineup = new LineupService(plans, registry, cast, seats);
+  const create = new CreateChatService(transcripts, links, clock, lineup);
   const reach = new ReachService(definitions, plans, transcripts);
   const rounds = new RoundsService(definitions, workbench.evals, transcripts, clock);
   const brief = new BriefService(
@@ -457,11 +456,8 @@ function chatHandlers(
       const recovered = recover.execute();
       if (!recovered.ok) return Promise.resolve(recovered);
       const { resumed, abandoned } = recovered.value;
-      return Promise.resolve(
-        ok(
-          `${String(resumed.length)} turno(s) retomado(s), ${String(abandoned.length)} encerrado(s)`,
-        ),
-      );
+      const said = `${String(resumed.length)} turno(s) retomado(s), ${String(abandoned.length)} encerrado(s)`;
+      return Promise.resolve(ok(said));
     },
     stop: () => Promise.resolve(ok('')),
   });
@@ -517,6 +513,7 @@ function projectHandlers(base: Foundations): Handler[] {
     new RemoveProjectHandler(new RemoveProjectService(opened)),
     new MineHandler(base.mine),
     new ChooseHandler(new ChooseService(base.person, base.people, base.definitions)),
+    new PickHandler(new PickService(base.person, base.people, base.cast, base.registry)),
     new BranchesHandler(new BranchesService(base.git, manifests)),
     new BaseHandler(new BaseService(base.git, manifests, describe)),
   ];

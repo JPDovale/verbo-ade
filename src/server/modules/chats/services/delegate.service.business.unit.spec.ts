@@ -46,6 +46,7 @@ import { CreateService } from './create.service';
 import type { Launch } from '../../../../shared/schemas/chat.schema';
 import { DelegateService } from './delegate.service';
 import { LineupService } from './lineup.service';
+import { SeatService } from './seat.service';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
 import { PeopleRepository } from '../../projects/repositories/people.repository';
 import { CastService } from '../../projects/services/cast.service';
@@ -145,10 +146,14 @@ function world() {
   transcripts.save(chat('texto', 'redator', 'pauta'));
   const lineup = new LineupService(
     plans,
-    new BindingsRepository(new FsAdapter(secret)),
     registry,
     new CastService(
       definitions,
+      new MineService(new PersonService(new GitMock([])), new PeopleRepository(new FsAdapter('/'))),
+    ),
+    new SeatService(
+      new BindingsRepository(new FsAdapter(secret)),
+      registry,
       new MineService(new PersonService(new GitMock([])), new PeopleRepository(new FsAdapter('/'))),
     ),
   );

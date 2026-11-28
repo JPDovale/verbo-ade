@@ -39,6 +39,7 @@ import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
 import { DelegateService } from './delegate.service';
 import { CreateService } from './create.service';
 import { LineupService } from './lineup.service';
+import { SeatService } from './seat.service';
 import { ResolveService } from './resolve.service';
 import { RetargetService } from './retarget.service';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
@@ -336,10 +337,17 @@ function world() {
             new FixedMock(AT),
             new LineupService(
               plans,
-              new BindingsRepository(new FsAdapter(secret)),
               registry,
               new CastService(
                 definitions,
+                new MineService(
+                  new PersonService(new GitMock([])),
+                  new PeopleRepository(new FsAdapter('/')),
+                ),
+              ),
+              new SeatService(
+                new BindingsRepository(new FsAdapter(secret)),
+                registry,
                 new MineService(
                   new PersonService(new GitMock([])),
                   new PeopleRepository(new FsAdapter('/')),

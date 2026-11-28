@@ -10,6 +10,8 @@ type MineState =
       readonly person: string | null;
       /** Como cada agente roda para ela (só os que ela trocou). */
       readonly runtimes: Readonly<Record<string, Runtime>>;
+      /** Qual conta cada agente usa (só os em que ela escolheu uma). */
+      readonly accounts: Readonly<Record<string, string>>;
     }
   | { readonly status: 'failed'; readonly error: AppError };
 
@@ -17,14 +19,16 @@ export interface Mine {
   readonly state: MineState;
   /** Como o agente passa a rodar para a pessoa, ou de volta ao padrão (`null`): o erro, se não deu. */
   readonly choose: (agent: string, runtime: Runtime | null) => Promise<AppError | undefined>;
+  /** A conta que o agente passa a usar, ou nenhuma escolhida (`null`): o erro, se não deu. */
+  readonly pick: (agent: string, connection: string | null) => Promise<AppError | undefined>;
 }
 
-/** Fora de um projeto: ninguém, e nenhum runtime trocado. */
-const NOWHERE: MineState = { status: 'ready', person: null, runtimes: {} };
+/** Fora de um projeto: ninguém, nenhum runtime trocado e nenhuma conta escolhida. */
+const NOWHERE: MineState = { status: 'ready', person: null, runtimes: {}, accounts: {} };
 
 /**
- * Como os agentes de um projeto rodam para a pessoa: o arquivo dela em `.verbo/people/`, versionado
- * com o projeto. Fora de um projeto, nada a ler.
+ * Como os agentes de um projeto rodam para a pessoa e com que conta: o arquivo dela em
+ * `.verbo/people/`, versionado com o projeto. Fora de um projeto, nada a ler.
  */
 export function useMine(project?: string): Mine {
   const [state, setState] = useState<MineState>({ status: 'loading' });
@@ -53,6 +57,12 @@ export function useMine(project?: string): Mine {
       const chosen = await window.verbo.projects.choose({ path: project, agent, runtime });
       if (chosen.ok) await reload();
       return chosen.ok ? undefined : chosen.error;
+    },
+    pick: async (agent, connection) => {
+      if (project === undefined) return;
+      const picked = await window.verbo.projects.pick({ path: project, agent, connection });
+      if (picked.ok) await reload();
+      return picked.ok ? undefined : picked.error;
     },
   };
 }

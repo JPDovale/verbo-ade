@@ -6,6 +6,7 @@ import { EntryComponent as BrowserEntry } from '../../browser/components/entry.c
 import { useDriven } from '../../browser/hooks/use-driven.hook';
 import { useText } from '../../language/hooks/use-text.hook';
 import { PlaceComponent } from '../../projects/components/place.component';
+import { useSeats } from '../../projects/hooks/use-seats.hook';
 import { useLibrary as useRooms } from '../../rooms/hooks/use-library.hook';
 import { useConnections } from '../../settings/hooks/use-connections.hook';
 import { usePlan } from '../../rooms/hooks/use-plan.hook';
@@ -125,21 +126,58 @@ function actionsFor(id: string, deps: Deps): WindowActions {
 }
 
 /**
- * O topo da barra: o seletor de onde se trabalha (sem quem troque, nenhum) e o navegador embutido,
- * que abre a janela dele.
+ * O topo da barra: o seletor de onde se trabalha (sem quem troque, nenhum), com quantos agentes do
+ * projeto esperam uma conta, e o navegador embutido, que abre a janela dele.
  */
 function placeOf(
   tiles: Tiles,
   project: string | undefined,
   onProject: ((project: string | undefined) => void) | undefined,
+  pending: number,
 ): ReactElement {
   const browsing = tiles.columns.flat().some((tile) => tile.context.kind === 'browser');
   return (
     <>
-      {onProject && <PlaceComponent onOpen={tiles.open} onSelect={onProject} project={project} />}
+      {onProject && (
+        <PlaceComponent
+          onOpen={tiles.open}
+          onSelect={onProject}
+          pending={pending}
+          project={project}
+        />
+      )}
       <BrowserEntry active={browsing} onOpen={() => tiles.open({ kind: 'browser' })} />
     </>
   );
+}
+
+/**
+ * Os começos da barra: um agente novo (que só recomeça o rascunho se ele não estava aberto) e uma
+ * sala nova (sem agentes, começa por um agente).
+ */
+function creatorsOf({
+  tiles,
+  editor,
+  plan,
+  agents,
+  has,
+}: {
+  readonly tiles: Tiles;
+  readonly editor: ReturnType<typeof useDraft>;
+  readonly plan: ReturnType<typeof usePlan>;
+  readonly agents: readonly { readonly slug: string }[];
+  readonly has: (kind: Context['kind']) => boolean;
+}): { readonly newAgent: () => void; readonly newRoom: () => void } {
+  const newAgent = (): void => {
+    if (!has('new-agent')) editor.restart();
+    tiles.open({ kind: 'new-agent' });
+  };
+  const newRoom = (): void => {
+    if (agents.length === 0) return newAgent();
+    if (!has('new-room')) plan.reset(agents[0]?.slug);
+    return tiles.open({ kind: 'new-room' });
+  };
+  return { newAgent, newRoom };
 }
 
 /** O que a seção recebe do app. */
@@ -178,6 +216,7 @@ export function PanelComponent({
   const rooms = roomsLibrary.state.status === 'ready' ? roomsLibrary.state.rooms : [];
   const connections = useConnections().state;
   const providers = providersOf(connections);
+  const seats = useSeats(project, agents, connections);
   const editor = useDraft(agents, random, providers);
   const plan = usePlan(rooms);
   const tiles = useTiles();
@@ -192,10 +231,7 @@ export function PanelComponent({
   const chatTiles = useChatTiles(tiles, many ? movesOf : undefined);
   // Um agente começou a mexer no navegador: a janela dele abre, para a pessoa acompanhar.
   useDriven(() => tiles.open({ kind: 'browser' }));
-  const newAgent = (): void => {
-    if (!has('new-agent')) editor.restart();
-    tiles.open({ kind: 'new-agent' });
-  };
+  const { newAgent, newRoom } = creatorsOf({ tiles, editor, plan, agents, has });
   return (
     <>
       <SidebarComponent
@@ -203,16 +239,13 @@ export function PanelComponent({
         collapsed={collapsed || tiles.maximized !== undefined}
         draft={has('new-agent') ? editor.draft : undefined}
         onNewAgent={newAgent}
-        onNewRoom={() => {
-          if (agents.length === 0) return newAgent();
-          if (!has('new-room')) plan.reset(agents[0]?.slug);
-          return tiles.open({ kind: 'new-room' });
-        }}
+        onNewRoom={newRoom}
         onOpen={(item) => tiles.open(item)}
         opened={contexts}
+        pending={seats.pending}
         plan={has('new-room') ? plan.plan : undefined}
         rooms={rooms}
-        place={placeOf(tiles, project, onProject)}
+        place={placeOf(tiles, project, onProject, seats.pending.length)}
         top={chats?.renderSection(chatTiles.opened, chatTiles.open, { agents, rooms })}
       />
       <TilesView tiles={tiles}>
@@ -233,6 +266,7 @@ export function PanelComponent({
               failed={tile.id === tiles.columns[0]?.[0]?.id ? failed : undefined}
               key={keyOf(tile.id, tile.context)}
               maximized={tiles.maximized === tile.id}
+              seats={seats}
               moves={many ? movesOf(tile.id) : undefined}
               plan={plan}
               project={project}

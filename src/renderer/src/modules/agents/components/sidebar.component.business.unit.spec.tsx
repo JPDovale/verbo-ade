@@ -131,4 +131,26 @@ describe('SidebarComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'New room' }));
     expect(asked).toStrictEqual(['agent', 'room']);
   });
+
+  test('[SIDEBA-BUS-U04] a pending agent says to choose its account in place of its codename', () => {
+    document.documentElement.lang = 'en';
+    const { container } = render(
+      <SidebarComponent
+        collapsed={false}
+        agents={[vega, sirius]}
+        draft={undefined}
+        onNewAgent={NOTHING}
+        onNewRoom={NOTHING}
+        onOpen={NOTHING}
+        opened={[]}
+        pending={['vega']}
+        plan={undefined}
+        rooms={[review]}
+      />,
+    );
+    expect(sectionsOf(container)).toStrictEqual([
+      'AgentsRevisoraPending: choose the accountSiriusSirius',
+      'RoomsRevisão',
+    ]);
+  });
 });

@@ -9,6 +9,7 @@ import { BindingsRepository } from '../../connections/repositories/bindings.repo
 import { RegistryRepository } from '../../connections/repositories/registry.repository';
 import { PlansRepository } from '../../rooms/repositories/plans.repository';
 import { LineupService } from './lineup.service';
+import { SeatService } from './seat.service';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
 import { PeopleRepository } from '../../projects/repositories/people.repository';
 import { CastService } from '../../projects/services/cast.service';
@@ -87,10 +88,9 @@ function world(failures: Readonly<Record<string, typeof BROKEN>> = {}) {
   );
   const lineups = new LineupService(
     new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
-    bindings,
     registry,
     new CastService(definitions, mine),
-    mine,
+    new SeatService(bindings, registry, mine),
   );
   return { bindings, registry, lineups };
 }
@@ -173,8 +173,13 @@ describe('LineupService', () => {
         message: 'Nenhuma conta do codex para conversar com Dev: conecte uma nas configurações.',
       },
     });
-    new PeopleRepository(disk).choose(project, 'ana-souza', 'dev', CODEX);
-    expect(lineups.execute(opening).ok).toBe(false);
+    const people = new PeopleRepository(disk);
+    people.choose(project, 'ana-souza', 'dev', CLAUDE);
+    people.pick(project, 'ana-souza', 'dev', 'claude-casa');
+    expect(lineups.execute(opening)).toStrictEqual({
+      ok: true,
+      value: { runtime: CLAUDE, connection: 'claude-casa' },
+    });
     expect(lineups.execute({ subject: { kind: 'agent', slug: 'revisor' }, project }).ok).toBe(
       false,
     );

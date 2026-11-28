@@ -1,0 +1,185 @@
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { Window, type WindowMoves } from '../../../design-system/patterns/window.pattern';
+import { Brand } from '../../../design-system/primitives/brand.primitive';
+import { Button } from '../../../design-system/primitives/button.primitive';
+import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
+import { Icon } from '../../../design-system/primitives/icon.primitive';
+import { Mascot } from '../../../design-system/primitives/mascot.primitive';
+import { Spacer } from '../../../design-system/primitives/spacer.primitive';
+import { Stack } from '../../../design-system/primitives/stack.primitive';
+import { Text } from '../../../design-system/primitives/text.primitive';
+import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import type { Connection } from '../../../../../shared/schemas/connection.schema';
+import type { AgentSeat, Seats } from '../hooks/use-seats.hook';
+import { useWording } from '../hooks/use-wording.hook';
+
+/** A escolha da conta de um agente: as contas do provedor dele, a escolhida marcada. */
+function Picker({
+  entry,
+  accounts,
+  onPick,
+}: {
+  readonly entry: AgentSeat;
+  readonly accounts: readonly Connection[];
+  readonly onPick: (connection: string) => void;
+}): ReactElement {
+  const wording = useWording();
+  const chosen = entry.seat.status === 'ready' ? entry.seat.connection : '';
+  const label = accounts.find((account) => account.id === chosen)?.label ?? '—';
+  return (
+    <Dropdown
+      heading={{ title: wording.account, hint: wording.pendingHint(entry.provider) }}
+      items={accounts.map((account) => ({ id: account.id, content: account.label }))}
+      label={wording.account}
+      onChoose={onPick}
+      selected={chosen}
+      value={label}
+    />
+  );
+}
+
+/** O que falta ou o que vale para a conta do agente, embaixo do nome dele. */
+function Note({
+  entry,
+  accounts,
+  onConnect,
+}: {
+  readonly entry: AgentSeat;
+  readonly accounts: readonly Connection[];
+  readonly onConnect: () => void;
+}): ReactElement | null {
+  const wording = useWording();
+  const [only] = accounts;
+  if (entry.seat.status === 'pending')
+    return (
+      <Text size="small" tone="danger">
+        {wording.pending}
+      </Text>
+    );
+  if (entry.seat.status === 'ready')
+    return accounts.length === 1 && only ? (
+      <Text size="small" tone="faint">
+        {wording.onlyAccount(only.label)}
+      </Text>
+    ) : null;
+  return (
+    <Stack direction="row" gap="small">
+      <Text size="small" tone="danger">
+        {wording.noAccount(entry.provider)}
+      </Text>
+      <Button onPress={() => onConnect()} variant="secondary">
+        {wording.connect}
+      </Button>
+    </Stack>
+  );
+}
+
+/** Um agente: o mascote, o nome, o provedor com que roda para a pessoa e a conta dele. */
+function SeatRow({
+  entry,
+  connections,
+  person,
+  onPick,
+  onConnect,
+}: {
+  readonly entry: AgentSeat;
+  readonly connections: readonly Connection[];
+  readonly person: boolean;
+  readonly onPick: (connection: string) => void;
+  readonly onConnect: () => void;
+}): ReactElement {
+  const { agent, provider } = entry;
+  const accounts = connections.filter((connection) => connection.provider === provider);
+  return (
+    <Stack align="stretch" gap="tiny">
+      <Stack direction="row" gap="small">
+        <Mascot
+          color={agent.avatar?.color ?? 'yellow'}
+          shape={agent.avatar?.shape ?? 'classic'}
+          size="small"
+        />
+        <Text inline>{agent.name}</Text>
+        <Spacer />
+        <Brand name={provider} size="small" />
+      </Stack>
+      {person && accounts.length > 1 && (
+        <Picker accounts={accounts} entry={entry} onPick={onPick} />
+      )}
+      <Note accounts={accounts} entry={entry} onConnect={onConnect} />
+    </Stack>
+  );
+}
+
+export interface MineWindowProps {
+  /** Os agentes do projeto. */
+  readonly agents: readonly Agent[];
+  /** A conta de cada agente e o arquivo da pessoa no projeto (os mesmos da barra, que marca os pendentes). */
+  readonly seats: Seats;
+  /** Os botões do canto do cabeçalho (maximizar, fechar). */
+  readonly close: ReactNode;
+  readonly moves?: WindowMoves | undefined;
+  /** Leva às conexões das configurações. */
+  readonly onConnect: () => void;
+}
+
+/**
+ * As configurações da pessoa no projeto, numa janela: cada agente com o provedor com que roda para
+ * ela e a conta. Com mais de uma conta do provedor, um seletor escolhe qual (gravada em
+ * `.verbo/people/<pessoa>.yaml`); enquanto ninguém escolhe, o agente fica pendente e não roda.
+ */
+export function MineWindowComponent({
+  agents,
+  seats,
+  close,
+  moves,
+  onConnect,
+}: MineWindowProps): ReactElement {
+  const wording = useWording();
+  const { mine, connections } = seats;
+  const [error, setError] = useState<string | undefined>();
+  const person = mine.state.status === 'ready' ? mine.state.person : undefined;
+  const pick = (agent: string, connection: string): void =>
+    void mine.pick(agent, connection).then((failure) => setError(failure?.message));
+  return (
+    <Window
+      header={
+        <>
+          <Icon name="settings" size="small" tone="faint" />
+          <Text inline>{wording.yourSettings}</Text>
+          <Spacer />
+          {close}
+        </>
+      }
+      moves={moves}
+    >
+      <Stack align="stretch" gap="small">
+        <Text size="small" tone="muted">
+          {wording.yourSettingsHint}
+        </Text>
+        <Text size="small" tone="faint">
+          {person ? wording.whoYouAre(person) : wording.noPersonHint}
+        </Text>
+        {error !== undefined && (
+          <Text size="small" tone="danger">
+            {error}
+          </Text>
+        )}
+        {agents.length === 0 && (
+          <Text size="small" tone="faint">
+            {wording.noAgents}
+          </Text>
+        )}
+        {seats.all.map((entry) => (
+          <SeatRow
+            connections={connections}
+            entry={entry}
+            key={entry.agent.slug}
+            onConnect={onConnect}
+            onPick={(connection) => pick(entry.agent.slug, connection)}
+            person={Boolean(person)}
+          />
+        ))}
+      </Stack>
+    </Window>
+  );
+}

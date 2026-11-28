@@ -86,4 +86,34 @@ describe('PeopleRepository', () => {
       },
     });
   });
+
+  test('[PJPPLR-BUS-U06] picking an account keeps the runtimes, and the accounts are read back', () => {
+    const dir = project();
+    const people = new PeopleRepository(disk);
+    people.choose(dir, 'ana-souza', 'vega', CODEX);
+    expect(people.pick(dir, 'ana-souza', 'vega', 'codex-obra')).toStrictEqual({
+      ok: true,
+      value: { vega: 'codex-obra' },
+    });
+    expect(people.accounts(dir, 'ana-souza')).toStrictEqual({
+      ok: true,
+      value: { vega: 'codex-obra' },
+    });
+    expect(people.read(dir, 'ana-souza')).toStrictEqual({ ok: true, value: { vega: CODEX } });
+    expect(people.choose(dir, 'ana-souza', 'vega', null)).toStrictEqual({ ok: true, value: {} });
+    expect(people.accounts(dir, 'ana-souza')).toStrictEqual({
+      ok: true,
+      value: { vega: 'codex-obra' },
+    });
+  });
+
+  test('[PJPPLR-BUS-U07] undoing the last account choice takes the accounts out of the file', () => {
+    const dir = project();
+    const people = new PeopleRepository(disk);
+    people.pick(dir, 'ana-souza', 'vega', 'codex-obra');
+    expect(people.pick(dir, 'ana-souza', 'vega', null)).toStrictEqual({ ok: true, value: {} });
+    expect(readFileSync(join(dir, '.verbo/people/ana-souza.yaml'), 'utf8')).toBe(
+      'version: 1\nruntimes: {}\n',
+    );
+  });
 });

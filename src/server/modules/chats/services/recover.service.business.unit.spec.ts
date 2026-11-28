@@ -42,6 +42,7 @@ import { BriefService } from './brief.service';
 import { DelegateService } from './delegate.service';
 import { CreateService } from './create.service';
 import { LineupService } from './lineup.service';
+import { SeatService } from './seat.service';
 import { PicturesService } from './pictures.service';
 import { RecordService } from './record.service';
 import { RecoverService } from './recover.service';
@@ -252,10 +253,17 @@ function world(
               new FixedMock(),
               new LineupService(
                 new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
-                new BindingsRepository(new FsAdapter(secret)),
                 registry,
                 new CastService(
                   new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
+                  new MineService(
+                    new PersonService(new GitMock([])),
+                    new PeopleRepository(new FsAdapter('/')),
+                  ),
+                ),
+                new SeatService(
+                  new BindingsRepository(new FsAdapter(secret)),
+                  registry,
                   new MineService(
                     new PersonService(new GitMock([])),
                     new PeopleRepository(new FsAdapter('/')),

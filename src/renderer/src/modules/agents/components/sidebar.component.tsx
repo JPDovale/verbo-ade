@@ -7,6 +7,7 @@ import { Sidebar } from '../../../design-system/primitives/sidebar.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
 import { useText } from '../../language/hooks/use-text.hook';
+import { useWording } from '../../projects/hooks/use-wording.hook';
 import { MarkComponent } from '../../rooms/components/mark.component';
 import type { PlanEditor } from '../../rooms/hooks/use-plan.hook';
 import type { DraftEditor } from '../hooks/use-draft.hook';
@@ -26,6 +27,8 @@ export interface SidebarProps {
   readonly agents: readonly Agent[];
   readonly rooms: readonly Room[];
   readonly opened: readonly Shown[];
+  /** Os agentes pendentes: no projeto, mais de uma conta do provedor e nenhuma escolhida. */
+  readonly pending?: readonly string[];
   /** O rascunho do agente sendo criado (nenhum fora da criação). */
   readonly draft: DraftEditor['draft'] | undefined;
   /** A sala sendo criada (nenhuma fora da criação). */
@@ -39,21 +42,27 @@ export interface SidebarProps {
   readonly top?: ReactNode;
 }
 
-/** Um agente na barra: o mascote, o nome e, embaixo e discreto, o codinome. */
+/**
+ * Um agente na barra: o mascote, o nome e, embaixo e discreto, o codinome (ou, pendente, o aviso de
+ * escolher a conta).
+ */
 function AgentEntry({
   agent,
   active,
+  pending,
   onPress,
 }: {
   readonly agent: Agent;
   readonly active: boolean;
+  readonly pending: boolean;
   readonly onPress: () => void;
 }): ReactElement {
+  const wording = useWording();
   return (
     <NavItem
       height="roomy"
       active={active}
-      detail={agent.codename}
+      detail={pending ? wording.pending : agent.codename}
       label={agent.name}
       leading={
         <Mascot color={agent.avatar?.color ?? 'yellow'} shape={agent.avatar?.shape ?? 'classic'} />
@@ -100,6 +109,7 @@ export function SidebarComponent(props: SidebarProps): ReactElement {
             active={isOpen('agent', agent.slug)}
             agent={agent}
             key={agent.slug}
+            pending={props.pending?.includes(agent.slug) ?? false}
             onPress={() => onOpen({ kind: 'agent', slug: agent.slug })}
           />
         ))}

@@ -24,6 +24,7 @@ import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { CreateService } from './create.service';
 import { HandoffService } from './handoff.service';
 import { LineupService } from './lineup.service';
+import { SeatService } from './seat.service';
 
 const CLAUDE = {
   provider: 'claude-code' as const,
@@ -76,10 +77,14 @@ function world() {
   const transcripts = new TranscriptsRepository(new FsAdapter(config));
   const lineup = new LineupService(
     plans,
-    new BindingsRepository(new FsAdapter(secret)),
     new RegistryRepository(new FsAdapter(secret)),
     new CastService(
       definitions,
+      new MineService(new PersonService(new GitMock([])), new PeopleRepository(new FsAdapter('/'))),
+    ),
+    new SeatService(
+      new BindingsRepository(new FsAdapter(secret)),
+      new RegistryRepository(new FsAdapter(secret)),
       new MineService(new PersonService(new GitMock([])), new PeopleRepository(new FsAdapter('/'))),
     ),
   );

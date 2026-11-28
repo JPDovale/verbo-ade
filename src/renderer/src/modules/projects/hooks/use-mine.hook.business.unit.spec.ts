@@ -34,28 +34,40 @@ describe('useMine', () => {
     const calls = mainAnswering({});
     const { result } = renderHook(() => useMine());
     await waitFor(() =>
-      expect(result.current.state).toStrictEqual({ status: 'ready', person: null, runtimes: {} }),
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        person: null,
+        runtimes: {},
+        accounts: {},
+      }),
     );
     expect(await act(() => result.current.choose('vega', CODEX))).toBe(undefined);
+    expect(await act(() => result.current.pick('vega', 'codex-obra'))).toBe(undefined);
     expect(calls).toStrictEqual([]);
   });
 
   test('[PJMINK-BUS-U02] in a project, reads the file of the person and chooses again', async () => {
     const answers: Record<string, unknown> = {
-      'projects:mine': ok({ person: 'ana', runtimes: {} }),
+      'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
       'projects:choose': ok({ runtimes: { vega: CODEX } }),
     };
     const calls = mainAnswering(answers);
     const { result } = renderHook(() => useMine(PROJECT));
     await waitFor(() =>
-      expect(result.current.state).toStrictEqual({ status: 'ready', person: 'ana', runtimes: {} }),
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        person: 'ana',
+        runtimes: {},
+        accounts: {},
+      }),
     );
-    answers['projects:mine'] = ok({ person: 'ana', runtimes: { vega: CODEX } });
+    answers['projects:mine'] = ok({ person: 'ana', runtimes: { vega: CODEX }, accounts: {} });
     expect(await act(() => result.current.choose('vega', CODEX))).toBe(undefined);
     expect(result.current.state).toStrictEqual({
       status: 'ready',
       person: 'ana',
       runtimes: { vega: CODEX },
+      accounts: {},
     });
     expect(calls[1]).toStrictEqual({
       channel: 'projects:choose',
@@ -71,5 +83,42 @@ describe('useMine', () => {
       expect(result.current.state).toStrictEqual({ status: 'failed', error: refused }),
     );
     expect(await act(() => result.current.choose('vega', null))).toStrictEqual(refused);
+  });
+
+  test('[PJMINK-BUS-U04] in a project, picks the account of an agent and reads the file again', async () => {
+    const answers: Record<string, unknown> = {
+      'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
+      'projects:pick': ok({ accounts: { vega: 'codex-obra' } }),
+    };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useMine(PROJECT));
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    answers['projects:mine'] = ok({
+      person: 'ana',
+      runtimes: {},
+      accounts: { vega: 'codex-obra' },
+    });
+    expect(await act(() => result.current.pick('vega', 'codex-obra'))).toBe(undefined);
+    expect(result.current.state).toStrictEqual({
+      status: 'ready',
+      person: 'ana',
+      runtimes: {},
+      accounts: { vega: 'codex-obra' },
+    });
+    expect(calls[1]).toStrictEqual({
+      channel: 'projects:pick',
+      input: { path: PROJECT, agent: 'vega', connection: 'codex-obra' },
+    });
+  });
+
+  test('[PJMINK-BUS-U05] a refused pick hands back the error', async () => {
+    const refused = { code: 'provider-mismatch', message: 'Vega roda no claude-code.' };
+    mainAnswering({
+      'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
+      'projects:pick': fail(refused),
+    });
+    const { result } = renderHook(() => useMine(PROJECT));
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    expect(await act(() => result.current.pick('vega', 'codex'))).toStrictEqual(refused);
   });
 });

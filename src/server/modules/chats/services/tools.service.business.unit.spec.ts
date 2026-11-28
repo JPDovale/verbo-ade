@@ -40,6 +40,7 @@ import { CreateService } from './create.service';
 import type { Launch } from '../../../../shared/schemas/chat.schema';
 import { DelegateService } from './delegate.service';
 import { LineupService } from './lineup.service';
+import { SeatService } from './seat.service';
 import { ToolsService } from './tools.service';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
 import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
@@ -260,10 +261,14 @@ function world(failing = 'nada') {
   const transcripts = new TranscriptsRepository(new FsAdapter(config));
   const lineup = new LineupService(
     plans,
-    new BindingsRepository(new FsAdapter(secret)),
     registry,
     new CastService(
       definitions,
+      new MineService(new PersonService(new GitMock([])), new PeopleRepository(new FsAdapter('/'))),
+    ),
+    new SeatService(
+      new BindingsRepository(new FsAdapter(secret)),
+      registry,
       new MineService(new PersonService(new GitMock([])), new PeopleRepository(new FsAdapter('/'))),
     ),
   );

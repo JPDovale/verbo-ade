@@ -14,6 +14,7 @@ import { LinksRepository } from '../repositories/links.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { CreateService } from '../services/create.service';
 import { LineupService } from '../services/lineup.service';
+import { SeatService } from '../services/seat.service';
 import { CallHandler } from './call.handler';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
 import { PeopleRepository } from '../../projects/repositories/people.repository';
@@ -80,10 +81,17 @@ function handler(w: ReturnType<typeof world>): CallHandler {
       new FixedMock('2026-11-27T09:00:00.000Z'),
       new LineupService(
         new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
-        new BindingsRepository(new FsAdapter(w.secret)),
         registry,
         new CastService(
           new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+          new MineService(
+            new PersonService(new GitMock([])),
+            new PeopleRepository(new FsAdapter('/')),
+          ),
+        ),
+        new SeatService(
+          new BindingsRepository(new FsAdapter(w.secret)),
+          registry,
           new MineService(
             new PersonService(new GitMock([])),
             new PeopleRepository(new FsAdapter('/')),

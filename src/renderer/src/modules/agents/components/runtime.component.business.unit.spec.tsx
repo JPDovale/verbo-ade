@@ -4,6 +4,7 @@ import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { Agent, Runtime } from '../../../../../shared/schemas/agent.schema';
+import { useMine } from '../../projects/hooks/use-mine.hook';
 import { RuntimeComponent } from './runtime.component';
 
 interface Call {
@@ -44,15 +45,19 @@ const CODEX: Runtime = {
 };
 const codexAccount = { id: 'codex-casa', provider: 'codex', label: 'Casa', auth: 'subscription' };
 
+/** A seção como a janela do agente a monta: com o arquivo da pessoa no projeto. */
+function Host({ agent }: { readonly agent: Agent }) {
+  const mine = useMine(PROJECT);
+  return <RuntimeComponent agent={agent} mine={mine} onConnect={vi.fn()} />;
+}
+
 describe('RuntimeComponent', () => {
   test('[PJRUNC-BUS-U01] without an account of the default provider, it warns and says where the choice is saved', async () => {
     mainAnswering({
-      'projects:mine': ok({ person: 'ana', runtimes: {} }),
+      'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
       'connections:list': ok({ connections: [codexAccount] }),
     });
-    const { container } = render(
-      <RuntimeComponent agent={vega} onConnect={vi.fn()} project={PROJECT} />,
-    );
+    const { container } = render(<Host agent={vega} />);
     const view = within(container);
     expect(await view.findByText(/No Claude Code account is connected here/)).toBeInstanceOf(
       HTMLElement,
@@ -64,17 +69,15 @@ describe('RuntimeComponent', () => {
 
   test('[PJRUNC-BUS-U02] choosing another runtime saves it for the person; back to the default clears it', async () => {
     const answers: Record<string, unknown> = {
-      'projects:mine': ok({ person: 'ana', runtimes: {} }),
+      'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
       'projects:choose': ok({ runtimes: {} }),
       'connections:list': ok({ connections: [codexAccount] }),
     };
     const calls = mainAnswering(answers);
-    const { container } = render(
-      <RuntimeComponent agent={vega} onConnect={vi.fn()} project={PROJECT} />,
-    );
+    const { container } = render(<Host agent={vega} />);
     const view = within(container);
     fireEvent.click(await view.findByRole('button', { name: 'Change' }));
-    answers['projects:mine'] = ok({ person: 'ana', runtimes: { vega: CODEX } });
+    answers['projects:mine'] = ok({ person: 'ana', runtimes: { vega: CODEX }, accounts: {} });
     fireEvent.click(await view.findByText('Use this runtime'));
     expect(await view.findByText('Yours')).toBeInstanceOf(HTMLElement);
     expect(view.queryByText(/No .* account is connected here/)).toBe(null);
@@ -92,7 +95,7 @@ describe('RuntimeComponent', () => {
         webSearch: 'disabled',
       },
     });
-    answers['projects:mine'] = ok({ person: 'ana', runtimes: {} });
+    answers['projects:mine'] = ok({ person: 'ana', runtimes: {}, accounts: {} });
     fireEvent.click(view.getByText('Back to the default'));
     await waitFor(() => expect(view.queryByText('Yours')).toBe(null));
     expect(calls.filter((call) => call.channel === 'projects:choose').at(-1)?.input).toStrictEqual({
@@ -104,14 +107,33 @@ describe('RuntimeComponent', () => {
 
   test('[PJRUNC-BUS-U03] without a git user.name, it says how to set it and offers no change', async () => {
     mainAnswering({
-      'projects:mine': ok({ person: null, runtimes: {} }),
+      'projects:mine': ok({ person: null, runtimes: {}, accounts: {} }),
       'connections:list': ok({ connections: [] }),
     });
-    const { container } = render(
-      <RuntimeComponent agent={vega} onConnect={vi.fn()} project={PROJECT} />,
-    );
+    const { container } = render(<Host agent={vega} />);
     const view = within(container);
     expect(await view.findByText(/git config user\.name/)).toBeInstanceOf(HTMLElement);
     expect(view.queryByRole('button', { name: 'Change' })).toBe(null);
+  });
+
+  test('[PJRUNC-BUS-U04] with more than one account of the provider and none chosen, it says the agent is pending and where to choose', async () => {
+    const claude = { provider: 'claude-code', auth: 'subscription' } as const;
+    mainAnswering({
+      'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
+      'connections:list': ok({
+        connections: [
+          { ...claude, id: 'claude-casa', label: 'Casa' },
+          { ...claude, id: 'claude-obra', label: 'Obra' },
+        ],
+      }),
+    });
+    const { container } = render(<Host agent={vega} />);
+    const view = within(container);
+    expect(
+      await view.findByText(
+        'You have more than one Claude Code account: the agent only runs once you choose one. Choose it in Your settings, under the project in the sidebar.',
+      ),
+    ).toBeInstanceOf(HTMLElement);
+    expect(view.queryByText(/No .* account is connected here/)).toBe(null);
   });
 });

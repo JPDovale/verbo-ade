@@ -118,7 +118,7 @@ Um repositório git com a pasta `.verbo` é um ambiente do Verbo ADE, como o `.v
   sandbox.yaml               como a aplicação sobe num sandbox (veja sandboxes.md)
   agents/<slug>/agent.md     o mesmo formato de ~/.verbo-ade/agents (o runtime é o padrão do projeto)
   rooms/<slug>/room.md       o mesmo formato de ~/.verbo-ade/rooms, só com agentes do projeto
-  people/<pessoa>.yaml       como cada agente roda para cada pessoa (um arquivo por pessoa)
+  people/<pessoa>.yaml       como cada agente roda para cada pessoa e com que conta (um arquivo por pessoa)
 ```
 
 O `agent.md` diz quem o agente é e traz um runtime padrão. Cada pessoa pode rodar o agente de outro jeito (outro provedor, modelo, esforço ou permissões) sem tocar no `agent.md` nem duplicar o agente: a escolha fica no arquivo dela em `people/`, versionado também. A pessoa é o `user.name` do git no projeto, em kebab-case (`João Paulo` → `people/joao-paulo.yaml`); sem `user.name`, ela roda os padrões e não tem como trocar.
@@ -132,9 +132,13 @@ runtimes:
     reasoningEffort: high
     approvalPolicy: on-request
     sandbox: workspace-write
+accounts: # só quando a pessoa escolheu alguma
+  vega: codex-trabalho # o id da conta (de connections.yaml)
 ```
 
-Qual runtime vale num chat do projeto: o da pessoa em `people/`, senão o padrão do `agent.md`. A janela do agente mostra os dois (“Como você roda”), troca o da pessoa ou volta ao padrão, e avisa quando não há conta conectada do provedor com que o agente roda para ela. A conta continua sendo uma escolha da máquina (`bindings.yaml`).
+Qual runtime vale num chat do projeto: o da pessoa em `people/`, senão o padrão do `agent.md`. A janela do agente mostra os dois (“Como você roda”), troca o da pessoa ou volta ao padrão, e avisa quando não há conta conectada do provedor com que o agente roda para ela.
+
+Qual conta vale num projeto: a que a pessoa escolheu para o agente em `accounts`, se ela existe nesta máquina e é do provedor com que o agente roda para ela; senão, a única conta desse provedor. **Com mais de uma conta do provedor e nenhuma escolhida, o agente fica pendente**: a barra mostra “Pendente: escolha a conta” no lugar do codinome, a janela do agente avisa, e um chat com ele (ou uma tarefa delegada a ele) é recusado com o erro `account-pending` até a pessoa escolher. A escolha fica em **Suas configurações**, embaixo do projeto na barra (com quantos agentes esperam uma conta): cada agente com o provedor e um seletor das contas dele (`projects:pick`). Trocar o provedor de um agente invalida a escolha antiga (a conta não é mais do provedor), e ele volta a ficar pendente se houver mais de uma. Fora de um projeto nada muda: vale a ligação da máquina (`bindings.yaml`) e, sem ela, a primeira conta do provedor.
 
 Um agente que se perdeu não precisa recomeçar: a ferramenta `continue_agent` (ao lado da `delegate`) retoma a conversa de um agente que parou, no meio de um turno, com erro ou com a tarefa pela metade, na mesma sessão do provedor e na mesma cópia de trabalho. Ela lista as conversas dos agentes que o chat alcança (os mesmos da `delegate`), no mesmo lugar, das mais novas para as mais antigas, cada uma com o pé em que está; a que está rodando agora não é retomada. Como na `delegate`, o chat da pessoa segue sem esperar, e um agente com uma tarefa delegada espera a resposta.
 

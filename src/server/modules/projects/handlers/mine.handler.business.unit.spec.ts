@@ -75,12 +75,12 @@ describe('MineHandler', () => {
     const w = world();
     expect(await dispatch(w.mine, { path: w.repo })).toStrictEqual({
       ok: true,
-      value: { person: 'ana-souza', runtimes: {} },
+      value: { person: 'ana-souza', runtimes: {}, accounts: {} },
     });
     await dispatch(w.choose, { path: w.repo, agent: 'vega', runtime: CODEX });
     expect(await dispatch(w.mine, { path: w.repo })).toStrictEqual({
       ok: true,
-      value: { person: 'ana-souza', runtimes: { vega: CODEX } },
+      value: { person: 'ana-souza', runtimes: { vega: CODEX }, accounts: {} },
     });
   });
 });
