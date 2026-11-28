@@ -38,6 +38,8 @@ import { SuiteService } from './suite.service';
 import { TestToolsService } from './test-tools.service';
 import { WaitService } from './wait.service';
 
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
+import { LineageService } from './lineage.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -114,7 +116,7 @@ function world(
     new IsolateService(disk, compose, docker),
   );
   const prime = new PrimeService(git, records, run);
-  const provision = new ProvisionService(prepare, stage, prime);
+  const provision = new ProvisionService(prepare, stage, prime, recipes);
   const finish = new FinishService(queue, git, clock, runs);
   const suite = new SuiteService(runs, supervisor, clock);
   const battery = new BatteryService(suite, queue, docker);
@@ -122,7 +124,12 @@ function world(
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
   const enqueue = new EnqueueService(git, recipes, queue, clock);
-  const request = new RequestService(enqueue, pump, queue);
+  const request = new RequestService(
+    enqueue,
+    pump,
+    queue,
+    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
+  );
   const locate = new LocateService(records);
   const cancel = new CancelService(queue, runs, locate, finish);
   const board = new ListService(queue, recipes);
@@ -173,6 +180,7 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
     source: w.project,
     branch: 'main',
     commit: 'foto-1',
+    base: null,
     suites: ['unit', 'e2e'],
     requester: null,
     status: 'running',
@@ -200,7 +208,7 @@ async function end(w: World, at: number, code: number | null): Promise<void> {
 
 /** Põe uma execução na fila e a marca rodando na vaga 1, como a bomba faz. */
 function started(w: World) {
-  w.enqueue.execute({ source: w.project, suites: [], requester: null });
+  w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
   return w.queue.update('t-t1', { status: 'running', slot: 1, started: AT }) ?? testRun(w);
 }
 
@@ -237,12 +245,13 @@ describe('ExecuteService', () => {
 
   test('[EXECUT-BUS-U02] a slot that does not come up is an error, with nothing run', async () => {
     const w = world();
-    w.enqueue.execute({ source: w.project, suites: [], requester: null });
+    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
     const run = w.queue.update('t-t1', { commit: 'foto-9', status: 'running', slot: 1 });
     await w.execute.execute(run ?? testRun(w));
     expect(w.queue.get('t-t1')).toStrictEqual(
       testRun(w, {
         commit: 'foto-9',
+        base: null,
         status: 'error',
         started: null,
         finished: AT,
@@ -269,7 +278,7 @@ describe('ExecuteService', () => {
 
   test('[EXECUT-BUS-U04] a run without a slot runs in slot 1', async () => {
     const w = world();
-    w.enqueue.execute({ source: w.project, suites: [], requester: null });
+    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
     const run = w.queue.update('t-t1', { status: 'running' });
     const done = w.execute.execute(run ?? testRun(w));
     await settle();

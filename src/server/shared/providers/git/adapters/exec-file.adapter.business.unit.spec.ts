@@ -370,24 +370,22 @@ describe('ExecFileAdapter', () => {
     );
   });
 
-  test('[GITEFA-BUS-U26] the fingerprint names each file by its blob in the commit, a missing one by a dash, and changes with it', () => {
+  test('[GITEFA-BUS-U26] the tree is the hash of the code in the commit: it changes with any file and not with the commit alone', () => {
     const dir = project();
     writeFileSync(join(dir, 'pnpm-lock.yaml'), 'lock: 1');
     run(dir, 'add', '-A');
     run(dir, 'commit', '-q', '-m', 'lock');
     const adapter = new ExecFileAdapter(inheritedEnv());
-    const before = run(dir, 'rev-parse', 'HEAD:pnpm-lock.yaml');
-    expect(adapter.fingerprint(dir, ['pnpm-lock.yaml', 'yarn.lock'])).toStrictEqual({
-      ok: true,
-      value: `pnpm-lock.yaml=${before} yarn.lock=-`,
-    });
-    writeFileSync(join(dir, 'pnpm-lock.yaml'), 'lock: 2');
-    run(dir, 'commit', '-q', '-am', 'lock 2');
-    const after = run(dir, 'rev-parse', 'HEAD:pnpm-lock.yaml');
-    expect(adapter.fingerprint(dir, ['pnpm-lock.yaml'])).toStrictEqual({
-      ok: true,
-      value: `pnpm-lock.yaml=${after}`,
-    });
+    const before = run(dir, 'rev-parse', 'HEAD^{tree}');
+    expect(adapter.tree(dir)).toStrictEqual({ ok: true, value: before });
+    run(dir, 'commit', '-q', '--allow-empty', '-m', 'mesmo código');
+    expect(adapter.tree(dir)).toStrictEqual({ ok: true, value: before });
+    mkdirSync(join(dir, 'schema'));
+    writeFileSync(join(dir, 'schema', 'model.prisma'), 'model A {}');
+    run(dir, 'add', '-A');
+    run(dir, 'commit', '-q', '-m', 'schema');
+    const after = run(dir, 'rev-parse', 'HEAD^{tree}');
+    expect(adapter.tree(dir)).toStrictEqual({ ok: true, value: after });
     expect(after === before).toBe(false);
   });
 
@@ -439,5 +437,30 @@ describe('ExecFileAdapter', () => {
     expect(run(dir, 'log', '-1', '--format=%an <%ae>', commit)).toBe(
       'Verbo ADE <verbo-ade@localhost>',
     );
+  });
+
+  test('[GITEFA-BUS-U30] rename renames the branch the worktree is on, without leaving it', () => {
+    const dir = project();
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    const path = join(folder(), 'tarefa');
+    adapter.addWorktree(dir, path, { from: 'main', branch: 'verbo/busca-t1' });
+    expect(adapter.rename(path, 'search-by-zip-code')).toStrictEqual({
+      ok: true,
+      value: 'search-by-zip-code',
+    });
+    expect(adapter.current(path)).toStrictEqual({ ok: true, value: 'search-by-zip-code' });
+    expect(run(dir, 'branch', '--list', 'verbo/busca-t1')).toBe('');
+  });
+
+  test('[GITEFA-BUS-U31] rename to a branch that already exists fails with what git said', () => {
+    const dir = project();
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    const path = join(folder(), 'tarefa');
+    adapter.addWorktree(dir, path, { from: 'main', branch: 'verbo/busca-t1' });
+    expect(adapter.rename(path, 'main')).toStrictEqual({
+      ok: false,
+      error: { code: 'git-failed', message: "fatal: a branch named 'main' already exists" },
+    });
+    expect(adapter.current(path)).toStrictEqual({ ok: true, value: 'verbo/busca-t1' });
   });
 });

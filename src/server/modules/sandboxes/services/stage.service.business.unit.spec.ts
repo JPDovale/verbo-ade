@@ -29,6 +29,7 @@ afterEach(() => {
 const RECIPE: Recipe = {
   version: 1,
   setup: [],
+  seed: [],
   run: 'pnpm dev',
   ports: [{ env: 'API_PORT', default: 3333 }],
   env: {
@@ -161,5 +162,34 @@ describe('StageService', () => {
     });
     expect(readFileSync(join(path, '.env'), 'utf8')).toBe('PORT=20000\n');
     expect(docker.shims).toStrictEqual([]);
+  });
+
+  test('[STAGE-BUS-U04] the extra variables go over every other one, with the ports of the sandbox in place', () => {
+    const { path, stage, record } = world();
+    expect(
+      stage.execute(record, PLAN, {
+        API_PORT: '1',
+        NODE_ENV: 'test',
+        E2E: 'postgresql://127.0.0.1:${COMPOSE_DB_5432}/e2e',
+        DB: 'localhost:5432',
+      }),
+    ).toStrictEqual({
+      ok: true,
+      value: {
+        API_URL: 'http://localhost:20000',
+        DATABASE_URL: 'postgres://localhost:20001/loja',
+        PATH: `${path}.docker:/da/receita`,
+        API_PORT: '1',
+        COMPOSE_DB_5432: '20001',
+        COMPOSE_DB_5432_2: '20002',
+        WEB_PORT: '20003',
+        SANDBOX_ID: 'loja-t1',
+        SANDBOX_NAME: 'Loja',
+        COMPOSE_PROJECT_NAME: 'verbo-loja-t1',
+        NODE_ENV: 'test',
+        E2E: 'postgresql://127.0.0.1:20001/e2e',
+        DB: 'localhost:20001',
+      },
+    });
   });
 });

@@ -28,6 +28,7 @@ const queued: TestRun = {
   source: shop,
   branch: 'main',
   commit: 'abc123',
+  base: null,
   suites: ['unit'],
   requester: null,
   status: 'queued',

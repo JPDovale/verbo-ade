@@ -85,6 +85,7 @@ describe('PrepareService', () => {
           recipe: {
             version: 1,
             setup: ['pnpm install'],
+            seed: [],
             run: 'pnpm dev',
             ports: [{ env: 'API_PORT' }, { env: 'WEB_PORT', open: true }],
             env: { API_URL: 'http://localhost:${API_PORT}' },
@@ -205,6 +206,7 @@ describe('PrepareService', () => {
           recipe: {
             version: 1,
             setup: [],
+            seed: [],
             run: 'pnpm dev',
             ports: [{ env: 'PORT', default: 3333 }],
             env: {},

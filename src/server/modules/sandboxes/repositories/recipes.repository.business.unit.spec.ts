@@ -51,6 +51,7 @@ describe('RecipesRepository', () => {
       value: {
         version: 1,
         setup: [],
+        seed: [],
         run: 'pnpm dev',
         ports: [{ env: 'PORT' }],
         env: {},
@@ -82,6 +83,7 @@ describe('RecipesRepository', () => {
       value: {
         version: 1,
         setup: [],
+        seed: [],
         run: 'npm start',
         ports: [{ env: 'API_PORT' }],
         env: {},
@@ -129,5 +131,37 @@ describe('RecipesRepository', () => {
     expect(recipes.read(dir)).toStrictEqual({ ok: false, error });
     expect(recipes.write(dir, 'version: 2\n')).toStrictEqual({ ok: false, error });
     expect(readFileSync(join(dir, '.verbo/sandbox.yaml'), 'utf8')).toBe(VALID);
+  });
+
+  test('[RECI1-BUS-U08] reads the variables of an env file in the project folder, ports still unfilled', () => {
+    const dir = project();
+    writeFileSync(
+      join(dir, '.verbo/tests.env'),
+      '# testes\nNODE_ENV=test\nDB=localhost:${DB_PORT}\n',
+    );
+    const recipes = new RecipesRepository(new FsAdapter('/'));
+    expect(recipes.variables(dir, '.verbo/tests.env')).toStrictEqual({
+      ok: true,
+      value: { NODE_ENV: 'test', DB: 'localhost:${DB_PORT}' },
+    });
+  });
+
+  test('[RECI1-BUS-U09] an env file that does not exist, or cannot be read, is the error with its name', () => {
+    const dir = project();
+    writeFileSync(join(dir, '.verbo/tests.env'), 'A=1\n');
+    const path = `${dir.slice(1)}/.verbo/tests.env`;
+    const error = { code: 'io-failed', message: `${path}: sem permissão` };
+    const faulty = new RecipesRepository(new FaultyMock(new FsAdapter('/'), { [path]: error }));
+    expect(new RecipesRepository(new FsAdapter('/')).variables(dir, 'tests.env')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'not-found',
+        message: 'tests.env: o arquivo de variáveis dos testes não existe na pasta do projeto.',
+      },
+    });
+    expect(faulty.variables(dir, '.verbo/tests.env')).toStrictEqual({
+      ok: false,
+      error: { code: 'io-failed', message: `.verbo/tests.env: ${path}: sem permissão` },
+    });
   });
 });

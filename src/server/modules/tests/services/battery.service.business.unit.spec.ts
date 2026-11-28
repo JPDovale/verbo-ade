@@ -38,6 +38,8 @@ import { SuiteService } from './suite.service';
 import { TestToolsService } from './test-tools.service';
 import { WaitService } from './wait.service';
 
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
+import { LineageService } from './lineage.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -114,7 +116,7 @@ function world(
     new IsolateService(disk, compose, docker),
   );
   const prime = new PrimeService(git, records, run);
-  const provision = new ProvisionService(prepare, stage, prime);
+  const provision = new ProvisionService(prepare, stage, prime, recipes);
   const finish = new FinishService(queue, git, clock, runs);
   const suite = new SuiteService(runs, supervisor, clock);
   const battery = new BatteryService(suite, queue, docker);
@@ -122,7 +124,12 @@ function world(
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
   const enqueue = new EnqueueService(git, recipes, queue, clock);
-  const request = new RequestService(enqueue, pump, queue);
+  const request = new RequestService(
+    enqueue,
+    pump,
+    queue,
+    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
+  );
   const locate = new LocateService(records);
   const cancel = new CancelService(queue, runs, locate, finish);
   const board = new ListService(queue, recipes);
@@ -168,6 +175,7 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
     source: w.project,
     branch: 'main',
     commit: 'foto-1',
+    base: null,
     suites: ['unit', 'e2e'],
     requester: null,
     status: 'running',
@@ -299,5 +307,39 @@ describe('BatteryService', () => {
     });
     expect(w.queue.get('t-t1')?.results).toStrictEqual([]);
     expect(w.docker.downed).toStrictEqual([`${slot.path}.docker`]);
+  });
+
+  test('[BATTER-BUS-U06] each suite gets the base of the code in VERBO_BASE, over the slot env', async () => {
+    const w = world();
+    const slot = slotOf(w);
+    const run = testRun(w, { base: 'features' });
+    w.queue.add(run);
+    const outcome = w.battery.execute(run, {
+      slot,
+      env: { PORT: '20001', VERBO_BASE: 'velha' },
+      suites: SUITES,
+    });
+    await end(w, 0, 0);
+    await end(w, 1, 0);
+    expect(await outcome).toStrictEqual({ status: 'passed' });
+    expect(w.supervisor.spawned.map((spawned) => spawned.env)).toStrictEqual([
+      { PORT: '20001', VERBO_BASE: 'features' },
+      { PORT: '20001', VERBO_BASE: 'features' },
+    ]);
+  });
+
+  test('[BATTER-BUS-U07] a run without a base leaves the slot env as it is', async () => {
+    const w = world();
+    const slot = slotOf(w);
+    const run = testRun(w);
+    w.queue.add(run);
+    const outcome = w.battery.execute(run, { slot, env: { PORT: '20001' }, suites: SUITES });
+    await end(w, 0, 0);
+    await end(w, 1, 0);
+    expect(await outcome).toStrictEqual({ status: 'passed' });
+    expect(w.supervisor.spawned.map((spawned) => spawned.env)).toStrictEqual([
+      { PORT: '20001' },
+      { PORT: '20001' },
+    ]);
   });
 });

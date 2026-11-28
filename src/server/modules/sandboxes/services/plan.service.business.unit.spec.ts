@@ -79,6 +79,7 @@ describe('PlanService', () => {
         recipe: {
           version: 1,
           setup: [],
+          seed: [],
           run: 'pnpm dev',
           ports: [
             { env: 'API_PORT', default: 3333 },

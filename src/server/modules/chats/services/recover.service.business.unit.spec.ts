@@ -83,6 +83,58 @@ import { TestToolsService } from '../../tests/services/test-tools.service';
 import { WaitService } from '../../tests/services/wait.service';
 import { ToolsService } from './tools.service';
 
+import { LaunchService } from '../../sandboxes/services/launch.service';
+import { StartService as SandboxStartService } from '../../sandboxes/services/start.service';
+import { StopService as SandboxStopService } from '../../sandboxes/services/stop.service';
+import { ViewService as SandboxViewService } from '../../sandboxes/services/view.service';
+import { ToolsService as SandboxToolsService } from '../../sandboxes/services/tools.service';
+
+import { LineageService } from '../../tests/services/lineage.service';
+import { LookService } from '../../sandboxes/services/look.service';
+import { RenameService } from '../../sandboxes/services/rename.service';
+import { ReadService } from './read.service';
+
+/** O rename das cópias, sem nenhuma cópia nem chat registrado. */
+function renames(): RenameService {
+  return new RenameService(
+    new RecordsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes'))),
+    new GitMock([]),
+    new TranscriptsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-chats'))),
+  );
+}
+
+/** A leitura das conversas, sem nenhuma conversa gravada. */
+function readings(): ReadService {
+  return new ReadService(
+    new TranscriptsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-chats'))),
+  );
+}
+
+/** As ferramentas de sandbox, sem nenhum sandbox registrado: nenhum chat daqui trabalha numa cópia. */
+function sandboxTools(): SandboxToolsService {
+  const disk = new FsAdapter('/');
+  const records = new RecordsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes')));
+  const runs = new RunsRepository();
+  const view = new SandboxViewService(runs);
+  const compose = new YamlAdapter();
+  const ports = new TableMock();
+  const docker = new RecordedDocker();
+  const plans = new PlanService(new RecipesRepository(disk), disk, compose);
+  const prepare = new PrepareService(records, plans, new LeaseService(records, ports), runs);
+  const stage = new StageService(
+    new CopyService(disk, runs),
+    new IsolateService(disk, compose, docker),
+  );
+  const run = new RunService(runs, new SupervisorMock(), ports);
+  const launch = new LaunchService(records, runs, stage, run);
+  return new SandboxToolsService(
+    new LookService(records, runs, view),
+    new SandboxStartService(prepare, launch, view),
+    new SandboxStopService(records, runs, view, docker),
+    new FixedMock(),
+  );
+}
+
 /** O revezamento do navegador sem interface nenhuma: os chats não ganham as ferramentas dele. */
 const browserRelay = new RelayRepository(new FixedMock());
 
@@ -237,8 +289,11 @@ function world(
           new GithubToolsService(
             new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
             new GithubMock(),
+            renames(),
           ),
           new BrowserToolsService(browserRelay, new DriveService(browserRelay, new FixedMock())),
+          sandboxTools(),
+          readings(),
         ),
       ),
       new CastService(
@@ -305,6 +360,7 @@ function testTools(git: GitMock, copies: string): TestToolsService {
     prepare,
     new StageService(new CopyService(disk, runs), new IsolateService(disk, compose, docker)),
     new PrimeService(git, records, new RunService(runs, supervisor, ports)),
+    recipes,
   );
   const execute = new ExecuteService(
     new SlotService(git, new FsAdapter(copies), records, clock),
@@ -316,6 +372,7 @@ function testTools(git: GitMock, copies: string): TestToolsService {
     new EnqueueService(git, recipes, queue, clock),
     new PumpService(queue, recipes, execute, clock),
     queue,
+    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
   );
   return new TestToolsService(
     request,
@@ -347,6 +404,7 @@ function checks(git: GitMock, copies: string): CheckService {
     prepare,
     new StageService(new CopyService(disk, runs), new IsolateService(disk, compose, docker)),
     new PrimeService(git, records, new RunService(runs, supervisor, ports)),
+    recipes,
   );
   const execute = new ExecuteService(
     new SlotService(git, new FsAdapter(copies), records, clock),
@@ -358,6 +416,7 @@ function checks(git: GitMock, copies: string): CheckService {
     new EnqueueService(git, recipes, queue, clock),
     new PumpService(queue, recipes, execute, clock),
     queue,
+    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
   );
   return new CheckService(request, new WaitService(queue));
 }

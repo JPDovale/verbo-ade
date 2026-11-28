@@ -33,6 +33,7 @@ const queued: TestRun = {
   source: copy,
   branch: 'sandbox/login',
   commit: 'abc123',
+  base: null,
   suites: ['unit'],
   requester: null,
   status: 'queued',

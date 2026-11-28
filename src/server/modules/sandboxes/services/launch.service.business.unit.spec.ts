@@ -41,6 +41,7 @@ function settle(): Promise<void> {
 const RECIPE: Recipe = {
   version: 1,
   setup: ['pnpm install', 'pnpm build'],
+  seed: [],
   run: 'pnpm dev',
   ports: [{ env: 'API_PORT' }, { env: 'WEB_PORT', open: true }],
   env: { API_URL: 'http://localhost:${API_PORT}', MODE: 'sandbox' },
@@ -300,5 +301,32 @@ describe('LaunchService', () => {
     expect(runs.error('loja-t1')).toBe(
       'O compose não é um YAML válido: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nservices: [\n\n^\n',
     );
+  });
+
+  test('[LAUNCH-BUS-U13] the seed runs after the setup, on the first launch only, and a seed that fails stops there', async () => {
+    const seeded = { ...RECIPE, seed: ['pnpm db:reset'] };
+    const first = world({ 'pnpm install': 0, 'pnpm build': 0, 'pnpm db:reset': 0 });
+    const launched = first.launch.execute(first.record, planOf(seeded));
+    await settle();
+    expect(first.supervisor.spawned.map((spawned) => spawned.script)).toStrictEqual([
+      'pnpm install',
+      'pnpm build',
+      'pnpm db:reset',
+      'pnpm dev',
+    ]);
+    first.supervisor.spawned[3]?.finish(0);
+    await launched;
+    const again = world({}, []);
+    const prepared = { ...again.record, prepared: true };
+    const relaunched = again.launch.execute(prepared, planOf(seeded));
+    await settle();
+    expect(again.supervisor.spawned.map((spawned) => spawned.script)).toStrictEqual(['pnpm dev']);
+    again.supervisor.spawned[0]?.finish(0);
+    await relaunched;
+    const broken = world({ 'pnpm install': 0, 'pnpm build': 0, 'pnpm db:reset': 1 });
+    await broken.launch.execute(broken.record, planOf(seeded));
+    expect(broken.runs.status('loja-t1')).toBe('failed');
+    expect(broken.runs.error('loja-t1')).toBe('O passo "pnpm db:reset" saiu com o código 1.');
+    expect(broken.records.get('loja-t1')).toStrictEqual({ ok: true, value: broken.record });
   });
 });

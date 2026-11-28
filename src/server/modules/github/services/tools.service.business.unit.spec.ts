@@ -9,6 +9,10 @@ import {
   ScriptedMock,
   type GithubScript,
 } from '../../../shared/providers/github/mocks/scripted.mock';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { TranscriptsRepository } from '../../chats/repositories/transcripts.repository';
+import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
+import { RenameService } from '../../sandboxes/services/rename.service';
 import { AccountsRepository } from '../repositories/accounts.repository';
 import { ToolsService } from './tools.service';
 
@@ -49,12 +53,38 @@ function world(script: GithubScript = {}, connected = true) {
   const accounts = new AccountsRepository(new FsAdapter(dir));
   const added = connected && accounts.put({ id: 'github-t1', login: 'ana' });
   const github = new ScriptedMock(script);
+  // A cópia da tarefa, registrada como um sandbox, num repositório que conhece develop e main.
+  const records = new RecordsRepository(new FsAdapter(folder()));
+  records.put({
+    id: 'busca-t1',
+    project: '/repos/loja',
+    name: 'Busca',
+    path: '/copias/busca',
+    from: 'origin/develop',
+    branch: 'verbo/busca',
+    ports: {},
+    open: null,
+    prepared: false,
+    created: '2026-11-28T09:00:00.000Z',
+    kind: 'task',
+  });
+  const git = new GitMock(['/repos/loja', '/copias/busca'], 'Ana', {
+    all: ['develop', 'main', 'verbo/busca'],
+    current: 'verbo/busca',
+  });
+  const rename = new RenameService(
+    records,
+    git,
+    new TranscriptsRepository(new FsAdapter(folder())),
+  );
   return {
     dir,
     home: join(dir, 'github', 'github-t1'),
     github,
+    git,
+    records,
     added,
-    tools: new ToolsService(accounts, github),
+    tools: new ToolsService(accounts, github, rename),
   };
 }
 
@@ -86,7 +116,11 @@ describe('ToolsService (github)', () => {
       'open_pull_request',
       'wait_pull_request_checks',
       'github',
+      'rename_branch',
     ]);
+    expect(
+      tools.execute({ ...TASK, worktree: undefined }).map((candidate) => candidate.name),
+    ).toStrictEqual(['push_branch', 'open_pull_request', 'wait_pull_request_checks', 'github']);
     expect(tool(tools.execute(TASK), 'open_pull_request')?.description).toBe(
       'Manda a branch em que você trabalha e abre o pull request dela para develop, com a conta ana do GitHub. Commite tudo antes: com mudanças sem commit, ele recusa. Se a branch já tem um pull request, devolve o que existe. O merge fica com a pessoa.',
     );
@@ -324,5 +358,63 @@ describe('ToolsService (github)', () => {
       method: 'read',
       args: ['issue', 'list', '-R', 'ana/outra'],
     });
+  });
+
+  test('[GHTOOL-BUS-U10] rename_branch renames the branch of the copy when the name is not on GitHub yet', async () => {
+    const { github, git, records, tools } = world({
+      checkout: ok({ branch: 'verbo/busca', dirty: [], origin: 'git@github.com:ana/loja.git' }),
+      read: fail({ code: 'gh-failed', message: 'gh: Branch not found (HTTP 404)' }),
+    });
+    expect(
+      await tool(tools.execute(TASK), 'rename_branch')?.start({ name: 'hunter/delete-vehicle' }),
+    ).toBe('Branch verbo/busca renomeada para hunter/delete-vehicle.');
+    expect(github.calls.at(-1)).toStrictEqual({
+      method: 'read',
+      args: ['api', 'repos/ana/loja/branches/hunter%2Fdelete-vehicle'],
+    });
+    expect(git.renames).toStrictEqual([{ path: '/copias/busca', name: 'hunter/delete-vehicle' }]);
+    expect(records.get('busca-t1').ok && records.get('busca-t1')).toStrictEqual({
+      ok: true,
+      value: {
+        id: 'busca-t1',
+        project: '/repos/loja',
+        name: 'Busca',
+        path: '/copias/busca',
+        from: 'origin/develop',
+        branch: 'hunter/delete-vehicle',
+        ports: {},
+        open: null,
+        prepared: false,
+        created: '2026-11-28T09:00:00.000Z',
+        kind: 'task',
+      },
+    });
+  });
+
+  test('[GHTOOL-BUS-U11] rename_branch refuses a name already on GitHub, the base, or one the repository has', async () => {
+    const onGithub = world({
+      checkout: ok({ branch: 'verbo/busca', dirty: [], origin: 'git@github.com:ana/loja.git' }),
+      read: ok('{"name":"edit-pack"}'),
+    });
+    expect(
+      await tool(onGithub.tools.execute(TASK), 'rename_branch')?.start({ name: 'edit-pack' }),
+    ).toBe('A branch edit-pack já existe em ana/loja: escolha outro nome.');
+    expect(onGithub.git.renames).toStrictEqual([]);
+    const local = world({
+      checkout: ok({ branch: 'verbo/busca', dirty: [], origin: 'git@github.com:ana/loja.git' }),
+      read: fail({ code: 'gh-failed', message: 'HTTP 404' }),
+    });
+    const rename = tool(local.tools.execute(TASK), 'rename_branch');
+    expect(await rename?.start({ name: 'develop' })).toBe(
+      'develop não serve de nome: use uma branch válida que não seja a base (develop), main nem master.',
+    );
+    expect(await rename?.start({ name: 'main' })).toBe(
+      'main não serve de nome: use uma branch válida que não seja a base (develop), main nem master.',
+    );
+    expect(await rename?.start({ name: 'verbo/busca' })).toBe(
+      "fatal: a branch named 'verbo/busca' already exists",
+    );
+    expect(await rename?.start({})).toBe('Diga o nome novo da branch (name).');
+    expect(local.git.renames).toStrictEqual([]);
   });
 });

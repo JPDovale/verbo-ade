@@ -166,12 +166,8 @@ export class ExecFileAdapter extends GitProvider {
     return deleted.ok ? ok(ref) : deleted;
   }
 
-  override fingerprint(path: string, files: readonly string[]): Result<string, AppError> {
-    const ids = files.map((file) => {
-      const id = git(path, ['rev-parse', '--verify', '--quiet', `HEAD:${file}`], this.env);
-      return `${file}=${id.ok ? id.value : '-'}`;
-    });
-    return ok(ids.join(' '));
+  override tree(path: string): Result<string, AppError> {
+    return git(path, ['rev-parse', '--verify', 'HEAD^{tree}'], this.env);
   }
 
   override checkout(path: string, commit: string): Result<string, AppError> {
@@ -179,6 +175,11 @@ export class ExecFileAdapter extends GitProvider {
     if (!moved.ok) return moved;
     const cleaned = git(path, ['clean', '-fdq'], this.env);
     return cleaned.ok ? ok(commit) : cleaned;
+  }
+
+  override rename(path: string, name: string): Result<string, AppError> {
+    const renamed = git(path, ['branch', '-m', name], this.env);
+    return renamed.ok ? ok(name) : renamed;
   }
 }
 

@@ -206,6 +206,11 @@ import { RelayRepository } from './modules/browser/repositories/relay.repository
 import { AnswerService as AnswerBrowserService } from './modules/browser/services/answer.service';
 import { DriveService } from './modules/browser/services/drive.service';
 import { ToolsService as BrowserToolsService } from './modules/browser/services/tools.service';
+import { ToolsService as SandboxToolsService } from './modules/sandboxes/services/tools.service';
+import { LookService } from './modules/sandboxes/services/look.service';
+import { RenameService } from './modules/sandboxes/services/rename.service';
+import { ReadService } from './modules/chats/services/read.service';
+import { LineageService } from './modules/tests/services/lineage.service';
 import { WaitService as WaitBrowserService } from './modules/browser/services/wait.service';
 import { ListHandler as ListRoomsHandler } from './modules/rooms/handlers/list.handler';
 import { RemoveHandler as RemoveRoomHandler } from './modules/rooms/handlers/remove.handler';
@@ -550,9 +555,9 @@ function staging(base: Foundations, kit: Kit, runs: RunsRepository): StageServic
 /**
  * Os sandboxes: worktrees limpas dos projetos (na pasta `sandboxes`, ao lado da privada), cada uma
  * com portas só dela, onde a aplicação sobe como a receita do projeto manda. Quando o servidor sai,
- * as aplicações saem com ele.
+ * as aplicações saem com ele. Os agentes sobem a da cópia da tarefa pelas ferramentas `sandbox_*`.
  */
-function sandboxHandlers(base: Foundations, kit: Kit): Handler[] {
+function sandboxing(base: Foundations, kit: Kit) {
   const { records, recipes, docker, copies } = kit;
   const runs = new RunsRepository();
   const view = new SandboxViewService(runs);
@@ -572,7 +577,9 @@ function sandboxHandlers(base: Foundations, kit: Kit): Handler[] {
   });
   const checkout = new CheckoutService(base.git, copies, base.clock);
   const discard = new DiscardService(base.git, copies, docker);
-  return [
+  const look = new LookService(records, runs, view);
+  const tools = new SandboxToolsService(look, start, stop, base.clock);
+  const handlers: Handler[] = [
     new ListSandboxesHandler(new ListSandboxesService(records, view)),
     new CreateSandboxHandler(new CreateSandboxService(checkout, records, start, view)),
     new StartSandboxHandler(start),
@@ -582,6 +589,7 @@ function sandboxHandlers(base: Foundations, kit: Kit): Handler[] {
     new RecipeHandler(new RecipeService(recipes, new SuggestService(base.disk))),
     new SaveRecipeHandler(new SaveRecipeService(recipes)),
   ];
+  return { tools, handlers };
 }
 
 /**
@@ -600,6 +608,7 @@ function testing(base: Foundations, kit: Kit) {
     prepare,
     staging(base, kit, runs),
     new PrimeService(base.git, records, run),
+    recipes,
   );
   const finish = new FinishTestsService(queue, base.git, base.clock, runs);
   const battery = new BatteryService(
@@ -614,6 +623,7 @@ function testing(base: Foundations, kit: Kit) {
     new EnqueueService(base.git, recipes, queue, base.clock),
     pump,
     queue,
+    new LineageService(records, new ManifestsRepository(base.disk), base.git),
   );
   const locate = new LocateService(records);
   const cancel = new CancelTestsService(queue, runs, locate, finish);
@@ -688,6 +698,9 @@ async function serve(env: Env): Promise<void> {
   const tests = testing(base, kit);
   const gh = githubKit(base);
   const browser = browsing(base);
+  const sandboxes = sandboxing(base, kit);
+  // Os chats, lidos à parte da montagem deles: renomear a branch de uma cópia e ler outras conversas.
+  const history = new TranscriptsRepository(new FsAdapter(base.config));
   // A cópia de trabalho de cada tarefa que a pessoa delega num projeto: um sandbox da tarefa.
   const assign = new AssignService(
     base.git,
@@ -706,13 +719,22 @@ async function serve(env: Env): Promise<void> {
     new RemoveRoomHandler(new RemoveRoomService(base.plans)),
     ...projectHandlers(base),
     ...githubHandlers(base, gh),
-    ...sandboxHandlers(base, kit),
+    ...sandboxes.handlers,
     ...tests.handlers,
     ...browser.handlers,
     ...connectionHandlers(base, {
       tests: tests.tools,
       assign,
-      bench: new BenchService(new GithubToolsService(gh.accounts, gh.github), browser.tools),
+      bench: new BenchService(
+        new GithubToolsService(
+          gh.accounts,
+          gh.github,
+          new RenameService(kit.records, base.git, history),
+        ),
+        browser.tools,
+        sandboxes.tools,
+        new ReadService(history),
+      ),
       evals: new EvalsService(base.definitions, kit.supervisor, tests.check),
     }),
     ...hostHandlers(base, transport, info),

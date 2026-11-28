@@ -38,6 +38,8 @@ import { SuiteService } from './suite.service';
 import { TestToolsService } from './test-tools.service';
 import { WaitService } from './wait.service';
 
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
+import { LineageService } from './lineage.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -108,7 +110,7 @@ function world(
     new IsolateService(disk, compose, docker),
   );
   const prime = new PrimeService(git, records, run);
-  const provision = new ProvisionService(prepare, stage, prime);
+  const provision = new ProvisionService(prepare, stage, prime, recipes);
   const finish = new FinishService(queue, git, clock, runs);
   const suite = new SuiteService(runs, supervisor, clock);
   const battery = new BatteryService(suite, queue, docker);
@@ -116,7 +118,12 @@ function world(
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
   const enqueue = new EnqueueService(git, recipes, queue, clock);
-  const request = new RequestService(enqueue, pump, queue);
+  const request = new RequestService(
+    enqueue,
+    pump,
+    queue,
+    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
+  );
   const locate = new LocateService(records);
   const cancel = new CancelService(queue, runs, locate, finish);
   const board = new ListService(queue, recipes);
@@ -162,6 +169,7 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
     source: w.project,
     branch: 'main',
     commit: 'foto-1',
+    base: null,
     suites: ['unit', 'e2e'],
     requester: null,
     status: 'running',
@@ -179,7 +187,9 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
 describe('EnqueueService', () => {
   test('[ENQUEU-BUS-U01] queues a snapshot of the folder with every suite, without starting it', () => {
     const w = world();
-    expect(w.enqueue.execute({ source: w.project, suites: [], requester: null })).toStrictEqual({
+    expect(
+      w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null }),
+    ).toStrictEqual({
       ok: true,
       value: testRun(w, { status: 'queued', slot: null, started: null }),
     });
@@ -190,13 +200,16 @@ describe('EnqueueService', () => {
   test('[ENQUEU-BUS-U02] a folder inside the project tests the project, with the suites asked and who asked', () => {
     const w = world();
     const source = join(w.project, 'apps/web');
-    w.enqueue.execute({ source: w.project, suites: [], requester: null });
-    expect(w.enqueue.execute({ source, suites: ['e2e'], requester: 'chat-7' })).toStrictEqual({
+    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+    expect(
+      w.enqueue.execute({ source, suites: ['e2e'], requester: 'chat-7', base: null }),
+    ).toStrictEqual({
       ok: true,
       value: testRun(w, {
         id: 't-t2',
         source,
         commit: 'foto-2',
+        base: null,
         suites: ['e2e'],
         requester: 'chat-7',
         status: 'queued',
@@ -210,7 +223,9 @@ describe('EnqueueService', () => {
 
   test('[ENQUEU-BUS-U03] a project without tests in the recipe queues nothing', () => {
     const w = world(UNTESTED);
-    expect(w.enqueue.execute({ source: w.project, suites: [], requester: null })).toStrictEqual({
+    expect(
+      w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null }),
+    ).toStrictEqual({
       ok: false,
       error: {
         code: 'no-tests',
@@ -225,7 +240,12 @@ describe('EnqueueService', () => {
   test('[ENQUEU-BUS-U04] suites the recipe does not have are refused, naming the ones it has', () => {
     const w = world();
     expect(
-      w.enqueue.execute({ source: w.project, suites: ['unit', 'lint', 'smoke'], requester: null }),
+      w.enqueue.execute({
+        source: w.project,
+        suites: ['unit', 'lint', 'smoke'],
+        requester: null,
+        base: null,
+      }),
     ).toStrictEqual({
       ok: false,
       error: {
@@ -239,7 +259,9 @@ describe('EnqueueService', () => {
   test('[ENQUEU-BUS-U05] a folder outside a repository is refused', () => {
     const w = world();
     const outside = folder();
-    expect(w.enqueue.execute({ source: outside, suites: [], requester: null })).toStrictEqual({
+    expect(
+      w.enqueue.execute({ source: outside, suites: [], requester: null, base: null }),
+    ).toStrictEqual({
       ok: false,
       error: { code: 'not-a-repository', message: `${outside} não está num repositório git.` },
     });
@@ -247,12 +269,30 @@ describe('EnqueueService', () => {
 
   test('[ENQUEU-BUS-U06] a broken recipe is refused with what is wrong in it', () => {
     const w = world('version: 1\nrun: pnpm dev\nports: []\n');
-    expect(w.enqueue.execute({ source: w.project, suites: [], requester: null })).toStrictEqual({
+    expect(
+      w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null }),
+    ).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-recipe',
         message: '.verbo/sandbox.yaml: ports: Too small: expected array to have >=1 items',
       },
+    });
+  });
+
+  test('[ENQUEU-BUS-U07] the base the request brings goes into the run', () => {
+    const w = world();
+    expect(
+      w.enqueue.execute({ source: w.project, suites: ['unit'], requester: null, base: 'features' }),
+    ).toStrictEqual({
+      ok: true,
+      value: testRun(w, {
+        base: 'features',
+        suites: ['unit'],
+        status: 'queued',
+        slot: null,
+        started: null,
+      }),
     });
   });
 });

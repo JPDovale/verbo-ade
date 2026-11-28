@@ -17,7 +17,8 @@ export interface Request {
 /**
  * Põe um pedido de testes na fila do projeto da pasta: tira a foto do código dela como está agora
  * (o que quem pede ainda não commitou também vai), para o que ela mudar depois não entrar nessa
- * execução. O projeto precisa ter `tests` na receita, e as baterias pedidas, existir nela.
+ * execução. O projeto precisa ter `tests` na receita, e as baterias pedidas, existir nela. A
+ * execução leva a base do código que o pedido diz.
  */
 export class EnqueueService {
   constructor(
@@ -27,7 +28,8 @@ export class EnqueueService {
     private readonly clock: ClockProvider,
   ) {}
 
-  execute(request: Request): Result<TestRun, AppError> {
+  /** Põe o pedido na fila, com a branch base do código (sem o `origin/`; `null` sem uma). */
+  execute(request: Request & { readonly base: string | null }): Result<TestRun, AppError> {
     const project = this.git.main(request.source);
     if (!project.ok) return project;
     const recipe = this.recipes.read(project.value);
@@ -59,6 +61,7 @@ export class EnqueueService {
       source: request.source,
       branch: snapshot.value.branch,
       commit: snapshot.value.commit,
+      base: request.base,
       suites: request.suites.length === 0 ? known : [...request.suites],
       requester: request.requester,
       status: 'queued',

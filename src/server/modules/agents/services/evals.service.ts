@@ -9,10 +9,14 @@ const DEFAULT_TIMEOUT = 10;
 /** O tanto da saída de um eval que fica: o fim, onde costumam estar as falhas. */
 const OUTPUT_MAX = 8 * 1024;
 
-/** Onde os evals rodam: a pasta em que o agente trabalha e o projeto dele (sem ele, a configuração). */
+/**
+ * Onde os evals rodam: a pasta em que o agente trabalha, o projeto dele (sem ele, a configuração) e a
+ * branch base do código (sem o `origin/`; `null` sem uma), que os scripts recebem em `VERBO_BASE`.
+ */
 export interface Place {
   readonly cwd: string;
   readonly project: string | undefined;
+  readonly base: string | null;
 }
 
 /** O fim da saída, com a marca do corte. */
@@ -46,7 +50,7 @@ function unrun(check: AgentEval, error: string): EvalResult {
 /**
  * Roda os evals de um agente, na ordem em que ele os declara: cada script da pasta `evals/` dele, um
  * depois do outro, na pasta em que ele trabalha (pelo shebang, ou pelo `sh`; sem as credenciais do
- * servidor; parado se passar do tempo); depois as baterias, juntas, na fila de testes do projeto,
+ * servidor; com a base do código em `VERBO_BASE`; parado se passar do tempo); depois as baterias, juntas, na fila de testes do projeto,
  * com a foto da pasta como está (o que ainda não foi commitado também). Todos rodam, para uma falha
  * aparecer junto com as outras; nada lança: o que não roda é uma falha, com o motivo.
  */
@@ -76,7 +80,8 @@ export class EvalsService {
     if (!script.ok)
       return unrun(check, `O script ${check.script ?? ''} não foi lido: ${script.error.message}`);
     const minutes = check.timeout ?? DEFAULT_TIMEOUT;
-    const spawned = this.supervisor.spawn(commandOf(script.value), place.cwd, {}, minutes * 60);
+    const env = place.base === null ? {} : { VERBO_BASE: place.base };
+    const spawned = this.supervisor.spawn(commandOf(script.value), place.cwd, env, minutes * 60);
     if (!spawned.ok) return unrun(check, spawned.error.message);
     let output = '';
     spawned.value.onOutput((text) => {

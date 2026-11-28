@@ -35,6 +35,8 @@ import { RequestService } from './request.service';
 import { SlotService } from './slot.service';
 import { SuiteService } from './suite.service';
 
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
+import { LineageService } from './lineage.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 const queues: QueueRepository[] = [];
@@ -116,13 +118,23 @@ function world(at: Place = place(), records = new RecordsRepository(new FsAdapte
     new CopyService(disk, runs),
     new IsolateService(disk, compose, docker),
   );
-  const provision = new ProvisionService(prepare, stage, new PrimeService(git, records, run));
+  const provision = new ProvisionService(
+    prepare,
+    stage,
+    new PrimeService(git, records, run),
+    recipes,
+  );
   const finish = new FinishService(queue, git, clock, runs);
   const battery = new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker);
   const slots = new SlotService(git, new FsAdapter(copies), records, clock);
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
-  const request = new RequestService(new EnqueueService(git, recipes, queue, clock), pump, queue);
+  const request = new RequestService(
+    new EnqueueService(git, recipes, queue, clock),
+    pump,
+    queue,
+    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
+  );
   const locate = new LocateService(records);
   const recover = new RecoverService(queue, records, docker, pump);
   const halt = new HaltService(queue, runs, locate);
@@ -144,6 +156,7 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
     source: w.project,
     branch: 'main',
     commit: 'foto-1',
+    base: null,
     suites: ['unit', 'e2e'],
     requester: null,
     status: 'running',

@@ -35,6 +35,7 @@ function queued(id: string, fields: Partial<TestRun> = {}): TestRun {
     source: '/loja',
     branch: 'main',
     commit: 'foto-1',
+    base: null,
     suites: ['unit'],
     requester: null,
     status: 'queued',

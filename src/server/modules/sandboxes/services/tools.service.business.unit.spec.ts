@@ -1,0 +1,285 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
+import type { Chat } from '../../../../shared/schemas/chat.schema';
+import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
+import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
+import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
+import { RecipesRepository } from '../repositories/recipes.repository';
+import { RecordsRepository } from '../repositories/records.repository';
+import { RunsRepository } from '../repositories/runs.repository';
+import { CopyService } from './copy.service';
+import { IsolateService } from './isolate.service';
+import { LaunchService } from './launch.service';
+import { LeaseService } from './lease.service';
+import { PlanService } from './plan.service';
+import { PrepareService } from './prepare.service';
+import { RunService } from './run.service';
+import { StageService } from './stage.service';
+import { StartService } from './start.service';
+import { StopService } from './stop.service';
+import { ToolsService } from './tools.service';
+import { ViewService } from './view.service';
+
+import { LookService } from './look.service';
+const roots: string[] = [];
+
+function folder(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-sandboxes-tools-'));
+  roots.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+/** Deixa rodar tudo o que já está na fila das promessas (sem esperar tempo nenhum). */
+function settle(): Promise<void> {
+  return new Promise<void>((done) => {
+    setImmediate(() => {
+      done();
+    });
+  });
+}
+
+const RECIPE =
+  'version: 1\nsetup: [pnpm install]\nrun: pnpm dev\nports:\n  - env: PORT\n    open: true\n  - env: REDIS_PORT\n';
+
+/**
+ * Os sandboxes montados como no servidor (`sandboxing`), com a cópia de uma tarefa gravada (sem
+ * portas ainda) e a receita do projeto: o `pnpm install` termina sozinho (com o código de `setup`),
+ * e a aplicação responde na hora (ou nunca, com `answering` falso).
+ */
+function world(setup = 0, answering = true) {
+  const project = folder();
+  mkdirSync(join(project, '.verbo'));
+  writeFileSync(join(project, '.verbo/sandbox.yaml'), RECIPE);
+  const disk = new FsAdapter('/');
+  const records = new RecordsRepository(new FsAdapter(folder()));
+  const runs = new RunsRepository();
+  const table = new TableMock([], answering);
+  const supervisor = new ScriptedMock({ 'pnpm install': setup });
+  const docker = new RecordedDocker();
+  const clock = new FixedMock();
+  const view = new ViewService(runs);
+  const compose = new YamlAdapter();
+  const stage = new StageService(
+    new CopyService(disk, runs),
+    new IsolateService(disk, compose, docker),
+  );
+  const launch = new LaunchService(records, runs, stage, new RunService(runs, supervisor, table));
+  const prepare = new PrepareService(
+    records,
+    new PlanService(new RecipesRepository(disk), disk, compose),
+    new LeaseService(records, table),
+    runs,
+  );
+  const record: SandboxRecord = {
+    id: 'busca-t1',
+    project,
+    name: 'Busca por CEP',
+    path: folder(),
+    from: 'main',
+    branch: 'verbo/busca-t1',
+    ports: {},
+    open: null,
+    prepared: false,
+    created: '2026-11-26T12:00:00.000Z',
+    kind: 'task',
+  };
+  records.put(record);
+  const tools = new ToolsService(
+    new LookService(records, runs, view),
+    new StartService(prepare, launch, view),
+    new StopService(records, runs, view, docker),
+    clock,
+  );
+  return { project, record, runs, supervisor, clock, tools };
+}
+
+/** Um chat do projeto, fora da cópia de uma tarefa. */
+function outside(project: string): Chat {
+  return {
+    id: 'tarefa',
+    title: '',
+    runtime: {
+      provider: 'claude-code',
+      model: 'claude-opus-5-5',
+      effort: 'medium',
+      permissionMode: 'auto',
+      allowedTools: [],
+      disallowedTools: [],
+    },
+    createdAt: '2026-11-26T12:00:00.000Z',
+    project,
+  };
+}
+
+/** Um chat da tarefa, trabalhando na cópia dada. */
+function chatIn(path: string, project: string): Chat {
+  return { ...outside(project), worktree: { path, branch: 'verbo/busca-t1', from: 'main' } };
+}
+
+/** A ferramenta de nome dado, chamada com a entrada dada. */
+function call(
+  tools: ToolsService,
+  chat: Chat,
+  name: string,
+  input: Record<string, unknown>,
+): Promise<unknown> {
+  const tool = tools.execute(chat).find((candidate) => candidate.name === name);
+  return tool?.start(input) ?? Promise.resolve(`sem ${name}`);
+}
+
+describe('ToolsService (sandboxes)', () => {
+  test('[TOOL1-BUS-U01] a chat outside a task copy, or in a copy that is not recorded, gets no sandbox tools', () => {
+    const { project, tools } = world();
+    expect(tools.execute(outside(project))).toStrictEqual([]);
+    expect(tools.execute(chatIn('/outra/copia', project))).toStrictEqual([]);
+  });
+
+  test('[TOOL1-BUS-U02] a chat in the task copy gets sandbox_start, sandbox_status and sandbox_stop', () => {
+    const { project, record, tools } = world();
+    expect(tools.execute(chatIn(record.path, project)).map((tool) => tool.name)).toStrictEqual([
+      'sandbox_start',
+      'sandbox_status',
+      'sandbox_stop',
+    ]);
+  });
+
+  test('[TOOL1-BUS-U03] sandbox_start runs the setup, waits for the application and gives the address and the ports', async () => {
+    const { project, record, runs, supervisor, clock, tools } = world();
+    const answer = call(tools, chatIn(record.path, project), 'sandbox_start', {});
+    await settle();
+    await clock.elapse();
+    await settle();
+    expect(await answer).toBe(
+      [
+        'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: running',
+        'Endereço: http://localhost:20000',
+        'Portas:',
+        '- PORT: 20000 (http://localhost:20000)',
+        '- REDIS_PORT: 20001 (http://localhost:20001)',
+      ].join('\n'),
+    );
+    expect(supervisor.spawned.map((spawned) => spawned.script)).toStrictEqual([
+      'pnpm install',
+      'pnpm dev',
+    ]);
+    expect(runs.status('busca-t1')).toBe('running');
+    expect(clock.sleeps).toStrictEqual([2000]);
+  });
+
+  test('[TOOL1-BUS-U04] a setup that fails comes back as failed, with the end of the output', async () => {
+    const { project, record, runs, clock, tools } = world(1);
+    const answer = call(tools, chatIn(record.path, project), 'sandbox_start', {});
+    await settle();
+    runs.append('busca-t1', 'ERR_PNPM_NO_LOCKFILE\n');
+    await clock.elapse();
+    await settle();
+    expect(await answer).toBe(
+      [
+        'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: failed',
+        'Endereço: http://localhost:20000',
+        'Portas:',
+        '- PORT: 20000 (http://localhost:20000)',
+        '- REDIS_PORT: 20001 (http://localhost:20001)',
+        'Erro: O passo "pnpm install" saiu com o código 1.',
+        '',
+        'Saída:',
+        '```',
+        `${runs.log('busca-t1').replace(/\n$/, '')}`,
+        '```',
+      ].join('\n'),
+    );
+  });
+
+  test('[TOOL1-BUS-U05] without wait, sandbox_start only asks it up and tells how it is now', async () => {
+    const { project, record, clock, tools } = world();
+    expect(await call(tools, chatIn(record.path, project), 'sandbox_start', { wait: false })).toBe(
+      [
+        'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: preparing',
+        'Endereço: http://localhost:20000',
+        'Portas:',
+        '- PORT: 20000 (http://localhost:20000)',
+        '- REDIS_PORT: 20001 (http://localhost:20001)',
+      ].join('\n'),
+    );
+    expect(clock.sleeps).toStrictEqual([]);
+  });
+
+  test('[TOOL1-BUS-U06] an application that never answers ends the wait after the time asked', async () => {
+    const { project, record, clock, tools } = world(0, false);
+    const answer = call(tools, chatIn(record.path, project), 'sandbox_start', {
+      timeoutMinutes: 1,
+    });
+    await settle();
+    await Array.from({ length: 30 }).reduce<Promise<void>>(
+      (previous) => previous.then(() => clock.elapse()).then(settle),
+      Promise.resolve(),
+    );
+    expect(await answer).toBe(
+      [
+        'A aplicação ainda não respondeu depois de 1 min.',
+        '',
+        'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: starting',
+        'Endereço: http://localhost:20000',
+        'Portas:',
+        '- PORT: 20000 (http://localhost:20000)',
+        '- REDIS_PORT: 20001 (http://localhost:20001)',
+        '',
+        'Saída:',
+        '```',
+        '▸ pnpm install',
+        '▸ pnpm dev',
+        '```',
+      ].join('\n'),
+    );
+    expect(clock.sleeps.length).toBe(30);
+  });
+
+  test('[TOOL1-BUS-U07] sandbox_status tells how it is, with as many lines of the output as asked', async () => {
+    const { project, record, runs, tools } = world();
+    runs.append('busca-t1', 'um\ndois\ntrês\n');
+    const chat = chatIn(record.path, project);
+    expect(await call(tools, chat, 'sandbox_status', { lines: 2 })).toBe(
+      [
+        'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: stopped',
+        '',
+        'Saída:',
+        '```',
+        'dois',
+        'três',
+        '```',
+      ].join('\n'),
+    );
+    expect(await call(tools, chat, 'sandbox_status', { lines: 0 })).toBe(
+      'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: stopped',
+    );
+  });
+
+  test('[TOOL1-BUS-U08] sandbox_stop stops the application, and the ports stay with the copy', async () => {
+    const { project, record, clock, tools } = world();
+    const chat = chatIn(record.path, project);
+    const started = call(tools, chat, 'sandbox_start', {});
+    await settle();
+    await clock.elapse();
+    await settle();
+    await started;
+    expect(await call(tools, chat, 'sandbox_stop', {})).toBe(
+      [
+        'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: stopped',
+        'Endereço: http://localhost:20000',
+        'Portas:',
+        '- PORT: 20000 (http://localhost:20000)',
+        '- REDIS_PORT: 20001 (http://localhost:20001)',
+      ].join('\n'),
+    );
+  });
+});

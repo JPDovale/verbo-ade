@@ -8,6 +8,7 @@ import type {
   Checkout,
   GithubProvider,
 } from '../../../shared/providers/github/github.provider';
+import type { RenameService } from '../../sandboxes/services/rename.service';
 import type { AccountsRepository } from '../repositories/accounts.repository';
 
 const pushInput = z.object({});
@@ -28,6 +29,15 @@ const waitInput = z.object({
     .max(120)
     .optional()
     .describe('Quanto esperar, no máximo, em minutos (o padrão é 30).'),
+});
+
+const renameInput = z.object({
+  name: z
+    .string()
+    .min(1)
+    .describe(
+      'O nome novo da branch, como a regra de nomes do projeto pede (ex.: hunter/delete-vehicle).',
+    ),
 });
 
 const readInput = z.object({
@@ -136,14 +146,16 @@ interface Place {
  * conectada): `push_branch` manda os commits da branch em que ele trabalha; `open_pull_request`
  * manda e abre o pull request dela (para a base da tarefa, ou a padrão do repositório);
  * `wait_pull_request_checks` espera o CI do pull request e traz o log do que falhou; `github` roda
- * os comandos do `gh` que só leem (pull requests, issues, execuções, a api no GET). Nada vai para a
- * base nem para `main`/`master` direto, nada é forçado, e o merge fica com a pessoa. Fora de um
- * projeto, ou sem conta do GitHub, nenhuma.
+ * os comandos do `gh` que só leem (pull requests, issues, execuções, a api no GET); e, na cópia de
+ * uma tarefa, `rename_branch` dá à branch o nome definitivo antes do pull request (recusando um nome
+ * que já existe no GitHub). Nada vai para a base nem para `main`/`master` direto, nada é forçado, e
+ * o merge fica com a pessoa. Fora de um projeto, ou sem conta do GitHub, nenhuma.
  */
 export class ToolsService {
   constructor(
     private readonly accounts: AccountsRepository,
     private readonly github: GithubProvider,
+    private readonly rename: RenameService,
   ) {}
 
   execute(chat: Chat): AppTool[] {
@@ -193,7 +205,37 @@ export class ToolsService {
           return this.read(account, folder, parsed.data.args);
         },
       },
+      ...(chat.worktree === undefined ? [] : [this.renaming(account, chat.worktree.path)]),
     ];
+  }
+
+  /** A `rename_branch` da cópia de uma tarefa. */
+  private renaming(account: GithubAccount, folder: string): AppTool {
+    return {
+      name: 'rename_branch',
+      description: `Dá o nome definitivo à branch desta cópia de trabalho, sem trocar de branch: no git, no sandbox da cópia e para todos os agentes que trabalham nela. Use antes de mandar a branch ou abrir o pull request. Um nome que já existe no GitHub (${account.login} confere) ou no repositório é recusado: acrescente -2, -3… e tente de novo.`,
+      input: renameInput,
+      start: (input) => {
+        const parsed = renameInput.safeParse(input);
+        if (!parsed.success) return Promise.resolve('Diga o nome novo da branch (name).');
+        return this.renamed(account, folder, parsed.data.name);
+      },
+    };
+  }
+
+  /** Renomeia a branch, se o nome ainda não existe no GitHub. */
+  private async renamed(account: GithubAccount, folder: string, name: string): Promise<string> {
+    const place = await this.placeOf(account, folder);
+    if (!place.ok) return place.error.message;
+    const { home, repository, checkout } = place.value;
+    const remote = await this.github.read(home, [
+      'api',
+      `repos/${repository}/branches/${encodeURIComponent(name)}`,
+    ]);
+    if (remote.ok) return `A branch ${name} já existe em ${repository}: escolha outro nome.`;
+    const renamed = this.rename.execute(folder, name);
+    if (!renamed.ok) return renamed.error.message;
+    return `Branch ${checkout.branch ?? '(solta)'} renomeada para ${name}.`;
   }
 
   /** Manda a branch: o que o git disse, e o que ficou de fora por não estar commitado. */

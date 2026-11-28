@@ -11,8 +11,8 @@ export interface Outcome {
 }
 
 /**
- * Roda as baterias pedidas, uma depois da outra, na vaga pronta: cada resultado vai para a
- * execução assim que sai. Um pedido de cancelar é atendido entre uma bateria e outra (as que
+ * Roda as baterias pedidas, uma depois da outra, na vaga pronta (com a base do código em
+ * `VERBO_BASE`, quando a execução tem uma): cada resultado vai para a execução assim que sai. Um pedido de cancelar é atendido entre uma bateria e outra (as que
  * faltam ficam puladas). No fim, os containers da vaga são derrubados com os volumes: a próxima
  * execução começa com banco e filas limpos.
  */
@@ -33,6 +33,8 @@ export class BatteryService {
 
   private async each(run: TestRun, ready: Ready): Promise<Outcome> {
     const results: SuiteResult[] = [];
+    // A base do código vai às baterias, para as que comparam a branch com ela.
+    const env = run.base === null ? ready.env : { ...ready.env, VERBO_BASE: run.base };
     for (const id of run.suites) {
       const suite = ready.suites.find((item) => item.id === id);
       if (this.queue.cancelled(run.id) || suite === undefined) {
@@ -41,7 +43,7 @@ export class BatteryService {
         results.push(skipped);
         continue;
       }
-      const result = await this.suite.execute(ready.slot, suite, ready.env);
+      const result = await this.suite.execute(ready.slot, suite, env);
       if (!result.ok) return { status: 'error', error: result.error.message };
       this.queue.record(run.id, result.value);
       results.push(result.value);

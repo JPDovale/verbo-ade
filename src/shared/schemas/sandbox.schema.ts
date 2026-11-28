@@ -43,6 +43,12 @@ export const suiteSchema = z.strictObject({
  */
 const testsSchema = z.strictObject({
   parallel: z.number().int().min(1).max(10).default(1),
+  /**
+   * Um arquivo de variáveis só dos testes (`NOME=valor`, como um `.env`), na pasta do projeto: elas
+   * entram no ambiente das baterias por cima de todas as outras, com as portas da vaga no lugar
+   * (`${COMPOSE_POSTGRES_5432}`, `localhost:5432`).
+   */
+  envFile: insideSchema.optional(),
   suites: z
     .array(suiteSchema)
     .min(1)
@@ -56,6 +62,9 @@ const testsSchema = z.strictObject({
  * O `.verbo/sandbox.yaml` de um projeto, versionado com ele: como a aplicação sobe num sandbox.
  * - `setup`: os comandos que preparam a cópia (instalar as dependências), na ordem, antes da primeira
  *   subida;
+ * - `seed`: os comandos que deixam os dados do sandbox prontos (subir o banco, restaurar um dump,
+ *   migrar, popular), na ordem, depois do `setup`, também só na primeira subida; a fila de testes
+ *   não os roda (as vagas começam com o banco vazio e o derrubam no fim);
  * - `run`: o comando que sobe a aplicação (uma linha do shell, na raiz da cópia);
  * - `ports`: as variáveis de porta; cada sandbox recebe portas só dele;
  * - `env`: variáveis a mais, onde `${PORTA}` vira a porta do sandbox (`DATABASE_URL`, `VITE_API_URL`…);
@@ -72,6 +81,7 @@ const testsSchema = z.strictObject({
 export const recipeSchema = z.strictObject({
   version: z.literal(1),
   setup: z.array(z.string().min(1)).default([]),
+  seed: z.array(z.string().min(1)).default([]),
   run: z.string().min(1),
   ports: z
     .array(recipePortSchema)
@@ -114,7 +124,7 @@ const sandboxRecordSchema = z.strictObject({
    * sandboxes, mas reserva portas como eles). Sem ele, um sandbox.
    */
   kind: z.enum(['sandbox', 'task', 'slot']).optional(),
-  /** Numa vaga de testes: o que já preparou a cópia (o setup e os lockfiles); muda, roda de novo. */
+  /** Numa vaga de testes: o que já preparou a cópia (o setup e a árvore do código); muda, roda de novo. */
   fingerprint: z.string().optional(),
 });
 
@@ -182,6 +192,11 @@ export const testRunSchema = z.strictObject({
   /** A branch de quem pediu (`null` com o HEAD solto) e o commit da foto. */
   branch: branchSchema.nullable(),
   commit: z.string().min(1),
+  /**
+   * A branch base do código (a de onde a cópia de quem pediu saiu, senão a base do projeto), sem o
+   * `origin/`: as baterias a recebem em `VERBO_BASE`. `null` sem base conhecida.
+   */
+  base: branchSchema.nullable().default(null),
   suites: z.array(z.string().min(1)),
   /** Quem pediu: um chat (o id) ou a pessoa (`null`). */
   requester: z.string().nullable(),

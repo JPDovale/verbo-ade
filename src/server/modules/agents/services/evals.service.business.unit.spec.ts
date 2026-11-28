@@ -41,6 +41,8 @@ import { TestToolsService } from '../../tests/services/test-tools.service';
 import { WaitService } from '../../tests/services/wait.service';
 import { CheckService } from '../../tests/services/check.service';
 
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
+import { LineageService } from '../../tests/services/lineage.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -117,7 +119,7 @@ function world(
     new IsolateService(disk, compose, docker),
   );
   const prime = new PrimeService(git, records, run);
-  const provision = new ProvisionService(prepare, stage, prime);
+  const provision = new ProvisionService(prepare, stage, prime, recipes);
   const finish = new FinishService(queue, git, clock, runs);
   const suite = new SuiteService(runs, supervisor, clock);
   const battery = new BatteryService(suite, queue, docker);
@@ -125,7 +127,12 @@ function world(
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
   const enqueue = new EnqueueService(git, recipes, queue, clock);
-  const request = new RequestService(enqueue, pump, queue);
+  const request = new RequestService(
+    enqueue,
+    pump,
+    queue,
+    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
+  );
   const locate = new LocateService(records);
   const cancel = new CancelService(queue, runs, locate, finish);
   const board = new ListService(queue, recipes);
@@ -219,7 +226,11 @@ describe('EvalsService', () => {
       { name: 'Lint', script: 'evals/lint.sh' },
       { name: 'Tipos', script: 'evals/tipos.sh', timeout: 3 },
     ]);
-    const results = evals.execute(agent, { cwd: '/copias/busca', project: w.project }, 'tarefa');
+    const results = evals.execute(
+      agent,
+      { cwd: '/copias/busca', project: w.project, base: null },
+      'tarefa',
+    );
     await settle();
     scripted.spawned[0]?.say('tudo certo\n');
     scripted.spawned[0]?.finish(0);
@@ -245,7 +256,11 @@ describe('EvalsService', () => {
       { name: 'Morto', script: 'evals/tipos.sh' },
       { name: 'Sumido', script: 'evals/sumido.sh' },
     ]);
-    const results = evals.execute(agent, { cwd: '/copias/busca', project: w.project }, 'tarefa');
+    const results = evals.execute(
+      agent,
+      { cwd: '/copias/busca', project: w.project, base: null },
+      'tarefa',
+    );
     await settle();
     scripted.spawned[0]?.expire();
     await settle();
@@ -276,7 +291,7 @@ describe('EvalsService', () => {
     expect(
       await refusing.execute(
         dev([{ name: 'Lint', script: 'evals/lint.sh' }]),
-        { cwd: '/c', project: w.project },
+        { cwd: '/c', project: w.project, base: null },
         'tarefa',
       ),
     ).toStrictEqual([
@@ -291,7 +306,11 @@ describe('EvalsService', () => {
       { name: 'Lint', script: 'evals/lint.sh' },
       { name: 'Ponta a ponta', suite: 'e2e' },
     ]);
-    const results = evals.execute(agent, { cwd: w.project, project: w.project }, 'tarefa');
+    const results = evals.execute(
+      agent,
+      { cwd: w.project, project: w.project, base: null },
+      'tarefa',
+    );
     await settle();
     scripted.spawned[0]?.finish(0);
     await settle();
@@ -319,7 +338,7 @@ describe('EvalsService', () => {
       { name: 'E2E', suite: 'e2e' },
     ]);
     expect(
-      await evals.execute(agent, { cwd: '/fora', project: w.project }, 'tarefa'),
+      await evals.execute(agent, { cwd: '/fora', project: w.project, base: null }, 'tarefa'),
     ).toStrictEqual([
       {
         name: 'Unitários',
@@ -337,7 +356,22 @@ describe('EvalsService', () => {
       },
     ]);
     expect(
-      await evals.execute(dev([]), { cwd: w.project, project: w.project }, 'tarefa'),
+      await evals.execute(dev([]), { cwd: w.project, project: w.project, base: null }, 'tarefa'),
     ).toStrictEqual([]);
+  });
+
+  test('[AGEVAL-BUS-U05] with a base, each script gets it in VERBO_BASE', async () => {
+    const { w, scriptsDir, scripted, evals } = judge();
+    const agent = dev([{ name: 'Tipos', script: 'evals/tipos.sh' }]);
+    const place = { cwd: '/copias/busca', project: w.project, base: 'features' };
+    const results = evals.execute(agent, place, 'tarefa');
+    await settle();
+    scripted.spawned[0]?.finish(0);
+    expect(await results).toStrictEqual([
+      { name: 'Tipos', passed: true, code: 0, output: '', error: null },
+    ]);
+    expect(scripted.spawned.map((spawned) => [spawned.script, spawned.env])).toStrictEqual([
+      [`sh '${escaped(join(scriptsDir, 'tipos.sh'))}'`, { VERBO_BASE: 'features' }],
+    ]);
   });
 });

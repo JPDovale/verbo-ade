@@ -43,10 +43,12 @@ export abstract class GitProvider {
   /** Solta a referência de uma foto (o commit pode ir embora quando o git limpar). */
   abstract release(folder: string, ref: string): Result<string, AppError>;
   /**
-   * A impressão de alguns arquivos no commit da pasta (os lockfiles): muda quando um deles muda;
-   * um que não existe também conta.
+   * A árvore do código no commit da pasta (o hash dela): muda quando qualquer arquivo do commit
+   * muda, e é a mesma em dois commits com o mesmo código.
    */
-  abstract fingerprint(path: string, files: readonly string[]): Result<string, AppError>;
+  abstract tree(path: string): Result<string, AppError>;
   /** Põe a worktree no commit, solta, sem nada a mais (os arquivos ignorados, como dependências, ficam). */
   abstract checkout(path: string, commit: string): Result<string, AppError>;
+  /** Renomeia a branch em que a pasta está (sem trocar de branch); um nome que já existe é recusado. */
+  abstract rename(path: string, name: string): Result<string, AppError>;
 }

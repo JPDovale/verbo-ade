@@ -38,6 +38,8 @@ import { SuiteService } from './suite.service';
 import { TestToolsService } from './test-tools.service';
 import { WaitService } from './wait.service';
 
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
+import { LineageService } from './lineage.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -108,7 +110,7 @@ function world(
     new IsolateService(disk, compose, docker),
   );
   const prime = new PrimeService(git, records, run);
-  const provision = new ProvisionService(prepare, stage, prime);
+  const provision = new ProvisionService(prepare, stage, prime, recipes);
   const finish = new FinishService(queue, git, clock, runs);
   const suite = new SuiteService(runs, supervisor, clock);
   const battery = new BatteryService(suite, queue, docker);
@@ -116,7 +118,12 @@ function world(
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
   const enqueue = new EnqueueService(git, recipes, queue, clock);
-  const request = new RequestService(enqueue, pump, queue);
+  const request = new RequestService(
+    enqueue,
+    pump,
+    queue,
+    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
+  );
   const locate = new LocateService(records);
   const cancel = new CancelService(queue, runs, locate, finish);
   const board = new ListService(queue, recipes);
@@ -162,6 +169,7 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
     source: w.project,
     branch: 'main',
     commit: 'foto-1',
+    base: null,
     suites: ['unit', 'e2e'],
     requester: null,
     status: 'running',
@@ -195,6 +203,7 @@ describe('ListService', () => {
           testRun(w, {
             id: 't-t3',
             commit: 'foto-2',
+            base: null,
             suites: ['e2e'],
             requester: 'chat-1',
             slot: 2,
@@ -239,6 +248,7 @@ describe('ListService', () => {
           testRun(w, {
             id: 't-t5',
             commit: 'foto-3',
+            base: null,
             suites: ['unit'],
             status: 'queued',
             slot: null,
@@ -247,6 +257,7 @@ describe('ListService', () => {
           testRun(w, {
             id: 't-t3',
             commit: 'foto-2',
+            base: null,
             suites: ['e2e'],
             requester: 'chat-1',
             slot: 2,
@@ -267,6 +278,7 @@ describe('ListService', () => {
           testRun(w, {
             id: 't-t5',
             commit: 'foto-3',
+            base: null,
             suites: ['unit'],
             status: 'queued',
             slot: null,

@@ -38,6 +38,8 @@ import { SuiteService } from './suite.service';
 import { TestToolsService } from './test-tools.service';
 import { WaitService } from './wait.service';
 
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
+import { LineageService } from './lineage.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -108,7 +110,7 @@ function world(
     new IsolateService(disk, compose, docker),
   );
   const prime = new PrimeService(git, records, run);
-  const provision = new ProvisionService(prepare, stage, prime);
+  const provision = new ProvisionService(prepare, stage, prime, recipes);
   const finish = new FinishService(queue, git, clock, runs);
   const suite = new SuiteService(runs, supervisor, clock);
   const battery = new BatteryService(suite, queue, docker);
@@ -116,7 +118,12 @@ function world(
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
   const enqueue = new EnqueueService(git, recipes, queue, clock);
-  const request = new RequestService(enqueue, pump, queue);
+  const request = new RequestService(
+    enqueue,
+    pump,
+    queue,
+    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
+  );
   const locate = new LocateService(records);
   const cancel = new CancelService(queue, runs, locate, finish);
   const board = new ListService(queue, recipes);
@@ -193,8 +200,7 @@ describe('ProvisionService', () => {
           ports: { PORT: 20000 },
           open: 'PORT',
           prepared: true,
-          fingerprint:
-            'pnpm install | pnpm-lock.yaml=- package-lock.json=- yarn.lock=- bun.lock=- bun.lockb=- poetry.lock=- uv.lock=- Gemfile.lock=- go.sum=- Cargo.lock=-',
+          fingerprint: 'pnpm install | tree:-',
         },
         env: {
           PORT: '20000',
@@ -252,5 +258,42 @@ describe('ProvisionService', () => {
       ok: false,
       error: { code: 'not-found', message: 'O sandbox tests-loja-1-t1 não existe.' },
     });
+  });
+
+  test('[PROVIS-BUS-U06] the tests env file goes over every other variable, with the slot ports in place', async () => {
+    const w = world(
+      RECIPE.replace('  parallel: 2\n', '  parallel: 2\n  envFile: .verbo/tests.env\n'),
+    );
+    writeFileSync(
+      join(w.project, '.verbo/tests.env'),
+      '# só valores de teste\nNODE_ENV=test\nPORT=1\nAPI_URL=http://localhost:${PORT}/v1\nDB=postgresql://localhost:5432/e2e\n',
+    );
+    const slot = slotOf(w);
+    const ready = await w.provision.execute(slot);
+    expect(ready.ok && ready.value.env).toStrictEqual({
+      PORT: '1',
+      SANDBOX_ID: 'tests-loja-1-t1',
+      SANDBOX_NAME: 'tests-1',
+      COMPOSE_PROJECT_NAME: 'verbo-tests-loja-1-t1',
+      NODE_ENV: 'test',
+      API_URL: 'http://localhost:20000/v1',
+      DB: 'postgresql://localhost:5432/e2e',
+    });
+  });
+
+  test('[PROVIS-BUS-U07] a tests env file missing from the project folder is the error', async () => {
+    const w = world(
+      RECIPE.replace('  parallel: 2\n', '  parallel: 2\n  envFile: .verbo/tests.env\n'),
+    );
+    const slot = slotOf(w);
+    expect(await w.provision.execute(slot)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'not-found',
+        message:
+          '.verbo/tests.env: o arquivo de variáveis dos testes não existe na pasta do projeto.',
+      },
+    });
+    expect(scripts(w)).toStrictEqual([]);
   });
 });

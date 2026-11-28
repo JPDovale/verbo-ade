@@ -38,6 +38,8 @@ import { SuiteService } from './suite.service';
 import { TestToolsService } from './test-tools.service';
 import { WaitService } from './wait.service';
 
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
+import { LineageService } from './lineage.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -105,7 +107,7 @@ function world(
     new IsolateService(disk, compose, docker),
   );
   const prime = new PrimeService(git, records, run);
-  const provision = new ProvisionService(prepare, stage, prime);
+  const provision = new ProvisionService(prepare, stage, prime, recipes);
   const finish = new FinishService(queue, git, clock, runs);
   const suite = new SuiteService(runs, supervisor, clock);
   const battery = new BatteryService(suite, queue, docker);
@@ -113,7 +115,12 @@ function world(
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
   const enqueue = new EnqueueService(git, recipes, queue, clock);
-  const request = new RequestService(enqueue, pump, queue);
+  const request = new RequestService(
+    enqueue,
+    pump,
+    queue,
+    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
+  );
   const locate = new LocateService(records);
   const cancel = new CancelService(queue, runs, locate, finish);
   const board = new ListService(queue, recipes);
@@ -177,13 +184,11 @@ function slotOf(w: World, fields: Partial<SandboxRecord> = {}): SandboxRecord {
   return record;
 }
 
-/** A impressão dos lockfiles de uma cópia que o git de mentira nunca pôs em outro commit. */
-const UNTOUCHED =
-  'pnpm-lock.yaml=- package-lock.json=- yarn.lock=- bun.lock=- bun.lockb=- poetry.lock=- uv.lock=- Gemfile.lock=- go.sum=- Cargo.lock=-';
+/** A árvore de uma cópia que o git de mentira nunca pôs em outro commit. */
+const UNTOUCHED = 'tree:-';
 
-/** A mesma impressão depois do checkout de `foto-2`. */
-const MOVED =
-  'pnpm-lock.yaml=foto-2 package-lock.json=foto-2 yarn.lock=foto-2 bun.lock=foto-2 bun.lockb=foto-2 poetry.lock=foto-2 uv.lock=foto-2 Gemfile.lock=foto-2 go.sum=foto-2 Cargo.lock=foto-2';
+/** A árvore depois do checkout de `foto-2`. */
+const MOVED = 'tree:foto-2';
 
 describe('PrimeService', () => {
   test('[PRIME-BUS-U01] the first time, the setup runs and the fingerprint is recorded in the slot', async () => {
@@ -200,7 +205,7 @@ describe('PrimeService', () => {
     expect(w.records.get(slot.id)).toStrictEqual({ ok: true, value: primed });
   });
 
-  test('[PRIME-BUS-U02] with the same setup and lockfiles, the dependencies from before serve', async () => {
+  test('[PRIME-BUS-U02] with the same setup and the same code, what is in the copy serves', async () => {
     const w = world();
     const slot = slotOf(w, { prepared: true, fingerprint: `pnpm install | ${UNTOUCHED}` });
     expect(await w.prime.execute(slot, ['pnpm install'], {})).toStrictEqual({
@@ -210,7 +215,7 @@ describe('PrimeService', () => {
     expect(w.supervisor.spawned).toStrictEqual([]);
   });
 
-  test('[PRIME-BUS-U03] a lockfile that changed runs the setup again', async () => {
+  test('[PRIME-BUS-U03] code that changed runs the setup again, even with the same lockfiles', async () => {
     const w = world();
     const slot = slotOf(w, { prepared: true, fingerprint: `pnpm install | ${UNTOUCHED}` });
     w.git.checkout(slot.path, 'foto-2');

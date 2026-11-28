@@ -142,7 +142,8 @@ export class RoundsService {
   /** Uma rodada dos evals, anotada no histórico do chat. */
   private async round(judged: Judged, round: number, of: number): Promise<EvalResult[]> {
     const { chat, agent, cwd } = judged;
-    const results = await this.evals.execute(agent, { cwd, project: chat.project }, chat.id);
+    const base = chat.worktree?.from.replace(/^origin\//, '') ?? null;
+    const results = await this.evals.execute(agent, { cwd, project: chat.project, base }, chat.id);
     const now = this.clock.now();
     if (now.ok)
       this.transcripts.append(chat.id, { type: 'evals', at: now.value, round, of, results });

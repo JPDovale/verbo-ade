@@ -13,12 +13,13 @@ export interface FixedBranches {
  * mesmo autor e as mesmas branches; uma pasta fora deles não é um repositório. As worktrees pedidas
  * ficam anotadas (`worktrees`), sem tocar no disco; uma branch nova que já existe é recusada. As
  * fotos são `foto-1`, `foto-2`… (anotadas em `refs`, até serem soltas), e os checkouts também ficam
- * anotados (`checkouts`).
+ * anotados (`checkouts`), como as branches renomeadas (`renames`; um nome que ele conhece é recusado).
  */
 export class FixedMock extends GitProvider {
   readonly worktrees: { path: string; checkout: Checkout }[] = [];
   readonly refs: string[] = [];
   readonly checkouts: { path: string; commit: string }[] = [];
+  readonly renames: { path: string; name: string }[] = [];
   private taken = 0;
 
   constructor(
@@ -94,13 +95,26 @@ export class FixedMock extends GitProvider {
     return ok(ref);
   }
 
-  override fingerprint(path: string, files: readonly string[]): Result<string, AppError> {
+  /** A árvore é a do último commit posto na pasta (`tree:<commit>`); sem checkout, `tree:-`. */
+  override tree(path: string): Result<string, AppError> {
     const last = this.checkouts.filter((checkout) => checkout.path === path).at(-1);
-    return ok(files.map((file) => `${file}=${last?.commit ?? '-'}`).join(' '));
+    return ok(`tree:${last?.commit ?? '-'}`);
   }
 
   override checkout(path: string, commit: string): Result<string, AppError> {
     this.checkouts.push({ path, commit });
     return ok(commit);
+  }
+
+  override rename(path: string, name: string): Result<string, AppError> {
+    const root = this.root(path);
+    if (!root.ok) return root;
+    if (this.known.all.includes(name))
+      return fail({
+        code: 'git-failed',
+        message: `fatal: a branch named '${name}' already exists`,
+      });
+    this.renames.push({ path, name });
+    return ok(name);
   }
 }

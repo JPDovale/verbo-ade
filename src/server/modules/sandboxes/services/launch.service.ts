@@ -7,7 +7,7 @@ import type { StageService } from './stage.service';
 
 /**
  * Sobe a aplicação de um sandbox que já tem as portas: prepara a cópia (os arquivos de fora do git
- * e os composes, com as portas dele), roda o `setup` na primeira vez, sobe o `run` e acompanha até ele sair. Um pedido de
+ * e os composes, com as portas dele), roda o `setup` e o `seed` na primeira vez, sobe o `run` e acompanha até ele sair. Um pedido de
  * parar no meio (o estado `stopping`) é atendido entre um passo e outro; a aplicação que sai sem
  * ninguém pedir deixa o sandbox caído, com o código de saída (ou parado, se ela saiu bem).
  */
@@ -24,7 +24,9 @@ export class LaunchService {
     if (this.halted(record.id)) return;
     const env = this.stage.execute(record, plan);
     if (!env.ok) return this.runs.set(record.id, 'failed', env.error.message);
-    if (!record.prepared && !(await this.setup(record, recipe.setup, env.value))) return;
+    // O seed (os dados do sandbox) vem depois do setup, na mesma primeira subida.
+    const steps = [...recipe.setup, ...recipe.seed];
+    if (!record.prepared && !(await this.setup(record, steps, env.value))) return;
     if (this.halted(record.id)) return;
     const port = record.open === null ? undefined : record.ports[record.open];
     const code = await this.run.execute(record, recipe.run, env.value, port);

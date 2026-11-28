@@ -42,6 +42,8 @@ import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
 import { RoundsService } from './rounds.service';
 
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
+import { LineageService } from '../../tests/services/lineage.service';
 const roots: string[] = [];
 
 function root(): string {
@@ -148,6 +150,7 @@ function checks(git: GitMock, copies: string): CheckService {
     prepare,
     new StageService(new CopyService(disk, runs), new IsolateService(disk, compose, docker)),
     new PrimeService(git, records, new RunService(runs, supervisor, ports)),
+    recipes,
   );
   const execute = new ExecuteService(
     new SlotService(git, new FsAdapter(copies), records, clock),
@@ -159,6 +162,7 @@ function checks(git: GitMock, copies: string): CheckService {
     new EnqueueService(git, recipes, queue, clock),
     new PumpService(queue, recipes, execute, clock),
     queue,
+    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
   );
   return new CheckService(request, new WaitService(queue));
 }
@@ -276,5 +280,21 @@ describe('RoundsService', () => {
     await settle();
     broken.supervisor.spawned[0]?.finish(1);
     expect(await lost).toStrictEqual({ ok: true, value: { ok: false, text: 'Caiu.' } });
+  });
+
+  test('[ROUNDS-BUS-U06] the evals get the branch the copy came from, without origin/, in VERBO_BASE', async () => {
+    const { supervisor, rounds, launch } = world(DEV, {
+      worktree: { path: '/copias/busca', branch: 'verbo/busca', from: 'origin/features' },
+    });
+    const done = rounds.execute('tarefa', replied('Feito.'), launch);
+    await settle();
+    supervisor.spawned[0]?.finish(0);
+    expect(await done).toStrictEqual({
+      ok: true,
+      value: { ok: true, text: 'Feito.\n\nOs evals passaram.' },
+    });
+    expect(supervisor.spawned.map((spawned) => spawned.env)).toStrictEqual([
+      { VERBO_BASE: 'features' },
+    ]);
   });
 });

@@ -32,7 +32,8 @@ function movesOf(record: SandboxRecord, plan: Plan): Record<number, number> {
 /**
  * Prepara a cópia de um sandbox para subir: copia os arquivos de fora do git e isola os composes,
  * com as portas dele no lugar das de sempre. Devolve o ambiente da aplicação: as variáveis da
- * receita (com as portas do sandbox), as que dizem qual é o sandbox e o PATH com o `docker` dele.
+ * receita (com as portas do sandbox), as que dizem qual é o sandbox e o PATH com o `docker` dele; e,
+ * por cima de todas, as variáveis a mais que quem prepara der (as do arquivo dos testes).
  */
 export class StageService {
   constructor(
@@ -40,22 +41,26 @@ export class StageService {
     private readonly isolate: IsolateService,
   ) {}
 
-  execute(record: SandboxRecord, plan: Plan): Result<Record<string, string>, AppError> {
+  execute(
+    record: SandboxRecord,
+    plan: Plan,
+    extra: Readonly<Record<string, string>> = {},
+  ): Result<Record<string, string>, AppError> {
     const vars = varsOf(record);
     const moves = movesOf(record, plan);
     this.copy.execute(record, plan.recipe.copy, vars, moves);
     const isolated = this.isolate.execute(record, plan.composes, moves);
     if (!isolated.ok) return isolated;
-    const own: Record<string, string> = Object.fromEntries(
-      Object.entries(plan.recipe.env).map(([name, value]) => [
-        name,
-        relocate(fill(value, vars), moves),
-      ]),
-    );
+    const placed = (values: Readonly<Record<string, string>>): Record<string, string> =>
+      Object.fromEntries(
+        Object.entries(values).map(([name, value]) => [name, relocate(fill(value, vars), moves)]),
+      );
+    const own = placed(plan.recipe.env);
     // O `docker` do sandbox vai à frente do PATH da receita, se ela diz um.
     const { PATH: path, ...isolation } = isolated.value;
     const joined =
       path === undefined ? {} : { PATH: path.replace('${PATH}', own.PATH ?? '${PATH}') };
-    return ok({ ...own, ...isolation, ...joined, ...vars });
+    // As variáveis a mais (as dos testes) valem por cima de todas, com as portas no lugar.
+    return ok({ ...own, ...isolation, ...joined, ...vars, ...placed(extra) });
   }
 }

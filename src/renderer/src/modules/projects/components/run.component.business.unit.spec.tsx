@@ -27,6 +27,7 @@ const running: TestRun = {
   source: shop,
   branch: 'main',
   commit: 'abc123',
+  base: null,
   suites: ['unit', 'e2e'],
   requester: null,
   status: 'running',

@@ -49,6 +49,7 @@ function settle(): Promise<void> {
 const RECIPE: Recipe = {
   version: 1,
   setup: [],
+  seed: [],
   run: 'pnpm dev',
   ports: [{ env: 'PORT' }],
   env: {},

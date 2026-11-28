@@ -45,6 +45,8 @@ import { ContinueService } from './continue.service';
 import type { Launch } from '../../../../shared/schemas/chat.schema';
 import { ReachService } from './reach.service';
 
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
+import { LineageService } from '../../tests/services/lineage.service';
 const CLAUDE = {
   provider: 'claude-code' as const,
   model: 'claude-opus-5-5',
@@ -192,6 +194,7 @@ function checks(git: GitMock, copies: string): CheckService {
     prepare,
     new StageService(new CopyService(disk, runs), new IsolateService(disk, compose, docker)),
     new PrimeService(git, records, new RunService(runs, supervisor, ports)),
+    recipes,
   );
   const execute = new ExecuteService(
     new SlotService(git, new FsAdapter(copies), records, clock),
@@ -203,6 +206,7 @@ function checks(git: GitMock, copies: string): CheckService {
     new EnqueueService(git, recipes, queue, clock),
     new PumpService(queue, recipes, execute, clock),
     queue,
+    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
   );
   return new CheckService(request, new WaitService(queue));
 }

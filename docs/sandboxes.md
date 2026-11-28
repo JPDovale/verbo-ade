@@ -16,6 +16,8 @@ Como a aplicação sobe, versionado com o projeto:
 version: 1
 setup: # antes da primeira subida, na ordem
   - pnpm install
+seed: # os dados do sandbox, depois do setup, também só na primeira subida (a fila de testes não roda)
+  - pnpm --filter api db:reset
 run: pnpm dev # uma linha do shell, na raiz da cópia
 ports: # cada sandbox recebe portas só dele nessas variáveis
   - env: PORT
@@ -37,6 +39,7 @@ compose: # os composes que o sandbox isola (veja abaixo)
 - Além das portas, o sandbox recebe `SANDBOX_ID`, `SANDBOX_NAME` e `COMPOSE_PROJECT_NAME=verbo-<id>` (os containers de um sandbox não se misturam com os de outro).
 - O ambiente da aplicação é o do servidor sem as variáveis do Verbo e as credenciais dos provedores e do git (`VERBO_`, `ANTHROPIC_`, `CLAUDE*`, `OPENAI_`, `CODEX_`, `GH_`, `GITHUB_`, `GIT_`, `ELECTRON_`), mais as da receita.
 - Sem receita, a janela de criar mostra uma **mapeada do repositório** (o gerenciador de pacotes pelo lockfile, o script `dev` ou `start` do `package.json`, as variáveis `*PORT` dos `.env` de exemplo e o `.env`, para copiar), para ajustar e gravar. A receita só grava se for válida. Um agente também pode escrevê-la: é um arquivo do repositório.
+- O **`seed`** deixa os dados do sandbox prontos (subir o banco, restaurar um dump, migrar, popular): roda depois do `setup`, na mesma primeira subida e com o mesmo ambiente (o `docker` do sandbox à frente, os `.env` copiados), então o banco que ele prepara é o do sandbox. Um passo que falha deixa o sandbox caído e a cópia sem preparar: a próxima subida tenta de novo. As vagas da fila de testes não rodam o `seed`: cada execução começa com o banco vazio e o derruba no fim.
 - Vale a receita da **pasta do projeto** (a que a interface mostra e grava), para qualquer sandbox, de qualquer branch.
 
 ## Vários containers: `compose`
@@ -58,6 +61,7 @@ Num projeto com várias threads (agentes, cada um na sua worktree), cada uma pre
 ```yaml
 tests:
   parallel: 2 # vagas: execuções ao mesmo tempo; as outras esperam na fila
+  envFile: .verbo/tests.env # opcional: variáveis só dos testes, no formato de um .env
   suites:
     - id: unit
       name: Unitários
@@ -70,7 +74,9 @@ tests:
 
 - **O pedido** testa o código da pasta de quem pede (o projeto, um sandbox, a worktree de um agente) **como está no momento do pedido**: uma foto com o que está commitado, no stage, fora dele e os arquivos novos (menos os ignorados), presa em `refs/verbo/tests/<id>` até a execução acabar. O índice e os arquivos de quem pede não mudam, e o que ele mudar depois não entra nessa execução.
 - **A fila** é do projeto, nesta máquina: a execução mais antiga ganha a vaga livre de número menor. Dar a vaga acontece numa volta só do servidor: duas execuções nunca pegam a mesma vaga.
-- **Cada vaga** é uma worktree reaproveitada (`sandboxes/tests-<projeto>-<n>-…`), registrada como um sandbox de tipo `slot`: reserva portas na mesma fila dos sandboxes (as portas de uma nunca vão para outra) e tem o mesmo isolamento, com os `copy` (com as portas dela), os composes (num projeto só dela) e o `env` da receita. A foto entra no lugar a cada execução (`checkout --detach --force` e `clean`, sem apagar os ignorados: as dependências ficam). O `setup` só roda de novo quando ele ou um lockfile muda.
+- **Cada vaga** é uma worktree reaproveitada (`sandboxes/tests-<projeto>-<n>-…`), registrada como um sandbox de tipo `slot`: reserva portas na mesma fila dos sandboxes (as portas de uma nunca vão para outra) e tem o mesmo isolamento, com os `copy` (com as portas dela), os composes (num projeto só dela) e o `env` da receita. A foto entra no lugar a cada execução (`checkout --detach --force` e `clean`, sem apagar os ignorados: as dependências ficam). O `setup` roda de novo quando ele ou o código da foto muda (a árvore do commit): ele também gera código e compila pacotes (o client do Prisma, o `dist` de um pacote), que não podem ficar de uma foto anterior. A mesma foto de novo não roda o setup.
+- **As variáveis dos testes** (`envFile`, opcional) ficam num arquivo da pasta do projeto, no formato de um `.env` (`NOME=valor`, com `export` ou não, aspas e comentários): o que só os testes usam (`NODE_ENV=test`, credenciais de mentira, o endereço do banco de teste). Elas entram no ambiente das baterias **por cima de todas as outras** (as da receita e as portas), com as portas da vaga no lugar, como no `env` da receita: `${COMPOSE_POSTGRES_TEST_5432}` vira a porta da vaga, e `localhost:5432`, também. O arquivo é lido da pasta do projeto a cada execução (como a receita), então não precisa estar commitado; sem ele, a execução dá erro.
+- **A base do código** vai a cada bateria em `VERBO_BASE`, sem o `origin/`: a branch de onde a pasta de quem pediu saiu (a cópia de uma tarefa, um sandbox) ou, numa pasta que não é sandbox, a base do projeto (`.verbo/verbo.yaml`). Sem nenhuma, a variável não vai. É o que as baterias que comparam a branch com a base usam (`git diff "origin/$VERBO_BASE...HEAD"`). Os scripts dos evals dos agentes também a recebem, com a base da cópia da tarefa.
 - **As baterias** rodam uma depois da outra, cada uma com o seu limite. No fim, os containers da vaga caem com os volumes: a próxima execução começa com bancos e filas limpos.
 - **Os agentes** pedem pelas ferramentas `run_tests` (as baterias, ou todas; por padrão espera e devolve o resultado de cada uma, com o fim da saída das que falharam; com `wait: false`, só põe na fila) e `test_run` (como está uma execução, ou espera ela acabar). Elas aparecem nos chats de um projeto que tem `tests` na receita, nos dois provedores e em qualquer conversa, nova ou retomada. No Claude Code, entram pelo MCP do próprio turno; no Codex, por um servidor MCP do Verbo nesta máquina (`http://127.0.0.1:<porta>/mcp/<segredo do turno>`), que o servidor sobe na primeira vez e que vai na configuração da thread a cada turno (o app-server do Codex só aceita ferramentas próprias ao abrir uma thread, mas aceita servidores MCP também ao retomar). As ferramentas do Verbo não pedem licença à pessoa; as de outros servidores MCP continuam pedindo, como o modo de aprovação manda.
 - **A janela Testes** (no projeto, na barra) mostra as vagas e as baterias, roda todas com o código de onde se trabalha agora, e lista as execuções (de quem pediu, a fila, a vaga, cada bateria e a saída), com cancelar.
@@ -85,6 +91,9 @@ Quando a pessoa delega uma tarefa num projeto (a ferramenta `delegate`, do chat 
 - **Registrada como um sandbox de tipo `task`**: aparece na lista dos sandboxes do projeto, com a branch, e pode subir a aplicação como os outros (as portas, o `copy` e os composes só dela). Ela nasce **parada**: nada roda ao criar, nem o `setup`; o agente instala o que a tarefa precisar.
 - **O chat do agente trabalha nela** (o `worktree` do `chat.md` vira o `cwd` do turno), e as instruções dele dizem onde ele está, a branch, que ele commita nela e que a cópia é limpa. Os agentes e as salas continuam os da `.verbo` da raiz (os que a pessoa vê, mesmo sem commit).
 - **Quem trabalha na tarefa trabalha na mesma cópia**: os agentes que o agente chama recebem o mesmo `worktree`, e mandar mais uma mensagem à tarefa (`conversation`) continua nela. A `run_tests` de quem está numa tarefa testa o código da cópia.
+- **Os agentes sobem a aplicação da cópia** pelas ferramentas `sandbox_start` (sobe como a receita diz, com o `setup` na primeira vez, espera a porta `open` responder, por até `timeoutMinutes`, 15 sem ele, e devolve o endereço e cada porta, uma por variável; com `wait: false`, só manda subir), `sandbox_status` (o estado, o endereço, as portas e as últimas `lines` linhas da saída, 40 sem ele) e `sandbox_stop` (para a aplicação e os containers; a cópia e as portas ficam). É para testar à mão, pelo navegador ou por requisições: os testes automáticos vão pela `run_tests`. Elas aparecem em todo chat que trabalha na cópia de uma tarefa registrada.
+- **O agente dá o nome definitivo à branch** pela ferramenta `rename_branch` (com as do GitHub, numa tarefa com cópia): renomeia sem trocar de branch, no git, no registro do sandbox e no `worktree` de cada chat da tarefa (as instruções dos agentes passam a dizer o nome novo). Ela recusa um nome que já existe no GitHub (confere pela api, com a conta conectada) ou no repositório, a base da cópia, `main` e `master`. Depois, `push_branch` e `open_pull_request` mandam a branch com o nome novo.
+- **Ler outras conversas do projeto**: todo chat num projeto tem a `read_conversation`, que lê o histórico de outra conversa dele (a da pessoa, a de um agente) em páginas, com as mensagens, as ferramentas e os resultados, os evals e os fins de turno com a hora. É como os avaliadores julgam uma execução depois que ela termina.
 - **Sem cópia, sem tarefa**: se a cópia não nasce (a pasta não é um repositório, a raiz está sem branch e o projeto sem base), o agente não recebe a tarefa e o motivo volta ao chat que delegou. Fora de um projeto, a tarefa não ganha cópia.
 - **Sai quando a pessoa apaga o sandbox** da tarefa; a branch fica no repositório. Um chat cuja cópia foi apagada não tem mais onde trabalhar.
 

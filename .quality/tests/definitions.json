@@ -2377,6 +2377,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/read.service.ts": {
+      "code": "READ",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/record.service.ts": {
       "code": "CHRECS",
       "categories": {
@@ -3520,6 +3529,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/look.service.ts": {
+      "code": "LOOK0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/plan.service.ts": {
       "code": "PLAN",
       "categories": {
@@ -3549,6 +3567,15 @@
     },
     "src/server/modules/sandboxes/services/remove.service.ts": {
       "code": "REMO3",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/rename.service.ts": {
+      "code": "RENAME",
       "categories": {
         "business": true,
         "validation": false,
@@ -3612,6 +3639,15 @@
     },
     "src/server/modules/sandboxes/services/suggest.service.ts": {
       "code": "SUGGES",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/tools.service.ts": {
+      "code": "TOOL1",
       "categories": {
         "business": true,
         "validation": false,
@@ -3873,6 +3909,15 @@
     },
     "src/server/modules/tests/services/halt.service.ts": {
       "code": "HALT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/tests/services/lineage.service.ts": {
+      "code": "LINEAG",
       "categories": {
         "business": true,
         "validation": false,
@@ -4170,6 +4215,15 @@
     },
     "src/shared/kernel/dispatch.ts": {
       "code": "DISP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/dotenv.ts": {
+      "code": "DOTENV",
       "categories": {
         "business": true,
         "validation": false,

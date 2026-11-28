@@ -1,6 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
+import { parseEnv } from '../../../../shared/kernel/dotenv';
 import { describeIssues } from '../../../../shared/kernel/issues';
-import { verboFolderOf } from '../../../../shared/kernel/place';
+import { diskPathIn, verboFolderOf } from '../../../../shared/kernel/place';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { recipeSchema, type Recipe } from '../../../../shared/schemas/sandbox.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
@@ -51,6 +52,22 @@ export class RecipesRepository {
         : this.disk.writeText(this.pathOf(project), before.value);
     if (!restored.ok) return restored;
     return recipe.ok ? fail({ code: 'not-found', message: `.verbo/${FILE} sumiu.` }) : recipe;
+  }
+
+  /**
+   * As variáveis de um arquivo no formato de um `.env`, na pasta do projeto (o caminho relativo à
+   * raiz dele, como a receita o diz), ainda sem as portas no lugar.
+   */
+  variables(project: string, file: string): Result<Record<string, string>, AppError> {
+    const text = this.disk.readText(diskPathIn(project, file));
+    if (text.ok) return ok(parseEnv(text.value));
+    return fail({
+      code: text.error.code,
+      message:
+        text.error.code === 'not-found'
+          ? `${file}: o arquivo de variáveis dos testes não existe na pasta do projeto.`
+          : `${file}: ${text.error.message}`,
+    });
   }
 
   private pathOf(project: string): string {
