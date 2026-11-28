@@ -393,4 +393,44 @@ describe('DefinitionsRepository', () => {
       },
     });
   });
+
+  test('[AGDEFR-BUS-U19] the evals folder holds the scripts of the agent: written exactly as given, read back, and one with its path', () => {
+    const dir = root();
+    const definitions = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'));
+    put(dir, 'agents/revisor/agent.md', REVIEWER);
+    expect(definitions.scripts('revisor')).toStrictEqual({ ok: true, value: {} });
+    definitions.writeScripts('revisor', { 'lint.sh': 'pnpm lint\n', 'velho.sh': 'x' });
+    expect(
+      definitions.writeScripts('revisor', {
+        'lint.sh': '#!/bin/sh\npnpm lint\n',
+        'tipos.sh': 'tsc\n',
+      }),
+    ).toStrictEqual({
+      ok: true,
+      value: ['lint.sh', 'tipos.sh'],
+    });
+    expect(definitions.scripts('revisor')).toStrictEqual({
+      ok: true,
+      value: { 'lint.sh': '#!/bin/sh\npnpm lint\n', 'tipos.sh': 'tsc\n' },
+    });
+    expect(readdirSync(join(dir, 'agents/revisor/evals')).toSorted()).toStrictEqual([
+      'lint.sh',
+      'tipos.sh',
+    ]);
+    expect(definitions.script('revisor', 'lint.sh')).toStrictEqual({
+      ok: true,
+      value: { path: join(dir, 'agents/revisor/evals/lint.sh'), text: '#!/bin/sh\npnpm lint\n' },
+    });
+  });
+
+  test('[AGDEFR-BUS-U20] a script name that would leave the evals folder, or that does not exist, is refused', () => {
+    const dir = root();
+    const definitions = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'));
+    put(dir, 'agents/revisor/agent.md', REVIEWER);
+    expect(definitions.writeScripts('revisor', { '../fuga.sh': 'x' }).ok).toBe(false);
+    expect(definitions.script('revisor', '../agent.md').ok).toBe(false);
+    expect(definitions.script('revisor', 'sumido.sh').ok).toBe(false);
+    expect(definitions.scripts('../fora').ok).toBe(false);
+    expect(existsSync(join(dir, 'agents/fuga.sh'))).toBe(false);
+  });
 });

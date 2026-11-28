@@ -13,6 +13,7 @@ Só o que pode ir para um repositório git (o `git init` fica a cargo do usuári
   agents/<slug>/       uma pasta por agente (o slug é o codinome)
     agent.md           a configuração e o prompt de sistema
     memories/          as memórias do agente (por enquanto, só a pasta)
+    evals/             os scripts dos evals do agente
   rooms/<slug>/        uma pasta por sala (o slug vem do nome)
     room.md            os agentes, o líder, o fluxo entre eles e a missão
   chats/<id>/          uma pasta por chat independente (o id é a data e um sufixo)
@@ -66,6 +67,26 @@ runtime:
 ```
 
 As permissões ficam no `runtime`, na forma que cada provedor aceita: no Claude Code, `permissionMode` (o `PermissionMode` do SDK) e as listas `allowedTools`/`disallowedTools` com os nomes das ferramentas (`Read`, `Bash`…); no Codex, `approvalPolicy`, `sandbox`, `networkAccess` (o `networkAccessEnabled`) e `webSearch` (o `webSearchMode`: `disabled`, `cached` ou `live`), os dois últimos opcionais.
+
+Os **evals** são verificações determinísticas que dizem que o trabalho do agente terminou, versionadas com ele: a lista fica no frontmatter (`evals`, na ordem em que rodam, e `attempts`, as rodadas de trabalho: de 1 a 10, 3 sem ele), e os scripts, na pasta `evals/` do agente.
+
+```yaml
+evals:
+  - name: Lint
+    script: evals/lint.sh # um arquivo da pasta evals/ do agente
+    timeout: 5 # em minutos; 10 sem ele (até 180)
+  - name: Unitários
+    suite: unit # uma bateria do .verbo/sandbox.yaml do projeto
+attempts: 3
+```
+
+- **Quando rodam:** quando o agente termina bem o turno de uma tarefa (recebida pela `delegate` ou retomada pela `continue_agent`), num projeto. Fora de um projeto, ou num turno que falhou, não rodam.
+- **Um script** roda na pasta em que o agente trabalha (a cópia de trabalho da tarefa, senão a raiz do projeto), pelo interpretador do shebang dele (`#!/usr/bin/env node`), ou pelo `sh` sem shebang; não precisa ser executável. Ele passa só com código 0, é parado se passar do tempo, e não recebe as credenciais do servidor (`VERBO_*`, `ANTHROPIC_*`, `CLAUDE*`, `OPENAI_*`, `CODEX_*`, `GH_*`, `GITHUB_*`, `GIT_*`).
+- **Uma bateria** roda na fila de testes do projeto, numa vaga isolada, com a foto da pasta do agente como está (o que ainda não foi commitado também); as baterias de uma rodada vão juntas, numa execução só, depois dos scripts.
+- **Todos rodam**, para uma falha aparecer junto com as outras. A rodada fica no histórico do chat do agente (o evento `evals`, com a saída de cada um), e a conversa a mostra.
+- **Se algum falha**, o agente recebe a saída dos que falharam (as últimas linhas) e trabalha de novo, até as rodadas acabarem. Quem delegou recebe a última resposta do agente com o que os evals disseram; ela só conta como bem-sucedida quando eles passam.
+- O agente sabe dos evals: as instruções da tarefa listam cada um e quantas rodadas ele tem.
+- **Na janela do agente**, a seção Evals lista os evals, escolhe as rodadas, adiciona um script (com o texto) ou uma bateria, edita cada script e salva o `agent.md` com a pasta `evals/` (`agents:save` com `scripts`: a pasta passa a ter exatamente os arquivos que algum eval usa). Um eval que aponta para um script que não existe é recusado.
 
 Uma sala junta agentes para trabalharem juntos. O `room.md` dela tem, no frontmatter, os agentes (`members`, pelo slug), quem lidera (`lead`, o agente que recebe a tarefa da sala) e o fluxo (`links`): `call` diz que um agente pode chamar outro para fazer uma parte do trabalho, `report` diz que ele manda relatos do que fez a outro. O corpo é a missão da sala. Por enquanto a sala é só a definição: ninguém roda ainda.
 

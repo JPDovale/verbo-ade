@@ -10,7 +10,7 @@ import type {
 import type { RuntimeService } from '../../connections/services/runtime.service';
 import type { TurnsRepository } from '../repositories/turns.repository';
 import type { BriefService, Briefed } from './brief.service';
-import type { Launch, Reply } from './delegate.service';
+import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
 import type { RecordService } from './record.service';
 
 export interface Message {

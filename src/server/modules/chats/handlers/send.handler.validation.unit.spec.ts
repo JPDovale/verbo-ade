@@ -9,6 +9,9 @@ import { DefinitionsRepository } from '../../agents/repositories/definitions.rep
 import { PlansRepository } from '../../rooms/repositories/plans.repository';
 import { BindingsRepository } from '../../connections/repositories/bindings.repository';
 import { afterEach, describe, expect, test } from 'vitest';
+import { CheckService } from '../../tests/services/check.service';
+import { RoundsService } from '../services/rounds.service';
+import { EvalsService } from '../../agents/services/evals.service';
 import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
 import { AccountsRepository as GithubAccountsRepository } from '../../github/repositories/accounts.repository';
 import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
@@ -170,6 +173,16 @@ function handler(w: ReturnType<typeof world>): SendHandler {
               assigner(),
             ),
             w.transcripts,
+            new RoundsService(
+              new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+              new EvalsService(
+                new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+                new SupervisorMock(),
+                checks(new GitMock([]), root()),
+              ),
+              w.transcripts,
+              new FixedMock(),
+            ),
           ),
           testTools(new GitMock([]), w.secret),
           new ContinueService(
@@ -180,6 +193,16 @@ function handler(w: ReturnType<typeof world>): SendHandler {
             ),
             w.transcripts,
             new TurnsRepository(),
+            new RoundsService(
+              new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+              new EvalsService(
+                new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+                new SupervisorMock(),
+                checks(new GitMock([]), root()),
+              ),
+              w.transcripts,
+              new FixedMock(),
+            ),
           ),
           new GithubToolsService(
             new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
@@ -264,6 +287,43 @@ function testTools(git: GitMock, copies: string): TestToolsService {
     new ListService(queue, recipes),
     git,
   );
+}
+
+/** A fila de testes de um projeto que não existe: os evals que pedem baterias recebem o erro dela. */
+function checks(git: GitMock, copies: string): CheckService {
+  const disk = new FsAdapter('/');
+  const records = new RecordsRepository(new FsAdapter(copies));
+  const recipes = new RecipesRepository(disk);
+  const compose = new YamlAdapter();
+  const docker = new RecordedDocker();
+  const ports = new TableMock();
+  const supervisor = new SupervisorMock();
+  const clock = new FixedMock();
+  const runs = new RunsRepository();
+  const queue = new QueueRepository(new FsAdapter(root()));
+  const prepare = new PrepareService(
+    records,
+    new PlanService(recipes, disk, compose),
+    new LeaseService(records, ports),
+    runs,
+  );
+  const provision = new ProvisionService(
+    prepare,
+    new StageService(new CopyService(disk, runs), new IsolateService(disk, compose, docker)),
+    new PrimeService(git, records, new RunService(runs, supervisor, ports)),
+  );
+  const execute = new ExecuteService(
+    new SlotService(git, new FsAdapter(copies), records, clock),
+    provision,
+    new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker),
+    new FinishService(queue, git, clock, runs),
+  );
+  const request = new RequestService(
+    new EnqueueService(git, recipes, queue, clock),
+    new PumpService(queue, recipes, execute, clock),
+    queue,
+  );
+  return new CheckService(request, new WaitService(queue));
 }
 
 describe('SendHandler (validation)', () => {

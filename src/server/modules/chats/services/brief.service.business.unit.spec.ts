@@ -2,6 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { CheckService } from '../../tests/services/check.service';
+import { RoundsService } from './rounds.service';
+import { EvalsService } from '../../agents/services/evals.service';
 import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
 import { AccountsRepository as GithubAccountsRepository } from '../../github/repositories/accounts.repository';
 import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
@@ -28,7 +31,8 @@ import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
 import { BriefService } from './brief.service';
-import { DelegateService, type Launch, type Reply } from './delegate.service';
+import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
+import { DelegateService } from './delegate.service';
 import { CreateService } from './create.service';
 import { LineupService } from './lineup.service';
 import { ResolveService } from './resolve.service';
@@ -275,12 +279,24 @@ function world() {
           assigner(),
         ),
         transcripts,
+        new RoundsService(
+          definitions,
+          new EvalsService(definitions, new SupervisorMock(), checks(new GitMock([]), root())),
+          transcripts,
+          new FixedMock(),
+        ),
       ),
       testTools(new GitMock([tested, untested]), secret),
       new ContinueService(
         new ReachService(definitions, plans, transcripts),
         transcripts,
         new TurnsRepository(),
+        new RoundsService(
+          definitions,
+          new EvalsService(definitions, new SupervisorMock(), checks(new GitMock([]), root())),
+          transcripts,
+          new FixedMock(),
+        ),
       ),
       new GithubToolsService(
         new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
@@ -306,7 +322,7 @@ function world() {
     launched.push([id, text]);
     return { ok: true, value: new Promise(() => {}) };
   };
-  return { brief, launch, hanging, launched, replies, transcripts, registry, links };
+  return { brief, launch, hanging, launched, replies, transcripts, registry, links, definitions };
 }
 
 const DELEGATE = [
@@ -369,6 +385,43 @@ function testTools(git: GitMock, copies: string): TestToolsService {
     new ListService(queue, recipes),
     git,
   );
+}
+
+/** A fila de testes de um projeto que não existe: os evals que pedem baterias recebem o erro dela. */
+function checks(git: GitMock, copies: string): CheckService {
+  const disk = new FsAdapter('/');
+  const records = new RecordsRepository(new FsAdapter(copies));
+  const recipes = new RecipesRepository(disk);
+  const compose = new YamlAdapter();
+  const docker = new RecordedDocker();
+  const ports = new TableMock();
+  const supervisor = new SupervisorMock();
+  const clock = new FixedMock();
+  const runs = new RunsRepository();
+  const queue = new QueueRepository(new FsAdapter(root()));
+  const prepare = new PrepareService(
+    records,
+    new PlanService(recipes, disk, compose),
+    new LeaseService(records, ports),
+    runs,
+  );
+  const provision = new ProvisionService(
+    prepare,
+    new StageService(new CopyService(disk, runs), new IsolateService(disk, compose, docker)),
+    new PrimeService(git, records, new RunService(runs, supervisor, ports)),
+  );
+  const execute = new ExecuteService(
+    new SlotService(git, new FsAdapter(copies), records, clock),
+    provision,
+    new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker),
+    new FinishService(queue, git, clock, runs),
+  );
+  const request = new RequestService(
+    new EnqueueService(git, recipes, queue, clock),
+    new PumpService(queue, recipes, execute, clock),
+    queue,
+  );
+  return new CheckService(request, new WaitService(queue));
 }
 
 describe('BriefService', () => {
@@ -613,5 +666,41 @@ describe('BriefService', () => {
         'A cópia é limpa: as dependências e os arquivos fora do git (um `.env`, por exemplo) não vêm junto. Instale ou crie o que a tarefa precisar.',
       ].join('\n\n'),
     );
+  });
+
+  test('[BRIEF-BUS-U14] an agent with evals knows them, how they run and how many rounds it has', () => {
+    const { brief, launch, transcripts, links, definitions } = world();
+    definitions.write({
+      slug: 'testador',
+      name: 'Testador',
+      description: '',
+      runtime: CLAUDE,
+      systemPrompt: '',
+      evals: [
+        { name: 'Lint', script: 'evals/lint.sh' },
+        { name: 'Unitários', suite: 'unit' },
+      ],
+      attempts: 1,
+    });
+    transcripts.save({
+      id: 'avaliada',
+      title: '',
+      runtime: CLAUDE,
+      createdAt: AT,
+      subject: { kind: 'agent', slug: 'testador' },
+      parent: 'livre',
+    });
+    links.link('avaliada', 'claude-casa');
+    const briefed = brief.execute('avaliada', undefined, launch);
+    const turn = briefed.ok && briefed.value.brief;
+    expect(turn && turn.instructions?.split('\n\n').slice(2)).toStrictEqual([
+      [
+        '## Os evals',
+        'Seu trabalho só é aceito quando todas estas verificações saírem com código 0:',
+        '- Lint: `evals/lint.sh`, da pasta do agente',
+        '- Unitários: a bateria `unit` dos testes do projeto',
+      ].join('\n'),
+      'Elas rodam quando você termina o turno, na pasta em que você trabalha (as baterias, na fila de testes, com o código como ele está). Se alguma falhar, você recebe a saída para corrigir, até 1 rodada de trabalho.',
+    ]);
   });
 });

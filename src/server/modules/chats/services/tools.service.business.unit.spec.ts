@@ -2,6 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { CheckService } from '../../tests/services/check.service';
+import { RoundsService } from './rounds.service';
+import { EvalsService } from '../../agents/services/evals.service';
 import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
 import { AccountsRepository as GithubAccountsRepository } from '../../github/repositories/accounts.repository';
 import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
@@ -30,7 +33,8 @@ import { PlansRepository } from '../../rooms/repositories/plans.repository';
 import { LinksRepository } from '../repositories/links.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { CreateService } from './create.service';
-import { DelegateService, type Launch } from './delegate.service';
+import type { Launch } from '../../../../shared/schemas/chat.schema';
+import { DelegateService } from './delegate.service';
 import { LineupService } from './lineup.service';
 import { ToolsService } from './tools.service';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
@@ -201,12 +205,24 @@ function world(failing = 'nada') {
       new ReachService(definitions, plans, transcripts),
       new HandoffService(create, assigner()),
       transcripts,
+      new RoundsService(
+        definitions,
+        new EvalsService(definitions, new SupervisorMock(), checks(new GitMock([]), root())),
+        transcripts,
+        new FixedMock(),
+      ),
     ),
     testTools(new GitMock([tested]), secret),
     new ContinueService(
       new ReachService(definitions, plans, transcripts),
       transcripts,
       new TurnsRepository(),
+      new RoundsService(
+        definitions,
+        new EvalsService(definitions, new SupervisorMock(), checks(new GitMock([]), root())),
+        transcripts,
+        new FixedMock(),
+      ),
     ),
     new GithubToolsService(
       new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
@@ -218,6 +234,43 @@ function world(failing = 'nada') {
 
 /** O chat livre da pessoa, sem projeto. */
 const FREE: Chat = { id: 'livre', title: '', runtime: CLAUDE, createdAt: AT };
+
+/** A fila de testes de um projeto que não existe: os evals que pedem baterias recebem o erro dela. */
+function checks(git: GitMock, copies: string): CheckService {
+  const disk = new FsAdapter('/');
+  const records = new RecordsRepository(new FsAdapter(copies));
+  const recipes = new RecipesRepository(disk);
+  const compose = new YamlAdapter();
+  const docker = new RecordedDocker();
+  const ports = new TableMock();
+  const supervisor = new SupervisorMock();
+  const clock = new FixedMock();
+  const runs = new RunsRepository();
+  const queue = new QueueRepository(new FsAdapter(root()));
+  const prepare = new PrepareService(
+    records,
+    new PlanService(recipes, disk, compose),
+    new LeaseService(records, ports),
+    runs,
+  );
+  const provision = new ProvisionService(
+    prepare,
+    new StageService(new CopyService(disk, runs), new IsolateService(disk, compose, docker)),
+    new PrimeService(git, records, new RunService(runs, supervisor, ports)),
+  );
+  const execute = new ExecuteService(
+    new SlotService(git, new FsAdapter(copies), records, clock),
+    provision,
+    new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker),
+    new FinishService(queue, git, clock, runs),
+  );
+  const request = new RequestService(
+    new EnqueueService(git, recipes, queue, clock),
+    new PumpService(queue, recipes, execute, clock),
+    queue,
+  );
+  return new CheckService(request, new WaitService(queue));
+}
 
 describe('ToolsService', () => {
   test('[TOOLS-BUS-U01] a chat in a project with tests takes delegate and the test tools', () => {

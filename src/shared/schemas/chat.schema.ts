@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { AppError } from '../kernel/error';
+import type { Result } from '../kernel/result';
 import { runtimeSchema, slugSchema, type Runtime } from './agent.schema';
 import type { McpServer } from './mcp.schema';
 import { branchSchema, projectPathSchema } from './project.schema';
@@ -103,6 +105,18 @@ export const answerSchema = z.discriminatedUnion('kind', [
 export const pendingSchema = z.strictObject({ id: z.string().min(1), ask: askSchema });
 
 /**
+ * Como um eval terminou: o nome, se passou (código 0), o código de saída (`null` quando nem rodou ou
+ * foi parado), o fim da saída e por que não rodou ou não terminou.
+ */
+const evalResultSchema = z.strictObject({
+  name: z.string().min(1),
+  passed: z.boolean(),
+  code: z.number().int().nullable(),
+  output: z.string(),
+  error: z.string().nullable(),
+});
+
+/**
  * Um evento do histórico, uma linha de `chats/<id>/messages.jsonl`. É o mesmo para todo provedor:
  * cada provedor só traduz o que o SDK dele manda para estes eventos, e quem grava é o chat.
  */
@@ -162,6 +176,14 @@ export const chatEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('resume'), at }),
   /** O fim de um turno: se ele terminou bem. */
   z.strictObject({ type: z.literal('end'), at, ok: z.boolean() }),
+  /** Os evals do agente rodaram depois do turno: a rodada (de quantas) e como cada um terminou. */
+  z.strictObject({
+    type: z.literal('evals'),
+    at,
+    round: z.number().int().min(1),
+    of: z.number().int().min(1),
+    results: z.array(evalResultSchema),
+  }),
 ]);
 
 /** Uma imagem que chega do renderer: o nome original, o tipo e os bytes em base64. */
@@ -193,6 +215,7 @@ export type Answer = z.infer<typeof answerSchema>;
 export type Pending = z.infer<typeof pendingSchema>;
 export type Subject = z.infer<typeof subjectSchema>;
 export type Worktree = z.infer<typeof worktreeSchema>;
+export type EvalResult = z.infer<typeof evalResultSchema>;
 
 /** Um agente da sala que o líder pode chamar: o nome (o slug), quando chamá-lo, o prompt e o modelo. */
 interface Crewmate {
@@ -306,3 +329,18 @@ export interface TurnOutcome {
   readonly session: string | undefined;
   readonly ok: boolean;
 }
+
+/** Como terminou o turno de um chat: se deu certo e o que ele respondeu (ou o erro). */
+export interface Reply {
+  readonly ok: boolean;
+  readonly text: string;
+}
+
+/**
+ * Manda a mensagem a um chat: o que impede o turno de começar volta logo; o turno é a promessa,
+ * com a resposta.
+ */
+export type Launch = (
+  id: string,
+  text: string,
+) => Result<Promise<Result<Reply, AppError>>, AppError>;

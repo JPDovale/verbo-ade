@@ -4,7 +4,8 @@ import type { AppTool, Calls, Chat } from '../../../../shared/schemas/chat.schem
 import type { ToolsService as GithubToolsService } from '../../github/services/tools.service';
 import type { TestToolsService } from '../../tests/services/test-tools.service';
 import type { ContinueService } from './continue.service';
-import type { DelegateService, Launch } from './delegate.service';
+import type { Launch } from '../../../../shared/schemas/chat.schema';
+import type { DelegateService } from './delegate.service';
 
 /** As ferramentas do app num turno: a `delegate` (se o chat delega) e as outras. */
 export interface Toolbox {

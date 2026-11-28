@@ -2,6 +2,37 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { BatteryService } from '../../tests/services/battery.service';
+import { CheckService } from '../../tests/services/check.service';
+import { CopyService } from '../../sandboxes/services/copy.service';
+import { EnqueueService } from '../../tests/services/enqueue.service';
+import { ExecuteService } from '../../tests/services/execute.service';
+import { FinishService } from '../../tests/services/finish.service';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { IsolateService } from '../../sandboxes/services/isolate.service';
+import { LeaseService } from '../../sandboxes/services/lease.service';
+import { PlanService } from '../../sandboxes/services/plan.service';
+import { PrepareService } from '../../sandboxes/services/prepare.service';
+import { PrimeService } from '../../tests/services/prime.service';
+import { ProvisionService } from '../../tests/services/provision.service';
+import { PumpService } from '../../tests/services/pump.service';
+import { QueueRepository } from '../../tests/repositories/queue.repository';
+import { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
+import { RequestService } from '../../tests/services/request.service';
+import { RunService } from '../../sandboxes/services/run.service';
+import { RunsRepository } from '../../sandboxes/repositories/runs.repository';
+import { SlotService } from '../../tests/services/slot.service';
+import { StageService } from '../../sandboxes/services/stage.service';
+import { SuiteService } from '../../tests/services/suite.service';
+import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
+import { WaitService } from '../../tests/services/wait.service';
+import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
+import { RoundsService } from './rounds.service';
+import { EvalsService } from '../../agents/services/evals.service';
+import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
+import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
 import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
@@ -11,7 +42,7 @@ import { PlansRepository } from '../../rooms/repositories/plans.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { TurnsRepository } from '../repositories/turns.repository';
 import { ContinueService } from './continue.service';
-import type { Launch } from './delegate.service';
+import type { Launch } from '../../../../shared/schemas/chat.schema';
 import { ReachService } from './reach.service';
 
 const CLAUDE = {
@@ -121,6 +152,12 @@ function world(
     new ReachService(definitions, plans, transcripts),
     transcripts,
     turns,
+    new RoundsService(
+      definitions,
+      new EvalsService(definitions, new SupervisorMock(), checks(new GitMock([]), root())),
+      transcripts,
+      new FixedMock(),
+    ),
   );
   return { resume, launch, launched };
 }
@@ -131,6 +168,43 @@ const refusing: Launch = () => ({ ok: false, error: { code: 'busy', message: 'Oc
 /** A ferramenta, quando há. */
 function toolOf(result: Result<AppTool | null, AppError>): AppTool | undefined {
   return (result.ok && result.value) || undefined;
+}
+
+/** A fila de testes de um projeto que não existe: os evals que pedem baterias recebem o erro dela. */
+function checks(git: GitMock, copies: string): CheckService {
+  const disk = new FsAdapter('/');
+  const records = new RecordsRepository(new FsAdapter(copies));
+  const recipes = new RecipesRepository(disk);
+  const compose = new YamlAdapter();
+  const docker = new RecordedDocker();
+  const ports = new TableMock();
+  const supervisor = new SupervisorMock();
+  const clock = new FixedMock();
+  const runs = new RunsRepository();
+  const queue = new QueueRepository(new FsAdapter(root()));
+  const prepare = new PrepareService(
+    records,
+    new PlanService(recipes, disk, compose),
+    new LeaseService(records, ports),
+    runs,
+  );
+  const provision = new ProvisionService(
+    prepare,
+    new StageService(new CopyService(disk, runs), new IsolateService(disk, compose, docker)),
+    new PrimeService(git, records, new RunService(runs, supervisor, ports)),
+  );
+  const execute = new ExecuteService(
+    new SlotService(git, new FsAdapter(copies), records, clock),
+    provision,
+    new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker),
+    new FinishService(queue, git, clock, runs),
+  );
+  const request = new RequestService(
+    new EnqueueService(git, recipes, queue, clock),
+    new PumpService(queue, recipes, execute, clock),
+    queue,
+  );
+  return new CheckService(request, new WaitService(queue));
 }
 
 describe('ContinueService', () => {

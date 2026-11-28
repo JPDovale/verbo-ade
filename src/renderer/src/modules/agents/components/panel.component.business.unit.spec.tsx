@@ -61,6 +61,7 @@ const review: Room = {
 
 const listed = {
   'agents:list': ok({ agents: [vega, sirius], invalid: [] }),
+  'agents:scripts': ok({ scripts: {} }),
   'rooms:list': ok({ rooms: [review], invalid: [] }),
   'connections:list': ok({
     connections: [
@@ -180,6 +181,7 @@ describe('PanelComponent', () => {
     mainAnswering({
       ...listed,
       'agents:list': fail({ code: 'unreadable', message: 'Sem pasta.' }),
+      'agents:scripts': ok({ scripts: {} }),
     });
     const { container } = render(<PanelComponent onConnect={() => {}} collapsed />);
     const view = within(container);

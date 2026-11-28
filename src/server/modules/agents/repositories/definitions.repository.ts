@@ -4,6 +4,7 @@ import { placeOf, type Place } from '../../../../shared/kernel/place';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import {
   agentFrontmatterSchema,
+  scriptFileSchema,
   slugSchema,
   type Agent,
 } from '../../../../shared/schemas/agent.schema';
@@ -19,6 +20,14 @@ const FOLDER = 'agents';
 const FILE = 'agent.md';
 /** Na pasta de um agente: as memórias dele (por enquanto, só a pasta). */
 const MEMORIES = 'memories';
+/** Na pasta de um agente: os scripts dos evals dele. */
+const EVALS = 'evals';
+
+/** Um script de eval no disco: o caminho absoluto e o texto dele. */
+export interface Script {
+  readonly path: string;
+  readonly text: string;
+}
 
 export interface Library {
   readonly agents: readonly Agent[];
@@ -32,6 +41,14 @@ function checkSlug(slug: string): Result<string, AppError> {
   return name.success
     ? ok(name.data)
     : fail({ code: 'invalid-slug', message: describeIssues(name.error) });
+}
+
+/** O nome de um script, conferido antes de tocar no disco (direto em `evals/`, sem subir de pasta). */
+function checkFile(file: string): Result<string, AppError> {
+  const name = scriptFileSchema.safeParse(file);
+  return name.success
+    ? ok(name.data)
+    : fail({ code: 'invalid-script', message: `${file}: ${describeIssues(name.error)}` });
 }
 
 /** Um lugar com o provider que o lê. */
@@ -57,7 +74,7 @@ function pathOf(shelf: Shelf, slug: string): string {
 
 /**
  * Os agentes como pastas `agents/<slug>/`: o `agent.md` (frontmatter validado e o prompt de sistema no
- * corpo) e a pasta `memories/`, criada junto com o agente. Sem projeto, os da pasta de configuração;
+ * corpo), a pasta `memories/`, criada junto com o agente, e a `evals/`, com os scripts dos evals. Sem projeto, os da pasta de configuração;
  * com um projeto (o caminho da raiz dele), os da `.verbo` dele, pelo provider com raiz no disco.
  */
 export class DefinitionsRepository {
@@ -121,6 +138,61 @@ export class DefinitionsRepository {
     if (!written.ok) return written;
     const memories = shelf.documents.prepare(`${folderOf(shelf, slug)}/${MEMORIES}`);
     return memories.ok ? ok(agent) : memories;
+  }
+
+  /** Os scripts da pasta `evals/` do agente: o nome de cada um e o texto (sem a pasta, nenhum). */
+  scripts(slug: string, project?: string): Result<Record<string, string>, AppError> {
+    const name = checkSlug(slug);
+    if (!name.ok) return name;
+    const shelf = this.shelfOf(project);
+    const folder = `${folderOf(shelf, slug)}/${EVALS}`;
+    const entries = shelf.documents.list(folder);
+    if (!entries.ok) return entries.error.code === 'not-found' ? ok({}) : entries;
+    const scripts: Record<string, string> = {};
+    for (const entry of entries.value.filter((candidate) => candidate.kind === 'file')) {
+      const text = shelf.documents.readText(`${folder}/${entry.name}`);
+      if (!text.ok) return text;
+      scripts[entry.name] = text.value;
+    }
+    return ok(scripts);
+  }
+
+  /** Troca os scripts da pasta `evals/` do agente pelos dados: os que não estão entre eles saem. */
+  writeScripts(
+    slug: string,
+    scripts: Readonly<Record<string, string>>,
+    project?: string,
+  ): Result<string[], AppError> {
+    const current = this.scripts(slug, project);
+    if (!current.ok) return current;
+    const files = Object.keys(scripts).map(checkFile);
+    const wrong = files.find((file) => !file.ok);
+    if (wrong && !wrong.ok) return wrong;
+    const shelf = this.shelfOf(project);
+    const folder = `${folderOf(shelf, slug)}/${EVALS}`;
+    for (const gone of Object.keys(current.value).filter((file) => !(file in scripts))) {
+      const removed = shelf.documents.remove(`${folder}/${gone}`);
+      if (!removed.ok) return removed;
+    }
+    for (const [file, text] of Object.entries(scripts)) {
+      const written = shelf.documents.writeText(`${folder}/${file}`, text);
+      if (!written.ok) return written;
+    }
+    return ok(Object.keys(scripts));
+  }
+
+  /** Um script da pasta `evals/` do agente, com o caminho absoluto (para rodar) e o texto. */
+  script(slug: string, file: string, project?: string): Result<Script, AppError> {
+    const name = checkSlug(slug);
+    if (!name.ok) return name;
+    const checked = checkFile(file);
+    if (!checked.ok) return checked;
+    const shelf = this.shelfOf(project);
+    const folder = `${folderOf(shelf, slug)}/${EVALS}`;
+    const text = shelf.documents.readText(`${folder}/${file}`);
+    if (!text.ok) return text;
+    const absolute = shelf.documents.prepare(folder);
+    return absolute.ok ? ok({ path: `${absolute.value}/${file}`, text: text.value }) : absolute;
   }
 
   remove(slug: string, project?: string): Result<string, AppError> {

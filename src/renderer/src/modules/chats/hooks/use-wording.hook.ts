@@ -20,6 +20,9 @@ export interface Wording {
   readonly messageHint: string;
   /** A marca de um turno retomado depois que o servidor parou no meio dele. */
   readonly resumed: string;
+  /** A marca de uma rodada dos evals do agente, e como cada um terminou. */
+  readonly evalsRound: (round: number, of: number) => string;
+  readonly evalFailed: (code: number | null) => string;
   readonly send: string;
   readonly stop: string;
   readonly attach: string;
@@ -79,6 +82,8 @@ const EN: Wording = {
   message: 'Message',
   messageHint: 'Ask anything… (Enter sends, Ctrl+Enter breaks the line)',
   resumed: 'Resumed after the server restarted',
+  evalsRound: (round, of) => `Evals · round ${String(round)} of ${String(of)}`,
+  evalFailed: (code) => (code === null ? 'did not finish' : `exit code ${String(code)}`),
   send: 'Send',
   stop: 'Stop',
   attach: 'Attach images',
@@ -129,6 +134,8 @@ const PT: Wording = {
   message: 'Mensagem',
   messageHint: 'Pergunte qualquer coisa… (Enter envia, Ctrl+Enter quebra a linha)',
   resumed: 'Retomado depois que o servidor reiniciou',
+  evalsRound: (round, of) => `Evals · rodada ${String(round)} de ${String(of)}`,
+  evalFailed: (code) => (code === null ? 'não terminou' : `código ${String(code)}`),
   send: 'Enviar',
   stop: 'Parar',
   attach: 'Anexar imagens',

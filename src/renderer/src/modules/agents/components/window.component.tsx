@@ -19,6 +19,7 @@ import type { PlanEditor } from '../../rooms/hooks/use-plan.hook';
 import type { DraftEditor } from '../hooks/use-draft.hook';
 import type { Context } from '../hooks/use-tiles.hook';
 import { AgentComponent } from './agent.component';
+import { EvalsComponent } from './evals.component';
 import { RuntimeComponent } from './runtime.component';
 import { CreatorComponent } from './creator.component';
 import { WelcomeComponent } from './welcome.component';
@@ -31,6 +32,9 @@ export interface WindowActions {
   /** Começa um agente novo nesta janela. */
   readonly newAgent: () => void;
   readonly createAgent: (agent: Agent) => Promise<AppError | undefined>;
+  /** Grava um agente que já existe, com os scripts dos evals (sem ele, os evals só aparecem). */
+  readonly saveAgent?:
+    ((agent: Agent, scripts: Record<string, string>) => Promise<AppError | undefined>) | undefined;
   readonly createRoom: (room: Room) => Promise<AppError | undefined>;
   readonly removeRoom: (slug: string) => void;
   /** Maximiza a janela, ou a devolve ao lugar dela. */
@@ -144,6 +148,15 @@ function agentShown(props: WindowComponentProps, slug: string): Shown {
           <RuntimeComponent
             agent={agent}
             onConnect={props.actions.connect}
+            project={props.project}
+          />
+        )}
+        {props.actions.saveAgent && (
+          <EvalsComponent
+            agent={agent}
+            onSave={async (next, scripts) =>
+              (await props.actions.saveAgent?.(next, scripts))?.message ?? null
+            }
             project={props.project}
           />
         )}

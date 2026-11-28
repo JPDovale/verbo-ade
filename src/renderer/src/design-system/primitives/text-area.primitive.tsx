@@ -4,6 +4,8 @@ const VARIANTS = {
   /** Um campo com borda própria (o prompt de um agente). */
   boxed:
     'min-h-28 resize-y rounded-md border border-line bg-chrome px-2.5 py-2 focus:border-accent',
+  /** Com borda própria e em fonte monoespaçada (um script). */
+  code: 'min-h-28 resize-y rounded-md border border-line bg-chrome px-2.5 py-2 font-mono text-xs focus:border-accent',
   /** Sem borda nem fundo, para morar dentro de uma caixa (a mensagem de um chat). */
   bare: 'max-h-60 min-h-12 resize-none bg-transparent px-1 py-1',
 } as const;

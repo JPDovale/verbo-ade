@@ -56,6 +56,11 @@ import { ToolsService as GithubToolsService } from './modules/github/services/to
 import { CliAdapter as GhAdapter } from './shared/providers/github/adapters/cli.adapter';
 import { ContinueService } from './modules/chats/services/continue.service';
 import { DelegateService } from './modules/chats/services/delegate.service';
+import { RoundsService } from './modules/chats/services/rounds.service';
+import { ScriptsHandler } from './modules/agents/handlers/scripts.handler';
+import { EvalsService } from './modules/agents/services/evals.service';
+import { ScriptsService } from './modules/agents/services/scripts.service';
+import { CheckService } from './modules/tests/services/check.service';
 import { ReachService } from './modules/chats/services/reach.service';
 import { HandoffService } from './modules/chats/services/handoff.service';
 import { LineupService } from './modules/chats/services/lineup.service';
@@ -324,6 +329,7 @@ interface Workbench {
   readonly tests: TestToolsService;
   readonly assign: AssignService;
   readonly github: GithubToolsService;
+  readonly evals: EvalsService;
 }
 
 function connectionHandlers(base: Foundations, workbench: Workbench): Handler[] {
@@ -414,13 +420,14 @@ function chatHandlers(
     new LineupService(plans, bindings, connections.registry, cast),
   );
   const reach = new ReachService(definitions, plans, transcripts);
+  const rounds = new RoundsService(definitions, workbench.evals, transcripts, clock);
   const brief = new BriefService(
     resolve,
     plans,
     new ChatToolsService(
-      new DelegateService(reach, new HandoffService(create, assign), transcripts),
+      new DelegateService(reach, new HandoffService(create, assign), transcripts, rounds),
       tests,
-      new ContinueService(reach, transcripts, turns),
+      new ContinueService(reach, transcripts, turns, rounds),
       workbench.github,
     ),
     cast,
@@ -620,6 +627,7 @@ function testing(base: Foundations, kit: Kit) {
   });
   return {
     tools: new TestToolsService(request, new WaitService(queue), board, base.git),
+    check: new CheckService(request, new WaitService(queue)),
     handlers: [
       new ListTestsHandler(board),
       new RunTestsHandler(request),
@@ -662,6 +670,7 @@ async function serve(env: Env): Promise<void> {
   const handlers: Handler[] = [
     new ListAgentsHandler(new ListAgentsService(base.definitions)),
     new GetAgentHandler(new GetAgentService(base.definitions)),
+    new ScriptsHandler(new ScriptsService(base.definitions)),
     new SaveAgentHandler(new SaveAgentService(base.definitions)),
     new RemoveAgentHandler(new RemoveAgentService(base.definitions, base.bindings)),
     new ListRoomsHandler(new ListRoomsService(base.plans)),
@@ -675,6 +684,7 @@ async function serve(env: Env): Promise<void> {
       tests: tests.tools,
       assign,
       github: new GithubToolsService(gh.accounts, gh.github),
+      evals: new EvalsService(base.definitions, kit.supervisor, tests.check),
     }),
     ...hostHandlers(base, transport, info),
   ];

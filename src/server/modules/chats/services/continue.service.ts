@@ -5,8 +5,9 @@ import type { Agent } from '../../../../shared/schemas/agent.schema';
 import type { AppTool, Chat, ChatEvent } from '../../../../shared/schemas/chat.schema';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { TurnsRepository } from '../repositories/turns.repository';
-import type { Launch, Reply } from './delegate.service';
+import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
 import type { ReachService } from './reach.service';
+import type { RoundsService } from './rounds.service';
 
 /** A entrada da `continue_agent`. */
 const continueInput = z.object({
@@ -76,6 +77,7 @@ export class ContinueService {
     private readonly reach: ReachService,
     private readonly transcripts: TranscriptsRepository,
     private readonly turns: TurnsRepository,
+    private readonly rounds: RoundsService,
   ) {}
 
   execute(chat: Chat, launch: Launch): Result<AppTool | null, AppError> {
@@ -108,7 +110,9 @@ export class ContinueService {
           return `${name} ainda está trabalhando na conversa ${conversation}: espere ela terminar.`;
         const begun = launch(conversation, message);
         if (!begun.ok) return `${name} não retomou a conversa: ${begun.error.message}`;
-        if (waits) return answered(name, conversation, await begun.value);
+        const finished = this.rounds.execute(conversation, begun.value, launch);
+        if (waits) return answered(name, conversation, await finished);
+        void finished;
         return `${name} retomou a conversa ${conversation} e segue nela, no chat dele, na barra lateral. Não espere por ele: termine o seu turno contando à pessoa o que retomou.`;
       },
     });

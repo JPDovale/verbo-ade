@@ -28,4 +28,22 @@ describe('useWording', () => {
     );
     document.documentElement.lang = 'en';
   });
+
+  test('[CHWORK-BUS-U04] marks a round of evals and how one failed, in both languages', () => {
+    document.documentElement.lang = 'en';
+    const english = renderHook(() => useWording()).result.current;
+    expect([
+      english.evalsRound(1, 3),
+      english.evalFailed(2),
+      english.evalFailed(null),
+    ]).toStrictEqual(['Evals · round 1 of 3', 'exit code 2', 'did not finish']);
+    document.documentElement.lang = 'pt';
+    const portuguese = renderHook(() => useWording()).result.current;
+    expect([
+      portuguese.evalsRound(2, 2),
+      portuguese.evalFailed(1),
+      portuguese.evalFailed(null),
+    ]).toStrictEqual(['Evals · rodada 2 de 2', 'código 1', 'não terminou']);
+    document.documentElement.lang = 'en';
+  });
 });

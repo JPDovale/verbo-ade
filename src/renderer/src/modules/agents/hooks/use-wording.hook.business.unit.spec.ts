@@ -20,4 +20,22 @@ describe('useWording (agents)', () => {
     expect(result.current.loadingTools).toBe('Listando as ferramentas…');
     document.documentElement.lang = 'en';
   });
+
+  test('[AGWRDH-BUS-U03] says what the evals are and counts the rounds, in both languages', () => {
+    document.documentElement.lang = 'en';
+    const english = renderHook(() => useWording()).result.current;
+    expect([english.attempts(1), english.attempts(3), english.removeEval('Lint')]).toStrictEqual([
+      '1 round of work',
+      '3 rounds of work',
+      'Remove Lint',
+    ]);
+    document.documentElement.lang = 'pt';
+    const portuguese = renderHook(() => useWording()).result.current;
+    expect([portuguese.attempts(1), portuguese.attempts(2), portuguese.saveEvals]).toStrictEqual([
+      '1 rodada de trabalho',
+      '2 rodadas de trabalho',
+      'Salvar evals',
+    ]);
+    document.documentElement.lang = 'en';
+  });
 });

@@ -108,6 +108,7 @@ function actionsFor(id: string, deps: Deps): WindowActions {
       tiles.show(id, { kind: 'new-agent' });
     },
     createAgent: library.create,
+    saveAgent: library.save,
     createRoom: roomsLibrary.create,
     removeRoom: (slug) => {
       tiles.close(id);

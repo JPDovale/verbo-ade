@@ -101,4 +101,25 @@ describe('useLibrary', () => {
       { project: '/home/ana/loja' },
     ]);
   });
+
+  test('[USELIB-BUS-U06] save writes an agent with the scripts of its evals and lists again; a refusal is the error', async () => {
+    const answers: Record<string, unknown> = {
+      'agents:list': ok({ agents: [vega], invalid: [] }),
+      'agents:save': ok(vega),
+    };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useLibrary('/home/ana/loja'));
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    expect(
+      await act(() => result.current.save(vega, { 'lint.sh': 'pnpm lint\n' })),
+    ).toBeUndefined();
+    answers['agents:save'] = fail(refused);
+    expect(await act(() => result.current.save(vega, {}))).toStrictEqual(refused);
+    expect(calls.map((call) => call.input)).toStrictEqual([
+      { project: '/home/ana/loja' },
+      { ...vega, project: '/home/ana/loja', scripts: { 'lint.sh': 'pnpm lint\n' } },
+      { project: '/home/ana/loja' },
+      { ...vega, project: '/home/ana/loja', scripts: {} },
+    ]);
+  });
 });

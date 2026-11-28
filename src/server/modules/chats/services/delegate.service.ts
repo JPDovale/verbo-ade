@@ -1,25 +1,11 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { Agent } from '../../../../shared/schemas/agent.schema';
-import type { Calls, Chat, Worktree } from '../../../../shared/schemas/chat.schema';
+import type { Calls, Chat, Launch, Reply, Worktree } from '../../../../shared/schemas/chat.schema';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { Child, HandoffService } from './handoff.service';
 import type { ReachService } from './reach.service';
-
-/** Como terminou o turno de um chat: se deu certo e o que ele respondeu (ou o erro). */
-export interface Reply {
-  readonly ok: boolean;
-  readonly text: string;
-}
-
-/**
- * Manda a mensagem a um chat: o que impede o turno de começar volta logo; o turno é a promessa,
- * com a resposta.
- */
-export type Launch = (
-  id: string,
-  text: string,
-) => Result<Promise<Result<Reply, AppError>>, AppError>;
+import type { RoundsService } from './rounds.service';
 
 /** A quem o chat delega, uma linha cada. */
 function describeAgents(agents: readonly Agent[]): string {
@@ -79,6 +65,7 @@ export class DelegateService {
     private readonly reach: ReachService,
     private readonly handoff: HandoffService,
     private readonly transcripts: TranscriptsRepository,
+    private readonly rounds: RoundsService,
   ) {}
 
   /** A quem o chat delega e como (nada numa sala, que o líder conduz, ou sem ninguém a chamar). */
@@ -100,7 +87,10 @@ export class DelegateService {
         const { id, worktree } = child.value;
         const begun = launch(id, task);
         if (!begun.ok) return `${known.name} não recebeu a tarefa: ${begun.error.message}`;
-        if (waits) return told(known.name, id, await begun.value);
+        // As rodadas dos evals do agente seguem o turno, esperando por elas ou não.
+        const finished = this.rounds.execute(id, begun.value, launch);
+        if (waits) return told(known.name, id, await finished);
+        void finished;
         return dispatched(known.name, id, worktree);
       },
     });

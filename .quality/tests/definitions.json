@@ -730,6 +730,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/agents/components/evals.component.tsx": {
+      "code": "AGEVLC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/agents/components/look.component.tsx": {
       "code": "LOOK",
       "categories": {
@@ -831,6 +840,15 @@
     },
     "src/renderer/src/modules/agents/hooks/use-draft.hook.ts": {
       "code": "USEDRA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/hooks/use-evals.hook.ts": {
+      "code": "USEEVL",
       "categories": {
         "business": true,
         "validation": false,
@@ -957,6 +975,15 @@
     },
     "src/renderer/src/modules/chats/components/conversation.component.tsx": {
       "code": "CHCONC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/chats/components/evals.component.tsx": {
+      "code": "CHEVAL",
       "categories": {
         "business": true,
         "validation": false,
@@ -1747,8 +1774,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/agents/handlers/scripts.handler.ts": {
+      "code": "AGSCRH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/agents/repositories/definitions.repository.ts": {
       "code": "AGDEFR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/agents/services/evals.service.ts": {
+      "code": "AGEVAL",
       "categories": {
         "business": true,
         "validation": false,
@@ -1785,6 +1830,15 @@
     },
     "src/server/modules/agents/services/save.service.ts": {
       "code": "AGSAVS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/agents/services/scripts.service.ts": {
+      "code": "AGSCRS",
       "categories": {
         "business": true,
         "validation": false,
@@ -2082,6 +2136,15 @@
     },
     "src/server/modules/chats/services/retarget.service.ts": {
       "code": "CHRETS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/rounds.service.ts": {
+      "code": "ROUNDS",
       "categories": {
         "business": true,
         "validation": false,
@@ -3486,6 +3549,15 @@
     },
     "src/server/modules/tests/services/cancel.service.ts": {
       "code": "CANC0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/tests/services/check.service.ts": {
+      "code": "TCHECK",
       "categories": {
         "business": true,
         "validation": false,

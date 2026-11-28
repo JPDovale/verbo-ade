@@ -1,12 +1,12 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
-import type { Agent } from '../../../../shared/schemas/agent.schema';
+import { DEFAULT_ATTEMPTS, type Agent } from '../../../../shared/schemas/agent.schema';
 import type { Chat, Turn, Worktree } from '../../../../shared/schemas/chat.schema';
 import type { McpServer } from '../../../../shared/schemas/mcp.schema';
 import type { Link, Room } from '../../../../shared/schemas/room.schema';
 import type { CastService } from '../../projects/services/cast.service';
 import type { PlansRepository } from '../../rooms/repositories/plans.repository';
-import type { Launch } from './delegate.service';
+import type { Launch } from '../../../../shared/schemas/chat.schema';
 import type { ToolsService } from './tools.service';
 import type { ResolveService, Target } from './resolve.service';
 import type { Retarget } from './retarget.service';
@@ -111,12 +111,35 @@ function worktreeInstructions(worktree: Worktree): string {
   ].join('\n\n');
 }
 
-/** O que um agente com uma tarefa delegada sabe: quem chamou, o que devolver e onde trabalha. */
+/** Um eval, numa linha: o nome e o que ele roda. */
+function describeEval(check: NonNullable<Agent['evals']>[number]): string {
+  return check.script === undefined
+    ? `- ${check.name}: a bateria \`${check.suite ?? ''}\` dos testes do projeto`
+    : `- ${check.name}: \`${check.script}\`, da pasta do agente`;
+}
+
+/** Os evals que dizem que o trabalho terminou, e como eles rodam (nada sem evals). */
+function evalsInstructions(agent: Agent): string[] {
+  const checks = agent.evals ?? [];
+  if (checks.length === 0) return [];
+  const attempts = agent.attempts ?? DEFAULT_ATTEMPTS;
+  return [
+    [
+      '## Os evals',
+      'Seu trabalho só é aceito quando todas estas verificações saírem com código 0:',
+      ...checks.map(describeEval),
+    ].join('\n'),
+    `Elas rodam quando você termina o turno, na pasta em que você trabalha (as baterias, na fila de testes, com o código como ele está). Se alguma falhar, você recebe a saída para corrigir, até ${String(attempts)} rodada${attempts === 1 ? '' : 's'} de trabalho.`,
+  ];
+}
+
+/** O que um agente com uma tarefa delegada sabe: quem chamou, o que devolver, onde trabalha e os evals. */
 function delegatedInstructions(agent: Agent, worktree: Worktree | undefined): string {
   return [
     '# Uma tarefa delegada',
     `Você é ${agent.name}, chamado por outra conversa do Verbo ADE para fazer uma tarefa do seu papel. Ela não vê esta conversa: quando terminar, responda com um resumo do que fez e do resultado, que é o que volta para quem chamou.`,
     ...(worktree === undefined ? [] : [worktreeInstructions(worktree)]),
+    ...evalsInstructions(agent),
   ].join('\n\n');
 }
 

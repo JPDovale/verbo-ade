@@ -59,4 +59,37 @@ describe('SaveService', () => {
       value: { ...writer, systemPrompt: 'Escreva menos.' },
     });
   });
+
+  test('[AGSAVS-BUS-U03] with scripts, the evals folder gets exactly them; an eval with a script that does not exist is refused', () => {
+    const dir = root();
+    const definitions = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'));
+    const service = new SaveService(definitions);
+    const judged: Agent = {
+      ...writer,
+      evals: [
+        { name: 'Lint', script: 'evals/lint.sh' },
+        { name: 'Unitários', suite: 'unit', timeout: 5 },
+      ],
+      attempts: 2,
+    };
+    expect(service.execute(judged, undefined, { 'lint.sh': 'pnpm lint\n' })).toStrictEqual({
+      ok: true,
+      value: judged,
+    });
+    expect(definitions.read('writer')).toStrictEqual({
+      ok: true,
+      value: { ...judged, description: 'Escreve docs.' },
+    });
+    expect(readFileSync(join(dir, 'agents/writer/evals/lint.sh'), 'utf8')).toBe('pnpm lint\n');
+    expect(service.execute(judged)).toStrictEqual({ ok: true, value: judged });
+    expect(
+      service.execute({ ...judged, evals: [{ name: 'Tipos', script: 'evals/tipos.sh' }] }),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'missing-script',
+        message: 'O eval "Tipos" aponta para evals/tipos.sh, que não existe na pasta do agente.',
+      },
+    });
+  });
 });

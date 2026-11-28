@@ -9,6 +9,7 @@ import type { Arriving, ChatEvent } from '../../../../../shared/schemas/chat.sch
 import { useWording } from '../hooks/use-wording.hook';
 import { AskedComponent } from './asked.component';
 import { PictureComponent } from './picture.component';
+import { EvalsComponent } from './evals.component';
 import { RetargetComponent } from './retarget.component';
 import { ToolComponent } from './tool.component';
 import { ToolsComponent } from './tools.component';
@@ -65,12 +66,13 @@ function Resumed(): ReactElement {
 }
 
 /**
- * Uma marca no meio da conversa: uma troca de como o chat roda, um turno retomado ou um pedido já
- * respondido.
+ * Uma marca no meio da conversa: uma troca de como o chat roda, um turno retomado, uma rodada dos
+ * evals ou um pedido já respondido.
  */
 function Mark({ event }: { readonly event: ChatEvent }): ReactElement | null {
   if (event.type === 'retarget') return <RetargetComponent from={event.from} to={event.to} />;
   if (event.type === 'resume') return <Resumed />;
+  if (event.type === 'evals') return <EvalsComponent event={event} />;
   return event.type === 'ask' ? <AskedComponent event={event} /> : null;
 }
 
