@@ -1,6 +1,7 @@
 import type { CodexOptions, ThreadOptions } from '@openai/codex-sdk';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import type { ZodType } from 'zod';
@@ -164,16 +165,40 @@ function completedEvents(item: CodexItem, streamed: string): TurnEvent[] {
 
 type CodexRuntime = Extract<Turn['runtime'], { provider: 'codex' }>;
 
+/**
+ * As pastas do git que um commit escreve, quando a pasta é uma worktree ligada (o `.git` dela é um
+ * arquivo que aponta para o diretório no repositório). O sandbox `workspace-write` do Codex deixa o
+ * git somente leitura; só os objetos, as referências, os logs e o diretório da worktree são
+ * liberados: os `hooks/` e o `config` continuam protegidos. Fora de uma worktree, nenhuma.
+ */
+function worktreeRoots(cwd: string): string[] {
+  const link = join(cwd, '.git');
+  if (!existsSync(link) || !statSync(link).isFile()) return [];
+  const pointed = /^gitdir: (.+)$/m.exec(readFileSync(link, 'utf8'))?.[1];
+  if (pointed === undefined) return [];
+  const own = resolvePath(cwd, pointed);
+  const shared = join(own, 'commondir');
+  if (!existsSync(shared)) return [];
+  const common = resolvePath(own, readFileSync(shared, 'utf8').trim());
+  return [...['objects', 'refs', 'logs'].map((folder) => join(common, folder)), own];
+}
+
+/** O que o `workspace-write` ganha: a rede que o chat escolheu e o git da worktree em que trabalha. */
+function workspaceWrite(runtime: CodexRuntime, cwd: string): Record<string, unknown> {
+  const roots = runtime.sandbox === 'workspace-write' ? worktreeRoots(cwd) : [];
+  const granted = {
+    ...(runtime.networkAccess === undefined ? {} : { network_access: runtime.networkAccess }),
+    ...(roots.length === 0 ? {} : { writable_roots: roots }),
+  };
+  return Object.keys(granted).length === 0 ? {} : { sandbox_workspace_write: granted };
+}
+
 /** O que o chat escolheu, na thread: pasta, modelo, aprovações, sandbox, rede, busca e os MCPs. */
 function threadParams(
   runtime: CodexRuntime,
   turn: Turn,
   exposure?: Exposure,
 ): Record<string, unknown> {
-  const network =
-    runtime.networkAccess === undefined
-      ? {}
-      : { sandbox_workspace_write: { network_access: runtime.networkAccess } };
   const search = runtime.webSearch === undefined ? {} : { web_search: runtime.webSearch };
   return {
     cwd: turn.cwd,
@@ -182,7 +207,7 @@ function threadParams(
     approvalPolicy: runtime.approvalPolicy === 'on-failure' ? 'on-request' : runtime.approvalPolicy,
     sandbox: runtime.sandbox,
     config: {
-      ...network,
+      ...workspaceWrite(runtime, turn.cwd),
       ...search,
       mcp_servers: {
         ...codexMcpConfigSchema.parse(turn.mcp),

@@ -16,7 +16,7 @@ import type { Retarget } from './retarget.service';
  * agente, ou o do líder com o fluxo da sala), os agentes que o líder chama e os agentes a quem o
  * chat delega tarefas.
  */
-type Brief = Pick<Turn, 'mcp' | 'instructions' | 'crew' | 'calls' | 'tools'>;
+type Brief = Pick<Turn, 'mcp' | 'instructions' | 'crew' | 'calls' | 'tools' | 'delegated'>;
 
 /** Um chat pronto para o turno: ele, a conta e o que o turno leva. */
 export interface Briefed extends Target {
@@ -175,6 +175,7 @@ export class BriefService {
     const { calls, tools } = toolbox.value;
     const briefed = {
       ...brief.value,
+      ...(target.value.chat.parent === undefined ? {} : { delegated: true }),
       ...(calls === null ? {} : { calls }),
       ...(tools.length === 0 ? {} : { tools }),
     };

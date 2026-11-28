@@ -1,4 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
+import { GuardService } from '../../sandboxes/services/guard.service';
+import { DispatchService } from './dispatch.service';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -154,11 +156,21 @@ function world(
     new ReachService(definitions, plans, transcripts),
     transcripts,
     turns,
-    new RoundsService(
-      definitions,
-      new EvalsService(definitions, new SupervisorMock(), checks(new GitMock([]), root())),
-      transcripts,
-      new FixedMock(),
+    new DispatchService(
+      new GuardService(
+        new GitMock([WORKTREE.path], 'Ana Souza', { all: ['main'], current: WORKTREE.branch }),
+      ),
+      new RoundsService(
+        definitions,
+        new EvalsService(
+          definitions,
+          new SupervisorMock(),
+          checks(new GitMock([]), root()),
+          new GuardService(new GitMock([])),
+        ),
+        transcripts,
+        new FixedMock(),
+      ),
     ),
   );
   return { resume, launch, launched };

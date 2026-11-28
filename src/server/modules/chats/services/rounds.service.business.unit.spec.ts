@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from 'node:fs';
+import { GuardService } from '../../sandboxes/services/guard.service';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -56,6 +57,11 @@ afterEach(() => {
   roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
 });
 
+/** O git de uma cópia de trabalho na branch dada (a da tarefa, ou outra). */
+function onBranch(path: string, current: string | null): GitMock {
+  return new GitMock([path], 'Ana Souza', { all: ['main'], current });
+}
+
 /** Deixa rodar tudo o que já está na fila das promessas (sem esperar tempo nenhum). */
 function settle(): Promise<void> {
   return new Promise<void>((done) => {
@@ -96,7 +102,7 @@ function replied(text: string): Promise<Result<Reply, AppError>> {
  * Um projeto com o agente dev (ou o dado) e a tarefa dele, `tarefa`, numa cópia de trabalho; o
  * supervisor de mentira e um `launch` que anota cada mensagem e responde "Corrigi.".
  */
-function world(agent: Agent = DEV, task: Partial<Chat> = {}) {
+function world(agent: Agent = DEV, task: Partial<Chat> = {}, head: string | null = 'verbo/busca') {
   const project = root();
   const definitions = new DefinitionsRepository(new FsAdapter(root()), new FsAdapter('/'));
   definitions.write(agent, project);
@@ -116,7 +122,12 @@ function world(agent: Agent = DEV, task: Partial<Chat> = {}) {
   const supervisor = new SupervisorMock();
   const rounds = new RoundsService(
     definitions,
-    new EvalsService(definitions, supervisor, checks(new GitMock([]), root())),
+    new EvalsService(
+      definitions,
+      supervisor,
+      checks(new GitMock([]), root()),
+      new GuardService(onBranch('/copias/busca', head)),
+    ),
     transcripts,
     new FixedMock(AT),
   );
@@ -296,5 +307,13 @@ describe('RoundsService', () => {
     expect(supervisor.spawned.map((spawned) => spawned.env)).toStrictEqual([
       { VERBO_BASE: 'features' },
     ]);
+  });
+
+  test('[ROUNDS-BUS-U07] with the copy off the branch of the task, no eval runs and the agent is sent back to fix it', async () => {
+    const { supervisor, rounds, launch, launched } = world(DEV, {}, null);
+    const reply = await rounds.execute('tarefa', replied('Feito.'), launch);
+    expect(supervisor.spawned.length).toBe(0);
+    expect(reply.ok && reply.value.ok).toBe(false);
+    expect(String(launched[0]?.[1]).includes('está com o HEAD solto')).toBe(true);
   });
 });

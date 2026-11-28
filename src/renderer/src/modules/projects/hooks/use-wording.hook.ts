@@ -87,7 +87,8 @@ export interface Wording {
   readonly runStatus: (status: TestRun['status']) => string;
   readonly runLine: (run: TestRun) => string;
   readonly suiteLine: (result: TestRun['results'][number]) => string;
-  readonly byAgent: string;
+  /** Quem pediu a execução: o agente (quando se sabe) e a conversa dele. */
+  readonly askedBy: (agent: string | undefined, chat: string) => string;
   readonly byYou: string;
 }
 
@@ -227,7 +228,8 @@ const EN: Wording = {
     `${run.branch ?? 'detached'} · ${RUN_EN[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} ahead)` : ''}${run.slot === null ? '' : ` · slot ${String(run.slot)}`}`,
   suiteLine: (result) =>
     `${result.suite}: ${SUITE_EN[result.status]} in ${String(result.seconds)}s`,
-  byAgent: 'asked by an agent',
+  askedBy: (agent, chat) =>
+    `asked by ${agent === undefined ? 'a chat' : `the agent ${agent}`} (conversation ${chat})`,
   byYou: 'asked by you',
 };
 
@@ -313,7 +315,8 @@ const PT: Wording = {
     `${run.branch ?? 'solta'} · ${RUN_PT[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} na frente)` : ''}${run.slot === null ? '' : ` · vaga ${String(run.slot)}`}`,
   suiteLine: (result) =>
     `${result.suite}: ${SUITE_PT[result.status]} em ${String(result.seconds)}s`,
-  byAgent: 'pedida por um agente',
+  askedBy: (agent, chat) =>
+    `pedida ${agent === undefined ? 'por um chat' : `pelo agente ${agent}`} (conversa ${chat})`,
   byYou: 'pedida por você',
 };
 

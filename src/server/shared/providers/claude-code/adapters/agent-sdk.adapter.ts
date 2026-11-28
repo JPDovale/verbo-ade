@@ -405,9 +405,25 @@ async function questioning(answering: Answering, input: Input): Promise<Permissi
   return { behavior: 'allow', updatedInput: { ...input, answers: answer.answers } };
 }
 
-/** Cada pedido de permissão do Claude Code vira um pedido à pessoa, e o turno espera a resposta. */
-function permitting(ask: Turn['ask']): Permit {
+/** A ferramenta com que o Claude Code pede para sair do modo plano. */
+const LEAVE_PLAN = 'ExitPlanMode';
+
+/** O que uma tarefa delegada ouve ao pedir a aprovação de um plano. */
+const NO_PLANS: PermissionResult = {
+  behavior: 'deny',
+  message:
+    'Esta é uma tarefa delegada: ninguém aprova planos aqui. Não chame ExitPlanMode de novo; responda com o resultado no texto final.',
+};
+
+/**
+ * Cada pedido de permissão do Claude Code vira um pedido à pessoa, e o turno espera a resposta. Duas
+ * exceções não param ninguém: as ferramentas do app rodam (o turno já as escolheu, mesmo no modo
+ * plano) e, numa tarefa delegada, o plano é recusado na hora.
+ */
+function permitting(ask: Turn['ask'], delegated: boolean): Permit {
   return async (tool, input, { signal, suggestions, decisionReason, description }) => {
+    if (tool.startsWith(`mcp__${APP_SERVER}__`)) return { behavior: 'allow', updatedInput: input };
+    if (tool === LEAVE_PLAN && delegated) return NO_PLANS;
     const answering: Answering = (request) => Promise.race([ask(request), untilAborted(signal)]);
     if (tool === 'AskUserQuestion') return questioning(answering, input);
     const reason = decisionReason ?? description;
@@ -609,7 +625,7 @@ export class AgentSdkAdapter extends ClaudeCodeProvider {
     const options: Options = {
       ...chatOptions(runtime, turn.session),
       ...turnOptions(turn, runtime.allowedTools),
-      canUseTool: permitting(turn.ask),
+      canUseTool: permitting(turn.ask, turn.delegated === true),
       cwd: turn.cwd,
       env: this.environment(account),
       pathToClaudeCodeExecutable: this.binary,

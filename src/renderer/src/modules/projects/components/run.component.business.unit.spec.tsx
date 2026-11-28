@@ -44,6 +44,7 @@ const failed: TestRun = {
   id: 't-t2',
   branch: null,
   requester: 'chat-1',
+  agent: 'rigel',
   status: 'failed',
   slot: 1,
   finished: '2026-11-26T12:01:00.000Z',
@@ -89,15 +90,15 @@ describe('RunComponent', () => {
     const { container, unmount } = render(<RunComponent onCancel={vi.fn()} run={failed} />);
     const view = within(container);
     const line = view.getByRole('button', { name: 't-t2: failed' });
-    expect(container.textContent).toBe('failedt-t2detached · failed · slot 1');
+    expect(container.textContent).toBe('failedt-t2detached · failed · slot 1rigel');
     fireEvent.click(line);
     await waitFor(() =>
       expect(calls).toStrictEqual([{ channel: 'tests:log', input: { id: 't-t2' } }]),
     );
     expect(line.getAttribute('aria-expanded')).toBe('true');
     expect(container.textContent).toBe(
-      'failedt-t2detached · failed · slot 1' +
-        `asked by an agent · ${shop}` +
+      'failedt-t2detached · failed · slot 1rigel' +
+        `asked by the agent rigel (conversation chat-1) · ${shop}` +
         'unit: passed in 3.5s' +
         'e2e: timed out in 60s' +
         'O setup falhou.' +
@@ -105,7 +106,7 @@ describe('RunComponent', () => {
     );
     expect(view.queryByRole('button', { name: 'Cancel' })).toBe(null);
     fireEvent.click(line);
-    expect(container.textContent).toBe('failedt-t2detached · failed · slot 1');
+    expect(container.textContent).toBe('failedt-t2detached · failed · slot 1rigel');
     unmount();
   });
 });

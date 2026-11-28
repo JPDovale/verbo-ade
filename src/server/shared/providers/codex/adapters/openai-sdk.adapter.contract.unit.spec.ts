@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import type {
@@ -121,6 +124,7 @@ const RUNTIME = {
   approvalPolicy: 'on-request' as const,
   sandbox: 'read-only' as const,
 };
+const startedSchema = z.object({ params: z.object({ config: z.unknown() }) });
 const DENY: Answer = { kind: 'permission', decision: 'deny' };
 type Decision = 'allow' | 'always' | 'deny';
 const decide = (decision: Decision): Answer => ({ kind: 'permission', decision });
@@ -200,6 +204,15 @@ const DELEGATED = {
 const PASSED = [{ type: 'text', text: 'Passada' }];
 
 const failure = (message: string) => ({ ok: false, error: { code: 'converse-failed', message } });
+
+/** A configuração com que a thread começa numa pasta, no sandbox dado. */
+async function configOf(cwd: string, sandbox: 'workspace-write' | 'read-only'): Promise<unknown> {
+  const { server } = await converse(
+    turnScript([ended('completed')]),
+    turnOf({ cwd, runtime: { ...RUNTIME, sandbox } }),
+  );
+  return startedSchema.parse(server.written[2]).params.config;
+}
 
 describe('OpenaiSdkAdapter.converse (contract)', () => {
   test('[CODEX-CTR-U01] opens a thread with the model, permissions, MCPs and instructions of the chat, starts the turn with the effort and the images, and translates each item', async () => {
@@ -579,5 +592,27 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       ok: true,
       value: { status: 'limited', windows: [] },
     });
+  });
+
+  test('[CODEX-CTR-U15] workspace-write in a linked worktree may write only what a commit writes in git, never hooks or config', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'verbo-codex-worktree-'));
+    const common = join(root, 'repo/.git');
+    const own = join(common, 'worktrees/tarefa');
+    const copy = join(root, 'copia');
+    mkdirSync(own, { recursive: true });
+    mkdirSync(copy, { recursive: true });
+    writeFileSync(join(own, 'commondir'), '../..\n');
+    writeFileSync(join(copy, '.git'), `gitdir: ${own}\n`);
+    expect(await configOf(copy, 'workspace-write')).toStrictEqual({
+      sandbox_workspace_write: {
+        writable_roots: [join(common, 'objects'), join(common, 'refs'), join(common, 'logs'), own],
+      },
+      mcp_servers: {},
+    });
+    expect(await configOf(copy, 'read-only')).toStrictEqual({ mcp_servers: {} });
+    expect(await configOf(join(root, 'repo'), 'workspace-write')).toStrictEqual({
+      mcp_servers: {},
+    });
+    rmSync(root, { recursive: true, force: true });
   });
 });

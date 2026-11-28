@@ -331,4 +331,13 @@ describe('QueueRepository', () => {
     expect(after.log('t-nada')).toBe('');
     expect(after.get('t-a')).toStrictEqual(queued('t-a', { status: 'passed', finished: AT }));
   });
+
+  test('[QUEUE-BUS-U17] the path of the log is there once it was kept', () => {
+    const dir = root();
+    const queue = fresh(dir);
+    queue.add(queued('t-1'));
+    expect(queue.logPath('t-1')).toBe(null);
+    queue.keep('t-1', 'saída');
+    expect(queue.logPath('t-1')).toBe(`${dir}/tests/t-1/output.log`);
+  });
 });

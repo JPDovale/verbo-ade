@@ -104,7 +104,7 @@ function context(signal: AbortSignal = new AbortController().signal) {
 }
 
 /** O `canUseTool` que o adapter passou ao SDK num turno com a pessoa dada. */
-async function permitOf(ask: Turn['ask']) {
+async function permitOf(ask: Turn['ask'], extra: Partial<Turn> = {}) {
   const params: Parameters<AgentSdkOptions['query']>[0][] = [];
   const query: AgentSdkOptions['query'] = (input) => {
     params.push(input);
@@ -116,7 +116,8 @@ async function permitOf(ask: Turn['ask']) {
     query,
     binary: '/bin/claude',
   });
-  await adapter.converse({ home: '/accounts/main', apiKey: undefined }, turnOf(ask), () => {});
+  const turn = { ...turnOf(ask), ...extra };
+  await adapter.converse({ home: '/accounts/main', apiKey: undefined }, turn, () => {});
   const permit = params[0]?.options?.canUseTool;
   assert(permit, 'o turno pede permissão pela pessoa');
   return permit;
@@ -236,5 +237,30 @@ describe('AgentSdkAdapter.converse (permissions)', () => {
       'questions',
       'permission',
     ]);
+  });
+
+  test('[CLAUDE-VAL-U04] the tools of the app run without asking anyone', async () => {
+    const person = answering();
+    const permit = await permitOf(person.ask);
+    const input = { conversation: 'c1' };
+    expect(await permit('mcp__verbo__read_conversation', input, context())).toStrictEqual({
+      behavior: 'allow',
+      updatedInput: input,
+    });
+    expect(person.asked).toStrictEqual([]);
+  });
+
+  test('[CLAUDE-VAL-U05] a delegated task has its plan refused at once; a chat of the person is still asked', async () => {
+    const person = answering();
+    const delegated = await permitOf(person.ask, { delegated: true });
+    expect(await delegated('ExitPlanMode', { plan: 'x' }, context())).toStrictEqual({
+      behavior: 'deny',
+      message:
+        'Esta é uma tarefa delegada: ninguém aprova planos aqui. Não chame ExitPlanMode de novo; responda com o resultado no texto final.',
+    });
+    expect(person.asked).toStrictEqual([]);
+    const own = await permitOf(person.ask);
+    await own('ExitPlanMode', { plan: 'x' }, context());
+    expect(person.asked.map((request) => request.kind)).toStrictEqual(['permission']);
   });
 });

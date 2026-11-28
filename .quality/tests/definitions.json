@@ -2332,6 +2332,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/dispatch.service.ts": {
+      "code": "DISPAT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/file.service.ts": {
       "code": "CHFILS",
       "categories": {
@@ -3529,6 +3538,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/guard.service.ts": {
+      "code": "SBGRDS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/isolate.service.ts": {
       "code": "ISOLAT",
       "categories": {
@@ -3954,6 +3972,15 @@
     },
     "src/server/modules/tests/services/finish.service.ts": {
       "code": "FINISH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/tests/services/follow.service.ts": {
+      "code": "TSFOLL",
       "categories": {
         "business": true,
         "validation": false,

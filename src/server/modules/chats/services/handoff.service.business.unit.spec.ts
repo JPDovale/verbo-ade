@@ -1,4 +1,5 @@
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { GuardService } from '../../sandboxes/services/guard.service';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -91,6 +92,11 @@ function world() {
   const links = new LinksRepository(new FsAdapter(secret));
   const create = new CreateService(transcripts, links, new FixedMock(AT), lineup);
   const git = new GitMock([project]);
+  // A cópia de quem já trabalha numa (`busca`), na branch da tarefa.
+  const copy = new GitMock(['/sandboxes/busca-t1'], 'Ana Souza', {
+    all: ['main'],
+    current: 'verbo/busca',
+  });
   const records = new RecordsRepository(new FsAdapter(secret));
   const assign = new AssignService(
     git,
@@ -99,7 +105,8 @@ function world() {
     records,
   );
   return {
-    handoff: new HandoffService(create, assign),
+    handoff: new HandoffService(create, assign, new GuardService(copy), transcripts),
+    copy,
     transcripts,
     project,
     copies,
@@ -189,5 +196,17 @@ describe('HandoffService', () => {
     expect(!refused.ok && refused.error.message.startsWith('Sumido não recebeu a tarefa: ')).toBe(
       true,
     );
+  });
+
+  test('[HANDOF-BUS-U06] with the copy of the caller off its branch, nobody gets the task and no chat is left behind', () => {
+    const { handoff, transcripts, copy } = world();
+    const worktree = { path: '/sandboxes/busca-t1', branch: 'verbo/outra', from: 'main' };
+    const caller: Chat = { ...child('busca', 'livre'), worktree };
+    const refused = handoff.execute(caller, DEV, 'Corrija.');
+    expect(refused.ok).toBe(false);
+    expect(!refused.ok && refused.error.code).toBe('off-branch');
+    expect(copy.worktrees).toStrictEqual([]);
+    const archive = transcripts.list();
+    expect(archive.ok && archive.value.chats.length).toBe(0);
   });
 });

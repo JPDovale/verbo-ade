@@ -1,6 +1,7 @@
 import type { Agent, AgentEval } from '../../../../shared/schemas/agent.schema';
 import type { EvalResult } from '../../../../shared/schemas/chat.schema';
 import type { SupervisorProvider } from '../../../shared/providers/supervisor/supervisor.provider';
+import type { GuardService } from '../../sandboxes/services/guard.service';
 import type { CheckService } from '../../tests/services/check.service';
 import type { DefinitionsRepository, Script } from '../repositories/definitions.repository';
 
@@ -17,6 +18,8 @@ export interface Place {
   readonly cwd: string;
   readonly project: string | undefined;
   readonly base: string | null;
+  /** A branch da tarefa, quando ela tem uma cópia de trabalho: os evals só valem nela. */
+  readonly branch?: string;
 }
 
 /** O fim da saída, com a marca do corte. */
@@ -52,23 +55,32 @@ function unrun(check: AgentEval, error: string): EvalResult {
  * depois do outro, na pasta em que ele trabalha (pelo shebang, ou pelo `sh`; sem as credenciais do
  * servidor; com a base do código em `VERBO_BASE`; parado se passar do tempo); depois as baterias, juntas, na fila de testes do projeto,
  * com a foto da pasta como está (o que ainda não foi commitado também). Todos rodam, para uma falha
- * aparecer junto com as outras; nada lança: o que não roda é uma falha, com o motivo.
+ * aparecer junto com as outras; nada lança: o que não roda é uma falha, com o motivo. Com a cópia da
+ * tarefa fora da branch dela, nenhum roda: o agente volta à branch e termina de novo.
  */
 export class EvalsService {
   constructor(
     private readonly definitions: DefinitionsRepository,
     private readonly supervisor: SupervisorProvider,
     private readonly suites: CheckService,
+    private readonly guard: GuardService,
   ) {}
 
   async execute(agent: Agent, place: Place, requester: string): Promise<EvalResult[]> {
     const checks = agent.evals ?? [];
+    if (place.branch !== undefined) {
+      const guarded = this.guard.execute(place.cwd, place.branch);
+      if (!guarded.ok) return checks.map((check) => unrun(check, guarded.error.message));
+    }
     const results = new Map<string, EvalResult>();
     for (const check of checks.filter((candidate) => candidate.script !== undefined))
       results.set(check.name, await this.script(agent, check, place));
     const batteries = checks.filter((candidate) => candidate.suite !== undefined);
     if (batteries.length > 0)
-      for (const result of await this.batteries(batteries, place.cwd, requester))
+      for (const result of await this.batteries(batteries, place.cwd, {
+        requester,
+        agent: agent.slug,
+      }))
         results.set(result.name, result);
     return checks.map((check) => results.get(check.name) ?? unrun(check, 'O eval não rodou.'));
   }
@@ -102,10 +114,10 @@ export class EvalsService {
   private async batteries(
     checks: readonly AgentEval[],
     source: string,
-    requester: string,
+    by: { readonly requester: string; readonly agent: string },
   ): Promise<EvalResult[]> {
     const suites = checks.map((check) => check.suite ?? '');
-    const run = await this.suites.execute({ source, suites, requester });
+    const run = await this.suites.execute({ source, suites, ...by });
     if (!run.ok) return checks.map((check) => unrun(check, run.error.message));
     return checks.map((check) => {
       const result = run.value.results.find((candidate) => candidate.suite === check.suite);

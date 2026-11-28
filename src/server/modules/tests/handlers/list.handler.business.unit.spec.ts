@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { FollowService } from '../services/follow.service';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { dispatch } from '../../../../shared/kernel/dispatch';
@@ -134,7 +135,7 @@ function world(
   const board = new ListService(queue, recipes);
   const log = new LogService(queue, runs, locate);
   const wait = new WaitService(queue);
-  const tools = new TestToolsService(request, wait, board, git);
+  const tools = new TestToolsService(request, new FollowService(wait, cancel, queue), board, git);
   return {
     project,
     copies,

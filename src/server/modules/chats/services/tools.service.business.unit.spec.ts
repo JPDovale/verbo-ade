@@ -1,4 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { FollowService } from '../../tests/services/follow.service';
+import { CancelService } from '../../tests/services/cancel.service';
+import { LocateService } from '../../tests/services/locate.service';
+import { GuardService } from '../../sandboxes/services/guard.service';
+import { DispatchService } from './dispatch.service';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -232,7 +237,16 @@ function testTools(git: GitMock, copies: string): TestToolsService {
   );
   return new TestToolsService(
     request,
-    new WaitService(queue),
+    new FollowService(
+      new WaitService(queue),
+      new CancelService(
+        queue,
+        runs,
+        new LocateService(records),
+        new FinishService(queue, git, clock, runs),
+      ),
+      queue,
+    ),
     new ListService(queue, recipes),
     git,
   );
@@ -281,11 +295,15 @@ function world(failing = 'nada') {
   const tools = new ToolsService(
     new DelegateService(
       new ReachService(definitions, plans, transcripts),
-      new HandoffService(create, assigner()),
-      transcripts,
+      new HandoffService(create, assigner(), new GuardService(new GitMock([])), transcripts),
       new RoundsService(
         definitions,
-        new EvalsService(definitions, new SupervisorMock(), checks(new GitMock([]), root())),
+        new EvalsService(
+          definitions,
+          new SupervisorMock(),
+          checks(new GitMock([]), root()),
+          new GuardService(new GitMock([])),
+        ),
         transcripts,
         new FixedMock(),
       ),
@@ -295,11 +313,19 @@ function world(failing = 'nada') {
       new ReachService(definitions, plans, transcripts),
       transcripts,
       new TurnsRepository(),
-      new RoundsService(
-        definitions,
-        new EvalsService(definitions, new SupervisorMock(), checks(new GitMock([]), root())),
-        transcripts,
-        new FixedMock(),
+      new DispatchService(
+        new GuardService(new GitMock([])),
+        new RoundsService(
+          definitions,
+          new EvalsService(
+            definitions,
+            new SupervisorMock(),
+            checks(new GitMock([]), root()),
+            new GuardService(new GitMock([])),
+          ),
+          transcripts,
+          new FixedMock(),
+        ),
       ),
     ),
     new BenchService(
@@ -368,6 +394,7 @@ describe('ToolsService', () => {
     expect(toolbox.ok && toolbox.value.tools.map((tool) => tool.name)).toStrictEqual([
       'run_tests',
       'test_run',
+      'cancel_tests',
       'sandbox_start',
       'sandbox_status',
       'sandbox_stop',

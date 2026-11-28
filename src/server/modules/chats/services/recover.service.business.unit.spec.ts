@@ -1,4 +1,9 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { FollowService } from '../../tests/services/follow.service';
+import { CancelService } from '../../tests/services/cancel.service';
+import { LocateService } from '../../tests/services/locate.service';
+import { GuardService } from '../../sandboxes/services/guard.service';
+import { DispatchService } from './dispatch.service';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -272,14 +277,16 @@ function world(
               ),
             ),
             assigner(),
+            new GuardService(new GitMock([])),
+            transcripts,
           ),
-          transcripts,
           new RoundsService(
             new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
             new EvalsService(
               new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
               new SupervisorMock(),
               checks(new GitMock([]), root()),
+              new GuardService(new GitMock([])),
             ),
             transcripts,
             new FixedMock(),
@@ -294,15 +301,19 @@ function world(
           ),
           transcripts,
           new TurnsRepository(),
-          new RoundsService(
-            new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
-            new EvalsService(
+          new DispatchService(
+            new GuardService(new GitMock([])),
+            new RoundsService(
               new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
-              new SupervisorMock(),
-              checks(new GitMock([]), root()),
+              new EvalsService(
+                new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
+                new SupervisorMock(),
+                checks(new GitMock([]), root()),
+                new GuardService(new GitMock([])),
+              ),
+              transcripts,
+              new FixedMock(),
             ),
-            transcripts,
-            new FixedMock(),
           ),
         ),
         new BenchService(
@@ -396,7 +407,16 @@ function testTools(git: GitMock, copies: string): TestToolsService {
   );
   return new TestToolsService(
     request,
-    new WaitService(queue),
+    new FollowService(
+      new WaitService(queue),
+      new CancelService(
+        queue,
+        runs,
+        new LocateService(records),
+        new FinishService(queue, git, clock, runs),
+      ),
+      queue,
+    ),
     new ListService(queue, recipes),
     git,
   );

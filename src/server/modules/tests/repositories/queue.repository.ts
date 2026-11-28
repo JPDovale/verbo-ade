@@ -133,6 +133,13 @@ export class QueueRepository {
     return text.ok ? text.value : '';
   }
 
+  /** O caminho do log guardado de uma execução que terminou (`null` se não há um). */
+  logPath(id: string): string | null {
+    if (!this.documents.readText(`${FOLDER}/${id}/output.log`).ok) return null;
+    const folder = this.documents.prepare(`${FOLDER}/${id}`);
+    return folder.ok ? `${folder.value}/output.log` : null;
+  }
+
   /** Espera a execução terminar (na hora, se já terminou). */
   wait(id: string): Promise<TestRun | undefined> {
     const entry = this.entryOf(id);

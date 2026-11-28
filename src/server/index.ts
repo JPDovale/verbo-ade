@@ -56,6 +56,7 @@ import { ToolsService as GithubToolsService } from './modules/github/services/to
 import { CliAdapter as GhAdapter } from './shared/providers/github/adapters/cli.adapter';
 import { ContinueService } from './modules/chats/services/continue.service';
 import { DelegateService } from './modules/chats/services/delegate.service';
+import { DispatchService } from './modules/chats/services/dispatch.service';
 import { RoundsService } from './modules/chats/services/rounds.service';
 import { ScriptsHandler } from './modules/agents/handlers/scripts.handler';
 import { EvalsService } from './modules/agents/services/evals.service';
@@ -63,6 +64,7 @@ import { ScriptsService } from './modules/agents/services/scripts.service';
 import { CheckService } from './modules/tests/services/check.service';
 import { ReachService } from './modules/chats/services/reach.service';
 import { HandoffService } from './modules/chats/services/handoff.service';
+import { GuardService } from './modules/sandboxes/services/guard.service';
 import { LineupService } from './modules/chats/services/lineup.service';
 import { SeatService } from './modules/chats/services/seat.service';
 import { RecoverService } from './modules/chats/services/recover.service';
@@ -201,6 +203,7 @@ import { RequestService } from './modules/tests/services/request.service';
 import { SlotService } from './modules/tests/services/slot.service';
 import { SuiteService } from './modules/tests/services/suite.service';
 import { TestToolsService } from './modules/tests/services/test-tools.service';
+import { FollowService } from './modules/tests/services/follow.service';
 import { WaitService } from './modules/tests/services/wait.service';
 import { ToolsService as ChatToolsService } from './modules/chats/services/tools.service';
 import { BenchService } from './modules/chats/services/bench.service';
@@ -325,6 +328,7 @@ function foundations(env: Env) {
     mine,
     definitions,
     cast: new CastService(definitions, mine),
+    guard: new GuardService(git),
     plans: new PlansRepository(new FsAdapter(config), disk),
     bindings: new BindingsRepository(documents),
     registry: new RegistryRepository(documents),
@@ -441,9 +445,13 @@ function chatHandlers(
     resolve,
     plans,
     new ChatToolsService(
-      new DelegateService(reach, new HandoffService(create, assign), transcripts, rounds),
+      new DelegateService(
+        reach,
+        new HandoffService(create, assign, base.guard, transcripts),
+        rounds,
+      ),
       tests,
-      new ContinueService(reach, transcripts, turns, rounds),
+      new ContinueService(reach, transcripts, turns, new DispatchService(base.guard, rounds)),
       workbench.bench,
     ),
     cast,
@@ -604,18 +612,11 @@ function testing(base: Foundations, kit: Kit) {
   const queue = new QueueRepository(new FsAdapter(base.config));
   const run = new RunService(runs, kit.supervisor, kit.ports);
   const prepare = new PrepareService(records, kit.plans, kit.lease, runs);
-  const provision = new ProvisionService(
-    prepare,
-    staging(base, kit, runs),
-    new PrimeService(base.git, records, run),
-    recipes,
-  );
+  const prime = new PrimeService(base.git, records, run);
+  const provision = new ProvisionService(prepare, staging(base, kit, runs), prime, recipes);
   const finish = new FinishTestsService(queue, base.git, base.clock, runs);
-  const battery = new BatteryService(
-    new SuiteService(runs, kit.supervisor, base.clock),
-    queue,
-    docker,
-  );
+  const suite = new SuiteService(runs, kit.supervisor, base.clock);
+  const battery = new BatteryService(suite, queue, docker);
   const slots = new SlotService(base.git, kit.copies, records, base.clock);
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, base.clock);
@@ -636,9 +637,8 @@ function testing(base: Foundations, kit: Kit) {
       const recovered = await recover.execute();
       if (!recovered.ok) return recovered;
       const { requeued, cancelled } = recovered.value;
-      return ok(
-        `${String(requeued.length)} execução(ões) de volta à fila, ${String(cancelled.length)} cancelada(s)`,
-      );
+      const said = `${String(requeued.length)} execução(ões) de volta à fila, ${String(cancelled.length)} cancelada(s)`;
+      return ok(said);
     },
     stop: async () => {
       // O que roda é parado e volta para a fila quando o servidor subir de novo.
@@ -646,8 +646,9 @@ function testing(base: Foundations, kit: Kit) {
       return ok(`${String(halted.length)} execução(ões) de testes interrompida(s)`);
     },
   });
+  const follow = new FollowService(new WaitService(queue), cancel, queue);
   return {
-    tools: new TestToolsService(request, new WaitService(queue), board, base.git),
+    tools: new TestToolsService(request, follow, board, base.git),
     check: new CheckService(request, new WaitService(queue)),
     handlers: [
       new ListTestsHandler(board),
@@ -731,7 +732,7 @@ async function serve(env: Env): Promise<void> {
         sandboxes.tools,
         new ReadService(history),
       ),
-      evals: new EvalsService(base.definitions, kit.supervisor, tests.check),
+      evals: new EvalsService(base.definitions, kit.supervisor, tests.check, base.guard),
     }),
     ...hostHandlers(base, transport, info),
   ];

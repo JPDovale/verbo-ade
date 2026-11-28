@@ -33,7 +33,7 @@ function Details({
   return (
     <Stack align="stretch" gap="small">
       <Text size="small" tone="faint">
-        {`${run.requester === null ? wording.byYou : wording.byAgent} · ${run.source}`}
+        {`${run.requester === null ? wording.byYou : wording.askedBy(run.agent, run.requester)} · ${run.source}`}
       </Text>
       {run.results.map((result) => (
         <Text
@@ -88,6 +88,11 @@ export function RunComponent({
           <Text inline size="small" tone="faint">
             {wording.runLine(run)}
           </Text>
+          {run.agent !== undefined && (
+            <Text inline size="small" tone="muted">
+              {run.agent}
+            </Text>
+          )}
         </Stack>
       }
     >

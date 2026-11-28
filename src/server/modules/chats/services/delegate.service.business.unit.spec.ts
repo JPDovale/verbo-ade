@@ -1,4 +1,5 @@
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { GuardService } from '../../sandboxes/services/guard.service';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -171,11 +172,15 @@ function world() {
   );
   const delegate = new DelegateService(
     new ReachService(definitions, plans, transcripts),
-    new HandoffService(create, assign),
-    transcripts,
+    new HandoffService(create, assign, new GuardService(git), transcripts),
     new RoundsService(
       definitions,
-      new EvalsService(definitions, new SupervisorMock(), checks(new GitMock([]), root())),
+      new EvalsService(
+        definitions,
+        new SupervisorMock(),
+        checks(new GitMock([]), root()),
+        new GuardService(git),
+      ),
       transcripts,
       new FixedMock(),
     ),

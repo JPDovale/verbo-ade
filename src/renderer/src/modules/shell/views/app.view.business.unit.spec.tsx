@@ -40,6 +40,7 @@ const answers = {
   'chats:activity': ok({ working: [], asking: [], unread: [] }),
   'sandboxes:list': ok({ sandboxes: [] }),
   'projects:branches': ok({ branches: ['main'], current: 'main', base: null }),
+  'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
 };
 
 const CHAT_RUNTIME = {

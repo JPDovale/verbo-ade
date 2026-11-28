@@ -141,9 +141,14 @@ export class RoundsService {
 
   /** Uma rodada dos evals, anotada no histórico do chat. */
   private async round(judged: Judged, round: number, of: number): Promise<EvalResult[]> {
-    const { chat, agent, cwd } = judged;
+    const { agent, cwd } = judged;
+    // Lido de novo: a branch da tarefa pode ter sido renomeada num turno.
+    const read = this.transcripts.read(judged.chat.id);
+    const chat = read.ok ? read.value : judged.chat;
     const base = chat.worktree?.from.replace(/^origin\//, '') ?? null;
-    const results = await this.evals.execute(agent, { cwd, project: chat.project, base }, chat.id);
+    const branch = chat.worktree === undefined ? {} : { branch: chat.worktree.branch };
+    const place = { cwd, project: chat.project, base, ...branch };
+    const results = await this.evals.execute(agent, place, chat.id);
     const now = this.clock.now();
     if (now.ok)
       this.transcripts.append(chat.id, { type: 'evals', at: now.value, round, of, results });

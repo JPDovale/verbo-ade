@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { FollowService } from '../services/follow.service';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -107,7 +108,8 @@ function world(
   const records = new RecordsRepository(new FsAdapter(folder()));
   const recipes = new RecipesRepository(disk);
   const runs = new RunsRepository();
-  const queue = new QueueRepository(new FsAdapter(folder()));
+  const shelf = folder();
+  const queue = new QueueRepository(new FsAdapter(shelf));
   const run = new RunService(runs, supervisor, ports);
   const prepare = new PrepareService(
     records,
@@ -139,7 +141,7 @@ function world(
   const board = new ListService(queue, recipes);
   const log = new LogService(queue, runs, locate);
   const wait = new WaitService(queue);
-  const tools = new TestToolsService(request, wait, board, git);
+  const tools = new TestToolsService(request, new FollowService(wait, cancel, queue), board, git);
   return {
     project,
     copies,
@@ -149,6 +151,7 @@ function world(
     records,
     runs,
     queue,
+    shelf,
     clock,
     prime,
     provision,
@@ -170,6 +173,11 @@ function world(
 }
 
 type World = ReturnType<typeof world>;
+
+/** A linha do relatório que diz onde está o log completo da primeira execução. */
+function logLine(w: World): string {
+  return `Log completo: ${w.shelf}/tests/t-t1/output.log (abaixo vai só o fim de cada bateria que falhou).`;
+}
 
 /** Uma execução como a fila a mostra: a primeira (`t-t1`), de todas as baterias, pedida pela pessoa. */
 function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
@@ -216,7 +224,7 @@ function chatIn(project?: string): Chat {
 }
 
 describe('TestToolsService', () => {
-  test('[TESTTO-BUS-U01] a chat in a project with tests gets run_tests and test_run, describing the slots and suites', () => {
+  test('[TESTTO-BUS-U01] a chat in a project with tests gets run_tests, test_run and cancel_tests, describing the slots and suites', () => {
     const w = world();
     const tools = w.tools.execute(chatIn(join(w.project, 'apps')));
     expect(
@@ -224,13 +232,18 @@ describe('TestToolsService', () => {
     ).toStrictEqual([
       [
         'run_tests',
-        'Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: unit (Unitários), e2e. Devolve o resultado de cada bateria (com o fim da saída das que falharam). Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run.',
+        'Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: unit (Unitários), e2e. Devolve o resultado de cada bateria (com o fim da saída das que falharam) e o caminho do log completo. Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run ou desistir com cancel_tests.',
         ['path', 'suites', 'wait'],
       ],
       [
         'test_run',
-        'Como está uma execução de testes (pelo id que a run_tests devolveu): na fila (e quantas na frente), rodando, ou o resultado. Com wait: true, espera ela terminar e devolve o resultado.',
+        'Como está uma execução de testes (pelo id que a run_tests devolveu): na fila (e quantas na frente), rodando, ou o resultado, com o caminho do log completo. Com wait: true, espera ela terminar e devolve o resultado.',
         ['id', 'wait'],
+      ],
+      [
+        'cancel_tests',
+        'Cancela uma execução de testes que esta conversa pediu (pelo id): na fila, ela sai na hora; rodando, a bateria da vez é parada e as que faltam ficam puladas. Use quando o resultado não interessa mais (o código já mudou, ou a bateria errada foi pedida), para liberar a fila.',
+        ['id'],
       ],
     ]);
   });
@@ -253,7 +266,7 @@ describe('TestToolsService', () => {
     w.supervisor.spawned[2]?.say('boom\n');
     await end(w, 2, 2);
     expect(await report).toBe(
-      `Execução t-t1: failed\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nBaterias:\n- unit: passed (0s, código 0)\n- e2e: failed (0s, código 2)\n\`\`\`\nboom\n\`\`\``,
+      `Execução t-t1: failed\nCódigo: main (foto foto-1), em ${w.project}\n${logLine(w)}\nVaga: 1\nBaterias:\n- unit: passed (0s, código 0)\n- e2e: failed (0s, código 2)\n\`\`\`\nboom\n\`\`\``,
     );
     expect(w.queue.get('t-t1')?.requester).toBe('revisao');
   });
@@ -285,7 +298,7 @@ describe('TestToolsService', () => {
     await end(w, 1, 0);
     await end(w, 2, 0);
     expect(await report).toBe(
-      `Execução t-t1: passed\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nBaterias:\n- unit: passed (0s, código 0)\n- e2e: passed (0s, código 0)`,
+      `Execução t-t1: passed\nCódigo: main (foto foto-1), em ${w.project}\n${logLine(w)}\nVaga: 1\nBaterias:\n- unit: passed (0s, código 0)\n- e2e: passed (0s, código 0)`,
     );
   });
 
@@ -298,7 +311,7 @@ describe('TestToolsService', () => {
     w.supervisor.spawned[1]?.expire();
     await settle();
     expect(await report).toBe(
-      `Execução t-t1: failed\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nBaterias:\n- unit: timeout (0s)\n\`\`\`\ntravou\n\`\`\``,
+      `Execução t-t1: failed\nCódigo: main (foto foto-1), em ${w.project}\n${logLine(w)}\nVaga: 1\nBaterias:\n- unit: timeout (0s)\n\`\`\`\ntravou\n\`\`\``,
     );
   });
 
@@ -313,7 +326,7 @@ describe('TestToolsService', () => {
     await settle();
     await end(w, 1, 0);
     expect(await waited).toBe(
-      `Execução t-t1: passed\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nBaterias:\n- unit: passed (0s, código 0)`,
+      `Execução t-t1: passed\nCódigo: main (foto foto-1), em ${w.project}\n${logLine(w)}\nVaga: 1\nBaterias:\n- unit: passed (0s, código 0)`,
     );
   });
 
@@ -350,5 +363,37 @@ describe('TestToolsService', () => {
       `Execução t-t1: running\nCódigo: main (foto foto-1), em ${copy}\nVaga: 1\nAinda vão rodar: unit`,
     );
     expect(w.queue.get('t-t1')?.source).toBe(copy);
+  });
+
+  test('[TESTTO-BUS-U12] cancel_tests cancels the run the chat asked for, and the queued one leaves at once', async () => {
+    const w = world(RECIPE.replace('  parallel: 2\n', ''));
+    const [run, , cancel] = w.tools.execute(chatIn(w.project));
+    await run?.start({ suites: ['unit'], wait: false });
+    await run?.start({ suites: ['unit'], wait: false });
+    expect(await cancel?.start({ id: 't-t3' })).toBe(
+      `Execução t-t3: cancelled\nCódigo: main (foto foto-2), em ${w.project}`,
+    );
+    expect(w.queue.get('t-t3')?.status).toBe('cancelled');
+    expect(w.queue.get('t-t1')?.status).toBe('running');
+  });
+
+  test('[TESTTO-BUS-U13] cancel_tests refuses a run another one asked for, or that does not exist, and needs the id', async () => {
+    const w = world();
+    const [, , cancel] = w.tools.execute(chatIn(w.project));
+    w.queue.add(testRun(w, { id: 't-x1', status: 'queued' }));
+    expect(await cancel?.start({ id: 't-x1' })).toBe(
+      'A execução t-x1 não foi pedida por esta conversa: só quem pediu pode cancelar.',
+    );
+    expect(w.queue.get('t-x1')?.status).toBe('queued');
+    expect(await cancel?.start({ id: 't-nada' })).toBe('A execução t-nada não existe.');
+    expect(await cancel?.start({})).toBe('Diga o id da execução.');
+  });
+
+  test('[TESTTO-BUS-U14] the run of the chat of an agent keeps which agent asked', async () => {
+    const w = world();
+    const chat: Chat = { ...chatIn(w.project), subject: { kind: 'agent', slug: 'rigel' } };
+    const [run] = w.tools.execute(chat);
+    await run?.start({ suites: ['unit'], wait: false });
+    expect(w.queue.get('t-t1')?.agent).toBe('rigel');
   });
 });

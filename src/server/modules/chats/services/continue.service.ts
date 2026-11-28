@@ -6,8 +6,8 @@ import type { AppTool, Chat, ChatEvent } from '../../../../shared/schemas/chat.s
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { TurnsRepository } from '../repositories/turns.repository';
 import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
+import type { DispatchService } from './dispatch.service';
 import type { ReachService } from './reach.service';
-import type { RoundsService } from './rounds.service';
 
 /** A entrada da `continue_agent`. */
 const continueInput = z.object({
@@ -77,7 +77,7 @@ export class ContinueService {
     private readonly reach: ReachService,
     private readonly transcripts: TranscriptsRepository,
     private readonly turns: TurnsRepository,
-    private readonly rounds: RoundsService,
+    private readonly dispatch: DispatchService,
   ) {}
 
   execute(chat: Chat, launch: Launch): Result<AppTool | null, AppError> {
@@ -108,9 +108,9 @@ export class ContinueService {
         const { name } = resumable.agent;
         if (this.turns.isRunning(conversation))
           return `${name} ainda está trabalhando na conversa ${conversation}: espere ela terminar.`;
-        const begun = launch(conversation, message);
-        if (!begun.ok) return `${name} não retomou a conversa: ${begun.error.message}`;
-        const finished = this.rounds.execute(conversation, begun.value, launch);
+        const dispatched = this.dispatch.execute(resumable.chat, message, launch);
+        if (!dispatched.ok) return `${name} não retomou a conversa: ${dispatched.error.message}`;
+        const { finished } = dispatched.value;
         if (waits) return answered(name, conversation, await finished);
         void finished;
         return `${name} retomou a conversa ${conversation} e segue nela, no chat dele, na barra lateral. Não espere por ele: termine o seu turno contando à pessoa o que retomou.`;

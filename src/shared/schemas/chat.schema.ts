@@ -298,6 +298,8 @@ export interface Turn {
   readonly calls?: Calls;
   /** As outras ferramentas do app no turno (os testes do projeto). */
   readonly tools?: readonly AppTool[];
+  /** Uma tarefa delegada: ninguém está olhando este chat para aprovar um plano. */
+  readonly delegated?: boolean;
   /**
    * Recebe a sessão do provedor assim que ele a conhece (no começo do turno, não só no fim): com ela
    * gravada, um turno interrompido pode ser retomado na mesma conversa.

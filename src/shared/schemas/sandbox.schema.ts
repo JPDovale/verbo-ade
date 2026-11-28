@@ -208,6 +208,8 @@ export const testRunSchema = z.strictObject({
   suites: z.array(z.string().min(1)),
   /** Quem pediu: um chat (o id) ou a pessoa (`null`). */
   requester: z.string().nullable(),
+  /** O agente do chat que pediu (o slug), quando é o chat de um. */
+  agent: z.string().min(1).optional(),
   status: testStatusSchema,
   /** A vaga (1…parallel) em que roda ou rodou; `null` na fila. */
   slot: z.number().int().nullable(),

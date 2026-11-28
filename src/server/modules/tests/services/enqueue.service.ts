@@ -12,6 +12,13 @@ export interface Request {
   readonly suites: readonly string[];
   /** O chat que pediu (`null`: a pessoa, pela interface). */
   readonly requester: string | null;
+  /** O agente desse chat (o slug), quando é o chat de um. */
+  readonly agent?: string | undefined;
+}
+
+/** O agente que pediu, na execução (nada quando não é o chat de um). */
+function askedBy(agent: string | undefined): Partial<Pick<TestRun, 'agent'>> {
+  return agent === undefined ? {} : { agent };
 }
 
 /**
@@ -64,6 +71,7 @@ export class EnqueueService {
       base: request.base,
       suites: request.suites.length === 0 ? known : [...request.suites],
       requester: request.requester,
+      ...askedBy(request.agent),
       status: 'queued',
       slot: null,
       ahead: 0,

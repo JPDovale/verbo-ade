@@ -18,11 +18,13 @@ export class CheckService {
     readonly source: string;
     readonly suites: readonly string[];
     readonly requester: string;
+    readonly agent?: string;
   }): Promise<Result<TestRun, AppError>> {
     const queued = this.request.execute({
       source: check.source,
       suites: [...check.suites],
       requester: check.requester,
+      agent: check.agent,
     });
     if (!queued.ok) return Promise.resolve(queued);
     return this.wait.execute(queued.value.id, true);

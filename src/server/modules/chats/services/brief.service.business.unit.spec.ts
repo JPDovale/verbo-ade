@@ -1,4 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { FollowService } from '../../tests/services/follow.service';
+import { CancelService } from '../../tests/services/cancel.service';
+import { LocateService } from '../../tests/services/locate.service';
+import { GuardService } from '../../sandboxes/services/guard.service';
+import { DispatchService } from './dispatch.service';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -335,48 +340,16 @@ function world() {
             transcripts,
             links,
             new FixedMock(AT),
-            new LineupService(
-              plans,
-              registry,
-              new CastService(
-                definitions,
-                new MineService(
-                  new PersonService(new GitMock([])),
-                  new PeopleRepository(new FsAdapter('/')),
-                ),
-              ),
-              new SeatService(
-                new BindingsRepository(new FsAdapter(secret)),
-                registry,
-                new MineService(
-                  new PersonService(new GitMock([])),
-                  new PeopleRepository(new FsAdapter('/')),
-                ),
-              ),
-            ),
+            idleLineup(plans, registry, definitions, secret),
           ),
           assigner(),
-        ),
-        transcripts,
-        new RoundsService(
-          definitions,
-          new EvalsService(definitions, new SupervisorMock(), checks(new GitMock([]), root())),
+          new GuardService(new GitMock([])),
           transcripts,
-          new FixedMock(),
         ),
+        idleRounds(definitions, transcripts),
       ),
       testTools(new GitMock([tested, untested]), secret),
-      new ContinueService(
-        new ReachService(definitions, plans, transcripts),
-        transcripts,
-        new TurnsRepository(),
-        new RoundsService(
-          definitions,
-          new EvalsService(definitions, new SupervisorMock(), checks(new GitMock([]), root())),
-          transcripts,
-          new FixedMock(),
-        ),
-      ),
+      idleResume(definitions, plans, transcripts),
       new BenchService(
         new GithubToolsService(
           new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
@@ -442,36 +415,74 @@ function testTools(git: GitMock, copies: string): TestToolsService {
   const clock = new FixedMock();
   const runs = new RunsRepository();
   const queue = new QueueRepository(new FsAdapter(root()));
-  const prepare = new PrepareService(
-    records,
-    new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
-    runs,
+  const plan = new PlanService(recipes, disk, compose);
+  const lease = new LeaseService(records, ports, new RecordedDocker());
+  const prepare = new PrepareService(records, plan, lease, runs);
+  const stage = new StageService(
+    new CopyService(disk, runs),
+    new IsolateService(disk, compose, docker),
   );
-  const provision = new ProvisionService(
-    prepare,
-    new StageService(new CopyService(disk, runs), new IsolateService(disk, compose, docker)),
-    new PrimeService(git, records, new RunService(runs, supervisor, ports)),
-    recipes,
-  );
-  const execute = new ExecuteService(
-    new SlotService(git, new FsAdapter(copies), records, clock),
-    provision,
-    new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker),
-    new FinishService(queue, git, clock, runs),
-  );
-  const request = new RequestService(
-    new EnqueueService(git, recipes, queue, clock),
-    new PumpService(queue, recipes, execute, clock),
-    queue,
-    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
-  );
+  const prime = new PrimeService(git, records, new RunService(runs, supervisor, ports));
+  const provision = new ProvisionService(prepare, stage, prime, recipes);
+  const slot = new SlotService(git, new FsAdapter(copies), records, clock);
+  const battery = new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker);
+  const finish = new FinishService(queue, git, clock, runs);
+  const execute = new ExecuteService(slot, provision, battery, finish);
+  const enqueue = new EnqueueService(git, recipes, queue, clock);
+  const pump = new PumpService(queue, recipes, execute, clock);
+  const lineage = new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git);
+  const request = new RequestService(enqueue, pump, queue, lineage);
   return new TestToolsService(
     request,
-    new WaitService(queue),
+    new FollowService(
+      new WaitService(queue),
+      new CancelService(
+        queue,
+        runs,
+        new LocateService(records),
+        new FinishService(queue, git, clock, runs),
+      ),
+      queue,
+    ),
     new ListService(queue, recipes),
     git,
   );
+}
+
+/** As rodadas dos evals de quem não os tem: a fila de testes e o git de lugar nenhum. */
+function idleRounds(
+  definitions: DefinitionsRepository,
+  transcripts: TranscriptsRepository,
+): RoundsService {
+  const suites = checks(new GitMock([]), root());
+  const guard = new GuardService(new GitMock([]));
+  const evals = new EvalsService(definitions, new SupervisorMock(), suites, guard);
+  return new RoundsService(definitions, evals, transcripts, new FixedMock());
+}
+
+/** A `continue_agent` de quem não a usa. */
+function idleResume(
+  definitions: DefinitionsRepository,
+  plans: PlansRepository,
+  transcripts: TranscriptsRepository,
+): ContinueService {
+  const reach = new ReachService(definitions, plans, transcripts);
+  const guard = new GuardService(new GitMock([]));
+  const dispatch = new DispatchService(guard, idleRounds(definitions, transcripts));
+  return new ContinueService(reach, transcripts, new TurnsRepository(), dispatch);
+}
+
+/** Como um chat novo roda para quem não tem nada escolhido. */
+function idleLineup(
+  plans: PlansRepository,
+  registry: RegistryRepository,
+  definitions: DefinitionsRepository,
+  secret: string,
+): LineupService {
+  const people = new PeopleRepository(new FsAdapter('/'));
+  const mine = new MineService(new PersonService(new GitMock([])), people);
+  const seats = new SeatService(new BindingsRepository(new FsAdapter(secret)), registry, mine);
+  return new LineupService(plans, registry, new CastService(definitions, mine), seats);
 }
 
 /** A fila de testes de um projeto que não existe: os evals que pedem baterias recebem o erro dela. */
@@ -486,30 +497,23 @@ function checks(git: GitMock, copies: string): CheckService {
   const clock = new FixedMock();
   const runs = new RunsRepository();
   const queue = new QueueRepository(new FsAdapter(root()));
-  const prepare = new PrepareService(
-    records,
-    new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
-    runs,
+  const plan = new PlanService(recipes, disk, compose);
+  const lease = new LeaseService(records, ports, new RecordedDocker());
+  const prepare = new PrepareService(records, plan, lease, runs);
+  const stage = new StageService(
+    new CopyService(disk, runs),
+    new IsolateService(disk, compose, docker),
   );
-  const provision = new ProvisionService(
-    prepare,
-    new StageService(new CopyService(disk, runs), new IsolateService(disk, compose, docker)),
-    new PrimeService(git, records, new RunService(runs, supervisor, ports)),
-    recipes,
-  );
-  const execute = new ExecuteService(
-    new SlotService(git, new FsAdapter(copies), records, clock),
-    provision,
-    new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker),
-    new FinishService(queue, git, clock, runs),
-  );
-  const request = new RequestService(
-    new EnqueueService(git, recipes, queue, clock),
-    new PumpService(queue, recipes, execute, clock),
-    queue,
-    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
-  );
+  const prime = new PrimeService(git, records, new RunService(runs, supervisor, ports));
+  const provision = new ProvisionService(prepare, stage, prime, recipes);
+  const slot = new SlotService(git, new FsAdapter(copies), records, clock);
+  const battery = new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker);
+  const finish = new FinishService(queue, git, clock, runs);
+  const execute = new ExecuteService(slot, provision, battery, finish);
+  const enqueue = new EnqueueService(git, recipes, queue, clock);
+  const pump = new PumpService(queue, recipes, execute, clock);
+  const lineage = new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git);
+  const request = new RequestService(enqueue, pump, queue, lineage);
   return new CheckService(request, new WaitService(queue));
 }
 
@@ -712,15 +716,16 @@ describe('BriefService', () => {
     expect(tools && tools.map((tool) => tool.name)).toStrictEqual([
       'run_tests',
       'test_run',
+      'cancel_tests',
       'sandbox_start',
       'sandbox_status',
       'sandbox_stop',
     ]);
     expect(tools && tools[0]?.description).toBe(
-      'Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: unit (Unitários), e2e. Devolve o resultado de cada bateria (com o fim da saída das que falharam). Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run.',
+      'Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: unit (Unitários), e2e. Devolve o resultado de cada bateria (com o fim da saída das que falharam) e o caminho do log completo. Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run ou desistir com cancel_tests.',
     );
     expect(tools && tools[1]?.description).toBe(
-      'Como está uma execução de testes (pelo id que a run_tests devolveu): na fila (e quantas na frente), rodando, ou o resultado. Com wait: true, espera ela terminar e devolve o resultado.',
+      'Como está uma execução de testes (pelo id que a run_tests devolveu): na fila (e quantas na frente), rodando, ou o resultado, com o caminho do log completo. Com wait: true, espera ela terminar e devolve o resultado.',
     );
   });
 

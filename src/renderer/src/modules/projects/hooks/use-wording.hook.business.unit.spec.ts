@@ -96,7 +96,10 @@ describe('useWording (projects)', () => {
       }),
     ).toBe('e2e: timed out in 9s');
     expect(result.current.byYou).toBe('asked by you');
-    expect(result.current.byAgent).toBe('asked by an agent');
+    expect(result.current.askedBy('rigel', 'c1')).toBe(
+      'asked by the agent rigel (conversation c1)',
+    );
+    expect(result.current.askedBy(undefined, 'c1')).toBe('asked by a chat (conversation c1)');
   });
 
   test('[PJWRDK-BUS-U06] names the tests, the runs and their suites in Portuguese', () => {
@@ -137,7 +140,8 @@ describe('useWording (projects)', () => {
         tail: '',
       }),
     ).toBe('unit: pulada em 0s');
-    expect(result.current.byAgent).toBe('pedida por um agente');
+    expect(result.current.askedBy('rigel', 'c1')).toBe('pedida pelo agente rigel (conversa c1)');
+    expect(result.current.askedBy(undefined, 'c1')).toBe('pedida por um chat (conversa c1)');
     document.documentElement.lang = 'en';
   });
 

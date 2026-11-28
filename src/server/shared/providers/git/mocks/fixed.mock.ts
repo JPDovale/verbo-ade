@@ -48,7 +48,10 @@ export class FixedMock extends GitProvider {
     return root.ok ? ok(this.known.all) : root;
   }
 
+  /** Uma worktree criada está na branch com que nasceu; o resto, na branch atual conhecida. */
   override current(folder: string): Result<string | null, AppError> {
+    const added = this.worktrees.find((worktree) => worktree.path === folder);
+    if (added !== undefined) return ok(added.checkout.branch);
     const root = this.root(folder);
     return root.ok ? ok(this.known.current) : root;
   }

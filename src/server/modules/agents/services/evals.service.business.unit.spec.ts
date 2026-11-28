@@ -1,4 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { FollowService } from '../../tests/services/follow.service';
+import { GuardService } from '../../sandboxes/services/guard.service';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -138,7 +141,7 @@ function world(
   const board = new ListService(queue, recipes);
   const log = new LogService(queue, runs, locate);
   const wait = new WaitService(queue);
-  const tools = new TestToolsService(request, wait, board, git);
+  const tools = new TestToolsService(request, new FollowService(wait, cancel, queue), board, git);
   return {
     project,
     copies,
@@ -215,6 +218,7 @@ function judge(broken: readonly string[] = []) {
     new DefinitionsRepository(new FsAdapter(scriptsDir), new FsAdapter('/')),
     scripted,
     new CheckService(w.request, w.wait),
+    new GuardService(new GitMock([])),
   );
   return { w, scriptsDir, scripted, evals };
 }
@@ -287,6 +291,7 @@ describe('EvalsService', () => {
       new DefinitionsRepository(new FsAdapter(scriptsDir), new FsAdapter('/')),
       new ScriptedMock({}, [line]),
       new CheckService(w.request, w.wait),
+      new GuardService(new GitMock([])),
     );
     expect(
       await refusing.execute(
@@ -373,5 +378,22 @@ describe('EvalsService', () => {
     expect(scripted.spawned.map((spawned) => [spawned.script, spawned.env])).toStrictEqual([
       [`sh '${escaped(join(scriptsDir, 'tipos.sh'))}'`, { VERBO_BASE: 'features' }],
     ]);
+  });
+
+  test('[AGEVAL-BUS-U06] with the copy off the branch of the task, every eval fails with why, without running', async () => {
+    const { w, scriptsDir, scripted } = judge();
+    const detached = new GitMock([w.project], 'Ana Souza', { all: ['main'], current: null });
+    const evals = new EvalsService(
+      new DefinitionsRepository(new FsAdapter(scriptsDir), new FsAdapter('/')),
+      scripted,
+      new CheckService(w.request, w.wait),
+      new GuardService(detached),
+    );
+    const agent = dev([{ name: 'Tipos', script: 'evals/tipos.sh' }]);
+    const place = { cwd: w.project, project: w.project, base: null, branch: 'verbo/busca' };
+    const results = await evals.execute(agent, place, 'tarefa');
+    expect(results.map((result) => [result.name, result.passed])).toStrictEqual([['Tipos', false]]);
+    expect(String(results[0]?.error).includes('git checkout verbo/busca')).toBe(true);
+    expect(scripted.spawned).toStrictEqual([]);
   });
 });

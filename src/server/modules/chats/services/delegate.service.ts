@@ -1,9 +1,8 @@
 import type { AppError } from '../../../../shared/kernel/error';
-import { fail, ok, type Result } from '../../../../shared/kernel/result';
+import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Agent } from '../../../../shared/schemas/agent.schema';
 import type { Calls, Chat, Launch, Reply, Worktree } from '../../../../shared/schemas/chat.schema';
-import type { TranscriptsRepository } from '../repositories/transcripts.repository';
-import type { Child, HandoffService } from './handoff.service';
+import type { HandoffService } from './handoff.service';
 import type { ReachService } from './reach.service';
 import type { RoundsService } from './rounds.service';
 
@@ -64,7 +63,6 @@ export class DelegateService {
   constructor(
     private readonly reach: ReachService,
     private readonly handoff: HandoffService,
-    private readonly transcripts: TranscriptsRepository,
     private readonly rounds: RoundsService,
   ) {}
 
@@ -79,10 +77,7 @@ export class DelegateService {
       start: async ({ agent, task, conversation }) => {
         const known = agents.value.find((candidate) => candidate.slug === agent);
         if (!known) return `Nenhum agente ${agent}: veja os agentes na descrição.`;
-        const child =
-          conversation === undefined
-            ? this.handoff.execute(chat, known, task)
-            : this.continued(chat, known, conversation);
+        const child = this.handoff.execute(chat, known, task, conversation);
         if (!child.ok) return child.error.message;
         const { id, worktree } = child.value;
         const begun = launch(id, task);
@@ -93,21 +88,6 @@ export class DelegateService {
         void finished;
         return dispatched(known.name, id, worktree);
       },
-    });
-  }
-
-  /** O chat a continuar, se é um que este chat abriu com o agente. */
-  private continued(chat: Chat, agent: Agent, conversation: string): Result<Child, AppError> {
-    const child = this.transcripts.read(conversation);
-    const ours =
-      child.ok &&
-      child.value.parent === chat.id &&
-      child.value.subject?.kind === 'agent' &&
-      child.value.subject.slug === agent.slug;
-    if (ours) return ok({ id: conversation, worktree: child.value.worktree ?? null });
-    return fail({
-      code: 'wrong-conversation',
-      message: `A conversa ${conversation} não é uma que você abriu com ${agent.name}: chame sem \`conversation\` para abrir uma nova.`,
     });
   }
 }
