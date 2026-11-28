@@ -20,6 +20,8 @@ const insideSchema = z
  */
 const recipePortSchema = z.strictObject({
   env: envNameSchema,
+  /** O serviço que escuta nela (`API`, `Front do aluno`), como os agentes e a interface o mostram. */
+  name: z.string().trim().min(1).optional(),
   open: z.boolean().optional(),
   /**
    * A porta que o projeto usa fora do sandbox (`localhost:3333` nos `.env`): nos arquivos copiados e

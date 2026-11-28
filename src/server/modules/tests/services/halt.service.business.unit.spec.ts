@@ -111,7 +111,7 @@ function world(at: Place = place(), records = new RecordsRepository(new FsAdapte
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports),
+    new LeaseService(records, ports, new RecordedDocker()),
     runs,
   );
   const stage = new StageService(

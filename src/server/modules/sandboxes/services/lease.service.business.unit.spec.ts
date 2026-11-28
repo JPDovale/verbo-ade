@@ -10,6 +10,7 @@ import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { RecordsRepository } from '../repositories/records.repository';
 import { LeaseService, type Ports } from './lease.service';
 
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
 const roots: string[] = [];
 
 function folder(): string {
@@ -40,10 +41,13 @@ function sandbox(id: string, ports: Ports): SandboxRecord {
   };
 }
 
-function world(busy: readonly number[] = []) {
+function world(
+  busy: readonly number[] = [],
+  published: Readonly<Record<string, readonly number[]>> = {},
+) {
   const records = new RecordsRepository(new FsAdapter(folder()));
   const table = new TableMock(busy);
-  const lease = new LeaseService(records, table);
+  const lease = new LeaseService(records, table, new RecordedDocker(published));
   /** Reserva as portas de um sandbox novo, gravando-as no registro dele (como o PrepareService). */
   const reserve = (id: string, names: readonly string[], kept: Ports = {}) =>
     lease.execute(id, names, kept, (ports) => records.put(sandbox(id, ports)));
@@ -142,11 +146,22 @@ describe('LeaseService', () => {
       new FaultyMock(new FsAdapter(folder()), { 'sandboxes.yaml': error }),
     );
     const table = new TableMock();
-    const lease = new LeaseService(records, table);
+    const lease = new LeaseService(records, table, new RecordedDocker());
     expect(await lease.execute('a', ['PORT'], {}, (ports) => ok(ports))).toStrictEqual({
       ok: false,
       error,
     });
     expect(table.checked).toStrictEqual([]);
+  });
+
+  test('[LEASE-BUS-U10] a port the own containers still hold stays with the sandbox; one another program took does not', async () => {
+    const { records, reserve } = world([20000, 20001], { '/sandboxes/a.docker': [20000] });
+    records.put(sandbox('a', { API_PORT: 20000, DB_PORT: 20001 }));
+    expect(
+      await reserve('a', ['API_PORT', 'DB_PORT'], { API_PORT: 20000, DB_PORT: 20001 }),
+    ).toStrictEqual({
+      ok: true,
+      value: sandbox('a', { API_PORT: 20000, DB_PORT: 20002 }),
+    });
   });
 });

@@ -64,7 +64,8 @@ function sandboxTools(): SandboxToolsService {
   const ports = new TableMock();
   const docker = new RecordedDocker();
   const plans = new PlanService(new RecipesRepository(disk), disk, compose);
-  const prepare = new PrepareService(records, plans, new LeaseService(records, ports), runs);
+  const lease = new LeaseService(records, ports, docker);
+  const prepare = new PrepareService(records, plans, lease, runs);
   const stage = new StageService(
     new CopyService(disk, runs),
     new IsolateService(disk, compose, docker),
@@ -72,7 +73,7 @@ function sandboxTools(): SandboxToolsService {
   const run = new RunService(runs, new SupervisorMock(), ports);
   const launch = new LaunchService(records, runs, stage, run);
   return new SandboxToolsService(
-    new LookService(records, runs, view),
+    new LookService(records, runs, view, plans),
     new SandboxStartService(prepare, launch, view),
     new SandboxStopService(records, runs, view, docker),
     new FixedMock(),

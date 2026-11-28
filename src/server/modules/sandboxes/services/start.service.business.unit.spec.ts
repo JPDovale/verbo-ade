@@ -63,7 +63,7 @@ function world() {
   const prepare = new PrepareService(
     records,
     new PlanService(new RecipesRepository(disk), disk, compose),
-    new LeaseService(records, table),
+    new LeaseService(records, table, new RecordedDocker()),
     runs,
   );
   const record: SandboxRecord = {

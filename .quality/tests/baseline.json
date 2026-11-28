@@ -2305,6 +2305,14 @@
       "spec": "src/server/shared/providers/docker/adapters/cli.adapter.business.unit.spec.ts",
       "assertions": 1
     },
+    "CLI-BUS-U19": {
+      "spec": "src/server/shared/providers/docker/adapters/cli.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "CLI-BUS-U20": {
+      "spec": "src/server/shared/providers/docker/adapters/cli.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
     "CLKSYS-BUS-U01": {
       "spec": "src/server/shared/providers/clock/adapters/system.adapter.business.unit.spec.ts",
       "assertions": 2
@@ -4909,6 +4917,10 @@
       "spec": "src/server/modules/sandboxes/services/lease.service.business.unit.spec.ts",
       "assertions": 2
     },
+    "LEASE-BUS-U10": {
+      "spec": "src/server/modules/sandboxes/services/lease.service.business.unit.spec.ts",
+      "assertions": 1
+    },
     "LINEAG-BUS-U01": {
       "spec": "src/server/modules/tests/services/lineage.service.business.unit.spec.ts",
       "assertions": 2
@@ -5242,6 +5254,10 @@
       "assertions": 1
     },
     "LOOK0-BUS-U02": {
+      "spec": "src/server/modules/sandboxes/services/look.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "LOOK0-BUS-U03": {
       "spec": "src/server/modules/sandboxes/services/look.service.business.unit.spec.ts",
       "assertions": 2
     },
@@ -7300,6 +7316,10 @@
     "SAND0-BUS-U06": {
       "spec": "src/renderer/src/modules/projects/components/sandbox.component.business.unit.spec.tsx",
       "assertions": 1
+    },
+    "SAND0-BUS-U07": {
+      "spec": "src/renderer/src/modules/projects/components/sandbox.component.business.unit.spec.tsx",
+      "assertions": 4
     },
     "SANDBO-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/components/sandbox-window.component.business.unit.spec.tsx",

@@ -8,6 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { z } from 'zod';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import { DockerProvider, type Route } from '../docker.provider';
@@ -120,6 +121,38 @@ exec docker compose "$@"
 `;
 }
 
+/** Um container como o `docker compose ps --format json` o lista: só as portas publicadas. */
+const containerSchema = z.object({
+  Publishers: z
+    .array(z.object({ PublishedPort: z.number().int().nonnegative() }))
+    .nullable()
+    .optional(),
+});
+
+/**
+ * As portas do host publicadas pelos containers da saída do `docker compose ps --format json` (um
+ * objeto por linha, ou um vetor, conforme a versão do compose); o que não se lê fica de fora.
+ */
+function publishedOf(output: string): number[] {
+  const text = output.trim();
+  if (text === '') return [];
+  const lines = text.startsWith('[') ? [text] : text.split('\n');
+  return lines
+    .flatMap((line) => {
+      try {
+        const data: unknown = JSON.parse(line);
+        const containers = z.array(containerSchema).safeParse(Array.isArray(data) ? data : [data]);
+        if (!containers.success) return [];
+        return containers.data.flatMap((container) =>
+          (container.Publishers ?? []).map((publisher) => publisher.PublishedPort),
+        );
+      } catch {
+        return [];
+      }
+    })
+    .filter((port) => port > 0);
+}
+
 /** Roda o docker e espera: o que ele escreveu, ou o erro com o que ele disse. */
 function docker(args: readonly string[]): Promise<Result<string, AppError>> {
   return new Promise((done) => {
@@ -198,6 +231,16 @@ export class CliAdapter extends DockerProvider {
       '/sandbox',
     ]);
     return reclaimed.ok ? downed : reclaimed;
+  }
+
+  override async published(folder: string): Promise<Result<readonly number[], AppError>> {
+    const ports: number[] = [];
+    for (const project of this.projectsOf(folder)) {
+      const listed = await docker(['compose', '-p', project, 'ps', '--all', '--format', 'json']);
+      if (!listed.ok) return listed;
+      ports.push(...publishedOf(listed.value));
+    }
+    return ok([...new Set(ports)].toSorted((a, b) => a - b));
   }
 
   /** Os projetos anotados pelo `docker` do sandbox, sem repetir. */

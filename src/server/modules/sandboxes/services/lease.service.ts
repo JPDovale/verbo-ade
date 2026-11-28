@@ -1,5 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
+import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
+import type { DockerProvider } from '../../../shared/providers/docker/docker.provider';
 import type { PortsProvider } from '../../../shared/providers/ports/ports.provider';
 import type { RecordsRepository } from '../repositories/records.repository';
 
@@ -20,7 +22,8 @@ export type Ports = Record<string, number>;
  * dois sobem ao mesmo tempo. Cada pedido espera o anterior terminar (uma fila só no servidor), e
  * conferir as portas e gravá-las no registro (`commit`) acontecem dentro da mesma vez da fila: entre
  * escolher e reservar, ninguém escolhe. Uma porta que o sandbox já tinha fica com ele, se ainda
- * estiver livre; senão (outro programa a pegou), ele ganha outra.
+ * estiver livre ou se quem a ocupa é um container dele mesmo (que ficou de pé quando a aplicação caiu,
+ * e que o compose reaproveita na subida); senão (outro programa a pegou), ele ganha outra.
  */
 export class LeaseService {
   private queue: Promise<unknown> = Promise.resolve();
@@ -28,6 +31,7 @@ export class LeaseService {
   constructor(
     private readonly records: RecordsRepository,
     private readonly ports: PortsProvider,
+    private readonly docker: DockerProvider,
   ) {}
 
   execute<T>(
@@ -54,11 +58,12 @@ export class LeaseService {
         .filter((record) => record.id !== id)
         .flatMap((record) => Object.values(record.ports)),
     );
+    const own = all.value.find((record) => record.id === id);
     const picked: Ports = {};
     let cursor = FIRST;
     for (const name of names) {
       const keep = kept[name];
-      if (keep !== undefined && !taken.has(keep) && (await this.isFree(keep))) {
+      if (keep !== undefined && !taken.has(keep) && (await this.keeps(keep, own))) {
         picked[name] = keep;
         taken.add(keep);
         continue;
@@ -73,6 +78,18 @@ export class LeaseService {
       taken.add(cursor);
     }
     return commit(picked);
+  }
+
+  /**
+   * Se uma porta que o sandbox já tinha fica com ele: livre, ou ocupada por um container dele mesmo
+   * (o docker só é consultado quando ela está ocupada).
+   */
+  private async keeps(port: number, own: SandboxRecord | undefined): Promise<boolean> {
+    if (await this.isFree(port)) return true;
+    if (own === undefined) return false;
+    // A pasta do docker do sandbox fica ao lado da cópia (veja o IsolateService).
+    const published = await this.docker.published(`${own.path}.docker`);
+    return published.ok && published.value.includes(port);
   }
 
   private async isFree(port: number): Promise<boolean> {

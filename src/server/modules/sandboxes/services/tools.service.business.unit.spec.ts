@@ -49,7 +49,7 @@ function settle(): Promise<void> {
 }
 
 const RECIPE =
-  'version: 1\nsetup: [pnpm install]\nrun: pnpm dev\nports:\n  - env: PORT\n    open: true\n  - env: REDIS_PORT\n';
+  'version: 1\nsetup: [pnpm install]\nrun: pnpm dev\nports:\n  - env: PORT\n    name: Aplicação\n    open: true\n  - env: REDIS_PORT\n';
 
 /**
  * Os sandboxes montados como no servidor (`sandboxing`), com a cópia de uma tarefa gravada (sem
@@ -74,10 +74,11 @@ function world(setup = 0, answering = true) {
     new IsolateService(disk, compose, docker),
   );
   const launch = new LaunchService(records, runs, stage, new RunService(runs, supervisor, table));
+  const plans = new PlanService(new RecipesRepository(disk), disk, compose);
   const prepare = new PrepareService(
     records,
-    new PlanService(new RecipesRepository(disk), disk, compose),
-    new LeaseService(records, table),
+    plans,
+    new LeaseService(records, table, new RecordedDocker()),
     runs,
   );
   const record: SandboxRecord = {
@@ -95,7 +96,7 @@ function world(setup = 0, answering = true) {
   };
   records.put(record);
   const tools = new ToolsService(
-    new LookService(records, runs, view),
+    new LookService(records, runs, view, plans),
     new StartService(prepare, launch, view),
     new StopService(records, runs, view, docker),
     clock,
@@ -163,9 +164,9 @@ describe('ToolsService (sandboxes)', () => {
       [
         'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: running',
         'Endereço: http://localhost:20000',
-        'Portas:',
-        '- PORT: 20000 (http://localhost:20000)',
-        '- REDIS_PORT: 20001 (http://localhost:20001)',
+        'Serviços e portas:',
+        '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
+        '- REDIS_PORT (REDIS_PORT): localhost:20001',
       ].join('\n'),
     );
     expect(supervisor.spawned.map((spawned) => spawned.script)).toStrictEqual([
@@ -187,9 +188,9 @@ describe('ToolsService (sandboxes)', () => {
       [
         'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: failed',
         'Endereço: http://localhost:20000',
-        'Portas:',
-        '- PORT: 20000 (http://localhost:20000)',
-        '- REDIS_PORT: 20001 (http://localhost:20001)',
+        'Serviços e portas:',
+        '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
+        '- REDIS_PORT (REDIS_PORT): localhost:20001',
         'Erro: O passo "pnpm install" saiu com o código 1.',
         '',
         'Saída:',
@@ -206,9 +207,9 @@ describe('ToolsService (sandboxes)', () => {
       [
         'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: preparing',
         'Endereço: http://localhost:20000',
-        'Portas:',
-        '- PORT: 20000 (http://localhost:20000)',
-        '- REDIS_PORT: 20001 (http://localhost:20001)',
+        'Serviços e portas:',
+        '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
+        '- REDIS_PORT (REDIS_PORT): localhost:20001',
       ].join('\n'),
     );
     expect(clock.sleeps).toStrictEqual([]);
@@ -230,9 +231,9 @@ describe('ToolsService (sandboxes)', () => {
         '',
         'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: starting',
         'Endereço: http://localhost:20000',
-        'Portas:',
-        '- PORT: 20000 (http://localhost:20000)',
-        '- REDIS_PORT: 20001 (http://localhost:20001)',
+        'Serviços e portas:',
+        '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
+        '- REDIS_PORT (REDIS_PORT): localhost:20001',
         '',
         'Saída:',
         '```',
@@ -276,9 +277,9 @@ describe('ToolsService (sandboxes)', () => {
       [
         'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: stopped',
         'Endereço: http://localhost:20000',
-        'Portas:',
-        '- PORT: 20000 (http://localhost:20000)',
-        '- REDIS_PORT: 20001 (http://localhost:20001)',
+        'Serviços e portas:',
+        '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
+        '- REDIS_PORT (REDIS_PORT): localhost:20001',
       ].join('\n'),
     );
   });

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
 import type { Sandbox } from '../../../../shared/schemas/sandbox.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
-import type { Look, LookService } from './look.service';
+import type { Look, LookService, Service } from './look.service';
 import type { StartService } from './start.service';
 import type { StopService } from './stop.service';
 
@@ -50,15 +50,18 @@ function lastLines(text: string, count: number): string {
   return text.replace(/\n+$/, '').split('\n').slice(-count).join('\n');
 }
 
-/** O sandbox para o agente: o estado, o endereço, cada porta (com o endereço dela) e o erro. */
-function describe(sandbox: Sandbox): string {
-  const ports = Object.entries(sandbox.ports).map(
-    ([name, port]) => `- ${name}: ${String(port)} (http://localhost:${String(port)})`,
-  );
+/** Um serviço numa linha: o nome, a variável e o endereço (a porta que diz que a aplicação subiu, marcada). */
+function serviceLine(service: Service): string {
+  const open = service.open ? ', a que diz que a aplicação subiu' : '';
+  return `- ${service.name} (${service.variable}${open}): localhost:${String(service.port)}`;
+}
+
+/** O sandbox para o agente: o estado, o endereço, cada serviço com a porta dele e o erro. */
+function describe(sandbox: Sandbox, services: readonly Service[]): string {
   return [
     `Sandbox ${sandbox.name} (${sandbox.id}), branch ${sandbox.branch ?? sandbox.from}: ${sandbox.status}`,
     ...(sandbox.url === null ? [] : [`Endereço: ${sandbox.url}`]),
-    ...(ports.length === 0 ? [] : ['Portas:', ...ports]),
+    ...(services.length === 0 ? [] : ['Serviços e portas:', ...services.map(serviceLine)]),
     ...(sandbox.error === null ? [] : [`Erro: ${sandbox.error}`]),
   ].join('\n');
 }
@@ -67,11 +70,10 @@ function describe(sandbox: Sandbox): string {
 const GONE = 'A cópia de trabalho desta tarefa não é mais um sandbox: ela foi apagada.';
 
 /** O estado com o fim da saída da aplicação, quando há o que mostrar. */
-function withLog({ sandbox, log }: Look, lines: number): string {
+function withLog({ sandbox, services, log }: Look, lines: number): string {
+  const head = describe(sandbox, services);
   const tail = lastLines(log, lines);
-  return tail === ''
-    ? describe(sandbox)
-    : `${describe(sandbox)}\n\nSaída:\n\`\`\`\n${tail}\n\`\`\``;
+  return tail === '' ? head : `${head}\n\nSaída:\n\`\`\`\n${tail}\n\`\`\``;
 }
 
 /** Como a subida acabou: caída ou parada, com o fim da saída; no ar, o estado. */
@@ -79,7 +81,7 @@ function settled(look: Look): string {
   const { status } = look.sandbox;
   return status === 'failed' || status === 'stopped'
     ? withLog(look, FAILED_LINES)
-    : describe(look.sandbox);
+    : describe(look.sandbox, look.services);
 }
 
 /**
@@ -132,7 +134,7 @@ export class ToolsService {
         input: stopInput,
         start: async () => {
           const stopped = await this.stop.execute(id);
-          return stopped.ok ? describe(stopped.value) : stopped.error.message;
+          return stopped.ok ? this.described(stopped.value, worktree.path) : stopped.error.message;
         },
       },
     ];
@@ -143,7 +145,7 @@ export class ToolsService {
     const begun = await this.start.execute(id);
     if (!begun.ok) return begun.error.message;
     // Sem esperar, ou já no ar: como está agora.
-    if (!wait || begun.value.status === 'running') return describe(begun.value);
+    if (!wait || begun.value.status === 'running') return this.described(begun.value, path);
     const looks = Math.max(1, Math.ceil((minutes * 60_000) / POLL_MS));
     for (let look = 1; look <= looks; look += 1) {
       const slept = await this.clock.sleep(POLL_MS);
@@ -153,6 +155,11 @@ export class ToolsService {
       if (SETTLED.includes(current.sandbox.status)) return settled(current);
     }
     return `A aplicação ainda não respondeu depois de ${String(minutes)} min.\n\n${this.status(path, DEFAULT_LINES)}`;
+  }
+
+  /** O sandbox dado, com os serviços da cópia e as portas deles. */
+  private described(sandbox: Sandbox, path: string): string {
+    return describe(sandbox, this.look.execute(path)?.services ?? []);
   }
 
   /** O estado de agora, com o fim da saída. */

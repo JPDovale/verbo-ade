@@ -98,7 +98,12 @@ function world(
   const stage = new StageService(new CopyService(disk, runs), isolate);
   const launch = new LaunchService(records, runs, stage, run);
   const plans = new PlanService(recipes, disk, compose);
-  const prepare = new PrepareService(records, plans, new LeaseService(records, ports), runs);
+  const prepare = new PrepareService(
+    records,
+    plans,
+    new LeaseService(records, ports, new RecordedDocker()),
+    runs,
+  );
   const start = new StartService(prepare, launch, view);
   const stop = new StopService(records, runs, view, docker);
   const checkout = new CheckoutService(git, folders, new FixedClock());

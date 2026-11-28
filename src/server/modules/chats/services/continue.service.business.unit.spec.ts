@@ -187,7 +187,7 @@ function checks(git: GitMock, copies: string): CheckService {
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports),
+    new LeaseService(records, ports, new RecordedDocker()),
     runs,
   );
   const provision = new ProvisionService(

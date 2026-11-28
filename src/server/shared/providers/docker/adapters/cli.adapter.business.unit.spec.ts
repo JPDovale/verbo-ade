@@ -35,8 +35,9 @@ const OWNER = `${String(process.getuid?.() ?? 0)}:${String(process.getgid?.() ??
 
 /**
  * Um `docker` de mentira na pasta dada: anota os argumentos da última chamada (um por linha, em
- * `args`) e cada chamada numa linha (em `calls`); diz uma imagem no `images -q` dos projetos `img-`
- * e falha (dizendo `boom`) quando algum argumento tem `broken`.
+ * `args`) e cada chamada numa linha (em `calls`); diz uma imagem no `images -q` dos projetos `img-`,
+ * os containers de um projeto `ps-` (um por linha) e `arr-` (num vetor) no `ps --format json`, e
+ * falha (dizendo `boom`) quando algum argumento tem `broken`.
  */
 function fakeDocker(dir: string): void {
   const script = [
@@ -44,6 +45,8 @@ function fakeDocker(dir: string): void {
     `printf '%s\\n' "$@" > '${dir}/args'`,
     `printf '%s\\n' "$*" >> '${dir}/calls'`,
     'case "$*" in *img-*"images -q"*) printf \'sha256:abc\\n\' ;; esac',
+    `case "$*" in *"-p ps-"*"ps --all"*) printf '%s\\n' '{"Name":"db","Publishers":[{"TargetPort":5432,"PublishedPort":20005},{"TargetPort":5432,"PublishedPort":20005}]}' '{"Name":"w","Publishers":null}' 'não é json' ;; esac`,
+    `case "$*" in *"-p arr-"*"ps --all"*) printf '%s\\n' '[{"Name":"r","Publishers":[{"TargetPort":6379,"PublishedPort":20003},{"TargetPort":8001,"PublishedPort":0}]}]' ;; esac`,
     'case "$*" in *broken*) printf boom >&2; exit 1 ;; esac',
     '',
   ].join('\n');
@@ -329,6 +332,35 @@ describe('CliAdapter', () => {
       error: {
         code: 'shim-failed',
         message: `O docker do sandbox não foi gravado: ENOTDIR: not a directory, mkdir '${base}/arquivo/docker'`,
+      },
+    });
+  });
+
+  test('[CLI-BUS-U19] published lists the host ports the containers of each project publish, once and in order', async () => {
+    const { shim, fake } = world();
+    writeFileSync(join(shim, 'projects'), 'ps-loja-t1\narr-loja-t1\nps-loja-t1\n');
+    process.env.PATH = `${fake}:/usr/bin:/bin`;
+    expect(await new CliAdapter().published(shim)).toStrictEqual({
+      ok: true,
+      value: [20003, 20005],
+    });
+    expect(callsOf(fake)).toStrictEqual([
+      'compose -p arr-loja-t1 ps --all --format json',
+      'compose -p ps-loja-t1 ps --all --format json',
+    ]);
+  });
+
+  test('[CLI-BUS-U20] published without projects is empty, and a project that fails passes the error on', async () => {
+    const { shim, fake } = world();
+    process.env.PATH = `${fake}:/usr/bin:/bin`;
+    const adapter = new CliAdapter();
+    expect(await adapter.published(shim)).toStrictEqual({ ok: true, value: [] });
+    writeFileSync(join(shim, 'projects'), 'broken-loja-t1\n');
+    expect(await adapter.published(shim)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'docker-failed',
+        message: 'docker compose -p broken-loja-t1 ps --all --format json: boom',
       },
     });
   });

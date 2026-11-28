@@ -531,15 +531,16 @@ function sandboxKit(base: Foundations, env: Env) {
   const recipes = new RecipesRepository(base.disk);
   const ports = new NetAdapter();
   const compose = new YamlAdapter();
+  const docker = new CliAdapter();
   return {
     records,
     recipes,
     ports,
     compose,
-    docker: new CliAdapter(),
+    docker,
     supervisor: new SupervisorAdapter(inheritedEnv()),
     copies: new FsAdapter(join(folders(env).secret, '..', 'sandboxes')),
-    lease: new LeaseService(records, ports),
+    lease: new LeaseService(records, ports, docker),
     plans: new PlanService(recipes, base.disk, compose),
   };
 }
@@ -577,7 +578,7 @@ function sandboxing(base: Foundations, kit: Kit) {
   });
   const checkout = new CheckoutService(base.git, copies, base.clock);
   const discard = new DiscardService(base.git, copies, docker);
-  const look = new LookService(records, runs, view);
+  const look = new LookService(records, runs, view, kit.plans);
   const tools = new SandboxToolsService(look, start, stop, base.clock);
   const handlers: Handler[] = [
     new ListSandboxesHandler(new ListSandboxesService(records, view)),
@@ -699,8 +700,8 @@ async function serve(env: Env): Promise<void> {
   const gh = githubKit(base);
   const browser = browsing(base);
   const sandboxes = sandboxing(base, kit);
-  // Os chats, lidos à parte da montagem deles: renomear a branch de uma cópia e ler outras conversas.
   const history = new TranscriptsRepository(new FsAdapter(base.config));
+  const rename = new RenameService(kit.records, base.git, history);
   // A cópia de trabalho de cada tarefa que a pessoa delega num projeto: um sandbox da tarefa.
   const assign = new AssignService(
     base.git,
@@ -726,11 +727,7 @@ async function serve(env: Env): Promise<void> {
       tests: tests.tools,
       assign,
       bench: new BenchService(
-        new GithubToolsService(
-          gh.accounts,
-          gh.github,
-          new RenameService(kit.records, base.git, history),
-        ),
+        new GithubToolsService(gh.accounts, gh.github, rename),
         browser.tools,
         sandboxes.tools,
         new ReadService(history),

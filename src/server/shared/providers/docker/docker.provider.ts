@@ -30,4 +30,9 @@ export abstract class DockerProvider {
    * containers criaram na cópia (`worktree`) como root (as pastas montadas), para ela poder sair.
    */
   abstract down(folder: string, worktree: string): Promise<Result<readonly string[], AppError>>;
+  /**
+   * As portas do host que os containers dos projetos do sandbox publicam (no ar ou parados): são
+   * dele, mesmo ocupadas, quando ele sobe de novo.
+   */
+  abstract published(folder: string): Promise<Result<readonly number[], AppError>>;
 }

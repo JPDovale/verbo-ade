@@ -112,7 +112,7 @@ function world(at: Place = place(), records = new RecordsRepository(new FsAdapte
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports),
+    new LeaseService(records, ports, new RecordedDocker()),
     runs,
   );
   const stage = new StageService(
@@ -226,8 +226,8 @@ describe('RecoverService', () => {
     await settle();
     expect(spawned(after)).toStrictEqual([
       ['pnpm install', slotPath(after, 'tests-loja-1-t2')],
-      ['pnpm install', slotPath(after, 'tests-loja-2-t4')],
       ['pnpm test', slotPath(after, 'tests-loja-1-t2')],
+      ['pnpm install', slotPath(after, 'tests-loja-2-t4')],
       ['pnpm test', slotPath(after, 'tests-loja-2-t4')],
     ]);
     expect(after.git.checkouts.slice(-2)).toStrictEqual([

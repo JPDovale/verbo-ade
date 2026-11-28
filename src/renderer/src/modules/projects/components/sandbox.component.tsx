@@ -24,20 +24,42 @@ export interface SandboxActions {
   readonly use: () => void;
 }
 
-/** As portas do sandbox, `VARIAVEL=porta`, numa linha. */
-function portsOf(sandbox: Sandbox): string {
-  return Object.entries(sandbox.ports)
-    .map(([name, port]) => `${name}=${String(port)}`)
-    .join(' · ');
+/** O nome de uma porta: o serviço e a porta do container, nas de um compose; senão, a variável. */
+function labelOf(variable: string): string {
+  const compose = /^COMPOSE_(.+?)_(\d+)(?:_\d+)?$/.exec(variable);
+  const [, service, target] = compose ?? [];
+  if (service === undefined || target === undefined) return variable;
+  return `${service.toLowerCase().replaceAll('_', '-')} · ${target}`;
 }
 
-/** O endereço da aplicação, como link, enquanto ela está no ar. */
+/** As portas do sandbox, uma por linha: o serviço, a variável e o endereço. */
+function Ports({ sandbox }: { readonly sandbox: Sandbox }): ReactElement {
+  const ports = Object.entries(sandbox.ports);
+  if (ports.length === 0)
+    return (
+      <Text size="small" tone="faint">
+        —
+      </Text>
+    );
+  return (
+    <Card>
+      {ports.map(([variable, port]) => (
+        <SettingRow description={variable} key={variable} title={labelOf(variable)}>
+          <Text inline size="small" tone="muted">
+            {`localhost:${String(port)}`}
+          </Text>
+        </SettingRow>
+      ))}
+    </Card>
+  );
+}
+
+/** O endereço da aplicação, como link, enquanto ela está no ar (antes, um traço). */
 function Address({ sandbox }: { readonly sandbox: Sandbox }): ReactElement {
-  const wording = useWording();
   if (sandbox.url === null || sandbox.status !== 'running')
     return (
       <Text inline size="small" tone="faint">
-        {wording.address}
+        —
       </Text>
     );
   return <Link href={sandbox.url}>{sandbox.url}</Link>;
@@ -80,10 +102,13 @@ export function SandboxComponent({
             {sandbox.id}
           </Text>
         </SettingRow>
-        <SettingRow description={portsOf(sandbox) || '—'} title={wording.ports}>
+        <SettingRow description="" title={wording.address}>
           <Address sandbox={sandbox} />
         </SettingRow>
       </Card>
+      <Field title={wording.ports}>
+        <Ports sandbox={sandbox} />
+      </Field>
       <Stack direction="row" gap="small" wrap>
         <Button
           disabled={sandbox.status === 'stopping'}

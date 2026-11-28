@@ -68,7 +68,8 @@ describe('SandboxComponent', () => {
       'runningrunning' +
         'Branchmainsandbox/login' +
         'Folder/home/ana/.verbo-ade/sandboxes/loginlogin' +
-        'PortsPORT=4100 · API_PORT=4101http://localhost:4100' +
+        'Addresshttp://localhost:4100' +
+        'PortsPORTPORTlocalhost:4100API_PORTAPI_PORTlocalhost:4101' +
         'StopWork hereDelete sandbox' +
         'Output> vite\nready\n',
     );
@@ -104,7 +105,8 @@ describe('SandboxComponent', () => {
       'stoppedstopped' +
         'Branchmaindetached at main' +
         'Folder/home/ana/.verbo-ade/sandboxes/loginlogin' +
-        'PortsPORT=4100 · API_PORT=4101Address' +
+        'Address—' +
+        'PortsPORTPORTlocalhost:4100API_PORTAPI_PORTlocalhost:4101' +
         'StartWork hereDelete sandbox' +
         'OutputNothing yet.',
     );
@@ -138,10 +140,26 @@ describe('SandboxComponent', () => {
         'Saiu com 1.' +
         'Branchmainsandbox/login' +
         'Folder/home/ana/.verbo-ade/sandboxes/loginlogin' +
-        'Ports—Address' +
+        'Address—' +
+        'Ports—' +
         'StartWork hereDelete sandbox' +
         'OutputNothing yet.',
     );
+    unmount();
+  });
+
+  test('[SAND0-BUS-U07] the ports of a compose are named by the service and the port of the container, one per line', async () => {
+    mainWriting('');
+    const composed: Sandbox = {
+      ...login,
+      ports: { PORT: 4100, COMPOSE_POSTGRES_TEST_5432: 4102, COMPOSE_REDIS_6379_2: 4103 },
+    };
+    const { view, unmount } = showing(composed, false);
+    await view.findByText('Nothing yet.');
+    expect(view.getByText('postgres-test · 5432')).toBeInstanceOf(HTMLElement);
+    expect(view.getByText('redis · 6379')).toBeInstanceOf(HTMLElement);
+    expect(view.getByText('COMPOSE_POSTGRES_TEST_5432')).toBeInstanceOf(HTMLElement);
+    expect(view.getByText('localhost:4103')).toBeInstanceOf(HTMLElement);
     unmount();
   });
 
