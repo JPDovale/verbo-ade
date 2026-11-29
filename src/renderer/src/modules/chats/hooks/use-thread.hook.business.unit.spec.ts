@@ -1,0 +1,112 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { ok } from '../../../../../shared/kernel/result';
+import type { Chat } from '../../../../../shared/schemas/chat.schema';
+import { useThread } from './use-thread.hook';
+
+interface Call {
+  readonly channel: string;
+  readonly input: unknown;
+}
+
+const person: Chat = {
+  id: 'pessoa',
+  subject: { kind: 'agent', slug: 'polaris' },
+  title: 'Entregar',
+  runtime: {
+    provider: 'claude-code',
+    model: 'claude-opus-5-5',
+    effort: 'high',
+    permissionMode: 'default',
+    allowedTools: [],
+    disallowedTools: [],
+  },
+  createdAt: '2026-11-26T10:00:00.000Z',
+};
+const maker: Chat = { ...person, id: 'autor', parent: 'pessoa' };
+const pending = {
+  id: 'ask-1',
+  ask: { kind: 'permission', tool: 'Bash', input: 'ls' },
+} as const;
+const history = {
+  chat: maker,
+  events: [],
+  connection: null,
+  running: true,
+  partial: null,
+  pending,
+};
+const chats = [person, maker];
+const activity = { working: [], asking: ['autor'], unread: ['autor'] };
+
+function mainAnswering(): Call[] {
+  const calls: Call[] = [];
+  const answers: Record<string, unknown> = {
+    'chats:history': ok(history),
+    'chats:seen': ok({ id: 'autor', seen: true }),
+    'chats:answer': ok({ id: 'autor', answered: true }),
+    'chats:stop': ok({ id: 'autor', stopped: true }),
+  };
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
+    calls.push({ channel, input });
+    return Promise.resolve(answers[channel]);
+  });
+  return calls;
+}
+
+describe('useThread', () => {
+  test('[USETHR-BUS-U01] reads the conversations of the delegated chats, marks them seen, and says what one of them is waiting for', async () => {
+    const calls = mainAnswering();
+    const { result, unmount } = renderHook(() => useThread('pessoa', chats, activity, 60_000));
+    await waitFor(() => expect(result.current.histories).toStrictEqual([history]));
+    expect(result.current.members).toStrictEqual([maker]);
+    expect(result.current.busy).toBe(true);
+    expect(result.current.asking).toStrictEqual({ chat: maker, pending });
+    expect(calls).toStrictEqual([
+      { channel: 'chats:history', input: { id: 'autor' } },
+      { channel: 'chats:seen', input: { id: 'autor' } },
+    ]);
+    unmount();
+  });
+
+  test('[USETHR-BUS-U02] answers and stops one of them, reading it again', async () => {
+    const calls = mainAnswering();
+    const quiet = { working: [], asking: [], unread: [] };
+    const { result, unmount } = renderHook(() => useThread('pessoa', chats, quiet, 60_000));
+    await waitFor(() => expect(result.current.histories).toStrictEqual([history]));
+    const decision = { kind: 'permission', decision: 'allow' } as const;
+    await act(() => result.current.answer('autor', 'ask-1', decision));
+    await act(() => result.current.stop('autor'));
+    expect(calls).toStrictEqual([
+      { channel: 'chats:history', input: { id: 'autor' } },
+      { channel: 'chats:answer', input: { id: 'autor', ask: 'ask-1', answer: decision } },
+      { channel: 'chats:history', input: { id: 'autor' } },
+      { channel: 'chats:stop', input: { id: 'autor' } },
+      { channel: 'chats:history', input: { id: 'autor' } },
+    ]);
+    unmount();
+  });
+
+  test('[USETHR-BUS-U03] with no chat open there is nobody to read', () => {
+    const calls = mainAnswering();
+    const { result } = renderHook(() => useThread(undefined, chats, activity));
+    expect(result.current.members).toStrictEqual([]);
+    expect(result.current.asking).toBe(null);
+    expect(result.current.busy).toBe(false);
+    expect(calls).toStrictEqual([]);
+  });
+
+  test('[USETHR-BUS-U90] for a delegated chat, also reads who asked for the task, without counting it as busy or asking', async () => {
+    const calls = mainAnswering();
+    const quiet = { working: [], asking: [], unread: [] };
+    const { result, unmount } = renderHook(() => useThread('autor', chats, quiet, 60_000));
+    await waitFor(() => expect(result.current.caller).toStrictEqual(history));
+    expect(result.current.members).toStrictEqual([]);
+    expect(result.current.busy).toBe(false);
+    expect(result.current.asking).toBe(null);
+    expect(calls).toStrictEqual([{ channel: 'chats:history', input: { id: 'pessoa' } }]);
+    unmount();
+  });
+});

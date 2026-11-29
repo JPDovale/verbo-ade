@@ -216,4 +216,18 @@ describe('LogService', () => {
       error: { code: 'not-found', message: 'A execução t-nada não existe.' },
     });
   });
+
+  test('[LOG2-BUS-U06] colored, a running run shows the output as a terminal does', async () => {
+    const w = world();
+    w.request.execute({ source: w.project, suites: [], requester: null });
+    await settle();
+    const green = `${String.fromCharCode(27)}[32mok${String.fromCharCode(27)}[0m\n`;
+    w.supervisor.spawned[1]?.say(green);
+    const clean = w.log.execute('t-t1');
+    const colored = w.log.execute('t-t1', true);
+    expect([
+      clean.ok && clean.value.endsWith('ok\n'),
+      colored.ok && colored.value.endsWith(green),
+    ]).toStrictEqual([true, true]);
+  });
 });

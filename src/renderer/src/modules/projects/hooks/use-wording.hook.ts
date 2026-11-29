@@ -4,11 +4,15 @@ import type { Language } from '../../../../../shared/schemas/settings.schema';
 import { useText } from '../../language/hooks/use-text.hook';
 
 /**
- * Os textos dos projetos: o seletor de onde se trabalha, como cada agente roda para a pessoa, a
+ * Os textos dos projetos: a lista deles na barra lateral, como cada agente roda para a pessoa, a
  * branch base e os sandboxes.
  */
 export interface Wording {
-  readonly places: string;
+  /** O nome da escolha de onde um chat, um agente ou uma sala novos vão existir. */
+  readonly space: string;
+  /** O "+" de um grupo da barra. */
+  readonly newProject: string;
+  readonly newChatIn: (name: string) => string;
   /** A pasta de configuração do usuário, fora de qualquer projeto. */
   readonly personal: string;
   readonly personalDetail: string;
@@ -27,10 +31,8 @@ export interface Wording {
   readonly noAccountFor: (provider: Provider) => string;
   readonly whoYouAre: (person: string) => string;
   readonly noPersonHint: string;
-  /** As configurações da pessoa no projeto: como cada agente roda para ela e com que conta. */
-  readonly yourSettings: string;
-  /** Quantos agentes esperam a pessoa escolher a conta (nenhum: tudo pronto). */
-  readonly pendingCount: (count: number) => string;
+  /** As configurações do projeto: a branch base e com que conta cada agente roda para a pessoa. */
+  readonly projectSettings: string;
   readonly yourSettingsHint: string;
   readonly account: string;
   /** O agente roda num provedor em que a pessoa tem mais de uma conta e não escolheu nenhuma. */
@@ -48,6 +50,7 @@ export interface Wording {
   readonly baseHint: string;
   readonly branchesFailed: string;
   readonly sandboxes: string;
+  readonly noSandboxes: string;
   readonly newSandbox: string;
   readonly openSandbox: (name: string) => string;
   readonly status: (status: SandboxStatus) => string;
@@ -58,12 +61,18 @@ export interface Wording {
   readonly creating: string;
   readonly start: string;
   readonly stop: string;
-  readonly useAsPlace: string;
-  readonly inUse: string;
   readonly removeSandbox: string;
   readonly folder: string;
   readonly ports: string;
+  /** O nome de uma porta: o serviço e a porta do container, nas de um compose; senão, a variável. */
+  readonly portName: (variable: string) => string;
+  readonly openPort: (port: number) => string;
+  readonly openTerminal: string;
   readonly address: string;
+  /** A seção lateral de um chat: o sandbox em que ele trabalha e os testes. */
+  readonly dock: string;
+  readonly hideDock: string;
+  readonly showDock: string;
   readonly branch: string;
   readonly detached: (from: string) => string;
   readonly output: string;
@@ -83,10 +92,22 @@ export interface Wording {
   readonly runFrom: (place: string) => string;
   readonly cancelRun: string;
   readonly noRuns: string;
+  readonly testsFailed: (why: string) => string;
   readonly moreRuns: (shown: number, total: number) => string;
   readonly runStatus: (status: TestRun['status']) => string;
   readonly runLine: (run: TestRun) => string;
+  /** Só o estado da execução (com quantas estão na frente, na fila), sem a vaga. */
+  readonly runState: (run: TestRun) => string;
+  /** Quantos itens a execução tem. */
+  readonly suiteCount: (count: number) => string;
   readonly suiteLine: (result: TestRun['results'][number]) => string;
+  /** Quanto uma bateria levou (a pulada diz que foi pulada). */
+  readonly took: (result: TestRun['results'][number]) => string;
+  readonly suiteStatus: (status: TestRun['results'][number]['status']) => string;
+  readonly waiting: string;
+  /** Abrir a saída na parte de uma bateria, dizendo como ela está. */
+  readonly openSuite: (suite: string, state: string) => string;
+  readonly openOutput: string;
   /** Quem pediu a execução: o agente (quando se sabe) e a conversa dele. */
   readonly askedBy: (agent: string | undefined, chat: string) => string;
   readonly byYou: string;
@@ -115,6 +136,14 @@ const STATUS_PT: Readonly<Record<SandboxStatus, string>> = {
   failed: 'caiu',
 };
 
+/** O nome de uma porta, igual nos dois idiomas: `postgres · 5432`, ou a variável. */
+function portName(variable: string): string {
+  const compose = /^COMPOSE_(.+?)_(\d+)(?:_\d+)?$/.exec(variable);
+  const [, service, target] = compose ?? [];
+  if (service === undefined || target === undefined) return variable;
+  return `${service.toLowerCase().replaceAll('_', '-')} · ${target}`;
+}
+
 const RUN_EN: Readonly<Record<TestRun['status'], string>> = {
   queued: 'queued',
   running: 'running',
@@ -133,6 +162,27 @@ const RUN_PT: Readonly<Record<TestRun['status'], string>> = {
   error: 'erro',
 };
 
+function stateEn(run: TestRun): string {
+  return `${RUN_EN[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} ahead)` : ''}${run.slot === null ? '' : ` · slot ${String(run.slot)}`}`;
+}
+
+function statePt(run: TestRun): string {
+  return `${RUN_PT[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} na frente)` : ''}${run.slot === null ? '' : ` · vaga ${String(run.slot)}`}`;
+}
+
+/** Um tempo como se lê: segundos até um minuto, depois minutos, depois horas. */
+function duration(seconds: number): string {
+  if (seconds > 0 && seconds < 1) return '<1s';
+  const whole = Math.round(seconds);
+  if (whole < 60) return `${String(whole)}s`;
+  if (whole < 3600) {
+    const rest = whole % 60;
+    return `${String(Math.floor(whole / 60))}min${rest === 0 ? '' : ` ${String(rest)}s`}`;
+  }
+  const minutes = Math.floor((whole % 3600) / 60);
+  return `${String(Math.floor(whole / 3600))}h${minutes === 0 ? '' : ` ${String(minutes)}min`}`;
+}
+
 const SUITE_EN: Readonly<Record<TestRun['results'][number]['status'], string>> = {
   passed: 'passed',
   failed: 'failed',
@@ -148,7 +198,9 @@ const SUITE_PT: Readonly<Record<TestRun['results'][number]['status'], string>> =
 };
 
 const EN: Wording = {
-  places: 'Workspace',
+  space: 'Space',
+  newProject: 'New project',
+  newChatIn: (name) => `New chat in ${name}`,
   personal: 'Personal',
   personalDetail: '~/.verbo-ade',
   openProject: 'Open project',
@@ -165,18 +217,14 @@ const EN: Wording = {
     `No ${PROVIDERS[provider]} account is connected here: pick another provider below or connect one.`,
   whoYouAre: (person) => `Saved in .verbo/people/${person}.yaml, versioned with the project.`,
   noPersonHint: 'Git does not say who you are here: set git config user.name to choose your own.',
-  yourSettings: 'Your settings',
-  pendingCount: (count) =>
-    count === 0
-      ? 'All set'
-      : `${String(count)} ${count === 1 ? 'agent waits' : 'agents wait'} for an account`,
+  projectSettings: 'Project settings',
   yourSettingsHint:
     'Which account each agent of this project uses for you, when you have more than one of its provider.',
   account: 'Account',
   pending: 'Pending: choose the account',
   pendingHint: (provider) =>
     `You have more than one ${PROVIDERS[provider]} account: the agent only runs once you choose one.`,
-  pendingWhere: 'Choose it in Your settings, under the project in the sidebar.',
+  pendingWhere: 'Choose it in Project settings: right-click the project in the sidebar.',
   onlyAccount: (label) => `${label}, the only account of this provider`,
   noAccount: (provider) => `No ${PROVIDERS[provider]} account is connected here.`,
   connect: 'Connect an account',
@@ -185,6 +233,7 @@ const EN: Wording = {
   baseHint: 'Where new sandboxes start from. Saved in .verbo/verbo.yaml, for the whole team.',
   branchesFailed: 'Could not read the branches.',
   sandboxes: 'Sandboxes',
+  noSandboxes: 'No sandboxes yet.',
   newSandbox: 'New sandbox',
   openSandbox: (name) => `Open ${name}`,
   status: (status) => STATUS_EN[status],
@@ -195,11 +244,15 @@ const EN: Wording = {
   creating: 'Starting…',
   start: 'Start',
   stop: 'Stop',
-  useAsPlace: 'Work here',
-  inUse: 'You are working here',
   removeSandbox: 'Delete sandbox',
   folder: 'Folder',
   ports: 'Ports',
+  portName,
+  openPort: (port) => `Open port ${String(port)} in the browser`,
+  openTerminal: 'Terminal',
+  dock: 'Environment',
+  hideDock: 'Hide environment',
+  showDock: 'Show environment',
   address: 'Address',
   branch: 'Branch',
   detached: (from) => `detached at ${from}`,
@@ -222,19 +275,29 @@ const EN: Wording = {
   runFrom: (place) => `The code of ${place}, as it is now.`,
   cancelRun: 'Cancel',
   noRuns: 'No runs yet.',
+  testsFailed: (why) => `Could not read the tests (restart the app if it was just updated): ${why}`,
   moreRuns: (shown, total) => `Show more (${String(shown)} of ${String(total)})`,
   runStatus: (status) => RUN_EN[status],
-  runLine: (run) =>
-    `${run.branch ?? 'detached'} · ${RUN_EN[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} ahead)` : ''}${run.slot === null ? '' : ` · slot ${String(run.slot)}`}`,
+  runLine: (run) => `${run.branch ?? 'detached'} · ${stateEn(run)}`,
+  runState: (run) =>
+    `${RUN_EN[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} ahead)` : ''}`,
+  suiteCount: (count) => (count === 1 ? '1 item' : `${String(count)} items`),
   suiteLine: (result) =>
-    `${result.suite}: ${SUITE_EN[result.status]} in ${String(result.seconds)}s`,
+    `${result.suite}: ${SUITE_EN[result.status]} in ${duration(result.seconds)}`,
+  took: (result) => (result.status === 'skipped' ? SUITE_EN.skipped : duration(result.seconds)),
+  suiteStatus: (status) => SUITE_EN[status],
+  waiting: 'waiting',
+  openSuite: (suite, state) => `Open the output of ${suite} (${state})`,
+  openOutput: 'Open the output',
   askedBy: (agent, chat) =>
     `asked by ${agent === undefined ? 'a chat' : `the agent ${agent}`} (conversation ${chat})`,
   byYou: 'asked by you',
 };
 
 const PT: Wording = {
-  places: 'Ambiente',
+  space: 'Espaço',
+  newProject: 'Novo projeto',
+  newChatIn: (name) => `Novo chat em ${name}`,
   personal: 'Pessoal',
   personalDetail: '~/.verbo-ade',
   openProject: 'Abrir projeto',
@@ -252,18 +315,15 @@ const PT: Wording = {
   whoYouAre: (person) => `Fica em .verbo/people/${person}.yaml, versionado com o projeto.`,
   noPersonHint:
     'O git não diz quem você é aqui: configure o git config user.name para escolher o seu.',
-  yourSettings: 'Suas configurações',
-  pendingCount: (count) =>
-    count === 0
-      ? 'Tudo pronto'
-      : `${String(count)} ${count === 1 ? 'agente espera' : 'agentes esperam'} uma conta`,
+  projectSettings: 'Configurações do projeto',
   yourSettingsHint:
     'Qual conta cada agente deste projeto usa para você, quando você tem mais de uma do provedor dele.',
   account: 'Conta',
   pending: 'Pendente: escolha a conta',
   pendingHint: (provider) =>
     `Você tem mais de uma conta do ${PROVIDERS[provider]}: o agente só roda depois que você escolher uma.`,
-  pendingWhere: 'Escolha em Suas configurações, embaixo do projeto na barra.',
+  pendingWhere:
+    'Escolha em Configurações do projeto: clique com o botão direito no projeto, na barra.',
   onlyAccount: (label) => `${label}, a única conta deste provedor`,
   noAccount: (provider) => `Nenhuma conta do ${PROVIDERS[provider]} conectada aqui.`,
   connect: 'Conectar uma conta',
@@ -272,6 +332,7 @@ const PT: Wording = {
   baseHint: 'De onde os sandboxes novos saem. Fica no .verbo/verbo.yaml, para o time todo.',
   branchesFailed: 'Não deu para ler as branches.',
   sandboxes: 'Sandboxes',
+  noSandboxes: 'Nenhum sandbox ainda.',
   newSandbox: 'Novo sandbox',
   openSandbox: (name) => `Abrir ${name}`,
   status: (status) => STATUS_PT[status],
@@ -282,11 +343,15 @@ const PT: Wording = {
   creating: 'Subindo…',
   start: 'Subir',
   stop: 'Parar',
-  useAsPlace: 'Trabalhar aqui',
-  inUse: 'Você está trabalhando aqui',
   removeSandbox: 'Apagar sandbox',
   folder: 'Pasta',
   ports: 'Portas',
+  portName,
+  openPort: (port) => `Abrir a porta ${String(port)} no navegador`,
+  openTerminal: 'Terminal',
+  dock: 'Ambiente',
+  hideDock: 'Recolher o ambiente',
+  showDock: 'Mostrar o ambiente',
   address: 'Endereço',
   branch: 'Branch',
   detached: (from) => `solta em ${from}`,
@@ -309,12 +374,21 @@ const PT: Wording = {
   runFrom: (place) => `O código de ${place}, como está agora.`,
   cancelRun: 'Cancelar',
   noRuns: 'Nenhuma execução ainda.',
+  testsFailed: (why) =>
+    `Não deu para ler os testes (se o app acabou de ser atualizado, reinicie-o): ${why}`,
   moreRuns: (shown, total) => `Mostrar mais (${String(shown)} de ${String(total)})`,
   runStatus: (status) => RUN_PT[status],
-  runLine: (run) =>
-    `${run.branch ?? 'solta'} · ${RUN_PT[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} na frente)` : ''}${run.slot === null ? '' : ` · vaga ${String(run.slot)}`}`,
+  runLine: (run) => `${run.branch ?? 'solta'} · ${statePt(run)}`,
+  runState: (run) =>
+    `${RUN_PT[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} na frente)` : ''}`,
+  suiteCount: (count) => (count === 1 ? '1 item' : `${String(count)} itens`),
   suiteLine: (result) =>
-    `${result.suite}: ${SUITE_PT[result.status]} em ${String(result.seconds)}s`,
+    `${result.suite}: ${SUITE_PT[result.status]} em ${duration(result.seconds)}`,
+  took: (result) => (result.status === 'skipped' ? SUITE_PT.skipped : duration(result.seconds)),
+  suiteStatus: (status) => SUITE_PT[status],
+  waiting: 'esperando',
+  openSuite: (suite, state) => `Abrir a saída de ${suite} (${state})`,
+  openOutput: 'Abrir a saída',
   askedBy: (agent, chat) =>
     `pedida ${agent === undefined ? 'por um chat' : `pelo agente ${agent}`} (conversa ${chat})`,
   byYou: 'pedida por você',

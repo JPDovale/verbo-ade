@@ -6,7 +6,7 @@ describe('Output', () => {
   test('[OUTPUT-BUS-U01] shows the output of a command in a monospaced block that scrolls when long', () => {
     const { container } = render(<Output text={'$ ls\ntotal 0'} />);
     expect(container.innerHTML).toBe(
-      '<pre class="max-h-80 overflow-auto rounded-md bg-chrome px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap text-muted">$ ls\ntotal 0</pre>',
+      '<pre class="max-h-80 overflow-auto rounded-md bg-chrome px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap text-muted">$ ls\ntotal <span class="text-syntax-number">0</span></pre>',
     );
   });
 });

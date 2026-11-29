@@ -16,6 +16,13 @@ import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { TurnsRepository } from '../repositories/turns.repository';
 import { CreateService } from '../services/create.service';
 import { CreateHandler } from './create.handler';
+import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
+import { AssignService } from '../../sandboxes/services/assign.service';
+import { CheckoutService } from '../../sandboxes/services/checkout.service';
+import { PickService } from '../../sandboxes/services/pick.service';
+import { BranchesService } from '../../projects/services/branches.service';
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
+import { OpenService } from '../services/open.service';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
 import { PeopleRepository } from '../../projects/repositories/people.repository';
 import { CastService } from '../../projects/services/cast.service';
@@ -75,32 +82,24 @@ function world(): {
 }
 
 function handler(w: ReturnType<typeof world>): CreateHandler {
-  return new CreateHandler(
-    new CreateService(
-      w.transcripts,
-      w.links,
-      new FixedMock('2026-11-27T09:00:00.000Z'),
-      new LineupService(
-        new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
-        w.registry,
-        new CastService(
-          new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
-          new MineService(
-            new PersonService(new GitMock([])),
-            new PeopleRepository(new FsAdapter('/')),
-          ),
-        ),
-        new SeatService(
-          new BindingsRepository(new FsAdapter(w.secret)),
-          w.registry,
-          new MineService(
-            new PersonService(new GitMock([])),
-            new PeopleRepository(new FsAdapter('/')),
-          ),
-        ),
-      ),
-    ),
+  const clock = new FixedMock('2026-11-27T09:00:00.000Z');
+  const git = new GitMock([]);
+  const mine = new MineService(new PersonService(git), new PeopleRepository(new FsAdapter('/')));
+  const lineup = new LineupService(
+    new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
+    w.registry,
+    new CastService(new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')), mine),
+    new SeatService(new BindingsRepository(new FsAdapter(w.secret)), w.registry, mine),
   );
+  const records = new RecordsRepository(new FsAdapter(w.secret));
+  const assign = new AssignService(
+    git,
+    new BranchesService(git, new ManifestsRepository(new FsAdapter('/'))),
+    new CheckoutService(git, new FsAdapter(w.config), clock),
+    records,
+  );
+  const create = new CreateService(w.transcripts, w.links, clock, lineup);
+  return new CreateHandler(new OpenService(lineup, new PickService(records, git, assign), create));
 }
 
 describe('CreateHandler (validation)', () => {
@@ -125,6 +124,17 @@ describe('CreateHandler (validation)', () => {
         code: 'invalid-input',
         message:
           'runtime.sandbox: Invalid option: expected one of "read-only"|"workspace-write"|"danger-full-access"',
+      },
+    });
+  });
+
+  test('[CHCREH-VAL-U03] refuses a sandbox that is neither an existing one nor a new one', async () => {
+    const input = { connection: 'codex-trabalho', runtime: CODEX, sandbox: { kind: 'other' } };
+    expect(await dispatch(handler(world()), input)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-input',
+        message: "sandbox.kind: Invalid discriminator value. Expected 'sandbox' | 'new'",
       },
     });
   });

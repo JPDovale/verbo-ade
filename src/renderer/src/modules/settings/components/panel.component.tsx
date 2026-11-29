@@ -13,6 +13,7 @@ import { NavSection } from '../../../design-system/primitives/nav-section.primit
 import { Sidebar } from '../../../design-system/primitives/sidebar.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { FontsComponent } from '../../appearance/components/fonts.component';
+import { IconsComponent } from '../../appearance/components/icons.component';
 import { ThemesComponent } from '../../appearance/components/themes.component';
 import type { PreferencesState } from '../../appearance/hooks/use-preferences.hook';
 import { SelectComponent as LanguageSelect } from '../../language/components/select.component';
@@ -145,6 +146,7 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
           {page.id === 'appearance' && (
             <Card>
               <ThemesComponent onChoose={appearance.chooseTheme} theme={appearance.theme} />
+              <IconsComponent icons={appearance.icons} onChoose={appearance.chooseIcons} />
               <FontsComponent font={appearance.font} onChoose={appearance.chooseFont} />
               <LanguageSelect language={appearance.language} onChoose={appearance.chooseLanguage} />
             </Card>

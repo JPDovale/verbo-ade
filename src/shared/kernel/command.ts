@@ -18,6 +18,13 @@ export interface RunningCommand {
   readonly exit: Promise<Result<CommandOutput, AppError>>;
 }
 
+/**
+ * O que do ambiente do servidor não vai para a aplicação de um sandbox: as variáveis do próprio Verbo
+ * e as credenciais dos provedores e do git (a aplicação recebe só o que a receita der).
+ */
+export const SANDBOX_BLOCKED =
+  /^(?:VERBO_|ANTHROPIC_|CLAUDE|OPENAI_|CODEX_|GH_|GITHUB_|GIT_|ELECTRON_)/;
+
 /** Quem roda um programa com um ambiente exato (sem herdar nada além do que recebe). */
 export interface CommandRunner {
   run(

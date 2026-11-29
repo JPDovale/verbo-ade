@@ -1,5 +1,6 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
+import { plain } from '../../../../shared/kernel/terminal';
 import type { SandboxRecord, Suite, SuiteResult } from '../../../../shared/schemas/sandbox.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { SupervisorProvider } from '../../../shared/providers/supervisor/supervisor.provider';
@@ -62,7 +63,8 @@ export class SuiteService {
       status: statusOf(expired, code),
       code,
       seconds: end.ok ? secondsBetween(start.value, end.value) : 0,
-      tail: own.text,
+      // Limpo: vai para o resultado, que os agentes leem.
+      tail: plain(own.text),
     });
   }
 }

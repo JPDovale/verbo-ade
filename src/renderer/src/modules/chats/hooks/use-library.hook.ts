@@ -2,15 +2,20 @@ import { useCallback, useEffect, useState } from 'react';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type { Runtime } from '../../../../../shared/schemas/agent.schema';
-import type { Chat, Subject } from '../../../../../shared/schemas/chat.schema';
+import type { Chat, SandboxChoice, Subject } from '../../../../../shared/schemas/chat.schema';
 import type { Activity } from './use-activity.hook';
 
 /**
- * O chat novo: como ele roda e em que conta, ou com quem ele conversa (um agente, uma sala); nos
- * dois, o projeto em que ele trabalha (a raiz dele), quando há um.
+ * O chat novo: como ele roda e em que conta (e, num projeto, em que sandbox), ou com quem ele
+ * conversa (um agente, uma sala); nos dois, o projeto em que ele trabalha (a raiz dele), quando há um.
  */
 export type Opening = (
-  { readonly connection: string; readonly runtime: Runtime } | { readonly subject: Subject }
+  | {
+      readonly connection: string;
+      readonly runtime: Runtime;
+      readonly sandbox?: SandboxChoice;
+    }
+  | { readonly subject: Subject }
 ) & { readonly project?: string };
 
 type ChatsState =

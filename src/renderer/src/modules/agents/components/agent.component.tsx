@@ -43,6 +43,7 @@ export function AgentComponent({
         <Mascot
           color={agent.avatar?.color ?? 'yellow'}
           floating
+          seed={agent.slug}
           shape={agent.avatar?.shape ?? 'classic'}
           size="large"
         />

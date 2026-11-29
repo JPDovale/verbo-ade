@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Header } from '../primitives/header.primitive';
 import { Panel } from '../primitives/panel.primitive';
+import { Split } from '../primitives/split.primitive';
 import { Tile, type Edge } from '../primitives/tile.primitive';
 
 /** Como a janela se move: o cabeçalho é a alça, e as outras janelas podem ser soltas sobre ela. */
@@ -30,6 +31,11 @@ export interface WindowProps {
    * e a página). Aí o `footer` e o `follow` não valem.
    */
   readonly fill?: boolean;
+  /**
+   * A seção presa à direita, ao lado do conteúdo e do `footer` (o sandbox e os testes de um chat).
+   * Não vale com `fill`.
+   */
+  readonly aside?: ReactNode;
 }
 
 /** O conteúdo: na coluna de leitura que rola, ou ocupando a janela inteira (`fill`). */
@@ -39,20 +45,25 @@ function Content({
   centered,
   follow,
   footer,
+  aside,
 }: Required<Pick<WindowProps, 'children' | 'fill' | 'centered' | 'follow'>> &
-  Pick<WindowProps, 'footer'>): ReactNode {
+  Pick<WindowProps, 'footer' | 'aside'>): ReactNode {
   if (fill) return children;
+  // A divisão fica sempre: a seção aparecer no meio de um chat não remonta o conteúdo.
   return (
-    <Panel follow={follow} footer={footer} layout={centered ? 'centered' : 'column'}>
-      {children}
-    </Panel>
+    <Split aside={aside}>
+      <Panel follow={follow} footer={footer} layout={centered ? 'centered' : 'column'}>
+        {children}
+      </Panel>
+    </Split>
   );
 }
 
 /**
  * Uma janela flutuante de uma seção: o cabeçalho e o conteúdo, que rola. Com `moves`, segurar o
  * cabeçalho e soltar sobre outra janela a leva para o lado dela que acender. Um `footer` fica preso
- * embaixo, fora do que rola; com `fill`, o conteúdo ocupa a janela inteira.
+ * embaixo, fora do que rola; um `aside` fica preso à direita; com `fill`, o conteúdo ocupa a janela
+ * inteira.
  */
 export function Window({
   header,
@@ -62,6 +73,7 @@ export function Window({
   footer,
   follow = false,
   fill = false,
+  aside,
 }: WindowProps): ReactElement {
   return (
     <Tile
@@ -73,7 +85,7 @@ export function Window({
       <Header onDragEnd={moves?.onDragEnd} onDragStart={moves?.onDragStart}>
         {header}
       </Header>
-      <Content centered={centered} fill={fill} follow={follow} footer={footer}>
+      <Content aside={aside} centered={centered} fill={fill} follow={follow} footer={footer}>
         {children}
       </Content>
     </Tile>

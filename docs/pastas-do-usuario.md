@@ -24,12 +24,12 @@ Só o que pode ir para um repositório git (o `git init` fica a cargo do usuári
   .git/ .gitignore     permitidos, para quem versionar a pasta
 ```
 
-Sem `config/appearance.yaml`, vale a aparência padrão: tema Verbo Dark, fonte Inter (embutida no app) e interface em inglês. Cada troca feita em Configurações → Aparência grava o arquivo inteiro:
+Sem `config/appearance.yaml`, vale a aparência padrão: tema Verbo Dark, fonte Geist (embutida no app) e interface em inglês. O pacote de ícones (`icons:`, padrão `eclipse`) também mora ali; os seus pacotes são arquivos em `icons/<id>.svg` ([o formato](icones.md)). Cada troca feita em Configurações → Aparência grava o arquivo inteiro:
 
 ```yaml
 version: 1
 theme: verbo-dark # o id de um dos temas do app (verbo-dark, verbo-light, tomorrow-night…)
-font: Fira Sans # uma família instalada no sistema; sem ela, a Inter
+font: Fira Sans # uma família instalada no sistema; sem ela, a Geist
 language: pt # en | pt
 ```
 
@@ -110,7 +110,7 @@ O agente diz o provedor, mas não a conta: a conta é uma escolha de cada máqui
 
 ## `<projeto>/.verbo/` — o ambiente de um projeto (versionado com ele)
 
-Um repositório git com a pasta `.verbo` é um ambiente do Verbo ADE, como o `.vscode` é do VS Code: os agentes e as salas dele vão para o git junto com o código, e quem clonar o repositório trabalha com os mesmos. Os projetos se abrem pela barra lateral (Ambiente → “+”, com a pasta digitada ali mesmo); abrir uma pasta abre a raiz do repositório que a contém e, se a `.verbo` não existe, cria só o `verbo.yaml`. A lista dos abertos é desta máquina (`projects.yaml`, na pasta privada); fechar um projeto só o tira da lista.
+Um repositório git com a pasta `.verbo` é um ambiente do Verbo ADE, como o `.vscode` é do VS Code: os agentes e as salas dele vão para o git junto com o código, e quem clonar o repositório trabalha com os mesmos. Os projetos se abrem pela barra lateral (“Novo projeto”, no topo, pelo diálogo de pasta do sistema); abrir uma pasta abre a raiz do repositório que a contém e, se a `.verbo` não existe, cria só o `verbo.yaml`. A lista dos abertos é desta máquina (`projects.yaml`, na pasta privada); fechar um projeto só o tira da lista. Embaixo do topo, um grupo para a pasta pessoal e um para cada projeto aberto, cada um com os próprios chats e um “+” que começa um chat ali na hora; os agentes e as salas de um espaço ficam na galeria dele (o ícone de grade no cabeçalho do grupo), onde também se criam novos.
 
 ```
 <projeto>/.verbo/
@@ -138,7 +138,7 @@ accounts: # só quando a pessoa escolheu alguma
 
 Qual runtime vale num chat do projeto: o da pessoa em `people/`, senão o padrão do `agent.md`. A janela do agente mostra os dois (“Como você roda”), troca o da pessoa ou volta ao padrão, e avisa quando não há conta conectada do provedor com que o agente roda para ela.
 
-Qual conta vale num projeto: a que a pessoa escolheu para o agente em `accounts`, se ela existe nesta máquina e é do provedor com que o agente roda para ela; senão, a única conta desse provedor. **Com mais de uma conta do provedor e nenhuma escolhida, o agente fica pendente**: a barra mostra “Pendente: escolha a conta” no lugar do codinome, a janela do agente avisa, e um chat com ele (ou uma tarefa delegada a ele) é recusado com o erro `account-pending` até a pessoa escolher. A escolha fica em **Suas configurações**, embaixo do projeto na barra (com quantos agentes esperam uma conta): cada agente com o provedor e um seletor das contas dele (`projects:pick`). Trocar o provedor de um agente invalida a escolha antiga (a conta não é mais do provedor), e ele volta a ficar pendente se houver mais de uma. Fora de um projeto nada muda: vale a ligação da máquina (`bindings.yaml`) e, sem ela, a primeira conta do provedor.
+Qual conta vale num projeto: a que a pessoa escolheu para o agente em `accounts`, se ela existe nesta máquina e é do provedor com que o agente roda para ela; senão, a única conta desse provedor. **Com mais de uma conta do provedor e nenhuma escolhida, o agente fica pendente**: a galeria mostra “Pendente: escolha a conta” no lugar do codinome, a janela do agente avisa, e um chat com ele (ou uma tarefa delegada a ele) é recusado com o erro `account-pending` até a pessoa escolher. A escolha fica em **Configurações do projeto** (botão direito no projeto, na barra), junto da branch base: cada agente com o provedor e um seletor das contas dele (`projects:pick`). Trocar o provedor de um agente invalida a escolha antiga (a conta não é mais do provedor), e ele volta a ficar pendente se houver mais de uma. Fora de um projeto nada muda: vale a ligação da máquina (`bindings.yaml`) e, sem ela, a primeira conta do provedor.
 
 Um agente que se perdeu não precisa recomeçar: a ferramenta `continue_agent` (ao lado da `delegate`) retoma a conversa de um agente que parou, no meio de um turno, com erro ou com a tarefa pela metade, na mesma sessão do provedor e na mesma cópia de trabalho. Ela lista as conversas dos agentes que o chat alcança (os mesmos da `delegate`), no mesmo lugar, das mais novas para as mais antigas, cada uma com o pé em que está; a que está rodando agora não é retomada. Como na `delegate`, o chat da pessoa segue sem esperar, e um agente com uma tarefa delegada espera a resposta.
 

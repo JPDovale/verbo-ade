@@ -45,7 +45,7 @@ describe('ConversationComponent', () => {
     const view = within(container);
     expect(view.getByText('A pasta está vazia.').tagName).toBe('P');
     expect(view.getByText('Liste a pasta').className).toBe(
-      'text-sm break-words whitespace-pre-wrap max-w-md self-end rounded-xl bg-surface px-3 py-2 text-text',
+      'text-sm break-words whitespace-pre-wrap max-w-2xl self-end rounded-xl bg-surface px-3 py-2 text-text',
     );
     expect(view.getByText('Vou rodar ls.').className).toBe(
       'text-sm break-words whitespace-pre-wrap border-l border-line pl-3 text-faint italic',
@@ -203,5 +203,28 @@ describe('ConversationComponent', () => {
       ),
     );
     document.documentElement.lang = 'en';
+  });
+
+  test('[CHCONC-BUS-U90] commands stay in one group across empty thinking, usage and pictures, which come after it', () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({ 'chats:file': ok({ kind: 'image', mediaType: 'image/png', data: 'AAAA' }) });
+    const { container } = render(
+      <ConversationComponent
+        chat="ola"
+        events={[
+          { type: 'tool', at, call: 'a', name: 'Bash', input: 'ls' },
+          { type: 'reasoning', at, text: '' },
+          { type: 'image', at, path: 'attachments/a.png' },
+          { type: 'usage', at, used: 10 },
+          { type: 'text', at, text: '  ' },
+          { type: 'tool', at, call: 'b', name: 'Bash', input: 'pwd' },
+        ]}
+        running={false}
+      />,
+    );
+    expect(within(container).getAllByRole('button')).toHaveLength(1);
+    expect(within(container).getByRole('button').getAttribute('aria-label')).toBe(
+      'Running 2 commands…',
+    );
   });
 });

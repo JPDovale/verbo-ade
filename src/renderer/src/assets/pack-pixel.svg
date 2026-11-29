@@ -1,0 +1,172 @@
+<!-- Pacote Pixel: estrelas em blocos. O formato está em docs/icones.md. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-name="Pixel">
+  <defs>
+    <clipPath id="none">
+      <rect width="64" height="64" />
+    </clipPath>
+  </defs>
+  <rect data-for="agent" data-state="asking" data-motion="ping" x="2" y="2" width="60" height="60" fill="none" stroke="currentColor" stroke-width="3" />
+  <rect data-for="agent" data-state="done" data-motion="burst" x="2" y="2" width="60" height="60" fill="none" stroke="currentColor" stroke-width="3" />
+  <g data-for="agent" data-state="working" data-detail="">
+    <g data-motion="spin" fill="currentColor">
+      <rect x="30" y="-2" width="4" height="4" />
+      <rect x="30" y="62" width="4" height="4" />
+      <rect x="-2" y="30" width="4" height="4" opacity="0.5" />
+      <rect x="62" y="30" width="4" height="4" opacity="0.5" />
+    </g>
+  </g>
+  <g data-motion="breathe done:cheer sleeping:doze">
+    <g data-for="agent" data-motion="sleeping:dim" shape-rendering="crispEdges">
+      <g data-shape="classic">
+        <path d="M28 4h8v4h-8zM24 8h16v4h-16zM24 12h16v4h-16zM20 16h24v4h-24zM4 20h56v4h-56zM4 24h56v4h-56zM4 28h56v4h-56zM8 32h48v4h-48zM12 36h40v4h-40zM12 40h40v4h-40zM12 44h40v4h-40zM12 48h40v4h-40zM12 52h16v4h-16zM36 52h16v4h-16zM16 56h4v4h-4zM44 56h4v4h-4z" fill="currentColor" />
+        <path class="ink" d="M4 28h4v4h-4zM56 28h4v4h-4zM8 32h4v4h-4zM52 32h4v4h-4zM28 48h8v4h-8zM12 52h4v4h-4zM20 52h8v4h-8zM36 52h8v4h-8zM48 52h4v4h-4zM16 56h4v4h-4zM44 56h4v4h-4z" fill="currentColor" opacity="0.3" />
+        <path class="glint" d="M28 4h4v4h-4zM24 8h4v4h-4zM20 16h4v4h-4zM4 20h16v4h-16z" fill="currentColor" opacity="0.6" />
+      </g>
+      <g data-shape="chubby">
+        <path d="M28 4h8v4h-8zM24 8h16v4h-16zM20 12h24v4h-24zM12 16h40v4h-40zM4 20h56v4h-56zM4 24h56v4h-56zM4 28h56v4h-56zM8 32h48v4h-48zM8 36h48v4h-48zM12 40h40v4h-40zM12 44h40v4h-40zM12 48h40v4h-40zM12 52h40v4h-40z" fill="currentColor" />
+        <path class="ink" d="M4 28h4v4h-4zM56 28h4v4h-4zM8 36h4v4h-4zM52 36h4v4h-4zM12 52h40v4h-40z" fill="currentColor" opacity="0.3" />
+        <path class="glint" d="M28 4h4v4h-4zM24 8h4v4h-4zM20 12h4v4h-4zM12 16h8v4h-8zM4 20h8v4h-8z" fill="currentColor" opacity="0.6" />
+      </g>
+      <g data-shape="pointy">
+        <path d="M28 4h8v4h-8zM28 8h8v4h-8zM24 12h16v4h-16zM24 16h16v4h-16zM4 20h56v4h-56zM0 24h64v4h-64zM4 28h56v4h-56zM12 32h40v4h-40zM16 36h32v4h-32zM16 40h32v4h-32zM16 44h32v4h-32zM12 48h40v4h-40zM12 52h16v4h-16zM36 52h16v4h-16zM12 56h8v4h-8zM44 56h8v4h-8z" fill="currentColor" />
+        <path class="ink" d="M0 24h4v4h-4zM60 24h4v4h-4zM4 28h8v4h-8zM52 28h8v4h-8zM12 32h4v4h-4zM48 32h4v4h-4zM28 48h8v4h-8zM20 52h8v4h-8zM36 52h8v4h-8zM12 56h8v4h-8zM44 56h8v4h-8z" fill="currentColor" opacity="0.3" />
+        <path class="glint" d="M28 4h4v4h-4zM24 12h4v4h-4zM4 20h20v4h-20zM0 24h4v4h-4zM12 48h4v4h-4z" fill="currentColor" opacity="0.6" />
+      </g>
+      <g data-shape="sparkle">
+        <path d="M28 0h8v4h-8zM24 4h16v4h-16zM24 8h16v4h-16zM24 12h16v4h-16zM24 16h16v4h-16zM20 20h24v4h-24zM4 24h56v4h-56zM0 28h64v4h-64zM0 32h64v4h-64zM4 36h56v4h-56zM20 40h24v4h-24zM24 44h16v4h-16zM24 48h16v4h-16zM24 52h16v4h-16zM24 56h16v4h-16zM28 60h8v4h-8z" fill="currentColor" />
+        <path class="ink" d="M0 32h4v4h-4zM60 32h4v4h-4zM4 36h16v4h-16zM44 36h16v4h-16zM20 40h4v4h-4zM40 40h4v4h-4zM24 56h4v4h-4zM36 56h4v4h-4zM28 60h8v4h-8z" fill="currentColor" opacity="0.3" />
+        <path class="glint" d="M28 0h4v4h-4zM24 4h4v4h-4zM20 20h4v4h-4zM4 24h16v4h-16zM0 28h4v4h-4z" fill="currentColor" opacity="0.6" />
+      </g>
+      <g data-shape="twinkle">
+        <path d="M28 0h8v4h-8zM28 4h8v4h-8zM24 8h16v4h-16zM24 12h16v4h-16zM16 16h32v4h-32zM16 20h32v4h-32zM8 24h48v4h-48zM0 28h64v4h-64zM0 32h64v4h-64zM8 36h48v4h-48zM16 40h32v4h-32zM16 44h32v4h-32zM24 48h16v4h-16zM24 52h16v4h-16zM28 56h8v4h-8zM28 60h8v4h-8z" fill="currentColor" />
+        <path class="ink" d="M0 32h8v4h-8zM56 32h8v4h-8zM8 36h8v4h-8zM48 36h8v4h-8zM16 44h8v4h-8zM40 44h8v4h-8zM24 52h4v4h-4zM36 52h4v4h-4zM28 60h8v4h-8z" fill="currentColor" opacity="0.3" />
+        <path class="glint" d="M28 0h4v4h-4zM24 8h4v4h-4zM16 16h8v4h-8zM8 24h8v4h-8zM0 28h8v4h-8z" fill="currentColor" opacity="0.6" />
+      </g>
+      <g data-shape="hexa">
+        <path d="M28 4h8v4h-8zM24 8h16v4h-16zM20 12h24v4h-24zM8 16h48v4h-48zM8 20h48v4h-48zM8 24h48v4h-48zM8 28h48v4h-48zM8 32h48v4h-48zM8 36h48v4h-48zM8 40h48v4h-48zM8 44h48v4h-48zM20 48h24v4h-24zM24 52h16v4h-16zM28 56h8v4h-8z" fill="currentColor" />
+        <path class="ink" d="M8 44h12v4h-12zM44 44h12v4h-12zM20 48h4v4h-4zM40 48h4v4h-4zM24 52h4v4h-4zM36 52h4v4h-4zM28 56h8v4h-8z" fill="currentColor" opacity="0.3" />
+        <path class="glint" d="M28 4h4v4h-4zM24 8h4v4h-4zM20 12h4v4h-4zM8 16h12v4h-12z" fill="currentColor" opacity="0.6" />
+      </g>
+      <g data-shape="hepta">
+        <path d="M28 4h8v4h-8zM24 8h16v4h-16zM8 12h48v4h-48zM8 16h48v4h-48zM8 20h48v4h-48zM8 24h48v4h-48zM8 28h48v4h-48zM4 32h56v4h-56zM4 36h56v4h-56zM4 40h56v4h-56zM12 44h40v4h-40zM16 48h32v4h-32zM16 52h32v4h-32zM16 56h8v4h-8zM40 56h8v4h-8z" fill="currentColor" />
+        <path class="ink" d="M4 40h8v4h-8zM52 40h8v4h-8zM12 44h4v4h-4zM48 44h4v4h-4zM24 52h16v4h-16zM16 56h8v4h-8zM40 56h8v4h-8z" fill="currentColor" opacity="0.3" />
+        <path class="glint" d="M28 4h4v4h-4zM24 8h4v4h-4zM8 12h16v4h-16zM4 32h4v4h-4z" fill="currentColor" opacity="0.6" />
+      </g>
+      <g data-shape="burst">
+        <path d="M28 4h8v4h-8zM12 8h4v4h-4zM24 8h16v4h-16zM48 8h4v4h-4zM8 12h48v4h-48zM12 16h40v4h-40zM12 20h40v4h-40zM8 24h48v4h-48zM4 28h56v4h-56zM4 32h56v4h-56zM8 36h48v4h-48zM12 40h40v4h-40zM12 44h40v4h-40zM8 48h48v4h-48zM12 52h4v4h-4zM24 52h16v4h-16zM48 52h4v4h-4zM28 56h8v4h-8z" fill="currentColor" />
+        <path class="ink" d="M8 12h4v4h-4zM52 12h4v4h-4zM4 32h4v4h-4zM56 32h4v4h-4zM8 36h4v4h-4zM52 36h4v4h-4zM8 48h4v4h-4zM16 48h8v4h-8zM40 48h8v4h-8zM52 48h4v4h-4zM12 52h4v4h-4zM24 52h4v4h-4zM36 52h4v4h-4zM48 52h4v4h-4zM28 56h8v4h-8z" fill="currentColor" opacity="0.3" />
+        <path class="glint" d="M28 4h4v4h-4zM12 8h4v4h-4zM24 8h4v4h-4zM8 12h4v4h-4zM16 12h8v4h-8zM8 24h4v4h-4zM4 28h4v4h-4zM8 48h4v4h-4z" fill="currentColor" opacity="0.6" />
+      </g>
+      <g data-shape="sun">
+        <path d="M28 4h8v4h-8zM16 8h32v4h-32zM16 12h32v4h-32zM8 16h48v4h-48zM8 20h48v4h-48zM8 24h48v4h-48zM4 28h56v4h-56zM4 32h56v4h-56zM8 36h48v4h-48zM8 40h48v4h-48zM8 44h48v4h-48zM16 48h32v4h-32zM16 52h32v4h-32zM28 56h8v4h-8z" fill="currentColor" />
+        <path class="ink" d="M4 32h4v4h-4zM56 32h4v4h-4zM8 44h8v4h-8zM48 44h8v4h-8zM16 52h12v4h-12zM36 52h12v4h-12zM28 56h8v4h-8z" fill="currentColor" opacity="0.3" />
+        <path class="glint" d="M28 4h4v4h-4zM16 8h12v4h-12zM8 16h8v4h-8zM4 28h4v4h-4z" fill="currentColor" opacity="0.6" />
+      </g>
+      <g data-shape="flower">
+        <path d="M24 4h16v4h-16zM12 8h40v4h-40zM12 12h40v4h-40zM12 16h40v4h-40zM8 20h48v4h-48zM4 24h56v4h-56zM4 28h56v4h-56zM4 32h56v4h-56zM8 36h48v4h-48zM4 40h56v4h-56zM8 44h48v4h-48zM12 48h40v4h-40zM16 52h32v4h-32zM20 56h24v4h-24z" fill="currentColor" />
+        <path class="ink" d="M4 32h4v4h-4zM56 32h4v4h-4zM4 40h4v4h-4zM56 40h4v4h-4zM8 44h4v4h-4zM52 44h4v4h-4zM12 48h4v4h-4zM48 48h4v4h-4zM16 52h4v4h-4zM44 52h4v4h-4zM20 56h24v4h-24z" fill="currentColor" opacity="0.3" />
+        <path class="glint" d="M24 4h8v4h-8zM12 8h12v4h-12zM8 20h4v4h-4zM4 24h4v4h-4zM4 40h4v4h-4z" fill="currentColor" opacity="0.6" />
+      </g>
+    </g>
+    <g data-for="agent" data-follow="">
+      <g data-state="idle" data-motion="glance" fill="currentColor" class="ink">
+        <g data-motion="blink">
+          <g data-manner="0">
+            <rect x="24" y="28" width="4" height="8" />
+            <rect x="36" y="28" width="4" height="8" />
+          </g>
+          <g data-manner="1">
+            <rect x="24" y="32" width="4" height="4" />
+            <rect x="36" y="32" width="4" height="4" />
+          </g>
+          <g data-manner="2">
+            <rect x="20" y="28" width="8" height="8" />
+            <rect x="36" y="28" width="8" height="8" />
+          </g>
+          <g data-manner="3">
+            <rect x="24" y="24" width="4" height="12" />
+            <rect x="36" y="24" width="4" height="12" />
+          </g>
+        </g>
+      </g>
+      <g data-state="working" data-motion="scan" fill="currentColor" class="ink">
+        <g transform="translate(32 32) scale(1 0.7) translate(-32 -32)">
+          <g data-motion="blink">
+            <g data-manner="0">
+              <rect x="24" y="28" width="4" height="8" />
+              <rect x="36" y="28" width="4" height="8" />
+            </g>
+            <g data-manner="1">
+              <rect x="24" y="32" width="4" height="4" />
+              <rect x="36" y="32" width="4" height="4" />
+            </g>
+            <g data-manner="2">
+              <rect x="20" y="28" width="8" height="8" />
+              <rect x="36" y="28" width="8" height="8" />
+            </g>
+            <g data-manner="3">
+              <rect x="24" y="24" width="4" height="12" />
+              <rect x="36" y="24" width="4" height="12" />
+            </g>
+          </g>
+        </g>
+      </g>
+      <g data-state="asking" fill="currentColor" class="ink" transform="translate(32 31) scale(1.2) translate(-32 -32)">
+        <g data-motion="blink">
+          <g data-manner="0">
+            <rect x="24" y="28" width="4" height="8" />
+            <rect x="36" y="28" width="4" height="8" />
+          </g>
+          <g data-manner="1">
+            <rect x="24" y="32" width="4" height="4" />
+            <rect x="36" y="32" width="4" height="4" />
+          </g>
+          <g data-manner="2">
+            <rect x="20" y="28" width="8" height="8" />
+            <rect x="36" y="28" width="8" height="8" />
+          </g>
+          <g data-manner="3">
+            <rect x="24" y="24" width="4" height="12" />
+            <rect x="36" y="24" width="4" height="12" />
+          </g>
+        </g>
+      </g>
+      <g data-state="done" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" class="ink">
+        <g data-manner="0">
+          <path d="M20 33v-3h3v-3h2v3h3v3M36 33v-3h3v-3h2v3h3v3" />
+        </g>
+        <g data-manner="1">
+          <path d="M20 33v-3h3v-3h2v3h3v3M36 33v-3h3v-3h2v3h3v3" />
+        </g>
+        <g data-manner="2">
+          <path d="M20 33v-3h3v-3h2v3h3v3M36 33v-3h3v-3h2v3h3v3" />
+        </g>
+        <g data-manner="3">
+          <path d="M20 33v-3h3v-3h2v3h3v3M36 33v-3h3v-3h2v3h3v3" />
+        </g>
+      </g>
+      <g data-state="sleeping" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" class="ink" opacity="0.7">
+        <g data-manner="0">
+          <path d="M22 32h8M34 32h8" />
+        </g>
+        <g data-manner="1">
+          <path d="M22 32h8M34 32h8" />
+        </g>
+        <g data-manner="2">
+          <path d="M22 32h8M34 32h8" />
+        </g>
+        <g data-manner="3">
+          <path d="M22 32h8M34 32h8" />
+        </g>
+      </g>
+    </g>
+  </g>
+  <g data-for="mark">
+    <path d="M16 8h32v8h8v32h-8v8H16v-8H8V16h8z" fill="currentColor" />
+    <path class="ink" d="M16 52h32v4H16zM48 48h8v4h-8z" fill="currentColor" opacity="0.3" />
+    <path class="glint" d="M16 8h16v4H16zM8 16h8v4H8z" fill="currentColor" opacity="0.6" />
+  </g>
+  <g data-for="mark" class="ink" fill="currentColor" transform="translate(17.6 17.6) scale(1.2)">
+    <g data-slot="logo" />
+  </g>
+</svg>

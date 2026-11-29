@@ -8,17 +8,25 @@ export const languageSchema = z.enum(['en', 'pt']);
 export const fontSchema = z.string().trim().min(1).max(200);
 
 /**
- * Como o app se apresenta: o tema (o id de um dos temas do renderer), a fonte (uma do sistema) e o
- * idioma da interface. Sem um deles, o padrão.
+ * Como o app se apresenta: o tema (o id de um dos temas do renderer), a fonte (uma do sistema), o
+ * idioma da interface e o pacote de ícones (um dos embutidos ou um de `icons/`). Sem um deles, o
+ * padrão.
  */
 export const appearanceSchema = z.strictObject({
   theme: slugSchema.optional(),
   font: fontSchema.optional(),
   language: languageSchema.optional(),
+  icons: slugSchema.optional(),
 });
 
 /** `~/.verbo-ade/config/appearance.yaml`: a aparência, com a versão do formato do arquivo. */
 export const appearanceFileSchema = appearanceSchema.extend({ version: z.literal(1) });
+
+/**
+ * Um pacote de ícones da pasta do usuário (`~/.verbo-ade/icons/<id>.svg`): o id é o nome do arquivo e
+ * o texto é o do SVG, que o renderer só desenha pelo que reconhece.
+ */
+export const iconPackSchema = z.strictObject({ id: slugSchema, source: z.string() });
 
 const [claudeCode, codex] = runtimeSchema.options;
 
@@ -60,3 +68,4 @@ export type Composer = z.infer<typeof composerSchema>;
 export type Appearance = z.infer<typeof appearanceSchema>;
 export type Language = z.infer<typeof languageSchema>;
 export type Finding = z.infer<typeof findingSchema>;
+export type IconPackFile = z.infer<typeof iconPackSchema>;

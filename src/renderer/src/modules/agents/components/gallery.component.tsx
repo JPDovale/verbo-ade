@@ -1,0 +1,179 @@
+import type { ReactElement, ReactNode } from 'react';
+import { Button } from '../../../design-system/primitives/button.primitive';
+import { Card } from '../../../design-system/primitives/card.primitive';
+import { Grid } from '../../../design-system/primitives/grid.primitive';
+import { Mascot } from '../../../design-system/primitives/mascot.primitive';
+import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
+import { Spacer } from '../../../design-system/primitives/spacer.primitive';
+import { Stack } from '../../../design-system/primitives/stack.primitive';
+import { Text } from '../../../design-system/primitives/text.primitive';
+import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import type { Room } from '../../../../../shared/schemas/room.schema';
+import { useText } from '../../language/hooks/use-text.hook';
+import { StatusComponent } from '../../projects/components/status.component';
+import { useSandboxes } from '../../projects/hooks/use-sandboxes.hook';
+import { useWording as useProjectWording } from '../../projects/hooks/use-wording.hook';
+import { MarkComponent } from '../../rooms/components/mark.component';
+import { useWording } from '../hooks/use-wording.hook';
+
+export interface GalleryProps {
+  readonly agents: readonly Agent[];
+  readonly rooms: readonly Room[];
+  /** Os agentes ou as salas ainda estão chegando: nada de avisar que não há. */
+  readonly loading?: boolean | undefined;
+  /** Os agentes pendentes: no projeto, mais de uma conta do provedor e nenhuma escolhida. */
+  readonly pending?: readonly string[] | undefined;
+  readonly onOpen: (opened: {
+    readonly kind: 'agent' | 'room' | 'sandbox';
+    readonly slug: string;
+  }) => void;
+  /** Num projeto (a raiz dele), a galeria mostra também os sandboxes. */
+  readonly project?: string | undefined;
+  readonly onNewSandbox?: (() => void) | undefined;
+  readonly onNewAgent: () => void;
+  readonly onNewRoom: () => void;
+}
+
+/** Uma parte da galeria: o título com o botão de criar e os cartões (ou o aviso de que não há). */
+function Part({
+  title,
+  create,
+  onCreate,
+  empty,
+  children,
+}: {
+  readonly title: string;
+  readonly create: string;
+  readonly onCreate: () => void;
+  /** O aviso no lugar dos cartões, quando não há nenhum. */
+  readonly empty: string | undefined;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <Stack align="stretch" gap="small">
+      <Stack direction="row" gap="small">
+        <Text size="heading">{title}</Text>
+        <Spacer />
+        <Button icon="add" onPress={onCreate}>
+          {create}
+        </Button>
+      </Stack>
+      {empty === undefined ? (
+        <Grid>{children}</Grid>
+      ) : (
+        <Text size="small" tone="faint">
+          {empty}
+        </Text>
+      )}
+    </Stack>
+  );
+}
+
+/** Os sandboxes do projeto: o ponto de estado, a branch e o estado de cada um, e criar outro. */
+function Sandboxes({
+  project,
+  onOpen,
+  onCreate,
+}: {
+  readonly project: string;
+  readonly onOpen: GalleryProps['onOpen'];
+  readonly onCreate: () => void;
+}): ReactElement {
+  const wording = useProjectWording();
+  const sandboxes = useSandboxes();
+  const own = sandboxes.of(project);
+  const none = sandboxes.state.status !== 'loading' && own.length === 0;
+  return (
+    <Part
+      create={wording.newSandbox}
+      empty={none ? wording.noSandboxes : undefined}
+      onCreate={onCreate}
+      title={wording.sandboxes}
+    >
+      {own.map((sandbox) => (
+        <Card key={sandbox.id}>
+          <NavItem
+            active={false}
+            detail={wording.status(sandbox.status)}
+            height="roomy"
+            label={sandbox.branch ?? wording.detached(sandbox.from)}
+            leading={<StatusComponent status={sandbox.status} />}
+            onPress={() => onOpen({ kind: 'sandbox', slug: sandbox.id })}
+          />
+        </Card>
+      ))}
+    </Part>
+  );
+}
+
+/**
+ * A galeria de um lugar (a pasta pessoal ou um projeto): os agentes, cada um com o mascote, o nome e
+ * o codinome (ou, pendente, o aviso de escolher a conta), e as salas, cada uma com a marca dos
+ * mascotes dos agentes dela; num projeto, também os sandboxes; cada parte com o botão de criar.
+ */
+export function GalleryComponent(props: GalleryProps): ReactElement {
+  const text = useText();
+  const wording = useWording();
+  const projects = useProjectWording();
+  const { agents, rooms, onOpen } = props;
+  const membersOf = (slugs: readonly string[]): Agent[] =>
+    slugs.flatMap((slug) => agents.filter((agent) => agent.slug === slug));
+  return (
+    <Stack align="stretch" gap="large">
+      <Part
+        create={text.newAgent}
+        empty={!props.loading && agents.length === 0 ? wording.noAgentsYet : undefined}
+        onCreate={props.onNewAgent}
+        title={text.agents}
+      >
+        {agents.map((agent) => {
+          const pending = props.pending?.includes(agent.slug) ?? false;
+          return (
+            <Card key={agent.slug}>
+              <NavItem
+                active={false}
+                detail={pending ? projects.pending : agent.codename}
+                height="roomy"
+                label={agent.name}
+                leading={
+                  <Mascot
+                    color={agent.avatar?.color ?? 'yellow'}
+                    seed={agent.slug}
+                    shape={agent.avatar?.shape ?? 'classic'}
+                    state={pending ? 'sleeping' : 'idle'}
+                  />
+                }
+                onPress={() => onOpen({ kind: 'agent', slug: agent.slug })}
+              />
+            </Card>
+          );
+        })}
+      </Part>
+      <Part
+        create={text.newRoom}
+        empty={!props.loading && rooms.length === 0 ? wording.noRoomsYet : undefined}
+        onCreate={props.onNewRoom}
+        title={text.rooms}
+      >
+        {rooms.map((room) => (
+          <Card key={room.slug}>
+            <NavItem
+              active={false}
+              height="roomy"
+              label={room.name}
+              leading={<MarkComponent agents={membersOf(room.members)} />}
+              onPress={() => onOpen({ kind: 'room', slug: room.slug })}
+            />
+          </Card>
+        ))}
+      </Part>
+      {props.project !== undefined && (
+        <Sandboxes
+          onCreate={() => props.onNewSandbox?.()}
+          onOpen={onOpen}
+          project={props.project}
+        />
+      )}
+    </Stack>
+  );
+}

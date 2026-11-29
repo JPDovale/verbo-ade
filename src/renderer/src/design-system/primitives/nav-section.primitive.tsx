@@ -1,21 +1,49 @@
 import type { ReactElement, ReactNode } from 'react';
 
+const LEVELS = {
+  /** Uma seção solta na barra: entre seções, um fio. */
+  section: {
+    box: 'flex flex-col gap-1 border-b border-line p-2 last:border-b-0',
+    head: 'flex h-9 items-center justify-between pr-1 pl-2.5',
+  },
+  /** Um bloco solto, sem fio (as ações do topo da barra). */
+  block: {
+    box: 'flex shrink-0 flex-col gap-0.5 p-2',
+    head: 'flex h-9 items-center justify-between pr-1 pl-2.5',
+  },
+  /** Dentro de um grupo (os chats de um projeto): sem fio nem margem própria. */
+  nested: {
+    box: 'flex flex-col gap-1',
+    head: 'flex h-8 items-center justify-between pr-1 pl-2.5',
+  },
+} as const;
+
 export interface NavSectionProps {
-  readonly title: string;
-  /** Uma ação ao lado do título (criar um agente, uma sala). */
+  /** Sem título, só os itens. */
+  readonly title?: string | undefined;
+  /** Uma ação ao lado do título. */
   readonly action?: ReactNode;
-  /** Os itens da seção (NavItem). */
+  readonly level?: keyof typeof LEVELS;
+  /** Os itens da seção. */
   readonly children: ReactNode;
 }
 
-/** Uma seção da barra lateral (Agentes, Salas): o título com a ação e os itens; entre seções, um fio. */
-export function NavSection({ title, action, children }: NavSectionProps): ReactElement {
+/** Um conjunto de itens da barra lateral, com ou sem título (e a ação ao lado dele). */
+export function NavSection({
+  title,
+  action,
+  level = 'section',
+  children,
+}: NavSectionProps): ReactElement {
+  const styles = LEVELS[level];
   return (
-    <section className="flex flex-col gap-1 border-b border-line p-2 last:border-b-0">
-      <div className="flex h-9 items-center justify-between pr-1 pl-2.5">
-        <span className="text-xs font-semibold text-muted">{title}</span>
-        {action}
-      </div>
+    <section className={styles.box}>
+      {title !== undefined && (
+        <div className={styles.head}>
+          <span className="text-xs font-medium text-muted">{title}</span>
+          {action}
+        </div>
+      )}
       {children}
     </section>
   );

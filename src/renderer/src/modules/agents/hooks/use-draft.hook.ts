@@ -68,14 +68,28 @@ export interface DraftEditor {
   readonly chooseEffort: (id: string) => void;
   /** Sorteia outro codinome livre. */
   readonly reroll: () => void;
-  /** Recomeça do zero (outro agente): sorteia tudo de novo, entre as estrelas livres agora. */
-  readonly restart: () => void;
+  /**
+   * Recomeça do zero (outro agente): sorteia tudo de novo, entre as estrelas livres agora. Com os
+   * agentes dados (os de outro projeto), as livres são as deles.
+   */
+  readonly restart: (others?: readonly Agent[]) => void;
   /** As permissões, na forma do provedor do modelo escolhido. */
   readonly permissions: PermissionsEditor;
   /** O agente pronto para gravar: com nome, codinome livre e um modelo de provedor conectado. */
   readonly agent: Agent | undefined;
   /** Como ele vai rodar (modelo, esforço e permissões), já com um modelo de provedor conectado. */
   readonly runtime: Runtime | undefined;
+}
+
+/** As estrelas que nenhum dos agentes usa (nem como codinome, nem como nome de arquivo). */
+function freeOf(agents: readonly Agent[]): string[] {
+  const taken = new Set(agents.flatMap((agent) => [agent.slug, slugify(agent.codename ?? '')]));
+  return STAR_NAMES.filter((star) => !taken.has(slugify(star)));
+}
+
+/** Em outro espaço, o codinome sorteado pode já ter dono: vale então o primeiro livre. */
+function codenameOf(drawn: string, free: readonly string[]): string {
+  return free.find((star) => star === drawn) ?? free[0] ?? '';
 }
 
 function pick<T>(options: readonly T[], random: () => number): T | undefined {
@@ -154,14 +168,14 @@ export function useDraft(
   random: () => number = Math.random,
   providers: readonly Runtime['provider'][] = ['claude-code', 'codex'],
 ): DraftEditor {
-  const taken = new Set(agents.flatMap((agent) => [agent.slug, slugify(agent.codename ?? '')]));
-  const free = STAR_NAMES.filter((star) => !taken.has(slugify(star)));
+  const free = freeOf(agents);
   const [draft, setDraft] = useState<Draft>(() => fresh(free, random));
   const permissions = usePermissions();
   const models = MODELS.filter((model) => providers.includes(model.provider));
   const chosen = models.find((model) => model.id === draft.model) ?? models[0];
   const provider = chosen?.provider ?? DEFAULT_MODEL.provider;
-  const shown = { ...draft, model: chosen?.id ?? draft.model };
+  const codename = codenameOf(draft.codename, free);
+  const shown = { ...draft, codename, model: chosen?.id ?? draft.model };
   return {
     draft: shown,
     models,
@@ -184,16 +198,16 @@ export function useDraft(
       if (effort) setDraft((current) => ({ ...current, effort }));
     },
     reroll: () => {
-      const others = free.filter((star) => star !== draft.codename);
+      const others = free.filter((star) => star !== codename);
       const next = pick(others, random);
       if (next) setDraft((current) => ({ ...current, codename: next }));
     },
-    restart: () => {
-      setDraft(fresh(free, random));
+    restart: (others) => {
+      setDraft(fresh(others ? freeOf(others) : free, random));
       permissions.reset();
     },
     permissions,
-    agent: chosen && ready(draft) ? agentOf(shown, permissions) : undefined,
+    agent: chosen && ready(shown) ? agentOf(shown, permissions) : undefined,
     runtime: runtimeFor(chosen, draft.effort, permissions),
   };
 }

@@ -3,6 +3,7 @@ import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Connection, Provider } from '../../../../../shared/schemas/connection.schema';
 import type { Connections } from '../../settings/hooks/use-connections.hook';
 import { useMine, type Mine } from './use-mine.hook';
+import type { Revision } from './use-revision.hook';
 
 /** A conta de um agente do projeto para a pessoa: o provedor com que ele roda e o assento. */
 export interface AgentSeat {
@@ -44,8 +45,9 @@ export function useSeats(
   project: string | undefined,
   agents: readonly Agent[],
   connections: Connections['state'],
+  revision?: Revision,
 ): Seats {
-  const mine = useMine(project);
+  const mine = useMine(project, revision);
   if (mine.state.status !== 'ready' || connections.status !== 'ready')
     return { mine, connections: [], all: [], pending: [] };
   const all = seatsOf(agents, mine.state, connections.connections);

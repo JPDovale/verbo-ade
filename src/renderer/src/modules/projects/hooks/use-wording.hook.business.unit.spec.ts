@@ -145,28 +145,81 @@ describe('useWording (projects)', () => {
     document.documentElement.lang = 'en';
   });
 
-  test('[PJWRDK-BUS-U07] names your settings and the pending agents in English', () => {
+  test('[PJWRDK-BUS-U07] names the project settings and the pending agents in English', () => {
     document.documentElement.lang = 'en';
     const { result } = renderHook(() => useWording());
-    expect(result.current.yourSettings).toBe('Your settings');
-    expect(result.current.pendingCount(0)).toBe('All set');
-    expect(result.current.pendingCount(1)).toBe('1 agent waits for an account');
-    expect(result.current.pendingCount(2)).toBe('2 agents wait for an account');
+    expect(result.current.projectSettings).toBe('Project settings');
+    expect(result.current.pending).toBe('Pending: choose the account');
+    expect(result.current.pendingWhere).toBe(
+      'Choose it in Project settings: right-click the project in the sidebar.',
+    );
+    expect(result.current.noAccount('codex')).toBe('No Codex account is connected here.');
     expect(result.current.pendingHint('codex')).toBe(
       'You have more than one Codex account: the agent only runs once you choose one.',
     );
     expect(result.current.onlyAccount('Casa')).toBe('Casa, the only account of this provider');
   });
 
-  test('[PJWRDK-BUS-U08] names your settings and the pending agents in Portuguese', () => {
+  test('[PJWRDK-BUS-U08] names the project settings and the pending agents in Portuguese', () => {
     document.documentElement.lang = 'pt';
     const { result } = renderHook(() => useWording());
     expect(result.current.pending).toBe('Pendente: escolha a conta');
-    expect(result.current.pendingCount(1)).toBe('1 agente espera uma conta');
-    expect(result.current.pendingCount(3)).toBe('3 agentes esperam uma conta');
+    expect(result.current.projectSettings).toBe('Configurações do projeto');
+    expect(result.current.pendingWhere).toBe(
+      'Escolha em Configurações do projeto: clique com o botão direito no projeto, na barra.',
+    );
     expect(result.current.noAccount('claude-code')).toBe(
       'Nenhuma conta do Claude Code conectada aqui.',
     );
+    document.documentElement.lang = 'en';
+  });
+
+  test('[PJWRDK-BUS-U90] how long a suite took reads in seconds, minutes or hours', () => {
+    document.documentElement.lang = 'en';
+    const { result } = renderHook(() => useWording());
+    const took = (seconds: number) =>
+      result.current.took({ suite: 'unit', status: 'passed', code: 0, seconds, tail: '' });
+    expect([0, 0.1, 41.4, 60, 125, 3600, 3900, 7322].map(took)).toStrictEqual([
+      '0s',
+      '<1s',
+      '41s',
+      '1min',
+      '2min 5s',
+      '1h',
+      '1h 5min',
+      '2h 2min',
+    ]);
+    expect(
+      result.current.took({ suite: 'unit', status: 'skipped', code: null, seconds: 0, tail: '' }),
+    ).toBe('skipped');
+  });
+
+  test('[PJWRDK-BUS-U91] the narrow line of a run says its state without the slot, and how many items', () => {
+    document.documentElement.lang = 'pt';
+    const { result } = renderHook(() => useWording());
+    const run: TestRun = {
+      id: 't',
+      project: '/loja',
+      source: '/loja',
+      branch: 'main',
+      commit: 'abc',
+      base: null,
+      suites: ['unit'],
+      requester: null,
+      status: 'queued',
+      slot: 2,
+      ahead: 1,
+      created: '2026-11-26T12:00:00.000Z',
+      started: null,
+      finished: null,
+      results: [],
+      error: null,
+    };
+    expect([
+      result.current.runState(run),
+      result.current.suiteCount(1),
+      result.current.suiteCount(14),
+    ]).toStrictEqual(['na fila (1 na frente)', '1 item', '14 itens']);
     document.documentElement.lang = 'en';
   });
 });

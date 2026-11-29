@@ -1,15 +1,9 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { isolatedEnv } from '../../../../../shared/kernel/command';
+import { isolatedEnv, SANDBOX_BLOCKED } from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fill } from '../../../../../shared/kernel/template';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import { SupervisorProvider, type Supervised } from '../supervisor.provider';
-
-/**
- * O que do ambiente do servidor não vai para a aplicação de um sandbox: as variáveis do próprio Verbo
- * e as credenciais dos provedores e do git (a aplicação recebe só o que a receita der).
- */
-const BLOCKED = /^(?:VERBO_|ANTHROPIC_|CLAUDE|OPENAI_|CODEX_|GH_|GITHUB_|GIT_|ELECTRON_)/;
 
 /** Quanto tempo o comando tem para sair sozinho depois de pedido, antes de ser forçado. */
 const GRACE_MS = 10_000;
@@ -29,7 +23,7 @@ function signal(pid: number, force: boolean): void {
 
 /**
  * Cada comando num shell filho do Node, sozinho no seu grupo de processos, com o ambiente do servidor
- * (sem o que é dele, `BLOCKED`) mais o que o comando recebe.
+ * (sem o que é dele, `SANDBOX_BLOCKED`) mais o que o comando recebe.
  */
 export class ChildProcessAdapter extends SupervisorProvider {
   constructor(private readonly baseEnv: Readonly<Record<string, string | undefined>>) {
@@ -37,11 +31,11 @@ export class ChildProcessAdapter extends SupervisorProvider {
   }
 
   /**
-   * O ambiente do comando: o do servidor (sem `BLOCKED`) e o dele, onde `${NOME}` vira o valor do
+   * O ambiente do comando: o do servidor (sem `SANDBOX_BLOCKED`) e o dele, onde `${NOME}` vira o valor do
    * servidor (`PATH: /pasta:${PATH}` põe uma pasta à frente).
    */
   private envOf(own: Readonly<Record<string, string>>): Record<string, string> {
-    const base = isolatedEnv(this.baseEnv, BLOCKED, {});
+    const base = isolatedEnv(this.baseEnv, SANDBOX_BLOCKED, {});
     const filled = Object.entries(own).map(([name, value]) => [name, fill(value, base)]);
     return { ...base, ...Object.fromEntries(filled) };
   }

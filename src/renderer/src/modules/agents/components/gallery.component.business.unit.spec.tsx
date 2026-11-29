@@ -1,0 +1,164 @@
+import { fireEvent, render, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { ok } from '../../../../../shared/kernel/result';
+import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import type { Room } from '../../../../../shared/schemas/room.schema';
+import { GalleryComponent } from './gallery.component';
+
+const runtime: Agent['runtime'] = {
+  provider: 'claude-code',
+  model: 'claude-opus-5-5',
+  effort: 'high',
+  permissionMode: 'default',
+  allowedTools: [],
+  disallowedTools: [],
+};
+const vega: Agent = {
+  slug: 'vega',
+  name: 'Revisora',
+  description: '',
+  codename: 'Vega',
+  avatar: { shape: 'hexa', color: 'cyan' },
+  runtime,
+  systemPrompt: '',
+};
+const sirius: Agent = {
+  slug: 'sirius',
+  name: 'Sirius',
+  description: '',
+  codename: 'Sirius',
+  avatar: { shape: 'sun', color: 'amber' },
+  runtime,
+  systemPrompt: '',
+};
+const review: Room = {
+  slug: 'review',
+  name: 'Revisão',
+  description: '',
+  lead: 'vega',
+  members: ['vega', 'sirius'],
+  links: [{ from: 'vega', to: 'sirius', kind: 'call' }],
+  brief: 'Revisar.',
+};
+
+/** A galeria anotando o que ela pede. */
+function galleryOf(
+  asked: unknown[],
+  agents: readonly Agent[] = [vega, sirius],
+  pending: readonly string[] = [],
+  rooms: readonly Room[] = [review],
+) {
+  document.documentElement.lang = 'en';
+  return render(
+    <GalleryComponent
+      agents={agents}
+      onNewAgent={() => asked.push('agent')}
+      onNewRoom={() => asked.push('room')}
+      onOpen={(item) => asked.push(item)}
+      pending={pending}
+      rooms={rooms}
+    />,
+  );
+}
+
+describe('GalleryComponent', () => {
+  test('[GALLER-BUS-U01] the agents and the rooms, each part with its title; a room shows the mascots of its agents', () => {
+    const { container } = galleryOf([]);
+    const view = within(container);
+    expect(container.textContent).toBe(
+      'AgentsNew agentRevisoraVegaSiriusSiriusRoomsNew roomRevisão',
+    );
+    expect(
+      Array.from(
+        view.getByRole('button', { name: 'Revisão' }).querySelectorAll('[data-mascot]'),
+      ).map((mascot) => mascot.getAttribute('data-mascot')),
+    ).toStrictEqual(['hexa', 'sun']);
+  });
+
+  test('[GALLER-BUS-U02] opens an agent or a room on press, and each part asks for a new one', () => {
+    const asked: unknown[] = [];
+    const { container } = galleryOf(asked);
+    const view = within(container);
+    fireEvent.click(view.getByRole('button', { name: 'Sirius Sirius' }));
+    fireEvent.click(view.getByRole('button', { name: 'Revisão' }));
+    fireEvent.click(view.getByRole('button', { name: 'New agent' }));
+    fireEvent.click(view.getByRole('button', { name: 'New room' }));
+    expect(asked).toStrictEqual([
+      { kind: 'agent', slug: 'sirius' },
+      { kind: 'room', slug: 'review' },
+      'agent',
+      'room',
+    ]);
+  });
+
+  test('[GALLER-BUS-U03] without agents or rooms, each part says so', () => {
+    const { container } = galleryOf([], [], [], []);
+    expect(container.textContent).toBe('AgentsNew agentNo agents yet.RoomsNew roomNo rooms yet.');
+  });
+
+  test('[GALLER-BUS-U04] a pending agent says to choose its account in place of its codename, and sleeps', () => {
+    const { container } = galleryOf([], [vega, sirius], ['vega']);
+    expect(container.textContent).toBe(
+      'AgentsNew agentRevisoraPending: choose the accountSiriusSiriusRoomsNew roomRevisão',
+    );
+    expect(
+      Array.from(container.querySelectorAll('section'), (card) =>
+        card.querySelector('[data-mascot]')?.getAttribute('data-state'),
+      ).slice(0, 2),
+    ).toStrictEqual(['sleeping', 'idle']);
+  });
+
+  test('[GALLER-BUS-U05] while the agents and the rooms are coming, neither part says there are none', () => {
+    document.documentElement.lang = 'en';
+    const { container } = render(
+      <GalleryComponent
+        agents={[]}
+        loading
+        onNewAgent={() => {}}
+        onNewRoom={() => {}}
+        onOpen={() => {}}
+        rooms={[]}
+      />,
+    );
+    expect(container.textContent).toBe('AgentsNew agentRoomsNew room');
+  });
+
+  test('[GALLER-BUS-U06] in a project, also its sandboxes, which open on press, and asking for a new one', async () => {
+    document.documentElement.lang = 'en';
+    const login = {
+      id: 'login',
+      kind: 'task',
+      project: '/loja',
+      name: 'Login',
+      path: '/copias/login',
+      from: 'main',
+      branch: 'verbo/login',
+      ports: {},
+      status: 'stopped',
+      url: null,
+      error: null,
+    };
+    window.verbo = bridgeOf(verboContracts, () =>
+      Promise.resolve(ok({ sandboxes: [login, { ...login, id: 'other', project: '/outro' }] })),
+    );
+    const asked: unknown[] = [];
+    const { container, unmount } = render(
+      <GalleryComponent
+        agents={[]}
+        onNewAgent={() => {}}
+        onNewRoom={() => {}}
+        onNewSandbox={() => asked.push('sandbox')}
+        onOpen={(item) => asked.push(item)}
+        project="/loja"
+        rooms={[]}
+      />,
+    );
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'stopped verbo/login stopped' }));
+    fireEvent.click(view.getByRole('button', { name: 'New sandbox' }));
+    expect(asked).toStrictEqual([{ kind: 'sandbox', slug: 'login' }, 'sandbox']);
+    unmount();
+  });
+});

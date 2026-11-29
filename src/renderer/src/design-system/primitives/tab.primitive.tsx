@@ -6,15 +6,16 @@ export interface TabProps {
   /** A aba à mostra fica destacada. */
   readonly active: boolean;
   readonly onPress: () => void;
-  readonly onClose: () => void;
+  /** Sem ele, a aba não se fecha (a saída de uma aplicação). */
+  readonly onClose?: (() => void) | undefined;
   /** O nome do botão de fechar, para quem não vê o ícone. */
-  readonly closeLabel: string;
+  readonly closeLabel?: string | undefined;
   readonly icon: IconName;
   /** Carregando: o ícone gira. */
   readonly busy?: boolean;
 }
 
-/** Uma aba: o ícone e o nome (escolhe a aba) e, no canto, o botão de fechar. */
+/** Uma aba: o ícone e o nome (escolhe a aba) e, se ela se fecha, o botão no canto. */
 export function Tab({
   label,
   active,
@@ -38,15 +39,17 @@ export function Tab({
         <Icon name={busy ? 'loading' : icon} size="tiny" />
         <span className="truncate">{label}</span>
       </button>
-      <button
-        aria-label={closeLabel}
-        className="flex size-5 shrink-0 items-center justify-center rounded text-faint transition-colors hover:bg-canvas hover:text-text"
-        onClick={onClose}
-        title={closeLabel}
-        type="button"
-      >
-        <Icon name="close" size="tiny" />
-      </button>
+      {onClose !== undefined && (
+        <button
+          aria-label={closeLabel}
+          className="flex size-5 shrink-0 items-center justify-center rounded text-faint transition-colors hover:bg-canvas hover:text-text"
+          onClick={onClose}
+          title={closeLabel}
+          type="button"
+        >
+          <Icon name="close" size="tiny" />
+        </button>
+      )}
     </div>
   );
 }

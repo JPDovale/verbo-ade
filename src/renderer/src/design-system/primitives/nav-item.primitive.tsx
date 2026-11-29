@@ -22,7 +22,8 @@ export interface NavItemProps {
 
 /**
  * Um item de uma Sidebar: o ícone (ou um desenho) e, ao lado, o nome com, embaixo, uma linha discreta
- * se houver; o aberto fica destacado.
+ * se houver; o aberto fica destacado. Num item alto, o desenho fica no centro de um quadrado fixo:
+ * mascotes, salas e marcas de provedor se alinham entre si, e os nomes começam na mesma coluna.
  */
 export function NavItem({
   icon,
@@ -40,7 +41,11 @@ export function NavItem({
       onClick={onPress}
       type="button"
     >
-      {leading ?? (icon && <Icon name={icon} size="small" />)}
+      {leading !== undefined && height === 'roomy' ? (
+        <span className="flex size-10 shrink-0 items-center justify-center">{leading}</span>
+      ) : (
+        (leading ?? (icon && <Icon name={icon} size="small" />))
+      )}
       <span className="flex min-w-0 flex-col">
         <span className="truncate">{label}</span>
         {detail && <span className="truncate text-xs text-faint">{detail}</span>}

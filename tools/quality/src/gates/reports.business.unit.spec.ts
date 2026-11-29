@@ -306,7 +306,12 @@ describe('knipConfig', () => {
           entry,
           project: ['src/**/*.{ts,tsx}', '*.config.mts'],
           ignore: ['src/**/*.spec.{ts,tsx}', 'src/**/*.mock.ts'],
-          ignoreDependencies: ['@testing-library/dom', 'tailwindcss', '@fontsource-variable/inter'],
+          ignoreDependencies: [
+            '@testing-library/dom',
+            'tailwindcss',
+            '@fontsource-variable/geist',
+            '@fontsource-variable/geist-mono',
+          ],
           vitest: false,
         },
         'tools/quality': {
@@ -326,7 +331,12 @@ describe('knipConfig', () => {
           entry,
           project: ['src/**/*.{ts,tsx}', '*.config.mts'],
           ignore: [],
-          ignoreDependencies: ['@testing-library/dom', 'tailwindcss', '@fontsource-variable/inter'],
+          ignoreDependencies: [
+            '@testing-library/dom',
+            'tailwindcss',
+            '@fontsource-variable/geist',
+            '@fontsource-variable/geist-mono',
+          ],
         },
         'tools/quality': {
           entry: ['src/entries/cli.ts'],

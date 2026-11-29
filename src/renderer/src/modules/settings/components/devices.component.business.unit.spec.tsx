@@ -40,7 +40,7 @@ describe('DevicesComponent', () => {
     expect(view.queryByText('K7P2-QX')).toBe(null);
     fireEvent.click(view.getByRole('button', { name: 'New code' }));
     expect((await view.findByText('K7P2-QX')).className).toBe(
-      'min-w-0 truncate text-base font-semibold text-text',
+      'min-w-0 truncate text-base font-medium text-text',
     );
     expect(view.getByText('Valid once, for 10 min.').tagName).toBe('SPAN');
     expect(calls).toStrictEqual([

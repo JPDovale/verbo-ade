@@ -40,7 +40,7 @@ export class SeatService {
     if (project === undefined && first !== undefined) return ok(first);
     return fail({
       code: 'account-pending',
-      message: `${agent.name} está pendente: você tem mais de uma conta do ${provider}. Escolha qual ele usa em Suas configurações, no projeto.`,
+      message: `${agent.name} está pendente: você tem mais de uma conta do ${provider}. Escolha qual ele usa em Configurações do projeto (botão direito no projeto).`,
     });
   }
 

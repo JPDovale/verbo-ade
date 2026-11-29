@@ -11,6 +11,7 @@ const FILE = '.gitignore';
 const PATTERNS: readonly (readonly [string, string])[] = [
   ['chats/*/outputs/', '# Verbo ADE: a saída dos comandos dos chats fica só nesta máquina'],
   ['tests/*/output.log', '# Verbo ADE: a saída das execuções de testes fica só nesta máquina'],
+  ['tests/*/output.ansi', '# Verbo ADE: a mesma saída com as cores, também só nesta máquina'],
 ];
 
 /**

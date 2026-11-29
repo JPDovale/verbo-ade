@@ -15,8 +15,12 @@ export interface ViewportProps {
   readonly children?: ReactNode;
 }
 
-/** Onde a área está agora (`null` sem tamanho: escondida, fora da tela). */
+/**
+ * Onde a área está agora (`null` sem tamanho: escondida, fora da tela). Com uma sobreposição modal
+ * aberta, também `null`: o que o Electron desenha por cima da página ficaria na frente dela.
+ */
 function measure(element: HTMLElement | null): ViewportBounds | null {
+  if (element?.ownerDocument.querySelector('dialog[open]')) return null;
   const box = element?.getBoundingClientRect();
   if (!box || box.width < 1 || box.height < 1) return null;
   return {

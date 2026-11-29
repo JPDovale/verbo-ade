@@ -39,12 +39,10 @@ describe('AgentComponent', () => {
     const { container } = render(<AgentComponent agent={vega} />);
     const view = within(container);
     expect(container.querySelector('[data-mascot]')?.getAttribute('class')).toBe(
-      'shrink-0 overflow-visible size-36 motion-safe:animate-float',
+      'shrink-0 overflow-visible text-mascot-cyan size-36 motion-safe:animate-float',
     );
-    expect(container.querySelector('[data-mascot] > path')?.getAttribute('class')).toBe(
-      'fill-mascot-cyan stroke-mascot-cyan',
-    );
-    expect(view.getByText('Revisora').className).toBe('text-base font-semibold text-text');
+    expect(container.querySelector('[data-mascot]')?.getAttribute('data-mascot')).toBe('hexa');
+    expect(view.getByText('Revisora').className).toBe('text-base font-medium text-text');
     expect(view.getByText('Codename: Vega').tagName).toBe('P');
     expect(view.getByText('claude-opus-5-5 · Extra high').tagName).toBe('SPAN');
     expect(view.getByText('Revisa PRs.').className).toBe('text-sm text-text');

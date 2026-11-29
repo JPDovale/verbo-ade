@@ -38,6 +38,7 @@ function Links({ from, others, kind, editor }: LinksProps): ReactElement {
         >
           <Mascot
             color={to.avatar?.color ?? 'yellow'}
+            seed={to.slug}
             shape={to.avatar?.shape ?? 'classic'}
             size="small"
           />

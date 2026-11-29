@@ -140,4 +140,29 @@ describe('LayoutRepository', () => {
       error: unreadable,
     });
   });
+
+  test('[STLAYR-BUS-U11] reads the icon packs of icons/ in order, ignoring other files, ids that are not kebab-case and files too big', () => {
+    const dir = root();
+    mkdirSync(join(dir, 'icons', 'pasta.svg'), { recursive: true });
+    writeFileSync(join(dir, 'icons/zeta.svg'), '<svg id="z"/>');
+    writeFileSync(join(dir, 'icons/alfa.svg'), '<svg id="a"/>');
+    writeFileSync(join(dir, 'icons/Com Espaco.svg'), '<svg/>');
+    writeFileSync(join(dir, 'icons/notas.txt'), 'nada');
+    writeFileSync(join(dir, 'icons/enorme.svg'), ' '.repeat(512 * 1024 + 1));
+    expect(new LayoutRepository(new FsAdapter(dir)).packs()).toStrictEqual({
+      ok: true,
+      value: [
+        { id: 'alfa', source: '<svg id="a"/>' },
+        { id: 'zeta', source: '<svg id="z"/>' },
+      ],
+    });
+  });
+
+  test('[STLAYR-BUS-U12] without icons/ there are no packs, and icons/ belongs to the folder', () => {
+    const dir = root();
+    const repository = new LayoutRepository(new FsAdapter(dir));
+    expect(repository.packs()).toStrictEqual({ ok: true, value: [] });
+    mkdirSync(join(dir, 'icons'));
+    expect(repository.strays()).toStrictEqual({ ok: true, value: [] });
+  });
 });

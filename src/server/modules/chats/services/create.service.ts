@@ -6,15 +6,12 @@ import type { LinksRepository } from '../repositories/links.repository';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { LineupService, Opening } from './lineup.service';
 
-/** Com quem o chat conversa e, numa tarefa delegada, quem delegou e a cópia de trabalho dela. */
+/** Com quem o chat conversa, quem delegou (numa tarefa) e a cópia em que ele trabalha. */
 function talkOf(opening: Opening): Pick<Chat, 'subject' | 'parent' | 'worktree'> {
-  if (!('subject' in opening)) return {};
-  const { subject, parent, worktree } = opening;
-  return {
-    subject,
-    ...(parent === undefined ? {} : { parent }),
-    ...(worktree === undefined ? {} : { worktree }),
-  };
+  const copy = opening.worktree === undefined ? {} : { worktree: opening.worktree };
+  if (!('subject' in opening)) return copy;
+  const { subject, parent } = opening;
+  return { subject, ...(parent === undefined ? {} : { parent }), ...copy };
 }
 
 /**
@@ -22,7 +19,7 @@ function talkOf(opening: Opening): Pick<Chat, 'subject' | 'parent' | 'worktree'>
  * primeira mensagem) e a ligação com a conta, do mesmo provedor, na pasta privada. Com um agente ou
  * uma sala, o chat guarda com quem conversa e roda como o agente (numa sala, o líder), na conta dele;
  * numa tarefa delegada, guarda também o chat que delegou. Num projeto, guarda a raiz dele: o chat
- * trabalha ali, ou na cópia de trabalho da tarefa, quando ela tem uma.
+ * trabalha ali, ou na cópia dele (a da tarefa, ou a do sandbox que a pessoa escolheu).
  */
 export class CreateService {
   constructor(

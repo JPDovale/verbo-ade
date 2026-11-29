@@ -1,11 +1,13 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
-import { PlaceComponent } from './place.component';
+import { NavGroup } from '../../../design-system/primitives/nav-group.primitive';
+import { PlaceComponent, type PlaceGroup } from './place.component';
 
 interface Call {
   readonly channel: string;
@@ -65,20 +67,74 @@ const listed = {
   'projects:branches': ok({ branches: ['main', 'dev'], current: 'dev', base: 'main' }),
 };
 
+/** O grupo de um espaço como a seção o desenha. */
+function Group({ group, children }: { readonly group: PlaceGroup; readonly children?: ReactNode }) {
+  return <NavGroup {...group.header}>{children}</NavGroup>;
+}
+
+/** A lista de verdade com, em cada grupo, os nomes dos sandboxes dele. */
+function Harness({
+  onClose,
+  onSettings,
+}: {
+  readonly onClose?: (root: string, sandboxes: readonly Sandbox[]) => void;
+  readonly onSettings?: (root: string) => void;
+}) {
+  return (
+    <PlaceComponent
+      onClose={onClose}
+      onSettings={onSettings}
+      renderTop={(openProject) => (
+        <button onClick={openProject} type="button">
+          Open project
+        </button>
+      )}
+    >
+      {(group) => (
+        <Group group={group}>
+          {group.sandboxes.map((sandbox) => (
+            <span key={sandbox.id}>{sandbox.name}</span>
+          ))}
+        </Group>
+      )}
+    </PlaceComponent>
+  );
+}
+
+/** O grupo de um nome: o botão dele e o que vem embaixo. */
+function groupOf(view: ReturnType<typeof within>, name: string) {
+  const section = view.getByText(name).closest('section');
+  return within(section ?? document.body);
+}
+
 describe('PlaceComponent', () => {
-  test('[PJPLCC-BUS-U01] lists the personal folder and the open projects, with who the person is in each', async () => {
+  test('[PJPLCC-BUS-U01] a group for the personal folder and one for each open project, all in sight, with who the person is in each', async () => {
     mainAnswering({ 'projects:list': ok({ projects: [shop, blog], invalid: [] }) });
-    const onSelect = vi.fn();
-    const { container } = render(<PlaceComponent onSelect={onSelect} project={shop.path} />);
+    const { container, unmount } = render(
+      <PlaceComponent>
+        {(group) => (
+          <Group group={group}>
+            <span>[{group.root ?? '~'}]</span>
+          </Group>
+        )}
+      </PlaceComponent>,
+    );
     const view = within(container);
     await view.findByText('Loja');
-    expect(container.textContent).toBe('WorkspacePersonal~/.verbo-adeLojaanaBlogno git user.name');
-    fireEvent.click(view.getByText('Blog'));
-    fireEvent.click(view.getByText('Personal'));
-    expect(onSelect.mock.calls).toStrictEqual([[blog.path], []]);
+    expect(container.textContent).toBe(
+      'Personal– ~/.verbo-ade[~]Loja– ana[/home/ana/loja]Blog– no git user.name[/home/ana/blog]',
+    );
+    fireEvent.click(view.getByRole('button', { name: 'Loja – ana' }));
+    expect(view.getByRole('button', { name: 'Loja – ana' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+    expect(container.textContent).toBe(
+      'Personal– ~/.verbo-ade[~]Loja– anaBlog– no git user.name[/home/ana/blog]',
+    );
+    unmount();
   });
 
-  test('[PJPLCC-BUS-U02] the + opens the folder dialog of the system and selects the project; a refusal shows why', async () => {
+  test('[PJPLCC-BUS-U02] opening a project asks the system for a folder and the project gets its group; a refusal shows why', async () => {
     const answers: Record<string, unknown> = {
       'projects:list': ok({ projects: [], invalid: [] }),
       'window:folder': ok({ path: '/tmp' }),
@@ -88,17 +144,19 @@ describe('PlaceComponent', () => {
       }),
     };
     const calls = mainAnswering(answers);
-    const onSelect = vi.fn();
-    const { container } = render(<PlaceComponent onSelect={onSelect} project={undefined} />);
+    const { container, unmount } = render(<Harness />);
     const view = within(container);
-    fireEvent.click(view.getByRole('button', { name: 'Open project' }));
+    const openProject = (): void => {
+      fireEvent.click(view.getByRole('button', { name: 'Open project' }));
+    };
+    openProject();
     expect(await view.findByText('/tmp não está num repositório git.')).toBeInstanceOf(HTMLElement);
     expect(view.queryByRole('textbox')).toBe(null);
     answers['window:folder'] = ok({ path: shop.path });
     answers['projects:add'] = ok(shop);
     answers['projects:list'] = ok({ projects: [shop], invalid: [] });
-    fireEvent.click(view.getByRole('button', { name: 'Open project' }));
-    await waitFor(() => expect(onSelect.mock.calls).toStrictEqual([[shop.path]]));
+    openProject();
+    expect(await view.findByText('Loja')).toBeInstanceOf(HTMLElement);
     expect(view.queryByText('/tmp não está num repositório git.')).toBe(null);
     expect(
       withoutSandboxes(calls)
@@ -110,134 +168,95 @@ describe('PlaceComponent', () => {
       { title: 'Open project' },
       { path: shop.path },
     ]);
+    unmount();
   });
 
-  test('[PJPLCC-BUS-U03] closing the chosen project takes it off the list and goes back to the personal folder', async () => {
+  test('[PJPLCC-BUS-U03] closing a project, from its right-click menu, takes its group off the list and says which one left, with its sandboxes', async () => {
     const answers: Record<string, unknown> = {
       'projects:list': ok({ projects: [shop], invalid: [] }),
+      'sandboxes:list': ok({ sandboxes: [login, draft] }),
       'projects:remove': ok({ path: shop.path }),
     };
     const calls = mainAnswering(answers);
-    const onSelect = vi.fn();
-    const { container } = render(<PlaceComponent onSelect={onSelect} project={shop.path} />);
+    const onClose = vi.fn();
+    const { container, unmount } = render(
+      <PlaceComponent onClose={onClose}>
+        {(group) => (
+          <Group group={group}>
+            <span>{group.sandboxes.map((sandbox) => sandbox.name)}</span>
+          </Group>
+        )}
+      </PlaceComponent>,
+    );
     const view = within(container);
-    await view.findByText('Loja');
+    await view.findByText('Login');
     answers['projects:list'] = ok({ projects: [], invalid: [] });
-    fireEvent.click(view.getByRole('button', { name: 'Close Loja' }));
+    fireEvent.contextMenu(view.getByRole('button', { name: 'Loja – ana' }));
+    fireEvent.click(view.getByRole('menuitem', { name: 'Close Loja' }));
     await waitFor(() => expect(view.queryByText('Loja')).toBe(null));
-    expect(onSelect.mock.calls).toStrictEqual([[]]);
+    expect(onClose.mock.calls).toStrictEqual([[shop.path, [login]]]);
     expect(withoutSandboxes(calls).map((call) => call.channel)).toStrictEqual([
       'projects:list',
       'projects:remove',
       'projects:list',
     ]);
+    unmount();
   });
 
   test('[PJPLCC-BUS-U04] a list that does not come says so', async () => {
     mainAnswering({ 'projects:list': fail({ code: 'invalid-projects', message: 'x' }) });
-    const { container } = render(<PlaceComponent onSelect={vi.fn()} project={undefined} />);
+    const { container, unmount } = render(<PlaceComponent>{() => null}</PlaceComponent>);
     expect(await within(container).findByText('Could not read the projects.')).toBeInstanceOf(
       HTMLElement,
     );
+    unmount();
   });
 
-  test('[PJPLCC-BUS-U05] the chosen project opens below with its base branch and its own sandboxes, each with its branch and state', async () => {
+  test('[PJPLCC-BUS-U05] each project group receives only its own sandboxes', async () => {
     const calls = mainAnswering(listed);
-    const onOpen = vi.fn();
-    const { container, unmount } = render(
-      <PlaceComponent onOpen={onOpen} onSelect={vi.fn()} project={shop.path} />,
-    );
+    const { container, unmount } = render(<Harness />);
     const view = within(container);
     await view.findByText('Login');
-    await waitFor(() =>
-      expect(view.getByRole('button', { name: 'Base branch' }).textContent).toBe('main'),
-    );
-    expect(container.textContent).toBe(
-      'WorkspacePersonal~/.verbo-adeLojaana' +
-        'Your settingsAll set' +
-        'Base branchmainTestsSandboxes' +
-        'runningLoginsandbox/login · running' +
-        'Blogno git user.name',
-    );
-    expect(view.queryByText('Rascunho')).toBe(null);
-    expect(withoutSandboxes(calls).map((call) => call.input)).toStrictEqual([
-      {},
-      { path: shop.path },
-    ]);
+    expect(view.getByText('Loja').closest('section')?.textContent).toBe('Loja– anaLogin');
+    expect(groupOf(view, 'Loja').queryByText('Rascunho')).toBe(null);
+    expect(groupOf(view, 'Blog').getByText('Rascunho')).toBeInstanceOf(HTMLElement);
+    expect(withoutSandboxes(calls).map((call) => call.input)).toStrictEqual([{}]);
+    expect(view.queryByRole('menu')).toBe(null);
     unmount();
   });
 
-  test('[PJPLCC-BUS-U06] the + of the sandboxes opens the creation window in the project; a sandbox works in its copy, and its terminal opens its window', async () => {
+  test('[PJPLCC-BUS-U10] the right-click on a project shows its folder and its settings, which open for its root; the personal folder has no menu', async () => {
     mainAnswering(listed);
-    const onOpen = vi.fn();
-    const onSelect = vi.fn();
-    const { container, unmount } = render(
-      <PlaceComponent onOpen={onOpen} onSelect={onSelect} project={shop.path} />,
-    );
+    const onSettings = vi.fn();
+    const { container, unmount } = render(<Harness onSettings={onSettings} />);
     const view = within(container);
-    fireEvent.click(await view.findByText('Login'));
-    fireEvent.click(view.getByRole('button', { name: 'New sandbox' }));
-    fireEvent.click(view.getByRole('button', { name: 'Open Login' }));
-    expect(onSelect.mock.calls).toStrictEqual([[login.path]]);
-    expect(onOpen.mock.calls).toStrictEqual([
-      [{ kind: 'new-sandbox', slug: shop.path }],
-      [{ kind: 'sandbox', slug: 'login' }],
-    ]);
+    await view.findByText('Login');
+    fireEvent.contextMenu(view.getByRole('button', { name: 'Personal – ~/.verbo-ade' }));
+    expect(view.queryByRole('menu')).toBe(null);
+    fireEvent.contextMenu(view.getByRole('button', { name: 'Loja – ana' }));
+    expect(view.getByRole('menu', { name: 'Loja' }).textContent).toBe(
+      'Loja/home/ana/lojaProject settingsClose Loja',
+    );
+    fireEvent.click(view.getByRole('menuitem', { name: 'Project settings' }));
+    expect(onSettings.mock.calls).toStrictEqual([[shop.path]]);
     unmount();
   });
 
-  test('[PJPLCC-BUS-U09] the Tests item of the chosen project opens the tests window of its root, also while working in one of its sandboxes', async () => {
-    mainAnswering(listed);
-    const onOpen = vi.fn();
-    const { container, unmount } = render(
-      <PlaceComponent onOpen={onOpen} onSelect={vi.fn()} project={login.path} />,
-    );
-    const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 'Tests' }));
-    expect(onOpen.mock.calls).toStrictEqual([[{ kind: 'tests', slug: shop.path }]]);
-    unmount();
-  });
-
-  test('[PJPLCC-BUS-U10] Your settings of the chosen project say how many agents wait for an account, and open the window of the root', async () => {
-    mainAnswering(listed);
-    const onOpen = vi.fn();
-    const { container, unmount } = render(
-      <PlaceComponent onOpen={onOpen} onSelect={vi.fn()} pending={2} project={login.path} />,
-    );
-    const view = within(container);
-    fireEvent.click(
-      await view.findByRole('button', { name: 'Your settings 2 agents wait for an account' }),
-    );
-    expect(onOpen.mock.calls).toStrictEqual([[{ kind: 'mine', slug: shop.path }]]);
-    unmount();
-  });
-
-  test('[PJPLCC-BUS-U07] working in a sandbox keeps its project open, the sandbox marked; closing that project goes back to the personal folder', async () => {
-    mainAnswering({ ...listed, 'projects:remove': ok({ path: shop.path }) });
-    const onSelect = vi.fn();
-    const { container, unmount } = render(
-      <PlaceComponent onOpen={vi.fn()} onSelect={onSelect} project={login.path} />,
-    );
-    const view = within(container);
-    const sandbox = await view.findByRole('button', {
-      name: 'running Login sandbox/login · running',
-    });
-    expect(sandbox.getAttribute('aria-current')).toBe('page');
-    expect(view.getByText('Loja').closest('button')?.getAttribute('aria-current')).toBe(null);
-    expect(view.getByText('Personal').closest('button')?.getAttribute('aria-current')).toBe(null);
-    expect(view.getByRole('button', { name: 'New sandbox' })).toBeInstanceOf(HTMLButtonElement);
-    fireEvent.click(view.getByRole('button', { name: 'Close Loja' }));
-    expect(onSelect.mock.calls).toStrictEqual([[]]);
-    unmount();
-  });
-
-  test('[PJPLCC-BUS-U08] with no one to open the windows, the chosen project shows neither the base nor the sandboxes', async () => {
+  test('[PJPLCC-BUS-U08] each group carries its root and only its own sandboxes', async () => {
     const calls = mainAnswering(listed);
     const { container, unmount } = render(
-      <PlaceComponent onSelect={vi.fn()} project={shop.path} />,
+      <PlaceComponent>
+        {(group) => (
+          <Group group={group}>
+            <span>{`[${group.root ?? '~'} ${group.sandboxes.length}]`}</span>
+          </Group>
+        )}
+      </PlaceComponent>,
     );
-    await within(container).findByText('Loja');
-    expect(container.textContent).toBe('WorkspacePersonal~/.verbo-adeLojaanaBlogno git user.name');
+    await within(container).findByText(`[${blog.path} 1]`);
+    expect(container.textContent).toBe(
+      `Personal– ~/.verbo-ade[~ 0]Loja– ana[${shop.path} 1]Blog– no git user.name[${blog.path} 1]`,
+    );
     expect(withoutSandboxes(calls).map((call) => call.channel)).toStrictEqual(['projects:list']);
     unmount();
   });

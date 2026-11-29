@@ -36,8 +36,11 @@ export const sandboxesContract = defineContract('sandboxes', {
    * chamou fica; só a cópia de uma tarefa (ou uma cópia antiga, na pasta dos sandboxes) sai.
    */
   remove: { input: byId, output: byId },
-  /** O que a aplicação escreveu (o fim, quando é muito). */
-  log: { input: byId, output: z.strictObject({ text: z.string() }) },
+  /** O que a aplicação escreveu (o fim, quando é muito); `colored`, com as cores do terminal. */
+  log: {
+    input: byId.extend({ colored: z.boolean().optional() }),
+    output: z.strictObject({ text: z.string() }),
+  },
   /**
    * A receita do projeto (o texto do `.verbo/sandbox.yaml`; `null` sem ele) e uma sugestão, mapeada
    * do que o repositório mostra (o `package.json`, os `.env` de exemplo).

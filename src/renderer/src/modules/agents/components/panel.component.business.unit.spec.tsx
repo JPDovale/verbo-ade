@@ -6,16 +6,19 @@ import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
 import type { ChatsSlot } from '../hooks/use-chat-tiles.hook';
-import { PanelComponent } from './panel.component';
+import { useDesk } from '../hooks/use-desk.hook';
+import { PanelComponent, type PanelProps } from './panel.component';
 
 interface Call {
   readonly channel: string;
   readonly input: unknown;
 }
 
-/** O navegador embutido, sem abas nem agente mexendo nele (o painel o relê). */
+/** O navegador embutido parado (o painel o relê), sem projeto aberto nem sandbox. */
 const QUIET: Record<string, unknown> = {
   'browser:state': ok({ tabs: [], active: null, driven: 0 }),
+  'projects:list': ok({ projects: [], invalid: [] }),
+  'sandboxes:list': ok({ sandboxes: [] }),
 };
 
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
@@ -82,67 +85,77 @@ function windowsOf(container: HTMLElement) {
   return Array.from(container.querySelectorAll('header')).map((header) => header.textContent);
 }
 
+/** A seção como o app a monta: com a mesa de trabalho dele. */
+function Harness(props: Omit<PanelProps, 'desk'>) {
+  return <PanelComponent {...props} desk={useDesk()} />;
+}
+
+/** Abre a galeria da pasta pessoal e espera os agentes dela. */
+async function gallery(view: ReturnType<typeof within>): Promise<void> {
+  fireEvent.click(await view.findByRole('button', { name: 'Agents and rooms of Personal' }));
+  await view.findByRole('button', { name: 'Revisora Vega' });
+}
+
 describe('PanelComponent', () => {
-  test('[PANE0-BUS-U01] opens on the welcome, with the agents and the rooms in the sidebar', async () => {
+  test('[PANE0-BUS-U01] opens on the welcome; the sidebar has the actions and the spaces, with no agents nor rooms', async () => {
     mainAnswering(listed);
-    const { container } = render(<PanelComponent onConnect={() => {}} collapsed={false} />);
+    const { container } = render(<Harness onConnect={() => {}} collapsed={false} />);
     const view = within(container);
     expect(await view.findByText('Welcome to Verbo ADE')).toBeInstanceOf(HTMLParagraphElement);
-    await view.findByRole('button', { name: 'Revisão' });
+    await view.findByRole('button', { name: 'Agents and rooms of Personal' });
     expect(windowsOf(container)).toStrictEqual(['Verbo ADE']);
     expect(view.getByRole('button', { name: 'Create a new agent' }).tagName).toBe('BUTTON');
     expect(view.getByRole('navigation', { name: 'Agents' }).textContent).toBe(
-      'BrowserAgentsRevisoraVegaSiriusSiriusRoomsRevisão',
+      'New projectPersonal– ~/.verbo-ade',
     );
   });
 
-  test('[PANE0-BUS-U02] an agent or a room opens in the main window', async () => {
+  test('[PANE0-BUS-U02] the gallery opens in the main window, and an agent or a room of it opens there', async () => {
     mainAnswering(listed);
-    const { container } = render(<PanelComponent onConnect={() => {}} collapsed={false} />);
+    const { container } = render(<Harness onConnect={() => {}} collapsed={false} />);
     const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 'Revisora Vega' }));
+    await gallery(view);
+    expect(windowsOf(container)).toStrictEqual(['Agents and roomsPersonal']);
+    fireEvent.click(view.getByRole('button', { name: 'Revisora Vega' }));
     expect(windowsOf(container)).toStrictEqual(['RevisoraVega']);
+    await gallery(view);
     fireEvent.click(view.getByRole('button', { name: 'Revisão' }));
     expect(windowsOf(container)).toStrictEqual(['Revisão']);
-    expect(view.getByRole('button', { name: 'Revisão' }).getAttribute('aria-current')).toBe('page');
     expect(view.getByText('Revisar.').tagName).toBe('P');
   });
 
   test('[PANE0-BUS-U03] creating from the welcome swaps that same window; closing it brings the welcome back', async () => {
     mainAnswering(listed);
     const { container } = render(
-      <PanelComponent onConnect={() => {}} collapsed={false} random={() => 0} />,
+      <Harness onConnect={() => {}} collapsed={false} random={() => 0} />,
     );
     const view = within(container);
     fireEvent.click(await view.findByRole('button', { name: 'Create a new agent' }));
-    expect(windowsOf(container)).toStrictEqual(['New agentAcamar']);
-    expect(
-      view.getByRole('button', { name: 'New agent Acamar' }).getAttribute('aria-current'),
-    ).toBe('page');
+    expect(windowsOf(container)).toStrictEqual(['New agentAcamarPersonal']);
+    expect(view.queryByRole('button', { name: 'New agent Acamar' })).toBe(null);
     expect(view.getByText('New agent', { selector: 'p' }).tagName).toBe('P');
     fireEvent.click(view.getAllByRole('button', { name: 'Close' })[0] ?? container);
     expect(windowsOf(container)).toStrictEqual(['Verbo ADE']);
     expect(view.queryByRole('button', { name: 'New agent Acamar' })).toBe(null);
   });
 
-  test('[PANE0-BUS-U04] a created agent closes its window and opens in the main one', async () => {
+  test('[PANE0-BUS-U04] a created agent opens in its window and joins the gallery', async () => {
     const answers: Record<string, unknown> = { ...listed, 'agents:save': ok(vega) };
     const calls = mainAnswering(answers);
     const { container } = render(
-      <PanelComponent onConnect={() => {}} collapsed={false} random={() => 0} />,
+      <Harness onConnect={() => {}} collapsed={false} random={() => 0} />,
     );
     const view = within(container);
-    await view.findByRole('button', { name: 'Revisora Vega' });
-    fireEvent.click(view.getByRole('button', { name: 'New agent' }));
+    await view.findByRole('button', { name: 'Agents and rooms of Personal' });
+    fireEvent.click(view.getByRole('button', { name: 'Create a new agent' }));
     const acamar: Agent = { ...vega, slug: 'acamar', name: 'Acamar', codename: 'Acamar' };
     answers['agents:list'] = ok({ agents: [acamar, vega, sirius], invalid: [] });
     fireEvent.change(view.getByLabelText('Agent name'), { target: { value: 'Acamar' } });
     fireEvent.click(view.getByRole('button', { name: 'Create agent' }));
     await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Acamar']));
     expect(calls.filter((call) => call.channel === 'agents:save')).toHaveLength(1);
-    expect(view.getByRole('button', { name: 'Acamar Acamar' }).getAttribute('aria-current')).toBe(
-      'page',
-    );
+    await gallery(view);
+    expect(view.getByRole('button', { name: 'Acamar Acamar' })).toBeInstanceOf(HTMLButtonElement);
   });
 
   test('[PANE0-BUS-U05] a new room starts with the first agent; created, it opens; deleted, its window closes', async () => {
@@ -153,12 +166,12 @@ describe('PanelComponent', () => {
       'rooms:remove': ok({ slug: 'review' }),
     };
     mainAnswering(answers);
-    const { container } = render(<PanelComponent onConnect={() => {}} collapsed={false} />);
+    const { container } = render(<Harness onConnect={() => {}} collapsed={false} />);
     const view = within(container);
-    await view.findByRole('button', { name: 'Revisora Vega' });
+    await gallery(view);
     fireEvent.click(view.getByRole('button', { name: 'New room' }));
-    fireEvent.change(view.getByLabelText('Room name'), { target: { value: 'Review' } });
-    expect(windowsOf(container)).toStrictEqual(['Review']);
+    fireEvent.change(await view.findByLabelText('Room name'), { target: { value: 'Review' } });
+    expect(windowsOf(container)).toStrictEqual(['ReviewPersonal']);
     expect(view.getAllByRole('button', { name: 'Take out' })).toHaveLength(1);
     answers['rooms:list'] = ok({ rooms: [review], invalid: [] });
     fireEvent.click(view.getByRole('button', { name: 'Create room' }));
@@ -170,16 +183,17 @@ describe('PanelComponent', () => {
   test('[PANE0-BUS-U07] with two windows, one dropped onto the other lands on the side under the pointer', async () => {
     mainAnswering(listed);
     const { container } = render(
-      <PanelComponent onConnect={() => {}} collapsed={false} random={() => 0} />,
+      <Harness onConnect={() => {}} collapsed={false} random={() => 0} />,
     );
     const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 'Revisora Vega' }));
-    fireEvent.click(view.getByRole('button', { name: 'New agent' }));
-    expect(windowsOf(container)).toStrictEqual(['RevisoraVega', 'New agentAcamar']);
+    fireEvent.click(await view.findByRole('button', { name: 'Create a new agent' }));
+    await gallery(view);
+    fireEvent.click(view.getByRole('button', { name: 'Revisora Vega' }));
+    expect(windowsOf(container)).toStrictEqual(['New agentAcamarPersonal', 'RevisoraVega']);
     const headers = container.querySelectorAll('header');
     fireEvent.dragStart(headers[0] ?? container, { dataTransfer: { effectAllowed: '' } });
     fireEvent.drop(headers[1]?.parentElement ?? container);
-    expect(windowsOf(container)).toStrictEqual(['New agentAcamar', 'RevisoraVega']);
+    expect(windowsOf(container)).toStrictEqual(['RevisoraVega', 'New agentAcamarPersonal']);
   });
 
   test('[PANE0-BUS-U06] collapsed, only the windows show; and a failed read is said in the main window', async () => {
@@ -188,7 +202,7 @@ describe('PanelComponent', () => {
       'agents:list': fail({ code: 'unreadable', message: 'Sem pasta.' }),
       'agents:scripts': ok({ scripts: {} }),
     });
-    const { container } = render(<PanelComponent onConnect={() => {}} collapsed />);
+    const { container } = render(<Harness onConnect={() => {}} collapsed />);
     const view = within(container);
     expect((await view.findByText('Could not read the agents.')).className).toBe(
       'text-sm text-danger',
@@ -196,11 +210,11 @@ describe('PanelComponent', () => {
     expect(view.queryByRole('navigation')).toBe(null);
   });
 
-  test('[PANE0-BUS-U08] with chats, their part sits on top of the sidebar, the welcome starts one and it opens in its window', async () => {
+  test('[PANE0-BUS-U08] with chats, their part sits on top of the sidebar, the + of the personal space starts one and it opens in its window', () => {
     mainAnswering(listed);
     const opened: (readonly (string | undefined)[])[] = [];
     const chats: ChatsSlot = {
-      renderSection: (current, open) => {
+      renderSection: ({ opened: current, open }) => {
         opened.push(current);
         return (
           <button onClick={() => open('ola')} type="button">{`chats:${current.length}`}</button>
@@ -208,14 +222,13 @@ describe('PanelComponent', () => {
       },
       renderWindow: (tile) => <p>{`janela:${tile.chat ?? 'nova'}`}</p>,
     };
-    const { container } = render(
-      <PanelComponent chats={chats} collapsed={false} onConnect={() => {}} />,
-    );
+    const { container } = render(<Harness chats={chats} collapsed={false} onConnect={() => {}} />);
     const view = within(container);
     const top = view.getByRole('navigation', { name: 'Agents' }).firstElementChild;
-    expect(top?.children[0]?.textContent).toBe('Browser');
-    expect(top?.children[1]?.textContent).toBe('chats:0');
-    fireEvent.click(await view.findByText('New chat', { selector: 'button' }));
+    expect(top?.querySelector('section')?.textContent).toBe('New project');
+    const personal = view.getByRole('button', { name: 'Personal – ~/.verbo-ade' });
+    expect(personal.closest('section')?.children[1]?.textContent).toBe('chats:0');
+    fireEvent.click(view.getByRole('button', { name: 'New chat in Personal' }));
     expect(view.getByText('janela:nova').tagName).toBe('P');
     expect(opened.at(-1)).toStrictEqual([undefined]);
     fireEvent.click(view.getByText('chats:1'));
@@ -226,7 +239,7 @@ describe('PanelComponent', () => {
     const connects: string[] = [];
     mainAnswering({ ...listed, 'connections:list': ok({ connections: [] }) });
     const { container } = render(
-      <PanelComponent collapsed={false} onConnect={() => connects.push('connect')} />,
+      <Harness collapsed={false} onConnect={() => connects.push('connect')} />,
     );
     fireEvent.click(await within(container).findByRole('button', { name: 'Connect an account' }));
     expect(connects).toStrictEqual(['connect']);

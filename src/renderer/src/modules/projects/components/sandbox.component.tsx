@@ -20,20 +20,11 @@ export interface SandboxActions {
   readonly start: () => void;
   readonly stop: () => void;
   readonly remove: () => void;
-  /** Passa a trabalhar na cópia do sandbox (os chats e os agentes rodam nela). */
-  readonly use: () => void;
-}
-
-/** O nome de uma porta: o serviço e a porta do container, nas de um compose; senão, a variável. */
-function labelOf(variable: string): string {
-  const compose = /^COMPOSE_(.+?)_(\d+)(?:_\d+)?$/.exec(variable);
-  const [, service, target] = compose ?? [];
-  if (service === undefined || target === undefined) return variable;
-  return `${service.toLowerCase().replaceAll('_', '-')} · ${target}`;
 }
 
 /** As portas do sandbox, uma por linha: o serviço, a variável e o endereço. */
 function Ports({ sandbox }: { readonly sandbox: Sandbox }): ReactElement {
+  const wording = useWording();
   const ports = Object.entries(sandbox.ports);
   if (ports.length === 0)
     return (
@@ -44,7 +35,7 @@ function Ports({ sandbox }: { readonly sandbox: Sandbox }): ReactElement {
   return (
     <Card>
       {ports.map(([variable, port]) => (
-        <SettingRow description={variable} key={variable} title={labelOf(variable)}>
+        <SettingRow description={variable} key={variable} title={wording.portName(variable)}>
           <Text inline size="small" tone="muted">
             {`localhost:${String(port)}`}
           </Text>
@@ -67,16 +58,13 @@ function Address({ sandbox }: { readonly sandbox: Sandbox }): ReactElement {
 
 /**
  * Um sandbox, numa janela: o estado, de onde ele saiu, a pasta da cópia, as portas só dele e o
- * endereço (com a aplicação no ar); subir ou parar, trabalhar nele, apagá-lo; e a saída da aplicação.
+ * endereço (com a aplicação no ar); subir ou parar e apagá-lo; e a saída da aplicação.
  */
 export function SandboxComponent({
   sandbox,
-  using,
   actions,
 }: {
   readonly sandbox: Sandbox;
-  /** A pessoa já está trabalhando na cópia dele. */
-  readonly using: boolean;
   readonly actions: SandboxActions;
 }): ReactElement {
   const wording = useWording();
@@ -117,9 +105,6 @@ export function SandboxComponent({
           variant="primary"
         >
           {up ? wording.stop : wording.start}
-        </Button>
-        <Button disabled={using} icon="terminal" onPress={actions.use}>
-          {using ? wording.inUse : wording.useAsPlace}
         </Button>
         <Button icon="remove" onPress={actions.remove} variant="quiet">
           {wording.removeSandbox}

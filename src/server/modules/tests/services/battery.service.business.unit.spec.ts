@@ -324,8 +324,20 @@ describe('BatteryService', () => {
     await end(w, 1, 0);
     expect(await outcome).toStrictEqual({ status: 'passed' });
     expect(w.supervisor.spawned.map((spawned) => spawned.env)).toStrictEqual([
-      { PORT: '20001', VERBO_BASE: 'features' },
-      { PORT: '20001', VERBO_BASE: 'features' },
+      {
+        FORCE_COLOR: '1',
+        CLICOLOR_FORCE: '1',
+        COMPOSE_ANSI: 'always',
+        PORT: '20001',
+        VERBO_BASE: 'features',
+      },
+      {
+        FORCE_COLOR: '1',
+        CLICOLOR_FORCE: '1',
+        COMPOSE_ANSI: 'always',
+        PORT: '20001',
+        VERBO_BASE: 'features',
+      },
     ]);
   });
 
@@ -339,8 +351,8 @@ describe('BatteryService', () => {
     await end(w, 1, 0);
     expect(await outcome).toStrictEqual({ status: 'passed' });
     expect(w.supervisor.spawned.map((spawned) => spawned.env)).toStrictEqual([
-      { PORT: '20001' },
-      { PORT: '20001' },
+      { FORCE_COLOR: '1', CLICOLOR_FORCE: '1', COMPOSE_ANSI: 'always', PORT: '20001' },
+      { FORCE_COLOR: '1', CLICOLOR_FORCE: '1', COMPOSE_ANSI: 'always', PORT: '20001' },
     ]);
   });
 });

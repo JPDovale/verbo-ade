@@ -7,6 +7,28 @@ import type { QueueRepository } from '../repositories/queue.repository';
 /** Quantas execuções o quadro traz quando não se diz quantas. */
 const LIMIT = 50;
 
+/** De quem se quer as execuções: as destes chats, destas pastas ou destas branches. */
+export interface Asked {
+  readonly chats?: readonly string[] | undefined;
+  readonly sources?: readonly string[] | undefined;
+  readonly branches?: readonly string[] | undefined;
+}
+
+/** Se o valor (quando há) está entre os pedidos. */
+function among(asked: readonly string[] | undefined, value: string | null): boolean {
+  return value !== null && asked !== undefined && asked.includes(value);
+}
+
+/** Sem dizer de quem, todas servem. */
+function wanted(run: TestRun, asked: Asked): boolean {
+  if (Object.values(asked).every((one) => one === undefined)) return true;
+  return (
+    among(asked.chats, run.requester) ||
+    among(asked.sources, run.source) ||
+    among(asked.branches, run.branch)
+  );
+}
+
 /** Os testes de um projeto: as vagas, as baterias (nenhuma sem `tests`) e as execuções. */
 export interface Board {
   readonly parallel: number;
@@ -24,10 +46,10 @@ export class ListService {
     private readonly recipes: RecipesRepository,
   ) {}
 
-  execute(project: string, limit = LIMIT): Result<Board, AppError> {
+  execute(project: string, limit = LIMIT, asked: Asked = {}): Result<Board, AppError> {
     const recipe = this.recipes.read(project);
     const tests = recipe.ok ? recipe.value?.tests : undefined;
-    const runs = this.queue.all(project);
+    const runs = this.queue.all(project).filter((run) => wanted(run, asked));
     return ok({
       parallel: tests?.parallel ?? 0,
       suites: tests?.suites ?? [],

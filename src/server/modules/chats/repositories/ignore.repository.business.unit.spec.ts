@@ -22,8 +22,10 @@ const OUTPUTS =
   '# Verbo ADE: a saída dos comandos dos chats fica só nesta máquina\nchats/*/outputs/\n';
 const LOGS =
   '# Verbo ADE: a saída das execuções de testes fica só nesta máquina\ntests/*/output.log\n';
-/** Os dois padrões, cada um com a linha que o explica, separados por uma linha em branco. */
-const BLOCK = `${OUTPUTS}\n${LOGS}`;
+const SCREENS =
+  '# Verbo ADE: a mesma saída com as cores, também só nesta máquina\ntests/*/output.ansi\n';
+/** Os padrões, cada um com a linha que o explica, separados por uma linha em branco. */
+const BLOCK = `${OUTPUTS}\n${LOGS}\n${SCREENS}`;
 
 function gitignore(dir: string): string {
   return readFileSync(join(dir, '.gitignore'), 'utf8');
@@ -48,7 +50,7 @@ describe('IgnoreRepository', () => {
 
   test('[CHIGNR-BUS-U03] a .gitignore that already has the patterns is left untouched', () => {
     const dir = root();
-    const text = 'node_modules/\n  chats/*/outputs/  \ntests/*/output.log\r\n';
+    const text = 'node_modules/\n  chats/*/outputs/  \ntests/*/output.log\r\ntests/*/output.ansi\n';
     writeFileSync(join(dir, '.gitignore'), text);
     const ignore = new IgnoreRepository(new FsAdapter(dir));
     expect(ignore.ensure()).toStrictEqual({ ok: true, value: false });
@@ -79,13 +81,13 @@ describe('IgnoreRepository', () => {
       ok: true,
       value: true,
     });
-    expect(gitignore(outputs)).toBe(`chats/*/outputs/\n\n${LOGS}`);
+    expect(gitignore(outputs)).toBe(`chats/*/outputs/\n\n${LOGS}\n${SCREENS}`);
     const logs = root();
     writeFileSync(join(logs, '.gitignore'), 'tests/*/output.log');
     expect(new IgnoreRepository(new FsAdapter(logs)).ensure()).toStrictEqual({
       ok: true,
       value: true,
     });
-    expect(gitignore(logs)).toBe(`tests/*/output.log\n\n${OUTPUTS}`);
+    expect(gitignore(logs)).toBe(`tests/*/output.log\n\n${OUTPUTS}\n${SCREENS}`);
   });
 });

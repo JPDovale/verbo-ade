@@ -1,6 +1,7 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Window, type WindowMoves } from '../../../design-system/patterns/window.pattern';
 import { Button } from '../../../design-system/primitives/button.primitive';
+import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Mascot } from '../../../design-system/primitives/mascot.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
@@ -10,6 +11,7 @@ import type { AppError } from '../../../../../shared/kernel/error';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
 import { useText } from '../../language/hooks/use-text.hook';
+import { useWording } from '../hooks/use-wording.hook';
 import { EditorComponent } from '../../rooms/components/editor.component';
 import { MarkComponent } from '../../rooms/components/mark.component';
 import { MemberComponent } from '../../rooms/components/member.component';
@@ -25,6 +27,7 @@ import { AgentComponent } from './agent.component';
 import { EvalsComponent } from './evals.component';
 import { RuntimeComponent } from './runtime.component';
 import { CreatorComponent } from './creator.component';
+import { GalleryComponent } from './gallery.component';
 import { WelcomeComponent } from './welcome.component';
 
 /** O que uma janela pode pedir à seção. */
@@ -34,6 +37,8 @@ export interface WindowActions {
   readonly close: () => void;
   /** Começa um agente novo nesta janela. */
   readonly newAgent: () => void;
+  /** Começa uma sala nova nesta janela (a galeria pede). */
+  readonly newRoom?: (() => void) | undefined;
   readonly createAgent: (agent: Agent) => Promise<AppError | undefined>;
   /** Grava um agente que já existe, com os scripts dos evals (sem ele, os evals só aparecem). */
   readonly saveAgent?:
@@ -48,8 +53,6 @@ export interface WindowActions {
   readonly newChat?: (() => void) | undefined;
   /** Há uma conta conectada (sem nenhuma, as boas-vindas pedem uma). */
   readonly connected?: boolean;
-  /** Troca onde se trabalha (um projeto, a cópia de um sandbox; sem nenhum, a pasta pessoal). */
-  readonly select?: ((project: string | undefined) => void) | undefined;
 }
 
 export interface WindowComponentProps {
@@ -64,8 +67,12 @@ export interface WindowComponentProps {
   readonly moves?: WindowMoves | undefined;
   /** A janela está maximizada, no lugar de todas. */
   readonly maximized?: boolean;
-  /** O projeto dos agentes e das salas (a raiz dele); sem ele, a pasta pessoal. */
+  /** O projeto dos agentes e das salas (a pasta dele); sem ele, a pasta pessoal. */
   readonly project?: string | undefined;
+  /** Na criação de um agente ou de uma sala, a escolha do espaço, no cabeçalho. */
+  readonly space?: ReactNode;
+  /** Os agentes ou as salas do lugar ainda estão chegando. */
+  readonly loading?: boolean;
   /** Como os agentes do projeto rodam para a pessoa e com que conta (o arquivo dela e as contas). */
   readonly seats?: Seats | undefined;
 }
@@ -210,6 +217,7 @@ function newAgentShown(props: WindowComponentProps, text: ReturnType<typeof useT
         <Text inline size="small" tone="faint">
           {draft.codename}
         </Text>
+        {props.space}
         <Spacer />
         <Close actions={props.actions} maximized={props.maximized ?? false} />
       </>
@@ -222,12 +230,32 @@ function newAgentShown(props: WindowComponentProps, text: ReturnType<typeof useT
         onConnect={props.actions.connect}
         onCreate={async (agent) => {
           const failure = await props.actions.createAgent(agent);
-          if (!failure) props.actions.show({ kind: 'agent', slug: agent.slug });
+          if (!failure)
+            props.actions.show({ kind: 'agent', slug: agent.slug, project: props.project });
           return failure;
         }}
       />
     ),
   };
+}
+
+/** A criação de uma sala: nada enquanto os agentes chegam, o pedido de criar um sem nenhum. */
+function roomBody(props: WindowComponentProps): ReactElement {
+  if (props.agents.length === 0)
+    return props.loading ? <></> : <NeedsAgent onCreate={props.actions.newAgent} />;
+  return (
+    <EditorComponent
+      agents={props.agents}
+      editor={props.plan}
+      first={props.rooms.length === 0}
+      onCancel={props.actions.close}
+      onCreate={async (room) => {
+        const failure = await props.actions.createRoom(room);
+        if (!failure) props.actions.show({ kind: 'room', slug: room.slug, project: props.project });
+        return failure;
+      }}
+    />
+  );
 }
 
 function newRoomShown(props: WindowComponentProps, text: ReturnType<typeof useText>): Shown {
@@ -237,26 +265,12 @@ function newRoomShown(props: WindowComponentProps, text: ReturnType<typeof useTe
       <>
         <MarkComponent agents={membersOf(plan.members, props.agents)} />
         <Text inline>{plan.name.trim() || text.newRoom}</Text>
+        {props.space}
         <Spacer />
         <Close actions={props.actions} maximized={props.maximized ?? false} />
       </>
     ),
-    body:
-      props.agents.length === 0 ? (
-        <NeedsAgent onCreate={props.actions.newAgent} />
-      ) : (
-        <EditorComponent
-          agents={props.agents}
-          editor={props.plan}
-          first={props.rooms.length === 0}
-          onCancel={props.actions.close}
-          onCreate={async (room) => {
-            const failure = await props.actions.createRoom(room);
-            if (!failure) props.actions.show({ kind: 'room', slug: room.slug });
-            return failure;
-          }}
-        />
-      ),
+    body: roomBody(props),
   };
 }
 
@@ -269,6 +283,45 @@ function shownOf(props: WindowComponentProps, text: ReturnType<typeof useText>):
   return welcome(props);
 }
 
+/** A galeria dos agentes, das salas e dos sandboxes do lugar da janela, com a escolha do espaço no cabeçalho. */
+function GalleryWindow(props: WindowComponentProps): ReactElement {
+  const wording = useWording();
+  const { actions, project } = props;
+  return (
+    <Window
+      header={
+        <>
+          <Icon name="gallery" size="small" tone="faint" />
+          <Text inline>{wording.gallery}</Text>
+          {props.space}
+          <Spacer />
+          <Close actions={actions} maximized={props.maximized ?? false} />
+        </>
+      }
+      moves={props.moves}
+    >
+      {props.failed && <Text tone="danger">{props.failed}</Text>}
+      <GalleryComponent
+        agents={props.agents}
+        loading={props.loading}
+        onNewAgent={actions.newAgent}
+        onNewRoom={() => actions.newRoom?.()}
+        onNewSandbox={
+          project === undefined
+            ? undefined
+            : () => actions.show({ kind: 'new-sandbox', slug: project })
+        }
+        onOpen={({ kind, slug }) =>
+          actions.show(kind === 'sandbox' ? { kind, slug } : { kind, slug, project })
+        }
+        project={project}
+        pending={props.seats?.pending}
+        rooms={props.rooms}
+      />
+    </Window>
+  );
+}
+
 /** As janelas que vêm do módulo dos projetos: os sandboxes, os testes e as configurações da pessoa. */
 function projectWindowOf(props: WindowComponentProps): ReactElement | undefined {
   const { context } = props;
@@ -278,9 +331,7 @@ function projectWindowOf(props: WindowComponentProps): ReactElement | undefined 
       <SandboxWindowComponent
         close={close}
         moves={props.moves}
-        onSelect={props.actions.select}
         onShow={props.actions.show}
-        place={props.project}
         target={context}
       />
     );
@@ -291,6 +342,7 @@ function projectWindowOf(props: WindowComponentProps): ReactElement | undefined 
       close={close}
       moves={props.moves}
       onConnect={props.actions.connect}
+      project={context.slug}
       seats={props.seats}
     />
   );
@@ -307,6 +359,7 @@ export function WindowComponent(props: WindowComponentProps): ReactElement {
   const { context } = props;
   const fromProject = projectWindowOf(props);
   if (fromProject) return fromProject;
+  if (context.kind === 'gallery') return <GalleryWindow {...props} />;
   if (context.kind === 'browser')
     return (
       <BrowserWindowComponent

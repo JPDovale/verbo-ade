@@ -11,6 +11,7 @@ import { sandboxesContract } from '../contracts/sandboxes.contract';
 import { serversContract } from '../contracts/servers.contract';
 import { settingsContract } from '../contracts/settings.contract';
 import { systemContract } from '../contracts/system.contract';
+import { terminalsContract } from '../contracts/terminals.contract';
 import { testsContract } from '../contracts/tests.contract';
 import { windowContract } from '../contracts/window.contract';
 import type { BridgeOf } from '../kernel/bridge';
@@ -30,6 +31,7 @@ export const verboContracts = {
   servers: serversContract,
   settings: settingsContract,
   system: systemContract,
+  terminals: terminalsContract,
   tests: testsContract,
   window: windowContract,
 };

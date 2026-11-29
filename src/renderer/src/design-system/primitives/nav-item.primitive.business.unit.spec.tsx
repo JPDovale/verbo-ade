@@ -71,4 +71,19 @@ describe('NavItem', () => {
       'flex shrink-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm transition-colors h-14 text-muted hover:bg-line hover:text-text',
     );
   });
+
+  test('[NAVITM-BUS-U06] roomy, the drawing sits in the middle of a fixed square, so drawings of any size line up', () => {
+    const button = buttonOf(
+      <NavItem
+        active={false}
+        height="roomy"
+        label="Oi"
+        leading={<span data-drawing="mark" />}
+        onPress={NOTHING}
+      />,
+    );
+    expect(button.firstElementChild?.outerHTML).toBe(
+      '<span class="flex size-10 shrink-0 items-center justify-center"><span data-drawing="mark"></span></span>',
+    );
+  });
 });

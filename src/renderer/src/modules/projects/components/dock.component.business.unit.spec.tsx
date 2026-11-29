@@ -1,0 +1,176 @@
+import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { fail, ok } from '../../../../../shared/kernel/result';
+import type { Sandbox, TestRun } from '../../../../../shared/schemas/sandbox.schema';
+import { DockComponent } from './dock.component';
+
+const login: Sandbox = {
+  id: 'login',
+  kind: 'task',
+  project: '/loja',
+  name: 'Login',
+  path: '/copias/login',
+  from: 'main',
+  branch: 'verbo/login',
+  ports: { PORT: 20001 },
+  status: 'running',
+  url: 'http://localhost:20001',
+  error: null,
+};
+
+const run: TestRun = {
+  id: 'r1',
+  project: '/loja',
+  source: '/copias/login',
+  branch: 'verbo/login',
+  commit: 'abc',
+  base: null,
+  suites: ['unit'],
+  requester: 'chat',
+  status: 'running',
+  slot: 1,
+  ahead: 0,
+  created: '2026-11-28T10:00:00.000Z',
+  started: null,
+  finished: null,
+  results: [],
+  error: null,
+};
+
+/** Monta a seção com a ponte respondendo com estes sandboxes e execuções. */
+function dockOf(sandboxes: readonly Sandbox[], runs: readonly TestRun[]) {
+  const channels: string[] = [];
+  const answers: Record<string, unknown> = {
+    'sandboxes:list': ok({ sandboxes }),
+    'sandboxes:stop': ok(login),
+    'sandboxes:log': ok({ text: '' }),
+    'terminals:list': ok({ terminals: [] }),
+    'tests:log': ok({ text: '' }),
+    'tests:list': ok({ parallel: 1, suites: [], runs, total: runs.length }),
+  };
+  window.verbo = bridgeOf(verboContracts, (channel) => {
+    channels.push(channel);
+    return Promise.resolve(answers[channel]);
+  });
+  const element = render(
+    <DockComponent branches={[]} chats={['chat']} folders={['/copias/login']} project="/loja" />,
+  );
+  return { channels, ...element, view: within(element.container) };
+}
+
+describe('DockComponent', () => {
+  test('[DOCK-BUS-U01] with no sandbox up and no test asked, there is no section', async () => {
+    const { channels, container, unmount } = dockOf([], []);
+    await waitFor(() =>
+      expect(channels.toSorted()).toStrictEqual(['sandboxes:list', 'tests:list']),
+    );
+    expect(container.innerHTML).toBe('');
+    unmount();
+  });
+
+  test('[DOCK-BUS-U02] shows the sandbox and the running tests, and stops the sandbox', async () => {
+    document.documentElement.lang = 'en';
+    localStorage.clear();
+    const { channels, view, unmount } = dockOf([login], [run]);
+    expect((await view.findByText('Sandboxes')).tagName).toBe('P');
+    expect((await view.findByText('Tests')).tagName).toBe('P');
+    expect(view.getByRole('button', { name: 'running: unit' }).textContent).toBe(
+      'runningrunning1 item',
+    );
+    fireEvent.click(view.getByRole('button', { name: 'Stop' }));
+    await waitFor(() =>
+      expect(channels.filter((channel) => channel === 'sandboxes:stop')).toHaveLength(1),
+    );
+    unmount();
+  });
+
+  test('[DOCK-BUS-U03] folds to a strip with the state of each sandbox, and opens again', async () => {
+    document.documentElement.lang = 'en';
+    localStorage.clear();
+    const { view, unmount } = dockOf([login], [{ ...run, status: 'passed' }]);
+    fireEvent.click(await view.findByRole('button', { name: 'Hide environment' }));
+    expect(view.queryByText('Sandboxes')).toBe(null);
+    expect(view.getByRole('img', { name: 'passed · 1 item' }).tagName).toBe('svg');
+    expect(view.getByRole('img', { name: 'running' }).tagName).toBe('svg');
+    fireEvent.click(view.getByRole('button', { name: 'Show environment' }));
+    expect(view.getByText('Sandboxes').tagName).toBe('P');
+    unmount();
+  });
+
+  test('[DOCK-BUS-U04] the tests part is there with the sandbox, saying there are no runs or why they did not come', async () => {
+    document.documentElement.lang = 'en';
+    localStorage.clear();
+    const none = dockOf([login], []);
+    expect((await none.view.findByText('No runs yet.')).tagName).toBe('P');
+    none.unmount();
+    const answers: Record<string, unknown> = {
+      'tests:list': fail({ code: 'invalid', message: 'chave desconhecida' }),
+      'sandboxes:list': ok({ sandboxes: [] }),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+    const { container, unmount } = render(
+      <DockComponent branches={[]} chats={['chat']} folders={['/loja']} project="/loja" />,
+    );
+    expect(
+      (
+        await within(container).findByText(
+          'Could not read the tests (restart the app if it was just updated): chave desconhecida',
+        )
+      ).tagName,
+    ).toBe('P');
+    unmount();
+  });
+
+  test('[DOCK-BUS-U05] the terminal of a sandbox opens a section beside, and the same button closes it', async () => {
+    document.documentElement.lang = 'en';
+    localStorage.clear();
+    const { view, unmount } = dockOf([login], []);
+    fireEvent.click(await view.findByRole('button', { name: 'Terminal' }));
+    expect(view.getByRole('region', { name: 'Terminal · verbo/login' }).tagName).toBe('SECTION');
+    fireEvent.click(view.getByRole('button', { name: 'Terminal' }));
+    expect(view.queryByRole('region', { name: 'Terminal · verbo/login' })).toBe(null);
+    unmount();
+  });
+
+  test('[DOCK-BUS-U06] the output of a run opens in a terminal section beside, whole or on a suite', async () => {
+    document.documentElement.lang = 'en';
+    localStorage.clear();
+    const { view, unmount } = dockOf([], [run]);
+    fireEvent.click(await view.findByRole('button', { name: 'running: unit' }));
+    fireEvent.click(view.getByRole('button', { name: 'Open the output of unit (waiting)' }));
+    expect(view.getByRole('region', { name: 'Tests · r1' }).tagName).toBe('SECTION');
+    expect(view.getByRole('button', { name: 'unit' }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(view.getByRole('button', { name: 'Open the output' }));
+    expect(view.getByRole('button', { name: 'Everything' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    unmount();
+  });
+
+  test('[DOCK-BUS-U07] each run shows the face of the chat that asked for it', async () => {
+    document.documentElement.lang = 'en';
+    localStorage.clear();
+    window.verbo = bridgeOf(verboContracts, (channel) =>
+      Promise.resolve(
+        {
+          'sandboxes:list': ok({ sandboxes: [] }),
+          'tests:list': ok({ parallel: 1, suites: [], runs: [run], total: 1 }),
+        }[channel],
+      ),
+    );
+    const { container, unmount } = render(
+      <DockComponent
+        branches={[]}
+        chats={['chat']}
+        folders={['/copias/login']}
+        project="/loja"
+        renderFace={(id) => <span>rosto de {id}</span>}
+      />,
+    );
+    const line = await within(container).findByRole('button', { name: 'running: unit' });
+    expect(line.textContent).toBe('runningrosto de chatrunning1 item');
+    unmount();
+  });
+});

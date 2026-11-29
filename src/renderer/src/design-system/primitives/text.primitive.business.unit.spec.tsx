@@ -17,7 +17,7 @@ describe('Text', () => {
     expect(htmlOf(<Text size="small">a</Text>)).toBe('<p class="text-xs text-text">a</p>');
     expect(htmlOf(<Text size="body">a</Text>)).toBe('<p class="text-sm text-text">a</p>');
     expect(htmlOf(<Text size="heading">a</Text>)).toBe(
-      '<p class="text-base font-semibold text-text">a</p>',
+      '<p class="text-base font-medium text-text">a</p>',
     );
   });
 
@@ -48,7 +48,7 @@ describe('Text', () => {
           a
         </Text>,
       ),
-    ).toBe('<span class="min-w-0 truncate text-base font-semibold text-faint">a</span>');
+    ).toBe('<span class="min-w-0 truncate text-base font-medium text-faint">a</span>');
   });
 
   test('[TEXT-BUS-U06] is a paragraph when explicitly not inline', () => {

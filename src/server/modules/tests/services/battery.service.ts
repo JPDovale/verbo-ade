@@ -1,4 +1,5 @@
 import { sidecarOf } from '../../../../shared/kernel/sidecar';
+import { COLORS } from '../../../../shared/kernel/terminal';
 import type { SuiteResult, TestRun } from '../../../../shared/schemas/sandbox.schema';
 import type { DockerProvider } from '../../../shared/providers/docker/docker.provider';
 import type { QueueRepository } from '../repositories/queue.repository';
@@ -34,8 +35,10 @@ export class BatteryService {
 
   private async each(run: TestRun, ready: Ready): Promise<Outcome> {
     const results: SuiteResult[] = [];
-    // A base do código vai às baterias, para as que comparam a branch com ela.
-    const env = run.base === null ? ready.env : { ...ready.env, VERBO_BASE: run.base };
+    // A base do código vai às baterias, para as que comparam a branch com ela. A saída é vista num
+    // terminal: as ferramentas a colorem (as variáveis da receita e dos testes valem por cima).
+    const base = run.base === null ? {} : { VERBO_BASE: run.base };
+    const env = { ...COLORS, ...ready.env, ...base };
     for (const id of run.suites) {
       const suite = ready.suites.find((item) => item.id === id);
       if (this.queue.cancelled(run.id) || suite === undefined) {

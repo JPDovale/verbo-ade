@@ -36,6 +36,15 @@ const worktreeSchema = z.strictObject({
 });
 
 /**
+ * Onde um chat novo da pessoa trabalha, num projeto, quando não é na pasta dele: um sandbox que já
+ * existe ou um novo (uma worktree numa branch nova, com o nome tirado da primeira mensagem).
+ */
+export const sandboxChoiceSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('sandbox'), id: z.string().min(1) }),
+  z.strictObject({ kind: z.literal('new'), name: z.string() }),
+]);
+
+/**
  * O frontmatter de `chats/<id>/chat.md`. Diz como o chat roda (o `runtime`, igual ao de um agente:
  * provedor, modelo, esforço e permissões), nunca a conta: a conta é uma escolha de cada máquina
  * (`chats.yaml`, na pasta privada), e o arquivo continua portátil.
@@ -215,6 +224,7 @@ export type Answer = z.infer<typeof answerSchema>;
 export type Pending = z.infer<typeof pendingSchema>;
 export type Subject = z.infer<typeof subjectSchema>;
 export type Worktree = z.infer<typeof worktreeSchema>;
+export type SandboxChoice = z.infer<typeof sandboxChoiceSchema>;
 export type EvalResult = z.infer<typeof evalResultSchema>;
 
 /** Um agente da sala que o líder pode chamar: o nome (o slug), quando chamá-lo, o prompt e o modelo. */

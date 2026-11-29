@@ -27,6 +27,8 @@ export interface PlanEditor {
   readonly hasLink: (from: string, to: string, kind: Kind) => boolean;
   /** Recomeça do zero (outra sala), já com o agente dado, se houver, liderando. */
   readonly reset: (first?: string) => void;
+  /** Tira todos os agentes (a sala passou para outro espaço, com outros agentes). */
+  readonly leave: () => void;
   /** Já existe uma sala com o nome dado. */
   readonly taken: boolean;
   /** A sala pronta para gravar: com nome livre e ao menos um agente. */
@@ -81,6 +83,7 @@ export function usePlan(rooms: readonly Room[]): PlanEditor {
       })),
     hasLink,
     reset: (first) => setPlan(first ? joined(EMPTY, first) : EMPTY),
+    leave: () => setPlan(({ name, brief }) => ({ ...EMPTY, name, brief })),
     taken,
     room: ready
       ? {

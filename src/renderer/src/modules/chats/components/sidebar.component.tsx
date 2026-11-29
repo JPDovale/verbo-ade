@@ -1,18 +1,16 @@
 import type { ReactElement } from 'react';
-import { Icon } from '../../../design-system/primitives/icon.primitive';
-import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
 import { NavSection } from '../../../design-system/primitives/nav-section.primitive';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
-import { useText } from '../../language/hooks/use-text.hook';
 import type { Activity } from '../hooks/use-activity.hook';
+import { useFamily } from '../hooks/use-family.hook';
 import { useWording, type Wording } from '../hooks/use-wording.hook';
 import { FaceComponent } from './face.component';
 
 export interface SidebarProps {
   readonly chats: readonly Chat[];
-  /** Os chats abertos nas janelas (`undefined`: o começo de um chat novo está aberto). */
+  /** Os chats abertos nas janelas, marcados na barra. */
   readonly opened: readonly (string | undefined)[];
   /** O que os chats estão fazendo: cada um aparece na seção do que faz. */
   readonly activity: Activity;
@@ -27,16 +25,47 @@ const GROUPS = ['asking', 'working', 'unread'] as const;
 
 type Group = (typeof GROUPS)[number];
 
-/** A seção do chat pelo que ele faz agora (nenhuma: fica em Chats). */
-function groupOf(activity: Activity, id: string): Group | undefined {
-  return GROUPS.find((group) => activity[group].includes(id));
+/** Um chat na barra, com os delegados a partir dele (que não aparecem soltos). */
+interface Entry {
+  readonly chat: Chat;
+  readonly members: readonly Chat[];
+}
+
+/**
+ * A seção pelo que a conversa faz agora, ela ou alguém que trabalha para ela (nenhuma: fica com os
+ * outros, sem título).
+ */
+function groupOf(activity: Activity, { chat, members }: Entry): Group | undefined {
+  const ids = [chat, ...members].map((one) => one.id);
+  return GROUPS.find((group) => ids.some((id) => activity[group].includes(id)));
+}
+
+/** O que o mascote mostra em cada seção (fora delas, parado). */
+const STATES = { asking: 'asking', working: 'working', unread: 'done' } as const;
+
+/**
+ * O que vai embaixo do título de uma conversa entre vários: a sala que um dos agentes lidera ou os
+ * nomes deles, com a branch quando a tarefa é uma só.
+ */
+function roomOf({ chat, members }: Entry, crew: Crew, wording: Wording): string {
+  const all = [chat, ...members];
+  const joined = [
+    ...new Set(all.flatMap(({ subject }) => (subject?.kind === 'agent' ? [subject.slug] : []))),
+  ];
+  const led = joined.flatMap((slug) => crew.rooms.filter((room) => room.lead === slug))[0];
+  const names = joined.map((slug) => crew.agents.find((one) => one.slug === slug)?.name ?? slug);
+  const who = led ? wording.room(led.name) : names.join(', ');
+  const branches = new Set(all.flatMap((one) => (one.worktree ? [one.worktree.branch] : [])));
+  return branches.size === 1 ? `${who} · ${[...branches].join('')}` : who;
 }
 
 /**
  * O que vai embaixo do título: com quem o chat conversa (o agente, com a branch da cópia de trabalho
- * da tarefa, se ela tem uma; a sala) ou, livre, o modelo.
+ * da tarefa, se ela tem uma; a sala) ou, livre, o modelo. Com agentes trabalhando para ele, a sala.
  */
-function detailOf(chat: Chat, crew: Crew, wording: Wording): string {
+function detailOf(entry: Entry, crew: Crew, wording: Wording): string {
+  const { chat, members } = entry;
+  if (members.length > 0) return roomOf(entry, crew, wording);
   const { subject } = chat;
   if (subject?.kind === 'agent') {
     const agent = crew.agents.find((candidate) => candidate.slug === subject.slug);
@@ -51,36 +80,49 @@ function detailOf(chat: Chat, crew: Crew, wording: Wording): string {
 
 /**
  * Um chat na barra: com quem ele conversa (o mascote do agente, a marca da sala ou a do provedor), o
- * título e, embaixo, o agente (com a branch da tarefa), a sala ou o modelo.
+ * título e, embaixo, o agente (com a branch da tarefa), a sala ou o modelo. Quando ele delegou
+ * tarefas, é a sala inteira num item só.
  */
 function Item({
-  chat,
+  entry,
   crew,
+  group,
   opened,
   onOpen,
 }: {
-  readonly chat: Chat;
+  readonly entry: Entry;
   readonly crew: Crew;
+  readonly group?: Group;
   readonly opened: SidebarProps['opened'];
   readonly onOpen: SidebarProps['onOpen'];
 }): ReactElement {
   const wording = useWording();
+  const { chat, members } = entry;
   return (
     <NavItem
-      active={opened.includes(chat.id)}
-      detail={detailOf(chat, crew, wording)}
+      active={[chat, ...members].some((one) => opened.includes(one.id))}
+      detail={detailOf(entry, crew, wording)}
       height="roomy"
       label={chat.title.trim() || wording.untitled}
-      leading={<FaceComponent chat={chat} crew={crew} size="large" />}
+      leading={
+        <FaceComponent
+          chat={chat}
+          crew={crew}
+          members={members}
+          size="large"
+          state={group && STATES[group]}
+        />
+      }
       onPress={() => onOpen(chat.id)}
     />
   );
 }
 
 /**
- * Os chats na barra lateral da seção, no mesmo card dos agentes. Em cima, pelo que fazem agora: os
- * que precisam de aprovação, os que estão trabalhando e os não lidos; depois, os outros, do mais
- * novo ao mais velho, com o "+" de começar outro (o chat novo aberto aparece no topo, destacado).
+ * Os chats de um grupo da barra lateral (a pasta pessoal ou um projeto). Em
+ * cima, pelo que fazem agora: os que precisam de aprovação, os que estão trabalhando e os não lidos;
+ * depois, sem título, os outros, do mais novo ao mais velho. Um chat só entra aqui depois de nascer
+ * (o que ainda está sendo escrito fica só na janela dele). Os chats delegados ficam dentro do chat que os abriu.
  */
 export function SidebarComponent({
   chats,
@@ -89,46 +131,42 @@ export function SidebarComponent({
   crew,
   onOpen,
 }: SidebarProps): ReactElement {
-  const text = useText();
   const wording = useWording();
   const titles: Readonly<Record<Group, string>> = {
     asking: wording.asking,
     working: wording.busy,
     unread: wording.unread,
   };
-  const rest = chats.filter((chat) => groupOf(activity, chat.id) === undefined);
+  const family = useFamily(chats);
+  const entries = family.roots.map((chat) => ({ chat, members: family.membersOf(chat.id) }));
+  const rest = entries.filter((entry) => groupOf(activity, entry) === undefined);
   return (
     <>
       {GROUPS.map((group) => {
-        const members = chats.filter((chat) => groupOf(activity, chat.id) === group);
-        if (members.length === 0) return null;
+        const listed = entries.filter((entry) => groupOf(activity, entry) === group);
+        if (listed.length === 0) return null;
         return (
-          <NavSection key={group} title={titles[group]}>
-            {members.map((chat) => (
-              <Item chat={chat} crew={crew} key={chat.id} onOpen={onOpen} opened={opened} />
+          <NavSection key={group} level="nested" title={titles[group]}>
+            {listed.map((entry) => (
+              <Item
+                crew={crew}
+                entry={entry}
+                group={group}
+                key={entry.chat.id}
+                onOpen={onOpen}
+                opened={opened}
+              />
             ))}
           </NavSection>
         );
       })}
-      <NavSection
-        action={
-          <IconButton icon="add" label={wording.newChat} onPress={() => onOpen()} shape="small" />
-        }
-        title={text.chats}
-      >
-        {opened.includes(undefined) && (
-          <NavItem
-            active
-            height="roomy"
-            label={wording.newChat}
-            leading={<Icon name="chats" size="large" />}
-            onPress={() => onOpen()}
-          />
-        )}
-        {rest.map((chat) => (
-          <Item chat={chat} crew={crew} key={chat.id} onOpen={onOpen} opened={opened} />
-        ))}
-      </NavSection>
+      {rest.length > 0 && (
+        <NavSection level="nested">
+          {rest.map((entry) => (
+            <Item crew={crew} entry={entry} key={entry.chat.id} onOpen={onOpen} opened={opened} />
+          ))}
+        </NavSection>
+      )}
     </>
   );
 }

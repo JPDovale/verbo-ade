@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 const SIZES = {
   small: 'text-xs',
   body: 'text-sm',
-  heading: 'text-base font-semibold',
+  heading: 'text-base font-medium',
 } as const;
 const TONES = {
   default: 'text-text',

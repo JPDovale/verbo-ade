@@ -96,4 +96,18 @@ describe('usePlan', () => {
     expect(result.current.plan.members).toStrictEqual(['vega']);
     expect(result.current.plan.lead).toBe('vega');
   });
+
+  test('[RMPLNK-BUS-U08] leaving the space takes the agents out and keeps the name and the mission', () => {
+    const { result } = renderHook(() => usePlan([]));
+    act(() => result.current.change({ name: 'Triagem', brief: 'Triar.' }));
+    act(() => result.current.toggleMember('vega'));
+    act(() => result.current.leave());
+    expect(result.current.plan).toStrictEqual({
+      name: 'Triagem',
+      brief: 'Triar.',
+      lead: '',
+      members: [],
+      links: [],
+    });
+  });
 });

@@ -200,7 +200,7 @@ describe('LineupService', () => {
       error: {
         code: 'account-pending',
         message:
-          'Dev está pendente: você tem mais de uma conta do claude-code. Escolha qual ele usa em Suas configurações, no projeto.',
+          'Dev está pendente: você tem mais de uma conta do claude-code. Escolha qual ele usa em Configurações do projeto (botão direito no projeto).',
       },
     });
     new PeopleRepository(disk).pick(project, 'ana-souza', 'dev', 'claude-obra');

@@ -147,40 +147,13 @@ import { MineService } from './modules/projects/services/mine.service';
 import { PersonService } from './modules/projects/services/person.service';
 import { PickService } from './modules/projects/services/pick.service';
 import { RemoveService as RemoveProjectService } from './modules/projects/services/remove.service';
-import { CreateHandler as CreateSandboxHandler } from './modules/sandboxes/handlers/create.handler';
-import { ListHandler as ListSandboxesHandler } from './modules/sandboxes/handlers/list.handler';
-import { LogHandler as SandboxLogHandler } from './modules/sandboxes/handlers/log.handler';
-import { RecipeHandler } from './modules/sandboxes/handlers/recipe.handler';
-import { RemoveHandler as RemoveSandboxHandler } from './modules/sandboxes/handlers/remove.handler';
-import { SaveHandler as SaveRecipeHandler } from './modules/sandboxes/handlers/save.handler';
-import { StartHandler as StartSandboxHandler } from './modules/sandboxes/handlers/start.handler';
-import { StopHandler as StopSandboxHandler } from './modules/sandboxes/handlers/stop.handler';
-import { RecipesRepository } from './modules/sandboxes/repositories/recipes.repository';
-import { RecordsRepository } from './modules/sandboxes/repositories/records.repository';
 import { RunsRepository } from './modules/sandboxes/repositories/runs.repository';
 import { AssignService } from './modules/sandboxes/services/assign.service';
+import { PickService as PickSandboxService } from './modules/sandboxes/services/pick.service';
+import { OpenService as OpenChatService } from './modules/chats/services/open.service';
 import { CheckoutService } from './modules/sandboxes/services/checkout.service';
-import { CopyService } from './modules/sandboxes/services/copy.service';
-import { CreateService as CreateSandboxService } from './modules/sandboxes/services/create.service';
-import { RegisterService } from './modules/sandboxes/services/register.service';
-import { DiscardService } from './modules/sandboxes/services/discard.service';
-import { LaunchService } from './modules/sandboxes/services/launch.service';
-import { LeaseService } from './modules/sandboxes/services/lease.service';
-import { ListService as ListSandboxesService } from './modules/sandboxes/services/list.service';
-import { LogService as SandboxLogService } from './modules/sandboxes/services/log.service';
-import { IsolateService } from './modules/sandboxes/services/isolate.service';
-import { PlanService } from './modules/sandboxes/services/plan.service';
 import { PrepareService } from './modules/sandboxes/services/prepare.service';
-import { RecipeService } from './modules/sandboxes/services/recipe.service';
-import { RemoveService as RemoveSandboxService } from './modules/sandboxes/services/remove.service';
 import { RunService } from './modules/sandboxes/services/run.service';
-import { SaveService as SaveRecipeService } from './modules/sandboxes/services/save.service';
-import { ShutdownService } from './modules/sandboxes/services/shutdown.service';
-import { StageService } from './modules/sandboxes/services/stage.service';
-import { StartService as StartSandboxService } from './modules/sandboxes/services/start.service';
-import { StopService as StopSandboxService } from './modules/sandboxes/services/stop.service';
-import { SuggestService } from './modules/sandboxes/services/suggest.service';
-import { ViewService as SandboxViewService } from './modules/sandboxes/services/view.service';
 import { CancelHandler as CancelTestsHandler } from './modules/tests/handlers/cancel.handler';
 import { ListHandler as ListTestsHandler } from './modules/tests/handlers/list.handler';
 import { LogHandler as TestLogHandler } from './modules/tests/handlers/log.handler';
@@ -213,8 +186,6 @@ import { RelayRepository } from './modules/browser/repositories/relay.repository
 import { AnswerService as AnswerBrowserService } from './modules/browser/services/answer.service';
 import { DriveService } from './modules/browser/services/drive.service';
 import { ToolsService as BrowserToolsService } from './modules/browser/services/tools.service';
-import { ToolsService as SandboxToolsService } from './modules/sandboxes/services/tools.service';
-import { LookService } from './modules/sandboxes/services/look.service';
 import { RenameService } from './modules/sandboxes/services/rename.service';
 import { ReadService } from './modules/chats/services/read.service';
 import { LineageService } from './modules/tests/services/lineage.service';
@@ -232,6 +203,10 @@ import { FontHandler } from './modules/settings/handlers/font.handler';
 import { LanguageHandler } from './modules/settings/handlers/language.handler';
 import { RememberHandler } from './modules/settings/handlers/remember.handler';
 import { ThemeHandler } from './modules/settings/handlers/theme.handler';
+import { IconsHandler } from './modules/settings/handlers/icons.handler';
+import { PacksHandler } from './modules/settings/handlers/packs.handler';
+import { IconsService } from './modules/settings/services/icons.service';
+import { PacksService } from './modules/settings/services/packs.service';
 import { ValidateHandler } from './modules/settings/handlers/validate.handler';
 import { ComposerRepository } from './modules/settings/repositories/composer.repository';
 import { LayoutRepository } from './modules/settings/repositories/layout.repository';
@@ -250,18 +225,15 @@ import { localSocket } from '../shared/kernel/socket';
 import { SystemAdapter } from './shared/providers/clock/adapters/system.adapter';
 import { AgentSdkAdapter } from './shared/providers/claude-code/adapters/agent-sdk.adapter';
 import { OpenaiSdkAdapter } from './shared/providers/codex/adapters/openai-sdk.adapter';
-import { YamlAdapter } from './shared/providers/compose/adapters/yaml.adapter';
-import { CliAdapter } from './shared/providers/docker/adapters/cli.adapter';
 import { FsAdapter } from './shared/providers/documents/adapters/fs.adapter';
 import { ExecFileAdapter } from './shared/providers/git/adapters/exec-file.adapter';
 import { NodeProcessAdapter } from './shared/providers/lifecycle/adapters/node-process.adapter';
 import { HttpAdapter as McpHttpAdapter } from './shared/providers/mcp-host/adapters/http.adapter';
-import { NetAdapter } from './shared/providers/ports/adapters/net.adapter';
 import { ChildProcessAdapter } from './shared/providers/processes/adapters/child-process.adapter';
 import { SealedFileAdapter } from './shared/providers/secrets/adapters/sealed-file.adapter';
 import { OsServiceAdapter } from './shared/providers/services/adapters/os-service.adapter';
-import { ChildProcessAdapter as SupervisorAdapter } from './shared/providers/supervisor/adapters/child-process.adapter';
 import { WebsocketAdapter } from './shared/providers/transport/adapters/websocket.adapter';
+import { sandboxing, sandboxKit, staging, type Kit } from './assembly/sandboxes';
 
 /** O nome do app, que o Electron usa na pasta de dados (a privada fica dentro dela). */
 const PRODUCT = 'Verbo ADE';
@@ -275,6 +247,12 @@ function userData(env: Env): string {
   return join(env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), PRODUCT);
 }
 
+/** O que identifica esta máquina e quem roda o servidor nela. */
+function machine() {
+  const { username, uid } = userInfo();
+  return { platform: process.platform, user: username, uid };
+}
+
 /**
  * As pastas do servidor: a de configuração (`~/.verbo-ade`, só o que pode ser versionado), a privada
  * (contas, credenciais, a chave do cofre) e o socket local, onde a interface desta máquina conecta.
@@ -284,13 +262,7 @@ function folders(env: Env): { config: string; secret: string; socket: string } {
   return {
     config: env.VERBO_CONFIG_DIR ?? join(homedir(), '.verbo-ade'),
     secret,
-    socket: localSocket({
-      platform: process.platform,
-      secret,
-      tmp: tmpdir(),
-      user: userInfo().username,
-      uid: userInfo().uid,
-    }),
+    socket: localSocket({ ...machine(), secret, tmp: tmpdir() }),
   };
 }
 
@@ -353,6 +325,7 @@ type Foundations = ReturnType<typeof foundations>;
 interface Workbench {
   readonly tests: TestToolsService;
   readonly assign: AssignService;
+  readonly pick: PickSandboxService;
   readonly bench: BenchService;
   readonly evals: EvalsService;
 }
@@ -399,6 +372,8 @@ function connectionHandlers(base: Foundations, workbench: Workbench): Handler[] 
     new ValidateHandler(new ValidateService(layout, definitions, registry, bindings)),
     new AppearanceHandler(new AppearanceService(layout)),
     new ThemeHandler(new ThemeService(layout)),
+    new IconsHandler(new IconsService(layout)),
+    new PacksHandler(new PacksService(layout)),
     new FontHandler(new FontService(layout)),
     new LanguageHandler(new LanguageService(layout)),
     new ComposerHandler(new ComposerService(composer)),
@@ -420,7 +395,7 @@ function chatHandlers(
   workbench: Workbench,
 ): Handler[] {
   const { documents, definitions, plans, bindings, turns, clock, cast, mine, registry } = base;
-  const { tests, assign } = workbench;
+  const { tests, assign, pick } = workbench;
   const config = new FsAdapter(base.config);
   const transcripts = new TranscriptsRepository(config);
   const links = new LinksRepository(documents);
@@ -471,7 +446,7 @@ function chatHandlers(
   });
   return [
     new ListChatsHandler(new ListChatsService(transcripts)),
-    new CreateChatHandler(create),
+    new CreateChatHandler(new OpenChatService(lineup, pick, create)),
     new CallChatHandler(create),
     new ChatHistoryHandler(new ChatHistoryService(transcripts, links, turns)),
     new SendChatHandler(send),
@@ -525,79 +500,6 @@ function projectHandlers(base: Foundations): Handler[] {
     new BranchesHandler(new BranchesService(base.git, manifests)),
     new BaseHandler(new BaseService(base.git, manifests, describe)),
   ];
-}
-
-/**
- * O que os sandboxes e a fila de testes dividem: os registros (as portas de um não vão para o
- * outro), a reserva de portas (uma fila só no servidor), as receitas, a pasta das cópias, o compose
- * e o docker.
- */
-function sandboxKit(base: Foundations, env: Env) {
-  const records = new RecordsRepository(base.documents);
-  const recipes = new RecipesRepository(base.disk);
-  const ports = new NetAdapter();
-  const compose = new YamlAdapter();
-  const docker = new CliAdapter();
-  return {
-    records,
-    recipes,
-    ports,
-    compose,
-    docker,
-    supervisor: new SupervisorAdapter(inheritedEnv()),
-    copies: new FsAdapter(join(folders(env).secret, '..', 'sandboxes')),
-    lease: new LeaseService(records, ports, docker),
-    plans: new PlanService(recipes, base.disk, compose),
-  };
-}
-
-type Kit = ReturnType<typeof sandboxKit>;
-
-/** Copiar os arquivos e isolar os composes, com a saída indo para os `runs` dados. */
-function staging(base: Foundations, kit: Kit, runs: RunsRepository): StageService {
-  const isolate = new IsolateService(base.disk, kit.compose, kit.docker);
-  return new StageService(new CopyService(base.disk, runs), isolate);
-}
-
-/**
- * Os sandboxes: worktrees limpas dos projetos (na pasta `sandboxes`, ao lado da privada), cada uma
- * com portas só dela, onde a aplicação sobe como a receita do projeto manda. Quando o servidor sai,
- * as aplicações saem com ele. Os agentes sobem a da cópia da tarefa pelas ferramentas `sandbox_*`.
- */
-function sandboxing(base: Foundations, kit: Kit) {
-  const { records, recipes, docker, copies } = kit;
-  const runs = new RunsRepository();
-  const view = new SandboxViewService(runs);
-  const run = new RunService(runs, kit.supervisor, kit.ports);
-  const launch = new LaunchService(records, runs, staging(base, kit, runs), run);
-  const prepare = new PrepareService(records, kit.plans, kit.lease, runs);
-  const start = new StartSandboxService(prepare, launch, view);
-  const stop = new StopSandboxService(records, runs, view, docker);
-  const shutdown = new ShutdownService(runs, stop);
-  base.jobs.push({
-    name: 'sandboxes',
-    start: () => Promise.resolve(ok('prontos')),
-    stop: async () => {
-      const stopped = await shutdown.execute();
-      return stopped.ok ? ok(`${String(stopped.value.length)} sandbox(es) parado(s)`) : stopped;
-    },
-  });
-  const discard = new DiscardService(base.git, copies, docker);
-  const register = new RegisterService(records, base.git, copies, base.clock);
-  const create = new CreateSandboxService(register, start, view);
-  const look = new LookService(records, runs, view, kit.plans);
-  const tools = new SandboxToolsService(look, create, stop, base.clock);
-  const handlers: Handler[] = [
-    new ListSandboxesHandler(new ListSandboxesService(records, view)),
-    new CreateSandboxHandler(create),
-    new StartSandboxHandler(start),
-    new StopSandboxHandler(stop),
-    new RemoveSandboxHandler(new RemoveSandboxService(records, runs, discard, stop)),
-    new SandboxLogHandler(new SandboxLogService(records, runs)),
-    new RecipeHandler(new RecipeService(recipes, new SuggestService(base.disk))),
-    new SaveRecipeHandler(new SaveRecipeService(recipes)),
-  ];
-  return { tools, handlers };
 }
 
 /**
@@ -695,7 +597,7 @@ async function serve(env: Env): Promise<void> {
   base.lifecycle.identity();
   const transport = new WebsocketAdapter();
   const info = new IdentityService(base.identity, base.lifecycle);
-  const kit = sandboxKit(base, env);
+  const kit = sandboxKit(base, folders(env).secret);
   const tests = testing(base, kit);
   const gh = githubKit(base);
   const browser = browsing(base);
@@ -726,6 +628,7 @@ async function serve(env: Env): Promise<void> {
     ...connectionHandlers(base, {
       tests: tests.tools,
       assign,
+      pick: new PickSandboxService(kit.records, base.git, assign),
       bench: new BenchService(
         new GithubToolsService(gh.accounts, gh.github, rename),
         browser.tools,
@@ -793,12 +696,7 @@ function network(env: Env, args: readonly string[]): void {
 
 /** O serviço do sistema desta máquina. */
 function services(): OsServiceAdapter {
-  return new OsServiceAdapter({
-    platform: process.platform,
-    home: homedir(),
-    user: userInfo().username,
-    uid: userInfo().uid,
-  });
+  return new OsServiceAdapter({ ...machine(), home: homedir() });
 }
 
 /** A linha de comando: `serve` (o padrão), `install`, `uninstall`, `pair` e `network`. */

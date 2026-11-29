@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import type { Revision } from '../../projects/hooks/use-revision.hook';
 
 type AgentsState =
   | { readonly status: 'loading' }
@@ -18,9 +19,9 @@ export interface Library {
 /**
  * Os agentes da pasta de configuração (`~/.verbo-ade/agents`) ou, com um projeto (a raiz dele), os da
  * `.verbo/agents` dele: listar, criar e gravar (com os scripts dos evals). Trocar de projeto relê a
- * lista.
+ * lista, e uma mudança anunciada pela revisão também.
  */
-export function useLibrary(project?: string): Library {
+export function useLibrary(project?: string, revision?: Revision): Library {
   const [state, setState] = useState<AgentsState>({ status: 'loading' });
   const reload = useCallback(
     () =>
@@ -38,13 +39,20 @@ export function useLibrary(project?: string): Library {
   useEffect(() => {
     void reload();
   }, [reload]);
+  const changes = revision?.count ?? 0;
+  useEffect(() => {
+    if (changes > 0) void reload();
+  }, [reload, changes]);
   const write = async (
     agent: Agent,
     scripts?: Record<string, string>,
   ): Promise<AppError | undefined> => {
     const extra = { ...(project === undefined ? {} : { project }), ...(scripts && { scripts }) };
     const saved = await window.verbo.agents.save({ ...agent, ...extra });
-    if (saved.ok) await reload();
+    if (saved.ok) {
+      await reload();
+      revision?.changed();
+    }
     return saved.ok ? undefined : saved.error;
   };
   return {

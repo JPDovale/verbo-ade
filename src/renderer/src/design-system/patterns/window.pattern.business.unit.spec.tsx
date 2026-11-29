@@ -13,7 +13,7 @@ describe('Window', () => {
     expect(frame?.children[0]?.outerHTML).toBe(
       '<header class="flex h-10 shrink-0 items-center gap-2.5 border-b border-line px-3" draggable="false"><span>Vega</span></header>',
     );
-    expect(frame?.children[1]?.className).toBe(
+    expect(frame?.children[1]?.firstElementChild?.className).toBe(
       'scrollbar-stable min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6',
     );
     expect(frame?.textContent).toBe('Vegaconteúdo');
@@ -70,5 +70,32 @@ describe('Window', () => {
     expect(frame?.children.length).toBe(3);
     expect(frame?.children[1]?.outerHTML).toBe('<p>faixa</p>');
     expect(container.querySelector('main')).toBe(null);
+  });
+
+  test('[WINDOW-BUS-U90] the column of the content is as wide in a centered window as in any other', () => {
+    const plain = render(<Window header="a">x</Window>);
+    const centered = render(
+      <Window centered header="a">
+        x
+      </Window>,
+    );
+    expect(plain.container.querySelector('main > div')?.className).toBe(
+      'mx-auto flex min-h-full w-full max-w-5xl flex-col',
+    );
+    expect(centered.container.querySelector('main > div')?.className).toBe(
+      'mx-auto flex min-h-full w-full max-w-5xl flex-col',
+    );
+  });
+
+  test('[WINDOW-BUS-U05] an aside stands beside the content, and arriving later does not remount it', () => {
+    const { container, rerender } = render(<Window header="a">x</Window>);
+    const content = container.querySelector('main');
+    rerender(
+      <Window aside={<aside>lado</aside>} header="a">
+        x
+      </Window>,
+    );
+    expect(container.querySelector('main')).toBe(content);
+    expect(content?.nextElementSibling?.outerHTML).toBe('<aside>lado</aside>');
   });
 });

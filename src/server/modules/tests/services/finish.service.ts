@@ -19,7 +19,7 @@ export class FinishService {
 
   execute(run: TestRun, slot: string | null, outcome: Outcome): void {
     if (slot !== null) {
-      this.queue.keep(run.id, this.runs.log(slot));
+      this.queue.keep(run.id, this.runs.log(slot), this.runs.screen(slot));
       this.runs.forget(slot);
     }
     this.git.release(run.project, `tests/${run.id}`);

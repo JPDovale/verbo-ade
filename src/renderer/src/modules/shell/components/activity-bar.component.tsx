@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { Bar } from '../../../design-system/primitives/bar.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
+import { EntryComponent as BrowserEntry } from '../../browser/components/entry.component';
 import { useText } from '../../language/hooks/use-text.hook';
 
 /** As seções do app. */
@@ -13,17 +14,24 @@ export interface ActivityBarProps {
   /** A barra lateral da seção está recolhida. */
   readonly collapsed: boolean;
   readonly onToggle: () => void;
+  /** A janela do navegador embutido está aberta. */
+  readonly browsing: boolean;
+  /** Abre a janela do navegador embutido. */
+  readonly onBrowse: () => void;
 }
 
 /**
  * A barra de atividades: em cima, o botão de recolher (ou mostrar) a barra lateral e as seções do app
- * (a de trabalho: chats, agentes e salas); embaixo, as configurações.
+ * (a de trabalho: chats, agentes e salas) com, embaixo dela, o navegador embutido; no fim, as
+ * configurações.
  */
 export function ActivityBarComponent({
   section,
   onSelect,
   collapsed,
   onToggle,
+  browsing,
+  onBrowse,
 }: ActivityBarProps): ReactElement {
   const text = useText();
   return (
@@ -39,6 +47,7 @@ export function ActivityBarComponent({
         label={text.agents}
         onPress={() => onSelect('agents')}
       />
+      <BrowserEntry active={browsing} onOpen={onBrowse} />
       <Spacer />
       <IconButton
         active={section === 'settings'}

@@ -29,6 +29,8 @@ const answers = {
   'window:state': ok({ maximized: false }),
   'settings:appearance': ok({ theme: 'nord' }),
   'settings:theme': ok({ theme: 'dracula' }),
+  'settings:packs': ok({ packs: [] }),
+  'github:list': ok({ accounts: [] }),
   'settings:language': ok({ theme: 'nord', language: 'pt' }),
   'connections:list': ok({ connections: [] }),
   'agents:list': ok({ agents: [], invalid: [] }),
@@ -100,6 +102,8 @@ describe('AppView', () => {
     expect(view.getByRole('button', { name: 'Dracula' }).getAttribute('aria-pressed')).toBe('true');
     expect(calls.filter((call) => call.channel.startsWith('settings:'))).toStrictEqual([
       { channel: 'settings:appearance', input: {} },
+      { channel: 'settings:packs', input: {} },
+      { channel: 'settings:packs', input: {} },
       { channel: 'settings:theme', input: { theme: 'dracula' } },
     ]);
   });
@@ -149,7 +153,7 @@ describe('AppView', () => {
     expect(view.getByRole('navigation', { name: 'Agents' })).toBeInstanceOf(HTMLElement);
   });
 
-  test('[SHAPPV-BUS-U07] with a provider connected, the welcome starts a chat in its window, with the box to write it, and the chats sit above the agents', async () => {
+  test('[SHAPPV-BUS-U07] with a provider connected, the + of the personal space starts a chat in its window, with the box to write it; the sidebar lists it only once it is born', async () => {
     mainAnswering({
       ...answers,
       'connections:list': ok({
@@ -162,15 +166,15 @@ describe('AppView', () => {
     const view = within(container);
     await waitFor(() => expect(document.documentElement.lang).toBe('en'));
     expect(view.getByRole('button', { name: 'Agents' }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(await view.findByText('New chat', { selector: 'button' }));
+    fireEvent.click(await view.findByRole('button', { name: 'New chat in Personal' }));
     expect(await view.findByText('A chat of its own')).toBeInstanceOf(HTMLParagraphElement);
     expect(view.getByRole('navigation', { name: 'Agents' }).textContent).toBe(
-      'WorkspacePersonal~/.verbo-adeBrowserChatsNew chatAgentsRooms',
+      'New projectPersonal– ~/.verbo-ade',
     );
     expect(view.getByLabelText('Message').tagName).toBe('TEXTAREA');
   });
 
-  test('[SHAPPV-BUS-U08] choosing a project shows its agents and only its chats; Personal goes back', async () => {
+  test('[SHAPPV-BUS-U08] each project has its own group, with its agents and only its chats, beside the personal one', async () => {
     const shop = '/home/ana/loja';
     const chat = { title: '', runtime: CHAT_RUNTIME, createdAt: '2026-11-27T09:00:00.000Z' };
     const calls = mainAnswering({
@@ -187,16 +191,41 @@ describe('AppView', () => {
     });
     const { container } = render(<AppView />);
     const view = within(container);
-    expect(await view.findByText('Do dia a dia')).toBeInstanceOf(HTMLElement);
-    expect(view.queryByText('Da loja')).toBe(null);
-    fireEvent.click(await view.findByText('Loja'));
+    const groupOf = (name: string) =>
+      within(view.getByText(name).closest('section') ?? document.body);
     expect(await view.findByText('Da loja')).toBeInstanceOf(HTMLElement);
-    expect(view.queryByText('Do dia a dia')).toBe(null);
-    const inputsOf = (channel: string): unknown[] =>
-      calls.filter((call) => call.channel === channel).map((call) => call.input);
-    await waitFor(() => expect(inputsOf('agents:list')).toStrictEqual([{}, { project: shop }]));
-    expect(inputsOf('rooms:list')).toStrictEqual([{}, { project: shop }]);
-    fireEvent.click(view.getByText('Personal'));
     expect(await view.findByText('Do dia a dia')).toBeInstanceOf(HTMLElement);
+    expect(groupOf('Loja').queryByText('Do dia a dia')).toBe(null);
+    expect(groupOf('Personal').queryByText('Da loja')).toBe(null);
+    expect(groupOf('Loja').getByText('Da loja')).toBeInstanceOf(HTMLElement);
+    expect(groupOf('Personal').getByText('Do dia a dia')).toBeInstanceOf(HTMLElement);
+    const inputsOf = (channel: string): string[] =>
+      calls.filter((call) => call.channel === channel).map((call) => JSON.stringify(call.input));
+    await waitFor(() =>
+      expect(new Set(inputsOf('agents:list'))).toStrictEqual(
+        new Set(['{}', JSON.stringify({ project: shop })]),
+      ),
+    );
+    expect(new Set(inputsOf('rooms:list'))).toStrictEqual(
+      new Set(['{}', JSON.stringify({ project: shop })]),
+    );
+  });
+
+  test('[SHAPPV-BUS-U09] the browser button of the activity bar opens its window, which stays after a visit to the Settings', async () => {
+    const empty = ok({ tabs: [], active: null, driven: 0 });
+    mainAnswering({ ...answers, 'browser:state': empty, 'browser:place': empty });
+    const { container } = render(<AppView />);
+    const view = within(container);
+    const browser = view.getByRole('button', { name: 'Browser' });
+    expect(browser.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(view.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(browser);
+    expect(view.getByRole('button', { name: 'Agents' }).getAttribute('aria-pressed')).toBe('true');
+    expect(browser.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(view.getByRole('button', { name: 'Settings' }));
+    expect(browser.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(view.getByLabelText('Agents'));
+    expect(await view.findByText(/^No tab open/)).toBeInstanceOf(HTMLElement);
+    expect(browser.getAttribute('aria-pressed')).toBe('true');
   });
 });

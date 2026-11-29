@@ -87,7 +87,7 @@ describe('RecordService', () => {
       value: { ...CHAT, title: 'Liste os arquivos' },
     });
     expect(readFileSync(join(dir, '.gitignore'), 'utf8')).toBe(
-      '# Verbo ADE: a saída dos comandos dos chats fica só nesta máquina\nchats/*/outputs/\n\n# Verbo ADE: a saída das execuções de testes fica só nesta máquina\ntests/*/output.log\n',
+      '# Verbo ADE: a saída dos comandos dos chats fica só nesta máquina\nchats/*/outputs/\n\n# Verbo ADE: a saída das execuções de testes fica só nesta máquina\ntests/*/output.log\n\n# Verbo ADE: a mesma saída com as cores, também só nesta máquina\ntests/*/output.ansi\n',
     );
   });
 

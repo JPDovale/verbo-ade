@@ -192,10 +192,11 @@ describe('WindowComponent', () => {
     expect(await within(container).findByText('How you run it')).toBeInstanceOf(HTMLElement);
   });
 
-  test('[WIND0-BUS-U11] the settings of the person in the project open in a window with each agent and its account', async () => {
+  test('[WIND0-BUS-U11] the settings of the project open in a window with each agent and its account', async () => {
     document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = {
       'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
+      'projects:branches': ok({ branches: ['main'], current: 'main', base: null }),
     };
     window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
     const asked: string[] = [];
@@ -217,7 +218,7 @@ describe('WindowComponent', () => {
     expect(await view.findByText('Casa, the only account of this provider')).toBeInstanceOf(
       HTMLElement,
     );
-    expect(view.getByText('Your settings')).toBeInstanceOf(HTMLElement);
+    expect(view.getByText('Project settings')).toBeInstanceOf(HTMLElement);
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
     expect(asked).toStrictEqual(['close']);
   });
@@ -318,5 +319,20 @@ describe('WindowComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
     expect(asked).toStrictEqual(['maximize', 'close']);
     unmount();
+  });
+
+  test('[WIND0-BUS-U12] the gallery window lists the agents and the rooms; it opens one in this window and starts new ones', () => {
+    document.documentElement.lang = 'en';
+    const asked: string[] = [];
+    const { container } = render(
+      <Harness agents={[vega, sirius]} asked={asked} context={{ kind: 'gallery' }} />,
+    );
+    const view = within(container);
+    expect(view.getByRole('banner').textContent).toBe('Agents and rooms');
+    fireEvent.click(view.getByRole('button', { name: 'Revisora Vega' }));
+    fireEvent.click(view.getByRole('button', { name: 'Revisão' }));
+    fireEvent.click(view.getByRole('button', { name: 'New agent' }));
+    fireEvent.click(view.getByRole('button', { name: 'Close' }));
+    expect(asked).toStrictEqual(['show:agent', 'show:room', 'new-agent', 'close']);
   });
 });

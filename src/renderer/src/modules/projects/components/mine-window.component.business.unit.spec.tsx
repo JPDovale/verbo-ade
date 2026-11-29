@@ -17,12 +17,15 @@ function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
+    return Promise.resolve({ ...BRANCHES, ...answers }[channel]);
   });
   return calls;
 }
 
 const PROJECT = '/home/ana/loja';
+const BRANCHES: Record<string, unknown> = {
+  'projects:branches': ok({ branches: ['main', 'dev'], current: 'dev', base: 'main' }),
+};
 const vega: Agent = {
   slug: 'vega',
   name: 'Vega',
@@ -67,7 +70,15 @@ function Host({
   readonly onConnect: () => void;
 }) {
   const seats = useSeats(PROJECT, agents, useConnections().state);
-  return <MineWindowComponent agents={agents} close={null} onConnect={onConnect} seats={seats} />;
+  return (
+    <MineWindowComponent
+      agents={agents}
+      close={null}
+      onConnect={onConnect}
+      project={PROJECT}
+      seats={seats}
+    />
+  );
 }
 
 describe('MineWindowComponent', () => {
@@ -147,5 +158,23 @@ describe('MineWindowComponent', () => {
     expect(await within(container).findByText('This project has no agents yet.')).toBeInstanceOf(
       HTMLElement,
     );
+  });
+
+  test('[PJMWNC-BUS-U05] the settings of the project start with its base branch', async () => {
+    document.documentElement.lang = 'en';
+    const calls = mainAnswering({
+      'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
+      'connections:list': CONNECTIONS,
+    });
+    const { container, unmount } = render(<Host agents={[]} onConnect={vi.fn()} />);
+    const view = within(container);
+    await waitFor(() =>
+      expect(view.getByRole('button', { name: 'Base branch' }).textContent).toBe('main'),
+    );
+    expect(view.getByRole('banner').textContent).toBe('Project settings');
+    expect(calls.find((call) => call.channel === 'projects:branches')?.input).toStrictEqual({
+      path: PROJECT,
+    });
+    unmount();
   });
 });

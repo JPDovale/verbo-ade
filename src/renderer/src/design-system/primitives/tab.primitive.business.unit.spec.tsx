@@ -47,4 +47,9 @@ describe('Tab', () => {
     expect(pick.getAttribute('aria-current')).toBe('page');
     expect(pick.querySelector('svg')?.getAttribute('data-icon')).toBe('loading');
   });
+
+  test('[TAB-BUS-U03] without a way to close it, a tab has no close button', () => {
+    const { container } = render(<Tab active icon="logs" label="Saída" onPress={() => {}} />);
+    expect(container.querySelectorAll('button')).toHaveLength(1);
+  });
 });

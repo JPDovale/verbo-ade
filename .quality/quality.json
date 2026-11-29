@@ -7,7 +7,8 @@
       "src/renderer/index.html": "A página que o renderer carrega.",
       "src/renderer/src/main.tsx": "A entrada do renderer: monta o React na página.",
       "src/renderer/src/env.d.ts": "Os tipos globais do renderer: os do Vite e o window.verbo.",
-      "src/server/index.ts": "A montagem do servidor: cria os adapters, os services e os handlers, e atende os clientes (a interface, local ou remota)."
+      "src/server/index.ts": "A montagem do servidor: cria os adapters, os services e os handlers, e atende os clientes (a interface, local ou remota).",
+      "src/server/assembly/sandboxes.ts": "A parte da montagem do servidor dos sandboxes e dos terminais deles, chamada pelo index.ts."
     },
     "folders": {
       "shared/kernel": {
@@ -117,7 +118,14 @@
       "server": ["zod"],
       "preload": ["electron", "zod"],
       "renderer": ["react", "react-dom", "zod"],
-      "primitives": ["lucide-react", "react-markdown", "remark-gfm"]
+      "primitives": [
+        "@xterm/addon-fit",
+        "@xterm/xterm",
+        "lowlight",
+        "lucide-react",
+        "react-markdown",
+        "remark-gfm"
+      ]
     }
   },
   "tools": {

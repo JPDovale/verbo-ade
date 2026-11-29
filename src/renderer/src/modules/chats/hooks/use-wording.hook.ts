@@ -18,6 +18,8 @@ export interface Wording {
   readonly unlinked: string;
   readonly message: string;
   readonly messageHint: string;
+  /** O convite da caixa numa sala: a mensagem vai para quem a conduz. */
+  readonly messageTo: (name: string) => string;
   /** A marca de um turno retomado depois que o servidor parou no meio dele. */
   readonly resumed: string;
   /** A marca de uma rodada dos evals do agente, e como cada um terminou. */
@@ -54,6 +56,20 @@ export interface Wording {
   readonly unread: string;
   /** O que aparece embaixo do nome de uma conversa com uma sala, na barra. */
   readonly room: (name: string) => string;
+  /** Na conversa de vários agentes: parar um deles. */
+  readonly stopAgent: (name: string) => string;
+  /** Quem é que pede, quando o pedido é de um agente que trabalha para o chat aberto. */
+  readonly askedBy: (name: string) => string;
+  /** Onde o chat de um projeto trabalha: o nome da escolha, a dica dela e as opções fixas. */
+  readonly workspace: string;
+  readonly workspaceHint: string;
+  readonly projectFolder: string;
+  readonly newSandbox: string;
+  /** O visualizador de imagens: abrir uma, onde se está e passar entre elas. */
+  readonly viewImage: (name: string) => string;
+  readonly imagePosition: (position: number, total: number) => string;
+  readonly previousImage: string;
+  readonly nextImage: string;
 }
 
 /** Uma contagem de tokens curta: 950, 12,4k, 1,2M (com o ponto, em inglês). */
@@ -81,6 +97,11 @@ const EN: Wording = {
   unlinked: 'This chat has no account on this machine.',
   message: 'Message',
   messageHint: 'Ask anything… (Enter sends, Ctrl+Enter breaks the line)',
+  workspace: 'Where to work',
+  workspaceHint: 'Fixed after the first message.',
+  projectFolder: 'Project folder',
+  newSandbox: 'New sandbox',
+  messageTo: (name) => `Message @${name}… (Enter sends, Ctrl+Enter breaks the line)`,
   resumed: 'Resumed after the server restarted',
   evalsRound: (round, of) => `Evals · round ${String(round)} of ${String(of)}`,
   evalFailed: (code) => (code === null ? 'did not finish' : `exit code ${String(code)}`),
@@ -113,6 +134,12 @@ const EN: Wording = {
   busy: 'Working',
   unread: 'Unread',
   room: (name) => `Room ${name}`,
+  stopAgent: (name) => `Stop ${name}`,
+  askedBy: (name) => `${name} is waiting for you`,
+  viewImage: (name) => `View ${name}`,
+  imagePosition: (position, total) => `Image ${String(position)} of ${String(total)}`,
+  previousImage: 'Previous image',
+  nextImage: 'Next image',
 };
 
 const PT: Wording = {
@@ -133,6 +160,11 @@ const PT: Wording = {
   unlinked: 'Este chat não tem conta nesta máquina.',
   message: 'Mensagem',
   messageHint: 'Pergunte qualquer coisa… (Enter envia, Ctrl+Enter quebra a linha)',
+  workspace: 'Onde trabalhar',
+  workspaceHint: 'Fica fixo depois da primeira mensagem.',
+  projectFolder: 'Pasta do projeto',
+  newSandbox: 'Novo sandbox',
+  messageTo: (name) => `Mensagem para @${name}… (Enter envia, Ctrl+Enter quebra a linha)`,
   resumed: 'Retomado depois que o servidor reiniciou',
   evalsRound: (round, of) => `Evals · rodada ${String(round)} de ${String(of)}`,
   evalFailed: (code) => (code === null ? 'não terminou' : `código ${String(code)}`),
@@ -165,6 +197,12 @@ const PT: Wording = {
   busy: 'Trabalhando',
   unread: 'Não lidos',
   room: (name) => `Sala ${name}`,
+  stopAgent: (name) => `Parar ${name}`,
+  askedBy: (name) => `${name} está esperando você`,
+  viewImage: (name) => `Ver ${name}`,
+  imagePosition: (position, total) => `Imagem ${String(position)} de ${String(total)}`,
+  previousImage: 'Imagem anterior',
+  nextImage: 'Próxima imagem',
 };
 
 const WORDINGS: Readonly<Record<Language, Wording>> = { en: EN, pt: PT };

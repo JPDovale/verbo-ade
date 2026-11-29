@@ -263,6 +263,9 @@ describe('StartHandler', () => {
     });
     expect(w.supervisor.spawned.map((run) => run.script)).toStrictEqual(['pnpm dev']);
     expect(w.supervisor.spawned[0]?.env).toStrictEqual({
+      FORCE_COLOR: '1',
+      CLICOLOR_FORCE: '1',
+      COMPOSE_ANSI: 'always',
       PORT: '20000',
       SANDBOX_ID: 'main-t1',
       SANDBOX_NAME: 'main',

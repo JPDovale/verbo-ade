@@ -7,7 +7,7 @@ describe('StarterComponent', () => {
     document.documentElement.lang = 'en';
     const { container } = render(<StarterComponent />);
     expect(container.innerHTML).toBe(
-      '<div class="flex flex-col gap-1 items-center"><p class="text-base font-semibold text-text">A chat of its own</p><p class="text-xs text-faint">Talk straight to Claude Code or Codex, without an agent. The whole history is saved in ~/.verbo-ade/chats.</p></div>',
+      '<div class="flex flex-col gap-1 items-center"><p class="text-base font-medium text-text">A chat of its own</p><p class="text-xs text-faint">Talk straight to Claude Code or Codex, without an agent. The whole history is saved in ~/.verbo-ade/chats.</p></div>',
     );
   });
 

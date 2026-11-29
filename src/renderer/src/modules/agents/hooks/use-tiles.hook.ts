@@ -1,16 +1,23 @@
 import { useState } from 'react';
 
+/** De onde vem o que a janela mostra: o projeto (a pasta dele); sem um, a pasta pessoal. */
+interface Placed {
+  readonly project?: string | undefined;
+}
+
 /** O que uma janela mostra. */
 export type Context =
   | { readonly kind: 'welcome' }
-  | { readonly kind: 'agent'; readonly slug: string }
-  | { readonly kind: 'room'; readonly slug: string }
-  | { readonly kind: 'new-agent' }
-  | { readonly kind: 'new-room' }
+  | (Placed & { readonly kind: 'agent'; readonly slug: string })
+  | (Placed & { readonly kind: 'room'; readonly slug: string })
+  | (Placed & { readonly kind: 'new-agent' })
+  | (Placed & { readonly kind: 'new-room' })
+  /** A galeria dos agentes e das salas de um lugar. */
+  | (Placed & { readonly kind: 'gallery' })
   /** Um chat (o slug é o id dele). */
-  | { readonly kind: 'chat'; readonly slug: string }
+  | (Placed & { readonly kind: 'chat'; readonly slug: string })
   /** O começo de um chat novo. */
-  | { readonly kind: 'new-chat' }
+  | (Placed & { readonly kind: 'new-chat' })
   /** Um sandbox (o slug é o id dele). */
   | { readonly kind: 'sandbox'; readonly slug: string }
   /** A criação de um sandbox no projeto (o slug é a raiz dele). */
@@ -66,6 +73,8 @@ export interface Tiles {
   readonly open: (context: Context) => void;
   /** Fecha uma janela; sem nenhuma, voltam as boas-vindas. */
   readonly close: (id: string) => void;
+  /** Fecha todas as janelas cujo conteúdo é dos que saem (um projeto fechado). */
+  readonly discard: (gone: (context: Context) => boolean) => void;
   /** Leva uma janela para um lado de outra. */
   readonly move: (id: string, target: string, edge: Edge) => void;
   /** A fração da largura de cada coluna à mostra (somam 1). */
@@ -99,7 +108,16 @@ function shifted(weights: readonly number[], index: number, fraction: number): r
 }
 
 function same(a: Context, b: Context): boolean {
-  return a.kind === b.kind && ('slug' in a ? a.slug : '') === ('slug' in b ? b.slug : '');
+  return (
+    a.kind === b.kind &&
+    ('slug' in a ? a.slug : '') === ('slug' in b ? b.slug : '') &&
+    ('project' in a ? a.project : undefined) === ('project' in b ? b.project : undefined)
+  );
+}
+
+/** Há um rascunho só de agente e um só de sala: a criação aberta passa para o projeto pedido. */
+function drafting(context: Context): boolean {
+  return context.kind === 'new-agent' || context.kind === 'new-room';
 }
 
 function creating(context: Context): boolean {
@@ -132,7 +150,10 @@ function slotFor(state: State, context: Context): string | undefined {
 function opened(state: State, context: Context): State {
   if (state.columns.flat().some((id) => same(state.contexts[id] ?? { kind: 'welcome' }, context)))
     return state;
-  const slot = slotFor(state, context);
+  const draft = state.columns
+    .flat()
+    .find((id) => drafting(context) && state.contexts[id]?.kind === context.kind);
+  const slot = draft ?? slotFor(state, context);
   if (slot) return { ...state, contexts: { ...state.contexts, [slot]: context } };
   const id = `w${state.next}`;
   return {
@@ -152,6 +173,13 @@ function closed(state: State, id: string): State {
     return { ...state, columns, maximized, widths: undefined, heights: undefined };
   const fresh = `w${state.next}`;
   return { columns: [[fresh]], contexts: { [fresh]: { kind: 'welcome' } }, next: state.next + 1 };
+}
+
+function discarded(state: State, gone: (context: Context) => boolean): State {
+  return state.columns
+    .flat()
+    .filter((id) => gone(state.contexts[id] ?? { kind: 'welcome' }))
+    .reduce(closed, state);
 }
 
 function moved(columns: Columns, id: string, target: string, edge: Edge): Columns {
@@ -196,6 +224,7 @@ export function useTiles(): Tiles {
       setState((current) => ({ ...current, contexts: { ...current.contexts, [id]: context } })),
     open: (context) => setState((current) => opened(current, context)),
     close: (id) => setState((current) => closed(current, id)),
+    discard: (gone) => setState((current) => discarded(current, gone)),
     move: (id, target, edge) =>
       setState((current) => ({
         ...current,

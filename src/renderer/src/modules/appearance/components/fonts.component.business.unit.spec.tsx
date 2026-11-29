@@ -16,17 +16,17 @@ function installed(...families: string[]): void {
 }
 
 describe('FontsComponent', () => {
-  test('[APFONC-BUS-U01] is a setting row that, with no font chosen, shows Inter, the default, and opens it and the installed fonts', async () => {
+  test('[APFONC-BUS-U01] is a setting row that, with no font chosen, shows Geist, the default, and opens it and the installed fonts', async () => {
     installed('Fira Sans', 'Cantarell');
     const { container } = render(<FontsComponent font={undefined} onChoose={() => {}} />);
     const view = within(container);
     expect(container.firstElementChild?.textContent).toBe(
-      'FontThe typeface of the whole app, from the ones installed.Inter (default)',
+      'FontThe typeface of the whole app, from the ones installed.Geist (default)',
     );
     fireEvent.click(view.getByRole('button', { name: 'Font' }));
     await waitFor(() =>
       expect(optionsOf(container)).toStrictEqual([
-        { name: 'Inter (default)', pressed: 'true' },
+        { name: 'Geist (default)', pressed: 'true' },
         { name: 'Cantarell', pressed: 'false' },
         { name: 'Fira Sans', pressed: 'false' },
       ]),
@@ -41,7 +41,7 @@ describe('FontsComponent', () => {
     fireEvent.click(trigger);
     await waitFor(() =>
       expect(optionsOf(container)).toStrictEqual([
-        { name: 'Inter (default)', pressed: 'false' },
+        { name: 'Geist (default)', pressed: 'false' },
         { name: 'Cantarell', pressed: 'false' },
         { name: 'Fira Sans', pressed: 'true' },
       ]),
@@ -56,7 +56,7 @@ describe('FontsComponent', () => {
     );
     const view = within(container);
     fireEvent.click(view.getByRole('button', { name: 'Font' }));
-    fireEvent.click(await view.findByRole('button', { name: 'Inter (default)' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Geist (default)' }));
     fireEvent.click(view.getByRole('button', { name: 'Font' }));
     fireEvent.click(view.getByRole('button', { name: 'Cantarell' }));
     expect(chosen).toStrictEqual([null, 'Cantarell']);

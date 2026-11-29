@@ -41,7 +41,7 @@ describe('ToolComponent', () => {
       'lucide lucide-x shrink-0 size-3.5 text-danger',
     );
     fireEvent.click(line);
-    expect(within(container).getByText('ls -la', { selector: 'pre' }).tagName).toBe('PRE');
+    expect(container.querySelector('pre')?.textContent).toBe('ls -la');
     expect(within(container).getByText('Saiu com 2.').className).toBe('text-xs text-danger');
     expect(within(container).queryByRole('button', { name: 'Full output' })).toBe(null);
     expect(calls).toStrictEqual([]);
@@ -67,12 +67,12 @@ describe('ToolComponent', () => {
     expect(calls).toStrictEqual([]);
     fireEvent.click(view.getByRole('button', { name: 'Bash' }));
     fireEvent.click(view.getByRole('button', { name: 'Full output' }));
-    expect((await view.findByText('total 0')).tagName).toBe('PRE');
+    expect((await view.findByText('total', { exact: false })).textContent).toBe('total 0\n');
     expect(calls).toStrictEqual([
       { channel: 'chats:file', input: { id: 'ola', path: 'outputs/c1.log' } },
     ]);
     fireEvent.click(view.getByRole('button', { name: 'Hide output' }));
-    expect(view.queryByText('total 0')).toBe(null);
+    expect(view.queryByText('total', { exact: false })).toBe(null);
   });
 
   test('[CHTOOC-BUS-U03] still running, the line spins; an output that cannot be read says so', async () => {

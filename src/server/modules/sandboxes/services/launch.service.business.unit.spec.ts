@@ -112,7 +112,11 @@ describe('LaunchService', () => {
       'pnpm dev',
     ]);
     expect(supervisor.spawned[2]?.cwd).toBe(path);
+    // Sem terminal, a aplicação só colore a saída se alguém pedir.
     expect(supervisor.spawned[2]?.env).toStrictEqual({
+      FORCE_COLOR: '1',
+      CLICOLOR_FORCE: '1',
+      COMPOSE_ANSI: 'always',
       API_URL: 'http://localhost:20000',
       MODE: 'sandbox',
       API_PORT: '20000',
@@ -272,6 +276,9 @@ describe('LaunchService', () => {
       [
         'pnpm dev',
         {
+          FORCE_COLOR: '1',
+          CLICOLOR_FORCE: '1',
+          COMPOSE_ANSI: 'always',
           API_URL: 'http://localhost:20000',
           MODE: 'sandbox',
           PATH: `${path}.docker:\${PATH}`,

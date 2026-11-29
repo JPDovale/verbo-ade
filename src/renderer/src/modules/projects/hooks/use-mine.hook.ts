@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Runtime } from '../../../../../shared/schemas/agent.schema';
+import type { Revision } from './use-revision.hook';
 
 type MineState =
   | { readonly status: 'loading' }
@@ -30,7 +31,7 @@ const NOWHERE: MineState = { status: 'ready', person: null, runtimes: {}, accoun
  * Como os agentes de um projeto rodam para a pessoa e com que conta: o arquivo dela em
  * `.verbo/people/`, versionado com o projeto. Fora de um projeto, nada a ler.
  */
-export function useMine(project?: string): Mine {
+export function useMine(project?: string, revision?: Revision): Mine {
   const [state, setState] = useState<MineState>({ status: 'loading' });
   const reload = useCallback(
     () =>
@@ -50,18 +51,26 @@ export function useMine(project?: string): Mine {
   useEffect(() => {
     void reload();
   }, [reload]);
+  const changes = revision?.count ?? 0;
+  useEffect(() => {
+    if (changes > 0) void reload();
+  }, [reload, changes]);
+  const written = async (): Promise<void> => {
+    await reload();
+    revision?.changed();
+  };
   return {
     state: project === undefined ? NOWHERE : state,
     choose: async (agent, runtime) => {
       if (project === undefined) return;
       const chosen = await window.verbo.projects.choose({ path: project, agent, runtime });
-      if (chosen.ok) await reload();
+      if (chosen.ok) await written();
       return chosen.ok ? undefined : chosen.error;
     },
     pick: async (agent, connection) => {
       if (project === undefined) return;
       const picked = await window.verbo.projects.pick({ path: project, agent, connection });
-      if (picked.ok) await reload();
+      if (picked.ok) await written();
       return picked.ok ? undefined : picked.error;
     },
   };

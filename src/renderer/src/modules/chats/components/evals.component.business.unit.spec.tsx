@@ -34,9 +34,9 @@ describe('EvalsComponent (chats)', () => {
     const { container } = render(<EvalsComponent event={{ ...ROUND, round: 2 }} />);
     const view = within(container);
     expect(view.getByText('Evals · rodada 2 de 3').tagName).not.toBe('');
-    expect(view.queryByText('a.ts(3): erro')).toBeNull();
+    expect(container.querySelector('pre')).toBeNull();
     fireEvent.click(view.getByRole('button', { name: 'Tipos' }));
-    expect(view.getByText('a.ts(3): erro').tagName).toBe('PRE');
+    expect(container.querySelector('pre')?.textContent).toBe('a.ts(3): erro\n');
     expect(view.getByText('código 2').tagName).toBe('SPAN');
     document.documentElement.lang = 'en';
   });

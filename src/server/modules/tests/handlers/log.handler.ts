@@ -14,7 +14,7 @@ export class LogHandler implements Handler {
   constructor(private readonly service: LogService) {}
 
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    const log = this.service.execute(input.id);
+    const log = this.service.execute(input.id, input.colored);
     return Promise.resolve(log.ok ? ok({ text: log.value }) : log);
   }
 }

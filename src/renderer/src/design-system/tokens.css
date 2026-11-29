@@ -1,6 +1,9 @@
 @import 'tailwindcss';
-/* A fonte do app, embutida (variável, de 100 a 900): a mesma em qualquer sistema. */
-@import '@fontsource-variable/inter';
+/* As fontes do app, embutidas (variáveis, de 100 a 900): as mesmas em qualquer sistema. */
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+/* O terminal integrado: o esqueleto da tela dele (as cores vêm do tema, no código da primitive). */
+@import '@xterm/xterm/css/xterm.css';
 
 /*
  * Os tokens do Verbo ADE: toda cor e fonte existe aqui, uma vez. A paleta padrão do Tailwind e as
@@ -24,7 +27,13 @@
   --color-on-accent: #140a03;
   --color-positive: #7bd88f;
   --color-danger: #ff5c5c;
-  /* Os mascotes dos agentes (as cores do corpo, a dos olhos e a do brilho do vidro): os mesmos em todo tema. */
+  /* O realce de sintaxe (saídas, JSON e blocos de código), na paleta de cada tema. */
+  --color-syntax-keyword: #c792ea;
+  --color-syntax-string: #9ece6a;
+  --color-syntax-number: #ffb454;
+  --color-syntax-property: #7cc7ff;
+  --color-syntax-function: #ffd580;
+  /* Os mascotes dos agentes (as cores da luz, a do disco escuro e a do brilho): os mesmos em todo tema. */
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -41,7 +50,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 
   --shadow-*: initial;
@@ -52,11 +61,40 @@
   /* Um texto mínimo, para números dentro de selos (a conta de um provedor, no canto da marca). */
   --text-micro: 0.5625rem;
   --text-micro--line-height: 1;
+  /* Um texto miúdo, para o que acompanha um nome (quem é a pessoa num projeto). */
+  --text-tiny: 0.6875rem;
+  --text-tiny--line-height: 1.4;
 
-  /* Os mascotes: flutuam devagar, piscam de vez em quando e olham em volta. */
+  /*
+   * Os mascotes. Quatro jeitos de piscar e quatro de olhar (cada um com o próprio tempo e atraso),
+   * para os agentes não se mexerem juntos; a luz da borda (lean) acompanha o olhar (glance).
+   */
   --animate-float: float 3.2s ease-in-out infinite;
-  --animate-blink: blink 4.6s ease-in-out infinite;
-  --animate-glance: glance 8s ease-in-out infinite;
+  --animate-blink-a: blink 4.6s ease-in-out -0.4s infinite;
+  --animate-blink-b: blink-twice 5.8s ease-in-out -2.1s infinite;
+  --animate-blink-c: blink 3.4s ease-in-out -1.3s infinite;
+  --animate-blink-d: blink-twice 7.1s ease-in-out -3.7s infinite;
+  --animate-glance-a: glance 8s ease-in-out -1s infinite;
+  --animate-glance-b: glance-wide 9.5s ease-in-out -4.2s infinite;
+  --animate-glance-c: glance 11s ease-in-out -6.5s infinite;
+  --animate-glance-d: glance-wide 7s ease-in-out -2.8s infinite;
+  --animate-lean-a: lean 8s ease-in-out -1s infinite;
+  --animate-lean-b: lean-wide 9.5s ease-in-out -4.2s infinite;
+  --animate-lean-c: lean 11s ease-in-out -6.5s infinite;
+  --animate-lean-d: lean-wide 7s ease-in-out -2.8s infinite;
+  /* A luz em cada estado: respirando, trabalhando, chamando, comemorando e dormindo. */
+  --animate-mascot-halo: mascot-halo 4.8s ease-in-out infinite;
+  --animate-mascot-flare: mascot-halo 1.2s ease-in-out infinite;
+  --animate-mascot-breathe: mascot-breathe 3.6s ease-in-out infinite;
+  --animate-mascot-doze: mascot-breathe 7s ease-in-out infinite;
+  --animate-mascot-drift: pulsar-beam 90s linear infinite;
+  --animate-mascot-whirl: pulsar-beam 14s linear infinite;
+  --animate-mascot-spin: pulsar-beam 1.2s linear infinite;
+  --animate-mascot-scan: mascot-scan 1.8s ease-in-out infinite;
+  --animate-mascot-ping: mascot-ping 1.25s ease-out infinite;
+  --animate-mascot-burst: mascot-ping 0.9s ease-out both;
+  --animate-mascot-cheer: mascot-cheer 0.8s ease-out;
+  --animate-mascot-orbit: mascot-orbit 6s linear infinite;
 
   /*
    * Trabalhando: uma estrela pulsar. O núcleo pulsa, os dois feixes giram em volta dele e, a cada
@@ -156,11 +194,190 @@
     }
   }
 
+  @keyframes blink-twice {
+    0%,
+    86%,
+    92%,
+    100% {
+      transform: scaleY(1);
+    }
+    89%,
+    95% {
+      transform: scaleY(0.1);
+    }
+  }
+
+  @keyframes glance-wide {
+    0%,
+    10%,
+    100% {
+      transform: translate(0, 0);
+    }
+    14%,
+    30% {
+      transform: translate(3.5px, 0);
+    }
+    36%,
+    48% {
+      transform: translate(-3.5px, 1px);
+    }
+    56%,
+    70% {
+      transform: translate(0, -2.5px);
+    }
+    76%,
+    90% {
+      transform: translate(2px, 2.5px);
+    }
+  }
+
+  @keyframes lean {
+    0%,
+    16%,
+    92%,
+    100% {
+      transform: rotate(-30deg);
+    }
+    22%,
+    38% {
+      transform: rotate(-90deg);
+    }
+    44%,
+    58% {
+      transform: rotate(56deg);
+    }
+    64%,
+    74% {
+      transform: rotate(158deg);
+    }
+    80%,
+    86% {
+      transform: rotate(-53deg);
+    }
+  }
+
+  @keyframes lean-wide {
+    0%,
+    10%,
+    100% {
+      transform: rotate(-30deg);
+    }
+    14%,
+    30% {
+      transform: rotate(90deg);
+    }
+    36%,
+    48% {
+      transform: rotate(-105deg);
+    }
+    56%,
+    70% {
+      transform: rotate(0deg);
+    }
+    76%,
+    90% {
+      transform: rotate(140deg);
+    }
+  }
+
+  @keyframes mascot-halo {
+    0%,
+    100% {
+      opacity: 0.65;
+      transform: scale(0.95);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.05);
+    }
+  }
+
+  @keyframes mascot-breathe {
+    0%,
+    100% {
+      transform: scale(0.985);
+    }
+    50% {
+      transform: scale(1.02);
+    }
+  }
+
+  @keyframes mascot-scan {
+    0%,
+    100% {
+      transform: translate(-3.6px, 1.6px);
+    }
+    50% {
+      transform: translate(3.6px, 1.6px);
+    }
+  }
+
+  @keyframes mascot-ping {
+    0% {
+      opacity: 0.8;
+      transform: scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.85);
+    }
+  }
+
+  @keyframes mascot-cheer {
+    25% {
+      transform: scale(1.09);
+    }
+    55% {
+      transform: scale(0.97);
+    }
+  }
+
+  /* A lua da órbita (31 × 10), a partir da ponta direita; no alto do meio ela está atrás do disco. */
+  @keyframes mascot-orbit {
+    0%,
+    100% {
+      transform: translate(0, 0);
+    }
+    12.5% {
+      transform: translate(-9.1px, 7.1px);
+    }
+    25% {
+      transform: translate(-31px, 10px);
+    }
+    37.5% {
+      transform: translate(-52.9px, 7.1px);
+    }
+    50% {
+      transform: translate(-62px, 0);
+    }
+    62.5% {
+      opacity: 1;
+      transform: translate(-52.9px, -7.1px);
+    }
+    75% {
+      opacity: 0;
+      transform: translate(-31px, -10px);
+    }
+    87.5% {
+      opacity: 1;
+      transform: translate(-9.1px, -7.1px);
+    }
+  }
+
   --font-sans:
-    'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu,
+    'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu,
     Cantarell, 'Helvetica Neue', sans-serif;
   --font-mono:
-    ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+    'Geist Mono Variable', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas,
+    'Liberation Mono', monospace;
+  /*
+   * O terminal integrado: a mono do app e, para os ícones dos prompts (powerlevel10k, starship), as
+   * Nerd Fonts que a máquina tiver.
+   */
+  --font-terminal:
+    'Geist Mono Variable', 'Symbols Nerd Font Mono', 'MesloLGS NF', 'MesloLGS Nerd Font Mono',
+    'JetBrainsMono Nerd Font Mono', 'FiraCode Nerd Font Mono', 'Hack Nerd Font Mono', ui-monospace,
+    monospace;
 }
 
 /*
@@ -181,6 +398,11 @@
   --color-on-accent: #140a03;
   --color-positive: #7bd88f;
   --color-danger: #ff5c5c;
+  --color-syntax-keyword: #c792ea;
+  --color-syntax-string: #9ece6a;
+  --color-syntax-number: #ffb454;
+  --color-syntax-property: #7cc7ff;
+  --color-syntax-function: #ffd580;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -197,7 +419,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -215,6 +437,11 @@
   --color-on-accent: #ffffff;
   --color-positive: #2f9e44;
   --color-danger: #e03131;
+  --color-syntax-keyword: #8839ef;
+  --color-syntax-string: #2b7a3b;
+  --color-syntax-number: #b35900;
+  --color-syntax-property: #0b6bcb;
+  --color-syntax-function: #8a6100;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -231,7 +458,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -249,6 +476,11 @@
   --color-on-accent: #0d1117;
   --color-positive: #3fb950;
   --color-danger: #f85149;
+  --color-syntax-keyword: #ff7b72;
+  --color-syntax-string: #a5d6ff;
+  --color-syntax-number: #79c0ff;
+  --color-syntax-property: #7ee787;
+  --color-syntax-function: #d2a8ff;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -265,7 +497,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -283,6 +515,11 @@
   --color-on-accent: #ffffff;
   --color-positive: #1a7f37;
   --color-danger: #cf222e;
+  --color-syntax-keyword: #cf222e;
+  --color-syntax-string: #0a3069;
+  --color-syntax-number: #0550ae;
+  --color-syntax-property: #116329;
+  --color-syntax-function: #8250df;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -299,7 +536,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -317,6 +554,11 @@
   --color-on-accent: #ffffff;
   --color-positive: #2ea043;
   --color-danger: #f85149;
+  --color-syntax-keyword: #569cd6;
+  --color-syntax-string: #ce9178;
+  --color-syntax-number: #b5cea8;
+  --color-syntax-property: #9cdcfe;
+  --color-syntax-function: #dcdcaa;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -333,7 +575,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -351,6 +593,11 @@
   --color-on-accent: #ffffff;
   --color-positive: #2ea043;
   --color-danger: #d1242f;
+  --color-syntax-keyword: #0000ff;
+  --color-syntax-string: #a31515;
+  --color-syntax-number: #098658;
+  --color-syntax-property: #0451a5;
+  --color-syntax-function: #795e26;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -367,7 +614,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -385,6 +632,11 @@
   --color-on-accent: #282c34;
   --color-positive: #98c379;
   --color-danger: #e06c75;
+  --color-syntax-keyword: #c678dd;
+  --color-syntax-string: #98c379;
+  --color-syntax-number: #d19a66;
+  --color-syntax-property: #e06c75;
+  --color-syntax-function: #61afef;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -401,7 +653,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -419,6 +671,11 @@
   --color-on-accent: #282a36;
   --color-positive: #50fa7b;
   --color-danger: #ff5555;
+  --color-syntax-keyword: #ff79c6;
+  --color-syntax-string: #f1fa8c;
+  --color-syntax-number: #bd93f9;
+  --color-syntax-property: #8be9fd;
+  --color-syntax-function: #50fa7b;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -435,7 +692,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -453,6 +710,11 @@
   --color-on-accent: #272822;
   --color-positive: #a6e22e;
   --color-danger: #f92672;
+  --color-syntax-keyword: #f92672;
+  --color-syntax-string: #e6db74;
+  --color-syntax-number: #ae81ff;
+  --color-syntax-property: #66d9ef;
+  --color-syntax-function: #a6e22e;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -469,7 +731,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -487,6 +749,11 @@
   --color-on-accent: #fdf6e3;
   --color-positive: #859900;
   --color-danger: #dc322f;
+  --color-syntax-keyword: #859900;
+  --color-syntax-string: #2aa198;
+  --color-syntax-number: #d33682;
+  --color-syntax-property: #268bd2;
+  --color-syntax-function: #b58900;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -503,7 +770,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -521,6 +788,11 @@
   --color-on-accent: #fdf6e3;
   --color-positive: #859900;
   --color-danger: #dc322f;
+  --color-syntax-keyword: #859900;
+  --color-syntax-string: #2aa198;
+  --color-syntax-number: #d33682;
+  --color-syntax-property: #268bd2;
+  --color-syntax-function: #b58900;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -537,7 +809,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -555,6 +827,11 @@
   --color-on-accent: #2e3440;
   --color-positive: #a3be8c;
   --color-danger: #bf616a;
+  --color-syntax-keyword: #81a1c1;
+  --color-syntax-string: #a3be8c;
+  --color-syntax-number: #b48ead;
+  --color-syntax-property: #8fbcbb;
+  --color-syntax-function: #88c0d0;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -571,7 +848,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -589,6 +866,11 @@
   --color-on-accent: #282828;
   --color-positive: #b8bb26;
   --color-danger: #fb4934;
+  --color-syntax-keyword: #fb4934;
+  --color-syntax-string: #b8bb26;
+  --color-syntax-number: #d3869b;
+  --color-syntax-property: #83a598;
+  --color-syntax-function: #fabd2f;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -605,7 +887,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -623,6 +905,11 @@
   --color-on-accent: #fbf1c7;
   --color-positive: #79740e;
   --color-danger: #9d0006;
+  --color-syntax-keyword: #9d0006;
+  --color-syntax-string: #79740e;
+  --color-syntax-number: #8f3f71;
+  --color-syntax-property: #076678;
+  --color-syntax-function: #b57614;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -639,7 +926,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -657,6 +944,11 @@
   --color-on-accent: #1a1b26;
   --color-positive: #9ece6a;
   --color-danger: #f7768e;
+  --color-syntax-keyword: #bb9af7;
+  --color-syntax-string: #9ece6a;
+  --color-syntax-number: #ff9e64;
+  --color-syntax-property: #73daca;
+  --color-syntax-function: #7aa2f7;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -673,7 +965,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -691,6 +983,11 @@
   --color-on-accent: #1e1e2e;
   --color-positive: #a6e3a1;
   --color-danger: #f38ba8;
+  --color-syntax-keyword: #cba6f7;
+  --color-syntax-string: #a6e3a1;
+  --color-syntax-number: #fab387;
+  --color-syntax-property: #89b4fa;
+  --color-syntax-function: #f9e2af;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -707,7 +1004,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -725,6 +1022,11 @@
   --color-on-accent: #eff1f5;
   --color-positive: #40a02b;
   --color-danger: #d20f39;
+  --color-syntax-keyword: #8839ef;
+  --color-syntax-string: #40a02b;
+  --color-syntax-number: #fe640b;
+  --color-syntax-property: #1e66f5;
+  --color-syntax-function: #df8e1d;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -741,7 +1043,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -759,6 +1061,11 @@
   --color-on-accent: #191724;
   --color-positive: #9ccfd8;
   --color-danger: #eb6f92;
+  --color-syntax-keyword: #31748f;
+  --color-syntax-string: #f6c177;
+  --color-syntax-number: #ebbcba;
+  --color-syntax-property: #9ccfd8;
+  --color-syntax-function: #c4a7e7;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -775,7 +1082,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -793,6 +1100,11 @@
   --color-on-accent: #1f1f28;
   --color-positive: #98bb6c;
   --color-danger: #e46876;
+  --color-syntax-keyword: #957fb8;
+  --color-syntax-string: #98bb6c;
+  --color-syntax-number: #d27e99;
+  --color-syntax-property: #7fb4ca;
+  --color-syntax-function: #7e9cd8;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -809,7 +1121,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -827,6 +1139,11 @@
   --color-on-accent: #2d353b;
   --color-positive: #83c092;
   --color-danger: #e67e80;
+  --color-syntax-keyword: #e67e80;
+  --color-syntax-string: #a7c080;
+  --color-syntax-number: #d699b6;
+  --color-syntax-property: #7fbbb3;
+  --color-syntax-function: #dbbc7f;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -843,7 +1160,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -861,6 +1178,11 @@
   --color-on-accent: #011627;
   --color-positive: #addb67;
   --color-danger: #ef5350;
+  --color-syntax-keyword: #c792ea;
+  --color-syntax-string: #ecc48d;
+  --color-syntax-number: #f78c6c;
+  --color-syntax-property: #7fdbca;
+  --color-syntax-function: #82aaff;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -877,7 +1199,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -895,6 +1217,11 @@
   --color-on-accent: #292d3e;
   --color-positive: #c3e88d;
   --color-danger: #f07178;
+  --color-syntax-keyword: #c792ea;
+  --color-syntax-string: #c3e88d;
+  --color-syntax-number: #f78c6c;
+  --color-syntax-property: #89ddff;
+  --color-syntax-function: #82aaff;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -911,7 +1238,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -929,6 +1256,11 @@
   --color-on-accent: #0b0e14;
   --color-positive: #aad94c;
   --color-danger: #d95757;
+  --color-syntax-keyword: #ff8f40;
+  --color-syntax-string: #aad94c;
+  --color-syntax-number: #d2a6ff;
+  --color-syntax-property: #39bae6;
+  --color-syntax-function: #ffb454;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -945,7 +1277,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -963,6 +1295,11 @@
   --color-on-accent: #fcfcfc;
   --color-positive: #86b300;
   --color-danger: #e65050;
+  --color-syntax-keyword: #fa8d3e;
+  --color-syntax-string: #86b300;
+  --color-syntax-number: #a37acc;
+  --color-syntax-property: #55b4d4;
+  --color-syntax-function: #f2ae49;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -979,7 +1316,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -997,6 +1334,11 @@
   --color-on-accent: #1d1f21;
   --color-positive: #b5bd68;
   --color-danger: #cc6666;
+  --color-syntax-keyword: #b294bb;
+  --color-syntax-string: #b5bd68;
+  --color-syntax-number: #de935f;
+  --color-syntax-property: #8abeb7;
+  --color-syntax-function: #81a2be;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -1013,7 +1355,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -1031,6 +1373,11 @@
   --color-on-accent: #193549;
   --color-positive: #3ad900;
   --color-danger: #ff628c;
+  --color-syntax-keyword: #ff9d00;
+  --color-syntax-string: #a5ff90;
+  --color-syntax-number: #ff628c;
+  --color-syntax-property: #9effff;
+  --color-syntax-function: #ffc600;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -1047,7 +1394,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -1065,6 +1412,11 @@
   --color-on-accent: #262335;
   --color-positive: #72f1b8;
   --color-danger: #fe4450;
+  --color-syntax-keyword: #fede5d;
+  --color-syntax-string: #ff8b39;
+  --color-syntax-number: #f97e72;
+  --color-syntax-property: #72f1b8;
+  --color-syntax-function: #36f9f6;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -1081,7 +1433,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 
@@ -1099,6 +1451,11 @@
   --color-on-accent: #1c1e26;
   --color-positive: #29d398;
   --color-danger: #e95678;
+  --color-syntax-keyword: #b877db;
+  --color-syntax-string: #fab795;
+  --color-syntax-number: #f09483;
+  --color-syntax-property: #e95678;
+  --color-syntax-function: #25b0bc;
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -1115,7 +1472,7 @@
   --color-mascot-violet: #c084fc;
   --color-mascot-pink: #f783ac;
   --color-mascot-rose: #ff8fab;
-  --color-mascot-ink: #2f2a3b;
+  --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
 

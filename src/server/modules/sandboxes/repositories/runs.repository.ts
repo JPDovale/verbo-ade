@@ -1,20 +1,17 @@
+import { plain } from '../../../../shared/kernel/terminal';
 import type { SandboxStatus } from '../../../../shared/schemas/sandbox.schema';
 import type { Supervised } from '../../../shared/providers/supervisor/supervisor.provider';
 
 /** O tanto de saída guardado por sandbox: passou disso, o começo vai embora. */
 const KEEP = 256 * 1024;
 
-/** O caractere que abre as cores e os movimentos do terminal (ESC). */
-const ESCAPE = String.fromCharCode(27);
-
-/** As sequências do terminal (cores, limpar a linha), que só sujariam o texto na tela. */
-const CONTROLS = new RegExp(`${ESCAPE}\\[[0-9;?]*[ -/]*[@-~]|${ESCAPE}\\][^\\u0007]*\\u0007`, 'g');
-
 /** Um sandbox na memória: o estado, o erro, a saída e o comando que roda nele agora. */
 interface Run {
   status: SandboxStatus;
   error: string | null;
   log: string;
+  /** A mesma saída como o terminal a mostra: com as cores e os movimentos dele. */
+  screen: string;
   current: Supervised | undefined;
 }
 
@@ -22,7 +19,18 @@ interface Run {
 const ACTIVE: readonly SandboxStatus[] = ['preparing', 'starting', 'running'];
 
 /** O estado de um sandbox que ninguém subiu desde que o servidor começou. */
-const IDLE: Readonly<Run> = { status: 'stopped', error: null, log: '', current: undefined };
+const IDLE: Readonly<Run> = {
+  status: 'stopped',
+  error: null,
+  log: '',
+  screen: '',
+  current: undefined,
+};
+
+/** Só o fim, até `KEEP`. */
+function tail(text: string): string {
+  return text.length > KEEP ? text.slice(text.length - KEEP) : text;
+}
 
 /**
  * O que os sandboxes estão fazendo agora, só na memória: a aplicação não sobrevive ao servidor (ele
@@ -46,15 +54,20 @@ export class RunsRepository {
     run.error = status === 'failed' ? error : null;
   }
 
-  /** Acrescenta à saída, sem as sequências do terminal, guardando só o fim. */
+  /** Acrescenta à saída (o texto limpo e o do terminal), guardando só o fim. */
   append(id: string, text: string): void {
     const run = this.runOf(id);
-    const log = run.log + text.replace(CONTROLS, '').replace(/\r\n?/g, '\n');
-    run.log = log.length > KEEP ? log.slice(log.length - KEEP) : log;
+    run.log = tail(run.log + plain(text));
+    run.screen = tail(run.screen + text);
   }
 
   log(id: string): string {
     return this.runs.get(id)?.log ?? '';
+  }
+
+  /** A saída como um terminal a mostra, com as cores. */
+  screen(id: string): string {
+    return this.runs.get(id)?.screen ?? '';
   }
 
   /** O comando que roda no sandbox agora (um passo do setup ou a aplicação). */

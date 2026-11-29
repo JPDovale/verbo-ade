@@ -5,23 +5,27 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import { useSandboxes } from '../hooks/use-sandboxes.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { NewSandboxComponent } from './new-sandbox.component';
-import type { SandboxWindow } from './place.component';
 import { SandboxComponent } from './sandbox.component';
 import { StatusComponent } from './status.component';
 import { TestsComponent } from './tests.component';
 
+/**
+ * Uma janela dos sandboxes: a de um sandbox (o slug é o id), a de criar um no projeto ou a dos
+ * testes do projeto (o slug é a raiz).
+ */
+type SandboxWindow =
+  | { readonly kind: 'sandbox'; readonly slug: string }
+  | { readonly kind: 'new-sandbox'; readonly slug: string }
+  | { readonly kind: 'tests'; readonly slug: string };
+
 export interface SandboxWindowProps {
   /** O que a janela mostra: um sandbox, ou a criação de um no projeto. */
   readonly target: SandboxWindow;
-  /** Onde se trabalha agora (um projeto ou a cópia de um sandbox). */
-  readonly place: string | undefined;
   /** Os botões do canto do cabeçalho (maximizar, fechar). */
   readonly close: ReactNode;
   readonly moves?: WindowMoves | undefined;
   /** Troca o que a janela mostra (o sandbox recém-criado). */
   readonly onShow: (target: SandboxWindow) => void;
-  /** Troca onde se trabalha; sem quem troque, o botão de trabalhar no sandbox não aparece. */
-  readonly onSelect?: ((project: string | undefined) => void) | undefined;
 }
 
 /** Uma janela com um título só no cabeçalho (e os botões do canto). */
@@ -54,30 +58,27 @@ function Titled({
 
 /**
  * Uma janela dos sandboxes, na seção dos agentes: a de um sandbox (o estado, as portas, a saída), a
- * de criar um no projeto (que, criado, passa a mostrá-lo) ou a dos testes do projeto. Apagar o sandbox em que se trabalha
- * volta ao projeto dele.
+ * de criar um no projeto (que, criado, passa a mostrá-lo) ou a dos testes do projeto.
  */
 export function SandboxWindowComponent({
   target,
-  place,
   close,
   moves,
   onShow,
-  onSelect,
 }: SandboxWindowProps): ReactElement {
   const wording = useWording();
   const sandboxes = useSandboxes();
   if (target.kind === 'tests')
     return (
       <Titled close={close} moves={moves} title={wording.tests}>
-        <TestsComponent place={place ?? target.slug} project={target.slug} />
+        <TestsComponent place={target.slug} project={target.slug} />
       </Titled>
     );
   if (target.kind === 'new-sandbox')
     return (
       <Titled close={close} moves={moves} title={wording.newSandbox}>
         <NewSandboxComponent
-          place={place}
+          place={target.slug}
           onCreate={async (folder) => {
             const created = await sandboxes.create(folder);
             if (created.sandbox) onShow({ kind: 'sandbox', slug: created.sandbox.id });
@@ -112,13 +113,8 @@ export function SandboxWindowComponent({
           actions={{
             start: () => void sandboxes.start(sandbox.id),
             stop: () => void sandboxes.stop(sandbox.id),
-            remove: () => {
-              if (place === sandbox.path) onSelect?.(sandbox.project);
-              void sandboxes.remove(sandbox.id);
-            },
-            use: () => onSelect?.(sandbox.path),
+            remove: () => void sandboxes.remove(sandbox.id),
           }}
-          using={place === sandbox.path}
           sandbox={sandbox}
         />
       )}

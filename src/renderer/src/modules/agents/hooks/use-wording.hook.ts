@@ -1,8 +1,16 @@
 import type { Language } from '../../../../../shared/schemas/settings.schema';
 import { useText } from '../../language/hooks/use-text.hook';
 
-/** Os textos do acesso de um agente aos servidores MCP e dos evals dele. */
+/** Os textos da galeria, do acesso de um agente aos servidores MCP e dos evals dele. */
 export interface Wording {
+  /** A janela com os agentes e as salas de um lugar. */
+  readonly gallery: string;
+  /** O botão da galeria no cabeçalho de um grupo da barra. */
+  readonly galleryOf: (name: string) => string;
+  /** O botão dos testes no cabeçalho de um projeto. */
+  readonly testsOf: (name: string) => string;
+  readonly noAgentsYet: string;
+  readonly noRoomsYet: string;
   readonly mcp: string;
   readonly mcpHint: string;
   readonly noMcp: string;
@@ -30,6 +38,11 @@ export interface Wording {
 }
 
 const EN: Wording = {
+  gallery: 'Agents and rooms',
+  galleryOf: (name) => `Agents and rooms of ${name}`,
+  testsOf: (name) => `Tests of ${name}`,
+  noAgentsYet: 'No agents yet.',
+  noRoomsYet: 'No rooms yet.',
   mcp: 'MCP servers',
   mcpHint:
     'Which MCP servers of its account the agent can use, and which tools of each. The account chats use all of them.',
@@ -57,6 +70,11 @@ const EN: Wording = {
 };
 
 const PT: Wording = {
+  gallery: 'Agentes e salas',
+  galleryOf: (name) => `Agentes e salas de ${name}`,
+  testsOf: (name) => `Testes de ${name}`,
+  noAgentsYet: 'Nenhum agente ainda.',
+  noRoomsYet: 'Nenhuma sala ainda.',
   mcp: 'Servidores MCP',
   mcpHint:
     'Quais servidores MCP da conta o agente pode usar, e quais ferramentas de cada um. Os chats da conta usam todos.',

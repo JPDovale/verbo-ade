@@ -4,8 +4,7 @@ import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
-import type { SandboxWindow } from './place.component';
-import { SandboxWindowComponent } from './sandbox-window.component';
+import { SandboxWindowComponent, type SandboxWindowProps } from './sandbox-window.component';
 
 interface Call {
   readonly channel: string;
@@ -36,20 +35,17 @@ const login: Sandbox = {
   error: null,
 };
 
-/** Monta a janela, anotando o que ela pede para mostrar e onde manda trabalhar. */
-function windowOf(target: SandboxWindow, place?: string) {
+/** Monta a janela, anotando o que ela pede para mostrar. */
+function windowOf(target: SandboxWindowProps['target']) {
   const onShow = vi.fn();
-  const onSelect = vi.fn();
   const element = render(
     <SandboxWindowComponent
       close={<button type="button">Fechar</button>}
-      onSelect={onSelect}
       onShow={onShow}
-      place={place}
       target={target}
     />,
   );
-  return { onShow, onSelect, ...element, view: within(element.container) };
+  return { onShow, ...element, view: within(element.container) };
 }
 
 /** Os canais pedidos, fora as leituras que se repetem (a lista e a saída). */
@@ -60,7 +56,7 @@ function asked(calls: readonly Call[]): Call[] {
 }
 
 describe('SandboxWindowComponent', () => {
-  test('[SANDBO-BUS-U01] the creation window starts the application in the folder of where one works and then shows it; a refusal stays, showing why', async () => {
+  test('[SANDBO-BUS-U01] the creation window starts the application in the folder of the project and then shows it; a refusal stays, showing why', async () => {
     document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = {
       'sandboxes:list': ok({ sandboxes: [] }),
@@ -69,7 +65,7 @@ describe('SandboxWindowComponent', () => {
       'sandboxes:create': fail({ code: 'no-recipe', message: 'O projeto não tem a receita.' }),
     };
     const calls = mainAnswering(answers);
-    const { onShow, view, unmount } = windowOf({ kind: 'new-sandbox', slug: shop }, shop);
+    const { onShow, view, unmount } = windowOf({ kind: 'new-sandbox', slug: shop });
     expect(view.getByText('New sandbox')).toBeInstanceOf(HTMLElement);
     expect(view.getByRole('button', { name: 'Fechar' })).toBeInstanceOf(HTMLButtonElement);
     expect(view.getByText(shop)).toBeInstanceOf(HTMLElement);
@@ -88,48 +84,41 @@ describe('SandboxWindowComponent', () => {
     ]);
   });
 
-  test('[SANDBO-BUS-U02] the window of a sandbox has its state and name on top, and its buttons stop it and work in it', async () => {
+  test('[SANDBO-BUS-U02] the window of a sandbox has its state and name on top, and its button stops it', async () => {
     const calls = mainAnswering({
       'sandboxes:list': ok({ sandboxes: [login] }),
       'sandboxes:log': ok({ text: '' }),
       'sandboxes:stop': ok({ ...login, status: 'stopped', url: null }),
     });
-    const { onSelect, view, unmount } = windowOf({ kind: 'sandbox', slug: 'login' }, shop);
+    const { view, unmount } = windowOf({ kind: 'sandbox', slug: 'login' });
     expect(await view.findByText('Login')).toBeInstanceOf(HTMLElement);
     expect(view.getAllByRole('img', { name: 'running' })).toHaveLength(2);
     fireEvent.click(view.getByRole('button', { name: 'Stop' }));
-    fireEvent.click(view.getByRole('button', { name: 'Work here' }));
-    expect(onSelect.mock.calls).toStrictEqual([[login.path]]);
+    expect(view.queryByRole('button', { name: 'Work here' })).toBe(null);
     await waitFor(() =>
       expect(asked(calls)).toStrictEqual([{ channel: 'sandboxes:stop', input: { id: 'login' } }]),
     );
     unmount();
   });
 
-  test('[SANDBO-BUS-U03] deleting the sandbox one works in goes back to its project; deleting another stays where it is', async () => {
-    const answers: Record<string, unknown> = {
+  test('[SANDBO-BUS-U03] deleting a sandbox asks to remove it, with nothing about where one works', async () => {
+    const calls = mainAnswering({
       'sandboxes:list': ok({ sandboxes: [login] }),
       'sandboxes:log': ok({ text: '' }),
       'sandboxes:remove': ok({ id: 'login' }),
-    };
-    const calls = mainAnswering(answers);
-    const inside = windowOf({ kind: 'sandbox', slug: 'login' }, login.path);
-    await inside.view.findByText('Login');
-    expect(
-      inside.view.getByRole('button', { name: 'You are working here' }).hasAttribute('disabled'),
-    ).toBe(true);
-    fireEvent.click(inside.view.getByRole('button', { name: 'Delete sandbox' }));
-    expect(inside.onSelect.mock.calls).toStrictEqual([[shop]]);
+    });
+    const { view, unmount } = windowOf({ kind: 'sandbox', slug: 'login' });
+    await view.findByText('Login');
+    expect(view.queryByRole('button', { name: 'You are working here' })).toBe(null);
+    expect(view.queryByRole('button', { name: 'Work here' })).toBe(null);
+    const remove = view.getByRole('button', { name: 'Delete sandbox' });
+    expect(remove.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(remove);
     await waitFor(() =>
       expect(asked(calls)).toStrictEqual([{ channel: 'sandboxes:remove', input: { id: 'login' } }]),
     );
-    inside.unmount();
-    const outside = windowOf({ kind: 'sandbox', slug: 'login' }, shop);
-    await outside.view.findByText('Login');
-    fireEvent.click(outside.view.getByRole('button', { name: 'Delete sandbox' }));
-    expect(outside.onSelect.mock.calls).toStrictEqual([]);
-    await waitFor(() => expect(asked(calls)).toHaveLength(2));
-    outside.unmount();
+    expect(view.getByRole('button', { name: 'Fechar' })).toBeInstanceOf(HTMLButtonElement);
+    unmount();
   });
 
   test('[SANDBO-BUS-U04] the start button starts a stopped sandbox', async () => {
@@ -138,7 +127,7 @@ describe('SandboxWindowComponent', () => {
       'sandboxes:log': ok({ text: '' }),
       'sandboxes:start': ok(login),
     });
-    const { view, unmount } = windowOf({ kind: 'sandbox', slug: 'login' }, shop);
+    const { view, unmount } = windowOf({ kind: 'sandbox', slug: 'login' });
     fireEvent.click(await view.findByRole('button', { name: 'Start' }));
     await waitFor(() =>
       expect(asked(calls)).toStrictEqual([{ channel: 'sandboxes:start', input: { id: 'login' } }]),
@@ -148,14 +137,14 @@ describe('SandboxWindowComponent', () => {
 
   test('[SANDBO-BUS-U05] a sandbox not listed yet is still being made; once the list comes without it, it is gone', async () => {
     mainAnswering({ 'sandboxes:list': ok({ sandboxes: [] }) });
-    const { container, view, unmount } = windowOf({ kind: 'sandbox', slug: 'nada' }, shop);
+    const { container, view, unmount } = windowOf({ kind: 'sandbox', slug: 'nada' });
     expect(container.textContent).toBe('SandboxesFecharStarting…');
     expect(await view.findByText('This sandbox no longer exists.')).toBeInstanceOf(HTMLElement);
     expect(container.textContent).toBe('SandboxesFecharThis sandbox no longer exists.');
     unmount();
   });
 
-  test('[SANDBO-BUS-U06] the tests window has the tests title on top and runs the code of where one works; without a place, the project itself', async () => {
+  test('[SANDBO-BUS-U06] the tests window has the tests title on top and runs the code of the project itself', async () => {
     document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = {
       'sandboxes:list': ok({ sandboxes: [] }),
@@ -167,7 +156,7 @@ describe('SandboxWindowComponent', () => {
       'tests:run': fail({ code: 'no-tests', message: 'Sem testes.' }),
     };
     const calls = mainAnswering(answers);
-    const inside = windowOf({ kind: 'tests', slug: shop }, login.path);
+    const inside = windowOf({ kind: 'tests', slug: shop });
     expect(inside.view.getByRole('banner').textContent).toBe('TestsFechar');
     fireEvent.click(await inside.view.findByRole('button', { name: 'Run all' }));
     expect(await inside.view.findByText('Sem testes.')).toBeInstanceOf(HTMLElement);
@@ -176,7 +165,7 @@ describe('SandboxWindowComponent', () => {
     fireEvent.click(await nowhere.view.findByRole('button', { name: 'Run all' }));
     await waitFor(() =>
       expect(calls.filter((call) => call.channel === 'tests:run')).toStrictEqual([
-        { channel: 'tests:run', input: { source: login.path, suites: [] } },
+        { channel: 'tests:run', input: { source: shop, suites: [] } },
         { channel: 'tests:run', input: { source: shop, suites: [] } },
       ]),
     );

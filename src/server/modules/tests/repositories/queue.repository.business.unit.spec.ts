@@ -340,4 +340,18 @@ describe('QueueRepository', () => {
     queue.keep('t-1', 'saída');
     expect(queue.logPath('t-1')).toBe(`${dir}/tests/t-1/output.log`);
   });
+
+  test('[QUEUE-BUS-U92] keeps the output also as a terminal shows it; old runs give the clean one', () => {
+    const queue = fresh();
+    queue.add(queued('t-a'));
+    queue.add(queued('t-b'));
+    const green = `${String.fromCharCode(27)}[32mok${String.fromCharCode(27)}[0m\n`;
+    queue.keep('t-a', 'ok\n', green);
+    queue.keep('t-b', 'antiga\n');
+    expect([queue.log('t-a'), queue.log('t-a', true), queue.log('t-b', true)]).toStrictEqual([
+      'ok\n',
+      green,
+      'antiga\n',
+    ]);
+  });
 });

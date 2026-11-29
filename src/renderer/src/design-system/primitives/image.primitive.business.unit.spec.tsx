@@ -22,7 +22,7 @@ describe('Image', () => {
       <Image description="print.png" size="preview" source="data:image/png;base64,AA==" />,
     );
     expect(container.innerHTML).toBe(
-      '<img alt="print.png" class="max-h-80 max-w-full rounded-lg" draggable="false" src="data:image/png;base64,AA==">',
+      '<img alt="print.png" class="max-h-80 max-w-full rounded-lg object-contain" draggable="false" src="data:image/png;base64,AA==">',
     );
   });
 });

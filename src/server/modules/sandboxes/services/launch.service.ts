@@ -1,3 +1,4 @@
+import { COLORS } from '../../../../shared/kernel/terminal';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import type { RecordsRepository } from '../repositories/records.repository';
 import type { RunsRepository } from '../repositories/runs.repository';
@@ -22,14 +23,15 @@ export class LaunchService {
   async execute(record: SandboxRecord, plan: Plan): Promise<void> {
     const { recipe } = plan;
     if (this.halted(record.id)) return;
-    const env = this.stage.execute(record, plan);
-    if (!env.ok) return this.runs.set(record.id, 'failed', env.error.message);
+    const staged = this.stage.execute(record, plan);
+    if (!staged.ok) return this.runs.set(record.id, 'failed', staged.error.message);
+    const env = { ...COLORS, ...staged.value };
     // O seed (os dados do sandbox) vem depois do setup, na mesma primeira subida.
     const steps = [...recipe.setup, ...recipe.seed];
-    if (!record.prepared && !(await this.setup(record, steps, env.value))) return;
+    if (!record.prepared && !(await this.setup(record, steps, env))) return;
     if (this.halted(record.id)) return;
     const port = record.open === null ? undefined : record.ports[record.open];
-    const code = await this.run.execute(record, recipe.run, env.value, port);
+    const code = await this.run.execute(record, recipe.run, env, port);
     if (!code.ok || this.halted(record.id)) return;
     this.runs.append(record.id, `▸ a aplicação saiu (código ${String(code.value)})\n`);
     if (code.value === 0) return this.runs.set(record.id, 'stopped');

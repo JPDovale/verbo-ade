@@ -29,6 +29,8 @@ function existing(codename: string, slug: string): Agent {
   };
 }
 
+const NOBODY: readonly Agent[] = [];
+
 describe('useDraft', () => {
   test('[USEDRA-BUS-U01] draws a free star as codename, a body and a colour, on Opus with high effort', () => {
     const { result } = renderHook(() => useDraft([], FIRST));
@@ -223,5 +225,31 @@ describe('useDraft', () => {
       'runtime',
       'systemPrompt',
     ]);
+  });
+
+  test('[USEDRA-BUS-U14] a codename that an agent of the space already uses gives way to a free one', () => {
+    const { result, rerender } = renderHook(({ agents }) => useDraft(agents, () => 0), {
+      initialProps: { agents: NOBODY },
+    });
+    expect(result.current.draft.codename).toBe('Acamar');
+    rerender({
+      agents: [
+        {
+          slug: 'acamar',
+          name: 'Acamar',
+          description: '',
+          runtime: {
+            provider: 'claude-code',
+            model: 'claude-opus-5-5',
+            effort: 'high',
+            permissionMode: 'default',
+            allowedTools: [],
+            disallowedTools: [],
+          },
+          systemPrompt: '',
+        },
+      ],
+    });
+    expect(result.current.draft.codename).toBe('Achernar');
   });
 });

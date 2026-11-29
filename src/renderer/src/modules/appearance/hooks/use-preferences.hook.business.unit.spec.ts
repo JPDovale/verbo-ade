@@ -131,4 +131,19 @@ describe('usePreferences', () => {
       { channel: 'settings:language', input: { language: 'pt' } },
     ]);
   });
+
+  test('[APAPPK-BUS-U07] starts on the Eclipse icons, adopts the saved pack and saves the chosen one', async () => {
+    const calls = mainAnswering({
+      'settings:appearance': ok({ icons: 'neon' }),
+      'settings:icons': ok({ icons: 'pixel' }),
+    });
+    const { result } = renderHook(() => usePreferences());
+    expect(result.current.icons).toBe('eclipse');
+    await waitFor(() => expect(result.current.icons).toBe('neon'));
+    act(() => result.current.chooseIcons('pixel'));
+    expect(result.current.icons).toBe('pixel');
+    expect(calls.filter((call) => call.channel === 'settings:icons')).toStrictEqual([
+      { channel: 'settings:icons', input: { icons: 'pixel' } },
+    ]);
+  });
 });

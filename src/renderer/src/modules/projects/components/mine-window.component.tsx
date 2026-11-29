@@ -10,8 +10,10 @@ import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Connection } from '../../../../../shared/schemas/connection.schema';
+import { useBranches } from '../hooks/use-branches.hook';
 import type { AgentSeat, Seats } from '../hooks/use-seats.hook';
 import { useWording } from '../hooks/use-wording.hook';
+import { BaseComponent } from './base.component';
 
 /** A escolha da conta de um agente: as contas do provedor dele, a escolhida marcada. */
 function Picker({
@@ -95,6 +97,7 @@ function SeatRow({
       <Stack direction="row" gap="small">
         <Mascot
           color={agent.avatar?.color ?? 'yellow'}
+          seed={agent.slug}
           shape={agent.avatar?.shape ?? 'classic'}
           size="small"
         />
@@ -111,6 +114,8 @@ function SeatRow({
 }
 
 export interface MineWindowProps {
+  /** A raiz do projeto (a branch base é dele). */
+  readonly project: string;
   /** Os agentes do projeto. */
   readonly agents: readonly Agent[];
   /** A conta de cada agente e o arquivo da pessoa no projeto (os mesmos da barra, que marca os pendentes). */
@@ -123,11 +128,12 @@ export interface MineWindowProps {
 }
 
 /**
- * As configurações da pessoa no projeto, numa janela: cada agente com o provedor com que roda para
- * ela e a conta. Com mais de uma conta do provedor, um seletor escolhe qual (gravada em
+ * As configurações do projeto, numa janela: a branch base (do time todo) e, para a pessoa, cada
+ * agente com o provedor com que roda para ela e a conta. Com mais de uma conta do provedor, um seletor escolhe qual (gravada em
  * `.verbo/people/<pessoa>.yaml`); enquanto ninguém escolhe, o agente fica pendente e não roda.
  */
 export function MineWindowComponent({
+  project,
   agents,
   seats,
   close,
@@ -135,6 +141,7 @@ export function MineWindowComponent({
   onConnect,
 }: MineWindowProps): ReactElement {
   const wording = useWording();
+  const branches = useBranches(project);
   const { mine, connections } = seats;
   const [error, setError] = useState<string | undefined>();
   const person = mine.state.status === 'ready' ? mine.state.person : undefined;
@@ -145,7 +152,7 @@ export function MineWindowComponent({
       header={
         <>
           <Icon name="settings" size="small" tone="faint" />
-          <Text inline>{wording.yourSettings}</Text>
+          <Text inline>{wording.projectSettings}</Text>
           <Spacer />
           {close}
         </>
@@ -153,6 +160,7 @@ export function MineWindowComponent({
       moves={moves}
     >
       <Stack align="stretch" gap="small">
+        <BaseComponent branches={branches} />
         <Text size="small" tone="muted">
           {wording.yourSettingsHint}
         </Text>

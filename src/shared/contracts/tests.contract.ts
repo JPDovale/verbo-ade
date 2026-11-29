@@ -13,12 +13,17 @@ const byId = z.strictObject({ id: testRunSchema.shape.id });
 export const testsContract = defineContract('tests', {
   /**
    * As vagas e as baterias do projeto, e as execuções (da mais nova): as `limit` primeiras, e
-   * quantas o projeto tem ao todo (todas ficam gravadas).
+   * quantas o projeto tem ao todo (todas ficam gravadas). Com `chats`, `sources` ou `branches`, só
+   * as que um desses chats pediu, as do código de uma dessas pastas ou as de uma dessas branches, e o
+   * total é o delas.
    */
   list: {
     input: z.strictObject({
       project: projectPathSchema,
       limit: z.number().int().min(1).max(10_000).optional(),
+      chats: z.array(z.string().min(1)).optional(),
+      sources: z.array(projectPathSchema).optional(),
+      branches: z.array(z.string().min(1)).optional(),
     }),
     output: z.strictObject({
       parallel: z.number().int().min(0),
@@ -34,6 +39,9 @@ export const testsContract = defineContract('tests', {
   },
   /** Cancela uma execução (na fila, ou a bateria que roda). */
   cancel: { input: byId, output: testRunSchema },
-  /** A saída de uma execução (a de agora, se ela roda). */
-  log: { input: byId, output: z.strictObject({ text: z.string() }) },
+  /** A saída de uma execução (a de agora, se ela roda); `colored`, com as cores do terminal. */
+  log: {
+    input: byId.extend({ colored: z.boolean().optional() }),
+    output: z.strictObject({ text: z.string() }),
+  },
 });

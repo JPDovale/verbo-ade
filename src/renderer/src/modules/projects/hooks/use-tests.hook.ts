@@ -12,6 +12,9 @@ const POLL_MS = 1500;
 /** Quantas execuções vêm de cada vez (as outras, pedindo mais). */
 const PAGE = 50;
 
+/** O máximo que o contrato aceita: as execuções de uma conversa vêm todas. */
+const ALL = 10_000;
+
 type TestsState =
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly board: Board }
@@ -26,24 +29,55 @@ export interface Tests {
   readonly more: () => void;
 }
 
+/** O pedido: as primeiras `limit` do projeto ou, de alguém, todas as dele. */
+function queryOf(
+  limit: number,
+  chats: string | undefined,
+  sources: string | undefined,
+  branches: string | undefined,
+) {
+  if (chats === undefined || sources === undefined || branches === undefined) return { limit };
+  return { limit: ALL, chats: lines(chats), sources: lines(sources), branches: lines(branches) };
+}
+
+function lines(text: string): string[] {
+  return text.split('\n').filter(Boolean);
+}
+
 /** O mesmo estado (as mesmas execuções, do mesmo jeito). */
 function same(one: TestsState, other: TestsState): boolean {
   return JSON.stringify(one) === JSON.stringify(other);
 }
 
-/** A fila de testes de um projeto (a raiz dele), relida a cada `poll` milissegundos. */
-export function useTests(project: string, poll = POLL_MS): Tests {
+/** De quem se quer as execuções (sem dizer, todas as do projeto). */
+export interface Own {
+  readonly chats: readonly string[];
+  readonly sources: readonly string[];
+  readonly branches: readonly string[];
+}
+
+/**
+ * A fila de testes de um projeto (a raiz dele), relida a cada `poll` milissegundos. Com `own`, só as
+ * execuções daqueles chats, pastas e branches, todas.
+ */
+export function useTests(project: string, poll = POLL_MS, own?: Own): Tests {
   const [state, setState] = useState<TestsState>({ status: 'loading' });
   const [limit, setLimit] = useState(PAGE);
+  // Em texto, para a releitura só recomeçar quando os chats ou as pastas mudam de verdade.
+  const chats = own?.chats.join('\n');
+  const sources = own?.sources.join('\n');
+  const branches = own?.branches.join('\n');
   const reload = useCallback(
     () =>
-      window.verbo.tests.list({ project, limit }).then((listed) => {
-        const next: TestsState = listed.ok
-          ? { status: 'ready', board: listed.value }
-          : { status: 'failed', error: listed.error };
-        setState((current) => (same(current, next) ? current : next));
-      }),
-    [project, limit],
+      window.verbo.tests
+        .list({ project, ...queryOf(limit, chats, sources, branches) })
+        .then((listed) => {
+          const next: TestsState = listed.ok
+            ? { status: 'ready', board: listed.value }
+            : { status: 'failed', error: listed.error };
+          setState((current) => (same(current, next) ? current : next));
+        }),
+    [project, limit, chats, sources, branches],
   );
   useEffect(() => {
     void reload();

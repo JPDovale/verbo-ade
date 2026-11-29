@@ -49,6 +49,11 @@ function firstLine(input: string): string {
   return input.split('\n', 1)[0] ?? '';
 }
 
+/** A linguagem da entrada: um comando de shell é bash; o resto, a que o texto aparentar. */
+function inputLanguage(name: string): string | undefined {
+  return name === 'Bash' || name === 'command' ? 'bash' : undefined;
+}
+
 /** Como a ferramenta está: rodando, deu certo ou falhou. */
 function Status({ result }: { readonly result: ResultEvent | undefined }): ReactElement {
   if (!result) return <Icon name="loading" size="tiny" tone="faint" />;
@@ -87,7 +92,7 @@ export function ToolComponent({ chat, tool, result }: ToolProps): ReactElement {
         </>
       }
     >
-      {tool.input && <Output text={tool.input} />}
+      {tool.input && <Output language={inputLanguage(tool.name)} text={tool.input} />}
       {result && (
         <Text size="small" tone={result.ok ? 'faint' : 'danger'}>
           {result.summary}

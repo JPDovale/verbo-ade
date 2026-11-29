@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
+import { PackArt } from './pack-art.primitive';
 
 /**
- * As marcas dos harnesses, desenhadas na cor do texto (seguem a paleta). Os desenhos vêm do
- * @lobehub/icons (licença MIT).
+ * As marcas dos harnesses, com o desenho intacto: a moldura em volta é a do pacote de ícones. Os
+ * desenhos vêm do @lobehub/icons (licença MIT).
  */
 const MARKS = {
   'claude-code': {
@@ -20,11 +21,20 @@ const MARKS = {
   },
 } as const;
 
+/* A cor de cada uma: o pacote pinta com currentColor. */
+const COLORS = {
+  'claude-code': 'text-mascot-coral',
+  codex: 'text-mascot-indigo',
+  github: 'text-mascot-glint',
+} as const;
+
 const SIZES = {
-  small: 'size-4',
-  medium: 'size-5',
-  /** Do tamanho do mascote de um agente (um chat na barra lateral). */
-  large: 'size-7',
+  small: 'size-5',
+  medium: 'size-6',
+  /** No lugar do mascote pequeno (o cabeçalho de um chat): o mesmo quadrado, sem os detalhes. */
+  mini: 'size-5',
+  /** No lugar do mascote de um agente (um chat na barra lateral). */
+  large: 'size-10',
 } as const;
 
 export interface BrandProps {
@@ -34,24 +44,27 @@ export interface BrandProps {
   readonly badge?: string | undefined;
 }
 
-/** A marca de um harness (Claude Code, Codex) ou do GitHub e, com várias contas dele, o número da conta no canto. */
+/**
+ * A marca de um harness (Claude Code, Codex) ou do GitHub, desenhada pelo pacote de ícones em uso na
+ * cor dela e, com várias contas dele, o número da conta no canto.
+ */
 export function Brand({ name, size = 'medium', badge }: BrandProps): ReactElement {
   const mark = MARKS[name];
   const drawing = (
     <svg
       aria-label={mark.title}
-      className={`shrink-0 fill-current text-text ${SIZES[size]}`}
+      className={`shrink-0 overflow-visible ${COLORS[name]} ${SIZES[size]}`}
       role="img"
-      viewBox="0 0 24 24"
+      viewBox="0 0 64 64"
     >
-      <path d={mark.path} fillRule="evenodd" />
+      <PackArt detail={size !== 'mini'} logo={mark.path} seed={name} subject="mark" />
     </svg>
   );
   if (badge === undefined) return drawing;
   return (
     <span className="relative flex shrink-0">
       {drawing}
-      <span className="absolute -right-1.5 -bottom-1.5 flex size-3.5 items-center justify-center rounded-full border border-canvas bg-accent font-mono text-micro font-semibold text-chrome tabular-nums">
+      <span className="absolute -right-1.5 -bottom-1.5 flex size-3.5 items-center justify-center rounded-full border border-canvas bg-accent font-mono text-micro font-medium text-chrome tabular-nums">
         {badge}
       </span>
     </span>

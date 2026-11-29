@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Window } from '../../../design-system/patterns/window.pattern';
 import { Ring } from '../../../design-system/primitives/ring.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
@@ -13,20 +13,31 @@ import type { Opening, useLibrary } from '../hooks/use-library.hook';
 import { useChoices, type Choices } from '../hooks/use-choices.hook';
 import { useSession, type Session } from '../hooks/use-session.hook';
 import { useConversation, type Conversation, type Message } from '../hooks/use-conversation.hook';
+import type { Activity } from '../hooks/use-activity.hook';
+import { useThread, type Thread } from '../hooks/use-thread.hook';
+import { useImages } from '../hooks/use-images.hook';
+import { useViewer } from '../hooks/use-viewer.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { AskComponent } from './ask.component';
 import { ComposerComponent } from './composer.component';
 import { ConversationComponent } from './conversation.component';
 import { FaceComponent } from './face.component';
 import { SetupComponent } from './setup.component';
+import { WorkspaceComponent } from './workspace.component';
 import { StarterComponent } from './starter.component';
+import { ThreadComponent, type ThreadPart } from './thread.component';
+import { ViewerComponent } from './viewer.component';
 import { WelcomeComponent } from './welcome.component';
 import type { ChatTile, Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useDraft, type DraftEditor } from '../../agents/hooks/use-draft.hook';
 import { useText } from '../../language/hooks/use-text.hook';
+import { DockComponent } from '../../projects/components/dock.component';
 
 type Usage = Extract<ChatEvent, { type: 'usage' }>;
 type Library = ReturnType<typeof useLibrary>;
+
+/** Sem saber o que os chats fazem: nenhum trabalhando, esperando ou não lido. */
+const QUIET: Activity = { working: [], asking: [], unread: [] };
 
 /** Os botões de maximizar e fechar a janela, no canto do cabeçalho (como nas outras janelas). */
 function Frame({ tile }: { readonly tile: ChatTile }): ReactElement {
@@ -45,16 +56,18 @@ function Frame({ tile }: { readonly tile: ChatTile }): ReactElement {
 }
 
 /**
- * O cabeçalho da janela: o chat aberto (a marca do provedor, o título, o modelo e apagar) ou o chat
- * novo, e os botões da janela.
+ * O cabeçalho da janela: o chat aberto (a marca do provedor ou a da sala, o título, o modelo e
+ * apagar) ou o chat novo, e os botões da janela.
  */
 function Heading({
   chat,
+  thread,
   crew,
   tile,
   onRemove,
 }: {
   readonly chat: Chat | undefined;
+  readonly thread: Thread;
   readonly crew: Crew;
   readonly tile: ChatTile;
   readonly onRemove: (id: string) => void;
@@ -64,19 +77,21 @@ function Heading({
     return (
       <>
         <Text inline>{wording.newChat}</Text>
+        {tile.space}
         <Spacer />
         <Frame tile={tile} />
       </>
     );
   return (
     <>
-      <FaceComponent chat={chat} crew={crew} size="small" />
+      <FaceComponent chat={chat} crew={crew} members={thread.members} size="small" />
       <Text inline>{chat.title.trim() || wording.untitled}</Text>
       <Text inline size="small" tone="faint">
         {chat.runtime.model}
       </Text>
       <Spacer />
       <IconButton
+        disabled={thread.busy}
         icon="remove"
         label={wording.removeChat}
         onPress={() => onRemove(chat.id)}
@@ -88,8 +103,110 @@ function Heading({
   );
 }
 
+type History = Extract<Conversation['state'], { status: 'ready' }>['history'];
+
+/** Uma conversa como entra na tela junto das outras. */
+function partOf(history: History, running = history.running): ThreadPart {
+  const { chat, events, pending, partial } = history;
+  return { chat, events, partial, running, asking: pending !== null };
+}
+
+/** Se o chat é de uma sala: um agente que recebeu uma tarefa ou que tem outros trabalhando para ele. */
+function isRoom(chat: Chat, thread: Thread): boolean {
+  return chat.parent !== undefined || thread.members.length > 0;
+}
+
+/** Na sala, o convite da caixa diz para quem a mensagem vai: quem a conduz. */
+function useInvitation(chat: Chat | undefined, thread: Thread, crew: Crew): string | undefined {
+  const wording = useWording();
+  if (!chat?.subject || !isRoom(chat, thread)) return undefined;
+  const { slug } = chat.subject;
+  return wording.messageTo(crew.agents.find((agent) => agent.slug === slug)?.name ?? slug);
+}
+
+/** Se o chat está respondendo ou esperando a pessoa, mesmo sem ter sido mandado daqui. */
+function isBusy(activity: Activity, chat: string | undefined): boolean {
+  return [...activity.working, ...activity.asking].includes(chat ?? '');
+}
+
+/** Fecha a janela e apaga o chat e a sala dele: os agentes primeiro, para nenhum ficar solto. */
+async function removeRoom(
+  library: Library,
+  thread: Thread,
+  tile: ChatTile,
+  id: string,
+): Promise<void> {
+  tile.close();
+  for (const member of thread.members.toReversed()) await library.remove(member.id);
+  await library.remove(id);
+}
+
+/** O que o chat aberto mostra: só a conversa dele ou, numa sala, as conversas de todos juntas. */
+function Talk({
+  history,
+  running,
+  thread,
+  crew,
+}: {
+  readonly history: History;
+  readonly running: boolean;
+  readonly thread: Thread;
+  readonly crew: Crew;
+}): ReactElement {
+  const { chat, events, partial } = history;
+  if (!isRoom(chat, thread))
+    return (
+      <ConversationComponent arriving={partial} chat={chat.id} events={events} running={running} />
+    );
+  return (
+    <ThreadComponent
+      caller={thread.caller && partOf(thread.caller)}
+      crew={crew}
+      onStop={(id) => void thread.stop(id)}
+      parts={[partOf(history, running), ...thread.histories.map((one) => partOf(one))]}
+    />
+  );
+}
+
+/** As imagens da conversa (e da sala) abrem no visualizador, todas juntas, por cima da janela. */
+function Viewable({
+  conversation,
+  thread,
+  children,
+}: {
+  readonly conversation: Conversation;
+  readonly thread: Thread;
+  readonly children: ReactNode;
+}): ReactElement {
+  const { state } = conversation;
+  const own = state.status === 'ready' ? [state.history] : [];
+  const images = useImages([...own, ...thread.histories]);
+  const [start, setStart] = useState<number>();
+  const { Provider } = useViewer();
+  const open = (chat: string, path: string): void => {
+    const found = images.findIndex((image) => image.chat === chat && image.path === path);
+    setStart(Math.max(0, found));
+  };
+  return (
+    <Provider value={open}>
+      {children}
+      {start !== undefined && (
+        <ViewerComponent images={images} onClose={() => setStart(undefined)} start={start} />
+      )}
+    </Provider>
+  );
+}
+
 /** O conteúdo do chat aberto: o histórico (ou como ele está chegando) e o aviso de conta faltando. */
-function Opened({ conversation }: { readonly conversation: Conversation }): ReactElement {
+function Opened({
+  conversation,
+  thread,
+  crew,
+}: {
+  readonly conversation: Conversation;
+  readonly thread: Thread;
+  readonly crew: Crew;
+}): ReactElement {
   const wording = useWording();
   const { state, running } = conversation;
   if (state.status === 'failed') return <Text tone="danger">{wording.chatFailed}</Text>;
@@ -99,11 +216,10 @@ function Opened({ conversation }: { readonly conversation: Conversation }): Reac
         {wording.loading}
       </Text>
     );
-  const { chat, events, connection, partial } = state.history;
   return (
     <>
-      <ConversationComponent arriving={partial} chat={chat.id} events={events} running={running} />
-      {connection === null && (
+      <Talk crew={crew} history={state.history} running={running} thread={thread} />
+      {state.history.connection === null && (
         <Text size="small" tone="danger">
           {wording.unlinked}
         </Text>
@@ -157,15 +273,24 @@ function boxed(shown: Shown): boolean {
 function Body({
   shown,
   conversation,
+  thread,
+  crew,
   onConnect,
 }: {
   readonly shown: Shown;
   readonly conversation: Conversation;
+  readonly thread: Thread;
+  readonly crew: Crew;
   readonly onConnect: () => void;
 }): ReactElement | undefined {
   if (shown === 'welcome') return <WelcomeComponent onConnect={onConnect} />;
   if (shown === 'starter') return <StarterComponent />;
-  return shown === 'opened' ? <Opened conversation={conversation} /> : undefined;
+  if (shown !== 'opened') return undefined;
+  return (
+    <Viewable conversation={conversation} thread={thread}>
+      <Opened conversation={conversation} crew={crew} thread={thread} />
+    </Viewable>
+  );
 }
 
 /** Os seletores de um chat novo: o rascunho e a conta. */
@@ -182,34 +307,107 @@ function Controls({
   shown,
   fresh,
   live,
+  workspace,
 }: {
   readonly shown: Shown;
   readonly fresh: Setup;
   readonly live: Session | undefined;
+  /** Onde o chat trabalha, num projeto. */
+  readonly workspace: ReactNode;
 }): ReactElement | null {
-  if (shown === 'starter') return <SetupComponent choices={fresh.choices} editor={fresh.editor} />;
+  if (shown === 'starter')
+    return (
+      <>
+        <SetupComponent choices={fresh.choices} editor={fresh.editor} />
+        {workspace}
+      </>
+    );
   if (!live) return null;
   return (
     <>
       <SetupComponent choices={live.choices} editor={live.editor} />
+      {workspace}
       <Context usage={live.usage} />
     </>
   );
 }
 
-/** Embaixo da janela: o pedido que o turno espera a pessoa responder, ou a caixa de mensagem. */
-function footerOf(
-  pending: Pending | null,
-  conversation: Conversation,
-  composer: ReactElement | undefined,
-): ReactElement | undefined {
-  if (!pending) return composer;
+/** Onde o chat trabalha: a escolha do novo ou o lugar do aberto (fora de um projeto, nada). */
+function Where({
+  tile,
+  current,
+  selected,
+  onChoose,
+}: {
+  readonly tile: ChatTile;
+  readonly current: Chat | undefined;
+  readonly selected: string;
+  readonly onChoose: (choice: string) => void;
+}): ReactElement | null {
+  const fresh = tile.chat === undefined;
+  const project = fresh ? tile.project : current?.project;
+  if (project === undefined) return null;
   return (
-    <AskComponent
-      onAnswer={(answer) => void conversation.answer(pending.id, answer)}
-      pending={pending}
+    <WorkspaceComponent
+      chat={fresh ? undefined : current}
+      onChoose={onChoose}
+      project={project}
+      selected={selected}
     />
   );
+}
+
+/** O pedido de um agente que trabalha para o chat aberto, dizendo de quem é. */
+function MemberAsk({
+  thread,
+  asking,
+  crew,
+}: {
+  readonly thread: Thread;
+  readonly asking: NonNullable<Thread['asking']>;
+  readonly crew: Crew;
+}): ReactElement {
+  const wording = useWording();
+  const { chat, pending } = asking;
+  const agent = crew.agents.find((candidate) => candidate.slug === chat.subject?.slug);
+  return (
+    <>
+      <Text size="small" tone="muted">
+        {wording.askedBy(agent?.name ?? chat.title)}
+      </Text>
+      <AskComponent
+        onAnswer={(answer) => void thread.answer(chat.id, pending.id, answer)}
+        pending={pending}
+      />
+    </>
+  );
+}
+
+/**
+ * Embaixo da janela: o pedido que espera a pessoa (do chat aberto ou, depois, de um agente que
+ * trabalha para ele), ou a caixa de mensagem.
+ */
+function footerOf({
+  conversation,
+  thread,
+  crew,
+  composer,
+}: {
+  readonly conversation: Conversation;
+  readonly thread: Thread;
+  readonly crew: Crew;
+  readonly composer: ReactElement | undefined;
+}): ReactElement | undefined {
+  const pending = pendingOf(conversation);
+  if (pending)
+    return (
+      <AskComponent
+        onAnswer={(answer) => void conversation.answer(pending.id, answer)}
+        pending={pending}
+      />
+    );
+  if (!thread.asking) return composer;
+  return <MemberAsk asking={thread.asking} crew={crew} thread={thread} />;
 }
 
 /** Como o chat novo nasce: o modelo e a conta escolhidos (nada, sem conta). */
@@ -225,86 +423,232 @@ function pendingOf(conversation: Conversation): Pending | null {
 }
 
 /**
+ * O chat e todos os que nasceram dele, em qualquer nível. Diferente da sala, aqui conta quem delegou
+ * sem ser agente (o chat comum que chama um): os testes e os sandboxes deles são da conversa.
+ */
+function lineageOf(chat: Chat, list: readonly Chat[]): Chat[] {
+  const all = [chat];
+  const seen = new Set([chat.id]);
+  for (const one of all) {
+    for (const child of list) {
+      if (child.parent !== one.id || seen.has(child.id)) continue;
+      seen.add(child.id);
+      all.push(child);
+    }
+  }
+  return all;
+}
+
+/**
+ * Como chamar com quem um chat conversa: o agente ou a sala, pelo nome; num chat livre, o provedor.
+ */
+function nameOf(chat: Chat | undefined, crew: Crew): string | undefined {
+  if (!chat) return undefined;
+  const { subject } = chat;
+  const known = subject?.kind === 'room' ? crew.rooms : crew.agents;
+  const named = known.find((one) => one.slug === subject?.slug)?.name ?? subject?.slug;
+  return named ?? (chat.runtime.provider === 'codex' ? 'Codex' : 'Claude Code');
+}
+
+/**
+ * A seção lateral do chat aberto num projeto: os sandboxes e os testes de onde ele e os agentes que
+ * ele chamou trabalham (a cópia de cada tarefa, ou o projeto).
+ */
+function Bench({
+  conversation,
+  crew,
+  list,
+  tile,
+}: {
+  readonly conversation: Conversation;
+  readonly crew: Crew;
+  readonly list: readonly Chat[];
+  readonly tile: ChatTile;
+}): ReactElement | null {
+  const { state } = conversation;
+  if (state.status !== 'ready') return null;
+  const { chat } = state.history;
+  const { project } = chat;
+  if (project === undefined) return null;
+  const chats = lineageOf(chat, list);
+  return (
+    <DockComponent
+      branches={chats.flatMap((one) => (one.worktree ? [one.worktree.branch] : []))}
+      chats={chats.map((one) => one.id)}
+      nameOf={(id) =>
+        nameOf(
+          list.find((one) => one.id === id),
+          crew,
+        )
+      }
+      renderFace={(id) => {
+        const asker = list.find((one) => one.id === id);
+        return asker && <FaceComponent chat={asker} crew={crew} size="small" />;
+      }}
+      folders={chats.map((one) => one.worktree?.path ?? one.project ?? project)}
+      key={chat.id}
+      onBrowse={tile.browse}
+      project={project}
+    />
+  );
+}
+
+/** O chat novo no lugar escolhido: fora de um projeto, na pasta dele ou num sandbox. */
+function placed(
+  opening: Opening,
+  project: string | undefined,
+  sandbox: string,
+  message: string,
+): Opening {
+  if (project === undefined) return opening;
+  if (sandbox === '' || 'subject' in opening) return { ...opening, project };
+  const choice =
+    sandbox === '+new'
+      ? ({ kind: 'new', name: message } as const)
+      : ({ kind: 'sandbox', id: sandbox } as const);
+  return { ...opening, project, sandbox: choice };
+}
+
+/**
+ * A caixa de mensagem do chat: manda ao aberto ou cria o novo com a primeira mensagem, no lugar
+ * escolhido nela (num projeto, a pasta dele ou um sandbox).
+ */
+function MessageBox({
+  tile,
+  shown,
+  fresh,
+  live,
+  change,
+  conversation,
+  library,
+  current,
+  invitation,
+}: {
+  readonly tile: ChatTile;
+  readonly shown: Shown;
+  readonly fresh: Setup;
+  readonly live: Session | undefined;
+  readonly change: ReturnType<typeof useSession>['change'];
+  readonly conversation: Conversation;
+  readonly library: Library;
+  readonly current: Chat | undefined;
+  readonly invitation: string | undefined;
+}): ReactElement {
+  const wording = useWording();
+  const [sandbox, setSandbox] = useState('');
+  const { chat: opened, project } = tile;
+  const { account } = fresh.choices;
+  const send = async (message: Message): Promise<AppError | undefined> => {
+    if (opened !== undefined)
+      return conversation.send(message, opened, change).finally(library.reload);
+    const opening = openingOf(account, fresh.editor.runtime);
+    if (!opening) return { code: 'no-account', message: wording.noAccounts };
+    const created = await library.create(placed(opening, project, sandbox, message.text));
+    if (!created.ok) return created.error;
+    tile.opened(created.value.id);
+    return conversation.send(message, created.value.id).finally(library.reload);
+  };
+  const workspace = (
+    <Where current={current} onChoose={setSandbox} selected={sandbox} tile={tile} />
+  );
+  return (
+    <ComposerComponent
+      controls={<Controls fresh={fresh} live={live} shown={shown} workspace={workspace} />}
+      disabled={opened === undefined ? account === undefined : change === undefined}
+      onSend={send}
+      onStop={() => void conversation.stop()}
+      placeholder={invitation}
+      running={conversation.running}
+    />
+  );
+}
+
+/**
  * A janela de um chat, entre as janelas da seção: o chat aberto, com a caixa de mensagem presa
  * embaixo. Sem nenhum provedor conectado, ela só dá as boas-vindas e leva às conexões, sem caixa.
  * Sem chat, ela começa um novo: o modelo, o esforço, as aprovações e a conta se escolhem dentro da
  * caixa (lembrados para o próximo), e a primeira mensagem cria o chat e a janela passa a mostrá-lo.
- * Os agentes e as salas não se escolhem aqui: o próprio chat os chama quando a tarefa pede (cada
- * chamada abre uma conversa com eles, que aparece nos chats).
- * Quando o turno pede algo à pessoa (uma permissão, perguntas), o pedido toma o lugar da caixa.
+ * Os agentes e as salas não se escolhem aqui: o próprio chat os chama quando a tarefa pede. Cada
+ * chamada abre uma conversa com eles, que aparece aqui mesmo, junto, como uma conversa entre vários.
+ * Quando o turno pede algo à pessoa (uma permissão, perguntas), o pedido toma o lugar da caixa. Num
+ * projeto, quando um sandbox sobe ou um teste é pedido, uma seção presa à direita os mostra.
  */
 export function PanelComponent({
   tile,
   crew,
   library,
+  activity = QUIET,
   onConnect,
-  project,
 }: {
-  /** A janela: o chat que ela mostra (nenhum, o começo de um novo) e como ela fecha e cresce. */
+  /**
+   * A janela: o chat que ela mostra (nenhum, o começo de um novo), o projeto em que um novo trabalha
+   * e como ela fecha e cresce.
+   */
   readonly tile: ChatTile;
   /** Os agentes e as salas: os rostos dos chats com eles. */
   readonly crew: Crew;
   /** Os chats: criar, apagar e reler a lista (a barra lateral mostra a mesma). */
   readonly library: Library;
+  /** O que os chats estão fazendo: quando muda, as conversas dos agentes são relidas. */
+  readonly activity?: Activity;
   /** Leva às conexões das configurações, para conectar um provedor. */
   readonly onConnect: () => void;
-  /** O projeto em que um chat novo trabalha (a raiz dele); sem ele, a pasta de trabalho da conta. */
-  readonly project?: string | undefined;
 }): ReactElement {
   const wording = useWording();
   const accounts = accountsOf(useConnections().state);
-  const opened = tile.chat;
+  const { chat: opened } = tile;
   const editor = useDraft(
     [],
     undefined,
     (accounts ?? []).map((connection) => connection.provider),
   );
   const choices = useChoices(editor, accounts);
-  const conversation = useConversation(opened);
+  // Quem pediu a tarefa pode mandar mais trabalho ao chat aberto: aí ele é relido.
+  const conversation = useConversation(opened, undefined, isBusy(activity, opened));
   const { session, change } = useSession(opened, conversation, accounts);
   const list = library.state.status === 'ready' ? library.state.chats : [];
-  const { account } = choices;
+  const thread = useThread(opened, list, activity);
   const shown: Shown = opened === undefined ? blank(accounts) : 'opened';
-  const pending = pendingOf(conversation);
-  const send = async (message: Message): Promise<AppError | undefined> => {
-    if (opened !== undefined)
-      return conversation.send(message, opened, change).finally(library.reload);
-    const opening = openingOf(account, editor.runtime);
-    if (!opening) return { code: 'no-account', message: wording.noAccounts };
-    const created = await library.create(project === undefined ? opening : { ...opening, project });
-    if (!created.ok) return created.error;
-    tile.opened(created.value.id);
-    return conversation.send(message, created.value.id).finally(library.reload);
-  };
+  const current = openedChat(opened, conversation, list);
+  const invitation = useInvitation(current, thread, crew);
   const composer = boxed(shown) ? (
-    <ComposerComponent
-      controls={<Controls fresh={{ editor, choices }} live={session} shown={shown} />}
-      disabled={opened === undefined ? account === undefined : change === undefined}
-      onSend={send}
-      onStop={() => void conversation.stop()}
-      running={conversation.running}
+    <MessageBox
+      change={change}
+      conversation={conversation}
+      current={current}
+      fresh={{ editor, choices }}
+      invitation={invitation}
+      library={library}
+      live={session}
+      shown={shown}
+      tile={tile}
     />
   ) : undefined;
   return (
     <Window
+      aside={<Bench conversation={conversation} crew={crew} list={list} tile={tile} />}
       centered={shown !== 'opened'}
       follow={shown === 'opened'}
-      footer={footerOf(pending, conversation, composer)}
+      footer={footerOf({ conversation, thread, crew, composer })}
       header={
         <Heading
-          chat={openedChat(opened, conversation, list)}
+          chat={current}
           crew={crew}
-          onRemove={(id) => {
-            tile.close();
-            void library.remove(id);
-          }}
+          onRemove={(id) => void removeRoom(library, thread, tile, id)}
+          thread={thread}
           tile={tile}
         />
       }
       moves={tile.moves}
     >
       {library.state.status === 'failed' && <Text tone="danger">{wording.chatsFailed}</Text>}
-      <Body conversation={conversation} onConnect={onConnect} shown={shown} />
+      <Body
+        conversation={conversation}
+        crew={crew}
+        onConnect={onConnect}
+        shown={shown}
+        thread={thread}
+      />
     </Window>
   );
 }

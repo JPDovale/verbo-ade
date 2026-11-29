@@ -9,7 +9,7 @@ describe('Monogram', () => {
     expect(square?.textContent).toBe('C');
     expect(square?.getAttribute('aria-hidden')).toBe('true');
     expect(square?.className).toBe(
-      'flex size-9 shrink-0 items-center justify-center rounded-lg bg-line text-sm font-semibold text-muted',
+      'flex size-9 shrink-0 items-center justify-center rounded-lg bg-line text-sm font-medium text-muted',
     );
   });
 });

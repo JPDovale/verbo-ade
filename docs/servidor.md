@@ -54,7 +54,7 @@ Variáveis: `VERBO_PRIVATE_DIR` (a pasta privada) e `VERBO_CONFIG_DIR` (no lugar
 ## Servidor numa VM (sem interface)
 
 1. Na sua máquina: `pnpm build`. Copie para a VM o `out/`, o `package.json` e o `pnpm-lock.yaml`.
-2. Na VM (Node 24): `pnpm install --prod --ignore-scripts` e `node out/main/server.js install`.
+2. Na VM (Node 24, com `g++`, `make` e `python3`): `pnpm install --prod --ignore-scripts`, `pnpm rebuild node-pty` (o terminal integrado compila no Linux) e `node out/main/server.js install`.
 3. Ligue a rede no endereço da rede privada (Tailscale, WireGuard…): `node out/main/server.js network <ip-privado> 7420` e reinicie o serviço.
 4. `node out/main/server.js pair` mostra um código. Na interface, em Configurações, adicione o servidor com o endereço `ws://<ip-privado>:7420` e o código.
 
@@ -65,6 +65,7 @@ O código do repositório (as pastas de trabalho das contas e dos agentes) preci
 - **Socket local:** só o dono da máquina abre (0600), e ninguém precisa de token nele.
 - **Rede:** desligada por padrão. Ligada, toda conexão precisa do token de uma máquina pareada, conferido a cada chamada: revogar uma máquina corta o acesso dela na hora. O código de pareamento é curto, de uso único e vale 10 minutos.
 - **Cifra do tráfego:** sem TLS, o servidor conta com a rede privada para cifrar (uma VPN em malha, como Tailscale ou WireGuard). Exposto fora dela, ligue o TLS (`--tls`) ou ponha um proxy com TLS na frente.
+- **Terminal integrado:** os terminais dos sandboxes são shells de verdade na máquina do servidor; quem tem o token de uma máquina pareada pode abri-los, como já pode rodar agentes.
 - **Cofre:** os segredos ficam selados com AES-256-GCM numa chave do disco (0600), não no chaveiro do sistema: o servidor precisa deles no boot, antes de qualquer login, e numa VM sem chaveiro. Quem lê a pasta privada lê os segredos, como acontece com os CLIs que guardam credenciais em arquivo.
 - **Interface:** os tokens desta máquina nos servidores remotos ficam no chaveiro do sistema (safeStorage).
 

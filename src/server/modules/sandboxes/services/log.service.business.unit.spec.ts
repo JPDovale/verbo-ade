@@ -60,4 +60,14 @@ describe('LogService', () => {
       error: { code: 'not-found', message: 'O sandbox fantasma não existe.' },
     });
   });
+
+  test('[LOG0-BUS-U04] colored, the output comes as a terminal shows it', () => {
+    const { runs, log } = world();
+    const green = `${String.fromCharCode(27)}[32mok${String.fromCharCode(27)}[0m`;
+    runs.append('loja-t1', green);
+    expect([log.execute('loja-t1'), log.execute('loja-t1', true)]).toStrictEqual([
+      { ok: true, value: 'ok' },
+      { ok: true, value: green },
+    ]);
+  });
 });

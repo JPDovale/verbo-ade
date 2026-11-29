@@ -10,6 +10,7 @@ export function MemberComponent({ agent }: { readonly agent: Agent }): ReactElem
     <Stack direction="row" gap="small">
       <Mascot
         color={agent.avatar?.color ?? 'yellow'}
+        seed={agent.slug}
         shape={agent.avatar?.shape ?? 'classic'}
         size="small"
       />

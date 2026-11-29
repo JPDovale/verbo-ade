@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactElement } from 'react';
 const SIZES = {
   normal: 'h-8 text-sm',
   /** O nome em destaque (o de um agente novo). */
-  large: 'h-10 text-base font-semibold',
+  large: 'h-10 text-base font-medium',
 } as const;
 
 export interface TextFieldProps {

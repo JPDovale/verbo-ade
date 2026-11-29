@@ -28,6 +28,8 @@ export interface Texts {
   readonly machines: string;
   readonly theme: string;
   readonly themeHint: string;
+  readonly icons: string;
+  readonly iconsHint: string;
   readonly font: string;
   readonly fontHint: string;
   readonly fontDefault: string;
@@ -130,9 +132,11 @@ const EN: Texts = {
   machines: 'Machines',
   theme: 'Theme',
   themeHint: 'The colours of the whole app.',
+  icons: 'Icons',
+  iconsHint: 'How agents and providers are drawn. Add your own in ~/.verbo-ade/icons.',
   font: 'Font',
   fontHint: 'The typeface of the whole app, from the ones installed.',
-  fontDefault: 'Inter (default)',
+  fontDefault: 'Geist (default)',
   language: 'Language',
   languageHint: 'The language of the interface.',
   connect: 'Connect',
@@ -305,9 +309,11 @@ const PT: Texts = {
   machines: 'Máquinas',
   theme: 'Tema',
   themeHint: 'As cores do app inteiro.',
+  icons: 'Ícones',
+  iconsHint: 'Como os agentes e os provedores são desenhados. Os seus ficam em ~/.verbo-ade/icons.',
   font: 'Fonte',
   fontHint: 'A letra do app inteiro, entre as instaladas.',
-  fontDefault: 'Inter (padrão)',
+  fontDefault: 'Geist (padrão)',
   language: 'Idioma',
   languageHint: 'O idioma da interface.',
   connect: 'Conectar',

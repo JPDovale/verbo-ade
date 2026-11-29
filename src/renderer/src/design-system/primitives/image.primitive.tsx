@@ -6,7 +6,9 @@ const SIZES = {
   /** A marca em destaque (as boas-vindas). */
   hero: 'size-20',
   /** Uma imagem de um chat: inteira, até a largura da coluna. */
-  preview: 'max-h-80 max-w-full rounded-lg',
+  preview: 'max-h-80 max-w-full rounded-lg object-contain',
+  /** No visualizador: inteira, do tamanho que couber no palco. */
+  fit: 'absolute inset-0 m-auto size-full object-contain py-4',
   /** A miniatura de uma imagem anexada, recortada num quadrado. */
   thumbnail: 'size-14 rounded-md border border-line object-cover',
 } as const;

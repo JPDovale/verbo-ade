@@ -3,6 +3,8 @@ import { Icon, type IconName } from './icon.primitive';
 
 const TONES = {
   default: 'text-faint hover:bg-line hover:text-text',
+  /** Dentro de uma linha que já acende no hover (o cabeçalho de um grupo da barra). */
+  raised: 'text-faint hover:bg-line-strong hover:text-text',
   danger: 'text-faint hover:bg-danger hover:text-canvas',
   /** A ação principal de uma caixa (enviar a mensagem). */
   accent: 'bg-accent text-chrome hover:brightness-110',

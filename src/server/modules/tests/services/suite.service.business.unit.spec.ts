@@ -269,4 +269,17 @@ describe('SuiteService', () => {
     });
     expect(w.runs.log(slot.id)).toBe('▸ unit: pnpm test\n');
   });
+
+  test('[SUITE-BUS-U90] the end of the output that goes into the result is clean, without colors', async () => {
+    const w = world();
+    const slot = slotOf(w);
+    const result = w.suite.execute(slot, UNIT, {});
+    await settle();
+    w.supervisor.spawned[0]?.say(
+      `${String.fromCharCode(27)}[31mfalhou${String.fromCharCode(27)}[0m\r\n`,
+    );
+    w.supervisor.spawned[0]?.finish(1);
+    const done = await result;
+    expect(done.ok && done.value.tail).toBe('falhou\n');
+  });
 });

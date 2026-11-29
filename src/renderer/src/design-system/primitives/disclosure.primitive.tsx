@@ -8,6 +8,8 @@ export interface DisclosureProps {
   readonly label: string;
   readonly open: boolean;
   readonly onToggle: () => void;
+  /** Um botão dentro da linha, no fim dela, que não a abre (subir ou parar um sandbox). */
+  readonly action?: ReactNode;
   /** O que aparece embaixo da linha quando aberta. */
   readonly children: ReactNode;
 }
@@ -21,25 +23,36 @@ export function Disclosure({
   label,
   open,
   onToggle,
+  action,
   children,
 }: DisclosureProps): ReactElement {
+  // Com uma ação, quem acende é a linha inteira (o botão dela junto), como na barra lateral.
+  const shape = action === undefined ? 'h-7 transition-colors hover:bg-line' : 'h-full flex-1';
+  const line = (
+    <button
+      aria-expanded={open}
+      aria-label={label}
+      className={`flex min-w-0 items-center gap-1.5 rounded-md px-1 text-left ${shape}`}
+      onClick={onToggle}
+      title={label}
+      type="button"
+    >
+      <span className={`flex shrink-0 text-faint transition-transform ${open ? 'rotate-90' : ''}`}>
+        <Icon name="more" size="tiny" />
+      </span>
+      <span className="flex min-w-0 flex-1 items-center gap-2">{summary}</span>
+    </button>
+  );
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <button
-        aria-expanded={open}
-        aria-label={label}
-        className="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-1 text-left transition-colors hover:bg-surface"
-        onClick={onToggle}
-        title={label}
-        type="button"
-      >
-        <span
-          className={`flex shrink-0 text-faint transition-transform ${open ? 'rotate-90' : ''}`}
-        >
-          <Icon name="more" size="tiny" />
-        </span>
-        <span className="flex min-w-0 flex-1 items-center gap-2">{summary}</span>
-      </button>
+      {action === undefined ? (
+        line
+      ) : (
+        <div className="flex h-7 min-w-0 items-center gap-0.5 rounded-md pr-0.5 transition-colors hover:bg-line">
+          {line}
+          {action}
+        </div>
+      )}
       {open && <div className="flex min-w-0 flex-col gap-1.5 pl-6">{children}</div>}
     </div>
   );

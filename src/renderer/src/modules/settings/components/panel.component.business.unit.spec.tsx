@@ -7,7 +7,10 @@ import type { PreferencesState } from '../../appearance/hooks/use-preferences.ho
 import { PanelComponent } from './panel.component';
 
 /** O que o processo principal responde quando a spec não diz outra coisa: nenhuma conta do GitHub. */
-const QUIET: Record<string, unknown> = { 'github:list': ok({ accounts: [] }) };
+const QUIET: Record<string, unknown> = {
+  'github:list': ok({ accounts: [] }),
+  'settings:packs': ok({ packs: [] }),
+};
 
 /** A ponte de verdade, com o processo principal respondendo por canal (e anotando os canais). */
 function mainAnswering(answers: Record<string, unknown>): string[] {
@@ -26,6 +29,8 @@ function appearance(chosen: string[]): PreferencesState {
     theme: 'nord',
     font: undefined,
     language: 'en',
+    icons: 'eclipse',
+    chooseIcons: (icons) => chosen.push(`icons:${icons}`),
     chooseTheme: (theme) => chosen.push(`theme:${theme}`),
     chooseFont: (font) => chosen.push(`font:${String(font)}`),
     chooseLanguage: (language) => chosen.push(`language:${language}`),
@@ -109,7 +114,7 @@ describe('PanelComponent', () => {
     ]);
   });
 
-  test('[STPANC-BUS-U04] Appearance is a card with the theme, the font and the language, each handing its choice on', () => {
+  test('[STPANC-BUS-U04] Appearance is a card with the theme, the icons, the font and the language, each handing its choice on', () => {
     mainAnswering(answers);
     const chosen: string[] = [];
     const { container } = render(
@@ -121,11 +126,12 @@ describe('PanelComponent', () => {
       within(container).getByRole('main').firstElementChild?.firstElementChild?.children[0];
     expect(Array.from(card?.children ?? []).map((row) => row.textContent)).toStrictEqual([
       'ThemeThe colours of the whole app.Nord',
-      'FontThe typeface of the whole app, from the ones installed.Inter (default)',
+      'IconsHow agents and providers are drawn. Add your own in ~/.verbo-ade/icons.Eclipse',
+      'FontThe typeface of the whole app, from the ones installed.Geist (default)',
       'LanguageThe language of the interface.English',
     ]);
     fireEvent.click(view.getByRole('button', { name: 'Font' }));
-    fireEvent.click(view.getByRole('button', { name: 'Inter (default)' }));
+    fireEvent.click(view.getByRole('button', { name: 'Geist (default)' }));
     fireEvent.click(view.getByRole('button', { name: 'Language' }));
     fireEvent.click(view.getByText('Português'));
     expect(chosen).toStrictEqual(['font:null', 'language:pt']);

@@ -26,11 +26,8 @@ describe('LookComponent', () => {
     expect(view.getAllByRole('button')).toHaveLength(26);
     expect(pressedOf(container)).toStrictEqual(['Classic', 'Red']);
     expect(
-      view
-        .getByRole('button', { name: 'Flower' })
-        .querySelector('svg > path')
-        ?.getAttribute('class'),
-    ).toBe('fill-mascot-red stroke-mascot-red');
+      view.getByRole('button', { name: 'Flower' }).querySelector('svg')?.getAttribute('class'),
+    ).toBe('shrink-0 overflow-visible text-mascot-red size-10');
   });
 
   test('[LOOK-BUS-U02] choosing a body marks it', () => {
@@ -45,10 +42,7 @@ describe('LookComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'Mint' }));
     expect(pressedOf(container)).toStrictEqual(['Classic', 'Mint']);
     expect(
-      view
-        .getByRole('button', { name: 'Burst' })
-        .querySelector('svg > path')
-        ?.getAttribute('class'),
-    ).toBe('fill-mascot-mint stroke-mascot-mint');
+      view.getByRole('button', { name: 'Burst' }).querySelector('svg')?.getAttribute('class'),
+    ).toBe('shrink-0 overflow-visible text-mascot-mint size-10');
   });
 });

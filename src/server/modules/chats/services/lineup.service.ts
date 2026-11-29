@@ -13,22 +13,21 @@ export interface Lineup {
   readonly connection: string;
 }
 
-/** O projeto do chat (a raiz dele), quando ele trabalha num. */
+/** O projeto do chat (a raiz dele), quando ele trabalha num, e a cópia em que ele trabalha. */
 interface Placed {
   readonly project?: string | undefined;
+  readonly worktree?: Worktree | undefined;
 }
 
 /**
  * O chat novo: como ele roda e em que conta, ou com quem ele conversa (que já diz os dois) e, numa
- * tarefa delegada, o chat que delegou e a cópia de trabalho da tarefa; nos dois, o projeto em que
- * ele trabalha.
+ * tarefa delegada, o chat que delegou; nos dois, o projeto em que ele trabalha e a cópia, se há uma.
  */
 export type Opening =
   | (Lineup & Placed)
   | ({
       readonly subject: Subject;
       readonly parent?: string | undefined;
-      readonly worktree?: Worktree | undefined;
     } & Placed);
 
 /**

@@ -13,6 +13,11 @@ const FOLDER = 'tests';
 /** O tanto de saída guardado por execução: passou disso, o começo vai embora. */
 const LOG = 2 * 1024 * 1024;
 
+/** Só o fim, até `LOG`. */
+function tail(text: string): string {
+  return text.length > LOG ? text.slice(text.length - LOG) : text;
+}
+
 /** Uma execução: o que a interface vê (sem a fila), o pedido de cancelar e quem espera ela acabar. */
 interface Entry {
   run: Omit<TestRun, 'ahead'>;
@@ -122,13 +127,17 @@ export class QueueRepository {
   }
 
   /** Guarda a saída de uma execução que terminou (só o fim, se for muito). */
-  keep(id: string, log: string): void {
+  /** Guarda a saída: o texto limpo (`output.log`) e como um terminal o mostra (`output.ansi`). */
+  keep(id: string, log: string, screen = ''): void {
     if (this.frozen) return;
-    const text = log.length > LOG ? log.slice(log.length - LOG) : log;
-    this.documents.writeText(`${FOLDER}/${id}/output.log`, text);
+    this.documents.writeText(`${FOLDER}/${id}/output.log`, tail(log));
+    if (screen !== '') this.documents.writeText(`${FOLDER}/${id}/output.ansi`, tail(screen));
   }
 
-  log(id: string): string {
+  /** A saída guardada; `colored`, a do terminal (sem ela, como nas execuções antigas, a limpa). */
+  log(id: string, colored = false): string {
+    const screen = colored ? this.documents.readText(`${FOLDER}/${id}/output.ansi`) : undefined;
+    if (screen?.ok) return screen.value;
     const text = this.documents.readText(`${FOLDER}/${id}/output.log`);
     return text.ok ? text.value : '';
   }

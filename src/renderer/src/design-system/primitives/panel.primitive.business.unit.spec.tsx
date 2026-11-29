@@ -3,10 +3,10 @@ import { describe, expect, test } from 'vitest';
 import { Panel } from './panel.primitive';
 
 const COLUMN =
-  '<div class="mx-auto flex min-h-full w-full max-w-2xl flex-col"><div class="flex flex-col gap-5 py-5 motion-safe:animate-enter">';
+  '<div class="mx-auto flex min-h-full w-full max-w-5xl flex-col"><div class="flex flex-col gap-5 py-5 motion-safe:animate-enter">';
 
 describe('Panel', () => {
-  test('[PANEL-BUS-U01] is the content of a window, scrolling on its own with the place of the bar kept, in a reading column that enters with the app transition', () => {
+  test('[PANEL-BUS-U01] is the content of a window, scrolling on its own with the place of the bar kept, in a wide column that enters with the app transition', () => {
     const { container } = render(
       <Panel>
         <span>um</span>

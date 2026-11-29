@@ -9,7 +9,7 @@ describe('WelcomeComponent (chats)', () => {
     const view = within(container);
     expect(view.getByRole('img', { name: 'Verbo ADE' }).tagName).toBe('IMG');
     expect(view.getByText('Connect a provider', { selector: 'p' }).className).toBe(
-      'text-base font-semibold text-text',
+      'text-base font-medium text-text',
     );
     expect(
       view.getByText(

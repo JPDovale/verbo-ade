@@ -50,8 +50,13 @@ const ROOM = {
   brief: '',
 };
 
+/** Uma conversa com o Revisor. */
+function talk(id: string): Chat {
+  return { ...hello, id, subject: { kind: 'agent', slug: 'revisor' } };
+}
+
 describe('SidebarComponent (chats)', () => {
-  test('[CHSIDC-BUS-U01] the chats in the same card as the agents: the mark of the provider, the title and the model; a new chat open sits on top, highlighted', () => {
+  test('[CHSIDC-BUS-U01] the chats in the same card as the agents, with no title over them: the mark of the provider, the title and the model; a new chat being written is not listed yet', () => {
     document.documentElement.lang = 'en';
     const { container } = render(
       <SidebarComponent
@@ -70,8 +75,6 @@ describe('SidebarComponent (chats)', () => {
         current: button.getAttribute('aria-current'),
       }));
     expect(items).toStrictEqual([
-      { label: '', name: 'New chat', current: null },
-      { label: 'New chat', name: null, current: 'page' },
       { label: 'Oláclaude-opus-5-5', name: null, current: 'page' },
       { label: 'Untitled chatgpt-6.2-sol', name: null, current: null },
     ]);
@@ -82,7 +85,7 @@ describe('SidebarComponent (chats)', () => {
     expect(card?.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toBe('Claude Code');
   });
 
-  test('[CHSIDC-BUS-U02] pressing a chat opens it and the + starts a new one', () => {
+  test('[CHSIDC-BUS-U02] pressing a chat opens it; the new one being written has no item', () => {
     const opened: (string | undefined)[] = [];
     const { container } = render(
       <SidebarComponent
@@ -90,15 +93,15 @@ describe('SidebarComponent (chats)', () => {
         crew={NOBODY}
         chats={[hello, blank]}
         onOpen={(id) => opened.push(id)}
-        opened={['ola']}
+        opened={['ola', undefined]}
       />,
     );
     const view = within(container);
-    expect(view.queryByText('New chat', { selector: 'span' })).toBe(null);
-    expect(view.getAllByRole('button')).toHaveLength(3);
+    expect(view.queryByRole('button', { name: 'Untitled chat' })).toBe(null);
+    expect(view.getAllByRole('button')).toHaveLength(2);
     fireEvent.click(view.getByText('Untitled chat'));
-    fireEvent.click(view.getByRole('button', { name: 'New chat' }));
-    expect(opened).toStrictEqual(['vazio', undefined]);
+    expect(view.queryByRole('button', { name: 'New chat' })).toBe(null);
+    expect(opened).toStrictEqual(['vazio']);
     expect(
       view
         .getByText('Untitled chat')
@@ -130,7 +133,6 @@ describe('SidebarComponent (chats)', () => {
       { title: 'Needs approval', chats: ['Untitled chatgpt-6.2-sol'] },
       { title: 'Working', chats: ['Oláclaude-opus-5-5'] },
       { title: 'Unread', chats: ['Trêsclaude-opus-5-5'] },
-      { title: 'Chats', chats: [] },
     ]);
   });
 
@@ -184,5 +186,63 @@ describe('SidebarComponent (chats)', () => {
     );
     const cards = Array.from(container.querySelectorAll('button:not([aria-label])'));
     expect(cards.map((card) => card.textContent)).toStrictEqual(['BuscaRevisor · verbo/busca-t1']);
+  });
+
+  test('[CHSIDC-BUS-U06] the mascot of a chat shows what it is doing: asking, working, done when unread, else idle', () => {
+    const { container } = render(
+      <SidebarComponent
+        activity={{ working: ['w'], asking: ['a'], unread: ['u'] }}
+        chats={['w', 'a', 'u', 'i'].map(talk)}
+        crew={{ agents: [REVISOR], rooms: [] }}
+        onOpen={() => {}}
+        opened={[]}
+      />,
+    );
+    expect(
+      Array.from(container.querySelectorAll('[data-mascot]'), (mascot) =>
+        mascot.getAttribute('data-state'),
+      ),
+    ).toStrictEqual(['asking', 'working', 'done', 'idle']);
+  });
+
+  test('[CHSIDC-BUS-U90] an agent that delegated is one item for the whole room, its delegated chats inside it and what any of them does counting for it; the chat that called the agent stays apart', () => {
+    document.documentElement.lang = 'en';
+    const opens: (string | undefined)[] = [];
+    const { container } = render(
+      <SidebarComponent
+        activity={{ working: [], asking: ['dele'], unread: [] }}
+        crew={{ agents: [REVISOR], rooms: [ROOM] }}
+        chats={[{ ...talk('dele'), parent: 'lider' }, { ...talk('lider'), parent: 'ola' }, hello]}
+        onOpen={(id) => opens.push(id)}
+        opened={['dele']}
+      />,
+    );
+    const items = within(container).getAllByRole('button');
+    expect(items.map((button) => button.textContent)).toStrictEqual([
+      'OláRoom Entrega',
+      'Oláclaude-opus-5-5',
+    ]);
+    expect(items.map((button) => button.getAttribute('aria-current'))).toStrictEqual([
+      'page',
+      null,
+    ]);
+    expect(within(container).getByText('Needs approval').textContent).toBe('Needs approval');
+    fireEvent.click(within(container).getByRole('button', { current: 'page' }));
+    expect(opens).toStrictEqual(['lider']);
+  });
+
+  test('[CHSIDC-BUS-U91] with nobody leading a room the item names who joined, and the branch of the task', () => {
+    document.documentElement.lang = 'en';
+    const worktree = { path: '/p', branch: 'verbo/tarefa', from: 'main' };
+    const { container } = render(
+      <SidebarComponent
+        activity={IDLE}
+        crew={{ agents: [REVISOR], rooms: [] }}
+        chats={[{ ...talk('dele'), parent: 'lider', worktree }, talk('lider')]}
+        onOpen={() => {}}
+        opened={[]}
+      />,
+    );
+    expect(within(container).getByRole('button').textContent).toBe('OláRevisor · verbo/tarefa');
   });
 });

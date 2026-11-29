@@ -22,4 +22,17 @@ describe('Viewport', () => {
     unmount();
     expect(told).toStrictEqual([null, null]);
   });
+
+  test('[VIEWPO-BUS-U90] under a modal overlay it says it has no place, so nothing native is drawn over the overlay', async () => {
+    const told: unknown[] = [];
+    const { container, unmount } = render(
+      <>
+        <dialog open>sobre</dialog>
+        <Viewport onBounds={(bounds) => told.push(bounds)} />
+      </>,
+    );
+    await waitFor(() => expect(told).toStrictEqual([null]));
+    expect(container.querySelector('dialog')?.textContent).toBe('sobre');
+    unmount();
+  });
 });

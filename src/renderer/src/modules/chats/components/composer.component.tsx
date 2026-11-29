@@ -63,6 +63,8 @@ export interface ComposerProps {
   readonly onStop: () => void;
   /** Os seletores de como o chat roda, na linha de baixo da caixa (num chat aberto, nenhum). */
   readonly controls?: ReactNode;
+  /** O convite do texto vazio, no lugar do de sempre (para quem a mensagem vai). */
+  readonly placeholder?: string | undefined;
 }
 
 /**
@@ -76,6 +78,7 @@ export function ComposerComponent({
   onSend,
   onStop,
   controls,
+  placeholder,
 }: ComposerProps): ReactElement {
   const wording = useWording();
   const [text, setText] = useState('');
@@ -103,7 +106,7 @@ export function ComposerComponent({
           label={wording.message}
           onChange={setText}
           onSubmit={() => void submit()}
-          placeholder={wording.messageHint}
+          placeholder={placeholder ?? wording.messageHint}
           value={text}
           variant="bare"
         />

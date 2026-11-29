@@ -94,7 +94,11 @@ function Entry({ chat, event, results, tools }: EntryProps): ReactElement | null
     case 'result':
       return <LoneResult event={event} tools={tools} />;
     case 'image':
-      return <PictureComponent chat={chat} path={event.path} />;
+      return (
+        <Stack align="start" gap="none">
+          <PictureComponent chat={chat} path={event.path} />
+        </Stack>
+      );
     case 'error':
       return <Bubble variant="error">{event.message}</Bubble>;
     default:
@@ -114,21 +118,32 @@ type Block =
       readonly index: number;
     };
 
+/** Se o evento não aparece: o resultado que vai com a ferramenta, o fim, o uso e o texto vazio. */
+function silent(event: ChatEvent, tools: ReadonlySet<string>): boolean {
+  if (event.type === 'result') return tools.has(event.call);
+  if (event.type === 'text' || event.type === 'reasoning') return event.text.trim() === '';
+  return event.type === 'end' || event.type === 'usage';
+}
+
+/** O que pode aparecer no meio de uma sequência de ferramentas sem a partir. */
+const ASIDES: ReadonlySet<ChatEvent['type']> = new Set(['image', 'ask']);
+
 /**
- * Os eventos em itens: ferramentas seguidas (os resultados delas entre uma e outra não contam, já
- * aparecem com elas) viram um grupo só; o resto fica como veio.
+ * Os eventos em itens: ferramentas seguidas viram um grupo só (o que não aparece, as imagens e os
+ * pedidos respondidos no meio delas não o partem; esses vêm depois do grupo); o resto fica como veio.
  */
 function blocksOf(events: readonly ChatEvent[], tools: ReadonlySet<string>): Block[] {
   const blocks: Block[] = [];
+  let group: ToolEvent[] | undefined;
   events.forEach((event, index) => {
-    if (event.type === 'result' && tools.has(event.call)) return;
-    const last = blocks.at(-1);
-    if (event.type === 'tool' && last?.kind === 'tools') return void last.tools.push(event);
-    blocks.push(
-      event.type === 'tool'
-        ? { kind: 'tools', first: event, tools: [event], index }
-        : { kind: 'event', event, index },
-    );
+    if (silent(event, tools)) return;
+    if (event.type !== 'tool') {
+      if (!ASIDES.has(event.type)) group = undefined;
+      return void blocks.push({ kind: 'event', event, index });
+    }
+    if (group) return void group.push(event);
+    group = [event];
+    blocks.push({ kind: 'tools', first: event, tools: group, index });
   });
   return blocks;
 }

@@ -290,4 +290,22 @@ describe('ListService', () => {
       },
     });
   });
+
+  test('[LIST6-BUS-U05] asked by chats or folders, only their runs come, and the total is theirs', () => {
+    const w = world();
+    w.request.execute({ source: w.project, suites: [], requester: null });
+    w.request.execute({ source: w.project, suites: ['e2e'], requester: 'chat-1' });
+    const idsOf = (chats: readonly string[], sources: readonly string[]) => {
+      const board = w.board.execute(w.project, 50, { chats, sources });
+      return board.ok && [board.value.total, board.value.runs.map((run) => run.requester)];
+    };
+    expect(idsOf(['chat-1'], [])).toStrictEqual([1, ['chat-1']]);
+    expect(idsOf(['chat-2'], [])).toStrictEqual([0, []]);
+    expect(idsOf([], [w.project])).toStrictEqual([2, ['chat-1', null]]);
+    const byBranch = w.board.execute(w.project, 50, { branches: ['main'] });
+    const other = w.board.execute(w.project, 50, { branches: ['outra'] });
+    expect([byBranch.ok && byBranch.value.total, other.ok && other.value.total]).toStrictEqual([
+      2, 0,
+    ]);
+  });
 });

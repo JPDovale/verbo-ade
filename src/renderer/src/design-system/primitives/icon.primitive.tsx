@@ -21,10 +21,16 @@ import {
   Maximize2,
   Minimize2,
   Minus,
-  DoorOpen,
+  FlaskConical,
+  LayoutGrid,
+  UsersRound,
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Rows2,
+  ScrollText,
   Plug,
   Play,
   Plus,
@@ -42,7 +48,11 @@ import type { ReactElement } from 'react';
 /** Os ícones do app, pelo que significam (o desenho vem do lucide). */
 const ICONS = {
   agents: Bot,
-  rooms: DoorOpen,
+  rooms: UsersRound,
+  /** A galeria dos agentes e das salas. */
+  gallery: LayoutGrid,
+  /** Os testes de um projeto. */
+  lab: FlaskConical,
   settings: Settings,
   minimize: Minus,
   maximize: Square,
@@ -61,6 +71,9 @@ const ICONS = {
   expand: ChevronsUpDown,
   collapse: PanelLeftClose,
   reveal: PanelLeftOpen,
+  /** Recolher e abrir a seção lateral da direita de uma janela. */
+  fold: PanelRightClose,
+  unfold: PanelRightOpen,
   enlarge: Maximize2,
   shrink: Minimize2,
   shuffle: Shuffle,
@@ -70,6 +83,10 @@ const ICONS = {
   send: ArrowUp,
   stop: CircleStop,
   terminal: SquareTerminal,
+  /** A saída de uma aplicação. */
+  logs: ScrollText,
+  /** Dividir uma seção em duas, uma em cima da outra. */
+  split: Rows2,
   more: ChevronRight,
   /** Os servidores MCP de uma conta. */
   mcp: Blocks,

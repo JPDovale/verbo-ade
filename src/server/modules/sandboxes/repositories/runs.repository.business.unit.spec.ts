@@ -80,4 +80,13 @@ describe('RunsRepository', () => {
     runs.set('c', 'running');
     expect(runs.active()).toStrictEqual(['a', 'c']);
   });
+
+  test('[RUNS-BUS-U08] keeps the output clean and also as a terminal shows it, with the colors', () => {
+    const runs = new RunsRepository();
+    const green = `${String.fromCharCode(27)}[32mok${String.fromCharCode(27)}[0m\r\n`;
+    runs.append('a', green);
+    expect([runs.log('a'), runs.screen('a'), runs.screen('b')]).toStrictEqual(['ok\n', green, '']);
+    runs.append('a', 'x'.repeat(256 * 1024));
+    expect([runs.screen('a').length, runs.log('a').length]).toStrictEqual([262144, 262144]);
+  });
 });

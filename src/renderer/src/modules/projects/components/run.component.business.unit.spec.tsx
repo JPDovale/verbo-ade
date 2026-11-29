@@ -77,7 +77,7 @@ describe('RunComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 't-t1: running' }));
     expect(await view.findByText('▸ unit: pnpm test')).toBeInstanceOf(HTMLElement);
     expect(view.getByText(`asked by you · ${shop}`)).toBeInstanceOf(HTMLElement);
-    expect(view.getByText('unit: passed in 3.5s')).toBeInstanceOf(HTMLElement);
+    expect(view.getByText('unit: passed in 4s')).toBeInstanceOf(HTMLElement);
     fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
     expect(onCancel.mock.calls).toHaveLength(1);
     unmount();
@@ -99,8 +99,8 @@ describe('RunComponent', () => {
     expect(container.textContent).toBe(
       'failedt-t2detached · failed · slot 1rigel' +
         `asked by the agent rigel (conversation chat-1) · ${shop}` +
-        'unit: passed in 3.5s' +
-        'e2e: timed out in 60s' +
+        'unit: passed in 4s' +
+        'e2e: timed out in 1min' +
         'O setup falhou.' +
         'Nothing yet.',
     );
@@ -108,5 +108,47 @@ describe('RunComponent', () => {
     fireEvent.click(line);
     expect(container.textContent).toBe('failedt-t2detached · failed · slot 1rigel');
     unmount();
+  });
+
+  test('[RUN0-BUS-U04] narrow: the face of who asked, state and item count; the icon opens the whole output and an item its part', () => {
+    document.documentElement.lang = 'en';
+    const opened: (string | undefined)[] = [];
+    const { container, unmount } = render(
+      <RunComponent
+        avatar={<span>rosto</span>}
+        narrow
+        onCancel={vi.fn()}
+        onOutput={(suite) => opened.push(suite)}
+        run={failed}
+      />,
+    );
+    const view = within(container);
+    expect(container.textContent).toBe('failedrostofailed2 items');
+    fireEvent.click(view.getByRole('button', { name: 'Open the output' }));
+    fireEvent.click(view.getByRole('button', { name: 'failed: unit, e2e' }));
+    expect(container.textContent).toBe(
+      'failedrostofailed2 itemspassedunit4stimed oute2e1minO setup falhou.',
+    );
+    fireEvent.click(view.getByRole('button', { name: 'Open the output of e2e (timed out)' }));
+    expect(opened).toStrictEqual([undefined, 'e2e']);
+    unmount();
+  });
+
+  test('[RUN0-BUS-U05] narrow, the name of who asked comes before the state, after a dash', () => {
+    document.documentElement.lang = 'pt';
+    const { container, unmount } = render(
+      <RunComponent
+        asker="Sirius"
+        avatar={<span>rosto</span>}
+        narrow
+        onCancel={vi.fn()}
+        run={{ ...failed, status: 'passed' }}
+      />,
+    );
+    expect(
+      within(container).getByRole('button', { name: 'Sirius – passou: unit, e2e' }).textContent,
+    ).toBe('passourostoSirius–passou2 itens');
+    unmount();
+    document.documentElement.lang = 'en';
   });
 });

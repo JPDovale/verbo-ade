@@ -21,10 +21,12 @@ const IDLE = `${SQUARE} text-faint hover:bg-line hover:text-text`;
 const NOTHING = (): void => undefined;
 
 describe('ActivityBarComponent', () => {
-  test('[SHACTC-BUS-U01] the sidebar toggle above the work section (chats, agents and rooms), the active one, and Settings at the bottom', () => {
+  test('[SHACTC-BUS-U01] the sidebar toggle above the work section (chats, agents and rooms), the active one, with the browser below it, and Settings at the bottom', () => {
     const { container } = render(
       <ActivityBarComponent
         collapsed={false}
+        browsing={false}
+        onBrowse={NOTHING}
         onSelect={NOTHING}
         onToggle={NOTHING}
         section="agents"
@@ -44,6 +46,12 @@ describe('ActivityBarComponent', () => {
         className: ACTIVE,
       },
       {
+        label: 'Browser',
+        pressed: 'false',
+        icon: 'lucide lucide-globe shrink-0 size-5.5',
+        className: IDLE,
+      },
+      {
         label: 'Settings',
         pressed: 'false',
         icon: 'lucide lucide-settings shrink-0 size-5.5',
@@ -52,19 +60,22 @@ describe('ActivityBarComponent', () => {
     ]);
     const bar = container.firstElementChild;
     expect(bar?.className).toBe('flex shrink-0 items-center bg-chrome w-16 flex-col gap-2 pb-3');
-    expect(bar?.children[2]?.className).toBe('flex-1');
+    expect(bar?.children[3]?.className).toBe('flex-1');
   });
 
   test('[SHACTC-BUS-U02] marks Settings as the active section', () => {
     const { container } = render(
       <ActivityBarComponent
         collapsed={false}
+        browsing={false}
+        onBrowse={NOTHING}
         onSelect={NOTHING}
         onToggle={NOTHING}
         section="settings"
       />,
     );
     expect(buttonsOf(container).map((button) => button.pressed)).toStrictEqual([
+      'false',
       'false',
       'false',
       'true',
@@ -76,6 +87,8 @@ describe('ActivityBarComponent', () => {
     const { container } = render(
       <ActivityBarComponent
         collapsed={false}
+        browsing={false}
+        onBrowse={NOTHING}
         onSelect={(section) => chosen.push(section)}
         onToggle={NOTHING}
         section="agents"
@@ -93,6 +106,8 @@ describe('ActivityBarComponent', () => {
     const { container } = render(
       <ActivityBarComponent
         collapsed
+        browsing={false}
+        onBrowse={NOTHING}
         onSelect={NOTHING}
         onToggle={() => toggled.push('toggle')}
         section="agents"
@@ -104,5 +119,23 @@ describe('ActivityBarComponent', () => {
     );
     fireEvent.click(toggle);
     expect(toggled).toStrictEqual(['toggle']);
+  });
+
+  test('[SHACTC-BUS-U05] the browser button is marked while its window is open, and pressing it asks to open', () => {
+    const asked: string[] = [];
+    const { container } = render(
+      <ActivityBarComponent
+        browsing
+        collapsed={false}
+        onBrowse={() => asked.push('browse')}
+        onSelect={NOTHING}
+        onToggle={NOTHING}
+        section="agents"
+      />,
+    );
+    const browser = within(container).getByRole('button', { name: 'Browser' });
+    expect(browser.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(browser);
+    expect(asked).toStrictEqual(['browse']);
   });
 });

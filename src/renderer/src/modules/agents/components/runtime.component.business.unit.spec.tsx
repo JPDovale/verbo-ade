@@ -131,7 +131,7 @@ describe('RuntimeComponent', () => {
     const view = within(container);
     expect(
       await view.findByText(
-        'You have more than one Claude Code account: the agent only runs once you choose one. Choose it in Your settings, under the project in the sidebar.',
+        'You have more than one Claude Code account: the agent only runs once you choose one. Choose it in Project settings: right-click the project in the sidebar.',
       ),
     ).toBeInstanceOf(HTMLElement);
     expect(view.queryByText(/No .* account is connected here/)).toBe(null);

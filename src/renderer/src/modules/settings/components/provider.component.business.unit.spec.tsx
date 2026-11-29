@@ -44,10 +44,10 @@ function headerOf(container: HTMLElement) {
 }
 
 const CARD = 'flex w-full flex-col divide-y divide-line rounded-xl bg-surface';
-const brand = (label: string) => ({
+const brand = (label: string, colour: string) => ({
   tag: 'svg',
   label,
-  className: 'shrink-0 fill-current text-text size-5',
+  className: `shrink-0 overflow-visible ${colour} size-6`,
   icon: undefined,
   text: '',
 });
@@ -73,7 +73,7 @@ describe('ProviderComponent', () => {
     const { container, actions, view } = providerOf('claude-code', []);
     expect(container.firstElementChild?.className).toBe(CARD);
     expect(headerOf(container)).toStrictEqual([
-      brand('Claude Code'),
+      brand('Claude Code', 'text-mascot-coral'),
       title('Claude Code'),
       spacer,
       {
@@ -94,7 +94,7 @@ describe('ProviderComponent', () => {
     mainAnswering({ 'connections:status': ok({ id: 'x', signedIn: false, detail: 'Fora.' }) });
     const { container, actions, view } = providerOf('codex', [personal, work]);
     expect(headerOf(container)).toStrictEqual([
-      brand('Codex'),
+      brand('Codex', 'text-mascot-indigo'),
       title('Codex'),
       spacer,
       {

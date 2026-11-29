@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Room } from '../../../../../shared/schemas/room.schema';
+import type { Revision } from '../../projects/hooks/use-revision.hook';
 
 type RoomsState =
   | { readonly status: 'loading' }
@@ -17,9 +18,10 @@ export interface Library {
 
 /**
  * As salas da pasta de configuração (`~/.verbo-ade/rooms`) ou, com um projeto (a raiz dele), as da
- * `.verbo/rooms` dele: listar, criar e apagar. Trocar de projeto relê a lista.
+ * `.verbo/rooms` dele: listar, criar e apagar. Trocar de projeto relê a lista, e uma mudança
+ * anunciada pela revisão também.
  */
-export function useLibrary(project?: string): Library {
+export function useLibrary(project?: string, revision?: Revision): Library {
   const [state, setState] = useState<RoomsState>({ status: 'loading' });
   const reload = useCallback(
     () =>
@@ -37,16 +39,26 @@ export function useLibrary(project?: string): Library {
   useEffect(() => {
     void reload();
   }, [reload]);
+  const changes = revision?.count ?? 0;
+  useEffect(() => {
+    if (changes > 0) void reload();
+  }, [reload, changes]);
   return {
     state,
     create: async (room) => {
       const saved = await window.verbo.rooms.save(
         project === undefined ? room : { ...room, project },
       );
-      if (saved.ok) await reload();
+      if (saved.ok) {
+        await reload();
+        revision?.changed();
+      }
       return saved.ok ? undefined : saved.error;
     },
     remove: (slug) =>
-      window.verbo.rooms.remove(project === undefined ? { slug } : { slug, project }).then(reload),
+      window.verbo.rooms
+        .remove(project === undefined ? { slug } : { slug, project })
+        .then(reload)
+        .then(() => revision?.changed()),
   };
 }

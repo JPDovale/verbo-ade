@@ -1,0 +1,181 @@
+import { join } from 'node:path';
+import { CreateHandler as CreateSandboxHandler } from '../modules/sandboxes/handlers/create.handler';
+import { ListHandler as ListSandboxesHandler } from '../modules/sandboxes/handlers/list.handler';
+import { LogHandler as SandboxLogHandler } from '../modules/sandboxes/handlers/log.handler';
+import { RecipeHandler } from '../modules/sandboxes/handlers/recipe.handler';
+import { RemoveHandler as RemoveSandboxHandler } from '../modules/sandboxes/handlers/remove.handler';
+import { SaveHandler as SaveRecipeHandler } from '../modules/sandboxes/handlers/save.handler';
+import { StartHandler as StartSandboxHandler } from '../modules/sandboxes/handlers/start.handler';
+import { StopHandler as StopSandboxHandler } from '../modules/sandboxes/handlers/stop.handler';
+import { RecipesRepository } from '../modules/sandboxes/repositories/recipes.repository';
+import { RecordsRepository } from '../modules/sandboxes/repositories/records.repository';
+import { RunsRepository } from '../modules/sandboxes/repositories/runs.repository';
+import { CopyService } from '../modules/sandboxes/services/copy.service';
+import { CreateService as CreateSandboxService } from '../modules/sandboxes/services/create.service';
+import { RegisterService } from '../modules/sandboxes/services/register.service';
+import { DiscardService } from '../modules/sandboxes/services/discard.service';
+import { LaunchService } from '../modules/sandboxes/services/launch.service';
+import { LeaseService } from '../modules/sandboxes/services/lease.service';
+import { ListService as ListSandboxesService } from '../modules/sandboxes/services/list.service';
+import { LogService as SandboxLogService } from '../modules/sandboxes/services/log.service';
+import { IsolateService } from '../modules/sandboxes/services/isolate.service';
+import { PlanService } from '../modules/sandboxes/services/plan.service';
+import { PrepareService } from '../modules/sandboxes/services/prepare.service';
+import { RecipeService } from '../modules/sandboxes/services/recipe.service';
+import { RemoveService as RemoveSandboxService } from '../modules/sandboxes/services/remove.service';
+import { RunService } from '../modules/sandboxes/services/run.service';
+import { SaveService as SaveRecipeService } from '../modules/sandboxes/services/save.service';
+import { ShutdownService } from '../modules/sandboxes/services/shutdown.service';
+import { StageService } from '../modules/sandboxes/services/stage.service';
+import { StartService as StartSandboxService } from '../modules/sandboxes/services/start.service';
+import { StopService as StopSandboxService } from '../modules/sandboxes/services/stop.service';
+import { SuggestService } from '../modules/sandboxes/services/suggest.service';
+import { ViewService as SandboxViewService } from '../modules/sandboxes/services/view.service';
+import { ToolsService as SandboxToolsService } from '../modules/sandboxes/services/tools.service';
+import { LookService } from '../modules/sandboxes/services/look.service';
+import { inheritedEnv } from '../shared/config/env';
+import type { Handler } from '../../shared/kernel/handler';
+import { ok } from '../../shared/kernel/result';
+import { YamlAdapter } from '../shared/providers/compose/adapters/yaml.adapter';
+import { CliAdapter } from '../shared/providers/docker/adapters/cli.adapter';
+import { FsAdapter } from '../shared/providers/documents/adapters/fs.adapter';
+import { NetAdapter } from '../shared/providers/ports/adapters/net.adapter';
+import { ChildProcessAdapter as SupervisorAdapter } from '../shared/providers/supervisor/adapters/child-process.adapter';
+import { NodePtyAdapter } from '../shared/providers/terminal/adapters/node-pty.adapter';
+import { CloseHandler as CloseTerminalHandler } from '../modules/terminals/handlers/close.handler';
+import { ListHandler as ListTerminalsHandler } from '../modules/terminals/handlers/list.handler';
+import { OpenHandler as OpenTerminalHandler } from '../modules/terminals/handlers/open.handler';
+import { ReadHandler as ReadTerminalHandler } from '../modules/terminals/handlers/read.handler';
+import { ResizeHandler as ResizeTerminalHandler } from '../modules/terminals/handlers/resize.handler';
+import { WriteHandler as WriteTerminalHandler } from '../modules/terminals/handlers/write.handler';
+import { SessionsRepository } from '../modules/terminals/repositories/sessions.repository';
+import { CloseService as CloseTerminalService } from '../modules/terminals/services/close.service';
+import { EnvironService } from '../modules/terminals/services/environ.service';
+import { ListService as ListTerminalsService } from '../modules/terminals/services/list.service';
+import { OpenService as OpenTerminalService } from '../modules/terminals/services/open.service';
+import { ReadService as ReadTerminalService } from '../modules/terminals/services/read.service';
+import { ResizeService as ResizeTerminalService } from '../modules/terminals/services/resize.service';
+import { ShutdownService as ShutdownTerminalsService } from '../modules/terminals/services/shutdown.service';
+import { WriteService as WriteTerminalService } from '../modules/terminals/services/write.service';
+import type { Job } from '../../shared/kernel/job';
+import type { ClockProvider } from '../shared/providers/clock/clock.provider';
+import type { DocumentsProvider } from '../shared/providers/documents/documents.provider';
+import type { GitProvider } from '../shared/providers/git/git.provider';
+
+/**
+ * A montagem dos sandboxes e dos terminais deles (parte da montagem do servidor, `index.ts`, que é
+ * quem a chama).
+ */
+
+/** O que da fundação do servidor esta parte usa. */
+interface Base {
+  readonly documents: DocumentsProvider;
+  readonly disk: DocumentsProvider;
+  readonly clock: ClockProvider;
+  readonly git: GitProvider;
+  readonly jobs: Job[];
+}
+
+/**
+ * O que os sandboxes e a fila de testes dividem: os registros (as portas de um não vão para o
+ * outro), a reserva de portas (uma fila só no servidor), as receitas, a pasta das cópias, o compose
+ * e o docker.
+ */
+export function sandboxKit(base: Base, secret: string) {
+  const records = new RecordsRepository(base.documents);
+  const recipes = new RecipesRepository(base.disk);
+  const ports = new NetAdapter();
+  const compose = new YamlAdapter();
+  const docker = new CliAdapter();
+  return {
+    records,
+    recipes,
+    ports,
+    compose,
+    docker,
+    supervisor: new SupervisorAdapter(inheritedEnv()),
+    copies: new FsAdapter(join(secret, '..', 'sandboxes')),
+    lease: new LeaseService(records, ports, docker),
+    plans: new PlanService(recipes, base.disk, compose),
+  };
+}
+
+export type Kit = ReturnType<typeof sandboxKit>;
+
+/** Copiar os arquivos e isolar os composes, com a saída indo para os `runs` dados. */
+export function staging(base: Base, kit: Kit, runs: RunsRepository): StageService {
+  const isolate = new IsolateService(base.disk, kit.compose, kit.docker);
+  return new StageService(new CopyService(base.disk, runs), isolate);
+}
+
+/**
+ * Os terminais dos sandboxes: um shell (PTY) na pasta de um deles, com o ambiente da aplicação. As
+ * sessões ficam na memória e saem junto com o servidor.
+ */
+function terminaling(base: Base, kit: Kit, runs: RunsRepository): Handler[] {
+  const sessions = new SessionsRepository(base.clock);
+  const environ = new EnvironService(kit.plans, staging(base, kit, runs));
+  const shutdown = new ShutdownTerminalsService(sessions);
+  base.jobs.push({
+    name: 'terminals',
+    start: () => Promise.resolve(ok('prontos')),
+    stop: () => {
+      const closed = shutdown.execute();
+      return Promise.resolve(
+        closed.ok ? ok(`${String(closed.value)} terminal(is) fechado(s)`) : closed,
+      );
+    },
+  });
+  return [
+    new ListTerminalsHandler(new ListTerminalsService(kit.records, sessions)),
+    new OpenTerminalHandler(
+      new OpenTerminalService(kit.records, environ, new NodePtyAdapter(inheritedEnv()), sessions),
+    ),
+    new ReadTerminalHandler(new ReadTerminalService(sessions)),
+    new WriteTerminalHandler(new WriteTerminalService(sessions)),
+    new ResizeTerminalHandler(new ResizeTerminalService(sessions)),
+    new CloseTerminalHandler(new CloseTerminalService(sessions)),
+  ];
+}
+
+/**
+ * Os sandboxes: worktrees limpas dos projetos (na pasta `sandboxes`, ao lado da privada), cada uma
+ * com portas só dela, onde a aplicação sobe como a receita do projeto manda. Quando o servidor sai,
+ * as aplicações saem com ele. Os agentes sobem a da cópia da tarefa pelas ferramentas `sandbox_*`.
+ */
+export function sandboxing(base: Base, kit: Kit) {
+  const { records, recipes, docker, copies } = kit;
+  const runs = new RunsRepository();
+  const view = new SandboxViewService(runs);
+  const run = new RunService(runs, kit.supervisor, kit.ports);
+  const launch = new LaunchService(records, runs, staging(base, kit, runs), run);
+  const prepare = new PrepareService(records, kit.plans, kit.lease, runs);
+  const start = new StartSandboxService(prepare, launch, view);
+  const stop = new StopSandboxService(records, runs, view, docker);
+  const shutdown = new ShutdownService(runs, stop);
+  base.jobs.push({
+    name: 'sandboxes',
+    start: () => Promise.resolve(ok('prontos')),
+    stop: async () => {
+      const stopped = await shutdown.execute();
+      return stopped.ok ? ok(`${String(stopped.value.length)} sandbox(es) parado(s)`) : stopped;
+    },
+  });
+  const discard = new DiscardService(base.git, copies, docker);
+  const register = new RegisterService(records, base.git, copies, base.clock);
+  const create = new CreateSandboxService(register, start, view);
+  const look = new LookService(records, runs, view, kit.plans);
+  const tools = new SandboxToolsService(look, create, stop, base.clock);
+  const handlers: Handler[] = [
+    new ListSandboxesHandler(new ListSandboxesService(records, view)),
+    new CreateSandboxHandler(create),
+    new StartSandboxHandler(start),
+    new StopSandboxHandler(stop),
+    new RemoveSandboxHandler(new RemoveSandboxService(records, runs, discard, stop)),
+    new SandboxLogHandler(new SandboxLogService(records, runs)),
+    new RecipeHandler(new RecipeService(recipes, new SuggestService(base.disk))),
+    new SaveRecipeHandler(new SaveRecipeService(recipes)),
+    ...terminaling(base, kit, runs),
+  ];
+  return { tools, handlers };
+}

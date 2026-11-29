@@ -10,38 +10,52 @@ type Tile = Tiles['columns'][number][number];
 export interface ChatTile {
   /** O chat aberto; sem ele, o começo de um chat novo. */
   readonly chat: string | undefined;
+  /** Onde um chat novo trabalha (a pasta do projeto); sem ele, a pasta de trabalho da conta. */
+  readonly project: string | undefined;
+  /** No chat novo, a escolha do espaço, no cabeçalho. */
+  readonly space?: ReactNode;
   readonly close: () => void;
   readonly toggleMaximize: () => void;
   readonly maximized: boolean;
   readonly moves: Moves | undefined;
   /** O chat novo nasceu: a janela passa a mostrá-lo. */
   readonly opened: (id: string) => void;
+  /** Mostra a janela do navegador do app (uma porta de um sandbox aberta pelo chat). */
+  readonly browse?: (() => void) | undefined;
 }
 
-/** Os agentes e as salas da seção, que os chats mostram (com quem cada um conversa) e oferecem. */
+/** Os agentes e as salas de um lugar, que os chats mostram (com quem cada um conversa) e oferecem. */
 export interface Crew {
   readonly agents: readonly Agent[];
   readonly rooms: readonly Room[];
 }
 
+/** A parte dos chats num grupo da barra lateral (a pasta pessoal ou um projeto). */
+interface ChatsGroup {
+  /** As pastas cujos chats são do grupo (`undefined`: os sem projeto, da pasta pessoal). */
+  readonly folders: readonly (string | undefined)[];
+  /** Os chats do grupo abertos nas janelas (`undefined`, o começo de um novo). */
+  readonly opened: readonly (string | undefined)[];
+  /** Abre um chat do grupo; sem id, começa um novo. */
+  readonly open: (id?: string) => void;
+  readonly crew: Crew;
+}
+
 /**
  * Os chats dentro da seção (vindos de fora, para os módulos não se importarem em ciclo): a parte
- * deles na barra lateral, com quais estão abertos (`undefined`, o começo de um novo) e como abrir um
- * (sem id, um novo), e a janela; as duas recebem os agentes e as salas.
+ * deles em cada grupo da barra lateral e a janela, que recebe os agentes e as salas do lugar dela.
  */
 export interface ChatsSlot {
-  readonly renderSection: (
-    opened: readonly (string | undefined)[],
-    open: (id?: string) => void,
-    crew: Crew,
-  ) => ReactNode;
+  readonly renderSection: (group: ChatsGroup) => ReactNode;
   readonly renderWindow: (tile: ChatTile, crew: Crew) => ReactElement;
 }
 
 /** O chat de uma janela, se ela mostra um (ou o começo de um: `undefined`); nenhum, se não. */
-function chatOf(context: Context): { readonly chat: string | undefined } | undefined {
-  if (context.kind === 'chat') return { chat: context.slug };
-  return context.kind === 'new-chat' ? { chat: undefined } : undefined;
+function chatOf(
+  context: Context,
+): { readonly chat: string | undefined; readonly project: string | undefined } | undefined {
+  if (context.kind === 'chat') return { chat: context.slug, project: context.project };
+  return context.kind === 'new-chat' ? { chat: undefined, project: context.project } : undefined;
 }
 
 /**
@@ -52,26 +66,39 @@ export function useChatTiles(
   tiles: Tiles,
   movesOf?: (id: string) => Moves,
 ): {
-  readonly opened: readonly (string | undefined)[];
-  readonly open: (id?: string) => void;
+  /** Os chats abertos que são das pastas dadas (o começo de um novo, pela pasta em que vai nascer). */
+  readonly openedIn: (folders: readonly (string | undefined)[]) => readonly (string | undefined)[];
+  /** Abre um chat (sem id, um novo) na pasta dada. */
+  readonly open: (id?: string, project?: string) => void;
   readonly tileOf: (tile: Tile) => ChatTile | undefined;
 } {
   return {
-    opened: tiles.columns.flat().flatMap((tile) => {
-      const shown = chatOf(tile.context);
-      return shown ? [shown.chat] : [];
-    }),
-    open: (id) => tiles.open(id === undefined ? { kind: 'new-chat' } : { kind: 'chat', slug: id }),
+    openedIn: (folders) =>
+      tiles.columns.flat().flatMap((tile) => {
+        const shown = chatOf(tile.context);
+        return shown && folders.includes(shown.project) ? [shown.chat] : [];
+      }),
+    open: (id, project) =>
+      tiles.open(
+        id === undefined ? { kind: 'new-chat', project } : { kind: 'chat', slug: id, project },
+      ),
     tileOf: (tile) => {
       const shown = chatOf(tile.context);
       if (!shown) return;
       return {
         chat: shown.chat,
+        project: shown.project,
         close: () => tiles.close(tile.id),
         toggleMaximize: () => tiles.toggleMaximize(tile.id),
         maximized: tiles.maximized === tile.id,
         moves: movesOf?.(tile.id),
-        opened: (created) => tiles.show(tile.id, { kind: 'chat', slug: created }),
+        browse: () => {
+          // Maximizada, uma janela esconderia o navegador.
+          if (tiles.maximized !== undefined) tiles.toggleMaximize(tiles.maximized);
+          tiles.open({ kind: 'browser' });
+        },
+        opened: (created) =>
+          tiles.show(tile.id, { kind: 'chat', slug: created, project: shown.project }),
       };
     },
   };

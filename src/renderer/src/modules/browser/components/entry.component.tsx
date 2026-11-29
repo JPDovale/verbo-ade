@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
+import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { useWording } from '../hooks/use-wording.hook';
 
 export interface EntryProps {
@@ -8,8 +8,8 @@ export interface EntryProps {
   readonly onOpen: () => void;
 }
 
-/** O navegador embutido na barra lateral: abre a janela dele. */
+/** O navegador embutido na barra de atividades: abre a janela dele, destacado enquanto aberta. */
 export function EntryComponent({ active, onOpen }: EntryProps): ReactElement {
   const wording = useWording();
-  return <NavItem active={active} icon="browser" label={wording.browser} onPress={onOpen} />;
+  return <IconButton active={active} icon="browser" label={wording.browser} onPress={onOpen} />;
 }

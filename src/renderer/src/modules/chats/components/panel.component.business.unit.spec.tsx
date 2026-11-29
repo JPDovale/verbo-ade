@@ -55,7 +55,9 @@ function Harness({
   closes = [],
   onConnect = () => {},
   crew = { agents: [], rooms: [] },
+  project,
 }: {
+  readonly project?: string;
   readonly start?: string;
   readonly closes?: string[];
   readonly onConnect?: () => void;
@@ -70,6 +72,7 @@ function Harness({
       onConnect={onConnect}
       tile={{
         chat,
+        project,
         close: () => closes.push('close'),
         toggleMaximize: () => {},
         maximized: false,
@@ -257,5 +260,188 @@ describe('PanelComponent (chats)', () => {
         input: { connection: 'claude-code-pessoal', runtime: hello.runtime },
       },
     ]);
+  });
+
+  test('[CHPANC-BUS-U90] a chat with delegated chats shows them together, puts the request of an agent in the place of the box, and deletes the whole room, agents first', async () => {
+    document.documentElement.lang = 'en';
+    const lead = { ...hello, subject: { kind: 'agent', slug: 'chefe' } };
+    const made = { ...hello, id: 'autor', parent: 'ola', title: 'Faça' };
+    const pending = { id: 'ask-1', ask: { kind: 'permission', tool: 'Bash', input: 'ls' } };
+    const quiet = { connection: personal.id, running: false, partial: null, pending: null };
+    // O histórico responde por chat: a chave é o canal com a entrada.
+    const histories: Record<string, unknown> = {
+      'chats:history {"id":"ola"}': ok({ ...quiet, chat: lead, events: [asked] }),
+      'chats:history {"id":"autor"}': ok({
+        ...quiet,
+        chat: made,
+        events: [{ ...asked, text: 'Faça' }],
+        pending,
+      }),
+    };
+    const answers: Record<string, unknown> = {
+      'chats:list': ok({ chats: [made, lead], invalid: [] }),
+      'connections:list': ok({ connections: [personal] }),
+      'settings:composer': ok({}),
+      'chats:seen': ok({ id: 'ola', seen: false }),
+      'chats:answer': ok({ id: 'autor', answered: true }),
+      'chats:remove': ok({ id: 'ola' }),
+    };
+    const calls: Call[] = [];
+    window.verbo = bridgeOf(verboContracts, (channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(histories[`${channel} ${JSON.stringify(input)}`] ?? answers[channel]);
+    });
+    const { container } = render(<Harness start="ola" />);
+    await waitFor(() =>
+      expect(within(container).getByText('Faça is waiting for you').textContent).toBe(
+        'Faça is waiting for you',
+      ),
+    );
+    expect(within(container).getByRole('article').getAttribute('aria-label')).toBe('chefe');
+    expect(within(container).getByText('@Claude Code').tagName).toBe('SPAN');
+    fireEvent.click(within(container).getByRole('button', { name: 'Allow' }));
+    fireEvent.click(within(container).getByRole('button', { name: 'Delete chat' }));
+    await waitFor(() =>
+      expect(calls.filter((call) => call.channel === 'chats:remove')).toStrictEqual([
+        { channel: 'chats:remove', input: { id: 'autor' } },
+        { channel: 'chats:remove', input: { id: 'ola' } },
+      ]),
+    );
+    expect(calls.filter((call) => call.channel === 'chats:answer')).toStrictEqual([
+      {
+        channel: 'chats:answer',
+        input: { id: 'autor', ask: 'ask-1', answer: { kind: 'permission', decision: 'allow' } },
+      },
+    ]);
+  });
+
+  test('[CHPANC-BUS-U91] pressing an image of the chat opens the viewer over everything, on it, with every image; closing brings the chat back', async () => {
+    document.documentElement.lang = 'en';
+    const sent = { ...asked, images: ['attachments/um.png', 'attachments/dois.png'] };
+    mainAnswering({
+      'chats:list': ok({ chats: [hello], invalid: [] }),
+      'connections:list': ok({ connections: [personal] }),
+      'settings:composer': ok({}),
+      'chats:seen': ok({ id: 'ola', seen: false }),
+      'chats:file': ok({ kind: 'image', mediaType: 'image/png', data: 'AAAA' }),
+      'chats:history': ok({
+        chat: hello,
+        events: [sent],
+        connection: personal.id,
+        running: false,
+        partial: null,
+        pending: null,
+      }),
+    });
+    const { container } = render(<Harness start="ola" />);
+    fireEvent.click(await within(container).findByRole('button', { name: 'View dois.png' }));
+    expect(within(container).getByRole('dialog').getAttribute('aria-label')).toBe('Image 2 of 2');
+    fireEvent.keyDown(within(container).getByRole('dialog'), { key: 'Escape' });
+    expect(within(container).queryByRole('dialog')).toBe(null);
+  });
+
+  test('[CHPANC-BUS-U92] a chat of a project shows on the right the sandbox up where it works', async () => {
+    document.documentElement.lang = 'en';
+    localStorage.clear();
+    const worktree = { path: '/copias/login', branch: 'verbo/login', from: 'main' };
+    const chat = { ...hello, project: '/loja', worktree };
+    mainAnswering({
+      'chats:list': ok({ chats: [chat], invalid: [] }),
+      'chats:history': ok({ chat, events: [asked], connection: personal.id, running: false }),
+      'chats:seen': ok({ id: 'ola' }),
+      'connections:list': ok({ connections: [personal] }),
+      'settings:composer': ok({}),
+      'tests:list': ok({ parallel: 1, suites: [], runs: [], total: 0 }),
+      'sandboxes:list': ok({
+        sandboxes: [
+          {
+            id: 'login',
+            kind: 'task',
+            project: '/loja',
+            name: 'Login',
+            path: worktree.path,
+            from: 'main',
+            branch: worktree.branch,
+            ports: { PORT: 20001 },
+            status: 'running',
+            url: 'http://localhost:20001',
+            error: null,
+          },
+        ],
+      }),
+    });
+    const { container, unmount } = render(<Harness start="ola" />);
+    const section = await within(container).findByRole('complementary', { name: 'Environment' });
+    expect(within(section).getByText('verbo/login').tagName).toBe('SPAN');
+    unmount();
+  });
+
+  test('[CHPANC-BUS-U93] a plain chat counts the tests of the agents it called, and of theirs', async () => {
+    document.documentElement.lang = 'en';
+    const chat = { ...hello, project: '/loja' };
+    const worktree = { path: '/copias/login', branch: 'verbo/login', from: 'main' };
+    const called = { ...chat, id: 'lead', parent: 'ola', worktree };
+    const deeper = { ...chat, id: 'worker', parent: 'lead', worktree };
+    const calls = mainAnswering({
+      'chats:list': ok({ chats: [chat, called, deeper], invalid: [] }),
+      'chats:history': ok({ chat, events: [asked], connection: personal.id, running: false }),
+      'chats:seen': ok({ id: 'ola' }),
+      'connections:list': ok({ connections: [personal] }),
+      'settings:composer': ok({}),
+      'sandboxes:list': ok({ sandboxes: [] }),
+      'tests:list': ok({ parallel: 1, suites: [], runs: [], total: 0 }),
+    });
+    const { unmount } = render(<Harness start="ola" />);
+    await waitFor(() =>
+      expect(calls.findLast((call) => call.channel === 'tests:list')?.input).toStrictEqual({
+        project: '/loja',
+        limit: 10_000,
+        chats: ['ola', 'lead', 'worker'],
+        sources: ['/copias/login'],
+        branches: ['verbo/login'],
+      }),
+    );
+    unmount();
+  });
+
+  test('[CHPANC-BUS-U94] a new chat of a project chooses where to work in the box, and is created there', async () => {
+    document.documentElement.lang = 'en';
+    const worktree = { path: '/copias/busca', branch: 'verbo/busca', from: 'main' };
+    const chat = { ...hello, project: '/loja', worktree };
+    const calls = mainAnswering({
+      'chats:list': ok({ chats: [], invalid: [] }),
+      'connections:list': ok({ connections: [personal] }),
+      'settings:composer': ok({}),
+      'sandboxes:list': ok({ sandboxes: [] }),
+      'chats:create': ok(chat),
+      'chats:send': ok({ id: 'ola', ok: true }),
+      'chats:history': ok({ chat, events: [asked], connection: personal.id, running: false }),
+      'chats:seen': ok({ id: 'ola' }),
+      'tests:list': ok({ parallel: 1, suites: [], runs: [], total: 0 }),
+    });
+    const { container, unmount } = render(<Harness project="/loja" />);
+    const view = within(container);
+    const where = await view.findByRole('button', { name: 'Where to work' });
+    expect(where.textContent).toBe('Project folder');
+    await view.findByRole('button', { name: 'Model' });
+    fireEvent.click(where);
+    fireEvent.click(view.getByRole('button', { name: 'New sandbox' }));
+    fireEvent.change(view.getByLabelText('Message'), { target: { value: 'Busca' } });
+    fireEvent.click(view.getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(calls.filter((call) => call.channel === 'chats:create')).toStrictEqual([
+        {
+          channel: 'chats:create',
+          input: {
+            connection: personal.id,
+            runtime: hello.runtime,
+            project: '/loja',
+            sandbox: { kind: 'new', name: 'Busca' },
+          },
+        },
+      ]),
+    );
+    await waitFor(() => expect(view.queryByRole('button', { name: 'Where to work' })).toBe(null));
+    unmount();
   });
 });

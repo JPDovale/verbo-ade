@@ -25,7 +25,7 @@ export interface PanelProps {
 
 /**
  * O conteúdo de uma janela: rola sozinho, com o lugar da barra reservado (nada pula quando ela
- * aparece), numa coluna de leitura que entra com a transição do app. Um `footer` fica preso no
+ * aparece), numa coluna, a mesma em toda janela, que entra com a transição do app. Um `footer` fica preso no
  * fundo, na mesma coluna; com `follow`, quem está no fim continua no fim enquanto o conteúdo cresce.
  */
 export function Panel({
@@ -57,7 +57,7 @@ export function Panel({
       }}
       ref={area}
     >
-      <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col" ref={column}>
+      <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col" ref={column}>
         <div className={LAYOUTS[layout]}>{children}</div>
         {footer !== undefined && <Footer>{footer}</Footer>}
       </div>

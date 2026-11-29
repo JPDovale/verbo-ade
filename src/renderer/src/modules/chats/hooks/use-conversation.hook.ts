@@ -63,7 +63,12 @@ function stateOf(
  * turno roda, para que cada evento gravado apareça; mandar uma mensagem, responder o pedido do turno
  * e interrompê-lo. Aberto e parado, o chat conta como visto (deixa de ser não lido).
  */
-export function useConversation(id: string | undefined, poll = POLL_MS): Conversation {
+export function useConversation(
+  id: string | undefined,
+  poll = POLL_MS,
+  /** Se outro pôs o chat para trabalhar (ele é relido quando isso muda). */
+  busy = false,
+): Conversation {
   const [loaded, setLoaded] = useState<{ readonly id: string; readonly state: Loaded }>();
   const [sending, setSending] = useState(false);
   const load = useCallback(
@@ -81,6 +86,9 @@ export function useConversation(id: string | undefined, poll = POLL_MS): Convers
   useEffect(() => {
     if (id !== undefined) void load(id);
   }, [id, load]);
+  useEffect(() => {
+    if (id !== undefined && busy) void load(id);
+  }, [id, busy, load]);
   const state = stateOf(id, loaded);
   const running = sending || (state.status === 'ready' && state.history.running);
   const idle = state.status === 'ready' && !state.history.running;

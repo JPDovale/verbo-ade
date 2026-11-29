@@ -14,7 +14,8 @@ export class ListHandler implements Handler {
   constructor(private readonly service: ListService) {}
 
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    const board = this.service.execute(input.project, input.limit);
+    const { project, limit, ...asked } = input;
+    const board = this.service.execute(project, limit, asked);
     return Promise.resolve(
       board.ok
         ? ok({

@@ -126,4 +126,31 @@ describe('useTiles', () => {
     act(() => result.current.open({ kind: 'browser' }));
     expect(layoutOf(result.current.columns)).toStrictEqual([['w1:room:revisao'], ['w2:browser']]);
   });
+
+  test('[USETIL-BUS-U11] agents with the same name of different projects are different windows; the draft moves to the project asked', () => {
+    const { result } = renderHook(() => useTiles());
+    act(() => result.current.open({ kind: 'new-agent', project: '/loja' }));
+    act(() => result.current.open({ kind: 'agent', slug: 'vega', project: '/loja' }));
+    act(() => result.current.open({ kind: 'new-agent', project: '/blog' }));
+    expect(result.current.columns.flat().map((tile) => tile.context)).toStrictEqual([
+      { kind: 'new-agent', project: '/blog' },
+      { kind: 'agent', slug: 'vega', project: '/loja' },
+    ]);
+    act(() => result.current.open({ kind: 'agent', slug: 'vega', project: '/blog' }));
+    expect(result.current.columns[1]?.[0]?.context).toStrictEqual({
+      kind: 'agent',
+      slug: 'vega',
+      project: '/blog',
+    });
+  });
+
+  test('[USETIL-BUS-U12] discarding closes every window of what left', () => {
+    const { result } = renderHook(() => useTiles());
+    act(() => result.current.open({ kind: 'new-agent', project: '/loja' }));
+    act(() => result.current.open({ kind: 'browser' }));
+    act(() => result.current.discard((context) => context.kind !== 'browser'));
+    expect(result.current.columns.flat().map((tile) => tile.context)).toStrictEqual([
+      { kind: 'browser' },
+    ]);
+  });
 });
