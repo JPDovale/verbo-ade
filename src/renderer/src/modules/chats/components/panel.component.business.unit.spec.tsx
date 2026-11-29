@@ -376,9 +376,10 @@ describe('PanelComponent (chats)', () => {
     unmount();
   });
 
-  test('[CHPANC-BUS-U93] a plain chat counts the tests of the agents it called, and of theirs', async () => {
+  test('[CHPANC-BUS-U93] an agent chat counts the tests of the agents it called, and of theirs', async () => {
     document.documentElement.lang = 'en';
-    const chat = { ...hello, project: '/loja' };
+    const subject = { kind: 'agent', slug: 'polaris' } as const;
+    const chat = { ...hello, project: '/loja', subject };
     const worktree = { path: '/copias/login', branch: 'verbo/login', from: 'main' };
     const called = { ...chat, id: 'lead', parent: 'ola', worktree };
     const deeper = { ...chat, id: 'worker', parent: 'lead', worktree };
@@ -401,6 +402,34 @@ describe('PanelComponent (chats)', () => {
         branches: ['verbo/login'],
       }),
     );
+    unmount();
+  });
+
+  test('[CHPANC-BUS-U95] a plain chat counts only its own tests, not those of the agents it called', async () => {
+    document.documentElement.lang = 'en';
+    const chat = { ...hello, project: '/loja' };
+    const worktree = { path: '/copias/login', branch: 'verbo/login', from: 'main' };
+    const called = { ...chat, id: 'lead', parent: 'ola', worktree };
+    const calls = mainAnswering({
+      'chats:list': ok({ chats: [chat, called], invalid: [] }),
+      'chats:history': ok({ chat, events: [asked], connection: personal.id, running: false }),
+      'chats:seen': ok({ id: 'ola' }),
+      'connections:list': ok({ connections: [personal] }),
+      'settings:composer': ok({}),
+      'sandboxes:list': ok({ sandboxes: [] }),
+      'tests:list': ok({ parallel: 1, suites: [], runs: [], total: 0 }),
+    });
+    const { container, unmount } = render(<Harness start="ola" />);
+    await waitFor(() =>
+      expect(calls.findLast((call) => call.channel === 'tests:list')?.input).toStrictEqual({
+        project: '/loja',
+        limit: 10_000,
+        chats: ['ola'],
+        sources: [],
+        branches: [],
+      }),
+    );
+    expect(within(container).queryByRole('complementary', { name: 'Environment' })).toBe(null);
     unmount();
   });
 

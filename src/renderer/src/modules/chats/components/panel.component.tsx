@@ -422,10 +422,7 @@ function pendingOf(conversation: Conversation): Pending | null {
   return state.status === 'ready' ? state.history.pending : null;
 }
 
-/**
- * O chat e todos os que nasceram dele, em qualquer nível. Diferente da sala, aqui conta quem delegou
- * sem ser agente (o chat comum que chama um): os testes e os sandboxes deles são da conversa.
- */
+/** O chat e todos os que nasceram dele, em qualquer nível. */
 function lineageOf(chat: Chat, list: readonly Chat[]): Chat[] {
   const all = [chat];
   const seen = new Set([chat.id]);
@@ -451,8 +448,17 @@ function nameOf(chat: Chat | undefined, crew: Crew): string | undefined {
 }
 
 /**
- * A seção lateral do chat aberto num projeto: os sandboxes e os testes de onde ele e os agentes que
- * ele chamou trabalham (a cópia de cada tarefa, ou o projeto).
+ * De quem é o que a seção lateral mostra. Um chat de agente ou de sala conduz a tarefa, então soma os
+ * que nasceram dele. Um chat comum conta só o dele: o que os agentes que ele chamou rodaram fica nos
+ * chats deles.
+ */
+function benchedWith(chat: Chat, list: readonly Chat[]): Chat[] {
+  return chat.subject ? lineageOf(chat, list) : [chat];
+}
+
+/**
+ * A seção lateral do chat aberto num projeto: os sandboxes e os testes de onde ele trabalha (a cópia
+ * da tarefa, ou o projeto) e, num chat de agente ou de sala, os dos agentes que ele chamou.
  */
 function Bench({
   conversation,
@@ -470,7 +476,7 @@ function Bench({
   const { chat } = state.history;
   const { project } = chat;
   if (project === undefined) return null;
-  const chats = lineageOf(chat, list);
+  const chats = benchedWith(chat, list);
   return (
     <DockComponent
       branches={chats.flatMap((one) => (one.worktree ? [one.worktree.branch] : []))}

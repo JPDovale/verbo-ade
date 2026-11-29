@@ -1693,6 +1693,10 @@
       "spec": "src/renderer/src/modules/chats/components/panel.component.business.unit.spec.tsx",
       "assertions": 3
     },
+    "CHPANC-BUS-U95": {
+      "spec": "src/renderer/src/modules/chats/components/panel.component.business.unit.spec.tsx",
+      "assertions": 2
+    },
     "CHPICC-BUS-U01": {
       "spec": "src/renderer/src/modules/chats/components/picture.component.business.unit.spec.tsx",
       "assertions": 2
