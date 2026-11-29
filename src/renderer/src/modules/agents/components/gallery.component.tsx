@@ -81,7 +81,8 @@ function Sandboxes({
 }): ReactElement {
   const wording = useProjectWording();
   const sandboxes = useSandboxes();
-  const own = sandboxes.of(project);
+  // Uma worktree em que nada foi iniciado não é um sandbox.
+  const own = sandboxes.of(project).filter((sandbox) => sandbox.kind !== 'worktree');
   const none = sandboxes.state.status !== 'loading' && own.length === 0;
   return (
     <Part

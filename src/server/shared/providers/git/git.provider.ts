@@ -18,6 +18,14 @@ export interface Snapshot {
   readonly branch: string | null;
 }
 
+/** O que há numa pasta que só existe nela: o que sairia junto se ela fosse apagada. */
+export interface Unsaved {
+  /** Os arquivos com mudança sem commit (os novos também, menos os ignorados). */
+  readonly changed: number;
+  /** Os commits do HEAD que nenhuma branch remota tem (nem a base, quando dada). */
+  readonly unpushed: number;
+}
+
 /** O git de um projeto: onde o repositório começa, quem é a pessoa nele, as branches e as worktrees. */
 export abstract class GitProvider {
   /** A raiz do repositório que contém a pasta (`not-a-repository` quando ela não está num). */
@@ -49,6 +57,11 @@ export abstract class GitProvider {
   abstract tree(path: string): Result<string, AppError>;
   /** Põe a worktree no commit, solta, sem nada a mais (os arquivos ignorados, como dependências, ficam). */
   abstract checkout(path: string, commit: string): Result<string, AppError>;
+  /**
+   * O que a pasta tem sem commit e sem envio; `base` (a referência de onde ela saiu, ou `null`) não
+   * conta como trabalho dela. Uma pasta que já sumiu não tem nada.
+   */
+  abstract unsaved(path: string, base: string | null): Result<Unsaved, AppError>;
   /** Renomeia a branch em que a pasta está (sem trocar de branch); um nome que já existe é recusado. */
   abstract rename(path: string, name: string): Result<string, AppError>;
 }

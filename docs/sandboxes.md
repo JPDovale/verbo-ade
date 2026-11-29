@@ -1,4 +1,11 @@
-# Branch base e sandboxes
+# Branch base, worktrees e sandboxes
+
+Os dois nomes não se misturam:
+
+- **Worktree**: um espaço isolado do código, uma pasta própria com a cópia dos arquivos, numa branch dela (uma branch nova, `verbo/…`; o git não deixa a mesma branch em duas worktrees). É onde um chat ou uma tarefa trabalha.
+- **Sandbox**: onde a aplicação roda, com portas e containers só dele. É iniciado na pasta do projeto ou a partir de uma worktree. Uma worktree em que nada foi iniciado não é um sandbox: não aparece na galeria; no chat dela, a seção Ambiente a lista em **Worktrees**, com o botão de iniciar o sandbox.
+
+**Apagar um sandbox apaga a worktree dele** (a branch fica). Antes disso o app confere a pasta: com mudança sem commit, ou commit que não está em nenhuma branch remota nem na base, a exclusão é recusada e nada é parado. O sandbox da pasta do projeto (ou de uma pasta que o app não criou) só perde o registro e os containers.
 
 Um projeto (um repositório git com a `.verbo`) tem uma **branch base** e pode ter vários **sandboxes**: a aplicação subindo numa pasta que já existe (a pasta do projeto, ou a worktree de um agente), na branch em que ela está, com portas e containers só dela. O sandbox não cria cópia nem branch: quem cria os ambientes de execução são os agentes, nas worktrees das tarefas. Vários sandboxes do mesmo projeto rodam ao mesmo tempo, sem disputar portas nem containers entre si nem com quem desenvolve.
 
@@ -94,17 +101,17 @@ tests:
 O lugar é do chat, não do projeto: não há um "sandbox atual" que se troca. Num chat novo de um projeto, a caixa de mensagem tem o seletor **Onde trabalhar**:
 
 - **Pasta do projeto** (o padrão): o chat trabalha na raiz; uma tarefa que ele delegar ganha a própria cópia.
-- **Um sandbox que já existe**, pela branch (a cópia de uma tarefa, a de outro chat): o chat trabalha nela, na branch em que a pasta está. Com o HEAD solto, não dá.
-- **Novo sandbox**: na primeira mensagem nasce uma cópia como a de uma tarefa (worktree e branch `verbo/<a primeira linha>` saída da base), registrada como sandbox.
+- **Uma worktree que já existe**, pela branch (a de uma tarefa, a de outro chat): o chat trabalha nela, na branch em que a pasta está. Com o HEAD solto, não dá.
+- **Nova worktree**: na primeira mensagem nasce uma como a de uma tarefa (branch `verbo/<a primeira linha>` saída da base). Nenhum sandbox é iniciado.
 
-A escolha fica no `chat.md` (`worktree`) e não muda depois: a caixa de um chat aberto só mostra a branch (ou "Pasta do projeto"). Para outra função, abre-se outro chat. Um chat num sandbox sabe pelas instruções onde está, e as tarefas que ele delega usam a mesma cópia.
+A escolha fica no `chat.md` (`worktree`) e não muda depois: a caixa de um chat aberto só mostra a branch (ou "Pasta do projeto"). Para outra função, abre-se outro chat. Um chat numa worktree sabe pelas instruções onde está, e as tarefas que ele delega usam a mesma.
 
 ## A cópia de trabalho de uma tarefa
 
 Quando a pessoa delega uma tarefa num projeto (a ferramenta `delegate`, do chat dela), a tarefa ganha uma cópia de trabalho só dela, antes de o agente receber a mensagem:
 
 - **Uma worktree numa branch nova**, `verbo/<as primeiras palavras da tarefa>-<sufixo>`, saída da branch base do projeto (sem base escolhida, da branch em que a raiz está). O nome vem da primeira linha da tarefa.
-- **Registrada como um sandbox de tipo `task`**: aparece na lista dos sandboxes do projeto, com a branch, e pode subir a aplicação como os outros (as portas, o `copy` e os composes só dela). Ela nasce **parada**: nada roda ao criar, nem o `setup`; o agente instala o que a tarefa precisar.
+- **Nasce só como worktree**: nada roda ao criar, nem o `setup`, e ela não aparece entre os sandboxes; o agente instala o que a tarefa precisar. Iniciada a aplicação nela (as portas, o `copy` e os composes só dela), passa a ser um sandbox de tipo `task`.
 - **O chat do agente trabalha nela** (o `worktree` do `chat.md` vira o `cwd` do turno), e as instruções dele dizem onde ele está, a branch, que ele commita nela e que a cópia é limpa. Os agentes e as salas continuam os da `.verbo` da raiz (os que a pessoa vê, mesmo sem commit).
 - **Quem trabalha na tarefa trabalha na mesma cópia**: os agentes que o agente chama recebem o mesmo `worktree`, e mandar mais uma mensagem à tarefa (`conversation`) continua nela. A `run_tests` de quem está numa tarefa testa o código da cópia.
 - **A cópia precisa estar na branch da tarefa.** Com o HEAD solto ou noutra branch (um `git checkout <commit>` para comparar com a base, por exemplo), o `delegate` e a `continue_agent` recusam a mensagem, e os evals falham sem rodar, dizendo como voltar. Para comparar com outro commit sem mexer na cópia: `git worktree add --detach` noutra pasta.
@@ -113,7 +120,7 @@ Quando a pessoa delega uma tarefa num projeto (a ferramenta `delegate`, do chat 
 - **O agente dá o nome definitivo à branch** pela ferramenta `rename_branch` (com as do GitHub, numa tarefa com cópia): renomeia sem trocar de branch, no git, no registro do sandbox e no `worktree` de cada chat da tarefa (as instruções dos agentes passam a dizer o nome novo). Ela recusa um nome que já existe no GitHub (confere pela api, com a conta conectada) ou no repositório, a base da cópia, `main` e `master`. Depois, `push_branch` e `open_pull_request` mandam a branch com o nome novo.
 - **Ler outras conversas do projeto**: todo chat num projeto tem a `read_conversation`, que lê o histórico de outra conversa dele (a da pessoa, a de um agente) em páginas, com as mensagens, as ferramentas e os resultados, os evals e os fins de turno com a hora. É como os avaliadores julgam uma execução depois que ela termina.
 - **Sem cópia, sem tarefa**: se a cópia não nasce (a pasta não é um repositório, a raiz está sem branch e o projeto sem base), o agente não recebe a tarefa e o motivo volta ao chat que delegou. Fora de um projeto, a tarefa não ganha cópia.
-- **Sai quando a pessoa apaga o sandbox** da tarefa; a branch fica no repositório. Um chat cuja cópia foi apagada não tem mais onde trabalhar.
+- **Sai quando a pessoa apaga o sandbox** iniciado nela (sem trabalho a perder); a branch fica no repositório. Um chat cuja cópia foi apagada não tem mais onde trabalhar.
 
 ## Como um sandbox nasce, sobe e some
 

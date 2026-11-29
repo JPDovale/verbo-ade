@@ -175,4 +175,18 @@ describe('SandboxWindowComponent', () => {
     });
     nowhere.unmount();
   });
+
+  test('[SANDBO-BUS-U07] a removal that is refused says why', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({
+      'sandboxes:list': ok({ sandboxes: [login] }),
+      'sandboxes:log': ok({ text: '' }),
+      'sandboxes:remove': fail({ code: 'unpushed-work', message: 'Faça o push antes de apagar.' }),
+    });
+    const { view, unmount } = windowOf({ kind: 'sandbox', slug: 'login' });
+    await view.findByText('Login');
+    fireEvent.click(view.getByRole('button', { name: 'Delete sandbox' }));
+    expect((await view.findByText('Faça o push antes de apagar.')).tagName).toBe('P');
+    unmount();
+  });
 });

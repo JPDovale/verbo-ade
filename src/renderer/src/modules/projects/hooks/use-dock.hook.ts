@@ -25,6 +25,8 @@ export interface DockSource {
 export interface Dock {
   /** Os sandboxes das pastas da conversa que já subiram alguma vez. */
   readonly sandboxes: readonly Sandbox[];
+  /** As worktrees da conversa em que nenhum sandbox foi iniciado. */
+  readonly worktrees: readonly Sandbox[];
   /** Todas as execuções de testes da conversa: as que andam primeiro, depois as terminadas. */
   readonly runs: readonly TestRun[];
   /** Por que os testes não chegaram, se não chegaram. */
@@ -40,6 +42,7 @@ export interface Dock {
 
 /** Um sandbox entra quando já subiu: tem portas reservadas ou não está parado. */
 function started(sandbox: Sandbox): boolean {
+  if (sandbox.kind === 'worktree') return false;
   return sandbox.status !== 'stopped' || Object.keys(sandbox.ports).length > 0;
 }
 
@@ -72,9 +75,8 @@ function useOpen(): { readonly open: boolean; readonly toggle: () => void } {
 export function useDock(source: DockSource): Dock {
   const all = useSandboxes();
   const listed = all.state.status === 'ready' ? all.state.sandboxes : [];
-  const sandboxes = listed.filter(
-    (sandbox) => source.folders.includes(sandbox.path) && started(sandbox),
-  );
+  const own = listed.filter((sandbox) => source.folders.includes(sandbox.path));
+  const sandboxes = own.filter(started);
   // A fila é do projeto (a raiz): numa pasta de sandbox, é o registro dele que diz qual é.
   const root = listed.find((sandbox) => sandbox.path === source.project)?.project ?? source.project;
   // A raiz do projeto é de todo mundo: pelo código, só contam as cópias da conversa e as pastas e
@@ -97,6 +99,7 @@ export function useDock(source: DockSource): Dock {
   const runs = tests.state.status === 'ready' ? tests.state.board.runs : [];
   return {
     sandboxes,
+    worktrees: own.filter((sandbox) => sandbox.kind === 'worktree'),
     failed: tests.state.status === 'failed' ? tests.state.error.message : undefined,
     runs: [...runs.filter(live), ...runs.filter((run) => !live(run))],
     ...useOpen(),

@@ -111,11 +111,11 @@ function worktreeInstructions(worktree: Worktree): string {
   ].join('\n\n');
 }
 
-/** Onde um chat da pessoa trabalha, quando ela escolheu um sandbox para ele. */
-function sandboxInstructions(worktree: Worktree): string {
+/** Onde um chat da pessoa trabalha, quando ela escolheu uma worktree para ele. */
+function chosenInstructions(worktree: Worktree): string {
   return [
     '## Onde você trabalha',
-    `Esta conversa trabalha num sandbox: uma worktree do projeto em \`${worktree.path}\`, na branch \`${worktree.branch}\`. Trabalhe nela; não mexa na pasta original do projeto nem em outras branches. Os agentes que você chamar trabalham nesta mesma cópia.`,
+    `Esta conversa trabalha numa worktree do projeto, em \`${worktree.path}\`, na branch \`${worktree.branch}\`. Trabalhe nela; não mexa na pasta original do projeto nem em outras branches. Os agentes que você chamar trabalham nesta mesma cópia.`,
     'Os arquivos fora do git (as dependências, um `.env`) podem não estar nela: instale ou crie o que precisar.',
   ].join('\n\n');
 }
@@ -196,7 +196,7 @@ export class BriefService {
     if (subject === undefined) {
       const { worktree } = chat;
       if (worktree === undefined) return ok({ mcp });
-      return ok({ mcp, instructions: sandboxInstructions(worktree) });
+      return ok({ mcp, instructions: chosenInstructions(worktree) });
     }
     if (subject.kind === 'agent') return this.agent(chat, subject.slug, mcp);
     return this.room(subject.slug, chat.project, mcp);

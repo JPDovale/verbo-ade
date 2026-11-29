@@ -1,6 +1,6 @@
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
-import { GitProvider, type Checkout, type Snapshot } from '../git.provider';
+import { GitProvider, type Checkout, type Snapshot, type Unsaved } from '../git.provider';
 
 /** As branches que o dublê conhece e a em que o repositório está. */
 export interface FixedBranches {
@@ -20,6 +20,10 @@ export class FixedMock extends GitProvider {
   readonly refs: string[] = [];
   readonly checkouts: { path: string; commit: string }[] = [];
   readonly renames: { path: string; name: string }[] = [];
+  /** O que cada pasta tem sem commit e sem envio (sem anotação, nada). */
+  readonly pending = new Map<string, Unsaved>();
+  /** A base dada em cada pergunta pelo que há sem salvar. */
+  readonly bases: (string | null)[] = [];
   private taken = 0;
 
   constructor(
@@ -107,6 +111,16 @@ export class FixedMock extends GitProvider {
   override checkout(path: string, commit: string): Result<string, AppError> {
     this.checkouts.push({ path, commit });
     return ok(commit);
+  }
+
+  override unsaved(path: string, base: string | null): Result<Unsaved, AppError> {
+    const root = this.root(path);
+    const noted = this.pending.get(path);
+    this.bases.push(base);
+    if (noted !== undefined) return ok(noted);
+    // Uma worktree criada pelo dublê não fica dentro do repositório, mas é dele.
+    const added = this.worktrees.some((worktree) => worktree.path === path);
+    return root.ok || added ? ok({ changed: 0, unpushed: 0 }) : root;
   }
 
   override rename(path: string, name: string): Result<string, AppError> {

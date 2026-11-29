@@ -5,7 +5,7 @@ import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import { useSandboxes } from '../../projects/hooks/use-sandboxes.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
-/** A escolha de um sandbox novo (nenhum id de sandbox tem `+`). */
+/** A escolha de uma worktree nova (nenhum id tem `+`). */
 const NEW = '+new';
 
 export interface WorkspaceProps {
@@ -13,14 +13,14 @@ export interface WorkspaceProps {
   readonly project: string;
   /** O chat aberto: onde ele trabalha já está decidido. Sem ele, um chat novo, que escolhe. */
   readonly chat?: Chat | undefined;
-  /** A escolha do chat novo: vazia (a pasta do projeto), o id de um sandbox ou `+new`. */
+  /** A escolha do chat novo: vazia (a pasta do projeto), o id de uma worktree ou `+new`. */
   readonly selected: string;
   readonly onChoose: (choice: string) => void;
 }
 
 /**
  * Onde o chat trabalha, dentro da caixa de mensagem: num chat novo, a escolha entre a pasta do
- * projeto, os sandboxes dele (pela branch) e um novo; num chat aberto, só o nome do lugar, que não
+ * projeto, as worktrees dele (pela branch) e uma nova; num chat aberto, só o nome do lugar, que não
  * muda mais.
  */
 export function WorkspaceComponent({
@@ -36,7 +36,7 @@ export function WorkspaceComponent({
       path === project || branch === null ? [] : [{ id, path, branch }],
     );
   if (chat) {
-    // Um chat antigo pode ter a pasta de um sandbox como projeto, sem a cópia anotada.
+    // Um chat antigo pode ter uma worktree como projeto, sem a cópia anotada.
     const folder = own.find(({ path }) => path === chat.project);
     return (
       <Text inline size="small" tone="faint">
@@ -47,7 +47,7 @@ export function WorkspaceComponent({
   const options = [
     { id: '', name: wording.projectFolder },
     ...own.map(({ id, branch }) => ({ id, name: branch })),
-    { id: NEW, name: wording.newSandbox },
+    { id: NEW, name: wording.newWorktree },
   ];
   return (
     <Dropdown

@@ -50,6 +50,8 @@ export interface Wording {
   readonly baseHint: string;
   readonly branchesFailed: string;
   readonly sandboxes: string;
+  readonly worktrees: string;
+  readonly startSandbox: (branch: string) => string;
   readonly noSandboxes: string;
   readonly newSandbox: string;
   readonly openSandbox: (name: string) => string;
@@ -233,6 +235,8 @@ const EN: Wording = {
   baseHint: 'Where new sandboxes start from. Saved in .verbo/verbo.yaml, for the whole team.',
   branchesFailed: 'Could not read the branches.',
   sandboxes: 'Sandboxes',
+  worktrees: 'Worktrees',
+  startSandbox: (branch) => `Start a sandbox on ${branch}`,
   noSandboxes: 'No sandboxes yet.',
   newSandbox: 'New sandbox',
   openSandbox: (name) => `Open ${name}`,
@@ -332,6 +336,8 @@ const PT: Wording = {
   baseHint: 'De onde os sandboxes novos saem. Fica no .verbo/verbo.yaml, para o time todo.',
   branchesFailed: 'Não deu para ler as branches.',
   sandboxes: 'Sandboxes',
+  worktrees: 'Worktrees',
+  startSandbox: (branch) => `Iniciar um sandbox em ${branch}`,
   noSandboxes: 'Nenhum sandbox ainda.',
   newSandbox: 'Novo sandbox',
   openSandbox: (name) => `Abrir ${name}`,

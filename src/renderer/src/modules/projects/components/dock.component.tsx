@@ -2,6 +2,8 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
 import { Aside } from '../../../design-system/primitives/aside.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
+import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
+import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { useDock, type Dock, type DockSource } from '../hooks/use-dock.hook';
 import { useWording } from '../hooks/use-wording.hook';
@@ -54,6 +56,33 @@ function Sandboxes({
           sandbox={sandbox}
         />
       ))}
+    </Field>
+  );
+}
+
+/** As worktrees da conversa sem sandbox: a branch de cada uma e iniciar a aplicação nela. */
+function Worktrees({ dock }: { readonly dock: Dock }): ReactElement | null {
+  const wording = useWording();
+  if (dock.worktrees.length === 0) return null;
+  return (
+    <Field title={wording.worktrees}>
+      {dock.worktrees.map((worktree) => {
+        const branch = worktree.branch ?? wording.detached(worktree.from);
+        return (
+          <Stack align="center" direction="row" gap="small" key={worktree.id}>
+            <Text inline size="small">
+              {branch}
+            </Text>
+            <IconButton
+              icon="test"
+              label={wording.startSandbox(branch)}
+              onPress={() => dock.start(worktree.id)}
+              shape="tiny"
+              tone="raised"
+            />
+          </Stack>
+        );
+      })}
     </Field>
   );
 }
@@ -143,8 +172,9 @@ function Beside({
 }
 
 /**
- * A seção lateral da janela de um chat: os sandboxes em que a conversa está rodando e os testes
- * dela. Aparece sozinha quando um sandbox sobe ou um teste é pedido, e pode ser recolhida. Uma porta
+ * A seção lateral da janela de um chat: as worktrees da conversa (onde se inicia um sandbox), os
+ * sandboxes em que ela está rodando e os testes dela. Aparece sozinha quando há um deles, e pode
+ * ser recolhida. Uma porta
  * pressionada abre no navegador do app (`onBrowse` mostra a janela dele). O terminal de um sandbox
  * abre numa seção à esquerda desta, que o conteúdo divide com ela, e a saída de uma execução de
  * testes também.
@@ -160,7 +190,7 @@ export function DockComponent({
   const wording = useWording();
   const dock = useDock(source);
   const [side, setSide] = useState<Side>();
-  const empty = dock.sandboxes.length === 0 && dock.runs.length === 0;
+  const empty = dock.sandboxes.length + dock.worktrees.length + dock.runs.length === 0;
   if (empty && dock.failed === undefined) return null;
   return (
     <>
@@ -172,6 +202,7 @@ export function DockComponent({
         open={dock.open}
         toggleLabel={dock.open ? wording.hideDock : wording.showDock}
       >
+        <Worktrees dock={dock} />
         <Sandboxes
           dock={dock}
           onTerminal={(id) =>

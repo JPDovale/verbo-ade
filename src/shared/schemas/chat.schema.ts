@@ -36,11 +36,11 @@ const worktreeSchema = z.strictObject({
 });
 
 /**
- * Onde um chat novo da pessoa trabalha, num projeto, quando não é na pasta dele: um sandbox que já
- * existe ou um novo (uma worktree numa branch nova, com o nome tirado da primeira mensagem).
+ * Onde um chat novo da pessoa trabalha, num projeto, quando não é na pasta dele: uma worktree que já
+ * existe ou uma nova (numa branch nova, com o nome tirado da primeira mensagem).
  */
-export const sandboxChoiceSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('sandbox'), id: z.string().min(1) }),
+export const worktreeChoiceSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('existing'), id: z.string().min(1) }),
   z.strictObject({ kind: z.literal('new'), name: z.string() }),
 ]);
 
@@ -224,7 +224,7 @@ export type Answer = z.infer<typeof answerSchema>;
 export type Pending = z.infer<typeof pendingSchema>;
 export type Subject = z.infer<typeof subjectSchema>;
 export type Worktree = z.infer<typeof worktreeSchema>;
-export type SandboxChoice = z.infer<typeof sandboxChoiceSchema>;
+export type WorktreeChoice = z.infer<typeof worktreeChoiceSchema>;
 export type EvalResult = z.infer<typeof evalResultSchema>;
 
 /** Um agente da sala que o líder pode chamar: o nome (o slug), quando chamá-lo, o prompt e o modelo. */

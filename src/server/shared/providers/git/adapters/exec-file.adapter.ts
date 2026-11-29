@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
-import { GitProvider, type Checkout, type Snapshot } from '../git.provider';
+import { GitProvider, type Checkout, type Snapshot, type Unsaved } from '../git.provider';
 
 /** O que o git disse por último quando falhou (a linha `fatal: …`), sem o comando repetido. */
 function saidBy(error: unknown): string {
@@ -175,6 +175,24 @@ export class ExecFileAdapter extends GitProvider {
     if (!moved.ok) return moved;
     const cleaned = git(path, ['clean', '-fdq'], this.env);
     return cleaned.ok ? ok(commit) : cleaned;
+  }
+
+  override unsaved(path: string, base: string | null): Result<Unsaved, AppError> {
+    if (!existsSync(path)) return ok({ changed: 0, unpushed: 0 });
+    const status = git(path, ['status', '--porcelain', '--untracked-files=all'], this.env);
+    if (!status.ok) return status;
+    // Uma base que já não existe não desconta nada.
+    const known =
+      base !== null && git(path, ['rev-parse', '--verify', '--quiet', base], this.env).ok;
+    const merged = known ? [base] : [];
+    const count = git(
+      path,
+      ['rev-list', '--count', 'HEAD', '--not', '--remotes', ...merged],
+      this.env,
+    );
+    if (!count.ok) return count;
+    const changed = status.value === '' ? 0 : status.value.split('\n').length;
+    return ok({ changed, unpushed: Number(count.value) });
   }
 
   override rename(path: string, name: string): Result<string, AppError> {

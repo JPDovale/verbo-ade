@@ -14,6 +14,7 @@ import { CopyService } from '../modules/sandboxes/services/copy.service';
 import { CreateService as CreateSandboxService } from '../modules/sandboxes/services/create.service';
 import { RegisterService } from '../modules/sandboxes/services/register.service';
 import { DiscardService } from '../modules/sandboxes/services/discard.service';
+import { RetireService } from '../modules/sandboxes/services/retire.service';
 import { LaunchService } from '../modules/sandboxes/services/launch.service';
 import { LeaseService } from '../modules/sandboxes/services/lease.service';
 import { ListService as ListSandboxesService } from '../modules/sandboxes/services/list.service';
@@ -171,7 +172,9 @@ export function sandboxing(base: Base, kit: Kit) {
     new CreateSandboxHandler(create),
     new StartSandboxHandler(start),
     new StopSandboxHandler(stop),
-    new RemoveSandboxHandler(new RemoveSandboxService(records, runs, discard, stop)),
+    new RemoveSandboxHandler(
+      new RetireService(records, base.git, new RemoveSandboxService(records, runs, discard, stop)),
+    ),
     new SandboxLogHandler(new SandboxLogService(records, runs)),
     new RecipeHandler(new RecipeService(recipes, new SuggestService(base.disk))),
     new SaveRecipeHandler(new SaveRecipeService(recipes)),

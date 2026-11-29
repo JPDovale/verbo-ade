@@ -173,4 +173,20 @@ describe('DockComponent', () => {
     expect(line.textContent).toBe('runningrosto de chatrunning1 item');
     unmount();
   });
+
+  test('[DOCK-BUS-U08] a conversation with only a worktree shows it, and starts a sandbox there', async () => {
+    document.documentElement.lang = 'en';
+    localStorage.clear();
+    const bare: Sandbox = { ...login, kind: 'worktree', ports: {}, status: 'stopped', url: null };
+    const { channels, view, unmount } = dockOf([bare], []);
+    expect((await view.findByText('Worktrees')).tagName).toBe('P');
+    expect(view.queryByText('Sandboxes')).toBe(null);
+    fireEvent.click(view.getByRole('button', { name: 'Start a sandbox on verbo/login' }));
+    await waitFor(() =>
+      expect(channels.filter((channel) => channel === 'sandboxes:start')).toStrictEqual([
+        'sandboxes:start',
+      ]),
+    );
+    unmount();
+  });
 });

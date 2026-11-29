@@ -128,13 +128,13 @@ describe('CreateHandler (validation)', () => {
     });
   });
 
-  test('[CHCREH-VAL-U03] refuses a sandbox that is neither an existing one nor a new one', async () => {
-    const input = { connection: 'codex-trabalho', runtime: CODEX, sandbox: { kind: 'other' } };
+  test('[CHCREH-VAL-U03] refuses a worktree that is neither an existing one nor a new one', async () => {
+    const input = { connection: 'codex-trabalho', runtime: CODEX, worktree: { kind: 'other' } };
     expect(await dispatch(handler(world()), input)).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-input',
-        message: "sandbox.kind: Invalid discriminator value. Expected 'sandbox' | 'new'",
+        message: "worktree.kind: Invalid discriminator value. Expected 'existing' | 'new'",
       },
     });
   });

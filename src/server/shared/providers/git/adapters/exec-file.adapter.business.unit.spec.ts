@@ -463,4 +463,46 @@ describe('ExecFileAdapter', () => {
     });
     expect(adapter.current(path)).toStrictEqual({ ok: true, value: 'verbo/busca-t1' });
   });
+
+  test('[GITEFA-BUS-U32] unsaved counts the files without commit and the commits no remote has, not those of the base', () => {
+    const repo = project();
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    const path = join(folder(), 'busca');
+    run(repo, 'worktree', 'add', '-q', '-b', 'busca', path, 'main');
+    expect(adapter.unsaved(path, 'main')).toStrictEqual({
+      ok: true,
+      value: { changed: 0, unpushed: 0 },
+    });
+    writeFileSync(join(path, 'tracked.txt'), 'v2');
+    writeFileSync(join(path, 'novo.txt'), 'v1');
+    mkdirSync(join(path, 'node_modules'));
+    writeFileSync(join(path, 'node_modules/dep.js'), '');
+    expect(adapter.unsaved(path, 'main')).toStrictEqual({
+      ok: true,
+      value: { changed: 2, unpushed: 0 },
+    });
+    run(path, 'add', '-A');
+    run(path, 'commit', '-q', '-m', 'busca');
+    expect(adapter.unsaved(path, 'main')).toStrictEqual({
+      ok: true,
+      value: { changed: 0, unpushed: 1 },
+    });
+    run(repo, 'update-ref', 'refs/remotes/origin/busca', 'busca');
+    expect(adapter.unsaved(path, 'main')).toStrictEqual({
+      ok: true,
+      value: { changed: 0, unpushed: 0 },
+    });
+  });
+
+  test('[GITEFA-BUS-U33] without a base (or with one gone) every commit no remote has counts; a folder already gone has nothing', () => {
+    const repo = project();
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    const all = { ok: true, value: { changed: 0, unpushed: 1 } } as const;
+    expect(adapter.unsaved(repo, null)).toStrictEqual(all);
+    expect(adapter.unsaved(repo, 'sumiu')).toStrictEqual(all);
+    expect(adapter.unsaved(join(repo, 'nada'), 'main')).toStrictEqual({
+      ok: true,
+      value: { changed: 0, unpushed: 0 },
+    });
+  });
 });

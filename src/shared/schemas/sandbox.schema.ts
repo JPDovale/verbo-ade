@@ -158,7 +158,8 @@ const sandboxStatusSchema = z.enum([
  */
 export const sandboxSchema = z.strictObject({
   id: sandboxRecordSchema.shape.id,
-  kind: z.enum(['sandbox', 'task']),
+  /** Um sandbox numa pasta, o de uma cópia de tarefa, ou uma cópia em que nada foi iniciado. */
+  kind: z.enum(['sandbox', 'task', 'worktree']),
   project: projectPathSchema,
   name: z.string().min(1),
   path: projectPathSchema,

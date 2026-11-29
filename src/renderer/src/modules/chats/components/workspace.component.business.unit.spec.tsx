@@ -20,7 +20,7 @@ const search: Sandbox = {
   error: null,
 };
 
-/** A ponte com os sandboxes: o de uma cópia, o da pasta do projeto, um solto e o de outro projeto. */
+/** A ponte com os registros: o de uma cópia, o da pasta do projeto, um solto e o de outro projeto. */
 function mainAnswering(): void {
   const sandboxes = [
     search,
@@ -46,7 +46,7 @@ const chat = {
 } as const;
 
 describe('WorkspaceComponent', () => {
-  test('[CHPLAC-BUS-U01] a new chat chooses the project folder, a sandbox of the project by its branch, or a new one', async () => {
+  test('[CHPLAC-BUS-U01] a new chat chooses the project folder, a worktree of the project by its branch, or a new one', async () => {
     document.documentElement.lang = 'en';
     mainAnswering();
     const onChoose = vi.fn();
@@ -59,7 +59,7 @@ describe('WorkspaceComponent', () => {
     fireEvent.click(where);
     await view.findByRole('button', { name: 'verbo/busca' });
     expect(container.textContent).toBe(
-      'Project folderWhere to workFixed after the first message.Project folderverbo/buscaNew sandbox',
+      'Project folderWhere to workFixed after the first message.Project folderverbo/buscaNew worktree',
     );
     fireEvent.click(view.getByRole('button', { name: 'verbo/busca' }));
     expect(onChoose.mock.calls).toStrictEqual([['busca']]);
@@ -88,7 +88,7 @@ describe('WorkspaceComponent', () => {
     root.unmount();
   });
 
-  test('[CHPLAC-BUS-U03] an older chat whose project is the folder of a sandbox shows its branch', async () => {
+  test('[CHPLAC-BUS-U03] an older chat whose project is the folder of a worktree shows its branch', async () => {
     document.documentElement.lang = 'pt';
     mainAnswering();
     const { container, unmount } = render(

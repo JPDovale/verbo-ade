@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Window, type WindowMoves } from '../../../design-system/patterns/window.pattern';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
@@ -68,6 +68,7 @@ export function SandboxWindowComponent({
 }: SandboxWindowProps): ReactElement {
   const wording = useWording();
   const sandboxes = useSandboxes();
+  const [refused, setRefused] = useState<string>();
   if (target.kind === 'tests')
     return (
       <Titled close={close} moves={moves} title={wording.tests}>
@@ -104,6 +105,7 @@ export function SandboxWindowComponent({
       {sandboxes.state.status === 'failed' && (
         <Text tone="danger">{sandboxes.state.error.message}</Text>
       )}
+      {refused !== undefined && <Text tone="danger">{refused}</Text>}
       {sandbox === undefined ? (
         <Text tone="faint">
           {sandboxes.state.status === 'loading' ? wording.creating : wording.sandboxGone}
@@ -113,7 +115,8 @@ export function SandboxWindowComponent({
           actions={{
             start: () => void sandboxes.start(sandbox.id),
             stop: () => void sandboxes.stop(sandbox.id),
-            remove: () => void sandboxes.remove(sandbox.id),
+            remove: () =>
+              void sandboxes.remove(sandbox.id).then((error) => setRefused(error?.message)),
           }}
           sandbox={sandbox}
         />

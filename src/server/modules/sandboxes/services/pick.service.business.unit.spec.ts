@@ -60,7 +60,7 @@ function world(
 }
 
 describe('PickService', () => {
-  test('[SBPICK-BUS-U01] a new sandbox is a copy on a branch of its own, named after the first line of the message', () => {
+  test('[SBPICK-BUS-U01] a new worktree is a copy on a branch of its own, named after the first line of the message', () => {
     const { repo, copies, pick } = world();
     const choice = { kind: 'new', name: '\n  Tela de login  \ncom detalhes' } as const;
     expect(pick.execute(repo, choice)).toStrictEqual({
@@ -73,7 +73,7 @@ describe('PickService', () => {
     });
   });
 
-  test('[SBPICK-BUS-U02] a message without text still names the new sandbox', () => {
+  test('[SBPICK-BUS-U02] a message without text still names the new worktree', () => {
     const { repo, copies, pick } = world();
     expect(pick.execute(repo, { kind: 'new', name: '  ' })).toStrictEqual({
       ok: true,
@@ -81,10 +81,10 @@ describe('PickService', () => {
     });
   });
 
-  test('[SBPICK-BUS-U03] an existing sandbox is used on the branch its folder is on now', () => {
+  test('[SBPICK-BUS-U03] an existing worktree is used on the branch its folder is on now', () => {
     const { repo, records, pick } = world({ all: ['main'], current: 'verbo/nova' });
     records.put(record(repo, 'busca'));
-    expect(pick.execute(repo, { kind: 'sandbox', id: 'busca' })).toStrictEqual({
+    expect(pick.execute(repo, { kind: 'existing', id: 'busca' })).toStrictEqual({
       ok: true,
       value: { path: `${repo}/copias/busca`, branch: 'verbo/nova', from: 'main' },
     });
@@ -97,35 +97,35 @@ describe('PickService', () => {
     records.put(record('/outro', 'alheio'));
     const unknown = {
       ok: false,
-      error: { code: 'unknown-sandbox', message: 'Esse sandbox não existe mais no projeto.' },
+      error: { code: 'unknown-worktree', message: 'Essa worktree não existe mais no projeto.' },
     };
-    expect(pick.execute(repo, { kind: 'sandbox', id: 'raiz' })).toStrictEqual(unknown);
-    expect(pick.execute(repo, { kind: 'sandbox', id: 'vaga' })).toStrictEqual(unknown);
-    expect(pick.execute(repo, { kind: 'sandbox', id: 'alheio' })).toStrictEqual(unknown);
-    expect(pick.execute(repo, { kind: 'sandbox', id: 'sumiu' })).toStrictEqual(unknown);
+    expect(pick.execute(repo, { kind: 'existing', id: 'raiz' })).toStrictEqual(unknown);
+    expect(pick.execute(repo, { kind: 'existing', id: 'vaga' })).toStrictEqual(unknown);
+    expect(pick.execute(repo, { kind: 'existing', id: 'alheio' })).toStrictEqual(unknown);
+    expect(pick.execute(repo, { kind: 'existing', id: 'sumiu' })).toStrictEqual(unknown);
   });
 
-  test('[SBPICK-BUS-U05] a sandbox with a detached HEAD is refused, and failures come back', () => {
+  test('[SBPICK-BUS-U05] a worktree with a detached HEAD is refused, and failures come back', () => {
     const detached = world({ all: ['main'], current: null });
     detached.records.put(record(detached.repo, 'solto'));
-    expect(detached.pick.execute(detached.repo, { kind: 'sandbox', id: 'solto' })).toStrictEqual({
+    expect(detached.pick.execute(detached.repo, { kind: 'existing', id: 'solto' })).toStrictEqual({
       ok: false,
       error: {
-        code: 'detached-sandbox',
+        code: 'detached-worktree',
         message:
-          'O sandbox está com o HEAD solto: coloque a pasta numa branch para trabalhar nele.',
+          'A worktree está com o HEAD solto: coloque a pasta numa branch para trabalhar nela.',
       },
     });
     const broken = world(undefined, {
       'sandboxes.yaml': { code: 'io-failed', message: 'disco cheio' },
     });
-    expect(broken.pick.execute(broken.repo, { kind: 'sandbox', id: 'x' })).toStrictEqual({
+    expect(broken.pick.execute(broken.repo, { kind: 'existing', id: 'x' })).toStrictEqual({
       ok: false,
       error: { code: 'io-failed', message: 'disco cheio' },
     });
     const gone = world();
     gone.records.put(record(gone.repo, 'fora', { path: '/nao/e/repo' }));
-    expect(gone.pick.execute(gone.repo, { kind: 'sandbox', id: 'fora' })).toStrictEqual({
+    expect(gone.pick.execute(gone.repo, { kind: 'existing', id: 'fora' })).toStrictEqual({
       ok: false,
       error: { code: 'not-a-repository', message: '/nao/e/repo não está num repositório git.' },
     });

@@ -4078,6 +4078,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/retire.service.ts": {
+      "code": "SBRETI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/run.service.ts": {
       "code": "RUN",
       "categories": {

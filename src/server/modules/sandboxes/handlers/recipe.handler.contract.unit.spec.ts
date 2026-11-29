@@ -26,6 +26,7 @@ import { PlanService } from '../services/plan.service';
 import { PrepareService } from '../services/prepare.service';
 import { RecipeService } from '../services/recipe.service';
 import { RemoveService } from '../services/remove.service';
+import { RetireService } from '../services/retire.service';
 import { RunService } from '../services/run.service';
 import { SaveService } from '../services/save.service';
 import { StageService } from '../services/stage.service';
@@ -118,7 +119,11 @@ function world(
     start: new StartHandler(start),
     stop: new StopHandler(stop),
     remove: new RemoveHandler(
-      new RemoveService(records, runs, new DiscardService(git, folders, docker), stop),
+      new RetireService(
+        records,
+        git,
+        new RemoveService(records, runs, new DiscardService(git, folders, docker), stop),
+      ),
     ),
     log: new LogHandler(new LogService(records, runs)),
     recipe: new RecipeHandler(new RecipeService(recipes, new SuggestService(disk))),

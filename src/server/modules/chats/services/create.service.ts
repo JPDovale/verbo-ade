@@ -19,7 +19,7 @@ function talkOf(opening: Opening): Pick<Chat, 'subject' | 'parent' | 'worktree'>
  * primeira mensagem) e a ligação com a conta, do mesmo provedor, na pasta privada. Com um agente ou
  * uma sala, o chat guarda com quem conversa e roda como o agente (numa sala, o líder), na conta dele;
  * numa tarefa delegada, guarda também o chat que delegou. Num projeto, guarda a raiz dele: o chat
- * trabalha ali, ou na cópia dele (a da tarefa, ou a do sandbox que a pessoa escolheu).
+ * trabalha ali, ou na cópia dele (a da tarefa, ou a worktree que a pessoa escolheu).
  */
 export class CreateService {
   constructor(

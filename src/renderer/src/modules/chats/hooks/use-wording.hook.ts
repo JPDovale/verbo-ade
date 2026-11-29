@@ -64,7 +64,7 @@ export interface Wording {
   readonly workspace: string;
   readonly workspaceHint: string;
   readonly projectFolder: string;
-  readonly newSandbox: string;
+  readonly newWorktree: string;
   /** O visualizador de imagens: abrir uma, onde se está e passar entre elas. */
   readonly viewImage: (name: string) => string;
   readonly imagePosition: (position: number, total: number) => string;
@@ -100,7 +100,7 @@ const EN: Wording = {
   workspace: 'Where to work',
   workspaceHint: 'Fixed after the first message.',
   projectFolder: 'Project folder',
-  newSandbox: 'New sandbox',
+  newWorktree: 'New worktree',
   messageTo: (name) => `Message @${name}… (Enter sends, Ctrl+Enter breaks the line)`,
   resumed: 'Resumed after the server restarted',
   evalsRound: (round, of) => `Evals · round ${String(round)} of ${String(of)}`,
@@ -163,7 +163,7 @@ const PT: Wording = {
   workspace: 'Onde trabalhar',
   workspaceHint: 'Fica fixo depois da primeira mensagem.',
   projectFolder: 'Pasta do projeto',
-  newSandbox: 'Novo sandbox',
+  newWorktree: 'Nova worktree',
   messageTo: (name) => `Mensagem para @${name}… (Enter envia, Ctrl+Enter quebra a linha)`,
   resumed: 'Retomado depois que o servidor reiniciou',
   evalsRound: (round, of) => `Evals · rodada ${String(round)} de ${String(of)}`,

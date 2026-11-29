@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { sandboxChoiceSchema } from '../schemas/chat.schema';
+import { worktreeChoiceSchema } from '../schemas/chat.schema';
 import { runtimeSchema, slugSchema } from '../schemas/agent.schema';
 import {
   answerSchema,
@@ -31,14 +31,14 @@ export const chatsContract = defineContract('chats', {
   /**
    * Um chat novo: como ele roda (provedor, modelo, esforço e permissões) e a conta, do mesmo
    * provedor; o título nasce da primeira mensagem. Com `project`, o chat trabalha na pasta dele;
-   * com `sandbox`, na cópia de um sandbox do projeto, a de um que existe ou a de um novo.
+   * com `worktree`, numa worktree do projeto, uma que existe ou uma nova.
    */
   create: {
     input: z.strictObject({
       connection: slugSchema,
       runtime: runtimeSchema,
       project: projectPathSchema.optional(),
-      sandbox: sandboxChoiceSchema.optional(),
+      worktree: worktreeChoiceSchema.optional(),
     }),
     output: chatSchema,
   },

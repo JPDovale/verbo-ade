@@ -799,7 +799,7 @@ describe('SendService', () => {
       session: undefined,
       mcp: [GITHUB],
       instructions:
-        '## Onde você trabalha\n\nEsta conversa trabalha num sandbox: uma worktree do projeto em `/sandboxes/busca-t2`, na branch `verbo/busca-t1`. Trabalhe nela; não mexa na pasta original do projeto nem em outras branches. Os agentes que você chamar trabalham nesta mesma cópia.\n\nOs arquivos fora do git (as dependências, um `.env`) podem não estar nela: instale ou crie o que precisar.',
+        '## Onde você trabalha\n\nEsta conversa trabalha numa worktree do projeto, em `/sandboxes/busca-t2`, na branch `verbo/busca-t1`. Trabalhe nela; não mexa na pasta original do projeto nem em outras branches. Os agentes que você chamar trabalham nesta mesma cópia.\n\nOs arquivos fora do git (as dependências, um `.env`) podem não estar nela: instale ou crie o que precisar.',
     });
     expect(tools?.length).toBe(3);
   });

@@ -2,24 +2,28 @@ import type { Sandbox, SandboxRecord } from '../../../../shared/schemas/sandbox.
 import type { RunsRepository } from '../repositories/runs.repository';
 
 /**
- * Um sandbox como a interface o vê: o registro (e se é a cópia de uma tarefa), o estado de agora, o
- * endereço e o erro.
+ * Um registro como a interface o vê: o que ele é, o estado de agora, o endereço e o erro. A cópia
+ * criada para um chat ou uma tarefa é só uma worktree até a aplicação ser iniciada nela: daí em
+ * diante (com as portas reservadas) é um sandbox de tarefa.
  */
 export class ViewService {
   constructor(private readonly runs: RunsRepository) {}
 
   execute(record: SandboxRecord): Sandbox {
     const port = record.open === null ? undefined : record.ports[record.open];
+    const status = this.runs.status(record.id);
+    const idle = status === 'stopped' && Object.keys(record.ports).length === 0;
+    const copy = idle ? 'worktree' : 'task';
     return {
       id: record.id,
-      kind: record.kind === 'task' ? 'task' : 'sandbox',
+      kind: record.kind === 'task' ? copy : 'sandbox',
       project: record.project,
       name: record.name,
       path: record.path,
       from: record.from,
       branch: record.branch,
       ports: { ...record.ports },
-      status: this.runs.status(record.id),
+      status,
       url: port === undefined ? null : `http://localhost:${String(port)}`,
       error: this.runs.error(record.id),
     };

@@ -3,7 +3,7 @@ import type { InputOf, OutputOf } from '../../../../shared/kernel/contract';
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Handler } from '../../../../shared/kernel/handler';
 import { ok, type Result } from '../../../../shared/kernel/result';
-import type { RemoveService } from '../services/remove.service';
+import type { RetireService } from '../services/retire.service';
 
 type Operation = typeof sandboxesContract.remove;
 
@@ -11,7 +11,7 @@ type Operation = typeof sandboxesContract.remove;
 export class RemoveHandler implements Handler {
   readonly contract = sandboxesContract.remove;
 
-  constructor(private readonly service: RemoveService) {}
+  constructor(private readonly service: RetireService) {}
 
   async handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
     const removed = await this.service.execute(input.id);

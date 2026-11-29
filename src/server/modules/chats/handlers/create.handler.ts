@@ -7,7 +7,7 @@ import type { OpenService } from '../services/open.service';
 
 type Operation = typeof chatsContract.create;
 
-/** `chats:create`: um chat novo numa conta e, num projeto, no sandbox escolhido. */
+/** `chats:create`: um chat novo numa conta e, num projeto, na worktree escolhida. */
 export class CreateHandler implements Handler {
   readonly contract = chatsContract.create;
 

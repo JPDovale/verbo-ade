@@ -60,9 +60,10 @@ describe('ViewService', () => {
     expect(seen.status).toBe('failed');
     expect(seen.error).toBe('A aplicação saiu com o código 1.');
   });
-  test('[VIEW-BUS-U04] the copy of a task is seen as a task; a test slot or an old record, as a sandbox', () => {
+  test('[VIEW-BUS-U04] a copy with nothing started is only a worktree; started, a task sandbox; a test slot or an old record, a sandbox', () => {
     const view = new ViewService(new RunsRepository());
     expect(view.execute({ ...RECORD, kind: 'task' }).kind).toBe('task');
+    expect(view.execute({ ...RECORD, kind: 'task', ports: {} }).kind).toBe('worktree');
     expect(view.execute({ ...RECORD, kind: 'slot' }).kind).toBe('sandbox');
     expect(view.execute(RECORD).kind).toBe('sandbox');
   });

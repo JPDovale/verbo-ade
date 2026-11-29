@@ -425,7 +425,7 @@ describe('PanelComponent (chats)', () => {
     expect(where.textContent).toBe('Project folder');
     await view.findByRole('button', { name: 'Model' });
     fireEvent.click(where);
-    fireEvent.click(view.getByRole('button', { name: 'New sandbox' }));
+    fireEvent.click(view.getByRole('button', { name: 'New worktree' }));
     fireEvent.change(view.getByLabelText('Message'), { target: { value: 'Busca' } });
     fireEvent.click(view.getByRole('button', { name: 'Send' }));
     await waitFor(() =>
@@ -436,7 +436,7 @@ describe('PanelComponent (chats)', () => {
             connection: personal.id,
             runtime: hello.runtime,
             project: '/loja',
-            sandbox: { kind: 'new', name: 'Busca' },
+            worktree: { kind: 'new', name: 'Busca' },
           },
         },
       ]),

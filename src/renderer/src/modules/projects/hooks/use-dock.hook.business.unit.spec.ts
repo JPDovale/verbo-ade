@@ -154,4 +154,14 @@ describe('useDock', () => {
     ]);
     unmount();
   });
+
+  test('[USEDO-BUS-U06] a worktree of the conversation with no sandbox started in it comes apart', async () => {
+    localStorage.clear();
+    const bare: Sandbox = { ...login, id: 'bare', kind: 'worktree', ports: {}, status: 'stopped' };
+    mainAnswering([bare, { ...bare, id: 'other', path: '/copias/other' }], []);
+    const { result, unmount } = renderHook(() => useDock(source));
+    await waitFor(() => expect(result.current.worktrees).toStrictEqual([bare]));
+    expect(result.current.sandboxes).toStrictEqual([]);
+    unmount();
+  });
 });

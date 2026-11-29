@@ -493,25 +493,25 @@ function Bench({
   );
 }
 
-/** O chat novo no lugar escolhido: fora de um projeto, na pasta dele ou num sandbox. */
+/** O chat novo no lugar escolhido: fora de um projeto, na pasta dele ou numa worktree. */
 function placed(
   opening: Opening,
   project: string | undefined,
-  sandbox: string,
+  chosen: string,
   message: string,
 ): Opening {
   if (project === undefined) return opening;
-  if (sandbox === '' || 'subject' in opening) return { ...opening, project };
-  const choice =
-    sandbox === '+new'
+  if (chosen === '' || 'subject' in opening) return { ...opening, project };
+  const worktree =
+    chosen === '+new'
       ? ({ kind: 'new', name: message } as const)
-      : ({ kind: 'sandbox', id: sandbox } as const);
-  return { ...opening, project, sandbox: choice };
+      : ({ kind: 'existing', id: chosen } as const);
+  return { ...opening, project, worktree };
 }
 
 /**
  * A caixa de mensagem do chat: manda ao aberto ou cria o novo com a primeira mensagem, no lugar
- * escolhido nela (num projeto, a pasta dele ou um sandbox).
+ * escolhido nela (num projeto, a pasta dele ou uma worktree).
  */
 function MessageBox({
   tile,
@@ -535,7 +535,7 @@ function MessageBox({
   readonly invitation: string | undefined;
 }): ReactElement {
   const wording = useWording();
-  const [sandbox, setSandbox] = useState('');
+  const [place, setPlace] = useState('');
   const { chat: opened, project } = tile;
   const { account } = fresh.choices;
   const send = async (message: Message): Promise<AppError | undefined> => {
@@ -543,14 +543,12 @@ function MessageBox({
       return conversation.send(message, opened, change).finally(library.reload);
     const opening = openingOf(account, fresh.editor.runtime);
     if (!opening) return { code: 'no-account', message: wording.noAccounts };
-    const created = await library.create(placed(opening, project, sandbox, message.text));
+    const created = await library.create(placed(opening, project, place, message.text));
     if (!created.ok) return created.error;
     tile.opened(created.value.id);
     return conversation.send(message, created.value.id).finally(library.reload);
   };
-  const workspace = (
-    <Where current={current} onChoose={setSandbox} selected={sandbox} tile={tile} />
-  );
+  const workspace = <Where current={current} onChoose={setPlace} selected={place} tile={tile} />;
   return (
     <ComposerComponent
       controls={<Controls fresh={fresh} live={live} shown={shown} workspace={workspace} />}

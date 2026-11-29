@@ -125,7 +125,7 @@ describe('GalleryComponent', () => {
     expect(container.textContent).toBe('AgentsNew agentRoomsNew room');
   });
 
-  test('[GALLER-BUS-U06] in a project, also its sandboxes, which open on press, and asking for a new one', async () => {
+  test('[GALLER-BUS-U06] in a project, also its sandboxes (not its bare worktrees), which open on press, and asking for a new one', async () => {
     document.documentElement.lang = 'en';
     const login = {
       id: 'login',
@@ -140,9 +140,9 @@ describe('GalleryComponent', () => {
       url: null,
       error: null,
     };
-    window.verbo = bridgeOf(verboContracts, () =>
-      Promise.resolve(ok({ sandboxes: [login, { ...login, id: 'other', project: '/outro' }] })),
-    );
+    const bare = { ...login, id: 'bare', kind: 'worktree', branch: 'verbo/bare' };
+    const sandboxes = [login, bare, { ...login, id: 'other', project: '/outro' }];
+    window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok({ sandboxes })));
     const asked: unknown[] = [];
     const { container, unmount } = render(
       <GalleryComponent
@@ -157,6 +157,7 @@ describe('GalleryComponent', () => {
     );
     const view = within(container);
     fireEvent.click(await view.findByRole('button', { name: 'stopped verbo/login stopped' }));
+    expect(view.queryByText('verbo/bare')).toBe(null);
     fireEvent.click(view.getByRole('button', { name: 'New sandbox' }));
     expect(asked).toStrictEqual([{ kind: 'sandbox', slug: 'login' }, 'sandbox']);
     unmount();
