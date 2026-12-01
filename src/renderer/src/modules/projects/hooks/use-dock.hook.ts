@@ -18,6 +18,11 @@ export interface DockSource {
   readonly chats: readonly string[];
   /** As branches das cópias das tarefas da conversa. */
   readonly branches: readonly string[];
+  /**
+   * Quando a conversa começou: as pastas e as branches dela só contam execuções de testes a partir
+   * daí (um nome de branch reaparece em outra tarefa depois de apagado ou renomeado).
+   */
+  readonly since?: string | undefined;
   /** Mostra a janela do navegador do app (sem ele, só a aba é aberta). */
   readonly onBrowse?: (() => void) | undefined;
 }
@@ -95,6 +100,7 @@ export function useDock(source: DockSource): Dock {
         ...sandboxes.flatMap((sandbox) => (sandbox.branch === null ? [] : [sandbox.branch])),
       ]),
     ],
+    since: source.since,
   });
   const runs = tests.state.status === 'ready' ? tests.state.board.runs : [];
   return {

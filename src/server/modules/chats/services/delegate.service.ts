@@ -25,6 +25,7 @@ function callsDescription(agents: readonly Agent[], waits: boolean): string {
   return [
     how,
     'O agente não vê esta conversa: escreva a tarefa completa, com todo o contexto de que ele precisa. Para mandar mais uma mensagem a um agente que você já chamou, passe em `conversation` o id que a chamada deu.',
+    'Numa tarefa nova num projeto, dê em `name` o nome dela pelo que ela entrega, em poucas palavras (ex.: "revogar chaves de API"): ele vira a cópia de trabalho e a branch da tarefa, e é por ele que a pessoa a encontra depois.',
     `Agentes (agent):\n${describeAgents(agents)}`,
   ].join('\n\n');
 }
@@ -76,10 +77,10 @@ export class DelegateService {
     const waits = chat.parent !== undefined;
     return ok({
       description: callsDescription(agents.value, waits),
-      start: async ({ agent, task, conversation }) => {
+      start: async ({ agent, task, name, conversation }) => {
         const known = agents.value.find((candidate) => candidate.slug === agent);
         if (!known) return `Nenhum agente ${agent}: veja os agentes na descrição.`;
-        const child = await this.handoff.execute(chat, known, task, conversation);
+        const child = await this.handoff.execute(chat, known, name, conversation);
         if (!child.ok) return child.error.message;
         const { id, worktree } = child.value;
         const start = (before?: Parameters<Launch>[2]) => launch(id, task, before);

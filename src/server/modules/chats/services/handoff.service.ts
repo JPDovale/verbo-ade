@@ -13,25 +13,13 @@ export interface Child {
   readonly worktree: Worktree | null;
 }
 
-/** O tamanho máximo do nome de uma tarefa (o da cópia de trabalho dela). */
-const HEADLINE = 60;
-
-/** O nome de uma tarefa: a primeira linha com texto dela, sem marcas de Markdown, cortada numa palavra. */
-function headlineOf(task: string): string {
-  const line = task.split('\n').find((candidate) => candidate.trim() !== '') ?? '';
-  const clean = line.replace(/^[#>*\-\s]+/, '').trim();
-  if (clean.length <= HEADLINE) return clean || 'Tarefa';
-  const cut = clean.slice(0, HEADLINE);
-  const space = cut.lastIndexOf(' ');
-  return `${(space > HEADLINE / 2 ? cut.slice(0, space) : cut).trim()}…`;
-}
-
 /**
  * O chat que recebe uma tarefa de um agente: um novo, com o chat que delegou anotado, ou (com
  * `conversation`) um que esse chat já abriu com ele. Num projeto, a tarefa que a pessoa delega ganha
- * antes uma cópia de trabalho só dela (uma worktree numa branch nova, com o nome da primeira linha
- * da tarefa); quem já trabalha numa cópia passa a mesma ao agente que chama; fora de um projeto,
- * nenhuma. Sem a cópia, ou com ela fora da branch da tarefa, o agente não recebe a tarefa.
+ * antes uma cópia de trabalho só dela (uma worktree numa branch nova, com o nome que quem delega dá à
+ * tarefa, pelo que ela entrega: sem ele, nada é criado e a delegação volta pedindo o nome); quem já
+ * trabalha numa cópia passa a mesma ao agente que chama; fora de um projeto, nenhuma. Sem a cópia, ou
+ * com ela fora da branch da tarefa, o agente não recebe a tarefa.
  */
 export class HandoffService {
   constructor(
@@ -44,13 +32,13 @@ export class HandoffService {
   async execute(
     chat: Chat,
     agent: Agent,
-    task: string,
+    name?: string,
     conversation?: string,
   ): Promise<Result<Child, AppError>> {
     if (conversation === undefined) {
       // A cópia de quem delega é conferida antes do chat novo, para não sobrar um chat sem tarefa.
       const guarded = this.guarded(chat.worktree ?? null, agent);
-      return guarded.ok ? await this.opened(chat, agent, task) : guarded;
+      return guarded.ok ? await this.opened(chat, agent, name) : guarded;
     }
     const child = this.continued(chat, agent, conversation);
     if (!child.ok) return child;
@@ -85,8 +73,13 @@ export class HandoffService {
   }
 
   /** Um chat novo do agente, com a cópia de trabalho em que a tarefa fica. */
-  private async opened(chat: Chat, agent: Agent, task: string): Promise<Result<Child, AppError>> {
-    const worktree = await this.worktreeOf(chat, task);
+  private async opened(
+    chat: Chat,
+    agent: Agent,
+    name: string | undefined,
+  ): Promise<Result<Child, AppError>> {
+    const worktree = await this.worktreeOf(chat, name);
+    if (!worktree.ok && worktree.error.code === 'unnamed-task') return worktree;
     if (!worktree.ok)
       return fail({
         code: worktree.error.code,
@@ -110,9 +103,19 @@ export class HandoffService {
    * Onde a tarefa trabalha: na cópia de quem delega, se ele já trabalha numa; a que a pessoa delega
    * num projeto, numa cópia nova; fora de um projeto, em nenhuma.
    */
-  private async worktreeOf(chat: Chat, task: string): Promise<Result<Worktree | null, AppError>> {
+  private async worktreeOf(
+    chat: Chat,
+    name: string | undefined,
+  ): Promise<Result<Worktree | null, AppError>> {
     if (chat.worktree !== undefined) return ok(chat.worktree);
     if (chat.parent !== undefined || chat.project === undefined) return ok(null);
-    return await this.assign.execute(chat.project, headlineOf(task), 'synchronized');
+    const named = name?.trim() ?? '';
+    if (named.length < 3)
+      return fail({
+        code: 'unnamed-task',
+        message:
+          'A tarefa ganha uma cópia de trabalho nova e precisa de um nome: chame de novo com `name`, o que ela entrega em poucas palavras (ex.: "revogar chaves de API"). Ele vira a branch verbo/<nome>.',
+      });
+    return await this.assign.execute(chat.project, named, 'synchronized');
   }
 }

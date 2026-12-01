@@ -499,6 +499,7 @@ function Bench({
       onBrowse={tile.browse}
       project={project}
       pulls={chats.flatMap((one) => pulls?.get(one.id) ?? [])}
+      since={chats.map((one) => one.createdAt).toSorted()[0]}
     />
   );
 }

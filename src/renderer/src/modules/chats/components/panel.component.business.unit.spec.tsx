@@ -400,6 +400,7 @@ describe('PanelComponent (chats)', () => {
         chats: ['ola', 'lead', 'worker'],
         sources: ['/copias/login'],
         branches: ['verbo/login'],
+        since: '2026-11-26T10:00:00.000Z',
       }),
     );
     unmount();
@@ -427,6 +428,7 @@ describe('PanelComponent (chats)', () => {
         chats: ['ola'],
         sources: [],
         branches: [],
+        since: '2026-11-26T10:00:00.000Z',
       }),
     );
     expect(within(container).queryByRole('complementary', { name: 'Environment' })).toBe(null);

@@ -52,9 +52,8 @@ export class TaskService {
   private send(id: string, first: Start): Begun {
     const started = first((chat) => {
       this.runs.humanStart(chat);
-      // Uma conversa de um fluxo de agentes (delegada, ou que já delegou) vira execução da tarefa.
-      if (chat.parent !== undefined || this.runs.taskOf(chat.id) !== undefined)
-        this.runs.start(chat, chat.id);
+      // Uma mensagem a um agente delegado é mais uma execução da tarefa dele.
+      if (chat.parent !== undefined) this.runs.start(chat, chat.id);
     });
     return started.ok ? ok(this.finishHumanTurn(id, started.value)) : started;
   }

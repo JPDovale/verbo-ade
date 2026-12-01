@@ -308,4 +308,18 @@ describe('ListService', () => {
       2, 0,
     ]);
   });
+
+  test('[LIST6-BUS-U06] since a moment, folders and branches only match runs from then on; the chat that asked always does', () => {
+    const w = world();
+    w.request.execute({ source: w.project, suites: [], requester: null });
+    w.request.execute({ source: w.project, suites: ['e2e'], requester: 'chat-1' });
+    const later = '2026-11-26T12:01:00.000Z';
+    const totalOf = (asked: Parameters<typeof w.board.execute>[2]) => {
+      const board = w.board.execute(w.project, 50, asked);
+      return board.ok && board.value.total;
+    };
+    expect(totalOf({ sources: [w.project], branches: ['main'], since: later })).toBe(0);
+    expect(totalOf({ chats: ['chat-1'], sources: [w.project], since: later })).toBe(1);
+    expect(totalOf({ sources: [w.project], since: AT })).toBe(2);
+  });
 });

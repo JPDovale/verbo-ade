@@ -162,7 +162,7 @@ describe('TaskService', () => {
     });
   });
 
-  test('[TASK-BUS-U03] a person’s message to a conversation that already delegated is an execution of the same task', async () => {
+  test('[TASK-BUS-U03] each delegation from the person’s conversation is a new task; a message to the agent continues its own', async () => {
     const disk = new FsAdapter('/');
     new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
     const runs = new RunsRepository(
@@ -170,7 +170,7 @@ describe('TaskService', () => {
       disk,
       new ScriptedMock(
         AT,
-        ['a', 'b', 'c'].map((char) => char.repeat(32)),
+        ['a', 'b', 'c', 'd'].map((char) => char.repeat(32)),
       ),
     );
     const tasks = new TaskService(runs, { execute: (_id, first) => first });
@@ -181,58 +181,43 @@ describe('TaskService', () => {
       approvalPolicy: 'never',
       sandbox: 'workspace-write',
     } as const;
-    const lead: Chat = {
-      id: 'lead',
+    const agentChat = (id: string, slug: string): Chat => ({
+      id,
       title: 'private',
       project,
       createdAt: AT,
-      subject: { kind: 'agent', slug: 'polaris' },
+      parent: 'person',
+      subject: { kind: 'agent', slug },
       runtime,
-    };
-    const helper: Chat = {
-      ...lead,
-      id: 'helper',
-      parent: 'lead',
-      subject: { kind: 'agent', slug: 'rigel' },
-    };
+    });
     const reply = ok({ ok: true, text: 'private' });
-    const delegated = tasks.execute(
-      helper.id,
-      (before) => {
-        before?.(helper);
+    const run = async (chat: Chat, entry: { readonly caller: string } | 'send'): Promise<void> => {
+      const launch: Launch = (_id, _text, before) => {
+        before?.(chat);
         return ok(Promise.resolve(reply));
-      },
-      (_id, _text, before) => {
-        before?.(helper);
-        return ok(Promise.resolve(reply));
-      },
-      { caller: lead.id },
-    );
-    assert(delegated.ok);
-    await delegated.value;
-    const followed = tasks.execute(
-      lead.id,
-      (before) => {
-        before?.(lead);
-        return ok(Promise.resolve(reply));
-      },
-      (_id, _text, before) => {
-        before?.(lead);
-        return ok(Promise.resolve(reply));
-      },
-      'send',
-    );
-    assert(followed.ok);
-    await followed.value;
+      };
+      const begun = tasks.execute(
+        chat.id,
+        (before) => launch(chat.id, 'private', before),
+        launch,
+        entry,
+      );
+      assert(begun.ok);
+      await begun.value;
+    };
+    await run(agentChat('first', 'polaris'), { caller: 'person' });
+    await run(agentChat('second', 'polaris'), { caller: 'person' });
+    await run(agentChat('first', 'polaris'), 'send');
     const report = new RecordsRepository(disk).runs(project);
     assert(report.ok);
     expect(
       report.value
-        .map(({ taskId, calls }) => [taskId, calls.map(({ agent }) => agent).join()])
-        .toSorted(([, a = ''], [, b = '']) => a.localeCompare(b)),
+        .map(({ executionId, taskId }) => [executionId, taskId])
+        .toSorted(([a = ''], [b = '']) => a.localeCompare(b)),
     ).toStrictEqual([
-      ['a'.repeat(32), 'polaris'],
-      ['a'.repeat(32), 'rigel'],
+      ['a'.repeat(32), 'a'.repeat(32)],
+      ['b'.repeat(32), 'b'.repeat(32)],
+      ['d'.repeat(32), 'a'.repeat(32)],
     ]);
   });
 });

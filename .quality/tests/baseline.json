@@ -4929,6 +4929,10 @@
       "spec": "src/server/modules/chats/services/handoff.service.business.unit.spec.ts",
       "assertions": 4
     },
+    "HANDOF-BUS-U08": {
+      "spec": "src/server/modules/chats/services/handoff.service.business.unit.spec.ts",
+      "assertions": 5
+    },
     "HEADER-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/header.primitive.business.unit.spec.tsx",
       "assertions": 1
@@ -5672,6 +5676,10 @@
     "LIST6-BUS-U05": {
       "spec": "src/server/modules/tests/services/list.service.business.unit.spec.ts",
       "assertions": 4
+    },
+    "LIST6-BUS-U06": {
+      "spec": "src/server/modules/tests/services/list.service.business.unit.spec.ts",
+      "assertions": 3
     },
     "LOCATE-BUS-U01": {
       "spec": "src/server/modules/tests/services/locate.service.business.unit.spec.ts",

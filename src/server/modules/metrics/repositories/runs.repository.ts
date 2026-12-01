@@ -150,7 +150,7 @@ export class RunsRepository {
         ? parent
         : this.create(chat.project, { chat: chat.id, at: now.value }, caller);
     if (pending === undefined) return;
-    this.join([chat.id, caller, chat.parent], pending.execution.taskId);
+    this.join(chat.id, pending.execution.taskId);
     const id = pending.execution.calls.length + 1;
     pending.execution.calls.push({
       id,
@@ -331,9 +331,10 @@ export class RunsRepository {
   }
 
   /**
-   * A tarefa de uma conversa: o fluxo de agentes em que ela entrou. Quem delega passa a tarefa a quem
-   * recebe, e a conversa da pessoa que começou o fluxo fica com ela: tudo o que nasce dela (a sala
-   * inteira, mesmo delegado depois de uma pausa) é a mesma tarefa.
+   * A tarefa de uma conversa de agente: o fluxo em que ela entrou. Quem delega de dentro de um fluxo
+   * passa a tarefa a quem recebe, mesmo depois de uma pausa; a conversa de fora de um fluxo que delega
+   * (a da pessoa) não fica com nenhuma, então cada delegação dela começa uma tarefa nova (com a cópia
+   * de trabalho nova dela).
    */
   taskOf(chat: string): string | undefined {
     const known = this.privateFiles.readData(`${FLOWS}/${chat}.json`);
@@ -347,13 +348,10 @@ export class RunsRepository {
     return chats.map((chat) => this.taskOf(chat)).find((task) => task !== undefined) ?? fresh;
   }
 
-  /** As conversas dadas passam a ser da tarefa (sem tarefa, de um registro antigo, nada muda). */
-  private join(chats: readonly (string | undefined)[], task: string | undefined): void {
-    if (task === undefined) return;
-    for (const chat of new Set(chats)) {
-      if (chat !== undefined && this.taskOf(chat) === undefined)
-        this.privateFiles.publish(`${FLOWS}/${chat}.json`, JSON.stringify(task));
-    }
+  /** A conversa passa a ser da tarefa (sem tarefa, de um registro antigo, ou já de uma, nada muda). */
+  private join(chat: string, task: string | undefined): void {
+    if (task !== undefined && this.taskOf(chat) === undefined)
+      this.privateFiles.publish(`${FLOWS}/${chat}.json`, JSON.stringify(task));
   }
 
   private humanHistory(execution?: string): InteractionIds | undefined {

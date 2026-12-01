@@ -141,16 +141,16 @@ describe('HandoffService', () => {
     expect(readdirSync(copies)).toStrictEqual([]);
   });
 
-  test('[HANDOF-BUS-U02] the person delegating in a project gives the task a copy named by its first line', async () => {
+  test('[HANDOF-BUS-U02] the person delegating in a project gives the task a copy with the name it was given', async () => {
     const { handoff, transcripts, project, copies, records, git } = world();
-    const task =
-      '\n> Ajuste a busca por CEP para aceitar números com traço e sem traço, nos dois formulários\nDetalhes…';
     const worktree = {
-      path: join(copies, 'ajuste-a-busca-por-cep-para-aceitar-numeros-com-traco-e-sem-t1'),
-      branch: 'verbo/ajuste-a-busca-por-cep-para-aceitar-nume',
+      path: join(copies, 'aceitar-cep-com-e-sem-traco-t1'),
+      branch: 'verbo/aceitar-cep-com-e-sem-traco',
       from: 'main',
     };
-    expect(await handoff.execute({ ...FREE, project }, DEV, task)).toStrictEqual({
+    expect(
+      await handoff.execute({ ...FREE, project }, DEV, '  Aceitar CEP com e sem traço '),
+    ).toStrictEqual({
       ok: true,
       value: { id: '2026-11-28-t1', worktree },
     });
@@ -161,7 +161,7 @@ describe('HandoffService', () => {
     });
     const saved = records.all();
     expect(saved.ok && saved.value.map((record) => [record.name, record.kind])).toStrictEqual([
-      ['Ajuste a busca por CEP para aceitar números com traço e sem…', 'task'],
+      ['Aceitar CEP com e sem traço', 'task'],
     ]);
   });
 
@@ -224,6 +224,16 @@ describe('HandoffService', () => {
       },
     });
     expect(git.worktrees).toStrictEqual([]);
+    expect(records.all()).toStrictEqual({ ok: true, value: [] });
+    expect(transcripts.list()).toStrictEqual({ ok: true, value: { chats: [], invalid: [] } });
+  });
+
+  test('[HANDOF-BUS-U08] a new copy without a name opens nothing and asks for the name', async () => {
+    const { handoff, transcripts, project, git, records } = world();
+    const refused = await handoff.execute({ ...FREE, project }, DEV);
+    expect(!refused.ok && refused.error.code).toBe('unnamed-task');
+    expect(!refused.ok && refused.error.message.includes('`name`')).toBe(true);
+    expect(git.syncs).toStrictEqual([]);
     expect(records.all()).toStrictEqual({ ok: true, value: [] });
     expect(transcripts.list()).toStrictEqual({ ok: true, value: { chats: [], invalid: [] } });
   });

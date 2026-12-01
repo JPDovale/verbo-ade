@@ -308,7 +308,10 @@ describe('DelegateService', () => {
     };
     const told =
       'Tarefa passada a Dev (conversation: 2026-11-27-t1). Ele trabalha numa cópia de trabalho só desta tarefa, na branch verbo/rode-os-testes (saída de main), e num chat próprio, na barra lateral, onde a pessoa acompanha. Não espere por ele: termine o seu turno contando à pessoa o que delegou.';
-    expect(await (started && started.start({ agent: 'dev', task: 'Rode os testes' }))).toBe(told);
+    expect(
+      await (started &&
+        started.start({ agent: 'dev', task: 'Rode a bateria toda.', name: 'Rode os testes' })),
+    ).toBe(told);
     expect(transcripts.read('2026-11-27-t1')).toStrictEqual({
       ok: true,
       value: { ...chat('2026-11-27-t1', 'dev', 'projeto'), project, worktree },
@@ -342,7 +345,7 @@ describe('DelegateService', () => {
     expect(git.worktrees.length).toBe(1);
   });
 
-  test('[DELEGA-BUS-U06] the task leaves from the base of the project, named by its first line, and the agents it calls work in the same copy', async () => {
+  test('[DELEGA-BUS-U06] the task leaves from the base of the project, with the name it was given, and the agents it calls work in the same copy', async () => {
     const { delegate, launch, transcripts, project, copies, git } = world();
     new ManifestsRepository(new FsAdapter('/')).write(project, {
       version: 1,
@@ -359,10 +362,11 @@ describe('DelegateService', () => {
       started.start({
         agent: 'dev',
         task: '\n## Corrija o login quando a senha expira e a sessão cai no meio do pagamento\nDetalhes: …',
+        name: 'Login com senha expirada',
       }));
     const worktree = {
-      path: join(copies, 'corrija-o-login-quando-a-senha-expira-e-a-sessao-cai-no-t1'),
-      branch: 'verbo/corrija-o-login-quando-a-senha-expira-e',
+      path: join(copies, 'login-com-senha-expirada-t1'),
+      branch: 'verbo/login-com-senha-expirada',
       from: 'develop',
     };
     expect(transcripts.read('2026-11-27-t1')).toStrictEqual({
@@ -388,7 +392,9 @@ describe('DelegateService', () => {
     );
     const calls = delegate.execute({ ...FREE, id: 'fora', project: stranger }, launch);
     const started = calls.ok && calls.value;
-    expect(await (started && started.start({ agent: 'dev', task: 'Rode os testes' }))).toBe(
+    expect(
+      await (started && started.start({ agent: 'dev', task: 'Rode', name: 'Rode os testes' })),
+    ).toBe(
       `Dev não recebeu a tarefa: a cópia de trabalho dela não foi criada (${stranger} não está num repositório git.).`,
     );
     expect(launched).toStrictEqual([]);

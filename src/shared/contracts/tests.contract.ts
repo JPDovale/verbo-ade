@@ -24,6 +24,11 @@ export const testsContract = defineContract('tests', {
       chats: z.array(z.string().min(1)).optional(),
       sources: z.array(projectPathSchema).optional(),
       branches: z.array(z.string().min(1)).optional(),
+      /**
+       * Desde quando (o começo da conversa): pastas e branches casam só com execuções a partir daí. Um
+       * nome de branch volta a existir depois de apagado ou renomeado; o de outra tarefa não conta.
+       */
+      since: z.iso.datetime().optional(),
     }),
     output: z.strictObject({
       parallel: z.number().int().min(0),

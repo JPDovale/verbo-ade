@@ -12,6 +12,8 @@ export interface Asked {
   readonly chats?: readonly string[] | undefined;
   readonly sources?: readonly string[] | undefined;
   readonly branches?: readonly string[] | undefined;
+  /** Desde quando: pastas e branches só casam com execuções pedidas a partir daí. */
+  readonly since?: string | undefined;
 }
 
 /** Se o valor (quando há) está entre os pedidos. */
@@ -19,14 +21,15 @@ function among(asked: readonly string[] | undefined, value: string | null): bool
   return value !== null && asked !== undefined && asked.includes(value);
 }
 
-/** Sem dizer de quem, todas servem. */
-function wanted(run: TestRun, asked: Asked): boolean {
+/**
+ * Sem dizer de quem, todas servem. O chat que pediu é único; a pasta e a branch, não (uma branch
+ * apagada ou renomeada devolve o nome a outra tarefa): elas só casam com execuções a partir de `since`.
+ */
+function wanted(run: TestRun, { since, ...asked }: Asked): boolean {
   if (Object.values(asked).every((one) => one === undefined)) return true;
-  return (
-    among(asked.chats, run.requester) ||
-    among(asked.sources, run.source) ||
-    among(asked.branches, run.branch)
-  );
+  if (among(asked.chats, run.requester)) return true;
+  const recent = since === undefined || Date.parse(run.created) >= Date.parse(since);
+  return recent && (among(asked.sources, run.source) || among(asked.branches, run.branch));
 }
 
 /** Os testes de um projeto: as vagas, as baterias (nenhuma sem `tests`) e as execuções. */

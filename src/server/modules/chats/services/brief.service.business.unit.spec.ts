@@ -182,9 +182,11 @@ const DELEGATED = [
   ['rascunho', 'escritor', 'livre'],
 ] as const;
 
-/** O que a ferramenta diz sobre o contexto e sobre continuar uma conversa. */
-const CONTEXT =
-  'O agente não vê esta conversa: escreva a tarefa completa, com todo o contexto de que ele precisa. Para mandar mais uma mensagem a um agente que você já chamou, passe em `conversation` o id que a chamada deu.';
+/** O que a ferramenta diz sobre o contexto, sobre continuar uma conversa e sobre o nome da tarefa. */
+const CONTEXT = [
+  'O agente não vê esta conversa: escreva a tarefa completa, com todo o contexto de que ele precisa. Para mandar mais uma mensagem a um agente que você já chamou, passe em `conversation` o id que a chamada deu.',
+  'Numa tarefa nova num projeto, dê em `name` o nome dela pelo que ela entrega, em poucas palavras (ex.: "revogar chaves de API"): ele vira a cópia de trabalho e a branch da tarefa, e é por ele que a pessoa a encontra depois.',
+].join('\n\n');
 
 /** A receita de um projeto com duas baterias, até duas execuções ao mesmo tempo. */
 const TESTED = [

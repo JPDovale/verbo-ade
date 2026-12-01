@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { testsContract } from '../../../../../shared/contracts/tests.contract';
 import type { OutputOf } from '../../../../../shared/kernel/contract';
 import type { AppError } from '../../../../../shared/kernel/error';
@@ -32,12 +32,21 @@ export interface Tests {
 /** O pedido: as primeiras `limit` do projeto ou, de alguém, todas as dele. */
 function queryOf(
   limit: number,
-  chats: string | undefined,
-  sources: string | undefined,
-  branches: string | undefined,
+  {
+    chats,
+    sources,
+    branches,
+    since,
+  }: Record<'chats' | 'sources' | 'branches' | 'since', string | undefined>,
 ) {
   if (chats === undefined || sources === undefined || branches === undefined) return { limit };
-  return { limit: ALL, chats: lines(chats), sources: lines(sources), branches: lines(branches) };
+  return {
+    limit: ALL,
+    chats: lines(chats),
+    sources: lines(sources),
+    branches: lines(branches),
+    ...(since === undefined ? {} : { since }),
+  };
 }
 
 function lines(text: string): string[] {
@@ -54,6 +63,8 @@ export interface Own {
   readonly chats: readonly string[];
   readonly sources: readonly string[];
   readonly branches: readonly string[];
+  /** Desde quando (o começo da conversa): pastas e branches só casam com execuções a partir daí. */
+  readonly since?: string | undefined;
 }
 
 /**
@@ -67,18 +78,22 @@ export function useTests(project: string, poll = POLL_MS, own?: Own): Tests {
   const chats = own?.chats.join('\n');
   const sources = own?.sources.join('\n');
   const branches = own?.branches.join('\n');
-  const reload = useCallback(
-    () =>
-      window.verbo.tests
-        .list({ project, ...queryOf(limit, chats, sources, branches) })
-        .then((listed) => {
-          const next: TestsState = listed.ok
-            ? { status: 'ready', board: listed.value }
-            : { status: 'failed', error: listed.error };
-          setState((current) => (same(current, next) ? current : next));
-        }),
-    [project, limit, chats, sources, branches],
-  );
+  const since = own?.since;
+  // Só a resposta do último pedido vale: uma atrasada, de quando a conversa era outra, não volta.
+  const latest = useRef(0);
+  const reload = useCallback(() => {
+    latest.current += 1;
+    const ticket = latest.current;
+    return window.verbo.tests
+      .list({ project, ...queryOf(limit, { chats, sources, branches, since }) })
+      .then((listed) => {
+        if (ticket !== latest.current) return;
+        const next: TestsState = listed.ok
+          ? { status: 'ready', board: listed.value }
+          : { status: 'failed', error: listed.error };
+        setState((current) => (same(current, next) ? current : next));
+      });
+  }, [project, limit, chats, sources, branches, since]);
   useEffect(() => {
     void reload();
     const timer = setInterval(() => void reload(), poll);
