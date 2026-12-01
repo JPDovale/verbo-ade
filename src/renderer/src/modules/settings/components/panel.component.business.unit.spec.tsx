@@ -30,6 +30,7 @@ function appearance(chosen: string[]): PreferencesState {
     font: undefined,
     language: 'en',
     icons: 'eclipse',
+    settled: true,
     chooseIcons: (icons) => chosen.push(`icons:${icons}`),
     chooseTheme: (theme) => chosen.push(`theme:${theme}`),
     chooseFont: (font) => chosen.push(`font:${String(font)}`),

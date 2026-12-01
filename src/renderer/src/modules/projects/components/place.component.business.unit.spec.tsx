@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
@@ -105,6 +105,16 @@ function Harness({
 function groupOf(view: ReturnType<typeof within>, name: string) {
   const section = view.getByText(name).closest('section');
   return within(section ?? document.body);
+}
+
+/** Cada grupo só com o cabeçalho. */
+function groups(group: PlaceGroup) {
+  return <Group group={group} />;
+}
+
+/** Quantos esboços (os blocos que pulsam enquanto algo chega) há na barra. */
+function sketches(container: HTMLElement): number {
+  return container.querySelectorAll('.motion-safe\\:animate-pulse').length;
 }
 
 describe('PlaceComponent', () => {
@@ -258,6 +268,35 @@ describe('PlaceComponent', () => {
       `Personal– ~/.verbo-ade[~ 0]Loja– ana[${shop.path} 1]Blog– no git user.name[${blog.path} 1]`,
     );
     expect(withoutSandboxes(calls).map((call) => call.channel)).toStrictEqual(['projects:list']);
+    unmount();
+  });
+  test('[PJPLCC-BUS-U11] while the projects have not come, the spaces are a sketch, and then every group shows up at once', async () => {
+    const projects = Promise.withResolvers<unknown>();
+    const answers: Record<string, Promise<unknown>> = {
+      'projects:list': projects.promise,
+      'sandboxes:list': Promise.resolve(ok({ sandboxes: [] })),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel) => answers[channel] ?? Promise.resolve());
+    const { container, unmount } = render(<Harness />);
+    await act(() => Promise.resolve());
+    expect(container.textContent).toBe('Open project');
+    expect(sketches(container)).toBe(2);
+    await act(() => projects.resolve(ok({ projects: [shop], invalid: [] })));
+    expect(container.textContent).toBe('Open projectPersonal– ~/.verbo-adeLoja– ana');
+    expect(sketches(container)).toBe(0);
+    unmount();
+  });
+
+  test('[PJPLCC-BUS-U12] while the caller still waits for what goes inside the groups, the sketch stays', async () => {
+    mainAnswering({ 'projects:list': ok({ projects: [shop], invalid: [] }) });
+    const { container, rerender, unmount } = render(
+      <PlaceComponent loading>{groups}</PlaceComponent>,
+    );
+    await act(() => Promise.resolve());
+    expect(container.textContent).toBe('');
+    expect(sketches(container)).toBe(2);
+    rerender(<PlaceComponent loading={false}>{groups}</PlaceComponent>);
+    expect(container.textContent).toBe('Personal– ~/.verbo-adeLoja– ana');
     unmount();
   });
 });

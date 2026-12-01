@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
@@ -18,6 +18,7 @@ const QUIET: Record<string, unknown> = {
 
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
+  localStorage.clear();
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
@@ -247,5 +248,26 @@ describe('AppView', () => {
     fireEvent.click(view.getByLabelText('Agents'));
     expect(await view.findByText(/^No tab open/)).toBeInstanceOf(HTMLElement);
     expect(browser.getAttribute('aria-pressed')).toBe('true');
+  });
+  test('[SHAPPV-BUS-U11] the first time on this device the work section is a sketch with no text until the appearance comes; the next time it starts in it', async () => {
+    const appearance = Promise.withResolvers<unknown>();
+    mainAnswering({ ...answers, 'settings:appearance': appearance.promise });
+    const first = render(<AppView />);
+    await act(() => Promise.resolve());
+    const stage = first.container.firstElementChild?.children[1]?.children[1];
+    expect(stage?.textContent).toBe('');
+    expect(stage?.querySelectorAll('[aria-hidden="true"]').length).toBe(2);
+    await act(() => appearance.resolve(ok({ theme: 'nord', language: 'pt' })));
+    expect((await within(first.container).findByText('Boas-vindas ao Verbo ADE')).tagName).toBe(
+      'P',
+    );
+    first.unmount();
+    document.documentElement.lang = 'en';
+    document.documentElement.dataset['theme'] = 'verbo-dark';
+    const next = render(<AppView />);
+    expect(document.documentElement.lang).toBe('pt');
+    expect(document.documentElement.dataset['theme']).toBe('nord');
+    expect(within(next.container).getByText('Boas-vindas ao Verbo ADE').tagName).toBe('P');
+    next.unmount();
   });
 });

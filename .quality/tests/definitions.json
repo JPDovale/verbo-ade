@@ -901,6 +901,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/skeleton.primitive.tsx": {
+      "code": "SKELET",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/spacer.primitive.tsx": {
       "code": "SPACER",
       "categories": {
@@ -2343,6 +2352,15 @@
     },
     "src/renderer/src/modules/shell/components/activity-bar.component.tsx": {
       "code": "SHACTC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/shell/components/boot.component.tsx": {
+      "code": "BOOT",
       "categories": {
         "business": true,
         "validation": false,

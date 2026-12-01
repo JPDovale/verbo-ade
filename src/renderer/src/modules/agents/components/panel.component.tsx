@@ -152,6 +152,7 @@ export function PanelComponent({
     <>
       <Sidebar collapsed={collapsed || tiles.maximized !== undefined} label={text.agents}>
         <PlaceComponent
+          loading={chats?.loading}
           renderTop={(openProject) => <ActionsComponent onNewProject={openProject} />}
           onClose={(root, sandboxes) => tiles.discard(belongsTo(root, sandboxes))}
           onSettings={(root) => tiles.open({ kind: 'mine', slug: root })}

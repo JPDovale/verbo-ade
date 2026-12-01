@@ -78,7 +78,12 @@ export function GroupComponent(props: GroupProps): ReactElement {
         folders,
         opened: chatTiles.openedIn(folders),
         open: (id) => chatTiles.open(id, root),
-        crew: { agents: crew.agents, rooms: crew.rooms },
+        crew: {
+          agents: crew.agents,
+          rooms: crew.rooms,
+          loading:
+            crew.library.state.status === 'loading' || crew.roomsLibrary.state.status === 'loading',
+        },
       })}
     </NavGroup>
   );

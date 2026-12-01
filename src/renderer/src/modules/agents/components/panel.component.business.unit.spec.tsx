@@ -210,7 +210,7 @@ describe('PanelComponent', () => {
     expect(view.queryByRole('navigation')).toBe(null);
   });
 
-  test('[PANE0-BUS-U08] with chats, their part sits on top of the sidebar, the + of the personal space starts one and it opens in its window', () => {
+  test('[PANE0-BUS-U08] with chats, their part sits on top of the sidebar, the + of the personal space starts one and it opens in its window', async () => {
     mainAnswering(listed);
     const opened: (readonly (string | undefined)[])[] = [];
     const chats: ChatsSlot = {
@@ -226,7 +226,7 @@ describe('PanelComponent', () => {
     const view = within(container);
     const top = view.getByRole('navigation', { name: 'Agents' }).firstElementChild;
     expect(top?.querySelector('section')?.textContent).toBe('New project');
-    const personal = view.getByRole('button', { name: 'Personal – ~/.verbo-ade' });
+    const personal = await view.findByRole('button', { name: 'Personal – ~/.verbo-ade' });
     expect(personal.closest('section')?.children[1]?.textContent).toBe('chats:0');
     fireEvent.click(view.getByRole('button', { name: 'New chat in Personal' }));
     expect(view.getByText('janela:nova').tagName).toBe('P');

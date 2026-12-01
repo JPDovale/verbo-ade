@@ -280,4 +280,19 @@ describe('SidebarComponent (chats)', () => {
     );
     expect(view.queryByRole('link', { name: label })).toBe(null);
   });
+
+  test('[CHSIDC-BUS-U07] while the agents and rooms of the place have not come, each chat is a sketch of its size', () => {
+    const { container } = render(
+      <SidebarComponent
+        activity={{ ...IDLE, working: ['ola'] }}
+        crew={{ ...NOBODY, loading: true }}
+        chats={[hello, blank]}
+        onOpen={() => {}}
+        opened={[]}
+      />,
+    );
+    expect(within(container).queryAllByRole('button')).toStrictEqual([]);
+    expect(container.querySelectorAll('[aria-hidden="true"]').length).toBe(2);
+    expect(container.querySelectorAll('.h-14').length).toBe(2);
+  });
 });

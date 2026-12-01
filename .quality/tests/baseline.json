@@ -593,6 +593,18 @@
       "spec": "src/renderer/src/modules/appearance/hooks/use-preferences.hook.business.unit.spec.ts",
       "assertions": 4
     },
+    "APAPPK-BUS-U08": {
+      "spec": "src/renderer/src/modules/appearance/hooks/use-preferences.hook.business.unit.spec.ts",
+      "assertions": 5
+    },
+    "APAPPK-BUS-U09": {
+      "spec": "src/renderer/src/modules/appearance/hooks/use-preferences.hook.business.unit.spec.ts",
+      "assertions": 5
+    },
+    "APAPPK-BUS-U10": {
+      "spec": "src/renderer/src/modules/appearance/hooks/use-preferences.hook.business.unit.spec.ts",
+      "assertions": 5
+    },
     "APFONC-BUS-U01": {
       "spec": "src/renderer/src/modules/appearance/components/fonts.component.business.unit.spec.tsx",
       "assertions": 2
@@ -812,6 +824,14 @@
     "BENCH-BUS-U02": {
       "spec": "src/server/modules/chats/services/bench.service.business.unit.spec.ts",
       "assertions": 2
+    },
+    "BOOT-BUS-U01": {
+      "spec": "src/renderer/src/modules/shell/components/boot.component.business.unit.spec.tsx",
+      "assertions": 4
+    },
+    "BOOT-BUS-U02": {
+      "spec": "src/renderer/src/modules/shell/components/boot.component.business.unit.spec.tsx",
+      "assertions": 1
     },
     "BRAN0-BUS-U01": {
       "spec": "src/server/modules/projects/services/branches.service.business.unit.spec.ts",
@@ -1924,6 +1944,10 @@
     "CHSIDC-BUS-U06": {
       "spec": "src/renderer/src/modules/chats/components/sidebar.component.business.unit.spec.tsx",
       "assertions": 1
+    },
+    "CHSIDC-BUS-U07": {
+      "spec": "src/renderer/src/modules/chats/components/sidebar.component.business.unit.spec.tsx",
+      "assertions": 3
     },
     "CHSIDC-BUS-U90": {
       "spec": "src/renderer/src/modules/chats/components/sidebar.component.business.unit.spec.tsx",
@@ -6749,6 +6773,14 @@
       "spec": "src/renderer/src/modules/projects/components/place.component.business.unit.spec.tsx",
       "assertions": 3
     },
+    "PJPLCC-BUS-U11": {
+      "spec": "src/renderer/src/modules/projects/components/place.component.business.unit.spec.tsx",
+      "assertions": 4
+    },
+    "PJPLCC-BUS-U12": {
+      "spec": "src/renderer/src/modules/projects/components/place.component.business.unit.spec.tsx",
+      "assertions": 3
+    },
     "PJPPLR-BUS-U01": {
       "spec": "src/server/modules/projects/repositories/people.repository.business.unit.spec.ts",
       "assertions": 1
@@ -8865,6 +8897,10 @@
       "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
       "assertions": 2
     },
+    "SHAPPV-BUS-U11": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
+      "assertions": 6
+    },
     "SHTITC-BUS-U01": {
       "spec": "src/renderer/src/modules/shell/components/title-bar.component.business.unit.spec.tsx",
       "assertions": 9
@@ -8959,6 +8995,18 @@
     },
     "SIDECA-BUS-U02": {
       "spec": "src/shared/kernel/sidecar.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SKELET-BUS-U01": {
+      "spec": "src/renderer/src/design-system/primitives/skeleton.primitive.business.unit.spec.tsx",
+      "assertions": 1
+    },
+    "SKELET-BUS-U02": {
+      "spec": "src/renderer/src/design-system/primitives/skeleton.primitive.business.unit.spec.tsx",
+      "assertions": 1
+    },
+    "SKELET-BUS-U03": {
+      "spec": "src/renderer/src/design-system/primitives/skeleton.primitive.business.unit.spec.tsx",
       "assertions": 1
     },
     "SLIST-BUS-U01": {

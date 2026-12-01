@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactElement, type ReactNode } from 'react';
 import type { NavGroupProps } from '../../../design-system/primitives/nav-group.primitive';
+import { Skeleton } from '../../../design-system/primitives/skeleton.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
@@ -42,17 +43,40 @@ function menuOf(
   };
 }
 
+/** Se os projetos ou os sandboxes deles ainda não chegaram. */
+function arriving(
+  projects: ReturnType<typeof useOpened>,
+  sandboxes: ReturnType<typeof useSandboxes>,
+): boolean {
+  return projects.state.status === 'loading' || sandboxes.state.status === 'loading';
+}
+
+/** O esboço dos espaços enquanto chegam: a pasta pessoal e um projeto, com alguns chats cada. */
+function Sketch(): ReactElement {
+  return (
+    <>
+      <Skeleton heading rows={3} />
+      <Skeleton heading rows={2} />
+    </>
+  );
+}
+
 /**
  * Os espaços da barra lateral: a pasta pessoal e cada repositório aberto nesta máquina (com a
  * `.verbo`), todos à vista. Quem chama desenha o grupo de cada um, com o cabeçalho que vem daqui; o
  * clique direito num projeto abre as ações dele: as configurações e fechar (que só o tira da lista).
+ * Enquanto os projetos, os sandboxes deles ou o que quem chama ainda espera (os chats) não chegam,
+ * fica o esboço: tudo aparece de uma vez, em vez de grupo por grupo.
  */
 export function PlaceComponent({
+  loading = false,
   onClose,
   onSettings,
   renderTop,
   children,
 }: {
+  /** Quem chama ainda espera o que vai dentro dos grupos (os chats): os espaços ficam no esboço. */
+  readonly loading?: boolean | undefined;
   /** O que fica acima dos espaços; `openProject` pede uma pasta no diálogo do sistema e a abre. */
   readonly renderTop?: ((openProject: () => void) => ReactNode) | undefined;
   /** Um projeto foi fechado: a raiz e os sandboxes dele. */
@@ -67,6 +91,7 @@ export function PlaceComponent({
   const sandboxes = useSandboxes();
   const [error, setError] = useState<string | undefined>();
   const listed = projects.state.status === 'ready' ? projects.state.projects : [];
+  const waiting = loading || arriving(projects, sandboxes);
   const openProject = (): void =>
     void projects.open(wording.openProject).then((opened) => setError(opened.error?.message));
   return (
@@ -82,33 +107,39 @@ export function PlaceComponent({
           {wording.projectsFailed}
         </Text>
       )}
-      {children({
-        root: undefined,
-        sandboxes: [],
-        header: { title: wording.personal, detail: wording.personalDetail },
-      })}
-      {listed.map((project) => {
-        const own = sandboxes.of(project.path);
-        return (
-          <Fragment key={project.path}>
-            {children({
-              root: project.path,
-              sandboxes: own,
-              header: {
-                title: project.name,
-                detail: project.person ?? wording.noPerson,
-                menu: menuOf(project, wording, {
-                  settings: () => onSettings?.(project.path),
-                  close: () => {
-                    onClose?.(project.path, own);
-                    void projects.remove(project.path);
+      {waiting ? (
+        <Sketch />
+      ) : (
+        <>
+          {children({
+            root: undefined,
+            sandboxes: [],
+            header: { title: wording.personal, detail: wording.personalDetail },
+          })}
+          {listed.map((project) => {
+            const own = sandboxes.of(project.path);
+            return (
+              <Fragment key={project.path}>
+                {children({
+                  root: project.path,
+                  sandboxes: own,
+                  header: {
+                    title: project.name,
+                    detail: project.person ?? wording.noPerson,
+                    menu: menuOf(project, wording, {
+                      settings: () => onSettings?.(project.path),
+                      close: () => {
+                        onClose?.(project.path, own);
+                        void projects.remove(project.path);
+                      },
+                    }),
                   },
-                }),
-              },
-            })}
-          </Fragment>
-        );
-      })}
+                })}
+              </Fragment>
+            );
+          })}
+        </>
+      )}
     </>
   );
 }
