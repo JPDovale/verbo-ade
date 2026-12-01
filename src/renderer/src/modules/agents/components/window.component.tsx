@@ -332,7 +332,14 @@ function projectWindowOf(props: WindowComponentProps): ReactElement | undefined 
   const { context } = props;
   const close = <Close actions={props.actions} maximized={props.maximized ?? false} />;
   if (context.kind === 'metrics')
-    return <MetricsWindowComponent close={close} moves={props.moves} project={context.slug} />;
+    return (
+      <MetricsWindowComponent
+        agents={props.agents}
+        close={close}
+        moves={props.moves}
+        project={context.slug}
+      />
+    );
   if (context.kind === 'sandbox' || context.kind === 'new-sandbox' || context.kind === 'tests')
     return (
       <SandboxWindowComponent

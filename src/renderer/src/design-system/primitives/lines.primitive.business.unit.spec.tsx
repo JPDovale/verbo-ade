@@ -20,8 +20,8 @@ describe('Lines', () => {
     );
     const lines = [...container.querySelectorAll('polyline')];
     expect(lines.map((line) => line.getAttribute('points'))).toStrictEqual([
-      '25,50 75,6',
-      '25,94 75,72',
+      '25,50 75,12',
+      '25,88 75,69',
     ]);
     expect(lines.map((line) => line.parentElement?.getAttribute('class'))).toStrictEqual([
       'fill-none stroke-syntax-property',
@@ -43,5 +43,20 @@ describe('Lines', () => {
     );
     fireEvent.focus(view.getByRole('button', { name: '#7: 2' }));
     expect(view.getByRole('tooltip').textContent).toBe('sete');
+  });
+
+  test('[LINES-BUS-U03] hovering a point shows a thin guide on its vertical, never a lit column', () => {
+    const { container } = render(
+      <Lines
+        label="Interações"
+        points={[{ key: 'a', label: '#7: 2', tip: 'sete' }]}
+        series={[{ key: 'm', tone: 'info', values: [2] }]}
+      />,
+    );
+    const band = container.querySelector('button');
+    expect(band?.className).toBe(
+      'relative h-full w-full outline-none before:absolute before:inset-y-0 before:left-1/2 before:w-px before:bg-faint before:opacity-0 before:transition-opacity hover:before:opacity-60 focus-visible:before:opacity-60',
+    );
+    expect(band?.childElementCount).toBe(0);
   });
 });

@@ -22,6 +22,11 @@ interface MetricsWording {
   readonly messages: string;
   readonly answers: string;
   readonly noInteractions: string;
+  /** O gráfico dos PRs que os agentes abriram e dos mergeados, por semana. */
+  readonly pullsPerWeek: string;
+  readonly openedPulls: string;
+  readonly mergedPulls: string;
+  readonly weekOf: (day: string) => string;
   readonly executionCount: (count: number, formatted: string) => string;
   readonly round: (index: string, when: string, took: string) => string;
   readonly byAgent: string;
@@ -349,6 +354,10 @@ const EN: Wording = {
     messages: 'Messages',
     answers: 'Answers',
     noInteractions: 'No PR opened by an agent with measured interactions yet.',
+    pullsPerWeek: 'PRs opened vs merged per week',
+    openedPulls: 'Opened',
+    mergedPulls: 'Merged',
+    weekOf: (day) => `Week of ${day}`,
     executionCount: (count, formatted) =>
       `${formatted} ${count === 1 ? 'execution' : 'executions'}`,
     round: (index, when, took) => `Execution ${index} · ${when} · ${took}`,
@@ -537,6 +546,10 @@ const PT: Wording = {
     messages: 'Mensagens',
     answers: 'Respostas',
     noInteractions: 'Ainda não há PR aberto por agente com as interações medidas.',
+    pullsPerWeek: 'PRs abertos x mergeados por semana',
+    openedPulls: 'Abertos',
+    mergedPulls: 'Mergeados',
+    weekOf: (day) => `Semana de ${day}`,
     executionCount: (count, formatted) => `${formatted} ${count === 1 ? 'execução' : 'execuções'}`,
     round: (index, when, took) => `Execução ${index} · ${when} · ${took}`,
     byAgent: 'Tokens por agente',

@@ -5593,6 +5593,10 @@
       "spec": "src/renderer/src/design-system/primitives/lines.primitive.business.unit.spec.tsx",
       "assertions": 1
     },
+    "LINES-BUS-U03": {
+      "spec": "src/renderer/src/design-system/primitives/lines.primitive.business.unit.spec.tsx",
+      "assertions": 2
+    },
     "LINEUP-BUS-U01": {
       "spec": "src/server/modules/chats/services/lineup.service.business.unit.spec.ts",
       "assertions": 3
@@ -6076,6 +6080,14 @@
     "METR0-BUS-U05": {
       "spec": "src/renderer/src/modules/projects/components/metrics.component.business.unit.spec.tsx",
       "assertions": 3
+    },
+    "METR0-BUS-U06": {
+      "spec": "src/renderer/src/modules/projects/components/metrics.component.business.unit.spec.tsx",
+      "assertions": 4
+    },
+    "METR0-BUS-U07": {
+      "spec": "src/renderer/src/modules/projects/components/metrics.component.business.unit.spec.tsx",
+      "assertions": 2
     },
     "METRIC-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/components/metrics-window.component.business.unit.spec.tsx",

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
+import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { MetricsReport } from '../../../../../shared/schemas/metrics.schema';
 import { MetricsComponent } from './metrics.component';
 
@@ -66,6 +67,47 @@ const taskOf = (run: Task['executions'][number]): Task => ({
 const report: MetricsReport = {
   summary: { accepted: 1, fixed: 1 },
   tasks: [taskOf(first), taskOf(second)],
+};
+
+/** O primeiro PR, mergeado no dia seguinte ao começo da tarefa. */
+const merged: MetricsReport = {
+  ...report,
+  tasks: [
+    {
+      ...taskOf(first),
+      pullRequests: [
+        {
+          url: pull,
+          openedByAgent: true,
+          verdict: 'accepted',
+          events: [
+            {
+              version: 1,
+              pullRequest: pull,
+              at: '2026-11-30T12:00:00Z',
+              kind: 'merged',
+              evidence: pull,
+            },
+          ],
+        },
+      ],
+    },
+    taskOf(second),
+  ],
+};
+const polaris: Agent = {
+  slug: 'polaris',
+  name: 'Revisora',
+  description: '',
+  codename: 'Polaris',
+  runtime: {
+    provider: 'codex',
+    model: 'gpt-6.2-sol',
+    reasoningEffort: 'high',
+    approvalPolicy: 'on-request',
+    sandbox: 'workspace-write',
+  },
+  systemPrompt: '',
 };
 
 describe('MetricsComponent', () => {
@@ -142,5 +184,26 @@ describe('MetricsComponent', () => {
     expect(point?.getAttribute('aria-label')).toBe('#8: 3');
     expect(chart.querySelectorAll('polyline').length).toBe(2);
     expect(view.queryByRole('button', { name: 'Reload metrics' })).toBe(null);
+  });
+
+  test('[METR0-BUS-U06] draws the PRs the agents opened against the merged ones, one point per week of the last twelve', async () => {
+    document.documentElement.lang = 'en';
+    window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok(merged)));
+    const view = within(render(<MetricsComponent project="/loja" />).container);
+    const chart = await view.findByRole('figure', { name: 'PRs opened vs merged per week' });
+    const weeks = within(chart).getAllByRole('button');
+    expect(weeks).toHaveLength(12);
+    expect(weeks.at(-1)?.getAttribute('aria-label')).toBe('Week of 11/29: Opened 1, Merged 1');
+    expect(weeks.at(-2)?.getAttribute('aria-label')).toBe('Week of 11/22: Opened 1, Merged 0');
+    expect(chart.querySelectorAll('polyline').length).toBe(2);
+  });
+
+  test('[METR0-BUS-U07] shows the agents by their name, not the slug that identifies them', async () => {
+    document.documentElement.lang = 'en';
+    window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok(report)));
+    const view = within(render(<MetricsComponent agents={[polaris]} project="/loja" />).container);
+    const row = await view.findByRole('button', { name: 'Revisora: 30 tokens' });
+    expect(within(row).getByText('Revisora').textContent).toBe('Revisora');
+    expect(view.queryByRole('button', { name: 'polaris: 30 tokens' })).toBe(null);
   });
 });

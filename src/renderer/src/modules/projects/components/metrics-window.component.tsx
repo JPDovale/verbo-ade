@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
+import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import { Window, type WindowMoves } from '../../../design-system/patterns/window.pattern';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
@@ -8,10 +9,13 @@ import { MetricsComponent } from './metrics.component';
 
 export function MetricsWindowComponent({
   project,
+  agents,
   close,
   moves,
 }: {
   readonly project: string;
+  /** Os agentes do projeto, para os gráficos os mostrarem pelo nome. */
+  readonly agents?: readonly Agent[] | undefined;
   readonly close: ReactNode;
   readonly moves?: WindowMoves | undefined;
 }): ReactElement {
@@ -29,7 +33,7 @@ export function MetricsWindowComponent({
       }
       moves={moves}
     >
-      <MetricsComponent project={project} />
+      <MetricsComponent agents={agents} project={project} />
     </Window>
   );
 }

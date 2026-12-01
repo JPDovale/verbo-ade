@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { MetricsReport, PullVerdict } from '../../../../../shared/schemas/metrics.schema';
 import { Fact } from '../../../design-system/patterns/fact.pattern';
-import { Field } from '../../../design-system/patterns/field.pattern';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import {
   Calendar,
@@ -30,6 +30,9 @@ const PAGE = 15;
 const WEEKS = 53;
 const RECENT = 20;
 const HALF_DAY = 43_200_000;
+/** Quantas semanas o gráfico dos PRs abertos e mergeados mostra. */
+const PULL_WEEKS = 12;
+const WEEK = 604_800_000;
 /** O dia de um instante no fuso da máquina, como chave (`2026-11-29`). */
 const DAY_KEY = new Intl.DateTimeFormat('en-CA', {
   year: 'numeric',
@@ -37,9 +40,31 @@ const DAY_KEY = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 });
 
-/** O agente que começou a tarefa (sem chamada, o começo do id). */
-function agentOf(task: Task): string {
-  return task.executions[0]?.calls[0]?.agent ?? task.taskId.slice(0, 8);
+/** O nome de um agente pelo slug (o codinome só identifica; sem o agente, fica o slug). */
+type Names = (slug: string) => string;
+
+/** O agente que começou a tarefa, pelo nome (sem chamada, o começo do id). */
+function agentOf(task: Task, names: Names): string {
+  const slug = task.executions[0]?.calls[0]?.agent;
+  return slug === undefined ? task.taskId.slice(0, 8) : names(slug);
+}
+
+/** Uma seção da página: o título pequeno em cima e, com folga, o gráfico embaixo. */
+function Section({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <Stack align="stretch" gap="medium">
+      <Text size="small" tone="muted">
+        {title}
+      </Text>
+      {children}
+    </Stack>
+  );
 }
 
 /** O tempo de tarefa é o que o agente trabalhou nela (sem a espera pela pessoa entre execuções). */
@@ -121,7 +146,7 @@ function Overview({ report }: { readonly report: MetricsReport }): ReactElement 
   return (
     <Card>
       <Row>
-        <Stack align="center" direction="row" fill gap="large">
+        <Stack align="center" direction="row" fill gap="large" wrap>
           <Donut
             label={label}
             parts={counts.map(({ verdict, count }) => ({
@@ -214,14 +239,14 @@ function Activity({ tasks }: { readonly tasks: readonly Task[] }): ReactElement 
   });
   const [first, final] = [days[0], days.at(-1)];
   return (
-    <Field title={metrics.perDay}>
+    <Section title={metrics.perDay}>
       <Calendar
         days={cells}
         end={final && formats.month(final.at)}
         label={metrics.perDay}
         start={first && formats.month(first.at)}
       />
-    </Field>
+    </Section>
   );
 }
 
@@ -229,7 +254,10 @@ function Activity({ tasks }: { readonly tasks: readonly Task[] }): ReactElement 
 function Legend({
   items,
 }: {
-  readonly items: readonly { readonly label: string; readonly tone: 'info' | 'amber' }[];
+  readonly items: readonly {
+    readonly label: string;
+    readonly tone: 'info' | 'amber' | 'positive';
+  }[];
 }): ReactElement {
   return (
     <Stack align="center" direction="row" gap="medium">
@@ -242,6 +270,86 @@ function Legend({
         </Stack>
       ))}
     </Stack>
+  );
+}
+
+interface PullWeek {
+  readonly at: number;
+  opened: number;
+  merged: number;
+}
+
+/**
+ * As últimas semanas, da mais velha à desta: quantos PRs os agentes abriram (pelo começo da tarefa) e
+ * quantos foram mergeados (pelo evento do merge).
+ */
+function pullWeeks(tasks: readonly Task[], today: Today): PullWeek[] {
+  const first = today.week - (PULL_WEEKS - 1) * WEEK;
+  const weeks: PullWeek[] = Array.from({ length: PULL_WEEKS }, (_, index) => ({
+    at: first + index * WEEK,
+    opened: 0,
+    merged: 0,
+  }));
+  const weekOf = (at: string): PullWeek | undefined =>
+    weeks[Math.floor((Date.parse(at) - first) / WEEK)];
+  for (const task of tasks) {
+    for (const pull of task.pullRequests.filter((one) => one.openedByAgent)) {
+      const opened = weekOf(task.startedAt);
+      if (opened) opened.opened += 1;
+      const merge = pull.events.find(({ kind }) => kind === 'merged');
+      const merged = merge && weekOf(merge.at);
+      if (merged) merged.merged += 1;
+    }
+  }
+  return weeks;
+}
+
+/** Os PRs que os agentes abriram contra os que foram mergeados, por semana, em duas linhas. */
+function Pulls({ tasks }: { readonly tasks: readonly Task[] }): ReactElement | null {
+  const { metrics } = useWording();
+  const formats = useFormats();
+  const today = useToday();
+  const weeks = pullWeeks(tasks, today);
+  const most = Math.max(...weeks.flatMap(({ opened, merged }) => [opened, merged]));
+  if (most === 0) return null;
+  return (
+    <Section title={metrics.pullsPerWeek}>
+      <Legend
+        items={[
+          { label: metrics.openedPulls, tone: 'info' },
+          { label: metrics.mergedPulls, tone: 'positive' },
+        ]}
+      />
+      <Lines
+        label={metrics.pullsPerWeek}
+        points={weeks.map(({ at, opened, merged }) => ({
+          key: String(at),
+          label: `${metrics.weekOf(formats.day(at))}: ${metrics.openedPulls} ${formats.number(opened)}, ${metrics.mergedPulls} ${formats.number(merged)}`,
+          tip: (
+            <>
+              <Text size="small">{metrics.weekOf(formats.day(at))}</Text>
+              <Fact
+                label={metrics.openedPulls}
+                leading={<Dot label={metrics.openedPulls} tone="info" />}
+              >
+                {formats.number(opened)}
+              </Fact>
+              <Fact
+                label={metrics.mergedPulls}
+                leading={<Dot label={metrics.mergedPulls} tone="positive" />}
+              >
+                {formats.number(merged)}
+              </Fact>
+            </>
+          ),
+        }))}
+        series={[
+          { key: 'opened', tone: 'info', values: weeks.map(({ opened }) => opened) },
+          { key: 'merged', tone: 'positive', values: weeks.map(({ merged }) => merged) },
+        ]}
+        top={formats.number(most)}
+      />
+    </Section>
   );
 }
 
@@ -275,7 +383,13 @@ function measuredOf(tasks: readonly Task[]): {
  * Quantas vezes a pessoa precisou intervir até cada PR aberto por um agente (as mensagens e as
  * respostas a pedidos de aprovação), um PR por coluna, com a média e quantos saíram sem nenhuma.
  */
-function Interactions({ tasks }: { readonly tasks: readonly Task[] }): ReactElement | null {
+function Interactions({
+  tasks,
+  names,
+}: {
+  readonly tasks: readonly Task[];
+  readonly names: Names;
+}): ReactElement | null {
   const { metrics } = useWording();
   const verdicts = useVerdicts();
   const formats = useFormats();
@@ -283,7 +397,7 @@ function Interactions({ tasks }: { readonly tasks: readonly Task[] }): ReactElem
   if (opened === 0) return null;
   const recent = measured.slice(-RECENT);
   return (
-    <Field title={metrics.interactionsPerPull}>
+    <Section title={metrics.interactionsPerPull}>
       {recent.length === 0 ? (
         <Text size="small" tone="faint">
           {metrics.noInteractions}
@@ -305,7 +419,7 @@ function Interactions({ tasks }: { readonly tasks: readonly Task[] }): ReactElem
                 label: `#${number}: ${formats.number(messages + answers)}`,
                 tip: (
                   <>
-                    <Text size="small">{`#${number} · ${agentOf(task)}`}</Text>
+                    <Text size="small">{`#${number} · ${agentOf(task, names)}`}</Text>
                     <Fact
                       label={metrics.messages}
                       leading={<Dot label={metrics.messages} tone="info" />}
@@ -335,7 +449,7 @@ function Interactions({ tasks }: { readonly tasks: readonly Task[] }): ReactElem
           />
         </>
       )}
-    </Field>
+    </Section>
   );
 }
 
@@ -367,7 +481,7 @@ function add(row: AgentUsage, call: Task['executions'][number]['calls'][number])
   row.cacheWrite += tokens.input.cacheWrite ?? 0;
 }
 
-function usageOf(tasks: readonly Task[]): AgentUsage[] {
+function usageOf(tasks: readonly Task[], names: Names): AgentUsage[] {
   const groups = new Map<string, AgentUsage>();
   for (const execution of tasks.flatMap((task) => task.executions)) {
     for (const call of execution.calls) {
@@ -375,7 +489,7 @@ function usageOf(tasks: readonly Task[]): AgentUsage[] {
       const id = JSON.stringify([call.agent, call.provider, call.model, call.effort]);
       const row = groups.get(id) ?? {
         id,
-        agent: call.agent,
+        agent: names(call.agent),
         runtime,
         calls: 0,
         failed: 0,
@@ -425,13 +539,19 @@ function AgentDetails({ usage }: { readonly usage: AgentUsage }): ReactElement {
 }
 
 /** Os tokens de cada agente e modelo, em barras na mesma escala (entrada e saída), com as chamadas. */
-function Agents({ tasks }: { readonly tasks: readonly Task[] }): ReactElement {
+function Agents({
+  tasks,
+  names,
+}: {
+  readonly tasks: readonly Task[];
+  readonly names: Names;
+}): ReactElement {
   const { metrics } = useWording();
   const formats = useFormats();
-  const agents = useMemo(() => usageOf(tasks), [tasks]);
+  const agents = useMemo(() => usageOf(tasks, names), [tasks, names]);
   const repeated = (agent: string) => agents.filter((usage) => usage.agent === agent).length > 1;
   return (
-    <Field title={metrics.byAgent}>
+    <Section title={metrics.byAgent}>
       <Legend
         items={[
           { label: metrics.input, tone: 'info' },
@@ -458,7 +578,7 @@ function Agents({ tasks }: { readonly tasks: readonly Task[] }): ReactElement {
           };
         })}
       />
-    </Field>
+    </Section>
   );
 }
 
@@ -467,7 +587,7 @@ function History({ tasks }: { readonly tasks: readonly Task[] }): ReactElement {
   const [limit, setLimit] = useState(PAGE);
   const longest = Math.max(1, ...tasks.map((task) => task.elapsedMs ?? 0));
   return (
-    <Field title={metrics.history}>
+    <Section title={metrics.history}>
       {tasks.slice(0, limit).map((task) => (
         <TaskComponent key={task.taskId} longest={longest} task={task} />
       ))}
@@ -478,11 +598,17 @@ function History({ tasks }: { readonly tasks: readonly Task[] }): ReactElement {
           </Button>
         </Stack>
       )}
-    </Field>
+    </Section>
   );
 }
 
-function MetricsBody({ report }: { readonly report: MetricsReport }): ReactElement {
+function MetricsBody({
+  report,
+  names,
+}: {
+  readonly report: MetricsReport;
+  readonly names: Names;
+}): ReactElement {
   const { metrics } = useWording();
   const { tasks } = report;
   if (tasks.length === 0) return <Text tone="faint">{metrics.empty}</Text>;
@@ -490,8 +616,9 @@ function MetricsBody({ report }: { readonly report: MetricsReport }): ReactEleme
     <>
       <Overview report={report} />
       <Activity tasks={tasks} />
-      <Interactions tasks={tasks} />
-      <Agents tasks={tasks} />
+      <Pulls tasks={tasks} />
+      <Interactions names={names} tasks={tasks} />
+      <Agents names={names} tasks={tasks} />
       <History tasks={tasks} />
     </>
   );
@@ -499,17 +626,28 @@ function MetricsBody({ report }: { readonly report: MetricsReport }): ReactEleme
 
 /**
  * As métricas de um projeto, por tarefa: a rosca dos desfechos com a aceitação e a mediana, o
- * calendário das tarefas por dia, as interações humanas por PR, os tokens por agente e o histórico,
- * cada gráfico com os números ao passar o mouse. Com a janela aberta, se atualizam sozinhas.
+ * calendário das tarefas por dia, os PRs abertos e mergeados por semana, as interações humanas por
+ * PR, os tokens por agente (pelo nome) e o histórico, cada gráfico com os números ao passar o mouse. Com a janela aberta, se atualizam sozinhas.
  */
-export function MetricsComponent({ project }: { readonly project: string }): ReactElement {
+export function MetricsComponent({
+  project,
+  agents = [],
+}: {
+  readonly project: string;
+  /** Os agentes do projeto: os gráficos os mostram pelo nome. */
+  readonly agents?: readonly Agent[] | undefined;
+}): ReactElement {
   const { loading } = useWording();
   const state = useMetrics(project);
+  const names = useMemo(() => {
+    const known = new Map(agents.map((agent) => [agent.slug, agent.name]));
+    return (slug: string) => known.get(slug) ?? slug;
+  }, [agents]);
   return (
     <Stack align="stretch" gap="large">
       {state.status === 'loading' && <Text tone="faint">{loading}</Text>}
       {state.status === 'failed' && <Text tone="danger">{state.error.message}</Text>}
-      {state.status === 'ready' && <MetricsBody report={state.report} />}
+      {state.status === 'ready' && <MetricsBody names={names} report={state.report} />}
     </Stack>
   );
 }

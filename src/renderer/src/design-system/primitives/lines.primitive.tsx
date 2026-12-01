@@ -13,9 +13,12 @@ const STROKES = {
 
 type LineTone = keyof typeof STROKES;
 
-/** A altura do desenho, com uma folga em cima e embaixo para os pontos não serem cortados. */
+/**
+ * A altura do desenho, com uma folga em cima e embaixo: os pontos não são cortados e as linhas não
+ * encostam no topo nem no eixo.
+ */
 const HEIGHT = 100;
-const PAD = 6;
+const PAD = 12;
 
 interface LineSeries {
   readonly key: string;
@@ -52,20 +55,20 @@ function placed(values: readonly number[], count: number, peak: number) {
 
 /**
  * Um gráfico de linhas: cada série é uma linha com um ponto em cada valor, todas na mesma escala (o
- * maior encosta no topo). Cada ponto do eixo é uma faixa que, com o mouse ou o foco, acende e mostra
- * o detalhe dele.
+ * maior fica perto do topo, com folga). Cada ponto do eixo é uma faixa que, com o mouse ou o foco,
+ * mostra uma guia fina na vertical do ponto e o detalhe dele (nada de coluna acesa, como numa barra).
  */
 export function Lines({ points, series, label, top }: LinesProps): ReactElement {
   const peak = Math.max(1, ...series.flatMap((one) => one.values));
   return (
     <figure aria-label={label} className="flex flex-col gap-1">
       {top && <figcaption className="text-tiny text-faint">{top}</figcaption>}
-      <span className="relative flex h-24 items-stretch border-b border-line">
+      <span className="relative flex h-44 items-stretch border-b border-line">
         {points.map((point) => (
           <HoverCard content={point.tip} key={point.key} layout="column">
             <button
               aria-label={point.label}
-              className="h-full w-full rounded-sm outline-none hover:bg-line focus-visible:bg-line"
+              className="relative h-full w-full outline-none before:absolute before:inset-y-0 before:left-1/2 before:w-px before:bg-faint before:opacity-0 before:transition-opacity hover:before:opacity-60 focus-visible:before:opacity-60"
               type="button"
             />
           </HoverCard>
