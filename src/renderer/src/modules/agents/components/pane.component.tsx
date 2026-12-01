@@ -1,4 +1,4 @@
-import { Fragment, type ReactElement } from 'react';
+import { Fragment, useEffect, useRef, type ReactElement } from 'react';
 import type { WindowMoves } from '../../../design-system/patterns/window.pattern';
 import { useText } from '../../language/hooks/use-text.hook';
 import { SpaceComponent } from '../../projects/components/space.component';
@@ -9,12 +9,18 @@ import type { Connections } from '../../settings/hooks/use-connections.hook';
 import type { ChatsSlot, ChatTile } from '../hooks/use-chat-tiles.hook';
 import { useCrew, type CrewLibraries } from '../hooks/use-crew.hook';
 import type { DraftEditor } from '../hooks/use-draft.hook';
-import type { Context, Tiles } from '../hooks/use-tiles.hook';
+import { useLabel, type Label, type Names } from '../hooks/use-label.hook';
+import type { Context, Tab, Tiles } from '../hooks/use-tiles.hook';
 import { WindowComponent, type WindowActions } from './window.component';
 
 export interface PaneProps {
-  readonly tile: Tiles['columns'][number][number];
+  /** A aba que esta janela mostra. */
+  readonly tab: Tab;
+  /** A janela (o quadro) da aba. */
+  readonly frame: string;
   readonly tiles: Tiles;
+  /** Conta o nome e o ícone da aba (para a faixa das abas da janela). */
+  readonly onLabel?: ((label: Label) => void) | undefined;
   /** Os chats e o que esta janela precisa para mostrar um; sem eles, não é uma janela de chat. */
   readonly chat?: { readonly slot: ChatsSlot; readonly tile: ChatTile } | undefined;
   /** Começar um chat (sem chats na seção, as boas-vindas não oferecem). */
@@ -40,6 +46,15 @@ function failureOf(text: ReturnType<typeof useText>, crew: CrewLibraries): strin
   return crew.roomsLibrary.state.status === 'failed' ? text.roomsFailed : undefined;
 }
 
+/** Os nomes próprios do que a aba mostra: o do agente, o da sala, o título do chat. */
+function namesOf(context: Context, crew: CrewLibraries, chats: ChatsSlot | undefined): Names {
+  if (context.kind === 'agent')
+    return { agent: crew.agents.find(({ slug }) => slug === context.slug)?.name };
+  if (context.kind === 'room')
+    return { room: crew.rooms.find(({ slug }) => slug === context.slug)?.name };
+  return context.kind === 'chat' ? { chat: chats?.titleOf?.(context.slug) } : {};
+}
+
 /** Uma chave que muda quando a janela passa a mostrar outra coisa (a transição recomeça). */
 function keyOfShown(context: Context): string {
   return `${context.kind}:${'slug' in context ? context.slug : ''}`;
@@ -47,7 +62,7 @@ function keyOfShown(context: Context): string {
 
 /** Na criação (de um chat, um agente ou uma sala) e na galeria, a escolha do espaço. */
 function spaceOf(props: PaneProps): ReactElement | undefined {
-  const { id, context } = props.tile;
+  const { id, context } = props.tab;
   const { kind } = context;
   if (kind !== 'new-chat' && kind !== 'new-agent' && kind !== 'new-room' && kind !== 'gallery')
     return undefined;
@@ -62,13 +77,14 @@ function spaceOf(props: PaneProps): ReactElement | undefined {
   );
 }
 
-/** O que a janela pode pedir à seção: trocar, fechar, criar e o resto, sempre nela mesma. */
+/** O que a janela pode pedir à seção: trocar, fechar, criar e o resto, sempre na aba dela. */
 function actionsFor(props: PaneProps, crew: CrewLibraries): WindowActions {
   const { tiles, editor } = props;
-  const { id, context } = props.tile;
+  const { id, context } = props.tab;
   const project = placeOf(context);
   return {
     show: (next) => tiles.show(id, next),
+    open: tiles.open,
     close: () => tiles.close(id),
     newAgent: () => {
       editor.restart(crew.agents);
@@ -85,7 +101,7 @@ function actionsFor(props: PaneProps, crew: CrewLibraries): WindowActions {
       tiles.close(id);
       void crew.roomsLibrary.remove(slug);
     },
-    toggleMaximize: () => tiles.toggleMaximize(id),
+    toggleMaximize: () => tiles.toggleMaximize(props.frame),
     connect: props.onConnect,
     newChat: props.chats && (() => tiles.show(id, { kind: 'new-chat', project })),
     connected: props.connected,
@@ -98,28 +114,37 @@ function actionsFor(props: PaneProps, crew: CrewLibraries): WindowActions {
  */
 export function PaneComponent(props: PaneProps): ReactElement {
   const text = useText();
-  const { tile, tiles, chat, revision } = props;
-  const project = placeOf(tile.context);
+  const { tab, tiles, chat, revision } = props;
+  const project = placeOf(tab.context);
   const crew = useCrew(project, revision);
   const { agents, rooms } = crew;
   const seats = useSeats(project, agents, props.connections, revision);
   const space = spaceOf(props);
+  const { label: name, icon } = useLabel()(tab.context, namesOf(tab.context, crew, props.chats));
+  const tell = useRef(props.onLabel);
+  useEffect(() => {
+    tell.current = props.onLabel;
+  });
+  // A aba conta de novo só quando o nome ou o ícone mudam.
+  useEffect(() => {
+    tell.current?.({ label: name, icon });
+  }, [name, icon]);
   if (chat) {
     const shown = { ...chat.tile, space };
     return <Fragment key="chat">{chat.slot.renderWindow(shown, { agents, rooms })}</Fragment>;
   }
   return (
     <WindowComponent
-      key={keyOfShown(tile.context)}
+      key={keyOfShown(tab.context)}
       actions={actionsFor(props, crew)}
       agents={agents}
-      context={tile.context}
+      context={tab.context}
       editor={props.editor}
-      failed={tile.id === tiles.columns[0]?.[0]?.id ? failureOf(text, crew) : undefined}
+      failed={tab.id === tiles.columns[0]?.[0]?.active ? failureOf(text, crew) : undefined}
       loading={
         crew.library.state.status === 'loading' || crew.roomsLibrary.state.status === 'loading'
       }
-      maximized={tiles.maximized === tile.id}
+      maximized={tiles.maximized === props.frame}
       moves={props.moves}
       plan={props.plan}
       project={project}

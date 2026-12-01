@@ -98,4 +98,30 @@ describe('Window', () => {
     expect(container.querySelector('main')).toBe(content);
     expect(content?.nextElementSibling?.outerHTML).toBe('<aside>lado</aside>');
   });
+
+  test('[WINDOW-BUS-U06] with tabs, they sit above the header, and touching the window tells it is in use', () => {
+    const touched: string[] = [];
+    const { container } = render(
+      <Window
+        header="a"
+        moves={{
+          onDragStart: () => {},
+          onDragEnd: () => {},
+          drop: undefined,
+          onDragOver: () => {},
+          onDragLeave: () => {},
+          onDrop: () => {},
+          tabs: <nav>abas</nav>,
+          onFocus: () => touched.push('focus'),
+        }}
+      >
+        x
+      </Window>,
+    );
+    const frame = container.firstElementChild ?? container;
+    expect(frame.firstElementChild?.outerHTML).toBe('<nav>abas</nav>');
+    expect(frame.children[1]?.tagName).toBe('HEADER');
+    fireEvent.pointerDown(container.querySelector('main') ?? frame);
+    expect(touched).toStrictEqual(['focus']);
+  });
 });

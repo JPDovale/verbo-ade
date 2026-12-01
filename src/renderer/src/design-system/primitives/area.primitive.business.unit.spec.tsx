@@ -26,4 +26,29 @@ describe('Area', () => {
     expect(tiny.firstElementChild?.className).toBe('flex min-h-0 min-w-0 basis-0 grow-1 flex-col');
     expect(huge.firstElementChild?.className).toBe('flex min-h-0 min-w-0 basis-0 grow-48 flex-col');
   });
+
+  test('[AREA-BUS-U03] hidden, it stays mounted but out of sight; measured, it tells its width as it changes', () => {
+    const observed: ResizeObserverCallback[] = [];
+    class Watcher implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(callback);
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    const original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = Watcher;
+    const widths: number[] = [];
+    const hidden = render(<Area hidden>a</Area>).container;
+    const measured = render(<Area onWidth={(width) => widths.push(width)}>b</Area>).container;
+    const area = measured.firstElementChild ?? measured;
+    area.getBoundingClientRect = () => DOMRect.fromRect({ width: 1280.4, height: 700 });
+    observed[0]?.([], new Watcher(() => {}));
+    area.getBoundingClientRect = () => DOMRect.fromRect({ width: 0, height: 0 });
+    observed[0]?.([], new Watcher(() => {}));
+    globalThis.ResizeObserver = original;
+    expect(hidden.firstElementChild?.hasAttribute('hidden')).toBe(true);
+    expect(widths).toStrictEqual([1280]);
+  });
 });

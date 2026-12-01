@@ -4,7 +4,10 @@ import { Panel } from '../primitives/panel.primitive';
 import { Split } from '../primitives/split.primitive';
 import { Tile, type Edge } from '../primitives/tile.primitive';
 
-/** Como a janela se move: o cabeçalho é a alça, e as outras janelas podem ser soltas sobre ela. */
+/**
+ * Como a janela vive entre as outras: o cabeçalho é a alça, as outras janelas (ou abas) podem ser
+ * soltas sobre ela, e, com mais de uma aba, a faixa delas fica acima do cabeçalho.
+ */
 export interface WindowMoves {
   readonly onDragStart: () => void;
   readonly onDragEnd: () => void;
@@ -12,6 +15,10 @@ export interface WindowMoves {
   readonly onDragOver: (edge: Edge) => void;
   readonly onDragLeave: () => void;
   readonly onDrop: (edge: Edge) => void;
+  /** A faixa das abas da janela (com uma aba só, nenhuma). */
+  readonly tabs?: ReactNode;
+  /** A pessoa tocou na janela (as abas novas vão para a janela em uso). */
+  readonly onFocus?: (() => void) | undefined;
 }
 
 export interface WindowProps {
@@ -60,8 +67,8 @@ function Content({
 }
 
 /**
- * Uma janela flutuante de uma seção: o cabeçalho e o conteúdo, que rola. Com `moves`, segurar o
- * cabeçalho e soltar sobre outra janela a leva para o lado dela que acender. Um `footer` fica preso
+ * Uma janela flutuante de uma seção: as abas (com `moves`, se houver mais de uma), o cabeçalho e o
+ * conteúdo, que rola. Com `moves`, segurar o cabeçalho e soltar sobre outra janela a leva para o lado dela que acender. Um `footer` fica preso
  * embaixo, fora do que rola; um `aside` fica preso à direita; com `fill`, o conteúdo ocupa a janela
  * inteira.
  */
@@ -75,14 +82,11 @@ export function Window({
   fill = false,
   aside,
 }: WindowProps): ReactElement {
+  const { tabs, onDragStart, onDragEnd, ...drops } = moves ?? {};
   return (
-    <Tile
-      drop={moves?.drop}
-      onDragLeave={moves?.onDragLeave}
-      onDragOver={moves?.onDragOver}
-      onDrop={moves?.onDrop}
-    >
-      <Header onDragEnd={moves?.onDragEnd} onDragStart={moves?.onDragStart}>
+    <Tile {...drops}>
+      {tabs}
+      <Header onDragEnd={onDragEnd} onDragStart={onDragStart}>
         {header}
       </Header>
       <Content aside={aside} centered={centered} fill={fill} follow={follow} footer={footer}>

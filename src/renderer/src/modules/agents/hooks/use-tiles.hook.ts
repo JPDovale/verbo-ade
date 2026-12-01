@@ -5,7 +5,7 @@ interface Placed {
   readonly project?: string | undefined;
 }
 
-/** O que uma janela mostra. */
+/** O que uma aba mostra. */
 export type Context =
   | { readonly kind: 'welcome' }
   | (Placed & { readonly kind: 'agent'; readonly slug: string })
@@ -30,55 +30,110 @@ export type Context =
   /** O navegador embutido. */
   | { readonly kind: 'browser' };
 
-/** Os lados de uma janela onde outra pode ser solta. */
-type Edge = 'left' | 'right' | 'top' | 'bottom';
+/**
+ * Onde algo arrastado pode ser solto numa janela: num lado (vira uma janela ao lado dela) ou no
+ * centro (vira uma aba dela).
+ */
+export type Drop = 'left' | 'right' | 'top' | 'bottom' | 'center';
 
-interface Tile {
+/** Uma aba: o que ela mostra. */
+export interface Tab {
   readonly id: string;
   readonly context: Context;
 }
 
+/** Uma janela: as abas dela e a que está à mostra (o `context` é o dessa). */
+export interface Tile {
+  readonly id: string;
+  readonly context: Context;
+  readonly tabs: readonly Tab[];
+  readonly active: string;
+}
+
 type Columns = readonly (readonly string[])[];
+
+interface Frame {
+  /** As abas, da esquerda para a direita. */
+  readonly tabs: readonly string[];
+  readonly active: string;
+}
 
 interface State {
   /** As colunas de janelas, da esquerda para a direita; cada uma, de cima para baixo. */
   readonly columns: Columns;
+  readonly frames: Readonly<Record<string, Frame>>;
+  /** O que cada aba mostra. */
   readonly contexts: Readonly<Record<string, Context>>;
-  /** O número da próxima janela (os ids são `w0`, `w1`…). */
+  /** O número do próximo id (as janelas são `w0`, `w1`…; as abas, `t0`, `t1`…). */
   readonly next: number;
+  /** A janela em que a pessoa mexeu por último: as abas novas vão para ela quando não cabe outra. */
+  readonly focused?: string | undefined;
   /** A janela maximizada, que ocupa o lugar de todas, se alguma. */
   readonly maximized?: string | undefined;
   /** O peso de cada coluna (o padrão é 1); mudar a disposição volta todos ao padrão. */
   readonly widths?: readonly number[] | undefined;
   /** O peso de cada janela na sua coluna (o padrão é 1). */
   readonly heights?: Readonly<Record<string, number>> | undefined;
+  /** A largura do palco das janelas, em pixels (sem ela, ainda não medida, uma janela nova sempre cabe). */
+  readonly room?: number | undefined;
 }
 
 /** O menor pedaço que uma área pode ficar, em fração do espaço. */
 const SMALLEST = 0.2;
 
-const START: State = { columns: [['w0']], contexts: { w0: { kind: 'welcome' } }, next: 1 };
+/**
+ * A menor largura em que uma janela ainda se lê bem (um chat, com a caixa de mensagem), em pixels.
+ * Abrir algo só divide a tela numa janela nova se todas as colunas couberem com pelo menos isso.
+ */
+const WINDOW_MIN = 520;
+
+/** A divisa entre duas colunas, em pixels. */
+const GUTTER = 8;
+
+const START: State = {
+  columns: [['w0']],
+  frames: { w0: { tabs: ['t0'], active: 't0' } },
+  contexts: { t0: { kind: 'welcome' } },
+  next: 1,
+};
 
 export interface Tiles {
-  /** As colunas à mostra: todas, ou só a janela maximizada. */
+  /** As colunas de janelas (com uma maximizada, as outras continuam aqui, só não aparecem). */
   readonly columns: readonly (readonly Tile[])[];
+  /** Todas as abas abertas, de todas as janelas (as escondidas também). */
+  readonly tabs: readonly Tab[];
   readonly maximized: string | undefined;
   /** Maximiza a janela (ela ocupa o lugar de todas) ou a devolve ao lugar dela. */
   readonly toggleMaximize: (id: string) => void;
-  /** Troca o que uma janela mostra (as boas-vindas viram a criação; a criação vira o que nasceu). */
-  readonly show: (id: string, context: Context) => void;
+  /** Troca o que uma aba mostra (as boas-vindas viram a criação; a criação vira o que nasceu). */
+  readonly show: (tab: string, context: Context) => void;
   /**
-   * Abre algo pela barra lateral: no lugar das boas-vindas, se houver; um agente ou uma sala, no
-   * lugar da janela principal, se ela não estiver criando; senão, numa janela nova, à direita.
+   * Abre algo sem perder o que está aberto: se já está numa aba, ela volta à mostra; senão, no lugar
+   * das boas-vindas (ou do rascunho da mesma criação); senão, numa janela nova à direita, se ela
+   * couber na tela; senão, numa aba nova da janela em que a pessoa mexeu por último.
    */
   readonly open: (context: Context) => void;
-  /** Fecha uma janela; sem nenhuma, voltam as boas-vindas. */
-  readonly close: (id: string) => void;
-  /** Fecha todas as janelas cujo conteúdo é dos que saem (um projeto fechado). */
+  /** Fecha uma aba; a janela sem abas sai; sem nenhuma janela, voltam as boas-vindas. */
+  readonly close: (tab: string) => void;
+  /** Põe uma aba à mostra na janela dela. */
+  readonly select: (tab: string) => void;
+  /** A pessoa mexeu nesta janela: as abas novas vão para ela. */
+  readonly focus: (id: string) => void;
+  /** Fecha todas as abas cujo conteúdo é dos que saem (um projeto fechado). */
   readonly discard: (gone: (context: Context) => boolean) => void;
-  /** Leva uma janela para um lado de outra. */
-  readonly move: (id: string, target: string, edge: Edge) => void;
-  /** A fração da largura de cada coluna à mostra (somam 1). */
+  /** Leva uma janela para um lado de outra, ou junta as abas dela às da outra (o centro). */
+  readonly move: (id: string, target: string, drop: Drop) => void;
+  /** Leva uma aba para outra janela (o centro) ou para uma janela nova num lado dela. */
+  readonly moveTab: (tab: string, target: string, drop: Drop) => void;
+  /** Se soltar a janela (`window`) ou a aba (`tab`) ali muda algo. */
+  readonly accepts: (
+    source: { readonly kind: 'window' | 'tab'; readonly id: string },
+    target: string,
+    drop: Drop,
+  ) => boolean;
+  /** A largura do palco mudou (em pixels): decide se cabe mais uma janela. */
+  readonly measure: (room: number) => void;
+  /** A fração da largura de cada coluna (somam 1). */
   readonly widths: readonly number[];
   /** A fração da altura de cada janela na sua coluna (somam 1 por coluna). */
   readonly heightOf: (id: string) => number;
@@ -121,12 +176,6 @@ function drafting(context: Context): boolean {
   return context.kind === 'new-agent' || context.kind === 'new-room';
 }
 
-function creating(context: Context): boolean {
-  return (
-    context.kind === 'new-agent' || context.kind === 'new-room' || context.kind === 'new-sandbox'
-  );
-}
-
 /** As colunas sem a janela, e sem as colunas que ficarem vazias. */
 function without(columns: Columns, id: string): Columns {
   return columns
@@ -134,57 +183,9 @@ function without(columns: Columns, id: string): Columns {
     .filter((column) => column.length > 0);
 }
 
-/** O que fica numa janela só sua: a criação de algo e o navegador (nada toma o lugar deles, nem eles o de outra). */
-function apart(context: Context): boolean {
-  return creating(context) || context.kind === 'browser';
-}
-
-/** A janela onde algo aberto pela barra deve aparecer, se alguma serve. */
-function slotFor(state: State, context: Context): string | undefined {
-  const ids = state.columns.flat();
-  const contextOf = (id: string): Context => state.contexts[id] ?? { kind: 'welcome' };
-  const welcome = ids.find((id) => contextOf(id).kind === 'welcome');
-  if (welcome || apart(context)) return welcome;
-  return ids.find((id) => !apart(contextOf(id)));
-}
-
-function opened(state: State, context: Context): State {
-  if (state.columns.flat().some((id) => same(state.contexts[id] ?? { kind: 'welcome' }, context)))
-    return state;
-  const draft = state.columns
-    .flat()
-    .find((id) => drafting(context) && state.contexts[id]?.kind === context.kind);
-  const slot = draft ?? slotFor(state, context);
-  if (slot) return { ...state, contexts: { ...state.contexts, [slot]: context } };
-  const id = `w${state.next}`;
-  return {
-    ...state,
-    columns: [...state.columns, [id]],
-    contexts: { ...state.contexts, [id]: context },
-    next: state.next + 1,
-    widths: undefined,
-    heights: undefined,
-  };
-}
-
-function closed(state: State, id: string): State {
-  const columns = without(state.columns, id);
-  const maximized = state.maximized === id ? undefined : state.maximized;
-  if (columns.length > 0)
-    return { ...state, columns, maximized, widths: undefined, heights: undefined };
-  const fresh = `w${state.next}`;
-  return { columns: [[fresh]], contexts: { [fresh]: { kind: 'welcome' } }, next: state.next + 1 };
-}
-
-function discarded(state: State, gone: (context: Context) => boolean): State {
-  return state.columns
-    .flat()
-    .filter((id) => gone(state.contexts[id] ?? { kind: 'welcome' }))
-    .reduce(closed, state);
-}
-
-function moved(columns: Columns, id: string, target: string, edge: Edge): Columns {
-  if (id === target) return columns;
+/** As colunas com a janela num lado de outra (ela sai de onde estava, se estava). */
+function placed(columns: Columns, id: string, target: string, edge: Drop): Columns {
+  if (id === target || edge === 'center') return columns;
   const rest = without(columns, id);
   const at = rest.findIndex((column) => column.includes(target));
   const column = rest[at];
@@ -198,45 +199,252 @@ function moved(columns: Columns, id: string, target: string, edge: Edge): Column
   return rest.map((current, index) => (index === at ? stacked : current));
 }
 
+function contextOf(state: State, tab: string): Context {
+  return state.contexts[tab] ?? { kind: 'welcome' };
+}
+
+/** As abas de todas as janelas, na ordem das colunas. */
+function allTabs(state: State): string[] {
+  return state.columns.flat().flatMap((id) => state.frames[id]?.tabs ?? []);
+}
+
+/** A janela de uma aba. */
+function frameOf(state: State, tab: string): string | undefined {
+  return state.columns.flat().find((id) => state.frames[id]?.tabs.includes(tab));
+}
+
+/** A aba à mostra na janela dela, e a janela em foco; uma janela escondida pela maximizada volta. */
+function selected(state: State, tab: string): State {
+  const id = frameOf(state, tab);
+  const frame = id === undefined ? undefined : state.frames[id];
+  if (id === undefined || !frame) return state;
+  const maximized = state.maximized === id ? id : undefined;
+  if (frame.active === tab && state.focused === id && maximized === state.maximized) return state;
+  return {
+    ...state,
+    frames: { ...state.frames, [id]: { ...frame, active: tab } },
+    focused: id,
+    maximized,
+  };
+}
+
+/** Se cabe mais uma coluna sem que nenhuma fique mais estreita que o mínimo. */
+function fits(state: State): boolean {
+  if (state.room === undefined) return true;
+  const count = state.columns.length + 1;
+  return (state.room - GUTTER * (count - 1)) / count >= WINDOW_MIN;
+}
+
+/** A janela que recebe uma aba nova: a maximizada, a em foco, ou a última. */
+function receiver(state: State): string | undefined {
+  const ids = state.columns.flat();
+  if (state.maximized && ids.includes(state.maximized)) return state.maximized;
+  if (state.focused && ids.includes(state.focused)) return state.focused;
+  return ids.at(-1);
+}
+
+/** Uma janela nova, à direita de todas, com uma aba. */
+function split(state: State, context: Context): State {
+  const id = `w${state.next}`;
+  const tab = `t${state.next}`;
+  return {
+    ...state,
+    columns: [...state.columns, [id]],
+    frames: { ...state.frames, [id]: { tabs: [tab], active: tab } },
+    contexts: { ...state.contexts, [tab]: context },
+    next: state.next + 1,
+    focused: id,
+    widths: undefined,
+    heights: undefined,
+  };
+}
+
+/** Uma aba nova, à mostra, no fim da janela. */
+function added(state: State, id: string, context: Context): State {
+  const frame = state.frames[id];
+  if (!frame) return split(state, context);
+  const tab = `t${state.next}`;
+  return {
+    ...state,
+    frames: { ...state.frames, [id]: { tabs: [...frame.tabs, tab], active: tab } },
+    contexts: { ...state.contexts, [tab]: context },
+    next: state.next + 1,
+    focused: id,
+  };
+}
+
+function opened(state: State, context: Context): State {
+  const tabs = allTabs(state);
+  const open = tabs.find((tab) => same(contextOf(state, tab), context));
+  if (open) return selected(state, open);
+  const reused =
+    tabs.find((tab) => drafting(context) && contextOf(state, tab).kind === context.kind) ??
+    tabs.find((tab) => contextOf(state, tab).kind === 'welcome');
+  if (reused)
+    return selected({ ...state, contexts: { ...state.contexts, [reused]: context } }, reused);
+  const target = receiver(state);
+  if (target === undefined || (state.maximized === undefined && fits(state)))
+    return split(state, context);
+  return added(state, target, context);
+}
+
+/** As colunas sem a janela, e o resto do estado sem ela; sem nenhuma janela, as boas-vindas. */
+function dropped(state: State, id: string): State {
+  const columns = without(state.columns, id);
+  const maximized = state.maximized === id ? undefined : state.maximized;
+  const focused = state.focused === id ? undefined : state.focused;
+  if (columns.length > 0)
+    return { ...state, columns, maximized, focused, widths: undefined, heights: undefined };
+  const fresh = state.next;
+  return {
+    columns: [[`w${fresh}`]],
+    frames: { [`w${fresh}`]: { tabs: [`t${fresh}`], active: `t${fresh}` } },
+    contexts: { [`t${fresh}`]: { kind: 'welcome' } },
+    next: fresh + 1,
+    room: state.room,
+  };
+}
+
+/** A janela sem a aba: à mostra fica a vizinha da direita (ou a da esquerda); sem abas, ela sai. */
+function detached(state: State, tab: string): State {
+  const id = frameOf(state, tab);
+  const frame = id === undefined ? undefined : state.frames[id];
+  if (id === undefined || !frame) return state;
+  const tabs = frame.tabs.filter((current) => current !== tab);
+  if (tabs.length === 0) return dropped(state, id);
+  const at = frame.tabs.indexOf(tab);
+  const active =
+    frame.active === tab ? (tabs[Math.min(at, tabs.length - 1)] ?? tabs[0] ?? '') : frame.active;
+  return { ...state, frames: { ...state.frames, [id]: { tabs, active } } };
+}
+
+function closed(state: State, tab: string): State {
+  const next = detached(state, tab);
+  if (next === state) return state;
+  const { [tab]: _gone, ...contexts } = next.contexts;
+  return { ...next, contexts: next.contexts[tab] ? contexts : next.contexts };
+}
+
+function discarded(state: State, gone: (context: Context) => boolean): State {
+  return allTabs(state)
+    .filter((tab) => gone(contextOf(state, tab)))
+    .reduce(closed, state);
+}
+
+/** As abas da janela passam para o fim da outra, e a que estava à mostra continua à mostra. */
+function merged(state: State, id: string, target: string): State {
+  const frame = state.frames[id];
+  const into = state.frames[target];
+  if (id === target || !frame || !into) return state;
+  const next = dropped(state, id);
+  return {
+    ...next,
+    frames: {
+      ...next.frames,
+      [target]: { tabs: [...into.tabs, ...frame.tabs], active: frame.active },
+    },
+    focused: target,
+  };
+}
+
+function moved(state: State, id: string, target: string, drop: Drop): State {
+  if (drop === 'center') return merged(state, id, target);
+  const columns = placed(state.columns, id, target, drop);
+  if (columns === state.columns) return state;
+  return { ...state, columns, widths: undefined, heights: undefined };
+}
+
+function tabMoved(state: State, tab: string, target: string, drop: Drop): State {
+  const from = frameOf(state, tab);
+  const frame = from === undefined ? undefined : state.frames[from];
+  if (from === undefined || !frame || !state.frames[target]) return state;
+  // A aba sozinha é a janela inteira: soltá-la é mover (ou juntar) a janela.
+  if (frame.tabs.length === 1) return moved(state, from, target, drop);
+  if (drop === 'center') {
+    if (from === target) return state;
+    const rest = detached(state, tab);
+    const into = rest.frames[target];
+    if (!into) return state;
+    return {
+      ...rest,
+      frames: { ...rest.frames, [target]: { tabs: [...into.tabs, tab], active: tab } },
+      focused: target,
+    };
+  }
+  const id = `w${state.next}`;
+  const rest = detached({ ...state, next: state.next + 1 }, tab);
+  return {
+    ...rest,
+    columns: placed(rest.columns, id, target, drop),
+    frames: { ...rest.frames, [id]: { tabs: [tab], active: tab } },
+    focused: id,
+    widths: undefined,
+    heights: undefined,
+  };
+}
+
+function accepted(
+  state: State,
+  source: { readonly kind: 'window' | 'tab'; readonly id: string },
+  target: string,
+  drop: Drop,
+): boolean {
+  if (source.kind === 'window') return source.id !== target;
+  const from = frameOf(state, source.id);
+  if (from !== target) return from !== undefined;
+  return drop !== 'center' && (state.frames[from]?.tabs.length ?? 0) > 1;
+}
+
+/** As janelas como as colunas mostram: o que cada uma tem e a aba à mostra. */
+function tilesOf(state: State, columns: Columns): Tile[][] {
+  return columns.map((column) =>
+    column.map((id) => {
+      const frame = state.frames[id] ?? { tabs: [], active: '' };
+      return {
+        id,
+        context: contextOf(state, frame.active),
+        tabs: frame.tabs.map((tab) => ({ id: tab, context: contextOf(state, tab) })),
+        active: frame.active,
+      };
+    }),
+  );
+}
+
 /**
- * As janelas da seção Agentes, em colunas lado a lado: o que cada uma mostra, e como abrir, trocar,
- * fechar e mover. Começa com uma janela só, nas boas-vindas.
+ * As janelas da seção Agentes, em colunas lado a lado, cada uma com as suas abas, como um navegador:
+ * o que cada aba mostra, e como abrir, trocar, fechar e mover abas e janelas. Começa com uma janela
+ * só, nas boas-vindas. Abrir algo nunca tira outra coisa da tela: numa tela larga, abre uma janela
+ * ao lado; quando não cabe mais uma, abre uma aba na janela em uso.
  */
 export function useTiles(): Tiles {
   const [state, setState] = useState<State>(START);
-  const shown =
-    state.maximized && state.columns.flat().includes(state.maximized)
-      ? [[state.maximized]]
-      : state.columns;
-  const widths = shown === state.columns && state.widths ? state.widths : shown.map(() => 1);
-  const heightsOf = (column: readonly string[]): number[] =>
-    column.map((id) => state.heights?.[id] ?? 1);
+  const widths = state.widths ?? state.columns.map(() => 1);
   return {
-    columns: shown.map((column) =>
-      column.map((id) => ({ id, context: state.contexts[id] ?? { kind: 'welcome' } })),
-    ),
+    columns: tilesOf(state, state.columns),
+    tabs: allTabs(state).map((tab) => ({ id: tab, context: contextOf(state, tab) })),
     maximized: state.maximized,
     toggleMaximize: (id) =>
       setState((current) => ({
         ...current,
         maximized: current.maximized === id ? undefined : id,
       })),
-    show: (id, context) =>
-      setState((current) => ({ ...current, contexts: { ...current.contexts, [id]: context } })),
+    show: (tab, context) =>
+      setState((current) => ({ ...current, contexts: { ...current.contexts, [tab]: context } })),
     open: (context) => setState((current) => opened(current, context)),
-    close: (id) => setState((current) => closed(current, id)),
+    close: (tab) => setState((current) => closed(current, tab)),
+    select: (tab) => setState((current) => selected(current, tab)),
+    focus: (id) =>
+      setState((current) => (current.focused === id ? current : { ...current, focused: id })),
     discard: (gone) => setState((current) => discarded(current, gone)),
-    move: (id, target, edge) =>
-      setState((current) => ({
-        ...current,
-        columns: moved(current.columns, id, target, edge),
-        widths: undefined,
-        heights: undefined,
-      })),
+    move: (id, target, drop) => setState((current) => moved(current, id, target, drop)),
+    moveTab: (tab, target, drop) => setState((current) => tabMoved(current, tab, target, drop)),
+    accepts: (source, target, drop) => accepted(state, source, target, drop),
+    measure: (room) =>
+      setState((current) => (current.room === room ? current : { ...current, room })),
     widths: shares(widths),
     heightOf: (id) => {
-      const column = shown.find((ids) => ids.includes(id)) ?? [id];
-      return shares(heightsOf(column))[column.indexOf(id)] ?? 1;
+      const column = state.columns.find((ids) => ids.includes(id)) ?? [id];
+      return shares(column.map((tile) => state.heights?.[tile] ?? 1))[column.indexOf(id)] ?? 1;
     },
     resizeColumn: (index, fraction) =>
       setState((current) => ({

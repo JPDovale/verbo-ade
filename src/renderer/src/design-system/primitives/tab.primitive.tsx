@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { DragEvent, ReactElement } from 'react';
 import { Icon, type IconName } from './icon.primitive';
 
 export interface TabProps {
@@ -13,6 +13,9 @@ export interface TabProps {
   readonly icon: IconName;
   /** Carregando: o ícone gira. */
   readonly busy?: boolean;
+  /** Segurar a aba e arrastar a leva para outro lugar (outra janela, ou uma janela nova). */
+  readonly onDragStart?: (() => void) | undefined;
+  readonly onDragEnd?: (() => void) | undefined;
 }
 
 /** Uma aba: o ícone e o nome (escolhe a aba) e, se ela se fecha, o botão no canto. */
@@ -24,9 +27,20 @@ export function Tab({
   closeLabel,
   icon,
   busy = false,
+  onDragStart,
+  onDragEnd,
 }: TabProps): ReactElement {
+  const movable = onDragStart !== undefined;
   return (
     <div
+      draggable={movable}
+      onDragEnd={onDragEnd}
+      onDragStart={(event: DragEvent) => {
+        if (!movable) return;
+        event.stopPropagation();
+        event.dataTransfer.effectAllowed = 'move';
+        onDragStart();
+      }}
       className={`flex h-7 max-w-48 min-w-28 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors ${active ? 'bg-line text-text' : 'text-muted hover:bg-line hover:text-text'}`}
     >
       <button

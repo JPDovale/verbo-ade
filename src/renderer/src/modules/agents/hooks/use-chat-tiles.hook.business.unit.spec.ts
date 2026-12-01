@@ -9,39 +9,48 @@ function useBoth() {
   return { tiles, chats: useChatTiles(tiles) };
 }
 
+/** A primeira janela e a aba à mostra nela, como uma janela de chat a recebe. */
+function firstOf(result: { readonly current: ReturnType<typeof useBoth> }) {
+  const tile = result.current.tiles.columns[0]?.[0];
+  const tab = tile?.tabs.find(({ id }) => id === tile.active);
+  return tile && tab && result.current.chats.tileOf(tab, tile.id);
+}
+
+/** As janelas como `id da janela:o que a aba à mostra mostra`. */
+function shownOf(result: { readonly current: ReturnType<typeof useBoth> }) {
+  return result.current.tiles.columns.map((column) =>
+    column.map(({ id, context }) => ({ id, context })),
+  );
+}
+
 describe('useChatTiles', () => {
-  test('[AGCHTH-BUS-U01] a new chat opens in place of the welcome; a chat opens in place of a window that is not creating', () => {
+  test('[AGCHTH-BUS-U01] a new chat opens in place of the welcome; another chat opens without closing it', () => {
     const { result } = renderHook(() => useBoth());
     expect(result.current.chats.openedIn([undefined])).toStrictEqual([]);
     act(() => result.current.chats.open());
-    expect(result.current.tiles.columns).toStrictEqual([
+    expect(shownOf(result)).toStrictEqual([
       [{ id: 'w0', context: { kind: 'new-chat', project: undefined } }],
     ]);
     expect(result.current.chats.openedIn([undefined])).toStrictEqual([undefined]);
     act(() => result.current.chats.open('ola'));
-    expect(result.current.chats.openedIn([undefined])).toStrictEqual(['ola']);
+    expect(result.current.chats.openedIn([undefined])).toStrictEqual([undefined, 'ola']);
   });
 
   test('[AGCHTH-BUS-U02] the window of a chat knows its chat, shows the chat that is born, closes and grows', () => {
     const { result } = renderHook(() => useBoth());
     act(() => result.current.chats.open());
-    const tile = result.current.tiles.columns[0]?.[0];
-    expect(tile && result.current.chats.tileOf(tile)?.chat).toBe(undefined);
-    act(() => tile && result.current.chats.tileOf(tile)?.opened('nasceu'));
+    expect(firstOf(result)?.chat).toBe(undefined);
+    act(() => firstOf(result)?.opened('nasceu'));
     expect(result.current.chats.openedIn([undefined])).toStrictEqual(['nasceu']);
-    const born = result.current.tiles.columns[0]?.[0];
-    act(() => born && result.current.chats.tileOf(born)?.toggleMaximize());
+    act(() => firstOf(result)?.toggleMaximize());
     expect(result.current.tiles.maximized).toBe('w0');
-    act(() => born && result.current.chats.tileOf(born)?.close());
-    expect(result.current.tiles.columns).toStrictEqual([
-      [{ id: 'w1', context: { kind: 'welcome' } }],
-    ]);
+    act(() => firstOf(result)?.close());
+    expect(shownOf(result)).toStrictEqual([[{ id: 'w1', context: { kind: 'welcome' } }]]);
   });
 
   test('[AGCHTH-BUS-U03] a window that is not a chat has no chat tile', () => {
     const { result } = renderHook(() => useBoth());
-    const welcome = result.current.tiles.columns[0]?.[0];
-    expect(welcome && result.current.chats.tileOf(welcome)).toBe(undefined);
+    expect(firstOf(result)).toBe(undefined);
   });
 
   test('[AGCHTH-BUS-U04] a chat is of the folder it was opened in: the window keeps it, also when the chat is born', () => {
@@ -49,10 +58,9 @@ describe('useChatTiles', () => {
     act(() => result.current.chats.open(undefined, '/loja'));
     expect(result.current.chats.openedIn([undefined])).toStrictEqual([]);
     expect(result.current.chats.openedIn(['/loja'])).toStrictEqual([undefined]);
-    const tile = result.current.tiles.columns[0]?.[0];
-    expect(tile && result.current.chats.tileOf(tile)?.project).toBe('/loja');
-    act(() => tile && result.current.chats.tileOf(tile)?.opened('nasceu'));
-    expect(result.current.tiles.columns).toStrictEqual([
+    expect(firstOf(result)?.project).toBe('/loja');
+    act(() => firstOf(result)?.opened('nasceu'));
+    expect(shownOf(result)).toStrictEqual([
       [{ id: 'w0', context: { kind: 'chat', slug: 'nasceu', project: '/loja' } }],
     ]);
   });
@@ -60,10 +68,8 @@ describe('useChatTiles', () => {
   test('[AGCHTH-BUS-U05] a chat shows the app browser in its own window, restoring a maximized one', () => {
     const { result } = renderHook(() => useBoth());
     act(() => result.current.chats.open('um'));
-    const tile = result.current.tiles.columns[0]?.[0];
-    act(() => tile && result.current.chats.tileOf(tile)?.toggleMaximize());
-    const maximized = result.current.tiles.columns[0]?.[0];
-    act(() => maximized && result.current.chats.tileOf(maximized)?.browse?.());
+    act(() => firstOf(result)?.toggleMaximize());
+    act(() => firstOf(result)?.browse?.());
     expect(result.current.tiles.maximized).toBe(undefined);
     expect(result.current.tiles.columns.flat().map((one) => one.context.kind)).toStrictEqual([
       'chat',

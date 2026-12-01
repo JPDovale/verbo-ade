@@ -80,9 +80,11 @@ const listed = {
   'connections:mcps': ok({ id: 'personal', servers: [] }),
 };
 
-/** O texto do cabeçalho de cada janela, na ordem. */
+/** O texto do cabeçalho de cada janela à mostra (sem as abas escondidas), na ordem. */
 function windowsOf(container: HTMLElement) {
-  return Array.from(container.querySelectorAll('header')).map((header) => header.textContent);
+  return Array.from(container.querySelectorAll('header'))
+    .filter((header) => header.closest('[hidden]') === null)
+    .map((header) => header.textContent);
 }
 
 /** A seção como o app a monta: com a mesa de trabalho dele. */
@@ -110,17 +112,26 @@ describe('PanelComponent', () => {
     );
   });
 
-  test('[PANE0-BUS-U02] the gallery opens in the main window, and an agent or a room of it opens there', async () => {
+  test('[PANE0-BUS-U02] the gallery opens in the main window, and an agent or a room of it opens beside, keeping the gallery', async () => {
     mainAnswering(listed);
     const { container } = render(<Harness onConnect={() => {}} collapsed={false} />);
     const view = within(container);
     await gallery(view);
     expect(windowsOf(container)).toStrictEqual(['Agents and roomsPersonal']);
     fireEvent.click(view.getByRole('button', { name: 'Revisora Vega' }));
-    expect(windowsOf(container)).toStrictEqual(['RevisoraVega']);
+    // A janela nova lê os agentes do lugar dela.
+    await waitFor(() =>
+      expect(windowsOf(container)).toStrictEqual(['Agents and roomsPersonal', 'RevisoraVega']),
+    );
     await gallery(view);
     fireEvent.click(view.getByRole('button', { name: 'Revisão' }));
-    expect(windowsOf(container)).toStrictEqual(['Revisão']);
+    await waitFor(() =>
+      expect(windowsOf(container)).toStrictEqual([
+        'Agents and roomsPersonal',
+        'RevisoraVega',
+        'Revisão',
+      ]),
+    );
     expect(view.getByText('Revisar.').tagName).toBe('P');
   });
 
@@ -180,7 +191,7 @@ describe('PanelComponent', () => {
     expect(windowsOf(container)).toStrictEqual(['Verbo ADE']);
   });
 
-  test('[PANE0-BUS-U07] with two windows, one dropped onto the other lands on the side under the pointer', async () => {
+  test('[PANE0-BUS-U07] with many windows, one dropped onto another lands on the side under the pointer', async () => {
     mainAnswering(listed);
     const { container } = render(
       <Harness onConnect={() => {}} collapsed={false} random={() => 0} />,
@@ -189,11 +200,21 @@ describe('PanelComponent', () => {
     fireEvent.click(await view.findByRole('button', { name: 'Create a new agent' }));
     await gallery(view);
     fireEvent.click(view.getByRole('button', { name: 'Revisora Vega' }));
-    expect(windowsOf(container)).toStrictEqual(['New agentAcamarPersonal', 'RevisoraVega']);
+    await waitFor(() =>
+      expect(windowsOf(container)).toStrictEqual([
+        'New agentAcamarPersonal',
+        'Agents and roomsPersonal',
+        'RevisoraVega',
+      ]),
+    );
     const headers = container.querySelectorAll('header');
     fireEvent.dragStart(headers[0] ?? container, { dataTransfer: { effectAllowed: '' } });
-    fireEvent.drop(headers[1]?.parentElement ?? container);
-    expect(windowsOf(container)).toStrictEqual(['RevisoraVega', 'New agentAcamarPersonal']);
+    fireEvent.drop(headers[2]?.parentElement ?? container);
+    expect(windowsOf(container)).toStrictEqual([
+      'Agents and roomsPersonal',
+      'RevisoraVega',
+      'New agentAcamarPersonal',
+    ]);
   });
 
   test('[PANE0-BUS-U06] collapsed, only the windows show; and a failed read is said in the main window', async () => {

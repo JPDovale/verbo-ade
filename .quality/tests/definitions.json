@@ -1225,6 +1225,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/agents/components/tabs.component.tsx": {
+      "code": "TABS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/agents/components/welcome.component.tsx": {
       "code": "WELCOM",
       "categories": {
@@ -1281,6 +1290,15 @@
     },
     "src/renderer/src/modules/agents/hooks/use-evals.hook.ts": {
       "code": "USEEVL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/hooks/use-label.hook.ts": {
+      "code": "USELAB",
       "categories": {
         "business": true,
         "validation": false,

@@ -52,4 +52,25 @@ describe('Tab', () => {
     const { container } = render(<Tab active icon="logs" label="Saída" onPress={() => {}} />);
     expect(container.querySelectorAll('button')).toHaveLength(1);
   });
+
+  test('[TAB-BUS-U04] with a drag, the tab can be held and taken elsewhere; without one, it cannot', () => {
+    const seen: string[] = [];
+    const movable = render(
+      <Tab
+        active={false}
+        icon="chats"
+        label="Um"
+        onDragEnd={() => seen.push('end')}
+        onDragStart={() => seen.push('start')}
+        onPress={() => {}}
+      />,
+    ).container.firstElementChild;
+    const still = render(<Tab active icon="chats" label="Dois" onPress={() => {}} />).container
+      .firstElementChild;
+    fireEvent.dragStart(movable ?? document.body, { dataTransfer: { effectAllowed: '' } });
+    fireEvent.dragEnd(movable ?? document.body);
+    expect(seen).toStrictEqual(['start', 'end']);
+    expect(movable?.getAttribute('draggable')).toBe('true');
+    expect(still?.getAttribute('draggable')).toBe('false');
+  });
 });

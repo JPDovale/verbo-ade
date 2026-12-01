@@ -2,9 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
 import type { Moves } from './use-moves.hook';
-import type { Context, Tiles } from './use-tiles.hook';
-
-type Tile = Tiles['columns'][number][number];
+import type { Context, Tab, Tiles } from './use-tiles.hook';
 
 /** Uma janela de chat (ou o começo de um): o que ela mostra e como ela se move, fecha e cresce. */
 export interface ChatTile {
@@ -52,6 +50,8 @@ export interface ChatsSlot {
   readonly loading?: boolean | undefined;
   readonly renderSection: (group: ChatsGroup) => ReactNode;
   readonly renderWindow: (tile: ChatTile, crew: Crew) => ReactElement;
+  /** O título de um chat (para o nome da aba dele), se ele tem um. */
+  readonly titleOf?: ((id: string) => string | undefined) | undefined;
 }
 
 /** O chat de uma janela, se ela mostra um (ou o começo de um: `undefined`); nenhum, se não. */
@@ -63,46 +63,44 @@ function chatOf(
 }
 
 /**
- * Os chats entre as janelas da seção: quais estão abertos, como abrir um (no lugar das boas-vindas
- * ou de uma janela que não está criando nada) e, para a janela que mostra um chat, o que ela precisa.
+ * Os chats entre as abas da seção: quais estão abertos (à mostra ou não), como abrir um (sem tirar
+ * outro da tela) e, para a aba que mostra um chat, o que ela precisa.
  */
-export function useChatTiles(
-  tiles: Tiles,
-  movesOf?: (id: string) => Moves,
-): {
+export function useChatTiles(tiles: Tiles): {
   /** Os chats abertos que são das pastas dadas (o começo de um novo, pela pasta em que vai nascer). */
   readonly openedIn: (folders: readonly (string | undefined)[]) => readonly (string | undefined)[];
   /** Abre um chat (sem id, um novo) na pasta dada. */
   readonly open: (id?: string, project?: string) => void;
-  readonly tileOf: (tile: Tile) => ChatTile | undefined;
+  /** O que a aba (da janela dada, que se move assim) precisa para mostrar um chat; nada, se ela não mostra um. */
+  readonly tileOf: (tab: Tab, window: string, moves?: Moves) => ChatTile | undefined;
 } {
   return {
     openedIn: (folders) =>
-      tiles.columns.flat().flatMap((tile) => {
-        const shown = chatOf(tile.context);
+      tiles.tabs.flatMap((tab) => {
+        const shown = chatOf(tab.context);
         return shown && folders.includes(shown.project) ? [shown.chat] : [];
       }),
     open: (id, project) =>
       tiles.open(
         id === undefined ? { kind: 'new-chat', project } : { kind: 'chat', slug: id, project },
       ),
-    tileOf: (tile) => {
-      const shown = chatOf(tile.context);
+    tileOf: (tab, window, moves) => {
+      const shown = chatOf(tab.context);
       if (!shown) return;
       return {
         chat: shown.chat,
         project: shown.project,
-        close: () => tiles.close(tile.id),
-        toggleMaximize: () => tiles.toggleMaximize(tile.id),
-        maximized: tiles.maximized === tile.id,
-        moves: movesOf?.(tile.id),
+        close: () => tiles.close(tab.id),
+        toggleMaximize: () => tiles.toggleMaximize(window),
+        maximized: tiles.maximized === window,
+        moves,
         browse: () => {
           // Maximizada, uma janela esconderia o navegador.
           if (tiles.maximized !== undefined) tiles.toggleMaximize(tiles.maximized);
           tiles.open({ kind: 'browser' });
         },
         opened: (created) =>
-          tiles.show(tile.id, { kind: 'chat', slug: created, project: shown.project }),
+          tiles.show(tab.id, { kind: 'chat', slug: created, project: shown.project }),
       };
     },
   };

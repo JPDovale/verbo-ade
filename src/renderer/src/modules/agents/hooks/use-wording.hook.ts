@@ -35,6 +35,10 @@ export interface Wording {
   readonly removeEval: (name: string) => string;
   readonly saveEvals: string;
   readonly savedEvals: string;
+  /** O nome de uma aba pelo que ela mostra, quando o que ela mostra não tem nome próprio. */
+  readonly tabNames: Readonly<
+    Record<'chat' | 'sandbox' | 'new-sandbox' | 'tests' | 'metrics' | 'mine' | 'browser', string>
+  >;
 }
 
 const EN: Wording = {
@@ -66,6 +70,15 @@ const EN: Wording = {
   addEval: 'Add eval',
   removeEval: (name) => `Remove ${name}`,
   saveEvals: 'Save evals',
+  tabNames: {
+    chat: 'Chat',
+    sandbox: 'Sandbox',
+    'new-sandbox': 'New sandbox',
+    tests: 'Tests',
+    metrics: 'Metrics',
+    mine: 'My settings',
+    browser: 'Browser',
+  },
   savedEvals: 'Saved in the folder of the agent.',
 };
 
@@ -99,6 +112,15 @@ const PT: Wording = {
   addEval: 'Adicionar eval',
   removeEval: (name) => `Tirar ${name}`,
   saveEvals: 'Salvar evals',
+  tabNames: {
+    chat: 'Chat',
+    sandbox: 'Sandbox',
+    'new-sandbox': 'Novo sandbox',
+    tests: 'Testes',
+    metrics: 'Métricas',
+    mine: 'Minhas configurações',
+    browser: 'Navegador',
+  },
   savedEvals: 'Salvo na pasta do agente.',
 };
 

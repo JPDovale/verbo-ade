@@ -41,8 +41,7 @@ export function AppView(): ReactElement {
   };
   const connect = (): void => select('settings');
   const browsing =
-    section === 'agents' &&
-    desk.tiles.columns.flat().some((tile) => tile.context.kind === 'browser');
+    section === 'agents' && desk.tiles.tabs.some((tab) => tab.context.kind === 'browser');
   const browse = (): void => {
     setSection('agents');
     desk.tiles.open({ kind: 'browser' });
@@ -60,6 +59,7 @@ export function AppView(): ReactElement {
         pulls={pulls}
       />
     ),
+    titleOf: (id) => listed.find((chat) => chat.id === id)?.title.trim() || undefined,
     renderWindow: (tile, crew) => (
       <ChatPanel
         activity={activity}

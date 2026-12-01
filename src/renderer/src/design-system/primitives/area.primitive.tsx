@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 
 /** O quanto da largura (ou da altura) cada área leva, em relação às vizinhas: de 1 a 48. */
 const GROWS = {
@@ -68,13 +68,41 @@ export interface AreaProps {
   /** O quanto ela leva do espaço, em relação às vizinhas (o padrão é 12). */
   readonly weight?: number;
   readonly direction?: keyof typeof DIRECTIONS;
+  /** Escondida, mas ainda montada (uma aba que não está à mostra guarda o que tem). */
+  readonly hidden?: boolean;
+  /** Recebe a largura dela, em pixels, a cada mudança (o palco das janelas decide se cabe outra). */
+  readonly onWidth?: ((width: number) => void) | undefined;
 }
 
 /** Uma área das janelas (uma coluna, ou uma janela numa coluna), do tamanho do peso dela. */
-export function Area({ children, weight = 12, direction = 'column' }: AreaProps): ReactElement {
+export function Area({
+  children,
+  weight = 12,
+  direction = 'column',
+  hidden = false,
+  onWidth,
+}: AreaProps): ReactElement {
+  const element = useRef<HTMLDivElement>(null);
+  const report = useRef(onWidth);
+  useEffect(() => {
+    report.current = onWidth;
+  });
+  const measured = onWidth !== undefined;
+  useEffect(() => {
+    const area = element.current;
+    if (!measured || !area || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const width = Math.round(area.getBoundingClientRect().width);
+      if (width > 0) report.current?.(width);
+    });
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [measured]);
   return (
     <div
       className={`flex min-h-0 min-w-0 basis-0 ${GROWS[growOf(weight)]} ${DIRECTIONS[direction]}`}
+      hidden={hidden}
+      ref={element}
     >
       {children}
     </div>

@@ -1,4 +1,4 @@
-import { Fragment, type ReactElement } from 'react';
+import { Fragment, useState, type ReactElement } from 'react';
 import type { Provider } from '../../../../../shared/schemas/connection.schema';
 import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
 import { Area } from '../../../design-system/primitives/area.primitive';
@@ -14,11 +14,13 @@ import { useChatTiles, type ChatsSlot } from '../hooks/use-chat-tiles.hook';
 import { useCrew } from '../hooks/use-crew.hook';
 import type { Desk } from '../hooks/use-desk.hook';
 import { useDraft } from '../hooks/use-draft.hook';
-import { useMoves } from '../hooks/use-moves.hook';
-import type { Context, Tiles } from '../hooks/use-tiles.hook';
+import type { Label } from '../hooks/use-label.hook';
+import { useMoves, type Dragging, type Moves } from '../hooks/use-moves.hook';
+import type { Context, Tab, Tile, Tiles } from '../hooks/use-tiles.hook';
 import { ActionsComponent } from './actions.component';
 import { GroupComponent } from './group.component';
 import { PaneComponent } from './pane.component';
+import { TabsComponent } from './tabs.component';
 
 /** Os provedores com conta conectada (nenhum enquanto as contas não chegaram). */
 function providersOf(state: ReturnType<typeof useConnections>['state']): Provider[] {
@@ -28,35 +30,76 @@ function providersOf(state: ReturnType<typeof useConnections>['state']): Provide
 /** A escala dos tamanhos: as frações viram pesos de 1 a 48. */
 const SCALE = 48;
 
-type Tile = Tiles['columns'][number][number];
+/** O que cada aba recebe da janela dela: como a janela se move e como contar o nome da aba. */
+interface Framing {
+  readonly moves: Moves | undefined;
+  readonly onLabel: (label: Label) => void;
+}
+
+/** O nome e o ícone guardados de cada aba, que só mudam quando a aba conta outros. */
+function useLabels(): {
+  readonly labels: Readonly<Record<string, Label>>;
+  readonly tell: (tab: string, label: Label) => void;
+} {
+  const [labels, setLabels] = useState<Readonly<Record<string, Label>>>({});
+  return {
+    labels,
+    tell: (tab, label) =>
+      setLabels((current) => {
+        const known = current[tab];
+        if (known?.label === label.label && known.icon === label.icon) return current;
+        return { ...current, [tab]: label };
+      }),
+  };
+}
 
 /**
  * As janelas em colunas: cada coluna e cada janela do tamanho que lhe cabe, e entre elas as divisas
- * que, arrastadas, trocam o espaço entre as vizinhas.
+ * que, arrastadas, trocam o espaço entre as vizinhas. Cada janela tem todas as suas abas montadas, só
+ * a da vez à mostra (as outras guardam o que tinham), e, com mais de uma, a faixa delas; com uma
+ * janela maximizada, as outras também ficam montadas, escondidas. A largura do palco vai para as
+ * janelas decidirem se cabe mais uma.
  */
 function TilesView({
   tiles,
+  dragging,
   children,
 }: {
   readonly tiles: Tiles;
-  readonly children: (tile: Tile) => ReactElement;
+  /** Arrastar janelas e abas (sem ele, com uma aba só, nada se arrasta). */
+  readonly dragging: Dragging | undefined;
+  readonly children: (tab: Tab, tile: Tile, framing: Framing) => ReactElement;
 }): ReactElement {
   const text = useText();
+  const { labels, tell } = useLabels();
+  const { maximized } = tiles;
+  const split = maximized === undefined;
+  const movesOf = (tile: Tile): Moves | undefined =>
+    dragging && {
+      ...dragging.window(tile.id),
+      tabs: tile.tabs.length > 1 && (
+        <TabsComponent dragging={dragging} labels={labels} tile={tile} tiles={tiles} />
+      ),
+      onFocus: () => tiles.focus(tile.id),
+    };
   return (
-    <Area direction="row" weight={SCALE}>
+    <Area direction="row" onWidth={tiles.measure} weight={SCALE}>
       {tiles.columns.map((column, index) => (
         <Fragment key={column.map((tile) => tile.id).join('|')}>
-          {index > 0 && (
+          {index > 0 && split && (
             <Splitter
               label={text.resize}
               onResize={(fraction) => tiles.resizeColumn(index - 1, fraction)}
               orientation="vertical"
             />
           )}
-          <Area weight={SCALE * (tiles.widths[index] ?? 1)}>
+          <Area
+            hidden={!split && !column.some((tile) => tile.id === maximized)}
+            weight={SCALE * (tiles.widths[index] ?? 1)}
+          >
             {column.map((tile, row) => (
               <Fragment key={tile.id}>
-                {row > 0 && (
+                {row > 0 && split && (
                   <Splitter
                     label={text.resize}
                     onResize={(fraction) =>
@@ -65,7 +108,19 @@ function TilesView({
                     orientation="horizontal"
                   />
                 )}
-                <Area weight={SCALE * tiles.heightOf(tile.id)}>{children(tile)}</Area>
+                <Area
+                  hidden={!split && tile.id !== maximized}
+                  weight={SCALE * tiles.heightOf(tile.id)}
+                >
+                  {tile.tabs.map((tab) => (
+                    <Area hidden={tab.id !== tile.active} key={tab.id} weight={SCALE}>
+                      {children(tab, tile, {
+                        moves: movesOf(tile),
+                        onLabel: (label) => tell(tab.id, label),
+                      })}
+                    </Area>
+                  ))}
+                </Area>
               </Fragment>
             ))}
           </Area>
@@ -76,7 +131,7 @@ function TilesView({
 }
 
 /**
- * A chave de uma janela: muda quando ela passa a ser de outro projeto, para não mostrar, enquanto
+ * A chave de uma aba: muda quando ela passa a ser de outro projeto, para não mostrar, enquanto
  * relê, os agentes do anterior. Os chats e as criações ficam: trocar o espaço de algo que está sendo
  * criado não pode apagar o que já foi escrito.
  */
@@ -119,9 +174,10 @@ export interface PanelProps {
  * A seção Agentes, em quadros flutuantes: a barra lateral, que pode ser recolhida, e as janelas, em
  * colunas lado a lado. No topo da barra, abrir um projeto; embaixo, os espaços: a
  * pasta pessoal e cada projeto aberto, com os chats dele e, no cabeçalho, a galeria dos agentes e
- * salas. Cada janela é do lugar de onde foi aberta. Começa numa janela
- * só, nas boas-vindas; abrir pela barra troca o que uma janela mostra (ou abre outra ao lado), e
- * segurar o cabeçalho de uma janela e soltar sobre outra a leva para o lado que acender. O navegador
+ * salas. Cada aba é do lugar de onde foi aberta. Começa numa janela só, nas boas-vindas; abrir pela
+ * barra nunca tira o que está aberto: abre uma janela ao lado, se couber, ou uma aba na janela em uso.
+ * Segurar o cabeçalho de uma janela (ou uma aba) e soltar sobre outra a leva para o lado que acender,
+ * ou, no centro, a junta às abas dela. O navegador
  * embutido abre numa janela à parte, pela barra de atividades ou sozinho, quando um agente começa a
  * mexer nele.
  */
@@ -137,15 +193,21 @@ export function PanelComponent({
   const connections = useConnections().state;
   const providers = providersOf(connections);
   const { tiles } = desk;
-  const contexts = tiles.columns.flat().map((tile) => tile.context);
+  const contexts = tiles.tabs.map((tab) => tab.context);
   const drafted = useCrew(draftPlace(contexts, 'new-agent'), revision);
   const planned = useCrew(draftPlace(contexts, 'new-room'), revision);
   const editor = useDraft(drafted.agents, random, providers);
   const plan = usePlan(planned.rooms);
-  const movesOf = useMoves(tiles.move);
+  const dragging = useMoves(
+    (source, target, drop) =>
+      source.kind === 'window'
+        ? tiles.move(source.id, target, drop)
+        : tiles.moveTab(source.id, target, drop),
+    tiles.accepts,
+  );
   const connected = connections.status !== 'ready' || providers.length > 0;
   const many = contexts.length > 1;
-  const chatTiles = useChatTiles(tiles, many ? movesOf : undefined);
+  const chatTiles = useChatTiles(tiles);
   // Um agente começou a mexer no navegador: a janela dele abre, para a pessoa acompanhar.
   useDriven(() => tiles.open({ kind: 'browser' }));
   return (
@@ -168,9 +230,9 @@ export function PanelComponent({
           )}
         </PlaceComponent>
       </Sidebar>
-      <TilesView tiles={tiles}>
-        {(tile) => {
-          const shown = chatTiles.tileOf(tile);
+      <TilesView dragging={many ? dragging : undefined} tiles={tiles}>
+        {(tab, tile, { moves, onLabel }) => {
+          const shown = chatTiles.tileOf(tab, tile.id, moves);
           return (
             <PaneComponent
               chat={shown && chats ? { slot: chats, tile: shown } : undefined}
@@ -178,12 +240,14 @@ export function PanelComponent({
               connected={connected}
               connections={connections}
               editor={editor}
-              key={keyOf(tile.id, tile.context)}
-              moves={many ? movesOf(tile.id) : undefined}
+              frame={tile.id}
+              key={keyOf(tab.id, tab.context)}
+              moves={moves}
               onConnect={onConnect}
+              onLabel={onLabel}
               plan={plan}
               revision={revision}
-              tile={tile}
+              tab={tab}
               tiles={tiles}
             />
           );

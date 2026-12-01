@@ -35,6 +35,8 @@ import { WelcomeComponent } from './welcome.component';
 export interface WindowActions {
   /** Troca o que esta janela mostra. */
   readonly show: (context: Context) => void;
+  /** Abre algo sem tirar esta janela da tela (ao lado, ou numa aba nova). */
+  readonly open?: ((context: Context) => void) | undefined;
   readonly close: () => void;
   /** Começa um agente novo nesta janela. */
   readonly newAgent: () => void;
@@ -310,10 +312,12 @@ function GalleryWindow(props: WindowComponentProps): ReactElement {
         onNewSandbox={
           project === undefined
             ? undefined
-            : () => actions.show({ kind: 'new-sandbox', slug: project })
+            : () => (actions.open ?? actions.show)({ kind: 'new-sandbox', slug: project })
         }
         onOpen={({ kind, slug }) =>
-          actions.show(kind === 'sandbox' ? { kind, slug } : { kind, slug, project })
+          (actions.open ?? actions.show)(
+            kind === 'sandbox' ? { kind, slug } : { kind, slug, project },
+          )
         }
         project={project}
         pending={props.seats?.pending}

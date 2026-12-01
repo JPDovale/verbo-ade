@@ -40,7 +40,13 @@ function mainAnswering(): void {
 }
 
 /** A primeira janela, mostrando o agente do lugar dado. */
-function Harness({ project }: { readonly project: string }) {
+function Harness({
+  project,
+  onLabel,
+}: {
+  readonly project: string;
+  readonly onLabel?: (label: { readonly label: string }) => void;
+}) {
   const tiles = useTiles();
   const editor = useDraft([]);
   const plan = usePlan([]);
@@ -51,24 +57,30 @@ function Harness({ project }: { readonly project: string }) {
       connected
       connections={{ status: 'loading' }}
       editor={editor}
+      frame="w0"
       moves={undefined}
       onConnect={() => {}}
+      onLabel={onLabel}
       plan={plan}
       revision={revision}
-      tile={{ id: 'w0', context: { kind: 'agent', slug: 'vega', project } }}
+      tab={{ id: 't0', context: { kind: 'agent', slug: 'vega', project } }}
       tiles={tiles}
     />
   );
 }
 
 describe('PaneComponent', () => {
-  test('[PANE-BUS-U01] the window reads the agents of its own place', async () => {
+  test('[PANE-BUS-U01] the window reads the agents of its own place, and tells its tab the agent name', async () => {
     mainAnswering();
-    const { container, unmount } = render(<Harness project="/loja" />);
+    const labels: string[] = [];
+    const { container, unmount } = render(
+      <Harness onLabel={({ label }) => labels.push(label)} project="/loja" />,
+    );
     await waitFor(() =>
       expect(container.querySelector('header')?.textContent).toBe('RevisoraVega'),
     );
     expect(within(container).getAllByRole('button', { name: 'Close' })).toHaveLength(1);
+    expect(labels.at(-1)).toBe('Revisora');
     unmount();
   });
 });
