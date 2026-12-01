@@ -15,6 +15,7 @@ import { useChoices, type Choices } from '../hooks/use-choices.hook';
 import { useSession, type Session } from '../hooks/use-session.hook';
 import { useConversation, type Conversation, type Message } from '../hooks/use-conversation.hook';
 import type { Activity } from '../hooks/use-activity.hook';
+import { usePresence } from '../hooks/use-presence.hook';
 import { useThread, type Thread } from '../hooks/use-thread.hook';
 import { useImages } from '../hooks/use-images.hook';
 import { useViewer } from '../hooks/use-viewer.hook';
@@ -682,10 +683,12 @@ export function PanelComponent({
   );
   const choices = useChoices(editor, accounts);
   // Quem pediu a tarefa pode mandar mais trabalho ao chat aberto: aí ele é relido.
-  const conversation = useConversation(opened, undefined, isBusy(activity, opened));
+  // Só conta como lido o chat que a pessoa vê: a aba dele à mostra, com o app em primeiro plano.
+  const watching = usePresence() && tile.shown;
+  const conversation = useConversation(opened, undefined, isBusy(activity, opened), watching);
   const { session, change } = useSession(opened, conversation, accounts);
   const list = library.state.status === 'ready' ? library.state.chats : [];
-  const thread = useThread(opened, list, activity);
+  const thread = useThread(opened, list, activity, { watching });
   const shown: Shown = opened === undefined ? blank(accounts) : 'opened';
   const current = openedChat(opened, conversation, list);
   const invitation = useInvitation(current, thread, crew);

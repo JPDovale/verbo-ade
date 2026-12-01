@@ -1357,6 +1357,10 @@
       "spec": "src/renderer/src/modules/chats/hooks/use-conversation.hook.business.unit.spec.ts",
       "assertions": 4
     },
+    "CHCNVK-BUS-U90": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-conversation.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
     "CHCONC-BUS-U01": {
       "spec": "src/renderer/src/modules/chats/components/conversation.component.business.unit.spec.tsx",
       "assertions": 5
@@ -5969,6 +5973,10 @@
       "spec": "src/renderer/src/modules/rooms/components/mark.component.business.unit.spec.tsx",
       "assertions": 1
     },
+    "MARK0-BUS-U01": {
+      "spec": "src/renderer/src/modules/chats/components/mark.component.business.unit.spec.tsx",
+      "assertions": 3
+    },
     "MASCOT-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/mascot.primitive.business.unit.spec.tsx",
       "assertions": 7
@@ -10121,9 +10129,17 @@
       "spec": "src/renderer/src/design-system/primitives/tab.primitive.business.unit.spec.tsx",
       "assertions": 3
     },
+    "TAB-BUS-U05": {
+      "spec": "src/renderer/src/design-system/primitives/tab.primitive.business.unit.spec.tsx",
+      "assertions": 1
+    },
     "TABS-BUS-U01": {
       "spec": "src/renderer/src/modules/agents/components/tabs.component.business.unit.spec.tsx",
       "assertions": 3
+    },
+    "TABS-BUS-U02": {
+      "spec": "src/renderer/src/modules/agents/components/tabs.component.business.unit.spec.tsx",
+      "assertions": 2
     },
     "TASK-BUS-U01": {
       "spec": "src/server/modules/chats/services/task.service.business.unit.spec.ts",
@@ -10813,6 +10829,10 @@
       "spec": "src/renderer/src/modules/projects/hooks/use-pull-details.hook.business.unit.spec.ts",
       "assertions": 6
     },
+    "USEPRE-BUS-U01": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-presence.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
     "USEPUL-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/hooks/use-pulls.hook.business.unit.spec.ts",
       "assertions": 1
@@ -10877,6 +10897,10 @@
       "spec": "src/renderer/src/modules/settings/hooks/use-servers.hook.business.unit.spec.ts",
       "assertions": 2
     },
+    "USESTA-BUS-U01": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-status.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
     "USET0-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/hooks/use-tests.hook.business.unit.spec.ts",
       "assertions": 3
@@ -10936,6 +10960,10 @@
     "USETHR-BUS-U90": {
       "spec": "src/renderer/src/modules/chats/hooks/use-thread.hook.business.unit.spec.ts",
       "assertions": 5
+    },
+    "USETHR-BUS-U91": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-thread.hook.business.unit.spec.ts",
+      "assertions": 3
     },
     "USETIL-BUS-U01": {
       "spec": "src/renderer/src/modules/agents/hooks/use-tiles.hook.business.unit.spec.ts",

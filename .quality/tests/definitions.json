@@ -1513,6 +1513,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/components/mark.component.tsx": {
+      "code": "MARK0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/components/panel.component.tsx": {
       "code": "CHPANC",
       "categories": {
@@ -1693,6 +1702,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/hooks/use-presence.hook.ts": {
+      "code": "USEPRE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/hooks/use-retarget.hook.ts": {
       "code": "CHRETH",
       "categories": {
@@ -1704,6 +1722,15 @@
     },
     "src/renderer/src/modules/chats/hooks/use-session.hook.ts": {
       "code": "CHSESH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/chats/hooks/use-status.hook.ts": {
+      "code": "USESTA",
       "categories": {
         "business": true,
         "validation": false,

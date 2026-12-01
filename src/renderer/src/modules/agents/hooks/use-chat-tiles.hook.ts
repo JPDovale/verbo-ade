@@ -18,6 +18,11 @@ export interface ChatTile {
   readonly moves: Moves | undefined;
   /** O chat novo nasceu: a janela passa a mostrá-lo. */
   readonly opened: (id: string) => void;
+  /**
+   * A aba está à mostra: é a da vez na janela dela, e a janela não está atrás de uma maximizada (um
+   * chat só conta como visto assim).
+   */
+  readonly shown: boolean;
   /** Mostra a janela do navegador do app (uma porta de um sandbox aberta pelo chat). */
   readonly browse?: (() => void) | undefined;
 }
@@ -50,6 +55,8 @@ export interface ChatsSlot {
   readonly loading?: boolean | undefined;
   readonly renderSection: (group: ChatsGroup) => ReactNode;
   readonly renderWindow: (tile: ChatTile, crew: Crew) => ReactElement;
+  /** O sinal do estado de um chat, na aba dele (trabalhando, esperando, terminado sem ser visto). */
+  readonly renderMark?: ((id: string) => ReactNode) | undefined;
   /** O título de um chat (para o nome da aba dele), se ele tem um. */
   readonly titleOf?: ((id: string) => string | undefined) | undefined;
 }
@@ -87,9 +94,11 @@ export function useChatTiles(tiles: Tiles): {
     tileOf: (tab, window, moves) => {
       const shown = chatOf(tab.context);
       if (!shown) return;
+      const active = tiles.columns.flat().find(({ id }) => id === window)?.active === tab.id;
       return {
         chat: shown.chat,
         project: shown.project,
+        shown: active && (tiles.maximized === undefined || tiles.maximized === window),
         close: () => tiles.close(tab.id),
         toggleMaximize: () => tiles.toggleMaximize(window),
         maximized: tiles.maximized === window,

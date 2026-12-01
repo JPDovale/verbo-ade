@@ -1,4 +1,4 @@
-import type { DragEvent, ReactElement } from 'react';
+import type { DragEvent, ReactElement, ReactNode } from 'react';
 import { Icon, type IconName } from './icon.primitive';
 
 export interface TabProps {
@@ -13,6 +13,8 @@ export interface TabProps {
   readonly icon: IconName;
   /** Carregando: o ícone gira. */
   readonly busy?: boolean;
+  /** O sinal do estado do que a aba mostra (um chat trabalhando, esperando, terminado sem ser visto). */
+  readonly mark?: ReactNode;
   /** Segurar a aba e arrastar a leva para outro lugar (outra janela, ou uma janela nova). */
   readonly onDragStart?: (() => void) | undefined;
   readonly onDragEnd?: (() => void) | undefined;
@@ -27,6 +29,7 @@ export function Tab({
   closeLabel,
   icon,
   busy = false,
+  mark,
   onDragStart,
   onDragEnd,
 }: TabProps): ReactElement {
@@ -52,6 +55,7 @@ export function Tab({
       >
         <Icon name={busy ? 'loading' : icon} size="tiny" />
         <span className="truncate">{label}</span>
+        {mark}
       </button>
       {onClose !== undefined && (
         <button

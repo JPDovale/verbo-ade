@@ -73,4 +73,11 @@ describe('Tab', () => {
     expect(movable?.getAttribute('draggable')).toBe('true');
     expect(still?.getAttribute('draggable')).toBe('false');
   });
+
+  test('[TAB-BUS-U05] a sign of state sits after the name', () => {
+    const { container } = render(
+      <Tab active={false} icon="chats" label="Login" mark={<i>ponto</i>} onPress={() => {}} />,
+    );
+    expect(within(container).getByTitle('Login').textContent).toBe('Loginponto');
+  });
 });

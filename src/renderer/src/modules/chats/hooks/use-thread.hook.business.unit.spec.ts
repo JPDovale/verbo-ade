@@ -59,7 +59,9 @@ function mainAnswering(): Call[] {
 describe('useThread', () => {
   test('[USETHR-BUS-U01] reads the conversations of the delegated chats, marks them seen, and says what one of them is waiting for', async () => {
     const calls = mainAnswering();
-    const { result, unmount } = renderHook(() => useThread('pessoa', chats, activity, 60_000));
+    const { result, unmount } = renderHook(() =>
+      useThread('pessoa', chats, activity, { poll: 60_000 }),
+    );
     await waitFor(() => expect(result.current.histories).toStrictEqual([history]));
     expect(result.current.members).toStrictEqual([maker]);
     expect(result.current.busy).toBe(true);
@@ -74,7 +76,9 @@ describe('useThread', () => {
   test('[USETHR-BUS-U02] answers and stops one of them, reading it again', async () => {
     const calls = mainAnswering();
     const quiet = { working: [], asking: [], approving: [], unread: [] };
-    const { result, unmount } = renderHook(() => useThread('pessoa', chats, quiet, 60_000));
+    const { result, unmount } = renderHook(() =>
+      useThread('pessoa', chats, quiet, { poll: 60_000 }),
+    );
     await waitFor(() => expect(result.current.histories).toStrictEqual([history]));
     const decision = { kind: 'permission', decision: 'allow' } as const;
     await act(() => result.current.answer('autor', 'ask-1', decision));
@@ -101,12 +105,34 @@ describe('useThread', () => {
   test('[USETHR-BUS-U90] for a delegated chat, also reads who asked for the task, without counting it as busy or asking', async () => {
     const calls = mainAnswering();
     const quiet = { working: [], asking: [], approving: [], unread: [] };
-    const { result, unmount } = renderHook(() => useThread('autor', chats, quiet, 60_000));
+    const { result, unmount } = renderHook(() =>
+      useThread('autor', chats, quiet, { poll: 60_000 }),
+    );
     await waitFor(() => expect(result.current.caller).toStrictEqual(history));
     expect(result.current.members).toStrictEqual([]);
     expect(result.current.busy).toBe(false);
     expect(result.current.asking).toBe(null);
     expect(calls).toStrictEqual([{ channel: 'chats:history', input: { id: 'pessoa' } }]);
+    unmount();
+  });
+
+  test('[USETHR-BUS-U91] delegated chats are only marked seen while the person watches the conversation', async () => {
+    const calls = mainAnswering();
+    const { result, rerender, unmount } = renderHook(
+      (props: { watching: boolean }) =>
+        useThread('pessoa', chats, activity, { poll: 60_000, watching: props.watching }),
+      { initialProps: { watching: false } },
+    );
+    await waitFor(() => expect(result.current.histories).toStrictEqual([history]));
+    expect(calls).toStrictEqual([{ channel: 'chats:history', input: { id: 'autor' } }]);
+    rerender({ watching: true });
+    await waitFor(() =>
+      expect(calls).toStrictEqual([
+        { channel: 'chats:history', input: { id: 'autor' } },
+        { channel: 'chats:history', input: { id: 'autor' } },
+        { channel: 'chats:seen', input: { id: 'autor' } },
+      ]),
+    );
     unmount();
   });
 });

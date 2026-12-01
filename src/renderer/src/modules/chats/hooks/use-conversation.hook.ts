@@ -119,6 +119,8 @@ export function useConversation(
   poll = POLL_MS,
   /** Se outro pôs o chat para trabalhar (ele é relido quando isso muda, nos dois sentidos). */
   busy = false,
+  /** Se a pessoa está vendo o chat (a aba dele à mostra, o app em foco): só assim ele conta como lido. */
+  watching = true,
 ): Conversation {
   const { loaded, load } = useHistory();
   /** Os chats com uma mensagem mandada daqui esperando o turno, e quantos fins eles tinham antes. */
@@ -137,8 +139,8 @@ export function useConversation(
   const running = remote || (id !== undefined && holding(sending, id, state));
   const idle = state.status === 'ready' && !running;
   useEffect(() => {
-    if (id !== undefined && idle) void window.verbo.chats.seen({ id });
-  }, [id, idle]);
+    if (id !== undefined && idle && watching) void window.verbo.chats.seen({ id });
+  }, [id, idle, watching]);
   useEffect(() => {
     if (id === undefined || !running) return;
     const timer = setInterval(() => void load(id), poll);

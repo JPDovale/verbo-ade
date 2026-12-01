@@ -7,9 +7,11 @@ import { usePreferences } from '../../appearance/hooks/use-preferences.hook';
 import type { ChatsSlot } from '../../agents/hooks/use-chat-tiles.hook';
 import { useDesk } from '../../agents/hooks/use-desk.hook';
 import { PanelComponent as ChatPanel } from '../../chats/components/panel.component';
+import { MarkComponent } from '../../chats/components/mark.component';
 import { SidebarComponent as ChatsSidebar } from '../../chats/components/sidebar.component';
 import { useActivity } from '../../chats/hooks/use-activity.hook';
 import { useLibrary as useChats } from '../../chats/hooks/use-library.hook';
+import { useStatus } from '../../chats/hooks/use-status.hook';
 import { usePulls } from '../../projects/hooks/use-pulls.hook';
 import { PanelComponent as SettingsPanel } from '../../settings/components/panel.component';
 import { ActivityBarComponent, type Section } from '../components/activity-bar.component';
@@ -47,6 +49,7 @@ export function AppView(): ReactElement {
     desk.tiles.open({ kind: 'browser' });
   };
   const listed = library.state.status === 'ready' ? library.state.chats : [];
+  const statusOf = useStatus(activity, listed);
   const chats: ChatsSlot = {
     loading: library.state.status === 'loading',
     renderSection: ({ folders, opened, open, crew }) => (
@@ -59,6 +62,10 @@ export function AppView(): ReactElement {
         pulls={pulls}
       />
     ),
+    renderMark: (id) => {
+      const chat = listed.find((one) => one.id === id);
+      return chat && <MarkComponent status={statusOf(chat)} />;
+    },
     titleOf: (id) => listed.find((chat) => chat.id === id)?.title.trim() || undefined,
     renderWindow: (tile, crew) => (
       <ChatPanel

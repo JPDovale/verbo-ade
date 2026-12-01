@@ -211,4 +211,21 @@ describe('useConversation', () => {
     answers['chats:history'] = () => historyOf([asked, replied, ended]);
     await waitFor(() => expect(result.current.running).toBe(false));
   });
+
+  test('[CHCNVK-BUS-U90] a chat the person is not watching (a hidden tab, the app in the background) is not counted as seen until they watch it', async () => {
+    const calls = mainAnswering({ 'chats:history': () => historyOf([asked, replied]) });
+    const { result, rerender } = renderHook(
+      (props: { watching: boolean }) => useConversation('ola', undefined, false, props.watching),
+      { initialProps: { watching: false } },
+    );
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    expect(calls).toStrictEqual([{ channel: 'chats:history', input: { id: 'ola' } }]);
+    rerender({ watching: true });
+    await waitFor(() =>
+      expect(calls).toStrictEqual([
+        { channel: 'chats:history', input: { id: 'ola' } },
+        { channel: 'chats:seen', input: { id: 'ola' } },
+      ]),
+    );
+  });
 });

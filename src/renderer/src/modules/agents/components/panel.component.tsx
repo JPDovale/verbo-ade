@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactElement } from 'react';
+import { Fragment, useState, type ReactElement, type ReactNode } from 'react';
 import type { Provider } from '../../../../../shared/schemas/connection.schema';
 import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
 import { Area } from '../../../design-system/primitives/area.primitive';
@@ -63,11 +63,14 @@ function useLabels(): {
 function TilesView({
   tiles,
   dragging,
+  markOf,
   children,
 }: {
   readonly tiles: Tiles;
   /** Arrastar janelas e abas (sem ele, com uma aba só, nada se arrasta). */
   readonly dragging: Dragging | undefined;
+  /** O sinal do estado do que cada aba mostra, na faixa das abas. */
+  readonly markOf: (context: Context) => ReactNode;
   readonly children: (tab: Tab, tile: Tile, framing: Framing) => ReactElement;
 }): ReactElement {
   const text = useText();
@@ -78,7 +81,13 @@ function TilesView({
     dragging && {
       ...dragging.window(tile.id),
       tabs: tile.tabs.length > 1 && (
-        <TabsComponent dragging={dragging} labels={labels} tile={tile} tiles={tiles} />
+        <TabsComponent
+          dragging={dragging}
+          labels={labels}
+          markOf={markOf}
+          tile={tile}
+          tiles={tiles}
+        />
       ),
       onFocus: () => tiles.focus(tile.id),
     };
@@ -232,7 +241,11 @@ export function PanelComponent({
           )}
         </PlaceComponent>
       </Sidebar>
-      <TilesView dragging={many ? dragging : undefined} tiles={tiles}>
+      <TilesView
+        dragging={many ? dragging : undefined}
+        markOf={(context) => context.kind === 'chat' && chats?.renderMark?.(context.slug)}
+        tiles={tiles}
+      >
         {(tab, tile, { moves, onLabel }) => {
           const shown = chatTiles.tileOf(tab, tile.id, moves);
           return (

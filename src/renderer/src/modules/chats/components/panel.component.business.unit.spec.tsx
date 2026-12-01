@@ -82,6 +82,7 @@ function Harness({
         maximized: false,
         moves: undefined,
         opened: setChat,
+        shown: true,
       }}
     />
   );

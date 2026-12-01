@@ -43,7 +43,15 @@ export function useThread(
   opened: string | undefined,
   chats: readonly Chat[],
   activity: Activity,
-  poll = POLL_MS,
+  {
+    poll = POLL_MS,
+    watching = true,
+  }: {
+    /** De quanto em quanto tempo uma conversa que trabalha é relida. */
+    readonly poll?: number;
+    /** Se a pessoa está vendo a conversa (a aba à mostra, o app em foco): só assim ela conta como lida. */
+    readonly watching?: boolean;
+  } = {},
 ): Thread {
   const family = useFamily(chats);
   const members = opened === undefined ? [] : family.membersOf(opened);
@@ -61,9 +69,9 @@ export function useThread(
   useEffect(() => {
     for (const id of key.split(' ').filter(Boolean)) {
       void load(id);
-      if (activity.unread.includes(id)) void window.verbo.chats.seen({ id });
+      if (watching && activity.unread.includes(id)) void window.verbo.chats.seen({ id });
     }
-  }, [key, activity, load]);
+  }, [key, activity, load, watching]);
   const histories = members.flatMap((chat) => {
     const history = loaded.get(chat.id);
     return history ? [history] : [];

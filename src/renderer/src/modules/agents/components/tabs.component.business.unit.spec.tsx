@@ -42,4 +42,26 @@ describe('TabsComponent', () => {
     fireEvent.click(view.getAllByTitle('Close')[1] ?? container);
     expect(result.current.tabs.map((tab) => tab.context.kind)).toStrictEqual(['browser']);
   });
+
+  test('[TABS-BUS-U02] a tab carries the sign of what it shows (a chat working, waiting or finished unseen)', () => {
+    const { result } = renderHook(() => useTiles());
+    act(() => result.current.measure(600));
+    act(() => result.current.open({ kind: 'chat', slug: 'login' }));
+    act(() => result.current.open({ kind: 'browser' }));
+    const { container } = render(
+      <>
+        {result.current.columns[0]?.slice(0, 1).map((one) => (
+          <TabsComponent
+            key={one.id}
+            labels={{}}
+            markOf={(context) => context.kind === 'chat' && <i>trabalhando</i>}
+            tile={one}
+            tiles={result.current}
+          />
+        ))}
+      </>,
+    );
+    expect(within(container).getByTitle('Chat').textContent).toBe('Chattrabalhando');
+    expect(within(container).getByTitle('Browser').textContent).toBe('Browser');
+  });
 });
