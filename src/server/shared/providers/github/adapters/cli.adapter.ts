@@ -11,6 +11,7 @@ import {
   type Checkout,
   type DeviceLogin,
   type PullRequest,
+  type OpenedPullRequest,
 } from '../github.provider';
 
 /** Como o adapter roda o `gh`: quem roda programas, o ambiente do app e o binário. */
@@ -216,7 +217,10 @@ export class CliAdapter extends GithubProvider {
     });
   }
 
-  override async open(home: string, pull: PullRequest): Promise<Result<string, AppError>> {
+  override async open(
+    home: string,
+    pull: PullRequest,
+  ): Promise<Result<OpenedPullRequest, AppError>> {
     const args = [
       'pr',
       'create',
@@ -234,9 +238,9 @@ export class CliAdapter extends GithubProvider {
     const output = await this.options.runner.run(this.binary, args, this.environment(home));
     if (!output.ok) return output;
     const said = `${output.value.stdout}\n${output.value.stderr}`;
-    const url = /https:\/\/github\.com\/\S+\/pull\/\d+/.exec(said)?.[0];
+    const url = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d*/.exec(said)?.[0];
     if (url !== undefined && (output.value.code === 0 || /already exists/i.test(said)))
-      return ok(url);
+      return ok({ url, created: output.value.code === 0 });
     return fail({
       code: 'pull-request-failed',
       message: `O pull request não abriu: ${lastLine(output.value)}`,

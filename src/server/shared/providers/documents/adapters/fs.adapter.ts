@@ -1,9 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import {
   appendFileSync,
   existsSync,
+  linkSync,
   mkdirSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -74,6 +77,27 @@ export class FsAdapter extends DocumentsProvider {
 
   override writeText(path: string, text: string): Result<string, AppError> {
     return this.put(path, (absolute) => writeFileSync(absolute, text));
+  }
+
+  override publish(path: string, text: string, exclusive = false): Result<string, AppError> {
+    return this.put(path, (absolute) => {
+      const temporary = `${absolute}.${randomUUID()}.tmp`;
+      try {
+        writeFileSync(temporary, text, { flag: 'wx', mode: 0o600, flush: true });
+        if (!exclusive) renameSync(temporary, absolute);
+        else this.link(temporary, absolute, text);
+      } finally {
+        rmSync(temporary, { force: true });
+      }
+    });
+  }
+
+  private link(temporary: string, absolute: string, text: string): void {
+    try {
+      linkSync(temporary, absolute);
+    } catch (error) {
+      if (!existsSync(absolute) || readFileSync(absolute, 'utf8') !== text) throw error;
+    }
   }
 
   override appendText(path: string, text: string): Result<string, AppError> {

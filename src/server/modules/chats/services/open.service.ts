@@ -23,7 +23,7 @@ export class OpenService {
     private readonly create: CreateService,
   ) {}
 
-  execute({ worktree: choice, ...opening }: Request): Result<Chat, AppError> {
+  async execute({ worktree: choice, ...opening }: Request): Promise<Result<Chat, AppError>> {
     if (choice === undefined) return this.create.execute(opening);
     if (opening.project === undefined)
       return fail({
@@ -32,7 +32,7 @@ export class OpenService {
       });
     const lineup = this.lineups.execute(opening);
     if (!lineup.ok) return lineup;
-    const worktree = this.pick.execute(opening.project, choice);
+    const worktree = await this.pick.execute(opening.project, choice);
     if (!worktree.ok) return worktree;
     return this.create.execute({ ...opening, worktree: worktree.value });
   }

@@ -1,0 +1,109 @@
+import type { AppError } from '../../../../shared/kernel/error';
+import { fail, ok, type Result } from '../../../../shared/kernel/result';
+import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
+import type { RunsRepository } from '../../metrics/repositories/runs.repository';
+import type { RoundsService } from './rounds.service';
+
+type Begun = Result<Promise<Result<Reply, AppError>>, AppError>;
+type Start = (before?: Parameters<Launch>[2]) => Begun;
+type Entry = { readonly caller: string } | 'recover' | 'send';
+type EvaluationService = Pick<RoundsService, 'execute'>;
+
+function statusOf(reply: Result<Reply, AppError>): 'succeeded' | 'failed' | 'interrupted' {
+  if (!reply.ok) return 'failed';
+  if (reply.value.interrupted) return 'interrupted';
+  return reply.value.ok ? 'succeeded' : 'failed';
+}
+
+/** O limite de uma chamada de agente: do primeiro turno até o resultado dos evals. */
+export class TaskService {
+  constructor(
+    private readonly runs: RunsRepository,
+    private readonly rounds: EvaluationService,
+  ) {}
+
+  execute(id: string, first: Start, launch: Launch, entry: Entry): Begun {
+    if (entry === 'recover') return this.recover(id, first, launch);
+    if (this.runs.has(id))
+      return fail({ code: 'busy', message: 'A tarefa ainda está em andamento.' });
+    if (entry === 'send') return this.send(id, first);
+    const started = first((chat) => this.runs.start(chat, entry.caller));
+    return this.evaluate(id, started, launch);
+  }
+
+  private recover(id: string, first: Start, launch: Launch): Begun {
+    const humanTurn = this.runs.hasHumanTurn(id);
+    const started = first();
+    if (!started.ok) {
+      if (started.error.code !== 'busy') {
+        this.runs.finish(id, 'interrupted');
+        if (humanTurn) this.runs.humanEnd(id);
+      }
+      return started;
+    }
+    if (humanTurn) return ok(this.finishHumanTurn(id, started.value));
+    return this.evaluate(id, started, launch);
+  }
+
+  private evaluate(id: string, started: Begun, launch: Launch): Begun {
+    return started.ok && this.runs.has(id) ? ok(this.finish(id, started.value, launch)) : started;
+  }
+
+  private send(id: string, first: Start): Begun {
+    const started = first((chat) => {
+      this.runs.humanStart(chat);
+      // Uma conversa de um fluxo de agentes (delegada, ou que já delegou) vira execução da tarefa.
+      if (chat.parent !== undefined || this.runs.taskOf(chat.id) !== undefined)
+        this.runs.start(chat, chat.id);
+    });
+    return started.ok ? ok(this.finishHumanTurn(id, started.value)) : started;
+  }
+
+  private async finishHumanTurn(
+    id: string,
+    started: Promise<Result<Reply, AppError>>,
+  ): Promise<Result<Reply, AppError>> {
+    let status: ReturnType<typeof statusOf> = 'interrupted';
+    try {
+      if (!this.runs.has(id)) return await started;
+      const reply = await this.turn(id, started);
+      status = statusOf(reply);
+      return reply;
+    } finally {
+      this.runs.finish(id, status);
+      this.runs.humanEnd(id);
+    }
+  }
+
+  private async finish(
+    id: string,
+    first: Promise<Result<Reply, AppError>>,
+    launch: Launch,
+  ): Promise<Result<Reply, AppError>> {
+    const tracked: Launch = (chat, text) => {
+      const started = launch(chat, text);
+      return started.ok ? ok(this.turn(chat, started.value)) : started;
+    };
+    let finished = false;
+    try {
+      const reply = await this.rounds.execute(id, this.turn(id, first), tracked, {
+        next: this.runs.rounds(id) + 1,
+        evaluated: (results) => this.runs.evals(id, results),
+      });
+      this.runs.finish(id, statusOf(reply));
+      finished = true;
+      return reply;
+    } finally {
+      if (!finished) this.runs.finish(id, 'interrupted');
+    }
+  }
+
+  private async turn(
+    id: string,
+    reading: Promise<Result<Reply, AppError>>,
+  ): Promise<Result<Reply, AppError>> {
+    const reply = await reading;
+    this.runs.turn(id, reply.ok ? reply.value.tokens : undefined);
+    return reply;
+  }
+}

@@ -1,7 +1,79 @@
 import type { Provider } from '../../../../../shared/schemas/connection.schema';
 import type { SandboxStatus, TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import type { Language } from '../../../../../shared/schemas/settings.schema';
+import type {
+  HumanInteractions,
+  PullDetails,
+  PullEvent,
+  PullVerdict,
+} from '../../../../../shared/schemas/metrics.schema';
 import { useText } from '../../language/hooks/use-text.hook';
+
+interface MetricsWording {
+  readonly title: string;
+  readonly of: (project: string) => string;
+  readonly empty: string;
+  readonly tasks: string;
+  readonly withPull: (count: string) => string;
+  readonly acceptance: string;
+  readonly evaluated: (settled: string) => string;
+  readonly rework: string;
+  readonly reworkDetail: (fixed: string, reverted: string) => string;
+  readonly median: string;
+  readonly longest: (took: string) => string;
+  readonly outcomes: string;
+  readonly perDay: (days: string) => string;
+  readonly taskCount: (count: number, formatted: string) => string;
+  readonly durations: (count: string) => string;
+  readonly interactionsPerPull: string;
+  readonly messages: string;
+  readonly answers: string;
+  readonly interactionsSummary: (average: string, none: string) => string;
+  readonly unmeasuredPulls: (count: number, formatted: string) => string;
+  readonly noInteractions: string;
+  readonly executionCount: (count: number, formatted: string) => string;
+  readonly round: (index: string, when: string, took: string) => string;
+  readonly byAgent: string;
+  readonly input: string;
+  readonly output: string;
+  readonly cacheRead: string;
+  readonly cacheWrite: string;
+  readonly tokens: (count: string) => string;
+  readonly calls: (count: number, formatted: string) => string;
+  readonly failures: (count: number, formatted: string) => string;
+  readonly measured: (measured: string, total: string) => string;
+  readonly history: string;
+  readonly more: string;
+  readonly running: string;
+  readonly evalRounds: (total: string, failed: string) => string;
+  readonly callStatus: Readonly<Record<'succeeded' | 'failed' | 'interrupted', string>>;
+  readonly verdicts: Readonly<Record<PullVerdict, string>>;
+  readonly pullRequests: string;
+  readonly openPull: (number: string) => string;
+  readonly openedByAgent: string;
+  readonly existingPull: string;
+  readonly interactions: string;
+  readonly interactionsDetail: (interactions: HumanInteractions) => string;
+  readonly unmeasured: string;
+  readonly events: Readonly<Record<PullEvent['kind'], string>>;
+  readonly observingUntil: (date: string) => string;
+  readonly openOnGithub: string;
+  readonly github: {
+    readonly loading: string;
+    readonly draft: string;
+    readonly by: (author: string) => string;
+    readonly files: (count: number, formatted: string) => string;
+    readonly commits: (count: number, formatted: string) => string;
+    readonly added: (lines: string) => string;
+    readonly removed: (lines: string) => string;
+    readonly checks: string;
+    readonly checksDetail: (checks: PullDetails['checks']) => string;
+    readonly noChecks: string;
+    readonly review: string;
+    readonly reviews: Readonly<Record<PullDetails['review'], string>>;
+    readonly comments: string;
+  };
+}
 
 /**
  * Os textos dos projetos: a lista deles na barra lateral, como cada agente roda para a pessoa, a
@@ -87,6 +159,7 @@ export interface Wording {
   readonly recipeSaved: string;
   readonly needsRecipe: string;
   readonly tests: string;
+  readonly metrics: MetricsWording;
   readonly loading: string;
   readonly testsDetail: (parallel: number) => string;
   readonly noTests: string;
@@ -272,6 +345,103 @@ const EN: Wording = {
   recipeSaved: 'Recipe saved.',
   needsRecipe: 'Write the recipe below to start it.',
   tests: 'Tests',
+  metrics: {
+    title: 'Project metrics',
+    of: (project) => `Metrics for ${project}`,
+    empty: 'No completed tasks recorded for this project yet.',
+    tasks: 'Tasks',
+    withPull: (count) => `${count} with a PR`,
+    acceptance: 'Acceptance',
+    evaluated: (settled) => `of ${settled} with a verified outcome`,
+    rework: 'Rework',
+    reworkDetail: (fixed, reverted) => `${fixed} fixed · ${reverted} reverted`,
+    median: 'Median duration',
+    longest: (took) => `longest ${took}`,
+    outcomes: 'Outcomes',
+    perDay: (days) => `Tasks per day · last ${days} days`,
+    taskCount: (count, formatted) => `${formatted} ${count === 1 ? 'task' : 'tasks'}`,
+    durations: (count) => `Duration of the last ${count} tasks`,
+    interactionsPerPull: 'Human interactions per PR',
+    messages: 'Messages',
+    answers: 'Answers',
+    interactionsSummary: (average, none) => `${average} per PR on average · ${none} with none`,
+    unmeasuredPulls: (count, formatted) =>
+      `${formatted} ${count === 1 ? 'PR' : 'PRs'} opened before the measurement left out`,
+    noInteractions: 'No PR opened by an agent with measured interactions yet.',
+    executionCount: (count, formatted) =>
+      `${formatted} ${count === 1 ? 'execution' : 'executions'}`,
+    round: (index, when, took) => `Execution ${index} · ${when} · ${took}`,
+    byAgent: 'By agent and model',
+    input: 'Input',
+    output: 'Output',
+    cacheRead: 'Cache read',
+    cacheWrite: 'Cache write',
+    tokens: (count) => `${count} tokens`,
+    calls: (count, formatted) => `${formatted} ${count === 1 ? 'call' : 'calls'}`,
+    failures: (count, formatted) => `${formatted} ${count === 1 ? 'failure' : 'failures'}`,
+    measured: (measured, total) => `${measured} of ${total} turns metered`,
+    history: 'History',
+    more: 'Show more executions',
+    running: 'Running',
+    evalRounds: (total, failed) => `${total} eval rounds · ${failed} failed`,
+    callStatus: { succeeded: 'Succeeded', failed: 'Failed', interrupted: 'Interrupted' },
+    verdicts: {
+      'no-pr': 'No PR',
+      open: 'Open',
+      closed: 'Closed',
+      observing: 'Merged · observing',
+      'needs-review': 'Needs review',
+      accepted: 'Accepted',
+      reverted: 'Reverted',
+      fixed: 'Fixed after merge',
+    },
+    pullRequests: 'Pull requests',
+    openPull: (number) => `Open pull request #${number} on GitHub`,
+    openedByAgent: 'Opened by the agent',
+    existingPull: 'PR that already existed',
+    interactions: 'Human interactions before opening',
+    interactionsDetail: ({ messages, answers }) =>
+      `${String(messages + answers)} · ${String(messages)} ${messages === 1 ? 'message' : 'messages'}, ${String(answers)} ${answers === 1 ? 'answer' : 'answers'}`,
+    unmeasured: 'unmeasured',
+    events: {
+      closed: 'Closed',
+      reopened: 'Reopened',
+      merged: 'Merged',
+      reverted: 'Reverted',
+      fixed: 'Fixed',
+      'suspected-fix': 'Possible fix',
+      observed: 'Checked',
+    },
+    observingUntil: (date) => `Observing until ${date}`,
+    openOnGithub: 'Click to open on GitHub',
+    github: {
+      loading: 'Reading GitHub…',
+      draft: 'Draft',
+      by: (author) => `by ${author}`,
+      files: (count, formatted) => `${formatted} ${count === 1 ? 'file' : 'files'}`,
+      commits: (count, formatted) => `${formatted} ${count === 1 ? 'commit' : 'commits'}`,
+      added: (lines) => `${lines} lines added`,
+      removed: (lines) => `${lines} lines removed`,
+      checks: 'Checks',
+      checksDetail: ({ passed, failed, pending }) =>
+        [
+          `${String(passed)} passed`,
+          failed > 0 ? `${String(failed)} failed` : '',
+          pending > 0 ? `${String(pending)} running` : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      noChecks: 'none',
+      review: 'Review',
+      reviews: {
+        approved: 'Approved',
+        'changes-requested': 'Changes requested',
+        commented: 'Commented',
+        none: 'Not reviewed',
+      },
+      comments: 'Comments',
+    },
+  },
   loading: 'Loading…',
   testsDetail: (parallel) => `Up to ${String(parallel)} at a time, each in a copy of its own`,
   noTests: 'The project does not say what its tests are yet: write `tests` in the recipe below.',
@@ -373,6 +543,102 @@ const PT: Wording = {
   recipeSaved: 'Receita gravada.',
   needsRecipe: 'Escreva a receita abaixo para subir.',
   tests: 'Testes',
+  metrics: {
+    title: 'Métricas do projeto',
+    of: (project) => `Métricas de ${project}`,
+    empty: 'Este projeto ainda não tem tarefas concluídas registradas.',
+    tasks: 'Tarefas',
+    withPull: (count) => `${count} com PR`,
+    acceptance: 'Aceitação',
+    evaluated: (settled) => `de ${settled} com desfecho verificado`,
+    rework: 'Retrabalho',
+    reworkDetail: (fixed, reverted) => `${fixed} corrigidas · ${reverted} revertidas`,
+    median: 'Duração mediana',
+    longest: (took) => `a mais longa: ${took}`,
+    outcomes: 'Desfechos',
+    perDay: (days) => `Tarefas por dia · últimos ${days} dias`,
+    taskCount: (count, formatted) => `${formatted} ${count === 1 ? 'tarefa' : 'tarefas'}`,
+    durations: (count) => `Duração das últimas ${count} tarefas`,
+    interactionsPerPull: 'Interações humanas por PR',
+    messages: 'Mensagens',
+    answers: 'Respostas',
+    interactionsSummary: (average, none) => `média de ${average} por PR · ${none} sem nenhuma`,
+    unmeasuredPulls: (count, formatted) =>
+      `${formatted} ${count === 1 ? 'PR aberto' : 'PRs abertos'} antes da medição ficaram de fora`,
+    noInteractions: 'Ainda não há PR aberto por agente com as interações medidas.',
+    executionCount: (count, formatted) => `${formatted} ${count === 1 ? 'execução' : 'execuções'}`,
+    round: (index, when, took) => `Execução ${index} · ${when} · ${took}`,
+    byAgent: 'Por agente e modelo',
+    input: 'Entrada',
+    output: 'Saída',
+    cacheRead: 'Leitura de cache',
+    cacheWrite: 'Escrita de cache',
+    tokens: (count) => `${count} tokens`,
+    calls: (count, formatted) => `${formatted} ${count === 1 ? 'chamada' : 'chamadas'}`,
+    failures: (count, formatted) => `${formatted} ${count === 1 ? 'falha' : 'falhas'}`,
+    measured: (measured, total) => `${measured} de ${total} turnos medidos`,
+    history: 'Histórico',
+    more: 'Mostrar mais execuções',
+    running: 'Em andamento',
+    evalRounds: (total, failed) => `${total} rodadas de evals · ${failed} com falha`,
+    callStatus: { succeeded: 'Concluída', failed: 'Falhou', interrupted: 'Interrompida' },
+    verdicts: {
+      'no-pr': 'Sem PR',
+      open: 'Aberto',
+      closed: 'Fechado',
+      observing: 'Mergeado · em observação',
+      'needs-review': 'Requer revisão',
+      accepted: 'Aceito',
+      reverted: 'Revertido',
+      fixed: 'Corrigido após merge',
+    },
+    pullRequests: 'Pull requests',
+    openPull: (number) => `Abrir pull request #${number} no GitHub`,
+    openedByAgent: 'Aberto pelo agente',
+    existingPull: 'PR que já existia',
+    interactions: 'Interações humanas até abrir',
+    interactionsDetail: ({ messages, answers }) =>
+      `${String(messages + answers)} · ${String(messages)} ${messages === 1 ? 'mensagem' : 'mensagens'}, ${String(answers)} ${answers === 1 ? 'resposta' : 'respostas'}`,
+    unmeasured: 'sem medição',
+    events: {
+      closed: 'Fechado',
+      reopened: 'Reaberto',
+      merged: 'Mergeado',
+      reverted: 'Revertido',
+      fixed: 'Corrigido',
+      'suspected-fix': 'Possível correção',
+      observed: 'Conferido',
+    },
+    observingUntil: (date) => `Em observação até ${date}`,
+    openOnGithub: 'Clique para abrir no GitHub',
+    github: {
+      loading: 'Lendo o GitHub…',
+      draft: 'Rascunho',
+      by: (author) => `por ${author}`,
+      files: (count, formatted) => `${formatted} ${count === 1 ? 'arquivo' : 'arquivos'}`,
+      commits: (count, formatted) => `${formatted} ${count === 1 ? 'commit' : 'commits'}`,
+      added: (lines) => `${lines} linhas adicionadas`,
+      removed: (lines) => `${lines} linhas removidas`,
+      checks: 'Checks',
+      checksDetail: ({ passed, failed, pending }) =>
+        [
+          `${String(passed)} ${passed === 1 ? 'passou' : 'passaram'}`,
+          failed > 0 ? `${String(failed)} ${failed === 1 ? 'falhou' : 'falharam'}` : '',
+          pending > 0 ? `${String(pending)} rodando` : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      noChecks: 'nenhum',
+      review: 'Revisão',
+      reviews: {
+        approved: 'Aprovado',
+        'changes-requested': 'Mudanças pedidas',
+        commented: 'Comentado',
+        none: 'Sem revisão',
+      },
+      comments: 'Comentários',
+    },
+  },
   loading: 'Carregando…',
   testsDetail: (parallel) => `Até ${String(parallel)} ao mesmo tempo, cada um numa cópia só dele`,
   noTests: 'O projeto ainda não diz quais são os testes: escreva `tests` na receita abaixo.',

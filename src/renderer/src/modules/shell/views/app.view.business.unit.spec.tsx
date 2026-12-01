@@ -13,6 +13,7 @@ interface Call {
 /** O navegador embutido, sem abas nem agente mexendo nele (o painel o relê). */
 const QUIET: Record<string, unknown> = {
   'browser:state': ok({ tabs: [], active: null, driven: 0 }),
+  'metrics:pulls': ok({ pulls: [] }),
 };
 
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
@@ -56,6 +57,25 @@ const CHAT_RUNTIME = {
 const STAGE = 'flex mr-2 mb-2 min-w-0 flex-1 flex-row';
 
 describe('AppView', () => {
+  test('[SHAPPV-BUS-U10] the project metrics button opens that project’s report beside the chat tools', async () => {
+    const project = '/home/ana/Loja';
+    const calls = mainAnswering({
+      ...answers,
+      'projects:list': ok({
+        projects: [{ path: project, name: 'Loja', person: 'ana' }],
+        invalid: [],
+      }),
+      'metrics:report': ok({ summary: {}, tasks: [] }),
+    });
+    const view = within(render(<AppView />).container);
+    fireEvent.click(await view.findByRole('button', { name: 'Metrics for Loja' }));
+    expect(
+      (await view.findByText('No completed tasks recorded for this project yet.')).tagName,
+    ).toBe('P');
+    expect(calls.filter(({ channel }) => channel === 'metrics:report')).toStrictEqual([
+      { channel: 'metrics:report', input: { project } },
+    ]);
+  });
   test('[SHAPPV-BUS-U01] opens on the work section, on the welcome that asks to connect an account, in the saved theme and in English', async () => {
     mainAnswering(answers);
     const { container } = render(<AppView />);

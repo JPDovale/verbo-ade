@@ -111,20 +111,36 @@ export class RoundsService {
     id: string,
     first: Promise<Result<Reply, AppError>>,
     launch: Launch,
+    observer?: {
+      readonly next: number;
+      readonly evaluated: (results: readonly EvalResult[]) => void;
+    },
   ): Promise<Result<Reply, AppError>> {
-    let reply = await first;
-    if (!reply.ok || !reply.value.ok) return reply;
+    const initial = await first;
+    if (!initial.ok || !initial.value.ok) return initial;
     const judged = this.judgedOf(id);
-    if (judged === null) return reply;
+    if (judged === null) return initial;
+    return this.judge(judged, initial.value, launch, observer);
+  }
+
+  private async judge(
+    judged: Judged,
+    first: Reply,
+    launch: Launch,
+    observer: Parameters<RoundsService['execute']>[3],
+  ): Promise<Result<Reply, AppError>> {
+    let reply = first;
     const of = judged.agent.attempts ?? DEFAULT_ATTEMPTS;
-    for (let round = 1; ; round += 1) {
+    for (let round = observer?.next ?? 1; ; round += 1) {
       const results = await this.round(judged, round, of);
-      const verdict = verdictOf(reply.value.text, results, round, of);
+      observer?.evaluated(results);
+      const verdict = verdictOf(reply.text, results, round, of);
       if (verdict !== null) return ok(verdict);
-      const begun = launch(id, retryMessage(results, round, of));
+      const begun = launch(judged.chat.id, retryMessage(results, round, of));
       if (!begun.ok) return fail(begun.error);
-      reply = await begun.value;
-      if (!reply.ok || !reply.value.ok) return reply;
+      const next = await begun.value;
+      if (!next.ok || !next.value.ok) return next;
+      reply = next.value;
     }
   }
 

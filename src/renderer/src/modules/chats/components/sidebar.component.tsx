@@ -2,6 +2,8 @@ import type { ReactElement } from 'react';
 import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
 import { NavSection } from '../../../design-system/primitives/nav-section.primitive';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
+import type { PullView } from '../../../../../shared/schemas/metrics.schema';
+import { PullComponent } from '../../projects/components/pull.component';
 import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import type { Activity } from '../hooks/use-activity.hook';
 import { useFamily } from '../hooks/use-family.hook';
@@ -18,6 +20,7 @@ export interface SidebarProps {
   readonly crew: Crew;
   /** Abre um chat; sem id, começa um novo. */
   readonly onOpen: (id?: string) => void;
+  readonly pulls?: ReadonlyMap<string, readonly PullView[]> | undefined;
 }
 
 /** As seções pelo que o chat faz, na ordem da barra (cada chat só na primeira que lhe cabe). */
@@ -89,18 +92,25 @@ function Item({
   group,
   opened,
   onOpen,
+  pulls,
 }: {
   readonly entry: Entry;
   readonly crew: Crew;
   readonly group?: Group;
   readonly opened: SidebarProps['opened'];
   readonly onOpen: SidebarProps['onOpen'];
+  readonly pulls: SidebarProps['pulls'];
 }): ReactElement {
   const wording = useWording();
   const { chat, members } = entry;
+  const family = [chat, ...members];
+  const pull = family
+    .flatMap((one) => pulls?.get(one.id) ?? [])
+    .find((one) => one.verdict === 'open');
   return (
     <NavItem
-      active={[chat, ...members].some((one) => opened.includes(one.id))}
+      accessory={pull === undefined ? undefined : <PullComponent compact pull={pull} />}
+      active={family.some((one) => opened.includes(one.id))}
       detail={detailOf(entry, crew, wording)}
       height="roomy"
       label={chat.title.trim() || wording.untitled}
@@ -130,6 +140,7 @@ export function SidebarComponent({
   activity,
   crew,
   onOpen,
+  pulls,
 }: SidebarProps): ReactElement {
   const wording = useWording();
   const titles: Readonly<Record<Group, string>> = {
@@ -155,6 +166,7 @@ export function SidebarComponent({
                 key={entry.chat.id}
                 onOpen={onOpen}
                 opened={opened}
+                pulls={pulls}
               />
             ))}
           </NavSection>
@@ -163,7 +175,14 @@ export function SidebarComponent({
       {rest.length > 0 && (
         <NavSection level="nested">
           {rest.map((entry) => (
-            <Item crew={crew} entry={entry} key={entry.chat.id} onOpen={onOpen} opened={opened} />
+            <Item
+              crew={crew}
+              entry={entry}
+              key={entry.chat.id}
+              onOpen={onOpen}
+              opened={opened}
+              pulls={pulls}
+            />
           ))}
         </NavSection>
       )}

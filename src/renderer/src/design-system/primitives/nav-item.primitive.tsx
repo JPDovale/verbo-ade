@@ -12,12 +12,24 @@ export interface NavItemProps {
   readonly icon?: IconName;
   /** Um desenho no lugar do ícone (o mascote de um agente, a marca de uma sala). */
   readonly leading?: ReactNode;
+  /** Ação irmã, com seu próprio foco e clique. */
+  readonly accessory?: ReactNode;
   /** Uma linha discreta embaixo do nome (o codinome de um agente). */
   readonly detail?: string | undefined;
   readonly height?: keyof typeof HEIGHTS;
   readonly label: string;
   readonly active: boolean;
   readonly onPress: () => void;
+}
+
+function leadingOf(
+  height: keyof typeof HEIGHTS,
+  leading: ReactNode,
+  icon: IconName | undefined,
+): ReactNode {
+  if (leading !== undefined && height === 'roomy')
+    return <span className="flex size-10 shrink-0 items-center justify-center">{leading}</span>;
+  return leading ?? (icon && <Icon name={icon} size="small" />);
 }
 
 /**
@@ -28,28 +40,37 @@ export interface NavItemProps {
 export function NavItem({
   icon,
   leading,
+  accessory,
   detail,
   height = 'compact',
   label,
   active,
   onPress,
 }: NavItemProps): ReactElement {
-  return (
+  // O realce: o item aberto fica aceso; os outros acendem ao passar o mouse.
+  const shade = active ? 'bg-line text-text' : 'text-muted hover:bg-line hover:text-text';
+  const item = (
     <button
       aria-current={active ? 'page' : undefined}
-      className={`flex shrink-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm transition-colors ${HEIGHTS[height]} ${active ? 'bg-line text-text' : 'text-muted hover:bg-line hover:text-text'}`}
+      className={`flex shrink-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm transition-colors ${HEIGHTS[height]} ${accessory ? 'min-w-0 flex-1' : shade}`}
       onClick={onPress}
       type="button"
     >
-      {leading !== undefined && height === 'roomy' ? (
-        <span className="flex size-10 shrink-0 items-center justify-center">{leading}</span>
-      ) : (
-        (leading ?? (icon && <Icon name={icon} size="small" />))
-      )}
+      {leadingOf(height, leading, icon)}
       <span className="flex min-w-0 flex-col">
         <span className="truncate">{label}</span>
         {detail && <span className="truncate text-xs text-faint">{detail}</span>}
       </span>
     </button>
+  );
+  if (accessory === undefined) return item;
+  // Com uma ação, quem acende é a linha inteira (a ação junto), para ela não ficar fora do realce.
+  return (
+    <div
+      className={`flex shrink-0 items-center gap-1.5 rounded-lg pr-2 transition-colors ${shade}`}
+    >
+      {item}
+      {accessory}
+    </div>
   );
 }

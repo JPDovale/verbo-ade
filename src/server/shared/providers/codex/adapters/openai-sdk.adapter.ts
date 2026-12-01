@@ -56,10 +56,34 @@ import type {
   SignInStatus,
 } from '../../../../../shared/schemas/connection.schema';
 import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
+import type { Tokens } from '../../../../../shared/schemas/metrics.schema';
 import { CodexProvider } from '../codex.provider';
 
 /** Quanto esperar cada resposta do app-server ao ler o uso e os MCPs, em milissegundos. */
 const TIMEOUT = 20_000;
+
+const tokenBreakdown = z.object({
+  inputTokens: z.number().int().nonnegative(),
+  cachedInputTokens: z.number().int().nonnegative(),
+  cacheWriteInputTokens: z.number().int().nonnegative().optional(),
+  outputTokens: z.number().int().nonnegative(),
+});
+type TokenBreakdown = z.infer<typeof tokenBreakdown>;
+const threadSpend = z.object({
+  tokenUsage: z.object({ total: tokenBreakdown, last: tokenBreakdown }),
+});
+
+function spendDelta(total: TokenBreakdown, before: TokenBreakdown): TokenBreakdown {
+  const cacheWrite = total.cacheWriteInputTokens;
+  return {
+    inputTokens: Math.max(0, total.inputTokens - before.inputTokens),
+    cachedInputTokens: Math.max(0, total.cachedInputTokens - before.cachedInputTokens),
+    outputTokens: Math.max(0, total.outputTokens - before.outputTokens),
+    ...(cacheWrite === undefined
+      ? {}
+      : { cacheWriteInputTokens: Math.max(0, cacheWrite - (before.cacheWriteInputTokens ?? 0)) }),
+  };
+}
 /** Roda `run` daqui a `ms` milissegundos (os timers da conversa com o app-server). */
 const later = (ms: number, run: () => void): void => void setTimeout(run, ms);
 /** O quanto do resultado de uma ferramenta vira resumo (a saída inteira vai para `outputs/`). */
@@ -276,6 +300,8 @@ class Conversation {
   private stopped = false;
   private ended = false;
   private usage: TurnEvent | undefined;
+  private priorSpend: TokenBreakdown | undefined;
+  private spent: Tokens | undefined;
   /** O texto que chegou aos poucos de cada item (mensagem, raciocínio, saída de comando). */
   private readonly streamed = new Map<string, string>();
   /** O resumo de cada edição de arquivos, para o pedido de aprovação dela. */
@@ -318,6 +344,7 @@ class Conversation {
     const failure = await this.open(runtime, exposure);
     if (this.session && this.session !== this.turn.session) this.turn.onSession?.(this.session);
     if (!failure && !this.stopped) await this.finished;
+    this.reportSpend();
     if (this.stopped) return ok({ session: this.session, ok: false });
     if (failure) return fail({ code: 'converse-failed', message: `O Codex parou: ${failure}` });
     if (!this.ended)
@@ -400,6 +427,26 @@ class Conversation {
     if (text !== undefined) this.emit({ type: 'partial', kind, text });
   }
 
+  private countSpend(params: unknown): void {
+    const spend = threadSpend.safeParse(params);
+    if (!spend.success) return;
+    const { total, last } = spend.data.tokenUsage;
+    this.priorSpend ??= spendDelta(total, last);
+    const used = spendDelta(total, this.priorSpend);
+    this.spent = {
+      input: {
+        total: used.inputTokens,
+        cacheRead: used.cachedInputTokens,
+        cacheWrite: used.cacheWriteInputTokens ?? null,
+      },
+      output: used.outputTokens,
+    };
+  }
+
+  private reportSpend(): void {
+    if (this.spent) this.turn.onTokens?.(this.spent);
+  }
+
   private readonly notices: Readonly<Record<string, (params: unknown) => void>> = {
     'item/started': (params) => {
       const item = itemOf(params);
@@ -417,6 +464,7 @@ class Conversation {
     'thread/tokenUsage/updated': (params) => {
       const tokens = codexTokensSchema.safeParse(params);
       if (tokens.success) this.usage = tokens.data;
+      this.countSpend(params);
     },
     error: (params) => {
       const error = codexErrorSchema.safeParse(params);

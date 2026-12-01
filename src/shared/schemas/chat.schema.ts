@@ -3,6 +3,7 @@ import type { AppError } from '../kernel/error';
 import type { Result } from '../kernel/result';
 import { runtimeSchema, slugSchema, type Runtime } from './agent.schema';
 import type { McpServer } from './mcp.schema';
+import type { Tokens } from './metrics.schema';
 import { branchSchema, projectPathSchema } from './project.schema';
 
 /** O id de um chat: o nome da pasta dele em `~/.verbo-ade/chats/` (kebab-case, nunca sai da pasta). */
@@ -317,6 +318,8 @@ export interface Turn {
   readonly onSession?: (session: string) => void;
   /** Recebe como interromper o turno (o provedor chama logo ao começar). */
   readonly onStop: (stop: () => void) => void;
+  /** Consumo próprio deste turno, quando o provedor informa. */
+  readonly onTokens?: (tokens: Tokens) => void;
   /**
    * Pede algo à pessoa (uma permissão, respostas) e espera: a resposta dela, ou a negativa quando o
    * turno é interrompido antes.
@@ -357,6 +360,8 @@ export interface TurnOutcome {
 export interface Reply {
   readonly ok: boolean;
   readonly text: string;
+  readonly interrupted?: boolean;
+  readonly tokens?: Tokens | undefined;
 }
 
 /**
@@ -366,4 +371,5 @@ export interface Reply {
 export type Launch = (
   id: string,
   text: string,
+  before?: (chat: Chat) => void,
 ) => Result<Promise<Result<Reply, AppError>>, AppError>;

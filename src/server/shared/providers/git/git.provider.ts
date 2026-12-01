@@ -36,6 +36,8 @@ export abstract class GitProvider {
   abstract branches(folder: string): Result<readonly string[], AppError>;
   /** A branch em que a pasta está; `null` com o HEAD solto (ou num repositório sem commit). */
   abstract current(folder: string): Result<string | null, AppError>;
+  /** Iguala a base local à do origin e devolve o commit confirmado; `null` num projeto só local. */
+  abstract syncBase(folder: string, base: string): Promise<Result<string | null, AppError>>;
   /** Cria uma worktree limpa em `path` (uma pasta que ainda não existe), a partir do `checkout`. */
   abstract addWorktree(folder: string, path: string, checkout: Checkout): Result<string, AppError>;
   /** Tira a worktree (e a pasta dela, mesmo com mudanças), sem apagar a branch. */

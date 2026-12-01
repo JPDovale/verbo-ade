@@ -26,8 +26,8 @@ export class PickService {
     private readonly assign: AssignService,
   ) {}
 
-  execute(project: string, choice: WorktreeChoice): Result<Worktree, AppError> {
-    if (choice.kind === 'new') return this.assign.execute(project, nameOf(choice.name));
+  async execute(project: string, choice: WorktreeChoice): Promise<Result<Worktree, AppError>> {
+    if (choice.kind === 'new') return await this.assign.execute(project, nameOf(choice.name));
     const all = this.records.all();
     if (!all.ok) return all;
     const record = all.value.find(

@@ -6,6 +6,12 @@ const TONES = {
   pending: 'animate-pulse text-faint',
   /** Parado: nem no ar, nem esperando. */
   idle: 'text-faint',
+  /** As cores dos estados nos gráficos (a legenda ao lado das barras). */
+  accent: 'text-accent',
+  info: 'text-syntax-property',
+  violet: 'text-syntax-keyword',
+  amber: 'text-syntax-number',
+  track: 'text-line-strong',
 } as const;
 
 export interface DotProps {

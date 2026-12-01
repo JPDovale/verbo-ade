@@ -1495,6 +1495,20 @@
   scrollbar-gutter: stable;
 }
 
+/*
+ * Um painel na camada de cima do app (um popover), preso embaixo de quem o abriu e alinhado pela
+ * direita dele; sem espaço, vira para cima ou para o outro lado. Escapa de toda área que rola.
+ */
+@utility anchored {
+  inset: auto;
+  margin: 0.375rem 0;
+  position-area: bottom span-left;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+}
+
 /* Os estilos de base: o que vale para a página inteira, antes de qualquer primitive. */
 @layer base {
   body {

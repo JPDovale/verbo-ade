@@ -86,4 +86,21 @@ describe('NavItem', () => {
       '<span class="flex size-10 shrink-0 items-center justify-center"><span data-drawing="mark"></span></span>',
     );
   });
+
+  test('[NAVITM-BUS-U07] with an action, the whole line lights up, the action inside the highlight', () => {
+    const { container } = render(
+      <NavItem
+        accessory={<a href="https://github.com/ana/loja/pull/7">PR</a>}
+        active
+        label="Login"
+        onPress={NOTHING}
+      />,
+    );
+    const line = container.firstElementChild;
+    expect(line?.className).toBe(
+      'flex shrink-0 items-center gap-1.5 rounded-lg pr-2 transition-colors bg-line text-text',
+    );
+    expect(within(container).getByRole('button').className).toBe(`${BASE} min-w-0 flex-1`);
+    expect(line?.lastElementChild?.textContent).toBe('PR');
+  });
 });

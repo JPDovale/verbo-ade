@@ -83,18 +83,21 @@ function world() {
 const CHAT = { id: '2026-11-28-t1', title: '', runtime: CODEX, createdAt: AT };
 
 describe('OpenService', () => {
-  test('[CHOPEN-BUS-U01] without a worktree, the chat works in the project and none is born', () => {
+  test('[CHOPEN-BUS-U01] without a worktree, the chat works in the project and none is born', async () => {
     const { repo, git, open } = world();
     const opening = { connection: 'codex-casa', runtime: CODEX, project: repo };
-    expect(open.execute(opening)).toStrictEqual({ ok: true, value: { ...CHAT, project: repo } });
+    expect(await open.execute(opening)).toStrictEqual({
+      ok: true,
+      value: { ...CHAT, project: repo },
+    });
     expect(git.worktrees).toStrictEqual([]);
   });
 
-  test('[CHOPEN-BUS-U02] with a new worktree, it is born first and stays in the chat', () => {
+  test('[CHOPEN-BUS-U02] with a new worktree, it is born first and stays in the chat', async () => {
     const { repo, copies, open } = world();
     const worktree = { kind: 'new', name: 'Busca' } as const;
     const opening = { connection: 'codex-casa', runtime: CODEX, project: repo, worktree };
-    expect(open.execute(opening)).toStrictEqual({
+    expect(await open.execute(opening)).toStrictEqual({
       ok: true,
       value: {
         ...CHAT,
@@ -105,19 +108,26 @@ describe('OpenService', () => {
     });
   });
 
-  test('[CHOPEN-BUS-U03] outside a project, with an unknown account or a gone worktree, nothing is created', () => {
+  test('[CHOPEN-BUS-U03] outside a project, with an unknown account or a gone worktree, nothing is created', async () => {
     const { repo, config, git, open } = world();
     const worktree = { kind: 'new', name: 'Busca' } as const;
-    expect(open.execute({ connection: 'codex-casa', runtime: CODEX, worktree })).toStrictEqual({
+    expect(
+      await open.execute({ connection: 'codex-casa', runtime: CODEX, worktree }),
+    ).toStrictEqual({
       ok: false,
       error: { code: 'no-project', message: 'Só um chat de um projeto trabalha numa worktree.' },
     });
     expect(
-      open.execute({ connection: 'sumiu', runtime: CODEX, project: repo, worktree }),
+      await open.execute({ connection: 'sumiu', runtime: CODEX, project: repo, worktree }),
     ).toStrictEqual({ ok: false, error: { code: 'not-found', message: 'Não há conta "sumiu".' } });
     const gone = { kind: 'existing', id: 'sumiu' } as const;
     expect(
-      open.execute({ connection: 'codex-casa', runtime: CODEX, project: repo, worktree: gone }),
+      await open.execute({
+        connection: 'codex-casa',
+        runtime: CODEX,
+        project: repo,
+        worktree: gone,
+      }),
     ).toStrictEqual({
       ok: false,
       error: { code: 'unknown-worktree', message: 'Essa worktree não existe mais no projeto.' },

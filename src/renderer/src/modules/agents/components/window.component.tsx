@@ -17,6 +17,7 @@ import { MarkComponent } from '../../rooms/components/mark.component';
 import { MemberComponent } from '../../rooms/components/member.component';
 import { WindowComponent as BrowserWindowComponent } from '../../browser/components/window.component';
 import { MineWindowComponent } from '../../projects/components/mine-window.component';
+import { MetricsWindowComponent } from '../../projects/components/metrics-window.component';
 import { SandboxWindowComponent } from '../../projects/components/sandbox-window.component';
 import type { Seats } from '../../projects/hooks/use-seats.hook';
 import { RoomComponent } from '../../rooms/components/room.component';
@@ -326,6 +327,8 @@ function GalleryWindow(props: WindowComponentProps): ReactElement {
 function projectWindowOf(props: WindowComponentProps): ReactElement | undefined {
   const { context } = props;
   const close = <Close actions={props.actions} maximized={props.maximized ?? false} />;
+  if (context.kind === 'metrics')
+    return <MetricsWindowComponent close={close} moves={props.moves} project={context.slug} />;
   if (context.kind === 'sandbox' || context.kind === 'new-sandbox' || context.kind === 'tests')
     return (
       <SandboxWindowComponent

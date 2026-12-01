@@ -4,6 +4,7 @@ import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
 import type { Handler } from '../../../../shared/kernel/handler';
 import type { SendService } from '../services/send.service';
+import type { TaskService } from '../services/task.service';
 
 type Operation = typeof chatsContract.send;
 
@@ -11,9 +12,12 @@ type Operation = typeof chatsContract.send;
 export class SendHandler implements Handler {
   readonly contract = chatsContract.send;
 
-  constructor(private readonly service: SendService) {}
+  constructor(
+    private readonly service: SendService,
+    private readonly tasks?: TaskService,
+  ) {}
 
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    return this.service.execute(input);
+    return this.service.execute(input, this.tasks);
   }
 }

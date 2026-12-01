@@ -5,17 +5,25 @@ import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
+import type { PullView } from '../../../../../shared/schemas/metrics.schema';
 import { useDock, type Dock, type DockSource } from '../hooks/use-dock.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { ReportComponent } from '../../terminal/components/report.component';
 import { SectionComponent as TerminalComponent } from '../../terminal/components/section.component';
 import { DockedComponent } from './docked.component';
+import { PullComponent } from './pull.component';
 import { RunComponent } from './run.component';
 import { StatusComponent } from './status.component';
 import { VerdictComponent } from './verdict.component';
 
 /** Recolhida, um ponto por sandbox e um por execução de teste: dá para ver o estado sem abrir. */
-function Marks({ dock }: { readonly dock: Dock }): ReactElement {
+function Marks({
+  dock,
+  hasPulls,
+}: {
+  readonly dock: Dock;
+  readonly hasPulls: boolean;
+}): ReactElement {
   const wording = useWording();
   return (
     <>
@@ -31,7 +39,24 @@ function Marks({ dock }: { readonly dock: Dock }): ReactElement {
           status={run.status}
         />
       ))}
+      {hasPulls && <Icon name="pull" size="tiny" tone="faint" />}
     </>
+  );
+}
+
+function Pulls({ pulls }: { readonly pulls: readonly PullView[] }): ReactElement | null {
+  const { metrics } = useWording();
+  if (pulls.length === 0) return null;
+  const unique = new Map<string, PullView>();
+  for (const pull of pulls) {
+    if (!unique.has(pull.url) || pull.openedByAgent) unique.set(pull.url, pull);
+  }
+  return (
+    <Field title={metrics.pullRequests}>
+      {[...unique.values()].map((pull) => (
+        <PullComponent key={pull.url} pull={pull} />
+      ))}
+    </Field>
   );
 }
 
@@ -182,22 +207,26 @@ function Beside({
 export function DockComponent({
   renderFace,
   nameOf,
+  pulls = [],
   ...source
 }: DockSource & {
   readonly renderFace?: Face | undefined;
   readonly nameOf?: Name | undefined;
+  readonly pulls?: readonly PullView[];
 }): ReactElement | null {
   const wording = useWording();
   const dock = useDock(source);
   const [side, setSide] = useState<Side>();
-  const empty = dock.sandboxes.length + dock.worktrees.length + dock.runs.length === 0;
-  if (empty && dock.failed === undefined) return null;
+  const environment =
+    dock.sandboxes.length + dock.worktrees.length + dock.runs.length > 0 ||
+    dock.failed !== undefined;
+  if (!environment && pulls.length === 0) return null;
   return (
     <>
       <Beside dock={dock} onHide={() => setSide(undefined)} side={side} />
       <Aside
         label={wording.dock}
-        marks={<Marks dock={dock} />}
+        marks={<Marks dock={dock} hasPulls={pulls.length > 0} />}
         onToggle={dock.toggle}
         open={dock.open}
         toggleLabel={dock.open ? wording.hideDock : wording.showDock}
@@ -213,12 +242,15 @@ export function DockComponent({
             )
           }
         />
-        <Runs
-          dock={dock}
-          face={renderFace}
-          nameOf={nameOf}
-          onOutput={(run, suite) => setSide(suite === undefined ? { run } : { run, suite })}
-        />
+        {environment && (
+          <Runs
+            dock={dock}
+            face={renderFace}
+            nameOf={nameOf}
+            onOutput={(run, suite) => setSide(suite === undefined ? { run } : { run, suite })}
+          />
+        )}
+        <Pulls pulls={pulls} />
       </Aside>
     </>
   );

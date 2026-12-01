@@ -1,0 +1,203 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
+import { verboFolderOf } from '../../../../shared/kernel/place';
+import { ScriptedMock } from '../../../shared/providers/clock/mocks/scripted.mock';
+import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
+import { RecordsRepository } from '../repositories/records.repository';
+import { RunsRepository } from '../repositories/runs.repository';
+import { ReportService } from './report.service';
+
+const project = mkdtempSync(join(tmpdir(), 'verbo-metrics-report-'));
+const AT = '2026-11-28T00:00:00.000Z';
+const URL = 'https://github.com/ana/loja/pull/7';
+const FIX = 'https://github.com/ana/loja/pull/8';
+afterEach(() => rmSync(project, { recursive: true, force: true }));
+
+describe('ReportService', () => {
+  test('[REPORT-BUS-U01] merge is in observation until a full check and later fix supersedes acceptance', () => {
+    const disk = new FsAdapter('/');
+    const runs = new RunsRepository(
+      new FsAdapter(join(project, 'private')),
+      disk,
+      new ScriptedMock(AT, ['a'.repeat(32)]),
+    );
+    new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
+    runs.start(
+      {
+        id: 'child',
+        title: '',
+        project,
+        createdAt: AT,
+        parent: 'person',
+        subject: { kind: 'agent', slug: 'dev' },
+        runtime: {
+          provider: 'codex',
+          model: 'gpt-6.2-sol',
+          reasoningEffort: 'high',
+          approvalPolicy: 'never',
+          sandbox: 'workspace-write',
+        },
+      },
+      'person',
+    );
+    runs.pull('child', URL, true);
+    runs.finish('child', 'succeeded');
+
+    const records = new RecordsRepository(disk);
+    const report = new ReportService(records);
+    const event = { version: 1, pullRequest: URL, evidence: URL } as const;
+    records.append(project, { ...event, kind: 'merged', at: AT });
+    const merged = report.execute(project);
+    expect(merged.ok && merged.value.summary).toStrictEqual({ observing: 1 });
+    records.append(project, { ...event, kind: 'observed', at: '2026-12-05T00:00:00.000Z' });
+    const accepted = report.execute(project);
+    expect(accepted.ok && accepted.value.summary).toStrictEqual({ accepted: 1 });
+    records.append(project, {
+      ...event,
+      kind: 'fixed',
+      at: '2026-12-07T00:00:00.000Z',
+      evidence: FIX,
+    });
+    const fixed = report.execute(project);
+    expect(fixed.ok && fixed.value.summary).toStrictEqual({ fixed: 1 });
+  });
+
+  test('[REPORT-BUS-U02] the executions of one conversation are one task: its duration is the work of all of them', () => {
+    const disk = new FsAdapter('/');
+    const runs = new RunsRepository(
+      new FsAdapter(join(project, 'private')),
+      disk,
+      new ScriptedMock(AT, ['a'.repeat(32), 'b'.repeat(32)]),
+    );
+    new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
+    const chat = {
+      id: 'child',
+      title: '',
+      project,
+      createdAt: AT,
+      parent: 'person',
+      subject: { kind: 'agent', slug: 'dev' },
+      runtime: {
+        provider: 'codex',
+        model: 'gpt-6.2-sol',
+        reasoningEffort: 'high',
+        approvalPolicy: 'never',
+        sandbox: 'workspace-write',
+      },
+    } as const;
+    runs.start(chat, 'person');
+    runs.pull('child', URL, true);
+    runs.finish('child', 'succeeded');
+    runs.start(chat, 'person');
+    runs.finish('child', 'succeeded');
+    const report = new ReportService(new RecordsRepository(disk)).execute(project);
+    expect(report.ok && report.value.summary).toStrictEqual({ open: 1 });
+    expect(report.ok && report.value.tasks.length).toBe(1);
+    const [task] = (report.ok && report.value.tasks) || [];
+    expect(task?.taskId).toBe('a'.repeat(32));
+    expect(task?.executions.map((run) => run.executionId)).toStrictEqual([
+      'a'.repeat(32),
+      'b'.repeat(32),
+    ]);
+    expect(task?.elapsedMs).toBe(0);
+    expect(task?.pullRequests.map((pull) => pull.url)).toStrictEqual([URL]);
+  });
+
+  test('[REPORT-BUS-U03] executions with the same task are counted once, whatever chat they came from', () => {
+    const disk = new FsAdapter('/');
+    new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
+    const base = {
+      version: 1,
+      startedAt: AT,
+      finishedAt: AT,
+      elapsedMs: 1000,
+      calls: [
+        {
+          id: 1,
+          parentId: null,
+          agent: 'dev',
+          provider: 'codex',
+          model: null,
+          effort: null,
+          startedAt: AT,
+          finishedAt: AT,
+          durationMs: 1000,
+          status: 'succeeded',
+          turns: 1,
+          measuredTurns: 0,
+          tokens: null,
+          evals: [],
+        },
+      ],
+      pullRequests: [],
+    };
+    const folder = `${verboFolderOf(project)}/metrics/runs/2026/11/28`;
+    const write = (id: string, task: string): void =>
+      void disk.publish(
+        `${folder}/${id}.json`,
+        JSON.stringify({ ...base, executionId: id, taskId: task }),
+        true,
+      );
+    write('a'.repeat(32), 'a'.repeat(32));
+    write('b'.repeat(32), 'a'.repeat(32));
+    write('c'.repeat(32), 'c'.repeat(32));
+    const report = new ReportService(new RecordsRepository(disk)).execute(project);
+    expect(report.ok && report.value.summary).toStrictEqual({ 'no-pr': 2 });
+    expect(
+      report.ok &&
+        report.value.tasks.map((task) => [task.taskId, task.executions.length, task.elapsedMs]),
+    ).toStrictEqual([
+      ['a'.repeat(32), 2, 1000],
+      ['c'.repeat(32), 1, 1000],
+    ]);
+  });
+
+  test('[REPORT-BUS-U04] overlapping executions of a task count their shared time once', () => {
+    const disk = new FsAdapter('/');
+    new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
+    const call = {
+      id: 1,
+      parentId: null,
+      agent: 'dev',
+      provider: 'codex',
+      model: null,
+      effort: null,
+      startedAt: AT,
+      finishedAt: AT,
+      durationMs: 1000,
+      status: 'succeeded',
+      turns: 1,
+      measuredTurns: 0,
+      tokens: null,
+      evals: [],
+    };
+    const folder = `${verboFolderOf(project)}/metrics/runs/2026/11/28`;
+    const task = 'e'.repeat(32);
+    const runs = [
+      ['e'.repeat(32), '2026-11-28T00:00:00.000Z', 60_000],
+      ['f'.repeat(32), '2026-11-28T00:00:30.000Z', 60_000],
+      ['1'.repeat(32), '2026-11-28T00:05:00.000Z', 10_000],
+    ] as const;
+    runs.forEach(([id, startedAt, elapsedMs]) =>
+      disk.publish(
+        `${folder}/${id}.json`,
+        JSON.stringify({
+          version: 1,
+          executionId: id,
+          taskId: task,
+          startedAt,
+          finishedAt: startedAt,
+          elapsedMs,
+          calls: [call],
+          pullRequests: [],
+        }),
+        true,
+      ),
+    );
+    const report = new ReportService(new RecordsRepository(disk)).execute(project);
+    expect(report.ok && report.value.tasks.map((one) => one.elapsedMs)).toStrictEqual([100_000]);
+  });
+});

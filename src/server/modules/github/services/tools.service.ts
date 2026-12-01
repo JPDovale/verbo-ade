@@ -9,6 +9,7 @@ import type {
   GithubProvider,
 } from '../../../shared/providers/github/github.provider';
 import type { RenameService } from '../../sandboxes/services/rename.service';
+import type { LinkService } from '../../metrics/services/link.service';
 import type { AccountsRepository } from '../repositories/accounts.repository';
 
 const pushInput = z.object({});
@@ -156,6 +157,7 @@ export class ToolsService {
     private readonly accounts: AccountsRepository,
     private readonly github: GithubProvider,
     private readonly rename: RenameService,
+    private readonly links?: LinkService,
   ) {}
 
   execute(chat: Chat): AppTool[] {
@@ -182,7 +184,7 @@ export class ToolsService {
           const parsed = openInput.safeParse(input);
           if (!parsed.success)
             return Promise.resolve('Diga o título (title) e o texto (body) do pull request.');
-          return this.opened(account, folder, base, parsed.data);
+          return this.opened(account, { chat, folder }, base, parsed.data);
         },
       },
       {
@@ -258,10 +260,11 @@ export class ToolsService {
   /** Manda a branch e abre o pull request dela. */
   private async opened(
     account: GithubAccount,
-    folder: string,
+    task: { readonly chat: Chat; readonly folder: string },
     base: string | null,
     pull: z.infer<typeof openInput>,
   ): Promise<string> {
+    const { folder } = task;
     const place = await this.branchOf(account, folder, base);
     if (!place.ok) return place.error.message;
     const { home, repository, checkout } = place.value;
@@ -279,7 +282,15 @@ export class ToolsService {
       draft: pull.draft === true,
     });
     if (!url.ok) return url.error.message;
-    return `Pull request de ${head}${base === null ? '' : ` para ${base}`}: ${url.value}`;
+    const { chat } = task;
+    if (chat.project !== undefined)
+      this.links?.execute({
+        chat: chat.id,
+        project: chat.project,
+        url: url.value.url,
+        openedByAgent: url.value.created,
+      });
+    return `Pull request de ${head}${base === null ? '' : ` para ${base}`}: ${url.value.url}`;
   }
 
   /** Espera os checks do pull request da branch terminarem (ou o tempo acabar). */

@@ -33,26 +33,33 @@ export interface Library {
   readonly remove: (id: string) => Promise<void>;
 }
 
+/** De quanto em quanto tempo a lista é relida enquanto algum chat trabalha. */
+const WORKING_MS = 2000;
+
 /**
  * Os chats da pasta de configuração (`~/.verbo-ade/chats`): listar, criar e apagar. Com a atividade
- * dos chats, a lista é relida quando ela muda: um agente que recebeu uma tarefa delegada aparece na
- * barra assim que começa, e o título dele, quando o turno termina.
+ * dos chats, a lista é relida quando ela muda e, enquanto algum chat trabalha, a cada `working`
+ * milissegundos: o que muda no meio de um turno (o agente delegado, a cópia de trabalho e a branch
+ * da tarefa, o título) aparece na barra desde o começo, sem esperar outra mudança de atividade.
  */
-export function useLibrary(activity?: Activity): Library {
+export function useLibrary(activity?: Activity, working = WORKING_MS): Library {
   const [state, setState] = useState<ChatsState>({ status: 'loading' });
   const reload = useCallback(
     () =>
-      window.verbo.chats
-        .list({})
-        .then((listed) =>
-          setState(
-            listed.ok
-              ? { status: 'ready', chats: listed.value.chats }
-              : { status: 'failed', error: listed.error },
-          ),
-        ),
+      window.verbo.chats.list({}).then((listed) => {
+        const next: ChatsState = listed.ok
+          ? { status: 'ready', chats: listed.value.chats }
+          : { status: 'failed', error: listed.error };
+        setState((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
+      }),
     [],
   );
+  const busy = (activity?.working.length ?? 0) > 0;
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setInterval(() => void reload(), working);
+    return () => clearInterval(timer);
+  }, [busy, reload, working]);
   useEffect(() => {
     void reload();
   }, [reload]);

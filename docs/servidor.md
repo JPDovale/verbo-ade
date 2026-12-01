@@ -45,6 +45,8 @@ node out/main/server.js pair               # mostra um código de pareamento (10
 node out/main/server.js network 100.64.0.5 7420                          # liga o acesso pela rede
 node out/main/server.js network 0.0.0.0 7420 --tls cert.pem chave.pem    # com TLS
 node out/main/server.js network off                                      # desliga
+node out/main/server.js metrics /caminho/do/projeto                       # relatório dos arquivos do clone
+node out/main/server.js metrics /caminho/do/projeto --refresh             # atualiza os PRs e emite o relatório
 ```
 
 O `network` só grava o `server.json`: reinicie o serviço depois (`systemctl --user restart verbo-ade`). Pela interface, o acesso pela rede é aplicado na hora (`host:network`).
@@ -88,3 +90,23 @@ O que se perde: um pedido de permissão que esperava a pessoa (o provedor pede d
 ## Rotinas
 
 Ainda não existem. O lugar delas está pronto: `jobs`, na montagem do servidor (`src/server/index.ts`), recebe trabalhos de fundo (`Job`, em `src/shared/kernel/job.ts`) que começam quando o servidor sobe (no boot, sem interface) e param quando ele sai. A recuperação dos turnos é o primeiro deles.
+
+## Métricas de execução
+
+Uma tarefa delegada num projeto ganha um arquivo `.verbo/metrics/runs/AAAA/MM/DD/<id>.json` na raiz do projeto. A data é a do início em UTC. O arquivo só é publicado quando terminam todas as chamadas, com a árvore de agentes, os tempos, as rodadas de evals e as referências aos PRs. Os IDs usados por `parentId` pertencem ao próprio arquivo. Uma retomada do servidor mantém o ID. Uma nova delegação à mesma conversa já encerrada ganha outro ID e registra `previousExecutionId`.
+
+As métricas contam **tarefas**: o fluxo de agentes começado de uma conversa, tudo o que fica na sala dela na barra. Cada execução grava o `taskId` do fluxo (o ID da primeira execução dele). Quem delega passa a tarefa a quem recebe, e a conversa que começou o fluxo fica com ela: delegações feitas depois de uma pausa e mensagens da pessoa a um agente do fluxo (inclusive ao que lidera a sala) entram na mesma tarefa. Conversas sozinhas com um agente, sem delegação, não viram execução nem tarefa. O vínculo de cada conversa com a tarefa fica nos dados privados (`metrics/flows`). A duração da tarefa é a união dos intervalos das execuções, sem a espera pela pessoa entre elas. Registros antigos, sem `taskId`, se juntam pela execução anterior.
+
+Um PR aberto por uma conversa de um fluxo é gravado na tarefa assim que é aberto, em `.verbo/metrics/tasks/<tarefa>/<dono>--<repo>--<número>.json`, mesmo num turno que não virou execução. Quando o servidor sobe e a cada 15 minutos, ele confere que todo PR vinculado a uma conversa de um fluxo está na tarefa (o `metrics` da linha de comando faz o mesmo antes do relatório).
+
+`tokens.input.total` inclui leitura e escrita do cache quando reportadas. `tokens.output` conta a saída separadamente. `measuredTurns` indica quantos dos `turns` têm consumo disponível. A árvore contabiliza as chamadas feitas pelo Verbo, e os dados gravados são os metadados do esquema de métricas. Prompts, saídas de ferramentas, anexos e IDs de sessão ficam no histórico local.
+
+`open_pull_request` registra a URL e `openedByAgent`, distinguindo abertura confirmada de um PR já existente. A cada 15 minutos, com uma conta GitHub conectada, o servidor consulta os PRs dos projetos abertos. Merge, fechamento, reabertura, revert e correções ficam em arquivos independentes em `.verbo/metrics/pull-requests/<dono>/<repo>/<número>/`.
+
+Para um PR criado pela execução, `humanInteractionsBeforeOpen` registra a contagem acumulada até a confirmação do GitHub. `messages` inclui a mensagem que originou a delegação e as mensagens humanas ligadas a retomadas da mesma tarefa. `answers` conta cada resposta enviada pela interface a uma solicitação de permissão ou a um formulário de perguntas, inclusive nos subagentes. O painel soma os dois números e mostra a contagem por PR. Chamadas de agentes, retries automáticos e ações posteriores à abertura ficam fora da contagem desse PR. O campo fica ausente em registros sem medição e em vínculos com PRs já existentes.
+
+Um PR mergeado conta como `accepted` após uma consulta bem-sucedida pelo menos sete dias depois do merge, sem evidência de revert ou correção. O servidor reconhece revert pelo SHA do merge no commit de revert ou pela referência de um PR de revert mergeado. Uma correção entra como `fixed` quando um PR mergeado ou commit na mesma base cita explicitamente o PR original, por exemplo `Fixes #123`. Um PR relacionado com sinais de correção suscita `needs-review`. Use `--refresh` para consultar correções ou reverts que chegaram depois do acompanhamento automático. Uma execução com vários PRs conta como aceita quando todos chegam a `accepted`.
+
+Os JSONs entram pelo fluxo normal de commits do projeto. O relatório lê somente esses arquivos e funciona em qualquer clone com os registros versionados, inclusive sem o histórico local.
+
+Na interface, o ícone **Métricas** no cabeçalho do projeto abre, por tarefa e em gráficos, os indicadores, os desfechos, as tarefas por dia, a duração das últimas, as interações humanas por PR, os tokens por agente e modelo e o histórico; a janela se atualiza sozinha. Passar o mouse num PR mostra o que o GitHub diz dele agora (título, linhas adicionadas e removidas, checks, revisão), lido pela conta conectada. O vínculo criado por `open_pull_request` aparece já durante a tarefa. A seção **Pull requests** abre à direita, junto ao ambiente e aos testes. Na barra esquerda, o atalho aparece ao lado do chat ou da sala enquanto houver PR aberto. A associação do PR com o chat fica nos dados privados do servidor.

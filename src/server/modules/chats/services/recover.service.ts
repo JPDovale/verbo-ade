@@ -5,6 +5,7 @@ import type { TranscriptsRepository } from '../repositories/transcripts.reposito
 import type { TurnsRepository } from '../repositories/turns.repository';
 import type { RecordService } from './record.service';
 import type { SendService } from './send.service';
+import type { TaskService } from './task.service';
 
 /**
  * Quantas vezes seguidas um mesmo turno é retomado. Um turno que derruba o servidor toda vez não
@@ -48,7 +49,7 @@ export class RecoverService {
     private readonly send: SendService,
   ) {}
 
-  execute(): Result<Recovery, AppError> {
+  execute(tasks?: TaskService): Result<Recovery, AppError> {
     const archive = this.transcripts.list();
     if (!archive.ok) return archive;
     const resumed: string[] = [];
@@ -63,7 +64,7 @@ export class RecoverService {
         abandoned.push(chat.id);
         continue;
       }
-      void this.resume(chat, pending);
+      void this.resume(chat, pending, tasks);
       resumed.push(chat.id);
     }
     return ok({ resumed, abandoned });
@@ -73,13 +74,20 @@ export class RecoverService {
    * Retoma o turno. Se a retomada nem começa (a conta do chat sumiu, por exemplo), o turno é
    * encerrado com o motivo: senão ele ficaria tentando de novo a cada vez que o servidor sobe.
    */
-  private async resume(chat: Chat, pending: Pending): Promise<void> {
-    const sent = await this.send.execute({
-      id: chat.id,
-      text: pending.text,
-      images: [],
-      resume: true,
-    });
+  private async resume(
+    chat: Chat,
+    pending: Pending,
+    tasks: TaskService | undefined,
+  ): Promise<void> {
+    const sent = await this.send.execute(
+      {
+        id: chat.id,
+        text: pending.text,
+        images: [],
+        resume: true,
+      },
+      tasks,
+    );
     if (sent.ok || sent.error.code === 'busy') return;
     const events = this.transcripts.events(chat);
     const now = events.ok ? pendingOf(events.value) : undefined;

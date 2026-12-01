@@ -11,6 +11,7 @@ export interface Creation {
   readonly project: string;
   readonly name: string;
   readonly from: string;
+  readonly commit?: string | undefined;
   /** A branch nova (igual a `from`, a própria `from`; `null`, o HEAD solto em `from`). */
   readonly branch: string | null;
 }
@@ -45,7 +46,10 @@ export class CheckoutService {
     const folder = this.folders.prepare(id);
     if (!folder.ok) return folder;
     const { from, branch } = creation;
-    const added = this.git.addWorktree(root.value, folder.value, { from, branch });
+    const added = this.git.addWorktree(root.value, folder.value, {
+      from: creation.commit ?? from,
+      branch,
+    });
     if (!added.ok) {
       this.folders.remove(id);
       return added;

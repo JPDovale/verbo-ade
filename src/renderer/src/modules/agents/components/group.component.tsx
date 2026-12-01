@@ -28,6 +28,7 @@ function foldersOf({ root, sandboxes }: PlaceGroup): (string | undefined)[] {
 function buttonsOf(
   { group, tiles }: GroupProps,
   wording: ReturnType<typeof useAgentWording>,
+  metrics: ReturnType<typeof useWording>['metrics'],
 ): NavGroupProps['buttons'] {
   const { root, header } = group;
   const gallery = {
@@ -41,6 +42,11 @@ function buttonsOf(
       icon: 'lab',
       label: wording.testsOf(header.title),
       onPress: () => tiles.open({ kind: 'tests', slug: root }),
+    },
+    {
+      icon: 'metrics',
+      label: metrics.of(header.title),
+      onPress: () => tiles.open({ kind: 'metrics', slug: root }),
     },
     gallery,
   ];
@@ -66,7 +72,7 @@ export function GroupComponent(props: GroupProps): ReactElement {
           onPress: () => chatTiles.open(undefined, root),
         }
       }
-      buttons={buttonsOf(props, agentWording)}
+      buttons={buttonsOf(props, agentWording, wording.metrics)}
     >
       {chats?.renderSection({
         folders,

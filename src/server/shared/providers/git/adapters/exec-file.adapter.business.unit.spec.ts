@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -73,6 +81,26 @@ function project(): string {
   return dir;
 }
 
+function clones() {
+  const origin = folder();
+  run(origin, 'init', '--bare', '-q', '-b', 'main');
+  const local = project();
+  run(local, 'remote', 'add', 'origin', origin);
+  run(local, 'push', '-qu', 'origin', 'main');
+  const teammate = folder();
+  run(teammate, 'clone', '-q', origin, '.');
+  run(teammate, 'config', 'user.name', 'Maria');
+  run(teammate, 'config', 'user.email', 'maria@example.com');
+  run(teammate, 'config', 'commit.gpgsign', 'false');
+  return { origin, local, teammate, adapter: new ExecFileAdapter(inheritedEnv()) };
+}
+
+function commitTracked(dir: string, contents: string): string {
+  writeFileSync(join(dir, 'tracked.txt'), contents);
+  run(dir, 'commit', '-qm', contents, '--', 'tracked.txt');
+  return run(dir, 'rev-parse', 'HEAD');
+}
+
 /** O conteúdo de um arquivo num commit. */
 function shown(dir: string, commit: string, file: string): string {
   return run(dir, 'show', `${commit}:${file}`);
@@ -83,6 +111,78 @@ afterEach(() => {
 });
 
 describe('ExecFileAdapter', () => {
+  test('[GITEFA-BUS-U34] synchronization publishes the selected base commits and preserves uncommitted work', async () => {
+    const { origin, local, adapter } = clones();
+    const outgoing = commitTracked(local, 'local change');
+    writeFileSync(join(local, 'tracked.txt'), 'unsaved change');
+    writeFileSync(join(local, 'staged.txt'), 'staged change');
+    run(local, 'add', 'staged.txt');
+    const status = run(local, 'status', '--porcelain');
+    expect(await adapter.syncBase(local, 'main')).toStrictEqual({ ok: true, value: outgoing });
+    expect(run(origin, 'rev-parse', 'main')).toBe(outgoing);
+    expect(run(local, 'rev-parse', 'origin/main')).toBe(outgoing);
+    expect(shown(origin, 'main', 'tracked.txt')).toBe('local change');
+    expect(readFileSync(join(local, 'tracked.txt'), 'utf8')).toBe('unsaved change');
+    expect(run(local, 'status', '--porcelain')).toBe(status);
+  });
+
+  test('[GITEFA-BUS-U35] synchronization pulls the newly published commit into the worktree holding the base', async () => {
+    const { local, teammate, adapter } = clones();
+    const incoming = commitTracked(teammate, 'remote change');
+    run(teammate, 'push', '-q', 'origin', 'main');
+    run(local, 'switch', '-qc', 'other-task');
+    const copy = join(folder(), 'base checkout');
+    run(local, 'worktree', 'add', '-q', copy, 'main');
+    expect(await adapter.syncBase(local, 'origin/main')).toStrictEqual({
+      ok: true,
+      value: incoming,
+    });
+    expect(run(copy, 'rev-parse', 'HEAD')).toBe(incoming);
+    expect(readFileSync(join(copy, 'tracked.txt'), 'utf8')).toBe('remote change');
+    expect(run(local, 'branch', '--show-current')).toBe('other-task');
+    expect(readFileSync(join(local, 'tracked.txt'), 'utf8')).toBe('v1');
+  });
+
+  test('[GITEFA-BUS-U36] synchronization fast-forwards a base that no worktree has checked out', async () => {
+    const { local, teammate, adapter } = clones();
+    const incoming = commitTracked(teammate, 'remote change');
+    run(teammate, 'push', '-q', 'origin', 'main');
+    run(local, 'switch', '-qc', 'other-task');
+    expect(await adapter.syncBase(local, 'main')).toStrictEqual({ ok: true, value: incoming });
+    expect(run(local, 'rev-parse', 'main')).toBe(incoming);
+    expect(run(local, 'branch', '--show-current')).toBe('other-task');
+    expect(readFileSync(join(local, 'tracked.txt'), 'utf8')).toBe('v1');
+  });
+
+  test('[GITEFA-BUS-U37] synchronization refuses divergence and keeps both sets of commits', async () => {
+    const { origin, local, teammate, adapter } = clones();
+    const outgoing = commitTracked(local, 'local change');
+    const incoming = commitTracked(teammate, 'remote change');
+    run(teammate, 'push', '-q', 'origin', 'main');
+    expect(await adapter.syncBase(local, 'main')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'git-base-diverged',
+        message:
+          'main e origin/main divergiram (1 à frente, 1 atrás). Concilie os históricos antes de iniciar a tarefa.',
+      },
+    });
+    expect(run(local, 'rev-parse', 'main')).toBe(outgoing);
+    expect(run(origin, 'rev-parse', 'main')).toBe(incoming);
+  });
+
+  test('[GITEFA-BUS-U38] synchronization preserves changes that conflict with incoming commits', async () => {
+    const { local, teammate, adapter } = clones();
+    const before = run(local, 'rev-parse', 'main');
+    commitTracked(teammate, 'remote change');
+    run(teammate, 'push', '-q', 'origin', 'main');
+    writeFileSync(join(local, 'tracked.txt'), 'unsaved change');
+    const result = await adapter.syncBase(local, 'main');
+    expect(!result.ok && result.error.code).toBe('git-base-update-failed');
+    expect(run(local, 'rev-parse', 'main')).toBe(before);
+    expect(readFileSync(join(local, 'tracked.txt'), 'utf8')).toBe('unsaved change');
+  });
+
   test('[GITEFA-BUS-U01] the root of a repository is its top folder, even from a subfolder', () => {
     const dir = repository('Ana');
     mkdirSync(join(dir, 'src', 'app'), { recursive: true });

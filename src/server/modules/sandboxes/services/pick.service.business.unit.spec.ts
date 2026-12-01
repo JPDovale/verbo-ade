@@ -60,10 +60,10 @@ function world(
 }
 
 describe('PickService', () => {
-  test('[SBPICK-BUS-U01] a new worktree is a copy on a branch of its own, named after the first line of the message', () => {
+  test('[SBPICK-BUS-U01] a new worktree is a copy on a branch of its own, named after the first line of the message', async () => {
     const { repo, copies, pick } = world();
     const choice = { kind: 'new', name: '\n  Tela de login  \ncom detalhes' } as const;
-    expect(pick.execute(repo, choice)).toStrictEqual({
+    expect(await pick.execute(repo, choice)).toStrictEqual({
       ok: true,
       value: {
         path: join(copies, 'tela-de-login-t1'),
@@ -73,24 +73,24 @@ describe('PickService', () => {
     });
   });
 
-  test('[SBPICK-BUS-U02] a message without text still names the new worktree', () => {
+  test('[SBPICK-BUS-U02] a message without text still names the new worktree', async () => {
     const { repo, copies, pick } = world();
-    expect(pick.execute(repo, { kind: 'new', name: '  ' })).toStrictEqual({
+    expect(await pick.execute(repo, { kind: 'new', name: '  ' })).toStrictEqual({
       ok: true,
       value: { path: join(copies, 'chat-t1'), branch: 'verbo/chat', from: 'main' },
     });
   });
 
-  test('[SBPICK-BUS-U03] an existing worktree is used on the branch its folder is on now', () => {
+  test('[SBPICK-BUS-U03] an existing worktree is used on the branch its folder is on now', async () => {
     const { repo, records, pick } = world({ all: ['main'], current: 'verbo/nova' });
     records.put(record(repo, 'busca'));
-    expect(pick.execute(repo, { kind: 'existing', id: 'busca' })).toStrictEqual({
+    expect(await pick.execute(repo, { kind: 'existing', id: 'busca' })).toStrictEqual({
       ok: true,
       value: { path: `${repo}/copias/busca`, branch: 'verbo/nova', from: 'main' },
     });
   });
 
-  test('[SBPICK-BUS-U04] the folder of the project, a slot of the tests, another project or a gone one are refused', () => {
+  test('[SBPICK-BUS-U04] the folder of the project, a slot of the tests, another project or a gone one are refused', async () => {
     const { repo, records, pick } = world();
     records.put(record(repo, 'raiz', { path: repo }));
     records.put(record(repo, 'vaga', { kind: 'slot' }));
@@ -99,16 +99,18 @@ describe('PickService', () => {
       ok: false,
       error: { code: 'unknown-worktree', message: 'Essa worktree não existe mais no projeto.' },
     };
-    expect(pick.execute(repo, { kind: 'existing', id: 'raiz' })).toStrictEqual(unknown);
-    expect(pick.execute(repo, { kind: 'existing', id: 'vaga' })).toStrictEqual(unknown);
-    expect(pick.execute(repo, { kind: 'existing', id: 'alheio' })).toStrictEqual(unknown);
-    expect(pick.execute(repo, { kind: 'existing', id: 'sumiu' })).toStrictEqual(unknown);
+    expect(await pick.execute(repo, { kind: 'existing', id: 'raiz' })).toStrictEqual(unknown);
+    expect(await pick.execute(repo, { kind: 'existing', id: 'vaga' })).toStrictEqual(unknown);
+    expect(await pick.execute(repo, { kind: 'existing', id: 'alheio' })).toStrictEqual(unknown);
+    expect(await pick.execute(repo, { kind: 'existing', id: 'sumiu' })).toStrictEqual(unknown);
   });
 
-  test('[SBPICK-BUS-U05] a worktree with a detached HEAD is refused, and failures come back', () => {
+  test('[SBPICK-BUS-U05] a worktree with a detached HEAD is refused, and failures come back', async () => {
     const detached = world({ all: ['main'], current: null });
     detached.records.put(record(detached.repo, 'solto'));
-    expect(detached.pick.execute(detached.repo, { kind: 'existing', id: 'solto' })).toStrictEqual({
+    expect(
+      await detached.pick.execute(detached.repo, { kind: 'existing', id: 'solto' }),
+    ).toStrictEqual({
       ok: false,
       error: {
         code: 'detached-worktree',
@@ -119,13 +121,13 @@ describe('PickService', () => {
     const broken = world(undefined, {
       'sandboxes.yaml': { code: 'io-failed', message: 'disco cheio' },
     });
-    expect(broken.pick.execute(broken.repo, { kind: 'existing', id: 'x' })).toStrictEqual({
+    expect(await broken.pick.execute(broken.repo, { kind: 'existing', id: 'x' })).toStrictEqual({
       ok: false,
       error: { code: 'io-failed', message: 'disco cheio' },
     });
     const gone = world();
     gone.records.put(record(gone.repo, 'fora', { path: '/nao/e/repo' }));
-    expect(gone.pick.execute(gone.repo, { kind: 'existing', id: 'fora' })).toStrictEqual({
+    expect(await gone.pick.execute(gone.repo, { kind: 'existing', id: 'fora' })).toStrictEqual({
       ok: false,
       error: { code: 'not-a-repository', message: '/nao/e/repo não está num repositório git.' },
     });

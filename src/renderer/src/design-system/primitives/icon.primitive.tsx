@@ -5,6 +5,8 @@ import {
   Globe,
   RotateCw,
   Blocks,
+  ChartNoAxesCombined,
+  GitPullRequest,
   Bot,
   ShieldQuestion,
   ChevronRight,
@@ -53,6 +55,8 @@ const ICONS = {
   gallery: LayoutGrid,
   /** Os testes de um projeto. */
   lab: FlaskConical,
+  metrics: ChartNoAxesCombined,
+  pull: GitPullRequest,
   settings: Settings,
   minimize: Minus,
   maximize: Square,

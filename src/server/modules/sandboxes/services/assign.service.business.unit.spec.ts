@@ -42,10 +42,10 @@ function world(known: FixedBranches = { all: ['main', 'develop'], current: 'main
 }
 
 describe('AssignService', () => {
-  test('[ASSIGN-BUS-U01] a worktree of its own, on a new branch from the current one, registered as a stopped task sandbox', () => {
+  test('[ASSIGN-BUS-U01] a worktree of its own, on a new branch from the current one, registered as a stopped task sandbox', async () => {
     const { repo, copies, git, records, assign } = world();
     const path = join(copies, 'tela-de-login-t1');
-    expect(assign.execute(repo, 'Tela de login')).toStrictEqual({
+    expect(await assign.execute(repo, 'Tela de login')).toStrictEqual({
       ok: true,
       value: { path, branch: 'verbo/tela-de-login', from: 'main' },
     });
@@ -73,10 +73,10 @@ describe('AssignService', () => {
     });
   });
 
-  test('[ASSIGN-BUS-U02] the base of the project wins, and from a folder inside it the copy is of the same repository', () => {
+  test('[ASSIGN-BUS-U02] the base of the project wins, and from a folder inside it the copy is of the same repository', async () => {
     const { repo, copies, git, manifests, assign } = world();
     manifests.write(repo, { version: 1, name: 'Loja', base: 'develop' });
-    expect(assign.execute(join(repo, 'apps'), 'Busca')).toStrictEqual({
+    expect(await assign.execute(join(repo, 'apps'), 'Busca')).toStrictEqual({
       ok: true,
       value: { path: join(copies, 'busca-t1'), branch: 'verbo/busca', from: 'develop' },
     });
@@ -85,23 +85,23 @@ describe('AssignService', () => {
     ]);
   });
 
-  test('[ASSIGN-BUS-U03] the branch takes the first 40 letters of the name, a name with no letters is a task, and a taken one gets a number', () => {
+  test('[ASSIGN-BUS-U03] the branch takes the first 40 letters of the name, a name with no letters is a task, and a taken one gets a number', async () => {
     const { repo, assign } = world({
       all: ['main', 'verbo/busca', 'verbo/busca-2', 'origin/verbo/tarefa'],
       current: 'main',
     });
-    const long = assign.execute(repo, 'Corrija o login quando a senha expira e a sessão cai');
-    const blank = assign.execute(repo, '…');
-    const taken = assign.execute(repo, 'Busca');
+    const long = await assign.execute(repo, 'Corrija o login quando a senha expira e a sessão cai');
+    const blank = await assign.execute(repo, '…');
+    const taken = await assign.execute(repo, 'Busca');
     expect(long.ok && long.value.branch).toBe('verbo/corrija-o-login-quando-a-senha-expira-e');
     expect(blank.ok && blank.value.branch).toBe('verbo/tarefa');
     expect(taken.ok && taken.value.branch).toBe('verbo/busca-3');
   });
 
-  test('[ASSIGN-BUS-U04] with no base and a detached root, or outside a repository, no copy is made', () => {
+  test('[ASSIGN-BUS-U04] with no base and a detached root, or outside a repository, no copy is made', async () => {
     const detached = world({ all: ['main'], current: null });
     const outside = folder();
-    expect(detached.assign.execute(detached.repo, 'Busca')).toStrictEqual({
+    expect(await detached.assign.execute(detached.repo, 'Busca')).toStrictEqual({
       ok: false,
       error: {
         code: 'no-base',
@@ -109,7 +109,7 @@ describe('AssignService', () => {
           'O projeto não tem branch base e a raiz não está numa branch: escolha a branch base do projeto.',
       },
     });
-    expect(detached.assign.execute(outside, 'Busca')).toStrictEqual({
+    expect(await detached.assign.execute(outside, 'Busca')).toStrictEqual({
       ok: false,
       error: { code: 'not-a-repository', message: `${outside} não está num repositório git.` },
     });

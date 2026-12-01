@@ -1,7 +1,7 @@
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { Codex } from '@openai/codex-sdk';
 import { homedir, tmpdir, userInfo } from 'node:os';
-import { join, parse } from 'node:path';
+import { join, parse, resolve as absolutePath } from 'node:path';
 import { GetHandler as GetAgentHandler } from './modules/agents/handlers/get.handler';
 import { ListHandler as ListAgentsHandler } from './modules/agents/handlers/list.handler';
 import { RemoveHandler as RemoveAgentHandler } from './modules/agents/handlers/remove.handler';
@@ -188,6 +188,19 @@ import { DriveService } from './modules/browser/services/drive.service';
 import { ToolsService as BrowserToolsService } from './modules/browser/services/tools.service';
 import { RenameService } from './modules/sandboxes/services/rename.service';
 import { ReadService } from './modules/chats/services/read.service';
+import { TaskService } from './modules/chats/services/task.service';
+import { RecordsRepository } from './modules/metrics/repositories/records.repository';
+import { PullsRepository } from './modules/metrics/repositories/pulls.repository';
+import { RunsRepository as MetricsRunsRepository } from './modules/metrics/repositories/runs.repository';
+import { PullHandler } from './modules/metrics/handlers/pull.handler';
+import { PullsHandler } from './modules/metrics/handlers/pulls.handler';
+import { ReportHandler as MetricsReportHandler } from './modules/metrics/handlers/report.handler';
+import { LinkService as MetricsLinkService } from './modules/metrics/services/link.service';
+import { DetailsService } from './modules/metrics/services/details.service';
+import { PullsService } from './modules/metrics/services/pulls.service';
+import { SettleService } from './modules/metrics/services/settle.service';
+import { ReportService } from './modules/metrics/services/report.service';
+import { SyncService } from './modules/metrics/services/sync.service';
 import { LineageService } from './modules/tests/services/lineage.service';
 import { WaitService as WaitBrowserService } from './modules/browser/services/wait.service';
 import { ListHandler as ListRoomsHandler } from './modules/rooms/handlers/list.handler';
@@ -308,6 +321,9 @@ function foundations(env: Env) {
     devices: new PairedRepository(documents, secrets),
     codes: new CodesRepository(documents),
     turns: new TurnsRepository(),
+    runs: new MetricsRunsRepository(documents, disk, new SystemAdapter(16)),
+    metrics: new RecordsRepository(disk),
+    pulls: new PullsRepository(documents),
     /**
      * Os trabalhos que sobem com o servidor (no boot, sem interface) e param com ele: a retomada dos
      * turnos interrompidos, e é aqui que as rotinas e os agendamentos vão entrar.
@@ -394,7 +410,8 @@ function chatHandlers(
   },
   workbench: Workbench,
 ): Handler[] {
-  const { documents, definitions, plans, bindings, turns, clock, cast, mine, registry } = base;
+  const { documents, definitions, plans, bindings, turns, clock, cast, mine, registry, runs } =
+    base;
   const { tests, assign, pick } = workbench;
   const config = new FsAdapter(base.config);
   const transcripts = new TranscriptsRepository(config);
@@ -416,6 +433,7 @@ function chatHandlers(
   const create = new CreateChatService(transcripts, links, clock, lineup);
   const reach = new ReachService(definitions, plans, transcripts);
   const rounds = new RoundsService(definitions, workbench.evals, transcripts, clock);
+  const tasks = new TaskService(runs, rounds);
   const brief = new BriefService(
     resolve,
     plans,
@@ -424,39 +442,56 @@ function chatHandlers(
         reach,
         new HandoffService(create, assign, base.guard, transcripts),
         rounds,
+        tasks,
       ),
       tests,
-      new ContinueService(reach, transcripts, turns, new DispatchService(base.guard, rounds)),
+      new ContinueService(
+        reach,
+        transcripts,
+        turns,
+        new DispatchService(base.guard, rounds, tasks),
+      ),
       workbench.bench,
     ),
     cast,
   );
   const send = new SendChatService(brief, record, connections.runtimes, turns);
   const recover = new RecoverService(transcripts, turns, record, send);
-  base.jobs.push({
-    name: 'recover',
-    start: () => {
-      const recovered = recover.execute();
-      if (!recovered.ok) return Promise.resolve(recovered);
-      const { resumed, abandoned } = recovered.value;
-      const said = `${String(resumed.length)} turno(s) retomado(s), ${String(abandoned.length)} encerrado(s)`;
-      return Promise.resolve(ok(said));
-    },
-    stop: () => Promise.resolve(ok('')),
-  });
+  base.jobs.push(recoveryJob(recover, tasks, runs));
   return [
     new ListChatsHandler(new ListChatsService(transcripts)),
     new CreateChatHandler(new OpenChatService(lineup, pick, create)),
     new CallChatHandler(create),
     new ChatHistoryHandler(new ChatHistoryService(transcripts, links, turns)),
-    new SendChatHandler(send),
+    new SendChatHandler(send, tasks),
     new StopChatHandler(new StopChatService(turns)),
-    new AnswerChatHandler(new AnswerChatService(turns)),
+    new AnswerChatHandler(new AnswerChatService(turns, runs)),
     new ActivityHandler(new ActivityService(turns)),
     new SeenHandler(new SeenService(turns)),
     new RemoveChatHandler(new RemoveChatService(transcripts, links, turns)),
     new ChatFileHandler(new ChatFileService(transcripts)),
   ];
+}
+
+function recoveryJob(
+  recover: RecoverService,
+  tasks: TaskService,
+  runs: MetricsRunsRepository,
+): Job {
+  return {
+    name: 'recover',
+    start: () => {
+      const restored = runs.restore();
+      const recovered = recover.execute(tasks);
+      if (!recovered.ok) return Promise.resolve(recovered);
+      const { resumed, abandoned } = recovered.value;
+      runs.interruptExcept(resumed);
+      if (!restored.ok) return Promise.resolve(restored);
+      const said = `${String(resumed.length)} turno(s) retomado(s), ${String(abandoned.length)} encerrado(s)`;
+      return Promise.resolve(ok(said));
+    },
+    stop: () => Promise.resolve(ok('')),
+  };
 }
 
 /**
@@ -467,6 +502,7 @@ function githubKit(base: Foundations) {
   return {
     accounts: new GithubAccountsRepository(base.documents),
     github: new GhAdapter({ runner: new ChildProcessAdapter(), baseEnv: inheritedEnv() }),
+    link: new MetricsLinkService(base.pulls, base.runs, base.metrics),
   };
 }
 
@@ -479,7 +515,42 @@ function githubHandlers(base: Foundations, kit: ReturnType<typeof githubKit>): H
     new FinishGithubHandler(new FinishGithubService(flows, github, accounts)),
     new CancelGithubHandler(new CancelGithubService(flows, accounts)),
     new RemoveGithubHandler(new RemoveGithubService(accounts)),
+    new MetricsReportHandler(new ReportService(base.metrics)),
+    new PullsHandler(new PullsService(base.pulls, base.metrics)),
+    new PullHandler(new DetailsService(github, accounts, base.clock)),
   ];
+}
+
+function metricsJob(base: Foundations, gh: ReturnType<typeof githubKit>): Job {
+  const projects = new OpenedRepository(base.documents);
+  const sync = new SyncService(base.metrics, gh.github, gh.accounts, base.clock);
+  const settle = new SettleService(base.pulls, base.runs, base.metrics);
+  const stop = new AbortController();
+  async function watch(): Promise<void> {
+    if (stop.signal.aborted) return;
+    // As execuções terminadas vão para o projeto; os PRs vinculados entram nas tarefas deles.
+    for (const done of [base.runs.flush(), settle.execute()])
+      if (!done.ok) say(`metrics: ${done.error.message}`);
+    const opened = projects.all();
+    for (const project of opened.ok ? opened.value : []) {
+      if (stop.signal.aborted) return;
+      const refreshed = await sync.execute(project, false, base.pulls.forProject(project));
+      if (!refreshed.ok) say(`metrics: ${refreshed.error.message}`);
+    }
+    await base.clock.sleep(15 * 60_000);
+    void watch();
+  }
+  return {
+    name: 'metrics',
+    start: () => {
+      void watch();
+      return Promise.resolve(ok('acompanhando os pull requests dos projetos abertos'));
+    },
+    stop: () => {
+      stop.abort();
+      return Promise.resolve(ok(''));
+    },
+  };
 }
 
 /**
@@ -630,7 +701,7 @@ async function serve(env: Env): Promise<void> {
       assign,
       pick: new PickSandboxService(kit.records, base.git, assign),
       bench: new BenchService(
-        new GithubToolsService(gh.accounts, gh.github, rename),
+        new GithubToolsService(gh.accounts, gh.github, rename, gh.link),
         browser.tools,
         sandboxes.tools,
         new ReadService(history),
@@ -639,6 +710,7 @@ async function serve(env: Env): Promise<void> {
     }),
     ...hostHandlers(base, transport, info),
   ];
+  base.jobs.push(metricsJob(base, gh));
   const authorize = new AuthorizeService(base.devices, base.clock);
   const claim = new ClaimService(base.codes, base.devices, base.clock, new SystemAdapter(24));
   const served = await new ServeService(transport, base.identity).execute(
@@ -699,6 +771,35 @@ function services(): OsServiceAdapter {
   return new OsServiceAdapter({ ...machine(), home: homedir() });
 }
 
+function manageService(env: Env, command: 'install' | 'uninstall'): void {
+  const result =
+    command === 'install'
+      ? new InstallService(services(), foundations(env).lifecycle).execute()
+      : new UninstallService(services()).execute();
+  if (!result.ok) fatal(result.error.message);
+  say(`Serviço ${command === 'install' ? 'instalado' : 'removido'}: ${result.value}`);
+}
+
+async function metrics(env: Env, args: readonly string[]): Promise<void> {
+  const base = foundations(env);
+  const paths = args.filter((arg) => arg !== '--refresh');
+  if (paths.length > 1) fatal('Use metrics [pasta-do-projeto] [--refresh].');
+  const project = absolutePath(paths[0] ?? '.');
+  if (args.includes('--refresh')) {
+    const gh = githubKit(base);
+    const sync = new SyncService(base.metrics, gh.github, gh.accounts, base.clock);
+    const refreshed = await sync.execute(project, true, base.pulls.forProject(project));
+    if (!refreshed.ok) fatal(refreshed.error.message);
+    if (refreshed.value.unavailable.length > 0)
+      process.stderr.write(`Sem observação nova para: ${refreshed.value.unavailable.join(', ')}\n`);
+  }
+  const settled = new SettleService(base.pulls, base.runs, base.metrics).execute();
+  if (!settled.ok) fatal(settled.error.message);
+  const report = new ReportService(base.metrics).execute(project);
+  if (!report.ok) fatal(report.error.message);
+  say(JSON.stringify(report.value, null, 2));
+}
+
 /** A linha de comando: `serve` (o padrão), `install`, `uninstall`, `pair` e `network`. */
 function main(): void {
   const env = readEnv();
@@ -706,16 +807,7 @@ function main(): void {
   const [command = 'serve', ...rest] = args;
   const base = (): Foundations => foundations(env);
   if (command === 'serve') return void serve(env);
-  if (command === 'install') {
-    const installed = new InstallService(services(), base().lifecycle).execute();
-    return installed.ok
-      ? say(`Serviço instalado: ${installed.value}`)
-      : fatal(installed.error.message);
-  }
-  if (command === 'uninstall') {
-    const removed = new UninstallService(services()).execute();
-    return removed.ok ? say(`Serviço removido: ${removed.value}`) : fatal(removed.error.message);
-  }
+  if (command === 'install' || command === 'uninstall') return manageService(env, command);
   if (command === 'pair') {
     const code = new CodeService(base().codes, base().clock).execute();
     return code.ok
@@ -725,7 +817,10 @@ function main(): void {
       : fatal(code.error.message);
   }
   if (command === 'network') return network(env, rest);
-  fatal(`Comando desconhecido: ${command}. Use serve, install, uninstall, pair ou network.`);
+  if (command === 'metrics') return void metrics(env, rest);
+  fatal(
+    `Comando desconhecido: ${command}. Use serve, install, uninstall, pair, network ou metrics.`,
+  );
 }
 
 main();

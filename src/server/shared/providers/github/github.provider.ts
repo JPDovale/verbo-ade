@@ -34,6 +34,11 @@ export interface PullRequest {
   readonly draft: boolean;
 }
 
+export interface OpenedPullRequest {
+  readonly url: string;
+  readonly created: boolean;
+}
+
 /** Um check de um pull request: o nome, o workflow, como está e o link dele. */
 export interface Check {
   readonly name: string;
@@ -59,8 +64,8 @@ export abstract class GithubProvider {
     folder: string,
     target: { readonly repository: string; readonly branch: string },
   ): Promise<Result<string, AppError>>;
-  /** Abre o pull request (ou acha o que já existe para a branch): a URL dele. */
-  abstract open(home: string, pull: PullRequest): Promise<Result<string, AppError>>;
+  /** Abre o pull request ou acha o que já existe para a branch. */
+  abstract open(home: string, pull: PullRequest): Promise<Result<OpenedPullRequest, AppError>>;
   /** Os checks do pull request da branch agora (nenhum, enquanto o CI não começou). */
   abstract checks(
     home: string,

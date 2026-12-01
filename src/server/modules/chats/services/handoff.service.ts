@@ -41,11 +41,16 @@ export class HandoffService {
     private readonly transcripts: TranscriptsRepository,
   ) {}
 
-  execute(chat: Chat, agent: Agent, task: string, conversation?: string): Result<Child, AppError> {
+  async execute(
+    chat: Chat,
+    agent: Agent,
+    task: string,
+    conversation?: string,
+  ): Promise<Result<Child, AppError>> {
     if (conversation === undefined) {
       // A cópia de quem delega é conferida antes do chat novo, para não sobrar um chat sem tarefa.
       const guarded = this.guarded(chat.worktree ?? null, agent);
-      return guarded.ok ? this.opened(chat, agent, task) : guarded;
+      return guarded.ok ? await this.opened(chat, agent, task) : guarded;
     }
     const child = this.continued(chat, agent, conversation);
     if (!child.ok) return child;
@@ -80,8 +85,8 @@ export class HandoffService {
   }
 
   /** Um chat novo do agente, com a cópia de trabalho em que a tarefa fica. */
-  private opened(chat: Chat, agent: Agent, task: string): Result<Child, AppError> {
-    const worktree = this.worktreeOf(chat, task);
+  private async opened(chat: Chat, agent: Agent, task: string): Promise<Result<Child, AppError>> {
+    const worktree = await this.worktreeOf(chat, task);
     if (!worktree.ok)
       return fail({
         code: worktree.error.code,
@@ -105,9 +110,9 @@ export class HandoffService {
    * Onde a tarefa trabalha: na cópia de quem delega, se ele já trabalha numa; a que a pessoa delega
    * num projeto, numa cópia nova; fora de um projeto, em nenhuma.
    */
-  private worktreeOf(chat: Chat, task: string): Result<Worktree | null, AppError> {
+  private async worktreeOf(chat: Chat, task: string): Promise<Result<Worktree | null, AppError>> {
     if (chat.worktree !== undefined) return ok(chat.worktree);
     if (chat.parent !== undefined || chat.project === undefined) return ok(null);
-    return this.assign.execute(chat.project, headlineOf(task));
+    return await this.assign.execute(chat.project, headlineOf(task), 'synchronized');
   }
 }

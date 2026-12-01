@@ -30,6 +30,8 @@ export abstract class DocumentsProvider {
   abstract readText(path: string): Result<string, AppError>;
   /** Grava o texto inteiro (criando as pastas de cima). */
   abstract writeText(path: string, text: string): Result<string, AppError>;
+  /** Publica o texto inteiro. Em modo exclusivo, só aceita um arquivo existente se for idêntico. */
+  abstract publish(path: string, text: string, exclusive?: boolean): Result<string, AppError>;
   /** Acrescenta o texto ao fim do arquivo, sem reescrever o resto (criando-o, se faltar). */
   abstract appendText(path: string, text: string): Result<string, AppError>;
   /** Os bytes de um arquivo, em base64 (`not-found` quando ele não existe). */

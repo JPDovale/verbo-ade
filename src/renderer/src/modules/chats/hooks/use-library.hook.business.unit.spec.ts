@@ -141,4 +141,17 @@ describe('useLibrary (chats)', () => {
     );
     expect(calls.length).toBe(3);
   });
+
+  test('[CHLSTK-BUS-U07] while a chat works, the list is read again on its own (what changes mid-turn shows up)', async () => {
+    const answers: Record<string, unknown> = { 'chats:list': ok({ chats: [], invalid: [] }) };
+    mainAnswering(answers);
+    const busy: Activity = { working: ['outro'], asking: [], unread: [] };
+    const { result, unmount } = renderHook(() => useLibrary(busy, 20));
+    await waitFor(() => expect(result.current.state).toStrictEqual({ status: 'ready', chats: [] }));
+    answers['chats:list'] = ok({ chats: [hello], invalid: [] });
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'ready', chats: [hello] }),
+    );
+    unmount();
+  });
 });

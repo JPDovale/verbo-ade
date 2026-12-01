@@ -241,6 +241,17 @@ class Arrival {
 
 type ClaudeRuntime = Extract<Turn['runtime'], { provider: 'claude-code' }>;
 
+function recordSpend(turn: Turn, message: Extract<SDKMessage, { type: 'result' }>): void {
+  if (!message.usage) return;
+  const { input_tokens, output_tokens } = message.usage;
+  const cacheRead = message.usage.cache_read_input_tokens ?? 0;
+  const cacheWrite = message.usage.cache_creation_input_tokens ?? 0;
+  turn.onTokens?.({
+    input: { total: input_tokens + cacheRead + cacheWrite, cacheRead, cacheWrite },
+    output: output_tokens,
+  });
+}
+
 /** A sessão depois de uma mensagem do SDK: a nova é avisada ao turno assim que aparece. */
 function follow(turn: Turn, current: string | undefined, seen?: string): string | undefined {
   const known = seen || current;
@@ -642,6 +653,7 @@ export class AgentSdkAdapter extends ClaudeCodeProvider {
         [...arrival.observe(message), ...eventsOf(message)].forEach(emit);
         if (message.type !== 'result') continue;
         [arrival.usage(message)].forEach((usage) => usage && emit(usage));
+        recordSpend(turn, message);
         const failure = ending(message);
         if (failure) emit(failure);
         return ok({ session, ok: failure === undefined });

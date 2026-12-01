@@ -44,6 +44,7 @@ function dockOf(sandboxes: readonly Sandbox[], runs: readonly TestRun[]) {
   const channels: string[] = [];
   const answers: Record<string, unknown> = {
     'sandboxes:list': ok({ sandboxes }),
+    'sandboxes:start': ok(login),
     'sandboxes:stop': ok(login),
     'sandboxes:log': ok({ text: '' }),
     'terminals:list': ok({ terminals: [] }),
@@ -187,6 +188,43 @@ describe('DockComponent', () => {
         'sandboxes:start',
       ]),
     );
+    unmount();
+  });
+
+  test('[DOCK-BUS-U09] a PR alone opens the environment sidebar and keeps its latest outcome visible', async () => {
+    document.documentElement.lang = 'en';
+    localStorage.clear();
+    const prior = dockOf([], []);
+    prior.unmount();
+    const url = 'https://github.com/ana/loja/pull/7';
+    const { container, unmount } = render(
+      <DockComponent
+        branches={[]}
+        chats={['chat']}
+        folders={['/loja']}
+        project="/loja"
+        pulls={[
+          {
+            chat: 'chat',
+            project: '/loja',
+            url,
+            openedByAgent: true,
+            verdict: 'observing',
+            events: [],
+          },
+        ]}
+      />,
+    );
+    const view = within(container);
+    expect(view.getByText('Pull requests').textContent).toBe('Pull requests');
+    expect(
+      view.getByRole('link', { name: 'Open pull request #7 on GitHub' }).getAttribute('href'),
+    ).toBe(url);
+    expect((await view.findByText('Merged · observing', { selector: 'span' })).textContent).toBe(
+      'Merged · observing',
+    );
+    expect(view.getByText('#7').textContent).toBe('#7');
+    expect(view.queryByText('Tests')).toBe(null);
     unmount();
   });
 });

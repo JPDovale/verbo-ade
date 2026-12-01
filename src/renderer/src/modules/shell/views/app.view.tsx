@@ -10,6 +10,7 @@ import { PanelComponent as ChatPanel } from '../../chats/components/panel.compon
 import { SidebarComponent as ChatsSidebar } from '../../chats/components/sidebar.component';
 import { useActivity } from '../../chats/hooks/use-activity.hook';
 import { useLibrary as useChats } from '../../chats/hooks/use-library.hook';
+import { usePulls } from '../../projects/hooks/use-pulls.hook';
 import { PanelComponent as SettingsPanel } from '../../settings/components/panel.component';
 import { ActivityBarComponent, type Section } from '../components/activity-bar.component';
 import { TitleBarComponent } from '../components/title-bar.component';
@@ -28,6 +29,7 @@ export function AppView(): ReactElement {
   const pack = useIconPacks().find(({ id }) => id === appearance.icons);
   const activity = useActivity();
   const library = useChats(activity);
+  const pulls = usePulls(section === 'agents');
   const desk = useDesk();
   // Sair da seção desfaz as criações abertas: o rascunho delas não sobrevive a ela.
   const select = (next: Section): void => {
@@ -52,6 +54,7 @@ export function AppView(): ReactElement {
         crew={crew}
         onOpen={open}
         opened={opened}
+        pulls={pulls}
       />
     ),
     renderWindow: (tile, crew) => (
@@ -60,6 +63,7 @@ export function AppView(): ReactElement {
         crew={crew}
         library={library}
         onConnect={connect}
+        pulls={pulls}
         tile={tile}
       />
     ),

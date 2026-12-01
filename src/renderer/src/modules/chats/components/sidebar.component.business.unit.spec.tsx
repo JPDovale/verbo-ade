@@ -245,4 +245,39 @@ describe('SidebarComponent (chats)', () => {
     );
     expect(within(container).getByRole('button').textContent).toBe('OláRevisor · verbo/tarefa');
   });
+
+  test('[CHSIDC-BUS-U92] a delegate’s open PR appears beside the room and disappears from the sidebar after merge', () => {
+    document.documentElement.lang = 'en';
+    const url = 'https://github.com/ana/loja/pull/7';
+    const base = {
+      activity: IDLE,
+      crew: NOBODY,
+      chats: [talk('leader'), { ...talk('delegate'), parent: 'leader' }],
+      onOpen: () => {},
+      opened: [],
+    };
+    const pull = {
+      chat: 'delegate',
+      project: '/loja',
+      url,
+      openedByAgent: true,
+      verdict: 'open' as const,
+      events: [],
+    };
+    const { container, rerender } = render(
+      <SidebarComponent {...base} pulls={new Map([['delegate', [pull]]])} />,
+    );
+    const view = within(container);
+    const label = 'Open pull request #7 on GitHub';
+    expect(view.getByRole('link', { name: label }).getAttribute('href')).toBe(url);
+    expect(view.getByRole('link', { name: label }).textContent).toBe('');
+    expect(view.getAllByRole('button').length).toBe(1);
+    rerender(
+      <SidebarComponent
+        {...base}
+        pulls={new Map([['delegate', [{ ...pull, verdict: 'observing' as const }]]])}
+      />,
+    );
+    expect(view.queryByRole('link', { name: label })).toBe(null);
+  });
 });

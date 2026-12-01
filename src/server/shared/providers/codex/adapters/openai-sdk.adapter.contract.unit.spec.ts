@@ -12,6 +12,7 @@ import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type { Answer, Ask, Turn, TurnEvent } from '../../../../../shared/schemas/chat.schema';
 import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
+import type { Tokens } from '../../../../../shared/schemas/metrics.schema';
 import { OpenaiSdkAdapter, type OpenaiSdkOptions } from './openai-sdk.adapter';
 
 /** O que o app-server de mentira lê de cada mensagem escrita: o método, ou o id da resposta. */
@@ -64,6 +65,12 @@ const begun = (value: object): string => notice('item/started', { item: value, t
 const done = (value: object): string => notice('item/completed', { item: value, threadId: 'th-1' });
 const ended = (status: string, error: unknown = null): string =>
   notice('turn/completed', { threadId: 'th-1', turn: { id: 'tu-1', status, error } });
+const tally = (inputTokens: number, cachedInputTokens: number, outputTokens: number) => ({
+  inputTokens,
+  cachedInputTokens,
+  outputTokens,
+  totalTokens: inputTokens + outputTokens,
+});
 
 /** O começo de todo turno: apresentar-se, abrir a thread e começar o turno, que traz `events`. */
 function turnScript(events: readonly string[], more: Script = {}): Script {
@@ -477,6 +484,26 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       { type: 'result', call: 'c1', ok: true, summary: 'a.txt', output: 'a.txt\n' },
       { type: 'text', text: 'Um arquivo.' },
       { type: 'usage', used: 5400, limit: 258_400 },
+    ]);
+  });
+
+  test('[CODEX-CTR-U17] task metering reports the change in usage across requests without previous turns or duplicate notices', async () => {
+    const measured: Tokens[] = [];
+    const first = notice('thread/tokenUsage/updated', {
+      tokenUsage: { total: tally(130, 40, 36), last: tally(30, 10, 6) },
+    });
+    const second = notice('thread/tokenUsage/updated', {
+      tokenUsage: { total: tally(170, 55, 45), last: tally(40, 15, 9) },
+    });
+    await converse(
+      turnScript([first, second, second, ended('completed')]),
+      turnOf({
+        session: 'th-9',
+        onTokens: (tokens) => measured.push(tokens),
+      }),
+    );
+    expect(measured).toStrictEqual([
+      { input: { total: 70, cacheRead: 25, cacheWrite: null }, output: 15 },
     ]);
   });
 

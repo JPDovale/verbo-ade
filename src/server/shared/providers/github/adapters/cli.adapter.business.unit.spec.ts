@@ -294,13 +294,13 @@ describe('CliAdapter (github)', () => {
     };
     expect(await github.open('/privada/github/conta', pull)).toStrictEqual({
       ok: true,
-      value: 'https://github.com/ana/loja/pull/7',
+      value: { url: 'https://github.com/ana/loja/pull/7', created: true },
     });
     expect(
       await github.open('/privada/github/conta', { ...pull, base: null, draft: false }),
     ).toStrictEqual({
       ok: true,
-      value: 'https://github.com/ana/loja/pull/5',
+      value: { url: 'https://github.com/ana/loja/pull/5', created: false },
     });
     expect(await github.open('/privada/github/conta', pull)).toStrictEqual({
       ok: false,

@@ -128,9 +128,9 @@ function child(id: string, parent: string): Chat {
 }
 
 describe('HandoffService', () => {
-  test('[HANDOF-BUS-U01] outside a project the task goes to a new chat of the agent, with no copy', () => {
+  test('[HANDOF-BUS-U01] outside a project the task goes to a new chat of the agent, with no copy', async () => {
     const { handoff, transcripts, copies } = world();
-    expect(handoff.execute(FREE, DEV, 'Rode os testes')).toStrictEqual({
+    expect(await handoff.execute(FREE, DEV, 'Rode os testes')).toStrictEqual({
       ok: true,
       value: { id: '2026-11-28-t1', worktree: null },
     });
@@ -141,8 +141,8 @@ describe('HandoffService', () => {
     expect(readdirSync(copies)).toStrictEqual([]);
   });
 
-  test('[HANDOF-BUS-U02] the person delegating in a project gives the task a copy named by its first line', () => {
-    const { handoff, transcripts, project, copies, records } = world();
+  test('[HANDOF-BUS-U02] the person delegating in a project gives the task a copy named by its first line', async () => {
+    const { handoff, transcripts, project, copies, records, git } = world();
     const task =
       '\n> Ajuste a busca por CEP para aceitar números com traço e sem traço, nos dois formulários\nDetalhes…';
     const worktree = {
@@ -150,10 +150,11 @@ describe('HandoffService', () => {
       branch: 'verbo/ajuste-a-busca-por-cep-para-aceitar-nume',
       from: 'main',
     };
-    expect(handoff.execute({ ...FREE, project }, DEV, task)).toStrictEqual({
+    expect(await handoff.execute({ ...FREE, project }, DEV, task)).toStrictEqual({
       ok: true,
       value: { id: '2026-11-28-t1', worktree },
     });
+    expect(git.syncs).toStrictEqual([{ folder: project, base: 'main' }]);
     expect(transcripts.read('2026-11-28-t1')).toStrictEqual({
       ok: true,
       value: { ...child('2026-11-28-t1', 'livre'), project, worktree },
@@ -164,11 +165,11 @@ describe('HandoffService', () => {
     ]);
   });
 
-  test('[HANDOF-BUS-U03] an agent already in a copy passes the same one to the agent it calls', () => {
+  test('[HANDOF-BUS-U03] an agent already in a copy passes the same one to the agent it calls', async () => {
     const { handoff, transcripts, git } = world();
     const worktree = { path: '/sandboxes/busca-t1', branch: 'verbo/busca', from: 'main' };
     const caller: Chat = { ...child('busca', 'livre'), worktree };
-    expect(handoff.execute(caller, DEV, 'Revise')).toStrictEqual({
+    expect(await handoff.execute(caller, DEV, 'Revise')).toStrictEqual({
       ok: true,
       value: { id: '2026-11-28-t1', worktree },
     });
@@ -177,13 +178,14 @@ describe('HandoffService', () => {
       value: { ...child('2026-11-28-t1', 'busca'), worktree },
     });
     expect(git.worktrees).toStrictEqual([]);
+    expect(git.syncs).toStrictEqual([]);
   });
 
-  test('[HANDOF-BUS-U04] with no copy, or no chat for the agent, the task is not handed and says why', () => {
+  test('[HANDOF-BUS-U04] with no copy, or no chat for the agent, the task is not handed and says why', async () => {
     const { handoff, copies } = world();
     const stranger = root();
     const gone = { ...DEV, slug: 'sumido', name: 'Sumido' };
-    expect(handoff.execute({ ...FREE, project: stranger }, DEV, 'Busca')).toStrictEqual({
+    expect(await handoff.execute({ ...FREE, project: stranger }, DEV, 'Busca')).toStrictEqual({
       ok: false,
       error: {
         code: 'not-a-repository',
@@ -191,22 +193,38 @@ describe('HandoffService', () => {
       },
     });
     expect(readdirSync(copies)).toStrictEqual([]);
-    const refused = handoff.execute({ ...FREE, id: 'outro' }, gone, 'Busca');
+    const refused = await handoff.execute({ ...FREE, id: 'outro' }, gone, 'Busca');
     expect(refused.ok).toBe(false);
     expect(!refused.ok && refused.error.message.startsWith('Sumido não recebeu a tarefa: ')).toBe(
       true,
     );
   });
 
-  test('[HANDOF-BUS-U06] with the copy of the caller off its branch, nobody gets the task and no chat is left behind', () => {
+  test('[HANDOF-BUS-U06] with the copy of the caller off its branch, nobody gets the task and no chat is left behind', async () => {
     const { handoff, transcripts, copy } = world();
     const worktree = { path: '/sandboxes/busca-t1', branch: 'verbo/outra', from: 'main' };
     const caller: Chat = { ...child('busca', 'livre'), worktree };
-    const refused = handoff.execute(caller, DEV, 'Corrija.');
+    const refused = await handoff.execute(caller, DEV, 'Corrija.');
     expect(refused.ok).toBe(false);
     expect(!refused.ok && refused.error.code).toBe('off-branch');
     expect(copy.worktrees).toStrictEqual([]);
     const archive = transcripts.list();
     expect(archive.ok && archive.value.chats.length).toBe(0);
+  });
+
+  test('[HANDOF-BUS-U07] a task waits for the base and opens neither a copy nor a chat if it cannot sync', async () => {
+    const { handoff, transcripts, project, git, records } = world();
+    git.syncError = { code: 'git-base-diverged', message: 'main e origin/main divergiram.' };
+    expect(await handoff.execute({ ...FREE, project }, DEV, 'Busca')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'git-base-diverged',
+        message:
+          'Dev não recebeu a tarefa: a cópia de trabalho dela não foi criada (main e origin/main divergiram.).',
+      },
+    });
+    expect(git.worktrees).toStrictEqual([]);
+    expect(records.all()).toStrictEqual({ ok: true, value: [] });
+    expect(transcripts.list()).toStrictEqual({ ok: true, value: { chats: [], invalid: [] } });
   });
 });

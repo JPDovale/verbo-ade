@@ -5,6 +5,7 @@ import {
   type Check,
   type Checkout,
   type DeviceLogin,
+  type OpenedPullRequest,
   type PullRequest,
 } from '../github.provider';
 
@@ -15,11 +16,12 @@ export interface GithubScript {
   readonly whoami?: Result<string | null, AppError>;
   readonly checkout?: Result<Checkout, AppError>;
   readonly push?: Result<string, AppError>;
-  readonly open?: Result<string, AppError>;
+  readonly open?: Result<OpenedPullRequest, AppError>;
   /** Os checks de cada olhada, na ordem (a última se repete). */
   readonly checks?: readonly Result<readonly Check[], AppError>[];
   readonly failedLog?: Result<string, AppError>;
   readonly read?: Result<string, AppError>;
+  readonly reads?: readonly Result<string, AppError>[];
 }
 
 /** Uma chamada ao dublê: o método e o que ele recebeu. */
@@ -49,6 +51,7 @@ const UNSCRIPTED = { code: 'unscripted', message: 'Fora do roteiro.' };
 export class ScriptedMock extends GithubProvider {
   readonly calls: GithubCall[] = [];
   private looked = 0;
+  private readCount = 0;
   cancelled = 0;
 
   constructor(private readonly script: GithubScript = {}) {
@@ -96,9 +99,11 @@ export class ScriptedMock extends GithubProvider {
     return Promise.resolve(this.script.push ?? ok('To https://github.com/ana/loja.git'));
   }
 
-  override open(home: string, pull: PullRequest): Promise<Result<string, AppError>> {
+  override open(home: string, pull: PullRequest): Promise<Result<OpenedPullRequest, AppError>> {
     this.calls.push({ method: 'open', home, pull });
-    return Promise.resolve(this.script.open ?? ok('https://github.com/ana/loja/pull/7'));
+    return Promise.resolve(
+      this.script.open ?? ok({ url: 'https://github.com/ana/loja/pull/7', created: true }),
+    );
   }
 
   override checks(
@@ -124,7 +129,9 @@ export class ScriptedMock extends GithubProvider {
 
   override read(_home: string, args: readonly string[]): Promise<Result<string, AppError>> {
     this.calls.push({ method: 'read', args });
-    return Promise.resolve(this.script.read ?? fail(UNSCRIPTED));
+    const result = this.script.reads?.[this.readCount];
+    this.readCount += 1;
+    return Promise.resolve(result ?? this.script.read ?? fail(UNSCRIPTED));
   }
 
   override pause(ms: number): Promise<Result<void, AppError>> {

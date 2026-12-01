@@ -44,6 +44,10 @@ export class FaultyMock extends DocumentsProvider {
     return this.failureOf(path) ?? this.inner.writeText(path, text);
   }
 
+  override publish(path: string, text: string, exclusive?: boolean): Result<string, AppError> {
+    return this.failureOf(path) ?? this.inner.publish(path, text, exclusive);
+  }
+
   override appendText(path: string, text: string): Result<string, AppError> {
     return this.failureOf(path) ?? this.inner.appendText(path, text);
   }

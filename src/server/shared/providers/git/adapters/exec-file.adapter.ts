@@ -1,8 +1,9 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import { GitProvider, type Checkout, type Snapshot, type Unsaved } from '../git.provider';
@@ -17,6 +18,26 @@ function saidBy(error: unknown): string {
 
 /** O ambiente de um processo filho (sem um, o do próprio processo). */
 type Env = Readonly<Record<string, string | undefined>>;
+const exec = promisify(execFile);
+const REMOTE_TIMEOUT_MS = 30_000;
+const FETCH = [
+  'fetch',
+  '--no-tags',
+  '--no-prune',
+  '--no-recurse-submodules',
+  '--no-write-fetch-head',
+];
+
+interface BaseRefs {
+  readonly branch: string;
+  readonly local: string;
+  readonly tracking: string;
+}
+
+interface BaseCommits {
+  readonly local: string;
+  readonly origin: string;
+}
 
 /** O que o git escreveu, sem a quebra de linha do fim; o erro quando ele sai com falha. */
 function git(folder: string, args: readonly string[], env: Env): Result<string, AppError> {
@@ -33,6 +54,30 @@ function git(folder: string, args: readonly string[], env: Env): Result<string, 
     return fail({
       code: typeof status === 'number' ? 'git-failed' : 'git-missing',
       message: saidBy(error),
+    });
+  }
+}
+
+async function remoteGit(
+  folder: string,
+  args: readonly string[],
+  env: Env,
+): Promise<Result<string, AppError>> {
+  try {
+    const { stdout } = await exec('git', ['-C', folder, ...args], {
+      encoding: 'utf8',
+      timeout: REMOTE_TIMEOUT_MS,
+      env: { ...env, LC_ALL: 'C', LANGUAGE: '', GIT_TERMINAL_PROMPT: '0' },
+    });
+    return ok(stdout.trim());
+  } catch (error) {
+    const timedOut = (error as { killed?: unknown }).killed === true;
+    const details = saidBy(error).replace(/(https?:\/\/)[^/\s'"]+@/gi, '$1');
+    return fail({
+      code: 'git-base-sync-failed',
+      message: timedOut
+        ? 'O origin não respondeu a tempo.'
+        : `Falha ao sincronizar com o origin. ${details}`,
     });
   }
 }
@@ -86,6 +131,112 @@ export class ExecFileAdapter extends GitProvider {
     if (branch.value === '') return ok(null);
     const born = git(folder, ['rev-parse', '--verify', '--quiet', 'HEAD'], this.env);
     return ok(born.ok ? branch.value : null);
+  }
+
+  override async syncBase(folder: string, base: string): Promise<Result<string | null, AppError>> {
+    const configured = git(folder, ['remote'], this.env);
+    if (!configured.ok) return configured;
+    if (configured.value === '') return ok(null);
+    if (!configured.value.split('\n').includes('origin'))
+      return fail({
+        code: 'git-no-origin',
+        message: 'Configure o remote origin para sincronizar a branch base.',
+      });
+    const branch = base.replace(/^origin\//, '');
+    const refs = {
+      branch,
+      local: `refs/heads/${branch}`,
+      tracking: `refs/remotes/origin/${branch}`,
+    };
+    const valid = git(folder, ['check-ref-format', refs.local], this.env);
+    if (!valid.ok) return valid;
+    const upstream = await this.fetchBase(folder, refs);
+    if (!upstream.ok) return upstream;
+    const local = git(folder, ['rev-parse', '--verify', '--quiet', refs.local], this.env);
+    if (!local.ok) return base.startsWith('origin/') ? upstream : local;
+    return this.alignBase(folder, refs, { local: local.value, origin: upstream.value });
+  }
+
+  private async fetchBase(folder: string, refs: BaseRefs): Promise<Result<string, AppError>> {
+    const fetched = await remoteGit(
+      folder,
+      [...FETCH, 'origin', `+${refs.local}:${refs.tracking}`],
+      this.env,
+    );
+    return fetched.ok ? git(folder, ['rev-parse', '--verify', refs.tracking], this.env) : fetched;
+  }
+
+  private async alignBase(
+    folder: string,
+    refs: BaseRefs,
+    commits: BaseCommits,
+  ): Promise<Result<string, AppError>> {
+    const compared = git(
+      folder,
+      ['rev-list', '--left-right', '--count', `${commits.local}...${commits.origin}`],
+      this.env,
+    );
+    if (!compared.ok) return compared;
+    const [ahead = 0, behind = 0] = compared.value.split(/\s+/).map(Number);
+    if (ahead > 0 && behind > 0)
+      return fail({
+        code: 'git-base-diverged',
+        message: `${refs.branch} e origin/${refs.branch} divergiram (${String(ahead)} à frente, ${String(behind)} atrás). Concilie os históricos antes de iniciar a tarefa.`,
+      });
+    if (ahead > 0) return await this.pushBase(folder, refs, commits.local);
+    if (behind === 0) return ok(commits.origin);
+    const updated = this.fastForward(folder, refs, commits.origin);
+    return updated.ok ? ok(commits.origin) : updated;
+  }
+
+  private async pushBase(
+    folder: string,
+    refs: BaseRefs,
+    commit: string,
+  ): Promise<Result<string, AppError>> {
+    const pushed = await remoteGit(
+      folder,
+      [
+        'push',
+        '--no-force',
+        '--no-follow-tags',
+        '--recurse-submodules=no',
+        'origin',
+        `${commit}:${refs.local}`,
+      ],
+      this.env,
+    );
+    if (!pushed.ok) return pushed;
+    const upstream = await this.fetchBase(folder, refs);
+    if (!upstream.ok || upstream.value === commit) return upstream;
+    return fail({
+      code: 'git-base-moved',
+      message: `origin/${refs.branch} mudou durante a sincronização. Tente iniciar a tarefa de novo.`,
+    });
+  }
+
+  private fastForward(folder: string, refs: BaseRefs, commit: string): Result<string, AppError> {
+    const listed = git(folder, ['worktree', 'list', '--porcelain', '-z'], this.env);
+    if (!listed.ok) return listed;
+    const worktree = listed.value
+      .split('\0\0')
+      .map((entry) => entry.split('\0'))
+      .find((entry) => entry.includes(`branch ${refs.local}`));
+    const path = worktree?.[0]?.slice('worktree '.length);
+    const updated =
+      path === undefined
+        ? git(folder, [...FETCH, '.', `${commit}:${refs.local}`], this.env)
+        : git(
+            path,
+            ['merge', '--ff-only', '--no-autostash', '--no-overwrite-ignore', commit],
+            this.env,
+          );
+    return updated.ok
+      ? updated
+      : fail({
+          code: 'git-base-update-failed',
+          message: `Não foi possível atualizar a branch ${refs.branch}. ${updated.error.message}`,
+        });
   }
 
   override addWorktree(folder: string, path: string, checkout: Checkout): Result<string, AppError> {

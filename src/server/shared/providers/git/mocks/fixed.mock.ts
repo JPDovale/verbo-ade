@@ -20,6 +20,8 @@ export class FixedMock extends GitProvider {
   readonly refs: string[] = [];
   readonly checkouts: { path: string; commit: string }[] = [];
   readonly renames: { path: string; name: string }[] = [];
+  readonly syncs: { folder: string; base: string }[] = [];
+  syncError: AppError | undefined;
   /** O que cada pasta tem sem commit e sem envio (sem anotação, nada). */
   readonly pending = new Map<string, Unsaved>();
   /** A base dada em cada pergunta pelo que há sem salvar. */
@@ -58,6 +60,11 @@ export class FixedMock extends GitProvider {
     if (added !== undefined) return ok(added.checkout.branch);
     const root = this.root(folder);
     return root.ok ? ok(this.known.current) : root;
+  }
+
+  override syncBase(folder: string, base: string): Promise<Result<string | null, AppError>> {
+    this.syncs.push({ folder, base });
+    return Promise.resolve(this.syncError === undefined ? ok(null) : fail(this.syncError));
   }
 
   override addWorktree(folder: string, path: string, checkout: Checkout): Result<string, AppError> {

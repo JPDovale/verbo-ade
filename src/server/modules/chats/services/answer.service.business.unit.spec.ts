@@ -7,13 +7,19 @@ describe('AnswerService', () => {
     const turns = new TurnsRepository();
     turns.start('c1');
     const answered = turns.ask('c1', { kind: 'permission', tool: 'Bash', input: 'ls' });
-    const service = new AnswerService(turns);
+    const recorded: string[] = [];
+    const service = new AnswerService(turns, { humanAnswer: (id) => recorded.push(id) });
     const answer = { kind: 'permission' as const, decision: 'deny' as const };
     expect(service.execute({ id: 'c1', ask: 'ask-1', answer })).toStrictEqual({
       ok: true,
       value: { id: 'c1', answered: true },
     });
     expect(await answered).toStrictEqual(answer);
+    expect(service.execute({ id: 'c1', ask: 'ask-1', answer })).toStrictEqual({
+      ok: true,
+      value: { id: 'c1', answered: false },
+    });
+    expect(recorded).toStrictEqual(['c1']);
   });
 
   test('[CHANSS-BUS-U02] a request no longer waiting is not answered', () => {

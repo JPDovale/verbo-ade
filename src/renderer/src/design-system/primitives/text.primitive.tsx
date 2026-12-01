@@ -4,6 +4,8 @@ const SIZES = {
   small: 'text-xs',
   body: 'text-sm',
   heading: 'text-base font-medium',
+  /** Um número em destaque (o valor de um indicador). */
+  figure: 'text-2xl font-medium',
 } as const;
 const TONES = {
   default: 'text-text',

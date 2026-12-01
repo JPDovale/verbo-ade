@@ -4,14 +4,17 @@ import type { Runtime } from '../../../../shared/schemas/agent.schema';
 import type {
   Chat,
   ImageInput,
+  Turn,
   TurnEvent,
   TurnImage,
 } from '../../../../shared/schemas/chat.schema';
+import type { Tokens } from '../../../../shared/schemas/metrics.schema';
 import type { RuntimeService } from '../../connections/services/runtime.service';
 import type { TurnsRepository } from '../repositories/turns.repository';
 import type { BriefService, Briefed } from './brief.service';
 import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
 import type { RecordService } from './record.service';
+import type { TaskService } from './task.service';
 
 export interface Message {
   readonly id: string;
@@ -29,9 +32,6 @@ export interface Message {
   readonly resume?: boolean;
 }
 
-/** Um turno que terminou: o chat, se deu certo e o que ele respondeu por último (ou o erro). */
-type Delivered = { readonly id: string } & Reply;
-
 const BUSY = { code: 'busy', message: 'Este chat já está respondendo: espere ou interrompa.' };
 
 /** O que o provedor recebe ao retomar um turno interrompido na mesma sessão. */
@@ -46,6 +46,10 @@ const CONTINUE =
  */
 function workspaceOf(chat: Chat, workspace: string): string {
   return chat.worktree?.path ?? chat.project ?? workspace;
+}
+
+function metering(chat: Chat, onTokens: (value: Tokens) => void): Pick<Turn, 'onTokens'> {
+  return chat.parent === undefined ? {} : { onTokens };
 }
 
 /**
@@ -65,18 +69,27 @@ export class SendService {
     private readonly turns: TurnsRepository,
   ) {}
 
-  async execute(message: Message): Promise<Result<{ id: string; ok: boolean }, AppError>> {
-    const begun = this.begin(message);
+  async execute(
+    message: Message,
+    tasks?: TaskService,
+  ): Promise<Result<{ id: string; ok: boolean }, AppError>> {
+    const launch: Launch = (id, text, before) => this.begin({ id, text, images: [] }, before);
+    const start = (before?: Parameters<Launch>[2]) => this.begin(message, before);
+    const begun =
+      tasks?.execute(message.id, start, launch, message.resume ? 'recover' : 'send') ?? start();
     if (!begun.ok) return begun;
     const sent = await begun.value;
-    return sent.ok ? ok({ id: sent.value.id, ok: sent.value.ok }) : sent;
+    return sent.ok ? ok({ id: message.id, ok: sent.value.ok }) : sent;
   }
 
   /**
    * Confere a mensagem e começa o turno: o que impede de começar volta logo; o turno é a promessa,
    * com o que ele respondeu por último (ou o erro).
    */
-  private begin(message: Message): Result<Promise<Result<Delivered, AppError>>, AppError> {
+  private begin(
+    message: Message,
+    before?: Parameters<Launch>[2],
+  ): Result<Promise<Result<Reply, AppError>>, AppError> {
     if (!message.resume && message.text.trim() === '' && message.images.length === 0)
       return fail({ code: 'empty-message', message: 'Escreva uma mensagem ou anexe uma imagem.' });
     if (this.turns.isRunning(message.id)) return fail(BUSY);
@@ -84,11 +97,11 @@ export class SendService {
       message.runtime === undefined
         ? undefined
         : { runtime: message.runtime, connection: message.connection };
-    const launch: Launch = (id, text) => this.begin({ id, text, images: [] });
+    const launch: Launch = (id, text, prepare) => this.begin({ id, text, images: [] }, prepare);
     const target = this.brief.execute(message.id, change, launch);
     if (!target.ok) return target;
     if (!this.turns.start(message.id)) return fail(BUSY);
-    return ok(this.run(target.value, message).finally(() => this.turns.finish(message.id)));
+    return ok(this.run(target.value, message, before).finally(() => this.turns.finish(message.id)));
   }
 
   /**
@@ -98,6 +111,7 @@ export class SendService {
   private open(
     chat: Chat,
     message: Message,
+    before?: Parameters<Launch>[2],
   ): Result<{ current: Chat; images: readonly TurnImage[]; prompt: string }, AppError> {
     const opened = this.record.execute(
       chat,
@@ -106,6 +120,7 @@ export class SendService {
         : { kind: 'user', text: message.text, images: message.images },
     );
     if (!opened.ok) return opened;
+    before?.(chat);
     const prompt = message.resume && chat.session !== undefined ? CONTINUE : message.text;
     return ok({ current: opened.value.chat, images: opened.value.images, prompt });
   }
@@ -113,13 +128,16 @@ export class SendService {
   private async run(
     { chat, account, brief }: Briefed,
     message: Message,
-  ): Promise<Result<Delivered, AppError>> {
-    const opened = this.open(chat, message);
+    before?: Parameters<Launch>[2],
+  ): Promise<Result<Reply, AppError>> {
+    const opened = this.open(chat, message, before);
     if (!opened.ok) return opened;
     const { current, prompt } = opened.value;
     let broken: AppError | undefined;
     let said = '';
     let failure = '';
+    let tokens: Tokens | undefined;
+    let interrupted = false;
     const emit = (event: TurnEvent): void => {
       if (event.type === 'text') said = event.text;
       if (event.type === 'error') failure = event.message;
@@ -142,7 +160,14 @@ export class SendService {
           const recorded = this.record.execute(current, { kind: 'session', session });
           if (!recorded.ok) broken ??= recorded.error;
         },
-        onStop: (stop) => this.turns.bind(chat.id, stop),
+        onStop: (stop) =>
+          this.turns.bind(chat.id, () => {
+            interrupted = true;
+            stop();
+          }),
+        ...metering(chat, (value) => {
+          tokens = value;
+        }),
         ask: async (request) => {
           const answer = await this.turns.ask(chat.id, request);
           emit({ type: 'ask', ask: request, answer });
@@ -157,6 +182,11 @@ export class SendService {
     const ended = this.record.execute(current, { kind: 'end', ok: succeeded, session });
     if (!ended.ok) return ended;
     if (broken !== undefined) return fail(broken);
-    return ok({ id: chat.id, ok: succeeded, text: succeeded ? said : failure || said });
+    return ok({
+      ok: succeeded,
+      text: succeeded ? said : failure || said,
+      interrupted,
+      tokens,
+    });
   }
 }

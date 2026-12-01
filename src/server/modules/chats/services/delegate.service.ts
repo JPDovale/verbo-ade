@@ -5,6 +5,7 @@ import type { Calls, Chat, Launch, Reply, Worktree } from '../../../../shared/sc
 import type { HandoffService } from './handoff.service';
 import type { ReachService } from './reach.service';
 import type { RoundsService } from './rounds.service';
+import type { TaskService } from './task.service';
 
 /** A quem o chat delega, uma linha cada. */
 function describeAgents(agents: readonly Agent[]): string {
@@ -64,6 +65,7 @@ export class DelegateService {
     private readonly reach: ReachService,
     private readonly handoff: HandoffService,
     private readonly rounds: RoundsService,
+    private readonly tasks?: TaskService,
   ) {}
 
   /** A quem o chat delega e como (nada numa sala, que o líder conduz, ou sem ninguém a chamar). */
@@ -77,13 +79,14 @@ export class DelegateService {
       start: async ({ agent, task, conversation }) => {
         const known = agents.value.find((candidate) => candidate.slug === agent);
         if (!known) return `Nenhum agente ${agent}: veja os agentes na descrição.`;
-        const child = this.handoff.execute(chat, known, task, conversation);
+        const child = await this.handoff.execute(chat, known, task, conversation);
         if (!child.ok) return child.error.message;
         const { id, worktree } = child.value;
-        const begun = launch(id, task);
+        const start = (before?: Parameters<Launch>[2]) => launch(id, task, before);
+        const begun = this.tasks?.execute(id, start, launch, { caller: chat.id }) ?? start();
         if (!begun.ok) return `${known.name} não recebeu a tarefa: ${begun.error.message}`;
         // As rodadas dos evals do agente seguem o turno, esperando por elas ou não.
-        const finished = this.rounds.execute(id, begun.value, launch);
+        const finished = this.tasks ? begun.value : this.rounds.execute(id, begun.value, launch);
         if (waits) return told(known.name, id, await finished);
         void finished;
         return dispatched(known.name, id, worktree);

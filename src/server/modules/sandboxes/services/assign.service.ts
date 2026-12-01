@@ -10,6 +10,12 @@ import type { CheckoutService } from './checkout.service';
 /** O tanto do nome da tarefa que vai para o nome da branch. */
 const BRANCH_WORDS = 40;
 
+interface Assignment {
+  readonly project: string;
+  readonly from: string;
+  readonly branches: readonly string[];
+}
+
 /**
  * A branch de uma tarefa: `verbo/<o nome, em kebab-case>`; se ela já existe no repositório,
  * `-2`, `-3`… no fim, até achar uma livre.
@@ -48,18 +54,43 @@ export class AssignService {
     private readonly records: RecordsRepository,
   ) {}
 
-  execute(place: string, name: string): Result<Worktree, AppError> {
+  async execute(
+    place: string,
+    name: string,
+    mode: 'local' | 'synchronized' = 'local',
+  ): Promise<Result<Worktree, AppError>> {
+    const target = this.target(place);
+    if (!target.ok) return target;
+    if (mode === 'local') return this.create(target.value, name);
+    const { project, from } = target.value;
+    const ready = await this.git.syncBase(project, from);
+    if (!ready.ok) return ready;
+    const branches = this.git.branches(project);
+    if (!branches.ok) return branches;
+    return this.create({ project, from, branches: branches.value }, name, ready.value ?? undefined);
+  }
+
+  private target(place: string): Result<Assignment, AppError> {
     const project = this.git.main(place);
     if (!project.ok) return project;
     const known = this.branches.execute(project.value);
     if (!known.ok) return known;
     const from = baseOf(known.value);
-    if (!from.ok) return from;
-    const branch = branchOf(name, known.value.branches);
-    const copy = this.checkout.execute({ project: project.value, name, from: from.value, branch });
+    return from.ok
+      ? ok({ project: project.value, from: from.value, branches: known.value.branches })
+      : from;
+  }
+
+  private create(
+    { project, from, branches }: Assignment,
+    name: string,
+    commit?: string,
+  ): Result<Worktree, AppError> {
+    const branch = branchOf(name, branches);
+    const copy = this.checkout.execute({ project, name, from, branch, commit });
     if (!copy.ok) return copy;
     const record = this.records.put({ ...copy.value, kind: 'task' });
     if (!record.ok) return record;
-    return ok({ path: record.value.path, branch, from: from.value });
+    return ok({ path: record.value.path, branch, from });
   }
 }
