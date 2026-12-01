@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { Panel } from './panel.primitive';
 
 const COLUMN =
-  '<div class="mx-auto flex min-h-full w-full max-w-5xl flex-col"><div class="flex flex-col gap-5 py-5 motion-safe:animate-enter">';
+  '<div class="mx-auto flex min-h-full w-full max-w-5xl flex-col"><div class="flex flex-col gap-5 py-5 motion-safe:not-in-data-frame:animate-enter">';
 
 describe('Panel', () => {
   test('[PANEL-BUS-U01] is the content of a window, scrolling on its own with the place of the bar kept, in a wide column that enters with the app transition', () => {
@@ -25,7 +25,7 @@ describe('Panel', () => {
       </Panel>,
     );
     expect(container.querySelector('main > div > div')?.className).toBe(
-      'flex flex-1 flex-col items-center justify-center gap-5 py-5 motion-safe:animate-enter',
+      'flex flex-1 flex-col items-center justify-center gap-5 py-5 motion-safe:not-in-data-frame:animate-enter',
     );
   });
 

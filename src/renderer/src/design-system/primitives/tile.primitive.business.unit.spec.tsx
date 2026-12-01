@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { Tile, type Edge } from './tile.primitive';
 
 const FRAME =
-  'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-canvas motion-safe:animate-enter';
+  'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-canvas motion-safe:not-in-data-frame:animate-enter';
 
 describe('Tile', () => {
   test('[TILE-BUS-U01] is a floating window: rounded, with a faint border, entering with the app transition', () => {
@@ -12,7 +12,8 @@ describe('Tile', () => {
         <span>janela</span>
       </Tile>,
     );
-    expect(container.innerHTML).toBe(`<div class="${FRAME}"><span>janela</span></div>`);
+    expect(container.firstElementChild?.className).toBe(FRAME);
+    expect(container.firstElementChild?.innerHTML).toBe('<span>janela</span>');
   });
 
   test('[TILE-BUS-U02] lights the half of the side where the dragged window would land', () => {

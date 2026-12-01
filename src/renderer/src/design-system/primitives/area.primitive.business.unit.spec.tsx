@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { Area } from './area.primitive';
 
@@ -50,5 +50,34 @@ describe('Area', () => {
     globalThis.ResizeObserver = original;
     expect(hidden.firstElementChild?.hasAttribute('hidden')).toBe(true);
     expect(widths).toStrictEqual([1280]);
+  });
+
+  test('[AREA-BUS-U04] the frame of a window enters once, when born: showing it again does not repeat it, and what is inside does not enter', () => {
+    const { container, rerender } = render(
+      <Area frame>
+        <span>aba</span>
+      </Area>,
+    );
+    const frame = container.firstElementChild ?? container;
+    expect(frame.className).toBe(
+      'flex min-h-0 min-w-0 basis-0 grow-12 flex-col motion-safe:animate-enter',
+    );
+    expect(frame.getAttribute('data-frame')).toBe('true');
+    fireEvent.animationEnd(frame.firstElementChild ?? frame);
+    expect(frame.className).toBe(
+      'flex min-h-0 min-w-0 basis-0 grow-12 flex-col motion-safe:animate-enter',
+    );
+    fireEvent.animationEnd(frame);
+    rerender(
+      <Area frame hidden>
+        <span>aba</span>
+      </Area>,
+    );
+    rerender(
+      <Area frame>
+        <span>aba</span>
+      </Area>,
+    );
+    expect(frame.className).toBe('flex min-h-0 min-w-0 basis-0 grow-12 flex-col');
   });
 });

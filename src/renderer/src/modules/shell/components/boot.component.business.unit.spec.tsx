@@ -10,7 +10,7 @@ describe('BootComponent', () => {
     expect(sidebar.querySelectorAll('[aria-hidden="true"]').length).toBe(2);
     expect(container.children).toHaveLength(2);
     expect(container.children[1]?.className).toBe(
-      'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-canvas motion-safe:animate-enter',
+      'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-canvas motion-safe:not-in-data-frame:animate-enter',
     );
   });
 

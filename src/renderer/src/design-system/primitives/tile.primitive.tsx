@@ -45,7 +45,8 @@ export interface TileProps {
 }
 
 /**
- * Uma janela flutuante: arredondada, com um fio em volta, e entra com a transição do app. Quando outra
+ * Uma janela flutuante: arredondada, com um fio em volta, e entra com a transição do app (dentro do
+ * quadro de uma janela com abas, quem entra é o quadro, não cada aba). Quando outra
  * é arrastada por cima, a metade do lado mais perto acende, mostrando onde ela vai parar; no miolo,
  * acende o centro (ela vira uma aba desta).
  */
@@ -59,7 +60,7 @@ export function Tile({
 }: TileProps): ReactElement {
   return (
     <div
-      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-canvas motion-safe:animate-enter"
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-canvas motion-safe:not-in-data-frame:animate-enter"
       onPointerDownCapture={onFocus}
       onDragLeave={(event) => {
         if (

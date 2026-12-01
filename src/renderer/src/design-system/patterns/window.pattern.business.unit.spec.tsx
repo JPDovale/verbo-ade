@@ -26,7 +26,7 @@ describe('Window', () => {
       </Window>,
     );
     expect(container.querySelector('main > div > div')?.className).toBe(
-      'flex flex-1 flex-col items-center justify-center gap-5 py-5 motion-safe:animate-enter',
+      'flex flex-1 flex-col items-center justify-center gap-5 py-5 motion-safe:not-in-data-frame:animate-enter',
     );
   });
 

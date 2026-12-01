@@ -3,9 +3,10 @@ import { Footer } from './footer.primitive';
 
 const LAYOUTS = {
   /** Uma coluna de leitura, do topo para baixo. */
-  column: 'flex flex-col gap-5 py-5 motion-safe:animate-enter',
+  column: 'flex flex-col gap-5 py-5 motion-safe:not-in-data-frame:animate-enter',
   /** No centro da janela, nos dois eixos (as boas-vindas). */
-  centered: 'flex flex-1 flex-col items-center justify-center gap-5 py-5 motion-safe:animate-enter',
+  centered:
+    'flex flex-1 flex-col items-center justify-center gap-5 py-5 motion-safe:not-in-data-frame:animate-enter',
 } as const;
 
 /** A distância do fim (em pixels) que ainda conta como "no fim", para acompanhar o que chega. */
@@ -25,7 +26,8 @@ export interface PanelProps {
 
 /**
  * O conteúdo de uma janela: rola sozinho, com o lugar da barra reservado (nada pula quando ela
- * aparece), numa coluna, a mesma em toda janela, que entra com a transição do app. Um `footer` fica preso no
+ * aparece), numa coluna, a mesma em toda janela, que entra com a transição do app (menos dentro do
+ * quadro de uma janela com abas: trocar de aba não pisca). Um `footer` fica preso no
  * fundo, na mesma coluna; com `follow`, quem está no fim continua no fim enquanto o conteúdo cresce.
  */
 export function Panel({

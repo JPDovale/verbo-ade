@@ -109,7 +109,7 @@ describe('WindowComponent', () => {
     const view = within(container);
     expect(view.getByRole('banner').textContent).toBe('Verbo ADE');
     expect(container.querySelector('main > div > div')?.className).toBe(
-      'flex flex-1 flex-col items-center justify-center gap-5 py-5 motion-safe:animate-enter',
+      'flex flex-1 flex-col items-center justify-center gap-5 py-5 motion-safe:not-in-data-frame:animate-enter',
     );
     fireEvent.click(view.getByRole('button', { name: 'Create a new agent' }));
     expect(asked).toStrictEqual(['new-agent']);

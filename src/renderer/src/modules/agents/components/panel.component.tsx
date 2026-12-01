@@ -85,7 +85,8 @@ function TilesView({
   return (
     <Area direction="row" onWidth={tiles.measure} weight={SCALE}>
       {tiles.columns.map((column, index) => (
-        <Fragment key={column.map((tile) => tile.id).join('|')}>
+        // A coluna é a da primeira janela: abrir ou fechar outra nela não remonta as que ficam.
+        <Fragment key={column[0]?.id ?? index}>
           {index > 0 && split && (
             <Splitter
               label={text.resize}
@@ -109,6 +110,7 @@ function TilesView({
                   />
                 )}
                 <Area
+                  frame
                   hidden={!split && tile.id !== maximized}
                   weight={SCALE * tiles.heightOf(tile.id)}
                 >

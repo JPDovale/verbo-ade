@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 /** O quanto da largura (ou da altura) cada área leva, em relação às vizinhas: de 1 a 48. */
 const GROWS = {
@@ -72,6 +72,11 @@ export interface AreaProps {
   readonly hidden?: boolean;
   /** Recebe a largura dela, em pixels, a cada mudança (o palco das janelas decide se cabe outra). */
   readonly onWidth?: ((width: number) => void) | undefined;
+  /**
+   * O quadro de uma janela com abas: entra uma vez só, quando nasce, com a transição do app (voltar
+   * a aparecer, depois de escondido, não repete), e o que há dentro (cada aba) não entra de novo.
+   */
+  readonly frame?: boolean;
 }
 
 /** Uma área das janelas (uma coluna, ou uma janela numa coluna), do tamanho do peso dela. */
@@ -81,8 +86,10 @@ export function Area({
   direction = 'column',
   hidden = false,
   onWidth,
+  frame = false,
 }: AreaProps): ReactElement {
   const element = useRef<HTMLDivElement>(null);
+  const [entering, setEntering] = useState(frame);
   const report = useRef(onWidth);
   useEffect(() => {
     report.current = onWidth;
@@ -100,8 +107,12 @@ export function Area({
   }, [measured]);
   return (
     <div
-      className={`flex min-h-0 min-w-0 basis-0 ${GROWS[growOf(weight)]} ${DIRECTIONS[direction]}`}
+      className={`flex min-h-0 min-w-0 basis-0 ${GROWS[growOf(weight)]} ${DIRECTIONS[direction]}${entering ? ' motion-safe:animate-enter' : ''}`}
+      data-frame={frame || undefined}
       hidden={hidden}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget) setEntering(false);
+      }}
       ref={element}
     >
       {children}
