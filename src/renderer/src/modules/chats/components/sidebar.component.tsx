@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
 import { NavSection } from '../../../design-system/primitives/nav-section.primitive';
+import { Skeleton } from '../../../design-system/primitives/skeleton.primitive';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import type { Activity } from '../hooks/use-activity.hook';
@@ -81,7 +82,8 @@ function detailOf(entry: Entry, crew: Crew, wording: Wording): string {
 /**
  * Um chat na barra: com quem ele conversa (o mascote do agente, a marca da sala ou a do provedor), o
  * título e, embaixo, o agente (com a branch da tarefa), a sala ou o modelo. Quando ele delegou
- * tarefas, é a sala inteira num item só.
+ * tarefas, é a sala inteira num item só. Enquanto os agentes e as salas do lugar não chegam, o esboço
+ * dele, do mesmo tamanho: o rosto e a linha de baixo não trocam na frente da pessoa.
  */
 function Item({
   entry,
@@ -98,6 +100,7 @@ function Item({
 }): ReactElement {
   const wording = useWording();
   const { chat, members } = entry;
+  if (crew.loading === true) return <Skeleton rows={1} />;
   return (
     <NavItem
       active={[chat, ...members].some((one) => opened.includes(one.id))}

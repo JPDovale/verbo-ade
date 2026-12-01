@@ -28,6 +28,8 @@ export interface ChatTile {
 export interface Crew {
   readonly agents: readonly Agent[];
   readonly rooms: readonly Room[];
+  /** Os agentes ou as salas do lugar ainda não chegaram (a barra mostra o esboço de cada chat). */
+  readonly loading?: boolean | undefined;
 }
 
 /** A parte dos chats num grupo da barra lateral (a pasta pessoal ou um projeto). */
@@ -46,6 +48,8 @@ interface ChatsGroup {
  * deles em cada grupo da barra lateral e a janela, que recebe os agentes e as salas do lugar dela.
  */
 export interface ChatsSlot {
+  /** A lista dos chats ainda não chegou: a barra fica no esboço até ela chegar. */
+  readonly loading?: boolean | undefined;
   readonly renderSection: (group: ChatsGroup) => ReactNode;
   readonly renderWindow: (tile: ChatTile, crew: Crew) => ReactElement;
 }

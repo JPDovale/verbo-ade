@@ -12,6 +12,7 @@ interface Call {
 
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
+  localStorage.clear();
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
@@ -145,5 +146,53 @@ describe('usePreferences', () => {
     expect(calls.filter((call) => call.channel === 'settings:icons')).toStrictEqual([
       { channel: 'settings:icons', input: { icons: 'pixel' } },
     ]);
+  });
+  test('[APAPPK-BUS-U08] starts on the appearance remembered on this device, already on the page before the server answers', async () => {
+    stale();
+    const answer = Promise.withResolvers<unknown>();
+    mainAnswering({ 'settings:appearance': answer.promise });
+    localStorage.setItem('verbo-ade.appearance', JSON.stringify({ theme: 'nord', language: 'pt' }));
+    const { result } = renderHook(() => usePreferences());
+    expect(result.current.settled).toBe(true);
+    expect(result.current.theme).toBe('nord');
+    expect(page()).toStrictEqual({ theme: 'nord', language: 'pt', font: '' });
+    await act(() => answer.resolve(ok({ theme: 'dracula', language: 'pt' })));
+    expect(page().theme).toBe('dracula');
+    expect(localStorage.getItem('verbo-ade.appearance')).toBe(
+      '{"theme":"dracula","language":"pt"}',
+    );
+  });
+
+  test('[APAPPK-BUS-U09] the first time on this device it is not settled until the server answers, and then remembers it and each choice', async () => {
+    const answer = Promise.withResolvers<unknown>();
+    mainAnswering({
+      'settings:appearance': answer.promise,
+      'settings:language': ok({ language: 'en' }),
+    });
+    const { result } = renderHook(() => usePreferences());
+    expect(result.current.settled).toBe(false);
+    expect(localStorage.getItem('verbo-ade.appearance')).toBe(null);
+    await act(() => answer.resolve(ok({ language: 'pt' })));
+    expect(result.current.settled).toBe(true);
+    expect(localStorage.getItem('verbo-ade.appearance')).toBe('{"language":"pt"}');
+    act(() => result.current.chooseLanguage('en'));
+    expect(localStorage.getItem('verbo-ade.appearance')).toBe('{"language":"en"}');
+  });
+
+  test('[APAPPK-BUS-U10] a remembered appearance that does not serve is ignored, and a failed read settles on the defaults without remembering them', async () => {
+    stale();
+    mainAnswering({
+      'settings:appearance': fail({ code: 'settings-unreadable', message: 'Sem pasta.' }),
+    });
+    localStorage.setItem('verbo-ade.appearance', '{"theme": "Nord!"}');
+    const broken = renderHook(() => usePreferences());
+    expect(broken.result.current.settled).toBe(false);
+    expect(page()).toStrictEqual(DEFAULTS);
+    await act(() => Promise.resolve());
+    expect(broken.result.current.settled).toBe(true);
+    expect(localStorage.getItem('verbo-ade.appearance')).toBe('{"theme": "Nord!"}');
+    localStorage.setItem('verbo-ade.appearance', '{nem json');
+    const garbled = renderHook(() => usePreferences());
+    expect(garbled.result.current.theme).toBe('verbo-dark');
   });
 });

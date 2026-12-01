@@ -12,6 +12,7 @@ import { useActivity } from '../../chats/hooks/use-activity.hook';
 import { useLibrary as useChats } from '../../chats/hooks/use-library.hook';
 import { PanelComponent as SettingsPanel } from '../../settings/components/panel.component';
 import { ActivityBarComponent, type Section } from '../components/activity-bar.component';
+import { BootComponent } from '../components/boot.component';
 import { TitleBarComponent } from '../components/title-bar.component';
 
 /**
@@ -19,7 +20,8 @@ import { TitleBarComponent } from '../components/title-bar.component';
  * escolhida em quadros flutuantes que ocupam o resto (a barra lateral, que pode ser recolhida, e as
  * janelas): a de trabalho (os chats, os agentes e as salas, juntos) ou as Configurações. Na de
  * trabalho, a barra lateral é dividida pela pasta pessoal e pelos projetos abertos, cada um com os
- * chats, os agentes e as salas dele.
+ * chats, os agentes e as salas dele. Na primeira abertura neste aparelho, até o servidor dizer a
+ * aparência, a seção fica no esboço (as outras já começam na aparência guardada).
  */
 export function AppView(): ReactElement {
   const [section, setSection] = useState<Section>('agents');
@@ -45,6 +47,7 @@ export function AppView(): ReactElement {
   };
   const listed = library.state.status === 'ready' ? library.state.chats : [];
   const chats: ChatsSlot = {
+    loading: library.state.status === 'loading',
     renderSection: ({ folders, opened, open, crew }) => (
       <ChatsSidebar
         activity={activity}
@@ -78,10 +81,11 @@ export function AppView(): ReactElement {
             section={section}
           />
           <Layout variant="stage">
-            {section === 'agents' && (
+            {!appearance.settled && <BootComponent collapsed={collapsed} />}
+            {appearance.settled && section === 'agents' && (
               <AgentsPanel chats={chats} collapsed={collapsed} desk={desk} onConnect={connect} />
             )}
-            {section === 'settings' && (
+            {appearance.settled && section === 'settings' && (
               <SettingsPanel appearance={appearance} collapsed={collapsed} />
             )}
           </Layout>
