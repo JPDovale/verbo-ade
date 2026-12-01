@@ -58,7 +58,12 @@ export interface Wording {
   readonly unread: string;
   readonly abandoned: string;
   /** Os chats arquivados, guardados no fim da barra. */
-  readonly archived: (count: number) => string;
+  /** As conversas arquivadas de um lugar, na galeria. */
+  readonly archivedChats: string;
+  readonly noArchived: string;
+  /** Quando a conversa foi arquivada. */
+  readonly archivedOn: (date: string) => string;
+  readonly moreArchived: string;
   readonly archiveChat: string;
   readonly unarchiveChat: string;
   /** Por que a tarefa não pode ser arquivada agora. */
@@ -147,7 +152,10 @@ const EN: Wording = {
   busy: 'Working',
   unread: 'Finished, unread',
   abandoned: 'Abandoned',
-  archived: (count) => `Archived (${String(count)})`,
+  archivedChats: 'Archived conversations',
+  noArchived: 'No archived conversation here.',
+  archivedOn: (date) => `Archived on ${date}`,
+  moreArchived: 'Show more',
   archiveChat: 'Archive',
   unarchiveChat: 'Unarchive',
   archiveOpenPull: 'Has an open pull request: archive it after the merge',
@@ -219,7 +227,10 @@ const PT: Wording = {
   busy: 'Trabalhando',
   unread: 'Terminou, não lida',
   abandoned: 'Abandonada',
-  archived: (count) => `Arquivadas (${String(count)})`,
+  archivedChats: 'Conversas arquivadas',
+  noArchived: 'Nenhuma conversa arquivada aqui.',
+  archivedOn: (date) => `Arquivada em ${date}`,
+  moreArchived: 'Ver mais',
   archiveChat: 'Arquivar',
   unarchiveChat: 'Desarquivar',
   archiveOpenPull: 'Tem um PR aberto: arquive depois do merge',

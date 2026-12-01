@@ -7,16 +7,35 @@ import { usePreferences } from '../../appearance/hooks/use-preferences.hook';
 import type { ChatsSlot } from '../../agents/hooks/use-chat-tiles.hook';
 import { useDesk } from '../../agents/hooks/use-desk.hook';
 import { PanelComponent as ChatPanel } from '../../chats/components/panel.component';
+import { ArchivedComponent } from '../../chats/components/archived.component';
 import { MarkComponent } from '../../chats/components/mark.component';
 import { SidebarComponent as ChatsSidebar } from '../../chats/components/sidebar.component';
 import { useActivity } from '../../chats/hooks/use-activity.hook';
 import { useLibrary as useChats } from '../../chats/hooks/use-library.hook';
-import { useStatus } from '../../chats/hooks/use-status.hook';
+import { useStatus, type Status } from '../../chats/hooks/use-status.hook';
+import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import { usePulls } from '../../projects/hooks/use-pulls.hook';
 import { PanelComponent as SettingsPanel } from '../../settings/components/panel.component';
 import { ActivityBarComponent, type Section } from '../components/activity-bar.component';
 import { BootComponent } from '../components/boot.component';
 import { TitleBarComponent } from '../components/title-bar.component';
+
+/** O que os chats dão às abas e à galeria: as arquivadas, o sinal do estado e o título de cada um. */
+function lookups(
+  listed: readonly Chat[],
+  statusOf: (chat: Chat) => Status,
+): Pick<ChatsSlot, 'renderArchived' | 'renderMark' | 'titleOf'> {
+  return {
+    renderArchived: ({ folders, crew, open }) => (
+      <ArchivedComponent chats={listed} crew={crew} folders={folders} onOpen={open} />
+    ),
+    renderMark: (id) => {
+      const chat = listed.find((one) => one.id === id);
+      return chat && <MarkComponent status={statusOf(chat)} />;
+    },
+    titleOf: (id) => listed.find((chat) => chat.id === id)?.title.trim() || undefined,
+  };
+}
 
 /**
  * O app: a aparência, a barra de título e a barra de atividades direto no fundo da janela, e a seção
@@ -62,11 +81,7 @@ export function AppView(): ReactElement {
         pulls={pulls}
       />
     ),
-    renderMark: (id) => {
-      const chat = listed.find((one) => one.id === id);
-      return chat && <MarkComponent status={statusOf(chat)} />;
-    },
-    titleOf: (id) => listed.find((chat) => chat.id === id)?.title.trim() || undefined,
+    ...lookups(listed, statusOf),
     renderWindow: (tile, crew) => (
       <ChatPanel
         activity={activity}

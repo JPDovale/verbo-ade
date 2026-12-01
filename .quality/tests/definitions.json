@@ -1459,6 +1459,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/components/archived.component.tsx": {
+      "code": "ARCHIV",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/components/ask.component.tsx": {
       "code": "CHASKC",
       "categories": {

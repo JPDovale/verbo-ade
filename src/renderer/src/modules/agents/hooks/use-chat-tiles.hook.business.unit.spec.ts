@@ -76,4 +76,13 @@ describe('useChatTiles', () => {
       'browser',
     ]);
   });
+
+  test('[AGCHTH-BUS-U06] closing chats closes every tab that shows one of them, and leaves the rest', () => {
+    const { result } = renderHook(() => useBoth());
+    act(() => result.current.chats.open('um'));
+    act(() => result.current.chats.open('dois'));
+    act(() => result.current.tiles.open({ kind: 'browser' }));
+    act(() => firstOf(result)?.closeChats(['um', 'dois']));
+    expect(result.current.tiles.tabs.map((tab) => tab.context.kind)).toStrictEqual(['browser']);
+  });
 });

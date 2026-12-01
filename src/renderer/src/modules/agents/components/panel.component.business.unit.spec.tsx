@@ -117,20 +117,16 @@ describe('PanelComponent', () => {
     const { container } = render(<Harness onConnect={() => {}} collapsed={false} />);
     const view = within(container);
     await gallery(view);
-    expect(windowsOf(container)).toStrictEqual(['Agents and roomsPersonal']);
+    expect(windowsOf(container)).toStrictEqual(['Agents and rooms']);
     fireEvent.click(view.getByRole('button', { name: 'Revisora Vega' }));
     // A janela nova lê os agentes do lugar dela.
     await waitFor(() =>
-      expect(windowsOf(container)).toStrictEqual(['Agents and roomsPersonal', 'RevisoraVega']),
+      expect(windowsOf(container)).toStrictEqual(['Agents and rooms', 'RevisoraVega']),
     );
     await gallery(view);
     fireEvent.click(view.getByRole('button', { name: 'Revisão' }));
     await waitFor(() =>
-      expect(windowsOf(container)).toStrictEqual([
-        'Agents and roomsPersonal',
-        'RevisoraVega',
-        'Revisão',
-      ]),
+      expect(windowsOf(container)).toStrictEqual(['Agents and rooms', 'RevisoraVega', 'Revisão']),
     );
     expect(view.getByText('Revisar.').tagName).toBe('P');
   });
@@ -203,7 +199,7 @@ describe('PanelComponent', () => {
     await waitFor(() =>
       expect(windowsOf(container)).toStrictEqual([
         'New agentAcamarPersonal',
-        'Agents and roomsPersonal',
+        'Agents and rooms',
         'RevisoraVega',
       ]),
     );
@@ -211,7 +207,7 @@ describe('PanelComponent', () => {
     fireEvent.dragStart(headers[0] ?? container, { dataTransfer: { effectAllowed: '' } });
     fireEvent.drop(headers[2]?.parentElement ?? container);
     expect(windowsOf(container)).toStrictEqual([
-      'Agents and roomsPersonal',
+      'Agents and rooms',
       'RevisoraVega',
       'New agentAcamarPersonal',
     ]);

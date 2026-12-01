@@ -78,6 +78,7 @@ function Harness({
         chat,
         project,
         close: () => closes.push('close'),
+        closeChats: (ids) => closes.push(`closeChats:${ids.join(',')}`),
         toggleMaximize: () => {},
         maximized: false,
         moves: undefined,
@@ -516,10 +517,13 @@ describe('PanelComponent (chats)', () => {
     answers['chats:list'] = ok({ chats: [{ ...hello, abandonedAt: at }], invalid: [] });
     fireEvent.click(view.getByRole('button', { name: 'Abandon task' }));
     expect((await view.findByRole('button', { name: 'Resume task' })).tagName).toBe('BUTTON');
-    rerender(<Harness start="ola" />);
+    const closes: string[] = [];
+    rerender(<Harness closes={closes} start="ola" />);
     answers['chats:list'] = ok({ chats: [{ ...hello, archivedAt: at }], invalid: [] });
     fireEvent.click(view.getByRole('button', { name: 'Archive' }));
     expect((await view.findByRole('button', { name: 'Unarchive' })).tagName).toBe('BUTTON');
+    // Arquivada, a aba do chat se fecha.
+    expect(closes).toStrictEqual(['closeChats:ola']);
     expect(
       calls.filter((call) => call.channel === 'chats:abandon' || call.channel === 'chats:archive'),
     ).toStrictEqual([

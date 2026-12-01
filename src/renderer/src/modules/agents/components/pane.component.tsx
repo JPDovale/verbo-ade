@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, type ReactElement } from 'react';
+import { Fragment, useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import type { WindowMoves } from '../../../design-system/patterns/window.pattern';
 import { useText } from '../../language/hooks/use-text.hook';
 import { SpaceComponent } from '../../projects/components/space.component';
@@ -6,7 +6,7 @@ import type { Revision } from '../../projects/hooks/use-revision.hook';
 import { useSeats } from '../../projects/hooks/use-seats.hook';
 import type { PlanEditor } from '../../rooms/hooks/use-plan.hook';
 import type { Connections } from '../../settings/hooks/use-connections.hook';
-import type { ChatsSlot, ChatTile } from '../hooks/use-chat-tiles.hook';
+import type { ChatsSlot, ChatTile, Crew } from '../hooks/use-chat-tiles.hook';
 import { useCrew, type CrewLibraries } from '../hooks/use-crew.hook';
 import type { DraftEditor } from '../hooks/use-draft.hook';
 import { useLabel, type Label, type Names } from '../hooks/use-label.hook';
@@ -46,6 +46,22 @@ function failureOf(text: ReturnType<typeof useText>, crew: CrewLibraries): strin
   return crew.roomsLibrary.state.status === 'failed' ? text.roomsFailed : undefined;
 }
 
+/** Na galeria, as conversas arquivadas do lugar; abrir uma a põe numa aba. */
+function archivedOf(
+  props: PaneProps,
+  project: string | undefined,
+  crew: Crew,
+): ((folders: readonly (string | undefined)[]) => ReactNode) | undefined {
+  const render = props.chats?.renderArchived;
+  if (props.tab.context.kind !== 'gallery' || !render) return undefined;
+  return (folders) =>
+    render({
+      folders,
+      crew,
+      open: (id) => props.tiles.open({ kind: 'chat', slug: id, project }),
+    });
+}
+
 /** Os nomes próprios do que a aba mostra: o do agente, o da sala, o título do chat. */
 function namesOf(context: Context, crew: CrewLibraries, chats: ChatsSlot | undefined): Names {
   if (context.kind === 'agent')
@@ -60,12 +76,14 @@ function keyOfShown(context: Context): string {
   return `${context.kind}:${'slug' in context ? context.slug : ''}`;
 }
 
-/** Na criação (de um chat, um agente ou uma sala) e na galeria, a escolha do espaço. */
+/**
+ * Na criação (de um chat, um agente ou uma sala), a escolha do espaço. A galeria não tem: ela é do
+ * lugar de onde foi aberta.
+ */
 function spaceOf(props: PaneProps): ReactElement | undefined {
   const { id, context } = props.tab;
   const { kind } = context;
-  if (kind !== 'new-chat' && kind !== 'new-agent' && kind !== 'new-room' && kind !== 'gallery')
-    return undefined;
+  if (kind !== 'new-chat' && kind !== 'new-agent' && kind !== 'new-room') return undefined;
   return (
     <SpaceComponent
       onChoose={(project) => {
@@ -147,6 +165,7 @@ export function PaneComponent(props: PaneProps): ReactElement {
       maximized={tiles.maximized === props.frame}
       moves={props.moves}
       plan={props.plan}
+      archived={archivedOf(props, project, { agents, rooms })}
       project={project}
       rooms={rooms}
       seats={seats}

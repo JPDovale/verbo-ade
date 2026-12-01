@@ -147,13 +147,23 @@ function TaskActions({ task }: { readonly task: Task }): ReactElement {
 
 /**
  * A tarefa do chat aberto, lida da lista (que relê depois de cada mudança): não se arquiva enquanto
- * ela ou alguém dela trabalha ou espera a pessoa, nem com um PR aberto, ainda sem merge.
+ * ela ou alguém dela trabalha ou espera a pessoa, nem com um PR aberto, ainda sem merge. Arquivada,
+ * as abas dela (a do chat e as dos delegados) se fecham.
  */
 function useTask(
   chat: Chat | undefined,
   thread: Thread,
   activity: Activity,
-  { pulls, library }: { readonly pulls: Pulls | undefined; readonly library: Library },
+  {
+    pulls,
+    library,
+    closeChats,
+  }: {
+    readonly pulls: Pulls | undefined;
+    readonly library: Library;
+    /** Fecha as abas destes chats (arquivada, a tarefa sai da tela). */
+    readonly closeChats: (ids: readonly string[]) => void;
+  },
 ): Task | undefined {
   const wording = useWording();
   if (!chat) return undefined;
@@ -168,7 +178,10 @@ function useTask(
     archived: chat.archivedAt !== undefined,
     blocked,
     onAbandon: (abandoned) => void library.abandon(chat.id, abandoned),
-    onArchive: (archived) => void library.archive(chat.id, archived),
+    onArchive: (archived) =>
+      void library.archive(chat.id, archived).then((failure) => {
+        if (archived && !failure) closeChats(ids);
+      }),
   };
 }
 
@@ -693,7 +706,7 @@ export function PanelComponent({
   const current = openedChat(opened, conversation, list);
   const invitation = useInvitation(current, thread, crew);
   const listed = list.find((one) => one.id === opened);
-  const task = useTask(listed, thread, activity, { pulls, library });
+  const task = useTask(listed, thread, activity, { pulls, library, closeChats: tile.closeChats });
   const composer = boxed(shown) ? (
     <MessageBox
       change={change}

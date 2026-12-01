@@ -78,6 +78,8 @@ export interface WindowComponentProps {
   readonly loading?: boolean;
   /** Como os agentes do projeto rodam para a pessoa e com que conta (o arquivo dela e as contas). */
   readonly seats?: Seats | undefined;
+  /** Na galeria, as conversas arquivadas do lugar (das pastas dadas). */
+  readonly archived?: ((folders: readonly (string | undefined)[]) => ReactNode) | undefined;
 }
 
 interface Shown {
@@ -286,7 +288,10 @@ function shownOf(props: WindowComponentProps, text: ReturnType<typeof useText>):
   return welcome(props);
 }
 
-/** A galeria dos agentes, das salas e dos sandboxes do lugar da janela, com a escolha do espaço no cabeçalho. */
+/**
+ * A galeria dos agentes, das salas, dos sandboxes e das conversas arquivadas do lugar de onde foi
+ * aberta (sem escolha de espaço: o lugar é o do botão que a abriu).
+ */
 function GalleryWindow(props: WindowComponentProps): ReactElement {
   const wording = useWording();
   const { actions, project } = props;
@@ -295,8 +300,11 @@ function GalleryWindow(props: WindowComponentProps): ReactElement {
       header={
         <>
           <Icon name="gallery" size="small" tone="faint" />
-          <Text inline>{wording.gallery}</Text>
-          {props.space}
+          <Text inline>
+            {project === undefined
+              ? wording.gallery
+              : wording.galleryOf(project.split(/[\\/]/).filter(Boolean).at(-1) ?? project)}
+          </Text>
           <Spacer />
           <Close actions={actions} maximized={props.maximized ?? false} />
         </>
@@ -320,6 +328,7 @@ function GalleryWindow(props: WindowComponentProps): ReactElement {
           )
         }
         project={project}
+        archived={props.archived}
         pending={props.seats?.pending}
         rooms={props.rooms}
       />

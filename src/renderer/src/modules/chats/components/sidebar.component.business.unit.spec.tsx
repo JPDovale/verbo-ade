@@ -167,7 +167,7 @@ describe('SidebarComponent (chats)', () => {
     expect(standing).toStrictEqual(['Untitled chat', 'Pergunta', 'Três']);
   });
 
-  test('[CHSIDC-BUS-U08] the archived chats are kept at the end, behind an item that shows them', () => {
+  test('[CHSIDC-BUS-U08] the archived chats are not listed: they live in the gallery', () => {
     document.documentElement.lang = 'en';
     const archived: Chat = { ...hello, id: 'guardado', title: 'Guardado', archivedAt: 'ontem' };
     const { container } = render(
@@ -182,14 +182,8 @@ describe('SidebarComponent (chats)', () => {
     const view = within(container);
     expect(view.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
       'Untitled chatgpt-6.2-sol',
-      'Archived (1)',
     ]);
-    fireEvent.click(view.getByText('Archived (1)'));
-    expect(view.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
-      'Untitled chatgpt-6.2-sol',
-      'Archived (1)',
-      'Guardadoclaude-opus-5-5',
-    ]);
+    expect(view.queryByText('Guardado')).toBe(null);
   });
 
   test('[CHSIDC-BUS-U04] a conversation with an agent shows its mascot and name; with a room, its mark and name', () => {

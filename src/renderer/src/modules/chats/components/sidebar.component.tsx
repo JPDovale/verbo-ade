@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
 import { NavSection } from '../../../design-system/primitives/nav-section.primitive';
 import { Skeleton } from '../../../design-system/primitives/skeleton.primitive';
@@ -159,8 +159,8 @@ function Item({
 /**
  * Os chats de um grupo da barra lateral (a pasta pessoal ou um projeto), da última mensagem mais nova
  * para a mais velha, sem seções: o que cada um faz (espera aprovação, espera resposta, trabalha,
- * terminou sem ser visto, terminou, foi abandonado) aparece no próprio item. Os arquivados ficam
- * guardados no fim, atrás de um item que os mostra. Um chat só entra aqui depois de nascer (o que
+ * terminou sem ser visto, terminou, foi abandonado) aparece no próprio item. Os arquivados não
+ * aparecem: ficam na galeria do lugar. Um chat só entra aqui depois de nascer (o que
  * ainda está sendo escrito fica só na janela dele). Os chats delegados ficam dentro do chat que os
  * abriu.
  */
@@ -172,15 +172,12 @@ export function SidebarComponent({
   onOpen,
   pulls,
 }: SidebarProps): ReactElement {
-  const wording = useWording();
-  const [showing, setShowing] = useState(false);
   const family = useFamily(chats);
   const statusOf = useStatus(activity, chats);
   const entries = family.roots
     .map((chat) => ({ chat, members: family.membersOf(chat.id) }))
     .toSorted((one, other) => lastOf(other).localeCompare(lastOf(one)));
   const live = entries.filter(({ chat }) => chat.archivedAt === undefined);
-  const archived = entries.filter(({ chat }) => chat.archivedAt !== undefined);
   const item = (entry: Entry): ReactElement => (
     <Item
       crew={crew}
@@ -192,20 +189,5 @@ export function SidebarComponent({
       status={statusOf(entry.chat)}
     />
   );
-  return (
-    <>
-      {live.length > 0 && <NavSection level="nested">{live.map(item)}</NavSection>}
-      {archived.length > 0 && (
-        <NavSection level="nested">
-          <NavItem
-            active={false}
-            icon="archive"
-            label={wording.archived(archived.length)}
-            onPress={() => setShowing(!showing)}
-          />
-          {showing && archived.map(item)}
-        </NavSection>
-      )}
-    </>
-  );
+  return live.length > 0 ? <NavSection level="nested">{live.map(item)}</NavSection> : <></>;
 }

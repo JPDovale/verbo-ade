@@ -162,4 +162,24 @@ describe('GalleryComponent', () => {
     expect(asked).toStrictEqual([{ kind: 'sandbox', slug: 'login' }, 'sandbox']);
     unmount();
   });
+
+  test('[GALLER-BUS-U07] ends with the archived conversations of the place: in the personal folder, those with no project', () => {
+    document.documentElement.lang = 'en';
+    const asked: (readonly (string | undefined)[])[] = [];
+    const { container } = render(
+      <GalleryComponent
+        agents={[]}
+        archived={(folders) => {
+          asked.push(folders);
+          return <p>arquivadas</p>;
+        }}
+        onNewAgent={() => {}}
+        onNewRoom={() => {}}
+        onOpen={() => {}}
+        rooms={[]}
+      />,
+    );
+    expect(within(container).getByText('arquivadas').tagName).toBe('P');
+    expect(asked.at(-1)).toStrictEqual([undefined]);
+  });
 });

@@ -32,6 +32,8 @@ export interface GalleryProps {
   readonly onNewSandbox?: (() => void) | undefined;
   readonly onNewAgent: () => void;
   readonly onNewRoom: () => void;
+  /** As conversas arquivadas do lugar (das pastas dadas), no fim da galeria. */
+  readonly archived?: ((folders: readonly (string | undefined)[]) => ReactNode) | undefined;
 }
 
 /** Uma parte da galeria: o título com o botão de criar e os cartões (ou o aviso de que não há). */
@@ -72,15 +74,16 @@ function Part({
 /** Os sandboxes do projeto: o ponto de estado, a branch e o estado de cada um, e criar outro. */
 function Sandboxes({
   project,
+  sandboxes,
   onOpen,
   onCreate,
 }: {
   readonly project: string;
+  readonly sandboxes: ReturnType<typeof useSandboxes>;
   readonly onOpen: GalleryProps['onOpen'];
   readonly onCreate: () => void;
 }): ReactElement {
   const wording = useProjectWording();
-  const sandboxes = useSandboxes();
   // Uma worktree em que nada foi iniciado não é um sandbox.
   const own = sandboxes.of(project).filter((sandbox) => sandbox.kind !== 'worktree');
   const none = sandboxes.state.status !== 'loading' && own.length === 0;
@@ -108,15 +111,39 @@ function Sandboxes({
 }
 
 /**
+ * O que só um projeto tem na galeria: os sandboxes e, no fim, as conversas arquivadas das pastas
+ * dele (a raiz e as dos sandboxes).
+ */
+function ProjectParts({
+  project,
+  archived,
+  children,
+}: {
+  readonly project: string;
+  readonly archived: GalleryProps['archived'];
+  readonly children: (sandboxes: ReturnType<typeof useSandboxes>) => ReactNode;
+}): ReactElement {
+  const sandboxes = useSandboxes();
+  const folders = [project, ...sandboxes.of(project).map(({ path }) => path)];
+  return (
+    <>
+      {children(sandboxes)}
+      {archived?.(folders)}
+    </>
+  );
+}
+
+/**
  * A galeria de um lugar (a pasta pessoal ou um projeto): os agentes, cada um com o mascote, o nome e
  * o codinome (ou, pendente, o aviso de escolher a conta), e as salas, cada uma com a marca dos
- * mascotes dos agentes dela; num projeto, também os sandboxes; cada parte com o botão de criar.
+ * mascotes dos agentes dela; num projeto, também os sandboxes; cada parte com o botão de criar. No
+ * fim, as conversas arquivadas do lugar.
  */
 export function GalleryComponent(props: GalleryProps): ReactElement {
   const text = useText();
   const wording = useWording();
   const projects = useProjectWording();
-  const { agents, rooms, onOpen } = props;
+  const { agents, rooms, onOpen, project } = props;
   const membersOf = (slugs: readonly string[]): Agent[] =>
     slugs.flatMap((slug) => agents.filter((agent) => agent.slug === slug));
   return (
@@ -168,12 +195,19 @@ export function GalleryComponent(props: GalleryProps): ReactElement {
           </Card>
         ))}
       </Part>
-      {props.project !== undefined && (
-        <Sandboxes
-          onCreate={() => props.onNewSandbox?.()}
-          onOpen={onOpen}
-          project={props.project}
-        />
+      {project === undefined ? (
+        props.archived?.([undefined])
+      ) : (
+        <ProjectParts archived={props.archived} project={project}>
+          {(sandboxes) => (
+            <Sandboxes
+              onCreate={() => props.onNewSandbox?.()}
+              onOpen={onOpen}
+              project={project}
+              sandboxes={sandboxes}
+            />
+          )}
+        </ProjectParts>
       )}
     </Stack>
   );

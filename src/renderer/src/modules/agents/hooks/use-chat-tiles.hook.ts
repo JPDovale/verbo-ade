@@ -13,6 +13,8 @@ export interface ChatTile {
   /** No chat novo, a escolha do espaço, no cabeçalho. */
   readonly space?: ReactNode;
   readonly close: () => void;
+  /** Fecha as abas que mostram estes chats (a tarefa arquivada sai da tela). */
+  readonly closeChats: (ids: readonly string[]) => void;
   readonly toggleMaximize: () => void;
   readonly maximized: boolean;
   readonly moves: Moves | undefined;
@@ -55,6 +57,17 @@ export interface ChatsSlot {
   readonly loading?: boolean | undefined;
   readonly renderSection: (group: ChatsGroup) => ReactNode;
   readonly renderWindow: (tile: ChatTile, crew: Crew) => ReactElement;
+  /**
+   * As conversas arquivadas de um lugar, na galeria dele (as pastas do lugar, os agentes e as salas
+   * dele, e como abrir uma).
+   */
+  readonly renderArchived?:
+    | ((place: {
+        readonly folders: readonly (string | undefined)[];
+        readonly crew: Crew;
+        readonly open: (id: string) => void;
+      }) => ReactNode)
+    | undefined;
   /** O sinal do estado de um chat, na aba dele (trabalhando, esperando, terminado sem ser visto). */
   readonly renderMark?: ((id: string) => ReactNode) | undefined;
   /** O título de um chat (para o nome da aba dele), se ele tem um. */
@@ -100,6 +113,8 @@ export function useChatTiles(tiles: Tiles): {
         project: shown.project,
         shown: active && (tiles.maximized === undefined || tiles.maximized === window),
         close: () => tiles.close(tab.id),
+        closeChats: (ids) =>
+          tiles.discard((context) => context.kind === 'chat' && ids.includes(context.slug)),
         toggleMaximize: () => tiles.toggleMaximize(window),
         maximized: tiles.maximized === window,
         moves,
