@@ -3,26 +3,31 @@ import type { MetricsReport, PullVerdict } from '../../../../../shared/schemas/m
 import { Fact } from '../../../design-system/patterns/fact.pattern';
 import { Field } from '../../../design-system/patterns/field.pattern';
 import { Button } from '../../../design-system/primitives/button.primitive';
+import {
+  Calendar,
+  type CalendarDay,
+  type CalendarLevel,
+} from '../../../design-system/primitives/calendar.primitive';
 import { Card } from '../../../design-system/primitives/card.primitive';
-import { Columns, type Column } from '../../../design-system/primitives/columns.primitive';
+import { Donut } from '../../../design-system/primitives/donut.primitive';
 import { Dot } from '../../../design-system/primitives/dot.primitive';
-import { Grid } from '../../../design-system/primitives/grid.primitive';
-import { HoverCard } from '../../../design-system/primitives/hover-card.primitive';
-import { Proportion } from '../../../design-system/primitives/proportion.primitive';
+import { Lines } from '../../../design-system/primitives/lines.primitive';
+import { Ranking } from '../../../design-system/primitives/ranking.primitive';
 import { Row } from '../../../design-system/primitives/row.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { useFormats } from '../hooks/use-formats.hook';
 import { useMetrics } from '../hooks/use-metrics.hook';
+import { useToday, type Today } from '../hooks/use-today.hook';
 import { useVerdicts } from '../hooks/use-verdicts.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { TaskComponent } from './task.component';
 
 type Task = MetricsReport['tasks'][number];
 const PAGE = 15;
-/** Quantos dias o gráfico por dia mostra, e quantas tarefas (ou PRs) os outros. */
-const DAYS = 14;
+/** Quantas semanas o calendário mostra, e quantos PRs o gráfico de interações. */
+const WEEKS = 53;
 const RECENT = 20;
 const HALF_DAY = 43_200_000;
 /** O dia de um instante no fuso da máquina, como chave (`2026-11-29`). */
@@ -46,14 +51,27 @@ function medianOf(tasks: readonly Task[]): number | undefined {
   return (center + (sorted[middle - 1] ?? center)) / 2;
 }
 
-/** Os últimos dias até o da tarefa mais nova, do mais velho ao mais novo (meio em meio dia: o horário de verão não pula nenhum). */
-function lastDays(last: number): { readonly key: string; readonly at: number }[] {
+/**
+ * Os dias do calendário, do mais velho ao mais novo: as últimas semanas inteiras até hoje, a primeira
+ * começando no domingo (meio em meio dia: o horário de verão não pula nenhum).
+ */
+function calendarDays(today: Today): { readonly key: string; readonly at: number }[] {
+  const count = (WEEKS - 1) * 7 + today.weekday + 1;
   const days: { key: string; at: number }[] = [];
-  for (let at = last; days.length < DAYS; at -= HALF_DAY) {
+  for (let at = today.at; days.length < count; at -= HALF_DAY) {
     const key = DAY_KEY.format(at);
     if (!days.some((day) => day.key === key)) days.unshift({ key, at });
   }
   return days;
+}
+
+/** O tom de um dia no calendário, pela fração do dia mais cheio (nada é 0; qualquer coisa, ao menos 1). */
+const LIT: readonly CalendarLevel[] = [1, 2, 3, 4];
+
+function levelOf(count: number, most: number): CalendarLevel {
+  if (count === 0) return 0;
+  const step = Math.ceil((count / Math.max(1, most)) * LIT.length) - 1;
+  return LIT[Math.min(LIT.length - 1, Math.max(0, step))] ?? 4;
 }
 
 /** Quantas tarefas há de cada desfecho, na ordem da legenda (só os que aparecem). */
@@ -67,106 +85,77 @@ function countsOf(
   });
 }
 
-/** Um indicador: o nome, o número em destaque e, embaixo, o que o explica. */
-function Tile({
+/** Um número em destaque com o nome embaixo. */
+function Figure({
   label,
   value,
-  children,
 }: {
   readonly label: string;
   readonly value: string;
-  readonly children: ReactNode;
 }): ReactElement {
   return (
-    <Card>
-      <Row>
-        <Stack align="stretch" fill gap="hair">
-          <Text size="small" tone="muted">
-            {label}
-          </Text>
-          <Text size="figure">{value}</Text>
-          {children}
-        </Stack>
-      </Row>
-    </Card>
+    <Stack align="start" gap="none">
+      <Text size="figure">{value}</Text>
+      <Text size="small" tone="muted">
+        {label}
+      </Text>
+    </Stack>
   );
 }
 
+/**
+ * O resumo: a rosca dos desfechos com o total de tarefas no meio, a legenda com quantas de cada, e a
+ * aceitação (das que já têm desfecho verificado) e a duração mediana.
+ */
 function Overview({ report }: { readonly report: MetricsReport }): ReactElement {
-  const { metrics } = useWording();
-  const formats = useFormats();
-  const { summary, tasks } = report;
-  const fixed = summary.fixed ?? 0;
-  const reverted = summary.reverted ?? 0;
-  const accepted = summary.accepted ?? 0;
-  const settled = accepted + fixed + reverted;
-  const median = medianOf(tasks);
-  const longest = Math.max(0, ...tasks.map((task) => task.elapsedMs ?? 0));
-  const acceptance = settled === 0 ? '–' : formats.percent(accepted / settled);
-  return (
-    <Grid>
-      <Tile label={metrics.tasks} value={formats.number(tasks.length)}>
-        <Text size="small" tone="faint">
-          {metrics.withPull(formats.number(tasks.length - (summary['no-pr'] ?? 0)))}
-        </Text>
-      </Tile>
-      <Tile label={metrics.acceptance} value={acceptance}>
-        <Proportion
-          label={`${metrics.acceptance} ${acceptance}`}
-          parts={[
-            { value: accepted, tone: 'positive' },
-            { value: fixed, tone: 'accent' },
-            { value: reverted, tone: 'danger' },
-          ]}
-        />
-        <Text size="small" tone="faint">
-          {metrics.evaluated(formats.number(settled))}
-        </Text>
-      </Tile>
-      <Tile label={metrics.rework} value={formats.number(fixed + reverted)}>
-        <Text size="small" tone="faint">
-          {metrics.reworkDetail(formats.number(fixed), formats.number(reverted))}
-        </Text>
-      </Tile>
-      <Tile label={metrics.median} value={formats.duration(median)}>
-        <Text size="small" tone="faint">
-          {metrics.longest(formats.duration(longest))}
-        </Text>
-      </Tile>
-    </Grid>
-  );
-}
-
-/** A barra dos desfechos de todas as tarefas, com a legenda que vale para os gráficos de baixo. */
-function Outcomes({ tasks }: { readonly tasks: readonly Task[] }): ReactElement {
   const { metrics } = useWording();
   const verdicts = useVerdicts();
   const formats = useFormats();
+  const { summary, tasks } = report;
+  const accepted = summary.accepted ?? 0;
+  const settled = accepted + (summary.fixed ?? 0) + (summary.reverted ?? 0);
   const counts = countsOf(tasks, verdicts.order);
   const label = counts
     .map(({ verdict, count }) => `${verdicts.label(verdict)} ${formats.number(count)}`)
     .join(', ');
   return (
-    <Field title={metrics.outcomes}>
-      <Proportion
-        label={label}
-        parts={counts.map(({ verdict, count }) => ({ value: count, tone: verdicts.tone(verdict) }))}
-        size="bar"
-      />
-      <Stack align="center" direction="row" gap="medium" wrap>
-        {counts.map(({ verdict, count }) => (
-          <Stack align="center" direction="row" gap="tiny" key={verdict}>
-            <Dot label={verdicts.label(verdict)} tone={verdicts.tone(verdict)} />
-            <Text inline size="small" tone="muted">
-              {verdicts.label(verdict)}
+    <Card>
+      <Row>
+        <Stack align="center" direction="row" fill gap="large">
+          <Donut
+            label={label}
+            parts={counts.map(({ verdict, count }) => ({
+              value: count,
+              tone: verdicts.tone(verdict),
+            }))}
+          >
+            <Text size="figure">{formats.number(tasks.length)}</Text>
+            <Text size="small" tone="muted">
+              {metrics.tasks}
             </Text>
-            <Text inline size="small">
-              {formats.number(count)}
-            </Text>
+          </Donut>
+          <Stack align="stretch" gap="tiny">
+            {counts.map(({ verdict, count }) => (
+              <Fact
+                key={verdict}
+                label={verdicts.label(verdict)}
+                leading={<Dot label={verdicts.label(verdict)} tone={verdicts.tone(verdict)} />}
+              >
+                {formats.number(count)}
+              </Fact>
+            ))}
           </Stack>
-        ))}
-      </Stack>
-    </Field>
+          <Spacer />
+          <Stack align="start" gap="medium">
+            <Figure
+              label={metrics.acceptance}
+              value={settled === 0 ? '–' : formats.percent(accepted / settled)}
+            />
+            <Figure label={metrics.median} value={formats.duration(medianOf(tasks))} />
+          </Stack>
+        </Stack>
+      </Row>
+    </Card>
   );
 }
 
@@ -199,23 +188,21 @@ function Tip({
   );
 }
 
-/** Quantas tarefas começaram em cada um dos últimos dias, cada coluna dividida pelos desfechos. */
-function PerDay({ tasks }: { readonly tasks: readonly Task[] }): ReactElement {
+/** Quantas tarefas começaram em cada dia das últimas semanas, num calendário de atividade. */
+function Activity({ tasks }: { readonly tasks: readonly Task[] }): ReactElement {
   const { metrics } = useWording();
-  const verdicts = useVerdicts();
   const formats = useFormats();
-  const last = Math.max(...tasks.map((task) => Date.parse(task.startedAt)));
-  const days = lastDays(last);
-  const columns: Column[] = days.map(({ key, at }) => {
-    const runs = tasks.filter((task) => DAY_KEY.format(Date.parse(task.startedAt)) === key);
+  const today = useToday();
+  const byDay = Map.groupBy(tasks, (task) => DAY_KEY.format(Date.parse(task.startedAt)));
+  const days = calendarDays(today);
+  const most = Math.max(1, ...days.map(({ key }) => byDay.get(key)?.length ?? 0));
+  const cells: CalendarDay[] = days.map(({ key, at }) => {
+    const runs = byDay.get(key) ?? [];
     const total = metrics.taskCount(runs.length, formats.number(runs.length));
     return {
       key,
+      level: levelOf(runs.length, most),
       label: `${formats.day(at)}: ${total}`,
-      parts: countsOf(runs, verdicts.order).map(({ verdict, count }) => ({
-        value: count,
-        tone: verdicts.tone(verdict),
-      })),
       tip: (
         <Tip runs={runs} title={formats.day(at)}>
           <Text size="small" tone="faint">
@@ -225,59 +212,14 @@ function PerDay({ tasks }: { readonly tasks: readonly Task[] }): ReactElement {
       ),
     };
   });
-  const busiest = Math.max(
-    ...columns.map((column) => column.parts.reduce((t, p) => t + p.value, 0)),
-  );
   const [first, final] = [days[0], days.at(-1)];
   return (
-    <Field title={metrics.perDay(formats.number(DAYS))}>
-      <Columns
-        columns={columns}
-        end={final && formats.day(final.at)}
-        label={metrics.perDay(formats.number(DAYS))}
-        start={first && formats.day(first.at)}
-        top={formats.number(busiest)}
-      />
-    </Field>
-  );
-}
-
-/** Quanto cada uma das últimas tarefas levou, da mais velha à mais nova, na cor do desfecho. */
-function Durations({ tasks }: { readonly tasks: readonly Task[] }): ReactElement | null {
-  const { metrics } = useWording();
-  const verdicts = useVerdicts();
-  const formats = useFormats();
-  const recent = tasks
-    .filter((run) => run.elapsedMs !== null)
-    .toSorted((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))
-    .slice(-RECENT);
-  if (recent.length < 2) return null;
-  const longest = Math.max(...recent.map((run) => run.elapsedMs ?? 0));
-  const title = metrics.durations(formats.number(recent.length));
-  const [first, final] = [recent[0], recent.at(-1)];
-  return (
-    <Field title={title}>
-      <Columns
-        columns={recent.map((run) => {
-          const agent = agentOf(run);
-          const took = formats.duration(run.elapsedMs);
-          return {
-            key: run.taskId,
-            label: `${agent} · ${took}`,
-            parts: [{ value: run.elapsedMs ?? 0, tone: verdicts.tone(run.verdict) }],
-            tip: (
-              <Tip runs={[run]} title={`${agent} · ${formats.date(Date.parse(run.startedAt))}`}>
-                <Text size="small" tone="faint">
-                  {took}
-                </Text>
-              </Tip>
-            ),
-          };
-        })}
-        end={final && formats.day(Date.parse(final.startedAt))}
-        label={title}
-        start={first && formats.day(Date.parse(first.startedAt))}
-        top={formats.duration(longest)}
+    <Field title={metrics.perDay}>
+      <Calendar
+        days={cells}
+        end={final && formats.month(final.at)}
+        label={metrics.perDay}
+        start={first && formats.month(first.at)}
       />
     </Field>
   );
@@ -340,15 +282,6 @@ function Interactions({ tasks }: { readonly tasks: readonly Task[] }): ReactElem
   const { measured, opened } = measuredOf(tasks);
   if (opened === 0) return null;
   const recent = measured.slice(-RECENT);
-  const totals = measured.map(({ messages, answers }) => messages + answers);
-  const average = totals.reduce((sum, one) => sum + one, 0) / Math.max(1, totals.length);
-  const none = totals.filter((total) => total === 0).length;
-  const left = opened - measured.length;
-  const summary = [
-    metrics.interactionsSummary(formats.decimal(average), formats.number(none)),
-    left === 0 ? '' : metrics.unmeasuredPulls(left, formats.number(left)),
-  ].filter(Boolean);
-  const [first, final] = [recent[0], recent.at(-1)];
   return (
     <Field title={metrics.interactionsPerPull}>
       {recent.length === 0 ? (
@@ -363,16 +296,13 @@ function Interactions({ tasks }: { readonly tasks: readonly Task[] }): ReactElem
               { label: metrics.answers, tone: 'amber' },
             ]}
           />
-          <Columns
-            columns={recent.map(({ task, pull, messages, answers }) => {
+          <Lines
+            label={metrics.interactionsPerPull}
+            points={recent.map(({ task, pull, messages, answers }) => {
               const number = pull.url.split('/').at(-1) ?? '';
               return {
                 key: pull.url,
                 label: `#${number}: ${formats.number(messages + answers)}`,
-                parts: [
-                  { value: messages, tone: 'info' },
-                  { value: answers, tone: 'amber' },
-                ],
                 tip: (
                   <>
                     <Text size="small">{`#${number} · ${agentOf(task)}`}</Text>
@@ -395,18 +325,16 @@ function Interactions({ tasks }: { readonly tasks: readonly Task[] }): ReactElem
                 ),
               };
             })}
-            end={final && formats.day(Date.parse(final.task.startedAt))}
-            label={metrics.interactionsPerPull}
-            start={first && formats.day(Date.parse(first.task.startedAt))}
+            series={[
+              { key: 'messages', tone: 'info', values: recent.map((one) => one.messages) },
+              { key: 'answers', tone: 'amber', values: recent.map((one) => one.answers) },
+            ]}
             top={formats.number(
-              Math.max(...recent.map(({ messages, answers }) => messages + answers)),
+              Math.max(...recent.flatMap(({ messages, answers }) => [messages, answers])),
             )}
           />
         </>
       )}
-      <Text size="small" tone="faint">
-        {summary.join(' · ')}
-      </Text>
     </Field>
   );
 }
@@ -463,7 +391,7 @@ function usageOf(tasks: readonly Task[]): AgentUsage[] {
     }
   }
   return [...groups.values()].toSorted(
-    (a, b) => b.calls - a.calls || a.agent.localeCompare(b.agent),
+    (a, b) => b.input + b.output - (a.input + a.output) || a.agent.localeCompare(b.agent),
   );
 }
 
@@ -501,7 +429,7 @@ function Agents({ tasks }: { readonly tasks: readonly Task[] }): ReactElement {
   const { metrics } = useWording();
   const formats = useFormats();
   const agents = useMemo(() => usageOf(tasks), [tasks]);
-  const most = Math.max(1, ...agents.map((usage) => usage.input + usage.output));
+  const repeated = (agent: string) => agents.filter((usage) => usage.agent === agent).length > 1;
   return (
     <Field title={metrics.byAgent}>
       <Legend
@@ -510,45 +438,26 @@ function Agents({ tasks }: { readonly tasks: readonly Task[] }): ReactElement {
           { label: metrics.output, tone: 'amber' },
         ]}
       />
-      <Card>
-        {agents.map((usage) => {
+      <Ranking
+        label={metrics.byAgent}
+        rows={agents.map((usage) => {
           const metered = usage.measured > 0;
           const total = formats.compact(usage.input + usage.output);
-          return (
-            <Row key={usage.id}>
-              <HoverCard content={<AgentDetails usage={usage} />} layout="row">
-                <Stack align="stretch" fill gap="tiny">
-                  <Stack align="center" direction="row" gap="small">
-                    <Text inline>{usage.agent}</Text>
-                    <Text inline size="small" tone="faint">
-                      {usage.runtime}
-                    </Text>
-                    <Spacer />
-                    <Text inline size="small" tone="muted">
-                      {metered ? metrics.tokens(total) : '–'}
-                    </Text>
-                  </Stack>
-                  <Proportion
-                    label={metrics.tokens(total)}
-                    max={most}
-                    parts={
-                      metered
-                        ? [
-                            { value: usage.input, tone: 'info' },
-                            { value: usage.output, tone: 'amber' },
-                          ]
-                        : []
-                    }
-                  />
-                  <Text size="small" tone="faint">
-                    {`${metrics.calls(usage.calls, formats.number(usage.calls))} · ${metrics.failures(usage.failed, formats.number(usage.failed))}`}
-                  </Text>
-                </Stack>
-              </HoverCard>
-            </Row>
-          );
+          return {
+            key: usage.id,
+            name: repeated(usage.agent) ? `${usage.agent} · ${usage.runtime}` : usage.agent,
+            value: metered ? total : '–',
+            label: `${usage.agent}: ${metrics.tokens(total)}`,
+            parts: metered
+              ? [
+                  { value: usage.input, tone: 'info' },
+                  { value: usage.output, tone: 'amber' },
+                ]
+              : [],
+            tip: <AgentDetails usage={usage} />,
+          };
         })}
-      </Card>
+      />
     </Field>
   );
 }
@@ -580,9 +489,7 @@ function MetricsBody({ report }: { readonly report: MetricsReport }): ReactEleme
   return (
     <>
       <Overview report={report} />
-      <Outcomes tasks={tasks} />
-      <PerDay tasks={tasks} />
-      <Durations tasks={tasks} />
+      <Activity tasks={tasks} />
       <Interactions tasks={tasks} />
       <Agents tasks={tasks} />
       <History tasks={tasks} />
@@ -591,9 +498,9 @@ function MetricsBody({ report }: { readonly report: MetricsReport }): ReactEleme
 }
 
 /**
- * As métricas de um projeto, por tarefa: os indicadores em destaque, os desfechos, as tarefas por dia
- * e a duração das últimas, as interações humanas por PR, os tokens por agente e o histórico, cada
- * gráfico com os números ao passar o mouse. Com a janela aberta, se atualizam sozinhas.
+ * As métricas de um projeto, por tarefa: a rosca dos desfechos com a aceitação e a mediana, o
+ * calendário das tarefas por dia, as interações humanas por PR, os tokens por agente e o histórico,
+ * cada gráfico com os números ao passar o mouse. Com a janela aberta, se atualizam sozinhas.
  */
 export function MetricsComponent({ project }: { readonly project: string }): ReactElement {
   const { loading } = useWording();

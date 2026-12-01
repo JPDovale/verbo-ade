@@ -103,8 +103,9 @@ export class RecordsRepository {
   }
 
   /**
-   * Grava o PR na tarefa. Um que já está lá só é trocado por um melhor: aberto pelo agente vence o
-   * que já existia, e com as interações medidas vence sem elas.
+   * Grava o PR na tarefa. Uma tarefa tem um PR só: com outro já gravado, ela fica com ele e este não
+   * entra. O mesmo PR só é trocado por um melhor: aberto pelo agente vence o que já existia, e com as
+   * interações medidas vence sem elas.
    */
   linkTask(project: string, pull: TaskPull): Result<TaskPull, AppError> {
     const parsed = taskPullSchema.safeParse({ ...pull, url: pull.url.toLowerCase() });
@@ -112,12 +113,29 @@ export class RecordsRepository {
     if (!parsed.success || !match) return this.invalid(pull.url);
     const next = parsed.data;
     const name = `${match[1]?.toLowerCase().replace('/', '--')}--${match[2]}.json`;
-    const path = `${verboFolderOf(project)}/metrics/tasks/${next.taskId}/${name}`;
+    const folder = `${verboFolderOf(project)}/metrics/tasks/${next.taskId}`;
+    const path = `${folder}/${name}`;
+    const other = this.otherPull(folder, name);
+    if (other !== undefined) return other;
     const stored = this.disk.readData(path);
     const before = stored.ok ? taskPullSchema.safeParse(stored.value).data : undefined;
     if (before !== undefined && !better(next, before)) return ok(before);
     const written = this.disk.publish(path, `${JSON.stringify(next, null, 2)}\n`, true);
     return written.ok ? ok(next) : written;
+  }
+
+  /** O PR que a tarefa já tem, se é outro que não `name` (a tarefa fica com ele). */
+  private otherPull(folder: string, name: string): Result<TaskPull, AppError> | undefined {
+    const siblings = this.disk.list(folder);
+    const other = siblings.ok
+      ? siblings.value.find((entry) => entry.kind === 'file' && entry.name !== name)
+      : undefined;
+    if (other === undefined) return undefined;
+    const path = `${folder}/${other.name}`;
+    const data = this.disk.readData(path);
+    if (!data.ok) return data;
+    const kept = taskPullSchema.safeParse(data.value);
+    return kept.success ? ok(kept.data) : this.invalid(path);
   }
 
   private files(folder: string, depth: number): Result<string[], AppError> {

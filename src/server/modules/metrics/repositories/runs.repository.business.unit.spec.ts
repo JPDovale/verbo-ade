@@ -181,4 +181,76 @@ describe('RunsRepository', () => {
       ['c'.repeat(32), 'c'.repeat(32)],
     ]);
   });
+
+  test('[RUNS0-BUS-U04] each delegation from the person is its own task, even if their chat was tied to an old one', () => {
+    const project = folder();
+    const privateFiles = new FsAdapter(folder());
+    const disk = new FsAdapter('/');
+    new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
+    privateFiles.publish('metrics/flows/person.json', JSON.stringify('f'.repeat(32)));
+    const runs = new RunsRepository(
+      privateFiles,
+      disk,
+      new ScriptedMock(AT, ['a'.repeat(32), 'b'.repeat(32)]),
+    );
+    runs.start({ ...chatFor(project, 'first', 'polaris'), parent: 'person' }, 'person', false);
+    runs.finish('first', 'succeeded');
+    runs.start({ ...chatFor(project, 'second', 'polaris'), parent: 'person' }, 'person', false);
+    runs.finish('second', 'succeeded');
+    const report = new RecordsRepository(disk).runs(project);
+    assert(report.ok);
+    expect(report.value.map(({ taskId }) => taskId).toSorted()).toStrictEqual([
+      'a'.repeat(32),
+      'b'.repeat(32),
+    ]);
+  });
+
+  test('[RUNS0-BUS-U05] a task ends with its PR: what comes after in its chats is a new task, with its own PR', () => {
+    const project = folder();
+    const privateFiles = new FsAdapter(folder());
+    const disk = new FsAdapter('/');
+    const records = new RecordsRepository(disk);
+    new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
+    const runs = new RunsRepository(
+      privateFiles,
+      disk,
+      new ScriptedMock(AT, ['a'.repeat(32), 'b'.repeat(32), 'c'.repeat(32)]),
+    );
+    const lead = { ...chatFor(project, 'lead', 'polaris'), parent: 'person' };
+    runs.start(lead, 'person', false);
+    runs.finish('lead', 'succeeded');
+    runs.start(lead, 'lead');
+    records.linkTask(project, {
+      version: 1,
+      taskId: 'a'.repeat(32),
+      url: URL,
+      openedByAgent: true,
+    });
+    runs.finish('lead', 'succeeded');
+    runs.start(lead, 'lead');
+    runs.finish('lead', 'succeeded');
+    expect(runs.taskOf('lead')).toBe('c'.repeat(32));
+    const second = 'https://github.com/ana/loja/pull/8';
+    records.linkTask(project, {
+      version: 1,
+      taskId: 'a'.repeat(32),
+      url: second,
+      openedByAgent: true,
+    });
+    const report = records.runs(project);
+    assert(report.ok);
+    expect(
+      report.value
+        .map(({ executionId, taskId }) => [executionId, taskId])
+        .toSorted(([a = ''], [b = '']) => a.localeCompare(b)),
+    ).toStrictEqual([
+      ['a'.repeat(32), 'a'.repeat(32)],
+      ['b'.repeat(32), 'a'.repeat(32)],
+      ['c'.repeat(32), 'c'.repeat(32)],
+    ]);
+    expect(records.taskPulls(project)).toStrictEqual({
+      ok: true,
+      value: [{ version: 1, taskId: 'a'.repeat(32), url: URL, openedByAgent: true }],
+    });
+  });
 });

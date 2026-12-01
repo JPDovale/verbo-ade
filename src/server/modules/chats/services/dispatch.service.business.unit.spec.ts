@@ -71,6 +71,8 @@ const TASK: Chat = {
   createdAt: '2026-11-28T12:00:00.000Z',
   worktree: { path: '/copias/busca', branch: 'verbo/busca', from: 'main' },
 };
+const { worktree: _copy, ...person } = TASK;
+const PERSON: Chat = { ...person, id: 'pessoa' };
 
 /** O despacho com o git da cópia na branch dada e um `launch` que anota cada mensagem. */
 function world(current: string | null) {
@@ -97,14 +99,14 @@ function world(current: string | null) {
 describe('DispatchService', () => {
   test('[DISPAT-BUS-U01] on the branch of the task, the turn starts and its reply comes back', async () => {
     const { dispatch, launch, launched } = world('verbo/busca');
-    const sent = dispatch.execute(TASK, 'Siga.', launch);
+    const sent = dispatch.execute(TASK, 'Siga.', launch, PERSON);
     expect(launched).toStrictEqual([['tarefa', 'Siga.']]);
     expect(sent.ok && (await sent.value.finished)).toStrictEqual(ok({ ok: true, text: 'Feito.' }));
   });
 
   test('[DISPAT-BUS-U02] off the branch of the task, nothing starts', () => {
     const { dispatch, launch, launched } = world(null);
-    const sent = dispatch.execute(TASK, 'Siga.', launch);
+    const sent = dispatch.execute(TASK, 'Siga.', launch, PERSON);
     expect(!sent.ok && sent.error.code).toBe('off-branch');
     expect(launched).toStrictEqual([]);
   });
@@ -113,7 +115,9 @@ describe('DispatchService', () => {
     const { dispatch } = world(null);
     const busy = { code: 'busy', message: 'Ocupado.' };
     const { worktree: _worktree, ...plain } = TASK;
-    expect(dispatch.execute(plain, 'Siga.', () => ({ ok: false, error: busy }))).toStrictEqual({
+    expect(
+      dispatch.execute(plain, 'Siga.', () => ({ ok: false, error: busy }), PERSON),
+    ).toStrictEqual({
       ok: false,
       error: busy,
     });

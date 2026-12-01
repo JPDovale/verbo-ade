@@ -19,5 +19,6 @@ describe('useFormats', () => {
     expect(result.current.duration(3_900_000)).toBe('1 h 5 min');
     expect(result.current.duration(null)).toBe('–');
     expect(result.current.day(Date.parse('2026-11-29T12:00:00Z'))).toBe('29/11');
+    expect(result.current.month(Date.parse('2026-11-29T12:00:00Z'))).toBe('nov. de 2026');
   });
 });

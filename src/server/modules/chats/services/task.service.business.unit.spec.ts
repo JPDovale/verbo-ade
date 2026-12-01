@@ -57,6 +57,7 @@ describe('TaskService', () => {
     };
     const started = tasks.execute(chat.id, (before) => launch(chat.id, 'Start', before), launch, {
       caller: 'person',
+      inherits: false,
     });
     expect(await (started.ok && started.value)).toStrictEqual({
       ok: true,
@@ -126,7 +127,7 @@ describe('TaskService', () => {
           task.id,
           (prepare) => launch(task.id, 'Automatic delegation', prepare),
           launch,
-          { caller: 'person' },
+          { caller: 'person', inherits: false },
         );
       },
       launch,
@@ -191,7 +192,10 @@ describe('TaskService', () => {
       runtime,
     });
     const reply = ok({ ok: true, text: 'private' });
-    const run = async (chat: Chat, entry: { readonly caller: string } | 'send'): Promise<void> => {
+    const run = async (
+      chat: Chat,
+      entry: { readonly caller: string; readonly inherits: boolean } | 'send',
+    ): Promise<void> => {
       const launch: Launch = (_id, _text, before) => {
         before?.(chat);
         return ok(Promise.resolve(reply));
@@ -205,8 +209,8 @@ describe('TaskService', () => {
       assert(begun.ok);
       await begun.value;
     };
-    await run(agentChat('first', 'polaris'), { caller: 'person' });
-    await run(agentChat('second', 'polaris'), { caller: 'person' });
+    await run(agentChat('first', 'polaris'), { caller: 'person', inherits: false });
+    await run(agentChat('second', 'polaris'), { caller: 'person', inherits: false });
     await run(agentChat('first', 'polaris'), 'send');
     const report = new RecordsRepository(disk).runs(project);
     assert(report.ok);

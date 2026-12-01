@@ -14,22 +14,13 @@ interface MetricsWording {
   readonly of: (project: string) => string;
   readonly empty: string;
   readonly tasks: string;
-  readonly withPull: (count: string) => string;
   readonly acceptance: string;
-  readonly evaluated: (settled: string) => string;
-  readonly rework: string;
-  readonly reworkDetail: (fixed: string, reverted: string) => string;
   readonly median: string;
-  readonly longest: (took: string) => string;
-  readonly outcomes: string;
-  readonly perDay: (days: string) => string;
+  readonly perDay: string;
   readonly taskCount: (count: number, formatted: string) => string;
-  readonly durations: (count: string) => string;
   readonly interactionsPerPull: string;
   readonly messages: string;
   readonly answers: string;
-  readonly interactionsSummary: (average: string, none: string) => string;
-  readonly unmeasuredPulls: (count: number, formatted: string) => string;
   readonly noInteractions: string;
   readonly executionCount: (count: number, formatted: string) => string;
   readonly round: (index: string, when: string, took: string) => string;
@@ -350,28 +341,18 @@ const EN: Wording = {
     of: (project) => `Metrics for ${project}`,
     empty: 'No completed tasks recorded for this project yet.',
     tasks: 'Tasks',
-    withPull: (count) => `${count} with a PR`,
     acceptance: 'Acceptance',
-    evaluated: (settled) => `of ${settled} with a verified outcome`,
-    rework: 'Rework',
-    reworkDetail: (fixed, reverted) => `${fixed} fixed · ${reverted} reverted`,
     median: 'Median duration',
-    longest: (took) => `longest ${took}`,
-    outcomes: 'Outcomes',
-    perDay: (days) => `Tasks per day · last ${days} days`,
+    perDay: 'Tasks per day',
     taskCount: (count, formatted) => `${formatted} ${count === 1 ? 'task' : 'tasks'}`,
-    durations: (count) => `Duration of the last ${count} tasks`,
     interactionsPerPull: 'Human interactions per PR',
     messages: 'Messages',
     answers: 'Answers',
-    interactionsSummary: (average, none) => `${average} per PR on average · ${none} with none`,
-    unmeasuredPulls: (count, formatted) =>
-      `${formatted} ${count === 1 ? 'PR' : 'PRs'} opened before the measurement left out`,
     noInteractions: 'No PR opened by an agent with measured interactions yet.',
     executionCount: (count, formatted) =>
       `${formatted} ${count === 1 ? 'execution' : 'executions'}`,
     round: (index, when, took) => `Execution ${index} · ${when} · ${took}`,
-    byAgent: 'By agent and model',
+    byAgent: 'Tokens by agent',
     input: 'Input',
     output: 'Output',
     cacheRead: 'Cache read',
@@ -548,27 +529,17 @@ const PT: Wording = {
     of: (project) => `Métricas de ${project}`,
     empty: 'Este projeto ainda não tem tarefas concluídas registradas.',
     tasks: 'Tarefas',
-    withPull: (count) => `${count} com PR`,
     acceptance: 'Aceitação',
-    evaluated: (settled) => `de ${settled} com desfecho verificado`,
-    rework: 'Retrabalho',
-    reworkDetail: (fixed, reverted) => `${fixed} corrigidas · ${reverted} revertidas`,
     median: 'Duração mediana',
-    longest: (took) => `a mais longa: ${took}`,
-    outcomes: 'Desfechos',
-    perDay: (days) => `Tarefas por dia · últimos ${days} dias`,
+    perDay: 'Tarefas por dia',
     taskCount: (count, formatted) => `${formatted} ${count === 1 ? 'tarefa' : 'tarefas'}`,
-    durations: (count) => `Duração das últimas ${count} tarefas`,
     interactionsPerPull: 'Interações humanas por PR',
     messages: 'Mensagens',
     answers: 'Respostas',
-    interactionsSummary: (average, none) => `média de ${average} por PR · ${none} sem nenhuma`,
-    unmeasuredPulls: (count, formatted) =>
-      `${formatted} ${count === 1 ? 'PR aberto' : 'PRs abertos'} antes da medição ficaram de fora`,
     noInteractions: 'Ainda não há PR aberto por agente com as interações medidas.',
     executionCount: (count, formatted) => `${formatted} ${count === 1 ? 'execução' : 'execuções'}`,
     round: (index, when, took) => `Execução ${index} · ${when} · ${took}`,
-    byAgent: 'Por agente e modelo',
+    byAgent: 'Tokens por agente',
     input: 'Entrada',
     output: 'Saída',
     cacheRead: 'Leitura de cache',

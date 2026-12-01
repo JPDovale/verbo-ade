@@ -108,7 +108,7 @@ export class ContinueService {
         const { name } = resumable.agent;
         if (this.turns.isRunning(conversation))
           return `${name} ainda está trabalhando na conversa ${conversation}: espere ela terminar.`;
-        const dispatched = this.dispatch.execute(resumable.chat, message, launch, chat.id);
+        const dispatched = this.dispatch.execute(resumable.chat, message, launch, chat);
         if (!dispatched.ok) return `${name} não retomou a conversa: ${dispatched.error.message}`;
         const { finished } = dispatched.value;
         if (waits) return answered(name, conversation, await finished);

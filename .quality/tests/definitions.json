@@ -487,6 +487,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/calendar.primitive.tsx": {
+      "code": "CALEND",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/card.primitive.tsx": {
       "code": "CARD",
       "categories": {
@@ -523,15 +532,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/columns.primitive.tsx": {
-      "code": "COLUMN",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/design-system/primitives/console.primitive.tsx": {
       "code": "CONSOL",
       "categories": {
@@ -552,6 +552,15 @@
     },
     "src/renderer/src/design-system/primitives/divider.primitive.tsx": {
       "code": "DIVIDR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/donut.primitive.tsx": {
+      "code": "DONUT",
       "categories": {
         "business": true,
         "validation": false,
@@ -595,6 +604,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/ends.primitive.tsx": {
+      "code": "ENDS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/file-picker.primitive.tsx": {
       "code": "FILEPK",
       "categories": {
@@ -606,6 +624,15 @@
     },
     "src/renderer/src/design-system/primitives/footer.primitive.tsx": {
       "code": "FOOTER",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/gauge.primitive.tsx": {
+      "code": "GAUGE",
       "categories": {
         "business": true,
         "validation": false,
@@ -696,6 +723,15 @@
     },
     "src/renderer/src/design-system/primitives/lightbox.primitive.tsx": {
       "code": "LIGHTB",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/lines.primitive.tsx": {
+      "code": "LINES",
       "categories": {
         "business": true,
         "validation": false,
@@ -874,6 +910,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/ranking.primitive.tsx": {
+      "code": "RANKIN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/ring.primitive.tsx": {
       "code": "RINGPR",
       "categories": {
@@ -903,6 +948,15 @@
     },
     "src/renderer/src/design-system/primitives/skeleton.primitive.tsx": {
       "code": "SKELET",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/slot.primitive.tsx": {
+      "code": "SLOT0",
       "categories": {
         "business": true,
         "validation": false,
@@ -2001,6 +2055,15 @@
     },
     "src/renderer/src/modules/projects/hooks/use-tests.hook.ts": {
       "code": "USET0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-today.hook.ts": {
+      "code": "USETOD",
       "categories": {
         "business": true,
         "validation": false,

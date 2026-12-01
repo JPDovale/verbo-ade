@@ -54,4 +54,14 @@ describe('Text', () => {
   test('[TEXT-BUS-U06] is a paragraph when explicitly not inline', () => {
     expect(htmlOf(<Text inline={false}>a</Text>)).toBe('<p class="text-sm text-text">a</p>');
   });
+
+  test('[TEXT-BUS-U07] numeric, its digits take the same width (dates and numbers line up)', () => {
+    expect(
+      htmlOf(
+        <Text inline numeric size="small" tone="faint">
+          01/12
+        </Text>,
+      ),
+    ).toBe('<span class="min-w-0 truncate text-xs text-faint tabular-nums">01/12</span>');
+  });
 });

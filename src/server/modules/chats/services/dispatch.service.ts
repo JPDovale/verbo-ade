@@ -11,7 +11,7 @@ export interface Dispatched {
 }
 
 /**
- * Manda uma mensagem a um agente que já tem o chat dele e segue o turno com as rodadas dos evals.
+ * Manda uma mensagem (de `caller`) a um agente que já tem o chat dele e segue o turno com as rodadas dos evals.
  * Com uma cópia de trabalho fora da branch da tarefa, nada começa.
  */
 export class DispatchService {
@@ -21,20 +21,16 @@ export class DispatchService {
     private readonly tasks?: TaskService,
   ) {}
 
-  execute(
-    chat: Chat,
-    message: string,
-    launch: Launch,
-    caller = chat.parent,
-  ): Result<Dispatched, AppError> {
+  execute(chat: Chat, message: string, launch: Launch, caller: Chat): Result<Dispatched, AppError> {
     const { worktree } = chat;
     if (worktree !== undefined) {
       const guarded = this.guard.execute(worktree.path, worktree.branch);
       if (!guarded.ok) return guarded;
     }
     const start = (before?: Parameters<Launch>[2]) => launch(chat.id, message, before);
-    const begun =
-      this.tasks?.execute(chat.id, start, launch, { caller: caller ?? chat.id }) ?? start();
+    // Só quem está num fluxo de agentes passa a tarefa dele; a conversa da pessoa não passa nenhuma.
+    const entry = { caller: caller.id, inherits: caller.parent !== undefined };
+    const begun = this.tasks?.execute(chat.id, start, launch, entry) ?? start();
     if (!begun.ok) return begun;
     return ok({
       finished: this.tasks ? begun.value : this.rounds.execute(chat.id, begun.value, launch),

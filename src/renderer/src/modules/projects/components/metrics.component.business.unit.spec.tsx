@@ -1,5 +1,5 @@
 import { fireEvent, render, within } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
@@ -69,14 +69,23 @@ const report: MetricsReport = {
 };
 
 describe('MetricsComponent', () => {
-  test('[METR0-BUS-U01] leads with acceptance, rework and the median duration, and keeps the PR one click away', async () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('[METR0-BUS-U01] leads with the outcomes around the task count, acceptance and the median duration, and keeps the PR one click away', async () => {
     document.documentElement.lang = 'en';
     window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok(report)));
     const view = within(render(<MetricsComponent project="/loja" />).container);
     expect((await view.findByText('50%')).textContent).toBe('50%');
     expect(view.getByText('1 min 30 s').textContent).toBe('1 min 30 s');
-    expect(view.getByText('1 fixed · 0 reverted').textContent).toBe('1 fixed · 0 reverted');
-    expect(view.getByRole('img', { name: 'Accepted 1, Fixed after merge 1' }).tagName).toBe('svg');
+    const outcomes = view.getByRole('figure', { name: 'Accepted 1, Fixed after merge 1' });
+    expect(within(outcomes).getByText('2').textContent).toBe('2');
+    expect(view.getByText('Median duration').textContent).toBe('Median duration');
     const [details] = view.getAllByRole('button', { name: /^polaris · .* · Accepted$/ });
     fireEvent.click(details ?? document.body);
     expect(
@@ -87,34 +96,32 @@ describe('MetricsComponent', () => {
     ).toBe(pull);
   });
 
-  test('[METR0-BUS-U02] draws the tasks of the last 14 days and the recent durations as columns with their numbers on hover', async () => {
+  test('[METR0-BUS-U02] lays the tasks of the last year out in a calendar, each day with its numbers on hover', async () => {
     document.documentElement.lang = 'en';
     window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok(report)));
     const view = within(render(<MetricsComponent project="/loja" />).container);
-    const days = await view.findByRole('figure', { name: 'Tasks per day · last 14 days' });
-    expect(within(days).getAllByRole('button').length).toBe(14);
-    const durations = view.getByRole('figure', { name: 'Duration of the last 2 tasks' });
-    const [older] = within(durations).getAllByRole('button');
-    expect(older?.getAttribute('aria-label')).toBe('polaris · 2 min 0 s');
-    fireEvent.focus(older ?? document.body);
+    const calendar = await view.findByRole('figure', { name: 'Tasks per day' });
+    expect(within(calendar).getAllByRole('button').length).toBe(52 * 7 + 3);
+    expect(within(calendar).getByText('Nov 2025').textContent).toBe('Nov 2025');
+    const day = within(calendar).getByRole('button', { name: '11/27: 1 task' });
+    fireEvent.focus(day);
     const tip = within(view.getByRole('tooltip'));
     expect(tip.getByText('Fixed after merge', { selector: 'span' }).textContent).toBe(
       'Fixed after merge',
     );
   });
 
-  test('[METR0-BUS-U03] puts each agent’s tokens on one scale, with the details on hover', async () => {
+  test('[METR0-BUS-U03] puts each agent’s tokens on one scale, name, bar and total in a row, with the details on hover', async () => {
     document.documentElement.lang = 'en';
     window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok(report)));
     const view = within(render(<MetricsComponent project="/loja" />).container);
-    expect((await view.findByText('2 calls · 0 failures')).textContent).toBe(
-      '2 calls · 0 failures',
-    );
-    const bar = view.getByRole('img', { name: '30 tokens' });
-    fireEvent.focus(bar.parentElement?.parentElement ?? document.body);
+    const row = await view.findByRole('button', { name: 'polaris: 30 tokens' });
+    expect(within(row).getByText('30').textContent).toBe('30');
+    fireEvent.focus(row);
     const card = within(view.getByRole('tooltip'));
     expect(card.getByText('24').textContent).toBe('24');
     expect(card.getByText('6').textContent).toBe('6');
+    expect(card.getByText('2 calls · 0 failures').textContent).toBe('2 calls · 0 failures');
     expect(card.getByText('2 of 2 turns metered').textContent).toBe('2 of 2 turns metered');
   });
 
@@ -126,16 +133,14 @@ describe('MetricsComponent', () => {
     expect((await view.findByText(empty)).textContent).toBe(empty);
   });
 
-  test('[METR0-BUS-U05] shows the human interactions behind each PR an agent opened, with the average', async () => {
+  test('[METR0-BUS-U05] draws the messages and the answers behind each PR an agent opened as lines, one point per PR', async () => {
     document.documentElement.lang = 'en';
     window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok(report)));
     const view = within(render(<MetricsComponent project="/loja" />).container);
     const chart = await view.findByRole('figure', { name: 'Human interactions per PR' });
-    const [column] = within(chart).getAllByRole('button');
-    expect(column?.getAttribute('aria-label')).toBe('#8: 3');
-    expect(view.getByText(/per PR on average/).textContent).toBe(
-      '3 per PR on average · 0 with none · 1 PR opened before the measurement left out',
-    );
+    const [point] = within(chart).getAllByRole('button');
+    expect(point?.getAttribute('aria-label')).toBe('#8: 3');
+    expect(chart.querySelectorAll('polyline').length).toBe(2);
     expect(view.queryByRole('button', { name: 'Reload metrics' })).toBe(null);
   });
 });

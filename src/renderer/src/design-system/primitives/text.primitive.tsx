@@ -20,6 +20,8 @@ export interface TextProps {
   readonly tone?: keyof typeof TONES;
   /** Dentro de uma linha (um nome ao lado de um ícone), em vez de um parágrafo. */
   readonly inline?: boolean;
+  /** Algarismos da mesma largura (datas e números que se alinham entre linhas). */
+  readonly numeric?: boolean;
 }
 
 /** Texto, nos tamanhos e tons do tema. */
@@ -28,8 +30,9 @@ export function Text({
   size = 'body',
   tone = 'default',
   inline = false,
+  numeric = false,
 }: TextProps): ReactElement {
-  const className = `${SIZES[size]} ${TONES[tone]}`;
+  const className = `${SIZES[size]} ${TONES[tone]}${numeric ? ' tabular-nums' : ''}`;
   if (inline) return <span className={`min-w-0 truncate ${className}`}>{children}</span>;
   return <p className={className}>{children}</p>;
 }

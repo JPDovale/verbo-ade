@@ -15,6 +15,8 @@ export interface Formats {
   readonly date: (ms: number) => string;
   /** Só o dia, curto (29/11). */
   readonly day: (ms: number) => string;
+  /** O mês e o ano, curtos (dez. de 2025). */
+  readonly month: (ms: number) => string;
 }
 
 /** Os formatos das métricas no idioma do app: números, durações e datas. */
@@ -26,6 +28,7 @@ export function useFormats(): Formats {
   const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
   const day = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit' });
+  const month = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' });
   return {
     number: (value) => number.format(value),
     decimal: (value) => decimal.format(value),
@@ -41,5 +44,6 @@ export function useFormats(): Formats {
     },
     date: (ms) => date.format(ms),
     day: (ms) => day.format(ms),
+    month: (ms) => month.format(ms),
   };
 }

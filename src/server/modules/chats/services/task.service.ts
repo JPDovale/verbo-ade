@@ -6,7 +6,8 @@ import type { RoundsService } from './rounds.service';
 
 type Begun = Result<Promise<Result<Reply, AppError>>, AppError>;
 type Start = (before?: Parameters<Launch>[2]) => Begun;
-type Entry = { readonly caller: string } | 'recover' | 'send';
+/** `inherits`: quem chama está num fluxo de agentes e passa a tarefa dele a quem recebe. */
+type Entry = { readonly caller: string; readonly inherits: boolean } | 'recover' | 'send';
 type EvaluationService = Pick<RoundsService, 'execute'>;
 
 function statusOf(reply: Result<Reply, AppError>): 'succeeded' | 'failed' | 'interrupted' {
@@ -27,7 +28,7 @@ export class TaskService {
     if (this.runs.has(id))
       return fail({ code: 'busy', message: 'A tarefa ainda está em andamento.' });
     if (entry === 'send') return this.send(id, first);
-    const started = first((chat) => this.runs.start(chat, entry.caller));
+    const started = first((chat) => this.runs.start(chat, entry.caller, entry.inherits));
     return this.evaluate(id, started, launch);
   }
 

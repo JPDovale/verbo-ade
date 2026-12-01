@@ -140,15 +140,21 @@ export class RunsRepository {
     for (const id of executions) this.addAnswer(id, answer.value);
   }
 
-  start(chat: Chat, caller: string): void {
+  /**
+   * Começa a chamada do agente. `inherits`: quem chama está dentro de um fluxo (um agente com tarefa
+   * delegada) e passa a tarefa dele; a conversa da pessoa nunca passa, então cada delegação dela é
+   * uma tarefa nova.
+   */
+  start(chat: Chat, caller: string, inherits = true): void {
     if (chat.project === undefined || chat.subject?.kind !== 'agent' || this.has(chat.id)) return;
     const now = this.clock.now();
     if (!now.ok) return;
-    const parent = this.active.get(caller);
-    const pending =
-      parent?.project === chat.project
-        ? parent
-        : this.create(chat.project, { chat: chat.id, at: now.value }, caller);
+    const pending = this.executionFor(
+      chat.project,
+      { chat: chat.id, at: now.value },
+      caller,
+      inherits,
+    );
     if (pending === undefined) return;
     this.join(chat.id, pending.execution.taskId);
     const id = pending.execution.calls.length + 1;
@@ -291,10 +297,22 @@ export class RunsRepository {
     return removed.ok ? ok(true) : removed;
   }
 
+  /** A execução de quem chama, se ela é do mesmo projeto; senão, uma nova. */
+  private executionFor(
+    project: string,
+    start: { readonly chat: string; readonly at: string },
+    caller: string,
+    inherits: boolean,
+  ): PendingExecution | undefined {
+    const parent = this.active.get(caller);
+    return parent?.project === project ? parent : this.create(project, start, caller, inherits);
+  }
+
   private create(
     project: string,
     start: { readonly chat: string; readonly at: string },
     caller: string,
+    inherits: boolean,
   ): PendingExecution | undefined {
     const id = this.clock.token();
     if (!id.ok || this.pending.has(id.value)) return undefined;
@@ -303,7 +321,7 @@ export class RunsRepository {
       version: 1,
       executionId: id.value,
       ...(previous === undefined ? {} : { previousExecutionId: previous }),
-      taskId: this.taskFor([caller, start.chat], id.value),
+      taskId: this.taskFor(project, inherits ? [start.chat, caller] : [start.chat], id.value),
       startedAt: start.at,
       finishedAt: null,
       elapsedMs: null,
@@ -343,14 +361,29 @@ export class RunsRepository {
       : undefined;
   }
 
-  /** A tarefa da primeira conversa que já tem uma; nenhuma tem, o fluxo começa aqui (`fresh`). */
-  private taskFor(chats: readonly string[], fresh: string): string {
-    return chats.map((chat) => this.taskOf(chat)).find((task) => task !== undefined) ?? fresh;
+  /**
+   * Se a tarefa já tem o PR dela: uma tarefa tem um PR só e termina nele, então nada mais entra nela.
+   */
+  closed(project: string, task: string): boolean {
+    const files = this.disk.list(`${verboFolderOf(project)}/metrics/tasks/${task}`);
+    return files.ok && files.value.some((entry) => entry.kind === 'file');
   }
 
-  /** A conversa passa a ser da tarefa (sem tarefa, de um registro antigo, ou já de uma, nada muda). */
+  /**
+   * A tarefa aberta da primeira conversa que tem uma (a própria conversa antes de quem chama); nenhuma
+   * tem, ou a delas já tem PR, o fluxo começa uma tarefa nova aqui (`fresh`).
+   */
+  private taskFor(project: string, chats: readonly string[], fresh: string): string {
+    return (
+      chats
+        .map((chat) => this.taskOf(chat))
+        .find((task) => task !== undefined && !this.closed(project, task)) ?? fresh
+    );
+  }
+
+  /** A conversa passa a ser da tarefa em que ela trabalha agora (sem tarefa, de um registro antigo, nada muda). */
   private join(chat: string, task: string | undefined): void {
-    if (task !== undefined && this.taskOf(chat) === undefined)
+    if (task !== undefined && this.taskOf(chat) !== task)
       this.privateFiles.publish(`${FLOWS}/${chat}.json`, JSON.stringify(task));
   }
 

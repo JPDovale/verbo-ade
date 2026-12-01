@@ -3,9 +3,11 @@ import type { MetricsReport } from '../../../../../shared/schemas/metrics.schema
 import { Fact } from '../../../design-system/patterns/fact.pattern';
 import { Disclosure } from '../../../design-system/primitives/disclosure.primitive';
 import { Dot } from '../../../design-system/primitives/dot.primitive';
+import { Gauge } from '../../../design-system/primitives/gauge.primitive';
 import { HoverCard } from '../../../design-system/primitives/hover-card.primitive';
 import { Link } from '../../../design-system/primitives/link.primitive';
 import { Proportion, type ChartTone } from '../../../design-system/primitives/proportion.primitive';
+import { Slot } from '../../../design-system/primitives/slot.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
@@ -185,7 +187,9 @@ export function TaskComponent({
               <PullComponent compact key={pull.url} pull={pull} />
             ))}
           </Stack>
-        ) : undefined
+        ) : (
+          <Slot />
+        )
       }
       label={`${agent} · ${when} · ${verdicts.label(task.verdict)}`}
       onToggle={() => setOpen((before) => !before)}
@@ -193,22 +197,16 @@ export function TaskComponent({
       summary={
         <>
           <Dot label={verdicts.label(task.verdict)} tone={verdicts.tone(task.verdict)} />
+          <Text inline numeric size="small" tone="faint">
+            {when}
+          </Text>
           <Text inline size="small">
             {agent}
           </Text>
-          <Text inline size="small" tone="faint">
-            {when}
-          </Text>
           <Spacer />
-          <Proportion
-            label={took}
-            max={longest}
-            parts={[{ value: task.elapsedMs ?? 0, tone: 'idle' }]}
-            size="mini"
-          />
-          <Text inline size="small" tone="muted">
+          <Gauge max={longest} value={task.elapsedMs ?? 0}>
             {took}
-          </Text>
+          </Gauge>
         </>
       }
     >
