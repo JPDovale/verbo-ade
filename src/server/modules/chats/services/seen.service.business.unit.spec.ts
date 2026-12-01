@@ -10,6 +10,6 @@ describe('SeenService', () => {
     const service = new SeenService(turns);
     expect(service.execute('c1')).toStrictEqual({ ok: true, value: { id: 'c1', seen: true } });
     expect(service.execute('c1')).toStrictEqual({ ok: true, value: { id: 'c1', seen: false } });
-    expect(turns.activity()).toStrictEqual({ working: [], asking: [], unread: [] });
+    expect(turns.activity()).toStrictEqual({ working: [], asking: [], approving: [], unread: [] });
   });
 });

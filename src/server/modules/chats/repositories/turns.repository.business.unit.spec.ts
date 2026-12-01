@@ -88,11 +88,34 @@ describe('TurnsRepository', () => {
     turns.start('c1');
     turns.start('c2');
     void turns.ask('c2', { kind: 'permission', tool: 'Bash', input: 'ls' });
-    expect(turns.activity()).toStrictEqual({ working: ['c1'], asking: ['c2'], unread: [] });
+    expect(turns.activity()).toStrictEqual({
+      working: ['c1'],
+      asking: ['c2'],
+      approving: ['c2'],
+      unread: [],
+    });
     turns.finish('c1');
-    expect(turns.activity()).toStrictEqual({ working: [], asking: ['c2'], unread: ['c1'] });
+    expect(turns.activity()).toStrictEqual({
+      working: [],
+      asking: ['c2'],
+      approving: ['c2'],
+      unread: ['c1'],
+    });
     expect(turns.seen('c1')).toBe(true);
     expect(turns.seen('c1')).toBe(false);
-    expect(turns.activity()).toStrictEqual({ working: [], asking: ['c2'], unread: [] });
+    expect(turns.activity()).toStrictEqual({
+      working: [],
+      asking: ['c2'],
+      approving: ['c2'],
+      unread: [],
+    });
+    turns.start('c3');
+    void turns.ask('c3', { kind: 'questions', questions: [] });
+    expect(turns.activity()).toStrictEqual({
+      working: [],
+      asking: ['c2', 'c3'],
+      approving: ['c2'],
+      unread: [],
+    });
   });
 });

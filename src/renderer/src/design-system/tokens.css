@@ -97,31 +97,25 @@
   --animate-mascot-orbit: mascot-orbit 6s linear infinite;
 
   /*
-   * Trabalhando: uma estrela pulsar. O núcleo pulsa, os dois feixes giram em volta dele e, a cada
-   * pulso, um anel se abre e se apaga.
+   * Trabalhando: uma estrela pulsar. Os feixes e o campo dão uma volta a cada 2s; o clarão vem a cada
+   * meia volta (quando um feixe passa por quem olha), curto e forte, e se apaga devagar.
    */
-  --animate-pulsar-core: pulsar-core 1.4s ease-in-out infinite;
-  --animate-pulsar-ring: pulsar-ring 1.4s ease-out infinite;
-  --animate-pulsar-beam: pulsar-beam 2.8s linear infinite;
+  --animate-pulsar-spin: pulsar-beam 2s linear infinite;
+  --animate-pulsar-flash: pulsar-flash 1s ease-out infinite;
 
-  @keyframes pulsar-core {
+  @keyframes pulsar-flash {
     0%,
     100% {
-      transform: scale(0.75);
+      opacity: 0.35;
+      transform: scale(0.8);
     }
-    50% {
-      transform: scale(1.15);
+    10% {
+      opacity: 1;
+      transform: scale(1.2);
     }
-  }
-
-  @keyframes pulsar-ring {
-    0% {
-      opacity: 0.9;
-      transform: scale(0.3);
-    }
-    100% {
-      opacity: 0;
-      transform: scale(1);
+    45% {
+      opacity: 0.45;
+      transform: scale(0.85);
     }
   }
 

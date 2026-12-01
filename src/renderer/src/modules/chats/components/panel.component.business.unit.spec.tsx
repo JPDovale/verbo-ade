@@ -4,6 +4,7 @@ import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useState } from 'react';
+import type { PullView } from '../../../../../shared/schemas/metrics.schema';
 import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useLibrary } from '../hooks/use-library.hook';
 import { PanelComponent } from './panel.component';
@@ -56,7 +57,9 @@ function Harness({
   onConnect = () => {},
   crew = { agents: [], rooms: [] },
   project,
+  pulls,
 }: {
+  readonly pulls?: ReadonlyMap<string, readonly PullView[]>;
   readonly project?: string;
   readonly start?: string;
   readonly closes?: string[];
@@ -70,6 +73,7 @@ function Harness({
       crew={crew}
       library={library}
       onConnect={onConnect}
+      pulls={pulls}
       tile={{
         chat,
         project,
@@ -474,5 +478,52 @@ describe('PanelComponent (chats)', () => {
     );
     await waitFor(() => expect(view.queryByRole('button', { name: 'Where to work' })).toBe(null));
     unmount();
+  });
+
+  test('[CHPANC-BUS-U96] the header abandons or resumes the task, and archives it unless it has an open pull request', async () => {
+    document.documentElement.lang = 'en';
+    const answers: Record<string, unknown> = {
+      'chats:list': ok({ chats: [hello], invalid: [] }),
+      'connections:list': ok({ connections: [personal] }),
+      'chats:history': ok({
+        chat: hello,
+        events: [asked, replied],
+        connection: 'claude-code-pessoal',
+        running: false,
+      }),
+      'chats:abandon': ok({ id: 'ola', abandoned: true }),
+      'chats:archive': ok({ id: 'ola', archived: true }),
+      'settings:composer': ok({}),
+    };
+    const calls = mainAnswering(answers);
+    const pull = {
+      chat: 'ola',
+      project: '/loja',
+      url: 'https://github.com/ana/loja/pull/7',
+      openedByAgent: true,
+      verdict: 'open' as const,
+      events: [],
+    };
+    const { container, rerender } = render(
+      <Harness pulls={new Map([['ola', [pull]]])} start="ola" />,
+    );
+    const view = within(container);
+    const blocked = await view.findByRole('button', {
+      name: 'Has an open pull request: archive it after the merge',
+    });
+    expect(blocked.hasAttribute('disabled')).toBe(true);
+    answers['chats:list'] = ok({ chats: [{ ...hello, abandonedAt: at }], invalid: [] });
+    fireEvent.click(view.getByRole('button', { name: 'Abandon task' }));
+    expect((await view.findByRole('button', { name: 'Resume task' })).tagName).toBe('BUTTON');
+    rerender(<Harness start="ola" />);
+    answers['chats:list'] = ok({ chats: [{ ...hello, archivedAt: at }], invalid: [] });
+    fireEvent.click(view.getByRole('button', { name: 'Archive' }));
+    expect((await view.findByRole('button', { name: 'Unarchive' })).tagName).toBe('BUTTON');
+    expect(
+      calls.filter((call) => call.channel === 'chats:abandon' || call.channel === 'chats:archive'),
+    ).toStrictEqual([
+      { channel: 'chats:abandon', input: { id: 'ola', abandoned: true } },
+      { channel: 'chats:archive', input: { id: 'ola', archived: true } },
+    ]);
   });
 });

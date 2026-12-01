@@ -64,6 +64,10 @@ export class WebsocketAdapter extends LinkProvider {
 
   override connect(target: Target): Promise<Result<ServerInfo, AppError>> {
     this.generation += 1;
+    // A conexão antiga some sem passar pelo `lost` (outra geração): as chamadas dela falham aqui,
+    // senão quem espera (um `send` de chat, por exemplo) ficaria preso para sempre.
+    this.pending.forEach((reply) => reply(offline('A conexão com o servidor foi refeita.')));
+    this.pending.clear();
     this.socket?.close();
     this.socket = undefined;
     this.target = target;

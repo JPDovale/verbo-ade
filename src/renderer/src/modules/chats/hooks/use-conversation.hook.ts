@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { chatsContract } from '../../../../../shared/contracts/chats.contract';
 import type { OutputOf } from '../../../../../shared/kernel/contract';
 import type { AppError } from '../../../../../shared/kernel/error';
@@ -58,40 +58,84 @@ function stateOf(
   return loaded?.id === id ? loaded.state : { status: 'loading' };
 }
 
+/** Quantos turnos o histórico já terminou. */
+function endsOf(history: History): number {
+  return history.events.filter((event) => event.type === 'end').length;
+}
+
+/**
+ * Se a mensagem mandada daqui ainda segura o chat: até a resposta do `send` chegar, a não ser que o
+ * histórico já mostre o turno dela terminado (mais um fim, nada rodando). Assim, uma resposta que
+ * se perde no caminho não deixa o chat preso em "trabalhando".
+ */
+function holding(
+  sending: ReadonlyMap<string, number | undefined>,
+  id: string,
+  state: ConversationState,
+): boolean {
+  if (!sending.has(id)) return false;
+  const before = sending.get(id);
+  if (before === undefined || state.status !== 'ready') return true;
+  const { history } = state;
+  return history.running || endsOf(history) <= before;
+}
+
+/**
+ * O último histórico lido e como ler o de um chat. Uma leitura mais velha que chega depois da mais
+ * nova não a desfaz (com o turno lento, as releituras se cruzam no caminho).
+ */
+function useHistory(): {
+  readonly loaded: { readonly id: string; readonly state: Loaded } | undefined;
+  readonly load: (target: string) => Promise<void>;
+} {
+  const [loaded, setLoaded] = useState<{ readonly id: string; readonly state: Loaded }>();
+  const asked = useRef(0);
+  const applied = useRef(new Map<string, number>());
+  const load = useCallback((target: string) => {
+    asked.current += 1;
+    const order = asked.current;
+    return window.verbo.chats.history({ id: target }).then((result) => {
+      if ((applied.current.get(target) ?? 0) > order) return;
+      applied.current.set(target, order);
+      setLoaded({
+        id: target,
+        state: result.ok
+          ? { status: 'ready', history: result.value }
+          : { status: 'failed', error: result.error },
+      });
+    });
+  }, []);
+  return { loaded, load };
+}
+
 /**
  * O chat aberto (`id`): o histórico, lido ao abrir e relido a cada `poll` milissegundos enquanto um
  * turno roda, para que cada evento gravado apareça; mandar uma mensagem, responder o pedido do turno
- * e interrompê-lo. Aberto e parado, o chat conta como visto (deixa de ser não lido).
+ * e interrompê-lo. Aberto e parado, o chat conta como visto (deixa de ser não lido). O envio vale só
+ * para o chat a que a mensagem foi: a janela que passa a mostrar outro chat não o herda.
  */
 export function useConversation(
   id: string | undefined,
   poll = POLL_MS,
-  /** Se outro pôs o chat para trabalhar (ele é relido quando isso muda). */
+  /** Se outro pôs o chat para trabalhar (ele é relido quando isso muda, nos dois sentidos). */
   busy = false,
 ): Conversation {
-  const [loaded, setLoaded] = useState<{ readonly id: string; readonly state: Loaded }>();
-  const [sending, setSending] = useState(false);
-  const load = useCallback(
-    (target: string) =>
-      window.verbo.chats.history({ id: target }).then((result) =>
-        setLoaded({
-          id: target,
-          state: result.ok
-            ? { status: 'ready', history: result.value }
-            : { status: 'failed', error: result.error },
-        }),
-      ),
-    [],
-  );
+  const { loaded, load } = useHistory();
+  /** Os chats com uma mensagem mandada daqui esperando o turno, e quantos fins eles tinham antes. */
+  const [sending, setSending] = useState<ReadonlyMap<string, number | undefined>>(new Map());
   useEffect(() => {
     if (id !== undefined) void load(id);
   }, [id, load]);
+  const before = useRef(busy);
   useEffect(() => {
-    if (id !== undefined && busy) void load(id);
+    if (before.current === busy) return;
+    before.current = busy;
+    if (id !== undefined) void load(id);
   }, [id, busy, load]);
   const state = stateOf(id, loaded);
-  const running = sending || (state.status === 'ready' && state.history.running);
-  const idle = state.status === 'ready' && !state.history.running;
+  const remote = state.status === 'ready' && state.history.running;
+  const running = remote || (id !== undefined && holding(sending, id, state));
+  const idle = state.status === 'ready' && !running;
   useEffect(() => {
     if (id !== undefined && idle) void window.verbo.chats.seen({ id });
   }, [id, idle]);
@@ -100,21 +144,34 @@ export function useConversation(
     const timer = setInterval(() => void load(id), poll);
     return () => clearInterval(timer);
   }, [id, running, poll, load]);
+  const release = (target: string): void =>
+    setSending((current) => {
+      const next = new Map(current);
+      next.delete(target);
+      return next;
+    });
   return {
     state,
     running,
     send: async (message, target = id, change) => {
       if (target === undefined) return { code: 'no-chat', message: 'Nenhum chat aberto.' };
-      setSending(true);
-      const sent = await window.verbo.chats.send({
-        id: target,
-        text: message.text,
-        images: [...message.images],
-        ...change,
-      });
-      setSending(false);
-      await load(target);
-      return sent.ok ? undefined : sent.error;
+      const ends =
+        loaded?.id === target && loaded.state.status === 'ready'
+          ? endsOf(loaded.state.history)
+          : undefined;
+      setSending((current) => new Map(current).set(target, ends));
+      try {
+        const sent = await window.verbo.chats.send({
+          id: target,
+          text: message.text,
+          images: [...message.images],
+          ...change,
+        });
+        return sent.ok ? undefined : sent.error;
+      } finally {
+        release(target);
+        await load(target);
+      }
     },
     stop: async () => {
       if (id !== undefined) await window.verbo.chats.stop({ id });

@@ -99,6 +99,18 @@ function Turn({
   );
 }
 
+/**
+ * Quem aparece trabalhando na sala. Quem conduz e está só esperando um agente a quem delegou não
+ * aparece (o turno dele continua rodando por baixo): fica só quem está trabalhando na vez. Um pedido
+ * dele à pessoa sempre aparece.
+ */
+function busyOf(parts: readonly ThreadPart[]): ReadonlySet<string> {
+  const running = parts.filter((part) => part.running);
+  const waiting = (part: ThreadPart): boolean =>
+    !part.asking && running.some((other) => other.chat.parent === part.chat.id);
+  return new Set(running.filter((part) => !waiting(part)).map((part) => part.chat.id));
+}
+
 export interface ThreadProps {
   /** A conversa de quem conduz primeiro; depois, as dos agentes que trabalham para ele. */
   readonly parts: readonly ThreadPart[];
@@ -112,10 +124,11 @@ export interface ThreadProps {
 /**
  * As conversas de uma sala mostradas como uma só: a pessoa à direita e, à esquerda, cada um com o
  * rosto dele, um quadro com o que disse e fez (os comandos dentro) e as mensagens que mandou aos
- * outros, na ordem em que aconteceu. Embaixo, quem ainda está trabalhando.
+ * outros, na ordem em que aconteceu. Embaixo, quem está trabalhando na vez.
  */
 export function ThreadComponent({ parts, caller, crew, onStop }: ThreadProps): ReactElement {
   const segments = useTimeline(parts, caller);
+  const busy = busyOf(parts);
   const byChat = new Map(parts.map((part) => [part.chat.id, part]));
   const last = segments.at(-1);
   const tail = last?.kind === 'turn' ? last.chat.id : undefined;
@@ -141,14 +154,14 @@ export function ThreadComponent({ parts, caller, crew, onStop }: ThreadProps): R
             crew={crew}
             events={segment.events}
             key={segment.key}
-            live={part.running && segment === last}
+            live={busy.has(part.chat.id) && segment === last}
             onStop={stopOf(part)}
             part={part}
           />
         );
       })}
       {parts
-        .filter((part) => part.running && part.chat.id !== tail)
+        .filter((part) => busy.has(part.chat.id) && part.chat.id !== tail)
         .map((part) => (
           <Turn
             crew={crew}

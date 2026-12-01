@@ -18,7 +18,7 @@ describe('ActivityHandler (contract)', () => {
     turns.finish('c1');
     expect(await dispatch(new ActivityHandler(new ActivityService(turns)), {})).toStrictEqual({
       ok: true,
-      value: { working: [], asking: [], unread: ['c1'] },
+      value: { working: [], asking: [], approving: [], unread: ['c1'] },
     });
   });
 });

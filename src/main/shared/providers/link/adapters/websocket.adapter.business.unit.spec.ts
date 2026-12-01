@@ -301,4 +301,17 @@ describe('WebsocketAdapter', () => {
       error: { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' },
     });
   });
+
+  test('[WEBSOC-BUS-U16] connecting again fails the calls still waiting on the old connection', async () => {
+    const silent = await fake({ hello: welcoming });
+    const other = await fake({ hello: welcoming });
+    const link = adapter(silent.path);
+    await link.connect({ address: null, token: null });
+    const waiting = link.call('chats:send', { id: 'c1' });
+    await link.connect({ address: other.address, token: null });
+    expect(await waiting).toStrictEqual({
+      ok: false,
+      error: { code: 'server-offline', message: 'A conexão com o servidor foi refeita.' },
+    });
+  });
 });

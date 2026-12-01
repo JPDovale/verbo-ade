@@ -20,6 +20,8 @@ interface Running {
 export interface Activity {
   readonly working: string[];
   readonly asking: string[];
+  /** Entre os que esperam a pessoa, os que pedem uma aprovação (os outros fazem perguntas). */
+  readonly approving: string[];
   readonly unread: string[];
 }
 
@@ -125,6 +127,9 @@ export class TurnsRepository {
     return {
       working: chats.filter(([, turn]) => turn.waiting === null).map(([chat]) => chat),
       asking: chats.filter(([, turn]) => turn.waiting !== null).map(([chat]) => chat),
+      approving: chats
+        .filter(([, turn]) => turn.waiting?.ask.kind === 'permission')
+        .map(([chat]) => chat),
       unread: [...this.unread],
     };
   }

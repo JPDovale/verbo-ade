@@ -511,7 +511,14 @@ describe('RecoverService', () => {
     ]);
     expect(transcripts.read('c1')).toStrictEqual({
       ok: true,
-      value: { id: 'c1', title: 'Liste', runtime: CODEX, createdAt: AT, session: 'th-5' },
+      value: {
+        id: 'c1',
+        title: 'Liste',
+        runtime: CODEX,
+        createdAt: AT,
+        session: 'th-5',
+        lastAt: AT,
+      },
     });
   });
 

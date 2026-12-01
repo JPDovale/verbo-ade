@@ -36,9 +36,10 @@ import { DockComponent } from '../../projects/components/dock.component';
 
 type Usage = Extract<ChatEvent, { type: 'usage' }>;
 type Library = ReturnType<typeof useLibrary>;
+type Pulls = ReadonlyMap<string, readonly PullView[]>;
 
 /** Sem saber o que os chats fazem: nenhum trabalhando, esperando ou não lido. */
-const QUIET: Activity = { working: [], asking: [], unread: [] };
+const QUIET: Activity = { working: [], asking: [], approving: [], unread: [] };
 
 /** Os botões de maximizar e fechar a janela, no canto do cabeçalho (como nas outras janelas). */
 function Frame({ tile }: { readonly tile: ChatTile }): ReactElement {
@@ -65,12 +66,15 @@ function Heading({
   thread,
   crew,
   tile,
+  task,
   onRemove,
 }: {
   readonly chat: Chat | undefined;
   readonly thread: Thread;
   readonly crew: Crew;
   readonly tile: ChatTile;
+  /** Abandonar e arquivar a tarefa do chat aberto (nenhum: um chat novo). */
+  readonly task: Task | undefined;
   readonly onRemove: (id: string) => void;
 }): ReactElement {
   const wording = useWording();
@@ -91,6 +95,7 @@ function Heading({
         {chat.runtime.model}
       </Text>
       <Spacer />
+      {task && <TaskActions task={task} />}
       <IconButton
         disabled={thread.busy}
         icon="remove"
@@ -102,6 +107,68 @@ function Heading({
       <Frame tile={tile} />
     </>
   );
+}
+
+/**
+ * A tarefa do chat aberto como a barra a vê: se foi abandonada ou arquivada, por que não dá para
+ * arquivá-la agora (nenhum motivo: dá) e como mudar cada uma.
+ */
+interface Task {
+  readonly abandoned: boolean;
+  readonly archived: boolean;
+  readonly blocked: string | undefined;
+  readonly onAbandon: (abandoned: boolean) => void;
+  readonly onArchive: (archived: boolean) => void;
+}
+
+/** Abandonar (ou retomar) e arquivar (ou desarquivar) a tarefa, no cabeçalho da janela. */
+function TaskActions({ task }: { readonly task: Task }): ReactElement {
+  const wording = useWording();
+  const archiving = !task.archived;
+  return (
+    <>
+      <IconButton
+        icon={task.abandoned ? 'resume' : 'abandon'}
+        label={task.abandoned ? wording.resumeChat : wording.abandonChat}
+        onPress={() => task.onAbandon(!task.abandoned)}
+        shape="tiny"
+      />
+      <IconButton
+        disabled={archiving && task.blocked !== undefined}
+        icon={archiving ? 'archive' : 'unarchive'}
+        label={archiving ? (task.blocked ?? wording.archiveChat) : wording.unarchiveChat}
+        onPress={() => task.onArchive(archiving)}
+        shape="tiny"
+      />
+    </>
+  );
+}
+
+/**
+ * A tarefa do chat aberto, lida da lista (que relê depois de cada mudança): não se arquiva enquanto
+ * ela ou alguém dela trabalha ou espera a pessoa, nem com um PR aberto, ainda sem merge.
+ */
+function useTask(
+  chat: Chat | undefined,
+  thread: Thread,
+  activity: Activity,
+  { pulls, library }: { readonly pulls: Pulls | undefined; readonly library: Library },
+): Task | undefined {
+  const wording = useWording();
+  if (!chat) return undefined;
+  const ids = [chat.id, ...thread.members.map((member) => member.id)];
+  const busy = ids.some((id) => isBusy(activity, id));
+  const open = ids.some((id) => (pulls?.get(id) ?? []).some((pull) => pull.verdict === 'open'));
+  let blocked: string | undefined;
+  if (open) blocked = wording.archiveOpenPull;
+  if (busy) blocked = wording.archiveBusy;
+  return {
+    abandoned: chat.abandonedAt !== undefined,
+    archived: chat.archivedAt !== undefined,
+    blocked,
+    onAbandon: (abandoned) => void library.abandon(chat.id, abandoned),
+    onArchive: (archived) => void library.archive(chat.id, archived),
+  };
 }
 
 type History = Extract<Conversation['state'], { status: 'ready' }>['history'];
@@ -622,6 +689,8 @@ export function PanelComponent({
   const shown: Shown = opened === undefined ? blank(accounts) : 'opened';
   const current = openedChat(opened, conversation, list);
   const invitation = useInvitation(current, thread, crew);
+  const listed = list.find((one) => one.id === opened);
+  const task = useTask(listed, thread, activity, { pulls, library });
   const composer = boxed(shown) ? (
     <MessageBox
       change={change}
@@ -648,6 +717,7 @@ export function PanelComponent({
           chat={current}
           crew={crew}
           onRemove={(id) => void removeRoom(library, thread, tile, id)}
+          task={task}
           thread={thread}
           tile={tile}
         />

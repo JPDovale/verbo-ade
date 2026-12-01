@@ -41,7 +41,7 @@ const answers = {
   'projects:list': ok({ projects: [], invalid: [] }),
   'settings:composer': ok({}),
   'connections:usage': ok({ accounts: [] }),
-  'chats:activity': ok({ working: [], asking: [], unread: [] }),
+  'chats:activity': ok({ working: [], asking: [], approving: [], unread: [] }),
   'sandboxes:list': ok({ sandboxes: [] }),
   'projects:branches': ok({ branches: ['main'], current: 'main', base: null }),
   'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
@@ -200,7 +200,7 @@ describe('AppView', () => {
     const chat = { title: '', runtime: CHAT_RUNTIME, createdAt: '2026-11-27T09:00:00.000Z' };
     const calls = mainAnswering({
       ...answers,
-      'chats:activity': ok({ working: [], asking: [], unread: [] }),
+      'chats:activity': ok({ working: [], asking: [], approving: [], unread: [] }),
       'projects:list': ok({ projects: [{ path: shop, name: 'Loja', person: 'ana' }], invalid: [] }),
       'chats:list': ok({
         chats: [

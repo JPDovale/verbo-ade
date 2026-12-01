@@ -56,7 +56,8 @@ function fileNameOf(call: string): string {
  * Grava no histórico de um chat, do mesmo jeito para qualquer provedor: a hora em cada evento, as
  * imagens em `attachments/`, a saída inteira dos comandos em `outputs/` (fora do git, garantido pelo
  * `.gitignore`), as imagens do disco que uma resposta mostra em `attachments/`, o título na primeira
- * mensagem e a sessão do provedor (no `chat.md`, assim que o provedor a conhece, e no fim do turno).
+ * mensagem e a sessão do provedor (no `chat.md`, assim que o provedor a conhece, e no fim do turno). A
+ * hora da mensagem da pessoa e a do fim do turno ficam no `lastAt`, que ordena a barra.
  */
 export class RecordService {
   constructor(
@@ -106,15 +107,19 @@ export class RecordService {
       images: paths,
     });
     if (!appended.ok) return appended;
-    if (chat.title !== '') return ok({ chat, images: saved });
-    const titled = this.transcripts.save({ ...chat, title: titleOf(entry.text) });
-    return titled.ok ? ok({ chat: titled.value, images: saved }) : titled;
+    // Uma mensagem nova retoma a tarefa abandonada e leva o chat para o topo da barra.
+    const touched = this.transcripts.patch(chat.id, (current) => {
+      const { abandonedAt: _abandoned, ...rest } = current;
+      const title = current.title === '' ? titleOf(entry.text) : current.title;
+      return { ...rest, title, lastAt: at };
+    });
+    return touched.ok ? ok({ chat: touched.value, images: saved }) : touched;
   }
 
   /** Grava a sessão no `chat.md` (nada a fazer quando é a mesma). */
   private session(chat: Chat, session: string): Result<Recorded, AppError> {
     if (session === chat.session) return ok({ chat, images: [] });
-    const saved = this.transcripts.save({ ...chat, session });
+    const saved = this.transcripts.patch(chat.id, (current) => ({ ...current, session }));
     return saved.ok ? ok({ chat: saved.value, images: [] }) : saved;
   }
 
@@ -125,8 +130,13 @@ export class RecordService {
   ): Result<Recorded, AppError> {
     const appended = this.transcripts.append(chat.id, { type: 'end', at, ok: entry.ok });
     if (!appended.ok) return appended;
-    if (entry.session === undefined) return ok({ chat, images: [] });
-    return this.session(chat, entry.session);
+    const { session } = entry;
+    const ended = this.transcripts.patch(chat.id, (current) => ({
+      ...current,
+      ...(session === undefined ? {} : { session }),
+      lastAt: at,
+    }));
+    return ended.ok ? ok({ chat: ended.value, images: [] }) : ended;
   }
 
   /** O evento do provedor como ele fica no histórico: a saída e as imagens viram arquivos. */

@@ -54,6 +54,11 @@ function parseLine(line: string, index: number, at: string): ChatEvent {
   }
 }
 
+/** Quando o chat teve a última mensagem (um chat de antes, sem ela, quando nasceu). */
+function activeAt(chat: Chat): string {
+  return chat.lastAt ?? chat.createdAt;
+}
+
 /**
  * Os chats como pastas `chats/<id>/`: o `chat.md`, o `messages.jsonl` (só de acréscimo), as imagens
  * em `attachments/` e a saída dos comandos em `outputs/`.
@@ -76,7 +81,7 @@ export class TranscriptsRepository {
     return ok({ ...frontmatter.data, id });
   }
 
-  /** Os chats, do mais novo para o mais antigo. */
+  /** Os chats, da última mensagem mais nova para a mais antiga. */
   list(): Result<Archive, AppError> {
     const entries = this.documents.list(FOLDER);
     if (!entries.ok) return entries;
@@ -90,7 +95,7 @@ export class TranscriptsRepository {
     );
     const chats = results.flatMap((result) => (result.ok ? [result.value] : []));
     return ok({
-      chats: chats.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      chats: chats.toSorted((a, b) => activeAt(b).localeCompare(activeAt(a))),
       invalid: results.flatMap((result) =>
         result.ok
           ? []
@@ -113,6 +118,33 @@ export class TranscriptsRepository {
       .map((folder) => this.documents.prepare(`${folderOf(id)}/${folder}`))
       .find((result) => !result.ok);
     return prepared && !prepared.ok ? prepared : ok(chat);
+  }
+
+  /**
+   * Muda o `chat.md` a partir do que está no disco agora (não de uma cópia velha, que desfaria o que
+   * outro gravou no meio de um turno: a branch renomeada, o arquivamento).
+   */
+  patch(id: string, change: (chat: Chat) => Chat): Result<Chat, AppError> {
+    const current = this.read(id);
+    return current.ok ? this.save(change(current.value)) : current;
+  }
+
+  /** O chat e todos os que ele delegou, em qualquer nível (ele primeiro). */
+  family(id: string): Result<Chat[], AppError> {
+    const root = this.read(id);
+    if (!root.ok) return root;
+    const listed = this.list();
+    if (!listed.ok) return listed;
+    const family = [root.value];
+    for (let index = 0; index < family.length; index += 1) {
+      const parent = family[index]?.id;
+      family.push(
+        ...listed.value.chats.filter(
+          (chat) => chat.parent === parent && !family.some((one) => one.id === chat.id),
+        ),
+      );
+    }
+    return ok(family);
   }
 
   /** Acrescenta um evento ao fim do histórico. */

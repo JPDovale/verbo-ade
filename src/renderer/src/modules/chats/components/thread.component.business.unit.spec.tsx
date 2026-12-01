@@ -62,7 +62,7 @@ describe('ThreadComponent', () => {
     expect(within(container).queryByRole('button', { name: 'Stop Rigel' })).toBe(null);
   });
 
-  test('[THREAD-BUS-U02] who is still working shows it at the end and can be stopped from there; the one who leads is stopped by the message box', () => {
+  test('[THREAD-BUS-U02] who is still working shows it at the end and can be stopped from there; the one who leads, only waiting for it, does not show as working', () => {
     document.documentElement.lang = 'en';
     const stops: string[] = [];
     const { container } = render(
@@ -75,9 +75,33 @@ describe('ThreadComponent', () => {
         ]}
       />,
     );
-    expect(speeches(container)).toStrictEqual(['Claude Code', 'Claude Code', 'Rigel verbo/tarefa']);
+    expect(speeches(container)).toStrictEqual(['Claude Code', 'Rigel verbo/tarefa']);
     fireEvent.click(within(container).getByRole('button', { name: 'Stop Rigel' }));
     expect(stops).toStrictEqual(['autor']);
     expect(within(container).queryByRole('button', { name: 'Stop Claude Code' })).toBe(null);
+  });
+
+  test('[THREAD-BUS-U03] the one who leads shows as working when nobody works for it, or when it asks the person something', () => {
+    document.documentElement.lang = 'en';
+    const lead = { ...quiet, chat: person, events: [asked], running: true };
+    const { container, rerender } = render(
+      <ThreadComponent
+        crew={crew}
+        onStop={() => {}}
+        parts={[lead, { ...quiet, chat: maker, events: [task, said] }]}
+      />,
+    );
+    expect(speeches(container)).toStrictEqual(['Claude Code', 'Rigel verbo/tarefa', 'Claude Code']);
+    rerender(
+      <ThreadComponent
+        crew={crew}
+        onStop={() => {}}
+        parts={[
+          { ...lead, asking: true },
+          { ...quiet, chat: maker, events: [task], running: true },
+        ]}
+      />,
+    );
+    expect(speeches(container)).toStrictEqual(['Claude Code', 'Claude Code', 'Rigel verbo/tarefa']);
   });
 });

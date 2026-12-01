@@ -8,7 +8,7 @@ export type Activity = OutputOf<typeof chatsContract.activity>;
 /** De quanto em quanto tempo a atividade dos chats é relida. */
 const POLL_MS = 1000;
 
-const NOTHING: Activity = { working: [], asking: [], unread: [] };
+const NOTHING: Activity = { working: [], asking: [], approving: [], unread: [] };
 
 /** A mesma atividade (as mesmas listas, na mesma ordem). */
 function same(one: Activity, other: Activity): boolean {

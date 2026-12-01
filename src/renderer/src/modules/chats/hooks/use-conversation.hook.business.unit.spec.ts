@@ -38,6 +38,13 @@ const chat = {
 const asked = { type: 'user', at: '2026-11-26T10:00:01.000Z', text: 'Oi', images: [] } as const;
 const replied = { type: 'text', at: '2026-11-26T10:00:02.000Z', text: 'Olá!' } as const;
 
+/** Um `send` cuja resposta nunca chega (a conexão perdeu a resposta no caminho). */
+function unanswered(): Promise<unknown> {
+  return new Promise(() => {
+    // Nunca responde.
+  });
+}
+
 function historyOf(events: readonly unknown[], running = false): unknown {
   return ok({ chat, events, connection: 'codex-trabalho', running });
 }
@@ -165,5 +172,43 @@ describe('useConversation', () => {
       { channel: 'chats:answer', input: { id: 'ola', ask: 'ask-1', answer } },
       { channel: 'chats:history', input: { id: 'ola' } },
     ]);
+  });
+
+  test('[CHCNVK-BUS-U08] the window that switches to another chat does not inherit the message still being sent', async () => {
+    mainAnswering({
+      'chats:history': () => historyOf([]),
+      'chats:send': unanswered,
+    });
+    const { result, rerender } = renderHook(
+      (props: { id: string }) => useConversation(props.id, 5),
+      { initialProps: { id: 'ola' } },
+    );
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    void result.current.send({ text: 'Oi', images: [] });
+    await waitFor(() => expect(result.current.running).toBe(true));
+    rerender({ id: 'outro' });
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    expect(result.current.running).toBe(false);
+  });
+
+  test('[CHCNVK-BUS-U09] a turn the history shows finished frees the chat even if the answer to the send never arrives', async () => {
+    const ended = { type: 'end', at: '2026-11-26T10:00:03.000Z', ok: true } as const;
+    const answers: Record<string, () => unknown> = {
+      'chats:history': () => historyOf([]),
+      'chats:send': unanswered,
+    };
+    mainAnswering(answers);
+    const { result } = renderHook(() => useConversation('ola', 5));
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    void result.current.send({ text: 'Oi', images: [] });
+    await waitFor(() => expect(result.current.running).toBe(true));
+    answers['chats:history'] = () => historyOf([asked], true);
+    await waitFor(() =>
+      expect(result.current.state.status === 'ready' && result.current.state.history.running).toBe(
+        true,
+      ),
+    );
+    answers['chats:history'] = () => historyOf([asked, replied, ended]);
+    await waitFor(() => expect(result.current.running).toBe(false));
   });
 });

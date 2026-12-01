@@ -18,6 +18,8 @@ export interface NavItemProps {
   readonly detail?: string | undefined;
   readonly height?: keyof typeof HEIGHTS;
   readonly label: string;
+  /** O nome em destaque (peso 500, na cor do texto): algo ali pede a atenção da pessoa. */
+  readonly emphasis?: boolean;
   readonly active: boolean;
   readonly onPress: () => void;
 }
@@ -44,6 +46,7 @@ export function NavItem({
   detail,
   height = 'compact',
   label,
+  emphasis = false,
   active,
   onPress,
 }: NavItemProps): ReactElement {
@@ -58,7 +61,7 @@ export function NavItem({
     >
       {leadingOf(height, leading, icon)}
       <span className="flex min-w-0 flex-col">
-        <span className="truncate">{label}</span>
+        <span className={emphasis ? 'truncate font-medium text-text' : 'truncate'}>{label}</span>
         {detail && <span className="truncate text-xs text-faint">{detail}</span>}
       </span>
     </button>

@@ -3,15 +3,30 @@ import { describe, expect, test } from 'vitest';
 import { Pulsar } from './pulsar.primitive';
 
 describe('Pulsar', () => {
-  test('[PULSAR-BUS-U01] is a status named by the label: a pulsing core, two turning beams and an opening ring, only with motion allowed', () => {
+  test('[PULSAR-BUS-U01] is a status named by the label: a flashing halo and core, and the beams with the field turning, only with motion allowed', () => {
     const { container } = render(<Pulsar label="Trabalhando…" />);
     const status = within(container).getByRole('status', { name: 'Trabalhando…' });
     expect(status.tagName).toBe('OUTPUT');
-    expect(Array.from(status.children).map((part) => part.className)).toStrictEqual([
-      'absolute inset-0.5 rounded-full border border-accent opacity-0 motion-safe:animate-pulsar-ring',
-      'absolute flex w-5 items-center justify-between motion-safe:animate-pulsar-beam',
-      'size-1.5 rounded-full bg-accent motion-safe:animate-pulsar-core',
+    const star = status.querySelector('svg');
+    expect(Array.from(star?.children ?? [], (part) => part.getAttribute('class'))).toStrictEqual([
+      null,
+      'origin-center transform-fill motion-safe:animate-pulsar-flash',
+      'origin-center transform-fill motion-safe:animate-pulsar-spin',
+      null,
+      'origin-center transform-fill text-mascot-glint motion-safe:animate-pulsar-flash',
     ]);
-    expect(status.children[1]?.children).toHaveLength(2);
+    expect(star?.querySelectorAll('path')).toHaveLength(2);
+    expect(star?.querySelectorAll('ellipse')).toHaveLength(2);
+  });
+
+  test('[PULSAR-BUS-U02] two stars on the same screen do not share their gradients', () => {
+    const { container } = render(
+      <>
+        <Pulsar label="a" />
+        <Pulsar label="b" />
+      </>,
+    );
+    const ids = Array.from(container.querySelectorAll('radialGradient'), (one) => one.id);
+    expect(new Set(ids).size).toBe(2);
   });
 });

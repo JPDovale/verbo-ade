@@ -12,7 +12,7 @@ describe('ActivityService', () => {
     turns.finish('c3');
     expect(new ActivityService(turns).execute()).toStrictEqual({
       ok: true,
-      value: { working: ['c1'], asking: ['c2'], unread: ['c3'] },
+      value: { working: ['c1'], asking: ['c2'], approving: ['c2'], unread: ['c3'] },
     });
   });
 });

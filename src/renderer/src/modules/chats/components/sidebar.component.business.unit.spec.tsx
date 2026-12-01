@@ -29,7 +29,7 @@ const blank: Chat = {
   createdAt: '2026-11-26T09:00:00.000Z',
 };
 
-const IDLE = { working: [], asking: [], unread: [] };
+const IDLE = { working: [], asking: [], approving: [], unread: [] };
 const NOBODY = { agents: [], rooms: [] };
 
 const REVISOR = {
@@ -111,28 +111,84 @@ describe('SidebarComponent (chats)', () => {
     ).toBe('Codex');
   });
 
-  test('[CHSIDC-BUS-U03] above the chats, a section for each thing they are doing: needs approval, working, unread', () => {
+  test('[CHSIDC-BUS-U03] no sections: the chats go by the last message, each one saying what it is doing; the ones that call the person stand out', () => {
     document.documentElement.lang = 'en';
-    const third: Chat = { ...hello, id: 'tres', title: 'Três' };
+    const asking: Chat = { ...blank, lastAt: '2026-11-26T12:00:00.000Z' };
+    const question: Chat = {
+      ...hello,
+      id: 'q',
+      title: 'Pergunta',
+      createdAt: '2026-11-26T09:30:00.000Z',
+    };
+    const unread: Chat = {
+      ...hello,
+      id: 'tres',
+      title: 'Três',
+      createdAt: '2026-11-26T08:00:00.000Z',
+    };
+    const abandoned: Chat = {
+      ...hello,
+      id: 'velha',
+      title: 'Velha',
+      createdAt: '2026-11-26T07:00:00.000Z',
+      abandonedAt: '2026-11-26T07:30:00.000Z',
+    };
     const { container } = render(
       <SidebarComponent
-        activity={{ working: ['ola'], asking: ['vazio'], unread: ['tres', 'ola'] }}
+        activity={{
+          working: ['ola'],
+          asking: ['vazio', 'q'],
+          approving: ['vazio'],
+          unread: ['tres', 'ola'],
+        }}
         crew={NOBODY}
-        chats={[hello, blank, third]}
+        chats={[unread, hello, abandoned, question, asking]}
         onOpen={() => {}}
         opened={[]}
       />,
     );
-    const sections = Array.from(container.querySelectorAll('section')).map((section) => ({
-      title: section.firstElementChild?.textContent,
-      chats: Array.from(section.querySelectorAll('button:not([aria-label])')).map(
-        (button) => button.textContent,
-      ),
-    }));
-    expect(sections).toStrictEqual([
-      { title: 'Needs approval', chats: ['Untitled chatgpt-6.2-sol'] },
-      { title: 'Working', chats: ['Oláclaude-opus-5-5'] },
-      { title: 'Unread', chats: ['Trêsclaude-opus-5-5'] },
+    const view = within(container);
+    expect(container.querySelectorAll('section h2, section h3')).toHaveLength(0);
+    expect(view.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
+      'Untitled chatWaiting for your approval · gpt-6.2-sol',
+      'Oláclaude-opus-5-5',
+      'PerguntaWaiting for your answer · claude-opus-5-5',
+      'Trêsclaude-opus-5-5',
+      'VelhaAbandoned · claude-opus-5-5',
+    ]);
+    expect(view.getByLabelText('Waiting for your approval').tagName).toBe('svg');
+    expect(view.getByLabelText('Waiting for your answer').tagName).toBe('svg');
+    expect(view.getByLabelText('Working').tagName).toBe('OUTPUT');
+    expect(view.getByLabelText('Finished, unread').tagName).toBe('svg');
+    const standing = Array.from(
+      container.querySelectorAll('.font-medium'),
+      (label) => label.textContent,
+    );
+    expect(standing).toStrictEqual(['Untitled chat', 'Pergunta', 'Três']);
+  });
+
+  test('[CHSIDC-BUS-U08] the archived chats are kept at the end, behind an item that shows them', () => {
+    document.documentElement.lang = 'en';
+    const archived: Chat = { ...hello, id: 'guardado', title: 'Guardado', archivedAt: 'ontem' };
+    const { container } = render(
+      <SidebarComponent
+        activity={IDLE}
+        crew={NOBODY}
+        chats={[archived, blank]}
+        onOpen={() => {}}
+        opened={[]}
+      />,
+    );
+    const view = within(container);
+    expect(view.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
+      'Untitled chatgpt-6.2-sol',
+      'Archived (1)',
+    ]);
+    fireEvent.click(view.getByText('Archived (1)'));
+    expect(view.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
+      'Untitled chatgpt-6.2-sol',
+      'Archived (1)',
+      'Guardadoclaude-opus-5-5',
     ]);
   });
 
@@ -188,10 +244,10 @@ describe('SidebarComponent (chats)', () => {
     expect(cards.map((card) => card.textContent)).toStrictEqual(['BuscaRevisor · verbo/busca-t1']);
   });
 
-  test('[CHSIDC-BUS-U06] the mascot of a chat shows what it is doing: asking, working, done when unread, else idle', () => {
+  test('[CHSIDC-BUS-U06] the mascot of a chat shows what it is doing: working, asking, done when unread, else idle', () => {
     const { container } = render(
       <SidebarComponent
-        activity={{ working: ['w'], asking: ['a'], unread: ['u'] }}
+        activity={{ working: ['w'], asking: ['a'], approving: ['a'], unread: ['u'] }}
         chats={['w', 'a', 'u', 'i'].map(talk)}
         crew={{ agents: [REVISOR], rooms: [] }}
         onOpen={() => {}}
@@ -202,7 +258,7 @@ describe('SidebarComponent (chats)', () => {
       Array.from(container.querySelectorAll('[data-mascot]'), (mascot) =>
         mascot.getAttribute('data-state'),
       ),
-    ).toStrictEqual(['asking', 'working', 'done', 'idle']);
+    ).toStrictEqual(['working', 'asking', 'done', 'idle']);
   });
 
   test('[CHSIDC-BUS-U90] an agent that delegated is one item for the whole room, its delegated chats inside it and what any of them does counting for it; the chat that called the agent stays apart', () => {
@@ -210,7 +266,7 @@ describe('SidebarComponent (chats)', () => {
     const opens: (string | undefined)[] = [];
     const { container } = render(
       <SidebarComponent
-        activity={{ working: [], asking: ['dele'], unread: [] }}
+        activity={{ working: [], asking: ['dele'], approving: ['dele'], unread: [] }}
         crew={{ agents: [REVISOR], rooms: [ROOM] }}
         chats={[{ ...talk('dele'), parent: 'lider' }, { ...talk('lider'), parent: 'ola' }, hello]}
         onOpen={(id) => opens.push(id)}
@@ -219,14 +275,14 @@ describe('SidebarComponent (chats)', () => {
     );
     const items = within(container).getAllByRole('button');
     expect(items.map((button) => button.textContent)).toStrictEqual([
-      'OláRoom Entrega',
+      'OláWaiting for your approval · Room Entrega',
       'Oláclaude-opus-5-5',
     ]);
     expect(items.map((button) => button.getAttribute('aria-current'))).toStrictEqual([
       'page',
       null,
     ]);
-    expect(within(container).getByText('Needs approval').textContent).toBe('Needs approval');
+    expect(within(container).getByLabelText('Waiting for your approval').tagName).toBe('svg');
     fireEvent.click(within(container).getByRole('button', { current: 'page' }));
     expect(opens).toStrictEqual(['lider']);
   });

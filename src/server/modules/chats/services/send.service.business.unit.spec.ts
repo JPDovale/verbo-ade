@@ -170,6 +170,9 @@ afterEach(() => {
 });
 
 const AT = '2026-11-26T12:00:00.000Z';
+/** O chat `c1` depois de um turno que começou com "Liste". */
+const LISTED = { id: 'c1', title: 'Liste', runtime: CODEX, createdAt: AT, lastAt: AT };
+const QUIET = { working: [], asking: [], approving: [], unread: [] };
 
 /** O servidor MCP da conta do chat: o turno o recebe. */
 const GITHUB: McpServer = {
@@ -443,13 +446,7 @@ describe('SendService', () => {
     ]);
     expect(transcripts.read('c1')).toStrictEqual({
       ok: true,
-      value: {
-        id: 'c1',
-        title: 'Liste',
-        runtime: CODEX,
-        createdAt: AT,
-        session: 'th-1',
-      },
+      value: { ...LISTED, session: 'th-1' },
     });
   });
 
@@ -588,7 +585,7 @@ describe('SendService', () => {
     const { config, codex, turns, send } = world({ asks: [RUN] });
     const running = send.execute({ id: 'c1', text: 'Limpe', images: [] });
     await vi.waitFor(() => expect(turns.pending('c1')).toStrictEqual({ id: 'ask-1', ask: RUN }));
-    expect(turns.activity()).toStrictEqual({ working: [], asking: ['c1'], unread: [] });
+    expect(turns.activity()).toStrictEqual({ ...QUIET, asking: ['c1'], approving: ['c1'] });
     expect(turns.answer('c1', 'ask-1', { kind: 'permission', decision: 'always' })).toBe(true);
     expect(await running).toStrictEqual({ ok: true, value: { id: 'c1', ok: true } });
     expect(codex.answers).toStrictEqual([{ kind: 'permission', decision: 'always' }]);
@@ -600,7 +597,7 @@ describe('SendService', () => {
         at: AT,
       },
     ]);
-    expect(turns.activity()).toStrictEqual({ working: [], asking: [], unread: ['c1'] });
+    expect(turns.activity()).toStrictEqual({ ...QUIET, unread: ['c1'] });
   });
 
   test('[CHSNDS-BUS-U11] stopping the turn while it asks denies the request', async () => {
@@ -696,6 +693,7 @@ describe('SendService', () => {
         session: 'session-1',
         subject: { kind: 'agent', slug: 'revisor' },
         parent: 'c3',
+        lastAt: AT,
       },
     });
   });
@@ -719,7 +717,7 @@ describe('SendService', () => {
     ]);
     expect(transcripts.read('c1')).toStrictEqual({
       ok: true,
-      value: { id: 'c1', title: 'Liste', runtime: CODEX, createdAt: AT, session: 'th-0' },
+      value: { ...LISTED, session: 'th-0' },
     });
   });
 
@@ -753,7 +751,7 @@ describe('SendService', () => {
     await vi.waitFor(() =>
       expect(transcripts.read('c1')).toStrictEqual({
         ok: true,
-        value: { id: 'c1', title: 'Liste', runtime: CODEX, createdAt: AT, session: 'th-7' },
+        value: { ...LISTED, session: 'th-7' },
       }),
     );
     release.resolve();

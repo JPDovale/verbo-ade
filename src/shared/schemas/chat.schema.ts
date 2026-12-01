@@ -72,6 +72,15 @@ export const chatFrontmatterSchema = z.strictObject({
    * agentes e as salas continuam os da `.verbo` do projeto.
    */
   worktree: worktreeSchema.optional(),
+  /**
+   * Quando a última mensagem foi mandada ou respondida (ISO 8601): a barra ordena os chats por ela.
+   * Sem ela (um chat de antes), vale o `createdAt`.
+   */
+  lastAt: z.string().min(1).optional(),
+  /** Quando a pessoa arquivou o chat: some da barra, sem mexer nas métricas. */
+  archivedAt: z.string().min(1).optional(),
+  /** Quando a pessoa abandonou a tarefa: ela conta como encerrada sem seguir adiante. */
+  abandonedAt: z.string().min(1).optional(),
 });
 
 /** Um chat: o frontmatter e o id (a pasta). */

@@ -12,6 +12,6 @@ describe('SeenHandler', () => {
       ok: true,
       value: { id: 'c1', seen: true },
     });
-    expect(turns.activity()).toStrictEqual({ working: [], asking: [], unread: [] });
+    expect(turns.activity()).toStrictEqual({ working: [], asking: [], approving: [], unread: [] });
   });
 });

@@ -51,9 +51,21 @@ export interface Wording {
   /** Uma pergunta sem resposta (o turno parou antes), no histórico. */
   readonly unanswered: string;
   /** As seções da barra lateral, pelo que o chat está fazendo. */
+  /** O que cada chat da barra está fazendo, dito pelo ponto e pela linha de baixo. */
   readonly asking: string;
+  readonly answering: string;
   readonly busy: string;
   readonly unread: string;
+  readonly abandoned: string;
+  /** Os chats arquivados, guardados no fim da barra. */
+  readonly archived: (count: number) => string;
+  readonly archiveChat: string;
+  readonly unarchiveChat: string;
+  /** Por que a tarefa não pode ser arquivada agora. */
+  readonly archiveOpenPull: string;
+  readonly archiveBusy: string;
+  readonly abandonChat: string;
+  readonly resumeChat: string;
   /** O que aparece embaixo do nome de uma conversa com uma sala, na barra. */
   readonly room: (name: string) => string;
   /** Na conversa de vários agentes: parar um deles. */
@@ -130,9 +142,18 @@ const EN: Wording = {
   otherAnswer: 'Another answer',
   reply: 'Reply',
   unanswered: 'No answer',
-  asking: 'Needs approval',
+  asking: 'Waiting for your approval',
+  answering: 'Waiting for your answer',
   busy: 'Working',
-  unread: 'Unread',
+  unread: 'Finished, unread',
+  abandoned: 'Abandoned',
+  archived: (count) => `Archived (${String(count)})`,
+  archiveChat: 'Archive',
+  unarchiveChat: 'Unarchive',
+  archiveOpenPull: 'Has an open pull request: archive it after the merge',
+  archiveBusy: 'Still working: wait or stop it before archiving',
+  abandonChat: 'Abandon task',
+  resumeChat: 'Resume task',
   room: (name) => `Room ${name}`,
   stopAgent: (name) => `Stop ${name}`,
   askedBy: (name) => `${name} is waiting for you`,
@@ -193,9 +214,18 @@ const PT: Wording = {
   otherAnswer: 'Outra resposta',
   reply: 'Responder',
   unanswered: 'Sem resposta',
-  asking: 'Precisa de aprovação',
+  asking: 'Espera sua aprovação',
+  answering: 'Espera sua resposta',
   busy: 'Trabalhando',
-  unread: 'Não lidos',
+  unread: 'Terminou, não lida',
+  abandoned: 'Abandonada',
+  archived: (count) => `Arquivadas (${String(count)})`,
+  archiveChat: 'Arquivar',
+  unarchiveChat: 'Desarquivar',
+  archiveOpenPull: 'Tem um PR aberto: arquive depois do merge',
+  archiveBusy: 'Ainda trabalhando: espere ou interrompa antes de arquivar',
+  abandonChat: 'Abandonar tarefa',
+  resumeChat: 'Retomar tarefa',
   room: (name) => `Sala ${name}`,
   stopAgent: (name) => `Parar ${name}`,
   askedBy: (name) => `${name} está esperando você`,

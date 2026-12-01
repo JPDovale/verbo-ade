@@ -247,6 +247,7 @@ import { SealedFileAdapter } from './shared/providers/secrets/adapters/sealed-fi
 import { OsServiceAdapter } from './shared/providers/services/adapters/os-service.adapter';
 import { WebsocketAdapter } from './shared/providers/transport/adapters/websocket.adapter';
 import { sandboxing, sandboxKit, staging, type Kit } from './assembly/sandboxes';
+import { recoveryJob, shelfHandlers } from './assembly/chats';
 
 /** O nome do app, que o Electron usa na pasta de dados (a privada fica dentro dela). */
 const PRODUCT = 'Verbo ADE';
@@ -468,30 +469,10 @@ function chatHandlers(
     new AnswerChatHandler(new AnswerChatService(turns, runs)),
     new ActivityHandler(new ActivityService(turns)),
     new SeenHandler(new SeenService(turns)),
+    ...shelfHandlers({ transcripts, turns, clock, pulls: base.pulls, metrics: base.metrics }),
     new RemoveChatHandler(new RemoveChatService(transcripts, links, turns)),
     new ChatFileHandler(new ChatFileService(transcripts)),
   ];
-}
-
-function recoveryJob(
-  recover: RecoverService,
-  tasks: TaskService,
-  runs: MetricsRunsRepository,
-): Job {
-  return {
-    name: 'recover',
-    start: () => {
-      const restored = runs.restore();
-      const recovered = recover.execute(tasks);
-      if (!recovered.ok) return Promise.resolve(recovered);
-      const { resumed, abandoned } = recovered.value;
-      runs.interruptExcept(resumed);
-      if (!restored.ok) return Promise.resolve(restored);
-      const said = `${String(resumed.length)} turno(s) retomado(s), ${String(abandoned.length)} encerrado(s)`;
-      return Promise.resolve(ok(said));
-    },
-    stop: () => Promise.resolve(ok('')),
-  };
 }
 
 /**

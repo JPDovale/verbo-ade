@@ -80,8 +80,26 @@ export const chatsContract = defineContract('chats', {
     output: z.strictObject({
       working: z.array(chatIdSchema),
       asking: z.array(chatIdSchema),
+      /** Entre os que esperam a pessoa, os que pedem uma aprovação (os outros, perguntas). */
+      approving: z.array(chatIdSchema),
       unread: z.array(chatIdSchema),
     }),
+  },
+  /**
+   * Arquiva (ou desarquiva) o chat e os que ele delegou: some da barra, sem mexer nas métricas. Uma
+   * tarefa com PR aberto (ainda sem merge) ou com um turno rodando não é arquivada.
+   */
+  archive: {
+    input: z.strictObject({ id: chatIdSchema, archived: z.boolean() }),
+    output: z.strictObject({ id: chatIdSchema, archived: z.boolean() }),
+  },
+  /**
+   * Abandona a tarefa do chat (ou a retoma): ela fica encerrada sem seguir adiante, e o que ainda
+   * roda nela, nele ou nos que ele delegou, é interrompido. Uma mensagem nova também a retoma.
+   */
+  abandon: {
+    input: z.strictObject({ id: chatIdSchema, abandoned: z.boolean() }),
+    output: z.strictObject({ id: chatIdSchema, abandoned: z.boolean() }),
   },
   /** A pessoa viu o chat: ele deixa de ser não lido (`seen: false` quando já era lido). */
   seen: { input: byId, output: z.strictObject({ id: chatIdSchema, seen: z.boolean() }) },

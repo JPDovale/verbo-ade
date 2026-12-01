@@ -39,7 +39,7 @@ const history = {
   pending,
 };
 const chats = [person, maker];
-const activity = { working: [], asking: ['autor'], unread: ['autor'] };
+const activity = { working: [], asking: ['autor'], approving: ['autor'], unread: ['autor'] };
 
 function mainAnswering(): Call[] {
   const calls: Call[] = [];
@@ -73,7 +73,7 @@ describe('useThread', () => {
 
   test('[USETHR-BUS-U02] answers and stops one of them, reading it again', async () => {
     const calls = mainAnswering();
-    const quiet = { working: [], asking: [], unread: [] };
+    const quiet = { working: [], asking: [], approving: [], unread: [] };
     const { result, unmount } = renderHook(() => useThread('pessoa', chats, quiet, 60_000));
     await waitFor(() => expect(result.current.histories).toStrictEqual([history]));
     const decision = { kind: 'permission', decision: 'allow' } as const;
@@ -100,7 +100,7 @@ describe('useThread', () => {
 
   test('[USETHR-BUS-U90] for a delegated chat, also reads who asked for the task, without counting it as busy or asking', async () => {
     const calls = mainAnswering();
-    const quiet = { working: [], asking: [], unread: [] };
+    const quiet = { working: [], asking: [], approving: [], unread: [] };
     const { result, unmount } = renderHook(() => useThread('autor', chats, quiet, 60_000));
     await waitFor(() => expect(result.current.caller).toStrictEqual(history));
     expect(result.current.members).toStrictEqual([]);

@@ -2683,6 +2683,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/handlers/abandon.handler.ts": {
+      "code": "CHABNH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/handlers/activity.handler.ts": {
       "code": "CHACTH",
       "categories": {
@@ -2694,6 +2703,15 @@
     },
     "src/server/modules/chats/handlers/answer.handler.ts": {
       "code": "CHANSH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/handlers/archive.handler.ts": {
+      "code": "CHARCH",
       "categories": {
         "business": true,
         "validation": true,
@@ -2818,6 +2836,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/abandon.service.ts": {
+      "code": "CHABNS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/activity.service.ts": {
       "code": "CHACTS",
       "categories": {
@@ -2829,6 +2856,15 @@
     },
     "src/server/modules/chats/services/answer.service.ts": {
       "code": "CHANSS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/archive.service.ts": {
+      "code": "CHARCS",
       "categories": {
         "business": true,
         "validation": false,

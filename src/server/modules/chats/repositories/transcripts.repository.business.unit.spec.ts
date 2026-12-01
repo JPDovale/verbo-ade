@@ -219,4 +219,36 @@ describe('TranscriptsRepository', () => {
     expect(faulty.saveImage(CHAT.id, 'a.png', 'AA==')).toStrictEqual({ ok: false, error: BROKEN });
     expect(faulty.read(CHAT.id).ok).toBe(false);
   });
+
+  test('[CHTRAN-BUS-U11] lists by the last message: an old chat that just talked comes first', () => {
+    const transcripts = new TranscriptsRepository(new FsAdapter(root()));
+    transcripts.save({ ...CHAT, id: 'old', lastAt: '2026-11-28T09:00:00.000Z' });
+    transcripts.save({ ...CHAT, id: 'newer', createdAt: '2026-11-27T08:00:00.000Z' });
+    transcripts.save(CHAT);
+    const listed = transcripts.list();
+    expect(listed.ok && listed.value.chats.map((chat) => chat.id)).toStrictEqual([
+      'old',
+      'newer',
+      CHAT.id,
+    ]);
+  });
+
+  test('[CHTRAN-BUS-U12] the family of a chat is it and everyone it delegated, at any level; patch changes what is on disk', () => {
+    const transcripts = new TranscriptsRepository(new FsAdapter(root()));
+    transcripts.save({ ...CHAT, id: 'lead' });
+    transcripts.save({ ...CHAT, id: 'one', parent: 'lead' });
+    transcripts.save({ ...CHAT, id: 'two', parent: 'one' });
+    transcripts.save({ ...CHAT, id: 'apart' });
+    const family = transcripts.family('lead');
+    expect(family.ok && family.value.map((chat) => chat.id)).toStrictEqual(['lead', 'one', 'two']);
+    expect(transcripts.family('nada').ok).toBe(false);
+    transcripts.save({ ...CHAT, id: 'lead', title: 'Renomeado' });
+    const patched = transcripts.patch('lead', (chat) => ({ ...chat, lastAt: 'depois' }));
+    expect(patched.ok && patched.value).toStrictEqual({
+      ...CHAT,
+      id: 'lead',
+      title: 'Renomeado',
+      lastAt: 'depois',
+    });
+  });
 });

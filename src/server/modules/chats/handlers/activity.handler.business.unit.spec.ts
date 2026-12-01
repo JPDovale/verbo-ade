@@ -9,7 +9,7 @@ describe('ActivityHandler', () => {
     turns.start('c1');
     expect(await new ActivityHandler(new ActivityService(turns)).handle({})).toStrictEqual({
       ok: true,
-      value: { working: ['c1'], asking: [], unread: [] },
+      value: { working: ['c1'], asking: [], approving: [], unread: [] },
     });
   });
 });

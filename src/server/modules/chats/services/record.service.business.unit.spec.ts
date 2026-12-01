@@ -69,7 +69,7 @@ describe('RecordService', () => {
     expect(recorded).toStrictEqual({
       ok: true,
       value: {
-        chat: { ...CHAT, title: 'Liste os arquivos' },
+        chat: { ...CHAT, title: 'Liste os arquivos', lastAt: AT },
         images: [
           {
             path: `${join(dir, 'chats/c1/attachments')}/t1.png`,
@@ -84,7 +84,7 @@ describe('RecordService', () => {
     );
     expect(transcripts.read('c1')).toStrictEqual({
       ok: true,
-      value: { ...CHAT, title: 'Liste os arquivos' },
+      value: { ...CHAT, title: 'Liste os arquivos', lastAt: AT },
     });
     expect(readFileSync(join(dir, '.gitignore'), 'utf8')).toBe(
       '# Verbo ADE: a saída dos comandos dos chats fica só nesta máquina\nchats/*/outputs/\n\n# Verbo ADE: a saída das execuções de testes fica só nesta máquina\ntests/*/output.log\n\n# Verbo ADE: a mesma saída com as cores, também só nesta máquina\ntests/*/output.ansi\n',
@@ -92,16 +92,31 @@ describe('RecordService', () => {
   });
 
   test('[CHRECS-BUS-U02] a chat with a title keeps it; only images name it "Imagem"; long lines are cut', () => {
-    const { record } = service(new FsAdapter(root()));
-    const titled = record.execute(
-      { ...CHAT, title: 'Antigo' },
-      { kind: 'user', text: 'oi', images: [] },
+    const { record, transcripts } = service(new FsAdapter(root()));
+    transcripts.save({ ...CHAT, title: 'Antigo' });
+    transcripts.save({ ...CHAT, id: 'c2' });
+    transcripts.save({ ...CHAT, id: 'c3' });
+    const titled = record.execute(CHAT, { kind: 'user', text: 'oi', images: [] });
+    const pictured = record.execute({ ...CHAT, id: 'c2' }, { kind: 'user', text: ' ', images: [] });
+    const long = record.execute(
+      { ...CHAT, id: 'c3' },
+      { kind: 'user', text: 'a'.repeat(70), images: [] },
     );
-    const pictured = record.execute(CHAT, { kind: 'user', text: ' ', images: [] });
-    const long = record.execute(CHAT, { kind: 'user', text: 'a'.repeat(70), images: [] });
     expect(titled.ok && titled.value.chat.title).toBe('Antigo');
     expect(pictured.ok && pictured.value.chat.title).toBe('Imagem');
     expect(long.ok && long.value.chat.title).toBe(`${'a'.repeat(60)}…`);
+  });
+
+  test('[CHRECS-BUS-U12] a new message resumes an abandoned task and keeps what another wrote meanwhile', () => {
+    const { record, transcripts } = service(new FsAdapter(root()));
+    transcripts.save({ ...CHAT, title: 'Tarefa', abandonedAt: AT, archivedAt: AT });
+    const recorded = record.execute(CHAT, { kind: 'user', text: 'De novo', images: [] });
+    expect(recorded.ok && recorded.value.chat).toStrictEqual({
+      ...CHAT,
+      title: 'Tarefa',
+      archivedAt: AT,
+      lastAt: AT,
+    });
   });
 
   test('[CHRECS-BUS-U03] a provider event gets the time; a command output goes to outputs/', () => {
@@ -151,14 +166,20 @@ describe('RecordService', () => {
     const fresh = record.execute(CHAT, { kind: 'end', ok: true, session: 'th-9' });
     expect(same).toStrictEqual({
       ok: true,
-      value: { chat: { ...CHAT, session: 's1' }, images: [] },
+      value: { chat: { ...CHAT, session: 's1', lastAt: AT }, images: [] },
     });
-    expect(none).toStrictEqual({ ok: true, value: { chat: CHAT, images: [] } });
+    expect(none).toStrictEqual({
+      ok: true,
+      value: { chat: { ...CHAT, session: 's1', lastAt: AT }, images: [] },
+    });
     expect(fresh).toStrictEqual({
       ok: true,
-      value: { chat: { ...CHAT, session: 'th-9' }, images: [] },
+      value: { chat: { ...CHAT, session: 'th-9', lastAt: AT }, images: [] },
     });
-    expect(transcripts.read('c1')).toStrictEqual({ ok: true, value: { ...CHAT, session: 'th-9' } });
+    expect(transcripts.read('c1')).toStrictEqual({
+      ok: true,
+      value: { ...CHAT, session: 'th-9', lastAt: AT },
+    });
     expect(history(dir)).toBe(
       [true, false, true].map((ok) => `{"type":"end","at":"${AT}","ok":${ok}}\n`).join(''),
     );
