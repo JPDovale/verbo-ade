@@ -44,7 +44,8 @@ function baseOf(known: Branches): Result<string, AppError> {
  * dada (a raiz, ou a de um sandbox dele), numa branch nova só dela, saída da branch base do projeto
  * (sem base escolhida, da branch em que a raiz está). Fica registrada como um sandbox (da tarefa),
  * parada: aparece na lista, pode subir a aplicação como os outros e sai quando a pessoa a apaga (a
- * branch fica). Nada roda nela ao nascer: nem o `setup` da receita.
+ * branch fica). Nada roda nela ao nascer: nem o `setup` da receita. Com `chat`, o registro guarda o
+ * chat que a criou para iterar nela (a seção lateral dele a mostra).
  */
 export class AssignService {
   constructor(
@@ -58,16 +59,18 @@ export class AssignService {
     place: string,
     name: string,
     mode: 'local' | 'synchronized' = 'local',
+    chat?: string,
   ): Promise<Result<Worktree, AppError>> {
     const target = this.target(place);
     if (!target.ok) return target;
-    if (mode === 'local') return this.create(target.value, name);
+    if (mode === 'local') return this.create(target.value, name, undefined, chat);
     const { project, from } = target.value;
     const ready = await this.git.syncBase(project, from);
     if (!ready.ok) return ready;
     const branches = this.git.branches(project);
     if (!branches.ok) return branches;
-    return this.create({ project, from, branches: branches.value }, name, ready.value ?? undefined);
+    const assignment = { project, from, branches: branches.value };
+    return this.create(assignment, name, ready.value ?? undefined, chat);
   }
 
   private target(place: string): Result<Assignment, AppError> {
@@ -85,11 +88,13 @@ export class AssignService {
     { project, from, branches }: Assignment,
     name: string,
     commit?: string,
+    chat?: string,
   ): Result<Worktree, AppError> {
     const branch = branchOf(name, branches);
     const copy = this.checkout.execute({ project, name, from, branch, commit });
     if (!copy.ok) return copy;
-    const record = this.records.put({ ...copy.value, kind: 'task' });
+    const owner = chat === undefined ? {} : { chat };
+    const record = this.records.put({ ...copy.value, kind: 'task', ...owner });
     if (!record.ok) return record;
     return ok({ path: record.value.path, branch, from });
   }

@@ -98,7 +98,8 @@ export class ScriptedMock extends CodexProvider {
     turn: Turn,
     emit: (event: TurnEvent) => void,
   ): Promise<Result<TurnOutcome, AppError>> {
-    const { onStop, ask, onSession, ...rest } = turn;
+    // O consumo é um retorno do turno, como a parada e as perguntas: não entra no que foi pedido.
+    const { onStop, ask, onSession, onTokens: _tokens, ...rest } = turn;
     this.calls.push({ method: 'converse', account, turn: rest });
     onStop(() => {
       this.stops += 1;

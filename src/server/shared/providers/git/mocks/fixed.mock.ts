@@ -11,7 +11,8 @@ export interface FixedBranches {
 /**
  * Um git que conhece os repositórios dados (a pasta é a raiz, ou fica dentro dela) e diz sempre o
  * mesmo autor e as mesmas branches; uma pasta fora deles não é um repositório. As worktrees pedidas
- * ficam anotadas (`worktrees`), sem tocar no disco; uma branch nova que já existe é recusada. As
+ * ficam anotadas (`worktrees`), sem tocar no disco, e cada uma é a raiz de si mesma, do repositório
+ * de onde saiu; uma branch nova que já existe é recusada. As
  * fotos são `foto-1`, `foto-2`… (anotadas em `refs`, até serem soltas), e os checkouts também ficam
  * anotados (`checkouts`), como as branches renomeadas (`renames`; um nome que ele conhece é recusado).
  */
@@ -27,6 +28,8 @@ export class FixedMock extends GitProvider {
   /** A base dada em cada pergunta pelo que há sem salvar. */
   readonly bases: (string | null)[] = [];
   private taken = 0;
+  /** O repositório de onde cada worktree criada saiu (ela é a raiz de si mesma). */
+  private readonly mains = new Map<string, string>();
 
   constructor(
     private readonly repositories: readonly string[],
@@ -37,6 +40,10 @@ export class FixedMock extends GitProvider {
   }
 
   override root(folder: string): Result<string, AppError> {
+    const added = [...this.mains.keys()].find(
+      (path) => folder === path || folder.startsWith(`${path}/`),
+    );
+    if (added !== undefined) return ok(added);
     const found = this.repositories.find(
       (repository) => folder === repository || folder.startsWith(`${repository}/`),
     );
@@ -82,17 +89,20 @@ export class FixedMock extends GitProvider {
         message: `A worktree não nasceu: a branch ${checkout.branch} já existe.`,
       });
     this.worktrees.push({ path, checkout });
+    this.mains.set(path, root.value);
     return ok(path);
   }
 
   override removeWorktree(_folder: string, path: string): Result<string, AppError> {
     const index = this.worktrees.findIndex((worktree) => worktree.path === path);
     if (index >= 0) this.worktrees.splice(index, 1);
+    this.mains.delete(path);
     return ok(path);
   }
 
   override main(folder: string): Result<string, AppError> {
-    return this.root(folder);
+    const root = this.root(folder);
+    return root.ok ? ok(this.mains.get(root.value) ?? root.value) : root;
   }
 
   override snapshot(folder: string, ref: string): Result<Snapshot, AppError> {

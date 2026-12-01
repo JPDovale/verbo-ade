@@ -26,6 +26,7 @@ export class ViewService {
       status,
       url: port === undefined ? null : `http://localhost:${String(port)}`,
       error: this.runs.error(record.id),
+      ...(record.chat === undefined ? {} : { chat: record.chat }),
     };
   }
 }

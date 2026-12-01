@@ -4,7 +4,6 @@ import type { Runtime } from '../../../../shared/schemas/agent.schema';
 import type {
   Chat,
   ImageInput,
-  Turn,
   TurnEvent,
   TurnImage,
 } from '../../../../shared/schemas/chat.schema';
@@ -46,10 +45,6 @@ const CONTINUE =
  */
 function workspaceOf(chat: Chat, workspace: string): string {
   return chat.worktree?.path ?? chat.project ?? workspace;
-}
-
-function metering(chat: Chat, onTokens: (value: Tokens) => void): Pick<Turn, 'onTokens'> {
-  return chat.parent === undefined ? {} : { onTokens };
 }
 
 /**
@@ -165,9 +160,10 @@ export class SendService {
             interrupted = true;
             stop();
           }),
-        ...metering(chat, (value) => {
+        // O consumo vai às métricas quando o turno é de uma execução (delegação ou iteração).
+        onTokens: (value) => {
           tokens = value;
-        }),
+        },
         ask: async (request) => {
           const answer = await this.turns.ask(chat.id, request);
           emit({ type: 'ask', ask: request, answer });

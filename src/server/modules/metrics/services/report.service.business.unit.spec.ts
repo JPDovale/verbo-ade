@@ -200,4 +200,49 @@ describe('ReportService', () => {
     const report = new ReportService(new RecordsRepository(disk)).execute(project);
     expect(report.ok && report.value.tasks.map((one) => one.elapsedMs)).toStrictEqual([100_000]);
   });
+
+  test('[REPORT-BUS-U05] a task that only iterated is an iteration task; one delegation makes it a flow', () => {
+    const disk = new FsAdapter('/');
+    const own = mkdtempSync(join(tmpdir(), 'verbo-metrics-modes-'));
+    new ManifestsRepository(disk).write(own, { name: 'Loja', version: 1 });
+    const call = {
+      id: 1,
+      parentId: null,
+      agent: 'claude-code',
+      provider: 'claude-code',
+      model: null,
+      effort: null,
+      startedAt: AT,
+      finishedAt: AT,
+      durationMs: 1000,
+      status: 'succeeded',
+      turns: 1,
+      measuredTurns: 0,
+      tokens: null,
+      evals: [],
+    };
+    const base = { version: 1, startedAt: AT, finishedAt: AT, elapsedMs: 1000, pullRequests: [] };
+    const folder = `${verboFolderOf(own)}/metrics/runs/2026/11/28`;
+    const write = (id: string, task: string, mode: 'flow' | 'iteration'): void =>
+      void disk.publish(
+        `${folder}/${id}.json`,
+        JSON.stringify({ ...base, calls: [call], executionId: id, taskId: task, mode }),
+        true,
+      );
+    write('a'.repeat(32), 'a'.repeat(32), 'iteration');
+    write('b'.repeat(32), 'a'.repeat(32), 'iteration');
+    write('c'.repeat(32), 'c'.repeat(32), 'iteration');
+    write('d'.repeat(32), 'c'.repeat(32), 'flow');
+    const report = new ReportService(new RecordsRepository(disk)).execute(own);
+    rmSync(own, { recursive: true, force: true });
+    expect(
+      report.ok &&
+        report.value.tasks
+          .map((task) => [task.taskId, task.mode])
+          .toSorted(([a = ''], [b = '']) => a.localeCompare(b)),
+    ).toStrictEqual([
+      ['a'.repeat(32), 'iteration'],
+      ['c'.repeat(32), 'flow'],
+    ]);
+  });
 });

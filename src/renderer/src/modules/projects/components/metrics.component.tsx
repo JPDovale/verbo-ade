@@ -617,7 +617,8 @@ function MetricsBody({
       <Overview report={report} />
       <Activity tasks={tasks} />
       <Pulls tasks={tasks} />
-      <Interactions names={names} tasks={tasks} />
+      {/* A iteração tem muitas mensagens da pessoa por natureza: só os fluxos medem a intervenção. */}
+      <Interactions names={names} tasks={tasks.filter((task) => task.mode === 'flow')} />
       <Agents names={names} tasks={tasks} />
       <History tasks={tasks} />
     </>

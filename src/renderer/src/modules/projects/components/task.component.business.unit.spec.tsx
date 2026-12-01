@@ -63,6 +63,7 @@ const run: Task['executions'][number] = {
 
 const task: Task = {
   taskId: run.executionId,
+  mode: 'flow',
   startedAt: run.startedAt,
   finishedAt: run.finishedAt,
   elapsedMs: 120_000,
@@ -81,6 +82,14 @@ describe('TaskComponent', () => {
       'shrink-0 overflow-hidden rounded-full h-1 w-16',
     );
     expect(view.getByRole('link', { name: 'Open pull request #7 on GitHub' }).textContent).toBe('');
+  });
+
+  test('[TASK0-BUS-U05] a task that only iterated with the person says so next to the agent', () => {
+    document.documentElement.lang = 'pt';
+    const iterated = { ...task, mode: 'iteration' as const };
+    const view = within(render(<TaskComponent longest={240_000} task={iterated} />).container);
+    const line = view.getByRole('button', { name: /^polaris · iteração · .* · Revertido$/ });
+    expect(within(line).getByText('iteração').textContent).toBe('iteração');
   });
 
   test('[TASK0-BUS-U02] open, the calls on a timeline with their details, the PR and the revert evidence', () => {

@@ -224,4 +224,74 @@ describe('TaskService', () => {
       ['d'.repeat(32), 'a'.repeat(32)],
     ]);
   });
+
+  test('[TASK-BUS-U04] the person’s turns in a worktree are iteration executions, counted from the moment the agent creates it', async () => {
+    const disk = new FsAdapter('/');
+    new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
+    const runs = new RunsRepository(
+      new FsAdapter(join(project, 'private')),
+      disk,
+      new ScriptedMock(
+        AT,
+        ['1', 'a', '2', 'b'].map((char) => char.repeat(32)),
+      ),
+    );
+    const tasks = new TaskService(runs, { execute: (_id, first) => first });
+    const person: Chat = {
+      id: 'person',
+      title: 'private',
+      project,
+      createdAt: AT,
+      runtime: {
+        provider: 'claude-code',
+        model: 'claude-opus-5-5',
+        effort: 'high',
+        permissionMode: 'default',
+        allowedTools: [],
+        disallowedTools: [],
+      },
+    };
+    const tokens = { input: { total: 12, cacheRead: 4, cacheWrite: null }, output: 3 };
+    const reply = ok({ ok: true, text: 'private', tokens });
+    const launch: Launch = () => ok(Promise.resolve(reply));
+    const created = tasks.execute(
+      'person',
+      (before) => {
+        before?.(person);
+        // A ferramenta create_worktree no meio do turno.
+        runs.iterate(person);
+        return ok(Promise.resolve(reply));
+      },
+      launch,
+      'send',
+    );
+    assert(created.ok);
+    expect(await created.value).toStrictEqual(reply);
+    const next = tasks.execute(
+      'person',
+      (before) => {
+        before?.(person);
+        return ok(Promise.resolve(reply));
+      },
+      launch,
+      'send',
+    );
+    assert(next.ok);
+    expect(await next.value).toStrictEqual(reply);
+    const report = new RecordsRepository(disk).runs(project);
+    assert(report.ok);
+    expect(
+      report.value
+        .map(({ executionId, taskId, mode, calls }) => [
+          executionId,
+          taskId,
+          mode,
+          calls.map(({ agent, turns, measuredTurns }) => [agent, turns, measuredTurns]),
+        ])
+        .toSorted(([a = ''], [b = '']) => String(a).localeCompare(String(b))),
+    ).toStrictEqual([
+      ['a'.repeat(32), 'a'.repeat(32), 'iteration', [['claude-code', 1, 1]]],
+      ['b'.repeat(32), 'a'.repeat(32), 'iteration', [['claude-code', 1, 1]]],
+    ]);
+  });
 });

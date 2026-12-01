@@ -39,6 +39,8 @@ interface MetricsWording {
   readonly failures: (count: number, formatted: string) => string;
   readonly measured: (measured: string, total: string) => string;
   readonly history: string;
+  /** A marca de uma tarefa de iteração (a pessoa com o agente numa worktree, sem orquestrador). */
+  readonly iteration: string;
   readonly more: string;
   readonly running: string;
   readonly evalRounds: (total: string, failed: string) => string;
@@ -371,6 +373,7 @@ const EN: Wording = {
     failures: (count, formatted) => `${formatted} ${count === 1 ? 'failure' : 'failures'}`,
     measured: (measured, total) => `${measured} of ${total} turns metered`,
     history: 'History',
+    iteration: 'iteration',
     more: 'Show more executions',
     running: 'Running',
     evalRounds: (total, failed) => `${total} eval rounds · ${failed} failed`,
@@ -562,6 +565,7 @@ const PT: Wording = {
     failures: (count, formatted) => `${formatted} ${count === 1 ? 'falha' : 'falhas'}`,
     measured: (measured, total) => `${measured} de ${total} turnos medidos`,
     history: 'Histórico',
+    iteration: 'iteração',
     more: 'Mostrar mais execuções',
     running: 'Em andamento',
     evalRounds: (total, failed) => `${total} rodadas de evals · ${failed} com falha`,

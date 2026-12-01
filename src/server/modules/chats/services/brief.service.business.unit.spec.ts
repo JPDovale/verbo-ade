@@ -23,6 +23,8 @@ import { TurnsRepository } from '../repositories/turns.repository';
 import { HandoffService } from './handoff.service';
 import { BranchesService } from '../../projects/services/branches.service';
 import { AssignService } from '../../sandboxes/services/assign.service';
+import { OwnService } from '../../sandboxes/services/own.service';
+import { WorkplaceService } from '../../sandboxes/services/workplace.service';
 import { CheckoutService } from '../../sandboxes/services/checkout.service';
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import type { McpServer } from '../../../../shared/schemas/mcp.schema';
@@ -395,15 +397,14 @@ const DELEGATE = [
  * cópias das vagas ficam na pasta dada.
  */
 /** A cópia de trabalho das tarefas, fora de qualquer projeto (nenhuma pasta é um repositório). */
-function assigner(): AssignService {
+function assigner(): WorkplaceService {
   const git = new GitMock([]);
   const nowhere = new FsAdapter('/');
-  return new AssignService(
-    git,
-    new BranchesService(git, new ManifestsRepository(nowhere)),
-    new CheckoutService(git, nowhere, new FixedMock()),
-    new RecordsRepository(nowhere),
-  );
+  const records = new RecordsRepository(nowhere);
+  const branches = new BranchesService(git, new ManifestsRepository(nowhere));
+  const checkout = new CheckoutService(git, nowhere, new FixedMock());
+  const assign = new AssignService(git, branches, checkout, records);
+  return new WorkplaceService(assign, new OwnService(records));
 }
 
 function testTools(git: GitMock, copies: string): TestToolsService {

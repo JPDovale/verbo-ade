@@ -80,7 +80,12 @@ function useOpen(): { readonly open: boolean; readonly toggle: () => void } {
 export function useDock(source: DockSource): Dock {
   const all = useSandboxes();
   const listed = all.state.status === 'ready' ? all.state.sandboxes : [];
-  const own = listed.filter((sandbox) => source.folders.includes(sandbox.path));
+  // As pastas da conversa e as que um chat dela criou (ou subiu por um caminho) para iterar.
+  const own = listed.filter(
+    (sandbox) =>
+      source.folders.includes(sandbox.path) ||
+      (sandbox.chat !== undefined && source.chats.includes(sandbox.chat)),
+  );
   const sandboxes = own.filter(started);
   // A fila é do projeto (a raiz): numa pasta de sandbox, é o registro dele que diz qual é.
   const root = listed.find((sandbox) => sandbox.path === source.project)?.project ?? source.project;

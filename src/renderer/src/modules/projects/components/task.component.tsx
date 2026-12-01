@@ -156,6 +156,28 @@ function Rounds({ task }: { readonly task: Task }): ReactElement {
   );
 }
 
+/** O agente que começou a tarefa e, numa iteração (a pessoa com ele, sem orquestrador), a marca. */
+function Who({ task }: { readonly task: Task }): ReactElement {
+  const { metrics } = useWording();
+  return (
+    <>
+      <Text inline size="small">
+        {agentOf(task)}
+      </Text>
+      {task.mode === 'iteration' && (
+        <Text inline size="small" tone="faint">
+          {metrics.iteration}
+        </Text>
+      )}
+    </>
+  );
+}
+
+/** O agente que começou a tarefa (sem chamada, o começo do id). */
+function agentOf(task: Task): string {
+  return task.executions[0]?.calls[0]?.agent ?? task.taskId.slice(0, 8);
+}
+
 /**
  * Uma tarefa no histórico: fechada, uma linha com o desfecho, o agente, quando começou e quanto
  * trabalhou perto da mais longa, com o PR no fim. Aberta, as execuções dela (cada uma com a linha do
@@ -173,11 +195,11 @@ export function TaskComponent({
   const verdicts = useVerdicts();
   const formats = useFormats();
   const [open, setOpen] = useState(false);
-  const agent = task.executions[0]?.calls[0]?.agent ?? task.taskId.slice(0, 8);
   const when = formats.date(Date.parse(task.startedAt));
   const took = formats.duration(task.elapsedMs);
   const calls = task.executions.reduce((total, run) => total + run.calls.length, 0);
   const rounds = task.executions.length;
+  const who = task.mode === 'iteration' ? [agentOf(task), metrics.iteration] : [agentOf(task)];
   return (
     <Disclosure
       action={
@@ -191,7 +213,7 @@ export function TaskComponent({
           <Slot />
         )
       }
-      label={`${agent} · ${when} · ${verdicts.label(task.verdict)}`}
+      label={[...who, when, verdicts.label(task.verdict)].join(' · ')}
       onToggle={() => setOpen((before) => !before)}
       open={open}
       summary={
@@ -200,9 +222,7 @@ export function TaskComponent({
           <Text inline numeric size="small" tone="faint">
             {when}
           </Text>
-          <Text inline size="small">
-            {agent}
-          </Text>
+          <Who task={task} />
           <Spacer />
           <Gauge max={longest} value={task.elapsedMs ?? 0}>
             {took}

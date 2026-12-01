@@ -18,6 +18,8 @@ import { MineService } from '../../projects/services/mine.service';
 import { PersonService } from '../../projects/services/person.service';
 import { PlansRepository } from '../../rooms/repositories/plans.repository';
 import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
+import { OwnService } from '../../sandboxes/services/own.service';
+import { WorkplaceService } from '../../sandboxes/services/workplace.service';
 import { AssignService } from '../../sandboxes/services/assign.service';
 import { CheckoutService } from '../../sandboxes/services/checkout.service';
 import { LinksRepository } from '../repositories/links.repository';
@@ -105,7 +107,12 @@ function world() {
     records,
   );
   return {
-    handoff: new HandoffService(create, assign, new GuardService(copy), transcripts),
+    handoff: new HandoffService(
+      create,
+      new WorkplaceService(assign, new OwnService(records)),
+      new GuardService(copy),
+      transcripts,
+    ),
     copy,
     transcripts,
     project,
@@ -236,5 +243,34 @@ describe('HandoffService', () => {
     expect(git.syncs).toStrictEqual([]);
     expect(records.all()).toStrictEqual({ ok: true, value: [] });
     expect(transcripts.list()).toStrictEqual({ ok: true, value: { chats: [], invalid: [] } });
+  });
+
+  test('[HANDOF-BUS-U09] the person iterating in a worktree they created passes it to the agent, with no copy of its own', async () => {
+    const { handoff, transcripts, project, git, records } = world();
+    records.put({
+      id: 'busca-t1',
+      project,
+      name: 'Busca',
+      path: '/sandboxes/busca-t1',
+      from: 'main',
+      branch: 'verbo/busca',
+      ports: {},
+      open: null,
+      prepared: false,
+      created: AT,
+      kind: 'task',
+      chat: 'livre',
+    });
+    const worktree = { path: '/sandboxes/busca-t1', branch: 'verbo/busca', from: 'main' };
+    expect(await handoff.execute({ ...FREE, project }, DEV, 'Revise')).toStrictEqual({
+      ok: true,
+      value: { id: '2026-11-28-t1', worktree },
+    });
+    expect(transcripts.read('2026-11-28-t1')).toStrictEqual({
+      ok: true,
+      value: { ...child('2026-11-28-t1', 'livre'), project, worktree },
+    });
+    expect(git.worktrees).toStrictEqual([]);
+    expect(git.syncs).toStrictEqual([]);
   });
 });

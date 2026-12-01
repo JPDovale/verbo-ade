@@ -150,6 +150,10 @@ import { RemoveService as RemoveProjectService } from './modules/projects/servic
 import { RunsRepository } from './modules/sandboxes/repositories/runs.repository';
 import { AssignService } from './modules/sandboxes/services/assign.service';
 import { PickService as PickSandboxService } from './modules/sandboxes/services/pick.service';
+import { IterateService } from './modules/sandboxes/services/iterate.service';
+import { OwnService } from './modules/sandboxes/services/own.service';
+import { ToolboxService } from './modules/sandboxes/services/toolbox.service';
+import { WorkplaceService } from './modules/sandboxes/services/workplace.service';
 import { OpenService as OpenChatService } from './modules/chats/services/open.service';
 import { CheckoutService } from './modules/sandboxes/services/checkout.service';
 import { PrepareService } from './modules/sandboxes/services/prepare.service';
@@ -341,8 +345,9 @@ type Foundations = ReturnType<typeof foundations>;
  */
 interface Workbench {
   readonly tests: TestToolsService;
-  readonly assign: AssignService;
   readonly pick: PickSandboxService;
+  /** A cópia da tarefa delegada: a de quem delega (inclusive a worktree em que a pessoa itera) ou uma nova. */
+  readonly workplace: WorkplaceService;
   readonly bench: BenchService;
   readonly evals: EvalsService;
 }
@@ -413,7 +418,7 @@ function chatHandlers(
 ): Handler[] {
   const { documents, definitions, plans, bindings, turns, clock, cast, mine, registry, runs } =
     base;
-  const { tests, assign, pick } = workbench;
+  const { tests, pick } = workbench;
   const config = new FsAdapter(base.config);
   const transcripts = new TranscriptsRepository(config);
   const links = new LinksRepository(documents);
@@ -441,7 +446,7 @@ function chatHandlers(
     new ChatToolsService(
       new DelegateService(
         reach,
-        new HandoffService(create, assign, base.guard, transcripts),
+        new HandoffService(create, workbench.workplace, base.guard, transcripts),
         rounds,
         tasks,
       ),
@@ -663,6 +668,9 @@ async function serve(env: Env): Promise<void> {
     new CheckoutService(base.git, kit.copies, base.clock),
     kit.records,
   );
+  const own = new OwnService(kit.records);
+  // A worktree que o agente cria para iterar com a pessoa: daí em diante, uma tarefa de iteração.
+  const iterate = new IterateService(assign, own, base.runs);
   const handlers: Handler[] = [
     new ListAgentsHandler(new ListAgentsService(base.definitions)),
     new GetAgentHandler(new GetAgentService(base.definitions)),
@@ -679,12 +687,12 @@ async function serve(env: Env): Promise<void> {
     ...browser.handlers,
     ...connectionHandlers(base, {
       tests: tests.tools,
-      assign,
       pick: new PickSandboxService(kit.records, base.git, assign),
+      workplace: new WorkplaceService(assign, own),
       bench: new BenchService(
         new GithubToolsService(gh.accounts, gh.github, rename, gh.link),
         browser.tools,
-        sandboxes.tools,
+        new ToolboxService(sandboxes.tools, iterate),
         new ReadService(history),
       ),
       evals: new EvalsService(base.definitions, kit.supervisor, tests.check, base.guard),

@@ -100,7 +100,7 @@ export class ScriptedMock extends ClaudeCodeProvider {
     turn: Turn,
     emit: (event: TurnEvent) => void,
   ): Promise<Result<TurnOutcome, AppError>> {
-    const { onStop, ask, calls, tools: _tools, onSession, ...rest } = turn;
+    const { onStop, ask, calls, tools: _tools, onSession, onTokens: _tokens, ...rest } = turn;
     this.calls.push({ method: 'converse', account, turn: rest });
     onStop(() => {
       this.stops += 1;

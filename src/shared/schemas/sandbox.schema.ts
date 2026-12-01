@@ -134,6 +134,11 @@ const sandboxRecordSchema = z.strictObject({
   sidecar: projectPathSchema.optional(),
   /** Numa vaga de testes: o que já preparou a cópia (o setup e a árvore do código); muda, roda de novo. */
   fingerprint: z.string().optional(),
+  /**
+   * O chat que criou a pasta ou subiu a aplicação nela por um caminho dado (uma worktree que o
+   * agente criou fora da cópia do chat): é por ele que a seção lateral do chat a mostra.
+   */
+  chat: z.string().min(1).optional(),
 });
 
 /** O `sandboxes.yaml` da pasta privada: os sandboxes desta máquina. */
@@ -169,6 +174,8 @@ export const sandboxSchema = z.strictObject({
   status: sandboxStatusSchema,
   url: z.string().nullable(),
   error: z.string().nullable(),
+  /** O chat que criou a pasta, ou que subiu a aplicação nela por um caminho dado. */
+  chat: z.string().min(1).optional(),
 });
 
 export type Recipe = z.infer<typeof recipeSchema>;

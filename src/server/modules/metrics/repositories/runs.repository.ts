@@ -11,6 +11,7 @@ import {
   type HumanTurn,
   type InteractionIds,
   type PendingExecution,
+  type TaskMode,
   type Tokens,
 } from '../../../../shared/schemas/metrics.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
@@ -21,7 +22,15 @@ const LAST = 'metrics/last';
 const HUMAN_TURNS = 'metrics/human-turns';
 const HUMAN_HISTORY = 'metrics/human-history';
 const FLOWS = 'metrics/flows';
+/** As conversas da pessoa que criaram uma worktree para iterar (a cópia não fica no chat). */
+const ITERATIONS = 'metrics/iterations';
 type Call = Execution['calls'][number];
+/** Quem começa a execução, se ela herda a tarefa de quem chama e como ela anda. */
+interface Entry {
+  readonly caller: string;
+  readonly inherits: boolean;
+  readonly mode?: TaskMode;
+}
 type Status = NonNullable<Call['status']>;
 
 function combined(before: Tokens | null, after: Tokens): Tokens {
@@ -143,7 +152,8 @@ export class RunsRepository {
   /**
    * Começa a chamada do agente. `inherits`: quem chama está dentro de um fluxo (um agente com tarefa
    * delegada) e passa a tarefa dele; a conversa da pessoa nunca passa, então cada delegação dela é
-   * uma tarefa nova.
+   * uma tarefa nova (a não ser que ela esteja iterando numa worktree: aí a delegação é da tarefa da
+   * iteração, que passa a ser de fluxo).
    */
   start(chat: Chat, caller: string, inherits = true): void {
     if (chat.project === undefined || chat.subject?.kind !== 'agent' || this.has(chat.id)) return;
@@ -156,14 +166,67 @@ export class RunsRepository {
       inherits,
     );
     if (pending === undefined) return;
+    this.open(chat, pending, pending.active[caller] ?? null, now.value);
+  }
+
+  /**
+   * Se a conversa da pessoa itera numa worktree, sem ser um agente com tarefa delegada: a cópia dela
+   * (escolhida ao abrir o chat) ou uma que ela criou e que fica marcada desde a primeira iteração.
+   */
+  iterates(chat: Chat): boolean {
+    if (chat.project === undefined || chat.parent !== undefined) return false;
+    return chat.worktree !== undefined || this.marked(chat.id);
+  }
+
+  /** Se a conversa já iterou (a tarefa gravada nela é a da iteração, não uma de um registro antigo). */
+  private marked(chat: string): boolean {
+    return this.privateFiles.readData(`${ITERATIONS}/${chat}.json`).ok;
+  }
+
+  /**
+   * As conversas cuja tarefa aberta a execução continua, na ordem: a própria e, se herda, a de quem
+   * chama. A primeira iteração de uma conversa começa uma tarefa sua.
+   */
+  private candidates(
+    chat: string,
+    caller: string,
+    inherits: boolean,
+    mode: TaskMode,
+  ): readonly string[] {
+    if (mode === 'iteration') return this.marked(chat) ? [chat] : [];
+    return inherits ? [chat, caller] : [chat];
+  }
+
+  /**
+   * Começa a execução de iteração da conversa da pessoa (uma por turno dela, ou desde o meio dele,
+   * quando o agente cria a worktree): na tarefa de iteração que ela já tem, enquanto sem PR, senão
+   * numa nova. Uma tarefa nova não herda as interações da anterior.
+   */
+  iterate(chat: Chat): void {
+    if (chat.project === undefined || chat.parent !== undefined || this.has(chat.id)) return;
+    const now = this.clock.now();
+    if (!now.ok) return;
+    const pending = this.create(
+      chat.project,
+      { chat: chat.id, at: now.value },
+      { caller: chat.id, inherits: true, mode: 'iteration' },
+    );
+    if (pending === undefined) return;
+    this.privateFiles.publish(`${ITERATIONS}/${chat.id}.json`, JSON.stringify(true));
+    this.open(chat, pending, null, now.value);
+  }
+
+  /** A chamada do chat na execução: a tarefa passa a ser a dele, e a chamada fica em andamento. */
+  private open(chat: Chat, pending: PendingExecution, parentId: number | null, at: string): void {
     this.join(chat.id, pending.execution.taskId);
     const id = pending.execution.calls.length + 1;
     pending.execution.calls.push({
       id,
-      parentId: pending.active[caller] ?? null,
-      agent: chat.subject.slug,
+      parentId,
+      // Um chat livre (sem agente) aparece pelo provedor.
+      agent: chat.subject?.slug ?? chat.runtime.provider,
       ...runtimeOf(chat.runtime),
-      startedAt: now.value,
+      startedAt: at,
       finishedAt: null,
       durationMs: null,
       status: null,
@@ -305,47 +368,71 @@ export class RunsRepository {
     inherits: boolean,
   ): PendingExecution | undefined {
     const parent = this.active.get(caller);
-    return parent?.project === project ? parent : this.create(project, start, caller, inherits);
+    if (parent?.project !== project) return this.create(project, start, { caller, inherits });
+    // Quem a pessoa chama enquanto itera trabalha num fluxo da mesma tarefa, numa execução própria:
+    // as mensagens da iteração não contam como interações do fluxo.
+    return parent.execution.mode === 'iteration'
+      ? this.create(project, start, { caller, inherits: true })
+      : parent;
   }
 
   private create(
     project: string,
     start: { readonly chat: string; readonly at: string },
-    caller: string,
-    inherits: boolean,
+    entry: Entry,
   ): PendingExecution | undefined {
     const id = this.clock.token();
     if (!id.ok || this.pending.has(id.value)) return undefined;
-    const previous = this.previous(start.chat);
+    const { caller, inherits, mode = 'flow' } = entry;
+    const taskId = this.taskFor(
+      project,
+      this.candidates(start.chat, caller, inherits, mode),
+      id.value,
+    );
+    // A iteração só continua a anterior da conversa dentro da mesma tarefa: depois do PR, recomeça.
+    const continues = mode === 'flow' || this.taskOf(start.chat) === taskId;
+    const previous = continues ? this.previous(start.chat) : undefined;
     const execution: Execution = {
       version: 1,
       executionId: id.value,
       ...(previous === undefined ? {} : { previousExecutionId: previous }),
-      taskId: this.taskFor(project, inherits ? [start.chat, caller] : [start.chat], id.value),
+      taskId,
+      ...(mode === 'iteration' ? { mode } : {}),
       startedAt: start.at,
       finishedAt: null,
       elapsedMs: null,
       calls: [],
       pullRequests: [],
     };
-    const turn = this.humanTurn(caller);
-    const history = this.humanHistory(previous);
-    const interactions =
-      previous === undefined || history !== undefined
-        ? combineInteractions(history, turn?.interactions)
-        : undefined;
+    const interactions = this.interactionsFor(id.value, previous, caller);
     const pending: PendingExecution = {
       project,
       execution,
       active: {},
       ...(interactions === undefined ? {} : { interactionIds: structuredClone(interactions) }),
     };
-    if (turn !== undefined) {
-      turn.executions.push(id.value);
-      this.saveHumanTurn(caller, turn);
-    }
     this.pending.set(id.value, pending);
     return pending;
+  }
+
+  /**
+   * As interações da pessoa que a execução nova carrega: as da anterior (quando elas são conhecidas)
+   * e as do turno de quem chama, que passa a contar com esta execução.
+   */
+  private interactionsFor(
+    execution: string,
+    previous: string | undefined,
+    caller: string,
+  ): InteractionIds | undefined {
+    const turn = this.humanTurn(caller);
+    const history = this.humanHistory(previous);
+    if (turn !== undefined) {
+      turn.executions.push(execution);
+      this.saveHumanTurn(caller, turn);
+    }
+    return previous === undefined || history !== undefined
+      ? combineInteractions(history, turn?.interactions)
+      : undefined;
   }
 
   /**

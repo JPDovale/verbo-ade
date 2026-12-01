@@ -4,9 +4,20 @@ import type { Sandbox } from '../../../../shared/schemas/sandbox.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { Look, LookService, Service } from './look.service';
 import type { CreateService } from './create.service';
+import type { Owner } from './register.service';
 import type { StopService } from './stop.service';
 
+const pathField = z
+  .string()
+  .trim()
+  .min(1)
+  .optional()
+  .describe(
+    'A pasta da aplicação, quando não é a deste chat: a raiz de outra worktree do mesmo projeto (uma que você criou, por exemplo), absoluta ou relativa à pasta do chat. Sem ele, a pasta do chat.',
+  );
+
 const startInput = z.object({
+  path: pathField,
   wait: z
     .boolean()
     .optional()
@@ -21,6 +32,7 @@ const startInput = z.object({
 });
 
 const statusInput = z.object({
+  path: pathField,
   lines: z
     .number()
     .int()
@@ -30,7 +42,34 @@ const statusInput = z.object({
     .describe('Quantas linhas do fim da saída da aplicação trazer (40, sem ele).'),
 });
 
-const stopInput = z.object({});
+const stopInput = z.object({ path: pathField });
+
+/** Se o caminho já é absoluto (`/repos/loja`, `C:\\repos\\loja`). */
+function absolute(given: string): boolean {
+  return /^(?:[A-Za-z]:)?[\\/]/.test(given);
+}
+
+/** O caminho dado, se o agente deu um, do jeito que a entrada veio. */
+function pathOf(input: Record<string, unknown>): string | undefined {
+  const given = input.path;
+  return typeof given === 'string' && given.trim() !== '' ? given.trim() : undefined;
+}
+
+/** Onde a ferramenta age: a pasta, e quem a pediu por um caminho (na pasta do chat, ninguém). */
+interface Place {
+  readonly folder: string;
+  readonly owner?: Owner;
+}
+
+/**
+ * A pasta em que a ferramenta age: sem caminho, a do chat; com um, ele mesmo (relativo à pasta do
+ * chat). Ao subir, o registro confere que ela é uma worktree do mesmo projeto e acha a raiz dela.
+ */
+function placeOf(chat: string, home: string, given: string | undefined): Place {
+  if (given === undefined) return { folder: home };
+  const folder = absolute(given) ? given : `${home.replace(/[\\/]+$/, '')}/${given}`;
+  return folder === home ? { folder } : { folder, owner: { chat, home } };
+}
 
 /** Entre uma olhada no estado e outra, enquanto a aplicação sobe. */
 const POLL_MS = 2000;
@@ -89,8 +128,10 @@ function settled(look: Look): string {
  * tarefa, ou a pasta do projeto): `sandbox_start` sobe a aplicação dela como a receita do projeto
  * diz (o setup na primeira vez, as portas e os containers só dela, sem cópia nem branch nova) e
  * devolve o endereço e cada serviço com a porta, para o agente testar à mão; `sandbox_status` diz
- * como ela está, com o fim da saída; `sandbox_stop` a para, com os containers. Fora de um projeto,
- * nenhuma.
+ * como ela está, com o fim da saída; `sandbox_stop` a para, com os containers. As três aceitam
+ * `path`: a raiz de outra worktree do mesmo projeto (a que o agente criou para iterar, por exemplo),
+ * em vez da pasta do chat; a pasta assim subida fica anotada como do chat, para a seção lateral dele
+ * a mostrar. Fora de um projeto, nenhuma.
  */
 export class ToolsService {
   constructor(
@@ -101,39 +142,40 @@ export class ToolsService {
   ) {}
 
   execute(chat: Chat): AppTool[] {
-    const folder = chat.worktree?.path ?? chat.project;
-    if (folder === undefined) return [];
+    const home = chat.worktree?.path ?? chat.project;
+    if (home === undefined) return [];
     const where =
       chat.worktree === undefined
         ? 'a pasta do projeto, na branch em que ela está'
         : `a cópia de trabalho desta tarefa (branch ${chat.worktree.branch})`;
+    const placed = (input: Record<string, unknown>) => placeOf(chat.id, home, pathOf(input));
     return [
       {
         name: 'sandbox_start',
-        description: `Sobe a aplicação d${where}, como a receita do projeto (.verbo/sandbox.yaml) diz: o setup na primeira vez, as portas e os containers só dela, sem cópia nem branch nova. Espera ela responder e devolve o endereço e cada serviço com a porta dele, para você testar à mão (pelo navegador, por requisições). Já no ar, devolve como está. Pare com sandbox_stop quando terminar.`,
+        description: `Sobe a aplicação d${where} (ou da worktree do projeto que você der em \`path\`), como a receita do projeto (.verbo/sandbox.yaml) diz: o setup na primeira vez, as portas e os containers só dela, sem cópia nem branch nova. Espera ela responder e devolve o endereço e cada serviço com a porta dele, para você testar à mão (pelo navegador, por requisições). Já no ar, devolve como está. Pare com sandbox_stop (com o mesmo \`path\`) quando terminar.`,
         input: startInput,
-        start: (input) => {
+        start: async (input) => {
           const parsed = startInput.safeParse(input);
           const wanted = parsed.success ? parsed.data : {};
           const minutes = wanted.timeoutMinutes ?? DEFAULT_MINUTES;
-          return this.started(folder, wanted.wait ?? true, minutes);
+          return await this.started(placed(input), wanted.wait ?? true, minutes);
         },
       },
       {
         name: 'sandbox_status',
-        description: `Como está a aplicação d${where}: parada, subindo, no ar ou caída, o endereço, os serviços com as portas e o fim do que ela escreveu.`,
+        description: `Como está a aplicação d${where} (ou da worktree dada em \`path\`): parada, subindo, no ar ou caída, o endereço, os serviços com as portas e o fim do que ela escreveu.`,
         input: statusInput,
         start: (input) => {
           const parsed = statusInput.safeParse(input);
           const lines = (parsed.success ? parsed.data.lines : undefined) ?? DEFAULT_LINES;
-          return Promise.resolve(this.status(folder, lines));
+          return Promise.resolve(this.status(placed(input).folder, lines));
         },
       },
       {
         name: 'sandbox_stop',
-        description: `Para a aplicação d${where} e os containers dela. A pasta e as portas continuam: subir de novo volta às mesmas portas.`,
+        description: `Para a aplicação d${where} (ou da worktree dada em \`path\`) e os containers dela. A pasta e as portas continuam: subir de novo volta às mesmas portas.`,
         input: stopInput,
-        start: () => this.stopped(folder),
+        start: (input) => this.stopped(placed(input).folder),
       },
     ];
   }
@@ -147,9 +189,11 @@ export class ToolsService {
   }
 
   /** Manda subir e, se pedirem, espera a subida acabar (no ar, caída ou parada) ou o tempo passar. */
-  private async started(path: string, wait: boolean, minutes: number): Promise<string> {
-    const begun = await this.create.execute(path);
+  private async started({ folder, owner }: Place, wait: boolean, minutes: number): Promise<string> {
+    const begun = await this.create.execute(folder, owner);
     if (!begun.ok) return begun.error.message;
+    // A pasta do sandbox: a raiz da worktree do caminho dado.
+    const { path } = begun.value;
     // Sem esperar, ou já no ar: como está agora.
     if (!wait || begun.value.status === 'running') return this.described(begun.value, path);
     const looks = Math.max(1, Math.ceil((minutes * 60_000) / POLL_MS));

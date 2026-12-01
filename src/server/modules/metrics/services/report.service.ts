@@ -103,6 +103,8 @@ function taskOf(
   const finished = sorted.every((run) => run.finishedAt !== null);
   return {
     taskId: key,
+    // Uma delegação basta para a tarefa ser de fluxo; só iteração, ela é de iteração.
+    mode: sorted.every((run) => run.mode === 'iteration') ? 'iteration' : 'flow',
     startedAt: first.startedAt,
     finishedAt: finished ? (sorted.at(-1)?.finishedAt ?? null) : null,
     elapsedMs: workedOf(sorted),
@@ -115,7 +117,8 @@ function taskOf(
 /**
  * Apura os desfechos só com os arquivos do clone, inclusive sem sessão local ou GitHub, e conta por
  * tarefa: as execuções do mesmo fluxo de agentes (a sala da conversa que o começou) são uma tarefa
- * só. Conversas sozinhas com um agente, sem delegação, não viram execução nem tarefa.
+ * só. Conversas da pessoa com um agente numa worktree, sem delegação, são tarefas de iteração;
+ * fora de uma worktree, não viram execução nem tarefa.
  */
 export class ReportService {
   constructor(private readonly records: RecordsRepository) {}

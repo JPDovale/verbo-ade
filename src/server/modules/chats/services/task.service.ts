@@ -55,6 +55,8 @@ export class TaskService {
       this.runs.humanStart(chat);
       // Uma mensagem a um agente delegado é mais uma execução da tarefa dele.
       if (chat.parent !== undefined) this.runs.start(chat, chat.id);
+      // A da pessoa numa worktree, mais uma da iteração.
+      if (this.runs.iterates(chat)) this.runs.iterate(chat);
     });
     return started.ok ? ok(this.finishHumanTurn(id, started.value)) : started;
   }
@@ -65,7 +67,7 @@ export class TaskService {
   ): Promise<Result<Reply, AppError>> {
     let status: ReturnType<typeof statusOf> = 'interrupted';
     try {
-      if (!this.runs.has(id)) return await started;
+      // A execução pode começar no meio do turno (o agente criou a worktree): conta no fim.
       const reply = await this.turn(id, started);
       status = statusOf(reply);
       return reply;

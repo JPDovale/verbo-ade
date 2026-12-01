@@ -57,6 +57,7 @@ const second = {
 };
 const taskOf = (run: Task['executions'][number]): Task => ({
   taskId: run.executionId,
+  mode: run.mode ?? 'flow',
   startedAt: run.startedAt,
   finishedAt: run.finishedAt,
   elapsedMs: run.elapsedMs,
@@ -205,5 +206,18 @@ describe('MetricsComponent', () => {
     const row = await view.findByRole('button', { name: 'Revisora: 30 tokens' });
     expect(within(row).getByText('Revisora').textContent).toBe('Revisora');
     expect(view.queryByRole('button', { name: 'polaris: 30 tokens' })).toBe(null);
+  });
+
+  test('[METR0-BUS-U08] leaves the PRs of iteration tasks out of the human interactions of the flows', async () => {
+    document.documentElement.lang = 'en';
+    const iterated: MetricsReport = {
+      ...report,
+      tasks: [taskOf(first), { ...taskOf(second), mode: 'iteration' }],
+    };
+    window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok(iterated)));
+    const view = within(render(<MetricsComponent project="/loja" />).container);
+    const empty = 'No PR opened by an agent with measured interactions yet.';
+    expect((await view.findByText(empty)).textContent).toBe(empty);
+    expect(view.queryByRole('figure', { name: 'Human interactions per PR' })).toBe(null);
   });
 });

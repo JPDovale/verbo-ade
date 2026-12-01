@@ -57,6 +57,12 @@ export const executionSchema = z.strictObject({
    * com o id da primeira execução do fluxo. Os registros de antes dela não o têm.
    */
   taskId: id.optional(),
+  /**
+   * Como a execução anda: num fluxo de agentes (uma delegação, o padrão quando falta) ou numa
+   * iteração, a pessoa conversando com o agente numa worktree, sem passar a um orquestrador (muitas
+   * mensagens dela, por natureza).
+   */
+  mode: z.enum(['flow', 'iteration']).optional(),
   startedAt: at,
   finishedAt: at.nullable(),
   elapsedMs: count.nullable(),
@@ -147,6 +153,12 @@ const reportedExecutionSchema = executionSchema.extend({
  */
 const taskSchema = z.strictObject({
   taskId: id,
+  /**
+   * Fluxo, quando algum agente recebeu a tarefa por delegação; iteração, quando ela só andou na
+   * conversa da pessoa com o agente numa worktree. As interações humanas de uma iteração não entram
+   * nas dos fluxos automatizados.
+   */
+  mode: z.enum(['flow', 'iteration']),
   startedAt: at,
   finishedAt: at.nullable(),
   elapsedMs: count.nullable(),
@@ -199,6 +211,7 @@ export type PullVerdict = z.infer<typeof pullVerdictSchema>;
 export type MetricsReport = z.infer<typeof metricsReportSchema>;
 
 export type Execution = z.infer<typeof executionSchema>;
+export type TaskMode = NonNullable<Execution['mode']>;
 export type PendingExecution = z.infer<typeof pendingExecutionSchema>;
 export type PullEvent = z.infer<typeof pullEventSchema>;
 

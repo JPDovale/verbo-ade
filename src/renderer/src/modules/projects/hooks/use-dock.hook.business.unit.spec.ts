@@ -164,4 +164,22 @@ describe('useDock', () => {
     expect(result.current.sandboxes).toStrictEqual([]);
     unmount();
   });
+
+  test('[USEDO-BUS-U07] a worktree a chat of the conversation created, or started by a path, comes in without being its folder', async () => {
+    localStorage.clear();
+    const created: Sandbox = {
+      ...login,
+      id: 'filtro',
+      kind: 'worktree',
+      path: '/copias/filtro',
+      ports: {},
+      chat: 'chat',
+    };
+    const started: Sandbox = { ...login, id: 'datas', path: '/repos/datas', chat: 'chat' };
+    mainAnswering([created, started, { ...created, id: 'alheia', chat: 'outro' }], []);
+    const { result, unmount } = renderHook(() => useDock(source));
+    await waitFor(() => expect(result.current.worktrees).toStrictEqual([created]));
+    expect(result.current.sandboxes).toStrictEqual([started]);
+    unmount();
+  });
 });

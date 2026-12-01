@@ -4384,6 +4384,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/iterate.service.ts": {
+      "code": "SBITRS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/launch.service.ts": {
       "code": "LAUNCH",
       "categories": {
@@ -4422,6 +4431,15 @@
     },
     "src/server/modules/sandboxes/services/look.service.ts": {
       "code": "LOOK0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/own.service.ts": {
+      "code": "SBOWNS",
       "categories": {
         "business": true,
         "validation": false,
@@ -4564,6 +4582,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/toolbox.service.ts": {
+      "code": "SBTBXS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/tools.service.ts": {
       "code": "TOOL1",
       "categories": {
@@ -4575,6 +4602,15 @@
     },
     "src/server/modules/sandboxes/services/view.service.ts": {
       "code": "VIEW",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/workplace.service.ts": {
+      "code": "SBWRKS",
       "categories": {
         "business": true,
         "validation": false,

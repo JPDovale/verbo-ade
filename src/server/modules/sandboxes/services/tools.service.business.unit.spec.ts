@@ -57,9 +57,10 @@ const RECIPE =
 /**
  * Os sandboxes montados como no servidor (`sandboxing`), com a cópia de uma tarefa gravada (sem
  * portas ainda) e a receita do projeto: o `pnpm install` termina sozinho (com o código de `setup`),
- * e a aplicação responde na hora (ou nunca, com `answering` falso).
+ * e a aplicação responde na hora (ou nunca, com `answering` falso); o git conhece também os
+ * repositórios `others`.
  */
-function world(setup = 0, answering = true) {
+function world(setup = 0, answering = true, others: readonly string[] = []) {
   const project = folder();
   mkdirSync(join(project, '.verbo'));
   writeFileSync(join(project, '.verbo/sandbox.yaml'), RECIPE);
@@ -99,7 +100,7 @@ function world(setup = 0, answering = true) {
   };
   records.put(record);
   // O projeto também é um repositório: a pasta dele ganha um sandbox na hora em que sobe.
-  const git = new FixedGit([project], 'Ana', { all: ['main'], current: 'main' });
+  const git = new FixedGit([project, ...others], 'Ana', { all: ['main'], current: 'main' });
   const register = new RegisterService(records, git, new FsAdapter(folder()), clock);
   const tools = new ToolsService(
     new LookService(records, runs, view, plans),
@@ -107,7 +108,7 @@ function world(setup = 0, answering = true) {
     new StopService(records, runs, view, docker),
     clock,
   );
-  return { project, record, records, runs, supervisor, clock, tools };
+  return { project, record, records, runs, supervisor, clock, tools, git };
 }
 
 /** Um chat do projeto, fora da cópia de uma tarefa. */
@@ -315,5 +316,49 @@ describe('ToolsService (sandboxes)', () => {
     );
     const created = records.get('main-t1');
     expect(created.ok && created.value.path).toBe(project);
+  });
+
+  test('[TOOL1-BUS-U10] with a path, the application of another worktree of the project goes up, noted as the chat’s', async () => {
+    const { project, records, clock, tools, git } = world();
+    const copy = folder();
+    git.addWorktree(project, copy, { from: 'main', branch: 'verbo/filtro' });
+    const chat = outside(project);
+    const answer = call(tools, chat, 'sandbox_start', { path: copy });
+    await settle();
+    await clock.elapse();
+    await settle();
+    expect(await answer).toBe(
+      [
+        'Sandbox verbo/filtro (verbo-filtro-t1), branch verbo/filtro: running',
+        'Endereço: http://localhost:20000',
+        'Serviços e portas:',
+        '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
+        '- REDIS_PORT (REDIS_PORT): localhost:20001',
+      ].join('\n'),
+    );
+    const created = records.get('verbo-filtro-t1');
+    expect(created.ok && [created.value.path, created.value.chat]).toStrictEqual([copy, 'tarefa']);
+    // Uma pasta de dentro da worktree é a mesma aplicação, já no ar.
+    expect(await call(tools, chat, 'sandbox_start', { path: `${copy}/src` })).toBe(
+      [
+        'Sandbox verbo/filtro (verbo-filtro-t1), branch verbo/filtro: running',
+        'Endereço: http://localhost:20000',
+        'Serviços e portas:',
+        '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
+        '- REDIS_PORT (REDIS_PORT): localhost:20001',
+      ].join('\n'),
+    );
+  });
+
+  test('[TOOL1-BUS-U11] a path of another repository, or of no repository, is refused', async () => {
+    const other = folder();
+    const { project, tools } = world(0, true, [other]);
+    const chat = outside(project);
+    expect(await call(tools, chat, 'sandbox_start', { path: other })).toBe(
+      `${other} é de outro repositório (${other}): o sandbox só sobe worktrees do projeto deste chat (${project}).`,
+    );
+    expect(await call(tools, chat, 'sandbox_start', { path: '/fora' })).toBe(
+      '/fora não é a pasta de um repositório git: /fora não está num repositório git.',
+    );
   });
 });

@@ -1,5 +1,5 @@
 import type { AppError } from '../../../../shared/kernel/error';
-import { ok, type Result } from '../../../../shared/kernel/result';
+import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { slugify } from '../../../../shared/kernel/slug';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
@@ -12,12 +12,27 @@ function baseName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 }
 
+/** O chat que pede a aplicação de uma pasta por um caminho, e a pasta em que ele trabalha. */
+export interface Owner {
+  readonly chat: string;
+  readonly home: string;
+}
+
+/** A pasta do sandbox e o chat que a pediu por um caminho (na pasta do próprio chat, nenhum). */
+interface Placed {
+  readonly folder: string;
+  readonly chat?: string;
+}
+
 /**
  * O sandbox de uma pasta, pelo caminho dela: a pasta de quem chamou (a raiz do projeto, ou a worktree
  * de um agente) já é onde a aplicação sobe, na branch em que ela está; o sandbox não cria cópia nem
  * branch, só dá a ela portas e containers que não disputam com outras execuções. Uma pasta tem um
  * sandbox só: o que já existe volta como está. O novo ganha a pasta do `docker` na pasta dos
- * sandboxes (nunca ao lado da pasta de quem chamou) e é gravado ainda sem portas.
+ * sandboxes (nunca ao lado da pasta de quem chamou) e é gravado ainda sem portas. Com `owner` (um
+ * chat que deu o caminho de outra pasta), a pasta é a raiz da worktree desse caminho, desde que seja
+ * do mesmo projeto do chat (um chat não sobe a aplicação de outro repositório), e o sandbox novo fica
+ * anotado como do chat.
  */
 export class RegisterService {
   constructor(
@@ -27,11 +42,17 @@ export class RegisterService {
     private readonly clock: ClockProvider,
   ) {}
 
-  execute(folder: string): Result<SandboxRecord, AppError> {
-    const all = this.records.all();
-    if (!all.ok) return all;
-    const own = all.value.find((record) => record.path === folder && record.kind !== 'slot');
-    if (own !== undefined) return ok(own);
+  execute(given: string, owner?: Owner): Result<SandboxRecord, AppError> {
+    const placed = owner === undefined ? ok<Placed>({ folder: given }) : this.placed(given, owner);
+    if (!placed.ok) return placed;
+    const { folder, chat } = placed.value;
+    const known = this.known(folder);
+    if (!known.ok) return known;
+    return known.value === undefined ? this.fresh(folder, chat) : ok(known.value);
+  }
+
+  /** O sandbox novo da pasta, na branch em que ela está, ainda sem portas. */
+  private fresh(folder: string, chat: string | undefined): Result<SandboxRecord, AppError> {
     const project = this.git.main(folder);
     if (!project.ok) return project;
     const branch = this.git.current(folder);
@@ -50,7 +71,35 @@ export class RegisterService {
       open: null,
       prepared: false,
       kind: 'sandbox',
+      ...(chat === undefined ? {} : { chat }),
     });
+  }
+
+  /** O sandbox que a pasta já tem (as vagas de testes não contam). */
+  private known(folder: string): Result<SandboxRecord | undefined, AppError> {
+    const all = this.records.all();
+    if (!all.ok) return all;
+    return ok(all.value.find((record) => record.path === folder && record.kind !== 'slot'));
+  }
+
+  /** A raiz da worktree do caminho dado, se é do projeto do chat. */
+  private placed(given: string, { chat, home }: Owner): Result<Placed, AppError> {
+    const root = this.git.root(given);
+    if (!root.ok)
+      return fail({
+        code: 'unknown-folder',
+        message: `${given} não é a pasta de um repositório git: ${root.error.message}`,
+      });
+    if (root.value === home) return ok({ folder: home });
+    const [own, theirs] = [this.git.main(home), this.git.main(root.value)];
+    if (!own.ok) return own;
+    if (!theirs.ok) return theirs;
+    if (own.value !== theirs.value)
+      return fail({
+        code: 'foreign-folder',
+        message: `${given} é de outro repositório (${theirs.value}): o sandbox só sobe worktrees do projeto deste chat (${own.value}).`,
+      });
+    return ok({ folder: root.value, chat });
   }
 
   /** O id do sandbox novo (o nome e um sufixo), quando ele nasce e a pasta do `docker` dele. */

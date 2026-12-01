@@ -40,6 +40,37 @@ function chatFor(project: string, id: string, slug: string): Chat {
   };
 }
 
+/** A conversa da pessoa com o modelo (sem agente, sem quem delegou), no projeto. */
+function personFor(project: string): Chat {
+  return {
+    id: 'person',
+    project,
+    title: 'iterating',
+    createdAt: AT,
+    runtime: chatFor(project, 'person', 'human').runtime,
+  };
+}
+
+const COPY = { path: '/copias/filtro', branch: 'verbo/filtro', from: 'main' };
+const ONE = '1'.repeat(32);
+const TWO = '2'.repeat(32);
+const THREE = '3'.repeat(32);
+const [A, B, C] = ['a'.repeat(32), 'b'.repeat(32), 'c'.repeat(32)] as const;
+
+/** Cada execução do projeto: o id, a tarefa, como andou e os agentes das chamadas. */
+function shapeOf(records: RecordsRepository, project: string): unknown[] {
+  const report = records.runs(project);
+  assert(report.ok);
+  return report.value
+    .map(({ executionId, taskId, mode, calls }) => [
+      executionId,
+      taskId,
+      mode ?? 'flow',
+      calls.map(({ agent }) => agent),
+    ])
+    .toSorted(([a = ''], [b = '']) => String(a).localeCompare(String(b)));
+}
+
 describe('RunsRepository', () => {
   test('[RUNS0-BUS-U01] checkpoints survive restart and publish the complete call tree once', () => {
     const project = folder();
@@ -252,5 +283,84 @@ describe('RunsRepository', () => {
       ok: true,
       value: [{ version: 1, taskId: 'a'.repeat(32), url: URL, openedByAgent: true }],
     });
+  });
+
+  test('[RUNS0-BUS-U06] the person iterating in a worktree is an iteration task, which starts over after its PR', () => {
+    const project = folder();
+    const disk = new FsAdapter('/');
+    const records = new RecordsRepository(disk);
+    new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
+    const runs = new RunsRepository(
+      new FsAdapter(folder()),
+      disk,
+      new ScriptedMock(AT, [ONE, A, TWO, B, THREE, C]),
+    );
+    const person = { ...personFor(project), worktree: COPY };
+    expect(runs.iterates(person)).toBe(true);
+    runs.humanStart(person);
+    runs.iterate(person);
+    runs.turn('person', { input: { total: 10, cacheRead: 0, cacheWrite: null }, output: 1 });
+    runs.finish('person', 'succeeded');
+    runs.humanEnd('person');
+    runs.humanStart(person);
+    runs.iterate(person);
+    expect(runs.pull('person', URL, true)).toStrictEqual({ messages: 2, answers: 0 });
+    records.linkTask(project, { version: 1, taskId: A, url: URL, openedByAgent: true });
+    runs.finish('person', 'succeeded');
+    runs.humanEnd('person');
+    runs.humanStart(person);
+    runs.iterate(person);
+    const second = 'https://github.com/ana/loja/pull/8';
+    expect(runs.pull('person', second, true)).toStrictEqual({ messages: 1, answers: 0 });
+    runs.finish('person', 'succeeded');
+    expect(shapeOf(records, project)).toStrictEqual([
+      [A, A, 'iteration', ['codex']],
+      [B, A, 'iteration', ['codex']],
+      [C, C, 'iteration', ['codex']],
+    ]);
+  });
+
+  test('[RUNS0-BUS-U07] a delegation while iterating is a flow of the same task, without the messages of the iteration', () => {
+    const project = folder();
+    const disk = new FsAdapter('/');
+    const records = new RecordsRepository(disk);
+    new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
+    const runs = new RunsRepository(
+      new FsAdapter(folder()),
+      disk,
+      new ScriptedMock(AT, [ONE, A, TWO, B, C]),
+    );
+    const person = { ...personFor(project), worktree: COPY };
+    runs.humanStart(person);
+    runs.iterate(person);
+    runs.finish('person', 'succeeded');
+    runs.humanEnd('person');
+    runs.humanStart(person);
+    runs.iterate(person);
+    runs.start({ ...chatFor(project, 'lead', 'polaris'), parent: 'person' }, 'person', false);
+    expect(runs.pull('lead', URL, true)).toStrictEqual({ messages: 1, answers: 0 });
+    expect(runs.pull('person', URL, true)).toStrictEqual({ messages: 2, answers: 0 });
+    runs.finish('lead', 'succeeded');
+    runs.finish('person', 'succeeded');
+    expect(shapeOf(records, project)).toStrictEqual([
+      [A, A, 'iteration', ['codex']],
+      [B, A, 'iteration', ['codex']],
+      [C, A, 'flow', ['polaris']],
+    ]);
+  });
+
+  test('[RUNS0-BUS-U08] a chat of the person iterates only in a worktree, its own or one it created, not by an old task', () => {
+    const project = folder();
+    const privateFiles = new FsAdapter(folder());
+    const disk = new FsAdapter('/');
+    new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
+    privateFiles.publish('metrics/flows/person.json', JSON.stringify('f'.repeat(32)));
+    const runs = new RunsRepository(privateFiles, disk, new ScriptedMock(AT, ['a'.repeat(32)]));
+    const person = personFor(project);
+    expect(runs.iterates(person)).toBe(false);
+    expect(runs.iterates({ ...chatFor(project, 'lead', 'polaris'), worktree: COPY })).toBe(false);
+    runs.iterate(person);
+    expect(runs.iterates(person)).toBe(true);
+    expect(runs.taskOf('person')).toBe('a'.repeat(32));
   });
 });

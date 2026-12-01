@@ -56,6 +56,8 @@ import { PersonService } from '../../projects/services/person.service';
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
 import { AssignService } from '../../sandboxes/services/assign.service';
+import { OwnService } from '../../sandboxes/services/own.service';
+import { WorkplaceService } from '../../sandboxes/services/workplace.service';
 import { CheckoutService } from '../../sandboxes/services/checkout.service';
 import { BranchesService } from '../../projects/services/branches.service';
 import { HandoffService } from './handoff.service';
@@ -172,7 +174,12 @@ function world() {
   );
   const delegate = new DelegateService(
     new ReachService(definitions, plans, transcripts),
-    new HandoffService(create, assign, new GuardService(git), transcripts),
+    new HandoffService(
+      create,
+      new WorkplaceService(assign, new OwnService(records)),
+      new GuardService(git),
+      transcripts,
+    ),
     new RoundsService(
       definitions,
       new EvalsService(
