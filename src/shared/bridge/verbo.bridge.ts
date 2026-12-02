@@ -2,14 +2,12 @@ import { agentsContract } from '../contracts/agents.contract';
 import { browserContract } from '../contracts/browser.contract';
 import { chatsContract } from '../contracts/chats.contract';
 import { connectionsContract } from '../contracts/connections.contract';
-import { devicesContract } from '../contracts/devices.contract';
 import { githubContract } from '../contracts/github.contract';
 import { hostContract } from '../contracts/host.contract';
 import { metricsContract } from '../contracts/metrics.contract';
 import { projectsContract } from '../contracts/projects.contract';
 import { roomsContract } from '../contracts/rooms.contract';
 import { sandboxesContract } from '../contracts/sandboxes.contract';
-import { serversContract } from '../contracts/servers.contract';
 import { settingsContract } from '../contracts/settings.contract';
 import { systemContract } from '../contracts/system.contract';
 import { terminalsContract } from '../contracts/terminals.contract';
@@ -24,14 +22,12 @@ export const verboContracts = {
   browser: browserContract,
   chats: chatsContract,
   connections: connectionsContract,
-  devices: devicesContract,
   github: githubContract,
   host: hostContract,
   metrics: metricsContract,
   projects: projectsContract,
   rooms: roomsContract,
   sandboxes: sandboxesContract,
-  servers: serversContract,
   settings: settingsContract,
   system: systemContract,
   terminals: terminalsContract,

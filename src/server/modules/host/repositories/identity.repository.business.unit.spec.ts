@@ -24,20 +24,14 @@ const INSTANT = '2026-11-26T12:00:00.000Z';
 const broken = { code: 'io', message: 'disco cheio' };
 
 /** O `server.json` que nasce numa máquina chamada `maquina`, com o id `s1`. */
-const created = {
-  version: 1,
-  id: 's1',
-  name: 'maquina',
-  network: { enabled: false, host: '127.0.0.1', port: 7420 },
-  tls: null,
-};
+const created = { version: 1, id: 's1', name: 'maquina' };
 
 function lifecycle(hostname: string): FixedMock {
   return new FixedMock({ version: '1.2.3', build: 'b1', hostname });
 }
 
 describe('IdentityRepository', () => {
-  test('[IDENTI-BUS-U01] the first time, creates server.json with a new id, the machine name and the network off', () => {
+  test('[IDENTI-BUS-U01] the first time, creates server.json with a new id and the machine name', () => {
     const dir = tempDir();
     const identity = new IdentityRepository(
       new FsAdapter(dir),
@@ -76,21 +70,22 @@ describe('IdentityRepository', () => {
     });
   });
 
-  test('[IDENTI-BUS-U04] writes the network and the TLS, keeping the rest', () => {
+  test('[IDENTI-BUS-U04] an older server.json, with the network and the TLS, still reads, without them', () => {
+    const documents = new FsAdapter(tempDir());
+    documents.writeData('server.json', {
+      ...created,
+      network: { enabled: true, host: '100.64.0.1', port: 7421 },
+      tls: { cert: '/c.pem', key: '/k.pem' },
+    });
     const identity = new IdentityRepository(
-      new FsAdapter(tempDir()),
+      documents,
       new ScriptedMock(INSTANT, ['s1']),
       new FixedMock(),
     );
-    const network = { enabled: true, host: '100.64.0.1', port: 7421 };
-    const tls = { cert: '/c.pem', key: '/k.pem' };
-    expect(identity.network(network)).toStrictEqual({ ok: true, value: { ...created, network } });
-    expect(identity.tls(tls)).toStrictEqual({ ok: true, value: { ...created, network, tls } });
-    expect(identity.tls(null)).toStrictEqual({ ok: true, value: { ...created, network } });
-    expect(identity.current()).toStrictEqual({ ok: true, value: { ...created, network } });
+    expect(identity.current()).toStrictEqual({ ok: true, value: created });
   });
 
-  test('[IDENTI-BUS-U05] a file out of the schema is invalid-server, in every operation', () => {
+  test('[IDENTI-BUS-U05] a file out of the schema is invalid-server', () => {
     const documents = new FsAdapter(tempDir());
     documents.writeData('server.json', { ...created, version: 2 });
     const identity = new IdentityRepository(
@@ -103,8 +98,6 @@ describe('IdentityRepository', () => {
       message: 'server.json: version: Invalid input: expected 1',
     };
     expect(identity.current()).toStrictEqual({ ok: false, error });
-    expect(identity.network(created.network)).toStrictEqual({ ok: false, error });
-    expect(identity.tls(null)).toStrictEqual({ ok: false, error });
   });
 
   test('[IDENTI-BUS-U06] passes on a failure to read the file', () => {

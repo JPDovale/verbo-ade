@@ -42,7 +42,6 @@ import {
   Plug,
   Play,
   Plus,
-  Server,
   Settings,
   Shuffle,
   Sparkles,
@@ -109,7 +108,6 @@ const ICONS = {
   /** Um pedido do assistente esperando a pessoa (uma permissão, perguntas). */
   ask: ShieldQuestion,
   /** Os servidores: o desta máquina e os remotos. */
-  machines: Server,
   /** O navegador embutido. */
   browser: Globe,
   /** Voltar e avançar no histórico, e recarregar (no navegador). */

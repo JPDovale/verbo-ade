@@ -1,15 +1,12 @@
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type { ServerInfo } from '../../../../../shared/schemas/wire.schema';
-import { LinkProvider, type Link, type Target } from '../link.provider';
-
-type Paired = { token: string; server: ServerInfo };
+import { LinkProvider, type Link } from '../link.provider';
 
 /** O roteiro da conexão: as respostas de cada operação, consumidas em ordem. */
 export interface LinkScript {
   /** Uma por `connect`; acabadas, ele fica `server-offline`. */
   readonly connects?: readonly Result<ServerInfo, AppError>[];
-  readonly pair?: Result<Paired, AppError>;
   /** Por canal, uma por `call`; acabadas, `no-reply`. */
   readonly replies?: Readonly<Record<string, readonly Result<unknown, AppError>[]>>;
   /** O estado fixo; sem ele, o que o último `connect` deixou. */
@@ -29,19 +26,14 @@ export class ScriptedMock extends LinkProvider {
     super();
   }
 
-  override connect(target: Target): Promise<Result<ServerInfo, AppError>> {
-    this.calls.push(['connect', target]);
+  override connect(): Promise<Result<ServerInfo, AppError>> {
+    this.calls.push(['connect']);
     const result = this.script.connects?.[this.connected] ?? OFFLINE;
     this.connected += 1;
     this.link = result.ok
       ? { state: 'connected', server: result.value, error: null }
       : { state: 'offline', server: null, error: result.error.message };
     return Promise.resolve(result);
-  }
-
-  override pair(address: string, code: string): Promise<Result<Paired, AppError>> {
-    this.calls.push(['pair', address, code]);
-    return Promise.resolve(this.script.pair ?? OFFLINE);
   }
 
   override call(channel: string, input: unknown): Promise<Result<unknown, AppError>> {

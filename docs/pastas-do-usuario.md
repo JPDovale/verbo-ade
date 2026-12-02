@@ -216,22 +216,13 @@ private/
   connections/<id>/workspace/      onde a conta trabalha nos testes (até as sandboxes)
   github.yaml                      as contas do GitHub: id e login
   github/<id>/                     a pasta isolada da conta do GitHub (o GH_CONFIG_DIR do gh, com o token dela)
-  secrets/<nome>.sec               os segredos (API keys, segredos dos MCPs, tokens das máquinas pareadas), selados com AES-256-GCM
-  vault.key                        a chave do cofre (0600): o servidor sobe no boot e roda em VMs sem chaveiro
-  server.json                      quem é o servidor (id, nome), o acesso pela rede e o TLS dele
-  devices.json                     as máquinas pareadas com este servidor (o token de cada uma fica no cofre)
-  pairings.json                    os códigos de pareamento ainda não usados
+  secrets/<nome>.sec               os segredos (API keys, segredos dos MCPs), selados com AES-256-GCM
+  vault.key                        a chave do cofre (0600): o servidor sobe no boot, antes de qualquer login
+  server.json                      quem é o servidor (id, nome)
   server.sock                      o socket local, onde a interface desta máquina conecta (0600)
 ```
 
 Ao lado da `private/`, a pasta `sandboxes/<id>/` guarda a cópia (a worktree do git) de cada sandbox; veja [sandboxes.md](sandboxes.md).
-
-A interface guarda, na pasta de dados do app (fora de `private/`), só o que é dela:
-
-```
-servers.json                       os servidores que ela conhece (o desta máquina e os remotos) e o ativo
-tokens/server-<id>.bin             o token desta máquina em cada servidor remoto, no chaveiro do sistema (safeStorage)
-```
 
 ### Isolamento entre contas
 

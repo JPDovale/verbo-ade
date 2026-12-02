@@ -20,8 +20,6 @@ type Script = Partial<Record<ClientFrame['type'], Answer>>;
 interface Fake {
   /** O socket do Unix onde ele escuta. */
   readonly path: string;
-  /** O endereço `ws+unix:` do mesmo socket, para alcançá-lo como um remoto. */
-  readonly address: string;
   /** Os quadros que recebeu, em ordem. */
   readonly frames: ClientFrame[];
   /** As conexões que aceitou, em ordem. */
@@ -30,7 +28,7 @@ interface Fake {
 
 const roots: string[] = [];
 const servers: { http: Server; wss: WebSocketServer }[] = [];
-const adapters: WebsocketAdapter[] = [];
+const adapters: { link: WebsocketAdapter; socket: string }[] = [];
 
 function tempFolder(): string {
   const root = mkdtempSync(join(tmpdir(), 'verbo-link-'));
@@ -42,8 +40,7 @@ function send(socket: WebSocket, frame: unknown): void {
   socket.send(JSON.stringify(frame));
 }
 
-async function fake(script: Script): Promise<Fake> {
-  const path = join(tempFolder(), 's.sock');
+async function fake(script: Script, path = join(tempFolder(), 's.sock')): Promise<Fake> {
   const http = createServer();
   const wss = new WebSocketServer({ server: http });
   servers.push({ http, wss });
@@ -60,7 +57,7 @@ async function fake(script: Script): Promise<Fake> {
   await new Promise<void>((resolve) => {
     http.listen(path, resolve);
   });
-  return { path, address: `ws+unix:${path}:/`, frames, sockets };
+  return { path, frames, sockets };
 }
 
 const welcoming: Answer = (_frame, socket) =>
@@ -74,39 +71,48 @@ function adapter(
   socket: string,
   extra: { revive?: () => void; waitMs?: number } = {},
 ): WebsocketAdapter {
-  const link = new WebsocketAdapter({ socket, device: 'notebook', ...extra });
-  adapters.push(link);
+  const link = new WebsocketAdapter({ socket, ...extra });
+  adapters.push({ link, socket });
   return link;
 }
 
-afterEach(async () => {
-  // Uma recusa encerra as tentativas de reconectar de cada adapter.
-  const refuser = await fake({
-    hello: (_frame, socket) => {
-      send(socket, { type: 'refused', error: { code: 'bye', message: 'fim' } });
-      socket.close();
-    },
-  });
-  await Promise.all(
-    adapters.splice(0).map((link) => link.connect({ address: refuser.address, token: null })),
-  );
+/** Recusa quem chega e desliga. */
+const refusing: Answer = (_frame, socket) => {
+  send(socket, { type: 'refused', error: { code: 'bye', message: 'fim' } });
+  socket.close();
+};
+
+function closeServers(): void {
   servers.splice(0).forEach(({ http, wss }) => {
     wss.clients.forEach((client) => client.terminate());
     wss.close();
     http.close();
   });
+}
+
+afterEach(async () => {
+  closeServers();
+  // Uma recusa no socket de cada adapter encerra as tentativas dele de reconectar.
+  await Promise.all(
+    adapters.splice(0).map(async ({ link, socket }) => {
+      rmSync(socket, { force: true });
+      await fake({ hello: refusing }, socket);
+      await link.connect();
+    }),
+  );
+  closeServers();
   roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true }));
 });
 
 describe('WebsocketAdapter', () => {
-  test('[WEBSOC-BUS-U01] connects to this machine through the local socket, saying hello without a token', async () => {
+  test('[WEBSOC-BUS-U01] connects to this machine through the local socket, saying hello', async () => {
     const server = await fake({ hello: welcoming });
     const link = adapter(server.path);
     expect(link.status()).toStrictEqual({
       ok: true,
       value: { state: 'offline', server: null, error: null },
     });
-    expect(await link.connect({ address: null, token: null })).toStrictEqual({
+    expect(await link.connect()).toStrictEqual({
       ok: true,
       value: SERVER,
     });
@@ -117,20 +123,10 @@ describe('WebsocketAdapter', () => {
     });
   });
 
-  test('[WEBSOC-BUS-U02] a remote server is reached by its address, with the token', async () => {
-    const server = await fake({ hello: welcoming });
-    const link = adapter(join(tempFolder(), 'none.sock'));
-    expect(await link.connect({ address: server.address, token: 'tok-1' })).toStrictEqual({
-      ok: true,
-      value: SERVER,
-    });
-    expect(server.frames).toStrictEqual([{ type: 'hello', protocol: 1, token: 'tok-1' }]);
-  });
-
   test('[WEBSOC-BUS-U03] a call is answered by the reply with its id', async () => {
     const server = await fake({ hello: welcoming, call: echoing });
     const link = adapter(server.path);
-    await link.connect({ address: null, token: null });
+    await link.connect();
     expect(await link.call('chats:list', { a: 1 })).toStrictEqual({
       ok: true,
       value: { type: 'call', id: 0, channel: 'chats:list', input: { a: 1 } },
@@ -152,7 +148,7 @@ describe('WebsocketAdapter', () => {
         }),
     });
     const link = adapter(server.path);
-    await link.connect({ address: null, token: null });
+    await link.connect();
     expect(await link.call('chats:get', {})).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'call' },
@@ -167,7 +163,7 @@ describe('WebsocketAdapter', () => {
       },
     });
     const link = adapter(server.path);
-    expect(await link.connect({ address: null, token: null })).toStrictEqual({
+    expect(await link.connect()).toStrictEqual({
       ok: false,
       error: { code: 'protocol-mismatch', message: 'velho' },
     });
@@ -190,7 +186,7 @@ describe('WebsocketAdapter', () => {
 
   test('[WEBSOC-BUS-U07] a server that is not there is server-offline with the error of the socket', async () => {
     const path = join(tempFolder(), 'none.sock');
-    expect(await adapter(path).connect({ address: null, token: null })).toStrictEqual({
+    expect(await adapter(path).connect()).toStrictEqual({
       ok: false,
       error: { code: 'server-offline', message: `connect ENOENT ${path}` },
     });
@@ -199,7 +195,7 @@ describe('WebsocketAdapter', () => {
   test('[WEBSOC-BUS-U08] a call waits for the connection only up to waitMs', async () => {
     const server = await fake({});
     const link = adapter(server.path, { waitMs: 20 });
-    void link.connect({ address: null, token: null });
+    void link.connect();
     expect(await link.call('chats:list', {})).toStrictEqual({
       ok: false,
       error: { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' },
@@ -214,7 +210,7 @@ describe('WebsocketAdapter', () => {
     const script: Script = { hello: welcoming, call: (_frame, socket) => socket.close() };
     const server = await fake(script);
     const link = adapter(server.path);
-    await link.connect({ address: null, token: null });
+    await link.connect();
     expect(await link.call('chats:list', {})).toStrictEqual({
       ok: false,
       error: { code: 'server-offline', message: 'A conexão com o servidor caiu.' },
@@ -240,7 +236,7 @@ describe('WebsocketAdapter', () => {
 
   test('[WEBSOC-BUS-U10] a frame out of the protocol closes the connection', async () => {
     const server = await fake({ hello: (_frame, socket) => socket.send('{"type":"welcome"}') });
-    expect(await adapter(server.path).connect({ address: null, token: null })).toStrictEqual({
+    expect(await adapter(server.path).connect()).toStrictEqual({
       ok: false,
       error: { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' },
     });
@@ -248,67 +244,17 @@ describe('WebsocketAdapter', () => {
 
   test('[WEBSOC-BUS-U11] without this machine answering, revive is called after three tries', async () => {
     const revived = new Promise<string>((resolve) => {
-      void adapter(join(tempFolder(), 'none.sock'), { revive: () => resolve('revive') }).connect({
-        address: null,
-        token: null,
-      });
+      void adapter(join(tempFolder(), 'none.sock'), { revive: () => resolve('revive') }).connect();
     });
     expect(await revived).toBe('revive');
   });
 
-  test('[WEBSOC-BUS-U12] pairs on a connection apart and answers the token', async () => {
-    const server = await fake({
-      pair: (_frame, socket) =>
-        send(socket, { type: 'paired', protocol: 1, server: SERVER, token: 'tok-9' }),
-    });
-    const link = adapter(join(tempFolder(), 'none.sock'));
-    expect(await link.pair(server.address, '123456')).toStrictEqual({
-      ok: true,
-      value: { token: 'tok-9', server: SERVER },
-    });
-    expect(server.frames).toStrictEqual([
-      { type: 'pair', protocol: 1, code: '123456', device: 'notebook' },
-    ]);
-    expect(link.status()).toStrictEqual({
-      ok: true,
-      value: { state: 'offline', server: null, error: null },
-    });
-  });
-
-  test('[WEBSOC-BUS-U13] a refused pairing comes back as the failure', async () => {
-    const server = await fake({
-      pair: (_frame, socket) =>
-        send(socket, { type: 'refused', error: { code: 'invalid-code', message: 'errado' } }),
-    });
-    expect(await adapter(server.path).pair(server.address, '1')).toStrictEqual({
-      ok: false,
-      error: { code: 'invalid-code', message: 'errado' },
-    });
-  });
-
-  test('[WEBSOC-BUS-U14] pairing with a server that is not there is server-offline', async () => {
-    const path = join(tempFolder(), 'none.sock');
-    expect(await adapter(path).pair(`ws+unix:${path}:/`, '1')).toStrictEqual({
-      ok: false,
-      error: { code: 'server-offline', message: `connect ENOENT ${path}` },
-    });
-  });
-
-  test('[WEBSOC-BUS-U15] a server that closes during the pairing is server-offline', async () => {
-    const server = await fake({ pair: (_frame, socket) => socket.close() });
-    expect(await adapter(server.path).pair(server.address, '1')).toStrictEqual({
-      ok: false,
-      error: { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' },
-    });
-  });
-
   test('[WEBSOC-BUS-U16] connecting again fails the calls still waiting on the old connection', async () => {
     const silent = await fake({ hello: welcoming });
-    const other = await fake({ hello: welcoming });
     const link = adapter(silent.path);
-    await link.connect({ address: null, token: null });
+    await link.connect();
     const waiting = link.call('chats:send', { id: 'c1' });
-    await link.connect({ address: other.address, token: null });
+    await link.connect();
     expect(await waiting).toStrictEqual({
       ok: false,
       error: { code: 'server-offline', message: 'A conexão com o servidor foi refeita.' },

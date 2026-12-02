@@ -6,7 +6,7 @@ import { WebSocket } from 'ws';
 import { z } from 'zod';
 import { defineContract } from '../../../../../shared/kernel/contract';
 import type { Handler } from '../../../../../shared/kernel/handler';
-import { fail, ok } from '../../../../../shared/kernel/result';
+import { ok } from '../../../../../shared/kernel/result';
 import type { Gate } from '../transport.provider';
 import { WebsocketAdapter } from './websocket.adapter';
 
@@ -24,18 +24,8 @@ const reader: Handler = {
 
 const server = { id: 's1', name: 'casa', version: '1.0.0', build: '1.0.0-1-1' };
 
-/** Um porteiro com os tokens válidos (dá para revogar no meio) e os códigos de pareamento. */
-function gate(tokens: Set<string>, codes: Readonly<Record<string, string>> = {}): Gate {
-  return {
-    info: () => ok(server),
-    authorize: (token) =>
-      (tokens.has(token) && ok(`device-${token}`)) ||
-      fail({ code: 'unauthorized', message: 'Token revogado.' }),
-    pair: (code, device) =>
-      (code in codes && ok(`${codes[code] ?? ''}-${device}`)) ||
-      fail({ code: 'invalid-code', message: 'Código inválido.' }),
-  };
-}
+/** O porteiro: diz quem é o servidor. */
+const gate: Gate = { info: () => ok(server) };
 
 const roots: string[] = [];
 const adapters: WebsocketAdapter[] = [];
@@ -109,21 +99,19 @@ async function welcomed(path: string): Promise<Peer> {
   return peer;
 }
 
-const network = { enabled: true, host: '127.0.0.1', port: 48_731 };
-
 describe('WebsocketAdapter', () => {
   test('[WEBS0-BUS-U01] listens on the local socket, only for the owner', async () => {
     const path = tempSocket();
-    expect(await adapter().listen([reader], gate(new Set()), path)).toStrictEqual({
+    expect(await adapter().listen([reader], gate, path)).toStrictEqual({
       ok: true,
       value: path,
     });
     expect(statSync(path).mode & 0o777).toBe(0o600);
   });
 
-  test('[WEBS0-BUS-U02] over the local socket a hello without token is welcomed', async () => {
+  test('[WEBS0-BUS-U02] over the local socket a hello is welcomed', async () => {
     const path = tempSocket();
-    await adapter().listen([reader], gate(new Set()), path);
+    await adapter().listen([reader], gate, path);
     const peer = Peer.local(path);
     await peer.opened;
     peer.send({ type: 'hello', protocol: 1 });
@@ -132,7 +120,7 @@ describe('WebsocketAdapter', () => {
 
   test('[WEBS0-BUS-U03] a call reaches the handler and the reply carries its id', async () => {
     const path = tempSocket();
-    await adapter().listen([reader], gate(new Set()), path);
+    await adapter().listen([reader], gate, path);
     const peer = await welcomed(path);
     peer.send({ type: 'call', id: 7, channel: 'notes:read', input: { id: 'n1' } });
     expect(await peer.next()).toStrictEqual({
@@ -144,7 +132,7 @@ describe('WebsocketAdapter', () => {
 
   test('[WEBS0-BUS-U04] the input of a call is validated by the contract', async () => {
     const path = tempSocket();
-    await adapter().listen([reader], gate(new Set()), path);
+    await adapter().listen([reader], gate, path);
     const peer = await welcomed(path);
     peer.send({ type: 'call', id: 1, channel: 'notes:read', input: {} });
     expect(await peer.next()).toStrictEqual({
@@ -162,7 +150,7 @@ describe('WebsocketAdapter', () => {
 
   test('[WEBS0-BUS-U05] a call to a channel nobody serves is unknown-channel', async () => {
     const path = tempSocket();
-    await adapter().listen([reader], gate(new Set()), path);
+    await adapter().listen([reader], gate, path);
     const peer = await welcomed(path);
     peer.send({ type: 'call', id: 2, channel: 'notes:write', input: {} });
     expect(await peer.next()).toStrictEqual({
@@ -177,7 +165,7 @@ describe('WebsocketAdapter', () => {
 
   test('[WEBS0-BUS-U06] a client of another protocol is refused and disconnected', async () => {
     const path = tempSocket();
-    await adapter().listen([reader], gate(new Set()), path);
+    await adapter().listen([reader], gate, path);
     const peer = Peer.local(path);
     await peer.opened;
     peer.send({ type: 'hello', protocol: 2 });
@@ -193,7 +181,7 @@ describe('WebsocketAdapter', () => {
 
   test('[WEBS0-BUS-U07] a call before the hello is refused', async () => {
     const path = tempSocket();
-    await adapter().listen([reader], gate(new Set()), path);
+    await adapter().listen([reader], gate, path);
     const peer = Peer.local(path);
     await peer.opened;
     peer.send({ type: 'call', id: 1, channel: 'notes:read', input: { id: 'n1' } });
@@ -206,7 +194,7 @@ describe('WebsocketAdapter', () => {
 
   test('[WEBS0-BUS-U08] a frame outside the protocol, or a second hello, is invalid-frame', async () => {
     const path = tempSocket();
-    await adapter().listen([reader], gate(new Set()), path);
+    await adapter().listen([reader], gate, path);
     const stranger = Peer.local(path);
     await stranger.opened;
     stranger.socket.send('not json');
@@ -222,7 +210,7 @@ describe('WebsocketAdapter', () => {
   });
 
   test('[WEBS0-BUS-U09] two handlers on the same channel are refused', async () => {
-    expect(await adapter().listen([reader, reader], gate(new Set()), tempSocket())).toStrictEqual({
+    expect(await adapter().listen([reader, reader], gate, tempSocket())).toStrictEqual({
       ok: false,
       error: { code: 'repeated-channel', message: 'O canal notes:read tem mais de um handler.' },
     });
@@ -230,8 +218,8 @@ describe('WebsocketAdapter', () => {
 
   test('[WEBS0-BUS-U10] a socket where another server answers is already-running', async () => {
     const path = tempSocket();
-    await adapter().listen([reader], gate(new Set()), path);
-    expect(await adapter().listen([reader], gate(new Set()), path)).toStrictEqual({
+    await adapter().listen([reader], gate, path);
+    expect(await adapter().listen([reader], gate, path)).toStrictEqual({
       ok: false,
       error: { code: 'already-running', message: `Já há um servidor atendendo em ${path}.` },
     });
@@ -240,7 +228,7 @@ describe('WebsocketAdapter', () => {
   test('[WEBS0-BUS-U11] broadcast sends the event to every client and counts them', async () => {
     const path = tempSocket();
     const transport = adapter();
-    await transport.listen([reader], gate(new Set()), path);
+    await transport.listen([reader], gate, path);
     const first = await welcomed(path);
     const second = await welcomed(path);
     expect(transport.broadcast('chats:changed', { id: 'c1' })).toStrictEqual({
@@ -256,96 +244,9 @@ describe('WebsocketAdapter', () => {
   test('[WEBS0-BUS-U12] closing disconnects the clients with going-away', async () => {
     const path = tempSocket();
     const transport = adapter();
-    await transport.listen([reader], gate(new Set()), path);
+    await transport.listen([reader], gate, path);
     const peer = await welcomed(path);
     expect(await transport.close()).toStrictEqual({ ok: true, value: true });
     expect(await peer.closed).toStrictEqual({ code: 1001, reason: 'O servidor está parando.' });
-  });
-
-  test('[WEBS0-BUS-U13] the network is off unless enabled', async () => {
-    const transport = adapter();
-    expect(await transport.expose(null, null)).toStrictEqual({ ok: true, value: 'off' });
-    expect(await transport.expose({ ...network, enabled: false }, null)).toStrictEqual({
-      ok: true,
-      value: 'off',
-    });
-  });
-
-  test('[WEBS0-BUS-U14] over the network a hello without a valid token is unauthorized', async () => {
-    const transport = adapter();
-    await transport.listen([reader], gate(new Set(['good'])), tempSocket());
-    expect(await transport.expose(network, null)).toStrictEqual({
-      ok: true,
-      value: 'ws://127.0.0.1:48731',
-    });
-    const bare = new Peer(new WebSocket('ws://127.0.0.1:48731'));
-    const wrong = new Peer(new WebSocket('ws://127.0.0.1:48731'));
-    await Promise.all([bare.opened, wrong.opened]);
-    bare.send({ type: 'hello', protocol: 1 });
-    wrong.send({ type: 'hello', protocol: 1, token: 'bad' });
-    expect([await bare.next(), await wrong.next()]).toStrictEqual([
-      {
-        type: 'refused',
-        error: { code: 'unauthorized', message: 'Esta máquina não está pareada.' },
-      },
-      { type: 'refused', error: { code: 'unauthorized', message: 'Token revogado.' } },
-    ]);
-    expect(await bare.closed).toStrictEqual({ code: 1008, reason: 'unauthorized' });
-  });
-
-  test('[WEBS0-BUS-U15] a token revoked mid-session refuses the next call and disconnects', async () => {
-    const tokens = new Set(['good']);
-    const transport = adapter();
-    await transport.listen([reader], gate(tokens), tempSocket());
-    await transport.expose({ ...network, port: 48_732 }, null);
-    const peer = new Peer(new WebSocket('ws://127.0.0.1:48732'));
-    await peer.opened;
-    peer.send({ type: 'hello', protocol: 1, token: 'good' });
-    expect(await peer.next()).toStrictEqual({ type: 'welcome', protocol: 1, server });
-    peer.send({ type: 'call', id: 1, channel: 'notes:read', input: { id: 'n1' } });
-    expect(await peer.next()).toStrictEqual({
-      type: 'reply',
-      id: 1,
-      result: { ok: true, value: { title: 'nota {"id":"n1"}' } },
-    });
-    tokens.delete('good');
-    peer.send({ type: 'call', id: 2, channel: 'notes:read', input: { id: 'n1' } });
-    expect([await peer.next(), await peer.next()]).toStrictEqual([
-      {
-        type: 'reply',
-        id: 2,
-        result: { ok: false, error: { code: 'unauthorized', message: 'Token revogado.' } },
-      },
-      { type: 'refused', error: { code: 'unauthorized', message: 'Token revogado.' } },
-    ]);
-    expect(await peer.closed).toStrictEqual({ code: 1008, reason: 'unauthorized' });
-  });
-
-  test('[WEBS0-BUS-U16] a pair with a valid code gets the new token; a wrong code is refused', async () => {
-    const transport = adapter();
-    await transport.listen([reader], gate(new Set(), { '123456': 'tk' }), tempSocket());
-    await transport.expose({ ...network, port: 48_733 }, null);
-    const fresh = new Peer(new WebSocket('ws://127.0.0.1:48733'));
-    const wrong = new Peer(new WebSocket('ws://127.0.0.1:48733'));
-    await Promise.all([fresh.opened, wrong.opened]);
-    fresh.send({ type: 'pair', protocol: 1, code: '123456', device: 'notebook' });
-    wrong.send({ type: 'pair', protocol: 1, code: '000000', device: 'notebook' });
-    expect([await fresh.next(), await wrong.next()]).toStrictEqual([
-      { type: 'paired', protocol: 1, server, token: 'tk-notebook' },
-      { type: 'refused', error: { code: 'invalid-code', message: 'Código inválido.' } },
-    ]);
-  });
-
-  test('[WEBS0-BUS-U17] a port already taken is listen-failed', async () => {
-    const first = adapter();
-    const second = adapter();
-    await first.expose({ ...network, port: 48_734 }, null);
-    expect(await second.expose({ ...network, port: 48_734 }, null)).toStrictEqual({
-      ok: false,
-      error: {
-        code: 'listen-failed',
-        message: 'listen EADDRINUSE: address already in use 127.0.0.1:48734',
-      },
-    });
   });
 });

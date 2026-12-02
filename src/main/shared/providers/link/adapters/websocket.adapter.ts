@@ -10,14 +10,12 @@ import {
   type ServerFrame,
   type ServerInfo,
 } from '../../../../../shared/schemas/wire.schema';
-import { LinkProvider, type Link, type Target } from '../link.provider';
+import { LinkProvider, type Link } from '../link.provider';
 
-/** Onde fica o servidor desta máquina e como esta máquina se apresenta aos outros. */
+/** Onde fica o servidor desta máquina e como subi-lo de novo. */
 export interface LinkOptions {
   /** O socket local (ou o pipe no Windows) do servidor desta máquina. */
   readonly socket: string;
-  /** O nome desta máquina, mostrado no servidor remoto quando ela pareia. */
-  readonly device: string;
   /** Chamado quando o servidor desta máquina não volta: quem monta decide como subi-lo. */
   readonly revive?: () => void;
   /** Quanto uma chamada espera a conexão voltar antes de falhar. */
@@ -43,12 +41,13 @@ function offline(message = 'O servidor do Verbo não está respondendo.'): Resul
 }
 
 /**
- * A conexão por WebSocket (`ws`) com o protocolo do servidor: `hello` (com o token, para um remoto),
- * as boas-vindas e então `call` → `reply`. O servidor desta máquina é alcançado pelo socket local.
+ * A conexão por WebSocket (`ws`), pelo socket local, com o protocolo do servidor: `hello`, as
+ * boas-vindas e então `call` → `reply`.
  */
 export class WebsocketAdapter extends LinkProvider {
   private socket: WebSocket | undefined;
-  private target: Target | undefined;
+  /** Se alguém já pediu a conexão (antes disso, as chamadas não esperam por ela). */
+  private wanted = false;
   private state: LinkState = 'offline';
   private server: ServerInfo | null = null;
   private error: string | null = null;
@@ -62,7 +61,7 @@ export class WebsocketAdapter extends LinkProvider {
     super();
   }
 
-  override connect(target: Target): Promise<Result<ServerInfo, AppError>> {
+  override connect(): Promise<Result<ServerInfo, AppError>> {
     this.generation += 1;
     // A conexão antiga some sem passar pelo `lost` (outra geração): as chamadas dela falham aqui,
     // senão quem espera (um `send` de chat, por exemplo) ficaria preso para sempre.
@@ -70,39 +69,11 @@ export class WebsocketAdapter extends LinkProvider {
     this.pending.clear();
     this.socket?.close();
     this.socket = undefined;
-    this.target = target;
+    this.wanted = true;
     this.attempts = 0;
     this.server = null;
     this.error = null;
     return this.open(this.generation);
-  }
-
-  override async pair(
-    address: string,
-    code: string,
-  ): Promise<Result<{ token: string; server: ServerInfo }, AppError>> {
-    const socket = this.socketTo(address);
-    const result = await new Promise<Result<{ token: string; server: ServerInfo }, AppError>>(
-      (resolve) => {
-        socket.once('open', () =>
-          this.send(socket, {
-            type: 'pair',
-            protocol: PROTOCOL,
-            code,
-            device: this.options.device,
-          }),
-        );
-        socket.on('message', (raw) => {
-          const frame = parse(raw);
-          if (frame?.type === 'paired') resolve(ok({ token: frame.token, server: frame.server }));
-          if (frame?.type === 'refused') resolve(fail(frame.error));
-        });
-        socket.once('error', (error) => resolve(offline(error.message)));
-        socket.once('close', () => resolve(offline()));
-      },
-    );
-    socket.close();
-    return result;
   }
 
   override async call(channel: string, input: unknown): Promise<Result<unknown, AppError>> {
@@ -122,8 +93,7 @@ export class WebsocketAdapter extends LinkProvider {
     return ok({ state: this.state, server: this.server, error: this.error });
   }
 
-  private socketTo(address: string | null): WebSocket {
-    if (address !== null) return new WebSocket(address);
+  private socketTo(): WebSocket {
     return new WebSocket('ws://verbo.local/', {
       createConnection: () => connectSocket(this.options.socket),
     });
@@ -135,7 +105,7 @@ export class WebsocketAdapter extends LinkProvider {
 
   /** Espera a conexão (até `waitMs`); `false` quando ela não veio ou foi recusada. */
   private ready(): Promise<boolean> {
-    if (this.state === 'refused' || !this.target) return Promise.resolve(false);
+    if (this.state === 'refused' || !this.wanted) return Promise.resolve(false);
     return new Promise((resolve) => {
       const done = (): void => resolve(this.state === 'connected');
       const timer = setTimeout(() => {
@@ -157,18 +127,10 @@ export class WebsocketAdapter extends LinkProvider {
   }
 
   private open(generation: number): Promise<Result<ServerInfo, AppError>> {
-    const target = this.target;
-    if (!target) return Promise.resolve(offline());
     this.state = 'connecting';
-    const socket = this.socketTo(target.address);
+    const socket = this.socketTo();
     return new Promise((resolve) => {
-      socket.once('open', () =>
-        this.send(socket, {
-          type: 'hello',
-          protocol: PROTOCOL,
-          ...(target.token === null ? {} : { token: target.token }),
-        }),
-      );
+      socket.once('open', () => this.send(socket, { type: 'hello', protocol: PROTOCOL }));
       socket.on('message', (raw) => this.receive(socket, generation, raw, resolve));
       socket.on('error', (error) => {
         if (generation === this.generation) this.error = error.message;
@@ -218,7 +180,7 @@ export class WebsocketAdapter extends LinkProvider {
     if (this.state === 'refused') return;
     this.state = 'connecting';
     this.attempts += 1;
-    if (this.target?.address === null && this.attempts === REVIVE_AFTER) this.options.revive?.();
+    if (this.attempts === REVIVE_AFTER) this.options.revive?.();
     const delay = Math.min(5_000, 500 * this.attempts);
     setTimeout(() => {
       if (generation === this.generation) void this.open(generation);

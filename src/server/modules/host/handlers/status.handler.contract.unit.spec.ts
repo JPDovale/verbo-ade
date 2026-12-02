@@ -38,7 +38,7 @@ function identityOf(documents: DocumentsProvider = new FsAdapter(tempDir())): Id
 function handler(turns: TurnsRepository = new TurnsRepository()): StatusHandler {
   const identity = identityOf();
   return new StatusHandler(
-    new StatusService(identity, new IdentityService(identity, new FixedMock()), turns),
+    new StatusService(new IdentityService(identity, new FixedMock()), turns),
   );
 }
 
@@ -46,7 +46,6 @@ const idle = {
   server: { id: 's1', name: 'maquina', version: '1.2.3', build: 'b1' },
   protocol: 1,
   busy: false,
-  network: { enabled: false, host: '127.0.0.1', port: 7420, tls: false },
 };
 
 describe('StatusHandler (contract)', () => {

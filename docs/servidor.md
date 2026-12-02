@@ -1,24 +1,23 @@
 # O servidor do Verbo
 
-Os agentes, as salas, os chats e as contas moram num **servidor** separado da interface: um processo de Node puro (sem Electron), que sobe com o sistema e continua rodando quando a janela fecha. A interface (o app Electron) é só um cliente: ela fala com o servidor desta máquina ou com um remoto (uma VM, outra máquina da rede privada).
+Os agentes, as salas, os chats e as contas moram num **servidor** separado da interface: um processo de Node puro (sem Electron), que sobe com o sistema e continua rodando quando a janela fecha. A interface (o app Electron) é só um cliente do servidor desta máquina.
 
 ```
 [sistema] ──boot──▶ servidor (out/main/server.js)
-                      ├─ módulos: agents, rooms, chats, connections, settings, host, devices
+                      ├─ módulos: agents, rooms, chats, connections, settings, host…
                       ├─ os turnos rodam aqui (e seguem sem a interface)
                       ├─ socket local: private/server.sock (0600) · pipe no Windows
-                      ├─ rede (opcional): ws(s)://host:porta, só com token de máquina pareada
                       └─ trabalhos de fundo (jobs): a retomada dos turnos e, depois, as rotinas
-[interface] ─ preload ─ main ──WebSocket──▶ servidor ativo
-                      └─ o main atende só a janela, as versões e a lista de servidores
+[interface] ─ preload ─ main ──WebSocket (socket local)──▶ servidor
+                      └─ o main atende só a janela, as versões, o navegador e as atualizações
 ```
 
 ## O protocolo
 
-O mesmo nos dois caminhos (socket local e rede), em JSON sobre WebSocket (`src/shared/schemas/wire.schema.ts`):
+JSON sobre WebSocket, no socket local (`src/shared/schemas/wire.schema.ts`):
 
-1. O cliente se apresenta: `hello` (com o `token`, se vem pela rede) ou `pair` (com um código de pareamento e o nome da máquina).
-2. O servidor responde `welcome` (ou `paired`, com o token novo) dizendo quem ele é: id, nome, versão e a impressão do código (`build`). Ou `refused`, com o motivo (`unauthorized`, `protocol-mismatch`, `invalid-code`…).
+1. O cliente se apresenta: `hello`, com a versão do protocolo.
+2. O servidor responde `welcome` dizendo quem ele é: id, nome, versão e a impressão do código (`build`). Ou `refused`, com o motivo (`protocol-mismatch`, `hello-timeout`…).
 3. Daí em diante, `call` (`id`, `canal`, `entrada`) → `reply` (`id`, `Result`). Cada chamada passa pelo `dispatch` do contrato no servidor (e no main, que confere a entrada e a saída também).
 4. `event` (nome, dados) é o caminho do servidor avisar os clientes por conta própria (`TransportProvider.broadcast`). Por enquanto nenhuma tela escuta: a interface continua relendo o que precisa.
 
@@ -41,40 +40,17 @@ A versão do protocolo (`PROTOCOL`) sobe quando uma ponta deixa de entender a ou
 node out/main/server.js serve              # roda o servidor (o padrão)
 node out/main/server.js install            # instala o serviço do sistema e sobe
 node out/main/server.js uninstall          # tira o serviço
-node out/main/server.js pair               # mostra um código de pareamento (10 minutos, uso único)
-node out/main/server.js network 100.64.0.5 7420                          # liga o acesso pela rede
-node out/main/server.js network 0.0.0.0 7420 --tls cert.pem chave.pem    # com TLS
-node out/main/server.js network off                                      # desliga
 node out/main/server.js metrics /caminho/do/projeto                       # relatório dos arquivos do clone
 node out/main/server.js metrics /caminho/do/projeto --refresh             # atualiza os PRs e emite o relatório
 ```
 
-O `network` só grava o `server.json`: reinicie o serviço depois (`systemctl --user restart verbo-ade`). Pela interface, o acesso pela rede é aplicado na hora (`host:network`).
-
 Variáveis: `VERBO_PRIVATE_DIR` (a pasta privada) e `VERBO_CONFIG_DIR` (no lugar de `~/.verbo-ade`).
-
-## Servidor numa VM (sem interface)
-
-1. Na sua máquina: `pnpm build`. Copie para a VM o `out/`, o `package.json` e o `pnpm-lock.yaml`.
-2. Na VM (Node 24, com `g++`, `make` e `python3`): `pnpm install --prod --ignore-scripts`, `pnpm rebuild node-pty` (o terminal integrado compila no Linux) e `node out/main/server.js install`.
-3. Ligue a rede no endereço da rede privada (Tailscale, WireGuard…): `node out/main/server.js network <ip-privado> 7420` e reinicie o serviço.
-4. `node out/main/server.js pair` mostra um código. Na interface, em Configurações, adicione o servidor com o endereço `ws://<ip-privado>:7420` e o código.
-
-O código do repositório (as pastas de trabalho das contas e dos agentes) precisa estar na VM: os agentes rodam lá.
 
 ## Segurança
 
-- **Socket local:** só o dono da máquina abre (0600), e ninguém precisa de token nele.
-- **Rede:** desligada por padrão. Ligada, toda conexão precisa do token de uma máquina pareada, conferido a cada chamada: revogar uma máquina corta o acesso dela na hora. O código de pareamento é curto, de uso único e vale 10 minutos.
-- **Cifra do tráfego:** sem TLS, o servidor conta com a rede privada para cifrar (uma VPN em malha, como Tailscale ou WireGuard). Exposto fora dela, ligue o TLS (`--tls`) ou ponha um proxy com TLS na frente.
-- **Terminal integrado:** os terminais dos sandboxes são shells de verdade na máquina do servidor; quem tem o token de uma máquina pareada pode abri-los, como já pode rodar agentes.
-- **Cofre:** os segredos ficam selados com AES-256-GCM numa chave do disco (0600), não no chaveiro do sistema: o servidor precisa deles no boot, antes de qualquer login, e numa VM sem chaveiro. Quem lê a pasta privada lê os segredos, como acontece com os CLIs que guardam credenciais em arquivo.
-- **Interface:** os tokens desta máquina nos servidores remotos ficam no chaveiro do sistema (safeStorage).
-
-## O que ainda depende da máquina do servidor
-
-- As pastas de trabalho (`cwd` das contas e dos agentes) e as imagens que um agente mostra são da máquina do servidor.
-- O login por assinatura de uma conta roda o CLI no servidor. Com um servidor remoto, o fluxo que pede para colar um código funciona; o que espera um retorno em `localhost` (o login do Codex) não.
+- **Socket local:** é a única porta do servidor, e só o dono da máquina abre (0600). Nada escuta na rede.
+- **Terminal integrado:** os terminais dos sandboxes são shells de verdade na máquina, abertos pelo socket local.
+- **Cofre:** os segredos ficam selados com AES-256-GCM numa chave do disco (0600), não no chaveiro do sistema: o servidor precisa deles no boot, antes de qualquer login. Quem lê a pasta privada lê os segredos, como acontece com os CLIs que guardam credenciais em arquivo.
 
 ## Recuperação dos turnos
 

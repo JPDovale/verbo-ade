@@ -118,89 +118,8 @@
       },
       "level": "unit"
     },
-    "src/main/modules/servers/handlers/add.handler.ts": {
-      "code": "ADD",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/main/modules/servers/handlers/list.handler.ts": {
-      "code": "LIST",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/main/modules/servers/handlers/remove.handler.ts": {
-      "code": "REMOVE",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/main/modules/servers/handlers/select.handler.ts": {
-      "code": "SELECT",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/main/modules/servers/repositories/profiles.repository.ts": {
-      "code": "PROFIL",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/main/modules/servers/services/add.service.ts": {
-      "code": "ADD0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/main/modules/servers/services/connect.service.ts": {
+    "src/main/modules/server/services/connect.service.ts": {
       "code": "CONNEC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/main/modules/servers/services/list.service.ts": {
-      "code": "LIST0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/main/modules/servers/services/remove.service.ts": {
-      "code": "REMO0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/main/modules/servers/services/select.service.ts": {
-      "code": "SELE0",
       "categories": {
         "business": true,
         "validation": false,
@@ -388,15 +307,6 @@
       },
       "level": "unit"
     },
-    "src/main/shared/providers/keychain/adapters/safe-storage.adapter.ts": {
-      "code": "SAFE",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/main/shared/providers/launcher/adapters/spawn.adapter.ts": {
       "code": "SPAWN",
       "categories": {
@@ -417,15 +327,6 @@
     },
     "src/main/shared/providers/runtime/adapters/process.adapter.ts": {
       "code": "PROC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/main/shared/providers/store/adapters/json-file.adapter.ts": {
-      "code": "JSONFI",
       "categories": {
         "business": true,
         "validation": false,
@@ -2386,15 +2287,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/settings/components/devices.component.tsx": {
-      "code": "DEVICE",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/settings/components/github-step.component.tsx": {
       "code": "GHSTEP",
       "categories": {
@@ -2413,35 +2305,8 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/settings/components/host.component.tsx": {
-      "code": "HOST",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/settings/components/machines.component.tsx": {
-      "code": "MACHIN",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/settings/components/mcps.component.tsx": {
       "code": "STMCPC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/settings/components/network.component.tsx": {
-      "code": "NETW1",
       "categories": {
         "business": true,
         "validation": false,
@@ -2469,24 +2334,6 @@
     },
     "src/renderer/src/modules/settings/components/provider.component.tsx": {
       "code": "STPRVC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/settings/components/remote-form.component.tsx": {
-      "code": "REMOTE",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/settings/components/remote.component.tsx": {
-      "code": "REMO1",
       "categories": {
         "business": true,
         "validation": false,
@@ -2548,15 +2395,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/settings/hooks/use-devices.hook.ts": {
-      "code": "USEDEV",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/settings/hooks/use-github.hook.ts": {
       "code": "USEGH",
       "categories": {
@@ -2566,35 +2404,8 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/settings/hooks/use-host.hook.ts": {
-      "code": "USEHOS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/settings/hooks/use-machine-wording.hook.ts": {
-      "code": "USEMAC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/settings/hooks/use-mcps.hook.ts": {
       "code": "STMCPK",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/settings/hooks/use-servers.hook.ts": {
-      "code": "USESER",
       "categories": {
         "business": true,
         "validation": false,
@@ -3754,96 +3565,6 @@
       },
       "level": "unit"
     },
-    "src/server/modules/devices/handlers/list.handler.ts": {
-      "code": "LIST1",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/devices/handlers/pair.handler.ts": {
-      "code": "PAIR",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/devices/handlers/revoke.handler.ts": {
-      "code": "REVOKE",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/devices/repositories/codes.repository.ts": {
-      "code": "CODES",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/devices/repositories/paired.repository.ts": {
-      "code": "PAIRED",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/devices/services/authorize.service.ts": {
-      "code": "AUTHOR",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/devices/services/claim.service.ts": {
-      "code": "CLAIM",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/devices/services/code.service.ts": {
-      "code": "CODE",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/devices/services/list.service.ts": {
-      "code": "LIST2",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/devices/services/revoke.service.ts": {
-      "code": "REVO0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/server/modules/github/handlers/cancel.handler.ts": {
       "code": "GHCANH",
       "categories": {
@@ -3961,15 +3682,6 @@
       },
       "level": "unit"
     },
-    "src/server/modules/host/handlers/network.handler.ts": {
-      "code": "NETWOR",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
     "src/server/modules/host/handlers/restart.handler.ts": {
       "code": "RESTAR",
       "categories": {
@@ -3997,15 +3709,6 @@
       },
       "level": "unit"
     },
-    "src/server/modules/host/services/configure.service.ts": {
-      "code": "CONFIG",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/server/modules/host/services/identity.service.ts": {
       "code": "IDEN0",
       "categories": {
@@ -4017,15 +3720,6 @@
     },
     "src/server/modules/host/services/install.service.ts": {
       "code": "INSTAL",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/host/services/network.service.ts": {
-      "code": "NETW0",
       "categories": {
         "business": true,
         "validation": false,

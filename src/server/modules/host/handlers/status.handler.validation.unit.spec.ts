@@ -37,7 +37,7 @@ function identityOf(documents: DocumentsProvider = new FsAdapter(tempDir())): Id
 function handler(turns: TurnsRepository = new TurnsRepository()): StatusHandler {
   const identity = identityOf();
   return new StatusHandler(
-    new StatusService(identity, new IdentityService(identity, new FixedMock()), turns),
+    new StatusService(new IdentityService(identity, new FixedMock()), turns),
   );
 }
 

@@ -88,7 +88,6 @@ describe('Icon', () => {
       'stop',
       'terminal',
       'more',
-      'machines',
       'browser',
       'back',
       'forward',

@@ -1,5 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, WebContentsView } from 'electron';
-import { hostname, tmpdir, userInfo } from 'node:os';
+import { app, BrowserWindow, dialog, ipcMain, shell, WebContentsView } from 'electron';
+import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
 import electronUpdater from 'electron-updater';
@@ -20,16 +20,7 @@ import { PilotService } from './modules/browser/services/pilot.service';
 import { PlaceService } from './modules/browser/services/place.service';
 import { SelectService as SelectTabService } from './modules/browser/services/select.service';
 import { StateService as BrowserStateService } from './modules/browser/services/state.service';
-import { AddHandler } from './modules/servers/handlers/add.handler';
-import { ListHandler } from './modules/servers/handlers/list.handler';
-import { RemoveHandler } from './modules/servers/handlers/remove.handler';
-import { SelectHandler } from './modules/servers/handlers/select.handler';
-import { ProfilesRepository } from './modules/servers/repositories/profiles.repository';
-import { AddService } from './modules/servers/services/add.service';
-import { ConnectService } from './modules/servers/services/connect.service';
-import { ListService } from './modules/servers/services/list.service';
-import { RemoveService } from './modules/servers/services/remove.service';
-import { SelectService } from './modules/servers/services/select.service';
+import { ConnectService } from './modules/server/services/connect.service';
 import { VersionsHandler } from './modules/system/handlers/versions.handler';
 import { ShortcutService } from './modules/system/services/shortcut.service';
 import { VersionsService } from './modules/system/services/versions.service';
@@ -53,11 +44,9 @@ import {
 } from './shared/providers/browser/adapters/web-contents.adapter';
 import { XdgAdapter } from './shared/providers/desktop/adapters/xdg.adapter';
 import { ElectronAdapter } from './shared/providers/ipc/adapters/electron.adapter';
-import { SafeStorageAdapter } from './shared/providers/keychain/adapters/safe-storage.adapter';
 import { SpawnAdapter } from './shared/providers/launcher/adapters/spawn.adapter';
 import { WebsocketAdapter } from './shared/providers/link/adapters/websocket.adapter';
 import { ProcessAdapter } from './shared/providers/runtime/adapters/process.adapter';
-import { JsonFileAdapter } from './shared/providers/store/adapters/json-file.adapter';
 import { TimeoutAdapter } from './shared/providers/timer/adapters/timeout.adapter';
 import {
   ElectronUpdaterAdapter,
@@ -69,11 +58,9 @@ import { BrowserAdapter } from './shared/providers/window/adapters/browser.adapt
  * A pasta privada (contas, credenciais, o cofre e o socket do servidor) e o socket local do
  * servidor desta máquina: os mesmos caminhos que o servidor calcula sozinho.
  */
-function folders(): { data: string; secret: string; socket: string } {
-  const data = app.getPath('userData');
-  const secret = join(data, 'private');
+function folders(): { secret: string; socket: string } {
+  const secret = join(app.getPath('userData'), 'private');
   return {
-    data,
     secret,
     socket: localSocket({
       platform: process.platform,
@@ -84,15 +71,6 @@ function folders(): { data: string; secret: string; socket: string } {
     }),
   };
 }
-
-/** O chaveiro do sistema; no Linux sem chaveiro, o Electron só ofusca: aí nada é salvo. */
-const cipher = {
-  isEncryptionAvailable: () =>
-    safeStorage.isEncryptionAvailable() &&
-    (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
-  encryptString: (value: string) => safeStorage.encryptString(value),
-  decryptString: (encrypted: Buffer) => safeStorage.decryptString(encrypted),
-};
 
 /** A janela em foco, ou a principal. */
 function currentWindow(): BrowserWindow | undefined {
@@ -181,7 +159,7 @@ function pageSource(): PageSource {
 
 /**
  * O navegador embutido: as abas (que a pessoa usa na janela do navegador) e o piloto, que atende os
- * pedidos dos agentes do servidor ativo, uma rodada atrás da outra.
+ * pedidos dos agentes do servidor, uma rodada atrás da outra.
  */
 function browserHandlers(link: WebsocketAdapter): Handler[] {
   const browser = new WebContentsAdapter(pageSource());
@@ -283,11 +261,12 @@ function registerShortcut(): void {
 
 /**
  * A montagem: o único lugar que cria adapters, repositórios, services e handlers (VERBO-S007). Este
- * processo atende só a janela, as versões e a lista de servidores; todo o resto (agentes, salas,
- * chats, contas) é repassado ao servidor ativo, que roda fora da interface e continua com ela fechada.
+ * processo atende só a janela, as versões, o navegador e as atualizações; todo o resto (agentes,
+ * salas, chats, contas) é repassado ao servidor desta máquina, que roda fora da interface e continua
+ * com ela fechada.
  */
 function serveIpc(): void {
-  const { data, secret, socket } = folders();
+  const { secret, socket } = folders();
   const launcher = new SpawnAdapter({
     execPath: process.execPath,
     script: join(import.meta.dirname, 'server.js'),
@@ -295,23 +274,10 @@ function serveIpc(): void {
     env: launchEnv(secret),
     managed: !is.dev,
   });
-  const link = new WebsocketAdapter({
-    socket,
-    device: hostname(),
-    revive: () => void launcher.start(),
-  });
-  const profiles = new ProfilesRepository(
-    new JsonFileAdapter(data),
-    new SafeStorageAdapter(cipher, join(data, 'tokens')),
-  );
-  const list = new ListService(profiles, link);
-  const connect = new ConnectService(profiles, link, launcher);
+  const link = new WebsocketAdapter({ socket, revive: () => void launcher.start() });
+  const connect = new ConnectService(link, launcher);
   const local: Handler[] = [
     new VersionsHandler(new VersionsService(new ProcessAdapter(process.versions))),
-    new ListHandler(list),
-    new AddHandler(new AddService(profiles, link, list)),
-    new RemoveHandler(new RemoveService(profiles, connect, list)),
-    new SelectHandler(new SelectService(profiles, connect, list)),
     ...windowHandlers(),
     ...browserHandlers(link),
     ...updateHandlers(),

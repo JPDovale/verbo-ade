@@ -25,7 +25,6 @@ import { ConnectStepComponent } from './connect-step.component';
 import { ConnectionsComponent } from './connections.component';
 import { GithubStepComponent } from './github-step.component';
 import { GithubComponent } from './github.component';
-import { MachinesComponent } from './machines.component';
 import { McpsComponent } from './mcps.component';
 import { useWording } from '../hooks/use-wording.hook';
 
@@ -33,7 +32,6 @@ import { useWording } from '../hooks/use-wording.hook';
 const PAGES = [
   { id: 'connections', icon: 'connections' },
   { id: 'appearance', icon: 'appearance' },
-  { id: 'machines', icon: 'machines' },
 ] as const;
 
 type Page = (typeof PAGES)[number];
@@ -100,7 +98,7 @@ function McpsHeading({
 }
 
 /**
- * A seção Configurações: a barra das páginas (Conexões, Aparência, Máquinas), que pode ser recolhida, a página
+ * A seção Configurações: a barra das páginas (Conexões, Aparência), que pode ser recolhida, a página
  * aberta numa janela e, conectando uma conta (de um harness ou do GitHub), uma janela nova ao lado
  * com o login; os servidores MCP de uma conta também abrem ao lado.
  */
@@ -151,7 +149,6 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
               <LanguageSelect language={appearance.language} onChoose={appearance.chooseLanguage} />
             </Card>
           )}
-          {page.id === 'machines' && <MachinesComponent />}
         </Window>
         {connect.state.step !== 'closed' && (
           <Window

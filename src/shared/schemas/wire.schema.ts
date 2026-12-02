@@ -18,19 +18,10 @@ export const serverInfoSchema = z.strictObject({
   build: z.string(),
 });
 
-/** O primeiro quadro de um cliente já pareado (o token só é exigido fora do socket local). */
+/** O primeiro quadro do cliente: a versão do protocolo que ele fala. */
 const helloSchema = z.strictObject({
   type: z.literal('hello'),
   protocol: z.number().int(),
-  token: z.string().min(1).optional(),
-});
-
-/** O primeiro quadro de uma máquina nova: o código de pareamento e o nome dela. */
-const pairSchema = z.strictObject({
-  type: z.literal('pair'),
-  protocol: z.number().int(),
-  code: z.string().min(1),
-  device: z.string().min(1).max(80),
 });
 
 /** Uma chamada de operação de contrato: o id, para casar a resposta, o canal e a entrada. */
@@ -42,11 +33,7 @@ const callSchema = z.strictObject({
 });
 
 /** Os quadros que o cliente manda ao servidor. */
-export const clientFrameSchema = z.discriminatedUnion('type', [
-  helloSchema,
-  pairSchema,
-  callSchema,
-]);
+export const clientFrameSchema = z.discriminatedUnion('type', [helloSchema, callSchema]);
 
 /** Os quadros que o servidor manda ao cliente. */
 export const serverFrameSchema = z.discriminatedUnion('type', [
@@ -54,12 +41,6 @@ export const serverFrameSchema = z.discriminatedUnion('type', [
     type: z.literal('welcome'),
     protocol: z.number().int(),
     server: serverInfoSchema,
-  }),
-  z.strictObject({
-    type: z.literal('paired'),
-    protocol: z.number().int(),
-    server: serverInfoSchema,
-    token: z.string().min(1),
   }),
   z.strictObject({ type: z.literal('refused'), error: errorSchema }),
   z.strictObject({

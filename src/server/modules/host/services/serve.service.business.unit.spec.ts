@@ -41,53 +41,26 @@ const broken = { code: 'io', message: 'disco cheio' };
 
 const gate: Gate = {
   info: () => ok({ id: 's1', name: 'maquina', version: '1.2.3', build: 'b1' }),
-  authorize: () => ok('d1'),
-  pair: () => ok('tok'),
 };
 
 const handlers = [new RestartHandler(new RestartService(new TurnsRepository(), new FixedMock()))];
-const off = { enabled: false, host: '127.0.0.1', port: 7420 };
-const mesh = { enabled: true, host: '100.64.0.1', port: 7421 };
 
 describe('ServeService', () => {
-  test('[SERVE-BUS-U01] serves the handlers on the local socket, with the network off by default', async () => {
+  test('[SERVE-BUS-U01] serves the handlers on the local socket', async () => {
     const transport = new RecordedMock();
     expect(
       await new ServeService(transport, identityOf()).execute(handlers, gate, '/run/verbo.sock'),
-    ).toStrictEqual({ ok: true, value: { local: '/run/verbo.sock', network: 'off' } });
+    ).toStrictEqual({ ok: true, value: '/run/verbo.sock' });
     expect(transport.calls).toStrictEqual([
       { kind: 'listen', channels: ['host:restart'], local: '/run/verbo.sock' },
-      { kind: 'expose', network: off, tls: null },
     ]);
     expect(transport.gate).toBe(gate);
   });
 
-  test('[SERVE-BUS-U02] opens the network that server.json turns on, with its TLS', async () => {
-    const identity = identityOf();
-    const tls = { cert: '/c.pem', key: '/k.pem' };
-    identity.network(mesh);
-    identity.tls(tls);
-    const transport = new RecordedMock();
-    expect(
-      await new ServeService(transport, identity).execute(handlers, gate, '/run/verbo.sock'),
-    ).toStrictEqual({ ok: true, value: { local: '/run/verbo.sock', network: '100.64.0.1:7421' } });
-    expect(transport.calls[1]).toStrictEqual({ kind: 'expose', network: mesh, tls });
-  });
-
-  test('[SERVE-BUS-U03] without the local socket, does not open the network', async () => {
+  test('[SERVE-BUS-U03] passes on a local socket that does not open', async () => {
     const transport = new RecordedMock({ listen: broken });
     expect(
       await new ServeService(transport, identityOf()).execute(handlers, gate, '/run/verbo.sock'),
-    ).toStrictEqual({ ok: false, error: broken });
-    expect(transport.calls.length).toBe(1);
-  });
-
-  test('[SERVE-BUS-U04] passes on a network that does not open', async () => {
-    const identity = identityOf();
-    identity.network(mesh);
-    const transport = new RecordedMock({ hosts: { '100.64.0.1': broken } });
-    expect(
-      await new ServeService(transport, identity).execute(handlers, gate, '/run/verbo.sock'),
     ).toStrictEqual({ ok: false, error: broken });
   });
 

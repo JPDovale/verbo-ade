@@ -44,7 +44,3 @@ Os nomes são em inglês; cada chat usa a aba dele (a última que usou, ou uma n
 | `browser_wait`       | Espera um texto aparecer, ou alguns segundos                                                 |
 
 As duas pontas recebem as ferramentas pelo servidor MCP do app (`verbo`) e as usam sem pedir: o Claude Code pelo `allowedTools`, o Codex pelo `default_tools_approval_mode = "approve"` do servidor `verbo`. A captura volta ao modelo como imagem nas duas.
-
-## O que ainda depende da máquina
-
-O navegador é o da interface. Com um servidor remoto, os agentes de lá pilotam o navegador desta máquina: `localhost` numa página é a máquina da interface, não a do servidor (o servidor de desenvolvimento de um sandbox remoto não abre por `localhost`).

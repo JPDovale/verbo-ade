@@ -36,40 +36,33 @@ function identityOf(documents: DocumentsProvider = new FsAdapter(tempDir())): Id
 const broken = { code: 'io', message: 'disco cheio' };
 
 function serviceOf(identity: IdentityRepository, turns: TurnsRepository): StatusService {
-  return new StatusService(identity, new IdentityService(identity, new FixedMock()), turns);
+  return new StatusService(new IdentityService(identity, new FixedMock()), turns);
 }
 
 const server = { id: 's1', name: 'maquina', version: '1.2.3', build: 'b1' };
 
 describe('StatusService', () => {
-  test('[STAT0-BUS-U01] answers who the server is, the protocol, that it is idle and the network', () => {
+  test('[STAT0-BUS-U01] answers who the server is, the protocol and that it is idle', () => {
     expect(serviceOf(identityOf(), new TurnsRepository()).execute()).toStrictEqual({
       ok: true,
-      value: {
-        server,
-        protocol: 1,
-        busy: false,
-        network: { enabled: false, host: '127.0.0.1', port: 7420, tls: false },
-      },
+      value: { server, protocol: 1, busy: false },
     });
   });
 
-  test('[STAT0-BUS-U02] is busy with a turn running or waiting, and tells when there is TLS', () => {
+  test('[STAT0-BUS-U02] is busy with a turn running or waiting', () => {
     const identity = identityOf();
-    identity.tls({ cert: '/c.pem', key: '/k.pem' });
     const working = new TurnsRepository();
     working.start('c1');
     const asking = new TurnsRepository();
     asking.start('c2');
     void asking.ask('c2', { kind: 'permission', tool: 'Bash', input: 'ls' });
-    const network = { enabled: false, host: '127.0.0.1', port: 7420, tls: true };
     expect(serviceOf(identity, working).execute()).toStrictEqual({
       ok: true,
-      value: { server, protocol: 1, busy: true, network },
+      value: { server, protocol: 1, busy: true },
     });
     expect(serviceOf(identity, asking).execute()).toStrictEqual({
       ok: true,
-      value: { server, protocol: 1, busy: true, network },
+      value: { server, protocol: 1, busy: true },
     });
   });
 
@@ -78,7 +71,6 @@ describe('StatusService', () => {
     const identity = identityOf();
     identity.current();
     const failing = new StatusService(
-      identity,
       new IdentityService(identity, new FixedMock(undefined, { identity: broken })),
       new TurnsRepository(),
     );

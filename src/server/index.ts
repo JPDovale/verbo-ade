@@ -106,24 +106,11 @@ import { StatusService } from './modules/connections/services/status.service';
 import { TestService } from './modules/connections/services/test.service';
 import { ToolsService } from './modules/connections/services/tools.service';
 import { UsageService } from './modules/connections/services/usage.service';
-import { ListHandler as ListDevicesHandler } from './modules/devices/handlers/list.handler';
-import { PairHandler } from './modules/devices/handlers/pair.handler';
-import { RevokeHandler } from './modules/devices/handlers/revoke.handler';
-import { CodesRepository } from './modules/devices/repositories/codes.repository';
-import { PairedRepository } from './modules/devices/repositories/paired.repository';
-import { AuthorizeService } from './modules/devices/services/authorize.service';
-import { ClaimService } from './modules/devices/services/claim.service';
-import { CodeService } from './modules/devices/services/code.service';
-import { ListService as ListDevicesService } from './modules/devices/services/list.service';
-import { RevokeService } from './modules/devices/services/revoke.service';
-import { NetworkHandler } from './modules/host/handlers/network.handler';
 import { RestartHandler } from './modules/host/handlers/restart.handler';
 import { StatusHandler as HostStatusHandler } from './modules/host/handlers/status.handler';
 import { IdentityRepository } from './modules/host/repositories/identity.repository';
-import { ConfigureService as ConfigureHostService } from './modules/host/services/configure.service';
 import { IdentityService } from './modules/host/services/identity.service';
 import { InstallService } from './modules/host/services/install.service';
-import { NetworkService } from './modules/host/services/network.service';
 import { RestartService } from './modules/host/services/restart.service';
 import { ServeService } from './modules/host/services/serve.service';
 import { StatusService as HostStatusService } from './modules/host/services/status.service';
@@ -326,8 +313,6 @@ function foundations(env: Env) {
     bindings: new BindingsRepository(documents),
     registry: new RegistryRepository(documents),
     identity: new IdentityRepository(documents, clock, lifecycle),
-    devices: new PairedRepository(documents, secrets),
-    codes: new CodesRepository(documents),
     turns: new TurnsRepository(),
     runs: new MetricsRunsRepository(documents, disk, new SystemAdapter(16)),
     metrics: new RecordsRepository(disk),
@@ -643,16 +628,11 @@ function browsing(base: Foundations) {
   };
 }
 
-/** O próprio servidor e as máquinas pareadas com ele. */
-function hostHandlers(base: Foundations, transport: WebsocketAdapter, info: IdentityService) {
-  const status = new HostStatusService(base.identity, info, base.turns);
+/** O próprio servidor: como ele está e reiniciar. */
+function hostHandlers(base: Foundations, info: IdentityService) {
   return [
-    new HostStatusHandler(status),
+    new HostStatusHandler(new HostStatusService(info, base.turns)),
     new RestartHandler(new RestartService(base.turns, base.lifecycle)),
-    new NetworkHandler(new NetworkService(base.identity, transport, status)),
-    new PairHandler(new CodeService(base.codes, base.clock)),
-    new ListDevicesHandler(new ListDevicesService(base.devices)),
-    new RevokeHandler(new RevokeService(base.devices)),
   ];
 }
 
@@ -707,22 +687,16 @@ async function serve(env: Env): Promise<void> {
       ),
       evals: new EvalsService(base.definitions, kit.supervisor, tests.check, base.guard),
     }),
-    ...hostHandlers(base, transport, info),
+    ...hostHandlers(base, info),
   ];
   base.jobs.push(metricsJob(base, gh));
-  const authorize = new AuthorizeService(base.devices, base.clock);
-  const claim = new ClaimService(base.codes, base.devices, base.clock, new SystemAdapter(24));
   const served = await new ServeService(transport, base.identity).execute(
     handlers,
-    {
-      info: () => info.execute(),
-      authorize: (token) => authorize.execute(token),
-      pair: (code, device) => claim.execute(code, device),
-    },
+    { info: () => info.execute() },
     folders(env).socket,
   );
   if (!served.ok) fatal(served.error.message);
-  say(`Verbo ADE server: ${served.value.local} (rede: ${served.value.network})`);
+  say(`Verbo ADE server: ${served.value}`);
   const started = await Promise.all(base.jobs.map((job) => job.start()));
   started.forEach((result, index) =>
     say(`${base.jobs[index]?.name ?? 'job'}: ${result.ok ? result.value : result.error.message}`),
@@ -743,26 +717,6 @@ function say(line: string): void {
 function fatal(message: string): never {
   process.stderr.write(`${message}\n`);
   process.exit(1);
-}
-
-/** `network <host> <porta> [--tls <cert> <chave>]` ou `network off`: grava, sem aplicar. */
-function network(env: Env, args: readonly string[]): void {
-  const base = foundations(env);
-  const current = base.identity.current();
-  if (!current.ok) fatal(current.error.message);
-  const [host, port] = args;
-  const tlsAt = args.indexOf('--tls');
-  const tls =
-    tlsAt === -1 ? undefined : { cert: args[tlsAt + 1] ?? '', key: args[tlsAt + 2] ?? '' };
-  const wanted =
-    host === 'off'
-      ? { ...current.value.network, enabled: false }
-      : { enabled: true, host: host ?? '', port: Number(port) };
-  const saved = new ConfigureHostService(base.identity).execute(wanted, tls);
-  if (!saved.ok) fatal(saved.error.message);
-  say(
-    `Acesso pela rede gravado (${host === 'off' ? 'desligado' : `${wanted.host}:${String(wanted.port)}`}): reinicie o servidor.`,
-  );
 }
 
 /** O serviço do sistema desta máquina. */
@@ -799,27 +753,15 @@ async function metrics(env: Env, args: readonly string[]): Promise<void> {
   say(JSON.stringify(report.value, null, 2));
 }
 
-/** A linha de comando: `serve` (o padrão), `install`, `uninstall`, `pair` e `network`. */
+/** A linha de comando: `serve` (o padrão), `install`, `uninstall` e `metrics`. */
 function main(): void {
   const env = readEnv();
   const args = process.argv.slice(1).filter((arg) => !arg.endsWith('.js'));
   const [command = 'serve', ...rest] = args;
-  const base = (): Foundations => foundations(env);
   if (command === 'serve') return void serve(env);
   if (command === 'install' || command === 'uninstall') return manageService(env, command);
-  if (command === 'pair') {
-    const code = new CodeService(base().codes, base().clock).execute();
-    return code.ok
-      ? say(
-          `Código de pareamento: ${code.value.code} (vale por ${String(code.value.minutes)} minutos)`,
-        )
-      : fatal(code.error.message);
-  }
-  if (command === 'network') return network(env, rest);
   if (command === 'metrics') return void metrics(env, rest);
-  fatal(
-    `Comando desconhecido: ${command}. Use serve, install, uninstall, pair, network ou metrics.`,
-  );
+  fatal(`Comando desconhecido: ${command}. Use serve, install, uninstall ou metrics.`);
 }
 
 main();
