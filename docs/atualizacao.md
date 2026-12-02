@@ -28,6 +28,8 @@ Junto com o pacote sai o índice que o app instalado consulta: `latest-linux.yml
 
 O `publish` do `electron-builder.yml` diz de onde o app lê as versões e para onde elas vão: as releases do repositório. O repositório precisa ser público (ou o `publish` apontar para outro lugar: um servidor de arquivos com `provider: generic`, por exemplo), porque o app instalado baixa a versão nova sem credencial.
 
+O repositório `JPDovale/verbo-ade` ainda não foi criado. Até lá nada se publica, e um app empacotado procura a versão, não acha e tenta de novo a cada 5 minutos, sem avisar ninguém. Para ligar: criar o repositório público com esse nome (ou acertar `owner` e `repo` no `publish`), apontar o `origin` para ele e enviar a primeira tag.
+
 ## Como o app se atualiza
 
 O processo principal tem uma vigia (`src/main/modules/updates`): ela procura uma versão nova assim que o app abre e, depois, a cada 30 minutos (5, depois de uma procura que falhou). Achada uma, o download começa sozinho, em segundo plano.
