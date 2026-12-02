@@ -156,7 +156,7 @@ async function running(w: World) {
   await vi.waitFor(async () =>
     expect(await dispatch(w.list, {})).toStrictEqual({
       ok: true,
-      value: { sandboxes: [vitrine(w, { status: 'running' })] },
+      value: { sandboxes: [vitrine(w, { status: 'running' })], limits: {} },
     }),
   );
 }
@@ -174,7 +174,7 @@ describe('StartHandler', () => {
     await vi.waitFor(async () =>
       expect(await dispatch(w.list, {})).toStrictEqual({
         ok: true,
-        value: { sandboxes: [vitrine(w, { status: 'running' })] },
+        value: { sandboxes: [vitrine(w, { status: 'running' })], limits: {} },
       }),
     );
     expect(w.supervisor.spawned.map((run) => run.script)).toStrictEqual([
@@ -203,7 +203,7 @@ describe('StartHandler', () => {
     await vi.waitFor(async () =>
       expect(await dispatch(w.list, {})).toStrictEqual({
         ok: true,
-        value: { sandboxes: [vitrine(w, { status: 'stopped' })] },
+        value: { sandboxes: [vitrine(w, { status: 'stopped' })], limits: {} },
       }),
     );
     expect(await dispatch(w.start, { id: 'main-t1' })).toStrictEqual({
@@ -213,7 +213,7 @@ describe('StartHandler', () => {
     await vi.waitFor(async () =>
       expect(await dispatch(w.list, {})).toStrictEqual({
         ok: true,
-        value: { sandboxes: [vitrine(w, { status: 'running' })] },
+        value: { sandboxes: [vitrine(w, { status: 'running' })], limits: {} },
       }),
     );
     expect(w.supervisor.spawned.map((run) => run.script)).toStrictEqual([
@@ -237,7 +237,7 @@ describe('StartHandler', () => {
     });
     expect(await dispatch(w.list, {})).toStrictEqual({
       ok: true,
-      value: { sandboxes: [vitrine(w, { ports: {}, status: 'stopped', url: null })] },
+      value: { sandboxes: [vitrine(w, { ports: {}, status: 'stopped', url: null })], limits: {} },
     });
   });
 
@@ -249,6 +249,7 @@ describe('StartHandler', () => {
         ok: true,
         value: {
           sandboxes: [vitrine(w, { status: 'failed', error: 'Não deu para rodar: pnpm dev' })],
+          limits: {},
         },
       }),
     );

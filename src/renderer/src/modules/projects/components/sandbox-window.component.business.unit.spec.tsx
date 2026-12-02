@@ -48,11 +48,12 @@ function windowOf(target: SandboxWindowProps['target']) {
   return { onShow, ...element, view: within(element.container) };
 }
 
-/** Os canais pedidos, fora as leituras que se repetem (a lista e a saída). */
+/** As leituras que se repetem sozinhas: a lista, a saída e o consumo. */
+const READS = ['sandboxes:list', 'sandboxes:log', 'sandboxes:usage'];
+
+/** Os canais pedidos, fora as leituras que se repetem. */
 function asked(calls: readonly Call[]): Call[] {
-  return calls.filter(
-    (call) => call.channel !== 'sandboxes:list' && call.channel !== 'sandboxes:log',
-  );
+  return calls.filter((call) => !READS.includes(call.channel));
 }
 
 describe('SandboxWindowComponent', () => {

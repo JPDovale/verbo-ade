@@ -91,20 +91,20 @@ import { SuiteService } from '../../tests/services/suite.service';
 import { TestToolsService } from '../../tests/services/test-tools.service';
 import { WaitService } from '../../tests/services/wait.service';
 import { ToolsService } from './tools.service';
-
 import { LaunchService } from '../../sandboxes/services/launch.service';
 import { StartService as SandboxStartService } from '../../sandboxes/services/start.service';
 import { StopService as SandboxStopService } from '../../sandboxes/services/stop.service';
 import { ViewService as SandboxViewService } from '../../sandboxes/services/view.service';
 import { ToolsService as SandboxToolsService } from '../../sandboxes/services/tools.service';
-
 import { LineageService } from '../../tests/services/lineage.service';
 import { LookService } from '../../sandboxes/services/look.service';
 import { RenameService } from '../../sandboxes/services/rename.service';
 import { ReadService } from './read.service';
-
 import { CreateService as SandboxCreateService } from '../../sandboxes/services/create.service';
+import { ChooseService } from '../../sandboxes/services/choose.service';
 import { RegisterService } from '../../sandboxes/services/register.service';
+import { RiseService } from '../../sandboxes/services/rise.service';
+import { SwitchService } from '../../sandboxes/services/switch.service';
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
   return new RenameService(
@@ -128,24 +128,23 @@ function sandboxTools(): SandboxToolsService {
   const records = new RecordsRepository(sandboxes);
   const runs = new RunsRepository();
   const view = new SandboxViewService(runs);
-  const compose = new YamlAdapter();
   const ports = new TableMock();
   const docker = new RecordedDocker();
-  const plans = new PlanService(new RecipesRepository(disk), disk, compose);
+  const plans = new PlanService(new RecipesRepository(disk), disk, new YamlAdapter());
   const lease = new LeaseService(records, ports, docker);
   const prepare = new PrepareService(records, plans, lease, runs);
-  const isolate = new IsolateService(disk, compose, docker);
+  const isolate = new IsolateService(disk, new YamlAdapter(), docker);
   const stage = new StageService(new CopyService(disk, runs), isolate);
   const run = new RunService(runs, new SupervisorMock(), ports);
   const launch = new LaunchService(records, runs, stage, run);
   const register = new RegisterService(records, new GitMock([]), sandboxes, new FixedMock());
   const start = new SandboxStartService(prepare, launch, view);
-  return new SandboxToolsService(
-    new LookService(records, runs, view, plans),
-    new SandboxCreateService(register, start, view),
-    new SandboxStopService(records, runs, view, docker),
-    new FixedMock(),
-  );
+  const look = new LookService(records, runs, view, plans);
+  const stop = new SandboxStopService(records, runs, view, docker);
+  const clock = new FixedMock();
+  const change = new SwitchService(new ChooseService(records, register, plans), look, stop, clock);
+  const rise = new RiseService(new SandboxCreateService(register, start, view), look, clock);
+  return new SandboxToolsService(look, change, rise, stop);
 }
 
 /** O revezamento do navegador sem interface nenhuma: os chats não ganham as ferramentas dele. */

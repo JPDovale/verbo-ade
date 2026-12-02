@@ -4,6 +4,7 @@ import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Recipe, SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import type {
   ComposeProvider,
+  ComposeService,
   Published,
 } from '../../../shared/providers/compose/compose.provider';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
@@ -28,6 +29,14 @@ export interface Composed {
   /** O `name:` dele, se tem. */
   readonly name: string | null;
   readonly published: readonly Mapped[];
+  /** Os serviços dele, com os de que cada um depende. */
+  readonly services: readonly ComposeService[];
+}
+
+/** Os serviços dos composes de um sandbox: os que sobem e os que ficam desligados, na ordem. */
+export interface Containers {
+  readonly on: readonly string[];
+  readonly off: readonly string[];
 }
 
 /** Como um sandbox sobe: a receita, as portas que ele reserva, a que diz que subiu e os composes. */
@@ -68,6 +77,31 @@ export class PlanService {
     private readonly compose: ComposeProvider,
   ) {}
 
+  /**
+   * Os serviços dos composes que sobem num sandbox: sem escolha, todos; com uma, os escolhidos e os
+   * de que eles dependem (o `depends_on`, também os de outro compose da receita), e o resto
+   * desligado.
+   */
+  static containersOf(composes: readonly Composed[], chosen?: readonly string[]): Containers {
+    const services = composes.flatMap((composed) => composed.services);
+    const names = [...new Set(services.map((service) => service.name))];
+    if (chosen === undefined) return { on: names, off: [] };
+    const needs = new Map<string, string[]>();
+    for (const service of services)
+      needs.set(service.name, [...(needs.get(service.name) ?? []), ...service.needs]);
+    const on = new Set<string>();
+    const pending = [...chosen];
+    for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
+      if (on.has(name)) continue;
+      on.add(name);
+      pending.push(...(needs.get(name) ?? []));
+    }
+    return {
+      on: names.filter((name) => on.has(name)),
+      off: names.filter((name) => !on.has(name)),
+    };
+  }
+
   execute(record: SandboxRecord): Result<Plan | null, AppError> {
     const recipe = this.recipes.read(record.project);
     if (!recipe.ok || recipe.value === null) return recipe.ok ? ok(null) : recipe;
@@ -90,6 +124,7 @@ export class PlanService {
           ...port,
           name: unique(variableOf(port), taken),
         })),
+        services: inspected.value.services,
       });
     }
     const { ports } = recipe.value;

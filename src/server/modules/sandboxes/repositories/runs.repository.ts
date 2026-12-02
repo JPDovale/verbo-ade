@@ -1,5 +1,6 @@
 import { plain } from '../../../../shared/kernel/terminal';
 import type { SandboxStatus } from '../../../../shared/schemas/sandbox.schema';
+import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { Supervised } from '../../../shared/providers/supervisor/supervisor.provider';
 
 /** O tanto de saída guardado por sandbox: passou disso, o começo vai embora. */
@@ -13,7 +14,14 @@ interface Run {
   /** A mesma saída como o terminal a mostra: com as cores e os movimentos dele. */
   screen: string;
   current: Supervised | undefined;
+  /** Quando alguém usou o sandbox pela última vez (em ms); sem uso desde que o servidor subiu, nada. */
+  touched: number | undefined;
+  /** A ordem de chegada na fila (só com `queued`). */
+  queued: number;
 }
+
+/** Quem quer saber de cada troca de estado (a fila do limite, para subir o próximo). */
+type Watcher = (id: string, status: SandboxStatus) => void;
 
 /** Os estados de quem está subindo ou no ar, mesmo sem um comando ligado agora. */
 const ACTIVE: readonly SandboxStatus[] = ['preparing', 'starting', 'running'];
@@ -25,6 +33,8 @@ const IDLE: Readonly<Run> = {
   log: '',
   screen: '',
   current: undefined,
+  touched: undefined,
+  queued: 0,
 };
 
 /** Só o fim, até `KEEP`. */
@@ -34,10 +44,18 @@ function tail(text: string): string {
 
 /**
  * O que os sandboxes estão fazendo agora, só na memória: a aplicação não sobrevive ao servidor (ele
- * para tudo ao sair), então todo sandbox começa parado.
+ * para tudo ao sair), então todo sandbox começa parado. Também quando cada um foi usado pela última
+ * vez (pelo relógio dado; sem relógio, nenhum fica ocioso) e a ordem da fila do limite.
  */
 export class RunsRepository {
   private readonly runs = new Map<string, Run>();
+  private readonly watchers: Watcher[] = [];
+  private readonly born: number | undefined;
+  private arrivals = 0;
+
+  constructor(private readonly clock?: ClockProvider) {
+    this.born = this.now();
+  }
 
   status(id: string): SandboxStatus {
     return this.runs.get(id)?.status ?? 'stopped';
@@ -50,8 +68,42 @@ export class RunsRepository {
   /** Muda o estado (o erro só fica com `failed`). */
   set(id: string, status: SandboxStatus, error: string | null = null): void {
     const run = this.runOf(id);
+    const changed = run.status !== status;
     run.status = status;
     run.error = status === 'failed' ? error : null;
+    if (status === 'queued' && changed) {
+      this.arrivals += 1;
+      run.queued = this.arrivals;
+    }
+    if (changed) for (const watcher of this.watchers) watcher(id, status);
+  }
+
+  /** Avisa `watcher` de cada troca de estado, depois de ela acontecer. */
+  watch(watcher: Watcher): void {
+    this.watchers.push(watcher);
+  }
+
+  /** Os sandboxes na fila, na ordem de chegada. */
+  waiting(): string[] {
+    return [...this.runs.entries()]
+      .filter(([, run]) => run.status === 'queued')
+      .toSorted(([, one], [, other]) => one.queued - other.queued)
+      .map(([id]) => id);
+  }
+
+  /** Alguém usou o sandbox agora (subiu, olhou o estado, abriu a saída ou o terminal). */
+  touch(id: string): void {
+    this.runOf(id).touched = this.now();
+  }
+
+  /**
+   * Há quanto tempo, em ms, ninguém usa o sandbox: desde o último uso, ou desde que o servidor subiu.
+   * Sem relógio, 0.
+   */
+  idle(id: string): number {
+    const now = this.now();
+    const since = this.runs.get(id)?.touched ?? this.born;
+    return now === undefined || since === undefined ? 0 : now - since;
   }
 
   /** Acrescenta à saída (o texto limpo e o do terminal), guardando só o fim. */
@@ -88,6 +140,14 @@ export class RunsRepository {
 
   forget(id: string): void {
     this.runs.delete(id);
+  }
+
+  /** A hora do relógio, em ms (sem relógio, ou com uma hora que não se lê, nada). */
+  private now(): number | undefined {
+    const now = this.clock?.now();
+    if (now === undefined || !now.ok) return undefined;
+    const ms = Date.parse(now.value);
+    return Number.isNaN(ms) ? undefined : ms;
   }
 
   private runOf(id: string): Run {

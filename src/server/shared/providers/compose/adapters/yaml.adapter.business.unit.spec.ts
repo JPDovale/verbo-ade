@@ -60,11 +60,14 @@ const PUBLISHED = [
   { service: 'api', target: 8080, protocol: 'tcp', ip: null, host: 8080 },
 ] as const;
 
+/** Os serviços do COMPOSE, na ordem: nenhum depende de outro. */
+const SERVICES = ['db', 'redis', 'collector', 'jaeger', 'api'].map((name) => ({ name, needs: [] }));
+
 describe('YamlAdapter', () => {
   test('[YAML-BUS-U01] reads the name and every port published on the host, short and long, ranges and variables included', () => {
     expect(new YamlAdapter().inspect(COMPOSE)).toStrictEqual({
       ok: true,
-      value: { name: 'loja', published: PUBLISHED },
+      value: { name: 'loja', published: PUBLISHED, services: SERVICES },
     });
   });
 
@@ -74,11 +77,17 @@ describe('YamlAdapter', () => {
       adapter.inspect(
         'services:\n  a:\n    ports:\n      - "9000"\n      - 9001\n      - target: 80\n',
       ),
-    ).toStrictEqual({ ok: true, value: { name: null, published: [] } });
-    expect(adapter.inspect('')).toStrictEqual({ ok: true, value: { name: null, published: [] } });
+    ).toStrictEqual({
+      ok: true,
+      value: { name: null, published: [], services: [{ name: 'a', needs: [] }] },
+    });
+    expect(adapter.inspect('')).toStrictEqual({
+      ok: true,
+      value: { name: null, published: [], services: [] },
+    });
     expect(adapter.inspect('services: 3\n')).toStrictEqual({
       ok: true,
-      value: { name: null, published: [] },
+      value: { name: null, published: [], services: [] },
     });
   });
 
@@ -92,6 +101,7 @@ describe('YamlAdapter', () => {
       value: {
         name: null,
         published: [{ service: 'collector', target: 4317, protocol: 'tcp', ip: null, host: 4317 }],
+        services: [{ name: 'collector', needs: [] }],
       },
     });
   });
@@ -193,6 +203,38 @@ services:
         message:
           'O compose não é um YAML válido: Flow sequence in block collection must be sufficiently indented and end with a ] at line 3, column 1:\n\n  a: [\n\n^\n',
       },
+    });
+  });
+
+  test('[YAML-BUS-U08] each service comes with the services it depends on, in the short and in the long form', () => {
+    expect(
+      new YamlAdapter().inspect(
+        'services:\n  db:\n    image: postgres\n  worker:\n    depends_on: [db]\n  api:\n    depends_on:\n      db:\n        condition: service_healthy\n      worker:\n        condition: service_started\n',
+      ),
+    ).toStrictEqual({
+      ok: true,
+      value: {
+        name: null,
+        published: [],
+        services: [
+          { name: 'db', needs: [] },
+          { name: 'worker', needs: ['db'] },
+          { name: 'api', needs: ['db', 'worker'] },
+        ],
+      },
+    });
+  });
+
+  test('[YAML-BUS-U09] the services turned off get a profile nobody turns on, in place of the ones they had', () => {
+    expect(
+      new YamlAdapter().rewrite(
+        'services:\n  db:\n    image: postgres\n  inference:\n    image: model\n  debug:\n    image: tools\n    profiles: [debug]\n',
+        { project: 'loja-t1', ports: [], moves: {}, off: ['inference', 'debug'] },
+      ),
+    ).toStrictEqual({
+      ok: true,
+      value:
+        'services:\n  db:\n    image: postgres\n  inference:\n    image: model\n    profiles:\n      - verbo-desligado\n  debug:\n    image: tools\n    profiles:\n      - verbo-desligado\nname: loja-t1\n',
     });
   });
 });

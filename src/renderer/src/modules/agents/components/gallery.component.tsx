@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Card } from '../../../design-system/primitives/card.primitive';
+import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
 import { Grid } from '../../../design-system/primitives/grid.primitive';
 import { Mascot } from '../../../design-system/primitives/mascot.primitive';
 import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
@@ -9,9 +10,11 @@ import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
+import type { Sandbox, SandboxUsage } from '../../../../../shared/schemas/sandbox.schema';
 import { useText } from '../../language/hooks/use-text.hook';
 import { StatusComponent } from '../../projects/components/status.component';
 import { useSandboxes } from '../../projects/hooks/use-sandboxes.hook';
+import { useUsage } from '../../projects/hooks/use-usage.hook';
 import { useWording as useProjectWording } from '../../projects/hooks/use-wording.hook';
 import { MarkComponent } from '../../rooms/components/mark.component';
 import { useWording } from '../hooks/use-wording.hook';
@@ -72,6 +75,60 @@ function Part({
 }
 
 /** Os sandboxes do projeto: o ponto de estado, a branch e o estado de cada um, e criar outro. */
+/** As escolhas do limite de sandboxes no ar ao mesmo tempo: sem limite, ou de 1 a 8. */
+const LIMITS = ['none', '1', '2', '3', '4', '5', '6', '8'] as const;
+
+/** Os estados que contam como no ar: o consumo aparece, e eles ocupam uma vaga do limite. */
+const UP: readonly Sandbox['status'][] = ['preparing', 'starting', 'running'];
+
+/**
+ * O pé da parte dos sandboxes: o consumo somado dos que estão no ar e quantos podem ficar no ar ao
+ * mesmo tempo nesta máquina (os de fora esperam na fila).
+ */
+function Limit({
+  project,
+  own,
+  usage,
+  sandboxes,
+}: {
+  readonly project: string;
+  readonly own: readonly Sandbox[];
+  readonly usage: ReadonlyMap<string, SandboxUsage>;
+  readonly sandboxes: ReturnType<typeof useSandboxes>;
+}): ReactElement {
+  const wording = useProjectWording();
+  const up = own.filter((sandbox) => UP.includes(sandbox.status));
+  const readings = own.flatMap((sandbox) => usage.get(sandbox.id) ?? []);
+  const cpu = readings.reduce((sum, reading) => sum + reading.cpu, 0);
+  const memory = readings.reduce((sum, reading) => sum + reading.memory, 0);
+  const limit = sandboxes.limitOf(project);
+  const name = (id: string): string => (id === 'none' ? wording.noLimit : id);
+  return (
+    <Stack align="center" direction="row" gap="small" wrap>
+      <Text size="small" tone="muted">
+        {wording.usageTotal(up.length, cpu, memory)}
+      </Text>
+      <Spacer />
+      <Text size="small" tone="faint">
+        {wording.limit}
+      </Text>
+      <Dropdown
+        heading={{ title: wording.limit, hint: wording.limitHint }}
+        items={LIMITS.map((id) => ({ id, content: <Text inline>{name(id)}</Text> }))}
+        label={wording.limit}
+        onChoose={(id) => void sandboxes.setLimit(project, id === 'none' ? null : Number(id))}
+        selected={limit === null ? 'none' : String(limit)}
+        value={
+          <Text inline size="small" tone="muted">
+            {limit === null ? wording.noLimit : String(limit)}
+          </Text>
+        }
+        variant="header"
+      />
+    </Stack>
+  );
+}
+
 function Sandboxes({
   project,
   sandboxes,
@@ -84,29 +141,39 @@ function Sandboxes({
   readonly onCreate: () => void;
 }): ReactElement {
   const wording = useProjectWording();
+  const usage = useUsage(project);
   // Uma worktree em que nada foi iniciado não é um sandbox.
   const own = sandboxes.of(project).filter((sandbox) => sandbox.kind !== 'worktree');
   const none = sandboxes.state.status !== 'loading' && own.length === 0;
+  const detail = (sandbox: Sandbox): string => {
+    const reading = usage.get(sandbox.id);
+    const status = wording.status(sandbox.status);
+    if (!UP.includes(sandbox.status) || reading === undefined) return status;
+    return `${status} · ${wording.usage(reading.cpu, reading.memory)}`;
+  };
   return (
-    <Part
-      create={wording.newSandbox}
-      empty={none ? wording.noSandboxes : undefined}
-      onCreate={onCreate}
-      title={wording.sandboxes}
-    >
-      {own.map((sandbox) => (
-        <Card key={sandbox.id}>
-          <NavItem
-            active={false}
-            detail={wording.status(sandbox.status)}
-            height="roomy"
-            label={sandbox.branch ?? wording.detached(sandbox.from)}
-            leading={<StatusComponent status={sandbox.status} />}
-            onPress={() => onOpen({ kind: 'sandbox', slug: sandbox.id })}
-          />
-        </Card>
-      ))}
-    </Part>
+    <Stack align="stretch" gap="small">
+      <Part
+        create={wording.newSandbox}
+        empty={none ? wording.noSandboxes : undefined}
+        onCreate={onCreate}
+        title={wording.sandboxes}
+      >
+        {own.map((sandbox) => (
+          <Card key={sandbox.id}>
+            <NavItem
+              active={false}
+              detail={detail(sandbox)}
+              height="roomy"
+              label={sandbox.branch ?? wording.detached(sandbox.from)}
+              leading={<StatusComponent status={sandbox.status} />}
+              onPress={() => onOpen({ kind: 'sandbox', slug: sandbox.id })}
+            />
+          </Card>
+        ))}
+      </Part>
+      <Limit own={own} project={project} sandboxes={sandboxes} usage={usage} />
+    </Stack>
   );
 }
 

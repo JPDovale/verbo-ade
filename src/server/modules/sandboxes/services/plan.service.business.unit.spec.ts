@@ -6,7 +6,7 @@ import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { RecipesRepository } from '../repositories/recipes.repository';
-import { PlanService } from './plan.service';
+import { PlanService, type Composed } from './plan.service';
 
 const roots: string[] = [];
 
@@ -64,6 +64,11 @@ function world() {
     writeFileSync(join(path, file), text);
   };
   return { path, plans, record, recipe, copied };
+}
+
+/** Um compose só com os serviços (o que a escolha olha). */
+function servicesOnly(file: string, services: Composed['services']): Composed {
+  return { file, text: '', name: null, published: [], services };
 }
 
 describe('PlanService', () => {
@@ -127,6 +132,11 @@ describe('PlanService', () => {
                 host: 4318,
                 name: 'COMPOSE_OTEL_COLLECTOR_4318',
               },
+            ],
+            services: [
+              { name: 'db', needs: [] },
+              { name: 'otel-collector', needs: [] },
+              { name: 'worker', needs: [] },
             ],
           },
         ],
@@ -198,6 +208,32 @@ describe('PlanService', () => {
         code: 'invalid-recipe',
         message: '.verbo/sandbox.yaml: ports: Too small: expected array to have >=1 items',
       },
+    });
+  });
+
+  test('[PLAN-BUS-U08] without a choice every compose service runs; with one, the chosen ones and what they depend on, across composes', () => {
+    const composes = [
+      servicesOnly('compose.yaml', [
+        { name: 'db', needs: [] },
+        { name: 'api', needs: ['db', 'cache'] },
+        { name: 'inference', needs: [] },
+      ]),
+      servicesOnly('infra/compose.yaml', [
+        { name: 'cache', needs: [] },
+        { name: 'grafana', needs: [] },
+      ]),
+    ];
+    expect(PlanService.containersOf(composes)).toStrictEqual({
+      on: ['db', 'api', 'inference', 'cache', 'grafana'],
+      off: [],
+    });
+    expect(PlanService.containersOf(composes, ['api'])).toStrictEqual({
+      on: ['db', 'api', 'cache'],
+      off: ['inference', 'grafana'],
+    });
+    expect(PlanService.containersOf(composes, [])).toStrictEqual({
+      on: [],
+      off: ['db', 'api', 'inference', 'cache', 'grafana'],
     });
   });
 });

@@ -46,6 +46,7 @@ const COMPOSE: Composed = {
   file: 'compose.yaml',
   text: 'services:\n  db:\n    ports:\n      - "5432:5432"\n',
   name: null,
+  services: [{ name: 'db', needs: [] }],
   published: [
     { service: 'db', target: 5432, protocol: 'tcp', ip: null, host: 5432, name: 'COMPOSE_DB_5432' },
   ],

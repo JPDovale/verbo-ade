@@ -1,6 +1,12 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
 
+/** O quanto containers gastam agora: CPU em porcentagem de um núcleo e memória em bytes. */
+export interface Spent {
+  readonly cpu: number;
+  readonly memory: number;
+}
+
 /** Um compose do projeto e a cópia dele no sandbox. */
 export interface Route {
   /** O arquivo do projeto, na cópia do sandbox (o caminho absoluto). */
@@ -35,4 +41,11 @@ export abstract class DockerProvider {
    * dele, mesmo ocupadas, quando ele sobe de novo.
    */
   abstract published(folder: string): Promise<Result<readonly number[], AppError>>;
+  /**
+   * O quanto os containers no ar dos projetos de cada sandbox gastam agora, somados por pasta do
+   * `docker` (a pasta sem container no ar, zero). Lido na hora, sem guardar nada.
+   */
+  abstract usage(
+    folders: readonly string[],
+  ): Promise<Result<Readonly<Record<string, Spent>>, AppError>>;
 }

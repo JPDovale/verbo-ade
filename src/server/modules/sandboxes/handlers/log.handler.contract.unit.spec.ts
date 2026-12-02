@@ -157,7 +157,7 @@ async function running(w: World) {
   await vi.waitFor(async () =>
     expect(await dispatch(w.list, {})).toStrictEqual({
       ok: true,
-      value: { sandboxes: [vitrine(w, { status: 'running' })] },
+      value: { sandboxes: [vitrine(w, { status: 'running' })], limits: {} },
     }),
   );
 }

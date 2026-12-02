@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { projectPathSchema } from '../schemas/project.schema';
-import { sandboxSchema } from '../schemas/sandbox.schema';
+import { sandboxLimitSchema, sandboxSchema, sandboxUsageSchema } from '../schemas/sandbox.schema';
 import { defineContract } from '../kernel/contract';
 
 const byId = z.strictObject({ id: sandboxSchema.shape.id });
@@ -13,10 +13,16 @@ const byProject = z.strictObject({ project: projectPathSchema });
  * agentes, nas tarefas.
  */
 export const sandboxesContract = defineContract('sandboxes', {
-  /** Os sandboxes desta máquina (de todos os projetos), com o estado de cada um agora. */
+  /**
+   * Os sandboxes desta máquina (de todos os projetos), com o estado de cada um agora, e o limite de
+   * sandboxes no ar de cada projeto que tem um.
+   */
   list: {
     input: z.strictObject({}),
-    output: z.strictObject({ sandboxes: z.array(sandboxSchema) }),
+    output: z.strictObject({
+      sandboxes: z.array(sandboxSchema),
+      limits: z.record(projectPathSchema, sandboxLimitSchema),
+    }),
   },
   /**
    * Sobe a aplicação na pasta dada (onde se trabalha agora: a raiz do projeto ou a worktree de um
@@ -48,6 +54,22 @@ export const sandboxesContract = defineContract('sandboxes', {
   recipe: {
     input: byProject,
     output: z.strictObject({ text: z.string().nullable(), suggested: z.string() }),
+  },
+  /**
+   * O quanto cada sandbox do projeto gasta agora (a aplicação e os containers dele): CPU e memória,
+   * lidas na hora e não gravadas. Ler não conta como uso do sandbox.
+   */
+  usage: {
+    input: byProject,
+    output: z.strictObject({ usage: z.array(sandboxUsageSchema) }),
+  },
+  /**
+   * Grava quantos sandboxes do projeto podem estar no ar ao mesmo tempo nesta máquina (`null`: sem
+   * limite). Os que passam do limite esperam na fila e sobem sozinhos quando uma vaga abre.
+   */
+  limit: {
+    input: z.strictObject({ project: projectPathSchema, limit: sandboxLimitSchema.nullable() }),
+    output: z.strictObject({ project: projectPathSchema, limit: sandboxLimitSchema.nullable() }),
   },
   /** Grava a receita do projeto (só se ela for válida). */
   save: {

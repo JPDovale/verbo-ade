@@ -13,6 +13,7 @@ import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripte
 import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
+import { ChooseService } from './choose.service';
 import { CopyService } from './copy.service';
 import { IsolateService } from './isolate.service';
 import { LaunchService } from './launch.service';
@@ -25,7 +26,9 @@ import { StartService } from './start.service';
 import { CreateService } from './create.service';
 import { RegisterService } from './register.service';
 import { FixedMock as FixedGit } from '../../../shared/providers/git/mocks/fixed.mock';
+import { RiseService } from './rise.service';
 import { StopService } from './stop.service';
+import { SwitchService } from './switch.service';
 import { ToolsService } from './tools.service';
 import { ViewService } from './view.service';
 
@@ -102,11 +105,14 @@ function world(setup = 0, answering = true, others: readonly string[] = []) {
   // O projeto também é um repositório: a pasta dele ganha um sandbox na hora em que sobe.
   const git = new FixedGit([project, ...others], 'Ana', { all: ['main'], current: 'main' });
   const register = new RegisterService(records, git, new FsAdapter(folder()), clock);
+  const look = new LookService(records, runs, view, plans);
+  const stop = new StopService(records, runs, view, docker);
+  const create = new CreateService(register, new StartService(prepare, launch, view), view);
   const tools = new ToolsService(
-    new LookService(records, runs, view, plans),
-    new CreateService(register, new StartService(prepare, launch, view), view),
-    new StopService(records, runs, view, docker),
-    clock,
+    look,
+    new SwitchService(new ChooseService(records, register, plans), look, stop, clock),
+    new RiseService(create, look, clock),
+    stop,
   );
   return { project, record, records, runs, supervisor, clock, tools, git };
 }
@@ -143,6 +149,27 @@ function call(
 ): Promise<unknown> {
   const tool = tools.execute(chat).find((candidate) => candidate.name === name);
   return tool?.start(input) ?? Promise.resolve(`sem ${name}`);
+}
+
+/** A receita com um compose (banco, inferência e um worker que depende do banco) na cópia. */
+function composed(project: string, path: string): void {
+  writeFileSync(join(project, '.verbo/sandbox.yaml'), `${RECIPE}compose: [compose.yaml]\n`);
+  writeFileSync(
+    join(path, 'compose.yaml'),
+    'services:\n  db:\n    image: postgres\n  inference:\n    image: model\n  worker:\n    image: worker\n    depends_on: [db]\n',
+  );
+}
+
+/** O que a ferramenta diz da cópia, no estado dado, com as linhas dos containers. */
+function answered(status: string, ...containers: string[]): string {
+  return [
+    `Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: ${status}`,
+    'Endereço: http://localhost:20000',
+    'Serviços e portas:',
+    '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
+    '- REDIS_PORT (REDIS_PORT): localhost:20001',
+    ...containers,
+  ].join('\n');
 }
 
 describe('ToolsService (sandboxes)', () => {
@@ -360,5 +387,72 @@ describe('ToolsService (sandboxes)', () => {
     expect(await call(tools, chat, 'sandbox_start', { path: '/fora' })).toBe(
       '/fora não é a pasta de um repositório git: /fora não está num repositório git.',
     );
+  });
+
+  test('[TOOL1-BUS-U12] with services, only those and what they depend on go up, the choice is saved and the answer lists the containers', async () => {
+    const { project, record, records, tools } = world();
+    composed(project, record.path);
+    const chat = chatIn(record.path, project);
+    expect(await call(tools, chat, 'sandbox_start', { services: ['worker'], wait: false })).toBe(
+      answered(
+        'preparing',
+        'Containers dos composes: db, worker',
+        'Desligados (suba com services para ligar): inference',
+      ),
+    );
+    const saved = records.get('busca-t1');
+    expect(saved.ok && saved.value.services).toStrictEqual(['worker']);
+    expect(await call(tools, chat, 'sandbox_status', { lines: 0 })).toBe(
+      answered(
+        'starting',
+        'Containers dos composes: db, worker',
+        'Desligados (suba com services para ligar): inference',
+      ),
+    );
+  });
+
+  test('[TOOL1-BUS-U13] a service the composes do not have is refused before anything goes up', async () => {
+    const { project, record, supervisor, tools } = world();
+    composed(project, record.path);
+    expect(
+      await call(tools, chatIn(record.path, project), 'sandbox_start', { services: ['redis'] }),
+    ).toBe('redis: não está nos composes da receita. Os serviços: db, inference, worker.');
+    expect(supervisor.spawned).toStrictEqual([]);
+  });
+
+  test('[TOOL1-BUS-U14] changing the services with the application up stops it and starts it again; allServices turns every one back on', async () => {
+    const { project, record, records, supervisor, clock, tools } = world();
+    composed(project, record.path);
+    const chat = chatIn(record.path, project);
+    const started = call(tools, chat, 'sandbox_start', {});
+    await settle();
+    await clock.elapse();
+    await settle();
+    expect(await started).toBe(
+      answered('running', 'Containers dos composes: db, inference, worker'),
+    );
+    const changed = call(tools, chat, 'sandbox_start', { services: ['db'], wait: false });
+    await settle();
+    await clock.elapse();
+    await settle();
+    expect(await changed).toBe(
+      answered(
+        'starting',
+        'Containers dos composes: db',
+        'Desligados (suba com services para ligar): inference, worker',
+      ),
+    );
+    expect(supervisor.spawned.map((spawned) => [spawned.script, spawned.stopped])).toStrictEqual([
+      ['pnpm install', false],
+      ['pnpm dev', true],
+      ['pnpm dev', false],
+    ]);
+    const back = call(tools, chat, 'sandbox_start', { allServices: true, wait: false });
+    await settle();
+    await clock.elapse();
+    await settle();
+    expect(await back).toBe(answered('starting', 'Containers dos composes: db, inference, worker'));
+    const saved = records.get('busca-t1');
+    expect(saved.ok && saved.value.services).toBeUndefined();
   });
 });

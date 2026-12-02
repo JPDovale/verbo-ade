@@ -38,49 +38,53 @@ function sandbox(id: string, project: string, port: number): SandboxRecord {
 }
 
 describe('ListService', () => {
-  test('[LIST4-BUS-U01] lists the sandboxes of every project, each with its state of now', () => {
+  test('[LIST4-BUS-U01] lists the sandboxes of every project, each with its state of now, and the limits', () => {
     const records = new RecordsRepository(new FsAdapter(folder()));
     const runs = new RunsRepository();
     records.put(sandbox('a', '/repos/loja', 20000));
     records.put(sandbox('b', '/repos/site', 20001));
     runs.set('b', 'running');
+    records.setLimit('/repos/site', 2);
     expect(new ListService(records, new ViewService(runs)).execute()).toStrictEqual({
       ok: true,
-      value: [
-        {
-          id: 'a',
-          kind: 'sandbox',
-          project: '/repos/loja',
-          name: 'a',
-          path: '/sandboxes/a',
-          from: 'main',
-          branch: null,
-          ports: { PORT: 20000 },
-          status: 'stopped',
-          url: 'http://localhost:20000',
-          error: null,
-        },
-        {
-          id: 'b',
-          kind: 'sandbox',
-          project: '/repos/site',
-          name: 'b',
-          path: '/sandboxes/b',
-          from: 'main',
-          branch: null,
-          ports: { PORT: 20001 },
-          status: 'running',
-          url: 'http://localhost:20001',
-          error: null,
-        },
-      ],
+      value: {
+        limits: { '/repos/site': 2 },
+        sandboxes: [
+          {
+            id: 'a',
+            kind: 'sandbox',
+            project: '/repos/loja',
+            name: 'a',
+            path: '/sandboxes/a',
+            from: 'main',
+            branch: null,
+            ports: { PORT: 20000 },
+            status: 'stopped',
+            url: 'http://localhost:20000',
+            error: null,
+          },
+          {
+            id: 'b',
+            kind: 'sandbox',
+            project: '/repos/site',
+            name: 'b',
+            path: '/sandboxes/b',
+            from: 'main',
+            branch: null,
+            ports: { PORT: 20001 },
+            status: 'running',
+            url: 'http://localhost:20001',
+            error: null,
+          },
+        ],
+      },
     });
   });
 
   test('[LIST4-BUS-U02] no sandboxes yet is an empty list', () => {
     const records = new RecordsRepository(new FsAdapter(folder()));
     const list = new ListService(records, new ViewService(new RunsRepository()));
-    expect(list.execute()).toStrictEqual({ ok: true, value: [] });
+    expect(list.execute()).toStrictEqual({ ok: true, value: { sandboxes: [], limits: {} } });
   });
 
   test('[LIST4-BUS-U03] a sandboxes.yaml that cannot be read passes the error on', () => {

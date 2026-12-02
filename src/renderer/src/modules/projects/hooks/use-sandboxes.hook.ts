@@ -7,7 +7,11 @@ const POLL_MS = 1500;
 
 type SandboxesState =
   | { readonly status: 'loading' }
-  | { readonly status: 'ready'; readonly sandboxes: readonly Sandbox[] }
+  | {
+      readonly status: 'ready';
+      readonly sandboxes: readonly Sandbox[];
+      readonly limits: Readonly<Record<string, number>>;
+    }
   | { readonly status: 'failed'; readonly error: AppError };
 
 export interface Sandboxes {
@@ -21,6 +25,10 @@ export interface Sandboxes {
   readonly start: (id: string) => Promise<AppError | undefined>;
   readonly stop: (id: string) => Promise<AppError | undefined>;
   readonly remove: (id: string) => Promise<AppError | undefined>;
+  /** Quantos sandboxes do projeto podem estar no ar ao mesmo tempo nesta máquina (`null`: sem limite). */
+  readonly limitOf: (project: string) => number | null;
+  /** Grava o limite do projeto (`null` tira); os que esperavam na fila sobem se couberem. */
+  readonly setLimit: (project: string, limit: number | null) => Promise<AppError | undefined>;
 }
 
 /** O mesmo estado (os mesmos sandboxes, do mesmo jeito). */
@@ -30,7 +38,7 @@ function same(one: SandboxesState, other: SandboxesState): boolean {
 
 /**
  * Os sandboxes desta máquina, relidos a cada `poll` milissegundos: criar, subir, parar e apagar
- * (cada um relê a lista na hora).
+ * (cada um relê a lista na hora), e o limite de cada projeto de quantos ficam no ar juntos.
  */
 export function useSandboxes(poll = POLL_MS): Sandboxes {
   const [state, setState] = useState<SandboxesState>({ status: 'loading' });
@@ -38,7 +46,7 @@ export function useSandboxes(poll = POLL_MS): Sandboxes {
     () =>
       window.verbo.sandboxes.list({}).then((listed) => {
         const next: SandboxesState = listed.ok
-          ? { status: 'ready', sandboxes: listed.value.sandboxes }
+          ? { status: 'ready', sandboxes: listed.value.sandboxes, limits: listed.value.limits }
           : { status: 'failed', error: listed.error };
         setState((current) => (same(current, next) ? current : next));
       }),
@@ -69,5 +77,7 @@ export function useSandboxes(poll = POLL_MS): Sandboxes {
     start: (id) => act(() => window.verbo.sandboxes.start({ id })),
     stop: (id) => act(() => window.verbo.sandboxes.stop({ id })),
     remove: (id) => act(() => window.verbo.sandboxes.remove({ id })),
+    limitOf: (project) => (state.status === 'ready' ? (state.limits[project] ?? null) : null),
+    setLimit: (project, limit) => act(() => window.verbo.sandboxes.limit({ project, limit })),
   };
 }

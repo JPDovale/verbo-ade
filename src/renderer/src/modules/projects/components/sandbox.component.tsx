@@ -7,7 +7,11 @@ import { Link } from '../../../design-system/primitives/link.primitive';
 import { Output } from '../../../design-system/primitives/output.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import type { Sandbox, SandboxStatus } from '../../../../../shared/schemas/sandbox.schema';
+import type {
+  Sandbox,
+  SandboxStatus,
+  SandboxUsage,
+} from '../../../../../shared/schemas/sandbox.schema';
 import { useLog } from '../hooks/use-log.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { StatusComponent } from './status.component';
@@ -57,15 +61,19 @@ function Address({ sandbox }: { readonly sandbox: Sandbox }): ReactElement {
 }
 
 /**
- * Um sandbox, numa janela: o estado, de onde ele saiu, a pasta da cópia, as portas só dele e o
- * endereço (com a aplicação no ar); subir ou parar e apagá-lo; e a saída da aplicação.
+ * Um sandbox, numa janela: o estado, de onde ele saiu, a pasta da cópia, o consumo de agora (a
+ * aplicação e os containers), as portas só dele e o endereço (com a aplicação no ar); subir ou parar
+ * e apagá-lo; e a saída da aplicação.
  */
 export function SandboxComponent({
   sandbox,
   actions,
+  usage,
 }: {
   readonly sandbox: Sandbox;
   readonly actions: SandboxActions;
+  /** O quanto ele gasta agora (sem leitura ainda, um traço). */
+  readonly usage?: SandboxUsage | undefined;
 }): ReactElement {
   const wording = useWording();
   const log = useLog(sandbox.id);
@@ -92,6 +100,11 @@ export function SandboxComponent({
         </SettingRow>
         <SettingRow description="" title={wording.address}>
           <Address sandbox={sandbox} />
+        </SettingRow>
+        <SettingRow description="" title={wording.usageTitle}>
+          <Text inline size="small" tone={usage === undefined ? 'faint' : 'muted'}>
+            {usage === undefined ? '—' : wording.usage(usage.cpu, usage.memory)}
+          </Text>
         </SettingRow>
       </Card>
       <Field title={wording.ports}>

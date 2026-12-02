@@ -1,4 +1,4 @@
-import { fireEvent, render, within } from '@testing-library/react';
+import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
@@ -142,7 +142,11 @@ describe('GalleryComponent', () => {
     };
     const bare = { ...login, id: 'bare', kind: 'worktree', branch: 'verbo/bare' };
     const sandboxes = [login, bare, { ...login, id: 'other', project: '/outro' }];
-    window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok({ sandboxes })));
+    const answers: Record<string, unknown> = {
+      'sandboxes:list': ok({ sandboxes, limits: {} }),
+      'sandboxes:usage': ok({ usage: [] }),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
     const asked: unknown[] = [];
     const { container, unmount } = render(
       <GalleryComponent
@@ -181,5 +185,56 @@ describe('GalleryComponent', () => {
     );
     expect(within(container).getByText('arquivadas').tagName).toBe('P');
     expect(asked.at(-1)).toStrictEqual([undefined]);
+  });
+
+  test('[GALLER-BUS-U08] in a project, each running sandbox shows what it spends, the total below, and the limit of how many run at once', async () => {
+    document.documentElement.lang = 'en';
+    const login = {
+      id: 'login',
+      kind: 'sandbox',
+      project: '/loja',
+      name: 'Login',
+      path: '/loja',
+      from: 'main',
+      branch: 'main',
+      ports: { PORT: 20000 },
+      status: 'running',
+      url: 'http://localhost:20000',
+      error: null,
+    };
+    const calls: { channel: string; input: unknown }[] = [];
+    const answers: Record<string, unknown> = {
+      'sandboxes:list': ok({ sandboxes: [login], limits: {} }),
+      'sandboxes:usage': ok({ usage: [{ id: 'login', cpu: 12, memory: 1024 ** 3 }] }),
+      'sandboxes:limit': ok({ project: '/loja', limit: 2 }),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(answers[channel]);
+    });
+    const { container, unmount } = render(
+      <GalleryComponent
+        agents={[]}
+        onNewAgent={() => {}}
+        onNewRoom={() => {}}
+        onNewSandbox={() => {}}
+        onOpen={() => {}}
+        project="/loja"
+        rooms={[]}
+      />,
+    );
+    const view = within(container);
+    expect(
+      await view.findByRole('button', { name: 'running main running · CPU 12% · 1.0 GB' }),
+    ).toBeInstanceOf(HTMLElement);
+    expect(view.getByText('1 running · CPU 12% · 1.0 GB')).toBeInstanceOf(HTMLElement);
+    fireEvent.click(view.getByRole('button', { name: 'Running at once' }));
+    fireEvent.click(view.getByRole('button', { name: '2' }));
+    await waitFor(() =>
+      expect(calls.filter((call) => call.channel === 'sandboxes:limit')).toStrictEqual([
+        { channel: 'sandboxes:limit', input: { project: '/loja', limit: 2 } },
+      ]),
+    );
+    unmount();
   });
 });

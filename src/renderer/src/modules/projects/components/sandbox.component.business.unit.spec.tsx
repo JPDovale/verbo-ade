@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
-import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
+import type { Sandbox, SandboxUsage } from '../../../../../shared/schemas/sandbox.schema';
 import { SandboxComponent } from './sandbox.component';
 
 /** A ponte de verdade, com o servidor respondendo `text` como a saída de todo sandbox. */
@@ -30,8 +30,8 @@ const login: Sandbox = {
   error: null,
 };
 
-/** Monta o sandbox, anotando cada ação pedida. */
-function showing(sandbox: Sandbox) {
+/** Monta o sandbox (com o consumo dado, se algum), anotando cada ação pedida. */
+function showing(sandbox: Sandbox, usage?: SandboxUsage) {
   const asked: string[] = [];
   const element = render(
     <SandboxComponent
@@ -41,6 +41,7 @@ function showing(sandbox: Sandbox) {
         remove: () => asked.push('remove'),
       }}
       sandbox={sandbox}
+      usage={usage}
     />,
   );
   return { asked, ...element, view: within(element.container) };
@@ -67,6 +68,7 @@ describe('SandboxComponent', () => {
         'Branchmainsandbox/login' +
         'Folder/home/ana/.verbo-ade/sandboxes/loginlogin' +
         'Addresshttp://localhost:4100' +
+        'Usage—' +
         'PortsPORTPORTlocalhost:4100API_PORTAPI_PORTlocalhost:4101' +
         'StopDelete sandbox' +
         'Output> vite\nready\n',
@@ -102,6 +104,7 @@ describe('SandboxComponent', () => {
         'Branchmaindetached at main' +
         'Folder/home/ana/.verbo-ade/sandboxes/loginlogin' +
         'Address—' +
+        'Usage—' +
         'PortsPORTPORTlocalhost:4100API_PORTAPI_PORTlocalhost:4101' +
         'StartDelete sandbox' +
         'OutputNothing yet.',
@@ -137,6 +140,7 @@ describe('SandboxComponent', () => {
         'Branchmainsandbox/login' +
         'Folder/home/ana/.verbo-ade/sandboxes/loginlogin' +
         'Address—' +
+        'Usage—' +
         'Ports—' +
         'StartDelete sandbox' +
         'OutputNothing yet.',
@@ -167,6 +171,14 @@ describe('SandboxComponent', () => {
       { text: 'Start', disabled: true },
       { text: 'Delete sandbox', disabled: false },
     ]);
+    unmount();
+  });
+
+  test('[SAND0-BUS-U08] with a reading, shows what it spends now: the CPU and the memory', () => {
+    document.documentElement.lang = 'en';
+    mainWriting('');
+    const { view, unmount } = showing(login, { id: 'login', cpu: 37.6, memory: 1.5 * 1024 ** 3 });
+    expect(view.getByText('CPU 38% · 1.5 GB')).toBeInstanceOf(HTMLElement);
     unmount();
   });
 });

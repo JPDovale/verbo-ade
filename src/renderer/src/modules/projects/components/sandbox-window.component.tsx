@@ -3,9 +3,11 @@ import { Window, type WindowMoves } from '../../../design-system/patterns/window
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { useSandboxes } from '../hooks/use-sandboxes.hook';
+import { useUsage } from '../hooks/use-usage.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { NewSandboxComponent } from './new-sandbox.component';
-import { SandboxComponent } from './sandbox.component';
+import { SandboxComponent, type SandboxActions } from './sandbox.component';
+import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
 import { StatusComponent } from './status.component';
 import { TestsComponent } from './tests.component';
 
@@ -54,6 +56,18 @@ function Titled({
       {children}
     </Window>
   );
+}
+
+/** Um sandbox com o consumo dele, relido a cada 5 segundos enquanto a janela está aberta. */
+function Measured({
+  sandbox,
+  actions,
+}: {
+  readonly sandbox: Sandbox;
+  readonly actions: SandboxActions;
+}): ReactElement {
+  const usage = useUsage(sandbox.project);
+  return <SandboxComponent actions={actions} sandbox={sandbox} usage={usage.get(sandbox.id)} />;
 }
 
 /**
@@ -111,7 +125,7 @@ export function SandboxWindowComponent({
           {sandboxes.state.status === 'loading' ? wording.creating : wording.sandboxGone}
         </Text>
       ) : (
-        <SandboxComponent
+        <Measured
           actions={{
             start: () => void sandboxes.start(sandbox.id),
             stop: () => void sandboxes.stop(sandbox.id),

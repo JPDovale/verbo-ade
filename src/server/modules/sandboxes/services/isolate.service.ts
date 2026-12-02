@@ -6,7 +6,7 @@ import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import type { ComposeProvider } from '../../../shared/providers/compose/compose.provider';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 import type { DockerProvider, Route } from '../../../shared/providers/docker/docker.provider';
-import type { Composed } from './plan.service';
+import { PlanService, type Composed } from './plan.service';
 
 /** A pasta do docker de um sandbox: ao lado da cópia dele, ou a que o registro guarda (fora do git). */
 function dockerFolderOf(record: SandboxRecord): string {
@@ -29,7 +29,7 @@ function baseName(file: string): string {
 
 /**
  * Isola os composes de um sandbox: grava a cópia reescrita de cada um (sem nome fixo de container,
- * com as portas do sandbox e um projeto só dele) e o `docker` do sandbox, que leva todo `docker
+ * com as portas do sandbox, um projeto só dele e os serviços que ele não escolheu desligados) e o `docker` do sandbox, que leva todo `docker
  * compose` rodado na cópia a essas cópias. Devolve o que o ambiente da aplicação ganha (o `docker`
  * do sandbox à frente no PATH); sem composes na receita, nada.
  */
@@ -47,6 +47,8 @@ export class IsolateService {
   ): Result<Record<string, string>, AppError> {
     if (composes.length === 0) return ok({});
     const folder = dockerFolderOf(record);
+    // Os serviços que quem subiu o sandbox não escolheu ficam desligados nas cópias.
+    const { off } = PlanService.containersOf(composes, record.services);
     const routes: Route[] = [];
     for (const [at, composed] of composes.entries()) {
       const project = projectOf(composed, record);
@@ -58,6 +60,7 @@ export class IsolateService {
         project: `${project}-${record.id}`,
         ports,
         moves,
+        off,
       });
       if (!rewritten.ok) return rewritten;
       const name = `${String(at + 1)}-${baseName(composed.file)}`;

@@ -156,14 +156,17 @@ async function running(w: World) {
   await vi.waitFor(async () =>
     expect(await dispatch(w.list, {})).toStrictEqual({
       ok: true,
-      value: { sandboxes: [vitrine(w, { status: 'running' })] },
+      value: { sandboxes: [vitrine(w, { status: 'running' })], limits: {} },
     }),
   );
 }
 
 describe('ListHandler', () => {
   test('[LIST3-BUS-U01] with no sandbox yet, the list is empty', async () => {
-    expect(await dispatch(world().list, {})).toStrictEqual({ ok: true, value: { sandboxes: [] } });
+    expect(await dispatch(world().list, {})).toStrictEqual({
+      ok: true,
+      value: { sandboxes: [], limits: {} },
+    });
   });
 
   test('[LIST3-BUS-U02] lists every sandbox, in the order they were created, with its state now', async () => {
@@ -190,6 +193,7 @@ describe('ListHandler', () => {
             error: null,
           },
         ],
+        limits: {},
       },
     });
   });
@@ -203,6 +207,7 @@ describe('ListHandler', () => {
         ok: true,
         value: {
           sandboxes: [vitrine(w, { status: 'failed', error: 'A aplicação saiu com o código 1.' })],
+          limits: {},
         },
       }),
     );

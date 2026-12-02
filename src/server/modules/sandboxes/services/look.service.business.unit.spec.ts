@@ -100,6 +100,7 @@ describe('LookService', () => {
           open: false,
         },
       ],
+      containers: { on: ['postgres'], off: [] },
       log: '▸ pnpm dev\npronto\n',
     });
   });

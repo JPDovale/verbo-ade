@@ -11,6 +11,8 @@ export interface Supervised {
   readonly exit: Promise<number | null>;
   /** Se ele foi parado por passar do limite de tempo. */
   expired(): boolean;
+  /** O processo do comando, que lidera o grupo dele (o que ele abriu fica no mesmo grupo). */
+  readonly pid: number;
 }
 
 /**

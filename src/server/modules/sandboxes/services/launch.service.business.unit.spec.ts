@@ -235,6 +235,7 @@ describe('LaunchService', () => {
       file: 'compose.yaml',
       text: 'services:\n  db:\n    image: postgres\n    ports:\n      - "5432:5432"\n',
       name: null,
+      services: [{ name: 'db', needs: [] }],
       published: [
         {
           service: 'db',
@@ -300,6 +301,7 @@ describe('LaunchService', () => {
       text: 'services: [\n',
       name: null,
       published: [],
+      services: [],
     };
     await launch.execute({ ...record, prepared: true }, planOf(RECIPE, [composed]));
     expect(supervisor.spawned).toStrictEqual([]);

@@ -2,7 +2,16 @@ import { isMap, isNode, isScalar, isSeq, parseDocument, visit, type Document } f
 import type { AppError } from '../../../../../shared/kernel/error';
 import { relocate } from '../../../../../shared/kernel/relocate';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
-import { ComposeProvider, type Inspected, type Published, type Rewrite } from '../compose.provider';
+import {
+  ComposeProvider,
+  type ComposeService,
+  type Inspected,
+  type Published,
+  type Rewrite,
+} from '../compose.provider';
+
+/** O `profile` dos serviços desligados num sandbox: ninguém o liga. */
+const OFF_PROFILE = 'verbo-desligado';
 
 /** Um pedaço de uma porta curta (`ip:host:alvo/proto`), com o texto como está e o número, se dá. */
 interface Part {
@@ -127,6 +136,13 @@ function servicesOf(data: Record<string, unknown>): [string, Record<string, unkn
   );
 }
 
+/** Os serviços de que um depende: a lista do `depends_on`, ou as chaves dele na forma longa. */
+function needsOf(service: Record<string, unknown>): string[] {
+  const needs: unknown = service.depends_on;
+  if (Array.isArray(needs)) return needs.filter((need): need is string => typeof need === 'string');
+  return typeof needs === 'object' && needs !== null ? Object.keys(needs) : [];
+}
+
 /** O arquivo lido pelo `yaml` (com o `<<` das âncoras), ou o erro de sintaxe. */
 function parse(text: string): Result<Document, AppError> {
   const document = parseDocument(text, { merge: true });
@@ -145,7 +161,8 @@ export class YamlAdapter extends ComposeProvider {
     const document = parse(text);
     if (!document.ok) return document;
     const data = dataOf(document.value);
-    const published = servicesOf(data).flatMap(([name, service]) =>
+    const services = servicesOf(data);
+    const published = services.flatMap(([name, service]) =>
       Array.isArray(service.ports)
         ? service.ports.flatMap((item: unknown) => portsOf(name, item))
         : [],
@@ -154,6 +171,10 @@ export class YamlAdapter extends ComposeProvider {
       name: typeof data.name === 'string' ? data.name : null,
       // Só as que ocupam uma porta conhecida do host disputam alguma coisa.
       published: published.filter((port) => port.host !== null),
+      services: services.map(([name, service]): ComposeService => ({
+        name,
+        needs: needsOf(service),
+      })),
     });
   }
 
@@ -162,6 +183,7 @@ export class YamlAdapter extends ComposeProvider {
     if (!parsed.ok) return parsed;
     const document = parsed.value;
     const leased = new Map(rewrite.ports.map((port) => [keyOf(port), port.port]));
+    const off = new Set(rewrite.off ?? []);
     // As portas como o compose as vê (com as herdadas por `<<: *âncora`), por serviço.
     const resolved = new Map(
       servicesOf(dataOf(document)).map(([name, service]) => [name, service.ports]),
@@ -174,6 +196,8 @@ export class YamlAdapter extends ComposeProvider {
         const service = pair.value;
         if (!isMap(service)) continue;
         service.delete('container_name');
+        // Desligado, o serviço só sobe nomeado: o `up` sem nomes não liga o profile dele.
+        if (off.has(name)) service.set('profiles', document.createNode([OFF_PROFILE]));
         const own = service.get('ports');
         const inherited = resolved.get(name);
         // Herdadas, as portas ganham uma lista própria no serviço (a âncora fica como está).

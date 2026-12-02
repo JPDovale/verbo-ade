@@ -36,7 +36,8 @@ const OWNER = `${String(process.getuid?.() ?? 0)}:${String(process.getgid?.() ??
 /**
  * Um `docker` de mentira na pasta dada: anota os argumentos da última chamada (um por linha, em
  * `args`) e cada chamada numa linha (em `calls`); diz uma imagem no `images -q` dos projetos `img-`,
- * os containers de um projeto `ps-` (um por linha) e `arr-` (num vetor) no `ps --format json`, e
+ * os containers de um projeto `ps-` (um por linha) e `arr-` (num vetor) no `ps --format json`, três
+ * containers no ar (dois de projetos `-loja-t1`) no `ps --format`, o gasto de dois no `stats`, e
  * falha (dizendo `boom`) quando algum argumento tem `broken`.
  */
 function fakeDocker(dir: string): void {
@@ -47,6 +48,8 @@ function fakeDocker(dir: string): void {
     'case "$*" in *img-*"images -q"*) printf \'sha256:abc\\n\' ;; esac',
     `case "$*" in *"-p ps-"*"ps --all"*) printf '%s\\n' '{"Name":"db","Publishers":[{"TargetPort":5432,"PublishedPort":20005},{"TargetPort":5432,"PublishedPort":20005}]}' '{"Name":"w","Publishers":null}' 'não é json' ;; esac`,
     `case "$*" in *"-p arr-"*"ps --all"*) printf '%s\\n' '[{"Name":"r","Publishers":[{"TargetPort":6379,"PublishedPort":20003},{"TargetPort":8001,"PublishedPort":0}]}]' ;; esac`,
+    `case "$*" in "ps --format"*) printf '%s\\n' 'c1|loja-loja-t1' 'c2|infra-loja-t1' 'c3|outro' ;; esac`,
+    `case "$*" in "stats --no-stream"*) printf '%s\\n' 'c1|12.50%|512MiB / 31GiB' 'c2|1.5%|1.5GiB / 31GiB' ;; esac`,
     'case "$*" in *broken*) printf boom >&2; exit 1 ;; esac',
     '',
   ].join('\n');
@@ -362,6 +365,33 @@ describe('CliAdapter', () => {
         code: 'docker-failed',
         message: 'docker compose -p broken-loja-t1 ps --all --format json: boom',
       },
+    });
+  });
+
+  test('[CLI-BUS-U21] usage adds up what the running containers of each folder spend, and zero for a folder without any', async () => {
+    const { base, shim, fake } = world();
+    writeFileSync(join(shim, 'projects'), 'loja-loja-t1\ninfra-loja-t1\n');
+    process.env.PATH = `${fake}:/usr/bin:/bin`;
+    const empty = join(base, 'vazio.docker');
+    expect(await new CliAdapter().usage([shim, empty])).toStrictEqual({
+      ok: true,
+      value: {
+        [shim]: { cpu: 14, memory: 512 * 1024 ** 2 + 1.5 * 1024 ** 3 },
+        [empty]: { cpu: 0, memory: 0 },
+      },
+    });
+    expect(callsOf(fake)).toStrictEqual([
+      'ps --format {{.ID}}|{{.Label "com.docker.compose.project"}}',
+      'stats --no-stream --format {{.ID}}|{{.CPUPerc}}|{{.MemUsage}} c1 c2',
+    ]);
+  });
+
+  test('[CLI-BUS-U22] usage without projects asks docker nothing', async () => {
+    const { shim, fake } = world();
+    process.env.PATH = `${fake}:/usr/bin:/bin`;
+    expect(await new CliAdapter().usage([shim])).toStrictEqual({
+      ok: true,
+      value: { [shim]: { cpu: 0, memory: 0 } },
     });
   });
 });

@@ -71,6 +71,8 @@ export class ScriptedMock extends SupervisorProvider {
         await exit;
       },
       exit,
+      // Um processo de mentira por comando, na ordem (o primeiro é o 1001).
+      pid: 1000 + this.spawned.length,
     });
   }
 }

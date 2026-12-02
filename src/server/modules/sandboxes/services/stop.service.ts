@@ -10,7 +10,7 @@ import type { ViewService } from './view.service';
 /**
  * Para a aplicação de um sandbox (e tudo o que ela abriu) e os containers que ele subiu pelo compose
  * (com os dados). A cópia e as portas continuam dele: subir de novo volta às mesmas portas. Parado
- * ou caído, só os containers param.
+ * ou caído, só os containers param; na fila, ele só sai dela.
  */
 export class StopService {
   constructor(
@@ -24,6 +24,10 @@ export class StopService {
     const record = this.records.get(id);
     if (!record.ok) return record;
     const status = this.runs.status(id);
+    if (status === 'queued') {
+      this.runs.set(id, 'stopped');
+      return ok(this.view.execute(record.value));
+    }
     if (status !== 'stopped' && status !== 'failed') {
       this.runs.set(id, 'stopping');
       await this.runs.current(id)?.stop();

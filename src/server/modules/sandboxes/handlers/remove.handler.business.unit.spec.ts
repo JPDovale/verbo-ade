@@ -156,7 +156,7 @@ async function running(w: World) {
   await vi.waitFor(async () =>
     expect(await dispatch(w.list, {})).toStrictEqual({
       ok: true,
-      value: { sandboxes: [vitrine(w, { status: 'running' })] },
+      value: { sandboxes: [vitrine(w, { status: 'running' })], limits: {} },
     }),
   );
 }
@@ -172,7 +172,10 @@ describe('RemoveHandler', () => {
     expect(w.supervisor.spawned[1]?.stopped).toBe(true);
     expect(existsSync(w.repo)).toBe(true);
     expect(existsSync(join(w.copies, 'main-t1.docker'))).toBe(false);
-    expect(await dispatch(w.list, {})).toStrictEqual({ ok: true, value: { sandboxes: [] } });
+    expect(await dispatch(w.list, {})).toStrictEqual({
+      ok: true,
+      value: { sandboxes: [], limits: {} },
+    });
     expect(await dispatch(w.log, { id: 'main-t1' })).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'O sandbox main-t1 não existe.' },
@@ -210,7 +213,10 @@ describe('RemoveHandler', () => {
       value: { id: 'main-t1' },
     });
     expect(w.supervisor.spawned).toStrictEqual([]);
-    expect(await dispatch(w.list, {})).toStrictEqual({ ok: true, value: { sandboxes: [] } });
+    expect(await dispatch(w.list, {})).toStrictEqual({
+      ok: true,
+      value: { sandboxes: [], limits: {} },
+    });
   });
 
   test('[REMO2-BUS-U04] a sandbox that does not exist is refused', async () => {

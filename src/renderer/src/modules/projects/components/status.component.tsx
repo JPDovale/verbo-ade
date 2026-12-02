@@ -3,9 +3,10 @@ import { Dot } from '../../../design-system/primitives/dot.primitive';
 import type { SandboxStatus } from '../../../../../shared/schemas/sandbox.schema';
 import { useWording } from '../hooks/use-wording.hook';
 
-/** A cor do ponto de cada estado: no ar, caído, ou no meio do caminho (e parado, apagado). */
+/** A cor do ponto de cada estado: no ar, caído, ou no meio do caminho (na fila também; parado, apagado). */
 const TONES: Readonly<Record<SandboxStatus, 'positive' | 'danger' | 'pending' | 'idle'>> = {
   stopped: 'idle',
+  queued: 'pending',
   preparing: 'pending',
   starting: 'pending',
   running: 'positive',

@@ -139,17 +139,33 @@ const sandboxRecordSchema = z.strictObject({
    * agente criou fora da cópia do chat): é por ele que a seção lateral do chat a mostra.
    */
   chat: z.string().min(1).optional(),
+  /**
+   * Os serviços dos composes que sobem neste sandbox (com os de que eles dependem), escolhidos por
+   * quem o subiu: os outros ficam desligados. Sem ele, todos.
+   */
+  services: z.array(z.string().min(1)).optional(),
 });
 
-/** O `sandboxes.yaml` da pasta privada: os sandboxes desta máquina. */
+/** Quantos sandboxes de um projeto podem estar no ar ao mesmo tempo nesta máquina. */
+export const sandboxLimitSchema = z.number().int().min(1).max(20);
+
+/**
+ * O `sandboxes.yaml` da pasta privada: os sandboxes desta máquina e, por projeto (a raiz), quantos
+ * podem estar no ar ao mesmo tempo (sem limite, quantos pedirem); os que passam esperam na fila.
+ */
 export const sandboxesFileSchema = z.strictObject({
   version: z.literal(1),
   sandboxes: z.array(sandboxRecordSchema),
+  limits: z.record(projectPathSchema, sandboxLimitSchema).optional(),
 });
 
-/** Em que pé um sandbox está: parado, preparando a cópia, subindo, no ar, parando ou caído. */
+/**
+ * Em que pé um sandbox está: parado, na fila (o projeto já tem o limite de sandboxes no ar),
+ * preparando a cópia, subindo, no ar, parando ou caído.
+ */
 const sandboxStatusSchema = z.enum([
   'stopped',
+  'queued',
   'preparing',
   'starting',
   'running',
@@ -178,7 +194,19 @@ export const sandboxSchema = z.strictObject({
   chat: z.string().min(1).optional(),
 });
 
+/**
+ * O quanto um sandbox gasta agora: a aplicação (o grupo de processos dela) e os containers dos
+ * composes dele. `cpu` em porcentagem de um núcleo (200 = dois núcleos inteiros); `memory` em bytes.
+ * Medido na hora: nada disso é gravado.
+ */
+export const sandboxUsageSchema = z.strictObject({
+  id: sandboxRecordSchema.shape.id,
+  cpu: z.number().min(0),
+  memory: z.number().int().min(0),
+});
+
 export type Recipe = z.infer<typeof recipeSchema>;
+export type SandboxUsage = z.infer<typeof sandboxUsageSchema>;
 export type SandboxRecord = z.infer<typeof sandboxRecordSchema>;
 export type SandboxStatus = z.infer<typeof sandboxStatusSchema>;
 export type Sandbox = z.infer<typeof sandboxSchema>;

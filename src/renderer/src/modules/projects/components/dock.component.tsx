@@ -7,6 +7,7 @@ import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { PullView } from '../../../../../shared/schemas/metrics.schema';
 import { useDock, type Dock, type DockSource } from '../hooks/use-dock.hook';
+import { useUsage } from '../hooks/use-usage.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { ReportComponent } from '../../terminal/components/report.component';
 import { SectionComponent as TerminalComponent } from '../../terminal/components/section.component';
@@ -68,12 +69,14 @@ function Sandboxes({
   readonly onTerminal: (sandbox: string) => void;
 }): ReactElement | null {
   const wording = useWording();
+  const usage = useUsage(dock.sandboxes[0]?.project);
   if (dock.sandboxes.length === 0) return null;
   return (
     <Field title={wording.sandboxes}>
       {dock.sandboxes.map((sandbox) => (
         <DockedComponent
           key={sandbox.id}
+          usage={usage.get(sandbox.id)}
           onStart={() => dock.start(sandbox.id)}
           onStop={() => dock.stop(sandbox.id)}
           onTerminal={() => onTerminal(sandbox.id)}

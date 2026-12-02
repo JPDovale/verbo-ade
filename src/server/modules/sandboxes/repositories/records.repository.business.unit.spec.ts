@@ -108,4 +108,20 @@ describe('RecordsRepository', () => {
     expect(records.put(sandbox('a', 20000))).toStrictEqual({ ok: false, error });
     expect(records.remove('a')).toStrictEqual({ ok: false, error });
   });
+
+  test('[RECORD-BUS-U07] the limit of a project is saved beside the sandboxes, and null takes it out', () => {
+    const records = new RecordsRepository(new FsAdapter(folder()));
+    expect(records.limit('/repos/loja')).toStrictEqual({ ok: true, value: null });
+    records.put(sandbox('a', 20000));
+    expect(records.setLimit('/repos/loja', 2)).toStrictEqual({ ok: true, value: 2 });
+    records.put(sandbox('b', 20001));
+    expect(records.limit('/repos/loja')).toStrictEqual({ ok: true, value: 2 });
+    expect(records.limits()).toStrictEqual({ ok: true, value: { '/repos/loja': 2 } });
+    expect(records.all()).toStrictEqual({
+      ok: true,
+      value: [sandbox('a', 20000), sandbox('b', 20001)],
+    });
+    expect(records.setLimit('/repos/loja', null)).toStrictEqual({ ok: true, value: null });
+    expect(records.limits()).toStrictEqual({ ok: true, value: {} });
+  });
 });

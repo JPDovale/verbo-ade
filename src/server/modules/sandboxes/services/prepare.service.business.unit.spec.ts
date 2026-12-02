@@ -234,6 +234,7 @@ describe('PrepareService', () => {
                   name: 'COMPOSE_DB_5432',
                 },
               ],
+              services: [{ name: 'db', needs: [] }],
             },
           ],
         },

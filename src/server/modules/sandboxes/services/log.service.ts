@@ -16,6 +16,8 @@ export class LogService {
   execute(id: string, colored = false): Result<string, AppError> {
     const record = this.records.get(id);
     if (!record.ok) return record;
+    // Ler a saída (a janela do sandbox aberta) conta como uso.
+    this.runs.touch(id);
     return ok(colored ? this.runs.screen(id) : this.runs.log(id));
   }
 }

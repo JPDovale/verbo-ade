@@ -40,6 +40,10 @@ const ROOT: Composed = {
     '',
   ].join('\n'),
   name: null,
+  services: [
+    { name: 'db', needs: [] },
+    { name: 'api', needs: [] },
+  ],
   published: [
     { service: 'db', target: 5432, protocol: 'tcp', ip: null, host: 5432, name: 'COMPOSE_DB_5432' },
   ],
@@ -50,6 +54,7 @@ const INFRA: Composed = {
   file: 'infra/compose.yaml',
   text: 'name: loja\nservices:\n  otel:\n    ports:\n      - "4317:4317"\n      - "9411:9411"\n',
   name: 'loja',
+  services: [{ name: 'otel', needs: [] }],
   published: [
     {
       service: 'otel',
@@ -174,5 +179,31 @@ describe('IsolateService', () => {
       },
     });
     expect(docker.shims).toStrictEqual([]);
+  });
+
+  test('[ISOLAT-BUS-U06] the compose services the sandbox did not choose are turned off in the copies', () => {
+    const { path, isolate, record } = world();
+    const chosen = { ...record, services: ['db'] };
+    expect(isolate.execute(chosen, [ROOT, INFRA], {}).ok).toBe(true);
+    expect(readFileSync(`${path}.docker/1-compose.yaml`, 'utf8')).toBe(
+      [
+        'services:',
+        '  db:',
+        '    image: postgres:16',
+        '    ports:',
+        '      - 20001:5432',
+        '  api:',
+        '    image: loja/api',
+        '    environment:',
+        '      OTEL: http://host.docker.internal:4317',
+        '    profiles:',
+        '      - verbo-desligado',
+        'name: loja-loja-t1',
+        '',
+      ].join('\n'),
+    );
+    expect(readFileSync(`${path}.docker/2-compose.yaml`, 'utf8')).toBe(
+      'name: loja-loja-t1\nservices:\n  otel:\n    ports:\n      - 20002:4317\n      - "9411:9411"\n    profiles:\n      - verbo-desligado\n',
+    );
   });
 });

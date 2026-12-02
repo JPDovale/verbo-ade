@@ -140,7 +140,10 @@ describe('CreateHandler (validation)', () => {
         message: 'folder: Use o caminho absoluto da pasta do projeto.',
       },
     });
-    expect(await dispatch(w.list, {})).toStrictEqual({ ok: true, value: { sandboxes: [] } });
+    expect(await dispatch(w.list, {})).toStrictEqual({
+      ok: true,
+      value: { sandboxes: [], limits: {} },
+    });
   });
 
   test('[CREATE-VAL-U02] refuses an input without the folder', async () => {
@@ -172,7 +175,10 @@ describe('CreateHandler (validation)', () => {
         message: 'folder: Use o caminho absoluto da pasta do projeto.',
       },
     });
-    expect(await dispatch(w.list, {})).toStrictEqual({ ok: true, value: { sandboxes: [] } });
+    expect(await dispatch(w.list, {})).toStrictEqual({
+      ok: true,
+      value: { sandboxes: [], limits: {} },
+    });
   });
 
   test('[CREATE-VAL-U05] refuses a folder that is not a text', async () => {

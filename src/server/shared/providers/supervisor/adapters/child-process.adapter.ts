@@ -90,6 +90,7 @@ export class ChildProcessAdapter extends SupervisorProvider {
       expired: () => expiry.passed,
       stop,
       exit,
+      pid,
     });
   }
 }

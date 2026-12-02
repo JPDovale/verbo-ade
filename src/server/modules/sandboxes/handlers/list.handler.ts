@@ -7,7 +7,7 @@ import type { ListService } from '../services/list.service';
 
 type Operation = typeof sandboxesContract.list;
 
-/** `sandboxes:list`: os sandboxes desta máquina, com o estado de cada um. */
+/** `sandboxes:list`: os sandboxes desta máquina, com o estado de cada um, e os limites por projeto. */
 export class ListHandler implements Handler {
   readonly contract = sandboxesContract.list;
 
@@ -15,6 +15,6 @@ export class ListHandler implements Handler {
 
   handle(_input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
     const listed = this.service.execute();
-    return Promise.resolve(listed.ok ? ok({ sandboxes: listed.value }) : listed);
+    return Promise.resolve(listed.ok ? ok(listed.value) : listed);
   }
 }

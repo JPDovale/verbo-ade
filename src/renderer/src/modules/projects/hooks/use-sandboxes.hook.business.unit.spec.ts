@@ -51,13 +51,17 @@ const broken = { code: 'io-failed', message: 'sem sandboxes.yaml' };
 
 describe('useSandboxes', () => {
   test('[USESAN-BUS-U01] starts loading, then lists the sandboxes; of picks those of a project and find the one of an id', async () => {
-    mainAnswering({ 'sandboxes:list': ok({ sandboxes: [login, draft] }) });
+    mainAnswering({ 'sandboxes:list': ok({ sandboxes: [login, draft], limits: {} }) });
     const { result, unmount } = renderHook(() => useSandboxes(60_000));
     expect(result.current.state).toStrictEqual({ status: 'loading' });
     expect(result.current.of('/home/ana/loja')).toStrictEqual([]);
     expect(result.current.find('login')).toBe(undefined);
     await waitFor(() =>
-      expect(result.current.state).toStrictEqual({ status: 'ready', sandboxes: [login, draft] }),
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        sandboxes: [login, draft],
+        limits: {},
+      }),
     );
     expect(result.current.of('/home/ana/loja')).toStrictEqual([login]);
     expect(result.current.of('/home/ana/outro')).toStrictEqual([]);
@@ -77,20 +81,30 @@ describe('useSandboxes', () => {
   });
 
   test('[USESAN-BUS-U03] reads the list again and again, keeping the same state while nothing changes', async () => {
-    const answers: Record<string, unknown> = { 'sandboxes:list': ok({ sandboxes: [login] }) };
+    const answers: Record<string, unknown> = {
+      'sandboxes:list': ok({ sandboxes: [login], limits: {} }),
+    };
     const calls = mainAnswering(answers);
     const { result, unmount } = renderHook(() => useSandboxes(5));
     await waitFor(() =>
-      expect(result.current.state).toStrictEqual({ status: 'ready', sandboxes: [login] }),
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        sandboxes: [login],
+        limits: {},
+      }),
     );
     const first = result.current.state;
     await waitFor(() => expect(calls.length > 3).toBe(true));
     expect(result.current.state).toBe(first);
-    answers['sandboxes:list'] = ok({ sandboxes: [{ ...login, status: 'stopped', url: null }] });
+    answers['sandboxes:list'] = ok({
+      sandboxes: [{ ...login, status: 'stopped', url: null }],
+      limits: {},
+    });
     await waitFor(() =>
       expect(result.current.state).toStrictEqual({
         status: 'ready',
         sandboxes: [{ ...login, status: 'stopped', url: null }],
+        limits: {},
       }),
     );
     unmount();
@@ -100,13 +114,13 @@ describe('useSandboxes', () => {
   test('[USESAN-BUS-U04] create asks for the sandbox of the folder and lists again, handing back the sandbox or the error', async () => {
     const refused = { code: 'not-a-repository', message: '/fora não está num repositório git.' };
     const answers: Record<string, unknown> = {
-      'sandboxes:list': ok({ sandboxes: [] }),
+      'sandboxes:list': ok({ sandboxes: [], limits: {} }),
       'sandboxes:create': ok(login),
     };
     const calls = mainAnswering(answers);
     const { result, unmount } = renderHook(() => useSandboxes(60_000));
     await waitFor(() => expect(result.current.state.status).toBe('ready'));
-    answers['sandboxes:list'] = ok({ sandboxes: [login] });
+    answers['sandboxes:list'] = ok({ sandboxes: [login], limits: {} });
     expect(await act(() => result.current.create(login.project))).toStrictEqual({ sandbox: login });
     expect(result.current.find('login')).toStrictEqual(login);
     answers['sandboxes:create'] = fail(refused);
@@ -126,7 +140,7 @@ describe('useSandboxes', () => {
   test('[USESAN-BUS-U05] start, stop and remove ask for it and list again, handing back the error when it did not go', async () => {
     const refused = { code: 'no-recipe', message: 'O projeto não tem receita.' };
     const answers: Record<string, unknown> = {
-      'sandboxes:list': ok({ sandboxes: [draft] }),
+      'sandboxes:list': ok({ sandboxes: [draft], limits: {} }),
       'sandboxes:start': fail(refused),
       'sandboxes:stop': ok(draft),
       'sandboxes:remove': ok({ id: draft.id }),
@@ -136,9 +150,9 @@ describe('useSandboxes', () => {
     await waitFor(() => expect(result.current.state.status).toBe('ready'));
     expect(await act(() => result.current.start('rascunho'))).toStrictEqual(refused);
     expect(await act(() => result.current.stop('rascunho'))).toBe(undefined);
-    answers['sandboxes:list'] = ok({ sandboxes: [] });
+    answers['sandboxes:list'] = ok({ sandboxes: [], limits: {} });
     expect(await act(() => result.current.remove('rascunho'))).toBe(undefined);
-    expect(result.current.state).toStrictEqual({ status: 'ready', sandboxes: [] });
+    expect(result.current.state).toStrictEqual({ status: 'ready', sandboxes: [], limits: {} });
     unmount();
     expect(calls).toStrictEqual([
       { channel: 'sandboxes:list', input: {} },
@@ -147,6 +161,26 @@ describe('useSandboxes', () => {
       { channel: 'sandboxes:stop', input: { id: 'rascunho' } },
       { channel: 'sandboxes:list', input: {} },
       { channel: 'sandboxes:remove', input: { id: 'rascunho' } },
+      { channel: 'sandboxes:list', input: {} },
+    ]);
+  });
+
+  test('[USESAN-BUS-U06] limitOf reads the limit of a project from the list, and setLimit saves it and lists again', async () => {
+    const answers: Record<string, unknown> = {
+      'sandboxes:list': ok({ sandboxes: [login], limits: { [login.project]: 2 } }),
+      'sandboxes:limit': ok({ project: login.project, limit: 3 }),
+    };
+    const calls = mainAnswering(answers);
+    const { result, unmount } = renderHook(() => useSandboxes(60_000));
+    await waitFor(() => expect(result.current.limitOf(login.project)).toBe(2));
+    expect(result.current.limitOf('/repos/outro')).toBe(null);
+    answers['sandboxes:list'] = ok({ sandboxes: [login], limits: { [login.project]: 3 } });
+    expect(await act(() => result.current.setLimit(login.project, 3))).toBe(undefined);
+    expect(result.current.limitOf(login.project)).toBe(3);
+    unmount();
+    expect(calls).toStrictEqual([
+      { channel: 'sandboxes:list', input: {} },
+      { channel: 'sandboxes:limit', input: { project: login.project, limit: 3 } },
       { channel: 'sandboxes:list', input: {} },
     ]);
   });

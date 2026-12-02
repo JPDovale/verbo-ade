@@ -2125,6 +2125,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/projects/hooks/use-usage.hook.ts": {
+      "code": "USEUSG",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/projects/hooks/use-verdicts.hook.ts": {
       "code": "USEVER",
       "categories": {
@@ -4231,6 +4240,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/handlers/limit.handler.ts": {
+      "code": "LIMITH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/handlers/list.handler.ts": {
       "code": "LIST3",
       "categories": {
@@ -4294,6 +4312,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/handlers/usage.handler.ts": {
+      "code": "USAGEH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/repositories/recipes.repository.ts": {
       "code": "RECI1",
       "categories": {
@@ -4339,6 +4366,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/choose.service.ts": {
+      "code": "CHOOS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/copy.service.ts": {
       "code": "COPY",
       "categories": {
@@ -4359,6 +4395,15 @@
     },
     "src/server/modules/sandboxes/services/discard.service.ts": {
       "code": "DISCAR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/freed.service.ts": {
+      "code": "FREED",
       "categories": {
         "business": true,
         "validation": false,
@@ -4404,6 +4449,15 @@
     },
     "src/server/modules/sandboxes/services/lease.service.ts": {
       "code": "LEASE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/limit.service.ts": {
+      "code": "LIMIT",
       "categories": {
         "business": true,
         "validation": false,
@@ -4510,8 +4564,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/reset.service.ts": {
+      "code": "RESET",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/retire.service.ts": {
       "code": "SBRETI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/rise.service.ts": {
+      "code": "RISE0",
       "categories": {
         "business": true,
         "validation": false,
@@ -4582,6 +4654,24 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/sweep.service.ts": {
+      "code": "SWEEP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/switch.service.ts": {
+      "code": "SWTCH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/toolbox.service.ts": {
       "code": "SBTBXS",
       "categories": {
@@ -4600,8 +4690,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/usage.service.ts": {
+      "code": "USAGE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/view.service.ts": {
       "code": "VIEW",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/waitlist.service.ts": {
+      "code": "WAITL",
       "categories": {
         "business": true,
         "validation": false,
@@ -5259,6 +5367,15 @@
     },
     "src/server/shared/providers/mcp-host/adapters/http.adapter.ts": {
       "code": "HTTP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/meter/adapters/proc.adapter.ts": {
+      "code": "MPROC",
       "categories": {
         "business": true,
         "validation": false,

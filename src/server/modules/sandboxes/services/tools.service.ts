@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
 import type { Sandbox } from '../../../../shared/schemas/sandbox.schema';
-import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { Look, LookService, Service } from './look.service';
-import type { CreateService } from './create.service';
+import type { Containers } from './plan.service';
 import type { Owner } from './register.service';
+import type { Risen, RiseService } from './rise.service';
 import type { StopService } from './stop.service';
+import type { SwitchService } from './switch.service';
 
 const pathField = z
   .string()
@@ -29,6 +30,18 @@ const startInput = z.object({
     .max(60)
     .optional()
     .describe('Quanto esperar, no máximo, em minutos (15, sem ele).'),
+  services: z
+    .array(z.string().trim().min(1))
+    .optional()
+    .describe(
+      'Os serviços dos composes da receita que sobem (postgres, redis…): só eles e os de que dependem; os outros ficam desligados. Escolha só o que o teste precisa: serviços pesados (inferência de embeddings, observabilidade) só quando forem usados. Fica gravado para as próximas subidas; mudar com a aplicação no ar a sobe de novo. Sem ele, a escolha da última subida (todos, na primeira). Os nomes vêm em sandbox_status.',
+    ),
+  allServices: z
+    .boolean()
+    .optional()
+    .describe(
+      'Com true, volta a subir todos os serviços dos composes (desfaz a escolha de services).',
+    ),
 });
 
 const statusInput = z.object({
@@ -71,17 +84,12 @@ function placeOf(chat: string, home: string, given: string | undefined): Place {
   return folder === home ? { folder } : { folder, owner: { chat, home } };
 }
 
-/** Entre uma olhada no estado e outra, enquanto a aplicação sobe. */
-const POLL_MS = 2000;
 /** Quanto esperar a aplicação subir, sem o agente dizer (em minutos). */
 const DEFAULT_MINUTES = 15;
 /** As linhas do fim da saída que vão junto quando a aplicação cai ao subir. */
 const FAILED_LINES = 60;
 /** As linhas do fim da saída no estado, sem o agente dizer. */
 const DEFAULT_LINES = 40;
-
-/** Os estados em que a subida acabou: no ar, caída ou parada. */
-const SETTLED: readonly Sandbox['status'][] = ['running', 'failed', 'stopped'];
 
 /** As últimas linhas de um texto (nenhuma, nada). */
 function lastLines(text: string, count: number): string {
@@ -95,22 +103,44 @@ function serviceLine(service: Service): string {
   return `- ${service.name} (${service.variable}${open}): localhost:${String(service.port)}`;
 }
 
-/** O sandbox para o agente: o estado, o endereço, cada serviço com a porta dele e o erro. */
-function describe(sandbox: Sandbox, services: readonly Service[]): string {
+/** Os serviços dos composes numa linha: os que sobem e, se há, os desligados (nada, sem composes). */
+function containerLines({ on, off }: Containers): string[] {
+  if (on.length === 0 && off.length === 0) return [];
+  const none = on.length === 0 ? 'nenhum' : on.join(', ');
+  return [
+    `Containers dos composes: ${none}`,
+    ...(off.length === 0 ? [] : [`Desligados (suba com services para ligar): ${off.join(', ')}`]),
+  ];
+}
+
+/**
+ * O sandbox para o agente: o estado, o endereço, cada serviço com a porta dele, os containers dos
+ * composes (ligados e desligados) e o erro.
+ */
+function describe(sandbox: Sandbox, services: readonly Service[], containers: Containers): string {
   return [
     `Sandbox ${sandbox.name} (${sandbox.id}), branch ${sandbox.branch ?? sandbox.from}: ${sandbox.status}`,
     ...(sandbox.url === null ? [] : [`Endereço: ${sandbox.url}`]),
     ...(services.length === 0 ? [] : ['Serviços e portas:', ...services.map(serviceLine)]),
+    ...containerLines(containers),
+    ...(sandbox.status === 'queued' ? [QUEUED] : []),
     ...(sandbox.error === null ? [] : [`Erro: ${sandbox.error}`]),
   ].join('\n');
 }
+
+/** O aviso de quem está na fila do limite do projeto. */
+const QUEUED =
+  'Na fila: o projeto já tem o limite de sandboxes no ar nesta máquina. Sobe sozinho quando um deles parar; pare outro com sandbox_stop se este for mais urgente.';
+
+/** Sem composes (o sandbox ainda não tem plano): nenhum container para mostrar. */
+const NO_CONTAINERS: Containers = { on: [], off: [] };
 
 /** O que dizer de uma pasta sem sandbox (ainda não subiu, ou a pessoa o apagou). */
 const GONE = 'Esta pasta ainda não tem um sandbox: suba a aplicação com sandbox_start.';
 
 /** O estado com o fim da saída da aplicação, quando há o que mostrar. */
-function withLog({ sandbox, services, log }: Look, lines: number): string {
-  const head = describe(sandbox, services);
+function withLog({ sandbox, services, containers, log }: Look, lines: number): string {
+  const head = describe(sandbox, services, containers);
   const tail = lastLines(log, lines);
   return tail === '' ? head : `${head}\n\nSaída:\n\`\`\`\n${tail}\n\`\`\``;
 }
@@ -120,14 +150,15 @@ function settled(look: Look): string {
   const { status } = look.sandbox;
   return status === 'failed' || status === 'stopped'
     ? withLog(look, FAILED_LINES)
-    : describe(look.sandbox, look.services);
+    : describe(look.sandbox, look.services, look.containers);
 }
 
 /**
  * As ferramentas de sandbox de um chat num projeto, sobre a pasta em que ele trabalha (a cópia da
  * tarefa, ou a pasta do projeto): `sandbox_start` sobe a aplicação dela como a receita do projeto
  * diz (o setup na primeira vez, as portas e os containers só dela, sem cópia nem branch nova) e
- * devolve o endereço e cada serviço com a porta, para o agente testar à mão; `sandbox_status` diz
+ * devolve o endereço e cada serviço com a porta, para o agente testar à mão (com `services`, só os
+ * serviços dos composes que ele escolheu sobem, e a escolha fica gravada); `sandbox_status` diz
  * como ela está, com o fim da saída; `sandbox_stop` a para, com os containers. As três aceitam
  * `path`: a raiz de outra worktree do mesmo projeto (a que o agente criou para iterar, por exemplo),
  * em vez da pasta do chat; a pasta assim subida fica anotada como do chat, para a seção lateral dele
@@ -136,9 +167,9 @@ function settled(look: Look): string {
 export class ToolsService {
   constructor(
     private readonly look: LookService,
-    private readonly create: CreateService,
+    private readonly change: SwitchService,
+    private readonly rise: RiseService,
     private readonly stop: StopService,
-    private readonly clock: ClockProvider,
   ) {}
 
   execute(chat: Chat): AppTool[] {
@@ -152,18 +183,30 @@ export class ToolsService {
     return [
       {
         name: 'sandbox_start',
-        description: `Sobe a aplicação d${where} (ou da worktree do projeto que você der em \`path\`), como a receita do projeto (.verbo/sandbox.yaml) diz: o setup na primeira vez, as portas e os containers só dela, sem cópia nem branch nova. Espera ela responder e devolve o endereço e cada serviço com a porta dele, para você testar à mão (pelo navegador, por requisições). Já no ar, devolve como está. Pare com sandbox_stop (com o mesmo \`path\`) quando terminar.`,
+        description: `Sobe a aplicação d${where} (ou da worktree do projeto que você der em \`path\`), como a receita do projeto (.verbo/sandbox.yaml) diz: o setup na primeira vez, as portas e os containers só dela, sem cópia nem branch nova. Com \`services\`, só esses serviços dos composes sobem (e os de que dependem): a máquina é dividida com outras execuções, então ligue só o que vai usar. Espera ela responder e devolve o endereço, cada serviço com a porta dele e os containers ligados e desligados, para você testar à mão (pelo navegador, por requisições). Já no ar com a mesma escolha, devolve como está. Pare com sandbox_stop (com o mesmo \`path\`) quando terminar.`,
         input: startInput,
         start: async (input) => {
           const parsed = startInput.safeParse(input);
           const wanted = parsed.success ? parsed.data : {};
           const minutes = wanted.timeoutMinutes ?? DEFAULT_MINUTES;
-          return await this.started(placed(input), wanted.wait ?? true, minutes);
+          const { folder, owner } = placed(input);
+          // A escolha dos serviços vem antes: mudou com a aplicação no ar, ela para e sobe de novo.
+          const services = wanted.allServices === true ? null : wanted.services;
+          if (services !== undefined) {
+            const changed = await this.change.execute(folder, services, owner);
+            if (!changed.ok) return changed.error.message;
+          }
+          const risen = await this.rise.execute(
+            folder,
+            { wait: wanted.wait ?? true, minutes },
+            owner,
+          );
+          return risen.ok ? this.risen(risen.value, minutes) : risen.error.message;
         },
       },
       {
         name: 'sandbox_status',
-        description: `Como está a aplicação d${where} (ou da worktree dada em \`path\`): parada, subindo, no ar ou caída, o endereço, os serviços com as portas e o fim do que ela escreveu.`,
+        description: `Como está a aplicação d${where} (ou da worktree dada em \`path\`): parada, subindo, no ar ou caída, o endereço, os serviços com as portas, os containers dos composes (ligados e desligados, pelos nomes que sandbox_start aceita em \`services\`) e o fim do que ela escreveu.`,
         input: statusInput,
         start: (input) => {
           const parsed = statusInput.safeParse(input);
@@ -185,31 +228,29 @@ export class ToolsService {
     const current = this.look.execute(folder);
     if (current === null) return GONE;
     const stopped = await this.stop.execute(current.sandbox.id);
-    return stopped.ok ? describe(stopped.value, current.services) : stopped.error.message;
+    return stopped.ok
+      ? describe(stopped.value, current.services, current.containers)
+      : stopped.error.message;
   }
 
-  /** Manda subir e, se pedirem, espera a subida acabar (no ar, caída ou parada) ou o tempo passar. */
-  private async started({ folder, owner }: Place, wait: boolean, minutes: number): Promise<string> {
-    const begun = await this.create.execute(folder, owner);
-    if (!begun.ok) return begun.error.message;
-    // A pasta do sandbox: a raiz da worktree do caminho dado.
-    const { path } = begun.value;
-    // Sem esperar, ou já no ar: como está agora.
-    if (!wait || begun.value.status === 'running') return this.described(begun.value, path);
-    const looks = Math.max(1, Math.ceil((minutes * 60_000) / POLL_MS));
-    for (let look = 1; look <= looks; look += 1) {
-      const slept = await this.clock.sleep(POLL_MS);
-      if (!slept.ok) return slept.error.message;
-      const current = this.look.execute(path);
-      if (current === null) return GONE;
-      if (SETTLED.includes(current.sandbox.status)) return settled(current);
+  /** Como a subida ficou, para o agente. */
+  private risen(risen: Risen, minutes: number): string {
+    switch (risen.kind) {
+      case 'asked':
+        return this.described(risen.sandbox, risen.path);
+      case 'settled':
+        return settled(risen.look);
+      case 'late':
+        return `A aplicação ainda não respondeu depois de ${String(minutes)} min.\n\n${this.status(risen.path, DEFAULT_LINES)}`;
+      case 'gone':
+        return GONE;
     }
-    return `A aplicação ainda não respondeu depois de ${String(minutes)} min.\n\n${this.status(path, DEFAULT_LINES)}`;
   }
 
   /** O sandbox dado, com os serviços da cópia e as portas deles. */
   private described(sandbox: Sandbox, path: string): string {
-    return describe(sandbox, this.look.execute(path)?.services ?? []);
+    const current = this.look.execute(path);
+    return describe(sandbox, current?.services ?? [], current?.containers ?? NO_CONTAINERS);
   }
 
   /** O estado de agora, com o fim da saída. */

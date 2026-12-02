@@ -4,7 +4,11 @@ import { IconButton } from '../../../design-system/primitives/icon-button.primit
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { ValueLink } from '../../../design-system/primitives/value-link.primitive';
-import type { Sandbox, SandboxStatus } from '../../../../../shared/schemas/sandbox.schema';
+import type {
+  Sandbox,
+  SandboxStatus,
+  SandboxUsage,
+} from '../../../../../shared/schemas/sandbox.schema';
 import { useWording } from '../hooks/use-wording.hook';
 import { StatusComponent } from './status.component';
 
@@ -37,7 +41,8 @@ function Ports({
 
 /**
  * Um sandbox na seção lateral de um chat, numa linha que se abre: o ponto de estado, a branch, o
- * terminal e subir ou parar; aberta, as portas. Caído, o erro fica à vista.
+ * consumo de agora (no ar), o terminal e subir ou parar; aberta, as portas. Caído, o erro fica à
+ * vista.
  */
 export function DockedComponent({
   sandbox,
@@ -45,8 +50,11 @@ export function DockedComponent({
   onStop,
   onVisit,
   onTerminal,
+  usage,
 }: {
   readonly sandbox: Sandbox;
+  /** O quanto ele gasta agora (sem leitura ainda, nada aparece). */
+  readonly usage?: SandboxUsage | undefined;
   readonly onStart: () => void;
   readonly onStop: () => void;
   readonly onVisit: (port: number) => void;
@@ -87,6 +95,11 @@ export function DockedComponent({
             <Text inline size="small">
               {branch}
             </Text>
+            {up && usage !== undefined && (
+              <Text inline size="small" tone="faint">
+                {wording.usage(usage.cpu, usage.memory)}
+              </Text>
+            )}
           </>
         }
       >

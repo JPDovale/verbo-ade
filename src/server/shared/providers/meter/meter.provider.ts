@@ -1,0 +1,17 @@
+import type { AppError } from '../../../../shared/kernel/error';
+import type { Result } from '../../../../shared/kernel/result';
+
+/** O quanto alguma coisa gasta agora: CPU em porcentagem de um núcleo e memória em bytes. */
+export interface Reading {
+  readonly cpu: number;
+  readonly memory: number;
+}
+
+/** O que os processos desta máquina gastam, lido na hora (nada fica gravado). */
+export abstract class MeterProvider {
+  /**
+   * O grupo de processos liderado por `leader` (o comando e tudo o que ele abriu): a CPU desde a
+   * leitura anterior desse grupo (0 na primeira) e a memória de agora. Sem o processo, zero.
+   */
+  abstract group(leader: number): Result<Reading, AppError>;
+}

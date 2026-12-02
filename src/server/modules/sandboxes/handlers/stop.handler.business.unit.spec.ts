@@ -156,7 +156,7 @@ async function running(w: World) {
   await vi.waitFor(async () =>
     expect(await dispatch(w.list, {})).toStrictEqual({
       ok: true,
-      value: { sandboxes: [vitrine(w, { status: 'running' })] },
+      value: { sandboxes: [vitrine(w, { status: 'running' })], limits: {} },
     }),
   );
 }
@@ -173,7 +173,7 @@ describe('StopHandler', () => {
     await vi.waitFor(async () =>
       expect(await dispatch(w.list, {})).toStrictEqual({
         ok: true,
-        value: { sandboxes: [vitrine(w, { status: 'stopped' })] },
+        value: { sandboxes: [vitrine(w, { status: 'stopped' })], limits: {} },
       }),
     );
     expect(await dispatch(w.log, { id: 'main-t1' })).toStrictEqual({
@@ -190,7 +190,7 @@ describe('StopHandler', () => {
     await vi.waitFor(async () =>
       expect(await dispatch(w.list, {})).toStrictEqual({
         ok: true,
-        value: { sandboxes: [vitrine(w, { status: 'stopped' })] },
+        value: { sandboxes: [vitrine(w, { status: 'stopped' })], limits: {} },
       }),
     );
     expect(w.supervisor.spawned.map((run) => [run.script, run.stopped])).toStrictEqual([
@@ -216,7 +216,7 @@ describe('StopHandler', () => {
     await vi.waitFor(async () =>
       expect(await dispatch(w.list, {})).toStrictEqual({
         ok: true,
-        value: { sandboxes: [failed] },
+        value: { sandboxes: [failed], limits: {} },
       }),
     );
     expect(await dispatch(w.stop, { id: 'main-t1' })).toStrictEqual({ ok: true, value: failed });

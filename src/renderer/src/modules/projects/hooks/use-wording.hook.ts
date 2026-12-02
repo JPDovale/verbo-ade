@@ -124,6 +124,18 @@ export interface Wording {
   readonly startSandbox: (branch: string) => string;
   readonly noSandboxes: string;
   readonly newSandbox: string;
+  /** O quanto um sandbox gasta agora: a CPU (em % de um núcleo) e a memória (em bytes). */
+  readonly usage: (cpu: number, memory: number) => string;
+  /** O título da linha do consumo, na janela do sandbox. */
+  readonly usageTitle: string;
+  /** O consumo somado dos sandboxes de um projeto e quantos estão no ar. */
+  readonly usageTotal: (up: number, cpu: number, memory: number) => string;
+  /** O nome do limite de sandboxes no ar ao mesmo tempo, no projeto. */
+  readonly limit: string;
+  /** Sem limite de sandboxes no ar. */
+  readonly noLimit: string;
+  /** Uma frase sobre o limite: os de fora esperam na fila e sobem sozinhos. */
+  readonly limitHint: string;
   readonly openSandbox: (name: string) => string;
   readonly status: (status: SandboxStatus) => string;
   readonly runFolder: string;
@@ -193,6 +205,7 @@ const PROVIDERS: Readonly<Record<Provider, string>> = {
 
 const STATUS_EN: Readonly<Record<SandboxStatus, string>> = {
   stopped: 'stopped',
+  queued: 'queued',
   preparing: 'preparing',
   starting: 'starting',
   running: 'running',
@@ -202,6 +215,7 @@ const STATUS_EN: Readonly<Record<SandboxStatus, string>> = {
 
 const STATUS_PT: Readonly<Record<SandboxStatus, string>> = {
   stopped: 'parado',
+  queued: 'na fila',
   preparing: 'preparando',
   starting: 'subindo',
   running: 'no ar',
@@ -270,6 +284,19 @@ const SUITE_PT: Readonly<Record<TestRun['results'][number]['status'], string>> =
   skipped: 'pulada',
 };
 
+/** A memória de um jeito curto: em GB a partir de 1 GB (uma casa), senão em MB. */
+function memoryOf(bytes: number, locale: string): string {
+  const gigabytes = bytes / 1024 ** 3;
+  if (gigabytes >= 1)
+    return `${gigabytes.toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} GB`;
+  return `${Math.round(bytes / 1024 ** 2).toLocaleString(locale)} MB`;
+}
+
+/** A CPU em porcentagem de um núcleo, sem casas. */
+function cpuOf(cpu: number, locale: string): string {
+  return `${Math.round(cpu).toLocaleString(locale)}%`;
+}
+
 const EN: Wording = {
   space: 'Space',
   newProject: 'New project',
@@ -310,6 +337,13 @@ const EN: Wording = {
   startSandbox: (branch) => `Start a sandbox on ${branch}`,
   noSandboxes: 'No sandboxes yet.',
   newSandbox: 'New sandbox',
+  usage: (cpu, memory) => `CPU ${cpuOf(cpu, 'en')} · ${memoryOf(memory, 'en')}`,
+  usageTitle: 'Usage',
+  usageTotal: (up, cpu, memory) =>
+    `${String(up)} running · CPU ${cpuOf(cpu, 'en')} · ${memoryOf(memory, 'en')}`,
+  limit: 'Running at once',
+  noLimit: 'No limit',
+  limitHint: 'On this machine. The ones past the limit wait in line and start on their own.',
   openSandbox: (name) => `Open ${name}`,
   status: (status) => STATUS_EN[status],
   runFolder: 'Folder',
@@ -503,6 +537,13 @@ const PT: Wording = {
   startSandbox: (branch) => `Iniciar um sandbox em ${branch}`,
   noSandboxes: 'Nenhum sandbox ainda.',
   newSandbox: 'Novo sandbox',
+  usage: (cpu, memory) => `CPU ${cpuOf(cpu, 'pt-BR')} · ${memoryOf(memory, 'pt-BR')}`,
+  usageTitle: 'Consumo',
+  usageTotal: (up, cpu, memory) =>
+    `${String(up)} no ar · CPU ${cpuOf(cpu, 'pt-BR')} · ${memoryOf(memory, 'pt-BR')}`,
+  limit: 'No ar ao mesmo tempo',
+  noLimit: 'Sem limite',
+  limitHint: 'Nesta máquina. Os que passarem do limite esperam na fila e sobem sozinhos.',
   openSandbox: (name) => `Abrir ${name}`,
   status: (status) => STATUS_PT[status],
   runFolder: 'Pasta',

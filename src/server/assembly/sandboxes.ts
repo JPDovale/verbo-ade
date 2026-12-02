@@ -10,9 +10,21 @@ import { StopHandler as StopSandboxHandler } from '../modules/sandboxes/handlers
 import { RecipesRepository } from '../modules/sandboxes/repositories/recipes.repository';
 import { RecordsRepository } from '../modules/sandboxes/repositories/records.repository';
 import { RunsRepository } from '../modules/sandboxes/repositories/runs.repository';
+import { ChooseService } from '../modules/sandboxes/services/choose.service';
 import { CopyService } from '../modules/sandboxes/services/copy.service';
 import { CreateService as CreateSandboxService } from '../modules/sandboxes/services/create.service';
 import { RegisterService } from '../modules/sandboxes/services/register.service';
+import { RiseService } from '../modules/sandboxes/services/rise.service';
+import { ResetService } from '../modules/sandboxes/services/reset.service';
+import { SweepService } from '../modules/sandboxes/services/sweep.service';
+import { UsageService } from '../modules/sandboxes/services/usage.service';
+import { LimitService } from '../modules/sandboxes/services/limit.service';
+import { WaitlistService } from '../modules/sandboxes/services/waitlist.service';
+import { FreedService } from '../modules/sandboxes/services/freed.service';
+import { UsageHandler } from '../modules/sandboxes/handlers/usage.handler';
+import { LimitHandler } from '../modules/sandboxes/handlers/limit.handler';
+import { ProcAdapter } from '../shared/providers/meter/adapters/proc.adapter';
+import { SwitchService } from '../modules/sandboxes/services/switch.service';
 import { DiscardService } from '../modules/sandboxes/services/discard.service';
 import { RetireService } from '../modules/sandboxes/services/retire.service';
 import { LaunchService } from '../modules/sandboxes/services/launch.service';
@@ -139,6 +151,48 @@ function terminaling(base: Base, kit: Kit, runs: RunsRepository): Handler[] {
   ];
 }
 
+/** De quanto em quanto tempo a limpeza procura sandboxes sem uso (1 minuto). */
+const SWEEP_MS = 60_000;
+
+/**
+ * O trabalho dos sandboxes no servidor: de minuto em minuto, apaga os que estão há 1 hora sem uso;
+ * ao sair, fecha a fila do limite (ninguém mais sobe) e para todos os que estão rodando.
+ */
+function sandboxesJob(
+  base: Base,
+  sweep: SweepService,
+  close: () => void,
+  shutdown: ShutdownService,
+): Job {
+  const halt = new AbortController();
+  async function sweeping(): Promise<void> {
+    await base.clock.sleep(SWEEP_MS);
+    if (halt.signal.aborted) return;
+    const swept = await sweep.execute();
+    const removed = swept.ok ? swept.value.removed : [];
+    const failed = swept.ok
+      ? swept.value.failed.map((error) => error.message)
+      : [swept.error.message];
+    if (removed.length > 0)
+      process.stdout.write(`sandboxes: apagados por falta de uso: ${removed.join(', ')}\n`);
+    for (const message of failed) process.stdout.write(`sandboxes: limpeza: ${message}\n`);
+    void sweeping();
+  }
+  return {
+    name: 'sandboxes',
+    start: () => {
+      void sweeping();
+      return Promise.resolve(ok('prontos; os sem uso há 1 hora são apagados'));
+    },
+    stop: async () => {
+      halt.abort();
+      close();
+      const stopped = await shutdown.execute();
+      return stopped.ok ? ok(`${String(stopped.value.length)} sandbox(es) parado(s)`) : stopped;
+    },
+  };
+}
+
 /**
  * Os sandboxes: worktrees limpas dos projetos (na pasta `sandboxes`, ao lado da privada), cada uma
  * com portas só dela, onde a aplicação sobe como a receita do projeto manda. Quando o servidor sai,
@@ -146,7 +200,7 @@ function terminaling(base: Base, kit: Kit, runs: RunsRepository): Handler[] {
  */
 export function sandboxing(base: Base, kit: Kit) {
   const { records, recipes, docker, copies } = kit;
-  const runs = new RunsRepository();
+  const runs = new RunsRepository(base.clock);
   const view = new SandboxViewService(runs);
   const run = new RunService(runs, kit.supervisor, kit.ports);
   const launch = new LaunchService(records, runs, staging(base, kit, runs), run);
@@ -154,27 +208,40 @@ export function sandboxing(base: Base, kit: Kit) {
   const start = new StartSandboxService(prepare, launch, view);
   const stop = new StopSandboxService(records, runs, view, docker);
   const shutdown = new ShutdownService(runs, stop);
-  base.jobs.push({
-    name: 'sandboxes',
-    start: () => Promise.resolve(ok('prontos')),
-    stop: async () => {
-      const stopped = await shutdown.execute();
-      return stopped.ok ? ok(`${String(stopped.value.length)} sandbox(es) parado(s)`) : stopped;
-    },
-  });
   const discard = new DiscardService(base.git, copies, docker);
+  const remove = new RemoveSandboxService(records, runs, discard, stop);
+  const waitlist = new WaitlistService(records, runs, start);
+  const freed = new FreedService(records, waitlist);
+  // Quem sai do ar abre a vaga do limite; saindo o servidor (parando todos), ninguém mais sobe.
+  const queue = { open: true };
+  runs.watch((id, status) => {
+    if (queue.open) void freed.execute(id, status);
+  });
+  const sweep = new SweepService(
+    records,
+    runs,
+    remove,
+    new ResetService(records, stop, docker, copies),
+  );
+  base.jobs.push(sandboxesJob(base, sweep, () => (queue.open = false), shutdown));
   const register = new RegisterService(records, base.git, copies, base.clock);
   const create = new CreateSandboxService(register, start, view);
   const look = new LookService(records, runs, view, kit.plans);
-  const tools = new SandboxToolsService(look, create, stop, base.clock);
+  const choose = new ChooseService(records, register, kit.plans);
+  const tools = new SandboxToolsService(
+    look,
+    new SwitchService(choose, look, stop, base.clock),
+    new RiseService(create, look, base.clock),
+    stop,
+  );
   const handlers: Handler[] = [
     new ListSandboxesHandler(new ListSandboxesService(records, view)),
+    new UsageHandler(new UsageService(records, runs, docker, new ProcAdapter())),
+    new LimitHandler(new LimitService(records, waitlist)),
     new CreateSandboxHandler(create),
     new StartSandboxHandler(start),
     new StopSandboxHandler(stop),
-    new RemoveSandboxHandler(
-      new RetireService(records, base.git, new RemoveSandboxService(records, runs, discard, stop)),
-    ),
+    new RemoveSandboxHandler(new RetireService(records, base.git, remove)),
     new SandboxLogHandler(new SandboxLogService(records, runs)),
     new RecipeHandler(new RecipeService(recipes, new SuggestService(base.disk))),
     new SaveRecipeHandler(new SaveRecipeService(recipes)),

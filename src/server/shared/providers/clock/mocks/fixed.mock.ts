@@ -3,16 +3,22 @@ import { ok, type Result } from '../../../../../shared/kernel/result';
 import { ClockProvider } from '../clock.provider';
 
 /**
- * Um relógio parado numa hora e uma sequência previsível de sufixos (`t1`, `t2`…). As esperas só
- * acabam quando a spec manda (`elapse`), todas de uma vez; `sleeps` anota quanto cada uma pedia.
+ * Um relógio parado numa hora (que a spec muda com `set`) e uma sequência previsível de sufixos (`t1`,
+ * `t2`…). As esperas só acabam quando a spec manda (`elapse`), todas de uma vez; `sleeps` anota
+ * quanto cada uma pedia.
  */
 export class FixedMock extends ClockProvider {
   private issued = 0;
   readonly sleeps: number[] = [];
   private pending: (() => void)[] = [];
 
-  constructor(private readonly instant = '2026-11-26T12:00:00.000Z') {
+  constructor(private instant = '2026-11-26T12:00:00.000Z') {
     super();
+  }
+
+  /** Muda a hora de agora. */
+  set(instant: string): void {
+    this.instant = instant;
   }
 
   override now(): Result<string, AppError> {

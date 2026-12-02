@@ -165,7 +165,7 @@ async function running(w: World) {
   await vi.waitFor(async () =>
     expect(await dispatch(w.list, {})).toStrictEqual({
       ok: true,
-      value: { sandboxes: [vitrine(w, { status: 'running' })] },
+      value: { sandboxes: [vitrine(w, { status: 'running' })], limits: {} },
     }),
   );
 }
@@ -180,7 +180,7 @@ describe('CreateHandler', () => {
     await vi.waitFor(async () =>
       expect(await dispatch(w.list, {})).toStrictEqual({
         ok: true,
-        value: { sandboxes: [vitrine(w, { status: 'running' })] },
+        value: { sandboxes: [vitrine(w, { status: 'running' })], limits: {} },
       }),
     );
     expect(w.supervisor.spawned.map((run) => [run.script, run.cwd])).toStrictEqual([
@@ -201,7 +201,10 @@ describe('CreateHandler', () => {
       value: stopped,
     });
     expect(w.supervisor.spawned).toStrictEqual([]);
-    expect(await dispatch(w.list, {})).toStrictEqual({ ok: true, value: { sandboxes: [stopped] } });
+    expect(await dispatch(w.list, {})).toStrictEqual({
+      ok: true,
+      value: { sandboxes: [stopped], limits: {} },
+    });
   });
 
   test('[CREATE-BUS-U03] the same folder again is the same sandbox, and nothing runs twice', async () => {
@@ -257,7 +260,10 @@ describe('CreateHandler', () => {
       ok: false,
       error: { code: 'not-a-repository', message: `${outside} não está num repositório git.` },
     });
-    expect(await dispatch(w.list, {})).toStrictEqual({ ok: true, value: { sandboxes: [] } });
+    expect(await dispatch(w.list, {})).toStrictEqual({
+      ok: true,
+      value: { sandboxes: [], limits: {} },
+    });
     expect(readdirSync(w.copies)).toStrictEqual([]);
   });
 
@@ -280,7 +286,7 @@ describe('CreateHandler', () => {
     });
     expect(await dispatch(w.list, {})).toStrictEqual({
       ok: true,
-      value: { sandboxes: [vitrine(w, INVALID)] },
+      value: { sandboxes: [vitrine(w, INVALID)], limits: {} },
     });
   });
 });

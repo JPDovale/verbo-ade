@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import type { Supervised } from '../../../shared/providers/supervisor/supervisor.provider';
 import { RunsRepository } from './runs.repository';
 
@@ -11,6 +12,7 @@ const supervised: Supervised = {
   stop: () => Promise.resolve(),
   exit: Promise.resolve(0),
   expired: () => false,
+  pid: 1001,
 };
 
 describe('RunsRepository', () => {
@@ -88,5 +90,38 @@ describe('RunsRepository', () => {
     expect([runs.log('a'), runs.screen('a'), runs.screen('b')]).toStrictEqual(['ok\n', green, '']);
     runs.append('a', 'x'.repeat(256 * 1024));
     expect([runs.screen('a').length, runs.log('a').length]).toStrictEqual([262144, 262144]);
+  });
+
+  test('[RUNS-BUS-U09] idle counts from the last use, or from when the server started; without a clock it is 0', () => {
+    const clock = new FixedMock('2026-12-01T10:00:00.000Z');
+    const runs = new RunsRepository(clock);
+    clock.set('2026-12-01T10:30:00.000Z');
+    expect(runs.idle('a')).toBe(30 * 60_000);
+    runs.touch('a');
+    clock.set('2026-12-01T10:45:00.000Z');
+    expect(runs.idle('a')).toBe(15 * 60_000);
+    expect(runs.idle('b')).toBe(45 * 60_000);
+    expect(new RunsRepository().idle('a')).toBe(0);
+  });
+
+  test('[RUNS-BUS-U10] the queue keeps the order of arrival, and setting queued again keeps the place', () => {
+    const runs = new RunsRepository();
+    runs.set('b', 'queued');
+    runs.set('a', 'queued');
+    runs.set('c', 'queued');
+    runs.set('b', 'queued');
+    expect(runs.waiting()).toStrictEqual(['b', 'a', 'c']);
+    runs.set('a', 'preparing');
+    expect(runs.waiting()).toStrictEqual(['b', 'c']);
+  });
+
+  test('[RUNS-BUS-U11] the watchers hear each change of state, and only changes', () => {
+    const runs = new RunsRepository();
+    const heard: string[] = [];
+    runs.watch((id, status) => heard.push(`${id}:${status}`));
+    runs.set('a', 'running');
+    runs.set('a', 'running');
+    runs.set('a', 'stopped');
+    expect(heard).toStrictEqual(['a:running', 'a:stopped']);
   });
 });

@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
-import { DockerProvider, type Route } from '../docker.provider';
+import { DockerProvider, type Route, type Spent } from '../docker.provider';
 
 /** Onde o `docker` do sandbox anota cada projeto do compose que usou. */
 const PROJECTS = 'projects';
@@ -153,6 +153,33 @@ function publishedOf(output: string): number[] {
     .filter((port) => port > 0);
 }
 
+/** Os bytes de um tamanho como o `docker stats` escreve (`512KiB`, `1.5GiB`, `20MB`); sem número, 0. */
+function bytesOf(text: string): number {
+  const found = /^([\d.]+)\s*([KMGT]?i?B)$/i.exec(text.trim());
+  if (found?.[1] === undefined || found[2] === undefined) return 0;
+  const unit = found[2].toUpperCase();
+  const base = unit.includes('I') ? 1024 : 1000;
+  const power = ['B', 'K', 'M', 'G', 'T'].indexOf(unit.charAt(0));
+  return Math.round(Number(found[1]) * base ** Math.max(0, power));
+}
+
+/**
+ * O gasto de cada container na saída do `docker stats --format '{{.ID}}|{{.CPUPerc}}|{{.MemUsage}}'`
+ * (`ab12|3.50%|120MiB / 31GiB`), pelo id.
+ */
+function statsOf(output: string): Map<string, Spent> {
+  const readings = new Map<string, Spent>();
+  for (const line of output.split('\n')) {
+    const [id = '', cpu = '', memory = ''] = line.split('|');
+    if (id === '') continue;
+    readings.set(id, {
+      cpu: Number.parseFloat(cpu) || 0,
+      memory: bytesOf(memory.split('/')[0] ?? ''),
+    });
+  }
+  return readings;
+}
+
 /** Roda o docker e espera: o que ele escreveu, ou o erro com o que ele disse. */
 function docker(args: readonly string[]): Promise<Result<string, AppError>> {
   return new Promise((done) => {
@@ -241,6 +268,47 @@ export class CliAdapter extends DockerProvider {
       ports.push(...publishedOf(listed.value));
     }
     return ok([...new Set(ports)].toSorted((a, b) => a - b));
+  }
+
+  override async usage(
+    folders: readonly string[],
+  ): Promise<Result<Readonly<Record<string, Spent>>, AppError>> {
+    const zero: Spent = { cpu: 0, memory: 0 };
+    const totals = new Map<string, Spent>(folders.map((folder) => [folder, zero]));
+    // O projeto do compose de cada container no ar → a pasta do sandbox que o subiu.
+    const owners = new Map<string, string>();
+    for (const folder of folders)
+      for (const project of this.projectsOf(folder)) owners.set(project, folder);
+    if (owners.size === 0) return ok(Object.fromEntries(totals));
+    const listed = await docker([
+      'ps',
+      '--format',
+      '{{.ID}}|{{.Label "com.docker.compose.project"}}',
+    ]);
+    if (!listed.ok) return listed;
+    const containers = listed.value
+      .split('\n')
+      .map((line) => line.split('|'))
+      .flatMap(([id = '', project = '']) => {
+        const folder = owners.get(project);
+        return id === '' || folder === undefined ? [] : [{ id, folder }];
+      });
+    if (containers.length === 0) return ok(Object.fromEntries(totals));
+    const stats = await docker([
+      'stats',
+      '--no-stream',
+      '--format',
+      '{{.ID}}|{{.CPUPerc}}|{{.MemUsage}}',
+      ...containers.map((container) => container.id),
+    ]);
+    if (!stats.ok) return stats;
+    const readings = statsOf(stats.value);
+    for (const { id, folder } of containers) {
+      const reading = readings.get(id) ?? zero;
+      const total = totals.get(folder) ?? zero;
+      totals.set(folder, { cpu: total.cpu + reading.cpu, memory: total.memory + reading.memory });
+    }
+    return ok(Object.fromEntries(totals));
   }
 
   /** Os projetos anotados pelo `docker` do sandbox, sem repetir. */

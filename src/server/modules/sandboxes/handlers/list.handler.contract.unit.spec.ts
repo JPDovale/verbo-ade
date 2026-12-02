@@ -161,7 +161,7 @@ describe('ListHandler (contract)', () => {
     await dispatch(w.create, { folder: w.repo });
     expect(await dispatch(w.list, {})).toStrictEqual({
       ok: true,
-      value: { sandboxes: [vitrine(w)] },
+      value: { sandboxes: [vitrine(w)], limits: {} },
     });
   });
 });

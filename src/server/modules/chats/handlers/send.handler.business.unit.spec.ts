@@ -100,7 +100,10 @@ import { RenameService } from '../../sandboxes/services/rename.service';
 import { ReadService } from '../services/read.service';
 
 import { CreateService as SandboxCreateService } from '../../sandboxes/services/create.service';
+import { ChooseService } from '../../sandboxes/services/choose.service';
 import { RegisterService } from '../../sandboxes/services/register.service';
+import { RiseService } from '../../sandboxes/services/rise.service';
+import { SwitchService } from '../../sandboxes/services/switch.service';
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
   return new RenameService(
@@ -135,21 +138,19 @@ function sandboxTools(): SandboxToolsService {
   );
   const run = new RunService(runs, new SupervisorMock(), ports);
   const launch = new LaunchService(records, runs, stage, run);
-  return new SandboxToolsService(
-    new LookService(records, runs, view, plans),
-    new SandboxCreateService(
-      new RegisterService(
-        records,
-        new GitMock([]),
-        new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes')),
-        new FixedMock(),
-      ),
-      new SandboxStartService(prepare, launch, view),
-      view,
-    ),
-    new SandboxStopService(records, runs, view, docker),
+  const look = new LookService(records, runs, view, plans);
+  const stop = new SandboxStopService(records, runs, view, docker);
+  const register = new RegisterService(
+    records,
+    new GitMock([]),
+    new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes')),
     new FixedMock(),
   );
+  const start = new SandboxStartService(prepare, launch, view);
+  const clock = new FixedMock();
+  const change = new SwitchService(new ChooseService(records, register, plans), look, stop, clock);
+  const rise = new RiseService(new SandboxCreateService(register, start, view), look, clock);
+  return new SandboxToolsService(look, change, rise, stop);
 }
 
 /** O revezamento do navegador sem interface nenhuma: os chats não ganham as ferramentas dele. */
