@@ -48,4 +48,14 @@ export abstract class DockerProvider {
   abstract usage(
     folders: readonly string[],
   ): Promise<Result<Readonly<Record<string, Spent>>, AppError>>;
+  /** Os serviços dos composes do sandbox com um container no ar agora, sem repetir, em ordem. */
+  abstract running(folder: string): Promise<Result<readonly string[], AppError>>;
+  /**
+   * Para os containers no ar dos serviços dados (só eles: os outros e os dados ficam); devolve os
+   * serviços que estavam no ar e pararam.
+   */
+  abstract halt(
+    folder: string,
+    services: readonly string[],
+  ): Promise<Result<readonly string[], AppError>>;
 }

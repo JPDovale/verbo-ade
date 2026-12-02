@@ -15,7 +15,8 @@ function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
+    // O consumo, relido sozinho, não importa aqui: nada gasto.
+    return Promise.resolve(answers[channel] ?? ok({ usage: [] }));
   });
   return calls;
 }

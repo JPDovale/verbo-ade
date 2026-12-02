@@ -49,7 +49,7 @@ describe('UsageHandler', () => {
   test('[USAGEH-BUS-U01] gives what each sandbox of the project spends now', async () => {
     expect(await dispatch(world(), { project: '/repos/loja' })).toStrictEqual({
       ok: true,
-      value: { usage: [{ id: 'loja-t1', cpu: 2.5, memory: 1024 }] },
+      value: { usage: [{ id: 'loja-t1', cpu: 2.5, memory: 1024, total: 1024 ** 3 }] },
     });
   });
 

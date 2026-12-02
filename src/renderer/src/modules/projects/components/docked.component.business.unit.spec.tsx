@@ -1,5 +1,8 @@
 import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { ok } from '../../../../../shared/kernel/result';
 import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
 import { DockedComponent } from './docked.component';
 
@@ -17,9 +20,10 @@ const login: Sandbox = {
   error: null,
 };
 
-/** Monta o sandbox, anotando o que os botões pedem. */
+/** Monta o sandbox (sem composes: nenhum container), anotando o que os botões pedem. */
 function docked(sandbox: Sandbox) {
   const pressed: unknown[] = [];
+  window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok({ containers: [] })));
   const element = render(
     <DockedComponent
       onStart={() => pressed.push('start')}

@@ -12,6 +12,7 @@ import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
 import { ChooseService } from './choose.service';
+import { SelectService } from './select.service';
 import { LookService } from './look.service';
 import { PlanService } from './plan.service';
 import { RegisterService } from './register.service';
@@ -81,7 +82,12 @@ function world() {
   const clock = new FixedMock();
   const look = new LookService(records, runs, view, plans);
   const stop = new StopService(records, runs, view, docker);
-  const change = new SwitchService(new ChooseService(records, register, plans), look, stop, clock);
+  const change = new SwitchService(
+    new ChooseService(register, new SelectService(records, plans)),
+    look,
+    stop,
+    clock,
+  );
   return { path, record, records, runs, docker, clock, change };
 }
 

@@ -7,6 +7,12 @@ export interface Reading {
   readonly memory: number;
 }
 
+/** O tamanho da máquina: quantos núcleos (threads) ela tem e quanta memória, em bytes. */
+export interface Machine {
+  readonly cores: number;
+  readonly memory: number;
+}
+
 /** O que os processos desta máquina gastam, lido na hora (nada fica gravado). */
 export abstract class MeterProvider {
   /**
@@ -14,4 +20,7 @@ export abstract class MeterProvider {
    * leitura anterior desse grupo (0 na primeira) e a memória de agora. Sem o processo, zero.
    */
   abstract group(leader: number): Result<Reading, AppError>;
+
+  /** Quantos núcleos e quanta memória a máquina tem: o 100% da CPU e da memória. */
+  abstract machine(): Result<Machine, AppError>;
 }

@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { availableParallelism, totalmem } from 'node:os';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../../shared/kernel/result';
-import { MeterProvider, type Reading } from '../meter.provider';
+import { MeterProvider, type Machine, type Reading } from '../meter.provider';
 
 /** Os tiques de CPU por segundo do kernel (o `CLK_TCK` do Linux, quase sempre 100). */
 const TICKS = 100;
@@ -94,5 +95,9 @@ export class ProcAdapter extends MeterProvider {
     const seconds = before === undefined ? 0 : (at - before.at) / 1000;
     const spent = before === undefined ? 0 : Math.max(0, ticks - before.ticks) / TICKS;
     return ok({ cpu: seconds > 0 ? (spent / seconds) * 100 : 0, memory });
+  }
+
+  override machine(): Result<Machine, AppError> {
+    return ok({ cores: availableParallelism(), memory: totalmem() });
   }
 }

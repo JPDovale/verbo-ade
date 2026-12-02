@@ -12,7 +12,8 @@ const ZERO: Reading = { cpu: 0, memory: 0 };
 
 /**
  * O quanto cada sandbox de um projeto gasta agora: a aplicação (o comando que roda nele, com tudo o
- * que ele abriu) somada aos containers dos composes dele. Lido na hora, para a interface mostrar;
+ * que ele abriu) somada aos containers dos composes dele, com a CPU em porcentagem da máquina
+ * inteira (as leituras vêm por núcleo: 100% de cada um) e a memória junto da total. Lido na hora, para a interface mostrar;
  * nada fica gravado, e ler não conta como uso do sandbox. As vagas de testes ficam de fora.
  */
 export class UsageService {
@@ -29,14 +30,19 @@ export class UsageService {
     const own = all.value.filter((record) => record.project === project && record.kind !== 'slot');
     const containers = await this.docker.usage(own.map((record) => sidecarOf(record)));
     if (!containers.ok) return containers;
+    const machine = this.meter.machine();
+    if (!machine.ok) return machine;
+    const cores = Math.max(1, machine.value.cores);
     return ok(
       own.map((record) => {
         const docker = containers.value[sidecarOf(record)] ?? ZERO;
         const app = this.app(record);
+        const cpu = Math.min(100, (docker.cpu + app.cpu) / cores);
         return {
           id: record.id,
-          cpu: Math.round((docker.cpu + app.cpu) * 10) / 10,
+          cpu: Math.round(cpu * 10) / 10,
           memory: Math.round(docker.memory + app.memory),
+          total: Math.round(machine.value.memory),
         };
       }),
     );

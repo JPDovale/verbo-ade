@@ -11,6 +11,10 @@ import { RecipesRepository } from '../modules/sandboxes/repositories/recipes.rep
 import { RecordsRepository } from '../modules/sandboxes/repositories/records.repository';
 import { RunsRepository } from '../modules/sandboxes/repositories/runs.repository';
 import { ChooseService } from '../modules/sandboxes/services/choose.service';
+import { ContainerToolsService } from '../modules/sandboxes/services/container-tools.service';
+import { ContainersService } from '../modules/sandboxes/services/containers.service';
+import { HaltService } from '../modules/sandboxes/services/halt.service';
+import { SelectService } from '../modules/sandboxes/services/select.service';
 import { CopyService } from '../modules/sandboxes/services/copy.service';
 import { CreateService as CreateSandboxService } from '../modules/sandboxes/services/create.service';
 import { RegisterService } from '../modules/sandboxes/services/register.service';
@@ -23,6 +27,9 @@ import { WaitlistService } from '../modules/sandboxes/services/waitlist.service'
 import { FreedService } from '../modules/sandboxes/services/freed.service';
 import { UsageHandler } from '../modules/sandboxes/handlers/usage.handler';
 import { LimitHandler } from '../modules/sandboxes/handlers/limit.handler';
+import { ContainersHandler } from '../modules/sandboxes/handlers/containers.handler';
+import { SelectHandler } from '../modules/sandboxes/handlers/select.handler';
+import { HaltHandler } from '../modules/sandboxes/handlers/halt.handler';
 import { ProcAdapter } from '../shared/providers/meter/adapters/proc.adapter';
 import { SwitchService } from '../modules/sandboxes/services/switch.service';
 import { DiscardService } from '../modules/sandboxes/services/discard.service';
@@ -227,7 +234,10 @@ export function sandboxing(base: Base, kit: Kit) {
   const register = new RegisterService(records, base.git, copies, base.clock);
   const create = new CreateSandboxService(register, start, view);
   const look = new LookService(records, runs, view, kit.plans);
-  const choose = new ChooseService(records, register, kit.plans);
+  const select = new SelectService(records, kit.plans);
+  const choose = new ChooseService(register, select);
+  const containers = new ContainersService(records, kit.plans, docker);
+  const halt = new HaltService(records, docker);
   const tools = new SandboxToolsService(
     look,
     new SwitchService(choose, look, stop, base.clock),
@@ -238,6 +248,9 @@ export function sandboxing(base: Base, kit: Kit) {
     new ListSandboxesHandler(new ListSandboxesService(records, view)),
     new UsageHandler(new UsageService(records, runs, docker, new ProcAdapter())),
     new LimitHandler(new LimitService(records, waitlist)),
+    new ContainersHandler(containers),
+    new SelectHandler(select),
+    new HaltHandler(halt),
     new CreateSandboxHandler(create),
     new StartSandboxHandler(start),
     new StopSandboxHandler(stop),
@@ -247,5 +260,9 @@ export function sandboxing(base: Base, kit: Kit) {
     new SaveRecipeHandler(new SaveRecipeService(recipes)),
     ...terminaling(base, kit, runs),
   ];
-  return { tools, handlers };
+  return {
+    tools,
+    containers: new ContainerToolsService(look, containers, select, halt),
+    handlers,
+  };
 }

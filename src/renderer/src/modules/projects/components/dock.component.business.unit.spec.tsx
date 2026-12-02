@@ -47,6 +47,7 @@ function dockOf(sandboxes: readonly Sandbox[], runs: readonly TestRun[]) {
     'sandboxes:start': ok(login),
     'sandboxes:stop': ok(login),
     'sandboxes:log': ok({ text: '' }),
+    'sandboxes:usage': ok({ usage: [] }),
     'terminals:list': ok({ terminals: [] }),
     'tests:log': ok({ text: '' }),
     'tests:list': ok({ parallel: 1, suites: [], runs, total: runs.length }),

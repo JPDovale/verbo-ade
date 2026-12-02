@@ -5598,6 +5598,123 @@
         "contract": false
       },
       "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/levels.primitive.tsx": {
+      "code": "LEVELP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/spent.component.tsx": {
+      "code": "SPENT0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/select.service.ts": {
+      "code": "SELSVC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/containers.service.ts": {
+      "code": "CONTNR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/halt.service.ts": {
+      "code": "HALT00",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/container-tools.service.ts": {
+      "code": "CTOOLS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/handlers/containers.handler.ts": {
+      "code": "CONTNH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/handlers/select.handler.ts": {
+      "code": "SELCTH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/handlers/halt.handler.ts": {
+      "code": "HALTH0",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/folder.ts": {
+      "code": "FOLDER",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/checkbox.primitive.tsx": {
+      "code": "CHECKB",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-containers.hook.ts": {
+      "code": "USECNT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/containers.component.tsx": {
+      "code": "CONTNC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
     }
   }
 }

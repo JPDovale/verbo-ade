@@ -14,6 +14,7 @@ import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
 import { ChooseService } from './choose.service';
+import { SelectService } from './select.service';
 import { CopyService } from './copy.service';
 import { IsolateService } from './isolate.service';
 import { LaunchService } from './launch.service';
@@ -110,7 +111,12 @@ function world(setup = 0, answering = true, others: readonly string[] = []) {
   const create = new CreateService(register, new StartService(prepare, launch, view), view);
   const tools = new ToolsService(
     look,
-    new SwitchService(new ChooseService(records, register, plans), look, stop, clock),
+    new SwitchService(
+      new ChooseService(register, new SelectService(records, plans)),
+      look,
+      stop,
+      clock,
+    ),
     new RiseService(create, look, clock),
     stop,
   );

@@ -124,12 +124,35 @@ export interface Wording {
   readonly startSandbox: (branch: string) => string;
   readonly noSandboxes: string;
   readonly newSandbox: string;
-  /** O quanto um sandbox gasta agora: a CPU (em % de um núcleo) e a memória (em bytes). */
-  readonly usage: (cpu: number, memory: number) => string;
-  /** O título da linha do consumo, na janela do sandbox. */
+  /**
+   * O quanto um sandbox gasta agora, para quem não vê as barras: a CPU (em % da máquina) e a memória
+   * (em bytes, da total da máquina).
+   */
+  readonly usage: (cpu: number, memory: number, total: number) => string;
+  /** O título do consumo (a linha na janela do sandbox, a dica das barras). */
   readonly usageTitle: string;
-  /** O consumo somado dos sandboxes de um projeto e quantos estão no ar. */
-  readonly usageTotal: (up: number, cpu: number, memory: number) => string;
+  /** O nome da CPU, na legenda da dica. */
+  readonly cpuName: string;
+  /** O nome da memória, na legenda da dica. */
+  readonly memoryName: string;
+  /** A CPU gasta, em % da máquina inteira (todos os núcleos). */
+  readonly cpuShare: (cpu: number) => string;
+  /** A memória gasta e a da máquina. */
+  readonly memoryShare: (memory: number, total: number) => string;
+  /** Quantos sandboxes do projeto estão no ar. */
+  readonly upCount: (up: number) => string;
+  /** O título dos serviços dos composes, na seção do sandbox, e o que as caixas querem dizer. */
+  readonly containers: string;
+  readonly containersHint: string;
+  /** A caixa de um serviço: subir ele na próxima subida. */
+  readonly chooseContainer: (name: string) => string;
+  /** Um serviço desmarcado que sobe porque um marcado depende dele. */
+  readonly neededContainer: string;
+  /** Parar só o container de um serviço. */
+  readonly stopContainer: (name: string) => string;
+  /** O ponto de um serviço no ar, e o de um parado. */
+  readonly containerUp: string;
+  readonly containerDown: string;
   /** O nome do limite de sandboxes no ar ao mesmo tempo, no projeto. */
   readonly limit: string;
   /** Sem limite de sandboxes no ar. */
@@ -292,9 +315,10 @@ function memoryOf(bytes: number, locale: string): string {
   return `${Math.round(bytes / 1024 ** 2).toLocaleString(locale)} MB`;
 }
 
-/** A CPU em porcentagem de um núcleo, sem casas. */
+/** A CPU em porcentagem da máquina: uma casa abaixo de 10%, senão sem casas. */
 function cpuOf(cpu: number, locale: string): string {
-  return `${Math.round(cpu).toLocaleString(locale)}%`;
+  const digits = cpu < 10 ? 1 : 0;
+  return `${cpu.toLocaleString(locale, { maximumFractionDigits: digits, minimumFractionDigits: digits })}%`;
 }
 
 const EN: Wording = {
@@ -337,10 +361,21 @@ const EN: Wording = {
   startSandbox: (branch) => `Start a sandbox on ${branch}`,
   noSandboxes: 'No sandboxes yet.',
   newSandbox: 'New sandbox',
-  usage: (cpu, memory) => `CPU ${cpuOf(cpu, 'en')} · ${memoryOf(memory, 'en')}`,
+  usage: (cpu, memory, total) =>
+    `CPU ${cpuOf(cpu, 'en')} of the machine · memory ${memoryOf(memory, 'en')} of ${memoryOf(total, 'en')}`,
   usageTitle: 'Usage',
-  usageTotal: (up, cpu, memory) =>
-    `${String(up)} running · CPU ${cpuOf(cpu, 'en')} · ${memoryOf(memory, 'en')}`,
+  cpuName: 'CPU',
+  memoryName: 'Memory',
+  cpuShare: (cpu) => `${cpuOf(cpu, 'en')} of the machine`,
+  memoryShare: (memory, total) => `${memoryOf(memory, 'en')} of ${memoryOf(total, 'en')}`,
+  upCount: (up) => `${String(up)} running`,
+  containers: 'Containers',
+  containersHint: 'The checked ones start next time. Unchecking does not stop a running one.',
+  chooseContainer: (name) => `Start ${name} next time`,
+  neededContainer: 'dependency',
+  stopContainer: (name) => `Stop ${name}`,
+  containerUp: 'running',
+  containerDown: 'stopped',
   limit: 'Running at once',
   noLimit: 'No limit',
   limitHint: 'On this machine. The ones past the limit wait in line and start on their own.',
@@ -537,10 +572,21 @@ const PT: Wording = {
   startSandbox: (branch) => `Iniciar um sandbox em ${branch}`,
   noSandboxes: 'Nenhum sandbox ainda.',
   newSandbox: 'Novo sandbox',
-  usage: (cpu, memory) => `CPU ${cpuOf(cpu, 'pt-BR')} · ${memoryOf(memory, 'pt-BR')}`,
+  usage: (cpu, memory, total) =>
+    `CPU ${cpuOf(cpu, 'pt-BR')} da máquina · memória ${memoryOf(memory, 'pt-BR')} de ${memoryOf(total, 'pt-BR')}`,
   usageTitle: 'Consumo',
-  usageTotal: (up, cpu, memory) =>
-    `${String(up)} no ar · CPU ${cpuOf(cpu, 'pt-BR')} · ${memoryOf(memory, 'pt-BR')}`,
+  cpuName: 'CPU',
+  memoryName: 'Memória',
+  cpuShare: (cpu) => `${cpuOf(cpu, 'pt-BR')} da máquina`,
+  memoryShare: (memory, total) => `${memoryOf(memory, 'pt-BR')} de ${memoryOf(total, 'pt-BR')}`,
+  upCount: (up) => `${String(up)} no ar`,
+  containers: 'Containers',
+  containersHint: 'Os marcados sobem na próxima vez. Desmarcar não para um que está no ar.',
+  chooseContainer: (name) => `Subir ${name} na próxima vez`,
+  neededContainer: 'dependência',
+  stopContainer: (name) => `Parar ${name}`,
+  containerUp: 'no ar',
+  containerDown: 'parado',
   limit: 'No ar ao mesmo tempo',
   noLimit: 'Sem limite',
   limitHint: 'Nesta máquina. Os que passarem do limite esperam na fila e sobem sozinhos.',

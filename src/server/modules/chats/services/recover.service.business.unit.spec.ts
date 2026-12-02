@@ -104,6 +104,7 @@ import { ReadService } from './read.service';
 
 import { CreateService as SandboxCreateService } from '../../sandboxes/services/create.service';
 import { ChooseService } from '../../sandboxes/services/choose.service';
+import { SelectService } from '../../sandboxes/services/select.service';
 import { RegisterService } from '../../sandboxes/services/register.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
@@ -151,7 +152,12 @@ function sandboxTools(): SandboxToolsService {
   );
   const start = new SandboxStartService(prepare, launch, view);
   const clock = new FixedMock();
-  const change = new SwitchService(new ChooseService(records, register, plans), look, stop, clock);
+  const change = new SwitchService(
+    new ChooseService(register, new SelectService(records, plans)),
+    look,
+    stop,
+    clock,
+  );
   const rise = new RiseService(new SandboxCreateService(register, start, view), look, clock);
   return new SandboxToolsService(look, change, rise, stop);
 }

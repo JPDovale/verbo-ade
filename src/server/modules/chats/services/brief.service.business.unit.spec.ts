@@ -94,6 +94,7 @@ import { RenameService } from '../../sandboxes/services/rename.service';
 import { ReadService } from './read.service';
 import { CreateService as SandboxCreateService } from '../../sandboxes/services/create.service';
 import { ChooseService } from '../../sandboxes/services/choose.service';
+import { SelectService } from '../../sandboxes/services/select.service';
 import { RegisterService } from '../../sandboxes/services/register.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
@@ -116,7 +117,8 @@ function readings(): ReadService {
 /** As ferramentas de sandbox, sem nenhum sandbox registrado: nenhum chat daqui trabalha numa cópia. */
 function sandboxTools(): SandboxToolsService {
   const disk = new FsAdapter('/');
-  const records = new RecordsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes')));
+  const empty = new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes'));
+  const records = new RecordsRepository(empty);
   const runs = new RunsRepository();
   const view = new SandboxViewService(runs);
   const compose = new YamlAdapter();
@@ -133,15 +135,11 @@ function sandboxTools(): SandboxToolsService {
   const launch = new LaunchService(records, runs, stage, run);
   const look = new LookService(records, runs, view, plans);
   const stop = new SandboxStopService(records, runs, view, docker);
-  const register = new RegisterService(
-    records,
-    new GitMock([]),
-    new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes')),
-    new FixedMock(),
-  );
-  const start = new SandboxStartService(prepare, launch, view);
   const clock = new FixedMock();
-  const change = new SwitchService(new ChooseService(records, register, plans), look, stop, clock);
+  const register = new RegisterService(records, new GitMock([]), empty, clock);
+  const start = new SandboxStartService(prepare, launch, view);
+  const choose = new ChooseService(register, new SelectService(records, plans));
+  const change = new SwitchService(choose, look, stop, clock);
   const rise = new RiseService(new SandboxCreateService(register, start, view), look, clock);
   return new SandboxToolsService(look, change, rise, stop);
 }

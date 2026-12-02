@@ -12,6 +12,7 @@ import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
 import type { Sandbox, SandboxUsage } from '../../../../../shared/schemas/sandbox.schema';
 import { useText } from '../../language/hooks/use-text.hook';
+import { SpentComponent } from '../../projects/components/spent.component';
 import { StatusComponent } from '../../projects/components/status.component';
 import { useSandboxes } from '../../projects/hooks/use-sandboxes.hook';
 import { useUsage } from '../../projects/hooks/use-usage.hook';
@@ -98,16 +99,23 @@ function Limit({
 }): ReactElement {
   const wording = useProjectWording();
   const up = own.filter((sandbox) => UP.includes(sandbox.status));
-  const readings = own.flatMap((sandbox) => usage.get(sandbox.id) ?? []);
-  const cpu = readings.reduce((sum, reading) => sum + reading.cpu, 0);
-  const memory = readings.reduce((sum, reading) => sum + reading.memory, 0);
+  const readings = up.flatMap((sandbox) => usage.get(sandbox.id) ?? []);
+  const spent = {
+    cpu: Math.min(
+      100,
+      readings.reduce((sum, reading) => sum + reading.cpu, 0),
+    ),
+    memory: readings.reduce((sum, reading) => sum + reading.memory, 0),
+    total: readings[0]?.total ?? 0,
+  };
   const limit = sandboxes.limitOf(project);
   const name = (id: string): string => (id === 'none' ? wording.noLimit : id);
   return (
     <Stack align="center" direction="row" gap="small" wrap>
       <Text size="small" tone="muted">
-        {wording.usageTotal(up.length, cpu, memory)}
+        {wording.upCount(up.length)}
       </Text>
+      {readings.length > 0 && <SpentComponent spent={spent} />}
       <Spacer />
       <Text size="small" tone="faint">
         {wording.limit}
@@ -145,11 +153,11 @@ function Sandboxes({
   // Uma worktree em que nada foi iniciado não é um sandbox.
   const own = sandboxes.of(project).filter((sandbox) => sandbox.kind !== 'worktree');
   const none = sandboxes.state.status !== 'loading' && own.length === 0;
-  const detail = (sandbox: Sandbox): string => {
+  /** O consumo de um sandbox no ar, ao lado da linha dele (parado, nada). */
+  const spentOf = (sandbox: Sandbox): ReactNode => {
     const reading = usage.get(sandbox.id);
-    const status = wording.status(sandbox.status);
-    if (!UP.includes(sandbox.status) || reading === undefined) return status;
-    return `${status} · ${wording.usage(reading.cpu, reading.memory)}`;
+    if (!UP.includes(sandbox.status) || reading === undefined) return undefined;
+    return <SpentComponent spent={reading} />;
   };
   return (
     <Stack align="stretch" gap="small">
@@ -162,8 +170,9 @@ function Sandboxes({
         {own.map((sandbox) => (
           <Card key={sandbox.id}>
             <NavItem
+              accessory={spentOf(sandbox)}
               active={false}
-              detail={detail(sandbox)}
+              detail={wording.status(sandbox.status)}
               height="roomy"
               label={sandbox.branch ?? wording.detached(sandbox.from)}
               leading={<StatusComponent status={sandbox.status} />}

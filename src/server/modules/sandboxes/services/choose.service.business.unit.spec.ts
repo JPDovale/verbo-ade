@@ -10,6 +10,7 @@ import { FixedMock as FixedGit } from '../../../shared/providers/git/mocks/fixed
 import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { ChooseService } from './choose.service';
+import { SelectService } from './select.service';
 import { PlanService } from './plan.service';
 import { RegisterService } from './register.service';
 
@@ -62,7 +63,12 @@ function world(recipe = RECIPE) {
   const git = new FixedGit([project], 'Ana', { all: ['main'], current: 'main' });
   const register = new RegisterService(records, git, new FsAdapter(folder()), new FixedMock());
   const plans = new PlanService(new RecipesRepository(disk), disk, new YamlAdapter());
-  return { path, record, records, choose: new ChooseService(records, register, plans) };
+  return {
+    path,
+    record,
+    records,
+    choose: new ChooseService(register, new SelectService(records, plans)),
+  };
 }
 
 describe('ChooseService', () => {

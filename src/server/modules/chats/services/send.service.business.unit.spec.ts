@@ -102,23 +102,25 @@ import { RenameService } from '../../sandboxes/services/rename.service';
 import { ReadService } from './read.service';
 import { CreateService as SandboxCreateService } from '../../sandboxes/services/create.service';
 import { ChooseService } from '../../sandboxes/services/choose.service';
+import { SelectService } from '../../sandboxes/services/select.service';
 import { RegisterService } from '../../sandboxes/services/register.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
+/** Uma pasta sem conversa nenhuma. */
+const NO_CHATS = join(tmpdir(), 'verbo-sem-chats');
+
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
   return new RenameService(
     new RecordsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes'))),
     new GitMock([]),
-    new TranscriptsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-chats'))),
+    new TranscriptsRepository(new FsAdapter(NO_CHATS)),
   );
 }
 
 /** A leitura das conversas, sem nenhuma conversa gravada. */
 function readings(): ReadService {
-  return new ReadService(
-    new TranscriptsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-chats'))),
-  );
+  return new ReadService(new TranscriptsRepository(new FsAdapter(NO_CHATS)));
 }
 
 /** As ferramentas de sandbox, sem nenhum sandbox registrado: nenhum chat daqui trabalha numa cópia. */
@@ -137,12 +139,13 @@ function sandboxTools(): SandboxToolsService {
   const stage = new StageService(new CopyService(disk, runs), isolate);
   const run = new RunService(runs, new SupervisorMock(), ports);
   const launch = new LaunchService(records, runs, stage, run);
-  const register = new RegisterService(records, new GitMock([]), sandboxes, new FixedMock());
+  const clock = new FixedMock();
+  const register = new RegisterService(records, new GitMock([]), sandboxes, clock);
   const start = new SandboxStartService(prepare, launch, view);
   const look = new LookService(records, runs, view, plans);
   const stop = new SandboxStopService(records, runs, view, docker);
-  const clock = new FixedMock();
-  const change = new SwitchService(new ChooseService(records, register, plans), look, stop, clock);
+  const choose = new ChooseService(register, new SelectService(records, plans));
+  const change = new SwitchService(choose, look, stop, clock);
   const rise = new RiseService(new SandboxCreateService(register, start, view), look, clock);
   return new SandboxToolsService(look, change, rise, stop);
 }
@@ -727,9 +730,8 @@ describe('SendService', () => {
       { ok: true, value: { id: 'c1', ok: true } },
     );
     const empty = world();
-    expect(
-      await empty.send.execute({ id: 'c1', text: '', images: [], resume: true }),
-    ).toStrictEqual({ ok: true, value: { id: 'c1', ok: true } });
+    const resumed = await empty.send.execute({ id: 'c1', text: '', images: [], resume: true });
+    expect(resumed).toStrictEqual({ ok: true, value: { id: 'c1', ok: true } });
     expect(codex.calls.map((call) => [call.turn?.prompt, call.turn?.session])).toStrictEqual([
       ['Liste', undefined],
     ]);

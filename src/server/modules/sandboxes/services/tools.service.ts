@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { folderOf } from '../../../../shared/kernel/folder';
 import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
 import type { Sandbox } from '../../../../shared/schemas/sandbox.schema';
 import type { Look, LookService, Service } from './look.service';
@@ -57,17 +58,6 @@ const statusInput = z.object({
 
 const stopInput = z.object({ path: pathField });
 
-/** Se o caminho já é absoluto (`/repos/loja`, `C:\\repos\\loja`). */
-function absolute(given: string): boolean {
-  return /^(?:[A-Za-z]:)?[\\/]/.test(given);
-}
-
-/** O caminho dado, se o agente deu um, do jeito que a entrada veio. */
-function pathOf(input: Record<string, unknown>): string | undefined {
-  const given = input.path;
-  return typeof given === 'string' && given.trim() !== '' ? given.trim() : undefined;
-}
-
 /** Onde a ferramenta age: a pasta, e quem a pediu por um caminho (na pasta do chat, ninguém). */
 interface Place {
   readonly folder: string;
@@ -78,9 +68,8 @@ interface Place {
  * A pasta em que a ferramenta age: sem caminho, a do chat; com um, ele mesmo (relativo à pasta do
  * chat). Ao subir, o registro confere que ela é uma worktree do mesmo projeto e acha a raiz dela.
  */
-function placeOf(chat: string, home: string, given: string | undefined): Place {
-  if (given === undefined) return { folder: home };
-  const folder = absolute(given) ? given : `${home.replace(/[\\/]+$/, '')}/${given}`;
+function placeOf(chat: string, home: string, given: unknown): Place {
+  const folder = folderOf(home, given);
   return folder === home ? { folder } : { folder, owner: { chat, home } };
 }
 
@@ -179,7 +168,7 @@ export class ToolsService {
       chat.worktree === undefined
         ? 'a pasta do projeto, na branch em que ela está'
         : `a cópia de trabalho desta tarefa (branch ${chat.worktree.branch})`;
-    const placed = (input: Record<string, unknown>) => placeOf(chat.id, home, pathOf(input));
+    const placed = (input: Record<string, unknown>) => placeOf(chat.id, home, input.path);
     return [
       {
         name: 'sandbox_start',

@@ -1,10 +1,16 @@
 import { z } from 'zod';
 import { projectPathSchema } from '../schemas/project.schema';
-import { sandboxLimitSchema, sandboxSchema, sandboxUsageSchema } from '../schemas/sandbox.schema';
+import {
+  sandboxContainerSchema,
+  sandboxLimitSchema,
+  sandboxSchema,
+  sandboxUsageSchema,
+} from '../schemas/sandbox.schema';
 import { defineContract } from '../kernel/contract';
 
 const byId = z.strictObject({ id: sandboxSchema.shape.id });
 const byProject = z.strictObject({ project: projectPathSchema });
+const serviceSchema = z.string().trim().min(1);
 
 /**
  * Os sandboxes: a aplicação de uma pasta (a raiz do projeto, a worktree de um agente) subindo como a
@@ -70,6 +76,36 @@ export const sandboxesContract = defineContract('sandboxes', {
   limit: {
     input: z.strictObject({ project: projectPathSchema, limit: sandboxLimitSchema.nullable() }),
     output: z.strictObject({ project: projectPathSchema, limit: sandboxLimitSchema.nullable() }),
+  },
+  /**
+   * Os serviços dos composes da receita de um sandbox: os marcados para a próxima subida, os que
+   * sobem por dependência e os que têm um container no ar agora. Sem composes, nenhum.
+   */
+  containers: {
+    input: byId,
+    output: z.strictObject({ containers: z.array(sandboxContainerSchema) }),
+  },
+  /**
+   * Grava quais serviços dos composes sobem na próxima subida do sandbox (`null`: todos). Não liga
+   * nem desliga nada agora.
+   */
+  select: {
+    input: z.strictObject({
+      id: sandboxSchema.shape.id,
+      services: z.array(serviceSchema).nullable(),
+    }),
+    output: z.strictObject({
+      id: sandboxSchema.shape.id,
+      services: z.array(z.string()).nullable(),
+    }),
+  },
+  /**
+   * Para só os containers dos serviços dados do sandbox (a aplicação e os outros continuam); devolve
+   * os que estavam no ar e pararam.
+   */
+  halt: {
+    input: z.strictObject({ id: sandboxSchema.shape.id, services: z.array(serviceSchema).min(1) }),
+    output: z.strictObject({ id: sandboxSchema.shape.id, halted: z.array(z.string()) }),
   },
   /** Grava a receita do projeto (só se ela for válida). */
   save: {

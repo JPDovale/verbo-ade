@@ -174,11 +174,22 @@ describe('SandboxComponent', () => {
     unmount();
   });
 
-  test('[SAND0-BUS-U08] with a reading, shows what it spends now: the CPU and the memory', () => {
+  test('[SAND0-BUS-U08] with a reading, shows what it spends now as two bars, and the numbers on hover', () => {
     document.documentElement.lang = 'en';
     mainWriting('');
-    const { view, unmount } = showing(login, { id: 'login', cpu: 37.6, memory: 1.5 * 1024 ** 3 });
-    expect(view.getByText('CPU 38% · 1.5 GB')).toBeInstanceOf(HTMLElement);
+    const { view, unmount } = showing(login, {
+      id: 'login',
+      cpu: 37.6,
+      memory: 1.5 * 1024 ** 3,
+      total: 16 * 1024 ** 3,
+    });
+    const bars = view.getByRole('button', {
+      name: 'CPU 38% of the machine · memory 1.5 GB of 16.0 GB',
+    });
+    fireEvent.focus(bars);
+    expect(view.getByRole('tooltip').textContent).toBe(
+      'UsageCPUCPU38% of the machineMemoryMemory1.5 GB of 16.0 GB',
+    );
     unmount();
   });
 });

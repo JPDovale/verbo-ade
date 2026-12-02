@@ -22,7 +22,7 @@ function mainAnswering(main: { answer: unknown }): Call[] {
 
 /** O que o servidor diz que um sandbox gasta. */
 function spent(cpu: number, memory: number) {
-  return ok({ usage: [{ id: 'loja-t1', cpu, memory }] });
+  return ok({ usage: [{ id: 'loja-t1', cpu, memory, total: 1024 ** 3 }] });
 }
 
 describe('useUsage', () => {
@@ -32,11 +32,21 @@ describe('useUsage', () => {
     const { result, unmount } = renderHook(() => useUsage('/repos/loja', 5));
     expect([...result.current.entries()]).toStrictEqual([]);
     await waitFor(() =>
-      expect(result.current.get('loja-t1')).toStrictEqual({ id: 'loja-t1', cpu: 12, memory: 1024 }),
+      expect(result.current.get('loja-t1')).toStrictEqual({
+        id: 'loja-t1',
+        cpu: 12,
+        memory: 1024,
+        total: 1024 ** 3,
+      }),
     );
     main.answer = spent(40, 2048);
     await waitFor(() =>
-      expect(result.current.get('loja-t1')).toStrictEqual({ id: 'loja-t1', cpu: 40, memory: 2048 }),
+      expect(result.current.get('loja-t1')).toStrictEqual({
+        id: 'loja-t1',
+        cpu: 40,
+        memory: 2048,
+        total: 1024 ** 3,
+      }),
     );
     unmount();
     expect(calls[0]).toStrictEqual({
@@ -60,7 +70,12 @@ describe('useUsage', () => {
     main.answer = fail({ code: 'docker-failed', message: 'sem docker' });
     const read = calls.length;
     await waitFor(() => expect(calls.length > read + 1).toBe(true));
-    expect(result.current.get('loja-t1')).toStrictEqual({ id: 'loja-t1', cpu: 3, memory: 10 });
+    expect(result.current.get('loja-t1')).toStrictEqual({
+      id: 'loja-t1',
+      cpu: 3,
+      memory: 10,
+      total: 1024 ** 3,
+    });
     unmount();
   });
 });

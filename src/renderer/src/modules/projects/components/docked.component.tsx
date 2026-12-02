@@ -10,6 +10,8 @@ import type {
   SandboxUsage,
 } from '../../../../../shared/schemas/sandbox.schema';
 import { useWording } from '../hooks/use-wording.hook';
+import { ContainersComponent } from './containers.component';
+import { SpentComponent } from './spent.component';
 import { StatusComponent } from './status.component';
 
 /** Os estados em que a aplicação está (ou vai estar) de pé: o botão é o de parar. */
@@ -41,8 +43,8 @@ function Ports({
 
 /**
  * Um sandbox na seção lateral de um chat, numa linha que se abre: o ponto de estado, a branch, o
- * consumo de agora (no ar), o terminal e subir ou parar; aberta, as portas. Caído, o erro fica à
- * vista.
+ * consumo de agora (no ar), o terminal e subir ou parar; aberta, as portas e os containers dos
+ * composes (o que sobe na próxima vez, e parar um só). Caído, o erro fica à vista.
  */
 export function DockedComponent({
   sandbox,
@@ -95,15 +97,12 @@ export function DockedComponent({
             <Text inline size="small">
               {branch}
             </Text>
-            {up && usage !== undefined && (
-              <Text inline size="small" tone="faint">
-                {wording.usage(usage.cpu, usage.memory)}
-              </Text>
-            )}
+            {up && usage !== undefined && <SpentComponent spent={usage} />}
           </>
         }
       >
         <Ports onVisit={onVisit} sandbox={sandbox} />
+        <ContainersComponent id={sandbox.id} />
       </Disclosure>
       {sandbox.error !== null && (
         <Text size="small" tone="danger">

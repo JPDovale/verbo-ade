@@ -24,7 +24,7 @@ const CHAT: Chat = {
 };
 
 describe('ToolboxService', () => {
-  test('[SBTBXS-BUS-U01] gives the sandbox tools of the chat and then the one to create a worktree', () => {
+  test('[SBTBXS-BUS-U01] gives the sandbox tools of the chat, then the ones of its containers and then the one to create a worktree', () => {
     const seen: string[] = [];
     const box = new ToolboxService(
       {
@@ -33,11 +33,13 @@ describe('ToolboxService', () => {
           return [tool('sandbox_start'), tool('sandbox_stop')];
         },
       },
+      { execute: () => [tool('sandbox_stop_services')] },
       { execute: () => [tool('create_worktree')] },
     );
     expect(box.execute(CHAT).map(({ name }) => name)).toStrictEqual([
       'sandbox_start',
       'sandbox_stop',
+      'sandbox_stop_services',
       'create_worktree',
     ]);
     expect(seen).toStrictEqual(['pessoa']);

@@ -692,7 +692,7 @@ async function serve(env: Env): Promise<void> {
       bench: new BenchService(
         new GithubToolsService(gh.accounts, gh.github, rename, gh.link),
         browser.tools,
-        new ToolboxService(sandboxes.tools, iterate),
+        new ToolboxService(sandboxes.tools, sandboxes.containers, iterate),
         new ReadService(history),
       ),
       evals: new EvalsService(base.definitions, kit.supervisor, tests.check, base.guard),

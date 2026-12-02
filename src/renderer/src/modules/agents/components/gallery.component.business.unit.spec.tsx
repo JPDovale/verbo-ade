@@ -205,7 +205,9 @@ describe('GalleryComponent', () => {
     const calls: { channel: string; input: unknown }[] = [];
     const answers: Record<string, unknown> = {
       'sandboxes:list': ok({ sandboxes: [login], limits: {} }),
-      'sandboxes:usage': ok({ usage: [{ id: 'login', cpu: 12, memory: 1024 ** 3 }] }),
+      'sandboxes:usage': ok({
+        usage: [{ id: 'login', cpu: 12, memory: 1024 ** 3, total: 8 * 1024 ** 3 }],
+      }),
       'sandboxes:limit': ok({ project: '/loja', limit: 2 }),
     };
     window.verbo = bridgeOf(verboContracts, (channel, input) => {
@@ -224,10 +226,11 @@ describe('GalleryComponent', () => {
       />,
     );
     const view = within(container);
-    expect(
-      await view.findByRole('button', { name: 'running main running · CPU 12% · 1.0 GB' }),
-    ).toBeInstanceOf(HTMLElement);
-    expect(view.getByText('1 running · CPU 12% · 1.0 GB')).toBeInstanceOf(HTMLElement);
+    // As barras do consumo: a do cartão e a do total, embaixo (com um só no ar, as mesmas).
+    const spent = 'CPU 12% of the machine · memory 1.0 GB of 8.0 GB';
+    expect((await view.findAllByRole('button', { name: spent })).length).toBe(2);
+    expect(view.getByRole('button', { name: 'running main running' })).toBeInstanceOf(HTMLElement);
+    expect(view.getByText('1 running')).toBeInstanceOf(HTMLElement);
     fireEvent.click(view.getByRole('button', { name: 'Running at once' }));
     fireEvent.click(view.getByRole('button', { name: '2' }));
     await waitFor(() =>

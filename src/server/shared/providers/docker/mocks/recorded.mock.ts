@@ -4,14 +4,17 @@ import { DockerProvider, type Route, type Spent } from '../docker.provider';
 
 /**
  * Um docker de mentira: anota os `docker` gravados e as pastas paradas e derrubadas; as portas
- * publicadas por pasta são as dadas (sem elas, nenhuma), e o gasto dos containers por pasta, o que
- * a spec puser em `spent` (sem nada, zero).
+ * publicadas por pasta são as dadas (sem elas, nenhuma), o gasto dos containers por pasta, o que
+ * a spec puser em `spent` (sem nada, zero), e os serviços no ar, os de `up` (parar anota e os tira).
  */
 export class RecordedMock extends DockerProvider {
   readonly shims: { folder: string; sandbox: string; routes: readonly Route[] }[] = [];
   readonly stopped: string[] = [];
   readonly downed: string[] = [];
   readonly spent: Record<string, Spent> = {};
+  /** Os serviços no ar por pasta (o que a spec puser): parar um o tira daqui. */
+  readonly up: Record<string, string[]> = {};
+  readonly halted: { folder: string; services: readonly string[] }[] = [];
 
   constructor(private readonly ports: Readonly<Record<string, readonly number[]>> = {}) {
     super();
@@ -47,5 +50,19 @@ export class RecordedMock extends DockerProvider {
     return Promise.resolve(
       ok(Object.fromEntries(folders.map((folder) => [folder, this.spent[folder] ?? zero]))),
     );
+  }
+
+  override running(folder: string): Promise<Result<readonly string[], AppError>> {
+    return Promise.resolve(ok([...(this.up[folder] ?? [])].toSorted()));
+  }
+
+  override halt(
+    folder: string,
+    services: readonly string[],
+  ): Promise<Result<readonly string[], AppError>> {
+    this.halted.push({ folder, services });
+    const up = this.up[folder] ?? [];
+    this.up[folder] = up.filter((service) => !services.includes(service));
+    return Promise.resolve(ok(up.filter((service) => services.includes(service)).toSorted()));
   }
 }

@@ -37,7 +37,7 @@ const OWNER = `${String(process.getuid?.() ?? 0)}:${String(process.getgid?.() ??
  * Um `docker` de mentira na pasta dada: anota os argumentos da última chamada (um por linha, em
  * `args`) e cada chamada numa linha (em `calls`); diz uma imagem no `images -q` dos projetos `img-`,
  * os containers de um projeto `ps-` (um por linha) e `arr-` (num vetor) no `ps --format json`, três
- * containers no ar (dois de projetos `-loja-t1`) no `ps --format`, o gasto de dois no `stats`, e
+ * containers no ar (três de projetos `-loja-t1`, com o serviço) no `ps --format`, o gasto deles no `stats`, e
  * falha (dizendo `boom`) quando algum argumento tem `broken`.
  */
 function fakeDocker(dir: string): void {
@@ -48,8 +48,8 @@ function fakeDocker(dir: string): void {
     'case "$*" in *img-*"images -q"*) printf \'sha256:abc\\n\' ;; esac',
     `case "$*" in *"-p ps-"*"ps --all"*) printf '%s\\n' '{"Name":"db","Publishers":[{"TargetPort":5432,"PublishedPort":20005},{"TargetPort":5432,"PublishedPort":20005}]}' '{"Name":"w","Publishers":null}' 'não é json' ;; esac`,
     `case "$*" in *"-p arr-"*"ps --all"*) printf '%s\\n' '[{"Name":"r","Publishers":[{"TargetPort":6379,"PublishedPort":20003},{"TargetPort":8001,"PublishedPort":0}]}]' ;; esac`,
-    `case "$*" in "ps --format"*) printf '%s\\n' 'c1|loja-loja-t1' 'c2|infra-loja-t1' 'c3|outro' ;; esac`,
-    `case "$*" in "stats --no-stream"*) printf '%s\\n' 'c1|12.50%|512MiB / 31GiB' 'c2|1.5%|1.5GiB / 31GiB' ;; esac`,
+    `case "$*" in "ps --format"*) printf '%s\\n' 'c1|loja-loja-t1|api' 'c2|infra-loja-t1|postgres' 'c4|infra-loja-t1|redis' 'c3|outro|api' ;; esac`,
+    `case "$*" in "stats --no-stream"*) printf '%s\\n' 'c1|12.50%|512MiB / 31GiB' 'c2|1.5%|1.5GiB / 31GiB' 'c4|0%|0B / 31GiB' ;; esac`,
     'case "$*" in *broken*) printf boom >&2; exit 1 ;; esac',
     '',
   ].join('\n');
@@ -381,9 +381,42 @@ describe('CliAdapter', () => {
       },
     });
     expect(callsOf(fake)).toStrictEqual([
-      'ps --format {{.ID}}|{{.Label "com.docker.compose.project"}}',
-      'stats --no-stream --format {{.ID}}|{{.CPUPerc}}|{{.MemUsage}} c1 c2',
+      'ps --format {{.ID}}|{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.service"}}',
+      'stats --no-stream --format {{.ID}}|{{.CPUPerc}}|{{.MemUsage}} c1 c2 c4',
     ]);
+  });
+
+  test('[CLI-BUS-U23] running lists the services of the sandbox with a container up, once each and in order', async () => {
+    const { shim, fake } = world();
+    writeFileSync(join(shim, 'projects'), 'loja-loja-t1\ninfra-loja-t1\n');
+    process.env.PATH = `${fake}:/usr/bin:/bin`;
+    expect(await new CliAdapter().running(shim)).toStrictEqual({
+      ok: true,
+      value: ['api', 'postgres', 'redis'],
+    });
+  });
+
+  test('[CLI-BUS-U24] halt stops only the services given, each in its own compose project', async () => {
+    const { shim, fake } = world();
+    writeFileSync(join(shim, 'projects'), 'loja-loja-t1\ninfra-loja-t1\n');
+    process.env.PATH = `${fake}:/usr/bin:/bin`;
+    expect(await new CliAdapter().halt(shim, ['redis', 'api', 'kafka'])).toStrictEqual({
+      ok: true,
+      value: ['api', 'redis'],
+    });
+    expect(callsOf(fake)).toStrictEqual([
+      'compose -p infra-loja-t1 stop redis',
+      'compose -p loja-loja-t1 stop api',
+      'ps --format {{.ID}}|{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.service"}}',
+    ]);
+  });
+
+  test('[CLI-BUS-U25] without projects, nothing runs and nothing is stopped, and docker is not asked', async () => {
+    const { shim, fake } = world();
+    process.env.PATH = `${fake}:/usr/bin:/bin`;
+    expect(await new CliAdapter().running(shim)).toStrictEqual({ ok: true, value: [] });
+    expect(await new CliAdapter().halt(shim, ['api'])).toStrictEqual({ ok: true, value: [] });
+    expect(existsSync(join(fake, 'calls'))).toBe(false);
   });
 
   test('[CLI-BUS-U22] usage without projects asks docker nothing', async () => {

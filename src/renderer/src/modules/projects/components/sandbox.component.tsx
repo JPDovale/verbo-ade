@@ -14,6 +14,7 @@ import type {
 } from '../../../../../shared/schemas/sandbox.schema';
 import { useLog } from '../hooks/use-log.hook';
 import { useWording } from '../hooks/use-wording.hook';
+import { SpentComponent } from './spent.component';
 import { StatusComponent } from './status.component';
 
 /** Os estados em que a aplicação está (ou vai estar) de pé: o botão é o de parar. */
@@ -102,9 +103,13 @@ export function SandboxComponent({
           <Address sandbox={sandbox} />
         </SettingRow>
         <SettingRow description="" title={wording.usageTitle}>
-          <Text inline size="small" tone={usage === undefined ? 'faint' : 'muted'}>
-            {usage === undefined ? '—' : wording.usage(usage.cpu, usage.memory)}
-          </Text>
+          {usage === undefined ? (
+            <Text inline size="small" tone="faint">
+              —
+            </Text>
+          ) : (
+            <SpentComponent spent={usage} />
+          )}
         </SettingRow>
       </Card>
       <Field title={wording.ports}>

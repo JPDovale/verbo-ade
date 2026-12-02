@@ -196,16 +196,29 @@ export const sandboxSchema = z.strictObject({
 
 /**
  * O quanto um sandbox gasta agora: a aplicação (o grupo de processos dela) e os containers dos
- * composes dele. `cpu` em porcentagem de um núcleo (200 = dois núcleos inteiros); `memory` em bytes.
- * Medido na hora: nada disso é gravado.
+ * composes dele. `cpu` em porcentagem da máquina inteira (100 = todos os núcleos); `memory` em
+ * bytes, de `total` (a memória da máquina). Medido na hora: nada disso é gravado.
  */
 export const sandboxUsageSchema = z.strictObject({
   id: sandboxRecordSchema.shape.id,
-  cpu: z.number().min(0),
+  cpu: z.number().min(0).max(100),
   memory: z.number().int().min(0),
+  total: z.number().int().min(0),
+});
+
+/**
+ * Um serviço dos composes de um sandbox: se ele está marcado para subir na próxima subida, se sobe
+ * mesmo sem marcar (um marcado depende dele) e se tem um container no ar agora.
+ */
+export const sandboxContainerSchema = z.strictObject({
+  name: z.string().min(1),
+  chosen: z.boolean(),
+  needed: z.boolean(),
+  running: z.boolean(),
 });
 
 export type Recipe = z.infer<typeof recipeSchema>;
+export type SandboxContainer = z.infer<typeof sandboxContainerSchema>;
 export type SandboxUsage = z.infer<typeof sandboxUsageSchema>;
 export type SandboxRecord = z.infer<typeof sandboxRecordSchema>;
 export type SandboxStatus = z.infer<typeof sandboxStatusSchema>;

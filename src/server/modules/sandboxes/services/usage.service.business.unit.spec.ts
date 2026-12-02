@@ -50,11 +50,14 @@ const APP: Supervised = {
   pid: 1001,
 };
 
+/** Um gigabyte, em bytes. */
+const GB = 1024 ** 3;
+
 /**
  * Quatro sandboxes (`a` no ar, com a aplicação no processo 1001; `b` parado; uma vaga de testes; um
  * de outro projeto), os containers de `a` gastando e o consumo montado como no servidor.
  */
-function world() {
+function world(app = 5.26) {
   const records = new RecordsRepository(new FsAdapter(folder()));
   records.put(sandbox('a'));
   records.put(sandbox('b'));
@@ -65,18 +68,29 @@ function world() {
   runs.bind('a', APP);
   const docker = new RecordedMock();
   docker.spent['/sandboxes/a.docker'] = { cpu: 10, memory: 300 };
-  const meter = new FixedMeter({ 1001: { cpu: 5.26, memory: 200 } });
+  // Uma máquina de 4 núcleos e 8 GB: as leituras vêm por núcleo (até 400% somados).
+  const meter = new FixedMeter({ 1001: { cpu: app, memory: 200 } }, { cores: 4, memory: 8 * GB });
   return { clock, runs, usage: new UsageService(records, runs, docker, meter) };
 }
 
 describe('UsageService', () => {
-  test('[USAGE-BUS-U01] each sandbox of the project spends its application and its containers together; the stopped one, nothing', async () => {
+  test('[USAGE-BUS-U01] each sandbox of the project spends its application and its containers together, the CPU as a share of the whole machine; the stopped one, nothing', async () => {
     expect(await world().usage.execute('/repos/loja')).toStrictEqual({
       ok: true,
       value: [
-        { id: 'a', cpu: 15.3, memory: 500 },
-        { id: 'b', cpu: 0, memory: 0 },
+        { id: 'a', cpu: 3.8, memory: 500, total: 8 * GB },
+        { id: 'b', cpu: 0, memory: 0, total: 8 * GB },
       ],
+    });
+  });
+
+  test('[USAGE-BUS-U03] a sandbox using every core is the whole machine, and never more than it', async () => {
+    const usage = await world(400).usage.execute('/repos/loja');
+    expect(usage.ok && usage.value[0]).toStrictEqual({
+      id: 'a',
+      cpu: 100,
+      memory: 500,
+      total: 8 * GB,
     });
   });
 

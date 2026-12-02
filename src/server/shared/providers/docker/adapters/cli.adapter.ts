@@ -196,6 +196,13 @@ function docker(args: readonly string[]): Promise<Result<string, AppError>> {
   });
 }
 
+/** Um container no ar de um projeto do sandbox: o id, o projeto do compose e o serviço. */
+interface Alive {
+  readonly id: string;
+  readonly project: string;
+  readonly service: string;
+}
+
 /** O docker da máquina, pelo CLI: o `docker` do sandbox é um sh na pasta dele. */
 export class CliAdapter extends DockerProvider {
   override shim(
@@ -280,19 +287,12 @@ export class CliAdapter extends DockerProvider {
     for (const folder of folders)
       for (const project of this.projectsOf(folder)) owners.set(project, folder);
     if (owners.size === 0) return ok(Object.fromEntries(totals));
-    const listed = await docker([
-      'ps',
-      '--format',
-      '{{.ID}}|{{.Label "com.docker.compose.project"}}',
-    ]);
+    const listed = await this.alive([...owners.keys()]);
     if (!listed.ok) return listed;
-    const containers = listed.value
-      .split('\n')
-      .map((line) => line.split('|'))
-      .flatMap(([id = '', project = '']) => {
-        const folder = owners.get(project);
-        return id === '' || folder === undefined ? [] : [{ id, folder }];
-      });
+    const containers = listed.value.map(({ id, project }) => ({
+      id,
+      folder: owners.get(project) ?? '',
+    }));
     if (containers.length === 0) return ok(Object.fromEntries(totals));
     const stats = await docker([
       'stats',
@@ -309,6 +309,52 @@ export class CliAdapter extends DockerProvider {
       totals.set(folder, { cpu: total.cpu + reading.cpu, memory: total.memory + reading.memory });
     }
     return ok(Object.fromEntries(totals));
+  }
+
+  override async running(folder: string): Promise<Result<readonly string[], AppError>> {
+    const projects = this.projectsOf(folder);
+    if (projects.length === 0) return ok([]);
+    const listed = await this.alive(projects);
+    if (!listed.ok) return listed;
+    return ok([...new Set(listed.value.map(({ service }) => service))].toSorted());
+  }
+
+  override async halt(
+    folder: string,
+    services: readonly string[],
+  ): Promise<Result<readonly string[], AppError>> {
+    const projects = this.projectsOf(folder);
+    if (projects.length === 0 || services.length === 0) return ok([]);
+    const listed = await this.alive(projects);
+    if (!listed.ok) return listed;
+    const wanted = listed.value.filter(({ service }) => services.includes(service));
+    const byProject = Map.groupBy(wanted, ({ project }) => project);
+    const done = await Promise.all(
+      [...byProject].map(([project, found]) =>
+        docker(['compose', '-p', project, 'stop', ...new Set(found.map(({ service }) => service))]),
+      ),
+    );
+    const failed = done.find((result) => !result.ok);
+    if (failed && !failed.ok) return failed;
+    return ok([...new Set(wanted.map(({ service }) => service))].toSorted());
+  }
+
+  /** Os containers no ar dos projetos dados: o id, o projeto do compose e o serviço. */
+  private async alive(projects: readonly string[]): Promise<Result<Alive[], AppError>> {
+    const listed = await docker([
+      'ps',
+      '--format',
+      '{{.ID}}|{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.service"}}',
+    ]);
+    if (!listed.ok) return listed;
+    return ok(
+      listed.value
+        .split('\n')
+        .map((line) => line.split('|'))
+        .flatMap(([id = '', project = '', service = '']) =>
+          id === '' || !projects.includes(project) ? [] : [{ id, project, service }],
+        ),
+    );
   }
 
   /** Os projetos anotados pelo `docker` do sandbox, sem repetir. */
