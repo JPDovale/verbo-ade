@@ -51,6 +51,7 @@ O app só se atualiza quando foi instalado por um desses dois formatos. Em desen
 
 - **Windows:** o instalador cria os atalhos (menu Iniciar e área de trabalho) com o ícone do app (`build/icon.png`).
 - **Linux:** um AppImage não se instala, e sem um atalho o sistema não sabe de quem é a janela (a barra mostra um ícone genérico). Ao abrir, o app cria ou conserta o atalho `~/.local/share/applications/verbo-ade.desktop`, com o ícone em `~/.local/share/icons`, apontando para o AppImage de onde está rodando. O nome do atalho é o `desktopName` do `package.json`, o mesmo que a janela informa ao sistema. Apagado o AppImage, o atalho some do menu.
+- **Linux, em desenvolvimento (`pnpm dev`):** o app também não está instalado, e faz o mesmo com outro nome: a janela se informa como `verbo-ade-dev` e o atalho é o `verbo-ade-dev.desktop` ("Verbo ADE (dev)"), apontando para o Electron e a pasta do projeto. Os nomes são separados para o atalho de desenvolvimento nunca dar ícone à janela do app instalado: se o AppImage não criar o seu, a falta aparece.
 
 O AppImage não leva a versão no nome para a atualização trocar o arquivo no lugar: o atalho e o serviço do servidor continuam apontando para o mesmo caminho.
 

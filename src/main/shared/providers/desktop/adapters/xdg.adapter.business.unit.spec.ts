@@ -17,7 +17,7 @@ function machine(change: Partial<Shortcut> = {}): Shortcut {
   writeFileSync(join(root, 'icon.png'), 'PNG-1');
   return {
     platform: 'linux',
-    appImage: '/home/x/Apps/verbo-ade-x86_64.AppImage',
+    command: ['/home/x/Apps/verbo-ade-x86_64.AppImage'],
     data: join(root, 'share'),
     id: 'verbo-ade',
     name: 'Verbo ADE',
@@ -63,10 +63,15 @@ describe('XdgAdapter', () => {
     expect(existsSync(shortcut.data)).toBe(false);
   });
 
-  test('[XDG-BUS-U03] on Linux without an AppImage (development) nothing is written either', () => {
-    const shortcut = machine({ appImage: undefined });
-    expect(new XdgAdapter(shortcut).register()).toStrictEqual({ ok: true, value: false });
-    expect(existsSync(shortcut.data)).toBe(false);
+  test('[XDG-BUS-U03] in development the shortcut opens the executable with the folder of the app', () => {
+    const shortcut = machine({
+      command: ['/opt/electron/electron', '/home/x/Meus Projetos/verbo'],
+    });
+    expect(new XdgAdapter(shortcut).register()).toStrictEqual({ ok: true, value: true });
+    expect(readFileSync(entryFile(shortcut), 'utf8').split('\n').slice(4, 6)).toStrictEqual([
+      'Exec="/opt/electron/electron" "/home/x/Meus Projetos/verbo" %U',
+      'TryExec=/opt/electron/electron',
+    ]);
   });
 
   test('[XDG-BUS-U04] a shortcut that is already right is left as it is', () => {
@@ -83,7 +88,7 @@ describe('XdgAdapter', () => {
   test('[XDG-BUS-U05] an AppImage that moved gets the shortcut rewritten, with the path escaped', () => {
     const shortcut = machine();
     new XdgAdapter(shortcut).register();
-    const moved = { ...shortcut, appImage: '/home/x/Meus "Apps"/verbo $1.AppImage' };
+    const moved: Shortcut = { ...shortcut, command: ['/home/x/Meus "Apps"/verbo $1.AppImage'] };
     expect(new XdgAdapter(moved).register()).toStrictEqual({ ok: true, value: true });
     const lines = readFileSync(entryFile(shortcut), 'utf8').split('\n');
     expect(lines[4]).toBe('Exec="/home/x/Meus \\"Apps\\"/verbo \\$1.AppImage" %U');

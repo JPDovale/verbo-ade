@@ -201,10 +201,13 @@ function browserHandlers(link: WebsocketAdapter): Handler[] {
 }
 
 /**
- * O nome do atalho do app no Linux (`verbo-ade.desktop`): é por ele que o sistema acha o ícone da
- * janela para a barra de tarefas.
+ * O nome do atalho do app no Linux, sem o `.desktop`: é o nome que a janela informa ao sistema, e é
+ * por ele que a barra de tarefas acha o ícone. Em desenvolvimento o nome é outro, para o atalho do
+ * `pnpm dev` nunca se passar pelo do app instalado.
  */
-const DESKTOP_ID = 'verbo-ade';
+function desktopId(): string {
+  return is.dev ? 'verbo-ade-dev' : 'verbo-ade';
+}
 
 /** O `autoUpdater` do electron-updater, que só é criado quando alguém o usa. */
 function autoUpdater(): typeof electronUpdater.autoUpdater {
@@ -251,15 +254,27 @@ function updateHandlers(): Handler[] {
   ];
 }
 
-/** O atalho do app no menu do sistema, com o ícone da barra de tarefas (só o AppImage precisa). */
+/**
+ * O comando que abre este app: o AppImage, o executável instalado ou, em desenvolvimento, o Electron
+ * com a pasta do projeto.
+ */
+function launchCommand(appImage: string | undefined): [string, ...string[]] {
+  if (appImage !== undefined) return [appImage];
+  return is.dev ? [process.execPath, app.getAppPath()] : [process.execPath];
+}
+
+/**
+ * O atalho do app no menu do sistema no Linux: é dele que a barra de tarefas tira o ícone da janela,
+ * no AppImage e em desenvolvimento (cada um com o seu).
+ */
 function registerShortcut(): void {
   const env = readEnv();
   const desktop = new XdgAdapter({
     platform: process.platform,
-    appImage: env.APPIMAGE,
+    command: launchCommand(env.APPIMAGE),
     data: env.XDG_DATA_HOME ?? join(app.getPath('home'), '.local', 'share'),
-    id: DESKTOP_ID,
-    name: app.getName(),
+    id: desktopId(),
+    name: is.dev ? `${app.getName()} (dev)` : app.getName(),
     comment: 'ADE (Agentic Development Environment)',
     icon,
   });
@@ -339,6 +354,9 @@ function createWindow(): void {
   if (is.dev && rendererUrl) void window.loadURL(rendererUrl);
   else void window.loadFile(join(import.meta.dirname, '../renderer/index.html'));
 }
+
+// O nome que a janela informa ao sistema tem de estar dito antes de a primeira janela nascer.
+if (process.platform === 'linux') app.setDesktopName(`${desktopId()}.desktop`);
 
 void app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.jpdovale.verbo');
