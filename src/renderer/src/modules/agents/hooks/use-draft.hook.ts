@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { slugify } from '../../../../../shared/kernel/slug';
-import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import {
+  DEFAULT_MODEL,
+  MODELS,
+  type Agent,
+  type ModelChoice,
+} from '../../../../../shared/schemas/agent.schema';
 import type { McpAccess } from '../../../../../shared/schemas/mcp.schema';
 import {
   STAR_NAMES,
@@ -15,26 +20,7 @@ type Runtime = Agent['runtime'];
 type ClaudeEffort = Extract<Runtime, { provider: 'claude-code' }>['effort'];
 type CodexEffort = Extract<Runtime, { provider: 'codex' }>['reasoningEffort'];
 
-/** Um modelo que o agente pode usar, e o harness que o roda. */
-interface Model {
-  readonly id: string;
-  readonly name: string;
-  readonly provider: Runtime['provider'];
-}
-
-const DEFAULT_MODEL: Model = { id: 'claude-opus-5-5', name: 'Opus 5.5', provider: 'claude-code' };
-
-/** Os modelos oferecidos na criação: os do Claude Code e os do Codex. */
-const MODELS: readonly Model[] = [
-  { id: 'claude-fable-5-2', name: 'Fable 5.2', provider: 'claude-code' },
-  DEFAULT_MODEL,
-  { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5', provider: 'claude-code' },
-  { id: 'claude-haiku-5-5', name: 'Haiku 5.5', provider: 'claude-code' },
-  { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', provider: 'codex' },
-  { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', provider: 'codex' },
-  { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', provider: 'codex' },
-  { id: 'gpt-6-luna', name: 'GPT-6 Luna', provider: 'codex' },
-];
+type Model = ModelChoice;
 
 const CLAUDE_EFFORTS: readonly ClaudeEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 const CODEX_EFFORTS: readonly CodexEffort[] = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];

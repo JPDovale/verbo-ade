@@ -345,4 +345,22 @@ describe('SidebarComponent (chats)', () => {
     expect(container.querySelectorAll('[aria-hidden="true"]').length).toBe(2);
     expect(container.querySelectorAll('.h-14').length).toBe(2);
   });
+
+  test('[CHSIDC-BUS-U09] subagents live inside the chat that called them: no item of their own, their work counts for it, and the line below stays the model', () => {
+    document.documentElement.lang = 'en';
+    const helper: Chat = { ...hello, id: 'parte', subagent: { caller: 'ola', label: 'testes' } };
+    const { container } = render(
+      <SidebarComponent
+        activity={{ working: ['parte'], asking: [], approving: [], unread: [] }}
+        crew={NOBODY}
+        chats={[helper, hello]}
+        onOpen={() => {}}
+        opened={['parte']}
+      />,
+    );
+    const items = within(container).getAllByRole('button');
+    expect(items.map((button) => button.textContent)).toStrictEqual(['Oláclaude-opus-5-5']);
+    expect(items.map((button) => button.getAttribute('aria-current'))).toStrictEqual(['page']);
+    expect(within(container).getByLabelText('Working').tagName).toBe('OUTPUT');
+  });
 });

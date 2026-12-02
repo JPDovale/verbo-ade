@@ -174,7 +174,8 @@ export class RunsRepository {
    * (escolhida ao abrir o chat) ou uma que ela criou e que fica marcada desde a primeira iteração.
    */
   iterates(chat: Chat): boolean {
-    if (chat.project === undefined || chat.parent !== undefined) return false;
+    if (chat.project === undefined || chat.parent !== undefined || chat.subagent !== undefined)
+      return false;
     return chat.worktree !== undefined || this.marked(chat.id);
   }
 

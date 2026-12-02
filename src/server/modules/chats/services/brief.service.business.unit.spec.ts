@@ -1,3 +1,5 @@
+import { AidesService } from './aides.service';
+import { ok } from '../../../../shared/kernel/result';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { FollowService } from '../../tests/services/follow.service';
 import { CancelService } from '../../tests/services/cancel.service';
@@ -283,39 +285,23 @@ function world() {
   });
   const transcripts = new TranscriptsRepository(new FsAdapter(config));
   const links = new LinksRepository(new FsAdapter(secret));
-  transcripts.save({ id: 'livre', title: '', runtime: CLAUDE, createdAt: AT });
-  transcripts.save({ id: 'solto', title: '', runtime: CODEX, createdAt: AT });
-  transcripts.save({
-    id: 'agente',
-    title: '',
-    runtime: CLAUDE,
-    createdAt: AT,
-    subject: { kind: 'agent', slug: 'revisor' },
-  });
-  transcripts.save({
-    id: 'sala',
-    title: '',
-    runtime: CLAUDE,
-    createdAt: AT,
-    subject: { kind: 'room', slug: 'entrega' },
-  });
+  const base = { title: '', runtime: CLAUDE, createdAt: AT };
+  transcripts.save({ ...base, id: 'livre' });
+  transcripts.save({ ...base, id: 'solto', runtime: CODEX });
+  transcripts.save({ ...base, id: 'agente', subject: { kind: 'agent', slug: 'revisor' } });
+  transcripts.save({ ...base, id: 'sala', subject: { kind: 'room', slug: 'entrega' } });
+  transcripts.save({ ...base, id: 'ajudante', subagent: { caller: 'livre', label: 'testes' } });
   links.link('livre', 'claude-casa');
+  links.link('ajudante', 'claude-casa');
   links.link('solto', 'codex-casa');
   links.link('agente', 'claude-casa');
   links.link('sala', 'claude-casa');
-  transcripts.save({ id: 'testado', title: '', runtime: CLAUDE, createdAt: AT, project: tested });
-  transcripts.save({ id: 'cru', title: '', runtime: CLAUDE, createdAt: AT, project: untested });
+  transcripts.save({ ...base, id: 'testado', project: tested });
+  transcripts.save({ ...base, id: 'cru', project: untested });
   links.link('testado', 'claude-casa');
   links.link('cru', 'claude-casa');
   DELEGATED.map(([id, slug, parent]) =>
-    transcripts.save({
-      id,
-      title: '',
-      runtime: CLAUDE,
-      createdAt: AT,
-      subject: { kind: 'agent', slug },
-      parent,
-    }),
+    transcripts.save({ ...base, id, subject: { kind: 'agent', slug }, parent }),
   );
   DELEGATED.map(([id]) => links.link(id, 'claude-casa'));
   const accounts = new AccountService(
@@ -349,7 +335,7 @@ function world() {
         idleRounds(definitions, transcripts),
       ),
       testTools(new GitMock([tested, untested]), secret),
-      idleResume(definitions, plans, transcripts),
+      new AidesService(idleResume(definitions, plans, transcripts), { execute: () => ok(null) }),
       new BenchService(
         new GithubToolsService(
           new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
@@ -805,5 +791,16 @@ describe('BriefService', () => {
       ].join('\n'),
       'Elas rodam quando você termina o turno, na pasta em que você trabalha (as baterias, na fila de testes, com o código como ele está). Se alguma falhar, você recebe a saída para corrigir, até 1 rodada de trabalho.',
     ]);
+  });
+
+  test('[BRIEF-BUS-U15] a subagent knows who called it and what to give back, delegates to no one and nobody watches it', () => {
+    const { brief, launch } = world();
+    const briefed = brief.execute('ajudante', undefined, launch);
+    const turn = briefed.ok && briefed.value.brief;
+    expect(turn && turn.instructions?.split('\n\n').slice(0, 2)).toStrictEqual([
+      '# Um subagente',
+      'Você é um subagente, chamado por outra conversa do Verbo ADE para fazer uma parte do trabalho dela: "testes". Ela não vê esta conversa e espera a sua resposta para continuar.',
+    ]);
+    expect(turn && [turn.delegated, turn.calls]).toStrictEqual([true, undefined]);
   });
 });

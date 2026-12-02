@@ -118,4 +118,19 @@ describe('TurnsRepository', () => {
       unread: [],
     });
   });
+
+  test('[CHTURN-BUS-U09] a follower stops with its leader, and right away when the leader already stopped', () => {
+    const turns = new TurnsRepository();
+    const stopped: string[] = [];
+    ['chamou', 'parte-1', 'parte-2', 'sozinho'].forEach((chat) => {
+      turns.start(chat);
+      turns.bind(chat, () => stopped.push(chat));
+    });
+    expect(turns.follow('chamou', 'parte-1')).toBe(true);
+    expect(turns.follow('ninguem', 'sozinho')).toBe(false);
+    expect(turns.stop('chamou')).toBe(true);
+    expect(stopped).toStrictEqual(['chamou', 'parte-1']);
+    expect(turns.follow('chamou', 'parte-2')).toBe(true);
+    expect(stopped).toStrictEqual(['chamou', 'parte-1', 'parte-2']);
+  });
 });

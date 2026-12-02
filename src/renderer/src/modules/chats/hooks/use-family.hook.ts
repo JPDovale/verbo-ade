@@ -3,8 +3,8 @@ import type { Chat } from '../../../../../shared/schemas/chat.schema';
 
 /**
  * Os chats em salas: um agente e, junto dele, os chats das tarefas que ele delegou (e os dos agentes
- * que esses chamaram). O chat com o provedor, sem agente, não junta ninguém: os agentes que ele
- * chama começam cada um a própria sala.
+ * que esses chamaram). O chat com o provedor, sem agente, não junta os agentes que ele chama: cada
+ * um começa a própria sala. Os subagentes juntam-se sempre a quem os chamou, agente ou não.
  */
 export interface Families {
   /** Os chats que aparecem sozinhos: os que nenhum agente delegou (ou com quem delegou apagado). */
@@ -21,11 +21,19 @@ function byBirth(one: Chat, other: Chat): number {
 /** As salas dos chats dados. */
 function familiesOf(chats: readonly Chat[]): Families {
   const leaders = new Set(chats.flatMap((chat) => (chat.subject ? [chat.id] : [])));
-  const joins = (chat: Chat): boolean => chat.parent !== undefined && leaders.has(chat.parent);
+  const present = new Set(chats.map((chat) => chat.id));
+  /** Com quem o chat fica: quem chamou o subagente, ou o agente que delegou a tarefa. */
+  const upOf = (chat: Chat): string | undefined => {
+    const caller = chat.subagent?.caller;
+    if (caller !== undefined) return present.has(caller) ? caller : undefined;
+    return chat.parent !== undefined && leaders.has(chat.parent) ? chat.parent : undefined;
+  };
+  const joins = (chat: Chat): boolean => upOf(chat) !== undefined;
   const children = new Map<string, Chat[]>();
   for (const chat of chats) {
-    if (chat.parent === undefined || !joins(chat)) continue;
-    children.set(chat.parent, [...(children.get(chat.parent) ?? []), chat]);
+    const up = upOf(chat);
+    if (up === undefined) continue;
+    children.set(up, [...(children.get(up) ?? []), chat]);
   }
   return {
     roots: chats.filter((chat) => !joins(chat)),

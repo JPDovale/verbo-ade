@@ -499,4 +499,32 @@ describe('AgentSdkAdapter.converse (session)', () => {
       ['s0', 's1'],
     ]);
   });
+
+  test('[CLAUDE-BUS-U21] outside a room the turn refuses Claude Code’s own subagents, besides what the chat refuses; a room lead keeps them for its crew', async () => {
+    const turn: Turn = {
+      prompt: 'Oi',
+      images: [],
+      cwd: '/work',
+      runtime: {
+        provider: 'claude-code',
+        model: 'claude-opus-5-5',
+        effort: 'high',
+        permissionMode: 'default',
+        allowedTools: [],
+        disallowedTools: ['WebFetch'],
+      },
+      session: undefined,
+      mcp: [],
+      onStop: () => {},
+      ask: () => Promise.resolve({ kind: 'permission', decision: 'deny' }),
+    };
+    const crew = [{ name: 'revisor', description: 'Revisa.', prompt: 'Revise.', model: 'sonnet' }];
+    const { query, params } = querying(STATUS, success('ok'));
+    await adapter(scripted().runner, query).converse(SUBSCRIPTION, turn, () => {});
+    await adapter(scripted().runner, query).converse(SUBSCRIPTION, { ...turn, crew }, () => {});
+    expect(params.map((one) => one.options?.disallowedTools)).toStrictEqual([
+      ['WebFetch', 'Agent', 'Task'],
+      ['WebFetch'],
+    ]);
+  });
 });

@@ -98,4 +98,12 @@ describe('FaceComponent', () => {
     );
     expect(view.container.querySelectorAll('svg')).toHaveLength(2);
   });
+
+  test('[FACE-BUS-U05] subagents working for a chat do not change its face', () => {
+    const helper = { ...chat, id: 'parte', subagent: { caller: 'ola', label: 'testes' } };
+    const { container } = render(
+      <FaceComponent chat={chat} crew={crew} members={[helper]} size="large" />,
+    );
+    expect(container.querySelector('svg')?.getAttribute('aria-label')).toBe('Claude Code');
+  });
 });

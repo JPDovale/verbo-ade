@@ -42,7 +42,9 @@ function joinedOf(crew: Crew, chats: readonly Chat[]): Agent[] {
  * dele, a marca da sala: os agentes que entraram, a começar por quem conduz.
  */
 export function FaceComponent({ members, ...props }: FaceProps): ReactElement {
-  if (members && members.length > 0) return <Gathered members={members} {...props} />;
+  // Os subagentes trabalham para o chat, mas não mudam o rosto dele.
+  const agents = (members ?? []).filter((member) => member.subagent === undefined);
+  if (agents.length > 0) return <Gathered members={agents} {...props} />;
   return <Alone {...props} />;
 }
 

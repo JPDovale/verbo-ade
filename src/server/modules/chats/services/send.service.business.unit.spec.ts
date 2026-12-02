@@ -1,3 +1,4 @@
+import { AidesService } from './aides.service';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { FollowService } from '../../tests/services/follow.service';
 import { CancelService } from '../../tests/services/cancel.service';
@@ -257,7 +258,7 @@ function world(
           idleRounds(definitions, transcripts),
         ),
         testTools(new GitMock([]), secret),
-        idleResume(definitions, plans, transcripts),
+        new AidesService(idleResume(definitions, plans, transcripts), { execute: () => ok(null) }),
         new BenchService(
           new GithubToolsService(
             new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
@@ -624,13 +625,8 @@ describe('SendService', () => {
       runtime: CODEX,
       systemPrompt: 'Escreva.',
     });
-    transcripts.save({
-      id: 'c2',
-      title: '',
-      runtime: CODEX,
-      createdAt: AT,
-      subject: { kind: 'agent', slug: 'escritor' },
-    });
+    const subject = { kind: 'agent', slug: 'escritor' } as const;
+    transcripts.save({ id: 'c2', title: '', runtime: CODEX, createdAt: AT, subject });
     links.link('c2', 'codex-trabalho');
     expect(await send.execute({ id: 'c2', text: 'Um conto', images: [] })).toStrictEqual({
       ok: true,

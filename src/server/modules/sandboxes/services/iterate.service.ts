@@ -40,8 +40,8 @@ export class IterateService {
 
   execute(chat: Chat): AppTool[] {
     const { project } = chat;
-    if (project === undefined || chat.parent !== undefined || chat.worktree !== undefined)
-      return [];
+    const helper = chat.parent !== undefined || chat.subagent !== undefined;
+    if (project === undefined || helper || chat.worktree !== undefined) return [];
     return [
       {
         name: 'create_worktree',

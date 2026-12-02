@@ -3070,6 +3070,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/aides.service.ts": {
+      "code": "AIDES",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/archive.service.ts": {
       "code": "CHARCS",
       "categories": {
@@ -3117,6 +3126,15 @@
     },
     "src/server/modules/chats/services/delegate.service.ts": {
       "code": "DELEGA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/subagents.service.ts": {
+      "code": "SUBAG",
       "categories": {
         "business": true,
         "validation": false,
@@ -3207,6 +3225,15 @@
     },
     "src/server/modules/chats/services/read.service.ts": {
       "code": "READ",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/recruit.service.ts": {
+      "code": "RECRUT",
       "categories": {
         "business": true,
         "validation": false,

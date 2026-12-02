@@ -23,9 +23,13 @@ export interface ThreadPart {
 
 const PROVIDERS = { 'claude-code': 'Claude Code', codex: 'Codex' } as const;
 
-/** Como chamar quem fala numa conversa: o agente, a sala ou, sem nenhum dos dois, o provedor. */
+/**
+ * Como chamar quem fala numa conversa: o agente, a sala, o subagente (pela parte dele) ou, sem
+ * nenhum deles, o provedor.
+ */
 function nameOf(chat: Chat, crew: Crew): string {
-  const { subject } = chat;
+  const { subject, subagent } = chat;
+  if (subagent) return `${subagent.label} · ${PROVIDERS[chat.runtime.provider]}`;
   if (!subject) return PROVIDERS[chat.runtime.provider];
   const known = subject.kind === 'agent' ? crew.agents : crew.rooms;
   return known.find((candidate) => candidate.slug === subject.slug)?.name ?? subject.slug;
@@ -107,7 +111,10 @@ function Turn({
 function busyOf(parts: readonly ThreadPart[]): ReadonlySet<string> {
   const running = parts.filter((part) => part.running);
   const waiting = (part: ThreadPart): boolean =>
-    !part.asking && running.some((other) => other.chat.parent === part.chat.id);
+    !part.asking &&
+    running.some(
+      ({ chat }) => chat.parent === part.chat.id || chat.subagent?.caller === part.chat.id,
+    );
   return new Set(running.filter((part) => !waiting(part)).map((part) => part.chat.id));
 }
 

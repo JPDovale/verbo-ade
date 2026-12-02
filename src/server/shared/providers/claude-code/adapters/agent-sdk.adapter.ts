@@ -274,6 +274,20 @@ function chatOptions(runtime: ClaudeRuntime, session: string | undefined): Optio
   };
 }
 
+/**
+ * Os subagentes próprios do Claude Code (a ferramenta `Agent`, antes `Task`) vivem no processo do
+ * turno: os que rodam em segundo plano somem quando o turno acaba, sem ninguém saber. Ficam de fora,
+ * menos para o líder de uma sala, que chama os agentes dela por eles; os subagentes do Verbo ADE
+ * (a `run_subagents`) rodam no servidor.
+ */
+const NATIVE_SUBAGENTS = ['Agent', 'Task'];
+
+/** O que o turno não usa: o que o chat recusou e, fora de uma sala, os subagentes próprios. */
+function refused(runtime: ClaudeRuntime, turn: Turn): string[] {
+  const leads = (turn.crew?.length ?? 0) > 0;
+  return [...runtime.disallowedTools, ...(leads ? [] : NATIVE_SUBAGENTS)];
+}
+
 /** O fim do turno: se deu certo e, se não, o porquê. */
 function ending(message: Extract<SDKMessage, { type: 'result' }>): TurnEvent | undefined {
   if (message.subtype === 'success')
@@ -636,6 +650,7 @@ export class AgentSdkAdapter extends ClaudeCodeProvider {
     const options: Options = {
       ...chatOptions(runtime, turn.session),
       ...turnOptions(turn, runtime.allowedTools),
+      disallowedTools: refused(runtime, turn),
       canUseTool: permitting(turn.ask, turn.delegated === true),
       cwd: turn.cwd,
       env: this.environment(account),

@@ -1,3 +1,5 @@
+import { AidesService } from './aides.service';
+import { ok } from '../../../../shared/kernel/result';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { FollowService } from '../../tests/services/follow.service';
 import { CancelService } from '../../tests/services/cancel.service';
@@ -302,28 +304,31 @@ function world(
           ),
         ),
         testTools(new GitMock([]), secret),
-        new ContinueService(
-          new ReachService(
-            new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
-            new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
-            transcripts,
-          ),
-          transcripts,
-          new TurnsRepository(),
-          new DispatchService(
-            new GuardService(new GitMock([])),
-            new RoundsService(
+        new AidesService(
+          new ContinueService(
+            new ReachService(
               new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
-              new EvalsService(
-                new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
-                new SupervisorMock(),
-                checks(new GitMock([]), root()),
-                new GuardService(new GitMock([])),
-              ),
+              new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
               transcripts,
-              new FixedMock(),
+            ),
+            transcripts,
+            new TurnsRepository(),
+            new DispatchService(
+              new GuardService(new GitMock([])),
+              new RoundsService(
+                new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
+                new EvalsService(
+                  new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
+                  new SupervisorMock(),
+                  checks(new GitMock([]), root()),
+                  new GuardService(new GitMock([])),
+                ),
+                transcripts,
+                new FixedMock(),
+              ),
             ),
           ),
+          { execute: () => ok(null) },
         ),
         new BenchService(
           new GithubToolsService(

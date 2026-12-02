@@ -71,13 +71,16 @@ const HINT =
   'Trabalhe nela pelos caminhos absolutos (a pasta desta conversa continua a do projeto). Para subir a aplicação dela, use sandbox_start com `path` igual a essa pasta.';
 
 describe('IterateService', () => {
-  test('[SBITRS-BUS-U01] only the person’s chat in a project, outside a worktree, gets create_worktree', () => {
+  test('[SBITRS-BUS-U01] only the person’s chat in a project, outside a worktree, gets create_worktree (no delegated task, no subagent)', () => {
     const { repo, service } = world();
     const chat = person(repo);
     const copy = { path: '/copias/x', branch: 'verbo/x', from: 'main' };
     expect(service.execute(chat).map((tool) => tool.name)).toStrictEqual(['create_worktree']);
     expect(service.execute({ ...chat, project: undefined })).toStrictEqual([]);
     expect(service.execute({ ...chat, parent: 'outro' })).toStrictEqual([]);
+    expect(service.execute({ ...chat, subagent: { caller: 'outro', label: 'x' } })).toStrictEqual(
+      [],
+    );
     expect(service.execute({ ...chat, worktree: copy })).toStrictEqual([]);
   });
 

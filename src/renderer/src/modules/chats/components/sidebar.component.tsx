@@ -120,12 +120,14 @@ function Item({
   const wording = useWording();
   const { chat, members } = entry;
   const family = [chat, ...members];
+  // Os subagentes contam no estado e na última mensagem, mas não mudam a linha de baixo.
+  const agents = { chat, members: members.filter((one) => one.subagent === undefined) };
   const pull = family
     .flatMap((one) => pulls?.get(one.id) ?? [])
     .find((one) => one.verdict === 'open');
   if (crew.loading === true) return <Skeleton rows={1} />;
   const saying = sayingOf(status, wording);
-  const detail = detailOf(entry, crew, wording);
+  const detail = detailOf(agents, crew, wording);
   const mark = <MarkComponent status={status} />;
   const accessory =
     pull === undefined && status !== 'working' && !CALLING.has(status) ? undefined : (

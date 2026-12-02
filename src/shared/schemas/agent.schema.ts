@@ -43,6 +43,32 @@ export const runtimeSchema = z.discriminatedUnion('provider', [
   codexRuntimeSchema,
 ]);
 
+/** Um modelo que o Verbo ADE oferece, e o provedor que o roda. */
+export interface ModelChoice {
+  readonly id: string;
+  readonly name: string;
+  readonly provider: Runtime['provider'];
+}
+
+/** O modelo padrão de quem não escolhe outro. */
+export const DEFAULT_MODEL: ModelChoice = {
+  id: 'claude-opus-5-5',
+  name: 'Opus 5.5',
+  provider: 'claude-code',
+};
+
+/** Os modelos oferecidos (ao criar um agente, a um subagente): os do Claude Code e os do Codex. */
+export const MODELS: readonly ModelChoice[] = [
+  { id: 'claude-fable-5-2', name: 'Fable 5.2', provider: 'claude-code' },
+  DEFAULT_MODEL,
+  { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5', provider: 'claude-code' },
+  { id: 'claude-haiku-5-5', name: 'Haiku 5.5', provider: 'claude-code' },
+  { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', provider: 'codex' },
+  { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', provider: 'codex' },
+  { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', provider: 'codex' },
+  { id: 'gpt-6-luna', name: 'GPT-6 Luna', provider: 'codex' },
+];
+
 /** O nome de um script de eval, direto na pasta `evals/` do agente (letras, dígitos, `.`, `-` e `_`). */
 export const scriptFileSchema = z
   .string()

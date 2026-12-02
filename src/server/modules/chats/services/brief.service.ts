@@ -120,6 +120,20 @@ function chosenInstructions(worktree: Worktree): string {
   ].join('\n\n');
 }
 
+/** O que um subagente sabe: quem o chamou, para quê e o que devolver. */
+function subagentInstructions(label: string): string {
+  return [
+    '# Um subagente',
+    `Você é um subagente, chamado por outra conversa do Verbo ADE para fazer uma parte do trabalho dela: "${label}". Ela não vê esta conversa e espera a sua resposta para continuar.`,
+    'Faça só a sua parte, na pasta em que você está: outros subagentes podem estar trabalhando ao mesmo tempo em outras partes, então não mexa em arquivos fora do que a tarefa pede e não rode comandos pesados (suítes inteiras de testes, containers, builds) sem a tarefa pedir. Quando terminar, responda com um resumo do que fez, do resultado e do que ficou faltando: é isso que volta para quem chamou.',
+  ].join('\n\n');
+}
+
+/** Se o chat trabalha para outro (uma tarefa delegada ou um subagente): ninguém o acompanha. */
+function isHelper(chat: Chat): boolean {
+  return chat.parent !== undefined || chat.subagent !== undefined;
+}
+
 /** Um eval, numa linha: o nome e o que ele roda. */
 function describeEval(check: NonNullable<Agent['evals']>[number]): string {
   return check.script === undefined
@@ -184,7 +198,7 @@ export class BriefService {
     const { calls, tools } = toolbox.value;
     const briefed = {
       ...brief.value,
-      ...(target.value.chat.parent === undefined ? {} : { delegated: true }),
+      ...(isHelper(target.value.chat) ? { delegated: true } : {}),
       ...(calls === null ? {} : { calls }),
       ...(tools.length === 0 ? {} : { tools }),
     };
@@ -194,9 +208,12 @@ export class BriefService {
   private briefOf(chat: Chat, mcp: readonly McpServer[]): Result<Brief, AppError> {
     const { subject } = chat;
     if (subject === undefined) {
-      const { worktree } = chat;
-      if (worktree === undefined) return ok({ mcp });
-      return ok({ mcp, instructions: chosenInstructions(worktree) });
+      const { worktree, subagent } = chat;
+      const parts = [
+        ...(subagent === undefined ? [] : [subagentInstructions(subagent.label)]),
+        ...(worktree === undefined ? [] : [chosenInstructions(worktree)]),
+      ];
+      return ok(parts.length === 0 ? { mcp } : { mcp, instructions: parts.join('\n\n') });
     }
     if (subject.kind === 'agent') return this.agent(chat, subject.slug, mcp);
     return this.room(subject.slug, chat.project, mcp);

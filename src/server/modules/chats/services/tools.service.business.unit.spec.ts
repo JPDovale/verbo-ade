@@ -1,3 +1,4 @@
+import { AidesService } from './aides.service';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { FollowService } from '../../tests/services/follow.service';
 import { CancelService } from '../../tests/services/cancel.service';
@@ -28,7 +29,9 @@ import { WorkplaceService } from '../../sandboxes/services/workplace.service';
 import { CheckoutService } from '../../sandboxes/services/checkout.service';
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { diskPathIn } from '../../../../shared/kernel/place';
-import type { Chat } from '../../../../shared/schemas/chat.schema';
+import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
+import { ok } from '../../../../shared/kernel/result';
+import { z } from 'zod';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.mock';
@@ -263,7 +266,7 @@ function testTools(git: GitMock, copies: string): TestToolsService {
  * Um projeto com testes (`tested`) e o agente `revisor` na `.verbo` dele, com as ferramentas
  * montadas como no servidor; o caminho `failing` (dentro do projeto) não se lê.
  */
-function world(failing = 'nada') {
+function world(failing = 'nada', helper: AppTool | null = null) {
   const config = root();
   const secret = root();
   const tested = root();
@@ -317,24 +320,27 @@ function world(failing = 'nada') {
       ),
     ),
     testTools(new GitMock([tested]), secret),
-    new ContinueService(
-      new ReachService(definitions, plans, transcripts),
-      transcripts,
-      new TurnsRepository(),
-      new DispatchService(
-        new GuardService(new GitMock([])),
-        new RoundsService(
-          definitions,
-          new EvalsService(
+    new AidesService(
+      new ContinueService(
+        new ReachService(definitions, plans, transcripts),
+        transcripts,
+        new TurnsRepository(),
+        new DispatchService(
+          new GuardService(new GitMock([])),
+          new RoundsService(
             definitions,
-            new SupervisorMock(),
-            checks(new GitMock([]), root()),
-            new GuardService(new GitMock([])),
+            new EvalsService(
+              definitions,
+              new SupervisorMock(),
+              checks(new GitMock([]), root()),
+              new GuardService(new GitMock([])),
+            ),
+            transcripts,
+            new FixedMock(),
           ),
-          transcripts,
-          new FixedMock(),
         ),
       ),
+      { execute: () => ok(helper) },
     ),
     new BenchService(
       new GithubToolsService(
@@ -349,6 +355,14 @@ function world(failing = 'nada') {
   );
   return { tools, tested };
 }
+
+/** A `run_subagents` que o serviço de subagentes dá ao chat. */
+const HELPER: AppTool = {
+  name: 'run_subagents',
+  description: 'Passa partes do trabalho a subagentes.',
+  input: z.object({}),
+  start: () => Promise.resolve('feito'),
+};
 
 /** O chat livre da pessoa, sem projeto. */
 const FREE: Chat = { id: 'livre', title: '', runtime: CLAUDE, createdAt: AT };
@@ -429,6 +443,35 @@ describe('ToolsService', () => {
         'Erro: A worktree não nasceu: foto-1?',
       ].join('\n'),
     );
+  });
+
+  test('[TOOLS-BUS-U05] a chat takes the run_subagents tool the subagents service gives, before the shared tools', () => {
+    const { tools, tested } = world('nada', HELPER);
+    const toolbox = tools.execute({ ...FREE, project: tested }, refusing);
+    expect(toolbox.ok && toolbox.value.tools.map((tool) => tool.name)).toStrictEqual([
+      'run_subagents',
+      'run_tests',
+      'test_run',
+      'cancel_tests',
+      'sandbox_start',
+      'sandbox_status',
+      'sandbox_stop',
+    ]);
+  });
+
+  test('[TOOLS-BUS-U06] a subagent takes only the shared tools: no delegate, no continue_agent and no run_subagents', () => {
+    const { tools, tested } = world('nada', HELPER);
+    const helper = { ...FREE, project: tested, subagent: { caller: 'livre', label: 'testes' } };
+    const toolbox = tools.execute(helper, refusing);
+    expect(toolbox.ok && toolbox.value.calls).toBe(null);
+    expect(toolbox.ok && toolbox.value.tools.map((tool) => tool.name)).toStrictEqual([
+      'run_tests',
+      'test_run',
+      'cancel_tests',
+      'sandbox_start',
+      'sandbox_status',
+      'sandbox_stop',
+    ]);
   });
 
   test('[TOOLS-BUS-U04] when the agents to delegate to cannot be read, that is the error', () => {

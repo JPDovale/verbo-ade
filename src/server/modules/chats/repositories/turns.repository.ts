@@ -12,6 +12,8 @@ interface Waiting extends Pending {
 interface Running {
   stop: (() => void) | undefined;
   stopped: boolean;
+  /** Os turnos que param junto com este (os dos subagentes que ele chamou). */
+  readonly followers: Set<string>;
   arriving: Arriving | null;
   waiting: Waiting | null;
 }
@@ -44,7 +46,13 @@ export class TurnsRepository {
   /** Marca o chat como ocupado; `false` quando ele já tem um turno rodando. */
   start(chat: string): boolean {
     if (this.running.has(chat)) return false;
-    this.running.set(chat, { stop: undefined, stopped: false, arriving: null, waiting: null });
+    this.running.set(chat, {
+      stop: undefined,
+      stopped: false,
+      followers: new Set(),
+      arriving: null,
+      waiting: null,
+    });
     return true;
   }
 
@@ -63,6 +71,19 @@ export class TurnsRepository {
     turn.stopped = true;
     if (turn.waiting) this.answer(chat, turn.waiting.id, refusalOf(turn.waiting.ask));
     turn.stop?.();
+    for (const follower of turn.followers) this.stop(follower);
+    return true;
+  }
+
+  /**
+   * O turno do `follower` passa a parar junto com o do `leader` (se este já parou, para na hora);
+   * `false` quando o `leader` não tem turno rodando.
+   */
+  follow(leader: string, follower: string): boolean {
+    const turn = this.running.get(leader);
+    if (!turn) return false;
+    turn.followers.add(follower);
+    if (turn.stopped) this.stop(follower);
     return true;
   }
 

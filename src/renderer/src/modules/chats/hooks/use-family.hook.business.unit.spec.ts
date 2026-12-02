@@ -51,4 +51,26 @@ describe('useFamily', () => {
     const { result } = renderHook(() => useFamily(chats));
     expect(result.current.membersOf('um').map((one) => one.id)).toStrictEqual(['dois']);
   });
+
+  test('[USEFAM-BUS-U03] subagents gather under whoever called them, even the chat with the provider; one whose caller is gone stands alone', () => {
+    const helper = (id: string, minute: number, caller: string): Chat => ({
+      ...free(id, minute),
+      subagent: { caller, label: id },
+    });
+    const chats = [
+      free('pessoa', 0),
+      helper('parte-2', 2, 'pessoa'),
+      helper('parte-1', 1, 'pessoa'),
+      helper('perdido', 3, 'apagado'),
+      chat('lider', 4, 'pessoa'),
+      helper('do-lider', 5, 'lider'),
+    ];
+    const { result } = renderHook(() => useFamily(chats));
+    expect(result.current.roots.map((one) => one.id)).toStrictEqual(['pessoa', 'perdido', 'lider']);
+    expect(result.current.membersOf('pessoa').map((one) => one.id)).toStrictEqual([
+      'parte-1',
+      'parte-2',
+    ]);
+    expect(result.current.membersOf('lider').map((one) => one.id)).toStrictEqual(['do-lider']);
+  });
 });

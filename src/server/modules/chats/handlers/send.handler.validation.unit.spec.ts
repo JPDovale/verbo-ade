@@ -1,3 +1,5 @@
+import { AidesService } from '../services/aides.service';
+import { ok } from '../../../../shared/kernel/result';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { FollowService } from '../../tests/services/follow.service';
 import { CancelService } from '../../tests/services/cancel.service';
@@ -280,28 +282,31 @@ function handler(w: ReturnType<typeof world>): SendHandler {
             ),
           ),
           testTools(new GitMock([]), w.secret),
-          new ContinueService(
-            new ReachService(
-              new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
-              new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
-              w.transcripts,
-            ),
-            w.transcripts,
-            new TurnsRepository(),
-            new DispatchService(
-              new GuardService(new GitMock([])),
-              new RoundsService(
+          new AidesService(
+            new ContinueService(
+              new ReachService(
                 new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
-                new EvalsService(
-                  new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
-                  new SupervisorMock(),
-                  checks(new GitMock([]), root()),
-                  new GuardService(new GitMock([])),
-                ),
+                new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
                 w.transcripts,
-                new FixedMock(),
+              ),
+              w.transcripts,
+              new TurnsRepository(),
+              new DispatchService(
+                new GuardService(new GitMock([])),
+                new RoundsService(
+                  new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+                  new EvalsService(
+                    new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+                    new SupervisorMock(),
+                    checks(new GitMock([]), root()),
+                    new GuardService(new GitMock([])),
+                  ),
+                  w.transcripts,
+                  new FixedMock(),
+                ),
               ),
             ),
+            { execute: () => ok(null) },
           ),
           new BenchService(
             new GithubToolsService(

@@ -56,6 +56,9 @@ import { ToolsService as GithubToolsService } from './modules/github/services/to
 import { CliAdapter as GhAdapter } from './shared/providers/github/adapters/cli.adapter';
 import { ContinueService } from './modules/chats/services/continue.service';
 import { DelegateService } from './modules/chats/services/delegate.service';
+import { SubagentsService } from './modules/chats/services/subagents.service';
+import { RecruitService } from './modules/chats/services/recruit.service';
+import { AidesService } from './modules/chats/services/aides.service';
 import { DispatchService } from './modules/chats/services/dispatch.service';
 import { RoundsService } from './modules/chats/services/rounds.service';
 import { ScriptsHandler } from './modules/agents/handlers/scripts.handler';
@@ -348,6 +351,8 @@ interface Workbench {
   readonly pick: PickSandboxService;
   /** A cópia da tarefa delegada: a de quem delega (inclusive a worktree em que a pessoa itera) ou uma nova. */
   readonly workplace: WorkplaceService;
+  /** A worktree que o chat criou para iterar (a cópia em que os subagentes dele trabalham). */
+  readonly own: OwnService;
   readonly bench: BenchService;
   readonly evals: EvalsService;
 }
@@ -451,11 +456,19 @@ function chatHandlers(
         tasks,
       ),
       tests,
-      new ContinueService(
-        reach,
-        transcripts,
-        turns,
-        new DispatchService(base.guard, rounds, tasks),
+      new AidesService(
+        new ContinueService(
+          reach,
+          transcripts,
+          turns,
+          new DispatchService(base.guard, rounds, tasks),
+        ),
+        new SubagentsService(
+          registry,
+          new RecruitService(links, create, workbench.own),
+          transcripts,
+          turns,
+        ),
       ),
       workbench.bench,
     ),
@@ -689,6 +702,7 @@ async function serve(env: Env): Promise<void> {
       tests: tests.tools,
       pick: new PickSandboxService(kit.records, base.git, assign),
       workplace: new WorkplaceService(assign, own),
+      own,
       bench: new BenchService(
         new GithubToolsService(gh.accounts, gh.github, rename, gh.link),
         browser.tools,

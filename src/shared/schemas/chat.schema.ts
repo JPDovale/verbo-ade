@@ -62,6 +62,12 @@ export const chatFrontmatterSchema = z.strictObject({
   /** O chat que delegou a tarefa a este (sem ele, um chat da pessoa). */
   parent: chatIdSchema.optional(),
   /**
+   * Um subagente: o chat que o chamou (com a `run_subagents`) para fazer uma parte do trabalho dele,
+   * na mesma pasta, e o rótulo que ele deu à parte. Ele aparece dentro da conversa de quem chamou,
+   * não na barra, e não chama subagentes nem delega.
+   */
+  subagent: z.strictObject({ caller: chatIdSchema, label: z.string().min(1) }).optional(),
+  /**
    * O projeto do chat (a raiz dele): o chat trabalha nessa pasta, e o agente ou a sala é o da
    * `.verbo` dele. Sem ele, os da pasta de configuração, na pasta de trabalho da conta.
    */
@@ -265,6 +271,61 @@ export const delegateCallSchema = z.object({
     .min(1)
     .optional()
     .describe('O id de uma conversa a continuar; sem ele, nova.'),
+});
+
+/** Quantos subagentes uma chamada da `run_subagents` roda ao mesmo tempo. */
+export const MAX_SUBAGENTS = 4;
+
+/** Uma parte do trabalho passada a um subagente, com o provedor, o modelo e a conta. */
+const subagentTaskSchema = z.object({
+  label: z
+    .string()
+    .trim()
+    .min(3)
+    .max(60)
+    .describe('O nome curto da parte, pelo que ela entrega (ex.: "testes da API de leads").'),
+  task: z
+    .string()
+    .min(1)
+    .describe(
+      'A tarefa, com todo o contexto (arquivos, decisões, o que devolver): o subagente não vê esta conversa.',
+    ),
+  provider: z
+    .enum(['claude-code', 'codex'])
+    .optional()
+    .describe('O provedor que roda o subagente; sem ele, o desta conversa.'),
+  model: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('O id do modelo, um dos da lista do provedor; sem ele, o padrão do provedor.'),
+  effort: z
+    .enum(['low', 'medium', 'high', 'xhigh', 'max'])
+    .optional()
+    .describe('Quanto o modelo raciocina; sem ele, o desta conversa (ou medium, noutro provedor).'),
+  account: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('O id da conta do provedor, quando ele tem mais de uma; sem ele, a primeira.'),
+  conversation: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'O id de um subagente que você já chamou, para mandar mais uma mensagem a ele (ele lembra da conversa); com ele, provedor, modelo, esforço e conta são os que ele já tem.',
+    ),
+});
+
+/** A entrada da ferramenta `run_subagents`: as partes, que rodam ao mesmo tempo. */
+export const subagentsCallSchema = z.object({
+  subagents: z
+    .array(subagentTaskSchema)
+    .min(1)
+    .max(MAX_SUBAGENTS)
+    .describe(
+      `De 1 a ${String(MAX_SUBAGENTS)} partes independentes, que rodam ao mesmo tempo na mesma pasta.`,
+    ),
 });
 
 /**

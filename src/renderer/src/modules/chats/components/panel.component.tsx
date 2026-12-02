@@ -510,7 +510,8 @@ function lineageOf(chat: Chat, list: readonly Chat[]): Chat[] {
   const seen = new Set([chat.id]);
   for (const one of all) {
     for (const child of list) {
-      if (child.parent !== one.id || seen.has(child.id)) continue;
+      const born = child.parent === one.id || child.subagent?.caller === one.id;
+      if (!born || seen.has(child.id)) continue;
       seen.add(child.id);
       all.push(child);
     }

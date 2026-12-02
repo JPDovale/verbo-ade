@@ -202,4 +202,29 @@ describe('CreateService', () => {
       },
     });
   });
+
+  test('[CHCRES-BUS-U08] a subagent keeps who called it, the label of its part and the worktree of the caller', () => {
+    const { create } = world();
+    const worktree = { path: '/copias/loja-t1', branch: 'verbo/indicacao', from: 'main' };
+    expect(
+      create.execute({
+        connection: 'claude-casa',
+        runtime: CLAUDE,
+        project: '/repos/loja',
+        worktree,
+        subagent: { caller: 'pessoa', label: 'testes' },
+      }),
+    ).toStrictEqual({
+      ok: true,
+      value: {
+        id: '2026-11-26-t1',
+        title: '',
+        runtime: CLAUDE,
+        createdAt: AT,
+        subagent: { caller: 'pessoa', label: 'testes' },
+        worktree,
+        project: '/repos/loja',
+      },
+    });
+  });
 });

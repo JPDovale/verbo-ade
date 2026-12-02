@@ -258,7 +258,7 @@ describe('AgentSdkAdapter.converse (contract)', () => {
       effort: 'xhigh',
       permissionMode: 'default',
       allowedTools: ['Read'],
-      disallowedTools: ['Bash'],
+      disallowedTools: ['Bash', 'Agent', 'Task'],
       includePartialMessages: true,
     });
     const prompt = params[0]?.prompt;

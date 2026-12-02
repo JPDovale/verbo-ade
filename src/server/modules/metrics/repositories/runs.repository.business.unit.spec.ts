@@ -363,4 +363,21 @@ describe('RunsRepository', () => {
     expect(runs.iterates(person)).toBe(true);
     expect(runs.taskOf('person')).toBe('a'.repeat(32));
   });
+
+  test('[RUNS0-BUS-U09] a subagent working in a worktree is no iteration of its own', () => {
+    const project = folder();
+    const runs = new RunsRepository(
+      new FsAdapter(folder()),
+      new FsAdapter('/'),
+      new ScriptedMock(AT, ['a'.repeat(32)]),
+    );
+    const helper = {
+      ...personFor(project),
+      id: 'ajudante',
+      worktree: COPY,
+      subagent: { caller: 'person', label: 'testes' },
+    };
+    expect(runs.iterates(helper)).toBe(false);
+    expect(runs.iterates({ ...helper, subagent: undefined })).toBe(true);
+  });
 });
