@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
+import { NavItem, type NavItemProps } from '../../../design-system/primitives/nav-item.primitive';
 import { NavSection } from '../../../design-system/primitives/nav-section.primitive';
 import { Skeleton } from '../../../design-system/primitives/skeleton.primitive';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
@@ -9,6 +9,7 @@ import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import type { Activity } from '../hooks/use-activity.hook';
 import { useFamily } from '../hooks/use-family.hook';
 import { useStatus, type Status } from '../hooks/use-status.hook';
+import type { Task } from '../hooks/use-task.hook';
 import { useWording, type Wording } from '../hooks/use-wording.hook';
 import { FaceComponent } from './face.component';
 import { MarkComponent } from './mark.component';
@@ -24,6 +25,11 @@ export interface SidebarProps {
   /** Abre um chat; sem id, começa um novo. */
   readonly onOpen: (id?: string) => void;
   readonly pulls?: ReadonlyMap<string, readonly PullView[]> | undefined;
+  /**
+   * A tarefa de cada conversa (com os delegados): o que o clique direito oferece. Sem ela, o clique
+   * direito não faz nada.
+   */
+  readonly taskOf?: ((chat: Chat, members: readonly Chat[]) => Task) | undefined;
 }
 
 /** Um chat na barra, com os delegados a partir dele (que não aparecem soltos). */
@@ -38,6 +44,7 @@ const STATES = {
   question: 'asking',
   working: 'working',
   abandoned: 'sleeping',
+  concluded: undefined,
   unread: 'done',
   read: undefined,
 } as const;
@@ -57,6 +64,7 @@ function sayingOf(status: Status, wording: Wording): string | undefined {
   if (status === 'approval') return wording.asking;
   if (status === 'question') return wording.answering;
   if (status === 'abandoned') return wording.abandoned;
+  if (status === 'concluded') return wording.concluded;
   return undefined;
 }
 
@@ -96,6 +104,53 @@ function detailOf(entry: Entry, crew: Crew, wording: Wording): string {
 }
 
 /**
+ * As ações da conversa no clique direito, as mesmas do cabeçalho da janela dela: concluir (ou reabrir)
+ * a tarefa de iteração, abandonar (ou retomar), arquivar (ou desarquivar, apagada enquanto não dá) e
+ * apagar (não enquanto trabalha).
+ */
+function menuOf(task: Task, wording: Wording): NonNullable<NavItemProps['menu']>['items'] {
+  const archiving = !task.archived;
+  const { onConclude } = task;
+  const conclude =
+    onConclude === undefined
+      ? []
+      : [
+          {
+            id: 'conclude',
+            icon: task.concluded ? ('resume' as const) : ('conclude' as const),
+            label: task.concluded ? wording.reopenChat : wording.concludeChat,
+            disabled: task.busy,
+            onChoose: () => onConclude(!task.concluded),
+          },
+        ];
+  return [
+    ...conclude,
+    {
+      id: 'abandon',
+      icon: task.abandoned ? 'resume' : 'abandon',
+      label: task.abandoned ? wording.resumeChat : wording.abandonChat,
+      onChoose: () => task.onAbandon(!task.abandoned),
+    },
+    {
+      id: 'archive',
+      icon: archiving ? 'archive' : 'unarchive',
+      label: archiving ? wording.archiveChat : wording.unarchiveChat,
+      disabled: archiving && task.blocked !== undefined,
+      hint: archiving ? task.blocked : undefined,
+      onChoose: () => task.onArchive(archiving),
+    },
+    {
+      id: 'remove',
+      icon: 'remove',
+      label: wording.removeChat,
+      tone: 'danger',
+      disabled: task.busy,
+      onChoose: task.onRemove,
+    },
+  ];
+}
+
+/**
  * Um chat na barra: com quem ele conversa (o mascote do agente, a marca da sala ou a do provedor,
  * no estado dele), o título e, embaixo, o agente (com a branch da tarefa), a sala ou o modelo, com o
  * que ele espera da pessoa na frente. À direita, o sinal do estado e o PR aberto. Quando ele delegou
@@ -109,6 +164,7 @@ function Item({
   opened,
   onOpen,
   pulls,
+  task,
 }: {
   readonly entry: Entry;
   readonly crew: Crew;
@@ -116,6 +172,7 @@ function Item({
   readonly opened: SidebarProps['opened'];
   readonly onOpen: SidebarProps['onOpen'];
   readonly pulls: SidebarProps['pulls'];
+  readonly task: Task | undefined;
 }): ReactElement {
   const wording = useWording();
   const { chat, members } = entry;
@@ -144,6 +201,13 @@ function Item({
       emphasis={CALLING.has(status)}
       height="roomy"
       label={chat.title.trim() || wording.untitled}
+      menu={
+        task && {
+          title: chat.title.trim() || wording.untitled,
+          hint: detail,
+          items: menuOf(task, wording),
+        }
+      }
       leading={
         <FaceComponent
           chat={chat}
@@ -173,6 +237,7 @@ export function SidebarComponent({
   crew,
   onOpen,
   pulls,
+  taskOf,
 }: SidebarProps): ReactElement {
   const family = useFamily(chats);
   const statusOf = useStatus(activity, chats);
@@ -189,6 +254,7 @@ export function SidebarComponent({
       opened={opened}
       pulls={pulls}
       status={statusOf(entry.chat)}
+      task={taskOf?.(entry.chat, entry.members)}
     />
   );
   return live.length > 0 ? <NavSection level="nested">{live.map(item)}</NavSection> : <></>;

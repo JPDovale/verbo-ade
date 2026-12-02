@@ -2,6 +2,7 @@ import {
   Archive,
   ArchiveRestore,
   Ban,
+  CircleCheckBig,
   RotateCcw,
   ArrowLeft,
   ArrowRight,
@@ -75,6 +76,8 @@ const ICONS = {
   unarchive: ArchiveRestore,
   abandon: Ban,
   resume: RotateCcw,
+  /** Concluir a tarefa (de iteração) de um chat. */
+  conclude: CircleCheckBig,
   ok: Check,
   subscription: UserRound,
   key: KeyRound,

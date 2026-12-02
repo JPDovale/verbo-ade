@@ -63,12 +63,14 @@ describe('DockedComponent', () => {
     expect(pressed).toStrictEqual(['start']);
   });
 
-  test('[DOCKE-BUS-U03] pressing the line opens the ports, only the numbers, and a port asks to open it', () => {
+  test('[DOCKE-BUS-U03] pressing the line reads the services, then opens the ports, only the numbers, and a port asks to open it', async () => {
     document.documentElement.lang = 'en';
     const { container, pressed, view } = docked(login);
     fireEvent.click(view.getByRole('button', { name: 'verbo/login: running' }));
+    expect(container.textContent).toBe('runningverbo/loginLoading…');
+    const port = await view.findByRole('button', { name: 'Open port 20002 in the browser' });
     expect(container.textContent).toBe('runningverbo/loginPORT20001postgres · 543220002');
-    fireEvent.click(view.getByRole('button', { name: 'Open port 20002 in the browser' }));
+    fireEvent.click(port);
     expect(pressed).toStrictEqual([20002]);
   });
 });

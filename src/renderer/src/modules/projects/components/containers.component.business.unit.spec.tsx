@@ -161,4 +161,14 @@ describe('ContainersComponent', () => {
     );
     unmount();
   });
+
+  test('[CONTNC-BUS-U07] before the services are read, only a reading notice: the ports never show loose, one line per variable', async () => {
+    document.documentElement.lang = 'pt';
+    mainWith(SERVICES);
+    const { container, unmount, view } = list();
+    expect(container.textContent).toBe('Carregando…');
+    await view.findByText('worker');
+    expect(view.queryByText('db · 5432')).toBe(null);
+    unmount();
+  });
 });

@@ -24,9 +24,14 @@ const byId = z.strictObject({ id: chatIdSchema });
  * inteiro; enquanto ele roda, cada evento já está no histórico, e o `history` mostra o que chegou.
  */
 export const chatsContract = defineContract('chats', {
+  /** Os chats, o que não é um chat válido e as conversas da pessoa que iteram numa worktree. */
   list: {
     input: z.strictObject({}),
-    output: z.strictObject({ chats: z.array(chatSchema), invalid: z.array(findingSchema) }),
+    output: z.strictObject({
+      chats: z.array(chatSchema),
+      invalid: z.array(findingSchema),
+      iterating: z.array(chatIdSchema),
+    }),
   },
   /**
    * Um chat novo: como ele roda (provedor, modelo, esforço e permissões) e a conta, do mesmo
@@ -100,6 +105,14 @@ export const chatsContract = defineContract('chats', {
   abandon: {
     input: z.strictObject({ id: chatIdSchema, abandoned: z.boolean() }),
     output: z.strictObject({ id: chatIdSchema, abandoned: z.boolean() }),
+  },
+  /**
+   * Marca (ou desmarca) a tarefa de iteração do chat como concluída: o PR aberto não a encerra, a
+   * pessoa é quem diz. A próxima mensagem começa uma tarefa nova.
+   */
+  conclude: {
+    input: z.strictObject({ id: chatIdSchema, concluded: z.boolean() }),
+    output: z.strictObject({ id: chatIdSchema, concluded: z.boolean() }),
   },
   /** A pessoa viu o chat: ele deixa de ser não lido (`seen: false` quando já era lido). */
   seen: { input: byId, output: z.strictObject({ id: chatIdSchema, seen: z.boolean() }) },

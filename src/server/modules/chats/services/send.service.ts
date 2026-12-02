@@ -15,6 +15,9 @@ import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
 import type { RecordService } from './record.service';
 import type { TaskService } from './task.service';
 
+/** Quem grava no histórico (o `RecordService`, ou quem o acompanha, como o `SpotService`). */
+type HistoryService = Pick<RecordService, 'execute'>;
+
 export interface Message {
   readonly id: string;
   readonly text: string;
@@ -59,7 +62,7 @@ function workspaceOf(chat: Chat, workspace: string): string {
 export class SendService {
   constructor(
     private readonly brief: BriefService,
-    private readonly record: RecordService,
+    private readonly record: HistoryService,
     private readonly runtimes: RuntimeService,
     private readonly turns: TurnsRepository,
   ) {}

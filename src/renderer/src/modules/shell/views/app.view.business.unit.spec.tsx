@@ -47,7 +47,7 @@ const answers = {
   'connections:list': ok({ connections: [] }),
   'agents:list': ok({ agents: [], invalid: [] }),
   'rooms:list': ok({ rooms: [], invalid: [] }),
-  'chats:list': ok({ chats: [], invalid: [] }),
+  'chats:list': ok({ chats: [], invalid: [], iterating: [] }),
   'projects:list': ok({ projects: [], invalid: [] }),
   'settings:composer': ok({}),
   'connections:usage': ok({ accounts: [] }),
@@ -218,6 +218,7 @@ describe('AppView', () => {
           { ...chat, id: 'loja', title: 'Da loja', project: shop },
         ],
         invalid: [],
+        iterating: [],
       }),
     });
     const { container } = render(<AppView />);

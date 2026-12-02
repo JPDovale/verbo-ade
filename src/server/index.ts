@@ -254,7 +254,7 @@ import { SealedFileAdapter } from './shared/providers/secrets/adapters/sealed-fi
 import { OsServiceAdapter } from './shared/providers/services/adapters/os-service.adapter';
 import { WebsocketAdapter } from './shared/providers/transport/adapters/websocket.adapter';
 import { sandboxing, sandboxKit, staging, type Kit } from './assembly/sandboxes';
-import { recoveryJob, shelfHandlers } from './assembly/chats';
+import { recoveryJob, shelfHandlers, spotting } from './assembly/chats';
 
 /** O nome do app, que o Electron usa na pasta de dados (a privada fica dentro dela). */
 const PRODUCT = 'Verbo ADE';
@@ -415,10 +415,7 @@ function connectionHandlers(base: Foundations, workbench: Workbench): Handler[] 
  */
 function chatHandlers(
   base: Foundations,
-  connections: {
-    readonly accounts: AccountService;
-    readonly runtimes: RuntimeService;
-  },
+  { accounts, runtimes }: { readonly accounts: AccountService; readonly runtimes: RuntimeService },
   workbench: Workbench,
 ): Handler[] {
   const { documents, definitions, plans, bindings, turns, clock, cast, mine, registry, runs } =
@@ -436,7 +433,7 @@ function chatHandlers(
   const resolve = new ResolveService(
     transcripts,
     links,
-    connections.accounts,
+    accounts,
     new RetargetService(transcripts, links, registry, clock),
   );
   const seats = new SeatService(bindings, registry, mine);
@@ -474,11 +471,10 @@ function chatHandlers(
     ),
     cast,
   );
-  const send = new SendChatService(brief, record, connections.runtimes, turns);
-  const recover = new RecoverService(transcripts, turns, record, send);
-  base.jobs.push(recoveryJob(recover, tasks, runs));
+  const send = new SendChatService(brief, spotting(record, transcripts, base), runtimes, turns);
+  base.jobs.push(recoveryJob(new RecoverService(transcripts, turns, record, send), tasks, runs));
   return [
-    new ListChatsHandler(new ListChatsService(transcripts)),
+    new ListChatsHandler(new ListChatsService(transcripts, runs)),
     new CreateChatHandler(new OpenChatService(lineup, pick, create)),
     new CallChatHandler(create),
     new ChatHistoryHandler(new ChatHistoryService(transcripts, links, turns)),
@@ -487,7 +483,7 @@ function chatHandlers(
     new AnswerChatHandler(new AnswerChatService(turns, runs)),
     new ActivityHandler(new ActivityService(turns)),
     new SeenHandler(new SeenService(turns)),
-    ...shelfHandlers({ transcripts, turns, clock, pulls: base.pulls, metrics: base.metrics }),
+    ...shelfHandlers({ transcripts, turns, clock, pulls: base.pulls, metrics: base.metrics, runs }),
     new RemoveChatHandler(new RemoveChatService(transcripts, links, turns)),
     new ChatFileHandler(new ChatFileService(transcripts)),
   ];

@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 describe('ListService', () => {
-  test('[CHLSTS-BUS-U01] the chats from the newest, and the folders that are not a valid chat', () => {
+  test('[CHLSTS-BUS-U01] the chats from the newest, the folders that are not a valid chat and the chats that iterate', () => {
     const dir = root();
     const transcripts = new TranscriptsRepository(new FsAdapter(dir));
     const old = { id: 'a', title: 'A', runtime: CODEX, createdAt: '2026-01-01' };
@@ -50,10 +50,12 @@ describe('ListService', () => {
     transcripts.save(fresh);
     mkdirSync(join(dir, 'chats/c'));
     writeFileSync(join(dir, 'chats/c/chat.md'), 'sem frontmatter');
-    expect(new ListService(transcripts).execute()).toStrictEqual({
+    const iterating = { iterates: (chat: { readonly id: string }) => chat.id === 'b' };
+    expect(new ListService(transcripts, iterating).execute()).toStrictEqual({
       ok: true,
       value: {
         chats: [fresh, old],
+        iterating: ['b'],
         invalid: [
           {
             scope: 'config',
@@ -67,11 +69,16 @@ describe('ListService', () => {
 
   test('[CHLSTS-BUS-U02] without the chats folder there are no chats; a disk failure comes back', () => {
     const broken = { code: 'io-failed', message: 'sem permissão' };
-    const empty = new ListService(new TranscriptsRepository(new FsAdapter(root())));
+    const none = { iterates: () => true };
+    const empty = new ListService(new TranscriptsRepository(new FsAdapter(root())), none);
     const faulty = new ListService(
       new TranscriptsRepository(new FaultyMock(new FsAdapter(root()), { chats: broken })),
+      none,
     );
-    expect(empty.execute()).toStrictEqual({ ok: true, value: { chats: [], invalid: [] } });
+    expect(empty.execute()).toStrictEqual({
+      ok: true,
+      value: { chats: [], invalid: [], iterating: [] },
+    });
     expect(faulty.execute()).toStrictEqual({ ok: false, error: broken });
   });
 });

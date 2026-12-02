@@ -13,6 +13,7 @@ import { SidebarComponent as ChatsSidebar } from '../../chats/components/sidebar
 import { useActivity } from '../../chats/hooks/use-activity.hook';
 import { useLibrary as useChats } from '../../chats/hooks/use-library.hook';
 import { useStatus, type Status } from '../../chats/hooks/use-status.hook';
+import { useTask } from '../../chats/hooks/use-task.hook';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import { usePulls } from '../../projects/hooks/use-pulls.hook';
 import { PanelComponent as SettingsPanel } from '../../settings/components/panel.component';
@@ -35,6 +36,12 @@ function lookups(
     },
     titleOf: (id) => listed.find((chat) => chat.id === id)?.title.trim() || undefined,
   };
+}
+
+/** Fecha as abas que mostram os chats dados (a tarefa deles saiu da tela). */
+function closerOf(desk: ReturnType<typeof useDesk>): (ids: readonly string[]) => void {
+  return (ids) =>
+    desk.tiles.discard((context) => context.kind === 'chat' && ids.includes(context.slug));
 }
 
 /**
@@ -69,6 +76,8 @@ export function AppView(): ReactElement {
   };
   const listed = library.state.status === 'ready' ? library.state.chats : [];
   const statusOf = useStatus(activity, listed);
+  // O clique direito num chat da barra: as mesmas ações do cabeçalho da janela dele.
+  const taskOf = useTask({ activity, pulls, library, closeChats: closerOf(desk) });
   const chats: ChatsSlot = {
     loading: library.state.status === 'loading',
     renderSection: ({ folders, opened, open, crew }) => (
@@ -79,6 +88,7 @@ export function AppView(): ReactElement {
         onOpen={open}
         opened={opened}
         pulls={pulls}
+        taskOf={taskOf}
       />
     ),
     ...lookups(listed, statusOf),

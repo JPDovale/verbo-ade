@@ -87,6 +87,11 @@ export const chatFrontmatterSchema = z.strictObject({
   archivedAt: z.string().min(1).optional(),
   /** Quando a pessoa abandonou a tarefa: ela conta como encerrada sem seguir adiante. */
   abandonedAt: z.string().min(1).optional(),
+  /**
+   * Quando a pessoa marcou a tarefa de iteração como concluída: a próxima mensagem começa outra
+   * tarefa (e tira a marca).
+   */
+  concludedAt: z.string().min(1).optional(),
 });
 
 /** Um chat: o frontmatter e o id (a pasta). */

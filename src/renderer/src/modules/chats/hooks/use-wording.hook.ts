@@ -57,6 +57,7 @@ export interface Wording {
   readonly busy: string;
   readonly unread: string;
   readonly abandoned: string;
+  readonly concluded: string;
   /** Os chats arquivados, guardados no fim da barra. */
   /** As conversas arquivadas de um lugar, na galeria. */
   readonly archivedChats: string;
@@ -71,6 +72,9 @@ export interface Wording {
   readonly archiveBusy: string;
   readonly abandonChat: string;
   readonly resumeChat: string;
+  /** Marcar (ou desmarcar) a tarefa de iteração como concluída. */
+  readonly concludeChat: string;
+  readonly reopenChat: string;
   /** O que aparece embaixo do nome de uma conversa com uma sala, na barra. */
   readonly room: (name: string) => string;
   /** Na conversa de vários agentes: parar um deles. */
@@ -152,6 +156,7 @@ const EN: Wording = {
   busy: 'Working',
   unread: 'Finished, unread',
   abandoned: 'Abandoned',
+  concluded: 'Concluded',
   archivedChats: 'Archived conversations',
   noArchived: 'No archived conversation here.',
   archivedOn: (date) => `Archived on ${date}`,
@@ -162,6 +167,8 @@ const EN: Wording = {
   archiveBusy: 'Still working: wait or stop it before archiving',
   abandonChat: 'Abandon task',
   resumeChat: 'Resume task',
+  concludeChat: 'Mark task as concluded',
+  reopenChat: 'Reopen task',
   room: (name) => `Room ${name}`,
   stopAgent: (name) => `Stop ${name}`,
   askedBy: (name) => `${name} is waiting for you`,
@@ -227,6 +234,7 @@ const PT: Wording = {
   busy: 'Trabalhando',
   unread: 'Terminou, não lida',
   abandoned: 'Abandonada',
+  concluded: 'Concluída',
   archivedChats: 'Conversas arquivadas',
   noArchived: 'Nenhuma conversa arquivada aqui.',
   archivedOn: (date) => `Arquivada em ${date}`,
@@ -237,6 +245,8 @@ const PT: Wording = {
   archiveBusy: 'Ainda trabalhando: espere ou interrompa antes de arquivar',
   abandonChat: 'Abandonar tarefa',
   resumeChat: 'Retomar tarefa',
+  concludeChat: 'Marcar tarefa como concluída',
+  reopenChat: 'Reabrir tarefa',
   room: (name) => `Sala ${name}`,
   stopAgent: (name) => `Parar ${name}`,
   askedBy: (name) => `${name} está esperando você`,

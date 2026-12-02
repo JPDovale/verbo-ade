@@ -107,9 +107,10 @@ export class RecordService {
       images: paths,
     });
     if (!appended.ok) return appended;
-    // Uma mensagem nova retoma a tarefa abandonada e leva o chat para o topo da barra.
+    // Uma mensagem nova retoma a tarefa abandonada (ou começa outra depois da concluída) e leva o
+    // chat para o topo da barra.
     const touched = this.transcripts.patch(chat.id, (current) => {
-      const { abandonedAt: _abandoned, ...rest } = current;
+      const { abandonedAt: _abandoned, concludedAt: _concluded, ...rest } = current;
       const title = current.title === '' ? titleOf(entry.text) : current.title;
       return { ...rest, title, lastAt: at };
     });

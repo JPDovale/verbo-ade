@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
-import { ok } from '../../../../../shared/kernel/result';
+import { fail, ok } from '../../../../../shared/kernel/result';
 import type { SandboxApp, SandboxContainer } from '../../../../../shared/schemas/sandbox.schema';
 import { useContainers } from './use-containers.hook';
 
@@ -117,6 +117,17 @@ describe('useContainers', () => {
       { channel: 'sandboxes:select', input: { id: 'loja', apps: ['WEB_PORT'] } },
     ]);
     expect(result.current.apps).toStrictEqual(main.apps);
+    unmount();
+  });
+
+  test('[USECNT-BUS-U06] says when the services are known: not before the first answer, and also after one that fails', async () => {
+    const pending = Promise.withResolvers<unknown>();
+    window.verbo = bridgeOf(verboContracts, () => pending.promise);
+    const { result, unmount } = renderHook(() => useContainers('loja', 60_000));
+    expect(result.current.loaded).toBe(false);
+    act(() => pending.resolve(fail({ code: 'docker-failed', message: 'sem docker' })));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.containers).toStrictEqual([]);
     unmount();
   });
 });

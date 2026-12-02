@@ -577,6 +577,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/checkbox.primitive.tsx": {
+      "code": "CHECKB",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/choice.primitive.tsx": {
       "code": "CHOICE",
       "categories": {
@@ -784,8 +793,26 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/item-line.primitive.tsx": {
+      "code": "ITEMLN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/layout.primitive.tsx": {
       "code": "LAYOUT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/levels.primitive.tsx": {
+      "code": "LEVELP",
       "categories": {
         "business": true,
         "validation": false,
@@ -1819,6 +1846,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/hooks/use-task.hook.ts": {
+      "code": "USETSK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/hooks/use-thread.hook.ts": {
       "code": "USETHR",
       "categories": {
@@ -1884,6 +1920,15 @@
     },
     "src/renderer/src/modules/projects/components/base.component.tsx": {
       "code": "BASE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/containers.component.tsx": {
+      "code": "CONTNC",
       "categories": {
         "business": true,
         "validation": false,
@@ -2017,6 +2062,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/projects/components/spent.component.tsx": {
+      "code": "SPENT0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/projects/components/status.component.tsx": {
       "code": "STAT1",
       "categories": {
@@ -2055,6 +2109,15 @@
     },
     "src/renderer/src/modules/projects/hooks/use-branches.hook.ts": {
       "code": "USEBRA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-containers.hook.ts": {
+      "code": "USECNT",
       "categories": {
         "business": true,
         "validation": false,
@@ -2935,6 +2998,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/handlers/conclude.handler.ts": {
+      "code": "CHCNCH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/handlers/create.handler.ts": {
       "code": "CHCREH",
       "categories": {
@@ -3061,8 +3133,8 @@
       },
       "level": "unit"
     },
-    "src/server/modules/chats/services/answer.service.ts": {
-      "code": "CHANSS",
+    "src/server/modules/chats/services/aides.service.ts": {
+      "code": "AIDES",
       "categories": {
         "business": true,
         "validation": false,
@@ -3070,8 +3142,8 @@
       },
       "level": "unit"
     },
-    "src/server/modules/chats/services/aides.service.ts": {
-      "code": "AIDES",
+    "src/server/modules/chats/services/answer.service.ts": {
+      "code": "CHANSS",
       "categories": {
         "business": true,
         "validation": false,
@@ -3106,6 +3178,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/conclude.service.ts": {
+      "code": "CHCNCS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/continue.service.ts": {
       "code": "CONTIN",
       "categories": {
@@ -3126,15 +3207,6 @@
     },
     "src/server/modules/chats/services/delegate.service.ts": {
       "code": "DELEGA",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/chats/services/subagents.service.ts": {
-      "code": "SUBAG",
       "categories": {
         "business": true,
         "validation": false,
@@ -3232,15 +3304,6 @@
       },
       "level": "unit"
     },
-    "src/server/modules/chats/services/recruit.service.ts": {
-      "code": "RECRUT",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/server/modules/chats/services/record.service.ts": {
       "code": "CHRECS",
       "categories": {
@@ -3252,6 +3315,15 @@
     },
     "src/server/modules/chats/services/recover.service.ts": {
       "code": "RECOVE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/recruit.service.ts": {
+      "code": "RECRUT",
       "categories": {
         "business": true,
         "validation": false,
@@ -3322,8 +3394,35 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/spot.service.ts": {
+      "code": "CHSPOT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/stop.service.ts": {
       "code": "CHSTPS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/subagents.service.ts": {
+      "code": "SUBAG",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/sweep.service.ts": {
+      "code": "CHSWEP",
       "categories": {
         "business": true,
         "validation": false,
@@ -4339,8 +4438,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/handlers/containers.handler.ts": {
+      "code": "CONTNH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/handlers/create.handler.ts": {
       "code": "CREATE",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/handlers/halt.handler.ts": {
+      "code": "HALTH0",
       "categories": {
         "business": true,
         "validation": true,
@@ -4402,6 +4519,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/handlers/select.handler.ts": {
+      "code": "SELCTH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/handlers/start.handler.ts": {
       "code": "START",
       "categories": {
@@ -4456,6 +4582,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/apps.service.ts": {
+      "code": "APPSVC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/assign.service.ts": {
       "code": "ASSIGN",
       "categories": {
@@ -4474,8 +4609,44 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/choice.service.ts": {
+      "code": "CHOSVC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/choose-apps.service.ts": {
+      "code": "CHAPPS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/choose.service.ts": {
       "code": "CHOOS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/container-tools.service.ts": {
+      "code": "CTOOLS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/containers.service.ts": {
+      "code": "CONTNR",
       "categories": {
         "business": true,
         "validation": false,
@@ -4521,6 +4692,15 @@
     },
     "src/server/modules/sandboxes/services/guard.service.ts": {
       "code": "SBGRDS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/halt.service.ts": {
+      "code": "HALT00",
       "categories": {
         "business": true,
         "validation": false,
@@ -4602,6 +4782,15 @@
     },
     "src/server/modules/sandboxes/services/own.service.ts": {
       "code": "SBOWNS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/parts.service.ts": {
+      "code": "PARTSV",
       "categories": {
         "business": true,
         "validation": false,
@@ -4710,6 +4899,15 @@
     },
     "src/server/modules/sandboxes/services/save.service.ts": {
       "code": "SAVE0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/select.service.ts": {
+      "code": "SELSVC",
       "categories": {
         "business": true,
         "validation": false,
@@ -5599,6 +5797,15 @@
       },
       "level": "unit"
     },
+    "src/shared/kernel/folder.ts": {
+      "code": "FOLDER",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/shared/kernel/issues.ts": {
       "code": "ISSUES",
       "categories": {
@@ -5619,6 +5826,15 @@
     },
     "src/shared/kernel/keys.ts": {
       "code": "KEYS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/opened.ts": {
+      "code": "OPENED",
       "categories": {
         "business": true,
         "validation": false,
@@ -5700,168 +5916,6 @@
     },
     "src/shared/kernel/terminal.ts": {
       "code": "TERMKN",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/design-system/primitives/levels.primitive.tsx": {
-      "code": "LEVELP",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/components/spent.component.tsx": {
-      "code": "SPENT0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/sandboxes/services/select.service.ts": {
-      "code": "SELSVC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/sandboxes/services/containers.service.ts": {
-      "code": "CONTNR",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/sandboxes/services/halt.service.ts": {
-      "code": "HALT00",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/sandboxes/services/container-tools.service.ts": {
-      "code": "CTOOLS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/sandboxes/handlers/containers.handler.ts": {
-      "code": "CONTNH",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/sandboxes/handlers/select.handler.ts": {
-      "code": "SELCTH",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/sandboxes/handlers/halt.handler.ts": {
-      "code": "HALTH0",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/shared/kernel/folder.ts": {
-      "code": "FOLDER",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/design-system/primitives/checkbox.primitive.tsx": {
-      "code": "CHECKB",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/hooks/use-containers.hook.ts": {
-      "code": "USECNT",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/components/containers.component.tsx": {
-      "code": "CONTNC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/design-system/primitives/item-line.primitive.tsx": {
-      "code": "ITEMLN",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/sandboxes/services/apps.service.ts": {
-      "code": "APPSVC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/sandboxes/services/choose-apps.service.ts": {
-      "code": "CHAPPS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/sandboxes/services/parts.service.ts": {
-      "code": "PARTSV",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/sandboxes/services/choice.service.ts": {
-      "code": "CHOSVC",
       "categories": {
         "business": true,
         "validation": false,

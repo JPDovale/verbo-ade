@@ -37,4 +37,15 @@ describe('useStatus', () => {
       }),
     ).toBe('abandoned');
   });
+
+  test('[USESTA-BUS-U02] a conversation whose iteration task was concluded says so, unless something calls the person', () => {
+    const concluded = { ...quiet, concludedAt: '2026-11-27T00:00:00.000Z' };
+    const chats = [concluded];
+    expect(renderHook(() => useStatus(idle, chats)).result.current(concluded)).toBe('concluded');
+    expect(
+      renderHook(() => useStatus({ ...idle, working: ['quieto'] }, chats)).result.current(
+        concluded,
+      ),
+    ).toBe('working');
+  });
 });

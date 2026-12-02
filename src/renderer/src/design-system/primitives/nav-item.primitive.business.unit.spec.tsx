@@ -103,4 +103,39 @@ describe('NavItem', () => {
     expect(within(container).getByRole('button').className).toBe(`${BASE} min-w-0 flex-1`);
     expect(line?.lastElementChild?.textContent).toBe('PR');
   });
+
+  test('[NAVITM-BUS-U08] with a menu, the right click opens its actions under the item; a press on the item closes it and opens the item', () => {
+    const calls: string[] = [];
+    const { container, unmount } = render(
+      <NavItem
+        active={false}
+        label="Estética"
+        menu={{
+          title: 'Estética',
+          items: [{ id: 'x', icon: 'remove', label: 'Apagar', onChoose: () => calls.push('x') }],
+        }}
+        onPress={() => calls.push('open')}
+      />,
+    );
+    const view = within(container);
+    expect(view.queryByRole('menu')).toBe(null);
+    fireEvent.contextMenu(view.getByRole('button', { name: 'Estética' }));
+    expect(view.getByRole('menu', { name: 'Estética' }).textContent).toBe('EstéticaApagar');
+    fireEvent.click(view.getByRole('button', { name: 'Estética' }));
+    expect(view.queryByRole('menu')).toBe(null);
+    fireEvent.contextMenu(view.getByRole('button', { name: 'Estética' }));
+    fireEvent.click(view.getByRole('menuitem', { name: 'Apagar' }));
+    expect(calls).toStrictEqual(['open', 'x']);
+    unmount();
+  });
+
+  test('[NAVITM-BUS-U09] without a menu, the right click does nothing', () => {
+    const { container, unmount } = render(
+      <NavItem active={false} label="Conexões" onPress={NOTHING} />,
+    );
+    const view = within(container);
+    fireEvent.contextMenu(view.getByRole('button', { name: 'Conexões' }));
+    expect(view.queryByRole('menu')).toBe(null);
+    unmount();
+  });
 });

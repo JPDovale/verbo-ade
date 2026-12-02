@@ -4,10 +4,11 @@ import { useFamily } from './use-family.hook';
 
 /**
  * O que a conversa está fazendo, ela ou alguém que trabalha para ela, do que mais pede a pessoa ao
- * que menos: esperando uma aprovação, esperando uma resposta, trabalhando, abandonada, terminada sem
- * ser vista, ou terminada e vista.
+ * que menos: esperando uma aprovação, esperando uma resposta, trabalhando, abandonada, com a tarefa
+ * concluída, terminada sem ser vista, ou terminada e vista.
  */
-export type Status = 'approval' | 'question' | 'working' | 'abandoned' | 'unread' | 'read';
+export type Status =
+  'approval' | 'question' | 'working' | 'abandoned' | 'concluded' | 'unread' | 'read';
 
 function statusOf(activity: Activity, chat: Chat, members: readonly Chat[]): Status {
   const ids = [chat, ...members].map((one) => one.id);
@@ -16,6 +17,7 @@ function statusOf(activity: Activity, chat: Chat, members: readonly Chat[]): Sta
   if (any(activity.asking)) return 'question';
   if (any(activity.working)) return 'working';
   if (chat.abandonedAt !== undefined) return 'abandoned';
+  if (chat.concludedAt !== undefined) return 'concluded';
   if (any(activity.unread)) return 'unread';
   return 'read';
 }

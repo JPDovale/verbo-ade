@@ -1,5 +1,6 @@
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Icon, type IconName } from './icon.primitive';
+import { Menu, type MenuProps } from './menu.primitive';
 
 const HEIGHTS = {
   /** As páginas de uma seção (as configurações). */
@@ -22,6 +23,8 @@ export interface NavItemProps {
   readonly emphasis?: boolean;
   readonly active: boolean;
   readonly onPress: () => void;
+  /** As ações do item, no clique direito, embaixo dele; sem elas, o clique direito não faz nada. */
+  readonly menu?: Pick<MenuProps, 'title' | 'hint' | 'items'> | undefined;
 }
 
 function leadingOf(
@@ -34,9 +37,23 @@ function leadingOf(
   return leading ?? (icon && <Icon name={icon} size="small" />);
 }
 
+/** Com uma ação, quem acende é a linha inteira (a ação junto), para ela não ficar fora do realce. */
+function withAccessory(item: ReactElement, accessory: ReactNode, shade: string): ReactElement {
+  if (accessory === undefined) return item;
+  return (
+    <div
+      className={`flex shrink-0 items-center gap-1.5 rounded-lg pr-2 transition-colors ${shade}`}
+    >
+      {item}
+      {accessory}
+    </div>
+  );
+}
+
 /**
  * Um item de uma Sidebar: o ícone (ou um desenho) e, ao lado, o nome com, embaixo, uma linha discreta
- * se houver; o aberto fica destacado. Num item alto, o desenho fica no centro de um quadrado fixo:
+ * se houver; o aberto fica destacado. Com um menu, o clique direito (ou a tecla de menu) abre as
+ * ações embaixo do item. Num item alto, o desenho fica no centro de um quadrado fixo:
  * mascotes, salas e marcas de provedor se alinham entre si, e os nomes começam na mesma coluna.
  */
 export function NavItem({
@@ -49,14 +66,19 @@ export function NavItem({
   emphasis = false,
   active,
   onPress,
+  menu,
 }: NavItemProps): ReactElement {
+  const [asked, setAsked] = useState(false);
   // O realce: o item aberto fica aceso; os outros acendem ao passar o mouse.
   const shade = active ? 'bg-line text-text' : 'text-muted hover:bg-line hover:text-text';
   const item = (
     <button
       aria-current={active ? 'page' : undefined}
       className={`flex shrink-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm transition-colors ${HEIGHTS[height]} ${accessory ? 'min-w-0 flex-1' : shade}`}
-      onClick={onPress}
+      onClick={() => {
+        setAsked(false);
+        onPress();
+      }}
       type="button"
     >
       {leadingOf(height, leading, icon)}
@@ -66,14 +88,18 @@ export function NavItem({
       </span>
     </button>
   );
-  if (accessory === undefined) return item;
-  // Com uma ação, quem acende é a linha inteira (a ação junto), para ela não ficar fora do realce.
+  const line = withAccessory(item, accessory, shade);
+  if (menu === undefined) return line;
   return (
     <div
-      className={`flex shrink-0 items-center gap-1.5 rounded-lg pr-2 transition-colors ${shade}`}
+      className="relative flex shrink-0 flex-col"
+      onContextMenu={(event) => {
+        event.preventDefault();
+        setAsked(true);
+      }}
     >
-      {item}
-      {accessory}
+      {line}
+      {asked && <Menu {...menu} onDismiss={() => setAsked(false)} />}
     </div>
   );
 }

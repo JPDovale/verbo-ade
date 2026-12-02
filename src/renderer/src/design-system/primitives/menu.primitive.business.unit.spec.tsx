@@ -53,4 +53,30 @@ describe('Menu', () => {
     expect(asked).toStrictEqual(['dismiss', 'dismiss']);
     unmount();
   });
+
+  test('[MENU-BUS-U04] an action out of reach shows faded, says why on hover and cannot be chosen', () => {
+    const asked: string[] = [];
+    const { container, unmount } = render(
+      <Menu
+        items={[
+          {
+            id: 'arquivar',
+            icon: 'archive',
+            label: 'Arquivar',
+            disabled: true,
+            hint: 'Tem um PR aberto',
+            onChoose: () => asked.push('arquivar'),
+          },
+        ]}
+        onDismiss={() => asked.push('dismiss')}
+        title="Loja"
+      />,
+    );
+    const item = within(container).getByRole('menuitem', { name: 'Arquivar' });
+    expect(item.hasAttribute('disabled')).toBe(true);
+    expect(item.getAttribute('title')).toBe('Tem um PR aberto');
+    fireEvent.click(item);
+    expect(asked).toStrictEqual([]);
+    unmount();
+  });
 });

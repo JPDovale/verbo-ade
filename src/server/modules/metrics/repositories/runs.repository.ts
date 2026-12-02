@@ -24,6 +24,8 @@ const HUMAN_HISTORY = 'metrics/human-history';
 const FLOWS = 'metrics/flows';
 /** As conversas da pessoa que criaram uma worktree para iterar (a cópia não fica no chat). */
 const ITERATIONS = 'metrics/iterations';
+/** As tarefas de iteração que a pessoa marcou como concluídas: a próxima iteração começa outra. */
+const CONCLUDED = 'metrics/concluded';
 type Call = Execution['calls'][number];
 /** Quem começa a execução, se ela herda a tarefa de quem chama e como ela anda. */
 interface Entry {
@@ -200,8 +202,9 @@ export class RunsRepository {
 
   /**
    * Começa a execução de iteração da conversa da pessoa (uma por turno dela, ou desde o meio dele,
-   * quando o agente cria a worktree): na tarefa de iteração que ela já tem, enquanto sem PR, senão
-   * numa nova. Uma tarefa nova não herda as interações da anterior.
+   * quando o agente cria a worktree): na tarefa de iteração que ela já tem, enquanto a pessoa não a
+   * marca como concluída (o PR aberto não a encerra), senão numa nova. Uma tarefa nova não herda as
+   * interações da anterior.
    */
   iterate(chat: Chat): void {
     if (chat.project === undefined || chat.parent !== undefined || this.has(chat.id)) return;
@@ -450,23 +453,45 @@ export class RunsRepository {
   }
 
   /**
-   * Se a tarefa já tem o PR dela: uma tarefa tem um PR só e termina nele, então nada mais entra nela.
+   * Marca (ou desmarca) como concluída a tarefa de iteração da conversa: daí em diante, a próxima
+   * iteração dela (e quem ela delegar) começa uma tarefa nova. Sem tarefa, nada a marcar (`null`).
    */
-  closed(project: string, task: string): boolean {
+  conclude(chat: string, concluded: boolean): Result<string | null, AppError> {
+    const task = this.taskOf(chat);
+    if (task === undefined) return ok(null);
+    const path = `${CONCLUDED}/${task}.json`;
+    const done = concluded
+      ? this.privateFiles.publish(path, JSON.stringify(true))
+      : this.privateFiles.remove(path);
+    return done.ok ? ok(task) : done;
+  }
+
+  private concluded(task: string): boolean {
+    return this.privateFiles.readData(`${CONCLUDED}/${task}.json`).ok;
+  }
+
+  /**
+   * Se a tarefa da conversa não recebe mais nada. A de iteração (da conversa da pessoa que itera)
+   * termina quando a pessoa a marca como concluída, mesmo com o PR aberto; a de um fluxo de agentes
+   * termina no PR dela: uma tarefa de fluxo tem um PR só.
+   */
+  private closed(project: string, chat: string, task: string): boolean {
+    if (this.concluded(task)) return true;
+    if (this.marked(chat)) return false;
     const files = this.disk.list(`${verboFolderOf(project)}/metrics/tasks/${task}`);
     return files.ok && files.value.some((entry) => entry.kind === 'file');
   }
 
   /**
    * A tarefa aberta da primeira conversa que tem uma (a própria conversa antes de quem chama); nenhuma
-   * tem, ou a delas já tem PR, o fluxo começa uma tarefa nova aqui (`fresh`).
+   * tem, ou a delas já terminou, o fluxo começa uma tarefa nova aqui (`fresh`).
    */
   private taskFor(project: string, chats: readonly string[], fresh: string): string {
-    return (
-      chats
-        .map((chat) => this.taskOf(chat))
-        .find((task) => task !== undefined && !this.closed(project, task)) ?? fresh
-    );
+    for (const chat of chats) {
+      const task = this.taskOf(chat);
+      if (task !== undefined && !this.closed(project, chat, task)) return task;
+    }
+    return fresh;
   }
 
   /** A conversa passa a ser da tarefa em que ela trabalha agora (sem tarefa, de um registro antigo, nada muda). */

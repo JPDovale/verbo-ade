@@ -63,7 +63,9 @@ function world(): {
 }
 
 function handler(w: ReturnType<typeof world>): ListHandler {
-  return new ListHandler(new ListService(w.transcripts));
+  return new ListHandler(
+    new ListService(w.transcripts, { iterates: (chat) => chat.id === CHAT.id }),
+  );
 }
 
 describe('ListHandler', () => {
@@ -71,7 +73,7 @@ describe('ListHandler', () => {
     const w = world();
     expect(await handler(w).handle({})).toStrictEqual({
       ok: true,
-      value: { chats: [CHAT], invalid: [] },
+      value: { chats: [CHAT], invalid: [], iterating: [CHAT.id] },
     });
   });
 });

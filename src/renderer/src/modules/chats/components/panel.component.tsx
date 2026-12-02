@@ -19,6 +19,7 @@ import { usePresence } from '../hooks/use-presence.hook';
 import { useThread, type Thread } from '../hooks/use-thread.hook';
 import { useImages } from '../hooks/use-images.hook';
 import { useViewer } from '../hooks/use-viewer.hook';
+import { useTask, type Task } from '../hooks/use-task.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { AskComponent } from './ask.component';
 import { ComposerComponent } from './composer.component';
@@ -37,7 +38,6 @@ import { DockComponent } from '../../projects/components/dock.component';
 
 type Usage = Extract<ChatEvent, { type: 'usage' }>;
 type Library = ReturnType<typeof useLibrary>;
-type Pulls = ReadonlyMap<string, readonly PullView[]>;
 
 /** Sem saber o que os chats fazem: nenhum trabalhando, esperando ou não lido. */
 const QUIET: Activity = { working: [], asking: [], approving: [], unread: [] };
@@ -68,15 +68,13 @@ function Heading({
   crew,
   tile,
   task,
-  onRemove,
 }: {
   readonly chat: Chat | undefined;
   readonly thread: Thread;
   readonly crew: Crew;
   readonly tile: ChatTile;
-  /** Abandonar e arquivar a tarefa do chat aberto (nenhum: um chat novo). */
+  /** Concluir, abandonar, arquivar e apagar a tarefa do chat aberto (nenhum: um chat novo). */
   readonly task: Task | undefined;
-  readonly onRemove: (id: string) => void;
 }): ReactElement {
   const wording = useWording();
   if (!chat)
@@ -101,7 +99,7 @@ function Heading({
         disabled={thread.busy}
         icon="remove"
         label={wording.removeChat}
-        onPress={() => onRemove(chat.id)}
+        onPress={() => task?.onRemove()}
         shape="tiny"
         tone="danger"
       />
@@ -111,23 +109,24 @@ function Heading({
 }
 
 /**
- * A tarefa do chat aberto como a barra a vê: se foi abandonada ou arquivada, por que não dá para
- * arquivá-la agora (nenhum motivo: dá) e como mudar cada uma.
+ * Concluir (ou reabrir) a tarefa de iteração, abandonar (ou retomar) e arquivar (ou desarquivar) a
+ * tarefa, no cabeçalho da janela.
  */
-interface Task {
-  readonly abandoned: boolean;
-  readonly archived: boolean;
-  readonly blocked: string | undefined;
-  readonly onAbandon: (abandoned: boolean) => void;
-  readonly onArchive: (archived: boolean) => void;
-}
-
-/** Abandonar (ou retomar) e arquivar (ou desarquivar) a tarefa, no cabeçalho da janela. */
 function TaskActions({ task }: { readonly task: Task }): ReactElement {
   const wording = useWording();
   const archiving = !task.archived;
+  const { onConclude } = task;
   return (
     <>
+      {onConclude && (
+        <IconButton
+          disabled={task.busy}
+          icon={task.concluded ? 'resume' : 'conclude'}
+          label={task.concluded ? wording.reopenChat : wording.concludeChat}
+          onPress={() => onConclude(!task.concluded)}
+          shape="tiny"
+        />
+      )}
       <IconButton
         icon={task.abandoned ? 'resume' : 'abandon'}
         label={task.abandoned ? wording.resumeChat : wording.abandonChat}
@@ -143,46 +142,6 @@ function TaskActions({ task }: { readonly task: Task }): ReactElement {
       />
     </>
   );
-}
-
-/**
- * A tarefa do chat aberto, lida da lista (que relê depois de cada mudança): não se arquiva enquanto
- * ela ou alguém dela trabalha ou espera a pessoa, nem com um PR aberto, ainda sem merge. Arquivada,
- * as abas dela (a do chat e as dos delegados) se fecham.
- */
-function useTask(
-  chat: Chat | undefined,
-  thread: Thread,
-  activity: Activity,
-  {
-    pulls,
-    library,
-    closeChats,
-  }: {
-    readonly pulls: Pulls | undefined;
-    readonly library: Library;
-    /** Fecha as abas destes chats (arquivada, a tarefa sai da tela). */
-    readonly closeChats: (ids: readonly string[]) => void;
-  },
-): Task | undefined {
-  const wording = useWording();
-  if (!chat) return undefined;
-  const ids = [chat.id, ...thread.members.map((member) => member.id)];
-  const busy = ids.some((id) => isBusy(activity, id));
-  const open = ids.some((id) => (pulls?.get(id) ?? []).some((pull) => pull.verdict === 'open'));
-  let blocked: string | undefined;
-  if (open) blocked = wording.archiveOpenPull;
-  if (busy) blocked = wording.archiveBusy;
-  return {
-    abandoned: chat.abandonedAt !== undefined,
-    archived: chat.archivedAt !== undefined,
-    blocked,
-    onAbandon: (abandoned) => void library.abandon(chat.id, abandoned),
-    onArchive: (archived) =>
-      void library.archive(chat.id, archived).then((failure) => {
-        if (archived && !failure) closeChats(ids);
-      }),
-  };
 }
 
 type History = Extract<Conversation['state'], { status: 'ready' }>['history'];
@@ -209,18 +168,6 @@ function useInvitation(chat: Chat | undefined, thread: Thread, crew: Crew): stri
 /** Se o chat está respondendo ou esperando a pessoa, mesmo sem ter sido mandado daqui. */
 function isBusy(activity: Activity, chat: string | undefined): boolean {
   return [...activity.working, ...activity.asking].includes(chat ?? '');
-}
-
-/** Fecha a janela e apaga o chat e a sala dele: os agentes primeiro, para nenhum ficar solto. */
-async function removeRoom(
-  library: Library,
-  thread: Thread,
-  tile: ChatTile,
-  id: string,
-): Promise<void> {
-  tile.close();
-  for (const member of thread.members.toReversed()) await library.remove(member.id);
-  await library.remove(id);
 }
 
 /** O que o chat aberto mostra: só a conversa dele ou, numa sala, as conversas de todos juntas. */
@@ -707,7 +654,8 @@ export function PanelComponent({
   const current = openedChat(opened, conversation, list);
   const invitation = useInvitation(current, thread, crew);
   const listed = list.find((one) => one.id === opened);
-  const task = useTask(listed, thread, activity, { pulls, library, closeChats: tile.closeChats });
+  const taskOf = useTask({ activity, pulls, library, closeChats: tile.closeChats });
+  const task = listed && taskOf(listed, thread.members);
   const composer = boxed(shown) ? (
     <MessageBox
       change={change}
@@ -729,16 +677,7 @@ export function PanelComponent({
       centered={shown !== 'opened'}
       follow={shown === 'opened'}
       footer={footerOf({ conversation, thread, crew, composer })}
-      header={
-        <Heading
-          chat={current}
-          crew={crew}
-          onRemove={(id) => void removeRoom(library, thread, tile, id)}
-          task={task}
-          thread={thread}
-          tile={tile}
-        />
-      }
+      header={<Heading chat={current} crew={crew} task={task} thread={thread} tile={tile} />}
       moves={tile.moves}
     >
       {library.state.status === 'failed' && <Text tone="danger">{wording.chatsFailed}</Text>}

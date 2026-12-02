@@ -1,6 +1,7 @@
 import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
+import type { Task } from '../hooks/use-task.hook';
 import { SidebarComponent } from './sidebar.component';
 
 const hello: Chat = {
@@ -30,6 +31,7 @@ const blank: Chat = {
 };
 
 const IDLE = { working: [], asking: [], approving: [], unread: [] };
+const NOTHING = (): void => undefined;
 const NOBODY = { agents: [], rooms: [] };
 
 const REVISOR = {
@@ -362,5 +364,52 @@ describe('SidebarComponent (chats)', () => {
     expect(items.map((button) => button.textContent)).toStrictEqual(['Oláclaude-opus-5-5']);
     expect(items.map((button) => button.getAttribute('aria-current'))).toStrictEqual(['page']);
     expect(within(container).getByLabelText('Working').tagName).toBe('OUTPUT');
+  });
+
+  test('[CHSIDC-BUS-U10] the right click on a chat opens the actions of its task: conclude, abandon, archive (faded while it cannot) and delete', () => {
+    document.documentElement.lang = 'en';
+    const asked: string[] = [];
+    // Só o Olá itera (pode ser concluído) e tem um PR aberto (não se arquiva agora).
+    const blocked = new Map([['ola', 'Has an open pull request: archive it after the merge']]);
+    const concluding = new Map([
+      ['ola', (concluded: boolean) => asked.push(`conclude:ola:${String(concluded)}`)],
+    ]);
+    const taskOf = (chat: Chat, members: readonly Chat[]): Task => ({
+      abandoned: false,
+      archived: false,
+      concluded: false,
+      busy: false,
+      blocked: blocked.get(chat.id),
+      onAbandon: (abandoned) => asked.push(`abandon:${chat.id}:${String(abandoned)}`),
+      onArchive: (archived) => asked.push(`archive:${chat.id}:${String(archived)}`),
+      onConclude: concluding.get(chat.id),
+      onRemove: () => asked.push(`remove:${chat.id}:${String(members.length)}`),
+    });
+    const { container } = render(
+      <SidebarComponent
+        activity={IDLE}
+        chats={[hello, { ...blank, title: 'Outro' }]}
+        crew={NOBODY}
+        onOpen={NOTHING}
+        opened={[]}
+        taskOf={taskOf}
+      />,
+    );
+    const view = within(container);
+    fireEvent.contextMenu(view.getByText('Olá'));
+    const menu = within(view.getByRole('menu', { name: 'Olá' }));
+    expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual([
+      'Mark task as concluded',
+      'Abandon task',
+      'Archive',
+      'Delete chat',
+    ]);
+    expect(menu.getByRole('menuitem', { name: 'Archive' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Mark task as concluded' }));
+    fireEvent.contextMenu(view.getByText('Outro'));
+    const other = within(view.getByRole('menu', { name: 'Outro' }));
+    expect(other.queryByRole('menuitem', { name: 'Mark task as concluded' })).toBe(null);
+    fireEvent.click(other.getByRole('menuitem', { name: 'Delete chat' }));
+    expect(asked).toStrictEqual(['conclude:ola:true', 'remove:vazio:0']);
   });
 });

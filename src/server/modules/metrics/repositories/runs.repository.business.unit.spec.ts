@@ -55,7 +55,8 @@ const COPY = { path: '/copias/filtro', branch: 'verbo/filtro', from: 'main' };
 const ONE = '1'.repeat(32);
 const TWO = '2'.repeat(32);
 const THREE = '3'.repeat(32);
-const [A, B, C] = ['a'.repeat(32), 'b'.repeat(32), 'c'.repeat(32)] as const;
+const FOUR = '4'.repeat(32);
+const [A, B, C, D] = ['a'.repeat(32), 'b'.repeat(32), 'c'.repeat(32), 'd'.repeat(32)] as const;
 
 /** Cada execução do projeto: o id, a tarefa, como andou e os agentes das chamadas. */
 function shapeOf(records: RecordsRepository, project: string): unknown[] {
@@ -285,7 +286,7 @@ describe('RunsRepository', () => {
     });
   });
 
-  test('[RUNS0-BUS-U06] the person iterating in a worktree is an iteration task, which starts over after its PR', () => {
+  test('[RUNS0-BUS-U06] the person iterating in a worktree is an iteration task, which goes on after its PR and starts over once concluded', () => {
     const project = folder();
     const disk = new FsAdapter('/');
     const records = new RecordsRepository(disk);
@@ -293,7 +294,7 @@ describe('RunsRepository', () => {
     const runs = new RunsRepository(
       new FsAdapter(folder()),
       disk,
-      new ScriptedMock(AT, [ONE, A, TWO, B, THREE, C]),
+      new ScriptedMock(AT, [ONE, A, TWO, B, THREE, C, FOUR, D]),
     );
     const person = { ...personFor(project), worktree: COPY };
     expect(runs.iterates(person)).toBe(true);
@@ -310,13 +311,39 @@ describe('RunsRepository', () => {
     runs.humanEnd('person');
     runs.humanStart(person);
     runs.iterate(person);
+    runs.finish('person', 'succeeded');
+    runs.humanEnd('person');
+    expect(runs.conclude('person', true)).toStrictEqual({ ok: true, value: A });
+    runs.humanStart(person);
+    runs.iterate(person);
     const second = 'https://github.com/ana/loja/pull/8';
     expect(runs.pull('person', second, true)).toStrictEqual({ messages: 1, answers: 0 });
     runs.finish('person', 'succeeded');
     expect(shapeOf(records, project)).toStrictEqual([
       [A, A, 'iteration', ['codex']],
       [B, A, 'iteration', ['codex']],
-      [C, C, 'iteration', ['codex']],
+      [C, A, 'iteration', ['codex']],
+      [D, D, 'iteration', ['codex']],
+    ]);
+  });
+
+  test('[RUNS0-BUS-U10] reopening a concluded iteration task lets the next iteration go on in it; a chat without a task has nothing to conclude', () => {
+    const project = folder();
+    const disk = new FsAdapter('/');
+    const records = new RecordsRepository(disk);
+    new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
+    const runs = new RunsRepository(new FsAdapter(folder()), disk, new ScriptedMock(AT, [A, B]));
+    const person = { ...personFor(project), worktree: COPY };
+    expect(runs.conclude('person', true)).toStrictEqual({ ok: true, value: null });
+    runs.iterate(person);
+    runs.finish('person', 'succeeded');
+    expect(runs.conclude('person', true)).toStrictEqual({ ok: true, value: A });
+    expect(runs.conclude('person', false)).toStrictEqual({ ok: true, value: A });
+    runs.iterate(person);
+    runs.finish('person', 'succeeded');
+    expect(shapeOf(records, project)).toStrictEqual([
+      [A, A, 'iteration', ['codex']],
+      [B, A, 'iteration', ['codex']],
     ]);
   });
 

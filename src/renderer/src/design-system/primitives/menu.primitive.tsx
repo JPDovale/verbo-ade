@@ -11,6 +11,10 @@ interface MenuItem {
   readonly label: string;
   readonly icon: IconName;
   readonly tone?: keyof typeof TONES;
+  /** Fora de alcance agora: aparece apagada, com o porquê no lugar da dica. */
+  readonly disabled?: boolean;
+  /** Por que não dá agora (aparece ao parar o mouse em cima). */
+  readonly hint?: string | undefined;
   readonly onChoose: () => void;
 }
 
@@ -68,13 +72,15 @@ export function Menu({ title, hint, items, heading = true, onDismiss }: MenuProp
       )}
       {items.map((item) => (
         <button
-          className={`flex h-8 shrink-0 items-center gap-2 rounded-lg px-2 text-left text-sm transition-colors hover:bg-line ${TONES[item.tone ?? 'default']}`}
+          className={`flex h-8 shrink-0 items-center gap-2 rounded-lg px-2 text-left text-sm transition-colors hover:bg-line disabled:pointer-events-none disabled:opacity-40 ${TONES[item.tone ?? 'default']}`}
+          disabled={item.disabled === true}
           key={item.id}
           onClick={() => {
             onDismiss();
             item.onChoose();
           }}
           role="menuitem"
+          title={item.hint}
           type="button"
         >
           <Icon name={item.icon} size="small" />

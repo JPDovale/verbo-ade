@@ -5,6 +5,7 @@ import { IconButton } from '../../../design-system/primitives/icon-button.primit
 import { ItemLine } from '../../../design-system/primitives/item-line.primitive';
 import { Slot } from '../../../design-system/primitives/slot.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
+import { Text } from '../../../design-system/primitives/text.primitive';
 import type {
   Sandbox,
   SandboxApp,
@@ -118,7 +119,8 @@ function ServiceRow({
 }
 
 /**
- * A lista da seção de um sandbox, numa coluna só: as portas da aplicação (as com comando próprio,
+ * A lista da seção de um sandbox, numa coluna só (só depois de ler os serviços; antes, o aviso de que
+ * está lendo): as portas da aplicação (as com comando próprio,
  * como cada front, com a caixa de subir na próxima vez) e cada serviço dos composes numa linha, com a
  * caixa à esquerda (desmarcar não para um que está no ar), as portas dele lado a lado (que abrem no
  * navegador do app) e, com o sandbox de pé e o serviço no ar, o botão de parar só ele.
@@ -133,7 +135,16 @@ export function ContainersComponent({
   readonly up: boolean;
   readonly onVisit: (port: number) => void;
 }): ReactElement {
-  const { containers, apps, choose, chooseApp, halt } = useContainers(sandbox.id);
+  const wording = useWording();
+  const { loaded, containers, apps, choose, chooseApp, halt } = useContainers(sandbox.id);
+  // Antes de saber os serviços, as portas não aparecem: soltas, elas seriam outra lista (uma linha
+  // por variável) que depois se junta nos serviços.
+  if (!loaded)
+    return (
+      <Text size="small" tone="faint">
+        {wording.loading}
+      </Text>
+    );
   const entries = Object.entries(sandbox.ports);
   const ofService = (service: string): [string, number][] =>
     entries.filter(([variable]) => variable.startsWith(prefixOf(service)));

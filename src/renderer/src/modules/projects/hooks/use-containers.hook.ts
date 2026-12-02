@@ -6,6 +6,8 @@ interface Seen {
   readonly id: string;
   readonly containers: readonly SandboxContainer[];
   readonly apps: readonly SandboxApp[];
+  /** Se a primeira leitura deste sandbox já voltou (mesmo sem nada, ou com erro). */
+  readonly loaded: boolean;
 }
 
 /** De quanto em quanto tempo os containers são relidos (quais estão no ar). */
@@ -13,6 +15,11 @@ const POLL_MS = 5000;
 
 /** Os serviços dos composes de um sandbox e o que dá para fazer com eles. */
 export interface Containers {
+  /**
+   * Se já se sabe quais são os serviços: antes disso, quem mostra espera, para as portas não
+   * aparecerem soltas e depois se juntarem nos serviços.
+   */
+  readonly loaded: boolean;
   readonly containers: readonly SandboxContainer[];
   /** As portas com comando próprio (um front, a API): as marcadas sobem na próxima subida. */
   readonly apps: readonly SandboxApp[];
@@ -27,13 +34,13 @@ export interface Containers {
 /**
  * Os serviços dos composes de um sandbox: os marcados para a próxima subida, os que sobem por
  * dependência e os no ar agora, relidos a cada `poll` milissegundos (5 s) enquanto quem mostra
- * estiver na tela. Outro sandbox começa sem nenhum (nada do anterior fica à vista). Marcar já
- * aparece marcado; uma leitura que falha deixa a anterior.
+ * estiver na tela. Outro sandbox começa sem nenhum e sem leitura (nada do anterior fica à vista).
+ * Marcar já aparece marcado; uma leitura que falha deixa a anterior.
  */
 export function useContainers(id: string, poll = POLL_MS): Containers {
-  const [seen, setSeen] = useState<Seen>({ id, containers: [], apps: [] });
-  const current: Seen = seen.id === id ? seen : { id, containers: [], apps: [] };
-  const { containers, apps } = current;
+  const [seen, setSeen] = useState<Seen>({ id, containers: [], apps: [], loaded: false });
+  const current: Seen = seen.id === id ? seen : { id, containers: [], apps: [], loaded: false };
+  const { containers, apps, loaded } = current;
   /** O sandbox que a tela mostra agora: a resposta de um anterior chega e é jogada fora. */
   const shown = useRef(id);
   useEffect(() => {
@@ -42,7 +49,13 @@ export function useContainers(id: string, poll = POLL_MS): Containers {
   const read = useCallback(
     () =>
       window.verbo.sandboxes.containers({ id }).then((answer) => {
-        if (answer.ok && shown.current === id) setSeen({ id, ...answer.value });
+        if (shown.current !== id) return;
+        // Uma leitura que falha deixa a anterior (na primeira, nenhum serviço).
+        setSeen((before) =>
+          answer.ok
+            ? { id, ...answer.value, loaded: true }
+            : { ...(before.id === id ? before : { id, containers: [], apps: [] }), loaded: true },
+        );
       }),
     [id],
   );
@@ -73,5 +86,5 @@ export function useContainers(id: string, poll = POLL_MS): Containers {
     await window.verbo.sandboxes.halt({ id, services: [name] });
     await read();
   };
-  return { containers, apps, choose, chooseApp, halt };
+  return { loaded, containers, apps, choose, chooseApp, halt };
 }
