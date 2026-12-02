@@ -3,7 +3,6 @@ import { Disclosure } from '../../../design-system/primitives/disclosure.primiti
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import { ValueLink } from '../../../design-system/primitives/value-link.primitive';
 import type {
   Sandbox,
   SandboxStatus,
@@ -17,34 +16,10 @@ import { StatusComponent } from './status.component';
 /** Os estados em que a aplicação está (ou vai estar) de pé: o botão é o de parar. */
 const UP: readonly SandboxStatus[] = ['preparing', 'starting', 'running'];
 
-/** As portas do sandbox: o serviço e o número, que abre no navegador do app. */
-function Ports({
-  sandbox,
-  onVisit,
-}: {
-  readonly sandbox: Sandbox;
-  readonly onVisit: (port: number) => void;
-}): ReactElement {
-  const wording = useWording();
-  return (
-    <Stack align="stretch" gap="none">
-      {Object.entries(sandbox.ports).map(([variable, port]) => (
-        <ValueLink
-          key={variable}
-          label={wording.openPort(port)}
-          name={wording.portName(variable)}
-          onPress={() => onVisit(port)}
-          value={String(port)}
-        />
-      ))}
-    </Stack>
-  );
-}
-
 /**
  * Um sandbox na seção lateral de um chat, numa linha que se abre: o ponto de estado, a branch, o
- * consumo de agora (no ar), o terminal e subir ou parar; aberta, as portas e os containers dos
- * composes (o que sobe na próxima vez, e parar um só). Caído, o erro fica à vista.
+ * consumo de agora (no ar), o terminal e subir ou parar; aberta, numa lista só, as portas da
+ * aplicação e os serviços dos composes (com a caixa do que sobe na próxima vez e parar um só). Caído, o erro fica à vista.
  */
 export function DockedComponent({
   sandbox,
@@ -101,8 +76,7 @@ export function DockedComponent({
           </>
         }
       >
-        <Ports onVisit={onVisit} sandbox={sandbox} />
-        <ContainersComponent id={sandbox.id} />
+        <ContainersComponent onVisit={onVisit} sandbox={sandbox} up={up} />
       </Disclosure>
       {sandbox.error !== null && (
         <Text size="small" tone="danger">

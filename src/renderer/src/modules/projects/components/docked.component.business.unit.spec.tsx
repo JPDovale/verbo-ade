@@ -23,7 +23,7 @@ const login: Sandbox = {
 /** Monta o sandbox (sem composes: nenhum container), anotando o que os botões pedem. */
 function docked(sandbox: Sandbox) {
   const pressed: unknown[] = [];
-  window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok({ containers: [] })));
+  window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok({ containers: [], apps: [] })));
   const element = render(
     <DockedComponent
       onStart={() => pressed.push('start')}

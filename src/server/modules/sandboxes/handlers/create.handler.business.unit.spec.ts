@@ -156,7 +156,7 @@ const INVALID = {
   status: 'failed',
   url: null,
   error:
-    '.verbo/sandbox.yaml: run: Invalid input: expected string, received undefined; ports: Too small: expected array to have >=1 items',
+    '.verbo/sandbox.yaml: ports: Too small: expected array to have >=1 items; run: Diga como a aplicação sobe: o run, ou o run de cada porta.',
 } as const;
 
 /** Cria o Vitrine e espera a aplicação dele ficar no ar. */

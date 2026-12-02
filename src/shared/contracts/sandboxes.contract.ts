@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { projectPathSchema } from '../schemas/project.schema';
 import {
+  sandboxAppSchema,
   sandboxContainerSchema,
   sandboxLimitSchema,
   sandboxSchema,
@@ -83,20 +84,25 @@ export const sandboxesContract = defineContract('sandboxes', {
    */
   containers: {
     input: byId,
-    output: z.strictObject({ containers: z.array(sandboxContainerSchema) }),
+    output: z.strictObject({
+      containers: z.array(sandboxContainerSchema),
+      apps: z.array(sandboxAppSchema),
+    }),
   },
   /**
-   * Grava quais serviços dos composes sobem na próxima subida do sandbox (`null`: todos). Não liga
-   * nem desliga nada agora.
+   * Grava o que sobe na próxima subida do sandbox: os serviços dos composes e as portas com comando
+   * próprio (cada um `null`: todos; sem ele, como estava). Não liga nem desliga nada agora.
    */
   select: {
     input: z.strictObject({
       id: sandboxSchema.shape.id,
-      services: z.array(serviceSchema).nullable(),
+      services: z.array(serviceSchema).nullable().optional(),
+      apps: z.array(serviceSchema).nullable().optional(),
     }),
     output: z.strictObject({
       id: sandboxSchema.shape.id,
       services: z.array(z.string()).nullable(),
+      apps: z.array(z.string()).nullable(),
     }),
   },
   /**

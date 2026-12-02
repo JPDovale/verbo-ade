@@ -338,4 +338,53 @@ describe('LaunchService', () => {
     expect(broken.runs.error('loja-t1')).toBe('O passo "pnpm db:reset" saiu com o código 1.');
     expect(broken.records.get('loja-t1')).toStrictEqual({ ok: true, value: broken.record });
   });
+
+  test('[LAUNCH-BUS-U14] the run and the command of each chosen port go up together, in one shell line', async () => {
+    const { runs, supervisor, launch, record } = world();
+    const recipe: Recipe = {
+      ...RECIPE,
+      ports: [
+        { env: 'API_PORT', run: 'pnpm --filter api dev' },
+        { env: 'WEB_PORT', open: true, run: 'pnpm --filter web dev' },
+      ],
+    };
+    void launch.execute({ ...record, prepared: true, apps: ['API_PORT'] }, planOf(recipe));
+    await settle();
+    expect(supervisor.spawned.map((spawned) => spawned.script)).toStrictEqual([
+      '(pnpm dev) & (pnpm --filter api dev) & wait',
+    ]);
+    expect(runs.status('loja-t1')).toBe('running');
+  });
+
+  test('[LAUNCH-BUS-U15] without a run, no choice brings up every port with a command, and one alone goes as it is', async () => {
+    const { supervisor, launch, record } = world();
+    const { run: _run, ...rest } = RECIPE;
+    const recipe: Recipe = {
+      ...rest,
+      ports: [
+        { env: 'API_PORT', run: 'api' },
+        { env: 'WEB_PORT', open: true, run: 'web' },
+      ],
+    };
+    void launch.execute({ ...record, prepared: true }, planOf(recipe));
+    void launch.execute(
+      { ...record, id: 'loja-t2', prepared: true, apps: ['WEB_PORT'] },
+      planOf(recipe),
+    );
+    await settle();
+    expect(supervisor.spawned.map((spawned) => spawned.script)).toStrictEqual([
+      '(api) & (web) & wait',
+      'web',
+    ]);
+  });
+
+  test('[LAUNCH-BUS-U16] with nothing chosen to go up, the sandbox fails saying so', async () => {
+    const { runs, supervisor, launch, record } = world();
+    const { run: _run, ...rest } = RECIPE;
+    const recipe: Recipe = { ...rest, ports: [{ env: 'WEB_PORT', open: true, run: 'web' }] };
+    await launch.execute({ ...record, prepared: true, apps: [] }, planOf(recipe));
+    expect(supervisor.spawned).toStrictEqual([]);
+    expect(runs.status('loja-t1')).toBe('failed');
+    expect(runs.error('loja-t1')).toBe('Nenhuma parte da aplicação está marcada para subir.');
+  });
 });

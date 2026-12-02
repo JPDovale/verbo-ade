@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import { folderOf } from '../../../../shared/kernel/folder';
 import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
-import type { SandboxContainer } from '../../../../shared/schemas/sandbox.schema';
-import type { ContainersService } from './containers.service';
+import type { SandboxApp, SandboxContainer } from '../../../../shared/schemas/sandbox.schema';
+import type { ChoiceService } from './choice.service';
 import type { HaltService } from './halt.service';
+import type { PartsService } from './parts.service';
 import type { LookService } from './look.service';
-import type { SelectService } from './select.service';
 
 const pathField = z
   .string()
@@ -28,6 +28,16 @@ const selectInput = z.object({
     .boolean()
     .optional()
     .describe('Com true, a próxima subida volta a subir todos os serviços dos composes.'),
+  apps: z
+    .array(z.string().trim().min(1))
+    .optional()
+    .describe(
+      'As partes da aplicação com comando próprio (um front, a API) que sobem na próxima subida, pela variável da porta (WEB_PORT). As que existem vêm na resposta.',
+    ),
+  allApps: z
+    .boolean()
+    .optional()
+    .describe('Com true, a próxima subida volta a subir todas as partes da aplicação.'),
 });
 
 const stopInput = z.object({
@@ -59,18 +69,34 @@ function containerLines(containers: readonly SandboxContainer[]): string {
   return ['Serviços dos composes:', ...containers.map(containerLine)].join('\n');
 }
 
+/** As partes da aplicação com comando próprio, uma por linha (sem nenhuma, nada). */
+function appLines(apps: readonly SandboxApp[]): string {
+  if (apps.length === 0) return '';
+  const lines = apps.map(
+    ({ env, name, chosen }) =>
+      `- ${env}${name === env ? '' : ` (${name})`}: ${chosen ? 'sobe na próxima' : 'não sobe na próxima'}`,
+  );
+  return ['', '', 'Partes da aplicação com comando próprio:', ...lines].join('\n');
+}
+
+/** O que mudar numa escolha: `null` (todos), a lista, ou nada (fica como está). */
+function changeOf(all: boolean | undefined, names: readonly string[] | undefined) {
+  return all === true ? null : names;
+}
+
 /**
  * As ferramentas dos containers do sandbox de um chat num projeto, sobre a pasta em que ele trabalha
- * (ou a worktree dada em `path`): `sandbox_select_services` grava quais serviços dos composes sobem
- * na próxima subida, sem ligar nem desligar nada agora; `sandbox_stop_services` para só os
+ * (ou a worktree dada em `path`): `sandbox_select_services` grava quais serviços dos composes (e
+ * quais partes da aplicação com comando próprio) sobem na próxima subida, sem ligar nem desligar
+ * nada agora; `sandbox_stop_services` para só os
  * containers dos serviços dados, com a aplicação e os outros no ar. As duas devolvem cada serviço:
  * no ar ou parado, e se sobe na próxima. Fora de um projeto, nenhuma.
  */
 export class ContainerToolsService {
   constructor(
     private readonly look: LookService,
-    private readonly containers: ContainersService,
-    private readonly select: SelectService,
+    private readonly parts: PartsService,
+    private readonly choice: ChoiceService,
     private readonly halt: HaltService,
   ) {}
 
@@ -81,13 +107,16 @@ export class ContainerToolsService {
       {
         name: 'sandbox_select_services',
         description:
-          'Grava quais serviços dos composes da receita sobem na próxima subida do sandbox desta pasta (ou da worktree dada em `path`): só os de `services` e os de que eles dependem, ou todos com `allServices`. Não liga nem desliga nada agora: um serviço desmarcado que está no ar continua no ar (pare com sandbox_stop_services). Devolve cada serviço, no ar ou parado, e se sobe na próxima.',
+          'Grava o que sobe na próxima subida do sandbox desta pasta (ou da worktree dada em `path`): os serviços dos composes da receita (só os de `services` e os de que eles dependem, ou todos com `allServices`) e as partes da aplicação com comando próprio, como cada front (só as de `apps`, pela variável da porta, ou todas com `allApps`). O que não vier fica como está. Não liga nem desliga nada agora: um serviço desmarcado que está no ar continua no ar (pare com sandbox_stop_services). Devolve cada serviço, no ar ou parado, e se sobe na próxima, e cada parte da aplicação.',
         input: selectInput,
         start: (input) => {
           const parsed = selectInput.safeParse(input);
-          const wanted = parsed.success ? parsed.data : {};
-          const services = wanted.allServices === true ? null : (wanted.services ?? null);
-          return this.selected(folderOf(home, input.path), services);
+          if (!parsed.success) return Promise.resolve(parsed.error.message);
+          const wanted = parsed.data;
+          return this.selected(folderOf(home, input.path), {
+            services: changeOf(wanted.allServices, wanted.services),
+            apps: changeOf(wanted.allApps, wanted.apps),
+          });
         },
       },
       {
@@ -104,11 +133,17 @@ export class ContainerToolsService {
     ];
   }
 
-  /** Grava a escolha do sandbox da pasta e diz como os serviços ficaram. */
-  private async selected(folder: string, services: readonly string[] | null): Promise<string> {
+  /** Grava as escolhas dadas do sandbox da pasta e diz como tudo ficou. */
+  private async selected(
+    folder: string,
+    wanted: {
+      readonly services: readonly string[] | null | undefined;
+      readonly apps: readonly string[] | null | undefined;
+    },
+  ): Promise<string> {
     const current = this.look.execute(folder);
     if (current === null) return GONE;
-    const chosen = this.select.execute(current.sandbox.id, services);
+    const chosen = this.choice.execute(current.sandbox.id, wanted);
     if (!chosen.ok) return chosen.error.message;
     return await this.listed(current.sandbox.id, '');
   }
@@ -126,11 +161,10 @@ export class ContainerToolsService {
     return await this.listed(current.sandbox.id, `${head}\n\n`);
   }
 
-  /** Os serviços do sandbox, depois do que vem antes. */
+  /** Os serviços e as partes da aplicação do sandbox, depois do que vem antes. */
   private async listed(id: string, before: string): Promise<string> {
-    const containers = await this.containers.execute(id);
-    return containers.ok
-      ? `${before}${containerLines(containers.value)}`
-      : `${before}${containers.error.message}`;
+    const parts = await this.parts.execute(id);
+    if (!parts.ok) return `${before}${parts.error.message}`;
+    return `${before}${containerLines(parts.value.containers)}${appLines(parts.value.apps)}`;
   }
 }

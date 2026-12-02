@@ -5796,6 +5796,51 @@
         "contract": false
       },
       "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/item-line.primitive.tsx": {
+      "code": "ITEMLN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/apps.service.ts": {
+      "code": "APPSVC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/choose-apps.service.ts": {
+      "code": "CHAPPS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/parts.service.ts": {
+      "code": "PARTSV",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/choice.service.ts": {
+      "code": "CHOSVC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
     }
   }
 }

@@ -15,6 +15,10 @@ import { ContainerToolsService } from '../modules/sandboxes/services/container-t
 import { ContainersService } from '../modules/sandboxes/services/containers.service';
 import { HaltService } from '../modules/sandboxes/services/halt.service';
 import { SelectService } from '../modules/sandboxes/services/select.service';
+import { AppsService } from '../modules/sandboxes/services/apps.service';
+import { ChooseAppsService } from '../modules/sandboxes/services/choose-apps.service';
+import { ChoiceService } from '../modules/sandboxes/services/choice.service';
+import { PartsService } from '../modules/sandboxes/services/parts.service';
 import { CopyService } from '../modules/sandboxes/services/copy.service';
 import { CreateService as CreateSandboxService } from '../modules/sandboxes/services/create.service';
 import { RegisterService } from '../modules/sandboxes/services/register.service';
@@ -238,6 +242,8 @@ export function sandboxing(base: Base, kit: Kit) {
   const choose = new ChooseService(register, select);
   const containers = new ContainersService(records, kit.plans, docker);
   const halt = new HaltService(records, docker);
+  const parts = new PartsService(containers, new AppsService(records, kit.plans));
+  const choice = new ChoiceService(select, new ChooseAppsService(records, kit.plans));
   const tools = new SandboxToolsService(
     look,
     new SwitchService(choose, look, stop, base.clock),
@@ -248,8 +254,8 @@ export function sandboxing(base: Base, kit: Kit) {
     new ListSandboxesHandler(new ListSandboxesService(records, view)),
     new UsageHandler(new UsageService(records, runs, docker, new ProcAdapter())),
     new LimitHandler(new LimitService(records, waitlist)),
-    new ContainersHandler(containers),
-    new SelectHandler(select),
+    new ContainersHandler(parts),
+    new SelectHandler(choice),
     new HaltHandler(halt),
     new CreateSandboxHandler(create),
     new StartSandboxHandler(start),
@@ -262,7 +268,7 @@ export function sandboxing(base: Base, kit: Kit) {
   ];
   return {
     tools,
-    containers: new ContainerToolsService(look, containers, select, halt),
+    containers: new ContainerToolsService(look, parts, choice, halt),
     handlers,
   };
 }

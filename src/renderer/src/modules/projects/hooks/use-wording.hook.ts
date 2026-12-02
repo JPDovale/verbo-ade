@@ -142,8 +142,6 @@ export interface Wording {
   /** Quantos sandboxes do projeto estão no ar. */
   readonly upCount: (up: number) => string;
   /** O título dos serviços dos composes, na seção do sandbox, e o que as caixas querem dizer. */
-  readonly containers: string;
-  readonly containersHint: string;
   /** A caixa de um serviço: subir ele na próxima subida. */
   readonly chooseContainer: (name: string) => string;
   /** Um serviço desmarcado que sobe porque um marcado depende dele. */
@@ -174,6 +172,8 @@ export interface Wording {
   /** O nome de uma porta: o serviço e a porta do container, nas de um compose; senão, a variável. */
   readonly portName: (variable: string) => string;
   readonly openPort: (port: number) => string;
+  /** Abrir a porta de um serviço dos composes, com a porta dele dentro do container. */
+  readonly openServicePort: (port: number, target: string) => string;
   readonly openTerminal: string;
   readonly address: string;
   /** A seção lateral de um chat: o sandbox em que ele trabalha e os testes. */
@@ -369,8 +369,6 @@ const EN: Wording = {
   cpuShare: (cpu) => `${cpuOf(cpu, 'en')} of the machine`,
   memoryShare: (memory, total) => `${memoryOf(memory, 'en')} of ${memoryOf(total, 'en')}`,
   upCount: (up) => `${String(up)} running`,
-  containers: 'Containers',
-  containersHint: 'The checked ones start next time. Unchecking does not stop a running one.',
   chooseContainer: (name) => `Start ${name} next time`,
   neededContainer: 'dependency',
   stopContainer: (name) => `Stop ${name}`,
@@ -393,6 +391,8 @@ const EN: Wording = {
   ports: 'Ports',
   portName,
   openPort: (port) => `Open port ${String(port)} in the browser`,
+  openServicePort: (port, target) =>
+    `Open port ${String(port)} (the service's ${target}) in the browser`,
   openTerminal: 'Terminal',
   dock: 'Environment',
   hideDock: 'Hide environment',
@@ -580,8 +580,6 @@ const PT: Wording = {
   cpuShare: (cpu) => `${cpuOf(cpu, 'pt-BR')} da máquina`,
   memoryShare: (memory, total) => `${memoryOf(memory, 'pt-BR')} de ${memoryOf(total, 'pt-BR')}`,
   upCount: (up) => `${String(up)} no ar`,
-  containers: 'Containers',
-  containersHint: 'Os marcados sobem na próxima vez. Desmarcar não para um que está no ar.',
   chooseContainer: (name) => `Subir ${name} na próxima vez`,
   neededContainer: 'dependência',
   stopContainer: (name) => `Parar ${name}`,
@@ -604,6 +602,8 @@ const PT: Wording = {
   ports: 'Portas',
   portName,
   openPort: (port) => `Abrir a porta ${String(port)} no navegador`,
+  openServicePort: (port, target) =>
+    `Abrir a porta ${String(port)} (a ${target} do serviço) no navegador`,
   openTerminal: 'Terminal',
   dock: 'Ambiente',
   hideDock: 'Recolher o ambiente',

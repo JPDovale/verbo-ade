@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
-import type { SandboxContainer } from '../../../../../shared/schemas/sandbox.schema';
+import type { SandboxApp, SandboxContainer } from '../../../../../shared/schemas/sandbox.schema';
 import { useContainers } from './use-containers.hook';
 
 interface Call {
@@ -20,13 +20,13 @@ function service(name: string, chosen: boolean, running: boolean): SandboxContai
  * A ponte de verdade, com o servidor dizendo os serviços que estão em `main.containers` e
  * respondendo a escolha e a parada como pedidas.
  */
-function mainWith(main: { containers: SandboxContainer[] }): Call[] {
+function mainWith(main: { containers: SandboxContainer[]; apps?: SandboxApp[] }): Call[] {
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
     const answers: Record<string, unknown> = {
-      'sandboxes:containers': ok({ containers: main.containers }),
-      'sandboxes:select': ok({ id: 'loja', services: ['db'] }),
+      'sandboxes:containers': ok({ containers: main.containers, apps: main.apps ?? [] }),
+      'sandboxes:select': ok({ id: 'loja', services: ['db'], apps: null }),
       'sandboxes:halt': ok({ id: 'loja', halted: ['inference'] }),
     };
     return Promise.resolve(answers[channel]);
@@ -76,6 +76,47 @@ describe('useContainers', () => {
     ]);
     expect(calls[1]?.input).toStrictEqual({ id: 'loja', services: ['inference'] });
     expect(result.current.containers).toStrictEqual(main.containers);
+    unmount();
+  });
+
+  test('[USECNT-BUS-U04] another sandbox starts empty, and a late answer about the previous one is dropped', async () => {
+    const late = { release: (): void => undefined };
+    const previous = new Promise((resolve) => {
+      late.release = () => resolve(ok({ containers: [service('db', true, true)], apps: [] }));
+    });
+    const answers = [
+      previous,
+      Promise.resolve(ok({ containers: [service('redis', true, false)], apps: [] })),
+    ];
+    window.verbo = bridgeOf(verboContracts, () => answers.shift() ?? previous);
+    const { result, rerender, unmount } = renderHook(({ id }) => useContainers(id, 60_000), {
+      initialProps: { id: 'a' },
+    });
+    rerender({ id: 'b' });
+    await waitFor(() =>
+      expect(result.current.containers).toStrictEqual([service('redis', true, false)]),
+    );
+    await act(async () => {
+      late.release();
+      await Promise.resolve();
+    });
+    expect(result.current.containers).toStrictEqual([service('redis', true, false)]);
+    unmount();
+  });
+
+  test('[USECNT-BUS-U05] unchecking a part of the application saves the checked ones, and shows it at once', async () => {
+    const web: SandboxApp = { env: 'WEB_PORT', name: 'Loja', chosen: true };
+    const admin: SandboxApp = { env: 'ADMIN_PORT', name: 'Admin', chosen: true };
+    const main = { containers: [], apps: [web, admin] };
+    const calls = mainWith(main);
+    const { result, unmount } = renderHook(() => useContainers('loja', 60_000));
+    await waitFor(() => expect(result.current.apps.length).toBe(2));
+    main.apps = [web, { ...admin, chosen: false }];
+    await act(() => result.current.chooseApp('ADMIN_PORT', false));
+    expect(calls.filter(({ channel }) => channel === 'sandboxes:select')).toStrictEqual([
+      { channel: 'sandboxes:select', input: { id: 'loja', apps: ['WEB_PORT'] } },
+    ]);
+    expect(result.current.apps).toStrictEqual(main.apps);
     unmount();
   });
 });

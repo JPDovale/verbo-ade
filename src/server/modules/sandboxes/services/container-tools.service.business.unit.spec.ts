@@ -10,10 +10,14 @@ import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapt
 import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
+import { AppsService } from './apps.service';
+import { ChoiceService } from './choice.service';
+import { ChooseAppsService } from './choose-apps.service';
 import { ContainerToolsService } from './container-tools.service';
 import { ContainersService } from './containers.service';
 import { HaltService } from './halt.service';
 import { LookService } from './look.service';
+import { PartsService } from './parts.service';
 import { PlanService } from './plan.service';
 import { SelectService } from './select.service';
 import { ViewService } from './view.service';
@@ -61,7 +65,7 @@ function world() {
   mkdirSync(join(project, '.verbo'));
   writeFileSync(
     join(project, '.verbo/sandbox.yaml'),
-    'version: 1\nrun: pnpm dev\nports:\n  - env: PORT\ncompose: [compose.yaml]\n',
+    'version: 1\nrun: pnpm api\nports:\n  - env: PORT\n  - env: WEB_PORT\n    name: Loja\n    run: pnpm web\ncompose: [compose.yaml]\n',
   );
   writeFileSync(join(project, 'compose.yaml'), COMPOSE);
   const disk = new FsAdapter('/');
@@ -88,8 +92,11 @@ function world() {
   const select = new SelectService(records, plans);
   const service = new ContainerToolsService(
     new LookService(records, runs, new ViewService(runs), plans),
-    new ContainersService(records, plans, docker),
-    select,
+    new PartsService(
+      new ContainersService(records, plans, docker),
+      new AppsService(records, plans),
+    ),
+    new ChoiceService(select, new ChooseAppsService(records, plans)),
     new HaltService(records, docker),
   );
   return { project, records, docker, service, tools: service.execute(chatIn(project)) };
@@ -119,6 +126,9 @@ describe('ContainerToolsService', () => {
         '- db: no ar, sobe na próxima (dependência)',
         '- inference: no ar, não sobe na próxima',
         '- worker: parado, sobe na próxima',
+        '',
+        'Partes da aplicação com comando próprio:',
+        '- WEB_PORT (Loja): sobe na próxima',
       ].join('\n'),
     );
     const saved = records.get('loja');
@@ -147,6 +157,9 @@ describe('ContainerToolsService', () => {
         '- db: no ar, sobe na próxima',
         '- inference: parado, sobe na próxima',
         '- worker: parado, sobe na próxima',
+        '',
+        'Partes da aplicação com comando próprio:',
+        '- WEB_PORT (Loja): sobe na próxima',
       ].join('\n'),
     );
     expect(docker.up['/sandboxes/loja.docker']).toStrictEqual(['db']);
@@ -158,6 +171,9 @@ describe('ContainerToolsService', () => {
         '- db: no ar, sobe na próxima',
         '- inference: parado, sobe na próxima',
         '- worker: parado, sobe na próxima',
+        '',
+        'Partes da aplicação com comando próprio:',
+        '- WEB_PORT (Loja): sobe na próxima',
       ].join('\n'),
     );
   });
@@ -167,5 +183,26 @@ describe('ContainerToolsService', () => {
     expect(
       await run(tools, 'sandbox_stop_services', { path: '/repos/outra', services: ['db'] }),
     ).toBe('Esta pasta ainda não tem um sandbox: suba a aplicação com sandbox_start.');
+  });
+
+  test('[CTOOLS-BUS-U06] choosing the parts of the application saves them and keeps the services as they were', async () => {
+    const { records, tools } = world();
+    await run(tools, 'sandbox_select_services', { services: ['worker'] });
+    expect(await run(tools, 'sandbox_select_services', { apps: [], allServices: false })).toBe(
+      [
+        'Serviços dos composes:',
+        '- db: no ar, sobe na próxima (dependência)',
+        '- inference: no ar, não sobe na próxima',
+        '- worker: parado, sobe na próxima',
+        '',
+        'Partes da aplicação com comando próprio:',
+        '- WEB_PORT (Loja): não sobe na próxima',
+      ].join('\n'),
+    );
+    const saved = records.get('loja');
+    expect(saved.ok && [saved.value.services, saved.value.apps]).toStrictEqual([['worker'], []]);
+    await run(tools, 'sandbox_select_services', { allApps: true });
+    const back = records.get('loja');
+    expect(back.ok && back.value.apps).toBe(undefined);
   });
 });

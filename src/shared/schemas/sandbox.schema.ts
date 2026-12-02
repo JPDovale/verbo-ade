@@ -28,6 +28,11 @@ const recipePortSchema = z.strictObject({
    * nos composes, ela vira a porta do sandbox.
    */
   default: portSchema.optional(),
+  /**
+   * O comando que sobe só o que atende nesta porta (um front, a API), na raiz da cópia: com ele, a
+   * porta ganha a caixa de subir na próxima vez, e só as marcadas sobem (junto com o `run`, se há).
+   */
+  run: z.string().min(1).optional(),
 });
 
 /** Uma bateria de testes do projeto: o id (que os agentes pedem), o nome, o comando e o limite. */
@@ -67,7 +72,8 @@ const testsSchema = z.strictObject({
  * - `seed`: os comandos que deixam os dados do sandbox prontos (subir o banco, restaurar um dump,
  *   migrar, popular), na ordem, depois do `setup`, também só na primeira subida; a fila de testes
  *   não os roda (as vagas começam com o banco vazio e o derrubam no fim);
- * - `run`: o comando que sobe a aplicação (uma linha do shell, na raiz da cópia);
+ * - `run`: o comando que sobe a aplicação (uma linha do shell, na raiz da cópia); quem sobe cada
+ *   parte por si põe o comando de cada uma na porta dela (`ports[].run`), e aí o `run` é opcional;
  * - `ports`: as variáveis de porta; cada sandbox recebe portas só dele;
  * - `env`: variáveis a mais, onde `${PORTA}` vira a porta do sandbox (`DATABASE_URL`, `VITE_API_URL`…);
  * - `copy`: arquivos fora do git (um `.env`) copiados da pasta do projeto para a cópia, também com as
@@ -80,28 +86,36 @@ const testsSchema = z.strictObject({
  * Em `env` e em `copy`, `${SANDBOX_ID}` e `${SANDBOX_NAME}` dizem qual é o sandbox; e as portas de
  * sempre (`default`, as publicadas nos composes) viram as do sandbox (`localhost:5432`, `PORT=3333`).
  */
-export const recipeSchema = z.strictObject({
-  version: z.literal(1),
-  setup: z.array(z.string().min(1)).default([]),
-  seed: z.array(z.string().min(1)).default([]),
-  run: z.string().min(1),
-  ports: z
-    .array(recipePortSchema)
-    .min(1)
-    .max(20)
-    .refine(
-      (ports) => new Set(ports.map((port) => port.env)).size === ports.length,
-      'Cada porta numa variável diferente.',
-    )
-    .refine(
-      (ports) => ports.filter((port) => port.open === true).length <= 1,
-      'Só uma porta é a open.',
-    ),
-  env: z.record(envNameSchema, z.string()).default({}),
-  copy: z.array(insideSchema).default([]),
-  compose: z.array(insideSchema).default([]),
-  tests: testsSchema.optional(),
-});
+export const recipeSchema = z
+  .strictObject({
+    version: z.literal(1),
+    setup: z.array(z.string().min(1)).default([]),
+    seed: z.array(z.string().min(1)).default([]),
+    run: z.string().min(1).optional(),
+    ports: z
+      .array(recipePortSchema)
+      .min(1)
+      .max(20)
+      .refine(
+        (ports) => new Set(ports.map((port) => port.env)).size === ports.length,
+        'Cada porta numa variável diferente.',
+      )
+      .refine(
+        (ports) => ports.filter((port) => port.open === true).length <= 1,
+        'Só uma porta é a open.',
+      ),
+    env: z.record(envNameSchema, z.string()).default({}),
+    copy: z.array(insideSchema).default([]),
+    compose: z.array(insideSchema).default([]),
+    tests: testsSchema.optional(),
+  })
+  .refine(
+    (recipe) => recipe.run !== undefined || recipe.ports.some((port) => port.run !== undefined),
+    {
+      message: 'Diga como a aplicação sobe: o run, ou o run de cada porta.',
+      path: ['run'],
+    },
+  );
 
 /**
  * Um sandbox, na pasta privada: uma worktree limpa do projeto, numa pasta só dele, com as portas que
@@ -144,6 +158,11 @@ const sandboxRecordSchema = z.strictObject({
    * quem o subiu: os outros ficam desligados. Sem ele, todos.
    */
   services: z.array(z.string().min(1)).optional(),
+  /**
+   * As portas com comando próprio (`ports[].run` da receita) que sobem neste sandbox, pela variável:
+   * as outras ficam de fora. Sem ele, todas.
+   */
+  apps: z.array(envNameSchema).optional(),
 });
 
 /** Quantos sandboxes de um projeto podem estar no ar ao mesmo tempo nesta máquina. */
@@ -217,7 +236,15 @@ export const sandboxContainerSchema = z.strictObject({
   running: z.boolean(),
 });
 
+/** Uma porta da receita com comando próprio: a variável, o nome e se sobe na próxima subida. */
+export const sandboxAppSchema = z.strictObject({
+  env: envNameSchema,
+  name: z.string().min(1),
+  chosen: z.boolean(),
+});
+
 export type Recipe = z.infer<typeof recipeSchema>;
+export type SandboxApp = z.infer<typeof sandboxAppSchema>;
 export type SandboxContainer = z.infer<typeof sandboxContainerSchema>;
 export type SandboxUsage = z.infer<typeof sandboxUsageSchema>;
 export type SandboxRecord = z.infer<typeof sandboxRecordSchema>;

@@ -8,8 +8,12 @@ import { RecordedMock } from '../../../shared/providers/docker/mocks/recorded.mo
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
+import { AppsService } from '../services/apps.service';
+import { ChoiceService } from '../services/choice.service';
+import { ChooseAppsService } from '../services/choose-apps.service';
 import { ContainersService } from '../services/containers.service';
 import { HaltService } from '../services/halt.service';
+import { PartsService } from '../services/parts.service';
 import { PlanService } from '../services/plan.service';
 import { SelectService } from '../services/select.service';
 import { ContainersHandler } from './containers.handler';
@@ -37,7 +41,7 @@ function world() {
   mkdirSync(join(project, '.verbo'));
   writeFileSync(
     join(project, '.verbo/sandbox.yaml'),
-    'version: 1\nrun: pnpm dev\nports:\n  - env: PORT\ncompose: [compose.yaml]\n',
+    'version: 1\nrun: pnpm dev\nports:\n  - env: PORT\n  - env: WEB_PORT\n    run: pnpm web\ncompose: [compose.yaml]\n',
   );
   writeFileSync(
     join(project, 'compose.yaml'),
@@ -64,14 +68,21 @@ function world() {
   const plans = new PlanService(new RecipesRepository(disk), disk, new YamlAdapter());
   return {
     docker,
-    containers: new ContainersHandler(new ContainersService(records, plans, docker)),
-    select: new SelectHandler(new SelectService(records, plans)),
+    containers: new ContainersHandler(
+      new PartsService(
+        new ContainersService(records, plans, docker),
+        new AppsService(records, plans),
+      ),
+    ),
+    select: new SelectHandler(
+      new ChoiceService(new SelectService(records, plans), new ChooseAppsService(records, plans)),
+    ),
     halt: new HaltHandler(new HaltService(records, docker)),
   };
 }
 
 describe('ContainersHandler', () => {
-  test('[CONTNH-BUS-U01] answers with the services of the composes: marked for the next start, and the ones up now', async () => {
+  test('[CONTNH-BUS-U01] answers with the services of the composes (marked for the next start, and the ones up now) and the ports with a command', async () => {
     expect(await dispatch(world().containers, { id: 'loja' })).toStrictEqual({
       ok: true,
       value: {
@@ -79,6 +90,7 @@ describe('ContainersHandler', () => {
           { name: 'db', chosen: true, needed: false, running: true },
           { name: 'worker', chosen: true, needed: false, running: false },
         ],
+        apps: [{ env: 'WEB_PORT', name: 'WEB_PORT', chosen: true }],
       },
     });
   });

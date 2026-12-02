@@ -8,4 +8,10 @@ describe('Slot', () => {
       '<span aria-hidden="true" class="size-6 shrink-0"></span>',
     );
   });
+
+  test('[SLOT0-BUS-U02] keeps the place of a checkbox, when asked for one', () => {
+    expect(render(<Slot of="box" />).container.innerHTML).toBe(
+      '<span aria-hidden="true" class="size-3.5 shrink-0"></span>',
+    );
+  });
 });
