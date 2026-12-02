@@ -57,6 +57,27 @@ function talk(id: string): Chat {
   return { ...hello, id, subject: { kind: 'agent', slug: 'revisor' } };
 }
 
+/** Um PR do chat `leader`, com um fechamento no dia dado. */
+function pullOf(number: number, verdict: 'open' | 'accepted' | 'closed', day: string) {
+  const url = `https://github.com/ana/loja/pull/${String(number)}`;
+  return {
+    chat: 'leader',
+    project: '/loja',
+    url,
+    openedByAgent: true,
+    verdict,
+    events: [
+      {
+        version: 1 as const,
+        pullRequest: url,
+        at: `2026-11-${day}T12:00:00Z`,
+        kind: 'closed' as const,
+        evidence: url,
+      },
+    ],
+  };
+}
+
 describe('SidebarComponent (chats)', () => {
   test('[CHSIDC-BUS-U01] the chats in the same card as the agents, with no title over them: the mark of the provider, the title and the model; a new chat being written is not listed yet', () => {
     document.documentElement.lang = 'en';
@@ -298,7 +319,7 @@ describe('SidebarComponent (chats)', () => {
     expect(within(container).getByRole('button').textContent).toBe('OláRevisor · verbo/tarefa');
   });
 
-  test('[CHSIDC-BUS-U92] a delegate’s open PR appears beside the room and disappears from the sidebar after merge', () => {
+  test('[CHSIDC-BUS-U92] a delegate’s open PR appears beside the room and stays after it ends, drawn as merged or closed', () => {
     document.documentElement.lang = 'en';
     const url = 'https://github.com/ana/loja/pull/7';
     const base = {
@@ -324,13 +345,51 @@ describe('SidebarComponent (chats)', () => {
     expect(view.getByRole('link', { name: label }).getAttribute('href')).toBe(url);
     expect(view.getByRole('link', { name: label }).textContent).toBe('');
     expect(view.getAllByRole('button').length).toBe(1);
+    const iconOf = (): string | null | undefined =>
+      view
+        .getByRole('link', { name: label })
+        .querySelector('[data-icon]')
+        ?.getAttribute('data-icon');
+    expect(iconOf()).toBe('pull');
     rerender(
       <SidebarComponent
         {...base}
         pulls={new Map([['delegate', [{ ...pull, verdict: 'observing' as const }]]])}
       />,
     );
-    expect(view.queryByRole('link', { name: label })).toBe(null);
+    expect(iconOf()).toBe('merged');
+    rerender(
+      <SidebarComponent
+        {...base}
+        pulls={new Map([['delegate', [{ ...pull, verdict: 'closed' as const }]]])}
+      />,
+    );
+    expect(iconOf()).toBe('closedPull');
+  });
+
+  test('[CHSIDC-BUS-U93] with several PRs, the open one wins; without one open, the one that moved last', () => {
+    document.documentElement.lang = 'en';
+    const base = {
+      activity: IDLE,
+      crew: NOBODY,
+      chats: [talk('leader')],
+      onOpen: () => {},
+      opened: [],
+    };
+    const merged = pullOf(1, 'accepted', '20');
+    const closed = pullOf(2, 'closed', '25');
+    const { container, rerender } = render(
+      <SidebarComponent
+        {...base}
+        pulls={new Map([['leader', [merged, pullOf(3, 'open', '10'), closed]]])}
+      />,
+    );
+    const view = within(container);
+    const shown = (): string[] =>
+      view.getAllByRole('link').map((link) => link.getAttribute('href') ?? '');
+    expect(shown()).toStrictEqual(['https://github.com/ana/loja/pull/3']);
+    rerender(<SidebarComponent {...base} pulls={new Map([['leader', [merged, closed]]])} />);
+    expect(shown()).toStrictEqual(['https://github.com/ana/loja/pull/2']);
   });
 
   test('[CHSIDC-BUS-U07] while the agents and rooms of the place have not come, each chat is a sketch of its size', () => {

@@ -12,6 +12,8 @@ import {
   Blocks,
   ChartNoAxesCombined,
   GitPullRequest,
+  GitMerge,
+  GitPullRequestClosed,
   Bot,
   ShieldQuestion,
   ChevronRight,
@@ -62,6 +64,10 @@ const ICONS = {
   lab: FlaskConical,
   metrics: ChartNoAxesCombined,
   pull: GitPullRequest,
+  /** Um PR mergeado. */
+  merged: GitMerge,
+  /** Um PR fechado sem merge. */
+  closedPull: GitPullRequestClosed,
   settings: Settings,
   minimize: Minus,
   maximize: Square,

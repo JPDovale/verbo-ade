@@ -26,6 +26,7 @@ interface MetricsWording {
   readonly pullsPerWeek: string;
   readonly openedPulls: string;
   readonly mergedPulls: string;
+  readonly closedPulls: string;
   readonly weekOf: (day: string) => string;
   readonly executionCount: (count: number, formatted: string) => string;
   readonly round: (index: string, when: string, took: string) => string;
@@ -425,9 +426,10 @@ const EN: Wording = {
     messages: 'Messages',
     answers: 'Answers',
     noInteractions: 'No PR opened by an agent with measured interactions yet.',
-    pullsPerWeek: 'PRs opened vs merged per week',
+    pullsPerWeek: 'PRs opened, merged and closed per week',
     openedPulls: 'Opened',
     mergedPulls: 'Merged',
+    closedPulls: 'Closed unmerged',
     weekOf: (day) => `Week of ${day}`,
     executionCount: (count, formatted) =>
       `${formatted} ${count === 1 ? 'execution' : 'executions'}`,
@@ -636,9 +638,10 @@ const PT: Wording = {
     messages: 'Mensagens',
     answers: 'Respostas',
     noInteractions: 'Ainda não há PR aberto por agente com as interações medidas.',
-    pullsPerWeek: 'PRs abertos x mergeados por semana',
+    pullsPerWeek: 'PRs abertos, mergeados e fechados por semana',
     openedPulls: 'Abertos',
     mergedPulls: 'Mergeados',
+    closedPulls: 'Fechados sem merge',
     weekOf: (day) => `Semana de ${day}`,
     executionCount: (count, formatted) => `${formatted} ${count === 1 ? 'execução' : 'execuções'}`,
     round: (index, when, took) => `Execução ${index} · ${when} · ${took}`,

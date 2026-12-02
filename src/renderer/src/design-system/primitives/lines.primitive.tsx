@@ -9,6 +9,7 @@ const STROKES = {
   positive: 'stroke-positive',
   accent: 'stroke-accent',
   danger: 'stroke-danger',
+  idle: 'stroke-faint',
 } as const;
 
 type LineTone = keyof typeof STROKES;

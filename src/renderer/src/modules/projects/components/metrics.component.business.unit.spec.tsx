@@ -70,7 +70,19 @@ const report: MetricsReport = {
   tasks: [taskOf(first), taskOf(second)],
 };
 
-/** O primeiro PR, mergeado no dia seguinte ao começo da tarefa. */
+/** Um evento do PR 8 (fechado, reaberto e fechado de novo, sem merge). */
+const eventOf = (kind: 'closed' | 'reopened', day: string) => ({
+  version: 1 as const,
+  pullRequest: other,
+  at: `2026-11-${day}T12:00:00Z`,
+  kind,
+  evidence: other,
+});
+
+/**
+ * O primeiro PR, mergeado no dia seguinte ao começo da tarefa (o GitHub o fecha junto); o segundo,
+ * fechado sem merge, reaberto e fechado de novo nesta semana.
+ */
 const merged: MetricsReport = {
   ...report,
   tasks: [
@@ -89,11 +101,28 @@ const merged: MetricsReport = {
               kind: 'merged',
               evidence: pull,
             },
+            {
+              version: 1,
+              pullRequest: pull,
+              at: '2026-11-30T12:00:01Z',
+              kind: 'closed',
+              evidence: pull,
+            },
           ],
         },
       ],
     },
-    taskOf(second),
+    {
+      ...taskOf(second),
+      pullRequests: [
+        {
+          url: other,
+          openedByAgent: true,
+          verdict: 'closed',
+          events: [eventOf('closed', '23'), eventOf('reopened', '24'), eventOf('closed', '30')],
+        },
+      ],
+    },
   ],
 };
 const polaris: Agent = {
@@ -187,16 +216,22 @@ describe('MetricsComponent', () => {
     expect(view.queryByRole('button', { name: 'Reload metrics' })).toBe(null);
   });
 
-  test('[METR0-BUS-U06] draws the PRs the agents opened against the merged ones, one point per week of the last twelve', async () => {
+  test('[METR0-BUS-U06] draws the PRs the agents opened against the merged and the closed unmerged ones, one point per week of the last twelve', async () => {
     document.documentElement.lang = 'en';
     window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok(merged)));
     const view = within(render(<MetricsComponent project="/loja" />).container);
-    const chart = await view.findByRole('figure', { name: 'PRs opened vs merged per week' });
+    const chart = await view.findByRole('figure', {
+      name: 'PRs opened, merged and closed per week',
+    });
     const weeks = within(chart).getAllByRole('button');
     expect(weeks).toHaveLength(12);
-    expect(weeks.at(-1)?.getAttribute('aria-label')).toBe('Week of 11/29: Opened 1, Merged 1');
-    expect(weeks.at(-2)?.getAttribute('aria-label')).toBe('Week of 11/22: Opened 1, Merged 0');
-    expect(chart.querySelectorAll('polyline').length).toBe(2);
+    expect(weeks.at(-1)?.getAttribute('aria-label')).toBe(
+      'Week of 11/29: Opened 1, Merged 1, Closed unmerged 1',
+    );
+    expect(weeks.at(-2)?.getAttribute('aria-label')).toBe(
+      'Week of 11/22: Opened 1, Merged 0, Closed unmerged 0',
+    );
+    expect(chart.querySelectorAll('polyline').length).toBe(3);
   });
 
   test('[METR0-BUS-U07] shows the agents by their name, not the slug that identifies them', async () => {

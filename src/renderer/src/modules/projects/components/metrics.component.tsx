@@ -256,7 +256,7 @@ function Legend({
 }: {
   readonly items: readonly {
     readonly label: string;
-    readonly tone: 'info' | 'amber' | 'positive';
+    readonly tone: 'info' | 'amber' | 'positive' | 'idle';
   }[];
 }): ReactElement {
   return (
@@ -277,11 +277,13 @@ interface PullWeek {
   readonly at: number;
   opened: number;
   merged: number;
+  closed: number;
 }
 
 /**
- * As últimas semanas, da mais velha à desta: quantos PRs os agentes abriram (pelo começo da tarefa) e
- * quantos foram mergeados (pelo evento do merge).
+ * As últimas semanas, da mais velha à desta: quantos PRs os agentes abriram (pelo começo da tarefa),
+ * quantos foram mergeados (pelo evento do merge) e quantos foram fechados sem merge (pelo último
+ * fechamento: um PR reaberto e fechado de novo conta uma vez, na semana em que fechou por último).
  */
 function pullWeeks(tasks: readonly Task[], today: Today): PullWeek[] {
   const first = today.week - (PULL_WEEKS - 1) * WEEK;
@@ -289,6 +291,7 @@ function pullWeeks(tasks: readonly Task[], today: Today): PullWeek[] {
     at: first + index * WEEK,
     opened: 0,
     merged: 0,
+    closed: 0,
   }));
   const weekOf = (at: string): PullWeek | undefined =>
     weeks[Math.floor((Date.parse(at) - first) / WEEK)];
@@ -299,18 +302,26 @@ function pullWeeks(tasks: readonly Task[], today: Today): PullWeek[] {
       const merge = pull.events.find(({ kind }) => kind === 'merged');
       const merged = merge && weekOf(merge.at);
       if (merged) merged.merged += 1;
+      // O GitHub fecha também o PR que mergeia: o fechamento só conta no PR sem merge.
+      const close =
+        pull.verdict === 'closed' && pull.events.findLast(({ kind }) => kind === 'closed');
+      const closed = close && weekOf(close.at);
+      if (closed) closed.closed += 1;
     }
   }
   return weeks;
 }
 
-/** Os PRs que os agentes abriram contra os que foram mergeados, por semana, em duas linhas. */
+/**
+ * Os PRs que os agentes abriram contra os que foram mergeados e os que foram fechados sem merge, por
+ * semana, em três linhas.
+ */
 function Pulls({ tasks }: { readonly tasks: readonly Task[] }): ReactElement | null {
   const { metrics } = useWording();
   const formats = useFormats();
   const today = useToday();
   const weeks = pullWeeks(tasks, today);
-  const most = Math.max(...weeks.flatMap(({ opened, merged }) => [opened, merged]));
+  const most = Math.max(...weeks.flatMap(({ opened, merged, closed }) => [opened, merged, closed]));
   if (most === 0) return null;
   return (
     <Section title={metrics.pullsPerWeek}>
@@ -318,13 +329,14 @@ function Pulls({ tasks }: { readonly tasks: readonly Task[] }): ReactElement | n
         items={[
           { label: metrics.openedPulls, tone: 'info' },
           { label: metrics.mergedPulls, tone: 'positive' },
+          { label: metrics.closedPulls, tone: 'idle' },
         ]}
       />
       <Lines
         label={metrics.pullsPerWeek}
-        points={weeks.map(({ at, opened, merged }) => ({
+        points={weeks.map(({ at, opened, merged, closed }) => ({
           key: String(at),
-          label: `${metrics.weekOf(formats.day(at))}: ${metrics.openedPulls} ${formats.number(opened)}, ${metrics.mergedPulls} ${formats.number(merged)}`,
+          label: `${metrics.weekOf(formats.day(at))}: ${metrics.openedPulls} ${formats.number(opened)}, ${metrics.mergedPulls} ${formats.number(merged)}, ${metrics.closedPulls} ${formats.number(closed)}`,
           tip: (
             <>
               <Text size="small">{metrics.weekOf(formats.day(at))}</Text>
@@ -340,12 +352,19 @@ function Pulls({ tasks }: { readonly tasks: readonly Task[] }): ReactElement | n
               >
                 {formats.number(merged)}
               </Fact>
+              <Fact
+                label={metrics.closedPulls}
+                leading={<Dot label={metrics.closedPulls} tone="idle" />}
+              >
+                {formats.number(closed)}
+              </Fact>
             </>
           ),
         }))}
         series={[
           { key: 'opened', tone: 'info', values: weeks.map(({ opened }) => opened) },
           { key: 'merged', tone: 'positive', values: weeks.map(({ merged }) => merged) },
+          { key: 'closed', tone: 'idle', values: weeks.map(({ closed }) => closed) },
         ]}
         top={formats.number(most)}
       />

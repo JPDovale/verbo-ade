@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
+import type { PullView } from '../../../../../shared/schemas/metrics.schema';
 import { PullComponent } from './pull.component';
 
 const url = 'https://github.com/ana/loja/pull/7';
@@ -22,6 +23,13 @@ const details = {
   checks: { passed: 4, failed: 1, pending: 0, skipped: 0 },
   review: 'approved',
 } as const;
+
+/** O ícone que o PR mostra, num desfecho. */
+function iconOf(verdict: PullView['verdict']): string | null | undefined {
+  return render(<PullComponent pull={{ url, verdict, openedByAgent: true, events: [] }} />)
+    .container.querySelector('a [data-icon]')
+    ?.getAttribute('data-icon');
+}
 
 describe('PullComponent', () => {
   test('[PULL-BUS-U01] is one line with the number, the repository and the outcome, linking to the real PR', () => {
@@ -111,5 +119,17 @@ describe('PullComponent', () => {
     const link = view.getByRole('link', { name: 'Open pull request #7 on GitHub' });
     expect(link.textContent).toBe('');
     expect(link.getAttribute('href')).toBe(url);
+  });
+
+  test('[PULL-BUS-U05] the icon tells the outcome: open, merged (also while observed, reverted or fixed) or closed unmerged', () => {
+    document.documentElement.lang = 'en';
+    const verdicts: PullView['verdict'][] = ['open', 'observing', 'accepted', 'reverted', 'closed'];
+    expect(verdicts.map(iconOf)).toStrictEqual([
+      'pull',
+      'merged',
+      'merged',
+      'merged',
+      'closedPull',
+    ]);
   });
 });

@@ -150,10 +150,26 @@ function menuOf(task: Task, wording: Wording): NonNullable<NavItemProps['menu']>
   ];
 }
 
+/** Quando o PR andou por último (o último evento dele; sem nenhum, nunca). */
+function movedAt(pull: PullView): string {
+  return pull.events.at(-1)?.at ?? '';
+}
+
+/**
+ * O PR que a barra mostra ao lado da tarefa: o aberto, enquanto houver um; senão, o que andou por
+ * último (mergeado ou fechado), com o ícone do desfecho dele.
+ */
+function shownPull(pulls: readonly PullView[]): PullView | undefined {
+  return (
+    pulls.find((one) => one.verdict === 'open') ??
+    pulls.toSorted((a, b) => movedAt(b).localeCompare(movedAt(a))).at(0)
+  );
+}
+
 /**
  * Um chat na barra: com quem ele conversa (o mascote do agente, a marca da sala ou a do provedor,
  * no estado dele), o título e, embaixo, o agente (com a branch da tarefa), a sala ou o modelo, com o
- * que ele espera da pessoa na frente. À direita, o sinal do estado e o PR aberto. Quando ele delegou
+ * que ele espera da pessoa na frente. À direita, o sinal do estado e o PR (o aberto; senão, o mergeado ou fechado). Quando ele delegou
  * tarefas, é a sala inteira num item só. Enquanto os agentes e as salas do lugar não chegam, o esboço
  * dele, do mesmo tamanho: o rosto e a linha de baixo não trocam na frente da pessoa.
  */
@@ -179,9 +195,7 @@ function Item({
   const family = [chat, ...members];
   // Os subagentes contam no estado e na última mensagem, mas não mudam a linha de baixo.
   const agents = { chat, members: members.filter((one) => one.subagent === undefined) };
-  const pull = family
-    .flatMap((one) => pulls?.get(one.id) ?? [])
-    .find((one) => one.verdict === 'open');
+  const pull = shownPull(family.flatMap((one) => pulls?.get(one.id) ?? []));
   if (crew.loading === true) return <Skeleton rows={1} />;
   const saying = sayingOf(status, wording);
   const detail = detailOf(agents, crew, wording);

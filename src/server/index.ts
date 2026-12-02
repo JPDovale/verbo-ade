@@ -517,7 +517,7 @@ function metricsJob(base: Foundations, gh: ReturnType<typeof githubKit>): Job {
       const refreshed = await sync.execute(project, false, base.pulls.forProject(project));
       if (!refreshed.ok) say(`metrics: ${refreshed.error.message}`);
     }
-    await base.clock.sleep(15 * 60_000);
+    await base.clock.sleep(5 * 60_000);
     void watch();
   }
   return {

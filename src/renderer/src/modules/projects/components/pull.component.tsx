@@ -1,12 +1,16 @@
 import { useState, type ReactElement } from 'react';
 import { Dot } from '../../../design-system/primitives/dot.primitive';
 import { HoverCard } from '../../../design-system/primitives/hover-card.primitive';
-import { Icon } from '../../../design-system/primitives/icon.primitive';
+import { Icon, type IconName } from '../../../design-system/primitives/icon.primitive';
 import { Link } from '../../../design-system/primitives/link.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import { PULL_OBSERVATION_MS, type PullView } from '../../../../../shared/schemas/metrics.schema';
+import {
+  PULL_OBSERVATION_MS,
+  type PullVerdict,
+  type PullView,
+} from '../../../../../shared/schemas/metrics.schema';
 import { Fact } from '../../../design-system/patterns/fact.pattern';
 import { useFormats } from '../hooks/use-formats.hook';
 import { usePullDetails, type PullDetailsState } from '../hooks/use-pull-details.hook';
@@ -18,6 +22,17 @@ type Pull = Pick<
   PullView,
   'url' | 'verdict' | 'openedByAgent' | 'humanInteractionsBeforeOpen' | 'events'
 >;
+
+/** O desenho do PR: aberto (ou ainda sem PR), fechado sem merge; os outros desfechos já mergearam. */
+const ICONS: Readonly<Partial<Record<PullVerdict, IconName>>> = {
+  open: 'pull',
+  'no-pr': 'pull',
+  closed: 'closedPull',
+};
+
+function iconOf(verdict: PullVerdict): IconName {
+  return ICONS[verdict] ?? 'merged';
+}
 
 /** O repositório (`dono/nome`) e o número do PR, tirados do link. */
 function placeOf(url: string): { readonly repo: string; readonly number: string } {
@@ -47,7 +62,7 @@ function Details({
   return (
     <>
       <Stack align="center" direction="row" gap="small">
-        <Icon name="pull" size="small" tone="faint" />
+        <Icon name={iconOf(pull.verdict)} size="small" tone="faint" />
         <Text inline size="small" tone="muted">{`${repo} #${number}`}</Text>
         <Spacer />
         <Dot label={verdicts.label(pull.verdict)} tone={verdicts.tone(pull.verdict)} />
@@ -114,12 +129,18 @@ export function PullComponent({
   if (compact)
     return (
       <HoverCard {...card}>
-        <Link hint={false} href={pull.url} icon="pull" label={label} variant="icon" />
+        <Link
+          hint={false}
+          href={pull.url}
+          icon={iconOf(pull.verdict)}
+          label={label}
+          variant="icon"
+        />
       </HoverCard>
     );
   return (
     <HoverCard {...card} layout="row">
-      <Link hint={false} href={pull.url} icon="pull" label={label} variant="row">
+      <Link hint={false} href={pull.url} icon={iconOf(pull.verdict)} label={label} variant="row">
         <Text inline size="small">{`#${number}`}</Text>
         <Text inline size="small" tone="faint">
           {repo}
