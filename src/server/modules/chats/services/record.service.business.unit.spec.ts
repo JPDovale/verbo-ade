@@ -256,12 +256,21 @@ describe('RecordService', () => {
     expect(record.execute(CHAT, { kind: 'end', ok: true, session: undefined }).ok).toBe(true);
   });
 
-  test('[CHRECS-BUS-U08] the usage is recorded with its time; the text arriving is never recorded', () => {
+  test('[CHRECS-BUS-U08] the usage is recorded with its time, and the chat.md keeps the last one with its parts; the text arriving is never recorded', () => {
     const dir = root();
-    const { record } = service(new FsAdapter(dir));
+    const { record, transcripts } = service(new FsAdapter(dir));
+    const parts = [
+      { part: 'system' as const, tokens: 300 },
+      { part: 'messages' as const, tokens: 600 },
+    ];
+    const context = { at: AT, used: 900, limit: 1000, parts };
     expect(
-      record.execute(CHAT, { kind: 'event', event: { type: 'usage', used: 900, limit: 1000 } }),
-    ).toStrictEqual({ ok: true, value: { chat: CHAT, images: [] } });
+      record.execute(CHAT, {
+        kind: 'event',
+        event: { type: 'usage', used: 900, limit: 1000, parts },
+      }),
+    ).toStrictEqual({ ok: true, value: { chat: { ...CHAT, context }, images: [] } });
+    expect(transcripts.read('c1')).toStrictEqual({ ok: true, value: { ...CHAT, context } });
     expect(
       record.execute(CHAT, {
         kind: 'event',
@@ -272,7 +281,7 @@ describe('RecordService', () => {
       error: { code: 'not-recorded', message: 'O texto que está chegando não é gravado.' },
     });
     expect(history(dir)).toBe(
-      `${JSON.stringify({ type: 'usage', used: 900, limit: 1000, at: AT })}\n`,
+      `${JSON.stringify({ type: 'usage', used: 900, limit: 1000, parts, at: AT })}\n`,
     );
   });
 

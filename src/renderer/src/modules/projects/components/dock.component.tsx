@@ -11,6 +11,7 @@ import { useUsage } from '../hooks/use-usage.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { ReportComponent } from '../../terminal/components/report.component';
 import { SectionComponent as TerminalComponent } from '../../terminal/components/section.component';
+import { ContextComponent, type AgentContext } from './context.component';
 import { DockedComponent } from './docked.component';
 import { PullComponent } from './pull.component';
 import { RunComponent } from './run.component';
@@ -200,9 +201,9 @@ function Beside({
 }
 
 /**
- * A seção lateral da janela de um chat: as worktrees da conversa (onde se inicia um sandbox), os
- * sandboxes em que ela está rodando e os testes dela. Aparece sozinha quando há um deles, e pode
- * ser recolhida. Uma porta
+ * A seção lateral da janela de um chat: a janela de contexto de cada agente, as worktrees da conversa
+ * (onde se inicia um sandbox), os sandboxes em que ela está rodando e os testes dela. Aparece sozinha
+ * quando há um deles, e pode ser recolhida. Uma porta
  * pressionada abre no navegador do app (`onBrowse` mostra a janela dele). O terminal de um sandbox
  * abre numa seção à esquerda desta, que o conteúdo divide com ela, e a saída de uma execução de
  * testes também.
@@ -211,11 +212,13 @@ export function DockComponent({
   renderFace,
   nameOf,
   pulls = [],
+  contexts = [],
   ...source
 }: DockSource & {
   readonly renderFace?: Face | undefined;
   readonly nameOf?: Name | undefined;
   readonly pulls?: readonly PullView[];
+  readonly contexts?: readonly AgentContext[];
 }): ReactElement | null {
   const wording = useWording();
   const dock = useDock(source);
@@ -223,7 +226,7 @@ export function DockComponent({
   const environment =
     dock.sandboxes.length + dock.worktrees.length + dock.runs.length > 0 ||
     dock.failed !== undefined;
-  if (!environment && pulls.length === 0) return null;
+  if (!environment && pulls.length === 0 && contexts.length === 0) return null;
   return (
     <>
       <Beside dock={dock} onHide={() => setSide(undefined)} side={side} />
@@ -234,6 +237,7 @@ export function DockComponent({
         open={dock.open}
         toggleLabel={dock.open ? wording.hideDock : wording.showDock}
       >
+        <ContextComponent contexts={contexts} face={renderFace} nameOf={nameOf} />
         <Worktrees dock={dock} />
         <Sandboxes
           dock={dock}

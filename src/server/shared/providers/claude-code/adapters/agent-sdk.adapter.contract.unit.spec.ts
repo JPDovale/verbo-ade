@@ -219,6 +219,17 @@ const breaking: AgentSdkOptions['query'] = () => {
   throw new Error('CLI sumiu');
 };
 
+/** Os eventos de um turno cuja sessão diz a janela assim (ou falha ao dizer). */
+async function windowTurn(getContextUsage: () => Promise<unknown>): Promise<TurnEvent[]> {
+  const emitted: TurnEvent[] = [];
+  const query: AgentSdkOptions['query'] = () =>
+    Object.assign(stream([assistant([]), success('ok')]), { getContextUsage });
+  await adapter(scripted().runner, query).converse(SUBSCRIPTION, turnOf(), (event) =>
+    emitted.push(event),
+  );
+  return emitted;
+}
+
 describe('AgentSdkAdapter.converse (contract)', () => {
   test('[CLAUDE-CTR-U01] runs the turn with the model, effort and permissions of the chat and translates each message', async () => {
     const { query, params } = querying(
@@ -557,5 +568,72 @@ describe('AgentSdkAdapter.converse (contract)', () => {
       'mcp__verbo__delegate',
       'mcp__verbo__run_tests',
     ]);
+  });
+
+  test('[CLAUDE-CTR-U13] at the end of the turn the window comes from the /context of the session, by parts; while it is read the input stays open', async () => {
+    const asked: unknown[] = [];
+    let open = false;
+    const report = {
+      totalTokens: 41_000,
+      rawMaxTokens: 200_000,
+      categories: [
+        { id: 'system_prompt', name: 'System prompt', tokens: 3000, kind: 'used' },
+        { id: 'system_tools', name: 'System tools', tokens: 12_000, kind: 'used' },
+        { id: 'mcp_tools', name: 'MCP tools', tokens: 4000, kind: 'used' },
+        { id: 'mcp_tools_deferred', name: 'MCP tools (deferred)', tokens: 9000, kind: 'deferred' },
+        { id: 'memory_files', name: 'Memory files', tokens: 2000, kind: 'used' },
+        { id: 'messages', name: 'Messages', tokens: 19_999.6, kind: 'used' },
+        { name: 'Something new', tokens: 1, kind: 'used' },
+        { id: 'autocompact_buffer', name: 'Autocompact buffer', tokens: 33_000, kind: 'buffer' },
+        { id: 'free_space', name: 'Free space', tokens: 126_000, kind: 'free' },
+      ],
+    };
+    const query: AgentSdkOptions['query'] = (input) => {
+      const prompt = input.prompt;
+      assert(typeof prompt === 'object', 'o chat manda as mensagens');
+      const messages = prompt[Symbol.asyncIterator]();
+      return Object.assign(stream([assistant([]), success('ok')]), {
+        getContextUsage: async (options?: unknown) => {
+          asked.push(options);
+          await messages.next();
+          const after = messages.next();
+          // Uma entrada já fechada termina em poucas voltas da fila de microtarefas.
+          const later = Array.from({ length: 20 }).reduce<Promise<boolean>>(
+            (turn) => turn.then(() => true),
+            Promise.resolve(true),
+          );
+          open = await Promise.race([after.then(() => false), later]);
+          return report;
+        },
+      });
+    };
+    const emitted: TurnEvent[] = [];
+    await adapter(scripted().runner, query).converse(SUBSCRIPTION, turnOf(), (event) =>
+      emitted.push(event),
+    );
+    expect(asked).toStrictEqual([{ detail: 'summary' }]);
+    expect(open).toBe(true);
+    expect(emitted).toStrictEqual([
+      {
+        type: 'usage',
+        used: 41_000,
+        limit: 200_000,
+        parts: [
+          { part: 'system', tokens: 15_001 },
+          { part: 'mcp', tokens: 4000 },
+          { part: 'memory', tokens: 2000 },
+          { part: 'messages', tokens: 20_000 },
+          { part: 'buffer', tokens: 33_000 },
+        ],
+      },
+    ]);
+  });
+
+  test('[CLAUDE-CTR-U14] a session that cannot tell the window, or breaks telling it, leaves what the last answer counted', async () => {
+    const counted = [{ type: 'usage', used: 2 }];
+    expect(await windowTurn(() => Promise.reject(new Error('CLI caiu')))).toStrictEqual(counted);
+    expect(await windowTurn(() => Promise.resolve({ totalTokens: 'muitos' }))).toStrictEqual(
+      counted,
+    );
   });
 });

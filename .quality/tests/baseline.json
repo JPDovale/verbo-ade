@@ -1903,7 +1903,7 @@
     },
     "CHRECS-BUS-U08": {
       "spec": "src/server/modules/chats/services/record.service.business.unit.spec.ts",
-      "assertions": 3
+      "assertions": 4
     },
     "CHRECS-BUS-U09": {
       "spec": "src/server/modules/chats/services/record.service.business.unit.spec.ts",
@@ -2524,6 +2524,14 @@
     "CLAUDE-CTR-U12": {
       "spec": "src/server/shared/providers/claude-code/adapters/agent-sdk.adapter.contract.unit.spec.ts",
       "assertions": 3
+    },
+    "CLAUDE-CTR-U13": {
+      "spec": "src/server/shared/providers/claude-code/adapters/agent-sdk.adapter.contract.unit.spec.ts",
+      "assertions": 3
+    },
+    "CLAUDE-CTR-U14": {
+      "spec": "src/server/shared/providers/claude-code/adapters/agent-sdk.adapter.contract.unit.spec.ts",
+      "assertions": 2
     },
     "CLAUDE-VAL-U01": {
       "spec": "src/server/shared/providers/claude-code/adapters/agent-sdk.adapter.validation.unit.spec.ts",
@@ -3733,6 +3741,22 @@
       "spec": "src/renderer/src/design-system/primitives/console.primitive.business.unit.spec.tsx",
       "assertions": 3
     },
+    "CONT0-BUS-U01": {
+      "spec": "src/renderer/src/modules/projects/components/context-dock.component.business.unit.spec.tsx",
+      "assertions": 4
+    },
+    "CONT0-BUS-U02": {
+      "spec": "src/renderer/src/modules/projects/components/context-dock.component.business.unit.spec.tsx",
+      "assertions": 1
+    },
+    "CONTEX-BUS-U01": {
+      "spec": "src/renderer/src/modules/projects/components/context.component.business.unit.spec.tsx",
+      "assertions": 5
+    },
+    "CONTEX-BUS-U02": {
+      "spec": "src/renderer/src/modules/projects/components/context.component.business.unit.spec.tsx",
+      "assertions": 3
+    },
     "CONTIN-BUS-U01": {
       "spec": "src/server/modules/chats/services/continue.service.business.unit.spec.ts",
       "assertions": 3
@@ -4140,6 +4164,10 @@
     "DOCK-BUS-U09": {
       "spec": "src/renderer/src/modules/projects/components/dock.component.business.unit.spec.tsx",
       "assertions": 5
+    },
+    "DOCK-BUS-U10": {
+      "spec": "src/renderer/src/modules/projects/components/dock.component.business.unit.spec.tsx",
+      "assertions": 2
     },
     "DOCKE-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/components/docked.component.business.unit.spec.tsx",
@@ -10948,6 +10976,10 @@
     "USEDO-BUS-U07": {
       "spec": "src/renderer/src/modules/projects/hooks/use-dock.hook.business.unit.spec.ts",
       "assertions": 2
+    },
+    "USEDOC-BUS-U01": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-dock-open.hook.business.unit.spec.ts",
+      "assertions": 4
     },
     "USEDRA-BUS-U01": {
       "spec": "src/renderer/src/modules/agents/hooks/use-draft.hook.business.unit.spec.ts",

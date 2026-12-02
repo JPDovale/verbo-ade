@@ -38,6 +38,7 @@ import type {
   SignInStatus,
 } from '../../../../../shared/schemas/connection.schema';
 import {
+  claudeContextSchema,
   claudeQuestionsSchema,
   claudeUsageSchema,
 } from '../../../../../shared/schemas/claude.schema';
@@ -49,12 +50,19 @@ const READ_USAGE = 'usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET';
 
 /**
  * O `query` do Claude Agent SDK: uma pergunta em texto, ou as mensagens de um chat; a sessão pode
- * ler o uso do plano e o estado dos servidores MCP.
+ * ler o uso do plano, o estado dos servidores MCP e o uso da janela de contexto.
  */
 type ClaudeQuery = (params: {
   prompt: string | AsyncIterable<SDKUserMessage>;
   options?: Options;
-}) => AsyncIterable<SDKMessage> & Partial<Pick<Query, typeof READ_USAGE | 'mcpServerStatus'>>;
+}) => AsyncIterable<SDKMessage> &
+  Partial<Pick<Query, typeof READ_USAGE | 'mcpServerStatus'>> & {
+    /** O `/context` da sessão (conferido antes de usar: a forma muda entre versões do CLI). */
+    getContextUsage?: (options: { detail: 'summary' }) => Promise<unknown>;
+  };
+
+/** Quanto esperar o Claude Code dizer o uso da janela de contexto no fim de um turno. */
+const CONTEXT_TIMEOUT = 10_000;
 
 /** Quanto esperar o Claude Code responder o uso, em milissegundos. */
 const USAGE_TIMEOUT = 20_000;
@@ -79,6 +87,7 @@ async function within<T>(promise: Promise<T>, limit: number): Promise<T> {
 /** Uma conversa que não manda nada: só deixa a sessão aberta até ser encerrada. */
 async function* idle(signal: AbortSignal): AsyncIterable<SDKUserMessage> {
   await new Promise<void>((resolve) => {
+    if (signal.aborted) resolve();
     signal.addEventListener('abort', () => resolve());
   });
   yield* [];
@@ -110,8 +119,11 @@ function describeInput(input: unknown): string {
   return clip(known ?? JSON.stringify(input) ?? '', INPUT_LIMIT);
 }
 
-/** A mensagem do usuário de um turno: as imagens e o texto. */
-async function* promptOf(turn: Turn): AsyncIterable<SDKUserMessage> {
+/**
+ * A mensagem do usuário de um turno: as imagens e o texto. A entrada fica aberta até `held` ser
+ * solto: o Claude Code ainda responde ao pedido do uso da janela depois do resultado.
+ */
+async function* promptOf(turn: Turn, held: AbortSignal): AsyncIterable<SDKUserMessage> {
   const images = turn.images.map((image) => ({
     type: 'image' as const,
     source: { type: 'base64' as const, media_type: image.mediaType, data: image.data },
@@ -121,6 +133,26 @@ async function* promptOf(turn: Turn): AsyncIterable<SDKUserMessage> {
     message: { role: 'user', content: [...images, { type: 'text', text: turn.prompt }] },
     parent_tool_use_id: null,
   };
+  yield* idle(held);
+}
+
+/**
+ * O uso da janela de contexto por partes (o `/context`), lido da sessão no fim do turno; sem ele (um
+ * Claude Code que não o diz, ou que não respondeu a tempo), o que a última resposta contou.
+ */
+async function windowOf(
+  session: ReturnType<ClaudeQuery>,
+  counted: TurnEvent | undefined,
+): Promise<TurnEvent | undefined> {
+  const read = session.getContextUsage;
+  if (!read) return counted;
+  try {
+    const report = await within(read.call(session, { detail: 'summary' }), CONTEXT_TIMEOUT);
+    const parsed = claudeContextSchema.safeParse(report);
+    return parsed.success ? { type: 'usage', ...parsed.data } : counted;
+  } catch {
+    return counted;
+  }
 }
 
 type AssistantBlock = Extract<SDKMessage, { type: 'assistant' }>['message']['content'][number];
@@ -661,13 +693,15 @@ export class AgentSdkAdapter extends ClaudeCodeProvider {
     };
     let session = turn.session;
     const arrival = new Arrival();
+    const held = new AbortController();
     try {
-      const messages = this.options.query({ prompt: promptOf(turn), options });
+      const messages = this.options.query({ prompt: promptOf(turn, held.signal), options });
       for await (const message of messages) {
         session = follow(turn, session, message.session_id);
         [...arrival.observe(message), ...eventsOf(message)].forEach(emit);
         if (message.type !== 'result') continue;
-        [arrival.usage(message)].forEach((usage) => usage && emit(usage));
+        const usage = await windowOf(messages, arrival.usage(message));
+        if (usage) emit(usage);
         recordSpend(turn, message);
         const failure = ending(message);
         if (failure) emit(failure);
@@ -680,6 +714,8 @@ export class AgentSdkAdapter extends ClaudeCodeProvider {
         code: 'converse-failed',
         message: `O Claude Code parou: ${error instanceof Error ? error.message : String(error)}`,
       });
+    } finally {
+      held.abort();
     }
   }
 }

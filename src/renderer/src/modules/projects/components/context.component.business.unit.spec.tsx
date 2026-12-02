@@ -1,0 +1,81 @@
+import { render, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { ContextComponent, type AgentContext } from './context.component';
+
+const AT = '2026-12-02T12:00:00.000Z';
+
+/** O líder, com a janela dividida em partes, e o agente que ele chamou, que roda no Codex (só o total). */
+const contexts: AgentContext[] = [
+  {
+    chat: 'lider',
+    context: {
+      at: AT,
+      used: 50_000,
+      limit: 200_000,
+      parts: [
+        { part: 'system', tokens: 15_000 },
+        { part: 'mcp', tokens: 5000 },
+        { part: 'messages', tokens: 30_000 },
+        { part: 'buffer', tokens: 33_000 },
+      ],
+    },
+  },
+  { chat: 'revisor', context: { at: AT, used: 12_000, limit: 400_000 } },
+];
+
+const NAMES = new Map([
+  ['lider', 'Líder'],
+  ['revisor', 'Revisor'],
+]);
+
+describe('ContextComponent', () => {
+  test('[CONTEX-BUS-U01] shows the window of each agent in sequence, with the share in use and each part with its tokens', () => {
+    document.documentElement.lang = 'en';
+    const view = within(
+      render(
+        <ContextComponent
+          contexts={contexts}
+          face={(chat) => <i data-face={chat} />}
+          nameOf={(chat) => NAMES.get(chat)}
+        />,
+      ).container,
+    );
+    expect(view.getByText('Context window').textContent).toBe('Context window');
+    expect(
+      view.getAllByRole('img').flatMap((bar) => bar.getAttribute('aria-label') ?? []),
+    ).toStrictEqual([
+      'Líder: 50K / 200K · 25%',
+      'System',
+      'MCP',
+      'Messages',
+      'Compaction reserve',
+      'Free',
+      'Revisor: 12K / 400K · 3%',
+    ]);
+    expect(view.getByText('Líder').textContent).toBe('Líder');
+    expect(view.getByText('Revisor').textContent).toBe('Revisor');
+    const rows = view.getAllByText(/^(?:System|MCP|Messages|Compaction reserve|Free)$/, {
+      selector: 'span',
+    });
+    expect(
+      rows.map((row) => [row.textContent, row.nextElementSibling?.nextElementSibling?.textContent]),
+    ).toStrictEqual([
+      ['System', '15K'],
+      ['MCP', '5K'],
+      ['Messages', '30K'],
+      ['Compaction reserve', '33K'],
+      ['Free', '117K'],
+    ]);
+  });
+
+  test('[CONTEX-BUS-U02] without any window there is no section; without the size of the window, only the tokens in use', () => {
+    document.documentElement.lang = 'pt';
+    expect(render(<ContextComponent contexts={[]} />).container.innerHTML).toBe('');
+    const view = within(
+      render(<ContextComponent contexts={[{ chat: 'solto', context: { at: AT, used: 900 } }]} />)
+        .container,
+    );
+    expect(view.getByText('Janela de contexto').textContent).toBe('Janela de contexto');
+    expect(view.getByRole('img').getAttribute('aria-label')).toBe('solto: 900');
+  });
+});

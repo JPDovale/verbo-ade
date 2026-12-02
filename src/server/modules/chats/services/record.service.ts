@@ -56,7 +56,8 @@ function fileNameOf(call: string): string {
  * Grava no histórico de um chat, do mesmo jeito para qualquer provedor: a hora em cada evento, as
  * imagens em `attachments/`, a saída inteira dos comandos em `outputs/` (fora do git, garantido pelo
  * `.gitignore`), as imagens do disco que uma resposta mostra em `attachments/`, o título na primeira
- * mensagem e a sessão do provedor (no `chat.md`, assim que o provedor a conhece, e no fim do turno). A
+ * mensagem, a sessão do provedor (no `chat.md`, assim que o provedor a conhece, e no fim do turno) e o
+ * uso da janela de contexto (no `chat.md`, a cada vez que o provedor o diz). A
  * hora da mensagem da pessoa e a do fim do turno ficam no `lastAt`, que ordena a barra.
  */
 export class RecordService {
@@ -80,7 +81,18 @@ export class RecordService {
     const event = this.persisted(chat.id, entry.event, at.value);
     if (!event.ok) return event;
     const appended = this.transcripts.append(chat.id, event.value);
-    return appended.ok ? ok({ chat, images: [] }) : appended;
+    if (!appended.ok) return appended;
+    if (event.value.type === 'usage') return this.context(chat, event.value);
+    return ok({ chat, images: [] });
+  }
+
+  /** O uso da janela de contexto vai também para o `chat.md`: a seção lateral lê de lá. */
+  private context(
+    chat: Chat,
+    { type: _type, ...context }: Extract<ChatEvent, { type: 'usage' }>,
+  ): Result<Recorded, AppError> {
+    const saved = this.transcripts.patch(chat.id, (current) => ({ ...current, context }));
+    return saved.ok ? ok({ chat: saved.value, images: [] }) : saved;
   }
 
   private user(

@@ -34,6 +34,8 @@ import { WelcomeComponent } from './welcome.component';
 import type { ChatTile, Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useDraft, type DraftEditor } from '../../agents/hooks/use-draft.hook';
 import { useText } from '../../language/hooks/use-text.hook';
+import type { AgentContext } from '../../projects/components/context.component';
+import { ContextDockComponent } from '../../projects/components/context-dock.component';
 import { DockComponent } from '../../projects/components/dock.component';
 
 type Usage = Extract<ChatEvent, { type: 'usage' }>;
@@ -486,9 +488,34 @@ function benchedWith(chat: Chat, list: readonly Chat[]): Chat[] {
   return chat.subject ? lineageOf(chat, list) : [chat];
 }
 
+/** O uso da janela de um evento do histórico, como o `chat.md` o guarda. */
+function contextOf({ type: _type, ...context }: Usage): AgentContext['context'] {
+  return context;
+}
+
 /**
- * A seção lateral do chat aberto num projeto: os sandboxes e os testes de onde ele trabalha (a cópia
- * da tarefa, ou o projeto) e, num chat de agente ou de sala, os dos agentes que ele chamou.
+ * A janela de contexto de cada agente da conversa (o chat e os que nasceram dele, na ordem em que
+ * nasceram), como o `chat.md` de cada um a guarda; o chat aberto, de antes de ela ir para o
+ * `chat.md`, pelo último uso do histórico.
+ */
+function contextsOf(
+  chat: Chat,
+  list: readonly Chat[],
+  events: readonly ChatEvent[],
+): AgentContext[] {
+  const usage = events.findLast((event): event is Usage => event.type === 'usage');
+  const fallback = usage && contextOf(usage);
+  return lineageOf(chat, list).flatMap((one) => {
+    const listed = list.find((other) => other.id === one.id) ?? one;
+    const context = listed.context ?? (one.id === chat.id ? fallback : undefined);
+    return context ? [{ chat: one.id, context }] : [];
+  });
+}
+
+/**
+ * A seção lateral do chat aberto: a janela de contexto de cada agente da conversa e, num projeto, os
+ * sandboxes e os testes de onde ele trabalha (a cópia da tarefa, ou o projeto) e, num chat de agente
+ * ou de sala, os dos agentes que ele chamou.
  */
 function Bench({
   conversation,
@@ -507,22 +534,25 @@ function Bench({
   if (state.status !== 'ready') return null;
   const { chat } = state.history;
   const { project } = chat;
-  if (project === undefined) return null;
+  const people = {
+    contexts: contextsOf(chat, list, state.history.events),
+    nameOf: (id: string) =>
+      nameOf(
+        list.find((one) => one.id === id),
+        crew,
+      ),
+    renderFace: (id: string) => {
+      const asker = list.find((one) => one.id === id);
+      return asker && <FaceComponent chat={asker} crew={crew} size="small" />;
+    },
+  };
+  if (project === undefined) return <ContextDockComponent key={chat.id} {...people} />;
   const chats = benchedWith(chat, list);
   return (
     <DockComponent
+      {...people}
       branches={chats.flatMap((one) => (one.worktree ? [one.worktree.branch] : []))}
       chats={chats.map((one) => one.id)}
-      nameOf={(id) =>
-        nameOf(
-          list.find((one) => one.id === id),
-          crew,
-        )
-      }
-      renderFace={(id) => {
-        const asker = list.find((one) => one.id === id);
-        return asker && <FaceComponent chat={asker} crew={crew} size="small" />;
-      }}
       folders={chats.map((one) => one.worktree?.path ?? one.project ?? project)}
       key={chat.id}
       onBrowse={tile.browse}

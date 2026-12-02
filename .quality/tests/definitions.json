@@ -1837,6 +1837,24 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/projects/components/context-dock.component.tsx": {
+      "code": "CONT0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/context.component.tsx": {
+      "code": "CONTEX",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/projects/components/dock.component.tsx": {
       "code": "DOCK",
       "categories": {
@@ -2019,6 +2037,15 @@
     },
     "src/renderer/src/modules/projects/hooks/use-containers.hook.ts": {
       "code": "USECNT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-dock-open.hook.ts": {
+      "code": "USEDOC",
       "categories": {
         "business": true,
         "validation": false,

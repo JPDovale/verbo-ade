@@ -228,4 +228,39 @@ describe('DockComponent', () => {
     expect(view.queryByText('Tests')).toBe(null);
     unmount();
   });
+
+  test('[DOCK-BUS-U10] the context window of the agents alone opens the sidebar, above the pull requests', () => {
+    document.documentElement.lang = 'en';
+    localStorage.clear();
+    const prior = dockOf([], []);
+    prior.unmount();
+    const contexts = [{ chat: 'chat', context: { at: '2026-12-02T12:00:00.000Z', used: 900 } }];
+    const pull = {
+      chat: 'chat',
+      project: '/loja',
+      url: 'https://github.com/ana/loja/pull/7',
+      openedByAgent: true,
+      verdict: 'open' as const,
+      events: [],
+    };
+    const docked = render(
+      <DockComponent
+        branches={[]}
+        chats={['chat']}
+        contexts={contexts}
+        folders={['/loja']}
+        nameOf={() => 'Revisor'}
+        project="/loja"
+        pulls={[pull]}
+      />,
+    );
+    const aside = within(
+      within(docked.container).getByRole('complementary', { name: 'Environment' }),
+    );
+    expect(
+      aside.getAllByText(/^(?:Context window|Pull requests|Tests)$/).map((one) => one.textContent),
+    ).toStrictEqual(['Context window', 'Pull requests']);
+    expect(aside.getByRole('img', { name: 'Revisor: 900' }).tagName).toBe('svg');
+    docked.unmount();
+  });
 });

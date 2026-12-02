@@ -1,0 +1,152 @@
+import type { ReactElement, ReactNode } from 'react';
+import { Fact } from '../../../design-system/patterns/fact.pattern';
+import { Field } from '../../../design-system/patterns/field.pattern';
+import { Dot } from '../../../design-system/primitives/dot.primitive';
+import {
+  Proportion,
+  type ProportionPart,
+} from '../../../design-system/primitives/proportion.primitive';
+import { Spacer } from '../../../design-system/primitives/spacer.primitive';
+import { Stack } from '../../../design-system/primitives/stack.primitive';
+import { Text } from '../../../design-system/primitives/text.primitive';
+import type { ChatContext, ContextPart } from '../../../../../shared/schemas/chat.schema';
+import { useFormats } from '../hooks/use-formats.hook';
+import { useWording } from '../hooks/use-wording.hook';
+
+/** A janela de contexto de um agente da conversa: o chat dele e o uso no fim do último turno. */
+export interface AgentContext {
+  readonly chat: string;
+  readonly context: ChatContext;
+}
+
+/** A cor de cada parte, na barra e no ponto da linha dela. */
+const TONES = {
+  system: 'idle',
+  mcp: 'info',
+  agents: 'positive',
+  memory: 'amber',
+  skills: 'accent',
+  messages: 'violet',
+  buffer: 'track',
+} as const satisfies Record<ContextPart, ProportionPart['tone']>;
+
+/** O que sobra da janela fora do que está em uso e da reserva (sem a janela, nada a dizer). */
+function freeOf({ used, limit, parts = [] }: ChatContext): number | undefined {
+  if (limit === undefined) return undefined;
+  const buffer = parts.find(({ part }) => part === 'buffer')?.tokens ?? 0;
+  return Math.max(0, limit - used - buffer);
+}
+
+/**
+ * A barra da janela: as partes em uso da esquerda para a direita (sem partes, o uso inteiro), o livre
+ * vazio e a reserva de compactação encostada no fim, como no `/context`.
+ */
+function barOf(context: ChatContext): ProportionPart[] {
+  const parts = context.parts ?? [];
+  const filled = parts.filter(({ part }) => part !== 'buffer');
+  const reserve = parts.filter(({ part }) => part === 'buffer');
+  return [
+    ...(filled.length === 0
+      ? [{ value: context.used, tone: 'violet' as const }]
+      : filled.map(({ part, tokens }) => ({ value: tokens, tone: TONES[part] }))),
+    { value: freeOf(context) ?? 0, tone: 'none' },
+    ...reserve.map(({ tokens }) => ({ value: tokens, tone: TONES.buffer })),
+  ];
+}
+
+/** As linhas das partes, cada uma com o ponto da cor dela e os tokens, e o espaço livre no fim. */
+function Parts({ context }: { readonly context: ChatContext }): ReactElement | null {
+  const { contextParts } = useWording();
+  const { compact } = useFormats();
+  const parts = context.parts ?? [];
+  const free = freeOf(context);
+  if (parts.length === 0) return null;
+  return (
+    <Stack align="stretch" gap="hair">
+      {parts.map(({ part, tokens }) => (
+        <Fact
+          key={part}
+          label={contextParts[part]}
+          leading={<Dot label={contextParts[part]} tone={TONES[part]} />}
+        >
+          {compact(tokens)}
+        </Fact>
+      ))}
+      {free !== undefined && (
+        <Fact label={contextParts.free} leading={<Dot label={contextParts.free} tone="rail" />}>
+          {compact(free)}
+        </Fact>
+      )}
+    </Stack>
+  );
+}
+
+/** A janela de um agente: quem é, quanto dela está em uso, a barra e as partes. */
+function Window({
+  entry,
+  face,
+  name,
+}: {
+  readonly entry: AgentContext;
+  readonly face: ReactNode;
+  readonly name: string | undefined;
+}): ReactElement {
+  const wording = useWording();
+  const { compact } = useFormats();
+  const { used, limit } = entry.context;
+  const total =
+    limit === undefined
+      ? wording.contextUsed(compact(used))
+      : wording.contextUsed(compact(used), compact(limit), Math.round((used / limit) * 100));
+  return (
+    <Stack align="stretch" gap="small">
+      <Stack align="center" direction="row" gap="small">
+        {face}
+        <Text inline size="small">
+          {name ?? entry.chat}
+        </Text>
+        <Spacer />
+        <Text inline size="small" tone="muted">
+          {total}
+        </Text>
+      </Stack>
+      <Proportion
+        label={`${name ?? entry.chat}: ${total}`}
+        parts={barOf(entry.context)}
+        {...(limit === undefined ? {} : { max: limit })}
+      />
+      <Parts context={entry.context} />
+    </Stack>
+  );
+}
+
+/**
+ * A janela de contexto de cada agente da conversa, um depois do outro: o uso no fim do último turno,
+ * dividido nas partes que o provedor separa (o Codex só diz o total).
+ */
+export function ContextComponent({
+  contexts,
+  face,
+  nameOf,
+}: {
+  readonly contexts: readonly AgentContext[];
+  readonly face?: ((chat: string) => ReactNode) | undefined;
+  readonly nameOf?: ((chat: string) => string | undefined) | undefined;
+}): ReactElement | null {
+  const { contextWindow } = useWording();
+  if (contexts.length === 0) return null;
+  return (
+    <Field title={contextWindow}>
+      <Stack align="stretch" gap="medium">
+        {contexts.map((entry) => (
+          <Window
+            entry={entry}
+            face={face?.(entry.chat)}
+            key={entry.chat}
+            name={nameOf?.(entry.chat)}
+          />
+        ))}
+      </Stack>
+    </Field>
+  );
+}

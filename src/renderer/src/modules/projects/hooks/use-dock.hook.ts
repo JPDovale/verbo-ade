@@ -1,13 +1,7 @@
-import { useSyncExternalStore } from 'react';
 import type { Sandbox, TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import { useSandboxes } from './use-sandboxes.hook';
+import { useDockOpen } from './use-dock-open.hook';
 import { useTests } from './use-tests.hook';
-
-/** Onde fica guardado, neste aparelho, se a seção está recolhida. */
-const KEY = 'verbo-ade.dock';
-
-/** O aviso de que a pessoa recolheu ou abriu a seção: as outras janelas acompanham. */
-const CHANGED = 'verbo-ade:dock';
 
 /** De que conversa a seção é: o projeto, as pastas em que ela trabalha e os chats dela. */
 export interface DockSource {
@@ -55,27 +49,6 @@ function live(run: TestRun): boolean {
   return run.status === 'queued' || run.status === 'running';
 }
 
-function subscribe(listen: () => void): () => void {
-  window.addEventListener(CHANGED, listen);
-  return () => window.removeEventListener(CHANGED, listen);
-}
-
-function isOpen(): boolean {
-  return localStorage.getItem(KEY) !== 'closed';
-}
-
-/** Se a seção está aberta: igual em todas as janelas, e lembrado quando o app volta. */
-function useOpen(): { readonly open: boolean; readonly toggle: () => void } {
-  const open = useSyncExternalStore(subscribe, isOpen);
-  return {
-    open,
-    toggle: () => {
-      localStorage.setItem(KEY, open ? 'closed' : 'open');
-      window.dispatchEvent(new Event(CHANGED));
-    },
-  };
-}
-
 /** A seção lateral de um chat: o sandbox em que ele trabalha e os testes dele, relidos sozinhos. */
 export function useDock(source: DockSource): Dock {
   const all = useSandboxes();
@@ -113,7 +86,7 @@ export function useDock(source: DockSource): Dock {
     worktrees: own.filter((sandbox) => sandbox.kind === 'worktree'),
     failed: tests.state.status === 'failed' ? tests.state.error.message : undefined,
     runs: [...runs.filter(live), ...runs.filter((run) => !live(run))],
-    ...useOpen(),
+    ...useDockOpen(),
     start: (id) => void all.start(id),
     stop: (id) => void all.stop(id),
     cancel: (id) => void tests.cancel(id),

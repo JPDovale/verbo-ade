@@ -46,6 +46,39 @@ export const worktreeChoiceSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
+ * As partes da janela de contexto, como o provedor as separa: as instruções e as ferramentas do
+ * sistema, as ferramentas e as instruções dos MCPs, os agentes, os arquivos de memória, as skills, a
+ * conversa e a reserva para compactar (o que sobra é livre).
+ */
+export const CONTEXT_PARTS = [
+  'system',
+  'mcp',
+  'agents',
+  'memory',
+  'skills',
+  'messages',
+  'buffer',
+] as const;
+export type ContextPart = (typeof CONTEXT_PARTS)[number];
+
+const tokenCount = z.number().int().nonnegative();
+const contextPartsSchema = z.array(
+  z.strictObject({ part: z.enum(CONTEXT_PARTS), tokens: tokenCount }),
+);
+
+/**
+ * O uso da janela de contexto no fim do último turno: os tokens em uso, o tamanho da janela (quando o
+ * provedor diz) e, quando ele separa, as partes.
+ */
+const contextSchema = z.strictObject({
+  at: z.string().min(1),
+  used: tokenCount,
+  limit: z.number().int().positive().optional(),
+  parts: contextPartsSchema.optional(),
+});
+export type ChatContext = z.infer<typeof contextSchema>;
+
+/**
  * O frontmatter de `chats/<id>/chat.md`. Diz como o chat roda (o `runtime`, igual ao de um agente:
  * provedor, modelo, esforço e permissões), nunca a conta: a conta é uma escolha de cada máquina
  * (`chats.yaml`, na pasta privada), e o arquivo continua portátil.
@@ -92,6 +125,8 @@ export const chatFrontmatterSchema = z.strictObject({
    * tarefa (e tira a marca).
    */
   concludedAt: z.string().min(1).optional(),
+  /** O uso da janela de contexto no fim do último turno (a seção lateral mostra). */
+  context: contextSchema.optional(),
 });
 
 /** Um chat: o frontmatter e o id (a pasta). */
@@ -187,13 +222,14 @@ export const chatEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('error'), at, message: z.string() }),
   /**
    * Quanto da janela de contexto a conversa ocupa ao fim de um turno: os tokens usados e, quando o
-   * provedor diz, o tamanho da janela.
+   * provedor diz, o tamanho da janela e as partes dela.
    */
   z.strictObject({
     type: z.literal('usage'),
     at,
     used: z.number().int().nonnegative(),
     limit: z.number().int().positive().optional(),
+    parts: contextPartsSchema.optional(),
   }),
   /** O chat passou a rodar de outro jeito (outro modelo, esforço, permissões ou provedor) daqui em diante. */
   z.strictObject({ type: z.literal('retarget'), at, from: runtimeSchema, to: runtimeSchema }),
@@ -427,7 +463,12 @@ export type TurnEvent =
     }
   | { readonly type: 'image'; readonly mediaType: MediaType; readonly data: string }
   | { readonly type: 'error'; readonly message: string }
-  | { readonly type: 'usage'; readonly used: number; readonly limit?: number }
+  | {
+      readonly type: 'usage';
+      readonly used: number;
+      readonly limit?: number;
+      readonly parts?: { part: ContextPart; tokens: number }[];
+    }
   /** O texto (ou o raciocínio) que está chegando, inteiro até aqui; não é gravado, só mostrado. */
   | { readonly type: 'partial'; readonly kind: Arriving['kind']; readonly text: string }
   /** Um pedido do turno já respondido (o chat o grava ao receber a resposta, por `Turn.ask`). */

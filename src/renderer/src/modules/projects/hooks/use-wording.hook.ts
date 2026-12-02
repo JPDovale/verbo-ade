@@ -1,3 +1,4 @@
+import type { ContextPart } from '../../../../../shared/schemas/chat.schema';
 import type { Provider } from '../../../../../shared/schemas/connection.schema';
 import type { SandboxStatus, TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import type { Language } from '../../../../../shared/schemas/settings.schema';
@@ -181,6 +182,12 @@ export interface Wording {
   readonly dock: string;
   readonly hideDock: string;
   readonly showDock: string;
+  /** A janela de contexto de cada agente da conversa. */
+  readonly contextWindow: string;
+  /** O nome de cada parte da janela (e do espaço livre). */
+  readonly contextParts: Readonly<Record<ContextPart | 'free', string>>;
+  /** Quanto da janela está em uso: os tokens (já formatados), a janela e a porcentagem. */
+  readonly contextUsed: (used: string, limit?: string, share?: number) => string;
   readonly branch: string;
   readonly detached: (from: string) => string;
   readonly output: string;
@@ -398,6 +405,19 @@ const EN: Wording = {
   dock: 'Environment',
   hideDock: 'Hide environment',
   showDock: 'Show environment',
+  contextWindow: 'Context window',
+  contextParts: {
+    system: 'System',
+    mcp: 'MCP',
+    agents: 'Agents',
+    memory: 'Memory',
+    skills: 'Skills',
+    messages: 'Messages',
+    buffer: 'Compaction reserve',
+    free: 'Free',
+  },
+  contextUsed: (used, limit, share) =>
+    limit === undefined ? used : `${used} / ${limit} · ${String(share)}%`,
   address: 'Address',
   branch: 'Branch',
   detached: (from) => `detached at ${from}`,
@@ -610,6 +630,19 @@ const PT: Wording = {
   dock: 'Ambiente',
   hideDock: 'Recolher o ambiente',
   showDock: 'Mostrar o ambiente',
+  contextWindow: 'Janela de contexto',
+  contextParts: {
+    system: 'Sistema',
+    mcp: 'MCP',
+    agents: 'Agentes',
+    memory: 'Memória',
+    skills: 'Skills',
+    messages: 'Mensagens',
+    buffer: 'Reserva de compactação',
+    free: 'Livre',
+  },
+  contextUsed: (used, limit, share) =>
+    limit === undefined ? used : `${used} / ${limit} · ${String(share)}%`,
   address: 'Endereço',
   branch: 'Branch',
   detached: (from) => `solta em ${from}`,

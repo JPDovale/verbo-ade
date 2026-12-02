@@ -12,6 +12,8 @@ const TONES = {
   violet: 'text-syntax-keyword',
   amber: 'text-syntax-number',
   track: 'text-line-strong',
+  /** O trilho vazio de uma barra (o que ainda está livre). */
+  rail: 'text-line',
 } as const;
 
 export interface DotProps {

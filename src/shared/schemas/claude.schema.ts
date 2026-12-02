@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CONTEXT_PARTS, type ContextPart } from './chat.schema';
 import type { Quota, QuotaWindow } from './connection.schema';
 
 /** Uma janela do plano como o Claude Code a manda: o quanto foi usado e quando ela recomeça. */
@@ -66,3 +67,52 @@ const questionSchema = z.object({
 
 /** A entrada do `AskUserQuestion`: as perguntas do assistente para a pessoa. */
 export const claudeQuestionsSchema = z.object({ questions: z.array(questionSchema).min(1) });
+
+/** Onde cada linha do `/context` do Claude Code entra nas partes da janela do Verbo ADE. */
+const CONTEXT_ROWS: Readonly<Record<string, ContextPart>> = {
+  system_prompt: 'system',
+  system_tools: 'system',
+  mcp_tools: 'mcp',
+  mcp_instructions: 'mcp',
+  custom_agents: 'agents',
+  memory_files: 'memory',
+  skills: 'skills',
+  messages: 'messages',
+  autocompact_buffer: 'buffer',
+  compact_buffer: 'buffer',
+};
+
+/**
+ * O `/context` do Claude Code (o `getContextUsage` do SDK) como o uso da janela: os tokens em uso, a
+ * janela contra a qual ele mede e as partes, na ordem do Verbo ADE. As ferramentas adiadas não
+ * ocupam a janela e o espaço livre é o que sobra: nenhum dos dois vira parte; uma linha que o Verbo
+ * não conhece conta como do sistema.
+ */
+export const claudeContextSchema = z
+  .object({
+    totalTokens: z.number().nonnegative(),
+    rawMaxTokens: z.number().positive(),
+    categories: z.array(
+      z.object({
+        id: z.string().optional(),
+        tokens: z.number().nonnegative(),
+        kind: z.string(),
+      }),
+    ),
+  })
+  .transform(({ totalTokens, rawMaxTokens, categories }) => {
+    const sums = new Map<ContextPart, number>();
+    for (const row of categories) {
+      if (row.kind !== 'used' && row.kind !== 'buffer') continue;
+      const part = CONTEXT_ROWS[row.id ?? ''] ?? (row.kind === 'buffer' ? 'buffer' : 'system');
+      sums.set(part, (sums.get(part) ?? 0) + Math.round(row.tokens));
+    }
+    return {
+      used: Math.round(totalTokens),
+      limit: Math.round(rawMaxTokens),
+      parts: CONTEXT_PARTS.flatMap((part) => {
+        const tokens = sums.get(part) ?? 0;
+        return tokens > 0 ? [{ part, tokens }] : [];
+      }),
+    };
+  });
