@@ -21,6 +21,7 @@ import {
   Check,
   ChevronsUpDown,
   Copy,
+  Download,
   KeyRound,
   LoaderCircle,
   LogIn,
@@ -112,6 +113,8 @@ const ICONS = {
   back: ArrowLeft,
   forward: ArrowRight,
   reload: RotateCw,
+  /** Uma versão nova do app, baixada e pronta para instalar. */
+  update: Download,
 } as const;
 
 /* Cada classe opcional já traz o espaço antes dela: a classe final não sobra espaço nenhum. */

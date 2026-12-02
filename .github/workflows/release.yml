@@ -1,0 +1,42 @@
+# Publica uma versão: a tag vX.Y.Z (a mesma versão do package.json) gera o AppImage no Linux e o
+# instalador no Windows, cada um na própria máquina (os CLIs dos provedores e o node-pty são
+# binários de cada sistema), e os envia para a release do GitHub com os índices latest*.yml. É dessa
+# release que os apps instalados leem as versões novas.
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux (AppImage)
+            os: ubuntu-latest
+            script: build:linux
+          - name: Windows (instalador)
+            os: windows-latest
+            script: build:win
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: A tag é a versão do package.json
+        shell: bash
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: pnpm ${{ matrix.script }} --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

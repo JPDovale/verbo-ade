@@ -1,6 +1,7 @@
 {
   "name": "verbo-ade",
   "productName": "Verbo ADE",
+  "desktopName": "verbo-ade.desktop",
   "private": true,
   "type": "module",
   "version": "0.1.0",
@@ -30,6 +31,7 @@
     "@anthropic-ai/claude-agent-sdk": "0.3.332",
     "@electron-toolkit/utils": "4.0.0",
     "@openai/codex-sdk": "0.172.0",
+    "electron-updater": "6.8.11",
     "node-pty": "1.1.0",
     "react-markdown": "10.1.0",
     "remark-gfm": "4.0.1",

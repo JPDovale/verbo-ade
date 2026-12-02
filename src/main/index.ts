@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, WebContentsVie
 import { hostname, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
+import electronUpdater from 'electron-updater';
 import icon from '../../resources/icon.png?asset';
 import { verboContracts } from '../shared/bridge/verbo.bridge';
 import type { Handler } from '../shared/kernel/handler';
@@ -30,7 +31,13 @@ import { ListService } from './modules/servers/services/list.service';
 import { RemoveService } from './modules/servers/services/remove.service';
 import { SelectService } from './modules/servers/services/select.service';
 import { VersionsHandler } from './modules/system/handlers/versions.handler';
+import { ShortcutService } from './modules/system/services/shortcut.service';
 import { VersionsService } from './modules/system/services/versions.service';
+import { InstallHandler } from './modules/updates/handlers/install.handler';
+import { StateHandler as UpdateStateHandler } from './modules/updates/handlers/state.handler';
+import { InstallService } from './modules/updates/services/install.service';
+import { StateService as UpdateStateService } from './modules/updates/services/state.service';
+import { WatchService } from './modules/updates/services/watch.service';
 import { CloseHandler } from './modules/window/handlers/close.handler';
 import { FolderHandler } from './modules/window/handlers/folder.handler';
 import { MaximizeHandler } from './modules/window/handlers/maximize.handler';
@@ -44,6 +51,7 @@ import {
   WebContentsAdapter,
   type PageSource,
 } from './shared/providers/browser/adapters/web-contents.adapter';
+import { XdgAdapter } from './shared/providers/desktop/adapters/xdg.adapter';
 import { ElectronAdapter } from './shared/providers/ipc/adapters/electron.adapter';
 import { SafeStorageAdapter } from './shared/providers/keychain/adapters/safe-storage.adapter';
 import { SpawnAdapter } from './shared/providers/launcher/adapters/spawn.adapter';
@@ -51,6 +59,10 @@ import { WebsocketAdapter } from './shared/providers/link/adapters/websocket.ada
 import { ProcessAdapter } from './shared/providers/runtime/adapters/process.adapter';
 import { JsonFileAdapter } from './shared/providers/store/adapters/json-file.adapter';
 import { TimeoutAdapter } from './shared/providers/timer/adapters/timeout.adapter';
+import {
+  ElectronUpdaterAdapter,
+  type Feed,
+} from './shared/providers/updates/adapters/electron-updater.adapter';
 import { BrowserAdapter } from './shared/providers/window/adapters/browser.adapter';
 
 /**
@@ -189,6 +201,72 @@ function browserHandlers(link: WebsocketAdapter): Handler[] {
 }
 
 /**
+ * O nome do atalho do app no Linux (`verbo-ade.desktop`): é por ele que o sistema acha o ícone da
+ * janela para a barra de tarefas.
+ */
+const DESKTOP_ID = 'verbo-ade';
+
+/** O `autoUpdater` do electron-updater, que só é criado quando alguém o usa. */
+function autoUpdater(): typeof electronUpdater.autoUpdater {
+  return electronUpdater.autoUpdater;
+}
+
+/** O `autoUpdater` como o adapter o enxerga. */
+function updateFeed(): Feed {
+  return {
+    listen: (events, installOnQuit) => {
+      const feed = autoUpdater();
+      feed.autoDownload = true;
+      feed.autoInstallOnAppQuit = installOnQuit;
+      feed.on('checking-for-update', () => events.checking());
+      feed.on('update-available', (info) => events.available(info.version));
+      feed.on('update-not-available', () => events.latest());
+      feed.on('download-progress', (progress) => events.progress(progress.percent));
+      feed.on('update-downloaded', (info) => events.downloaded(info.version));
+      feed.on('error', (error) => events.failed(error.message));
+    },
+    check: () => autoUpdater().checkForUpdates(),
+    install: () => autoUpdater().quitAndInstall(true, true),
+  };
+}
+
+/**
+ * A atualização do app: a vigia procura uma versão nova assim que o app abre e de tempos em tempos,
+ * uma rodada atrás da outra, e a barra de título lê em que pé isso está.
+ */
+function updateHandlers(): Handler[] {
+  const updater = new ElectronUpdaterAdapter(updateFeed(), {
+    version: app.getVersion(),
+    packaged: app.isPackaged,
+    platform: process.platform,
+    appImage: readEnv().APPIMAGE,
+  });
+  const watch = new WatchService(updater, new TimeoutAdapter());
+  void (async () => {
+    for (;;) await watch.execute();
+  })();
+  return [
+    new UpdateStateHandler(new UpdateStateService(updater)),
+    new InstallHandler(new InstallService(updater)),
+  ];
+}
+
+/** O atalho do app no menu do sistema, com o ícone da barra de tarefas (só o AppImage precisa). */
+function registerShortcut(): void {
+  const env = readEnv();
+  const desktop = new XdgAdapter({
+    platform: process.platform,
+    appImage: env.APPIMAGE,
+    data: env.XDG_DATA_HOME ?? join(app.getPath('home'), '.local', 'share'),
+    id: DESKTOP_ID,
+    name: app.getName(),
+    comment: 'ADE (Agentic Development Environment)',
+    icon,
+  });
+  new ShortcutService(desktop).execute();
+}
+
+/**
  * A montagem: o único lugar que cria adapters, repositórios, services e handlers (VERBO-S007). Este
  * processo atende só a janela, as versões e a lista de servidores; todo o resto (agentes, salas,
  * chats, contas) é repassado ao servidor ativo, que roda fora da interface e continua com ela fechada.
@@ -221,6 +299,7 @@ function serveIpc(): void {
     new SelectHandler(new SelectService(profiles, connect, list)),
     ...windowHandlers(),
     ...browserHandlers(link),
+    ...updateHandlers(),
   ];
   const served = local.map((handler) => handler.contract.channel);
   const operations = Object.values(verboContracts)
@@ -264,6 +343,7 @@ function createWindow(): void {
 void app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.jpdovale.verbo');
   app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window));
+  registerShortcut();
   serveIpc();
   createWindow();
   app.on('activate', () => {

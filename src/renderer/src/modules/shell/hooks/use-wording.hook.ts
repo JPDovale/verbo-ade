@@ -1,7 +1,7 @@
 import type { Language } from '../../../../../shared/schemas/settings.schema';
 import { useText } from '../../language/hooks/use-text.hook';
 
-/** Os textos da moldura do app (o uso das contas, na barra de título). */
+/** Os textos da moldura do app (o uso das contas e a atualização, na barra de título). */
 export interface Wording {
   /** O nome do botão de uso de uma conta. */
   readonly usageOf: (label: string) => string;
@@ -12,6 +12,8 @@ export interface Wording {
   /** Quando a janela recomeça (o dia da semana e a hora, no fuso de quem usa). */
   readonly resets: (at: string) => string;
   readonly usageUnknown: string;
+  /** O botão da versão nova já baixada: clicar reinicia o app e a instala. */
+  readonly updateReady: (version: string) => string;
 }
 
 /** Um instante (ISO 8601) curto, no idioma: o dia da semana e a hora. */
@@ -36,6 +38,7 @@ const EN: Wording = {
   },
   resets: (at) => `Resets ${moment('en-US', at)}`,
   usageUnknown: 'Could not read the usage now.',
+  updateReady: (version) => `Version ${version} is ready: restart to update`,
 };
 
 const PT: Wording = {
@@ -50,6 +53,7 @@ const PT: Wording = {
   },
   resets: (at) => `Recomeça ${moment('pt-BR', at)}`,
   usageUnknown: 'Não deu para ler o uso agora.',
+  updateReady: (version) => `A versão ${version} está pronta: reiniciar para atualizar`,
 };
 
 const WORDINGS: Readonly<Record<Language, Wording>> = { en: EN, pt: PT };

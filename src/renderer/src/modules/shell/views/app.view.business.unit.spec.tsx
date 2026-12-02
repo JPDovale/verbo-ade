@@ -10,10 +10,20 @@ interface Call {
   readonly input: unknown;
 }
 
-/** O navegador embutido, sem abas nem agente mexendo nele (o painel o relê). */
+/**
+ * O que a moldura relê sozinha: o navegador embutido (sem abas nem agente mexendo nele) e a
+ * atualização do app (nada novo).
+ */
 const QUIET: Record<string, unknown> = {
   'browser:state': ok({ tabs: [], active: null, driven: 0 }),
   'metrics:pulls': ok({ pulls: [] }),
+  'updates:state': ok({
+    status: 'idle',
+    current: '1.0.0',
+    version: null,
+    progress: null,
+    detail: null,
+  }),
 };
 
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */

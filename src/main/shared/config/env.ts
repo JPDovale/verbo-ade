@@ -3,6 +3,10 @@ import { z } from 'zod';
 const schema = z.object({
   /** O servidor do renderer em desenvolvimento (o electron-vite define). */
   ELECTRON_RENDERER_URL: z.url().optional(),
+  /** O AppImage de onde o app roda (o próprio AppImage define, no Linux). */
+  APPIMAGE: z.string().min(1).optional(),
+  /** A pasta de dados do usuário no Linux, quando não é `~/.local/share`. */
+  XDG_DATA_HOME: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof schema>;

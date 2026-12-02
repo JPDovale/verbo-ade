@@ -17,6 +17,8 @@ asarUnpack:
   - node_modules/@openai/codex*/**
 win:
   executableName: verbo-ade
+  target:
+    - nsis
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}
@@ -35,13 +37,21 @@ dmg:
 linux:
   target:
     - AppImage
-    - snap
-    - deb
   maintainer: JPDovale
   category: Development
+  # O atalho leva o `desktopName` do package.json (verbo-ade.desktop), o nome que a janela informa ao
+  # sistema: é por ele que a barra de tarefas acha o ícone. O app refaz esse atalho ao abrir.
+  syncDesktopName: true
 appImage:
-  artifactName: ${name}-${version}.${ext}
+  # Sem a versão no nome: a atualização troca o arquivo no lugar, e o atalho do menu e o serviço do
+  # servidor continuam apontando para o mesmo caminho.
+  artifactName: ${name}-${arch}.${ext}
 npmRebuild: false
+# De onde o app instalado lê as versões novas (e para onde `--publish always` as envia): as releases
+# do repositório no GitHub. Cada release leva o instalador do Windows, o AppImage e os índices
+# latest.yml e latest-linux.yml, que o app consulta para saber se há versão nova.
 publish:
-  provider: generic
-  url: https://example.com/auto-updates
+  provider: github
+  owner: JPDovale
+  repo: verbo-ade
+  releaseType: release

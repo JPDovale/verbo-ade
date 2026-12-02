@@ -6,6 +6,8 @@ const TONES = {
   /** Dentro de uma linha que já acende no hover (o cabeçalho de um grupo da barra). */
   raised: 'text-faint hover:bg-line-strong hover:text-text',
   danger: 'text-faint hover:bg-danger hover:text-canvas',
+  /** Uma boa notícia que pede um clique (a atualização pronta, na barra de título). */
+  positive: 'text-positive hover:bg-line',
   /** A ação principal de uma caixa (enviar a mensagem). */
   accent: 'bg-accent text-chrome hover:brightness-110',
 } as const;

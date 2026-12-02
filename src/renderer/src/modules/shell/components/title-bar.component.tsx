@@ -6,19 +6,35 @@ import { Image } from '../../../design-system/primitives/image.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
+import { useUpdate } from '../hooks/use-update.hook';
 import { useUsage } from '../hooks/use-usage.hook';
 import { useWindow } from '../hooks/use-window.hook';
+import { useWording } from '../hooks/use-wording.hook';
 import { UsageComponent } from './usage.component';
 
-/** A barra de título do app: a marca e, no canto, o uso de cada conta e os controles da janela. */
+/**
+ * A barra de título do app: a marca e, no canto, o uso de cada conta e os controles da janela. Com
+ * uma versão nova já baixada, um botão verde ao lado do uso reinicia o app para instalá-la.
+ */
 export function TitleBarComponent(): ReactElement {
   const controls = useWindow();
   const text = useText();
   const usage = useUsage();
+  const update = useUpdate();
+  const wording = useWording();
   return (
     <Bar orientation="horizontal">
       <Image description="Verbo ADE" size="small" source={verboMark} />
       <Spacer />
+      {update.ready !== null && (
+        <IconButton
+          icon="update"
+          label={wording.updateReady(update.ready)}
+          onPress={update.install}
+          shape="window"
+          tone="positive"
+        />
+      )}
       <UsageComponent accounts={usage.accounts} />
       <Stack direction="row" gap="hair">
         <IconButton

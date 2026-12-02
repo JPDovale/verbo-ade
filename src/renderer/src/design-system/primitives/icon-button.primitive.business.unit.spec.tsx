@@ -111,4 +111,18 @@ describe('IconButton', () => {
       `${BASE} size-8 rounded-md bg-accent text-chrome hover:brightness-110`,
     );
   });
+
+  test('[ICOBTN-BUS-U10] the positive tone colours it green, for good news that asks for a click', () => {
+    const button = buttonOf(
+      <IconButton
+        icon="update"
+        label="Atualizar"
+        onPress={NOTHING}
+        shape="window"
+        tone="positive"
+      />,
+    );
+    expect(button.className).toBe(`${BASE} size-7 rounded-md text-positive hover:bg-line`);
+    expect(button.querySelector('svg')?.getAttribute('data-icon')).toBe('update');
+  });
 });

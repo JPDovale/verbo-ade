@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
@@ -10,13 +10,25 @@ interface Call {
   readonly input: unknown;
 }
 
+const NOTHING_NEW = {
+  status: 'idle',
+  current: '1.0.0',
+  version: null,
+  progress: null,
+  detail: null,
+};
+
 /**
  * A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada (sem
- * resposta dada, nenhuma conta para mostrar o uso).
+ * resposta dada, nenhuma conta para mostrar o uso e nenhuma versão nova do app).
  */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  const all: Record<string, unknown> = { 'connections:usage': ok({ accounts: [] }), ...answers };
+  const all: Record<string, unknown> = {
+    'connections:usage': ok({ accounts: [] }),
+    'updates:state': ok(NOTHING_NEW),
+    ...answers,
+  };
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
     return Promise.resolve(all[channel]);
@@ -71,6 +83,7 @@ describe('TitleBarComponent', () => {
       expect(calls).toStrictEqual([
         { channel: 'window:state', input: {} },
         { channel: 'connections:usage', input: {} },
+        { channel: 'updates:state', input: {} },
       ]),
     );
     const bar = container.firstElementChild;
@@ -125,7 +138,7 @@ describe('TitleBarComponent', () => {
     });
     const { container } = render(<TitleBarComponent />);
     const view = within(container);
-    await waitFor(() => expect(calls).toHaveLength(2));
+    await waitFor(() => expect(calls).toHaveLength(3));
     fireEvent.click(view.getByLabelText('Maximize'));
     await view.findByLabelText('Restore');
     expect(controlsOf(container)).toStrictEqual([minimize, restore, close]);
@@ -133,5 +146,48 @@ describe('TitleBarComponent', () => {
       { channel: 'window:state', input: {} },
       { channel: 'window:maximize', input: {} },
     ]);
+  });
+
+  test('[SHTITC-BUS-U05] a downloaded version shows a green button beside the usage, and pressing it restarts the app to install', async () => {
+    const calls = mainAnswering({
+      'window:state': ok({ maximized: false }),
+      'updates:state': ok({ ...NOTHING_NEW, status: 'ready', version: '1.1.0' }),
+      'updates:install': ok({ restarting: true }),
+    });
+    const { container } = render(<TitleBarComponent />);
+    const view = within(container);
+    const button = await view.findByLabelText('Version 1.1.0 is ready: restart to update');
+    expect(controlsOf(container)).toStrictEqual([
+      {
+        label: 'Version 1.1.0 is ready: restart to update',
+        title: 'Version 1.1.0 is ready: restart to update',
+        icon: 'lucide lucide-download shrink-0 size-3.5',
+        className: `${WINDOW_BUTTON} text-positive hover:bg-line`,
+      },
+      minimize,
+      maximize,
+      close,
+    ]);
+    expect(
+      Array.from(container.firstElementChild?.children ?? []).map((part) => part.nodeName),
+    ).toStrictEqual(['IMG', 'DIV', 'BUTTON', 'DIV', 'DIV']);
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(calls.filter((call) => call.channel.startsWith('updates:'))).toStrictEqual([
+        { channel: 'updates:state', input: {} },
+        { channel: 'updates:install', input: {} },
+      ]),
+    );
+  });
+
+  test('[SHTITC-BUS-U06] a version still downloading shows no button', async () => {
+    const calls = mainAnswering({
+      'window:state': ok({ maximized: false }),
+      'updates:state': ok({ ...NOTHING_NEW, status: 'downloading', version: '1.1.0', progress: 9 }),
+    });
+    const { container } = render(<TitleBarComponent />);
+    await waitFor(() => expect(calls).toHaveLength(3));
+    await act(() => Promise.resolve());
+    expect(controlsOf(container)).toStrictEqual([minimize, maximize, close]);
   });
 });

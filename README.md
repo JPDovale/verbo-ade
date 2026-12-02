@@ -23,7 +23,7 @@ src/
 tools/quality/  os gates de qualidade (estrutura, testes, política de diff…)
 ```
 
-A arquitetura e as regras que a sustentam estão em [docs/qualidade.md](docs/qualidade.md); as pastas do usuário (agentes, contas, isolamento), em [docs/pastas-do-usuario.md](docs/pastas-do-usuario.md); o servidor (boot, rede, pareamento, VM), em [docs/servidor.md](docs/servidor.md); a branch base e os sandboxes dos projetos, em [docs/sandboxes.md](docs/sandboxes.md); o navegador embutido (a janela dele e as ferramentas `browser_*` dos agentes), em [docs/navegador.md](docs/navegador.md); os pacotes de ícones, em [docs/icones.md](docs/icones.md).
+A arquitetura e as regras que a sustentam estão em [docs/qualidade.md](docs/qualidade.md); as pastas do usuário (agentes, contas, isolamento), em [docs/pastas-do-usuario.md](docs/pastas-do-usuario.md); o servidor (boot, rede, pareamento, VM), em [docs/servidor.md](docs/servidor.md); a branch base e os sandboxes dos projetos, em [docs/sandboxes.md](docs/sandboxes.md); o navegador embutido (a janela dele e as ferramentas `browser_*` dos agentes), em [docs/navegador.md](docs/navegador.md); os pacotes de ícones, em [docs/icones.md](docs/icones.md); o empacotamento e a atualização automática, em [docs/atualizacao.md](docs/atualizacao.md).
 
 ## Comandos
 
@@ -35,5 +35,6 @@ pnpm test         # roda as specs e grava a baseline
 pnpm test sync    # cria/atualiza as definições de teste
 pnpm format       # formata tudo
 pnpm build        # build de produção
-pnpm build:linux  # empacota para Linux (AppImage, snap, deb)
+pnpm build:linux  # empacota para Linux (AppImage)
+pnpm build:win    # empacota para Windows (instalador), rodando no Windows
 ```

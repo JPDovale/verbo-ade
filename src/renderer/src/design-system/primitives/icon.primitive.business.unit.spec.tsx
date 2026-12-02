@@ -93,6 +93,7 @@ describe('Icon', () => {
       'back',
       'forward',
       'reload',
+      'update',
     ] as const;
     const drawn = names.map((name) => {
       const svg = render(<Icon name={name} />).container.querySelector('svg');

@@ -4329,6 +4329,58 @@
       "spec": "src/main/shared/providers/ipc/adapters/electron.adapter.business.unit.spec.ts",
       "assertions": 2
     },
+    "ELUPD-BUS-U01": {
+      "spec": "src/main/shared/providers/updates/adapters/electron-updater.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ELUPD-BUS-U02": {
+      "spec": "src/main/shared/providers/updates/adapters/electron-updater.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ELUPD-BUS-U03": {
+      "spec": "src/main/shared/providers/updates/adapters/electron-updater.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ELUPD-BUS-U04": {
+      "spec": "src/main/shared/providers/updates/adapters/electron-updater.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ELUPD-BUS-U05": {
+      "spec": "src/main/shared/providers/updates/adapters/electron-updater.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ELUPD-BUS-U06": {
+      "spec": "src/main/shared/providers/updates/adapters/electron-updater.adapter.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "ELUPD-BUS-U07": {
+      "spec": "src/main/shared/providers/updates/adapters/electron-updater.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ELUPD-BUS-U08": {
+      "spec": "src/main/shared/providers/updates/adapters/electron-updater.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ELUPD-BUS-U09": {
+      "spec": "src/main/shared/providers/updates/adapters/electron-updater.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ELUPD-BUS-U10": {
+      "spec": "src/main/shared/providers/updates/adapters/electron-updater.adapter.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "ELUPD-BUS-U11": {
+      "spec": "src/main/shared/providers/updates/adapters/electron-updater.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ELUPD-BUS-U12": {
+      "spec": "src/main/shared/providers/updates/adapters/electron-updater.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ELUPD-BUS-U13": {
+      "spec": "src/main/shared/providers/updates/adapters/electron-updater.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
     "ENDS-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/ends.primitive.business.unit.spec.tsx",
       "assertions": 2
@@ -4384,6 +4436,10 @@
     "ENV-BUS-U05": {
       "spec": "src/main/shared/config/env.business.unit.spec.ts",
       "assertions": 3
+    },
+    "ENV-BUS-U06": {
+      "spec": "src/main/shared/config/env.business.unit.spec.ts",
+      "assertions": 1
     },
     "ENV0-BUS-U01": {
       "spec": "src/server/shared/config/env.business.unit.spec.ts",
@@ -5392,6 +5448,10 @@
     "ICOBTN-BUS-U09": {
       "spec": "src/renderer/src/design-system/primitives/icon-button.primitive.business.unit.spec.tsx",
       "assertions": 1
+    },
+    "ICOBTN-BUS-U10": {
+      "spec": "src/renderer/src/design-system/primitives/icon-button.primitive.business.unit.spec.tsx",
+      "assertions": 2
     },
     "ICON-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/icon.primitive.business.unit.spec.tsx",
@@ -9437,6 +9497,18 @@
       "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
       "assertions": 6
     },
+    "SHORTC-BUS-U01": {
+      "spec": "src/main/modules/system/services/shortcut.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SHORTC-BUS-U02": {
+      "spec": "src/main/modules/system/services/shortcut.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SHORTC-BUS-U03": {
+      "spec": "src/main/modules/system/services/shortcut.service.business.unit.spec.ts",
+      "assertions": 1
+    },
     "SHTITC-BUS-U01": {
       "spec": "src/renderer/src/modules/shell/components/title-bar.component.business.unit.spec.tsx",
       "assertions": 9
@@ -9452,6 +9524,38 @@
     "SHTITC-BUS-U04": {
       "spec": "src/renderer/src/modules/shell/components/title-bar.component.business.unit.spec.tsx",
       "assertions": 3
+    },
+    "SHTITC-BUS-U05": {
+      "spec": "src/renderer/src/modules/shell/components/title-bar.component.business.unit.spec.tsx",
+      "assertions": 3
+    },
+    "SHTITC-BUS-U06": {
+      "spec": "src/renderer/src/modules/shell/components/title-bar.component.business.unit.spec.tsx",
+      "assertions": 2
+    },
+    "SHUPDH-BUS-U01": {
+      "spec": "src/renderer/src/modules/shell/hooks/use-update.hook.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SHUPDH-BUS-U02": {
+      "spec": "src/renderer/src/modules/shell/hooks/use-update.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "SHUPDH-BUS-U03": {
+      "spec": "src/renderer/src/modules/shell/hooks/use-update.hook.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SHUPDH-BUS-U04": {
+      "spec": "src/renderer/src/modules/shell/hooks/use-update.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "SHUPDH-BUS-U05": {
+      "spec": "src/renderer/src/modules/shell/hooks/use-update.hook.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SHUPDH-BUS-U06": {
+      "spec": "src/renderer/src/modules/shell/hooks/use-update.hook.business.unit.spec.ts",
+      "assertions": 2
     },
     "SHUSGC-BUS-U01": {
       "spec": "src/renderer/src/modules/shell/components/usage.component.business.unit.spec.tsx",
@@ -9507,11 +9611,11 @@
     },
     "SHWRDH-BUS-U01": {
       "spec": "src/renderer/src/modules/shell/hooks/use-wording.hook.business.unit.spec.ts",
-      "assertions": 4
+      "assertions": 5
     },
     "SHWRDH-BUS-U02": {
       "spec": "src/renderer/src/modules/shell/hooks/use-wording.hook.business.unit.spec.ts",
-      "assertions": 3
+      "assertions": 4
     },
     "SIDEBR-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/sidebar.primitive.business.unit.spec.tsx",
@@ -11009,6 +11113,94 @@
       "spec": "src/server/modules/host/services/uninstall.service.business.unit.spec.ts",
       "assertions": 1
     },
+    "UPINSH-BUS-U01": {
+      "spec": "src/main/modules/updates/handlers/install.handler.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "UPINSH-BUS-U02": {
+      "spec": "src/main/modules/updates/handlers/install.handler.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "UPINSH-BUS-U03": {
+      "spec": "src/main/modules/updates/handlers/install.handler.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "UPINSH-CTR-U01": {
+      "spec": "src/main/modules/updates/handlers/install.handler.contract.unit.spec.ts",
+      "assertions": 1
+    },
+    "UPINSH-CTR-U02": {
+      "spec": "src/main/modules/updates/handlers/install.handler.contract.unit.spec.ts",
+      "assertions": 1
+    },
+    "UPINSH-VAL-U01": {
+      "spec": "src/main/modules/updates/handlers/install.handler.validation.unit.spec.ts",
+      "assertions": 2
+    },
+    "UPINSH-VAL-U02": {
+      "spec": "src/main/modules/updates/handlers/install.handler.validation.unit.spec.ts",
+      "assertions": 2
+    },
+    "UPINSS-BUS-U01": {
+      "spec": "src/main/modules/updates/services/install.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "UPINSS-BUS-U02": {
+      "spec": "src/main/modules/updates/services/install.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "UPSTAH-BUS-U01": {
+      "spec": "src/main/modules/updates/handlers/state.handler.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "UPSTAH-BUS-U02": {
+      "spec": "src/main/modules/updates/handlers/state.handler.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "UPSTAH-BUS-U03": {
+      "spec": "src/main/modules/updates/handlers/state.handler.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "UPSTAH-CTR-U01": {
+      "spec": "src/main/modules/updates/handlers/state.handler.contract.unit.spec.ts",
+      "assertions": 1
+    },
+    "UPSTAH-CTR-U02": {
+      "spec": "src/main/modules/updates/handlers/state.handler.contract.unit.spec.ts",
+      "assertions": 1
+    },
+    "UPSTAH-VAL-U01": {
+      "spec": "src/main/modules/updates/handlers/state.handler.validation.unit.spec.ts",
+      "assertions": 2
+    },
+    "UPSTAH-VAL-U02": {
+      "spec": "src/main/modules/updates/handlers/state.handler.validation.unit.spec.ts",
+      "assertions": 2
+    },
+    "UPSTAS-BUS-U01": {
+      "spec": "src/main/modules/updates/services/state.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "UPSTAS-BUS-U02": {
+      "spec": "src/main/modules/updates/services/state.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "UPWATS-BUS-U01": {
+      "spec": "src/main/modules/updates/services/watch.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "UPWATS-BUS-U02": {
+      "spec": "src/main/modules/updates/services/watch.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "UPWATS-BUS-U03": {
+      "spec": "src/main/modules/updates/services/watch.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "UPWATS-BUS-U04": {
+      "spec": "src/main/modules/updates/services/watch.service.business.unit.spec.ts",
+      "assertions": 2
+    },
     "USAGE-BUS-U01": {
       "spec": "src/server/modules/sandboxes/services/usage.service.business.unit.spec.ts",
       "assertions": 1
@@ -12236,6 +12428,30 @@
     "WNSTAS-BUS-U03": {
       "spec": "src/main/modules/window/services/state.service.business.unit.spec.ts",
       "assertions": 1
+    },
+    "XDG-BUS-U01": {
+      "spec": "src/main/shared/providers/desktop/adapters/xdg.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "XDG-BUS-U02": {
+      "spec": "src/main/shared/providers/desktop/adapters/xdg.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "XDG-BUS-U03": {
+      "spec": "src/main/shared/providers/desktop/adapters/xdg.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "XDG-BUS-U04": {
+      "spec": "src/main/shared/providers/desktop/adapters/xdg.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "XDG-BUS-U05": {
+      "spec": "src/main/shared/providers/desktop/adapters/xdg.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "XDG-BUS-U06": {
+      "spec": "src/main/shared/providers/desktop/adapters/xdg.adapter.business.unit.spec.ts",
+      "assertions": 2
     },
     "YAML-BUS-U01": {
       "spec": "src/server/shared/providers/compose/adapters/yaml.adapter.business.unit.spec.ts",

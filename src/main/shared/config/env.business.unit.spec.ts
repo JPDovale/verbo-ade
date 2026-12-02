@@ -19,6 +19,17 @@ describe('readEnv', () => {
   });
 });
 
+describe('readEnv (where the app runs from)', () => {
+  test('[ENV-BUS-U06] reads the AppImage the app runs from and the data folder of the user', () => {
+    expect(
+      readEnv({ APPIMAGE: '/home/x/Apps/verbo-ade.AppImage', XDG_DATA_HOME: '/home/x/.dados' }),
+    ).toStrictEqual({
+      APPIMAGE: '/home/x/Apps/verbo-ade.AppImage',
+      XDG_DATA_HOME: '/home/x/.dados',
+    });
+  });
+});
+
 describe('launchEnv', () => {
   test('[ENV-BUS-U04] passes on every variable of the app, as it is, with the private folder', () => {
     expect(
