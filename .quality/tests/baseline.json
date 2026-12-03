@@ -2685,6 +2685,14 @@
       "spec": "src/server/shared/providers/docker/adapters/cli.adapter.business.unit.spec.ts",
       "assertions": 3
     },
+    "CLI-BUS-U26": {
+      "spec": "src/server/shared/providers/docker/adapters/cli.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CLI-BUS-U28": {
+      "spec": "src/server/shared/providers/docker/adapters/cli.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
     "CLKSYS-BUS-U01": {
       "spec": "src/server/shared/providers/clock/adapters/system.adapter.business.unit.spec.ts",
       "assertions": 2
@@ -5707,7 +5715,7 @@
     },
     "ISOLAT-BUS-U06": {
       "spec": "src/server/modules/sandboxes/services/isolate.service.business.unit.spec.ts",
-      "assertions": 3
+      "assertions": 4
     },
     "ISSUES-BUS-U01": {
       "spec": "src/shared/kernel/issues.business.unit.spec.ts",
