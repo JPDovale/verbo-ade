@@ -442,6 +442,67 @@ describe('PanelComponent (chats)', () => {
     unmount();
   });
 
+  test('[CHPANC-BUS-U98] a plain chat shows only its own context window, not those of the agents it called', async () => {
+    document.documentElement.lang = 'en';
+    const context = { at, used: 20_000, limit: 200_000 };
+    const chat = { ...hello, context };
+    const subject = { kind: 'agent', slug: 'polaris' } as const;
+    const called = { ...hello, id: 'lead', parent: 'ola', subject, context };
+    mainAnswering({
+      'chats:list': ok({ chats: [chat, called], invalid: [], iterating: [] }),
+      'chats:history': ok({ chat, events: [asked], connection: personal.id, running: false }),
+      'chats:seen': ok({ id: 'ola' }),
+      'connections:list': ok({ connections: [personal] }),
+      'settings:composer': ok({}),
+    });
+    const { container, unmount } = render(<Harness start="ola" />);
+    const dock = await within(container).findByRole('complementary', { name: 'Environment' });
+    await waitFor(() =>
+      expect(dock.textContent).toBe(
+        'EnvironmentContext windowClaude Code20K / 200K · 10%Claude Code: 20K / 200K · 10%' +
+          'Total only: this reading did not come split into parts (Codex only gives the total).',
+      ),
+    );
+    unmount();
+  });
+
+  test('[CHPANC-BUS-U99] an agent chat shows its window and that of each agent born from it, even those still with no reading', async () => {
+    document.documentElement.lang = 'en';
+    const subject = { kind: 'agent', slug: 'polaris' } as const;
+    const chat = { ...hello, id: 'lead', parent: 'ola', subject };
+    const worker = {
+      ...hello,
+      id: 'worker',
+      parent: 'lead',
+      subject: { kind: 'agent', slug: 'rigel' },
+    };
+    const writer = {
+      ...hello,
+      id: 'writer',
+      parent: 'lead',
+      subject: { kind: 'agent', slug: 'deneb' },
+      context: { at, used: 84_000, limit: 400_000 },
+    };
+    mainAnswering({
+      'chats:list': ok({ chats: [chat, worker, writer], invalid: [], iterating: [] }),
+      'chats:history': ok({ chat, events: [asked], connection: personal.id, running: true }),
+      'chats:seen': ok({ id: 'lead' }),
+      'connections:list': ok({ connections: [personal] }),
+      'settings:composer': ok({}),
+    });
+    const { container, unmount } = render(<Harness start="lead" />);
+    const dock = await within(container).findByRole('complementary', { name: 'Environment' });
+    await waitFor(() =>
+      expect(dock.textContent).toBe(
+        'EnvironmentContext windowpolarisNo reading yet: it arrives when its turn ends.' +
+          'rigelNo reading yet: it arrives when its turn ends.' +
+          'deneb84K / 400K · 21%deneb: 84K / 400K · 21%' +
+          'Total only: this reading did not come split into parts (Codex only gives the total).',
+      ),
+    );
+    unmount();
+  });
+
   test('[CHPANC-BUS-U94] a new chat of a project chooses where to work in the box, and is created there', async () => {
     document.documentElement.lang = 'en';
     const worktree = { path: '/copias/busca', branch: 'verbo/busca', from: 'main' };

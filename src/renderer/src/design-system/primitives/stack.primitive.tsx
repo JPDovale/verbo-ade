@@ -9,6 +9,18 @@ const GAPS = {
   medium: 'gap-4',
   large: 'gap-8',
 } as const;
+/**
+ * Com a linha entre os filhos (empilhados), embaixo de cada um menos o último: antes dela, o mesmo
+ * espaço que há depois, para ela ficar no meio.
+ */
+const DIVIDED = {
+  none: 'divide-y divide-line',
+  hair: 'divide-y divide-line *:not-last:pb-0.5',
+  tiny: 'divide-y divide-line *:not-last:pb-1',
+  small: 'divide-y divide-line *:not-last:pb-2',
+  medium: 'divide-y divide-line *:not-last:pb-4',
+  large: 'divide-y divide-line *:not-last:pb-8',
+} as const;
 const ALIGNMENTS = {
   start: 'items-start',
   center: 'items-center',
@@ -25,6 +37,8 @@ export interface StackProps {
   readonly fill?: boolean;
   /** Quebra os filhos em mais linhas quando não cabem (as escolhas de formato e de cor). */
   readonly wrap?: boolean;
+  /** Uma linha entre os filhos empilhados (em coluna), no meio do espaço (as janelas de vários agentes). */
+  readonly divided?: boolean;
 }
 
 /** Filhos empilhados, com o espaço entre eles vindo da escala do tema. */
@@ -35,10 +49,11 @@ export function Stack({
   align = 'center',
   fill = false,
   wrap = false,
+  divided,
 }: StackProps): ReactElement {
   return (
     <div
-      className={`flex ${DIRECTIONS[direction]} ${GAPS[gap]} ${ALIGNMENTS[align]}${fill ? ' min-w-0 flex-1' : ''}${wrap ? ' flex-wrap' : ''}`}
+      className={`flex ${DIRECTIONS[direction]} ${GAPS[gap]} ${ALIGNMENTS[align]}${fill ? ' min-w-0 flex-1' : ''}${wrap ? ' flex-wrap' : ''}${divided === true ? ` ${DIVIDED[gap]}` : ''}`}
     >
       {children}
     </div>

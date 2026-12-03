@@ -13,10 +13,13 @@ import type { ChatContext, ContextPart } from '../../../../../shared/schemas/cha
 import { useFormats } from '../hooks/use-formats.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
-/** A janela de contexto de um agente da conversa: o chat dele e o uso no fim do último turno. */
+/**
+ * A janela de contexto de um agente da conversa: o chat dele e o uso no fim do último turno (nenhum,
+ * enquanto o primeiro turno dele não terminou).
+ */
 export interface AgentContext {
   readonly chat: string;
-  readonly context: ChatContext;
+  readonly context?: ChatContext | undefined;
 }
 
 /** A cor de cada parte, na barra e no ponto da linha dela. */
@@ -54,13 +57,21 @@ function barOf(context: ChatContext): ProportionPart[] {
   ];
 }
 
-/** As linhas das partes, cada uma com o ponto da cor dela e os tokens, e o espaço livre no fim. */
-function Parts({ context }: { readonly context: ChatContext }): ReactElement | null {
-  const { contextParts } = useWording();
+/**
+ * As linhas das partes, cada uma com o ponto da cor dela e os tokens, e o espaço livre no fim; sem
+ * partes (o Codex só diz o total), o aviso de que é só o total.
+ */
+function Parts({ context }: { readonly context: ChatContext }): ReactElement {
+  const { contextParts, contextTotalOnly } = useWording();
   const { compact } = useFormats();
   const parts = context.parts ?? [];
   const free = freeOf(context);
-  if (parts.length === 0) return null;
+  if (parts.length === 0)
+    return (
+      <Text size="small" tone="faint">
+        {contextTotalOnly}
+      </Text>
+    );
   return (
     <Stack align="stretch" gap="hair">
       {parts.map(({ part, tokens }) => (
@@ -81,7 +92,32 @@ function Parts({ context }: { readonly context: ChatContext }): ReactElement | n
   );
 }
 
-/** A janela de um agente: quem é, quanto dela está em uso, a barra e as partes. */
+/** Quem é o agente: o rosto e o nome, e à direita o que se diz da janela dele. */
+function Who({
+  face,
+  name,
+  children,
+}: {
+  readonly face: ReactNode;
+  readonly name: string;
+  readonly children?: ReactNode;
+}): ReactElement {
+  return (
+    <Stack align="center" direction="row" gap="small">
+      {face}
+      <Text inline size="small">
+        {name}
+      </Text>
+      <Spacer />
+      {children}
+    </Stack>
+  );
+}
+
+/**
+ * A janela de um agente: quem é, quanto dela está em uso, a barra e as partes; sem leitura ainda, o
+ * aviso de que ela chega no fim do turno.
+ */
 function Window({
   entry,
   face,
@@ -93,6 +129,16 @@ function Window({
 }): ReactElement {
   const wording = useWording();
   const { compact } = useFormats();
+  const shown = name ?? entry.chat;
+  if (!entry.context)
+    return (
+      <Stack align="stretch" gap="tiny">
+        <Who face={face} name={shown} />
+        <Text size="small" tone="faint">
+          {wording.contextPending}
+        </Text>
+      </Stack>
+    );
   const { used, limit } = entry.context;
   const total =
     limit === undefined
@@ -100,18 +146,13 @@ function Window({
       : wording.contextUsed(compact(used), compact(limit), Math.round((used / limit) * 100));
   return (
     <Stack align="stretch" gap="small">
-      <Stack align="center" direction="row" gap="small">
-        {face}
-        <Text inline size="small">
-          {name ?? entry.chat}
-        </Text>
-        <Spacer />
+      <Who face={face} name={shown}>
         <Text inline size="small" tone="muted">
           {total}
         </Text>
-      </Stack>
+      </Who>
       <Proportion
-        label={`${name ?? entry.chat}: ${total}`}
+        label={`${shown}: ${total}`}
         parts={barOf(entry.context)}
         {...(limit === undefined ? {} : { max: limit })}
       />
@@ -137,7 +178,7 @@ export function ContextComponent({
   if (contexts.length === 0) return null;
   return (
     <Field title={contextWindow}>
-      <Stack align="stretch" gap="medium">
+      <Stack align="stretch" divided gap="small">
         {contexts.map((entry) => (
           <Window
             entry={entry}

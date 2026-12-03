@@ -5,17 +5,18 @@ import { Split } from '../primitives/split.primitive';
 import { Tile, type Edge } from '../primitives/tile.primitive';
 
 /**
- * Como a janela vive entre as outras: o cabeçalho é a alça, as outras janelas (ou abas) podem ser
- * soltas sobre ela, e, com mais de uma aba, a faixa delas fica acima do cabeçalho.
+ * Como a janela vive entre as outras: a faixa das abas fica acima do cabeçalho e, quando há o que
+ * arrastar (mais de uma aba na seção), o cabeçalho é a alça e as outras janelas (ou abas) podem ser
+ * soltas sobre ela.
  */
 export interface WindowMoves {
-  readonly onDragStart: () => void;
-  readonly onDragEnd: () => void;
-  readonly drop: Edge | undefined;
-  readonly onDragOver: (edge: Edge) => void;
-  readonly onDragLeave: () => void;
-  readonly onDrop: (edge: Edge) => void;
-  /** A faixa das abas da janela (com uma aba só, nenhuma). */
+  readonly onDragStart?: (() => void) | undefined;
+  readonly onDragEnd?: (() => void) | undefined;
+  readonly drop?: Edge | undefined;
+  readonly onDragOver?: ((edge: Edge) => void) | undefined;
+  readonly onDragLeave?: (() => void) | undefined;
+  readonly onDrop?: ((edge: Edge) => void) | undefined;
+  /** A faixa das abas da janela (mesmo com uma aba só). */
   readonly tabs?: ReactNode;
   /** A pessoa tocou na janela (as abas novas vão para a janela em uso). */
   readonly onFocus?: (() => void) | undefined;
@@ -67,7 +68,7 @@ function Content({
 }
 
 /**
- * Uma janela flutuante de uma seção: as abas (com `moves`, se houver mais de uma), o cabeçalho e o
+ * Uma janela flutuante de uma seção: as abas (com `moves`), o cabeçalho e o
  * conteúdo, que rola. Com `moves`, segurar o cabeçalho e soltar sobre outra janela a leva para o lado dela que acender. Um `footer` fica preso
  * embaixo, fora do que rola; um `aside` fica preso à direita; com `fill`, o conteúdo ocupa a janela
  * inteira.

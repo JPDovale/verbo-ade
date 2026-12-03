@@ -9,16 +9,19 @@ import { ContextComponent, type AgentContext } from './context.component';
  * cada agente (recolhida ou aberta como a do ambiente).
  */
 export function ContextDockComponent({
+  chat,
   contexts,
   renderFace,
   nameOf,
 }: {
+  /** O chat aberto: a seção é dele (recolhida ou aberta só nele). */
+  readonly chat: string;
   readonly contexts: readonly AgentContext[];
   readonly renderFace?: ((chat: string) => ReactNode) | undefined;
   readonly nameOf?: ((chat: string) => string | undefined) | undefined;
 }): ReactElement | null {
   const wording = useWording();
-  const { open, toggle } = useDockOpen();
+  const { open, toggle } = useDockOpen(chat);
   if (contexts.length === 0) return null;
   return (
     <Aside

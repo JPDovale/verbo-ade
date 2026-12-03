@@ -57,7 +57,13 @@ function dockOf(sandboxes: readonly Sandbox[], runs: readonly TestRun[]) {
     return Promise.resolve(answers[channel]);
   });
   const element = render(
-    <DockComponent branches={[]} chats={['chat']} folders={['/copias/login']} project="/loja" />,
+    <DockComponent
+      branches={[]}
+      chat="chat"
+      chats={['chat']}
+      folders={['/copias/login']}
+      project="/loja"
+    />,
   );
   return { channels, ...element, view: within(element.container) };
 }
@@ -113,7 +119,13 @@ describe('DockComponent', () => {
     };
     window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
     const { container, unmount } = render(
-      <DockComponent branches={[]} chats={['chat']} folders={['/loja']} project="/loja" />,
+      <DockComponent
+        branches={[]}
+        chat="chat"
+        chats={['chat']}
+        folders={['/loja']}
+        project="/loja"
+      />,
     );
     expect(
       (
@@ -165,6 +177,7 @@ describe('DockComponent', () => {
     const { container, unmount } = render(
       <DockComponent
         branches={[]}
+        chat="chat"
         chats={['chat']}
         folders={['/copias/login']}
         project="/loja"
@@ -201,6 +214,7 @@ describe('DockComponent', () => {
     const { container, unmount } = render(
       <DockComponent
         branches={[]}
+        chat="chat"
         chats={['chat']}
         folders={['/loja']}
         project="/loja"
@@ -246,6 +260,7 @@ describe('DockComponent', () => {
     const docked = render(
       <DockComponent
         branches={[]}
+        chat="chat"
         chats={['chat']}
         contexts={contexts}
         folders={['/loja']}

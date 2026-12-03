@@ -1849,6 +1849,14 @@
       "spec": "src/renderer/src/modules/chats/components/panel.component.business.unit.spec.tsx",
       "assertions": 4
     },
+    "CHPANC-BUS-U98": {
+      "spec": "src/renderer/src/modules/chats/components/panel.component.business.unit.spec.tsx",
+      "assertions": 1
+    },
+    "CHPANC-BUS-U99": {
+      "spec": "src/renderer/src/modules/chats/components/panel.component.business.unit.spec.tsx",
+      "assertions": 1
+    },
     "CHPICC-BUS-U01": {
       "spec": "src/renderer/src/modules/chats/components/picture.component.business.unit.spec.tsx",
       "assertions": 2
@@ -6733,6 +6741,10 @@
       "spec": "src/renderer/src/modules/agents/components/panel.component.business.unit.spec.tsx",
       "assertions": 1
     },
+    "PANE0-BUS-U10": {
+      "spec": "src/renderer/src/modules/agents/components/panel.component.business.unit.spec.tsx",
+      "assertions": 1
+    },
     "PANEL-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/panel.primitive.business.unit.spec.tsx",
       "assertions": 1
@@ -9485,6 +9497,10 @@
       "spec": "src/renderer/src/design-system/primitives/stack.primitive.business.unit.spec.tsx",
       "assertions": 1
     },
+    "STACK-BUS-U07": {
+      "spec": "src/renderer/src/design-system/primitives/stack.primitive.business.unit.spec.tsx",
+      "assertions": 2
+    },
     "STACOC-BUS-U01": {
       "spec": "src/renderer/src/modules/settings/components/account.component.business.unit.spec.tsx",
       "assertions": 3
@@ -10991,7 +11007,7 @@
     },
     "USEDOC-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/hooks/use-dock-open.hook.business.unit.spec.ts",
-      "assertions": 4
+      "assertions": 5
     },
     "USEDRA-BUS-U01": {
       "spec": "src/renderer/src/modules/agents/hooks/use-draft.hook.business.unit.spec.ts",

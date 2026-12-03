@@ -64,6 +64,7 @@ function mainAnswering(sandboxes: readonly Sandbox[], runs: readonly TestRun[]):
 }
 
 const source = {
+  chat: 'chat',
   project: '/loja',
   folders: ['/loja', '/copias/login', '/copias/idle'],
   chats: ['chat'],
@@ -99,7 +100,13 @@ describe('useDock', () => {
   test('[USEDO-BUS-U03] in the folder of a sandbox, reads the queue of its project', async () => {
     const calls = mainAnswering([login], []);
     const { result, unmount } = renderHook(() =>
-      useDock({ project: '/copias/login', folders: ['/copias/login'], chats: [], branches: [] }),
+      useDock({
+        chat: 'chat',
+        project: '/copias/login',
+        folders: ['/copias/login'],
+        chats: [],
+        branches: [],
+      }),
     );
     await waitFor(() => expect(result.current.sandboxes).toStrictEqual([login]));
     await waitFor(() =>

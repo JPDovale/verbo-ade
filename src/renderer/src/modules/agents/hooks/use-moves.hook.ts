@@ -8,14 +8,22 @@ export interface Dragged {
 }
 
 /** Como uma janela se move: a alça do cabeçalho, o lado que acende, e soltar. */
-export interface Moves {
+/** A alça de uma janela e o lugar de soltar outras sobre ela. */
+interface Handle {
   readonly onDragStart: () => void;
   readonly onDragEnd: () => void;
   readonly drop: Drop | undefined;
   readonly onDragOver: (edge: Drop) => void;
   readonly onDragLeave: () => void;
   readonly onDrop: (edge: Drop) => void;
-  /** A faixa das abas da janela (com uma aba só, nenhuma). */
+}
+
+/**
+ * Como uma janela vive entre as outras: a alça (sem nada a arrastar, uma aba só na seção, nenhuma),
+ * a faixa das abas e o toque nela.
+ */
+export interface Moves extends Partial<Handle> {
+  /** A faixa das abas da janela (mesmo com uma aba só). */
   readonly tabs?: ReactNode;
   /** A pessoa tocou na janela. */
   readonly onFocus?: (() => void) | undefined;
@@ -23,7 +31,7 @@ export interface Moves {
 
 /** O arrastar das janelas e das abas: o de cada janela e o de cada aba. */
 export interface Dragging {
-  readonly window: (id: string) => Moves;
+  readonly window: (id: string) => Handle;
   readonly tab: (id: string) => {
     readonly onDragStart: () => void;
     readonly onDragEnd: () => void;

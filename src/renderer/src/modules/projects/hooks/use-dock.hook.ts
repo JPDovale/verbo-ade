@@ -5,6 +5,8 @@ import { useTests } from './use-tests.hook';
 
 /** De que conversa a seção é: o projeto, as pastas em que ela trabalha e os chats dela. */
 export interface DockSource {
+  /** O chat aberto: a seção é dele (recolhida ou aberta só nele). */
+  readonly chat: string;
   /** O projeto do chat aberto (a raiz dele, ou a pasta de sandbox escolhida). */
   readonly project: string;
   /** Onde o chat e os agentes dele trabalham: a cópia de cada tarefa ou o projeto. */
@@ -86,7 +88,7 @@ export function useDock(source: DockSource): Dock {
     worktrees: own.filter((sandbox) => sandbox.kind === 'worktree'),
     failed: tests.state.status === 'failed' ? tests.state.error.message : undefined,
     runs: [...runs.filter(live), ...runs.filter((run) => !live(run))],
-    ...useDockOpen(),
+    ...useDockOpen(source.chat),
     start: (id) => void all.start(id),
     stop: (id) => void all.stop(id),
     cancel: (id) => void tests.cancel(id),

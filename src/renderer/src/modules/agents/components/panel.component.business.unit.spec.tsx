@@ -112,6 +112,16 @@ describe('PanelComponent', () => {
     );
   });
 
+  test('[PANE0-BUS-U10] a window with a single tab has the strip of tabs too, like the windows with many', async () => {
+    mainAnswering(listed);
+    const { container } = render(<Harness onConnect={() => {}} collapsed={false} />);
+    const view = within(container);
+    await view.findByText('Welcome to Verbo ADE');
+    expect(
+      Array.from(container.querySelectorAll('[aria-current="page"]'), (tab) => tab.textContent),
+    ).toStrictEqual(['Verbo ADE']);
+  });
+
   test('[PANE0-BUS-U02] the gallery opens in the main window, and an agent or a room of it opens beside, keeping the gallery', async () => {
     mainAnswering(listed);
     const { container } = render(<Harness onConnect={() => {}} collapsed={false} />);

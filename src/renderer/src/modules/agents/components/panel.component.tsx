@@ -56,7 +56,7 @@ function useLabels(): {
 /**
  * As janelas em colunas: cada coluna e cada janela do tamanho que lhe cabe, e entre elas as divisas
  * que, arrastadas, trocam o espaço entre as vizinhas. Cada janela tem todas as suas abas montadas, só
- * a da vez à mostra (as outras guardam o que tinham), e, com mais de uma, a faixa delas; com uma
+ * a da vez à mostra (as outras guardam o que tinham), e a faixa delas, mesmo com uma só; com uma
  * janela maximizada, as outras também ficam montadas, escondidas. A largura do palco vai para as
  * janelas decidirem se cabe mais uma.
  */
@@ -77,20 +77,20 @@ function TilesView({
   const { labels, tell } = useLabels();
   const { maximized } = tiles;
   const split = maximized === undefined;
-  const movesOf = (tile: Tile): Moves | undefined =>
-    dragging && {
-      ...dragging.window(tile.id),
-      tabs: tile.tabs.length > 1 && (
-        <TabsComponent
-          dragging={dragging}
-          labels={labels}
-          markOf={markOf}
-          tile={tile}
-          tiles={tiles}
-        />
-      ),
-      onFocus: () => tiles.focus(tile.id),
-    };
+  // Toda janela tem a faixa das abas, mesmo com uma só: o que ela mostra tem o mesmo ícone e nome.
+  const movesOf = (tile: Tile): Moves => ({
+    ...dragging?.window(tile.id),
+    tabs: (
+      <TabsComponent
+        dragging={dragging}
+        labels={labels}
+        markOf={markOf}
+        tile={tile}
+        tiles={tiles}
+      />
+    ),
+    onFocus: () => tiles.focus(tile.id),
+  });
   return (
     <Area direction="row" onWidth={tiles.measure} weight={SCALE}>
       {tiles.columns.map((column, index) => (

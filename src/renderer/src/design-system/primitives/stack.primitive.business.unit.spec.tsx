@@ -55,4 +55,15 @@ describe('Stack', () => {
   test('[STACK-BUS-U06] fill takes the width left in the row', () => {
     expect(classOf(<Stack fill>um</Stack>)).toBe('flex flex-col gap-4 items-center min-w-0 flex-1');
   });
+
+  test('[STACK-BUS-U07] divided draws a line between the stacked children, in the middle of the gap', () => {
+    expect(
+      classOf(
+        <Stack divided gap="small">
+          um
+        </Stack>,
+      ),
+    ).toBe('flex flex-col gap-2 items-center divide-y divide-line *:not-last:pb-2');
+    expect(classOf(<Stack gap="small">um</Stack>)).toBe('flex flex-col gap-2 items-center');
+  });
 });

@@ -493,9 +493,11 @@ function contextOf({ type: _type, ...context }: Usage): AgentContext['context'] 
 }
 
 /**
- * A janela de contexto de cada agente da conversa (o chat e os que nasceram dele, na ordem em que
- * nasceram), como o `chat.md` de cada um a guarda; o chat aberto, de antes de ela ir para o
- * `chat.md`, pelo último uso do histórico.
+ * As janelas de contexto que a seção lateral mostra, como o `chat.md` de cada chat a guarda (o chat
+ * aberto, de antes de ela ir para o `chat.md`, pelo último uso do histórico). Um chat de agente ou de
+ * sala conduz a tarefa: mostra a dele e a de cada agente que nasceu dele, na ordem em que nasceram,
+ * mesmo os que ainda não terminaram o primeiro turno (sem leitura). Um chat comum mostra só a dele:
+ * os agentes que ele chamou mostram as suas nos chats deles.
  */
 function contextsOf(
   chat: Chat,
@@ -504,11 +506,12 @@ function contextsOf(
 ): AgentContext[] {
   const usage = events.findLast((event): event is Usage => event.type === 'usage');
   const fallback = usage && contextOf(usage);
-  return lineageOf(chat, list).flatMap((one) => {
-    const listed = list.find((other) => other.id === one.id) ?? one;
-    const context = listed.context ?? (one.id === chat.id ? fallback : undefined);
-    return context ? [{ chat: one.id, context }] : [];
-  });
+  const own = (list.find((other) => other.id === chat.id) ?? chat).context ?? fallback;
+  if (!chat.subject) return own ? [{ chat: chat.id, context: own }] : [];
+  return lineageOf(chat, list).map((one) => ({
+    chat: one.id,
+    context: one.id === chat.id ? own : one.context,
+  }));
 }
 
 /**
@@ -545,12 +548,14 @@ function Bench({
       return asker && <FaceComponent chat={asker} crew={crew} size="small" />;
     },
   };
-  if (project === undefined) return <ContextDockComponent key={chat.id} {...people} />;
+  if (project === undefined)
+    return <ContextDockComponent chat={chat.id} key={chat.id} {...people} />;
   const chats = benchedWith(chat, list);
   return (
     <DockComponent
       {...people}
       branches={chats.flatMap((one) => (one.worktree ? [one.worktree.branch] : []))}
+      chat={chat.id}
       chats={chats.map((one) => one.id)}
       folders={chats.map((one) => one.worktree?.path ?? one.project ?? project)}
       key={chat.id}

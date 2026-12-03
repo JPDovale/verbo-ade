@@ -188,6 +188,10 @@ export interface Wording {
   readonly contextParts: Readonly<Record<ContextPart | 'free', string>>;
   /** Quanto da janela está em uso: os tokens (já formatados), a janela e a porcentagem. */
   readonly contextUsed: (used: string, limit?: string, share?: number) => string;
+  /** Um agente da conversa ainda sem leitura da janela: ela chega no fim do turno dele. */
+  readonly contextPending: string;
+  /** A janela lida só pelo total: a leitura não veio em partes (o Codex só dá o total). */
+  readonly contextTotalOnly: string;
   readonly branch: string;
   readonly detached: (from: string) => string;
   readonly output: string;
@@ -418,6 +422,9 @@ const EN: Wording = {
   },
   contextUsed: (used, limit, share) =>
     limit === undefined ? used : `${used} / ${limit} · ${String(share)}%`,
+  contextPending: 'No reading yet: it arrives when its turn ends.',
+  contextTotalOnly:
+    'Total only: this reading did not come split into parts (Codex only gives the total).',
   address: 'Address',
   branch: 'Branch',
   detached: (from) => `detached at ${from}`,
@@ -643,6 +650,8 @@ const PT: Wording = {
   },
   contextUsed: (used, limit, share) =>
     limit === undefined ? used : `${used} / ${limit} · ${String(share)}%`,
+  contextPending: 'Sem leitura ainda: ela chega quando o turno dele terminar.',
+  contextTotalOnly: 'Só o total: esta leitura não veio dividida em partes (o Codex só dá o total).',
   address: 'Endereço',
   branch: 'Branch',
   detached: (from) => `solta em ${from}`,
