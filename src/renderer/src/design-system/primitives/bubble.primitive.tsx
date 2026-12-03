@@ -23,5 +23,9 @@ export interface BubbleProps {
 /** Uma mensagem de um chat, com as quebras de linha como vieram. */
 export function Bubble({ children, variant }: BubbleProps): ReactElement {
   const breaks = variant === 'message' ? 'whitespace-normal' : 'whitespace-pre-wrap';
-  return <div className={`text-sm break-words ${breaks} ${VARIANTS[variant]}`}>{children}</div>;
+  return (
+    <div className={`text-sm break-words select-text ${breaks} ${VARIANTS[variant]}`}>
+      {children}
+    </div>
+  );
 }

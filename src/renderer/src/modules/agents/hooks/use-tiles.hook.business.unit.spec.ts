@@ -97,7 +97,7 @@ describe('useTiles', () => {
     expect(result.current.maximized).toBe(undefined);
   });
 
-  test('[USETIL-BUS-U08] creating a sandbox opens beside, once per project; a sandbox opens beside too', () => {
+  test('[USETIL-BUS-U08] creating a sandbox opens beside, once per project; past three columns, a sandbox opens as a tab', () => {
     const { result } = renderHook(() => useTiles());
     act(() => result.current.open({ kind: 'agent', slug: 'vega' }));
     act(() => result.current.open({ kind: 'new-sandbox', slug: '/home/ana/loja' }));
@@ -107,8 +107,7 @@ describe('useTiles', () => {
     expect(layoutOf(result.current.columns)).toStrictEqual([
       ['t0:agent:vega @t0'],
       ['t1:new-sandbox:/home/ana/loja @t1'],
-      ['t2:new-sandbox:/home/ana/blog @t2'],
-      ['t3:sandbox:login @t3'],
+      ['t2:new-sandbox:/home/ana/blog t3:sandbox:login @t3'],
     ]);
   });
 
@@ -256,5 +255,41 @@ describe('useTiles', () => {
     expect(result.current.accepts({ kind: 'window', id: 'w1' }, 'w1', 'center')).toBe(false);
     act(() => result.current.move('w1', 'w0', 'center'));
     expect(layoutOf(result.current.columns)).toStrictEqual([['t0:chat:um t1:chat:dois @t1']]);
+  });
+
+  test('[USETIL-BUS-U18] even on a huge stage it splits into three columns at most; then, if the height allows, one below another (two per column, the emptiest column first, the rightmost on a tie); then tabs', () => {
+    const { result } = renderHook(() => useTiles());
+    act(() => result.current.measure(roomFor(6), 1000));
+    act(() => result.current.open({ kind: 'chat', slug: 'um' }));
+    act(() => result.current.open({ kind: 'chat', slug: 'dois' }));
+    act(() => result.current.open({ kind: 'chat', slug: 'tres' }));
+    act(() => result.current.open({ kind: 'chat', slug: 'quatro' }));
+    act(() => result.current.open({ kind: 'chat', slug: 'cinco' }));
+    expect(layoutOf(result.current.columns)).toStrictEqual([
+      ['t0:chat:um @t0'],
+      ['t1:chat:dois @t1', 't4:chat:cinco @t4'],
+      ['t2:chat:tres @t2', 't3:chat:quatro @t3'],
+    ]);
+    act(() => result.current.open({ kind: 'chat', slug: 'seis' }));
+    act(() => result.current.open({ kind: 'chat', slug: 'sete' }));
+    expect(layoutOf(result.current.columns)).toStrictEqual([
+      ['t0:chat:um @t0', 't5:chat:seis t6:chat:sete @t6'],
+      ['t1:chat:dois @t1', 't4:chat:cinco @t4'],
+      ['t2:chat:tres @t2', 't3:chat:quatro @t3'],
+    ]);
+  });
+
+  test('[USETIL-BUS-U19] a short stage does not split one window below another: it becomes a tab', () => {
+    const { result } = renderHook(() => useTiles());
+    act(() => result.current.measure(roomFor(6), 800));
+    act(() => result.current.open({ kind: 'chat', slug: 'um' }));
+    act(() => result.current.open({ kind: 'chat', slug: 'dois' }));
+    act(() => result.current.open({ kind: 'chat', slug: 'tres' }));
+    act(() => result.current.open({ kind: 'chat', slug: 'quatro' }));
+    expect(layoutOf(result.current.columns)).toStrictEqual([
+      ['t0:chat:um @t0'],
+      ['t1:chat:dois @t1'],
+      ['t2:chat:tres t3:chat:quatro @t3'],
+    ]);
   });
 });

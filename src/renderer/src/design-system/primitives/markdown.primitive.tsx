@@ -127,7 +127,7 @@ export function Markdown({
   readonly renderPicture?: Picture;
 }): ReactElement {
   return (
-    <div className="flex min-w-0 flex-col gap-2 text-sm break-words text-text">
+    <div className="flex min-w-0 flex-col gap-2 text-sm break-words text-text select-text">
       <Pictures value={renderPicture}>
         <ReactMarkdown components={ELEMENTS} remarkPlugins={[remarkGfm]}>
           {mentioning(structured(children), mention)}

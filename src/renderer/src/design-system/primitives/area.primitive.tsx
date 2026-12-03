@@ -70,8 +70,11 @@ export interface AreaProps {
   readonly direction?: keyof typeof DIRECTIONS;
   /** Escondida, mas ainda montada (uma aba que não está à mostra guarda o que tem). */
   readonly hidden?: boolean;
-  /** Recebe a largura dela, em pixels, a cada mudança (o palco das janelas decide se cabe outra). */
-  readonly onWidth?: ((width: number) => void) | undefined;
+  /**
+   * Recebe a largura e a altura dela, em pixels, a cada mudança (o palco das janelas decide se cabe
+   * outra, ao lado ou embaixo).
+   */
+  readonly onSize?: ((width: number, height: number) => void) | undefined;
   /**
    * O quadro de uma janela com abas: entra uma vez só, quando nasce, com a transição do app (voltar
    * a aparecer, depois de escondido, não repete), e o que há dentro (cada aba) não entra de novo.
@@ -85,22 +88,22 @@ export function Area({
   weight = 12,
   direction = 'column',
   hidden = false,
-  onWidth,
+  onSize,
   frame = false,
 }: AreaProps): ReactElement {
   const element = useRef<HTMLDivElement>(null);
   const [entering, setEntering] = useState(frame);
-  const report = useRef(onWidth);
+  const report = useRef(onSize);
   useEffect(() => {
-    report.current = onWidth;
+    report.current = onSize;
   });
-  const measured = onWidth !== undefined;
+  const measured = onSize !== undefined;
   useEffect(() => {
     const area = element.current;
     if (!measured || !area || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => {
-      const width = Math.round(area.getBoundingClientRect().width);
-      if (width > 0) report.current?.(width);
+      const { width, height } = area.getBoundingClientRect();
+      if (width > 0) report.current?.(Math.round(width), Math.round(height));
     });
     observer.observe(area);
     return () => observer.disconnect();

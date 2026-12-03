@@ -8,6 +8,7 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Arriving, ChatEvent } from '../../../../../shared/schemas/chat.schema';
 import { useWording } from '../hooks/use-wording.hook';
 import { AskedComponent } from './asked.component';
+import { CopyComponent } from './copy.component';
 import { PictureComponent } from './picture.component';
 import { EvalsComponent } from './evals.component';
 import { RetargetComponent } from './retarget.component';
@@ -24,6 +25,8 @@ interface EntryProps {
   readonly results: ReadonlyMap<string, ResultEvent>;
   /** As chamadas que têm o seu evento de ferramenta (o resultado aparece junto dela). */
   readonly tools: ReadonlySet<string>;
+  /** O texto fecha um turno: embaixo dele, o botão de copiar. */
+  readonly final?: boolean;
 }
 
 /** O que a pessoa mandou: as imagens e o texto, à direita. */
@@ -77,15 +80,22 @@ function Mark({ event }: { readonly event: ChatEvent }): ReactElement | null {
 }
 
 /** Um evento do histórico na tela; o fim de um turno e o uso da janela de contexto não aparecem. */
-function Entry({ chat, event, results, tools }: EntryProps): ReactElement | null {
+function Entry({ chat, event, results, tools, final = false }: EntryProps): ReactElement | null {
   switch (event.type) {
     case 'user':
       return <UserEntry chat={chat} event={event} />;
     case 'text':
       return (
-        <Markdown renderPicture={(path) => <PictureComponent chat={chat} path={path} />}>
-          {event.text}
-        </Markdown>
+        <Stack align="stretch" gap="tiny">
+          <Markdown renderPicture={(path) => <PictureComponent chat={chat} path={path} />}>
+            {event.text}
+          </Markdown>
+          {final && (
+            <Stack direction="row">
+              <CopyComponent text={event.text} />
+            </Stack>
+          )}
+        </Stack>
       );
     case 'reasoning':
       return <Bubble variant="reasoning">{event.text}</Bubble>;
@@ -148,6 +158,24 @@ function blocksOf(events: readonly ChatEvent[], tools: ReadonlySet<string>): Blo
   return blocks;
 }
 
+/**
+ * Os textos que fecham um turno (o último antes do fim dele; com o turno parado, também o último da
+ * conversa): é a resposta que a pessoa leva, e que ganha o botão de copiar.
+ */
+function finalsOf(events: readonly ChatEvent[], running: boolean): ReadonlySet<number> {
+  const finals = new Set<number>();
+  let last: number | undefined;
+  events.forEach((event, index) => {
+    if (event.type === 'text' && event.text.trim() !== '') last = index;
+    if (event.type === 'user') last = undefined;
+    if (event.type !== 'end' || last === undefined) return;
+    finals.add(last);
+    last = undefined;
+  });
+  if (!running && last !== undefined) finals.add(last);
+  return finals;
+}
+
 /** O texto que está chegando, aparecendo aos poucos, como num terminal. */
 function ArrivingEntry({ arriving }: { readonly arriving: Arriving }): ReactElement {
   const shown = useTypewriter(arriving.text);
@@ -183,6 +211,7 @@ export function ConversationComponent({
     events.flatMap((event) => (event.type === 'result' ? [[event.call, event] as const] : [])),
   );
   const tools = new Set(events.flatMap((event) => (event.type === 'tool' ? [event.call] : [])));
+  const finals = finalsOf(events, running);
   return (
     <>
       {blocksOf(events, tools).map((block) =>
@@ -192,6 +221,7 @@ export function ConversationComponent({
           <Entry
             chat={chat}
             event={block.kind === 'tools' ? block.first : block.event}
+            final={finals.has(block.index)}
             key={block.index}
             results={results}
             tools={tools}

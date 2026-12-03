@@ -72,6 +72,8 @@ const ICONS = {
   minimize: Minus,
   maximize: Square,
   restore: Copy,
+  /** Copiar um texto (uma resposta do chat). */
+  copy: Copy,
   close: X,
   add: Plus,
   login: LogIn,

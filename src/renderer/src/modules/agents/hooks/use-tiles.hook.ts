@@ -76,6 +76,8 @@ interface State {
   readonly heights?: Readonly<Record<string, number>> | undefined;
   /** A largura do palco das janelas, em pixels (sem ela, ainda não medida, uma janela nova sempre cabe). */
   readonly room?: number | undefined;
+  /** A altura do palco, em pixels (sem medir, nenhuma coluna se divide na vertical). */
+  readonly tall?: number | undefined;
 }
 
 /** O menor pedaço que uma área pode ficar, em fração do espaço. */
@@ -89,6 +91,21 @@ const WINDOW_MIN = 520;
 
 /** A divisa entre duas colunas, em pixels. */
 const GUTTER = 8;
+
+/**
+ * Quantas colunas a tela divide sozinha, mesmo numa tela muito larga: mais que isso espreme cada
+ * janela, e o resto vai para baixo ou vira aba.
+ */
+const MAX_COLUMNS = 3;
+
+/**
+ * A menor altura em que uma janela ainda se lê bem, em pixels: uma coluna só se divide em duas, uma
+ * embaixo da outra, se as duas couberem com pelo menos isso.
+ */
+const ROW_MIN = 420;
+
+/** Quantas janelas uma coluna empilha sozinha, uma embaixo da outra. */
+const MAX_ROWS = 2;
 
 const START: State = {
   columns: [['w0']],
@@ -132,7 +149,7 @@ export interface Tiles {
     drop: Drop,
   ) => boolean;
   /** A largura do palco mudou (em pixels): decide se cabe mais uma janela. */
-  readonly measure: (room: number) => void;
+  readonly measure: (width: number, height?: number) => void;
   /** A fração da largura de cada coluna (somam 1). */
   readonly widths: readonly number[];
   /** A fração da altura de cada janela na sua coluna (somam 1 por coluna). */
@@ -228,11 +245,26 @@ function selected(state: State, tab: string): State {
   };
 }
 
-/** Se cabe mais uma coluna sem que nenhuma fique mais estreita que o mínimo. */
+/** Se cabe mais uma coluna: até o máximo, e sem que nenhuma fique mais estreita que o mínimo. */
 function fits(state: State): boolean {
-  if (state.room === undefined) return true;
   const count = state.columns.length + 1;
+  if (count > MAX_COLUMNS) return false;
+  if (state.room === undefined) return true;
   return (state.room - GUTTER * (count - 1)) / count >= WINDOW_MIN;
+}
+
+/**
+ * A coluna que recebe mais uma janela embaixo: a com menos janelas (no empate, a mais à direita),
+ * se ela ainda empilha mais uma e todas couberem na altura medida; nenhuma, sem altura medida.
+ */
+function stackable(state: State): number | undefined {
+  const { tall } = state;
+  if (tall === undefined) return undefined;
+  const fewest = Math.min(...state.columns.map((column) => column.length));
+  const index = state.columns.findLastIndex((column) => column.length === fewest);
+  const count = fewest + 1;
+  if (count > MAX_ROWS || (tall - GUTTER * (count - 1)) / count < ROW_MIN) return undefined;
+  return index;
 }
 
 /** A janela que recebe uma aba nova: a maximizada, a em foco, ou a última. */
@@ -255,6 +287,21 @@ function split(state: State, context: Context): State {
     next: state.next + 1,
     focused: id,
     widths: undefined,
+    heights: undefined,
+  };
+}
+
+/** Uma janela nova, embaixo das da coluna dada, com uma aba. */
+function under(state: State, index: number, context: Context): State {
+  const id = `w${state.next}`;
+  const tab = `t${state.next}`;
+  return {
+    ...state,
+    columns: state.columns.map((column, at) => (at === index ? [...column, id] : column)),
+    frames: { ...state.frames, [id]: { tabs: [tab], active: tab } },
+    contexts: { ...state.contexts, [tab]: context },
+    next: state.next + 1,
+    focused: id,
     heights: undefined,
   };
 }
@@ -285,6 +332,8 @@ function opened(state: State, context: Context): State {
   const target = receiver(state);
   if (target === undefined || (state.maximized === undefined && fits(state)))
     return split(state, context);
+  const below = state.maximized === undefined ? stackable(state) : undefined;
+  if (below !== undefined) return under(state, below, context);
   return added(state, target, context);
 }
 
@@ -302,6 +351,7 @@ function dropped(state: State, id: string): State {
     contexts: { [`t${fresh}`]: { kind: 'welcome' } },
     next: fresh + 1,
     room: state.room,
+    tall: state.tall,
   };
 }
 
@@ -413,8 +463,9 @@ function tilesOf(state: State, columns: Columns): Tile[][] {
 /**
  * As janelas da seção Agentes, em colunas lado a lado, cada uma com as suas abas, como um navegador:
  * o que cada aba mostra, e como abrir, trocar, fechar e mover abas e janelas. Começa com uma janela
- * só, nas boas-vindas. Abrir algo nunca tira outra coisa da tela: numa tela larga, abre uma janela
- * ao lado; quando não cabe mais uma, abre uma aba na janela em uso.
+ * só, nas boas-vindas. Abrir algo nunca tira outra coisa da tela: abre uma janela ao lado, até três
+ * colunas e enquanto a largura der; depois, uma embaixo de outra, até duas por coluna e enquanto a
+ * altura der; quando não cabe mais nenhuma, abre uma aba na janela em uso.
  */
 export function useTiles(): Tiles {
   const [state, setState] = useState<State>(START);
@@ -439,8 +490,10 @@ export function useTiles(): Tiles {
     move: (id, target, drop) => setState((current) => moved(current, id, target, drop)),
     moveTab: (tab, target, drop) => setState((current) => tabMoved(current, tab, target, drop)),
     accepts: (source, target, drop) => accepted(state, source, target, drop),
-    measure: (room) =>
-      setState((current) => (current.room === room ? current : { ...current, room })),
+    measure: (room, tall) =>
+      setState((current) =>
+        current.room === room && current.tall === tall ? current : { ...current, room, tall },
+      ),
     widths: shares(widths),
     heightOf: (id) => {
       const column = state.columns.find((ids) => ids.includes(id)) ?? [id];

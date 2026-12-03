@@ -92,7 +92,7 @@ function TilesView({
     onFocus: () => tiles.focus(tile.id),
   });
   return (
-    <Area direction="row" onWidth={tiles.measure} weight={SCALE}>
+    <Area direction="row" onSize={tiles.measure} weight={SCALE}>
       {tiles.columns.map((column, index) => (
         // A coluna é a da primeira janela: abrir ou fechar outra nela não remonta as que ficam.
         <Fragment key={column[0]?.id ?? index}>

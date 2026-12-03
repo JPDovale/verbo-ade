@@ -1389,6 +1389,10 @@
       "spec": "src/renderer/src/modules/chats/components/conversation.component.business.unit.spec.tsx",
       "assertions": 2
     },
+    "CHCONC-BUS-U09": {
+      "spec": "src/renderer/src/modules/chats/components/conversation.component.business.unit.spec.tsx",
+      "assertions": 3
+    },
     "CHCONC-BUS-U90": {
       "spec": "src/renderer/src/modules/chats/components/conversation.component.business.unit.spec.tsx",
       "assertions": 2
@@ -3875,6 +3879,10 @@
     },
     "COPY-BUS-U05": {
       "spec": "src/server/modules/sandboxes/services/copy.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "COPY0-BUS-U01": {
+      "spec": "src/renderer/src/modules/chats/components/copy.component.business.unit.spec.tsx",
       "assertions": 3
     },
     "COUTP-BUS-U01": {
@@ -11396,6 +11404,14 @@
     "USETIL-BUS-U17": {
       "spec": "src/renderer/src/modules/agents/hooks/use-tiles.hook.business.unit.spec.ts",
       "assertions": 2
+    },
+    "USETIL-BUS-U18": {
+      "spec": "src/renderer/src/modules/agents/hooks/use-tiles.hook.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "USETIL-BUS-U19": {
+      "spec": "src/renderer/src/modules/agents/hooks/use-tiles.hook.business.unit.spec.ts",
+      "assertions": 1
     },
     "USETIM-BUS-U01": {
       "spec": "src/renderer/src/modules/chats/hooks/use-timeline.hook.business.unit.spec.ts",

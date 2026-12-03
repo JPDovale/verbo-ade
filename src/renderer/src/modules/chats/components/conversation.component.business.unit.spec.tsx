@@ -45,13 +45,13 @@ describe('ConversationComponent', () => {
     const view = within(container);
     expect(view.getByText('A pasta está vazia.').tagName).toBe('P');
     expect(view.getByText('Liste a pasta').className).toBe(
-      'text-sm break-words whitespace-pre-wrap max-w-2xl self-end rounded-xl bg-surface px-3 py-2 text-text',
+      'text-sm break-words select-text whitespace-pre-wrap max-w-2xl self-end rounded-xl bg-surface px-3 py-2 text-text',
     );
     expect(view.getByText('Vou rodar ls.').className).toBe(
-      'text-sm break-words whitespace-pre-wrap border-l border-line pl-3 text-faint italic',
+      'text-sm break-words select-text whitespace-pre-wrap border-l border-line pl-3 text-faint italic',
     );
     expect(view.getByText('A conta saiu.').className).toBe(
-      'text-sm break-words whitespace-pre-wrap text-danger',
+      'text-sm break-words select-text whitespace-pre-wrap text-danger',
     );
   });
 
@@ -226,5 +226,34 @@ describe('ConversationComponent', () => {
     expect(within(container).getByRole('button').getAttribute('aria-label')).toBe(
       'Running 2 commands…',
     );
+  });
+
+  test('[CHCONC-BUS-U09] the text that closes a turn has the button to copy it, as it came, and says it copied; the texts in the middle, and the last one while the turn runs, do not', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({});
+    const copied: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: (text: string) => Promise.resolve(void copied.push(text)) },
+    });
+    const turns: ChatEvent[] = [
+      { type: 'user', at, text: 'Resuma', images: [] },
+      { type: 'text', at, text: 'Vou ler.' },
+      { type: 'tool', at, call: 'c1', name: 'Read', input: 'a.md' },
+      { type: 'text', at, text: '**Pronto**: tudo certo.' },
+      { type: 'end', at, ok: true },
+      { type: 'user', at, text: 'E agora?', images: [] },
+      { type: 'text', at, text: 'Ainda lendo.' },
+    ];
+    const { container, rerender } = render(
+      <ConversationComponent chat="ola" events={turns} running />,
+    );
+    const view = within(container);
+    expect(view.getAllByRole('button', { name: 'Copy the answer' })).toHaveLength(1);
+    fireEvent.click(view.getByRole('button', { name: 'Copy the answer' }));
+    await view.findByRole('button', { name: 'Copied' });
+    expect(copied).toStrictEqual(['**Pronto**: tudo certo.']);
+    rerender(<ConversationComponent chat="ola" events={turns} running={false} />);
+    expect(view.getAllByRole('button', { name: /^Cop/ })).toHaveLength(2);
   });
 });

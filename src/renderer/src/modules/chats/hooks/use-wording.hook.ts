@@ -31,6 +31,9 @@ export interface Wording {
   readonly removeImage: (name: string) => string;
   readonly removeChat: string;
   readonly working: string;
+  /** Copiar a resposta que fecha o turno, e o aviso de que copiou. */
+  readonly copy: string;
+  readonly copied: string;
   readonly context: (used: number, limit: number | undefined) => string;
   readonly ranTools: (count: number) => string;
   readonly runningTools: (count: number) => string;
@@ -132,6 +135,8 @@ const EN: Wording = {
   removeImage: (name) => `Remove ${name}`,
   removeChat: 'Delete chat',
   working: 'Working…',
+  copy: 'Copy the answer',
+  copied: 'Copied',
   context: (used, limit) =>
     limit === undefined
       ? `Context: ${tokens(used)} tokens`
@@ -210,6 +215,8 @@ const PT: Wording = {
   removeImage: (name) => `Tirar ${name}`,
   removeChat: 'Apagar chat',
   working: 'Trabalhando…',
+  copy: 'Copiar a resposta',
+  copied: 'Copiada',
   context: (used, limit) =>
     limit === undefined
       ? `Contexto: ${tokens(used)} tokens`
