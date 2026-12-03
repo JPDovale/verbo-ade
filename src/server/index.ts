@@ -1,5 +1,6 @@
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { Codex } from '@openai/codex-sdk';
+import { spawnSync } from 'node:child_process';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { join, parse, resolve as absolutePath } from 'node:path';
 import { GetHandler as GetAgentHandler } from './modules/agents/handlers/get.handler';
@@ -224,7 +225,7 @@ import { LanguageService } from './modules/settings/services/language.service';
 import { RememberService } from './modules/settings/services/remember.service';
 import { ThemeService } from './modules/settings/services/theme.service';
 import { ValidateService } from './modules/settings/services/validate.service';
-import { inheritedEnv, readEnv, type Env } from './shared/config/env';
+import { adoptShellEnv, inheritedEnv, readEnv, shellEnvArgs, type Env } from './shared/config/env';
 import type { Handler } from '../shared/kernel/handler';
 import { ok } from '../shared/kernel/result';
 import type { Job } from '../shared/kernel/job';
@@ -753,11 +754,35 @@ async function metrics(env: Env, args: readonly string[]): Promise<void> {
   say(JSON.stringify(report.value, null, 2));
 }
 
+/** Um shell da conta que não é shell de verdade: sem ele, o ambiente fica o herdado. */
+const NO_SHELL = /(?:nologin|false)$/;
+
+/**
+ * O ambiente do shell da pessoa, antes de montar o servidor: aberto pelo atalho da área de trabalho
+ * ou como serviço do sistema, ele não herda o PATH que os arquivos do shell montam, e um `pnpm` do
+ * asdf num setup de sandbox saía com 127. Um shell que demora ou falha deixa o ambiente herdado.
+ */
+function adoptLoginShell(): void {
+  if (process.platform === 'win32') return;
+  const { shell } = userInfo();
+  if (!shell || NO_SHELL.test(shell)) return;
+  // Um arquivo do shell que falha depois de o ambiente sair não o perde: vale o que foi impresso.
+  const run = spawnSync(shell, shellEnvArgs(process.execPath), {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+    timeout: 10_000,
+  });
+  const changed = adoptShellEnv(run.stdout ?? '');
+  if (changed.length > 0) return say(`Ambiente do shell (${shell}): ${changed.join(', ')}`);
+  if (run.error) process.stderr.write(`Sem o ambiente do shell (${shell}): ${run.error.message}\n`);
+}
+
 /** A linha de comando: `serve` (o padrão), `install`, `uninstall` e `metrics`. */
 function main(): void {
   const env = readEnv();
   const args = process.argv.slice(1).filter((arg) => !arg.endsWith('.js'));
   const [command = 'serve', ...rest] = args;
+  if (command === 'serve' || command === 'metrics') adoptLoginShell();
   if (command === 'serve') return void serve(env);
   if (command === 'install' || command === 'uninstall') return manageService(env, command);
   if (command === 'metrics') return void metrics(env, rest);

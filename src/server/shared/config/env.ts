@@ -28,3 +28,62 @@ export function inheritedEnv(
 ): Readonly<Record<string, string | undefined>> {
   return { ...source };
 }
+
+/** O que cerca o ambiente que o shell imprime: o resto da saída é o que os arquivos dele escrevem. */
+const MARK = '__VERBO_SHELL_ENV__';
+
+/** Do próprio shell que leu o ambiente, não da pessoa. */
+const TRANSIENT = new Set(['PWD', 'OLDPWD', 'SHLVL', '_', 'ELECTRON_RUN_AS_NODE']);
+
+function quotedForShell(value: string): string {
+  return `'${value.replaceAll("'", `'\\''`)}'`;
+}
+
+/**
+ * Os argumentos que fazem o shell interativo de login da pessoa imprimir o ambiente: o PATH que os
+ * arquivos dele montam (asdf, nvm, pnpm...), que o servidor não herda quando sobe pelo atalho da
+ * área de trabalho ou como serviço. Quem imprime é o próprio Node do servidor (`node`), entre marcas.
+ */
+export function shellEnvArgs(node: string): readonly string[] {
+  const print = `process.stdout.write("${MARK}"+JSON.stringify(process.env)+"${MARK}")`;
+  return ['-ilc', `ELECTRON_RUN_AS_NODE=1 ${quotedForShell(node)} -e ${quotedForShell(print)}`];
+}
+
+/** As entradas de um PATH, na ordem, sem repetir nem vazias. */
+function entries(...paths: readonly (string | undefined)[]): string {
+  const all = paths.flatMap((path) => (path ?? '').split(':')).filter((entry) => entry !== '');
+  return [...new Set(all)].join(':');
+}
+
+/** As variáveis que o shell imprimiu entre as marcas, sem as do próprio shell; nada, se não há. */
+function printedEnv(output: string): readonly (readonly [string, string])[] {
+  const start = output.indexOf(MARK);
+  const end = output.lastIndexOf(MARK);
+  if (start === -1 || end <= start) return [];
+  try {
+    const parsed: unknown = JSON.parse(output.slice(start + MARK.length, end));
+    if (typeof parsed !== 'object' || parsed === null) return [];
+    return Object.entries(parsed).filter(
+      (pair): pair is [string, string] => typeof pair[1] === 'string' && !TRANSIENT.has(pair[0]),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Traz para o ambiente do servidor o que o shell da pessoa imprimiu: o PATH dele vem primeiro (com
+ * as entradas que só o servidor tinha no fim), e as variáveis que o servidor não tem entram; as que
+ * ele já tem ficam como estão. Devolve os nomes que mudaram; sem ambiente na saída, nada muda.
+ */
+export function adoptShellEnv(
+  output: string,
+  target: Record<string, string | undefined> = process.env,
+): readonly string[] {
+  return printedEnv(output).flatMap(([name, value]) => {
+    const next = name === 'PATH' ? entries(value, target.PATH) : (target[name] ?? value);
+    if (next === target[name]) return [];
+    target[name] = next;
+    return [name];
+  });
+}

@@ -4489,6 +4489,22 @@
       "spec": "src/server/shared/config/env.business.unit.spec.ts",
       "assertions": 1
     },
+    "ENV0-BUS-U06": {
+      "spec": "src/server/shared/config/env.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ENV0-BUS-U07": {
+      "spec": "src/server/shared/config/env.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ENV0-BUS-U08": {
+      "spec": "src/server/shared/config/env.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ENV0-BUS-U09": {
+      "spec": "src/server/shared/config/env.business.unit.spec.ts",
+      "assertions": 3
+    },
     "EXECUT-BUS-U01": {
       "spec": "src/server/modules/tests/services/execute.service.business.unit.spec.ts",
       "assertions": 6
