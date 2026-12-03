@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
+import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Card } from '../../../design-system/primitives/card.primitive';
 import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
@@ -8,7 +9,7 @@ import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import { MODELS, type Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
 import type { Sandbox, SandboxUsage } from '../../../../../shared/schemas/sandbox.schema';
 import { useText } from '../../language/hooks/use-text.hook';
@@ -38,6 +39,18 @@ export interface GalleryProps {
   readonly onNewRoom: () => void;
   /** As conversas arquivadas do lugar (das pastas dadas), no fim da galeria. */
   readonly archived?: ((folders: readonly (string | undefined)[]) => ReactNode) | undefined;
+}
+
+/** O modelo em que o agente roda, pelo nome (um que o app não conhece, pelo id). */
+function modelOf(agent: Agent): string {
+  const { model } = agent.runtime;
+  return MODELS.find(({ id }) => id === model)?.name ?? model;
+}
+
+/** O que vai embaixo do nome: o modelo e o codinome (sem codinome, só o modelo). */
+function detailOf(agent: Agent): string {
+  const model = modelOf(agent);
+  return agent.codename ? `${model} · ${agent.codename}` : model;
 }
 
 /** Uma parte da galeria: o título com o botão de criar e os cartões (ou o aviso de que não há). */
@@ -210,10 +223,10 @@ function ProjectParts({
 }
 
 /**
- * A galeria de um lugar (a pasta pessoal ou um projeto): os agentes, cada um com o mascote, o nome e
- * o codinome (ou, pendente, o aviso de escolher a conta), e as salas, cada uma com a marca dos
- * mascotes dos agentes dela; num projeto, também os sandboxes; cada parte com o botão de criar. No
- * fim, as conversas arquivadas do lugar.
+ * A galeria de um lugar (a pasta pessoal ou um projeto): os agentes, cada um com o mascote, o nome,
+ * o modelo em que roda e o codinome (ou, pendente, o aviso de escolher a conta) e a marca do
+ * provedor; as salas, cada uma com a marca dos mascotes dos agentes dela; num projeto, também os
+ * sandboxes; cada parte com o botão de criar. No fim, as conversas arquivadas do lugar.
  */
 export function GalleryComponent(props: GalleryProps): ReactElement {
   const text = useText();
@@ -235,8 +248,9 @@ export function GalleryComponent(props: GalleryProps): ReactElement {
           return (
             <Card key={agent.slug}>
               <NavItem
+                accessory={<Brand name={agent.runtime.provider} size="small" />}
                 active={false}
-                detail={pending ? projects.pending : agent.codename}
+                detail={pending ? projects.pending : detailOf(agent)}
                 height="roomy"
                 label={agent.name}
                 leading={

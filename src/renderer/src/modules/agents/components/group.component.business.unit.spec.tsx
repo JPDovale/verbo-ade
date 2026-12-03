@@ -81,7 +81,7 @@ describe('GroupComponent', () => {
         '{"kind":"gallery","project":"/loja"}',
       ),
     );
-    expect(view.queryByRole('button', { name: 'Revisora Vega' })).toBe(null);
+    expect(view.queryByRole('button', { name: 'Revisora Opus 5.5 · Vega' })).toBe(null);
     unmount();
   });
 

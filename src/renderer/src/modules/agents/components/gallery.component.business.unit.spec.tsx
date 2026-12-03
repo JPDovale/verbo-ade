@@ -68,7 +68,7 @@ describe('GalleryComponent', () => {
     const { container } = galleryOf([]);
     const view = within(container);
     expect(container.textContent).toBe(
-      'AgentsNew agentRevisoraVegaSiriusSiriusRoomsNew roomRevisão',
+      'AgentsNew agentRevisoraOpus 5.5 · VegaSiriusOpus 5.5 · SiriusRoomsNew roomRevisão',
     );
     expect(
       Array.from(
@@ -81,7 +81,7 @@ describe('GalleryComponent', () => {
     const asked: unknown[] = [];
     const { container } = galleryOf(asked);
     const view = within(container);
-    fireEvent.click(view.getByRole('button', { name: 'Sirius Sirius' }));
+    fireEvent.click(view.getByRole('button', { name: 'Sirius Opus 5.5 · Sirius' }));
     fireEvent.click(view.getByRole('button', { name: 'Revisão' }));
     fireEvent.click(view.getByRole('button', { name: 'New agent' }));
     fireEvent.click(view.getByRole('button', { name: 'New room' }));
@@ -101,13 +101,37 @@ describe('GalleryComponent', () => {
   test('[GALLER-BUS-U04] a pending agent says to choose its account in place of its codename, and sleeps', () => {
     const { container } = galleryOf([], [vega, sirius], ['vega']);
     expect(container.textContent).toBe(
-      'AgentsNew agentRevisoraPending: choose the accountSiriusSiriusRoomsNew roomRevisão',
+      'AgentsNew agentRevisoraPending: choose the accountSiriusOpus 5.5 · SiriusRoomsNew roomRevisão',
     );
     expect(
       Array.from(container.querySelectorAll('section'), (card) =>
         card.querySelector('[data-mascot]')?.getAttribute('data-state'),
       ).slice(0, 2),
     ).toStrictEqual(['sleeping', 'idle']);
+  });
+
+  test('[GALLER-BUS-U09] each agent shows the model it runs on by name (one the app does not know, by its id) and the mark of its provider', () => {
+    const codex: Agent = {
+      ...sirius,
+      runtime: {
+        provider: 'codex',
+        model: 'gpt-7-futuro',
+        reasoningEffort: 'medium',
+        approvalPolicy: 'on-request',
+        sandbox: 'workspace-write',
+        networkAccess: false,
+        webSearch: 'disabled',
+      },
+    };
+    const { container } = galleryOf([], [vega, codex], [], []);
+    expect(
+      Array.from(container.querySelectorAll('section'), (card) => card.textContent),
+    ).toStrictEqual(['RevisoraOpus 5.5 · Vega', 'Siriusgpt-7-futuro · Sirius']);
+    expect(
+      Array.from(container.querySelectorAll('section'), (card) =>
+        card.querySelector('svg[role="img"]:not([data-mascot] svg)')?.getAttribute('aria-label'),
+      ),
+    ).toStrictEqual(['Claude Code', 'Codex']);
   });
 
   test('[GALLER-BUS-U05] while the agents and the rooms are coming, neither part says there are none', () => {

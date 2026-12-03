@@ -4717,6 +4717,10 @@
       "spec": "src/renderer/src/modules/agents/components/gallery.component.business.unit.spec.tsx",
       "assertions": 4
     },
+    "GALLER-BUS-U09": {
+      "spec": "src/renderer/src/modules/agents/components/gallery.component.business.unit.spec.tsx",
+      "assertions": 2
+    },
     "GAUGE-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/gauge.primitive.business.unit.spec.tsx",
       "assertions": 2

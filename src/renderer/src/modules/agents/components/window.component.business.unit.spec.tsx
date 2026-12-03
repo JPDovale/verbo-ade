@@ -329,7 +329,7 @@ describe('WindowComponent', () => {
     );
     const view = within(container);
     expect(view.getByRole('banner').textContent).toBe('Agents and rooms');
-    fireEvent.click(view.getByRole('button', { name: 'Revisora Vega' }));
+    fireEvent.click(view.getByRole('button', { name: 'Revisora Opus 5.5 · Vega' }));
     fireEvent.click(view.getByRole('button', { name: 'Revisão' }));
     fireEvent.click(view.getByRole('button', { name: 'New agent' }));
     fireEvent.click(view.getByRole('button', { name: 'Close' }));

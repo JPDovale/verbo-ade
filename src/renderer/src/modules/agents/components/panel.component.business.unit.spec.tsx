@@ -95,7 +95,7 @@ function Harness(props: Omit<PanelProps, 'desk'>) {
 /** Abre a galeria da pasta pessoal e espera os agentes dela. */
 async function gallery(view: ReturnType<typeof within>): Promise<void> {
   fireEvent.click(await view.findByRole('button', { name: 'Agents and rooms of Personal' }));
-  await view.findByRole('button', { name: 'Revisora Vega' });
+  await view.findByRole('button', { name: 'Revisora Opus 5.5 · Vega' });
 }
 
 describe('PanelComponent', () => {
@@ -118,7 +118,7 @@ describe('PanelComponent', () => {
     const view = within(container);
     await gallery(view);
     expect(windowsOf(container)).toStrictEqual(['Agents and rooms']);
-    fireEvent.click(view.getByRole('button', { name: 'Revisora Vega' }));
+    fireEvent.click(view.getByRole('button', { name: 'Revisora Opus 5.5 · Vega' }));
     // A janela nova lê os agentes do lugar dela.
     await waitFor(() =>
       expect(windowsOf(container)).toStrictEqual(['Agents and rooms', 'RevisoraVega']),
@@ -162,7 +162,9 @@ describe('PanelComponent', () => {
     await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Acamar']));
     expect(calls.filter((call) => call.channel === 'agents:save')).toHaveLength(1);
     await gallery(view);
-    expect(view.getByRole('button', { name: 'Acamar Acamar' })).toBeInstanceOf(HTMLButtonElement);
+    expect(view.getByRole('button', { name: 'Acamar Opus 5.5 · Acamar' })).toBeInstanceOf(
+      HTMLButtonElement,
+    );
   });
 
   test('[PANE0-BUS-U05] a new room starts with the first agent; created, it opens; deleted, its window closes', async () => {
@@ -195,7 +197,7 @@ describe('PanelComponent', () => {
     const view = within(container);
     fireEvent.click(await view.findByRole('button', { name: 'Create a new agent' }));
     await gallery(view);
-    fireEvent.click(view.getByRole('button', { name: 'Revisora Vega' }));
+    fireEvent.click(view.getByRole('button', { name: 'Revisora Opus 5.5 · Vega' }));
     await waitFor(() =>
       expect(windowsOf(container)).toStrictEqual([
         'New agentAcamarPersonal',
