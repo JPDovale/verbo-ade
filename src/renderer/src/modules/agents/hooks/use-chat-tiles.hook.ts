@@ -10,8 +10,6 @@ export interface ChatTile {
   readonly chat: string | undefined;
   /** Onde um chat novo trabalha (a pasta do projeto); sem ele, a pasta de trabalho da conta. */
   readonly project: string | undefined;
-  /** No chat novo, a escolha do espaço, no cabeçalho. */
-  readonly space?: ReactNode;
   readonly close: () => void;
   /** Fecha as abas que mostram estes chats (a tarefa arquivada sai da tela). */
   readonly closeChats: (ids: readonly string[]) => void;

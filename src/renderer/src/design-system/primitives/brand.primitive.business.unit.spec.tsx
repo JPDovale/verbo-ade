@@ -63,7 +63,18 @@ describe('Brand', () => {
     expect(wrapper?.querySelector('svg')?.getAttribute('aria-label')).toBe('Codex');
     expect(wrapper?.lastElementChild?.textContent).toBe('2');
     expect(wrapper?.lastElementChild?.className).toBe(
-      'absolute -right-1.5 -bottom-1.5 flex size-3.5 items-center justify-center rounded-full border border-canvas bg-accent font-mono text-micro font-medium text-chrome tabular-nums',
+      'absolute -right-1.5 -bottom-1.5 border border-canvas flex size-3.5 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-micro font-medium text-chrome tabular-nums',
+    );
+  });
+
+  test('[BRAND-BUS-U09] beside the mark, the number of the account sits in the line, inside the bounds (a button that clips does not cut it)', () => {
+    const { container } = render(<Brand badge="2" badgeAt="beside" name="codex" size="small" />);
+    const wrapper = container.firstElementChild;
+    expect(wrapper?.className).toBe('flex shrink-0 items-center gap-0.5');
+    expect(wrapper?.querySelector('svg')?.getAttribute('aria-label')).toBe('Codex');
+    expect(wrapper?.lastElementChild?.textContent).toBe('2');
+    expect(wrapper?.lastElementChild?.className).toBe(
+      'flex size-3.5 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-micro font-medium text-chrome tabular-nums',
     );
   });
 

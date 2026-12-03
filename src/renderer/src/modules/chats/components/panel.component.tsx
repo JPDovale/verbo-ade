@@ -83,7 +83,6 @@ function Heading({
     return (
       <>
         <Text inline>{wording.newChat}</Text>
-        {tile.space}
         <Spacer />
         <Frame tile={tile} />
       </>
@@ -672,7 +671,8 @@ export function PanelComponent({
     undefined,
     (accounts ?? []).map((connection) => connection.provider),
   );
-  const choices = useChoices(editor, accounts);
+  // Um chat novo à mostra relê as últimas escolhas: a troca feita em outra janela já vem nele.
+  const choices = useChoices(editor, accounts, opened === undefined && tile.shown);
   // Quem pediu a tarefa pode mandar mais trabalho ao chat aberto: aí ele é relido.
   // Só conta como lido o chat que a pessoa vê: a aba dele à mostra, com o app em primeiro plano.
   const watching = usePresence() && tile.shown;

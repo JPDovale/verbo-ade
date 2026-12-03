@@ -49,13 +49,16 @@ function apply(editor: DraftEditor, saved: Composer): void {
 
 /**
  * As escolhas da caixa de mensagem de um chat novo, lembradas entre um chat e outro: quando as contas
- * chegam, as guardadas em `~/.verbo-ade/config/composer.yaml` (e a conta, na pasta privada) voltam ao
- * rascunho; o que não serve mais fica no padrão, que é o primeiro modelo de um provedor conectado.
- * Daí em diante, cada troca (modelo, esforço, conta, aprovações) é guardada.
+ * chegam, e de novo a cada vez que um chat novo aparece na janela (`fresh`), as guardadas em
+ * `~/.verbo-ade/config/composer.yaml` (e a conta, na pasta privada) voltam ao rascunho; o que não
+ * serve mais fica no padrão, que é o primeiro modelo de um provedor conectado. Assim a última troca,
+ * feita em qualquer janela, já vem escolhida no próximo chat novo. Daí em diante, cada troca (modelo,
+ * esforço, conta, aprovações) é guardada.
  */
 export function useChoices(
   editor: DraftEditor,
   accounts: readonly Connection[] | undefined,
+  fresh = true,
 ): Choices {
   const [saved, setSaved] = useState<Composer>();
   const [choice, setChoice] = useState<string>();
@@ -64,13 +67,16 @@ export function useChoices(
   const restore = useEffectEvent((value: Composer) => {
     apply(editor, value);
     setSaved(value);
+    setChoice(undefined);
+    // As escolhas que voltam não são uma troca: a primeira foto depois delas não é gravada.
+    last.current = undefined;
   });
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !fresh) return;
     void window.verbo.settings
       .composer({})
       .then((result) => restore(result.ok ? result.value : {}));
-  }, [ready]);
+  }, [ready, fresh]);
   const usable = (accounts ?? []).filter(
     (connection) => connection.provider === editor.runtime?.provider,
   );

@@ -87,7 +87,7 @@ function Chosen({
 }): ReactElement {
   return (
     <Stack direction="row" gap={chip ? 'tiny' : 'small'}>
-      <Brand badge={badge} name={model.provider} size="small" />
+      <Brand badge={badge} badgeAt="beside" name={model.provider} size="small" />
       <Text inline size={chip ? 'small' : 'body'} tone={chip ? 'muted' : 'default'}>
         {model.name}
       </Text>

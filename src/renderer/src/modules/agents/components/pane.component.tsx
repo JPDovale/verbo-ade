@@ -77,13 +77,14 @@ function keyOfShown(context: Context): string {
 }
 
 /**
- * Na criação (de um chat, um agente ou uma sala), a escolha do espaço. A galeria não tem: ela é do
- * lugar de onde foi aberta.
+ * Na criação de um agente ou de uma sala, a escolha do espaço. O chat novo não tem: ele é do lugar
+ * de onde foi aberto, e só escolhe, na caixa de mensagem, a pasta do projeto ou uma worktree. A
+ * galeria também não: ela é do lugar de onde foi aberta.
  */
 function spaceOf(props: PaneProps): ReactElement | undefined {
   const { id, context } = props.tab;
   const { kind } = context;
-  if (kind !== 'new-chat' && kind !== 'new-agent' && kind !== 'new-room') return undefined;
+  if (kind !== 'new-agent' && kind !== 'new-room') return undefined;
   return (
     <SpaceComponent
       onChoose={(project) => {
@@ -147,10 +148,8 @@ export function PaneComponent(props: PaneProps): ReactElement {
   useEffect(() => {
     tell.current?.({ label: name, icon });
   }, [name, icon]);
-  if (chat) {
-    const shown = { ...chat.tile, space };
-    return <Fragment key="chat">{chat.slot.renderWindow(shown, { agents, rooms })}</Fragment>;
-  }
+  if (chat)
+    return <Fragment key="chat">{chat.slot.renderWindow(chat.tile, { agents, rooms })}</Fragment>;
   return (
     <WindowComponent
       key={keyOfShown(tab.context)}

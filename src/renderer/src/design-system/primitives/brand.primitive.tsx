@@ -42,13 +42,26 @@ export interface BrandProps {
   readonly size?: keyof typeof SIZES;
   /** Um número no canto, separando contas do mesmo provedor (a segunda assinatura do Codex). */
   readonly badge?: string | undefined;
+  /**
+   * Onde o número fica: no canto, por cima da marca (o padrão), ou ao lado dela, dentro da linha
+   * (num botão que corta o que passa da borda, como o seletor da caixa de mensagem).
+   */
+  readonly badgeAt?: 'corner' | 'beside';
 }
+
+const BADGE =
+  'flex size-3.5 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-micro font-medium text-chrome tabular-nums';
 
 /**
  * A marca de um harness (Claude Code, Codex) ou do GitHub, desenhada pelo pacote de ícones em uso na
  * cor dela e, com várias contas dele, o número da conta no canto.
  */
-export function Brand({ name, size = 'medium', badge }: BrandProps): ReactElement {
+export function Brand({
+  name,
+  size = 'medium',
+  badge,
+  badgeAt = 'corner',
+}: BrandProps): ReactElement {
   const mark = MARKS[name];
   const drawing = (
     <svg
@@ -61,10 +74,17 @@ export function Brand({ name, size = 'medium', badge }: BrandProps): ReactElemen
     </svg>
   );
   if (badge === undefined) return drawing;
+  if (badgeAt === 'beside')
+    return (
+      <span className="flex shrink-0 items-center gap-0.5">
+        {drawing}
+        <span className={BADGE}>{badge}</span>
+      </span>
+    );
   return (
     <span className="relative flex shrink-0">
       {drawing}
-      <span className="absolute -right-1.5 -bottom-1.5 flex size-3.5 items-center justify-center rounded-full border border-canvas bg-accent font-mono text-micro font-medium text-chrome tabular-nums">
+      <span className={`absolute -right-1.5 -bottom-1.5 border border-canvas ${BADGE}`}>
         {badge}
       </span>
     </span>

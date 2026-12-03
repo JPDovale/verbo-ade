@@ -37,13 +37,13 @@ const work: Connection = {
 const side: Connection = { id: 'codex-extra', provider: 'codex', label: 'Extra', auth: 'api-key' };
 
 /** O rascunho e as escolhas juntos, como o painel os usa, com as contas dadas (ou ainda chegando). */
-function useBoth(accounts: readonly Connection[] | undefined) {
+function useBoth(accounts: readonly Connection[] | undefined, fresh = true) {
   const editor = useDraft(
     [],
     undefined,
     (accounts ?? []).map((connection) => connection.provider),
   );
-  return { editor, choices: useChoices(editor, accounts) };
+  return { editor, choices: useChoices(editor, accounts, fresh) };
 }
 
 /** As gravações das escolhas, na ordem. */
@@ -174,5 +174,28 @@ describe('useChoices', () => {
         },
       ]),
     );
+  });
+
+  test('[CHCHOH-BUS-U06] each time a new chat shows up in the window, the last saved choices (made in any window) come back, without saving them again', async () => {
+    const answers: Record<string, unknown> = {
+      'settings:composer': ok({ model: 'claude-opus-5-5', permissionMode: 'auto' }),
+      'settings:remember': ok({}),
+    };
+    const calls = mainAnswering(answers);
+    const { result, rerender } = renderHook<ReturnType<typeof useBoth>, { fresh: boolean }>(
+      ({ fresh }) => useBoth([personal], fresh),
+      { initialProps: { fresh: true } },
+    );
+    await waitFor(() =>
+      expect(result.current.editor.permissions.choices.permissionMode).toBe('auto'),
+    );
+    rerender({ fresh: false });
+    answers['settings:composer'] = ok({ model: 'claude-opus-5-5', permissionMode: 'default' });
+    rerender({ fresh: true });
+    await waitFor(() =>
+      expect(result.current.editor.permissions.choices.permissionMode).toBe('default'),
+    );
+    expect(calls.filter((call) => call.channel === 'settings:composer')).toHaveLength(2);
+    expect(remembered(calls)).toStrictEqual([]);
   });
 });

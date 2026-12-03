@@ -861,6 +861,10 @@
       "spec": "src/renderer/src/design-system/primitives/brand.primitive.business.unit.spec.tsx",
       "assertions": 2
     },
+    "BRAND-BUS-U09": {
+      "spec": "src/renderer/src/design-system/primitives/brand.primitive.business.unit.spec.tsx",
+      "assertions": 4
+    },
     "BRIDGE-BUS-U01": {
       "spec": "src/shared/kernel/bridge.business.unit.spec.ts",
       "assertions": 3
@@ -1256,6 +1260,10 @@
     "CHCHOH-BUS-U05": {
       "spec": "src/renderer/src/modules/chats/hooks/use-choices.hook.business.unit.spec.ts",
       "assertions": 3
+    },
+    "CHCHOH-BUS-U06": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-choices.hook.business.unit.spec.ts",
+      "assertions": 4
     },
     "CHCMPC-BUS-U01": {
       "spec": "src/renderer/src/modules/chats/components/composer.component.business.unit.spec.tsx",
