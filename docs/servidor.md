@@ -71,7 +71,9 @@ No meio do turno, o Claude Code também manda leituras parciais (`usage` com `li
 
 ## Rotinas
 
-Ainda não existem. O lugar delas está pronto: `jobs`, na montagem do servidor (`src/server/index.ts`), recebe trabalhos de fundo (`Job`, em `src/shared/kernel/job.ts`) que começam quando o servidor sobe (no boot, sem interface) e param quando ele sai. A recuperação dos turnos é o primeiro deles.
+`jobs`, na montagem do servidor (`src/server/index.ts`), recebe trabalhos de fundo (`Job`, em `src/shared/kernel/job.ts`) que começam quando o servidor sobe (no boot, sem interface) e param quando ele sai. A recuperação dos turnos é o primeiro deles.
+
+O agendador dos gatilhos (`triggers`, montado em `src/server/assembly/triggers.ts`) é outro: ao subir e a cada horário (no máximo a cada minuto), ele confere os gatilhos ligados para a pessoa nos projetos abertos e dispara o agente de cada horário que passou sem disparo, mesmo com a máquina desligada naquela hora. Veja [automacoes.md](automacoes.md).
 
 ## Métricas de execução
 

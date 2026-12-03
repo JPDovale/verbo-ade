@@ -118,7 +118,8 @@ Um repositório git com a pasta `.verbo` é um ambiente do Verbo ADE, como o `.v
   sandbox.yaml               como a aplicação sobe num sandbox (veja sandboxes.md)
   agents/<slug>/agent.md     o mesmo formato de ~/.verbo-ade/agents (o runtime é o padrão do projeto)
   rooms/<slug>/room.md       o mesmo formato de ~/.verbo-ade/rooms, só com agentes do projeto
-  people/<pessoa>.yaml       como cada agente roda para cada pessoa e com que conta (um arquivo por pessoa)
+  triggers/<slug>.yaml       os gatilhos: um cron que chama um agente do projeto (veja automacoes.md)
+  people/<pessoa>.yaml       como cada agente roda para cada pessoa, com que conta e os gatilhos que ela ligou (um arquivo por pessoa)
 ```
 
 O `agent.md` diz quem o agente é e traz um runtime padrão. Cada pessoa pode rodar o agente de outro jeito (outro provedor, modelo, esforço ou permissões) sem tocar no `agent.md` nem duplicar o agente: a escolha fica no arquivo dela em `people/`, versionado também. A pessoa é o `user.name` do git no projeto, em kebab-case (`João Paulo` → `people/joao-paulo.yaml`); sem `user.name`, ela roda os padrões e não tem como trocar.
@@ -134,6 +135,7 @@ runtimes:
     sandbox: workspace-write
 accounts: # só quando a pessoa escolheu alguma
   vega: codex-trabalho # o id da conta (de connections.yaml)
+triggers: [revisao-diaria] # os gatilhos ligados para a pessoa (só quando há algum)
 ```
 
 Qual runtime vale num chat do projeto: o da pessoa em `people/`, senão o padrão do `agent.md`. A janela do agente mostra os dois (“Como você roda”), troca o da pessoa ou volta ao padrão, e avisa quando não há conta conectada do provedor com que o agente roda para ela.
@@ -212,6 +214,7 @@ private/
   chats.yaml                       chat → conta, nesta máquina
   projects.yaml                    os projetos abertos nesta máquina (os caminhos das raízes)
   sandboxes.yaml                   os sandboxes desta máquina: a pasta, a branch e as portas reservadas de cada um
+  triggers.json                    os gatilhos nesta máquina: o último horário tratado e as últimas execuções de cada um
   connections/<id>/home/           a pasta isolada da conta (CLAUDE_CONFIG_DIR ou CODEX_HOME)
   connections/<id>/workspace/      onde a conta trabalha nos testes (até as sandboxes)
   github.yaml                      as contas do GitHub: id e login

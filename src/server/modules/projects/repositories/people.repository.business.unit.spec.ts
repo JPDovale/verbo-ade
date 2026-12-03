@@ -116,4 +116,58 @@ describe('PeopleRepository', () => {
       'version: 1\nruntimes: {}\n',
     );
   });
+
+  test('[PJPPLR-BUS-U08] a person without a file has no trigger armed', () => {
+    expect(new PeopleRepository(disk).armed(project(), 'ana-souza')).toStrictEqual({
+      ok: true,
+      value: [],
+    });
+  });
+
+  test('[PJPPLR-BUS-U09] arming keeps the triggers sorted and once each, with the runtimes and accounts', () => {
+    const dir = project();
+    const people = new PeopleRepository(disk);
+    people.choose(dir, 'ana-souza', 'vega', CODEX);
+    people.pick(dir, 'ana-souza', 'vega', 'codex-obra');
+    people.arm(dir, 'ana-souza', 'varredura', true);
+    expect(people.arm(dir, 'ana-souza', 'revisao', true)).toStrictEqual({
+      ok: true,
+      value: ['revisao', 'varredura'],
+    });
+    expect(people.arm(dir, 'ana-souza', 'revisao', true)).toStrictEqual({
+      ok: true,
+      value: ['revisao', 'varredura'],
+    });
+    expect(people.armed(dir, 'ana-souza')).toStrictEqual({
+      ok: true,
+      value: ['revisao', 'varredura'],
+    });
+    expect(people.read(dir, 'ana-souza')).toStrictEqual({ ok: true, value: { vega: CODEX } });
+    expect(people.accounts(dir, 'ana-souza')).toStrictEqual({
+      ok: true,
+      value: { vega: 'codex-obra' },
+    });
+  });
+
+  test('[PJPPLR-BUS-U10] disarming the last trigger takes the triggers out of the file', () => {
+    const dir = project();
+    const people = new PeopleRepository(disk);
+    people.arm(dir, 'ana-souza', 'revisao', true);
+    expect(readFileSync(join(dir, '.verbo/people/ana-souza.yaml'), 'utf8')).toBe(
+      'version: 1\nruntimes: {}\ntriggers:\n  - revisao\n',
+    );
+    expect(people.arm(dir, 'ana-souza', 'revisao', false)).toStrictEqual({ ok: true, value: [] });
+    expect(readFileSync(join(dir, '.verbo/people/ana-souza.yaml'), 'utf8')).toBe(
+      'version: 1\nruntimes: {}\n',
+    );
+  });
+
+  test('[PJPPLR-BUS-U11] choosing a runtime keeps the triggers armed', () => {
+    const dir = project();
+    const people = new PeopleRepository(disk);
+    people.arm(dir, 'ana-souza', 'revisao', true);
+    people.choose(dir, 'ana-souza', 'vega', CODEX);
+    people.pick(dir, 'ana-souza', 'vega', null);
+    expect(people.armed(dir, 'ana-souza')).toStrictEqual({ ok: true, value: ['revisao'] });
+  });
 });

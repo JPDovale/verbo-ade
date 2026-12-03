@@ -4,6 +4,7 @@ import { IconButton } from '../../../design-system/primitives/icon-button.primit
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { EntryComponent as BrowserEntry } from '../../browser/components/entry.component';
 import { useText } from '../../language/hooks/use-text.hook';
+import { EntryComponent as AutomationsEntry } from '../../triggers/components/entry.component';
 
 /** As seções do app. */
 export type Section = 'agents' | 'settings';
@@ -18,12 +19,16 @@ export interface ActivityBarProps {
   readonly browsing: boolean;
   /** Abre a janela do navegador embutido. */
   readonly onBrowse: () => void;
+  /** A página das automações está aberta. */
+  readonly automating: boolean;
+  /** Abre a página das automações. */
+  readonly onAutomate: () => void;
 }
 
 /**
  * A barra de atividades: em cima, o botão de recolher (ou mostrar) a barra lateral e as seções do app
- * (a de trabalho: chats, agentes e salas) com, embaixo dela, o navegador embutido; no fim, as
- * configurações.
+ * (a de trabalho: chats, agentes e salas) com, embaixo dela, o navegador embutido e as automações;
+ * no fim, as configurações.
  */
 export function ActivityBarComponent({
   section,
@@ -32,6 +37,8 @@ export function ActivityBarComponent({
   onToggle,
   browsing,
   onBrowse,
+  automating,
+  onAutomate,
 }: ActivityBarProps): ReactElement {
   const text = useText();
   return (
@@ -48,6 +55,7 @@ export function ActivityBarComponent({
         onPress={() => onSelect('agents')}
       />
       <BrowserEntry active={browsing} onOpen={onBrowse} />
+      <AutomationsEntry active={automating} onOpen={onAutomate} />
       <Spacer />
       <IconButton
         active={section === 'settings'}

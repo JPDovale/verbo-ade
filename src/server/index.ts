@@ -243,6 +243,7 @@ import { OsServiceAdapter } from './shared/providers/services/adapters/os-servic
 import { WebsocketAdapter } from './shared/providers/transport/adapters/websocket.adapter';
 import { sandboxing, sandboxKit, staging, type Kit } from './assembly/sandboxes';
 import { recoveryJob, shelfHandlers, spotting } from './assembly/chats';
+import { triggering } from './assembly/triggers';
 
 /** O nome do app, que o Electron usa na pasta de dados (a privada fica dentro dela). */
 const PRODUCT = 'Verbo ADE';
@@ -339,6 +340,8 @@ interface Workbench {
   readonly workplace: WorkplaceService;
   /** A worktree que o chat criou para iterar (a cópia em que os subagentes dele trabalham). */
   readonly own: OwnService;
+  /** Uma cópia de trabalho nova num projeto (a de cada execução de um gatilho). */
+  readonly assign: AssignService;
   readonly bench: BenchService;
   readonly evals: EvalsService;
 }
@@ -460,6 +463,7 @@ function chatHandlers(
   const send = new SendChatService(brief, spotting(record, transcripts, base), runtimes, turns);
   base.jobs.push(recoveryJob(new RecoverService(transcripts, turns, record, send), tasks, runs));
   return [
+    ...triggering({ ...base, assign: workbench.assign, create, send, tasks, say }),
     new ListChatsHandler(new ListChatsService(transcripts, runs)),
     new CreateChatHandler(new OpenChatService(lineup, pick, create)),
     new CallChatHandler(create),
@@ -680,6 +684,7 @@ async function serve(env: Env): Promise<void> {
       pick: new PickSandboxService(kit.records, base.git, assign),
       workplace: new WorkplaceService(assign, own),
       own,
+      assign,
       bench: new BenchService(
         new GithubToolsService(gh.accounts, gh.github, rename, gh.link),
         browser.tools,

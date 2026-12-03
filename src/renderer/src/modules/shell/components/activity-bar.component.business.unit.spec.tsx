@@ -21,11 +21,13 @@ const IDLE = `${SQUARE} text-faint hover:bg-line hover:text-text`;
 const NOTHING = (): void => undefined;
 
 describe('ActivityBarComponent', () => {
-  test('[SHACTC-BUS-U01] the sidebar toggle above the work section (chats, agents and rooms), the active one, with the browser below it, and Settings at the bottom', () => {
+  test('[SHACTC-BUS-U01] the sidebar toggle above the work section (chats, agents and rooms), the active one, with the browser and the automations below it, and Settings at the bottom', () => {
     const { container } = render(
       <ActivityBarComponent
         collapsed={false}
+        automating={false}
         browsing={false}
+        onAutomate={NOTHING}
         onBrowse={NOTHING}
         onSelect={NOTHING}
         onToggle={NOTHING}
@@ -52,6 +54,12 @@ describe('ActivityBarComponent', () => {
         className: IDLE,
       },
       {
+        label: 'Automations',
+        pressed: 'false',
+        icon: 'lucide lucide-calendar-clock shrink-0 size-5.5',
+        className: IDLE,
+      },
+      {
         label: 'Settings',
         pressed: 'false',
         icon: 'lucide lucide-settings shrink-0 size-5.5',
@@ -60,14 +68,16 @@ describe('ActivityBarComponent', () => {
     ]);
     const bar = container.firstElementChild;
     expect(bar?.className).toBe('flex shrink-0 items-center bg-chrome w-16 flex-col gap-2 pb-3');
-    expect(bar?.children[3]?.className).toBe('flex-1');
+    expect(bar?.children[4]?.className).toBe('flex-1');
   });
 
   test('[SHACTC-BUS-U02] marks Settings as the active section', () => {
     const { container } = render(
       <ActivityBarComponent
         collapsed={false}
+        automating={false}
         browsing={false}
+        onAutomate={NOTHING}
         onBrowse={NOTHING}
         onSelect={NOTHING}
         onToggle={NOTHING}
@@ -75,6 +85,7 @@ describe('ActivityBarComponent', () => {
       />,
     );
     expect(buttonsOf(container).map((button) => button.pressed)).toStrictEqual([
+      'false',
       'false',
       'false',
       'false',
@@ -87,7 +98,9 @@ describe('ActivityBarComponent', () => {
     const { container } = render(
       <ActivityBarComponent
         collapsed={false}
+        automating={false}
         browsing={false}
+        onAutomate={NOTHING}
         onBrowse={NOTHING}
         onSelect={(section) => chosen.push(section)}
         onToggle={NOTHING}
@@ -106,7 +119,9 @@ describe('ActivityBarComponent', () => {
     const { container } = render(
       <ActivityBarComponent
         collapsed
+        automating={false}
         browsing={false}
+        onAutomate={NOTHING}
         onBrowse={NOTHING}
         onSelect={NOTHING}
         onToggle={() => toggled.push('toggle')}
@@ -125,8 +140,10 @@ describe('ActivityBarComponent', () => {
     const asked: string[] = [];
     const { container } = render(
       <ActivityBarComponent
+        automating={false}
         browsing
         collapsed={false}
+        onAutomate={NOTHING}
         onBrowse={() => asked.push('browse')}
         onSelect={NOTHING}
         onToggle={NOTHING}
@@ -137,5 +154,25 @@ describe('ActivityBarComponent', () => {
     expect(browser.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(browser);
     expect(asked).toStrictEqual(['browse']);
+  });
+
+  test('[SHACTC-BUS-U06] the automations button is marked while their page is open, and pressing it asks to open', () => {
+    const asked: string[] = [];
+    const { container } = render(
+      <ActivityBarComponent
+        automating
+        browsing={false}
+        collapsed={false}
+        onAutomate={() => asked.push('automate')}
+        onBrowse={NOTHING}
+        onSelect={NOTHING}
+        onToggle={NOTHING}
+        section="agents"
+      />,
+    );
+    const automations = within(container).getByRole('button', { name: 'Automations' });
+    expect(automations.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(automations);
+    expect(asked).toStrictEqual(['automate']);
   });
 });

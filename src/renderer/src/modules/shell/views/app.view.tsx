@@ -68,11 +68,12 @@ export function AppView(): ReactElement {
     setSection(next);
   };
   const connect = (): void => select('settings');
-  const browsing =
-    section === 'agents' && desk.tiles.tabs.some((tab) => tab.context.kind === 'browser');
-  const browse = (): void => {
+  // O navegador e as automações: abertos numa aba da área de trabalho, e o atalho que os mostra.
+  const showing = (kind: 'browser' | 'automations'): boolean =>
+    section === 'agents' && desk.tiles.tabs.some((tab) => tab.context.kind === kind);
+  const reveal = (kind: 'browser' | 'automations'): void => {
     setSection('agents');
-    desk.tiles.open({ kind: 'browser' });
+    desk.tiles.open({ kind });
   };
   const listed = library.state.status === 'ready' ? library.state.chats : [];
   const statusOf = useStatus(activity, listed);
@@ -109,8 +110,10 @@ export function AppView(): ReactElement {
         <TitleBarComponent />
         <Layout variant="workspace">
           <ActivityBarComponent
-            browsing={browsing}
-            onBrowse={browse}
+            automating={showing('automations')}
+            browsing={showing('browser')}
+            onAutomate={() => reveal('automations')}
+            onBrowse={() => reveal('browser')}
             collapsed={collapsed}
             onSelect={select}
             onToggle={() => setCollapsed(!collapsed)}

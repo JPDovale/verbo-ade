@@ -9,7 +9,8 @@
       "src/renderer/src/env.d.ts": "Os tipos globais do renderer: os do Vite e o window.verbo.",
       "src/server/index.ts": "A montagem do servidor: cria os adapters, os services e os handlers, e atende os clientes (a interface, local ou remota).",
       "src/server/assembly/sandboxes.ts": "A parte da montagem do servidor dos sandboxes e dos terminais deles, chamada pelo index.ts.",
-      "src/server/assembly/chats.ts": "A parte da montagem do servidor dos chats que não depende do resto: arquivar, abandonar e a retomada dos turnos ao subir, chamada pelo index.ts."
+      "src/server/assembly/chats.ts": "A parte da montagem do servidor dos chats que não depende do resto: arquivar, abandonar e a retomada dos turnos ao subir, chamada pelo index.ts.",
+      "src/server/assembly/triggers.ts": "A parte da montagem do servidor dos gatilhos: as operações e o agendador, que sobe com o servidor, chamada pelo index.ts."
     },
     "folders": {
       "shared/kernel": {

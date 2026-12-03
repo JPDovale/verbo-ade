@@ -12,6 +12,7 @@ import { settingsContract } from '../contracts/settings.contract';
 import { systemContract } from '../contracts/system.contract';
 import { terminalsContract } from '../contracts/terminals.contract';
 import { testsContract } from '../contracts/tests.contract';
+import { triggersContract } from '../contracts/triggers.contract';
 import { updatesContract } from '../contracts/updates.contract';
 import { windowContract } from '../contracts/window.contract';
 import type { BridgeOf } from '../kernel/bridge';
@@ -32,6 +33,7 @@ export const verboContracts = {
   system: systemContract,
   terminals: terminalsContract,
   tests: testsContract,
+  triggers: triggersContract,
   updates: updatesContract,
   window: windowContract,
 };

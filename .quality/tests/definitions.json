@@ -2629,6 +2629,87 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/triggers/components/editor.component.tsx": {
+      "code": "TGEDIT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/triggers/components/entry.component.tsx": {
+      "code": "TGENTR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/triggers/components/list.component.tsx": {
+      "code": "TGLIST",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/triggers/components/row.component.tsx": {
+      "code": "TGROW",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/triggers/components/section.component.tsx": {
+      "code": "TGSECT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/triggers/components/window.component.tsx": {
+      "code": "TGWIND",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/triggers/hooks/use-draft.hook.ts": {
+      "code": "TGDRFT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/triggers/hooks/use-library.hook.ts": {
+      "code": "TGHOOK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/triggers/hooks/use-wording.hook.ts": {
+      "code": "TGWORD",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/agents/handlers/get.handler.ts": {
       "code": "AGGETH",
       "categories": {
@@ -5311,6 +5392,195 @@
       },
       "level": "unit"
     },
+    "src/server/modules/triggers/handlers/arm.handler.ts": {
+      "code": "TGARMH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/handlers/fire.handler.ts": {
+      "code": "TGFIRH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/handlers/list.handler.ts": {
+      "code": "TGLSTH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/handlers/preview.handler.ts": {
+      "code": "TGPRVH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/handlers/remove.handler.ts": {
+      "code": "TGREMH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/handlers/save.handler.ts": {
+      "code": "TGSAVH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/repositories/files.repository.ts": {
+      "code": "TGFILR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/repositories/state.repository.ts": {
+      "code": "TGSTAR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/arm.service.ts": {
+      "code": "TGARMS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/call.service.ts": {
+      "code": "TGCALS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/fire.service.ts": {
+      "code": "TGFIRS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/launch.service.ts": {
+      "code": "TGLNCS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/list.service.ts": {
+      "code": "TGLSTS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/preview.service.ts": {
+      "code": "TGPRVS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/remove.service.ts": {
+      "code": "TGREMS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/runs.service.ts": {
+      "code": "TGRUNS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/save.service.ts": {
+      "code": "TGSAVS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/scan.service.ts": {
+      "code": "TGSCNS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/tick.service.ts": {
+      "code": "TGTICK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/toggle.service.ts": {
+      "code": "TGTOGS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/write.service.ts": {
+      "code": "TGWRTS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/shared/config/env.ts": {
       "code": "ENV0",
       "categories": {
@@ -5502,6 +5772,24 @@
     },
     "src/shared/kernel/contract.ts": {
       "code": "CONTR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/calendar.ts": {
+      "code": "KCALDR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/cron.ts": {
+      "code": "CRON",
       "categories": {
         "business": true,
         "validation": false,

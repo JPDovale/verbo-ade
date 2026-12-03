@@ -335,4 +335,73 @@ describe('WindowComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
     expect(asked).toStrictEqual(['show:agent', 'show:room', 'new-agent', 'close']);
   });
+
+  test('[WIND0-BUS-U13] the automations open their own page, with the small buttons to maximize and close', async () => {
+    document.documentElement.lang = 'en';
+    const answers: Record<string, unknown> = {
+      'projects:list': ok({ projects: [], invalid: [] }),
+      'triggers:list': ok({ triggers: [], invalid: [] }),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+    const asked: string[] = [];
+    const { container, unmount } = render(
+      <Harness agents={[vega]} asked={asked} context={{ kind: 'automations' }} />,
+    );
+    const view = within(container);
+    expect(await view.findByText('Open a project to create triggers.')).toBeInstanceOf(
+      HTMLParagraphElement,
+    );
+    expect(view.getByRole('banner').textContent).toBe('Automations');
+    fireEvent.click(view.getByRole('button', { name: 'Maximize' }));
+    fireEvent.click(view.getByRole('button', { name: 'Close' }));
+    expect(asked).toStrictEqual(['maximize', 'close']);
+    unmount();
+  });
+
+  test('[WIND0-BUS-U14] an agent of a project shows the triggers that call it, and the chat of a run opens in this window', async () => {
+    document.documentElement.lang = 'en';
+    const answers: Record<string, unknown> = {
+      'triggers:list': ok({
+        triggers: [
+          {
+            project: '/home/ana/loja',
+            slug: 'revisao',
+            name: 'Morning review',
+            agent: 'vega',
+            cron: '0 9 * * *',
+            timezone: 'UTC',
+            armed: false,
+            next: null,
+            running: false,
+            runs: [
+              {
+                scheduled: '2026-12-03T09:00:00.000Z',
+                at: '2026-12-03T09:00:00.000Z',
+                late: false,
+                manual: false,
+                chat: 'revisao-chat',
+              },
+            ],
+          },
+        ],
+        invalid: [],
+      }),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+    const asked: string[] = [];
+    const { container, unmount } = render(
+      <Harness
+        agents={[vega]}
+        asked={asked}
+        context={{ kind: 'agent', slug: 'vega', project: '/home/ana/loja' }}
+        project="/home/ana/loja"
+      />,
+    );
+    const view = within(container);
+    expect(await view.findByText('Morning review')).toBeInstanceOf(HTMLSpanElement);
+    expect(view.getByText('Triggers').tagName).toBe('P');
+    fireEvent.click(view.getByRole('button', { name: 'Open the chat' }));
+    expect(asked).toStrictEqual(['show:chat']);
+    unmount();
+  });
 });

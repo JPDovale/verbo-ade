@@ -28,7 +28,9 @@ export type Context =
   /** As configurações da pessoa no projeto (o slug é a raiz dele). */
   | { readonly kind: 'mine'; readonly slug: string }
   /** O navegador embutido. */
-  | { readonly kind: 'browser' };
+  | { readonly kind: 'browser' }
+  /** A página das automações: os gatilhos de todos os projetos abertos. */
+  | { readonly kind: 'automations' };
 
 /**
  * Onde algo arrastado pode ser solto numa janela: num lado (vira uma janela ao lado dela) ou no

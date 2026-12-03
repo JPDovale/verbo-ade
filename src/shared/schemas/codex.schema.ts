@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isoOf } from '../kernel/calendar';
 import type { Answer, Ask } from './chat.schema';
 import type { Quota, QuotaWindow, SignInStatus } from './connection.schema';
 import { mcpServerSchema, type McpInventory } from './mcp.schema';
@@ -20,45 +21,13 @@ const rateWindowSchema = z
 /** As janelas do Codex pela duração, em minutos: a de 5 horas e a semanal. */
 const KINDS: Readonly<Record<number, QuotaWindow['kind']>> = { 300: 'session', 10_080: 'weekly' };
 
-/** Dois dígitos, com zero à esquerda. */
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-/**
- * Um instante em segundos desde 1970 (UTC) em ISO 8601, pela conta do calendário civil (o algoritmo
- * de Howard Hinnant), sem ler o relógio.
- */
-function isoOf(seconds: number): string {
-  const days = Math.floor(seconds / 86_400);
-  const rest = seconds - days * 86_400;
-  const shifted = days + 719_468;
-  const era = Math.floor(shifted / 146_097);
-  const dayOfEra = shifted - era * 146_097;
-  const yearOfEra = Math.floor(
-    (dayOfEra -
-      Math.floor(dayOfEra / 1460) +
-      Math.floor(dayOfEra / 36_524) -
-      Math.floor(dayOfEra / 146_096)) /
-      365,
-  );
-  const dayOfYear =
-    dayOfEra - (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
-  const shiftedMonth = Math.floor((5 * dayOfYear + 2) / 153);
-  const day = dayOfYear - Math.floor((153 * shiftedMonth + 2) / 5) + 1;
-  const month = shiftedMonth < 10 ? shiftedMonth + 3 : shiftedMonth - 9;
-  const year = yearOfEra + era * 400 + (month <= 2 ? 1 : 0);
-  const time = [Math.floor(rest / 3600), Math.floor((rest % 3600) / 60), Math.floor(rest % 60)];
-  return `${String(year)}-${pad(month)}-${pad(day)}T${time.map(pad).join(':')}.000Z`;
-}
-
 /** Uma janela do Codex: a de 5 horas, a semanal ou outra, quanto foi usado e quando recomeça. */
 function windowOf(window: z.infer<typeof rateWindowSchema>): QuotaWindow[] {
   if (!window) return [];
   const kind = KINDS[window.windowDurationMins ?? 0] ?? 'other';
   const used = Math.min(100, Math.max(0, window.usedPercent));
   if (window.resetsAt === null) return [{ kind, used }];
-  return [{ kind, used, resetsAt: isoOf(window.resetsAt) }];
+  return [{ kind, used, resetsAt: isoOf(Math.floor(window.resetsAt) * 1000) }];
 }
 
 /** No limite, perto dele (85%) ou tudo bem, pela janela mais usada. */

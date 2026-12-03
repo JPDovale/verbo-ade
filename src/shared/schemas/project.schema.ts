@@ -31,13 +31,15 @@ export const manifestSchema = z.strictObject({
 /**
  * O `.verbo/people/<pessoa>.yaml` de um projeto, versionado junto com ele: como cada agente do
  * projeto roda para essa pessoa (o provedor, o modelo, o esforço e as permissões) e, quando ela tem
- * mais de uma conta do provedor, qual conta cada agente usa (o id da conta). Cada pessoa só mexe no
+ * mais de uma conta do provedor, qual conta cada agente usa (o id da conta) e os gatilhos do
+ * projeto que disparam na máquina dela (os slugs de `.verbo/triggers/`). Cada pessoa só mexe no
  * próprio arquivo; o agente sem runtime roda com o padrão do `agent.md`.
  */
 export const personFileSchema = z.strictObject({
   version: z.literal(1),
   runtimes: z.record(slugSchema, runtimeSchema),
   accounts: z.record(slugSchema, slugSchema).optional(),
+  triggers: z.array(slugSchema).optional(),
 });
 
 /** O `projects.yaml` da pasta privada: os projetos abertos nesta máquina (os caminhos, que são dela). */

@@ -30,6 +30,8 @@ import { RuntimeComponent } from './runtime.component';
 import { CreatorComponent } from './creator.component';
 import { GalleryComponent } from './gallery.component';
 import { WelcomeComponent } from './welcome.component';
+import { SectionComponent as TriggersComponent } from '../../triggers/components/section.component';
+import { WindowComponent as AutomationsWindowComponent } from '../../triggers/components/window.component';
 
 /** O que uma janela pode pedir à seção. */
 export interface WindowActions {
@@ -173,6 +175,15 @@ function agentShown(props: WindowComponentProps, slug: string): Shown {
             agent={agent}
             onSave={async (next, scripts) =>
               (await props.actions.saveAgent?.(next, scripts))?.message ?? null
+            }
+            project={props.project}
+          />
+        )}
+        {props.project !== undefined && (
+          <TriggersComponent
+            agent={agent}
+            onOpen={(chat, project) =>
+              (props.actions.open ?? props.actions.show)({ kind: 'chat', slug: chat, project })
             }
             project={props.project}
           />
@@ -383,6 +394,16 @@ export function WindowComponent(props: WindowComponentProps): ReactElement {
   const fromProject = projectWindowOf(props);
   if (fromProject) return fromProject;
   if (context.kind === 'gallery') return <GalleryWindow {...props} />;
+  if (context.kind === 'automations')
+    return (
+      <AutomationsWindowComponent
+        close={<Close actions={props.actions} maximized={props.maximized ?? false} />}
+        moves={props.moves}
+        onOpen={(chat, project) =>
+          (props.actions.open ?? props.actions.show)({ kind: 'chat', slug: chat, project })
+        }
+      />
+    );
   if (context.kind === 'browser')
     return (
       <BrowserWindowComponent

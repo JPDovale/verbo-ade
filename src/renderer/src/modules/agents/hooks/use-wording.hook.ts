@@ -37,7 +37,10 @@ export interface Wording {
   readonly savedEvals: string;
   /** O nome de uma aba pelo que ela mostra, quando o que ela mostra não tem nome próprio. */
   readonly tabNames: Readonly<
-    Record<'chat' | 'sandbox' | 'new-sandbox' | 'tests' | 'metrics' | 'mine' | 'browser', string>
+    Record<
+      'chat' | 'sandbox' | 'new-sandbox' | 'tests' | 'metrics' | 'mine' | 'browser' | 'automations',
+      string
+    >
   >;
 }
 
@@ -78,6 +81,7 @@ const EN: Wording = {
     metrics: 'Metrics',
     mine: 'My settings',
     browser: 'Browser',
+    automations: 'Automations',
   },
   savedEvals: 'Saved in the folder of the agent.',
 };
@@ -120,6 +124,7 @@ const PT: Wording = {
     metrics: 'Métricas',
     mine: 'Minhas configurações',
     browser: 'Navegador',
+    automations: 'Automações',
   },
   savedEvals: 'Salvo na pasta do agente.',
 };

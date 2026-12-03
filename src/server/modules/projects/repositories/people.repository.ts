@@ -14,10 +14,11 @@ export type Runtimes = Readonly<Record<string, Runtime>>;
 /** Qual conta cada agente usa (o id dela), quando a pessoa tem mais de uma do provedor. */
 export type Accounts = Readonly<Record<string, string>>;
 
-/** O arquivo de uma pessoa: os runtimes e as contas que ela escolheu, por agente. */
+/** O arquivo de uma pessoa: os runtimes e as contas que ela escolheu, por agente, e os gatilhos ligados. */
 interface Person {
   readonly runtimes: Runtimes;
   readonly accounts: Accounts;
+  readonly triggers: readonly string[];
 }
 
 /** Tira o agente das escolhas, ou troca a escolha dele (`null` só tira). */
@@ -77,30 +78,55 @@ export class PeopleRepository {
     return saved.ok ? ok(accounts) : saved;
   }
 
+  /** Os gatilhos do projeto que disparam na máquina da pessoa (sem arquivo, nenhum). */
+  armed(project: string, person: string): Result<readonly string[], AppError> {
+    const file = this.load(project, person);
+    return file.ok ? ok(file.value.triggers) : file;
+  }
+
+  /** Liga (ou desliga) um gatilho do projeto para a pessoa. */
+  arm(
+    project: string,
+    person: string,
+    trigger: string,
+    on: boolean,
+  ): Result<readonly string[], AppError> {
+    const current = this.load(project, person);
+    if (!current.ok) return current;
+    const others = current.value.triggers.filter((slug) => slug !== trigger);
+    const triggers = on ? [...others, trigger].toSorted() : others;
+    const saved = this.save(project, person, { ...current.value, triggers });
+    return saved.ok ? ok(triggers) : saved;
+  }
+
   private load(project: string, person: string): Result<Person, AppError> {
     const path = this.pathOf(person);
     if (!path.ok) return path;
     const data = this.disk.readData(`${verboFolderOf(project)}/${path.value}`);
     if (!data.ok)
-      return data.error.code === 'not-found' ? ok({ runtimes: {}, accounts: {} }) : data;
+      return data.error.code === 'not-found'
+        ? ok({ runtimes: {}, accounts: {}, triggers: [] })
+        : data;
     const file = personFileSchema.safeParse(data.value);
     if (!file.success)
       return fail({
         code: 'invalid-person',
         message: `.verbo/${path.value}: ${describeIssues(file.error)}`,
       });
-    return ok({ runtimes: file.data.runtimes, accounts: file.data.accounts ?? {} });
+    const { runtimes, accounts = {}, triggers = [] } = file.data;
+    return ok({ runtimes, accounts, triggers });
   }
 
-  /** As contas só entram no arquivo quando há alguma escolhida. */
+  /** As contas e os gatilhos só entram no arquivo quando há algum. */
   private save(project: string, person: string, file: Person): Result<Person, AppError> {
     const path = this.pathOf(person);
     if (!path.ok) return path;
-    const { runtimes, accounts } = file;
+    const { runtimes, accounts, triggers } = file;
     const written = this.disk.writeData(`${verboFolderOf(project)}/${path.value}`, {
       version: 1,
       runtimes,
       ...(Object.keys(accounts).length > 0 && { accounts }),
+      ...(triggers.length > 0 && { triggers }),
     });
     return written.ok ? ok(file) : written;
   }

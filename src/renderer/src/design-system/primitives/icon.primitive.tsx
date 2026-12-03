@@ -1,5 +1,7 @@
 import {
   Archive,
+  CalendarClock,
+  Pencil,
   ArchiveRestore,
   Ban,
   CircleCheckBig,
@@ -118,6 +120,9 @@ const ICONS = {
   /** Os servidores: o desta máquina e os remotos. */
   /** O navegador embutido. */
   browser: Globe,
+  /** As automações: os gatilhos que disparam os agentes no horário. */
+  automations: CalendarClock,
+  edit: Pencil,
   /** Voltar e avançar no histórico, e recarregar (no navegador). */
   back: ArrowLeft,
   forward: ArrowRight,

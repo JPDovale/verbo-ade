@@ -13,7 +13,8 @@ type TabIcon =
   | 'lab'
   | 'metrics'
   | 'settings'
-  | 'browser';
+  | 'browser'
+  | 'automations';
 
 /** O que a aba mostra de si: o nome e o ícone. */
 export interface Label {
@@ -50,6 +51,7 @@ const ICONS: Readonly<Record<Kind, TabIcon>> = {
   metrics: 'metrics',
   mine: 'settings',
   browser: 'browser',
+  automations: 'automations',
 };
 
 /** O nome de cada aba pelo que ela mostra, sem nome próprio. */

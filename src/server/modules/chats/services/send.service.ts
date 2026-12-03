@@ -32,6 +32,17 @@ export interface Message {
    * sessão (o turno caiu antes de o provedor dizer qual era), o texto vai de novo.
    */
   readonly resume?: boolean;
+  /**
+   * A mensagem abre uma tarefa de fluxo própria, sem ninguém que delegou (a de um gatilho): o turno
+   * conta nas métricas como a execução de uma tarefa nova, com os evals do agente no fim.
+   */
+  readonly flow?: boolean;
+}
+
+/** Como o turno entra nas métricas: retomado, uma tarefa nova (de um gatilho) ou uma mensagem da pessoa. */
+function entryOf(message: Message): Parameters<TaskService['execute']>[3] {
+  if (message.resume) return 'recover';
+  return message.flow ? { caller: message.id, inherits: false } : 'send';
 }
 
 const BUSY = { code: 'busy', message: 'Este chat já está respondendo: espere ou interrompa.' };
@@ -73,8 +84,7 @@ export class SendService {
   ): Promise<Result<{ id: string; ok: boolean }, AppError>> {
     const launch: Launch = (id, text, before) => this.begin({ id, text, images: [] }, before);
     const start = (before?: Parameters<Launch>[2]) => this.begin(message, before);
-    const begun =
-      tasks?.execute(message.id, start, launch, message.resume ? 'recover' : 'send') ?? start();
+    const begun = tasks?.execute(message.id, start, launch, entryOf(message)) ?? start();
     if (!begun.ok) return begun;
     const sent = await begun.value;
     return sent.ok ? ok({ id: message.id, ok: sent.value.ok }) : sent;
