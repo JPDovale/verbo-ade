@@ -2,7 +2,7 @@ import { act, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
-import { ok } from '../../../../../shared/kernel/result';
+import { fail, ok } from '../../../../../shared/kernel/result';
 import { AppView } from './app.view';
 
 interface Call {
@@ -51,6 +51,7 @@ const answers = {
   'projects:list': ok({ projects: [], invalid: [] }),
   'settings:composer': ok({}),
   'connections:usage': ok({ accounts: [] }),
+  'machine:usage': fail({ code: 'io-failed', message: 'sem /proc' }),
   'chats:activity': ok({ working: [], asking: [], approving: [], unread: [] }),
   'sandboxes:list': ok({ sandboxes: [] }),
   'projects:branches': ok({ branches: ['main'], current: 'main', base: null }),

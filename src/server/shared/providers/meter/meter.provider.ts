@@ -23,4 +23,10 @@ export abstract class MeterProvider {
 
   /** Quantos núcleos e quanta memória a máquina tem: o 100% da CPU e da memória. */
   abstract machine(): Result<Machine, AppError>;
+
+  /**
+   * O que a máquina inteira gasta: a CPU de todos os núcleos (em porcentagem de um, como a de um
+   * grupo) desde a leitura anterior (na primeira, desde que ela ligou) e a memória em uso agora.
+   */
+  abstract load(): Result<Reading, AppError>;
 }

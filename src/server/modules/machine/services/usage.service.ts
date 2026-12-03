@@ -1,0 +1,25 @@
+import type { AppError } from '../../../../shared/kernel/error';
+import { ok, type Result } from '../../../../shared/kernel/result';
+import type { MachineUsage } from '../../../../shared/schemas/machine.schema';
+import type { MeterProvider } from '../../../shared/providers/meter/meter.provider';
+
+/**
+ * O quanto a máquina gasta agora: a CPU como parte da máquina inteira (a soma dos núcleos dividida
+ * por quantos são, até 100) e a memória em uso, sem passar da total.
+ */
+export class UsageService {
+  constructor(private readonly meter: MeterProvider) {}
+
+  execute(): Result<MachineUsage, AppError> {
+    const machine = this.meter.machine();
+    if (!machine.ok) return machine;
+    const load = this.meter.load();
+    if (!load.ok) return load;
+    const { cores, memory } = machine.value;
+    return ok({
+      cpu: Math.min(100, load.value.cpu / cores),
+      cores,
+      memory: { used: Math.min(memory, load.value.memory), total: memory },
+    });
+  }
+}

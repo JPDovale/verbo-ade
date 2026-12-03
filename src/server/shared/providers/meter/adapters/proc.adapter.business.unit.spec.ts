@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { totalmem } from 'node:os';
 import { afterEach, describe, expect, test } from 'vitest';
 import { ProcAdapter } from './proc.adapter';
 
@@ -41,5 +42,20 @@ describe('ProcAdapter', () => {
       ok: true,
       value: { cpu: 0, memory: 0 },
     });
+  });
+
+  test('[MPROC-BUS-U04] the whole machine: some memory in use, never more than it has', () => {
+    const read = new ProcAdapter().load();
+    expect(read.ok && read.value.memory > 0).toBe(true);
+    expect(read.ok && read.value.memory <= totalmem()).toBe(true);
+  });
+
+  test('[MPROC-BUS-U05] the CPU of the whole machine counts the core a process keeps busy', () => {
+    const meter = new ProcAdapter();
+    busy();
+    meter.load();
+    pause(600);
+    const read = meter.load();
+    expect(read.ok && read.value.cpu > 10).toBe(true);
   });
 });

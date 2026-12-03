@@ -115,6 +115,9 @@ import { InstallService } from './modules/host/services/install.service';
 import { RestartService } from './modules/host/services/restart.service';
 import { ServeService } from './modules/host/services/serve.service';
 import { StatusService as HostStatusService } from './modules/host/services/status.service';
+import { UsageHandler as MachineUsageHandler } from './modules/machine/handlers/usage.handler';
+import { UsageService as MachineUsageService } from './modules/machine/services/usage.service';
+import { ProcAdapter } from './shared/providers/meter/adapters/proc.adapter';
 import { UninstallService } from './modules/host/services/uninstall.service';
 import { AddHandler as AddProjectHandler } from './modules/projects/handlers/add.handler';
 import { BaseHandler } from './modules/projects/handlers/base.handler';
@@ -633,11 +636,12 @@ function browsing(base: Foundations) {
   };
 }
 
-/** O próprio servidor: como ele está e reiniciar. */
+/** O próprio servidor: como ele está, reiniciar e o quanto a máquina dele gasta. */
 function hostHandlers(base: Foundations, info: IdentityService) {
   return [
     new HostStatusHandler(new HostStatusService(info, base.turns)),
     new RestartHandler(new RestartService(base.turns, base.lifecycle)),
+    new MachineUsageHandler(new MachineUsageService(new ProcAdapter())),
   ];
 }
 

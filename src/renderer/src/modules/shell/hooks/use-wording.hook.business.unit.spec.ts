@@ -24,4 +24,19 @@ describe('useWording (shell)', () => {
     );
     document.documentElement.lang = 'en';
   });
+
+  test('[SHWRDH-BUS-U03] names the machine usage, its cores and its memory in each language', () => {
+    document.documentElement.lang = 'en';
+    const { result, rerender } = renderHook(() => useWording());
+    expect(result.current.machine).toBe('Machine usage');
+    expect(result.current.cores(1)).toBe('1 core');
+    expect(result.current.cores(16)).toBe('16 cores');
+    expect(result.current.gigabytes(1536 * 1024 ** 3, 2048 * 1024 ** 3)).toBe('1,536.0/2,048.0 GB');
+    document.documentElement.lang = 'pt';
+    rerender();
+    expect(result.current.memory).toBe('Memória');
+    expect(result.current.cores(8)).toBe('8 núcleos');
+    expect(result.current.gigabytes(6.5 * 1024 ** 3, 16 * 1024 ** 3)).toBe('6,5/16,0 GB');
+    document.documentElement.lang = 'en';
+  });
 });

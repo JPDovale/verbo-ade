@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { availableParallelism, totalmem } from 'node:os';
+import { availableParallelism, cpus, freemem, totalmem } from 'node:os';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../../shared/kernel/result';
 import { MeterProvider, type Machine, type Reading } from '../meter.provider';
@@ -20,6 +20,23 @@ interface Process {
 interface Sample {
   readonly ticks: number;
   readonly at: number;
+}
+
+/** O tempo de CPU somado de todos os núcleos desde que a máquina ligou, em ms: o ocupado e o total. */
+interface Ticks {
+  readonly busy: number;
+  readonly total: number;
+}
+
+/** O tempo de CPU de todos os núcleos agora (o ocioso é o que fica fora do ocupado). */
+function ticksNow(): Ticks {
+  return cpus().reduce(
+    (sum, { times }) => {
+      const busy = times.user + times.nice + times.sys + times.irq;
+      return { busy: sum.busy + busy, total: sum.total + busy + times.idle };
+    },
+    { busy: 0, total: 0 },
+  );
 }
 
 /** O texto de um arquivo do `/proc`, ou nada (o processo saiu no meio da leitura). */
@@ -79,10 +96,13 @@ function membersOf(all: readonly Process[], leader: number): Process[] {
 /**
  * Os processos pelo `/proc` do Linux: a memória é o VmRSS de cada um e a CPU, a diferença dos tiques
  * desde a leitura anterior do mesmo grupo (guardada só na memória, para a conta). Fora do Linux, sem
- * `/proc`, tudo zero.
+ * `/proc`, tudo zero. A máquina inteira vem do sistema (em qualquer um): a memória em uso é a que
+ * não está disponível, e a CPU, a parte ocupada do tempo desde a leitura anterior.
  */
 export class ProcAdapter extends MeterProvider {
   private readonly samples = new Map<number, Sample>();
+
+  private whole: Ticks = { busy: 0, total: 0 };
 
   override group(leader: number): Result<Reading, AppError> {
     const members = membersOf(processes(), leader);
@@ -99,5 +119,14 @@ export class ProcAdapter extends MeterProvider {
 
   override machine(): Result<Machine, AppError> {
     return ok({ cores: availableParallelism(), memory: totalmem() });
+  }
+
+  override load(): Result<Reading, AppError> {
+    const now = ticksNow();
+    const total = now.total - this.whole.total;
+    const busy = Math.max(0, now.busy - this.whole.busy);
+    this.whole = now;
+    const share = total > 0 ? busy / total : 0;
+    return ok({ cpu: share * 100 * availableParallelism(), memory: totalmem() - freemem() });
   }
 }

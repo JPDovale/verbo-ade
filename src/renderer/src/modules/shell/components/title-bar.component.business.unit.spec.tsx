@@ -2,7 +2,7 @@ import { act, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
-import { ok } from '../../../../../shared/kernel/result';
+import { fail, ok } from '../../../../../shared/kernel/result';
 import { TitleBarComponent } from './title-bar.component';
 
 interface Call {
@@ -20,12 +20,14 @@ const NOTHING_NEW = {
 
 /**
  * A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada (sem
- * resposta dada, nenhuma conta para mostrar o uso e nenhuma versão nova do app).
+ * resposta dada, nenhuma conta para mostrar o uso, nenhuma leitura da máquina e nenhuma versão nova
+ * do app).
  */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   const all: Record<string, unknown> = {
     'connections:usage': ok({ accounts: [] }),
+    'machine:usage': fail({ code: 'io-failed', message: 'sem /proc' }),
     'updates:state': ok(NOTHING_NEW),
     ...answers,
   };
@@ -83,6 +85,7 @@ describe('TitleBarComponent', () => {
       expect(calls).toStrictEqual([
         { channel: 'window:state', input: {} },
         { channel: 'connections:usage', input: {} },
+        { channel: 'machine:usage', input: {} },
         { channel: 'updates:state', input: {} },
       ]),
     );
@@ -138,7 +141,7 @@ describe('TitleBarComponent', () => {
     });
     const { container } = render(<TitleBarComponent />);
     const view = within(container);
-    await waitFor(() => expect(calls).toHaveLength(3));
+    await waitFor(() => expect(calls).toHaveLength(4));
     fireEvent.click(view.getByLabelText('Maximize'));
     await view.findByLabelText('Restore');
     expect(controlsOf(container)).toStrictEqual([minimize, restore, close]);
@@ -186,8 +189,28 @@ describe('TitleBarComponent', () => {
       'updates:state': ok({ ...NOTHING_NEW, status: 'downloading', version: '1.1.0', progress: 9 }),
     });
     const { container } = render(<TitleBarComponent />);
-    await waitFor(() => expect(calls).toHaveLength(3));
+    await waitFor(() => expect(calls).toHaveLength(4));
     await act(() => Promise.resolve());
     expect(controlsOf(container)).toStrictEqual([minimize, maximize, close]);
+  });
+
+  test('[SHTITC-BUS-U07] the machine usage sits beside the usage of the accounts, once read', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({
+      'window:state': ok({ maximized: false }),
+      'machine:usage': ok({
+        cpu: 40,
+        cores: 4,
+        memory: { used: 2 * 1024 ** 3, total: 8 * 1024 ** 3 },
+      }),
+      'updates:state': ok({ ...NOTHING_NEW, status: 'ready', version: '1.1.0' }),
+    });
+    const { container } = render(<TitleBarComponent />);
+    const machine = await within(container).findByRole('button', { name: 'Machine usage' });
+    expect(machine.textContent).toBe('CPU40%RAM2.0/8.0 GB');
+    expect(
+      Array.from(container.firstElementChild?.children ?? []).map((part) => part.nodeName),
+    ).toStrictEqual(['IMG', 'DIV', 'BUTTON', 'DIV', 'DIV', 'DIV']);
+    expect(container.firstElementChild?.children[3]?.contains(machine)).toBe(true);
   });
 });
