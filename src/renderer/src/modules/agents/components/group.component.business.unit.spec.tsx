@@ -4,6 +4,7 @@ import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import { useRevision } from '../../projects/hooks/use-revision.hook';
 import { useChatTiles } from '../hooks/use-chat-tiles.hook';
 import { useTiles } from '../hooks/use-tiles.hook';
@@ -25,9 +26,30 @@ const vega: Agent = {
   systemPrompt: '',
 };
 
-/** A ponte de verdade: um agente no lugar pedido, nenhuma sala. */
-function mainAnswering(): void {
+/** Uma execução de testes rodando no projeto. */
+const running: TestRun = {
+  id: 't-t1',
+  project: '/loja',
+  source: '/loja',
+  branch: 'main',
+  commit: 'abc123',
+  base: null,
+  suites: ['unit'],
+  requester: null,
+  status: 'running',
+  slot: 1,
+  ahead: 0,
+  created: '2026-11-26T12:00:00.000Z',
+  started: '2026-11-26T12:00:00.000Z',
+  finished: null,
+  results: [],
+  error: null,
+};
+
+/** A ponte de verdade: um agente no lugar pedido, nenhuma sala e a fila de testes dada (vazia). */
+function mainAnswering(runs: readonly TestRun[] = []): void {
   const answers: Record<string, unknown> = {
+    'tests:list': ok({ parallel: 1, suites: [], runs, total: runs.length }),
     'agents:list': ok({ agents: [vega], invalid: [] }),
     'agents:scripts': ok({ scripts: {} }),
     'rooms:list': ok({ rooms: [], invalid: [] }),
@@ -129,6 +151,16 @@ describe('GroupComponent', () => {
     const view = within(container);
     await view.findByText(/^chats de/);
     fireEvent.click(view.getByRole('button', { name: 'Tests of Loja' }));
+    expect(container.querySelector('output')?.textContent).toBe('{"kind":"tests","slug":"/loja"}');
+    unmount();
+  });
+
+  test('[GROUP-BUS-U06] a project with tests going shows the queue line above the chats, opening its tests', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering([running]);
+    const { container, unmount } = render(<Harness root="/loja" />);
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'Tests 1 running · 1 suite left' }));
     expect(container.querySelector('output')?.textContent).toBe('{"kind":"tests","slug":"/loja"}');
     unmount();
   });

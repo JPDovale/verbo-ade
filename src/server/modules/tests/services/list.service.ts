@@ -14,7 +14,12 @@ export interface Asked {
   readonly branches?: readonly string[] | undefined;
   /** Desde quando: pastas e branches só casam com execuções pedidas a partir daí. */
   readonly since?: string | undefined;
+  /** Só as que ainda andam: rodando ou esperando na fila. */
+  readonly live?: boolean | undefined;
 }
+
+/** Os estados de quem ainda anda. */
+const LIVE: readonly TestRun['status'][] = ['queued', 'running'];
 
 /** Se o valor (quando há) está entre os pedidos. */
 function among(asked: readonly string[] | undefined, value: string | null): boolean {
@@ -22,10 +27,11 @@ function among(asked: readonly string[] | undefined, value: string | null): bool
 }
 
 /**
- * Sem dizer de quem, todas servem. O chat que pediu é único; a pasta e a branch, não (uma branch
+ * Com `live`, só as que ainda andam. Sem dizer de quem, todas servem. O chat que pediu é único; a pasta e a branch, não (uma branch
  * apagada ou renomeada devolve o nome a outra tarefa): elas só casam com execuções a partir de `since`.
  */
-function wanted(run: TestRun, { since, ...asked }: Asked): boolean {
+function wanted(run: TestRun, { since, live, ...asked }: Asked): boolean {
+  if (live === true && !LIVE.includes(run.status)) return false;
   if (Object.values(asked).every((one) => one === undefined)) return true;
   if (among(asked.chats, run.requester)) return true;
   const recent = since === undefined || Date.parse(run.created) >= Date.parse(since);

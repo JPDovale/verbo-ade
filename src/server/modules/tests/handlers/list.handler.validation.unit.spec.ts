@@ -219,4 +219,15 @@ describe('ListHandler (validation)', () => {
       },
     });
   });
+
+  test('[LIST5-VAL-U05] refuses a live that is not a boolean', async () => {
+    const w = world();
+    expect(await dispatch(w.listHandler, { project: w.project, live: 'yes' })).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-input',
+        message: 'live: Invalid input: expected boolean, received string',
+      },
+    });
+  });
 });

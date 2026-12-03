@@ -322,4 +322,19 @@ describe('ListService', () => {
     expect(totalOf({ chats: ['chat-1'], sources: [w.project], since: later })).toBe(1);
     expect(totalOf({ sources: [w.project], since: AT })).toBe(2);
   });
+
+  test('[LIST6-BUS-U07] asked for the live ones, only what runs or waits in the queue comes, with their total', () => {
+    const w = world();
+    w.request.execute({ source: w.project, suites: [], requester: null });
+    w.request.execute({ source: w.project, suites: ['e2e'], requester: 'chat-1' });
+    w.request.execute({ source: w.project, suites: ['unit'], requester: null });
+    w.queue.update('t-t1', { status: 'passed', finished: AT });
+    const board = w.board.execute(w.project, 50, { live: true });
+    expect(board.ok && [board.value.total, board.value.runs.map((run) => run.id)]).toStrictEqual([
+      2,
+      ['t-t5', 't-t3'],
+    ]);
+    const all = w.board.execute(w.project, 50, { live: false });
+    expect(all.ok && all.value.total).toBe(3);
+  });
 });

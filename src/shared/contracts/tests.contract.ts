@@ -15,7 +15,7 @@ export const testsContract = defineContract('tests', {
    * As vagas e as baterias do projeto, e as execuções (da mais nova): as `limit` primeiras, e
    * quantas o projeto tem ao todo (todas ficam gravadas). Com `chats`, `sources` ou `branches`, só
    * as que um desses chats pediu, as do código de uma dessas pastas ou as de uma dessas branches, e o
-   * total é o delas.
+   * total é o delas. Com `live`, só as que rodam ou esperam na fila.
    */
   list: {
     input: z.strictObject({
@@ -29,6 +29,8 @@ export const testsContract = defineContract('tests', {
        * nome de branch volta a existir depois de apagado ou renomeado; o de outra tarefa não conta.
        */
       since: z.iso.datetime().optional(),
+      /** Só as que ainda andam: rodando ou esperando na fila (o que falta testar). */
+      live: z.boolean().optional(),
     }),
     output: z.strictObject({
       parallel: z.number().int().min(0),

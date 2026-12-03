@@ -237,4 +237,23 @@ describe('ListHandler', () => {
       },
     });
   });
+
+  test('[LIST5-BUS-U04] asked for the live ones, the finished runs stay out', async () => {
+    const w = world();
+    await dispatch(w.runHandler, { source: w.project, suites: ['unit'] });
+    await dispatch(w.runHandler, { source: w.project, suites: ['e2e'] });
+    w.queue.update('t-t1', { status: 'failed', finished: AT });
+    expect(await dispatch(w.listHandler, { project: w.project, live: true })).toStrictEqual({
+      ok: true,
+      value: {
+        parallel: 2,
+        suites: [
+          { id: 'unit', name: 'Unitários', run: 'pnpm test', timeout: 60 },
+          { id: 'e2e', run: 'pnpm e2e', timeout: 1800 },
+        ],
+        runs: [testRun(w, { id: 't-t3', commit: 'foto-2', suites: ['e2e'], slot: 2 })],
+        total: 1,
+      },
+    });
+  });
 });

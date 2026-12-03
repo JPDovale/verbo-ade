@@ -1,0 +1,115 @@
+import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { fail, ok } from '../../../../../shared/kernel/result';
+import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
+import { QueueComponent } from './queue.component';
+
+/** A ponte de verdade, com a fila respondendo o que se der. */
+function mainAnswering(answers: Record<string, unknown>): void {
+  window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+}
+
+const shop = '/home/ana/loja';
+const running: TestRun = {
+  id: 't-t1',
+  project: shop,
+  source: shop,
+  branch: 'main',
+  commit: 'abc123',
+  base: null,
+  suites: ['unit', 'e2e'],
+  requester: 'chat-1',
+  agent: 'vega',
+  status: 'running',
+  slot: 1,
+  ahead: 0,
+  created: '2026-11-26T12:00:00.000Z',
+  started: '2026-11-26T12:00:00.000Z',
+  finished: null,
+  results: [{ suite: 'unit', status: 'failed', code: 1, seconds: 2, tail: '' }],
+  error: null,
+};
+const byChat: TestRun = {
+  ...running,
+  id: 't-t2',
+  agent: undefined,
+  requester: 'chat-2',
+  status: 'queued',
+  slot: null,
+  results: [],
+  started: null,
+};
+const byYou: TestRun = { ...byChat, id: 't-t3', requester: null, ahead: 1 };
+/** Os títulos dos chats que se sabem. */
+const titles = new Map([['chat-2', 'Fix the login']]);
+/** O que pressionar a linha abriu. */
+const pressed: string[] = [];
+const press = (): void => {
+  pressed.push('tests');
+};
+const board = (runs: readonly TestRun[]) =>
+  ok({ parallel: 1, suites: [], runs, total: runs.length });
+
+describe('QueueComponent', () => {
+  test('[QUEU0-BUS-U01] with something live, one line says how many run, wait, are left and failed; pressing it opens the tests', async () => {
+    document.documentElement.lang = 'pt';
+    mainAnswering({ 'tests:list': board([byYou, byChat, running]) });
+    pressed.splice(0);
+    const { container, unmount } = render(<QueueComponent onOpen={press} project={shop} />);
+    const line = await within(container).findByRole('button', {
+      name: 'Testes 1 rodando · 2 na fila · 5 baterias faltam · 1 falha',
+    });
+    fireEvent.click(line);
+    expect(pressed).toStrictEqual(['tests']);
+    expect(within(container).getByRole('img').getAttribute('class')).toBe(
+      'size-2 shrink-0 fill-current animate-pulse text-faint',
+    );
+    unmount();
+    document.documentElement.lang = 'en';
+  });
+
+  test('[QUEU0-BUS-U02] focusing the line shows each live run (its dot titled by the state): who asked, its state and how many suites went', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({ 'tests:list': board([byYou, byChat, running]) });
+    const { container, unmount } = render(
+      <QueueComponent onOpen={press} project={shop} titleOf={(chat) => titles.get(chat)} />,
+    );
+    fireEvent.focus(await within(container).findByRole('button'));
+    const card = await within(container).findByRole('tooltip');
+    expect(card.textContent).toBe(
+      'runningvega – running · slot 1 · 1/2queuedFix the login – queued (0 ahead) · 0/2queuedyou – queued (1 ahead) · 0/2',
+    );
+    unmount();
+  });
+
+  test('[QUEU0-BUS-U03] only waiting runs make a still dot; a chat without a title shows its id', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({ 'tests:list': board([byChat]) });
+    const { container, unmount } = render(<QueueComponent onOpen={press} project={shop} />);
+    const line = await within(container).findByRole('button', {
+      name: 'Tests 1 queued · 2 suites left',
+    });
+    expect(within(container).getByRole('img').getAttribute('class')).toBe(
+      'size-2 shrink-0 fill-current text-faint',
+    );
+    fireEvent.focus(line);
+    expect((await within(container).findByRole('tooltip')).textContent).toBe(
+      'queuedchat-2 – queued (0 ahead) · 0/2',
+    );
+    unmount();
+  });
+
+  test('[QUEU0-BUS-U04] nothing live, or a queue that does not come, shows nothing', async () => {
+    const answers: Record<string, unknown> = { 'tests:list': board([]) };
+    mainAnswering(answers);
+    const { container, unmount } = render(<QueueComponent onOpen={press} project={shop} />);
+    await waitFor(() => expect(container.innerHTML).toBe(''));
+    answers['tests:list'] = fail({ code: 'io-failed', message: 'sem fila' });
+    const other = render(<QueueComponent onOpen={press} project="/home/ana/outra" />);
+    await waitFor(() => expect(other.container.innerHTML).toBe(''));
+    other.unmount();
+    unmount();
+  });
+});

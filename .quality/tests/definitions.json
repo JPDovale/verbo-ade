@@ -1945,6 +1945,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/projects/components/queue.component.tsx": {
+      "code": "QUEU0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/projects/components/recipe.component.tsx": {
       "code": "RECIPE",
       "categories": {
@@ -2127,6 +2136,15 @@
     },
     "src/renderer/src/modules/projects/hooks/use-pulls.hook.ts": {
       "code": "USEPUL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-queue.hook.ts": {
+      "code": "USEQUE",
       "categories": {
         "business": true,
         "validation": false,

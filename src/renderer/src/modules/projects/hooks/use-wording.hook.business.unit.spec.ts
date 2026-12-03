@@ -222,4 +222,86 @@ describe('useWording (projects)', () => {
     ]).toStrictEqual(['na fila (1 na frente)', '1 item', '14 itens']);
     document.documentElement.lang = 'en';
   });
+
+  test('[PJWRDK-BUS-U09] the queue line counts only what there is, and each live run says who, its state and its suites', () => {
+    document.documentElement.lang = 'en';
+    const { result } = renderHook(() => useWording());
+    const run: TestRun = {
+      id: 't',
+      project: '/loja',
+      source: '/loja',
+      branch: 'main',
+      commit: 'abc',
+      base: null,
+      suites: ['unit', 'e2e'],
+      requester: null,
+      status: 'running',
+      slot: 2,
+      ahead: 0,
+      created: '2026-11-26T12:00:00.000Z',
+      started: null,
+      finished: null,
+      results: [{ suite: 'unit', status: 'passed', code: 0, seconds: 1, tail: '' }],
+      error: null,
+    };
+    const none = { passed: 0, failed: 0, pending: 0 };
+    expect([
+      result.current.queueLine({
+        running: [run],
+        queued: [run, run],
+        suites: { passed: 3, failed: 2, pending: 4 },
+      }),
+      result.current.queueLine({ running: [], queued: [run], suites: { ...none, pending: 1 } }),
+      result.current.queueLine({ running: [run], queued: [], suites: { ...none, failed: 1 } }),
+      result.current.queueRun(result.current.you, run),
+    ]).toStrictEqual([
+      '1 running · 2 queued · 4 suites left · 2 failures',
+      '1 queued · 1 suite left',
+      '1 running · 1 failure',
+      'you – running · slot 2 · 1/2',
+    ]);
+  });
+
+  test('[PJWRDK-BUS-U10] the queue line and the live runs in Portuguese', () => {
+    document.documentElement.lang = 'pt';
+    const { result } = renderHook(() => useWording());
+    const run: TestRun = {
+      id: 't',
+      project: '/loja',
+      source: '/loja',
+      branch: 'main',
+      commit: 'abc',
+      base: null,
+      suites: ['unit'],
+      requester: 'c1',
+      status: 'queued',
+      slot: null,
+      ahead: 3,
+      created: '2026-11-26T12:00:00.000Z',
+      started: null,
+      finished: null,
+      results: [],
+      error: null,
+    };
+    expect([
+      result.current.queueLine({
+        running: [run, run],
+        queued: [run],
+        suites: { passed: 0, failed: 1, pending: 1 },
+      }),
+      result.current.queueLine({
+        running: [],
+        queued: [run, run],
+        suites: { passed: 0, failed: 3, pending: 6 },
+      }),
+      result.current.queueRun('vega', run),
+      result.current.you,
+    ]).toStrictEqual([
+      '2 rodando · 1 na fila · 1 bateria falta · 1 falha',
+      '2 na fila · 6 baterias faltam · 3 falhas',
+      'vega – na fila (3 na frente) · 0/1',
+      'você',
+    ]);
+    document.documentElement.lang = 'en';
+  });
 });

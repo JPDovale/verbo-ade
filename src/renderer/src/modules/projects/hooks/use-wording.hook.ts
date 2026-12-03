@@ -9,6 +9,7 @@ import type {
   PullVerdict,
 } from '../../../../../shared/schemas/metrics.schema';
 import { useText } from '../../language/hooks/use-text.hook';
+import type { Queue } from './use-queue.hook';
 
 interface MetricsWording {
   readonly title: string;
@@ -233,6 +234,12 @@ export interface Wording {
   /** Quem pediu a execução: o agente (quando se sabe) e a conversa dele. */
   readonly askedBy: (agent: string | undefined, chat: string) => string;
   readonly byYou: string;
+  /** A fila de testes de um projeto numa linha: quantas rodam, quantas esperam, as baterias que faltam e as falhas. */
+  readonly queueLine: (queue: Queue) => string;
+  /** Uma execução que anda, no painel da fila: quem pediu, o estado (e a vaga) e quantas baterias já foram. */
+  readonly queueRun: (who: string, run: TestRun) => string;
+  /** Quem pediu quando foi a pessoa. */
+  readonly you: string;
 }
 
 const PROVIDERS: Readonly<Record<Provider, string>> = {
@@ -292,6 +299,19 @@ function stateEn(run: TestRun): string {
 
 function statePt(run: TestRun): string {
   return `${RUN_PT[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} na frente)` : ''}${run.slot === null ? '' : ` · vaga ${String(run.slot)}`}`;
+}
+
+/** As partes da linha da fila que têm algo (as de zero ficam de fora), no singular ou no plural. */
+function counted(parts: readonly (readonly [number, string, string])[]): string {
+  return parts
+    .filter(([count]) => count > 0)
+    .map(([count, one, many]) => `${String(count)} ${count === 1 ? one : many}`)
+    .join(' · ');
+}
+
+/** Quantas baterias da execução já foram, de quantas. */
+function progress(run: TestRun): string {
+  return `${String(run.results.length)}/${String(run.suites.length)}`;
 }
 
 /** Um tempo como se lê: segundos até um minuto, depois minutos, depois horas. */
@@ -560,6 +580,15 @@ const EN: Wording = {
   askedBy: (agent, chat) =>
     `asked by ${agent === undefined ? 'a chat' : `the agent ${agent}`} (conversation ${chat})`,
   byYou: 'asked by you',
+  queueLine: ({ running, queued, suites }) =>
+    counted([
+      [running.length, 'running', 'running'],
+      [queued.length, 'queued', 'queued'],
+      [suites.pending, 'suite left', 'suites left'],
+      [suites.failed, 'failure', 'failures'],
+    ]),
+  queueRun: (who, run) => `${who} – ${stateEn(run)} · ${progress(run)}`,
+  you: 'you',
 };
 
 const PT: Wording = {
@@ -788,6 +817,15 @@ const PT: Wording = {
   askedBy: (agent, chat) =>
     `pedida ${agent === undefined ? 'por um chat' : `pelo agente ${agent}`} (conversa ${chat})`,
   byYou: 'pedida por você',
+  queueLine: ({ running, queued, suites }) =>
+    counted([
+      [running.length, 'rodando', 'rodando'],
+      [queued.length, 'na fila', 'na fila'],
+      [suites.pending, 'bateria falta', 'baterias faltam'],
+      [suites.failed, 'falha', 'falhas'],
+    ]),
+  queueRun: (who, run) => `${who} – ${statePt(run)} · ${progress(run)}`,
+  you: 'você',
 };
 
 const WORDINGS: Readonly<Record<Language, Wording>> = { en: EN, pt: PT };
