@@ -52,6 +52,11 @@ describe('McpsComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'Add via HTTP' }));
     expect(view.getByLabelText('URL').tagName).toBe('INPUT');
     expect(view.queryByRole('button', { name: 'Add via HTTP' })).toBe(null);
+    expect(view.queryByRole('button', { name: 'Add a local command' })).toBe(null);
+    fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(view.getByRole('button', { name: 'Add a local command' }));
+    expect(view.getByLabelText('Command').tagName).toBe('INPUT');
+    expect(view.queryByLabelText('URL')).toBe(null);
   });
 
   test('[STMCPC-BUS-U02] connecting from the catalog saves the server; a token one asks for it first', async () => {

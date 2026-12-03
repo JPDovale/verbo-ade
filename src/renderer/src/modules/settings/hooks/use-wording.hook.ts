@@ -14,6 +14,10 @@ export interface Wording {
   readonly url: string;
   readonly headers: string;
   readonly headersHint: string;
+  /** A linha de comando de um servidor local e as variáveis de ambiente dele. */
+  readonly command: string;
+  readonly env: string;
+  readonly envHint: string;
   readonly add: string;
   /** Quantas ferramentas o servidor oferece. */
   readonly toolCount: (count: number) => string;
@@ -22,6 +26,7 @@ export interface Wording {
   readonly connectServer: string;
   readonly installed: string;
   readonly addHttp: string;
+  readonly addStdio: string;
   readonly cancel: string;
   /** O que a janela diz quando a conta ainda não tem servidor nenhum. */
   readonly emptyTitle: string;
@@ -45,6 +50,9 @@ const EN: Wording = {
   url: 'URL',
   headers: 'Headers',
   headersHint: 'One per line: Authorization: Bearer …',
+  command: 'Command',
+  env: 'Environment variables',
+  envHint: 'One per line: NAME=value',
   add: 'Add',
   toolCount: (count) => (count === 1 ? '1 tool' : `${String(count)} tools`),
   statuses: {
@@ -57,9 +65,11 @@ const EN: Wording = {
   connectServer: 'Connect',
   installed: 'Connected',
   addHttp: 'Add via HTTP',
+  addStdio: 'Add a local command',
   cancel: 'Cancel',
   emptyTitle: 'No MCP server connected yet',
-  emptyHint: 'Pick one from the list below, or add any server by its HTTP address.',
+  emptyHint:
+    'Pick one from the list below, or add any server by its HTTP address or a local command.',
   github: 'GitHub',
   githubHint: 'The account the agents use for pull requests, checks and issues.',
   connectGithub: 'Connect to GitHub',
@@ -78,6 +88,9 @@ const PT: Wording = {
   url: 'URL',
   headers: 'Cabeçalhos',
   headersHint: 'Um por linha: Authorization: Bearer …',
+  command: 'Comando',
+  env: 'Variáveis de ambiente',
+  envHint: 'Uma por linha: NOME=valor',
   add: 'Adicionar',
   toolCount: (count) => (count === 1 ? '1 ferramenta' : `${String(count)} ferramentas`),
   statuses: {
@@ -90,9 +103,11 @@ const PT: Wording = {
   connectServer: 'Conectar',
   installed: 'Conectado',
   addHttp: 'Adicionar via HTTP',
+  addStdio: 'Adicionar comando local',
   cancel: 'Cancelar',
   emptyTitle: 'Nenhum MCP conectado ainda',
-  emptyHint: 'Escolha um da lista abaixo, ou adicione qualquer servidor pelo endereço HTTP.',
+  emptyHint:
+    'Escolha um da lista abaixo, ou adicione qualquer servidor pelo endereço HTTP ou por um comando local.',
   github: 'GitHub',
   githubHint: 'A conta que os agentes usam para pull requests, checks e issues.',
   connectGithub: 'Conectar ao GitHub',

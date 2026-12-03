@@ -10179,7 +10179,7 @@
     },
     "STMCPC-BUS-U01": {
       "spec": "src/renderer/src/modules/settings/components/mcps.component.business.unit.spec.tsx",
-      "assertions": 7
+      "assertions": 10
     },
     "STMCPC-BUS-U02": {
       "spec": "src/renderer/src/modules/settings/components/mcps.component.business.unit.spec.tsx",
@@ -10375,11 +10375,15 @@
     },
     "STSVFC-BUS-U01": {
       "spec": "src/renderer/src/modules/settings/components/server-form.component.business.unit.spec.tsx",
-      "assertions": 3
+      "assertions": 5
     },
     "STSVFC-BUS-U02": {
       "spec": "src/renderer/src/modules/settings/components/server-form.component.business.unit.spec.tsx",
       "assertions": 4
+    },
+    "STSVFC-BUS-U03": {
+      "spec": "src/renderer/src/modules/settings/components/server-form.component.business.unit.spec.tsx",
+      "assertions": 6
     },
     "STVALH-BUS-U01": {
       "spec": "src/server/modules/settings/handlers/validate.handler.business.unit.spec.ts",

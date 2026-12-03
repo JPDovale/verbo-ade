@@ -8,6 +8,7 @@ import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
+import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { useCatalog } from '../hooks/use-catalog.hook';
 import { useMcps, type Mcps } from '../hooks/use-mcps.hook';
 import { useWording } from '../hooks/use-wording.hook';
@@ -61,28 +62,40 @@ function Connected({ mcps }: { readonly mcps: Mcps }): ReactElement {
  * Os servidores MCP de uma conta, numa janela ao lado das conexões: os já conectados (ou, sem
  * nenhum, um convite) e o catálogo de servidores prontos para conectar, em seções e numa grade de
  * duas colunas, como nos próprios Claude Code e Codex. Um servidor fora do catálogo entra pelo
- * endereço HTTP, no botão discreto do canto.
+ * endereço HTTP ou por um comando local, nos botões discretos do canto.
  */
 export function McpsComponent({ id }: { readonly id: string }): ReactElement {
   const wording = useWording();
   const mcps = useMcps(id);
   const catalog = useCatalog();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<McpServer['transport'] | undefined>();
   const { state, inventory } = mcps;
   const names = new Set(state.status === 'ready' ? state.servers.map((server) => server.name) : []);
   return (
     <>
       <Stack direction="row" gap="small">
         <Spacer />
-        {!adding && (
-          <Button icon="add" onPress={() => setAdding(true)} variant="quiet">
-            {wording.addHttp}
-          </Button>
+        {adding === undefined && (
+          <>
+            <Button icon="add" onPress={() => setAdding('stdio')} variant="quiet">
+              {wording.addStdio}
+            </Button>
+            <Button icon="add" onPress={() => setAdding('http')} variant="quiet">
+              {wording.addHttp}
+            </Button>
+          </>
         )}
       </Stack>
       {state.status === 'failed' && <Text tone="danger">{state.message}</Text>}
       {inventory.status === 'failed' && <Text tone="danger">{inventory.message}</Text>}
-      {adding && <ServerFormComponent onAdd={mcps.add} onClose={() => setAdding(false)} />}
+      {adding !== undefined && (
+        <ServerFormComponent
+          key={adding}
+          onAdd={mcps.add}
+          onClose={() => setAdding(undefined)}
+          transport={adding}
+        />
+      )}
       <Connected mcps={mcps} />
       {catalog.map((section) => (
         <Field key={section.id} title={section.title}>
