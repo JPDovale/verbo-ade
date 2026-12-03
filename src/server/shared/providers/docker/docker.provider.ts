@@ -23,11 +23,16 @@ export interface Route {
  * sandbox; e parar ou derrubar os containers que ele subiu.
  */
 export abstract class DockerProvider {
-  /** Grava o `docker` do sandbox na pasta (que vai à frente no PATH); devolve a pasta. */
+  /**
+   * Grava o `docker` do sandbox na pasta (que vai à frente no PATH); devolve a pasta. Os serviços
+   * `off` (os que o sandbox não escolheu) não sobem nem nomeados: o `up`, `start`, `create` e
+   * `restart` de um compose do sandbox os deixam de fora.
+   */
   abstract shim(
     folder: string,
     sandbox: string,
     routes: readonly Route[],
+    off?: readonly string[],
   ): Result<string, AppError>;
   /** Para os containers dos projetos que o sandbox subiu (eles e os dados ficam). */
   abstract stop(folder: string): Promise<Result<readonly string[], AppError>>;

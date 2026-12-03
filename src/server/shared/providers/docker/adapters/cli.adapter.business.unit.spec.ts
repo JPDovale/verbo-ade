@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -59,9 +59,9 @@ function fakeDocker(dir: string): void {
 
 /**
  * A cópia de um sandbox (com o compose da raiz e o de `infra`), o `docker` dele gravado pelo adapter
- * com as rotas dos dois composes, e o `docker` de mentira.
+ * com as rotas dos dois composes (e os serviços desligados dados), e o `docker` de mentira.
  */
-function world() {
+function world(off: readonly string[] = []) {
   const base = folder();
   const repo = join(base, 'loja-t1');
   const shim = join(base, 'loja-t1.docker');
@@ -71,14 +71,23 @@ function world() {
   writeFileSync(join(repo, 'compose.yaml'), 'services: {}\n');
   writeFileSync(join(repo, 'infra/compose.yaml'), 'services: {}\n');
   fakeDocker(fake);
-  const written = new CliAdapter().shim(shim, 'loja-t1', [
-    { file: join(repo, 'compose.yaml'), rewritten: join(shim, '1-compose.yaml'), project: 'loja' },
-    {
-      file: join(repo, 'infra/compose.yaml'),
-      rewritten: join(shim, '2-compose.yaml'),
-      project: 'infra',
-    },
-  ]);
+  const written = new CliAdapter().shim(
+    shim,
+    'loja-t1',
+    [
+      {
+        file: join(repo, 'compose.yaml'),
+        rewritten: join(shim, '1-compose.yaml'),
+        project: 'loja',
+      },
+      {
+        file: join(repo, 'infra/compose.yaml'),
+        rewritten: join(shim, '2-compose.yaml'),
+        project: 'infra',
+      },
+    ],
+    off,
+  );
   /** Roda o `docker` do sandbox na pasta dada; devolve os argumentos que o docker de verdade recebeu. */
   const run = (cwd: string, args: readonly string[], env: Record<string, string> = {}) => {
     execFileSync(join(shim, 'docker'), args, {
@@ -426,5 +435,78 @@ describe('CliAdapter', () => {
       ok: true,
       value: { [shim]: { cpu: 0, memory: 0 } },
     });
+  });
+  test('[CLI-BUS-U26] up leaves out the services the sandbox turned off, even named, and keeps the values of its options', () => {
+    const { repo, shim, run } = world(['email', 'grafana']);
+    expect(
+      run(repo, [
+        'compose',
+        '--progress',
+        'quiet',
+        'up',
+        '-d',
+        '--attach',
+        'email',
+        '-t',
+        '5',
+        'postgres',
+        'email',
+        'redis',
+        'grafana',
+      ]),
+    ).toStrictEqual([
+      'compose',
+      '-f',
+      join(shim, '1-compose.yaml'),
+      '-p',
+      'loja-loja-t1',
+      '--project-directory',
+      repo,
+      '--progress',
+      'quiet',
+      'up',
+      '-d',
+      '--attach',
+      'email',
+      '-t',
+      '5',
+      'postgres',
+      'redis',
+    ]);
+  });
+
+  test.each(['up', 'start', 'create', 'restart'])(
+    '[CLI-BUS-U27] %s naming only services turned off starts nothing',
+    (command) => {
+      const { repo, shim, fake } = world(['email']);
+      const said = spawnSync(join(shim, 'docker'), ['compose', command, '-d', 'email'], {
+        cwd: repo,
+        env: { PATH: `${shim}:${fake}:/usr/bin:/bin` },
+        encoding: 'utf8',
+      });
+      expect([said.status, said.stderr]).toStrictEqual([
+        0,
+        'docker do sandbox loja-t1: desligado neste sandbox, não sobe: email\n',
+      ]);
+      expect(existsSync(join(fake, 'calls'))).toBe(false);
+    },
+  );
+
+  test('[CLI-BUS-U28] other commands, files without route and sandboxes without services turned off keep the names', () => {
+    const turnedOff = world(['email']);
+    expect(
+      turnedOff.run(turnedOff.repo, ['compose', 'logs', '-f', 'email']).slice(-3),
+    ).toStrictEqual(['logs', '-f', 'email']);
+    mkdirSync(join(turnedOff.repo, 'web'));
+    writeFileSync(join(turnedOff.repo, 'web/other.yaml'), 'services: {}\n');
+    expect(
+      turnedOff.run(join(turnedOff.repo, 'web'), ['compose', '-f', 'other.yaml', 'up', 'email']),
+    ).toStrictEqual(['compose', '-f', 'other.yaml', '-p', 'web-loja-t1', 'up', 'email']);
+    const all = world();
+    expect(all.run(all.repo, ['compose', 'up', '-d', 'email']).slice(-3)).toStrictEqual([
+      'up',
+      '-d',
+      'email',
+    ]);
   });
 });

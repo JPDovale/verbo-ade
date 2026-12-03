@@ -196,7 +196,8 @@ export class YamlAdapter extends ComposeProvider {
         const service = pair.value;
         if (!isMap(service)) continue;
         service.delete('container_name');
-        // Desligado, o serviço só sobe nomeado: o `up` sem nomes não liga o profile dele.
+        // Desligado, o `up` sem nomes não liga o profile dele; nomeado, quem o deixa de fora é o
+        // `docker` do sandbox (o compose ligaria o profile).
         if (off.has(name)) service.set('profiles', document.createNode([OFF_PROFILE]));
         const own = service.get('ports');
         const inherited = resolved.get(name);

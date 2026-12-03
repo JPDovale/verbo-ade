@@ -29,8 +29,9 @@ function baseName(file: string): string {
 
 /**
  * Isola os composes de um sandbox: grava a cópia reescrita de cada um (sem nome fixo de container,
- * com as portas do sandbox, um projeto só dele e os serviços que ele não escolheu desligados) e o `docker` do sandbox, que leva todo `docker
- * compose` rodado na cópia a essas cópias. Devolve o que o ambiente da aplicação ganha (o `docker`
+ * com as portas do sandbox, um projeto só dele e os serviços que ele não escolheu desligados) e o
+ * `docker` do sandbox, que leva todo `docker compose` rodado na cópia a essas cópias e não sobe os
+ * desligados nem quando um script os nomeia. Devolve o que o ambiente da aplicação ganha (o `docker`
  * do sandbox à frente no PATH); sem composes na receita, nada.
  */
 export class IsolateService {
@@ -69,7 +70,8 @@ export class IsolateService {
       if (!written.ok) return written;
       routes.push({ file: `${record.path}/${composed.file}`, rewritten: copy, project });
     }
-    const shim = this.docker.shim(folder, record.id, routes);
+    // Nomeado (`docker compose up -d postgres`), o serviço passaria por cima do profile desligado.
+    const shim = this.docker.shim(folder, record.id, routes, off);
     return shim.ok ? ok({ PATH: `${folder}:\${PATH}` }) : shim;
   }
 }

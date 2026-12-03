@@ -271,6 +271,7 @@ describe('LaunchService', () => {
             project: basename(record.project),
           },
         ],
+        off: [],
       },
     ]);
     expect(supervisor.spawned.map((spawned) => [spawned.script, spawned.env])).toStrictEqual([

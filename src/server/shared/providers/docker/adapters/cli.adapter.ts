@@ -36,12 +36,68 @@ function table(routes: readonly Route[]): string {
     .join('\n');
 }
 
+/** A função `off` do sh, que diz se o serviço está desligado: sem nenhum, nenhum nome bate. */
+function offOf(off: readonly string[]): string {
+  const names = off.length === 0 ? '' : `\n    ${off.map(quoted).join('|')}) return 0 ;;`;
+  return `off() {\n  case "$1" in${names}\n    *) return 1 ;;\n  esac\n}`;
+}
+
+/** Sem `-f`, os arquivos do compose: os do COMPOSE_FILE, senão o de sempre da pasta do projeto. */
+const FILES = `if [ -z "$files" ] && [ -n "\${COMPOSE_FILE:-}" ]; then
+  files=$(printf '%s' "$COMPOSE_FILE" | tr "\${COMPOSE_PATH_SEPARATOR:-:}" '\\n')
+fi
+if [ -z "$files" ]; then
+  for name in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do
+    if [ -f "\${directory:-.}/$name" ]; then files="\${directory:-.}/$name"; break; fi
+  done
+fi`;
+
+/**
+ * O fim do `docker` do sandbox: com os argumentos do comando por último, deixa de fora do `up`,
+ * `start`, `create` e `restart` de um compose do sandbox os serviços desligados nomeados (não os
+ * valores das opções) e roda o compose; se só desligados foram nomeados, nada roda.
+ */
+const LAUNCH = `case "$command" in up|start|create|restart) filter=$routed ;; *) filter='' ;; esac
+i=0; value=''; asked=''; dropped=''
+while [ "$i" -lt "$kept" ]; do
+  arg=$1; shift; i=$((i + 1))
+  if [ -n "$filter" ] && [ "$i" -gt $((before + 1)) ]; then
+    if [ -n "$value" ]; then
+      value=''
+    else
+      case "$arg" in
+        -t|--timeout|--wait-timeout|--scale|--exit-code-from|--attach|--no-attach|--pull) value=1 ;;
+        -*) ;;
+        *)
+          if off "$arg"; then dropped="$dropped $arg"; continue; fi
+          asked=1 ;;
+      esac
+    fi
+  fi
+  set -- "$@" "$arg"
+done
+if [ -n "$dropped" ] && [ -z "$asked" ]; then
+  printf 'docker do sandbox %s: desligado neste sandbox, não sobe:%s\\n' "$sandbox" "$dropped" >&2
+  exit 0
+fi
+[ -z "$dropped" ] || printf 'docker do sandbox %s: desligado neste sandbox, fica de fora:%s\\n' "$sandbox" "$dropped" >&2
+exec docker compose "$@"
+`;
+
 /**
  * O `docker` do sandbox, em sh: tira a si mesmo do PATH, deixa passar o que não é `docker compose`
  * e, no compose, troca cada arquivo do projeto pela cópia do sandbox (com a pasta do projeto de
- * sempre, para os caminhos relativos e o `.env` valerem), e o projeto por um só do sandbox.
+ * sempre, para os caminhos relativos e o `.env` valerem), e o projeto por um só do sandbox. Num
+ * compose do sandbox, o `up`, `start`, `create` e `restart` deixam de fora os serviços desligados
+ * (`off`) que vierem nomeados, porque nomeado o compose liga o profile desligado; se só desligados
+ * foram nomeados, nada sobe (sem nomes, o compose subiria todos os outros).
  */
-function script(folder: string, sandbox: string, routes: readonly Route[]): string {
+function script(
+  folder: string,
+  sandbox: string,
+  routes: readonly Route[],
+  off: readonly string[],
+): string {
   return `#!/bin/sh
 # O docker do sandbox ${sandbox} do Verbo ADE (gerado a cada subida: não edite).
 # Todo \`docker compose\` daqui usa a cópia do compose do sandbox e um projeto só dele.
@@ -57,10 +113,11 @@ ${table(routes)}
     *) return 1 ;;
   esac
 }
+${offOf(off)}
 absolute() {
   ( cd "$(dirname -- "$1")" 2>/dev/null && printf '%s/%s\\n' "$(pwd -P)" "$(basename -- "$1")" ) || printf '%s\\n' "$1"
 }
-project=''; directory=''; files=''
+project=''; directory=''; files=''; command=''; before=0
 count=$#; seen=0
 while [ "$seen" -lt "$count" ]; do
   arg=$1; shift; seen=$((seen + 1))
@@ -74,23 +131,17 @@ while [ "$seen" -lt "$count" ]; do
     --project-directory) directory=$1; shift; seen=$((seen + 1)) ;;
     --project-directory=*) directory=\${arg#*=} ;;
     --env-file|--profile|--ansi|--progress|--parallel)
-      set -- "$@" "$arg" "$1"; shift; seen=$((seen + 1)) ;;
-    -*) set -- "$@" "$arg" ;;
+      set -- "$@" "$arg" "$1"; shift; seen=$((seen + 1)); before=$((before + 2)) ;;
+    -*) set -- "$@" "$arg"; before=$((before + 1)) ;;
     *)
+      command=$arg
       set -- "$@" "$arg"
       while [ "$seen" -lt "$count" ]; do set -- "$@" "$1"; shift; seen=$((seen + 1)); done ;;
   esac
 done
-if [ -z "$files" ] && [ -n "\${COMPOSE_FILE:-}" ]; then
-  files=$(printf '%s' "$COMPOSE_FILE" | tr "\${COMPOSE_PATH_SEPARATOR:-:}" '\\n')
-fi
-if [ -z "$files" ]; then
-  for name in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do
-    if [ -f "\${directory:-.}/$name" ]; then files="\${directory:-.}/$name"; break; fi
-  done
-fi
+${FILES}
 kept=$#
-named=''
+named=''; routed=''
 old_ifs=$IFS
 IFS='
 '
@@ -98,6 +149,7 @@ for file in $files; do
   [ -n "$file" ] || continue
   found=$(route "$(absolute "$file")") || found=''
   if [ -n "$found" ]; then
+    routed=1
     copy=\${found%%|*}; rest=\${found#*|}
     [ -n "$directory" ] || directory=\${rest%%|*}
     [ -n "$named" ] || named=\${rest#*|}
@@ -115,10 +167,7 @@ esac
 set -- "$@" -p "$final"
 [ -z "$directory" ] || set -- "$@" --project-directory "$directory"
 printf '%s\\n' "$final" >> "$here/${PROJECTS}"
-i=0
-while [ "$i" -lt "$kept" ]; do set -- "$@" "$1"; shift; i=$((i + 1)); done
-exec docker compose "$@"
-`;
+${LAUNCH}`;
 }
 
 /** Um container como o `docker compose ps --format json` o lista: só as portas publicadas. */
@@ -209,11 +258,12 @@ export class CliAdapter extends DockerProvider {
     folder: string,
     sandbox: string,
     routes: readonly Route[],
+    off: readonly string[] = [],
   ): Result<string, AppError> {
     try {
       mkdirSync(folder, { recursive: true });
       const file = join(folder, 'docker');
-      writeFileSync(file, script(folder, sandbox, routes));
+      writeFileSync(file, script(folder, sandbox, routes, off));
       chmodSync(file, 0o755);
       return ok(folder);
     } catch (error) {

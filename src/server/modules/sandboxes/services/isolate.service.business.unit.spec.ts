@@ -136,6 +136,7 @@ describe('IsolateService', () => {
             project: 'loja',
           },
         ],
+        off: [],
       },
     ]);
   });
@@ -181,8 +182,8 @@ describe('IsolateService', () => {
     expect(docker.shims).toStrictEqual([]);
   });
 
-  test('[ISOLAT-BUS-U06] the compose services the sandbox did not choose are turned off in the copies', () => {
-    const { path, isolate, record } = world();
+  test('[ISOLAT-BUS-U06] the compose services the sandbox did not choose are turned off in the copies and in its docker', () => {
+    const { path, docker, isolate, record } = world();
     const chosen = { ...record, services: ['db'] };
     expect(isolate.execute(chosen, [ROOT, INFRA], {}).ok).toBe(true);
     expect(readFileSync(`${path}.docker/1-compose.yaml`, 'utf8')).toBe(
@@ -205,5 +206,6 @@ describe('IsolateService', () => {
     expect(readFileSync(`${path}.docker/2-compose.yaml`, 'utf8')).toBe(
       'name: loja-loja-t1\nservices:\n  otel:\n    ports:\n      - 20002:4317\n      - "9411:9411"\n    profiles:\n      - verbo-desligado\n',
     );
+    expect(docker.shims.map((shim) => shim.off)).toStrictEqual([['api', 'otel']]);
   });
 });

@@ -8,7 +8,12 @@ import { DockerProvider, type Route, type Spent } from '../docker.provider';
  * a spec puser em `spent` (sem nada, zero), e os serviços no ar, os de `up` (parar anota e os tira).
  */
 export class RecordedMock extends DockerProvider {
-  readonly shims: { folder: string; sandbox: string; routes: readonly Route[] }[] = [];
+  readonly shims: {
+    folder: string;
+    sandbox: string;
+    routes: readonly Route[];
+    off: readonly string[];
+  }[] = [];
   readonly stopped: string[] = [];
   readonly downed: string[] = [];
   readonly spent: Record<string, Spent> = {};
@@ -24,8 +29,9 @@ export class RecordedMock extends DockerProvider {
     folder: string,
     sandbox: string,
     routes: readonly Route[],
+    off: readonly string[] = [],
   ): Result<string, AppError> {
-    this.shims.push({ folder, sandbox, routes });
+    this.shims.push({ folder, sandbox, routes, off });
     return ok(folder);
   }
 
