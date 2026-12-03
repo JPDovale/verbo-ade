@@ -301,11 +301,16 @@ function statePt(run: TestRun): string {
   return `${RUN_PT[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} na frente)` : ''}${run.slot === null ? '' : ` · vaga ${String(run.slot)}`}`;
 }
 
-/** As partes da linha da fila que têm algo (as de zero ficam de fora), no singular ou no plural. */
-function counted(parts: readonly (readonly [number, string, string])[]): string {
-  return parts
-    .filter(([count]) => count > 0)
-    .map(([count, one, many]) => `${String(count)} ${count === 1 ? one : many}`)
+/**
+ * A linha da fila de testes: rodando, na fila, baterias que faltam e falhas, só as que têm algo.
+ * `words` traz, separados por `|`, o singular e o plural de cada uma, nessa ordem.
+ */
+function counted({ running, queued, suites }: Queue, words: string): string {
+  const names = words.split('|');
+  return [running.length, queued.length, suites.pending, suites.failed]
+    .flatMap((count, at) =>
+      count === 0 ? [] : [`${String(count)} ${names[at * 2 + (count === 1 ? 0 : 1)] ?? ''}`],
+    )
     .join(' · ');
 }
 
@@ -580,13 +585,8 @@ const EN: Wording = {
   askedBy: (agent, chat) =>
     `asked by ${agent === undefined ? 'a chat' : `the agent ${agent}`} (conversation ${chat})`,
   byYou: 'asked by you',
-  queueLine: ({ running, queued, suites }) =>
-    counted([
-      [running.length, 'running', 'running'],
-      [queued.length, 'queued', 'queued'],
-      [suites.pending, 'suite left', 'suites left'],
-      [suites.failed, 'failure', 'failures'],
-    ]),
+  queueLine: (queue) =>
+    counted(queue, 'running|running|queued|queued|suite left|suites left|failure|failures'),
   queueRun: (who, run) => `${who} – ${stateEn(run)} · ${progress(run)}`,
   you: 'you',
 };
@@ -817,13 +817,8 @@ const PT: Wording = {
   askedBy: (agent, chat) =>
     `pedida ${agent === undefined ? 'por um chat' : `pelo agente ${agent}`} (conversa ${chat})`,
   byYou: 'pedida por você',
-  queueLine: ({ running, queued, suites }) =>
-    counted([
-      [running.length, 'rodando', 'rodando'],
-      [queued.length, 'na fila', 'na fila'],
-      [suites.pending, 'bateria falta', 'baterias faltam'],
-      [suites.failed, 'falha', 'falhas'],
-    ]),
+  queueLine: (queue) =>
+    counted(queue, 'rodando|rodando|na fila|na fila|bateria falta|baterias faltam|falha|falhas'),
   queueRun: (who, run) => `${who} – ${statePt(run)} · ${progress(run)}`,
   you: 'você',
 };
