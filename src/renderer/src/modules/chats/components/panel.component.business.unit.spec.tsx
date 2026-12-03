@@ -442,6 +442,33 @@ describe('PanelComponent (chats)', () => {
     unmount();
   });
 
+  test('[CHPANC-BUS-U07] while the turn runs, the open chat shows the newest reading of its history, with the size of the window its chat.md knows', async () => {
+    document.documentElement.lang = 'en';
+    const chat = { ...hello, context: { at, used: 20_000, limit: 200_000 } };
+    const later = '2026-11-26T10:05:00.000Z';
+    mainAnswering({
+      'chats:list': ok({ chats: [chat], invalid: [], iterating: [] }),
+      'chats:history': ok({
+        chat,
+        events: [asked, { type: 'usage', at: later, used: 50_000, live: true }],
+        connection: personal.id,
+        running: true,
+      }),
+      'chats:seen': ok({ id: 'ola' }),
+      'connections:list': ok({ connections: [personal] }),
+      'settings:composer': ok({}),
+    });
+    const { container, unmount } = render(<Harness start="ola" />);
+    const dock = await within(container).findByRole('complementary', { name: 'Environment' });
+    await waitFor(() =>
+      expect(dock.textContent).toBe(
+        'EnvironmentContext windowClaude Code50K / 200K · 25%Claude Code: 50K / 200K · 25%' +
+          'During the turn: the total of the last answer; the parts arrive when it ends.',
+      ),
+    );
+    unmount();
+  });
+
   test('[CHPANC-BUS-U98] a plain chat shows only its own context window, not those of the agents it called', async () => {
     document.documentElement.lang = 'en';
     const context = { at, used: 20_000, limit: 200_000 };

@@ -78,4 +78,24 @@ describe('ContextComponent', () => {
     expect(view.getByText('Janela de contexto').textContent).toBe('Janela de contexto');
     expect(view.getByRole('img').getAttribute('aria-label')).toBe('solto: 900');
   });
+
+  test('[CONTEX-BUS-U03] a reading from the middle of the turn says so; one with no parts says it is the total only; an agent with no reading yet says it arrives when its turn ends', () => {
+    document.documentElement.lang = 'en';
+    const { container } = render(
+      <ContextComponent
+        contexts={[
+          { chat: 'lider', context: { at: AT, used: 60_000, limit: 200_000, live: true } },
+          { chat: 'revisor', context: { at: AT, used: 12_000 } },
+          { chat: 'novo' },
+        ]}
+        nameOf={(chat) => NAMES.get(chat)}
+      />,
+    );
+    expect(container.textContent).toBe(
+      'Context windowLíder60K / 200K · 30%Líder: 60K / 200K · 30%' +
+        'During the turn: the total of the last answer; the parts arrive when it ends.' +
+        'Revisor12KRevisor: 12KTotal only: this reading did not come split into parts (Codex only gives the total).' +
+        'novoNo reading yet: it arrives when its turn ends.',
+    );
+  });
 });

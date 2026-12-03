@@ -1821,6 +1821,10 @@
       "spec": "src/renderer/src/modules/chats/components/panel.component.business.unit.spec.tsx",
       "assertions": 4
     },
+    "CHPANC-BUS-U07": {
+      "spec": "src/renderer/src/modules/chats/components/panel.component.business.unit.spec.tsx",
+      "assertions": 1
+    },
     "CHPANC-BUS-U90": {
       "spec": "src/renderer/src/modules/chats/components/panel.component.business.unit.spec.tsx",
       "assertions": 5
@@ -1940,6 +1944,10 @@
     "CHRECS-BUS-U12": {
       "spec": "src/server/modules/chats/services/record.service.business.unit.spec.ts",
       "assertions": 1
+    },
+    "CHRECS-BUS-U13": {
+      "spec": "src/server/modules/chats/services/record.service.business.unit.spec.ts",
+      "assertions": 2
     },
     "CHREMH-BUS-U01": {
       "spec": "src/server/modules/chats/handlers/remove.handler.business.unit.spec.ts",
@@ -2552,6 +2560,10 @@
     "CLAUDE-CTR-U14": {
       "spec": "src/server/shared/providers/claude-code/adapters/agent-sdk.adapter.contract.unit.spec.ts",
       "assertions": 2
+    },
+    "CLAUDE-CTR-U15": {
+      "spec": "src/server/shared/providers/claude-code/adapters/agent-sdk.adapter.contract.unit.spec.ts",
+      "assertions": 1
     },
     "CLAUDE-VAL-U01": {
       "spec": "src/server/shared/providers/claude-code/adapters/agent-sdk.adapter.validation.unit.spec.ts",
@@ -3776,6 +3788,10 @@
     "CONTEX-BUS-U02": {
       "spec": "src/renderer/src/modules/projects/components/context.component.business.unit.spec.tsx",
       "assertions": 3
+    },
+    "CONTEX-BUS-U03": {
+      "spec": "src/renderer/src/modules/projects/components/context.component.business.unit.spec.tsx",
+      "assertions": 1
     },
     "CONTIN-BUS-U01": {
       "spec": "src/server/modules/chats/services/continue.service.business.unit.spec.ts",

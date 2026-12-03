@@ -75,6 +75,8 @@ const contextSchema = z.strictObject({
   used: tokenCount,
   limit: z.number().int().positive().optional(),
   parts: contextPartsSchema.optional(),
+  /** Lido no meio do turno: só o total da última resposta (as partes chegam no fim do turno). */
+  live: z.literal(true).optional(),
 });
 export type ChatContext = z.infer<typeof contextSchema>;
 
@@ -222,7 +224,8 @@ export const chatEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('error'), at, message: z.string() }),
   /**
    * Quanto da janela de contexto a conversa ocupa ao fim de um turno: os tokens usados e, quando o
-   * provedor diz, o tamanho da janela e as partes dela.
+   * provedor diz, o tamanho da janela e as partes dela. Com `live`, uma leitura do meio do turno: só
+   * o total da última resposta do modelo.
    */
   z.strictObject({
     type: z.literal('usage'),
@@ -230,6 +233,7 @@ export const chatEventSchema = z.discriminatedUnion('type', [
     used: z.number().int().nonnegative(),
     limit: z.number().int().positive().optional(),
     parts: contextPartsSchema.optional(),
+    live: z.literal(true).optional(),
   }),
   /** O chat passou a rodar de outro jeito (outro modelo, esforço, permissões ou provedor) daqui em diante. */
   z.strictObject({ type: z.literal('retarget'), at, from: runtimeSchema, to: runtimeSchema }),
@@ -468,6 +472,8 @@ export type TurnEvent =
       readonly used: number;
       readonly limit?: number;
       readonly parts?: { part: ContextPart; tokens: number }[];
+      /** Lido no meio do turno: só o total da última resposta do modelo. */
+      readonly live?: true;
     }
   /** O texto (ou o raciocínio) que está chegando, inteiro até aqui; não é gravado, só mostrado. */
   | { readonly type: 'partial'; readonly kind: Arriving['kind']; readonly text: string }

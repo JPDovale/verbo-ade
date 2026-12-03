@@ -222,6 +222,12 @@ function deltaOf(event: StreamEvent): { kind: 'text' | 'reasoning'; text: string
 }
 
 /**
+ * Quanto o total da janela tem de mudar, em tokens, para valer uma leitura nova no meio do turno (cada
+ * leitura vai para o histórico e para o `chat.md`).
+ */
+const LIVE_STEP = 2000;
+
+/**
  * O texto que está chegando: junta os pedaços do bloco aberto e recomeça a cada bloco novo, e conta
  * quanto da janela de contexto a última chamada ao modelo ocupou.
  */
@@ -229,12 +235,26 @@ class Arrival {
   private kind: 'text' | 'reasoning' = 'text';
   private text = '';
   private used: number | undefined;
+  /** O total da última leitura do meio do turno. */
+  private shown: number | undefined;
 
-  /** O que a mensagem traz de novo: o texto do bloco até aqui (anotando os tokens de cada resposta). */
+  /**
+   * O que a mensagem traz de novo: o texto do bloco até aqui e, quando o total da janela andou o
+   * bastante, a leitura dele no meio do turno.
+   */
   observe(message: SDKMessage): TurnEvent[] {
-    this.count(message);
+    const live = this.live(message);
     const partial = this.partial(message);
-    return partial ? [partial] : [];
+    return [...(partial ? [partial] : []), ...(live ? [live] : [])];
+  }
+
+  /** A leitura do meio do turno: o total da resposta que chegou, se andou desde a última. */
+  private live(message: SDKMessage): TurnEvent | undefined {
+    const used = this.count(message);
+    if (used === undefined) return undefined;
+    if (this.shown !== undefined && Math.abs(used - this.shown) < LIVE_STEP) return undefined;
+    this.shown = used;
+    return { type: 'usage', used, live: true };
   }
 
   /** O texto inteiro do bloco até aqui, se o evento trouxe um pedaço. */
@@ -249,15 +269,19 @@ class Arrival {
     return { type: 'partial', kind: this.kind, text: this.text };
   }
 
-  /** Anota os tokens de uma resposta do modelo (a entrada inteira, com o cache, e a saída). */
-  private count(message: SDKMessage): void {
-    if (message.type !== 'assistant' || message.parent_tool_use_id !== null) return;
+  /**
+   * Anota os tokens de uma resposta do modelo (a entrada inteira, com o cache, e a saída) e os
+   * devolve; outra mensagem, nada.
+   */
+  private count(message: SDKMessage): number | undefined {
+    if (message.type !== 'assistant' || message.parent_tool_use_id !== null) return undefined;
     const usage = message.message.usage;
     this.used =
       usage.input_tokens +
       (usage.cache_creation_input_tokens ?? 0) +
       (usage.cache_read_input_tokens ?? 0) +
       usage.output_tokens;
+    return this.used;
   }
 
   /** O uso da janela no fim do turno, com o tamanho dela que o SDK informa (o maior entre os modelos). */

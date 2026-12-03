@@ -59,17 +59,17 @@ function barOf(context: ChatContext): ProportionPart[] {
 
 /**
  * As linhas das partes, cada uma com o ponto da cor dela e os tokens, e o espaço livre no fim; sem
- * partes (o Codex só diz o total), o aviso de que é só o total.
+ * partes, o aviso de que é só o total (lido no meio do turno, ou de um provedor que não as divide).
  */
 function Parts({ context }: { readonly context: ChatContext }): ReactElement {
-  const { contextParts, contextTotalOnly } = useWording();
+  const { contextParts, contextTotalOnly, contextLive } = useWording();
   const { compact } = useFormats();
   const parts = context.parts ?? [];
   const free = freeOf(context);
   if (parts.length === 0)
     return (
       <Text size="small" tone="faint">
-        {contextTotalOnly}
+        {context.live ? contextLive : contextTotalOnly}
       </Text>
     );
   return (

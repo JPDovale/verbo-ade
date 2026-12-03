@@ -86,12 +86,18 @@ export class RecordService {
     return ok({ chat, images: [] });
   }
 
-  /** O uso da janela de contexto vai também para o `chat.md`: a seção lateral lê de lá. */
+  /**
+   * O uso da janela de contexto vai também para o `chat.md`: a seção lateral lê de lá. Uma leitura do
+   * meio do turno, que só tem o total, fica com o tamanho da janela da leitura anterior.
+   */
   private context(
     chat: Chat,
     { type: _type, ...context }: Extract<ChatEvent, { type: 'usage' }>,
   ): Result<Recorded, AppError> {
-    const saved = this.transcripts.patch(chat.id, (current) => ({ ...current, context }));
+    const saved = this.transcripts.patch(chat.id, (current) => {
+      const limit = context.limit ?? (context.live ? current.context?.limit : undefined);
+      return { ...current, context: limit === undefined ? context : { ...context, limit } };
+    });
     return saved.ok ? ok({ chat: saved.value, images: [] }) : saved;
   }
 

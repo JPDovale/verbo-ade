@@ -192,6 +192,8 @@ export interface Wording {
   readonly contextPending: string;
   /** A janela lida só pelo total: a leitura não veio em partes (o Codex só dá o total). */
   readonly contextTotalOnly: string;
+  /** A janela lida no meio do turno: só o total da última resposta, as partes no fim dele. */
+  readonly contextLive: string;
   readonly branch: string;
   readonly detached: (from: string) => string;
   readonly output: string;
@@ -425,6 +427,7 @@ const EN: Wording = {
   contextPending: 'No reading yet: it arrives when its turn ends.',
   contextTotalOnly:
     'Total only: this reading did not come split into parts (Codex only gives the total).',
+  contextLive: 'During the turn: the total of the last answer; the parts arrive when it ends.',
   address: 'Address',
   branch: 'Branch',
   detached: (from) => `detached at ${from}`,
@@ -652,6 +655,7 @@ const PT: Wording = {
     limit === undefined ? used : `${used} / ${limit} · ${String(share)}%`,
   contextPending: 'Sem leitura ainda: ela chega quando o turno dele terminar.',
   contextTotalOnly: 'Só o total: esta leitura não veio dividida em partes (o Codex só dá o total).',
+  contextLive: 'Durante o turno: o total da última resposta; as partes chegam quando ele terminar.',
   address: 'Endereço',
   branch: 'Branch',
   detached: (from) => `solta em ${from}`,

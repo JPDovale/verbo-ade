@@ -230,6 +230,16 @@ async function windowTurn(getContextUsage: () => Promise<unknown>): Promise<Turn
   return emitted;
 }
 
+/** Uma resposta do modelo que ocupa a janela com estes tokens de entrada (e 1 de saída). */
+function answering(input: number, parent: string | null = null): SDKAssistantMessage {
+  const message = assistant([]);
+  return {
+    ...message,
+    message: { ...message.message, usage: { ...RESULT.usage, input_tokens: input } },
+    parent_tool_use_id: parent,
+  };
+}
+
 describe('AgentSdkAdapter.converse (contract)', () => {
   test('[CLAUDE-CTR-U01] runs the turn with the model, effort and permissions of the chat and translates each message', async () => {
     const { query, params } = querying(
@@ -284,6 +294,7 @@ describe('AgentSdkAdapter.converse (contract)', () => {
     });
     expect(await messages.next()).toStrictEqual({ done: true, value: undefined });
     expect(emitted).toStrictEqual([
+      { type: 'usage', used: 2, live: true },
       { type: 'reasoning', text: 'Vou listar.' },
       { type: 'text', text: 'Listando.' },
       { type: 'tool', call: 'tu1', name: 'Bash', input: 'ls -la' },
@@ -328,6 +339,7 @@ describe('AgentSdkAdapter.converse (contract)', () => {
       params[0]?.options?.allowDangerouslySkipPermissions,
     ]).toStrictEqual(['s0', 'bypassPermissions', true]);
     expect(emitted).toStrictEqual([
+      { type: 'usage', used: 2, live: true },
       { type: 'tool', call: 'tu2', name: 'Read', input: '/work/a.txt' },
       { type: 'tool', call: 'tu3', name: 'Other', input: '{"size":2}' },
       { type: 'result', call: 'tu2', ok: false, summary: 'linha 1', output: 'linha 1\nlinha 2' },
@@ -433,6 +445,7 @@ describe('AgentSdkAdapter.converse (contract)', () => {
       { type: 'partial', kind: 'reasoning', text: 'Penso' },
       { type: 'partial', kind: 'text', text: 'Ol' },
       { type: 'partial', kind: 'text', text: 'Olá' },
+      { type: 'usage', used: 2, live: true },
       { type: 'text', text: 'Olá' },
       { type: 'usage', used: 2, limit: 200_000 },
     ]);
@@ -614,6 +627,7 @@ describe('AgentSdkAdapter.converse (contract)', () => {
     expect(asked).toStrictEqual([{ detail: 'summary' }]);
     expect(open).toBe(true);
     expect(emitted).toStrictEqual([
+      { type: 'usage', used: 2, live: true },
       {
         type: 'usage',
         used: 41_000,
@@ -630,10 +644,33 @@ describe('AgentSdkAdapter.converse (contract)', () => {
   });
 
   test('[CLAUDE-CTR-U14] a session that cannot tell the window, or breaks telling it, leaves what the last answer counted', async () => {
-    const counted = [{ type: 'usage', used: 2 }];
+    const counted = [
+      { type: 'usage', used: 2, live: true },
+      { type: 'usage', used: 2 },
+    ];
     expect(await windowTurn(() => Promise.reject(new Error('CLI caiu')))).toStrictEqual(counted);
     expect(await windowTurn(() => Promise.resolve({ totalTokens: 'muitos' }))).toStrictEqual(
       counted,
     );
+  });
+
+  test('[CLAUDE-CTR-U15] during the turn, each answer of the model whose total moved at least 2000 tokens is a live reading; those of a subagent do not count', async () => {
+    const { query } = querying(
+      answering(1000),
+      answering(2500),
+      answering(9000, 'tu1'),
+      answering(3100),
+      answering(3500),
+      success('ok'),
+    );
+    const emitted: TurnEvent[] = [];
+    await adapter(scripted().runner, query).converse(SUBSCRIPTION, turnOf(), (event) =>
+      emitted.push(event),
+    );
+    expect(emitted).toStrictEqual([
+      { type: 'usage', used: 1001, live: true },
+      { type: 'usage', used: 3101, live: true },
+      { type: 'usage', used: 3501 },
+    ]);
   });
 });

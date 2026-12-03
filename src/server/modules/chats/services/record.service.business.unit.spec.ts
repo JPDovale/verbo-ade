@@ -331,4 +331,27 @@ describe('RecordService', () => {
     );
     expect(record.execute(CHAT, { kind: 'resume' })).toStrictEqual({ ok: false, error: broken });
   });
+
+  test('[CHRECS-BUS-U13] a reading from the middle of the turn keeps the size of the window the chat.md already knew; the full one at the end takes its place', () => {
+    const dir = root();
+    const { record, transcripts } = service(new FsAdapter(dir));
+    const parts = [{ part: 'messages' as const, tokens: 900 }];
+    record.execute(CHAT, {
+      kind: 'event',
+      event: { type: 'usage', used: 900, limit: 1000, parts },
+    });
+    record.execute(CHAT, { kind: 'event', event: { type: 'usage', used: 950, live: true } });
+    expect(transcripts.read('c1')).toStrictEqual({
+      ok: true,
+      value: { ...CHAT, context: { at: AT, used: 950, live: true, limit: 1000 } },
+    });
+    record.execute(CHAT, {
+      kind: 'event',
+      event: { type: 'usage', used: 960, limit: 2000, parts },
+    });
+    expect(transcripts.read('c1')).toStrictEqual({
+      ok: true,
+      value: { ...CHAT, context: { at: AT, used: 960, limit: 2000, parts } },
+    });
+  });
 });

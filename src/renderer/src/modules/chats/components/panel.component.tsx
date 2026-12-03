@@ -6,7 +6,12 @@ import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Runtime } from '../../../../../shared/schemas/agent.schema';
-import type { Chat, ChatEvent, Pending } from '../../../../../shared/schemas/chat.schema';
+import type {
+  Chat,
+  ChatContext,
+  ChatEvent,
+  Pending,
+} from '../../../../../shared/schemas/chat.schema';
 import type { Connection } from '../../../../../shared/schemas/connection.schema';
 import type { PullView } from '../../../../../shared/schemas/metrics.schema';
 import { useConnections } from '../../settings/hooks/use-connections.hook';
@@ -487,9 +492,15 @@ function benchedWith(chat: Chat, list: readonly Chat[]): Chat[] {
   return chat.subject ? lineageOf(chat, list) : [chat];
 }
 
-/** O uso da janela de um evento do histórico, como o `chat.md` o guarda. */
-function contextOf({ type: _type, ...context }: Usage): AgentContext['context'] {
-  return context;
+/**
+ * A janela do chat aberto: a do `chat.md` ou, se o histórico já tem uma mais nova (a lista é relida
+ * de tempos em tempos), a do histórico, com o tamanho da janela que o `chat.md` sabe.
+ */
+function latest(saved: ChatContext | undefined, usage: Usage | undefined): ChatContext | undefined {
+  if (!usage || (saved && saved.at >= usage.at)) return saved;
+  const { type: _type, ...context } = usage;
+  const limit = context.limit ?? saved?.limit;
+  return limit === undefined ? context : { ...context, limit };
 }
 
 /**
@@ -505,8 +516,7 @@ function contextsOf(
   events: readonly ChatEvent[],
 ): AgentContext[] {
   const usage = events.findLast((event): event is Usage => event.type === 'usage');
-  const fallback = usage && contextOf(usage);
-  const own = (list.find((other) => other.id === chat.id) ?? chat).context ?? fallback;
+  const own = latest((list.find((other) => other.id === chat.id) ?? chat).context, usage);
   if (!chat.subject) return own ? [{ chat: chat.id, context: own }] : [];
   return lineageOf(chat, list).map((one) => ({
     chat: one.id,

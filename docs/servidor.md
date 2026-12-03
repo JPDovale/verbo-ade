@@ -67,6 +67,8 @@ O que se perde: um pedido de permissão que esperava a pessoa (o provedor pede d
 
 No fim de cada turno, o histórico ganha um evento `usage`: os tokens em uso e o tamanho da janela. No Claude Code, o servidor lê o `/context` da sessão (o `getContextUsage` do SDK, no modo `summary`, sem contar tokens de novo) e o uso vem dividido em partes: sistema, MCP, agentes, memória, skills, mensagens e a reserva de compactação. As ferramentas adiadas não entram, e o livre é o que sobra. Se o Claude Code não responde em 10 segundos, fica o total que a última resposta contou. O Codex só diz o total. O último uso também vai para o `chat.md` (`context`), e é de lá que a seção lateral do chat lê a janela de cada agente da conversa, um depois do outro.
 
+No meio do turno, o Claude Code também manda leituras parciais (`usage` com `live: true`): o total da última resposta do modelo, cada vez que ele anda pelo menos 2 mil tokens (as respostas de subagentes não contam). A leitura parcial vai para o `chat.md` com o tamanho da janela da leitura anterior, e a seção lateral avisa que as partes chegam no fim do turno. Assim um orquestrador num turno longo mostra quanto já ocupa. O Codex só diz o uso no fim do turno.
+
 ## Rotinas
 
 Ainda não existem. O lugar delas está pronto: `jobs`, na montagem do servidor (`src/server/index.ts`), recebe trabalhos de fundo (`Job`, em `src/shared/kernel/job.ts`) que começam quando o servidor sobe (no boot, sem interface) e param quando ele sai. A recuperação dos turnos é o primeiro deles.
