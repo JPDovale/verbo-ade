@@ -262,6 +262,11 @@ const suiteResultSchema = z.strictObject({
   seconds: z.number().min(0),
   /** O fim do que a bateria escreveu (o que importa quando ela falha). */
   tail: z.string(),
+  /**
+   * Quando o resultado veio do cache, a execução onde a bateria passou: a mesma foto do código, a
+   * mesma base e a mesma definição na receita (ela não rodou de novo).
+   */
+  reused: z.string().min(1).optional(),
 });
 
 /**
@@ -276,6 +281,10 @@ export const testRunSchema = z.strictObject({
   /** A branch de quem pediu (`null` com o HEAD solto) e o commit da foto. */
   branch: branchSchema.nullable(),
   commit: z.string().min(1),
+  /** A árvore da foto (o conteúdo, com o que não foi commitado): a chave do cache das baterias. */
+  tree: z.string().min(1).optional(),
+  /** Rodar todas as baterias, mesmo as que já passaram nesta foto (sem o cache). */
+  fresh: z.boolean().optional(),
   /**
    * A branch base do código (a de onde a cópia de quem pediu saiu, senão a base do projeto), sem o
    * `origin/`: as baterias a recebem em `VERBO_BASE`. `null` sem base conhecida.
@@ -309,6 +318,26 @@ export const testRunFileSchema = z.strictObject({
   cancelled: z.boolean(),
 });
 
+/**
+ * Uma bateria que passou, no cache da fila: a chave (a árvore da foto, a base e a definição da
+ * bateria na receita), a execução onde passou, quanto levou e o fim da saída.
+ */
+const testCacheEntrySchema = z.strictObject({
+  key: z.string().min(1),
+  run: z.string().min(1),
+  suite: z.string().min(1),
+  code: z.number().int().nullable(),
+  seconds: z.number().min(0),
+  tail: z.string(),
+});
+
+/** O `tests/cache.yaml` da pasta de configuração: as baterias que passaram, das mais antigas às mais novas. */
+export const testCacheFileSchema = z.strictObject({
+  version: z.literal(1),
+  entries: z.array(testCacheEntrySchema),
+});
+
 export type Suite = z.infer<typeof suiteSchema>;
 export type SuiteResult = z.infer<typeof suiteResultSchema>;
 export type TestRun = z.infer<typeof testRunSchema>;
+export type TestCacheEntry = z.infer<typeof testCacheEntrySchema>;

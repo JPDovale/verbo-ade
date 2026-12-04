@@ -181,6 +181,7 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
     source: w.project,
     branch: 'main',
     commit: 'foto-1',
+    tree: (fields.commit ?? 'foto-1').replace('foto-', 'arvore-'),
     base: null,
     suites: ['unit', 'e2e'],
     requester: null,
@@ -252,6 +253,7 @@ describe('ExecuteService', () => {
     expect(w.queue.get('t-t1')).toStrictEqual(
       testRun(w, {
         commit: 'foto-9',
+        tree: 'arvore-1',
         base: null,
         status: 'error',
         started: null,

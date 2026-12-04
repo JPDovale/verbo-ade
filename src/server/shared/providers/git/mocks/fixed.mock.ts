@@ -13,7 +13,7 @@ export interface FixedBranches {
  * mesmo autor e as mesmas branches; uma pasta fora deles não é um repositório. As worktrees pedidas
  * ficam anotadas (`worktrees`), sem tocar no disco, e cada uma é a raiz de si mesma, do repositório
  * de onde saiu; uma branch nova que já existe é recusada. As
- * fotos são `foto-1`, `foto-2`… (anotadas em `refs`, até serem soltas), e os checkouts também ficam
+ * fotos são `foto-1`, `foto-2`… (anotadas em `refs`, até serem soltas; a árvore, a de `contents`), e os checkouts também ficam
  * anotados (`checkouts`), como as branches renomeadas (`renames`; um nome que ele conhece é recusado).
  */
 export class FixedMock extends GitProvider {
@@ -25,6 +25,8 @@ export class FixedMock extends GitProvider {
   syncError: AppError | undefined;
   /** O que cada pasta tem sem commit e sem envio (sem anotação, nada). */
   readonly pending = new Map<string, Unsaved>();
+  /** A árvore da foto de cada pasta (sem anotação, uma nova a cada foto, como se o código mudasse). */
+  readonly contents = new Map<string, string>();
   /** A base dada em cada pergunta pelo que há sem salvar. */
   readonly bases: (string | null)[] = [];
   private taken = 0;
@@ -110,7 +112,8 @@ export class FixedMock extends GitProvider {
     if (!root.ok) return root;
     this.taken += 1;
     this.refs.push(ref);
-    return ok({ commit: `foto-${String(this.taken)}`, branch: this.known.current });
+    const tree = this.contents.get(folder) ?? `arvore-${String(this.taken)}`;
+    return ok({ commit: `foto-${String(this.taken)}`, tree, branch: this.known.current });
   }
 
   override release(_folder: string, ref: string): Result<string, AppError> {

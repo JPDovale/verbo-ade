@@ -189,7 +189,7 @@ function slotOf(w: World, fields: Partial<SandboxRecord> = {}): SandboxRecord {
 }
 
 describe('ProvisionService', () => {
-  test('[PROVIS-BUS-U01] leases the ports, stages the copy, runs the setup and hands back the suites', async () => {
+  test('[PROVIS-BUS-U01] leases the ports, stages the copy, runs the setup and hands back the suites and the recipe', async () => {
     const w = world();
     const slot = slotOf(w);
     const ready = await w.provision.execute(slot);
@@ -213,6 +213,23 @@ describe('ProvisionService', () => {
           { id: 'unit', name: 'Unitários', run: 'pnpm test', timeout: 60 },
           { id: 'e2e', run: 'pnpm e2e', timeout: 1800 },
         ],
+        recipe: {
+          version: 1,
+          setup: ['pnpm install'],
+          seed: [],
+          run: 'pnpm dev',
+          ports: [{ env: 'PORT' }],
+          env: {},
+          copy: [],
+          compose: [],
+          tests: {
+            parallel: 2,
+            suites: [
+              { id: 'unit', name: 'Unitários', run: 'pnpm test', timeout: 60 },
+              { id: 'e2e', run: 'pnpm e2e', timeout: 1800 },
+            ],
+          },
+        },
       },
     });
     expect(scripts(w)).toStrictEqual(['pnpm install']);

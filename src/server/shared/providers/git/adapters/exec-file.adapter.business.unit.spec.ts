@@ -412,7 +412,8 @@ describe('ExecFileAdapter', () => {
     writeFileSync(join(dir, 'node_modules', 'dep.js'), 'dependência');
     const snapshot = new ExecFileAdapter(inheritedEnv()).snapshot(dir, 'tests/t-1');
     const commit = run(dir, 'rev-parse', 'refs/verbo/tests/t-1');
-    expect(snapshot).toStrictEqual({ ok: true, value: { commit, branch: 'main' } });
+    const tree = run(dir, 'rev-parse', `${commit}^{tree}`);
+    expect(snapshot).toStrictEqual({ ok: true, value: { commit, tree, branch: 'main' } });
     expect(run(dir, 'ls-tree', '--name-only', commit).split('\n')).toStrictEqual([
       '.gitignore',
       'new.txt',
@@ -451,7 +452,11 @@ describe('ExecFileAdapter', () => {
     const snapshot = adapter.snapshot(dir, 'tests/t-2');
     expect(snapshot).toStrictEqual({
       ok: true,
-      value: { commit: run(dir, 'rev-parse', 'refs/verbo/tests/t-2'), branch: null },
+      value: {
+        commit: run(dir, 'rev-parse', 'refs/verbo/tests/t-2'),
+        tree: run(dir, 'rev-parse', 'HEAD^{tree}'),
+        branch: null,
+      },
     });
     expect(adapter.snapshot(repository('Ana'), 'tests/t-3')).toStrictEqual({
       ok: false,
@@ -468,6 +473,19 @@ describe('ExecFileAdapter', () => {
     expect(run(dir, 'for-each-ref', '--format=%(refname)', 'refs/verbo')).toBe(
       'refs/verbo/tests/t-2',
     );
+  });
+
+  test('[GITEFA-BUS-U39] two snapshots of the same code share the tree, and an uncommitted change gives another', () => {
+    const dir = project();
+    const adapter = new ExecFileAdapter(inheritedEnv());
+    writeFileSync(join(dir, 'new.txt'), 'novo');
+    const first = adapter.snapshot(dir, 'tests/t-1');
+    const second = adapter.snapshot(dir, 'tests/t-2');
+    writeFileSync(join(dir, 'new.txt'), 'outro');
+    const third = adapter.snapshot(dir, 'tests/t-3');
+    const trees = [first, second, third].map((taken) => (taken.ok ? taken.value.tree : ''));
+    expect(trees[0]).toBe(trees[1]);
+    expect(trees[2]).not.toBe(trees[0]);
   });
 
   test('[GITEFA-BUS-U26] the tree is the hash of the code in the commit: it changes with any file and not with the commit alone', () => {
@@ -533,7 +551,8 @@ describe('ExecFileAdapter', () => {
     const env = { ...inheritedEnv(), HOME: home, XDG_CONFIG_HOME: home, GIT_CONFIG_NOSYSTEM: '1' };
     const snapshot = new ExecFileAdapter(env).snapshot(dir, 'tests/t-9');
     const commit = run(dir, 'rev-parse', 'refs/verbo/tests/t-9');
-    expect(snapshot).toStrictEqual({ ok: true, value: { commit, branch: 'main' } });
+    const tree = run(dir, 'rev-parse', `${commit}^{tree}`);
+    expect(snapshot).toStrictEqual({ ok: true, value: { commit, tree, branch: 'main' } });
     expect(run(dir, 'log', '-1', '--format=%an <%ae>', commit)).toBe(
       'Verbo ADE <verbo-ade@localhost>',
     );

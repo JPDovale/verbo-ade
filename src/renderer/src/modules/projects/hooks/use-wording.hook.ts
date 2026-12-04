@@ -224,7 +224,7 @@ export interface Wording {
   /** Quantos itens a execução tem. */
   readonly suiteCount: (count: number) => string;
   readonly suiteLine: (result: TestRun['results'][number]) => string;
-  /** Quanto uma bateria levou (a pulada diz que foi pulada). */
+  /** Quanto uma bateria levou (a pulada diz que foi pulada; a do cache, de onde veio). */
   readonly took: (result: TestRun['results'][number]) => string;
   readonly suiteStatus: (status: TestRun['results'][number]['status']) => string;
   readonly waiting: string;
@@ -331,6 +331,10 @@ function duration(seconds: number): string {
   const minutes = Math.floor((whole % 3600) / 60);
   return `${String(Math.floor(whole / 3600))}h${minutes === 0 ? '' : ` ${String(minutes)}min`}`;
 }
+
+/** Quanto uma bateria levou e, se veio do cache, de qual execução (`from` é a palavra). */
+const spent = (result: TestRun['results'][number], from: string): string =>
+  duration(result.seconds) + (result.reused === undefined ? '' : ` · ${from} ${result.reused}`);
 
 const SUITE_EN: Readonly<Record<TestRun['results'][number]['status'], string>> = {
   passed: 'passed',
@@ -576,8 +580,8 @@ const EN: Wording = {
     `${RUN_EN[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} ahead)` : ''}`,
   suiteCount: (count) => (count === 1 ? '1 item' : `${String(count)} items`),
   suiteLine: (result) =>
-    `${result.suite}: ${SUITE_EN[result.status]} in ${duration(result.seconds)}`,
-  took: (result) => (result.status === 'skipped' ? SUITE_EN.skipped : duration(result.seconds)),
+    `${result.suite}: ${SUITE_EN[result.status]} in ${spent(result, 'reused from')}`,
+  took: (result) => (result.status === 'skipped' ? SUITE_EN.skipped : spent(result, 'reused from')),
   suiteStatus: (status) => SUITE_EN[status],
   waiting: 'waiting',
   openSuite: (suite, state) => `Open the output of ${suite} (${state})`,
@@ -808,8 +812,8 @@ const PT: Wording = {
     `${RUN_PT[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} na frente)` : ''}`,
   suiteCount: (count) => (count === 1 ? '1 item' : `${String(count)} itens`),
   suiteLine: (result) =>
-    `${result.suite}: ${SUITE_PT[result.status]} em ${duration(result.seconds)}`,
-  took: (result) => (result.status === 'skipped' ? SUITE_PT.skipped : duration(result.seconds)),
+    `${result.suite}: ${SUITE_PT[result.status]} em ${spent(result, 'veio de')}`,
+  took: (result) => (result.status === 'skipped' ? SUITE_PT.skipped : spent(result, 'veio de')),
   suiteStatus: (status) => SUITE_PT[status],
   waiting: 'esperando',
   openSuite: (suite, state) => `Abrir a saída de ${suite} (${state})`,

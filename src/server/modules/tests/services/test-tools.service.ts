@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
-import type { TestRun } from '../../../../shared/schemas/sandbox.schema';
+import type { SuiteResult, TestRun } from '../../../../shared/schemas/sandbox.schema';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
 import type { FollowService } from './follow.service';
 import type { ListService } from './list.service';
@@ -23,6 +23,12 @@ const runInput = z.object({
     .boolean()
     .optional()
     .describe('Esperar o resultado (o padrão); com false, só põe na fila e devolve o id.'),
+  fresh: z
+    .boolean()
+    .optional()
+    .describe(
+      'Rodar de novo mesmo as baterias que já passaram neste mesmo código (para ver se uma é instável). O padrão reaproveita o que já passou.',
+    ),
 });
 
 /** A entrada da `test_run`. */
@@ -50,27 +56,43 @@ function headOf(run: TestRun, log: string | null): string[] {
   ];
 }
 
+/** Uma bateria no relatório: como terminou, em quanto tempo, de onde veio e o fim da saída se falhou. */
+function lineOf(result: SuiteResult): string {
+  const code = result.code === null ? '' : `, código ${String(result.code)}`;
+  const from = result.reused === undefined ? '' : `, reaproveitada da execução ${result.reused}`;
+  const line = `- ${result.suite}: ${result.status} (${String(result.seconds)}s${code}${from})`;
+  const failed = result.status === 'failed' || result.status === 'timeout';
+  // Uma bateria que falhou sem dizer nada não ganha um bloco vazio.
+  const said = result.tail.trim();
+  return failed && said !== '' ? `${line}\n\`\`\`\n${said.slice(-TAIL)}\n\`\`\`` : line;
+}
+
+/** Quantas baterias vieram do cache, quando alguma veio. */
+function cachedOf(run: TestRun): string[] {
+  const reused = run.results.filter((result) => result.reused !== undefined).length;
+  return reused === 0
+    ? []
+    : [
+        `${String(reused)} bateria(s) não rodaram: já tinham passado com este mesmo código, base e receita (o resultado veio do cache; fresh: true roda de novo).`,
+      ];
+}
+
 /**
  * O que contar ao modelo de uma execução: o estado, a fila, cada bateria (com o fim das que
- * falharam) e onde está o log completo.
+ * falharam, e de onde veio a que veio do cache) e onde está o log completo.
  */
 function report(run: TestRun, log: string | null = null): string {
   const head = headOf(run, log);
   if (run.status === 'queued') head.push(`Na fila: ${String(run.ahead)} na frente.`);
   if (run.slot !== null) head.push(`Vaga: ${String(run.slot)}`);
   if (run.error !== null) head.push(`Erro: ${run.error}`);
-  const suites = run.results.map((result) => {
-    const line = `- ${result.suite}: ${result.status} (${String(result.seconds)}s${result.code === null ? '' : `, código ${String(result.code)}`})`;
-    const failed = result.status === 'failed' || result.status === 'timeout';
-    // Uma bateria que falhou sem dizer nada não ganha um bloco vazio.
-    const said = result.tail.trim();
-    return failed && said !== '' ? `${line}\n\`\`\`\n${said.slice(-TAIL)}\n\`\`\`` : line;
-  });
+  const suites = run.results.map(lineOf);
   const waiting = run.suites.filter(
     (suite) => !run.results.some((result) => result.suite === suite),
   );
   return [
     ...head,
+    ...cachedOf(run),
     ...(suites.length > 0 ? ['Baterias:', ...suites] : []),
     ...(waiting.length > 0 && run.status !== 'cancelled' && run.status !== 'error'
       ? [`Ainda vão rodar: ${waiting.join(', ')}`]
@@ -107,7 +129,7 @@ export class TestToolsService {
     return [
       {
         name: 'run_tests',
-        description: `Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até ${String(board.value.parallel)} execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: ${suites}. Devolve o resultado de cada bateria (com o fim da saída das que falharam) e o caminho do log completo. Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run ou desistir com cancel_tests.`,
+        description: `Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até ${String(board.value.parallel)} execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: ${suites}. Uma bateria que já passou com este mesmo código (o mesmo conteúdo, commitado ou não), a mesma base e a mesma receita não roda de novo: o resultado vem do cache, marcado como reaproveitado (com fresh: true, roda tudo). Devolve o resultado de cada bateria (com o fim da saída das que falharam) e o caminho do log completo. Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run ou desistir com cancel_tests.`,
         input: runInput,
         start: async (input) => {
           const parsed = runInput.safeParse(input);
@@ -121,6 +143,7 @@ export class TestToolsService {
             suites: wanted.suites ?? [],
             requester: chat.id,
             agent,
+            fresh: wanted.fresh,
           });
           if (!queued.ok) return queued.error.message;
           if (wanted.wait === false) return report(queued.value);

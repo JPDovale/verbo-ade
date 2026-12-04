@@ -12,9 +12,11 @@ export interface Checkout {
   readonly branch: string | null;
 }
 
-/** A foto do código de uma pasta: o commit (preso por uma referência) e a branch dela. */
+/** A foto do código de uma pasta: o commit (preso por uma referência), a árvore dele e a branch. */
 export interface Snapshot {
   readonly commit: string;
+  /** O hash da árvore: o mesmo em duas fotos do mesmo código. */
+  readonly tree: string;
   readonly branch: string | null;
 }
 
