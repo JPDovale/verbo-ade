@@ -11,6 +11,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { CheckService } from '../../tests/services/check.service';
 import { RoundsService } from './rounds.service';
 import { EvalsService } from '../../agents/services/evals.service';
+import { GroundService } from '../../agents/services/ground.service';
 import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { DriveService } from '../../browser/services/drive.service';
@@ -313,7 +314,7 @@ function world(failing = 'nada', helper: AppTool | null = null) {
           definitions,
           new SupervisorMock(),
           checks(new GitMock([]), root()),
-          new GuardService(new GitMock([])),
+          new GroundService(new GuardService(new GitMock([]))),
         ),
         transcripts,
         new FixedMock(),
@@ -333,7 +334,7 @@ function world(failing = 'nada', helper: AppTool | null = null) {
               definitions,
               new SupervisorMock(),
               checks(new GitMock([]), root()),
-              new GuardService(new GitMock([])),
+              new GroundService(new GuardService(new GitMock([]))),
             ),
             transcripts,
             new FixedMock(),

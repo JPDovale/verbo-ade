@@ -1,9 +1,9 @@
 import type { Agent, AgentEval } from '../../../../shared/schemas/agent.schema';
 import type { EvalResult } from '../../../../shared/schemas/chat.schema';
 import type { SupervisorProvider } from '../../../shared/providers/supervisor/supervisor.provider';
-import type { GuardService } from '../../sandboxes/services/guard.service';
 import type { CheckService } from '../../tests/services/check.service';
 import type { DefinitionsRepository, Script } from '../repositories/definitions.repository';
+import type { GroundService } from './ground.service';
 
 /** Quanto tempo um script pode rodar quando o eval não diz (em minutos). */
 const DEFAULT_TIMEOUT = 10;
@@ -53,7 +53,8 @@ function unrun(check: AgentEval, error: string): EvalResult {
 /**
  * Roda os evals de um agente, na ordem em que ele os declara: cada script da pasta `evals/` dele, um
  * depois do outro, na pasta em que ele trabalha (pelo shebang, ou pelo `sh`; sem as credenciais do
- * servidor; com a base do código em `VERBO_BASE`; parado se passar do tempo); depois as baterias, juntas, na fila de testes do projeto,
+ * servidor; com a base do código em `VERBO_BASE` e, numa branch com aprovações da pessoa, o arquivo
+ * delas em `VERBO_APPROVALS`; parado se passar do tempo); depois as baterias, juntas, na fila de testes do projeto,
  * com a foto da pasta como está (o que ainda não foi commitado também). Todos rodam, para uma falha
  * aparecer junto com as outras; nada lança: o que não roda é uma falha, com o motivo. Com a cópia da
  * tarefa fora da branch dela, nenhum roda: o agente volta à branch e termina de novo.
@@ -63,18 +64,16 @@ export class EvalsService {
     private readonly definitions: DefinitionsRepository,
     private readonly supervisor: SupervisorProvider,
     private readonly suites: CheckService,
-    private readonly guard: GuardService,
+    private readonly ground: GroundService,
   ) {}
 
   async execute(agent: Agent, place: Place, requester: string): Promise<EvalResult[]> {
     const checks = agent.evals ?? [];
-    if (place.branch !== undefined) {
-      const guarded = this.guard.execute(place.cwd, place.branch);
-      if (!guarded.ok) return checks.map((check) => unrun(check, guarded.error.message));
-    }
+    const env = this.ground.execute(place);
+    if (!env.ok) return checks.map((check) => unrun(check, env.error.message));
     const results = new Map<string, EvalResult>();
     for (const check of checks.filter((candidate) => candidate.script !== undefined))
-      results.set(check.name, await this.script(agent, check, place));
+      results.set(check.name, await this.script(agent, check, place, env.value));
     const batteries = checks.filter((candidate) => candidate.suite !== undefined);
     if (batteries.length > 0)
       for (const result of await this.batteries(batteries, place.cwd, {
@@ -86,13 +85,17 @@ export class EvalsService {
   }
 
   /** Roda um script do agente até o fim (ou até passar do tempo dele). */
-  private async script(agent: Agent, check: AgentEval, place: Place): Promise<EvalResult> {
+  private async script(
+    agent: Agent,
+    check: AgentEval,
+    place: Place,
+    env: Readonly<Record<string, string>>,
+  ): Promise<EvalResult> {
     const file = (check.script ?? '').slice('evals/'.length);
     const script = this.definitions.script(agent.slug, file, place.project);
     if (!script.ok)
       return unrun(check, `O script ${check.script ?? ''} não foi lido: ${script.error.message}`);
     const minutes = check.timeout ?? DEFAULT_TIMEOUT;
-    const env = place.base === null ? {} : { VERBO_BASE: place.base };
     const spawned = this.supervisor.spawn(commandOf(script.value), place.cwd, env, minutes * 60);
     if (!spawned.ok) return unrun(check, spawned.error.message);
     let output = '';

@@ -12,6 +12,12 @@ import { GetService as GetAgentService } from './modules/agents/services/get.ser
 import { ListService as ListAgentsService } from './modules/agents/services/list.service';
 import { RemoveService as RemoveAgentService } from './modules/agents/services/remove.service';
 import { SaveService as SaveAgentService } from './modules/agents/services/save.service';
+import { GroundService } from './modules/agents/services/ground.service';
+import { GrantsRepository } from './modules/approvals/repositories/grants.repository';
+import { ApprovalToolsService } from './modules/approvals/services/approval-tools.service';
+import { AuthorityService } from './modules/approvals/services/authority.service';
+import { ExposeService } from './modules/approvals/services/expose.service';
+import { ScopeService } from './modules/approvals/services/scope.service';
 import { CallHandler as CallChatHandler } from './modules/chats/handlers/call.handler';
 import { CreateHandler as CreateChatHandler } from './modules/chats/handlers/create.handler';
 import { FileHandler as ChatFileHandler } from './modules/chats/handlers/file.handler';
@@ -41,6 +47,7 @@ import { StopService as StopChatService } from './modules/chats/services/stop.se
 import { AnswerService as AnswerChatService } from './modules/chats/services/answer.service';
 import { ActivityService } from './modules/chats/services/activity.service';
 import { BriefService } from './modules/chats/services/brief.service';
+import { MemberService } from './modules/chats/services/member.service';
 import { CancelHandler as CancelGithubHandler } from './modules/github/handlers/cancel.handler';
 import { FinishHandler as FinishGithubHandler } from './modules/github/handlers/finish.handler';
 import { ListHandler as ListGithubHandler } from './modules/github/handlers/list.handler';
@@ -300,6 +307,8 @@ function foundations(env: Env) {
   const person = new PersonService(git);
   const mine = new MineService(person, people);
   const definitions = new DefinitionsRepository(new FsAdapter(config), disk);
+  const turns = new TurnsRepository();
+  const grants = new GrantsRepository(documents);
   return {
     config,
     documents,
@@ -318,10 +327,19 @@ function foundations(env: Env) {
     bindings: new BindingsRepository(documents),
     registry: new RegistryRepository(documents),
     identity: new IdentityRepository(documents, clock, lifecycle),
-    turns: new TurnsRepository(),
+    turns,
     runs: new MetricsRunsRepository(documents, disk, new SystemAdapter(16)),
     metrics: new RecordsRepository(disk),
     pulls: new PullsRepository(documents),
+    /**
+     * As aprovações que as pessoas dão por branch (na pasta privada, fora do git): o pedido no chat,
+     * o arquivo que os evals e as baterias da branch leem e o que os agentes nela sabem.
+     */
+    approvals: {
+      tools: new ApprovalToolsService(turns, new ScopeService(git, person), clock, grants),
+      expose: new ExposeService(git, grants),
+      authority: new AuthorityService(git, grants),
+    },
     /**
      * Os trabalhos que sobem com o servidor (no boot, sem interface) e param com ele: a retomada dos
      * turnos interrompidos, e é aqui que as rotinas e os agendamentos vão entrar.
@@ -458,10 +476,11 @@ function chatHandlers(
           transcripts,
           turns,
         ),
+        base.approvals.tools,
       ),
       workbench.bench,
     ),
-    cast,
+    new MemberService(cast, base.approvals.authority),
   );
   const send = new SendChatService(brief, spotting(record, transcripts, base), runtimes, turns);
   base.jobs.push(recoveryJob(new RecoverService(transcripts, turns, record, send), tasks, runs));
@@ -577,7 +596,7 @@ function testing(base: Foundations, kit: Kit) {
   const provision = new ProvisionService(prepare, staging(base, kit, runs), prime, recipes);
   const finish = new FinishTestsService(queue, base.git, base.clock, runs);
   const suite = new SuiteService(runs, kit.supervisor, base.clock);
-  const battery = new BatteryService(suite, queue, docker);
+  const battery = new BatteryService(suite, queue, docker, base.approvals.expose);
   const slots = new SlotService(base.git, kit.copies, records, base.clock);
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, base.clock);
@@ -695,7 +714,12 @@ async function serve(env: Env): Promise<void> {
         new ToolboxService(sandboxes.tools, sandboxes.containers, iterate),
         new ReadService(history),
       ),
-      evals: new EvalsService(base.definitions, kit.supervisor, tests.check, base.guard),
+      evals: new EvalsService(
+        base.definitions,
+        kit.supervisor,
+        tests.check,
+        new GroundService(base.guard, base.approvals.expose),
+      ),
     }),
     ...hostHandlers(base, info),
   ];

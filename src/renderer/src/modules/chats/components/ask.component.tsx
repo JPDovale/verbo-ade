@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { InputBox } from '../../../design-system/primitives/input-box.primitive';
@@ -14,6 +14,7 @@ import { useWording } from '../hooks/use-wording.hook';
 
 type PermissionAsk = Extract<Ask, { kind: 'permission' }>;
 type QuestionsAsk = Extract<Ask, { kind: 'questions' }>;
+type ApprovalAsk = Extract<Ask, { kind: 'approval' }>;
 
 /** O título de um pedido: o ícone de pedido e a frase. */
 function Title({ children }: { readonly children: string }): ReactElement {
@@ -115,8 +116,67 @@ function Questions({
 }
 
 /**
+ * Um pedido de aprovação: os itens que um eval apontou na branch, todos marcados para começar, e o
+ * porquê. Só o que a pessoa deixar marcado fica aprovado; negar não aprova nada.
+ */
+function Approval({
+  ask,
+  onAnswer,
+}: {
+  readonly ask: ApprovalAsk;
+  readonly onAnswer: (answer: Answer) => void;
+}): ReactElement {
+  const wording = useWording();
+  const [chosen, setChosen] = useState<readonly string[]>(ask.items);
+  const toggle = (item: string) => () =>
+    setChosen(chosen.includes(item) ? chosen.filter((other) => other !== item) : [...chosen, item]);
+  return (
+    <>
+      <Title>{wording.askApproval(ask.branch)}</Title>
+      {ask.reason && <Text size="small">{ask.reason}</Text>}
+      <Stack align="stretch" gap="tiny">
+        {ask.items.map((item) => (
+          <Option key={item} label={item} onPress={toggle(item)} selected={chosen.includes(item)} />
+        ))}
+      </Stack>
+      <Text size="small" tone="faint">
+        {wording.approveHint}
+      </Text>
+      <Stack direction="row" gap="small" wrap>
+        <Spacer />
+        <Button onPress={() => onAnswer({ kind: 'approval', approved: [] })} variant="quiet">
+          {wording.deny}
+        </Button>
+        <Button
+          disabled={chosen.length === 0}
+          icon="ok"
+          onPress={() => onAnswer({ kind: 'approval', approved: [...chosen] })}
+          variant="primary"
+        >
+          {wording.approve}
+        </Button>
+      </Stack>
+    </>
+  );
+}
+
+/** O pedido, pelo tipo dele. */
+function Request({
+  pending,
+  onAnswer,
+}: {
+  readonly pending: Pending;
+  readonly onAnswer: (answer: Answer) => void;
+}): ReactElement {
+  const { ask } = pending;
+  if (ask.kind === 'permission') return <Permission ask={ask} onAnswer={onAnswer} />;
+  if (ask.kind === 'approval') return <Approval ask={ask} key={pending.id} onAnswer={onAnswer} />;
+  return <Questions ask={ask} key={pending.id} onAnswer={onAnswer} />;
+}
+
+/**
  * O pedido que o turno fez e espera a pessoa, no lugar da caixa de mensagem: uma permissão (permitir
- * uma vez, sempre neste chat, ou negar) ou perguntas com opções.
+ * uma vez, sempre neste chat, ou negar), perguntas com opções ou a aprovação de itens de uma branch.
  */
 export function AskComponent({
   pending,
@@ -125,14 +185,9 @@ export function AskComponent({
   readonly pending: Pending;
   readonly onAnswer: (answer: Answer) => void;
 }): ReactElement {
-  const { ask } = pending;
   return (
     <InputBox>
-      {ask.kind === 'permission' ? (
-        <Permission ask={ask} onAnswer={onAnswer} />
-      ) : (
-        <Questions ask={ask} key={pending.id} onAnswer={onAnswer} />
-      )}
+      <Request onAnswer={onAnswer} pending={pending} />
     </InputBox>
   );
 }

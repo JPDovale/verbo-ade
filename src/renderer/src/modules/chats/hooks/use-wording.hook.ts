@@ -53,6 +53,12 @@ export interface Wording {
   readonly reply: string;
   /** Uma pergunta sem resposta (o turno parou antes), no histórico. */
   readonly unanswered: string;
+  /** O título de um pedido de aprovação: os itens que um eval apontou na branch. */
+  readonly askApproval: (branch: string) => string;
+  readonly approveHint: string;
+  readonly approve: string;
+  /** Como a pessoa respondeu um pedido de aprovação, no histórico (quantos itens de quantos). */
+  readonly approvedOf: (approved: number, asked: number) => string;
   /** As seções da barra lateral, pelo que o chat está fazendo. */
   /** O que cada chat da barra está fazendo, dito pelo ponto e pela linha de baixo. */
   readonly asking: string;
@@ -156,6 +162,12 @@ const EN: Wording = {
   otherAnswer: 'Another answer',
   reply: 'Reply',
   unanswered: 'No answer',
+  askApproval: (branch) => `Approve these changes on ${branch}?`,
+  approveHint:
+    'Only what you check is approved, and only on this branch. New items will need a new approval.',
+  approve: 'Approve',
+  approvedOf: (approved, asked) =>
+    approved === 0 ? 'Denied' : `Approved ${String(approved)} of ${String(asked)}`,
   asking: 'Waiting for your approval',
   answering: 'Waiting for your answer',
   busy: 'Working',
@@ -236,6 +248,12 @@ const PT: Wording = {
   otherAnswer: 'Outra resposta',
   reply: 'Responder',
   unanswered: 'Sem resposta',
+  askApproval: (branch) => `Aprovar estas mudanças em ${branch}?`,
+  approveHint:
+    'Só o que você marcar fica aprovado, e só nesta branch. Itens novos vão precisar de outra aprovação.',
+  approve: 'Aprovar',
+  approvedOf: (approved, asked) =>
+    approved === 0 ? 'Negado' : `Aprovado(s) ${String(approved)} de ${String(asked)}`,
   asking: 'Espera sua aprovação',
   answering: 'Espera sua resposta',
   busy: 'Trabalhando',

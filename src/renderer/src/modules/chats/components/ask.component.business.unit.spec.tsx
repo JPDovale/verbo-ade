@@ -97,4 +97,26 @@ describe('AskComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'Reply' }));
     expect(answers).toStrictEqual([{ kind: 'questions', answers: { 'Qual nome?': 'loja' } }]);
   });
+
+  test('[CHASKC-BUS-U05] an approval shows the branch, why and every item checked; only what stays checked is approved, deny approves nothing', () => {
+    const items = ['a.spec.ts [testes-preservacao] spec apagado', 'pnpm-lock.yaml [deps] lockfile'];
+    const { view, container, answers } = asked({
+      id: 'ask-3',
+      ask: { kind: 'approval', branch: 'feat/banco', items, reason: 'A spec manda apagar.' },
+    });
+    expect(container.textContent).toContain('Approve these changes on feat/banco?');
+    expect(container.textContent).toContain('A spec manda apagar.');
+    expect(
+      view.getAllByRole('button', { pressed: true }).map((button) => button.textContent),
+    ).toStrictEqual(items);
+    fireEvent.click(view.getByText('pnpm-lock.yaml [deps] lockfile'));
+    fireEvent.click(view.getByText('Approve'));
+    fireEvent.click(view.getByText('Deny'));
+    expect(answers).toStrictEqual([
+      { kind: 'approval', approved: ['a.spec.ts [testes-preservacao] spec apagado'] },
+      { kind: 'approval', approved: [] },
+    ]);
+    fireEvent.click(view.getByText('a.spec.ts [testes-preservacao] spec apagado'));
+    expect(view.getByText('Approve').closest('button')?.disabled).toBe(true);
+  });
 });

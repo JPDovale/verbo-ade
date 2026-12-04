@@ -12,6 +12,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { CheckService } from '../../tests/services/check.service';
 import { RoundsService } from './rounds.service';
 import { EvalsService } from '../../agents/services/evals.service';
+import { GroundService } from '../../agents/services/ground.service';
 import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { DriveService } from '../../browser/services/drive.service';
@@ -44,6 +45,7 @@ import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
 import { BriefService } from './brief.service';
+import { MemberService } from './member.service';
 import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
 import { DelegateService } from './delegate.service';
 import { CreateService } from './create.service';
@@ -310,6 +312,10 @@ function world() {
     new FsAdapter(secret),
     new McpsRepository(new MemoryMock({ 'mcp-claude-casa': JSON.stringify([GITHUB, FIGMA]) })),
   );
+  const mine = new MineService(
+    new PersonService(new GitMock([])),
+    new PeopleRepository(new FsAdapter('/')),
+  );
   const brief = new BriefService(
     new ResolveService(
       transcripts,
@@ -347,10 +353,7 @@ function world() {
         readings(),
       ),
     ),
-    new CastService(
-      definitions,
-      new MineService(new PersonService(new GitMock([])), new PeopleRepository(new FsAdapter('/'))),
-    ),
+    new MemberService(new CastService(definitions, mine)),
   );
   const launched: (readonly [string, string])[] = [];
   const replies: Result<Reply, AppError>[] = [];
@@ -440,7 +443,7 @@ function idleRounds(
   transcripts: TranscriptsRepository,
 ): RoundsService {
   const suites = checks(new GitMock([]), root());
-  const guard = new GuardService(new GitMock([]));
+  const guard = new GroundService(new GuardService(new GitMock([])));
   const evals = new EvalsService(definitions, new SupervisorMock(), suites, guard);
   return new RoundsService(definitions, evals, transcripts, new FixedMock());
 }

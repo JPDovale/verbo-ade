@@ -39,6 +39,7 @@ import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapt
 import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
 import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
 import { EvalsService } from '../../agents/services/evals.service';
+import { GroundService } from '../../agents/services/ground.service';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
 import { RoundsService } from './rounds.service';
@@ -126,7 +127,7 @@ function world(agent: Agent = DEV, task: Partial<Chat> = {}, head: string | null
       definitions,
       supervisor,
       checks(new GitMock([]), root()),
-      new GuardService(onBranch('/copias/busca', head)),
+      new GroundService(new GuardService(onBranch('/copias/busca', head))),
     ),
     transcripts,
     new FixedMock(AT),

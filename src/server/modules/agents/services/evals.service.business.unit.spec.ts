@@ -8,6 +8,9 @@ import { afterEach, describe, expect, test } from 'vitest';
 import type { Agent } from '../../../../shared/schemas/agent.schema';
 import { DefinitionsRepository } from '../repositories/definitions.repository';
 import { EvalsService } from './evals.service';
+import { GroundService } from './ground.service';
+import { GrantsRepository } from '../../approvals/repositories/grants.repository';
+import { ExposeService } from '../../approvals/services/expose.service';
 import { FixedMock as FixedClock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
 import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
@@ -218,7 +221,7 @@ function judge(broken: readonly string[] = []) {
     new DefinitionsRepository(new FsAdapter(scriptsDir), new FsAdapter('/')),
     scripted,
     new CheckService(w.request, w.wait),
-    new GuardService(new GitMock([])),
+    new GroundService(new GuardService(new GitMock([]))),
   );
   return { w, scriptsDir, scripted, evals };
 }
@@ -291,7 +294,7 @@ describe('EvalsService', () => {
       new DefinitionsRepository(new FsAdapter(scriptsDir), new FsAdapter('/')),
       new ScriptedMock({}, [line]),
       new CheckService(w.request, w.wait),
-      new GuardService(new GitMock([])),
+      new GroundService(new GuardService(new GitMock([]))),
     );
     expect(
       await refusing.execute(
@@ -387,7 +390,7 @@ describe('EvalsService', () => {
       new DefinitionsRepository(new FsAdapter(scriptsDir), new FsAdapter('/')),
       scripted,
       new CheckService(w.request, w.wait),
-      new GuardService(detached),
+      new GroundService(new GuardService(detached)),
     );
     const agent = dev([{ name: 'Tipos', script: 'evals/tipos.sh' }]);
     const place = { cwd: w.project, project: w.project, base: null, branch: 'verbo/busca' };
@@ -395,5 +398,36 @@ describe('EvalsService', () => {
     expect(results.map((result) => [result.name, result.passed])).toStrictEqual([['Tipos', false]]);
     expect(String(results[0]?.error).includes('git checkout verbo/busca')).toBe(true);
     expect(scripted.spawned).toStrictEqual([]);
+  });
+
+  test('[AGEVAL-BUS-U07] on a branch the person approved items on, each script gets them in VERBO_APPROVALS', async () => {
+    const { w, scriptsDir, scripted } = judge();
+    const git = new GitMock([w.project], 'Ana Souza', {
+      all: ['verbo/busca'],
+      current: 'verbo/busca',
+    });
+    const approvals = new GrantsRepository(new FsAdapter(folder()));
+    approvals.add(w.project, 'verbo/busca', {
+      by: 'ana-souza',
+      at: '2026-12-03T10:00:00.000Z',
+      chat: 'polaris-1',
+      items: ['a.spec.ts [testes-preservacao] spec apagado'],
+    });
+    const evals = new EvalsService(
+      new DefinitionsRepository(new FsAdapter(scriptsDir), new FsAdapter('/')),
+      scripted,
+      new CheckService(w.request, w.wait),
+      new GroundService(new GuardService(git), new ExposeService(git, approvals)),
+    );
+    const agent = dev([{ name: 'Tipos', script: 'evals/tipos.sh' }]);
+    const place = { cwd: w.project, project: w.project, base: 'features', branch: 'verbo/busca' };
+    const results = evals.execute(agent, place, 'tarefa');
+    await settle();
+    scripted.spawned[0]?.finish(0);
+    await results;
+    expect(scripted.spawned[0]?.env).toStrictEqual({
+      VERBO_BASE: 'features',
+      VERBO_APPROVALS: expect.stringMatching(/approvals\/.+-verbo-busca\.json$/),
+    });
   });
 });

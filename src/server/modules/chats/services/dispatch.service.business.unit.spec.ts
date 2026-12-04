@@ -43,6 +43,7 @@ import { LineageService } from '../../tests/services/lineage.service';
 
 import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
 import { EvalsService } from '../../agents/services/evals.service';
+import { GroundService } from '../../agents/services/ground.service';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 
 const roots: string[] = [];
@@ -83,7 +84,12 @@ function world(current: string | null) {
     guard,
     new RoundsService(
       definitions,
-      new EvalsService(definitions, new SupervisorMock(), checks(git, root()), guard),
+      new EvalsService(
+        definitions,
+        new SupervisorMock(),
+        checks(git, root()),
+        new GroundService(guard),
+      ),
       new TranscriptsRepository(new FsAdapter(root())),
       new FixedMock(),
     ),

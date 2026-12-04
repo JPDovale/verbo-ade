@@ -133,4 +133,20 @@ describe('TurnsRepository', () => {
     expect(turns.follow('chamou', 'parte-2')).toBe(true);
     expect(stopped).toStrictEqual(['chamou', 'parte-1', 'parte-2']);
   });
+
+  test('[CHTURN-BUS-U10] an approval waits for the person like a permission; stopping approves nothing', async () => {
+    const turns = new TurnsRepository();
+    turns.start('c1');
+    const ask = { kind: 'approval' as const, branch: 'feat/banco', items: ['a [r] m'] };
+    const stopped = turns.ask('c1', ask);
+    expect(turns.activity()).toStrictEqual({
+      working: [],
+      asking: ['c1'],
+      approving: ['c1'],
+      unread: [],
+    });
+    expect(turns.answer('c1', 'ask-1', { kind: 'questions', answers: {} })).toBe(false);
+    turns.stop('c1');
+    expect(await stopped).toStrictEqual({ kind: 'approval', approved: [] });
+  });
 });

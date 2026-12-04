@@ -4,9 +4,9 @@ import { DEFAULT_ATTEMPTS, type Agent } from '../../../../shared/schemas/agent.s
 import type { Chat, Turn, Worktree } from '../../../../shared/schemas/chat.schema';
 import type { McpServer } from '../../../../shared/schemas/mcp.schema';
 import type { Link, Room } from '../../../../shared/schemas/room.schema';
-import type { CastService } from '../../projects/services/cast.service';
 import type { PlansRepository } from '../../rooms/repositories/plans.repository';
 import type { Launch } from '../../../../shared/schemas/chat.schema';
+import type { MemberService } from './member.service';
 import type { ToolsService } from './tools.service';
 import type { ResolveService, Target } from './resolve.service';
 import type { Retarget } from './retarget.service';
@@ -173,14 +173,15 @@ function delegatedInstructions(agent: Agent, worktree: Worktree | undefined): st
  * tarefa delegada sabe quem chamou e o que devolver. As ferramentas do app (a quem o chat passa
  * tarefas, os testes do projeto), o `ToolsService` diz. Lido a cada turno: mudar o agente ou a sala muda a conversa a partir do
  * próximo. Num projeto, os agentes e a sala são os da `.verbo` dele, cada agente com o runtime que a
- * pessoa escolheu (senão, o padrão).
+ * pessoa escolheu (senão, o padrão). Um agente numa cópia de trabalho leva as aprovações da pessoa
+ * na branch dela, como autorização formal (o `MemberService`).
  */
 export class BriefService {
   constructor(
     private readonly resolve: ResolveService,
     private readonly plans: PlansRepository,
     private readonly tools: ToolsService,
-    private readonly cast: CastService,
+    private readonly members: MemberService,
   ) {}
 
   /** O chat (com a troca de runtime, se houver), a conta e o que o turno leva; delega pelo `launch`. */
@@ -220,7 +221,7 @@ export class BriefService {
   }
 
   private agent(chat: Chat, slug: string, mcp: readonly McpServer[]): Result<Brief, AppError> {
-    const agent = this.member(slug, chat.project);
+    const agent = this.members.execute(slug, chat.project, chat.worktree?.branch);
     if (!agent.ok) return agent;
     const delegated =
       chat.parent === undefined ? '' : delegatedInstructions(agent.value, chat.worktree);
@@ -233,7 +234,7 @@ export class BriefService {
 
   /** Um agente do lugar do chat, como ele roda para a pessoa. */
   private member(slug: string, project: string | undefined): Result<Agent, AppError> {
-    return this.cast.execute(slug, project);
+    return this.members.execute(slug, project);
   }
 
   private room(

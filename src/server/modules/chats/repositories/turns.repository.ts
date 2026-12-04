@@ -22,15 +22,16 @@ interface Running {
 export interface Activity {
   readonly working: string[];
   readonly asking: string[];
-  /** Entre os que esperam a pessoa, os que pedem uma aprovação (os outros fazem perguntas). */
+  /** Entre os que esperam a pessoa, os que pedem uma permissão ou uma aprovação (os outros fazem perguntas). */
   readonly approving: string[];
   readonly unread: string[];
 }
 
 /** A negativa de um pedido, quando o turno para antes da resposta. */
 function refusalOf(ask: Ask): Answer {
-  return ask.kind === 'permission'
-    ? { kind: 'permission', decision: 'deny' }
+  if (ask.kind === 'permission') return { kind: 'permission', decision: 'deny' };
+  return ask.kind === 'approval'
+    ? { kind: 'approval', approved: [] }
     : { kind: 'questions', answers: {} };
 }
 
@@ -149,7 +150,7 @@ export class TurnsRepository {
       working: chats.filter(([, turn]) => turn.waiting === null).map(([chat]) => chat),
       asking: chats.filter(([, turn]) => turn.waiting !== null).map(([chat]) => chat),
       approving: chats
-        .filter(([, turn]) => turn.waiting?.ask.kind === 'permission')
+        .filter(([, turn]) => turn.waiting !== null && turn.waiting.ask.kind !== 'questions')
         .map(([chat]) => chat),
       unread: [...this.unread],
     };
