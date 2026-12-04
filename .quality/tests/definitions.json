@@ -6031,6 +6031,15 @@
       },
       "level": "unit"
     },
+    "src/shared/kernel/fingerprint.ts": {
+      "code": "FINGER",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/shared/kernel/folder.ts": {
       "code": "FOLDER",
       "categories": {
