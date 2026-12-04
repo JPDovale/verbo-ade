@@ -187,6 +187,7 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
     source: w.project,
     branch: 'main',
     commit: 'foto-1',
+    tree: (fields.commit ?? 'foto-1').replace('foto-', 'arvore-'),
     base: null,
     suites: ['unit', 'e2e'],
     requester: null,
@@ -232,8 +233,8 @@ describe('TestToolsService', () => {
     ).toStrictEqual([
       [
         'run_tests',
-        'Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: unit (Unitários), e2e. Devolve o resultado de cada bateria (com o fim da saída das que falharam) e o caminho do log completo. Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run ou desistir com cancel_tests.',
-        ['path', 'suites', 'wait'],
+        'Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: unit (Unitários), e2e. Uma bateria que já passou com este mesmo código (o mesmo conteúdo, commitado ou não), a mesma base e a mesma receita não roda de novo: o resultado vem do cache, marcado como reaproveitado (com fresh: true, roda tudo). Devolve o resultado de cada bateria (com o fim da saída das que falharam) e o caminho do log completo. Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run ou desistir com cancel_tests.',
+        ['path', 'suites', 'wait', 'fresh'],
       ],
       [
         'test_run',
@@ -395,5 +396,22 @@ describe('TestToolsService', () => {
     const [run] = w.tools.execute(chat);
     await run?.start({ suites: ['unit'], wait: false });
     expect(w.queue.get('t-t1')?.agent).toBe('rigel');
+  });
+
+  test('[TESTTO-BUS-U15] run_tests of the same code again reuses the suites that passed, says so, and fresh runs them again', async () => {
+    const w = world();
+    w.git.contents.set(w.project, 'arvore-loja');
+    const [run] = w.tools.execute(chatIn(w.project));
+    const first = run?.start({});
+    await settle();
+    await end(w, 1, 0);
+    await end(w, 2, 0);
+    expect(await first).toContain('Execução t-t1: passed');
+    expect(await run?.start({})).toBe(
+      `Execução t-t3: passed\nCódigo: main (foto foto-2), em ${w.project}\n2 bateria(s) não rodaram: já tinham passado com este mesmo código, base e receita (o resultado veio do cache; fresh: true roda de novo).\nBaterias:\n- unit: passed (0s, código 0, reaproveitada da execução t-t1)\n- e2e: passed (0s, código 0, reaproveitada da execução t-t1)`,
+    );
+    expect(w.supervisor.spawned).toHaveLength(3);
+    expect(await run?.start({ fresh: true, wait: false })).toContain('Execução t-t4: running');
+    expect(w.queue.get('t-t4')?.fresh).toBe(true);
   });
 });

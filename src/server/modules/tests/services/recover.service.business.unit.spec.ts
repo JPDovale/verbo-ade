@@ -157,6 +157,7 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
     source: w.project,
     branch: 'main',
     commit: 'foto-1',
+    tree: (fields.commit ?? 'foto-1').replace('foto-', 'arvore-'),
     base: null,
     suites: ['unit', 'e2e'],
     requester: null,
@@ -224,9 +225,10 @@ describe('RecoverService', () => {
       testRun(after),
     ]);
     await settle();
+    // A `unit` da t-t1 já tinha passado antes de o servidor cair: vem do cache, e a `e2e` roda.
     expect(spawned(after)).toStrictEqual([
       ['pnpm install', slotPath(after, 'tests-loja-1-t2')],
-      ['pnpm test', slotPath(after, 'tests-loja-1-t2')],
+      ['pnpm e2e', slotPath(after, 'tests-loja-1-t2')],
       ['pnpm install', slotPath(after, 'tests-loja-2-t4')],
       ['pnpm test', slotPath(after, 'tests-loja-2-t4')],
     ]);

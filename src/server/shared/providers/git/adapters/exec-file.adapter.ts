@@ -306,7 +306,11 @@ export class ExecFileAdapter extends GitProvider {
       const pinned = git(folder, ['update-ref', `refs/verbo/${ref}`, commit.value], this.env);
       if (!pinned.ok) return pinned;
       const branch = this.current(folder);
-      return ok({ commit: commit.value, branch: branch.ok ? branch.value : null });
+      return ok({
+        commit: commit.value,
+        tree: tree.value,
+        branch: branch.ok ? branch.value : null,
+      });
     } finally {
       rmSync(index, { force: true });
     }

@@ -181,6 +181,7 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
     source: w.project,
     branch: 'main',
     commit: 'foto-1',
+    tree: (fields.commit ?? 'foto-1').replace('foto-', 'arvore-'),
     base: null,
     suites: ['unit', 'e2e'],
     requester: null,
@@ -310,5 +311,63 @@ describe('PumpService', () => {
     w.pump.execute(w.project);
     expect(w.queue.all()).toStrictEqual([]);
     expect(w.supervisor.spawned).toStrictEqual([]);
+  });
+
+  test('[PUMP-BUS-U05] a second request of the same code runs only the suite that failed, and a third, where all passed, ends without a slot', async () => {
+    const w = world(RECIPE.replace('  parallel: 2\n', ''));
+    w.git.contents.set(w.project, 'arvore-loja');
+    w.request.execute({ source: w.project, suites: [], requester: null });
+    await settle();
+    await end(w, scripts(w).lastIndexOf('pnpm test'), 0);
+    await end(w, scripts(w).lastIndexOf('pnpm e2e'), 1);
+    expect(w.queue.get('t-t1')?.status).toBe('failed');
+    w.request.execute({ source: w.project, suites: [], requester: null });
+    await settle();
+    expect(scripts(w).filter((script) => script !== 'pnpm install')).toStrictEqual([
+      'pnpm test',
+      'pnpm e2e',
+      'pnpm e2e',
+    ]);
+    await end(w, scripts(w).lastIndexOf('pnpm e2e'), 0);
+    expect(w.queue.get('t-t3')?.status).toBe('passed');
+    expect(
+      w.queue.get('t-t3')?.results.map((one) => [one.suite, one.status, one.reused]),
+    ).toStrictEqual([
+      ['unit', 'passed', 't-t1'],
+      ['e2e', 'passed', undefined],
+    ]);
+    const spawned = w.supervisor.spawned.length;
+    const third = w.request.execute({ source: w.project, suites: [], requester: null });
+    expect(third.ok && third.value.status).toBe('passed');
+    expect(third.ok && third.value.slot).toBeNull();
+    expect(third.ok && third.value.results.map((one) => [one.suite, one.reused])).toStrictEqual([
+      ['unit', 't-t1'],
+      ['e2e', 't-t3'],
+    ]);
+    expect(w.supervisor.spawned).toHaveLength(spawned);
+    expect(w.git.refs).toStrictEqual([]);
+  });
+
+  test('[PUMP-BUS-U06] a run waiting in line whose suites passed meanwhile runs none of them when its turn comes', async () => {
+    const w = world(RECIPE.replace('  parallel: 2\n', ''));
+    w.git.contents.set(w.project, 'arvore-loja');
+    w.request.execute({ source: w.project, suites: [], requester: null });
+    w.request.execute({ source: w.project, suites: ['unit'], requester: 'chat-1' });
+    w.git.contents.set(w.project, 'arvore-outra');
+    w.request.execute({ source: w.project, suites: ['unit'], requester: 'chat-2' });
+    await settle();
+    await end(w, scripts(w).lastIndexOf('pnpm test'), 0);
+    await end(w, scripts(w).lastIndexOf('pnpm e2e'), 0);
+    for (let turn = 0; turn < 5; turn += 1) await settle();
+    expect(w.queue.get('t-t3')?.status).toBe('passed');
+    expect(w.queue.get('t-t3')?.results).toStrictEqual([
+      { suite: 'unit', status: 'passed', code: 0, seconds: 0, tail: '', reused: 't-t1' },
+    ]);
+    expect(w.queue.get('t-t4')?.status).toBe('running');
+    expect(scripts(w).filter((script) => script !== 'pnpm install')).toStrictEqual([
+      'pnpm test',
+      'pnpm e2e',
+      'pnpm test',
+    ]);
   });
 });

@@ -170,6 +170,7 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
     source: w.project,
     branch: 'main',
     commit: 'foto-1',
+    tree: (fields.commit ?? 'foto-1').replace('foto-', 'arvore-'),
     base: null,
     suites: ['unit', 'e2e'],
     requester: null,
@@ -295,5 +296,23 @@ describe('EnqueueService', () => {
         started: null,
       }),
     });
+  });
+
+  test('[ENQUEU-BUS-U08] the run keeps the tree of the snapshot, and fresh only when it is asked', () => {
+    const w = world();
+    w.git.contents.set(w.project, 'arvore-loja');
+    const plain = w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+    const fresh = w.enqueue.execute({
+      source: w.project,
+      suites: [],
+      requester: null,
+      base: null,
+      fresh: true,
+    });
+    expect(plain.ok && [plain.value.tree, plain.value.fresh]).toStrictEqual([
+      'arvore-loja',
+      undefined,
+    ]);
+    expect(fresh.ok && [fresh.value.tree, fresh.value.fresh]).toStrictEqual(['arvore-loja', true]);
   });
 });

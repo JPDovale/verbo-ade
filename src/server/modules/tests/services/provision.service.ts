@@ -1,16 +1,17 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import type { SandboxRecord, Suite } from '../../../../shared/schemas/sandbox.schema';
+import type { Recipe, SandboxRecord, Suite } from '../../../../shared/schemas/sandbox.schema';
 import type { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
 import type { PrepareService } from '../../sandboxes/services/prepare.service';
 import type { StageService } from '../../sandboxes/services/stage.service';
 import type { PrimeService } from './prime.service';
 
-/** Uma vaga pronta: o registro dela, o ambiente dos comandos e as baterias da receita. */
+/** Uma vaga pronta: o registro dela, o ambiente dos comandos, as baterias e a receita delas. */
 export interface Ready {
   readonly slot: SandboxRecord;
   readonly env: Readonly<Record<string, string>>;
   readonly suites: readonly Suite[];
+  readonly recipe: Recipe;
 }
 
 /**
@@ -41,6 +42,11 @@ export class ProvisionService {
     if (!env.ok) return env;
     const primed = await this.prime.execute(record, plan.recipe.setup, env.value);
     if (!primed.ok) return primed;
-    return ok({ slot: primed.value, env: env.value, suites: plan.recipe.tests.suites });
+    return ok({
+      slot: primed.value,
+      env: env.value,
+      suites: plan.recipe.tests.suites,
+      recipe: plan.recipe,
+    });
   }
 }

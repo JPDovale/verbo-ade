@@ -1,6 +1,6 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
-import type { TestRun } from '../../../../shared/schemas/sandbox.schema';
+import type { Recipe, TestRun } from '../../../../shared/schemas/sandbox.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
 import type { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
@@ -14,6 +14,8 @@ export interface Request {
   readonly requester: string | null;
   /** O agente desse chat (o slug), quando é o chat de um. */
   readonly agent?: string | undefined;
+  /** Rodar todas as baterias, mesmo as que já passaram nesta foto (para ver se uma é instável). */
+  readonly fresh?: boolean | undefined;
 }
 
 /** O agente que pediu, na execução (nada quando não é o chat de um). */
@@ -21,11 +23,17 @@ function askedBy(agent: string | undefined): Partial<Pick<TestRun, 'agent'>> {
   return agent === undefined ? {} : { agent };
 }
 
+/** Sem o cache, só quando pedido. */
+function freshOf(fresh: boolean | undefined): Partial<Pick<TestRun, 'fresh'>> {
+  return fresh === true ? { fresh } : {};
+}
+
 /**
  * Põe um pedido de testes na fila do projeto da pasta: tira a foto do código dela como está agora
  * (o que quem pede ainda não commitou também vai), para o que ela mudar depois não entrar nessa
  * execução. O projeto precisa ter `tests` na receita, e as baterias pedidas, existir nela. A
- * execução leva a base do código que o pedido diz.
+ * execução leva a base do código que o pedido diz e a árvore da foto (a chave do cache das baterias);
+ * se todas as baterias pedidas já passaram com essa chave, ela já entra terminada.
  */
 export class EnqueueService {
   constructor(
@@ -62,12 +70,14 @@ export class EnqueueService {
     const id = `t-${token.value.slice(0, 8)}`;
     const snapshot = this.git.snapshot(request.source, `tests/${id}`);
     if (!snapshot.ok) return snapshot;
-    return this.queue.add({
+    const run: TestRun = {
       id,
       project: project.value,
       source: request.source,
       branch: snapshot.value.branch,
       commit: snapshot.value.commit,
+      tree: snapshot.value.tree,
+      ...freshOf(request.fresh),
       base: request.base,
       suites: request.suites.length === 0 ? known : [...request.suites],
       requester: request.requester,
@@ -80,6 +90,20 @@ export class EnqueueService {
       finished: null,
       results: [],
       error: null,
-    });
+    };
+    return this.queue.add(this.settled(run, recipe.value));
+  }
+
+  /**
+   * A execução cujas baterias todas já passaram neste código (a mesma foto, base e receita) nasce
+   * terminada, sem esperar a vez nem ocupar uma vaga: os resultados vêm do cache e a foto se solta.
+   */
+  private settled(run: TestRun, recipe: Recipe | null): TestRun {
+    if (recipe === null) return run;
+    const found = run.suites.map((suite) => this.queue.recall(run, recipe, suite));
+    const reused = found.filter((result) => result !== undefined);
+    if (reused.length < run.suites.length) return run;
+    this.git.release(run.project, `tests/${run.id}`);
+    return { ...run, status: 'passed', results: reused, finished: run.created };
   }
 }

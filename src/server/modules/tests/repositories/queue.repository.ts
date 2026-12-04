@@ -1,8 +1,12 @@
 import type { AppError } from '../../../../shared/kernel/error';
+import { fingerprint } from '../../../../shared/kernel/fingerprint';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import {
+  testCacheFileSchema,
   testRunFileSchema,
+  type Recipe,
   type SuiteResult,
+  type TestCacheEntry,
   type TestRun,
 } from '../../../../shared/schemas/sandbox.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
@@ -13,9 +17,39 @@ const FOLDER = 'tests';
 /** O tanto de saída guardado por execução: passou disso, o começo vai embora. */
 const LOG = 2 * 1024 * 1024;
 
-/** Só o fim, até `LOG`. */
-function tail(text: string): string {
-  return text.length > LOG ? text.slice(text.length - LOG) : text;
+/** Só o fim, até `size` (por padrão, `LOG`). */
+function tail(text: string, size = LOG): string {
+  return text.length > size ? text.slice(text.length - size) : text;
+}
+
+/** O cache das baterias que passaram, ao lado das execuções. */
+const CACHE = `${FOLDER}/cache.yaml`;
+
+/** Quantas baterias o cache guarda: passou disso, as mais antigas saem. */
+const CACHED = 500;
+
+/** O tanto do fim da saída guardado por bateria no cache (de uma que passou, pouco importa). */
+const CACHED_TAIL = 1000;
+
+/**
+ * A chave de uma bateria numa execução: a árvore da foto (o código, com o que não foi commitado), a
+ * base (`VERBO_BASE`), o id e o resumo do que a define na receita (o comando, o limite, o setup, as
+ * variáveis e os arquivos que entram na cópia). Sem a árvore (uma execução antiga) ou sem a bateria
+ * na receita, nenhuma.
+ */
+function keyOf(run: Omit<TestRun, 'ahead'>, recipe: Recipe, id: string): string | undefined {
+  const suite = recipe.tests?.suites.find((one) => one.id === id);
+  if (run.tree === undefined || suite === undefined) return undefined;
+  const definition = JSON.stringify([
+    suite.run,
+    suite.timeout,
+    recipe.setup,
+    recipe.env,
+    recipe.copy,
+    recipe.compose,
+    recipe.tests?.envFile ?? null,
+  ]);
+  return [run.tree, run.base ?? '-', id, fingerprint(definition)].join(' ');
 }
 
 /** Uma execução: o que a interface vê (sem a fila), o pedido de cancelar e quem espera ela acabar. */
@@ -32,10 +66,13 @@ const OVER: readonly TestRun['status'][] = ['passed', 'failed', 'cancelled', 'er
  * A fila de testes desta máquina, gravada na pasta de configuração (`tests/<id>/run.yaml`, e a saída
  * em `output.log`): todas as execuções, sem limite, e o pedido de cancelar de cada uma. Ela é lida
  * uma vez (na primeira consulta) e cada mudança vai para o disco na hora, para a fila se recuperar
- * quando o servidor subir de novo. Quem espera uma execução acabar só fica na memória.
+ * quando o servidor subir de novo. Quem espera uma execução acabar só fica na memória. Ao lado, o
+ * cache das baterias que passaram (`tests/cache.yaml`, até `CACHED`), que outra execução com a
+ * mesma chave reaproveita em vez de rodar.
  */
 export class QueueRepository {
   private loaded: Entry[] | undefined;
+  private cached: TestCacheEntry[] | undefined;
   /** Congelada (o servidor saindo), nada mais vai para o disco. */
   private frozen = false;
 
@@ -121,6 +158,35 @@ export class QueueRepository {
     return this.entryOf(id)?.cancelled ?? false;
   }
 
+  /**
+   * O resultado de uma bateria que já passou com a mesma chave (a mesma foto, a mesma base e a mesma
+   * definição na receita), marcado com a execução de onde veio. Uma execução `fresh` não reaproveita.
+   */
+  recall(run: Omit<TestRun, 'ahead'>, recipe: Recipe, suite: string): SuiteResult | undefined {
+    const key = run.fresh === true ? undefined : keyOf(run, recipe, suite);
+    const found = key === undefined ? undefined : this.cache().find((entry) => entry.key === key);
+    if (found === undefined) return undefined;
+    const { code, seconds, tail: said } = found;
+    return { suite, status: 'passed', code, seconds, tail: said, reused: found.run };
+  }
+
+  /**
+   * Guarda o resultado de uma bateria que rodou: a que passou entra no cache (no fim; as mais antigas
+   * saem), a que falhou ou passou do limite sai dele (o passe com a mesma chave não é de confiança).
+   */
+  remember(run: Omit<TestRun, 'ahead'>, recipe: Recipe, result: SuiteResult): void {
+    if (result.reused !== undefined || result.status === 'skipped') return;
+    const key = keyOf(run, recipe, result.suite);
+    if (key === undefined) return;
+    const kept = this.cache().filter((entry) => entry.key !== key);
+    const passed = result.status === 'passed';
+    if (!passed && kept.length === this.cache().length) return;
+    const { suite, code, seconds } = result;
+    const added = { key, run: run.id, suite, code, seconds, tail: tail(result.tail, CACHED_TAIL) };
+    this.cached = passed ? [...kept, added].slice(-CACHED) : kept;
+    if (!this.frozen) this.documents.writeData(CACHE, { version: 1, entries: this.cached });
+  }
+
   /** Para de gravar: o disco fica como está agora (o servidor está saindo). */
   freeze(): void {
     this.frozen = true;
@@ -157,6 +223,16 @@ export class QueueRepository {
     return new Promise((wake) => {
       entry.waiting.push(wake);
     });
+  }
+
+  /** As baterias no cache, lidas do disco na primeira vez (um arquivo estragado vale um cache vazio). */
+  private cache(): TestCacheEntry[] {
+    if (this.cached === undefined) {
+      const data = this.documents.readData(CACHE);
+      const file = data.ok ? testCacheFileSchema.safeParse(data.value) : undefined;
+      this.cached = file?.success ? file.data.entries : [];
+    }
+    return this.cached;
   }
 
   /** As execuções gravadas, lidas do disco na primeira vez, da mais antiga para a mais nova. */
