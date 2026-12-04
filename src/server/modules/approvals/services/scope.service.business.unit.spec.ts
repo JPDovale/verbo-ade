@@ -23,18 +23,21 @@ describe('ScopeService', () => {
 
   test('[APSCOP-BUS-U02] an unknown branch, a folder outside a repository or no user.name is refused', () => {
     const git = new FixedGit([LOJA], 'Ana Souza', BRANCHES);
-    expect(scopeOf(git).execute(LOJA, 'feat/nada')).toMatchObject({
+    expect(scopeOf(git).execute(LOJA, 'feat/nada')).toStrictEqual({
       ok: false,
-      error: { code: 'unknown-branch' },
+      error: { code: 'unknown-branch', message: `A branch feat/nada não existe em ${LOJA}.` },
     });
-    expect(scopeOf(git).execute('/outro', 'feat/banco')).toMatchObject({
+    expect(scopeOf(git).execute('/outro', 'feat/banco')).toStrictEqual({
       ok: false,
-      error: { code: 'not-a-repository' },
+      error: { code: 'not-a-repository', message: '/outro não está num repositório git.' },
     });
-    expect(scopeOf(new FixedGit([LOJA], null, BRANCHES)).execute(LOJA, 'feat/banco')).toMatchObject(
+    expect(scopeOf(new FixedGit([LOJA], null, BRANCHES)).execute(LOJA, 'feat/banco')).toStrictEqual(
       {
         ok: false,
-        error: { code: 'unknown-person' },
+        error: {
+          code: 'unknown-person',
+          message: `O git de ${LOJA} não tem user.name: sem saber quem aprova, a aprovação não é registrada.`,
+        },
       },
     );
   });

@@ -59,18 +59,18 @@ function setup() {
     chat: 'polaris-1',
     items: [SPEC],
   });
-  return { project, cast, members: new MemberService(cast, new AuthorityService(git, grants)) };
+  const authority = new AuthorityService(git, grants);
+  return { project, cast, authority, members: new MemberService(cast, authority) };
 }
 
 describe('MemberService', () => {
   test('[CHMEMB-BUS-U01] an agent on a branch the person approved items on carries them after its own instructions', () => {
-    const { project, members } = setup();
-    const agent = members.execute('rigel', project, 'verbo/banco');
-    const prompt = agent.ok ? agent.value.systemPrompt : '';
-    expect(
-      prompt.startsWith('Implemente a tarefa.\n\n## Aprovações da pessoa na branch `verbo/banco`'),
-    ).toBe(true);
-    expect(prompt).toContain(`  - ${SPEC}`);
+    const { project, authority, members } = setup();
+    const approved = authority.execute(project, 'verbo/banco');
+    expect(members.execute('rigel', project, 'verbo/banco')).toStrictEqual({
+      ok: true,
+      value: { ...RIGEL, systemPrompt: `Implemente a tarefa.\n\n${approved}` },
+    });
   });
 
   test('[CHMEMB-BUS-U02] on another branch, without a branch or without authority, the agent is the one of the cast', () => {

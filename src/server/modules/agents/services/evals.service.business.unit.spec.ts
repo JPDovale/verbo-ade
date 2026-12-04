@@ -413,11 +413,12 @@ describe('EvalsService', () => {
       chat: 'polaris-1',
       items: ['a.spec.ts [testes-preservacao] spec apagado'],
     });
+    const expose = new ExposeService(git, approvals);
     const evals = new EvalsService(
       new DefinitionsRepository(new FsAdapter(scriptsDir), new FsAdapter('/')),
       scripted,
       new CheckService(w.request, w.wait),
-      new GroundService(new GuardService(git), new ExposeService(git, approvals)),
+      new GroundService(new GuardService(git), expose),
     );
     const agent = dev([{ name: 'Tipos', script: 'evals/tipos.sh' }]);
     const place = { cwd: w.project, project: w.project, base: 'features', branch: 'verbo/busca' };
@@ -427,7 +428,7 @@ describe('EvalsService', () => {
     await results;
     expect(scripted.spawned[0]?.env).toStrictEqual({
       VERBO_BASE: 'features',
-      VERBO_APPROVALS: expect.stringMatching(/approvals\/.+-verbo-busca\.json$/),
+      ...expose.execute(w.project, 'verbo/busca'),
     });
   });
 });

@@ -104,8 +104,16 @@ describe('AskComponent', () => {
       id: 'ask-3',
       ask: { kind: 'approval', branch: 'feat/banco', items, reason: 'A spec manda apagar.' },
     });
-    expect(container.textContent).toContain('Approve these changes on feat/banco?');
-    expect(container.textContent).toContain('A spec manda apagar.');
+    expect(container.textContent).toBe(
+      [
+        'Approve these changes on feat/banco?',
+        'A spec manda apagar.',
+        ...items,
+        'Only what you check is approved, and only on this branch. New items will need a new approval.',
+        'Deny',
+        'Approve',
+      ].join(''),
+    );
     expect(
       view.getAllByRole('button', { pressed: true }).map((button) => button.textContent),
     ).toStrictEqual(items);
