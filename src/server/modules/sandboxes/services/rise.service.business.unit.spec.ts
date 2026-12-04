@@ -207,10 +207,11 @@ describe('RiseService', () => {
         ],
       },
     });
-    expect(look.execute(project)?.sandbox).toMatchObject({
-      status: 'starting',
-      health: { PORT: true, API_PORT: false },
-    });
+    const { sandbox } = look.execute(project) ?? {};
+    expect([sandbox?.status, sandbox?.health]).toStrictEqual([
+      'starting',
+      { PORT: true, API_PORT: false },
+    ]);
   });
 
   test('[RISE0-BUS-U07] a sandbox already up and healthy is not started again: the health is checked and it comes back at once', async () => {

@@ -169,12 +169,12 @@ function composed(project: string, path: string): void {
   );
 }
 
-/** A linha da porta que diz que a aplicação subiu, sem conferir, ou conferida (e respondendo ou não). */
-function opened(health?: boolean): string {
-  const line = '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000';
-  if (health === undefined) return line;
-  return `${line} — ${health ? 'pronto (aceita conexão)' : 'sem resposta (não aceita conexão)'}`;
-}
+/** A linha da porta que diz que a aplicação subiu, sem conferir. */
+const OPEN = '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000';
+/** A mesma linha, conferida e respondendo. */
+const OPEN_UP = `${OPEN} — pronto (aceita conexão)`;
+/** A mesma linha, conferida e sem resposta. */
+const OPEN_DOWN = `${OPEN} — sem resposta (não aceita conexão)`;
 
 /** O fim da resposta de quem subiu com todas as portas conferidas respondendo. */
 const ALL_UP = '\n\nTodos os serviços conferidos respondem: Aplicação (conexão).';
@@ -183,12 +183,12 @@ const ALL_UP = '\n\nTodos os serviços conferidos respondem: Aplicação (conex�
  * O que a ferramenta diz da cópia, no estado dado, com as linhas dos containers (e a saúde da porta
  * que diz que a aplicação subiu, quando conferida).
  */
-function answered(status: string, containers: readonly string[], health?: boolean): string {
+function answered(status: string, containers: readonly string[], open = OPEN): string {
   return [
     `Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: ${status}`,
     'Endereço: http://localhost:20000',
     'Serviços e portas:',
-    opened(health),
+    open,
     '- REDIS_PORT (REDIS_PORT): localhost:20001',
     ...containers,
   ].join('\n');
@@ -220,7 +220,7 @@ describe('ToolsService (sandboxes)', () => {
     await settle();
     await clock.elapse();
     await settle();
-    expect(await answer).toBe(`${answered('running', [], true)}${ALL_UP}`);
+    expect(await answer).toBe(`${answered('running', [], OPEN_UP)}${ALL_UP}`);
     expect(supervisor.spawned.map((spawned) => spawned.script)).toStrictEqual([
       'pnpm install',
       'pnpm dev',
@@ -283,7 +283,7 @@ describe('ToolsService (sandboxes)', () => {
         'Sem resposta: Aplicação (conexão).',
         'O motivo costuma estar no fim da saída, abaixo. Chame sandbox_start de novo para seguir esperando.',
         '',
-        answered('starting', [], false),
+        answered('starting', [], OPEN_DOWN),
         '',
         'Saída:',
         '```',
@@ -349,7 +349,7 @@ describe('ToolsService (sandboxes)', () => {
         'Sandbox main (main-t1), branch main: running',
         'Endereço: http://localhost:20000',
         'Serviços e portas:',
-        opened(true),
+        OPEN_UP,
         '- REDIS_PORT (REDIS_PORT): localhost:20001',
       ].join('\n') + ALL_UP,
     );
@@ -371,7 +371,7 @@ describe('ToolsService (sandboxes)', () => {
         'Sandbox verbo/filtro (verbo-filtro-t1), branch verbo/filtro: running',
         'Endereço: http://localhost:20000',
         'Serviços e portas:',
-        opened(true),
+        OPEN_UP,
         '- REDIS_PORT (REDIS_PORT): localhost:20001',
       ].join('\n') + ALL_UP,
     );
@@ -384,7 +384,7 @@ describe('ToolsService (sandboxes)', () => {
         'Sandbox verbo/filtro (verbo-filtro-t1), branch verbo/filtro: running',
         'Endereço: http://localhost:20000',
         'Serviços e portas:',
-        opened(true),
+        OPEN_UP,
         '- REDIS_PORT (REDIS_PORT): localhost:20001',
       ].join('\n') + ALL_UP,
     );
@@ -422,7 +422,7 @@ describe('ToolsService (sandboxes)', () => {
           'Containers dos composes: db, worker',
           'Desligados (suba com services para ligar): inference',
         ],
-        true,
+        OPEN_UP,
       ),
     );
   });
@@ -445,7 +445,7 @@ describe('ToolsService (sandboxes)', () => {
     await clock.elapse();
     await settle();
     expect(await started).toBe(
-      `${answered('running', ['Containers dos composes: db, inference, worker'], true)}${ALL_UP}`,
+      `${answered('running', ['Containers dos composes: db, inference, worker'], OPEN_UP)}${ALL_UP}`,
     );
     const changed = call(tools, chat, 'sandbox_start', { services: ['db'], wait: false });
     await settle();
@@ -496,7 +496,7 @@ describe('ToolsService (sandboxes)', () => {
         'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: starting',
         'Endereço: http://localhost:20000',
         'Serviços e portas:',
-        opened(true),
+        OPEN_UP,
         '- REDIS_PORT (REDIS_PORT): localhost:20001',
         '- API (API_PORT): localhost:20002 — sem resposta (GET /health ainda não devolve 2xx ou 3xx)',
         '',
@@ -524,7 +524,7 @@ describe('ToolsService (sandboxes)', () => {
         'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: running',
         'Endereço: http://localhost:20000',
         'Serviços e portas:',
-        opened(true),
+        OPEN_UP,
         '- REDIS_PORT (REDIS_PORT): localhost:20001',
         '- API (API_PORT): localhost:20002 — sem resposta (GET /health ainda não devolve 2xx ou 3xx)',
       ].join('\n'),
