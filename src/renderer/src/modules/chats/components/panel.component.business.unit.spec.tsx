@@ -399,6 +399,7 @@ describe('PanelComponent (chats)', () => {
       'settings:composer': ok({}),
       'sandboxes:list': ok({ sandboxes: [] }),
       'tests:list': ok({ parallel: 1, suites: [], runs: [], total: 0 }),
+      'chats:spec': ok(null),
     });
     const { unmount } = render(<Harness start="ola" />);
     await waitFor(() =>
@@ -427,6 +428,7 @@ describe('PanelComponent (chats)', () => {
       'settings:composer': ok({}),
       'sandboxes:list': ok({ sandboxes: [] }),
       'tests:list': ok({ parallel: 1, suites: [], runs: [], total: 0 }),
+      'chats:spec': ok(null),
     });
     const { container, unmount } = render(<Harness start="ola" />);
     await waitFor(() =>
@@ -545,6 +547,7 @@ describe('PanelComponent (chats)', () => {
       'chats:history': ok({ chat, events: [asked], connection: personal.id, running: false }),
       'chats:seen': ok({ id: 'ola' }),
       'tests:list': ok({ parallel: 1, suites: [], runs: [], total: 0 }),
+      'chats:spec': ok(null),
     });
     const { container, unmount } = render(<Harness project="/loja" />);
     const view = within(container);

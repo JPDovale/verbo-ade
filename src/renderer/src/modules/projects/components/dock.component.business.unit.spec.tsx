@@ -73,7 +73,7 @@ describe('DockComponent', () => {
   test('[DOCK-BUS-U01] with no sandbox up and no test asked, there is no section', async () => {
     const { channels, container, unmount } = dockOf([], []);
     await waitFor(() =>
-      expect(channels.toSorted()).toStrictEqual(['sandboxes:list', 'tests:list']),
+      expect(channels.toSorted()).toStrictEqual(['chats:spec', 'sandboxes:list', 'tests:list']),
     );
     expect(container.innerHTML).toBe('');
     unmount();
@@ -117,6 +117,7 @@ describe('DockComponent', () => {
     const answers: Record<string, unknown> = {
       'tests:list': fail({ code: 'invalid', message: 'chave desconhecida' }),
       'sandboxes:list': ok({ sandboxes: [] }),
+      'chats:spec': ok(null),
     };
     window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
     const { container, unmount } = render(
@@ -172,6 +173,7 @@ describe('DockComponent', () => {
         {
           'sandboxes:list': ok({ sandboxes: [] }),
           'tests:list': ok({ parallel: 1, suites: [], runs: [run], total: 1 }),
+          'chats:spec': ok(null),
         }[channel],
       ),
     );
