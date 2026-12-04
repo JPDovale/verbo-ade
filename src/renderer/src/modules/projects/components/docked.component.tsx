@@ -68,7 +68,7 @@ export function DockedComponent({
         open={open}
         summary={
           <>
-            <StatusComponent status={sandbox.status} />
+            <StatusComponent health={sandbox.health} status={sandbox.status} />
             <Text inline size="small">
               {branch}
             </Text>

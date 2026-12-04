@@ -18,10 +18,15 @@ interface Run {
   touched: number | undefined;
   /** A ordem de chegada na fila (só com `queued`). */
   queued: number;
+  /** Subindo ou no ar: se cada porta conferida responde, pela variável. */
+  health: Record<string, boolean>;
 }
 
 /** Quem quer saber de cada troca de estado (a fila do limite, para subir o próximo). */
 type Watcher = (id: string, status: SandboxStatus) => void;
+
+/** Os estados em que a saúde das portas vale: fora deles, ela é esquecida. */
+const ALIVE: readonly SandboxStatus[] = ['starting', 'running'];
 
 /** Os estados de quem está subindo ou no ar, mesmo sem um comando ligado agora. */
 const ACTIVE: readonly SandboxStatus[] = ['preparing', 'starting', 'running'];
@@ -35,6 +40,7 @@ const IDLE: Readonly<Run> = {
   current: undefined,
   touched: undefined,
   queued: 0,
+  health: {},
 };
 
 /** Só o fim, até `KEEP`. */
@@ -71,11 +77,24 @@ export class RunsRepository {
     const changed = run.status !== status;
     run.status = status;
     run.error = status === 'failed' ? error : null;
+    if (!ALIVE.includes(status)) run.health = {};
     if (status === 'queued' && changed) {
       this.arrivals += 1;
       run.queued = this.arrivals;
     }
     if (changed) for (const watcher of this.watchers) watcher(id, status);
+  }
+
+  /** Anota se a porta da variável responde agora (só subindo ou no ar; fora disso, nada muda). */
+  heal(id: string, variable: string, healthy: boolean): void {
+    const run = this.runs.get(id);
+    if (run === undefined || !ALIVE.includes(run.status)) return;
+    run.health = { ...run.health, [variable]: healthy };
+  }
+
+  /** Se cada porta conferida responde, pela variável (nada, parado ou sem conferência). */
+  health(id: string): Readonly<Record<string, boolean>> {
+    return this.runs.get(id)?.health ?? {};
   }
 
   /** Avisa `watcher` de cada troca de estado, depois de ela acontecer. */

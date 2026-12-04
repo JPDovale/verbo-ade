@@ -1,3 +1,4 @@
+import { request } from 'node:http';
 import { createConnection, createServer } from 'node:net';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../../shared/kernel/result';
@@ -5,6 +6,10 @@ import { PortsProvider } from '../ports.provider';
 
 /** De quanto em quanto tempo a porta é tentada enquanto a aplicação sobe. */
 const POLL_MS = 500;
+/** Quanto uma conferência espera a resposta: passou disso, a porta não respondeu. */
+const PROBE_MS = 3000;
+/** Os endereços do `localhost`: um servidor só em IPv6 (o Vite) também conta. */
+const LOCAL = ['127.0.0.1', '::1'] as const;
 
 /** Espera o tempo dado. */
 function sleep(ms: number): Promise<void> {
@@ -27,22 +32,38 @@ function bindable(port: number, host: string): Promise<boolean> {
   });
 }
 
-/** Se alguém atende a porta naquele endereço. */
+/** Se alguém aceita a conexão na porta naquele endereço. */
 function answers(port: number, host: string): Promise<boolean> {
   return new Promise((done) => {
-    const socket = createConnection({ port, host });
-    socket.once('connect', () => {
+    const socket = createConnection({ port, host, timeout: PROBE_MS });
+    const end = (value: boolean): void => {
       socket.destroy();
-      done(true);
-    });
-    socket.once('error', () => {
-      socket.destroy();
-      done(false);
-    });
+      done(value);
+    };
+    socket.once('connect', () => end(true));
+    socket.once('timeout', () => end(false));
+    socket.once('error', () => end(false));
   });
 }
 
-/** As portas pelo `node:net`: abrir para conferir que está livre, conectar para ver se responde. */
+/** Se um GET no caminho, naquele endereço, devolve 2xx ou 3xx (sem seguir o redirecionamento). */
+function healthy(port: number, host: string, path: string): Promise<boolean> {
+  return new Promise((done) => {
+    const asked = request({ host, port, path, method: 'GET', timeout: PROBE_MS }, (response) => {
+      response.resume();
+      const code = response.statusCode ?? 0;
+      done(code >= 200 && code < 400);
+    });
+    asked.once('timeout', () => asked.destroy());
+    asked.once('error', () => done(false));
+    asked.end();
+  });
+}
+
+/**
+ * As portas pelo `node:net` e pelo `node:http`: abrir para conferir que está livre, conectar (ou
+ * pedir o caminho de saúde) para ver se responde.
+ */
 export class NetAdapter extends PortsProvider {
   override async free(port: number): Promise<Result<boolean, AppError>> {
     for (const host of ['0.0.0.0', '127.0.0.1', '::', '::1']) {
@@ -51,7 +72,18 @@ export class NetAdapter extends PortsProvider {
     return ok(true);
   }
 
-  override async ready(port: number, gone: Promise<unknown>): Promise<Result<boolean, AppError>> {
+  override async probe(port: number, path: string | null): Promise<Result<boolean, AppError>> {
+    const tried = await Promise.all(
+      LOCAL.map((host) => (path === null ? answers(port, host) : healthy(port, host, path))),
+    );
+    return ok(tried.some(Boolean));
+  }
+
+  override async ready(
+    port: number,
+    path: string | null,
+    gone: Promise<unknown>,
+  ): Promise<Result<boolean, AppError>> {
     const over = { now: false };
     const ended = gone.then(
       () => (over.now = true),
@@ -59,8 +91,8 @@ export class NetAdapter extends PortsProvider {
     );
     for (;;) {
       if (over.now) return ok(false);
-      const [four, six] = await Promise.all([answers(port, '127.0.0.1'), answers(port, '::1')]);
-      if (four || six) return ok(true);
+      const probed = await this.probe(port, path);
+      if (probed.ok && probed.value) return ok(true);
       await Promise.race([sleep(POLL_MS), ended]);
     }
   }

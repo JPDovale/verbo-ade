@@ -105,6 +105,8 @@ import { CreateService as SandboxCreateService } from '../../sandboxes/services/
 import { ChooseService } from '../../sandboxes/services/choose.service';
 import { SelectService } from '../../sandboxes/services/select.service';
 import { RegisterService } from '../../sandboxes/services/register.service';
+import { GlanceService } from '../../sandboxes/services/glance.service';
+import { HealthService } from '../../sandboxes/services/health.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
@@ -157,8 +159,10 @@ function sandboxTools(): SandboxToolsService {
     stop,
     clock,
   );
-  const rise = new RiseService(new SandboxCreateService(register, start, view), look, clock);
-  return new SandboxToolsService(look, change, rise, stop);
+  const health = new HealthService(records, plans, ports, runs);
+  const create = new SandboxCreateService(register, start, view);
+  const rise = new RiseService(create, look, health, clock);
+  return new SandboxToolsService(new GlanceService(look, health), change, rise, stop);
 }
 
 /** O revezamento do navegador sem interface nenhuma: os chats não ganham as ferramentas dele. */

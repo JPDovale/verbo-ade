@@ -124,4 +124,20 @@ describe('RunsRepository', () => {
     runs.set('a', 'stopped');
     expect(heard).toStrictEqual(['a:running', 'a:stopped']);
   });
+
+  test('[RUNS-BUS-U12] the health of each port is kept only while the sandbox is going up or up', () => {
+    const runs = new RunsRepository();
+    runs.heal('loja-t1', 'PORT', true);
+    expect(runs.health('loja-t1')).toStrictEqual({});
+    runs.set('loja-t1', 'starting');
+    runs.heal('loja-t1', 'PORT', true);
+    runs.heal('loja-t1', 'API_PORT', false);
+    runs.set('loja-t1', 'running');
+    runs.heal('loja-t1', 'API_PORT', true);
+    expect(runs.health('loja-t1')).toStrictEqual({ PORT: true, API_PORT: true });
+    runs.set('loja-t1', 'stopping');
+    expect(runs.health('loja-t1')).toStrictEqual({});
+    runs.heal('loja-t1', 'PORT', true);
+    expect(runs.health('loja-t1')).toStrictEqual({});
+  });
 });

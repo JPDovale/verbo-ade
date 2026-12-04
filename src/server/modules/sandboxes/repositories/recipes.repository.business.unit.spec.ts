@@ -73,6 +73,28 @@ describe('RecipesRepository', () => {
     });
   });
 
+  test('[RECI1-BUS-U10] a port says how to know it is up: a path, or tcp; anything else is refused', () => {
+    const recipes = new RecipesRepository(new FsAdapter('/'));
+    const ports = '  - env: PORT\n    health: /health\n  - env: WEB_PORT\n    health: tcp\n';
+    const dir = projectWith(`version: 1\nrun: pnpm dev\nports:\n${ports}`);
+    const read = recipes.read(dir);
+    expect(read.ok && read.value?.ports).toStrictEqual([
+      { env: 'PORT', health: '/health' },
+      { env: 'WEB_PORT', health: 'tcp' },
+    ]);
+    const wrong = projectWith(
+      'version: 1\nrun: pnpm dev\nports:\n  - env: PORT\n    health: health\n',
+    );
+    expect(recipes.read(wrong)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-recipe',
+        message:
+          '.verbo/sandbox.yaml: ports.0.health: Use tcp, ou um caminho HTTP que começa com / (/health).',
+      },
+    });
+  });
+
   test('[RECI1-BUS-U04] write saves a valid recipe ending in a new line, and returns it', () => {
     const recipes = new RecipesRepository(new FsAdapter('/'));
     const dir = project();

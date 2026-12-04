@@ -12,6 +12,7 @@ import type {
   SandboxContainer,
 } from '../../../../../shared/schemas/sandbox.schema';
 import { useContainers } from '../hooks/use-containers.hook';
+import { useHealthWording } from '../hooks/use-health-wording.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
 /** O começo das variáveis de porta de um serviço dos composes (`COMPOSE_POSTGRES_`). */
@@ -24,11 +25,15 @@ function targetOf(variable: string): string {
   return /_(\d+)(?:_\d+)?$/.exec(variable)?.[1] ?? variable;
 }
 
-/** Uma porta da aplicação: com comando próprio, a caixa de subir na próxima vez e o nome dela. */
+/**
+ * Uma porta da aplicação: com comando próprio, a caixa de subir na próxima vez e o nome dela; com o
+ * sandbox de pé e a porta conferida, o ponto de se ela responde.
+ */
 function AppRow({
   variable,
   port,
   app,
+  healthy,
   boxed,
   onChoose,
   onVisit,
@@ -36,12 +41,15 @@ function AppRow({
   readonly variable: string;
   readonly port: number;
   readonly app: SandboxApp | undefined;
+  /** Se a porta conferida responde agora (sem conferir, ou parado, nada). */
+  readonly healthy: boolean | undefined;
   /** Se a lista tem caixas: aí as colunas de caixa e de botão ficam guardadas. */
   readonly boxed: boolean;
   readonly onChoose: (chosen: boolean) => void;
   readonly onVisit: (port: number) => void;
 }): ReactElement {
   const wording = useWording();
+  const said = useHealthWording();
   const box =
     app === undefined ? (
       <Slot of="box" />
@@ -57,6 +65,14 @@ function AppRow({
       after={boxed ? <Slot /> : undefined}
       before={boxed ? box : undefined}
       links={[{ value: String(port), label: wording.openPort(port), onPress: () => onVisit(port) }]}
+      mark={
+        healthy === undefined ? undefined : (
+          <Dot
+            label={healthy ? said.answers : said.silent}
+            tone={healthy ? 'positive' : 'pending'}
+          />
+        )
+      }
       name={app?.name ?? wording.portName(variable)}
     />
   );
@@ -158,6 +174,7 @@ export function ContainersComponent({
           <AppRow
             app={apps.find(({ env }) => env === variable)}
             boxed={boxed}
+            healthy={up ? sandbox.health?.[variable] : undefined}
             key={variable}
             onChoose={(next) => void chooseApp(variable, next)}
             onVisit={onVisit}

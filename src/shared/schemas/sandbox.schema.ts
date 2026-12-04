@@ -33,6 +33,16 @@ const recipePortSchema = z.strictObject({
    * porta ganha a caixa de subir na próxima vez, e só as marcadas sobem (junto com o `run`, se há).
    */
   run: z.string().min(1).optional(),
+  /**
+   * Como saber que o serviço desta porta está de pé: um caminho (`/health`) é um GET nele, saudável
+   * com 2xx ou 3xx; `tcp` basta a porta aceitar conexão. Com ele, a aplicação só fica no ar (e o
+   * `sandbox_start` só devolve) quando todas as portas com saúde que sobem respondem. A porta que diz
+   * que a aplicação subiu (a `open`) é sempre conferida: sem `health`, basta aceitar conexão.
+   */
+  health: z
+    .string()
+    .regex(/^(?:tcp|\/\S*)$/, 'Use tcp, ou um caminho HTTP que começa com / (/health).')
+    .optional(),
 });
 
 /** Uma bateria de testes do projeto: o id (que os agentes pedem), o nome, o comando e o limite. */
@@ -211,6 +221,11 @@ export const sandboxSchema = z.strictObject({
   error: z.string().nullable(),
   /** O chat que criou a pasta, ou que subiu a aplicação nela por um caminho dado. */
   chat: z.string().min(1).optional(),
+  /**
+   * Subindo ou no ar: se cada porta conferida (as com `health` na receita, ou a `open`) responde agora,
+   * pela variável. Sem nada para conferir, ausente.
+   */
+  health: z.record(envNameSchema, z.boolean()).optional(),
 });
 
 /**

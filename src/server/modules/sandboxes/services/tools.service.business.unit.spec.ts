@@ -25,6 +25,8 @@ import { RunService } from './run.service';
 import { StageService } from './stage.service';
 import { StartService } from './start.service';
 import { CreateService } from './create.service';
+import { GlanceService } from './glance.service';
+import { HealthService } from './health.service';
 import { RegisterService } from './register.service';
 import { FixedMock as FixedGit } from '../../../shared/providers/git/mocks/fixed.mock';
 import { RiseService } from './rise.service';
@@ -64,10 +66,10 @@ const RECIPE =
  * e a aplicação responde na hora (ou nunca, com `answering` falso); o git conhece também os
  * repositórios `others`.
  */
-function world(setup = 0, answering = true, others: readonly string[] = []) {
+function world(setup = 0, answering = true, others: readonly string[] = [], recipe = RECIPE) {
   const project = folder();
   mkdirSync(join(project, '.verbo'));
-  writeFileSync(join(project, '.verbo/sandbox.yaml'), RECIPE);
+  writeFileSync(join(project, '.verbo/sandbox.yaml'), recipe);
   const disk = new FsAdapter('/');
   const records = new RecordsRepository(new FsAdapter(folder()));
   const runs = new RunsRepository();
@@ -109,18 +111,19 @@ function world(setup = 0, answering = true, others: readonly string[] = []) {
   const look = new LookService(records, runs, view, plans);
   const stop = new StopService(records, runs, view, docker);
   const create = new CreateService(register, new StartService(prepare, launch, view), view);
+  const health = new HealthService(records, plans, table, runs);
   const tools = new ToolsService(
-    look,
+    new GlanceService(look, health),
     new SwitchService(
       new ChooseService(register, new SelectService(records, plans)),
       look,
       stop,
       clock,
     ),
-    new RiseService(create, look, clock),
+    new RiseService(create, look, health, clock),
     stop,
   );
-  return { project, record, records, runs, supervisor, clock, tools, git };
+  return { project, record, records, runs, table, supervisor, clock, tools, git };
 }
 
 /** Um chat do projeto, fora da cópia de uma tarefa. */
@@ -166,13 +169,26 @@ function composed(project: string, path: string): void {
   );
 }
 
-/** O que a ferramenta diz da cópia, no estado dado, com as linhas dos containers. */
-function answered(status: string, ...containers: string[]): string {
+/** A linha da porta que diz que a aplicação subiu, sem conferir, ou conferida (e respondendo ou não). */
+function opened(health?: boolean): string {
+  const line = '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000';
+  if (health === undefined) return line;
+  return `${line} — ${health ? 'pronto (aceita conexão)' : 'sem resposta (não aceita conexão)'}`;
+}
+
+/** O fim da resposta de quem subiu com todas as portas conferidas respondendo. */
+const ALL_UP = '\n\nTodos os serviços conferidos respondem: Aplicação (conexão).';
+
+/**
+ * O que a ferramenta diz da cópia, no estado dado, com as linhas dos containers (e a saúde da porta
+ * que diz que a aplicação subiu, quando conferida).
+ */
+function answered(status: string, containers: readonly string[], health?: boolean): string {
   return [
     `Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: ${status}`,
     'Endereço: http://localhost:20000',
     'Serviços e portas:',
-    '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
+    opened(health),
     '- REDIS_PORT (REDIS_PORT): localhost:20001',
     ...containers,
   ].join('\n');
@@ -204,15 +220,7 @@ describe('ToolsService (sandboxes)', () => {
     await settle();
     await clock.elapse();
     await settle();
-    expect(await answer).toBe(
-      [
-        'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: running',
-        'Endereço: http://localhost:20000',
-        'Serviços e portas:',
-        '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
-        '- REDIS_PORT (REDIS_PORT): localhost:20001',
-      ].join('\n'),
-    );
+    expect(await answer).toBe(`${answered('running', [], true)}${ALL_UP}`);
     expect(supervisor.spawned.map((spawned) => spawned.script)).toStrictEqual([
       'pnpm install',
       'pnpm dev',
@@ -271,13 +279,11 @@ describe('ToolsService (sandboxes)', () => {
     );
     expect(await answer).toBe(
       [
-        'A aplicação ainda não respondeu depois de 1 min.',
+        'Depois de 1 min, a aplicação ainda não está toda de pé (starting).',
+        'Sem resposta: Aplicação (conexão).',
+        'O motivo costuma estar no fim da saída, abaixo. Chame sandbox_start de novo para seguir esperando.',
         '',
-        'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: starting',
-        'Endereço: http://localhost:20000',
-        'Serviços e portas:',
-        '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
-        '- REDIS_PORT (REDIS_PORT): localhost:20001',
+        answered('starting', [], false),
         '',
         'Saída:',
         '```',
@@ -343,16 +349,16 @@ describe('ToolsService (sandboxes)', () => {
         'Sandbox main (main-t1), branch main: running',
         'Endereço: http://localhost:20000',
         'Serviços e portas:',
-        '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
+        opened(true),
         '- REDIS_PORT (REDIS_PORT): localhost:20001',
-      ].join('\n'),
+      ].join('\n') + ALL_UP,
     );
     const created = records.get('main-t1');
     expect(created.ok && created.value.path).toBe(project);
   });
 
   test('[TOOL1-BUS-U10] with a path, the application of another worktree of the project goes up, noted as the chat’s', async () => {
-    const { project, records, clock, tools, git } = world();
+    const { project, records, supervisor, clock, tools, git } = world();
     const copy = folder();
     git.addWorktree(project, copy, { from: 'main', branch: 'verbo/filtro' });
     const chat = outside(project);
@@ -365,22 +371,24 @@ describe('ToolsService (sandboxes)', () => {
         'Sandbox verbo/filtro (verbo-filtro-t1), branch verbo/filtro: running',
         'Endereço: http://localhost:20000',
         'Serviços e portas:',
-        '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
+        opened(true),
         '- REDIS_PORT (REDIS_PORT): localhost:20001',
-      ].join('\n'),
+      ].join('\n') + ALL_UP,
     );
     const created = records.get('verbo-filtro-t1');
     expect(created.ok && [created.value.path, created.value.chat]).toStrictEqual([copy, 'tarefa']);
-    // Uma pasta de dentro da worktree é a mesma aplicação, já no ar.
+    // Uma pasta de dentro da worktree é a mesma aplicação, já no ar: não sobe de novo.
+    const spawned = supervisor.spawned.length;
     expect(await call(tools, chat, 'sandbox_start', { path: `${copy}/src` })).toBe(
       [
         'Sandbox verbo/filtro (verbo-filtro-t1), branch verbo/filtro: running',
         'Endereço: http://localhost:20000',
         'Serviços e portas:',
-        '- Aplicação (PORT, a que diz que a aplicação subiu): localhost:20000',
+        opened(true),
         '- REDIS_PORT (REDIS_PORT): localhost:20001',
-      ].join('\n'),
+      ].join('\n') + ALL_UP,
     );
+    expect(supervisor.spawned.length).toBe(spawned);
   });
 
   test('[TOOL1-BUS-U11] a path of another repository, or of no repository, is refused', async () => {
@@ -400,19 +408,21 @@ describe('ToolsService (sandboxes)', () => {
     composed(project, record.path);
     const chat = chatIn(record.path, project);
     expect(await call(tools, chat, 'sandbox_start', { services: ['worker'], wait: false })).toBe(
-      answered(
-        'preparing',
+      answered('preparing', [
         'Containers dos composes: db, worker',
         'Desligados (suba com services para ligar): inference',
-      ),
+      ]),
     );
     const saved = records.get('busca-t1');
     expect(saved.ok && saved.value.services).toStrictEqual(['worker']);
     expect(await call(tools, chat, 'sandbox_status', { lines: 0 })).toBe(
       answered(
         'starting',
-        'Containers dos composes: db, worker',
-        'Desligados (suba com services para ligar): inference',
+        [
+          'Containers dos composes: db, worker',
+          'Desligados (suba com services para ligar): inference',
+        ],
+        true,
       ),
     );
   });
@@ -435,18 +445,17 @@ describe('ToolsService (sandboxes)', () => {
     await clock.elapse();
     await settle();
     expect(await started).toBe(
-      answered('running', 'Containers dos composes: db, inference, worker'),
+      `${answered('running', ['Containers dos composes: db, inference, worker'], true)}${ALL_UP}`,
     );
     const changed = call(tools, chat, 'sandbox_start', { services: ['db'], wait: false });
     await settle();
     await clock.elapse();
     await settle();
     expect(await changed).toBe(
-      answered(
-        'starting',
+      answered('starting', [
         'Containers dos composes: db',
         'Desligados (suba com services para ligar): inference, worker',
-      ),
+      ]),
     );
     expect(supervisor.spawned.map((spawned) => [spawned.script, spawned.stopped])).toStrictEqual([
       ['pnpm install', false],
@@ -457,8 +466,91 @@ describe('ToolsService (sandboxes)', () => {
     await settle();
     await clock.elapse();
     await settle();
-    expect(await back).toBe(answered('starting', 'Containers dos composes: db, inference, worker'));
+    expect(await back).toBe(
+      answered('starting', ['Containers dos composes: db, inference, worker']),
+    );
     const saved = records.get('busca-t1');
     expect(saved.ok && saved.value.services).toBeUndefined();
+  });
+
+  test('[TOOL1-BUS-U15] sandbox_start waits for the health path of the API, and says who answered and who did not', async () => {
+    const api = `${RECIPE}  - env: API_PORT\n    name: API\n    health: /health\n`;
+    const { project, record, table, clock, tools } = world(0, true, [], api);
+    // As portas na ordem da receita: PORT, REDIS_PORT e a da API.
+    table.silent.add(20002);
+    const answer = call(tools, chatIn(record.path, project), 'sandbox_start', {
+      timeoutMinutes: 1,
+    });
+    await settle();
+    await Array.from({ length: 30 }).reduce<Promise<void>>(
+      (previous) => previous.then(() => clock.elapse()).then(settle),
+      Promise.resolve(),
+    );
+    expect(await answer).toBe(
+      [
+        'Depois de 1 min, a aplicação ainda não está toda de pé (starting).',
+        'Prontos: Aplicação (conexão).',
+        'Sem resposta: API (GET /health).',
+        'O motivo costuma estar no fim da saída, abaixo. Chame sandbox_start de novo para seguir esperando.',
+        '',
+        'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: starting',
+        'Endereço: http://localhost:20000',
+        'Serviços e portas:',
+        opened(true),
+        '- REDIS_PORT (REDIS_PORT): localhost:20001',
+        '- API (API_PORT): localhost:20002 — sem resposta (GET /health ainda não devolve 2xx ou 3xx)',
+        '',
+        'Saída:',
+        '```',
+        '▸ pnpm install',
+        '▸ pnpm dev',
+        '```',
+      ].join('\n'),
+    );
+  });
+
+  test('[TOOL1-BUS-U16] sandbox_status checks the health of each port of an application that is up', async () => {
+    const api = `${RECIPE}  - env: API_PORT\n    name: API\n    health: /health\n`;
+    const { project, record, table, clock, tools } = world(0, true, [], api);
+    const chat = chatIn(record.path, project);
+    const started = call(tools, chat, 'sandbox_start', {});
+    await settle();
+    await clock.elapse();
+    await settle();
+    await started;
+    table.silent.add(20002);
+    expect(await call(tools, chat, 'sandbox_status', { lines: 0 })).toBe(
+      [
+        'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: running',
+        'Endereço: http://localhost:20000',
+        'Serviços e portas:',
+        opened(true),
+        '- REDIS_PORT (REDIS_PORT): localhost:20001',
+        '- API (API_PORT): localhost:20002 — sem resposta (GET /health ainda não devolve 2xx ou 3xx)',
+      ].join('\n'),
+    );
+  });
+
+  test('[TOOL1-BUS-U17] a sandbox still in the project queue after the time asked says its place in it', async () => {
+    const { project, record, records, runs, clock, tools } = world();
+    expect(records.setLimit(project, 1).ok).toBe(true);
+    expect(records.put({ ...record, id: 'outra-t1', path: folder(), name: 'Outra' }).ok).toBe(true);
+    runs.set('outra-t1', 'running');
+    const answer = call(tools, chatIn(record.path, project), 'sandbox_start', {
+      timeoutMinutes: 1,
+    });
+    await settle();
+    await Array.from({ length: 30 }).reduce<Promise<void>>(
+      (previous) => previous.then(() => clock.elapse()).then(settle),
+      Promise.resolve(),
+    );
+    expect(await answer).toBe(
+      [
+        'Depois de 1 min, o sandbox ainda espera na fila do limite do projeto: nada subiu. Chame sandbox_start de novo para seguir esperando.',
+        '',
+        'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: queued',
+        'Na fila (posição 1): o projeto já tem o limite de sandboxes no ar nesta máquina. Sobe sozinho quando um deles parar; pare outro com sandbox_stop se este for mais urgente.',
+      ].join('\n'),
+    );
   });
 });

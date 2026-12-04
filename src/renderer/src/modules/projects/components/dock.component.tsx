@@ -31,7 +31,7 @@ function Marks({
     <>
       {dock.sandboxes.length > 0 && <Icon name="terminal" size="tiny" tone="faint" />}
       {dock.sandboxes.map((sandbox) => (
-        <StatusComponent key={sandbox.id} status={sandbox.status} />
+        <StatusComponent health={sandbox.health} key={sandbox.id} status={sandbox.status} />
       ))}
       {dock.runs.length > 0 && <Icon name="lab" size="tiny" tone="faint" />}
       {dock.runs.map((run) => (
