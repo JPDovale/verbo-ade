@@ -51,6 +51,7 @@ function dockOf(sandboxes: readonly Sandbox[], runs: readonly TestRun[]) {
     'terminals:list': ok({ terminals: [] }),
     'tests:log': ok({ text: '' }),
     'tests:list': ok({ parallel: 1, suites: [], runs, total: runs.length }),
+    'chats:spec': ok(null),
   };
   window.verbo = bridgeOf(verboContracts, (channel) => {
     channels.push(channel);
@@ -72,7 +73,7 @@ describe('DockComponent', () => {
   test('[DOCK-BUS-U01] with no sandbox up and no test asked, there is no section', async () => {
     const { channels, container, unmount } = dockOf([], []);
     await waitFor(() =>
-      expect(channels.toSorted()).toStrictEqual(['sandboxes:list', 'tests:list']),
+      expect(channels.toSorted()).toStrictEqual(['chats:spec', 'sandboxes:list', 'tests:list']),
     );
     expect(container.innerHTML).toBe('');
     unmount();
@@ -116,6 +117,7 @@ describe('DockComponent', () => {
     const answers: Record<string, unknown> = {
       'tests:list': fail({ code: 'invalid', message: 'chave desconhecida' }),
       'sandboxes:list': ok({ sandboxes: [] }),
+      'chats:spec': ok(null),
     };
     window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
     const { container, unmount } = render(
@@ -171,6 +173,7 @@ describe('DockComponent', () => {
         {
           'sandboxes:list': ok({ sandboxes: [] }),
           'tests:list': ok({ parallel: 1, suites: [], runs: [run], total: 1 }),
+          'chats:spec': ok(null),
         }[channel],
       ),
     );
@@ -276,6 +279,47 @@ describe('DockComponent', () => {
       aside.getAllByText(/^(?:Context window|Pull requests|Tests)$/).map((one) => one.textContent),
     ).toStrictEqual(['Context window', 'Pull requests']);
     expect(aside.getByRole('img', { name: 'Revisor: 900' }).tagName).toBe('svg');
+    docked.unmount();
+  });
+
+  test('[DOCK-BUS-U11] the spec of the execution alone opens the sidebar, and its button shows it beside the content', async () => {
+    document.documentElement.lang = 'en';
+    localStorage.clear();
+    const at = '2026-12-03T10:00:00.000Z';
+    const spec = {
+      root: 'polaris',
+      path: '/home/ana/.verbo-ade/chats/polaris/spec.md',
+      version: 1,
+      text: '# Spec',
+      versions: [{ version: 1, at, chat: 'chat', agent: 'deneb' }],
+    };
+    const answers: Record<string, unknown> = {
+      'sandboxes:list': ok({ sandboxes: [] }),
+      'sandboxes:usage': ok({ usage: [] }),
+      'tests:list': ok({ parallel: 1, suites: [], runs: [], total: 0 }),
+      'chats:spec': ok(spec),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+    const docked = render(
+      <DockComponent
+        branches={[]}
+        chat="chat"
+        chats={['chat']}
+        folders={['/loja']}
+        project="/loja"
+      />,
+    );
+    const view = within(docked.container);
+    const show = await view.findByRole('button', { name: 'Show the spec' });
+    const when = new Intl.DateTimeFormat('en', { dateStyle: 'short', timeStyle: 'short' });
+    expect(view.getByText(/^Version 1 · /).textContent).toBe(
+      `Version 1 · ${when.format(Date.parse(at))}`,
+    );
+    fireEvent.click(show);
+    expect((await view.findByRole('heading', { name: 'Spec' })).tagName).toBe('H1');
+    expect(view.getByRole('region', { name: 'Spec · version 1' }).tagName).toBe('SECTION');
+    fireEvent.click(view.getByRole('button', { name: 'Show the spec' }));
+    expect(view.queryByRole('region', { name: 'Spec · version 1' })).toBe(null);
     docked.unmount();
   });
 });

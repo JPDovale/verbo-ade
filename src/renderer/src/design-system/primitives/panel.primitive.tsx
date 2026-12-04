@@ -22,6 +22,8 @@ export interface PanelProps {
   readonly footer?: ReactNode;
   /** Acompanha o conteúdo que cresce (uma resposta chegando), enquanto a pessoa estiver no fim. */
   readonly follow?: boolean;
+  /** Com o fundo da janela, para quando fica numa seção lateral (que não tem um). */
+  readonly canvas?: boolean;
 }
 
 /**
@@ -35,6 +37,7 @@ export function Panel({
   layout = 'column',
   footer,
   follow = false,
+  canvas = false,
 }: PanelProps): ReactElement {
   const area = useRef<HTMLElement>(null);
   const column = useRef<HTMLDivElement>(null);
@@ -52,7 +55,7 @@ export function Panel({
   }, [follow]);
   return (
     <main
-      className="scrollbar-stable min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6"
+      className={`scrollbar-stable min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6${canvas ? ' bg-canvas' : ''}`}
       onScroll={(event) => {
         const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
         atEnd.current = scrollHeight - scrollTop - clientHeight < NEAR_END;

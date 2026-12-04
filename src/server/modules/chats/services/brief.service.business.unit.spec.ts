@@ -94,6 +94,7 @@ import { LineageService } from '../../tests/services/lineage.service';
 import { LookService } from '../../sandboxes/services/look.service';
 import { RenameService } from '../../sandboxes/services/rename.service';
 import { ReadService } from './read.service';
+import { DossierService } from './dossier.service';
 import { CreateService as SandboxCreateService } from '../../sandboxes/services/create.service';
 import { ChooseService } from '../../sandboxes/services/choose.service';
 import { SelectService } from '../../sandboxes/services/select.service';
@@ -112,9 +113,9 @@ function renames(): RenameService {
 }
 
 /** A leitura das conversas, sem nenhuma conversa gravada. */
-function readings(): ReadService {
-  return new ReadService(
-    new TranscriptsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-chats'))),
+function readings(): DossierService {
+  return new DossierService(
+    new ReadService(new TranscriptsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-chats')))),
   );
 }
 

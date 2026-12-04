@@ -37,6 +37,11 @@ const CHAT: Chat = {
 
 const BROKEN = { code: 'io-failed', message: 'disco cheio' };
 
+/** Um agente, como o assunto de um chat. */
+function agent(slug: string) {
+  return { kind: 'agent' as const, slug };
+}
+
 describe('TranscriptsRepository', () => {
   test('[CHTRAN-BUS-U01] saves the chat.md with the attachments and outputs folders, and reads it back', () => {
     const dir = root();
@@ -250,5 +255,22 @@ describe('TranscriptsRepository', () => {
       title: 'Renomeado',
       lastAt: 'depois',
     });
+  });
+  test('[CHTRAN-BUS-U13] the root of an execution is the agent that got the task: a delegated agent and a subagent climb to it, never to the person', () => {
+    const transcripts = new TranscriptsRepository(new FsAdapter(root()));
+    transcripts.save({ ...CHAT, id: 'pedido' });
+    transcripts.save({ ...CHAT, id: 'polaris', subject: agent('polaris'), parent: 'pedido' });
+    transcripts.save({ ...CHAT, id: 'deneb', subject: agent('deneb'), parent: 'polaris' });
+    transcripts.save({ ...CHAT, id: 'ajuda', subagent: { caller: 'deneb', label: 'mapa' } });
+    expect(transcripts.root('ajuda')).toStrictEqual({
+      ok: true,
+      value: { ...CHAT, id: 'polaris', subject: agent('polaris'), parent: 'pedido' },
+    });
+    expect(transcripts.root('deneb')).toStrictEqual(transcripts.root('polaris'));
+    expect(transcripts.root('pedido')).toStrictEqual({
+      ok: true,
+      value: { ...CHAT, id: 'pedido' },
+    });
+    expect(transcripts.root('nenhum')).toStrictEqual(transcripts.read('nenhum'));
   });
 });

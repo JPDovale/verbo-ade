@@ -14,6 +14,7 @@ import {
   subjectSchema,
 } from '../schemas/chat.schema';
 import { projectPathSchema } from '../schemas/project.schema';
+import { executionSpecSchema } from '../schemas/spec.schema';
 import { findingSchema } from '../schemas/settings.schema';
 import { defineContract } from '../kernel/contract';
 
@@ -141,5 +142,13 @@ export const chatsContract = defineContract('chats', {
       z.strictObject({ kind: z.literal('image'), mediaType: mediaTypeSchema, data: z.string() }),
       z.strictObject({ kind: z.literal('text'), text: z.string() }),
     ]),
+  },
+  /**
+   * A spec da execução do chat (a do agente que recebeu a tarefa, que vale para todos os que ele
+   * chamou): a versão pedida (sem `version`, a atual) e todas as versões; `null` sem spec.
+   */
+  spec: {
+    input: z.strictObject({ id: chatIdSchema, version: z.number().int().min(1).optional() }),
+    output: executionSpecSchema.nullable(),
   },
 });

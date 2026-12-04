@@ -6,7 +6,10 @@ import { IconButton } from '../../../design-system/primitives/icon-button.primit
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { PullView } from '../../../../../shared/schemas/metrics.schema';
+import { useSpec, type SpecState } from '../../chats/hooks/use-spec.hook';
+import { useWording as useChatWording } from '../../chats/hooks/use-wording.hook';
 import { useDock, type Dock, type DockSource } from '../hooks/use-dock.hook';
+import { useFormats } from '../hooks/use-formats.hook';
 import { useUsage } from '../hooks/use-usage.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { ReportComponent } from '../../terminal/components/report.component';
@@ -15,6 +18,7 @@ import { ContextComponent, type AgentContext } from './context.component';
 import { DockedComponent } from './docked.component';
 import { PullComponent } from './pull.component';
 import { RunComponent } from './run.component';
+import { SpecComponent } from './spec.component';
 import { StatusComponent } from './status.component';
 import { VerdictComponent } from './verdict.component';
 
@@ -85,6 +89,36 @@ function Sandboxes({
           sandbox={sandbox}
         />
       ))}
+    </Field>
+  );
+}
+
+/** A spec da execução: a versão atual, quando foi gravada, e abri-la ao lado. */
+function Spec({
+  spec,
+  onShow,
+}: {
+  readonly spec: SpecState;
+  readonly onShow: () => void;
+}): ReactElement | null {
+  const wording = useChatWording();
+  const formats = useFormats();
+  const last = spec.status === 'ready' ? spec.spec.versions.at(-1) : undefined;
+  if (last === undefined) return null;
+  return (
+    <Field title={wording.spec}>
+      <Stack align="center" direction="row" gap="small">
+        <Text inline size="small">
+          {wording.specVersion(last.version, formats.date(Date.parse(last.at)))}
+        </Text>
+        <IconButton
+          icon="reveal"
+          label={wording.showSpec}
+          onPress={onShow}
+          shape="tiny"
+          tone="raised"
+        />
+      </Stack>
     </Field>
   );
 }
@@ -160,8 +194,11 @@ function Runs({
   );
 }
 
-/** O que está aberto ao lado: o terminal de um sandbox, ou a saída de uma execução. */
-type Side = { readonly sandbox: string } | { readonly run: string; readonly suite?: string };
+/** O que está aberto ao lado: o terminal de um sandbox, a saída de uma execução ou a spec. */
+type Side =
+  | { readonly sandbox: string }
+  | { readonly run: string; readonly suite?: string }
+  | { readonly spec: string };
 
 /** A seção aberta ao lado desta, se alguma (e o que ela mostra ainda existe). */
 function Beside({
@@ -174,6 +211,7 @@ function Beside({
   readonly onHide: () => void;
 }): ReactElement | null {
   if (!side) return null;
+  if ('spec' in side) return <SpecComponent chat={side.spec} key={side.spec} onHide={onHide} />;
   if ('run' in side) {
     const run = dock.runs.find((one) => one.id === side.run);
     if (!run) return null;
@@ -223,10 +261,12 @@ export function DockComponent({
   const wording = useWording();
   const dock = useDock(source);
   const [side, setSide] = useState<Side>();
+  const spec = useSpec(source.chat);
   const environment =
     dock.sandboxes.length + dock.worktrees.length + dock.runs.length > 0 ||
     dock.failed !== undefined;
-  if (!environment && pulls.length === 0 && contexts.length === 0) return null;
+  const papers = pulls.length > 0 || spec.status === 'ready';
+  if (!environment && !papers && contexts.length === 0) return null;
   return (
     <>
       <Beside dock={dock} onHide={() => setSide(undefined)} side={side} />
@@ -238,6 +278,12 @@ export function DockComponent({
         toggleLabel={dock.open ? wording.hideDock : wording.showDock}
       >
         <ContextComponent contexts={contexts} face={renderFace} nameOf={nameOf} />
+        <Spec
+          onShow={() =>
+            setSide((current) => (current && 'spec' in current ? undefined : { spec: source.chat }))
+          }
+          spec={spec}
+        />
         <Worktrees dock={dock} />
         <Sandboxes
           dock={dock}
