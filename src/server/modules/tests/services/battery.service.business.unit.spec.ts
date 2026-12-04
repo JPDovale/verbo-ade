@@ -21,6 +21,8 @@ import { PlanService } from '../../sandboxes/services/plan.service';
 import { PrepareService } from '../../sandboxes/services/prepare.service';
 import { RunService } from '../../sandboxes/services/run.service';
 import { StageService } from '../../sandboxes/services/stage.service';
+import { GrantsRepository } from '../../approvals/repositories/grants.repository';
+import { ExposeService } from '../../approvals/services/expose.service';
 import { QueueRepository } from '../repositories/queue.repository';
 import { BatteryService } from './battery.service';
 import { CancelService } from './cancel.service';
@@ -376,5 +378,42 @@ describe('BatteryService', () => {
       { FORCE_COLOR: '1', CLICOLOR_FORCE: '1', COMPOSE_ANSI: 'always', PORT: '20001' },
       { FORCE_COLOR: '1', CLICOLOR_FORCE: '1', COMPOSE_ANSI: 'always', PORT: '20001' },
     ]);
+  });
+
+  test('[BATTER-BUS-U08] each suite of a branch the person approved items on gets them in VERBO_APPROVALS; another branch, not', async () => {
+    const w = world();
+    const approvals = new GrantsRepository(new FsAdapter(folder()));
+    approvals.add(w.project, 'main', {
+      by: 'ana-souza',
+      at: AT,
+      chat: 'polaris-1',
+      items: ['a.spec.ts [testes-preservacao] spec apagado'],
+    });
+    const battery = new BatteryService(
+      w.suite,
+      w.queue,
+      w.docker,
+      new ExposeService(w.git, approvals),
+    );
+    const slot = slotOf(w);
+    const run = testRun(w);
+    w.queue.add(run);
+    const outcome = battery.execute(run, { slot, env: {}, suites: SUITES });
+    await end(w, 0, 0);
+    await end(w, 1, 0);
+    expect(await outcome).toStrictEqual({ status: 'passed' });
+    const given = w.supervisor.spawned.map((spawned) => spawned.env['VERBO_APPROVALS']);
+    expect(given).toHaveLength(2);
+    expect(given[0]).toMatch(/approvals\/.+-main\.json$/);
+    expect(given[1]).toBe(given[0]);
+    const other = testRun(w, { id: 't-t2', branch: 'feat/outra' });
+    w.queue.add(other);
+    const second = battery.execute(other, { slot, env: {}, suites: SUITES });
+    await end(w, 2, 0);
+    await end(w, 3, 0);
+    await second;
+    expect(
+      w.supervisor.spawned.slice(2).map((spawned) => spawned.env['VERBO_APPROVALS']),
+    ).toStrictEqual([undefined, undefined]);
   });
 });

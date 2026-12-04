@@ -52,4 +52,14 @@ describe('AidesService', () => {
     expect(new AidesService(BROKEN, HELPERS).execute(CHAT, refusing)).toStrictEqual(error);
     expect(new AidesService(RESUME, BROKEN).execute(CHAT, refusing)).toStrictEqual(error);
   });
+
+  test('[AIDES-BUS-U03] the chat also takes request_approval when it is given, after the others', () => {
+    const approvals = { execute: () => [tool('request_approval')] };
+    expect(names(new AidesService(RESUME, HELPERS, approvals))).toStrictEqual([
+      'continue_agent',
+      'run_subagents',
+      'request_approval',
+    ]);
+    expect(names(new AidesService(NONE, NONE, { execute: () => [] }))).toStrictEqual([]);
+  });
 });

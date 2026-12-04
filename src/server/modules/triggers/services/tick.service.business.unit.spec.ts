@@ -16,6 +16,7 @@ import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock'
 import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
 import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
 import { EvalsService } from '../../agents/services/evals.service';
+import { GroundService } from '../../agents/services/ground.service';
 import { RelayRepository } from '../../browser/repositories/relay.repository';
 import { DriveService } from '../../browser/services/drive.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
@@ -26,6 +27,7 @@ import { TurnsRepository } from '../../chats/repositories/turns.repository';
 import { AidesService } from '../../chats/services/aides.service';
 import { BenchService } from '../../chats/services/bench.service';
 import { BriefService } from '../../chats/services/brief.service';
+import { MemberService } from '../../chats/services/member.service';
 import { ContinueService } from '../../chats/services/continue.service';
 import { CreateService } from '../../chats/services/create.service';
 import { DelegateService } from '../../chats/services/delegate.service';
@@ -270,7 +272,12 @@ function idleRounds(place: Place): RoundsService {
   const { request, queue } = queueing(folder());
   const checks = new CheckService(request, new WaitService(queue));
   const guard = new GuardService(new GitMock([]));
-  const evals = new EvalsService(definitions, new SupervisorMock(), checks, guard);
+  const evals = new EvalsService(
+    definitions,
+    new SupervisorMock(),
+    checks,
+    new GroundService(guard),
+  );
   const transcripts = new TranscriptsRepository(new FsAdapter(place.config));
   return new RoundsService(definitions, evals, transcripts, new FixedMock());
 }
@@ -359,7 +366,7 @@ function sending(place: Place, turns: TurnsRepository, claude: ClaudeMock): Send
     new ResolveService(transcripts, links, accounts, retarget),
     new PlansRepository(new FsAdapter(place.config), disk),
     toolbox(place, turns),
-    new CastService(definitions, mine),
+    new MemberService(new CastService(definitions, mine)),
   );
   const documents = new FsAdapter(place.config);
   const record = new RecordService(

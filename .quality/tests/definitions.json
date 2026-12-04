@@ -2845,6 +2845,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/agents/services/ground.service.ts": {
+      "code": "AGGRND",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/agents/services/list.service.ts": {
       "code": "AGLISS",
       "categories": {
@@ -2874,6 +2883,51 @@
     },
     "src/server/modules/agents/services/scripts.service.ts": {
       "code": "AGSCRS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/approvals/repositories/grants.repository.ts": {
+      "code": "APREPO",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/approvals/services/approval-tools.service.ts": {
+      "code": "APTOOL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/approvals/services/authority.service.ts": {
+      "code": "APAUTH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/approvals/services/expose.service.ts": {
+      "code": "APEXPO",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/approvals/services/scope.service.ts": {
+      "code": "APSCOP",
       "categories": {
         "business": true,
         "validation": false,
@@ -3279,6 +3333,15 @@
     },
     "src/server/modules/chats/services/list.service.ts": {
       "code": "CHLSTS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/member.service.ts": {
+      "code": "CHMEMB",
       "categories": {
         "business": true,
         "validation": false,

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { AppError } from '../kernel/error';
 import type { Result } from '../kernel/result';
 import { runtimeSchema, slugSchema, type Runtime } from './agent.schema';
+import { approvalItemSchema } from './approval.schema';
 import type { McpServer } from './mcp.schema';
 import type { Tokens } from './metrics.schema';
 import { branchSchema, projectPathSchema } from './project.schema';
@@ -147,7 +148,8 @@ const questionSchema = z.strictObject({
 
 /**
  * O que o assistente pede à pessoa no meio de um turno, e o turno espera a resposta: permissão para
- * usar uma ferramenta (o nome, um resumo da entrada e o porquê) ou respostas para perguntas.
+ * usar uma ferramenta (o nome, um resumo da entrada e o porquê), respostas para perguntas ou a
+ * aprovação de itens que um eval apontou numa branch (a `request_approval`).
  */
 const askSchema = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -157,15 +159,23 @@ const askSchema = z.discriminatedUnion('kind', [
     reason: z.string().optional(),
   }),
   z.strictObject({ kind: z.literal('questions'), questions: z.array(questionSchema).min(1) }),
+  z.strictObject({
+    kind: z.literal('approval'),
+    branch: branchSchema,
+    items: z.array(approvalItemSchema).min(1),
+    reason: z.string().optional(),
+  }),
 ]);
 
 /**
- * A resposta da pessoa: permitir uma vez, permitir sempre neste chat ou negar; ou, para perguntas, a
- * resposta de cada uma (pelo texto da pergunta; várias opções, separadas por vírgula).
+ * A resposta da pessoa: permitir uma vez, permitir sempre neste chat ou negar; para perguntas, a
+ * resposta de cada uma (pelo texto da pergunta; várias opções, separadas por vírgula); para uma
+ * aprovação, os itens que ela aprovou (nenhum: negou).
  */
 export const answerSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('permission'), decision: z.enum(['allow', 'always', 'deny']) }),
   z.strictObject({ kind: z.literal('questions'), answers: z.record(z.string(), z.string()) }),
+  z.strictObject({ kind: z.literal('approval'), approved: z.array(approvalItemSchema) }),
 ]);
 
 /** Um pedido esperando resposta num turno: o id (para responder a ele) e o pedido. */

@@ -33,6 +33,7 @@ import { WaitService } from '../../tests/services/wait.service';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
 import { RoundsService } from './rounds.service';
 import { EvalsService } from '../../agents/services/evals.service';
+import { GroundService } from '../../agents/services/ground.service';
 import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import type { AppError } from '../../../../shared/kernel/error';
@@ -166,7 +167,7 @@ function world(
           definitions,
           new SupervisorMock(),
           checks(new GitMock([]), root()),
-          new GuardService(new GitMock([])),
+          new GroundService(new GuardService(new GitMock([]))),
         ),
         transcripts,
         new FixedMock(),

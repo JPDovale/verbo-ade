@@ -8,6 +8,7 @@ import { DispatchService } from './dispatch.service';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BriefService } from './brief.service';
+import { MemberService } from './member.service';
 import { DelegateService } from './delegate.service';
 import { CreateService } from './create.service';
 import { LineupService } from './lineup.service';
@@ -19,6 +20,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { CheckService } from '../../tests/services/check.service';
 import { RoundsService } from './rounds.service';
 import { EvalsService } from '../../agents/services/evals.service';
+import { GroundService } from '../../agents/services/ground.service';
 import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { DriveService } from '../../browser/services/drive.service';
@@ -275,7 +277,7 @@ function world(
           readings(),
         ),
       ),
-      cast,
+      new MemberService(cast),
     ),
     new RecordService(
       new TranscriptsRepository(faulty),
@@ -362,7 +364,7 @@ function idleRounds(
   transcripts: TranscriptsRepository,
 ): RoundsService {
   const suites = checks(new GitMock([]), root());
-  const guard = new GuardService(new GitMock([]));
+  const guard = new GroundService(new GuardService(new GitMock([])));
   const evals = new EvalsService(definitions, new SupervisorMock(), suites, guard);
   return new RoundsService(definitions, evals, transcripts, new FixedMock());
 }

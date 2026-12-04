@@ -52,4 +52,24 @@ describe('AskedComponent', () => {
     );
     expect(container.textContent).toBe('Qual banco?PostgresQual nome?No answer');
   });
+
+  test('[CHAKDC-BUS-U03] an approval answered: the branch, how many items were approved and which; none is a denial', () => {
+    document.documentElement.lang = 'en';
+    const ask = { kind: 'approval' as const, branch: 'feat/banco', items: ['a [r] m', 'b [r] n'] };
+    const approved = render(
+      <AskedComponent
+        event={{ type: 'ask', at, ask, answer: { kind: 'approval', approved: ['a [r] m'] } }}
+      />,
+    );
+    expect(approved.container.textContent).toBe(
+      'Approve these changes on feat/banco?Approved 1 of 2a [r] m',
+    );
+    const denied = render(
+      <AskedComponent
+        event={{ type: 'ask', at, ask, answer: { kind: 'approval', approved: [] } }}
+      />,
+    );
+    expect(denied.container.textContent).toBe('Approve these changes on feat/banco?Denied');
+    expect(denied.container.querySelector('span.text-danger')?.textContent).toBe('Denied');
+  });
 });

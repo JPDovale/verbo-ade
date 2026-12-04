@@ -9,6 +9,7 @@ import { DispatchService } from '../services/dispatch.service';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BriefService } from '../services/brief.service';
+import { MemberService } from '../services/member.service';
 import { DelegateService } from '../services/delegate.service';
 import { CreateService } from '../services/create.service';
 import { LineupService } from '../services/lineup.service';
@@ -20,6 +21,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { CheckService } from '../../tests/services/check.service';
 import { RoundsService } from '../services/rounds.service';
 import { EvalsService } from '../../agents/services/evals.service';
+import { GroundService } from '../../agents/services/ground.service';
 import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { DriveService } from '../../browser/services/drive.service';
@@ -282,7 +284,7 @@ function handler(
                 new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
                 new SupervisorMock(),
                 checks(new GitMock([]), root()),
-                new GuardService(new GitMock([])),
+                new GroundService(new GuardService(new GitMock([]))),
               ),
               w.transcripts,
               new FixedMock(),
@@ -306,7 +308,7 @@ function handler(
                     new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
                     new SupervisorMock(),
                     checks(new GitMock([]), root()),
-                    new GuardService(new GitMock([])),
+                    new GroundService(new GuardService(new GitMock([]))),
                   ),
                   w.transcripts,
                   new FixedMock(),
@@ -326,11 +328,13 @@ function handler(
             readings(),
           ),
         ),
-        new CastService(
-          new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
-          new MineService(
-            new PersonService(new GitMock([])),
-            new PeopleRepository(new FsAdapter('/')),
+        new MemberService(
+          new CastService(
+            new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+            new MineService(
+              new PersonService(new GitMock([])),
+              new PeopleRepository(new FsAdapter('/')),
+            ),
           ),
         ),
       ),

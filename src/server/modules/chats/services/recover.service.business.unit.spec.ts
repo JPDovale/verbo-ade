@@ -12,6 +12,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { CheckService } from '../../tests/services/check.service';
 import { RoundsService } from './rounds.service';
 import { EvalsService } from '../../agents/services/evals.service';
+import { GroundService } from '../../agents/services/ground.service';
 import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { DriveService } from '../../browser/services/drive.service';
@@ -48,6 +49,7 @@ import { LinksRepository } from '../repositories/links.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { TurnsRepository } from '../repositories/turns.repository';
 import { BriefService } from './brief.service';
+import { MemberService } from './member.service';
 import { DelegateService } from './delegate.service';
 import { CreateService } from './create.service';
 import { LineupService } from './lineup.service';
@@ -302,7 +304,7 @@ function world(
               new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
               new SupervisorMock(),
               checks(new GitMock([]), root()),
-              new GuardService(new GitMock([])),
+              new GroundService(new GuardService(new GitMock([]))),
             ),
             transcripts,
             new FixedMock(),
@@ -326,7 +328,7 @@ function world(
                   new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
                   new SupervisorMock(),
                   checks(new GitMock([]), root()),
-                  new GuardService(new GitMock([])),
+                  new GroundService(new GuardService(new GitMock([]))),
                 ),
                 transcripts,
                 new FixedMock(),
@@ -346,11 +348,13 @@ function world(
           readings(),
         ),
       ),
-      new CastService(
-        new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
-        new MineService(
-          new PersonService(new GitMock([])),
-          new PeopleRepository(new FsAdapter('/')),
+      new MemberService(
+        new CastService(
+          new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
+          new MineService(
+            new PersonService(new GitMock([])),
+            new PeopleRepository(new FsAdapter('/')),
+          ),
         ),
       ),
     ),
