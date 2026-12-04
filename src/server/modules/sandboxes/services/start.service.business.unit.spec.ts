@@ -141,6 +141,7 @@ describe('StartService', () => {
         branch: 'loja',
         ports: { PORT: 20000 },
         status: 'running',
+        health: { PORT: true },
         url: 'http://localhost:20000',
         error: null,
       },

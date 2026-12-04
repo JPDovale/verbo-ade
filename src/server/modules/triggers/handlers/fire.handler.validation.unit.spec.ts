@@ -77,6 +77,8 @@ import { PlanService } from '../../sandboxes/services/plan.service';
 import { PrepareService } from '../../sandboxes/services/prepare.service';
 import { RegisterService } from '../../sandboxes/services/register.service';
 import { RenameService } from '../../sandboxes/services/rename.service';
+import { GlanceService } from '../../sandboxes/services/glance.service';
+import { HealthService } from '../../sandboxes/services/health.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { RunService } from '../../sandboxes/services/run.service';
 import { SelectService } from '../../sandboxes/services/select.service';
@@ -193,8 +195,10 @@ function sandboxTools(): SandboxToolsService {
   const stop = new SandboxStopService(records, runs, view, docker);
   const choose = new ChooseService(register, new SelectService(records, plans));
   const change = new SwitchService(choose, look, stop, clock);
-  const rise = new RiseService(new SandboxCreateService(register, start, view), look, clock);
-  return new SandboxToolsService(look, change, rise, stop);
+  const health = new HealthService(records, plans, ports, runs);
+  const create = new SandboxCreateService(register, start, view);
+  const rise = new RiseService(create, look, health, clock);
+  return new SandboxToolsService(new GlanceService(look, health), change, rise, stop);
 }
 
 /** As ferramentas de GitHub, do navegador, dos sandboxes e de leitura, sem nada conectado. */

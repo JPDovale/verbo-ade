@@ -9,8 +9,17 @@ export abstract class PortsProvider {
    */
   abstract free(port: number): Promise<Result<boolean, AppError>>;
   /**
-   * Espera a porta começar a responder no `localhost` (IPv4 ou IPv6): `true` quando responde, `false`
-   * se `gone` terminar antes (a aplicação caiu, ou foi parada).
+   * Se a aplicação atende a porta agora, no `localhost` (IPv4 ou IPv6): com `path`, um GET nele que
+   * devolve 2xx ou 3xx; sem ele (`null`), basta aceitar a conexão. Uma conferência só, com prazo curto.
    */
-  abstract ready(port: number, gone: Promise<unknown>): Promise<Result<boolean, AppError>>;
+  abstract probe(port: number, path: string | null): Promise<Result<boolean, AppError>>;
+  /**
+   * Espera a porta começar a responder (como em `probe`, com o mesmo `path`): `true` quando responde,
+   * `false` se `gone` terminar antes (a aplicação caiu, ou foi parada).
+   */
+  abstract ready(
+    port: number,
+    path: string | null,
+    gone: Promise<unknown>,
+  ): Promise<Result<boolean, AppError>>;
 }

@@ -2089,6 +2089,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/projects/hooks/use-health-wording.hook.ts": {
+      "code": "USEHEA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/projects/hooks/use-log.hook.ts": {
       "code": "USELOG",
       "categories": {
@@ -4555,6 +4564,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/glance.service.ts": {
+      "code": "GLANCE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/guard.service.ts": {
       "code": "SBGRDS",
       "categories": {
@@ -4566,6 +4584,15 @@
     },
     "src/server/modules/sandboxes/services/halt.service.ts": {
       "code": "HALT00",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/health.service.ts": {
+      "code": "HEALTH",
       "categories": {
         "business": true,
         "validation": false,
@@ -4683,6 +4710,15 @@
     },
     "src/server/modules/sandboxes/services/prepare.service.ts": {
       "code": "PREPAR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/pulse.service.ts": {
+      "code": "PULSE",
       "categories": {
         "business": true,
         "validation": false,
@@ -5815,6 +5851,15 @@
       },
       "level": "unit"
     },
+    "src/shared/kernel/calendar.ts": {
+      "code": "KCALDR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/shared/kernel/command.ts": {
       "code": "CMD",
       "categories": {
@@ -5826,15 +5871,6 @@
     },
     "src/shared/kernel/contract.ts": {
       "code": "CONTR",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/shared/kernel/calendar.ts": {
-      "code": "KCALDR",
       "categories": {
         "business": true,
         "validation": false,

@@ -67,4 +67,16 @@ describe('ViewService', () => {
     expect(view.execute({ ...RECORD, kind: 'slot' }).kind).toBe('sandbox');
     expect(view.execute(RECORD).kind).toBe('sandbox');
   });
+
+  test('[VIEW-BUS-U05] going up or up, the sandbox shows whether each checked port answers', () => {
+    const runs = new RunsRepository();
+    const view = new ViewService(runs);
+    runs.set('loja-t1', 'running');
+    expect(view.execute(RECORD).health).toBe(undefined);
+    runs.heal('loja-t1', 'WEB_PORT', true);
+    runs.heal('loja-t1', 'API_PORT', false);
+    expect(view.execute(RECORD).health).toStrictEqual({ WEB_PORT: true, API_PORT: false });
+    runs.set('loja-t1', 'stopped');
+    expect(view.execute(RECORD).health).toBe(undefined);
+  });
 });

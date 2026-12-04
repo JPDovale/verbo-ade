@@ -17,13 +17,15 @@ export interface Service {
 
 /**
  * Um sandbox como está agora, os serviços dele com as portas, os serviços dos composes (os que sobem
- * e os desligados) e o que a aplicação escreveu.
+ * e os desligados), o que a aplicação escreveu e, na fila do limite do projeto, o lugar dele nela
+ * (1 é o próximo a subir; fora da fila, `null`).
  */
 export interface Look {
   readonly sandbox: Sandbox;
   readonly services: readonly Service[];
   readonly containers: Containers;
   readonly log: string;
+  readonly position: number | null;
 }
 
 /** Os nomes das portas do sandbox, pelo plano; sem plano, cada porta pela variável. */
@@ -71,6 +73,19 @@ export class LookService {
       services: servicesOf(record, plan),
       containers: PlanService.containersOf(plan?.composes ?? [], record.services),
       log: this.runs.log(record.id),
+      position: this.positionOf(record, all.ok ? all.value : []),
     };
+  }
+
+  /** O lugar do sandbox na fila do projeto dele (só os do mesmo projeto contam); fora dela, nada. */
+  private positionOf(record: SandboxRecord, all: readonly SandboxRecord[]): number | null {
+    const project = new Set(
+      all.filter((other) => other.project === record.project).map((other) => other.id),
+    );
+    const index = this.runs
+      .waiting()
+      .filter((id) => project.has(id))
+      .indexOf(record.id);
+    return index === -1 ? null : index + 1;
   }
 }

@@ -188,7 +188,7 @@ function Sandboxes({
               detail={wording.status(sandbox.status)}
               height="roomy"
               label={sandbox.branch ?? wording.detached(sandbox.from)}
-              leading={<StatusComponent status={sandbox.status} />}
+              leading={<StatusComponent health={sandbox.health} status={sandbox.status} />}
               onPress={() => onOpen({ kind: 'sandbox', slug: sandbox.id })}
             />
           </Card>

@@ -2,16 +2,10 @@ import { COLORS } from '../../../../shared/kernel/terminal';
 import type { Recipe, SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import type { RecordsRepository } from '../repositories/records.repository';
 import type { RunsRepository } from '../repositories/runs.repository';
+import { HealthService, type Check } from './health.service';
 import type { Plan } from './plan.service';
 import type { RunService } from './run.service';
 import type { StageService } from './stage.service';
-
-/** Se a parte da aplicação nesta porta sobe: a do `run` (sem comando próprio) ou a marcada. */
-function rises(recipe: Recipe, record: SandboxRecord, env: string): boolean {
-  const port = recipe.ports.find((one) => one.env === env);
-  if (port?.run === undefined) return recipe.run !== undefined;
-  return record.apps === undefined || record.apps.includes(env);
-}
 
 /**
  * O comando que sobe a aplicação: o `run` e o de cada porta marcada, juntos numa linha do shell
@@ -19,26 +13,27 @@ function rises(recipe: Recipe, record: SandboxRecord, env: string): boolean {
  */
 function commandOf(recipe: Recipe, record: SandboxRecord): string | null {
   const own = recipe.ports.flatMap((port) =>
-    port.run !== undefined && rises(recipe, record, port.env) ? [port.run] : [],
+    port.run !== undefined && HealthService.rises(recipe, record, port.env) ? [port.run] : [],
   );
   const parts = recipe.run === undefined ? own : [recipe.run, ...own];
   if (parts.length <= 1) return parts[0] ?? null;
   return `${parts.map((part) => `(${part}) &`).join(' ')} wait`;
 }
 
-/** A porta que diz que a aplicação subiu: a open, se a parte dela sobe; senão, a primeira marcada. */
-function watchOf(recipe: Recipe, record: SandboxRecord): number | undefined {
-  const env =
-    record.open !== null && rises(recipe, record, record.open)
-      ? record.open
-      : recipe.ports.find((port) => port.run !== undefined && rises(recipe, record, port.env))?.env;
-  return env === undefined ? undefined : record.ports[env];
+/**
+ * As portas que deixam a aplicação no ar quando todas respondem: as com saúde e a que diz que ela
+ * subiu (nenhuma, nada a esperar).
+ */
+function watchOf(recipe: Recipe, record: SandboxRecord): readonly Check[] | undefined {
+  const checks = HealthService.checksOf(recipe, record);
+  return checks.length === 0 ? undefined : checks;
 }
 
 /**
  * Sobe a aplicação de um sandbox que já tem as portas: prepara a cópia (os arquivos de fora do git
  * e os composes, com as portas dele), roda o `setup` e o `seed` na primeira vez, sobe o `run` (com o
- * comando de cada porta marcada) e acompanha até ele sair. Um pedido de
+ * comando de cada porta marcada), o deixa no ar quando as portas com saúde (e a que diz que ele subiu)
+ * respondem, e acompanha até ele sair. Um pedido de
  * parar no meio (o estado `stopping`) é atendido entre um passo e outro; a aplicação que sai sem
  * ninguém pedir deixa o sandbox caído, com o código de saída (ou parado, se ela saiu bem).
  */

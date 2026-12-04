@@ -14,6 +14,9 @@ import { ChooseService } from '../modules/sandboxes/services/choose.service';
 import { ContainerToolsService } from '../modules/sandboxes/services/container-tools.service';
 import { ContainersService } from '../modules/sandboxes/services/containers.service';
 import { HaltService } from '../modules/sandboxes/services/halt.service';
+import { GlanceService } from '../modules/sandboxes/services/glance.service';
+import { HealthService } from '../modules/sandboxes/services/health.service';
+import { PulseService } from '../modules/sandboxes/services/pulse.service';
 import { SelectService } from '../modules/sandboxes/services/select.service';
 import { AppsService } from '../modules/sandboxes/services/apps.service';
 import { ChooseAppsService } from '../modules/sandboxes/services/choose-apps.service';
@@ -164,18 +167,27 @@ function terminaling(base: Base, kit: Kit, runs: RunsRepository): Handler[] {
 
 /** De quanto em quanto tempo a limpeza procura sandboxes sem uso (1 minuto). */
 const SWEEP_MS = 60_000;
+/** De quanto em quanto tempo a saúde dos sandboxes no ar é conferida (o ponto na interface). */
+const PULSE_MS = 5000;
 
 /**
- * O trabalho dos sandboxes no servidor: de minuto em minuto, apaga os que estão há 1 hora sem uso;
- * ao sair, fecha a fila do limite (ninguém mais sobe) e para todos os que estão rodando.
+ * O trabalho dos sandboxes no servidor: de minuto em minuto, apaga os que estão há 1 hora sem uso; a
+ * cada 5 segundos, confere a saúde dos que estão no ar; ao sair, fecha a fila do limite (ninguém mais
+ * sobe) e para todos os que estão rodando.
  */
 function sandboxesJob(
   base: Base,
-  sweep: SweepService,
+  { sweep, pulse }: { readonly sweep: SweepService; readonly pulse: PulseService },
   close: () => void,
   shutdown: ShutdownService,
 ): Job {
   const halt = new AbortController();
+  async function pulsing(): Promise<void> {
+    await base.clock.sleep(PULSE_MS);
+    if (halt.signal.aborted) return;
+    await pulse.execute();
+    void pulsing();
+  }
   async function sweeping(): Promise<void> {
     await base.clock.sleep(SWEEP_MS);
     if (halt.signal.aborted) return;
@@ -193,6 +205,7 @@ function sandboxesJob(
     name: 'sandboxes',
     start: () => {
       void sweeping();
+      void pulsing();
       return Promise.resolve(ok('prontos; os sem uso há 1 hora são apagados'));
     },
     stop: async () => {
@@ -234,7 +247,9 @@ export function sandboxing(base: Base, kit: Kit) {
     remove,
     new ResetService(records, stop, docker, copies),
   );
-  base.jobs.push(sandboxesJob(base, sweep, () => (queue.open = false), shutdown));
+  const health = new HealthService(records, kit.plans, kit.ports, runs);
+  const pulse = new PulseService(runs, health);
+  base.jobs.push(sandboxesJob(base, { sweep, pulse }, () => (queue.open = false), shutdown));
   const register = new RegisterService(records, base.git, copies, base.clock);
   const create = new CreateSandboxService(register, start, view);
   const look = new LookService(records, runs, view, kit.plans);
@@ -245,9 +260,9 @@ export function sandboxing(base: Base, kit: Kit) {
   const parts = new PartsService(containers, new AppsService(records, kit.plans));
   const choice = new ChoiceService(select, new ChooseAppsService(records, kit.plans));
   const tools = new SandboxToolsService(
-    look,
+    new GlanceService(look, health),
     new SwitchService(choose, look, stop, base.clock),
-    new RiseService(create, look, base.clock),
+    new RiseService(create, look, health, base.clock),
     stop,
   );
   const handlers: Handler[] = [

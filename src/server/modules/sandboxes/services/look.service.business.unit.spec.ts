@@ -102,6 +102,7 @@ describe('LookService', () => {
       ],
       containers: { on: ['postgres'], off: [] },
       log: '▸ pnpm dev\npronto\n',
+      position: null,
     });
   });
 
@@ -126,5 +127,22 @@ describe('LookService', () => {
     expect(look.execute('/copias/outra')).toBe(null);
     records.remove('busca-t1');
     expect(look.execute(record.path)).toBe(null);
+  });
+
+  test('[LOOK0-BUS-U04] a sandbox in the queue gets its place among the ones of the same project', () => {
+    const { records, runs, record, look } = world();
+    const other = folder();
+    const elsewhere = folder();
+    records.put({ ...record, id: 'antes-t1', path: other });
+    records.put({ ...record, id: 'fora-t1', path: elsewhere, project: elsewhere });
+    // Um de outro projeto chegou primeiro, e um do mesmo projeto, antes deste.
+    runs.set('fora-t1', 'queued');
+    runs.set('antes-t1', 'queued');
+    runs.set('busca-t1', 'queued');
+    expect(look.execute(record.path)?.position).toBe(2);
+    expect(look.execute(other)?.position).toBe(1);
+    runs.set('antes-t1', 'preparing');
+    expect(look.execute(record.path)?.position).toBe(1);
+    expect(look.execute(other)?.position).toBe(null);
   });
 });

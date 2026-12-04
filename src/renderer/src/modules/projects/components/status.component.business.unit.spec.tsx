@@ -50,4 +50,18 @@ describe('StatusComponent', () => {
     });
     document.documentElement.lang = 'en';
   });
+
+  test('[STAT1-BUS-U04] running with a checked port that does not answer pulses again; all answering, it is positive', () => {
+    document.documentElement.lang = 'en';
+    const silent = { WEB_PORT: true, PORT: false };
+    expect(dotOf(render(<StatusComponent health={silent} status="running" />))).toStrictEqual({
+      label: 'running, a service is not answering',
+      className: `${DOT} animate-pulse text-faint`,
+    });
+    const answering = { WEB_PORT: true, PORT: true };
+    expect(dotOf(render(<StatusComponent health={answering} status="running" />))).toStrictEqual({
+      label: 'running',
+      className: `${DOT} text-positive`,
+    });
+  });
 });
