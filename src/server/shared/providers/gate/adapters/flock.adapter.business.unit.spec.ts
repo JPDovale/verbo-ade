@@ -56,9 +56,26 @@ describe('FlockAdapter', () => {
   test('[FLOCK-BUS-U01] writes the pnpm, the npx and a script that puts them first in the PATH', () => {
     const { root, gate, bin } = setup(1);
     const env = join(root, 'gate', 'env.sh');
-    expect(gate.install()).toStrictEqual({ ok: true, value: { bin, env } });
+    const zdotdir = join(root, 'gate', 'zsh');
+    expect(gate.install()).toStrictEqual({ ok: true, value: { bin, env, zdotdir } });
     expect(readFileSync(env, 'utf8')).toBe(`export PATH='${bin}':"$PATH"\n`);
     expect(statSync(join(bin, 'npx')).mode & 0o777).toBe(0o755);
+  });
+
+  test('[FLOCK-BUS-U08] the zsh files read the person ones and end with the gate first in the PATH', () => {
+    const { root, gate, bin } = setup(1);
+    gate.install();
+    const own = (name: string) => `"\${VERBO_ZDOTDIR:-$HOME}/${name}"`;
+    const read = (name: string) => readFileSync(join(root, 'gate', 'zsh', name), 'utf8');
+    const head = (name: string) =>
+      `# Gerado pelo Verbo ADE (não edite).\nif [ -r ${own(name)} ]; then . ${own(name)}; fi\n`;
+    const first = `export PATH='${bin}':"$PATH"\n`;
+    expect(['.zshenv', '.zprofile', '.zshrc', '.zlogin'].map(read)).toStrictEqual([
+      head('.zshenv'),
+      head('.zprofile'),
+      `${head('.zshrc')}${first}`,
+      `${head('.zlogin')}${first}`,
+    ]);
   });
 
   test('[FLOCK-BUS-U02] installing and formatting go straight to the real pnpm, outside a slot', () => {

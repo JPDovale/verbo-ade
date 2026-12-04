@@ -241,6 +241,7 @@ import {
   prependPath,
   readEnv,
   shellEnvArgs,
+  useZdotdir,
   type Env,
 } from './shared/config/env';
 import type { Handler } from '../shared/kernel/handler';
@@ -684,7 +685,9 @@ function hostHandlers(base: Foundations, info: IdentityService) {
 async function serve(env: Env): Promise<void> {
   const base = foundations(env);
   // Antes de qualquer processo filho: o pnpm e o npx do portão ficam na frente do PATH de todos.
+  // O zsh que refaz o PATH pelos arquivos da pessoa (o shell do Codex) também acaba nele.
   if (base.gate.ok) prependPath(base.gate.value.bin);
+  if (base.gate.ok) useZdotdir(base.gate.value.zdotdir);
   else process.stderr.write(`${base.gate.error.message}\n`);
   // A impressão do código fica a de agora: depois de uma atualização, a interface vê a diferença.
   base.lifecycle.identity();

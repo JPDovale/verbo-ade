@@ -7,6 +7,11 @@ export interface GateFiles {
   readonly bin: string;
   /** Um script que põe `bin` na frente do PATH, para um shell que lê os arquivos da pessoa antes. */
   readonly env: string;
+  /**
+   * Um `ZDOTDIR` cujos arquivos do zsh leem os da pessoa e, no fim, põem `bin` na frente do PATH: o
+   * shell de um agente que refaz o PATH pelo `.zshrc` (o do Codex) também passa pelo portão.
+   */
+  readonly zdotdir: string;
 }
 
 /**

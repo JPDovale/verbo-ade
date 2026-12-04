@@ -4737,6 +4737,14 @@
       "spec": "src/server/shared/config/env.business.unit.spec.ts",
       "assertions": 1
     },
+    "ENV0-BUS-U12": {
+      "spec": "src/server/shared/config/env.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ENV0-BUS-U13": {
+      "spec": "src/server/shared/config/env.business.unit.spec.ts",
+      "assertions": 1
+    },
     "EXECUT-BUS-U01": {
       "spec": "src/server/modules/tests/services/execute.service.business.unit.spec.ts",
       "assertions": 6
@@ -4878,6 +4886,10 @@
       "assertions": 1
     },
     "FLOCK-BUS-U07": {
+      "spec": "src/server/shared/providers/gate/adapters/flock.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FLOCK-BUS-U08": {
       "spec": "src/server/shared/providers/gate/adapters/flock.adapter.business.unit.spec.ts",
       "assertions": 1
     },

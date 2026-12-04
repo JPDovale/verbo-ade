@@ -53,20 +53,42 @@ export class FlockAdapter extends GateProvider {
     const bin = join(folder, 'bin');
     const locks = join(folder, 'vagas');
     const env = join(folder, 'env.sh');
+    const zdotdir = join(folder, 'zsh');
     try {
       mkdirSync(bin, { recursive: true });
       mkdirSync(locks, { recursive: true });
+      mkdirSync(zdotdir, { recursive: true });
       for (const name of ['pnpm', 'npx']) {
         writeFileSync(join(bin, name), gateScript(locks, slots, floor));
         chmodSync(join(bin, name), 0o755);
       }
       writeFileSync(env, `export PATH=${quoted(bin)}:"$PATH"\n`);
-      return ok({ bin, env });
+      for (const [name, last] of ZSH_FILES)
+        writeFileSync(join(zdotdir, name), zshFile(name, last ? bin : undefined));
+      return ok({ bin, env, zdotdir });
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
       return fail({ code: 'gate-install-failed', message: `O portão não foi instalado: ${why}` });
     }
   }
+}
+
+/** Os arquivos do zsh, e se o PATH do portão entra no fim dele (os últimos que um shell lê). */
+const ZSH_FILES: readonly (readonly [string, boolean])[] = [
+  ['.zshenv', false],
+  ['.zprofile', false],
+  ['.zshrc', true],
+  ['.zlogin', true],
+];
+
+/**
+ * Um arquivo do zsh do portão: lê o mesmo arquivo da pessoa (da pasta que era o `ZDOTDIR` dela, que
+ * o servidor guarda em `VERBO_ZDOTDIR`) e, nos últimos, põe o portão na frente do PATH.
+ */
+function zshFile(name: string, bin: string | undefined): string {
+  const own = `"\${VERBO_ZDOTDIR:-$HOME}/${name}"`;
+  const path = bin === undefined ? '' : `export PATH=${quoted(bin)}:"$PATH"\n`;
+  return `# Gerado pelo Verbo ADE (não edite).\nif [ -r ${own} ]; then . ${own}; fi\n${path}`;
 }
 
 /** Um valor entre aspas simples para o shell. */
