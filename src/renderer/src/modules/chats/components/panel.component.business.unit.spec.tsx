@@ -359,6 +359,7 @@ describe('PanelComponent (chats)', () => {
       'settings:composer': ok({}),
       'tests:list': ok({ parallel: 1, suites: [], runs: [], total: 0 }),
       'sandboxes:usage': ok({ usage: [] }),
+      'chats:spec': ok(null),
       'sandboxes:list': ok({
         sandboxes: [
           {

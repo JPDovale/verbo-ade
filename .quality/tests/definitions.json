@@ -1747,6 +1747,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/hooks/use-spec.hook.ts": {
+      "code": "USESPE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/hooks/use-status.hook.ts": {
       "code": "USESTA",
       "categories": {
@@ -1992,6 +2001,15 @@
     },
     "src/renderer/src/modules/projects/components/space.component.tsx": {
       "code": "SPACE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/spec.component.tsx": {
+      "code": "SPEC",
       "categories": {
         "business": true,
         "validation": false,
@@ -3034,6 +3052,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/handlers/spec.handler.ts": {
+      "code": "SPEC0",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/handlers/stop.handler.ts": {
       "code": "CHSTPH",
       "categories": {
@@ -3054,6 +3081,15 @@
     },
     "src/server/modules/chats/repositories/links.repository.ts": {
       "code": "CHLINK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/repositories/specs.repository.ts": {
+      "code": "SPECS",
       "categories": {
         "business": true,
         "validation": false,
@@ -3180,6 +3216,15 @@
     },
     "src/server/modules/chats/services/dispatch.service.ts": {
       "code": "DISPAT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/dossier.service.ts": {
+      "code": "DOSSIE",
       "categories": {
         "business": true,
         "validation": false,
@@ -3351,6 +3396,24 @@
     },
     "src/server/modules/chats/services/send.service.ts": {
       "code": "CHSNDS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/spec.service.ts": {
+      "code": "SPEC1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/specify.service.ts": {
+      "code": "SPECIF",
       "categories": {
         "business": true,
         "validation": false,
@@ -5815,6 +5878,15 @@
       },
       "level": "unit"
     },
+    "src/shared/kernel/calendar.ts": {
+      "code": "KCALDR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/shared/kernel/command.ts": {
       "code": "CMD",
       "categories": {
@@ -5826,15 +5898,6 @@
     },
     "src/shared/kernel/contract.ts": {
       "code": "CONTR",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/shared/kernel/calendar.ts": {
-      "code": "KCALDR",
       "categories": {
         "business": true,
         "validation": false,

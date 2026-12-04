@@ -4,11 +4,17 @@ import { ok } from '../../shared/kernel/result';
 import { AbandonHandler } from '../modules/chats/handlers/abandon.handler';
 import { ArchiveHandler } from '../modules/chats/handlers/archive.handler';
 import { ConcludeHandler } from '../modules/chats/handlers/conclude.handler';
+import { SpecHandler } from '../modules/chats/handlers/spec.handler';
+import type { SpecsRepository } from '../modules/chats/repositories/specs.repository';
 import type { TranscriptsRepository } from '../modules/chats/repositories/transcripts.repository';
 import type { TurnsRepository } from '../modules/chats/repositories/turns.repository';
 import { AbandonService } from '../modules/chats/services/abandon.service';
 import { ArchiveService } from '../modules/chats/services/archive.service';
 import { ConcludeService } from '../modules/chats/services/conclude.service';
+import { DossierService } from '../modules/chats/services/dossier.service';
+import { ReadService } from '../modules/chats/services/read.service';
+import { SpecService } from '../modules/chats/services/spec.service';
+import { SpecifyService } from '../modules/chats/services/specify.service';
 import type { RecoverService } from '../modules/chats/services/recover.service';
 import type { RecordService } from '../modules/chats/services/record.service';
 import { SpotService } from '../modules/chats/services/spot.service';
@@ -32,6 +38,7 @@ interface Shelf {
   readonly pulls: PullsRepository;
   readonly metrics: RecordsRepository;
   readonly runs: RunsRepository;
+  readonly specs: SpecsRepository;
 }
 
 /**
@@ -46,6 +53,7 @@ export function shelfHandlers({
   pulls,
   metrics,
   runs,
+  specs,
 }: Shelf): Handler[] {
   return [
     new ArchiveHandler(
@@ -53,7 +61,25 @@ export function shelfHandlers({
     ),
     new AbandonHandler(new AbandonService(transcripts, turns, clock)),
     new ConcludeHandler(new ConcludeService(transcripts, turns, runs, clock)),
+    new SpecHandler(new SpecService(transcripts, specs)),
   ];
+}
+
+/**
+ * O dossiê da execução na bancada dos chats: a leitura das outras conversas do projeto e a spec da
+ * tarefa (a `write_spec`, gravada na pasta do chat raiz da execução, e a spec no pull request).
+ */
+export function dossier(
+  transcripts: TranscriptsRepository,
+  specs: SpecsRepository,
+  clock: ClockProvider,
+): DossierService {
+  const spec = new SpecService(transcripts, specs);
+  return new DossierService(
+    new ReadService(transcripts),
+    new SpecifyService(transcripts, specs, spec, clock),
+    spec,
+  );
 }
 
 /**

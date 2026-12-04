@@ -37,6 +37,7 @@ import { LineupService } from '../../chats/services/lineup.service';
 import { PicturesService } from '../../chats/services/pictures.service';
 import { ReachService } from '../../chats/services/reach.service';
 import { ReadService } from '../../chats/services/read.service';
+import { DossierService } from '../../chats/services/dossier.service';
 import { RecordService } from '../../chats/services/record.service';
 import { RecruitService } from '../../chats/services/recruit.service';
 import { ResolveService } from '../../chats/services/resolve.service';
@@ -216,7 +217,7 @@ function bench(): BenchService {
     ),
     new BrowserToolsService(relay, new DriveService(relay, new FixedMock())),
     sandboxTools(),
-    new ReadService(chats),
+    new DossierService(new ReadService(chats)),
   );
 }
 

@@ -34,6 +34,13 @@ export interface Wording {
   /** Copiar a resposta que fecha o turno, e o aviso de que copiou. */
   readonly copy: string;
   readonly copied: string;
+  /** A spec da execução: o campo da seção lateral, a versão e quando, abrir e a seção dela. */
+  readonly spec: string;
+  readonly specVersion: (version: number, when: string) => string;
+  readonly showSpec: string;
+  readonly specTitle: (version: number) => string;
+  readonly specVersionTab: (version: number) => string;
+  readonly specFailed: (message: string) => string;
   readonly context: (used: number, limit: number | undefined) => string;
   readonly ranTools: (count: number) => string;
   readonly runningTools: (count: number) => string;
@@ -137,6 +144,12 @@ const EN: Wording = {
   working: 'Working…',
   copy: 'Copy the answer',
   copied: 'Copied',
+  spec: 'Spec',
+  specVersion: (version, when) => `Version ${String(version)} · ${when}`,
+  showSpec: 'Show the spec',
+  specTitle: (version) => `Spec · version ${String(version)}`,
+  specVersionTab: (version) => `v${String(version)}`,
+  specFailed: (message) => `Could not read the spec: ${message}`,
   context: (used, limit) =>
     limit === undefined
       ? `Context: ${tokens(used)} tokens`
@@ -217,6 +230,12 @@ const PT: Wording = {
   working: 'Trabalhando…',
   copy: 'Copiar a resposta',
   copied: 'Copiada',
+  spec: 'Spec',
+  specVersion: (version, when) => `Versão ${String(version)} · ${when}`,
+  showSpec: 'Ver a spec',
+  specTitle: (version) => `Spec · versão ${String(version)}`,
+  specVersionTab: (version) => `v${String(version)}`,
+  specFailed: (message) => `A spec não se lê: ${message}`,
   context: (used, limit) =>
     limit === undefined
       ? `Contexto: ${tokens(used)} tokens`

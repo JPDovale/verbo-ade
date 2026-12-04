@@ -26,6 +26,7 @@ import { SeenHandler } from './modules/chats/handlers/seen.handler';
 import { IgnoreRepository } from './modules/chats/repositories/ignore.repository';
 import { LinksRepository } from './modules/chats/repositories/links.repository';
 import { TranscriptsRepository } from './modules/chats/repositories/transcripts.repository';
+import { SpecsRepository } from './modules/chats/repositories/specs.repository';
 import { TurnsRepository } from './modules/chats/repositories/turns.repository';
 import { CreateService as CreateChatService } from './modules/chats/services/create.service';
 import { FileService as ChatFileService } from './modules/chats/services/file.service';
@@ -185,7 +186,6 @@ import { AnswerService as AnswerBrowserService } from './modules/browser/service
 import { DriveService } from './modules/browser/services/drive.service';
 import { ToolsService as BrowserToolsService } from './modules/browser/services/tools.service';
 import { RenameService } from './modules/sandboxes/services/rename.service';
-import { ReadService } from './modules/chats/services/read.service';
 import { TaskService } from './modules/chats/services/task.service';
 import { RecordsRepository } from './modules/metrics/repositories/records.repository';
 import { PullsRepository } from './modules/metrics/repositories/pulls.repository';
@@ -245,7 +245,7 @@ import { SealedFileAdapter } from './shared/providers/secrets/adapters/sealed-fi
 import { OsServiceAdapter } from './shared/providers/services/adapters/os-service.adapter';
 import { WebsocketAdapter } from './shared/providers/transport/adapters/websocket.adapter';
 import { sandboxing, sandboxKit, staging, type Kit } from './assembly/sandboxes';
-import { recoveryJob, shelfHandlers, spotting } from './assembly/chats';
+import { dossier, recoveryJob, shelfHandlers, spotting } from './assembly/chats';
 import { triggering } from './assembly/triggers';
 
 /** O nome do app, que o Electron usa na pasta de dados (a privada fica dentro dela). */
@@ -476,7 +476,7 @@ function chatHandlers(
     new AnswerChatHandler(new AnswerChatService(turns, runs)),
     new ActivityHandler(new ActivityService(turns)),
     new SeenHandler(new SeenService(turns)),
-    ...shelfHandlers({ transcripts, turns, clock, pulls: base.pulls, metrics: base.metrics, runs }),
+    ...shelfHandlers({ ...base, transcripts, specs: new SpecsRepository(config) }),
     new RemoveChatHandler(new RemoveChatService(transcripts, links, turns)),
     new ChatFileHandler(new ChatFileService(transcripts)),
   ];
@@ -693,7 +693,7 @@ async function serve(env: Env): Promise<void> {
         new GithubToolsService(gh.accounts, gh.github, rename, gh.link),
         browser.tools,
         new ToolboxService(sandboxes.tools, sandboxes.containers, iterate),
-        new ReadService(history),
+        dossier(history, new SpecsRepository(new FsAdapter(base.config)), base.clock),
       ),
       evals: new EvalsService(base.definitions, kit.supervisor, tests.check, base.guard),
     }),

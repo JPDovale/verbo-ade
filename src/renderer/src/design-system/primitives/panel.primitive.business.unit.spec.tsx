@@ -68,4 +68,14 @@ describe('Panel', () => {
     observed.forEach((grow) => grow());
     expect(main?.scrollTop).toBe(100);
   });
+  test('[PANEL-BUS-U05] on the canvas, takes the background of the window (inside a side section, which has none)', () => {
+    const { container } = render(
+      <Panel canvas>
+        <span>spec</span>
+      </Panel>,
+    );
+    expect(container.querySelector('main')?.className).toBe(
+      'scrollbar-stable min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6 bg-canvas',
+    );
+  });
 });

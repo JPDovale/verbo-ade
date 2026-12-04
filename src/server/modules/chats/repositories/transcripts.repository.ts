@@ -59,6 +59,11 @@ function activeAt(chat: Chat): string {
   return chat.lastAt ?? chat.createdAt;
 }
 
+/** Quem chamou o chat: quem chamou o subagente, ou quem delegou a tarefa (nenhum: a pessoa). */
+function callerOf(chat: Chat): string | undefined {
+  return chat.subagent?.caller ?? chat.parent;
+}
+
 /**
  * Os chats como pastas `chats/<id>/`: o `chat.md`, o `messages.jsonl` (só de acréscimo), as imagens
  * em `attachments/` e a saída dos comandos em `outputs/`.
@@ -145,6 +150,25 @@ export class TranscriptsRepository {
       );
     }
     return ok(family);
+  }
+
+  /**
+   * A raiz da execução do chat: sobe por quem o chamou (o subagente, por quem o chamou; o agente
+   * delegado, por quem delegou) enquanto quem chamou é um agente. Para no agente que recebeu a tarefa
+   * da pessoa (ou de uma sala, ou de ninguém), que é a raiz dele e de todos os que ele chamou.
+   */
+  root(id: string): Result<Chat, AppError> {
+    const first = this.read(id);
+    if (!first.ok) return first;
+    const seen = new Set([id]);
+    let current = first.value;
+    for (let up = callerOf(current); up !== undefined && !seen.has(up); up = callerOf(current)) {
+      const above = this.read(up);
+      if (!above.ok || above.value.subject?.kind !== 'agent') break;
+      seen.add(up);
+      current = above.value;
+    }
+    return ok(current);
   }
 
   /** Acrescenta um evento ao fim do histórico. */
