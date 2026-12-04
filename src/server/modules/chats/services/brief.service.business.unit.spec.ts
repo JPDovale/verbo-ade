@@ -134,10 +134,8 @@ function sandboxTools(): SandboxToolsService {
   const plans = new PlanService(new RecipesRepository(disk), disk, compose);
   const lease = new LeaseService(records, ports, docker);
   const prepare = new PrepareService(records, plans, lease, runs);
-  const stage = new StageService(
-    new CopyService(disk, runs),
-    new IsolateService(disk, compose, docker),
-  );
+  const isolate = new IsolateService(disk, compose, docker);
+  const stage = new StageService(new CopyService(disk, runs), isolate);
   const run = new RunService(runs, new SupervisorMock(), ports);
   const launch = new LaunchService(records, runs, stage, run);
   const look = new LookService(records, runs, view, plans);
@@ -411,10 +409,8 @@ function testTools(git: GitMock, copies: string): TestToolsService {
   const plan = new PlanService(recipes, disk, compose);
   const lease = new LeaseService(records, ports, new RecordedDocker());
   const prepare = new PrepareService(records, plan, lease, runs);
-  const stage = new StageService(
-    new CopyService(disk, runs),
-    new IsolateService(disk, compose, docker),
-  );
+  const isolate = new IsolateService(disk, compose, docker);
+  const stage = new StageService(new CopyService(disk, runs), isolate);
   const prime = new PrimeService(git, records, new RunService(runs, supervisor, ports));
   const provision = new ProvisionService(prepare, stage, prime, recipes);
   const slot = new SlotService(git, new FsAdapter(copies), records, clock);
@@ -493,10 +489,8 @@ function checks(git: GitMock, copies: string): CheckService {
   const plan = new PlanService(recipes, disk, compose);
   const lease = new LeaseService(records, ports, new RecordedDocker());
   const prepare = new PrepareService(records, plan, lease, runs);
-  const stage = new StageService(
-    new CopyService(disk, runs),
-    new IsolateService(disk, compose, docker),
-  );
+  const isolate = new IsolateService(disk, compose, docker);
+  const stage = new StageService(new CopyService(disk, runs), isolate);
   const prime = new PrimeService(git, records, new RunService(runs, supervisor, ports));
   const provision = new ProvisionService(prepare, stage, prime, recipes);
   const slot = new SlotService(git, new FsAdapter(copies), records, clock);

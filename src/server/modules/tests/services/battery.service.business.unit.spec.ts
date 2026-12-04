@@ -1,8 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { FollowService } from '../services/follow.service';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { parse } from 'yaml';
+import { recipeSchema } from '../../../../shared/schemas/sandbox.schema';
 import type { Recipe, SandboxRecord, TestRun } from '../../../../shared/schemas/sandbox.schema';
 import { FixedMock as FixedClock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
@@ -227,12 +229,8 @@ function slotOf(w: World, fields: Partial<SandboxRecord> = {}): SandboxRecord {
   return record;
 }
 
-/** A receita do projeto, como a vaga pronta a tem. */
-function recipeOf(w: World): Recipe {
-  const read = w.recipes.read(w.project);
-  if (!read.ok || read.value === null) throw new Error('A receita do projeto não foi lida.');
-  return read.value;
-}
+/** A receita do projeto, como a vaga pronta a tem (a mesma que o `world` grava). */
+const READY_RECIPE: Recipe = recipeSchema.parse(parse(RECIPE));
 
 /** As baterias da receita, como a vaga pronta as tem. */
 const SUITES = [
@@ -246,7 +244,7 @@ describe('BatteryService', () => {
     const slot = slotOf(w);
     const run = testRun(w);
     expect(w.queue.add(run)).toStrictEqual({ ok: true, value: run });
-    const outcome = w.battery.execute(run, { slot, env: {}, suites: SUITES, recipe: recipeOf(w) });
+    const outcome = w.battery.execute(run, { slot, env: {}, suites: SUITES, recipe: READY_RECIPE });
     await end(w, 0, 0);
     expect(scripts(w)).toStrictEqual(['pnpm test', 'pnpm e2e']);
     expect(w.queue.get('t-t1')?.results).toStrictEqual([
@@ -267,7 +265,7 @@ describe('BatteryService', () => {
     const slot = slotOf(w);
     const run = testRun(w);
     expect(w.queue.add(run)).toStrictEqual({ ok: true, value: run });
-    const outcome = w.battery.execute(run, { slot, env: {}, suites: SUITES, recipe: recipeOf(w) });
+    const outcome = w.battery.execute(run, { slot, env: {}, suites: SUITES, recipe: READY_RECIPE });
     await end(w, 0, 1);
     await end(w, 1, 0);
     expect(await outcome).toStrictEqual({ status: 'failed' });
@@ -282,7 +280,7 @@ describe('BatteryService', () => {
     const slot = slotOf(w);
     const run = testRun(w);
     expect(w.queue.add(run)).toStrictEqual({ ok: true, value: run });
-    const outcome = w.battery.execute(run, { slot, env: {}, suites: SUITES, recipe: recipeOf(w) });
+    const outcome = w.battery.execute(run, { slot, env: {}, suites: SUITES, recipe: READY_RECIPE });
     w.queue.cancel('t-t1');
     await end(w, 0, null);
     expect(await outcome).toStrictEqual({ status: 'cancelled' });
@@ -303,7 +301,7 @@ describe('BatteryService', () => {
       slot,
       env: {},
       suites: SUITES.slice(1),
-      recipe: recipeOf(w),
+      recipe: READY_RECIPE,
     });
     await end(w, 0, 0);
     expect(await outcome).toStrictEqual({ status: 'failed' });
@@ -319,7 +317,7 @@ describe('BatteryService', () => {
     const run = testRun(w);
     expect(w.queue.add(run)).toStrictEqual({ ok: true, value: run });
     expect(
-      await w.battery.execute(run, { slot, env: {}, suites: SUITES, recipe: recipeOf(w) }),
+      await w.battery.execute(run, { slot, env: {}, suites: SUITES, recipe: READY_RECIPE }),
     ).toStrictEqual({
       status: 'error',
       error: 'Não deu para rodar: pnpm test',
@@ -337,7 +335,7 @@ describe('BatteryService', () => {
       slot,
       env: { PORT: '20001', VERBO_BASE: 'velha' },
       suites: SUITES,
-      recipe: recipeOf(w),
+      recipe: READY_RECIPE,
     });
     await end(w, 0, 0);
     await end(w, 1, 0);
@@ -369,7 +367,7 @@ describe('BatteryService', () => {
       slot,
       env: { PORT: '20001' },
       suites: SUITES,
-      recipe: recipeOf(w),
+      recipe: READY_RECIPE,
     });
     await end(w, 0, 0);
     await end(w, 1, 0);
@@ -398,17 +396,35 @@ describe('BatteryService', () => {
     const slot = slotOf(w);
     const run = testRun(w);
     w.queue.add(run);
-    const outcome = battery.execute(run, { slot, env: {}, suites: SUITES });
+    const outcome = battery.execute(run, { slot, env: {}, suites: SUITES, recipe: READY_RECIPE });
     await end(w, 0, 0);
     await end(w, 1, 0);
     expect(await outcome).toStrictEqual({ status: 'passed' });
     const given = w.supervisor.spawned.map((spawned) => spawned.env['VERBO_APPROVALS']);
     expect(given).toHaveLength(2);
-    expect(given[0]).toMatch(/approvals\/.+-main\.json$/);
     expect(given[1]).toBe(given[0]);
-    const other = testRun(w, { id: 't-t2', branch: 'feat/outra' });
+    expect(JSON.parse(readFileSync(String(given[0]), 'utf8'))).toStrictEqual({
+      version: 1,
+      project: w.project,
+      branch: 'main',
+      items: ['a.spec.ts [testes-preservacao] spec apagado'],
+      approvals: [
+        {
+          by: 'ana-souza',
+          at: AT,
+          chat: 'polaris-1',
+          items: ['a.spec.ts [testes-preservacao] spec apagado'],
+        },
+      ],
+    });
+    const other = testRun(w, { id: 't-t2', branch: 'feat/outra', commit: 'foto-2' });
     w.queue.add(other);
-    const second = battery.execute(other, { slot, env: {}, suites: SUITES });
+    const second = battery.execute(other, {
+      slot,
+      env: {},
+      suites: SUITES,
+      recipe: READY_RECIPE,
+    });
     await end(w, 2, 0);
     await end(w, 3, 0);
     await second;
