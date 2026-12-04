@@ -406,12 +406,15 @@ describe('TestToolsService', () => {
     await settle();
     await end(w, 1, 0);
     await end(w, 2, 0);
-    expect(await first).toContain('Execução t-t1: passed');
+    await first;
+    expect(w.queue.get('t-t1')?.status).toBe('passed');
     expect(await run?.start({})).toBe(
       `Execução t-t3: passed\nCódigo: main (foto foto-2), em ${w.project}\n2 bateria(s) não rodaram: já tinham passado com este mesmo código, base e receita (o resultado veio do cache; fresh: true roda de novo).\nBaterias:\n- unit: passed (0s, código 0, reaproveitada da execução t-t1)\n- e2e: passed (0s, código 0, reaproveitada da execução t-t1)`,
     );
     expect(w.supervisor.spawned).toHaveLength(3);
-    expect(await run?.start({ fresh: true, wait: false })).toContain('Execução t-t4: running');
+    expect(await run?.start({ fresh: true, wait: false })).toBe(
+      `Execução t-t4: running\nCódigo: main (foto foto-3), em ${w.project}\nVaga: 1\nAinda vão rodar: unit, e2e`,
+    );
     expect(w.queue.get('t-t4')?.fresh).toBe(true);
   });
 });

@@ -386,8 +386,7 @@ function changed(change: (recipe: Recipe) => void): Recipe {
 /** A receita com uma mudança numa das baterias (pela posição). */
 function changedSuite(at: number, change: (suite: Suite) => void): Recipe {
   return changed((recipe) => {
-    const suite = recipe.tests?.suites[at];
-    if (suite) change(suite);
+    recipe.tests?.suites.slice(at, at + 1).forEach(change);
   });
 }
 
@@ -491,10 +490,11 @@ describe('QueueRepository cache', () => {
       RECIPE,
       result('e2e', { tail: `${'x'.repeat(5000)}fim` }),
     );
-    const kept = readFileSync(join(dir, 'tests', 'cache.yaml'), 'utf8');
-    expect(kept.match(/^ {2}- key: /gm)).toHaveLength(500);
-    expect(kept).not.toMatch(/key: k[01]\n/);
-    expect(kept).toContain('key: k2\n');
+    const keys = readFileSync(join(dir, 'tests', 'cache.yaml'), 'utf8')
+      .split('\n')
+      .filter((line) => line.startsWith('  - key: '));
+    expect(keys).toHaveLength(500);
+    expect(keys.slice(0, 1)).toStrictEqual(['  - key: k2']);
     const again = fresh(dir);
     expect(again.recall(photo('t-3'), RECIPE, 'unit')?.reused).toBe('t-1');
     const tail = again.recall(photo('t-3', { tree: 'longa' }), RECIPE, 'e2e')?.tail ?? '';

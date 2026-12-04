@@ -483,9 +483,17 @@ describe('ExecFileAdapter', () => {
     const second = adapter.snapshot(dir, 'tests/t-2');
     writeFileSync(join(dir, 'new.txt'), 'outro');
     const third = adapter.snapshot(dir, 'tests/t-3');
-    const trees = [first, second, third].map((taken) => (taken.ok ? taken.value.tree : ''));
-    expect(trees[0]).toBe(trees[1]);
-    expect(trees[2]).not.toBe(trees[0]);
+    const taken = (ref: string) => ({
+      ok: true,
+      value: {
+        commit: run(dir, 'rev-parse', `refs/verbo/tests/${ref}`),
+        tree: run(dir, 'rev-parse', `refs/verbo/tests/${ref}^{tree}`),
+        branch: 'main',
+      },
+    });
+    expect([first, second, third]).toStrictEqual([taken('t-1'), taken('t-2'), taken('t-3')]);
+    expect(taken('t-2').value.tree).toBe(taken('t-1').value.tree);
+    expect(taken('t-3').value.tree).not.toBe(taken('t-1').value.tree);
   });
 
   test('[GITEFA-BUS-U26] the tree is the hash of the code in the commit: it changes with any file and not with the commit alone', () => {

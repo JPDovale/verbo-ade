@@ -358,7 +358,11 @@ describe('PumpService', () => {
     await settle();
     await end(w, scripts(w).lastIndexOf('pnpm test'), 0);
     await end(w, scripts(w).lastIndexOf('pnpm e2e'), 0);
-    for (let turn = 0; turn < 5; turn += 1) await settle();
+    await settle();
+    await settle();
+    await settle();
+    await settle();
+    await settle();
     expect(w.queue.get('t-t3')?.status).toBe('passed');
     expect(w.queue.get('t-t3')?.results).toStrictEqual([
       { suite: 'unit', status: 'passed', code: 0, seconds: 0, tail: '', reused: 't-t1' },
