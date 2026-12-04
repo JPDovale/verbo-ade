@@ -417,7 +417,7 @@ describe('ToolsService (sandboxes)', () => {
     expect(saved.ok && saved.value.services).toStrictEqual(['worker']);
     expect(await call(tools, chat, 'sandbox_status', { lines: 0 })).toBe(
       answered(
-        'starting',
+        'running',
         [
           'Containers dos composes: db, worker',
           'Desligados (suba com services para ligar): inference',

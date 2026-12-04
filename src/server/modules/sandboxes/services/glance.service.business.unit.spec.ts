@@ -72,9 +72,11 @@ describe('GlanceService', () => {
     const { record, runs, table, look, glance } = world();
     runs.set('loja-t1', 'running');
     table.silent.add(20001);
+    // O sandbox vem como estava ao olhar, antes da conferência.
+    const before = look.execute(record.path);
     const seen = await glance.execute(record.path);
     expect(seen).toStrictEqual({
-      look: look.execute(record.path),
+      look: before,
       health: [
         { variable: 'WEB_PORT', name: 'WEB_PORT', port: 20000, path: null, healthy: true },
         { variable: 'PORT', name: 'API', port: 20001, path: '/health', healthy: false },

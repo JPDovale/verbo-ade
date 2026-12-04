@@ -147,6 +147,8 @@ function vitrine(w: World, fields: Record<string, unknown> = {}) {
     status: 'preparing',
     url: 'http://localhost:20000',
     error: null,
+    // No ar, a porta que diz que a aplicação subiu respondeu.
+    ...(fields.status === 'running' ? { health: { PORT: true } } : {}),
     ...fields,
   };
 }

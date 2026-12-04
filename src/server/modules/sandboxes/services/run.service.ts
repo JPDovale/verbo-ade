@@ -43,21 +43,25 @@ export class RunService {
     return ok(code);
   }
 
-  /** Espera cada porta responder (anotando as que respondem): `true` com todas, ainda subindo. */
+  /**
+   * Espera cada porta responder: todas são esperadas ao mesmo tempo, e cada uma que responde fica
+   * anotada como saudável, na ordem. `true` com todas respondendo, ainda subindo.
+   */
   private async ready(
     id: string,
     watch: readonly Check[],
     exit: Promise<unknown>,
   ): Promise<boolean> {
     for (const check of watch) this.runs.heal(id, check.variable, false);
-    const answered = await Promise.all(
-      watch.map(async (check) => {
-        const ready = await this.ports.ready(check.port, check.path, exit);
-        const healthy = ready.ok && ready.value;
-        if (healthy) this.runs.heal(id, check.variable, true);
-        return healthy;
-      }),
-    );
-    return answered.every(Boolean) && this.runs.status(id) === 'starting';
+    const waits = watch.map((check) => this.ports.ready(check.port, check.path, exit));
+    let all = true;
+    for (const [index, waiting] of waits.entries()) {
+      const ready = await waiting;
+      const healthy = ready.ok && ready.value;
+      const check = watch[index];
+      if (healthy && check !== undefined) this.runs.heal(id, check.variable, true);
+      all &&= healthy;
+    }
+    return all && this.runs.status(id) === 'starting';
   }
 }
