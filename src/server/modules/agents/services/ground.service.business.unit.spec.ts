@@ -18,9 +18,13 @@ afterEach(() => {
 const LOJA = '/projetos/loja';
 const GIT = new FixedGit([LOJA], 'Ana Souza', { all: ['verbo/banco'], current: 'verbo/banco' });
 
+/** A pasta privada das aprovações (a última montada), e o caminho da cópia da branch do banco nela. */
+let dir = '';
+const viewOf = (): string => join(dir, 'approvals', 'projetos-loja-verbo-banco.json');
+
 /** As aprovações numa pasta privada nova, com uma na branch do banco. */
 function grants(): GrantsRepository {
-  const dir = mkdtempSync(join(tmpdir(), 'verbo-ground-'));
+  dir = mkdtempSync(join(tmpdir(), 'verbo-ground-'));
   roots.push(dir);
   const repository = new GrantsRepository(new FsAdapter(dir));
   repository.add(LOJA, 'verbo/banco', {
@@ -40,7 +44,7 @@ describe('GroundService', () => {
       ok: true,
       value: {
         VERBO_BASE: 'features',
-        VERBO_APPROVALS: expect.stringMatching(/approvals\/projetos-loja-verbo-banco\.json$/),
+        VERBO_APPROVALS: viewOf(),
       },
     });
   });
@@ -65,6 +69,12 @@ describe('GroundService', () => {
     const ground = new GroundService(new GuardService(GIT), new ExposeService(GIT, grants()));
     expect(
       ground.execute({ cwd: LOJA, project: LOJA, base: 'features', branch: 'verbo/outra' }),
-    ).toMatchObject({ ok: false, error: { code: 'off-branch' } });
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'off-branch',
+        message: `A cópia de trabalho ${LOJA} está na branch verbo/banco, e a tarefa é na branch verbo/outra. Volte com \`git checkout verbo/outra\` antes de seguir. Para comparar com outro commit, não mude o HEAD da cópia: use \`git worktree add --detach\` noutra pasta.`,
+      },
+    });
   });
 });

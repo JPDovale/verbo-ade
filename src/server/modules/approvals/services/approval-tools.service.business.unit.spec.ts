@@ -24,6 +24,9 @@ const SPEC = 'apps/api/src/old.spec.ts [testes-preservacao] spec apagado';
 const LOCK =
   'pnpm-lock.yaml [dependencias-versao-exata] lockfile mudou sem mudança de dependência declarada';
 const BRANCHES = { all: ['features', 'feat/banco', 'feat/conquistas'], current: 'features' };
+const RECORDED =
+  'A aprovação está registrada: os evals da branch recebem esses itens como aprovados, e os agentes que trabalham nela os veem como autorização da pessoa. Ela vale só para esses itens; um item novo precisa de outro pedido.';
+const NONE = 'ana-souza não aprovou nenhum item na branch feat/banco.';
 
 /** O chat de Polaris na raiz do projeto, e o mesmo numa cópia de trabalho da branch do banco. */
 const CHAT: Chat = {
@@ -104,8 +107,13 @@ describe('ApprovalToolsService', () => {
     expect(w.approvals.list(LOJA, 'feat/banco')).toStrictEqual({ ok: true, value: [] });
     w.turns.answer('polaris-1', 'ask-1', { kind: 'approval', approved: [SPEC] });
     const said = await answered;
-    expect(said).toContain(`ana-souza aprovou, na branch feat/banco:\n- ${SPEC}`);
-    expect(said).toContain(`Sem aprovação (continuam reprovando; não contorne):\n- ${LOCK}`);
+    expect(said).toBe(
+      [
+        `ana-souza aprovou, na branch feat/banco:\n- ${SPEC}`,
+        RECORDED,
+        `Sem aprovação (continuam reprovando; não contorne):\n- ${LOCK}`,
+      ].join('\n\n'),
+    );
     expect(w.approvals.list(LOJA, 'feat/banco')).toStrictEqual({
       ok: true,
       value: [
@@ -125,11 +133,15 @@ describe('ApprovalToolsService', () => {
     const denied = request(w, IN_WORKTREE, { items: [SPEC] });
     await settle();
     w.turns.answer('polaris-1', 'ask-1', { kind: 'approval', approved: [] });
-    expect(await denied).toContain('ana-souza não aprovou nenhum item na branch feat/banco.');
+    expect(await denied).toBe(
+      `${NONE}\n\nSem aprovação (continuam reprovando; não contorne):\n- ${SPEC}`,
+    );
     const stopped = request(w, IN_WORKTREE, { items: [SPEC] });
     await settle();
     w.turns.stop('polaris-1');
-    expect(await stopped).toContain('não aprovou nenhum item');
+    expect(await stopped).toBe(
+      `${NONE}\n\nSem aprovação (continuam reprovando; não contorne):\n- ${SPEC}`,
+    );
     expect(w.approvals.list(LOJA, 'feat/banco')).toStrictEqual({ ok: true, value: [] });
   });
 
@@ -139,32 +151,39 @@ describe('ApprovalToolsService', () => {
     await settle();
     w.turns.answer('polaris-1', 'ask-1', { kind: 'approval', approved: [SPEC, LOCK] });
     await answered;
-    expect(w.approvals.list(LOJA, 'feat/banco')).toMatchObject({
+    expect(w.approvals.list(LOJA, 'feat/banco')).toStrictEqual({
       ok: true,
-      value: [{ items: [SPEC] }],
+      value: [{ by: 'ana-souza', at: AT, chat: 'polaris-1', items: [SPEC] }],
     });
   });
 
   test('[APTOOL-BUS-U05] from the project root the chat names the branch, which must exist there', async () => {
     const w = setup();
-    expect(await request(w, CHAT, { items: [SPEC] })).toContain('diga a branch');
+    expect(await request(w, CHAT, { items: [SPEC] })).toBe(
+      'Esta conversa não tem uma cópia de trabalho: diga a branch (branch) em que os itens valem.',
+    );
     expect(await request(w, CHAT, { items: [SPEC], branch: 'feat/nada' })).toBe(
       `A branch feat/nada não existe em ${LOJA}.`,
     );
     const answered = request(w, CHAT, { items: [SPEC], branch: 'feat/conquistas' });
     await settle();
-    expect(w.turns.pending('polaris-1')).toMatchObject({ ask: { branch: 'feat/conquistas' } });
+    expect(w.turns.pending('polaris-1')).toStrictEqual({
+      id: 'ask-1',
+      ask: { kind: 'approval', branch: 'feat/conquistas', items: [SPEC] },
+    });
     w.turns.answer('polaris-1', 'ask-1', { kind: 'approval', approved: [SPEC] });
     await answered;
-    expect(w.approvals.list(LOJA, 'feat/conquistas')).toMatchObject({
+    expect(w.approvals.list(LOJA, 'feat/conquistas')).toStrictEqual({
       ok: true,
-      value: [{ items: [SPEC] }],
+      value: [{ by: 'ana-souza', at: AT, chat: 'polaris-1', items: [SPEC] }],
     });
   });
 
   test('[APTOOL-BUS-U06] without knowing who approves (no user.name), nothing is asked or recorded', async () => {
     const w = setup(new FixedGit([LOJA], null, BRANCHES));
-    expect(await request(w, IN_WORKTREE, { items: [SPEC] })).toContain('não tem user.name');
+    expect(await request(w, IN_WORKTREE, { items: [SPEC] })).toBe(
+      `O git de ${LOJA} não tem user.name: sem saber quem aprova, a aprovação não é registrada.`,
+    );
     expect(w.turns.pending('polaris-1')).toBeNull();
     expect(await request(w, IN_WORKTREE, { items: [] })).toBe(
       'Diga os itens a aprovar, como o eval os escreve.',

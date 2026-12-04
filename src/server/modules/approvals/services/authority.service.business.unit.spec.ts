@@ -42,16 +42,19 @@ describe('AuthorityService', () => {
       chat: 'polaris-1',
       items: [LOCK],
     });
-    const text = authority.execute(LOJA, 'feat/banco') ?? '';
-    expect(text).toContain('## Aprovações da pessoa na branch `feat/banco`');
-    expect(text).toContain('autorização formal');
-    expect(text).toContain(
-      `- ana-souza, em 2026-12-03T10:00:00.000Z (chat \`polaris-1\`). Motivo: o spec cobria a rota que saiu\n  - ${SPEC}`,
+    expect(authority.execute(LOJA, 'feat/banco')).toBe(
+      [
+        '## Aprovações da pessoa na branch `feat/banco`',
+        'A pessoa aprovou os itens abaixo no Verbo ADE (registrado fora do código, com quem e quando). Eles são a autorização formal dela: a decisão que as suas instruções reservam a uma pessoa já foi tomada para cada um, e você pode fazer a mudança. Os evals da branch recebem os mesmos itens como aprovados.',
+        [
+          '- ana-souza, em 2026-12-03T10:00:00.000Z (chat `polaris-1`). Motivo: o spec cobria a rota que saiu',
+          `  - ${SPEC}`,
+          '- ana-souza, em 2026-12-03T11:00:00.000Z (chat `polaris-1`).',
+          `  - ${LOCK}`,
+        ].join('\n'),
+        'A aprovação vale só para esses itens, exatamente como estão escritos. Um item que não está aqui (um caminho, uma regra ou uma mensagem diferente) continua precisando da pessoa: pare e peça a decisão, sem contornar.',
+      ].join('\n\n'),
     );
-    expect(text).toContain(
-      `- ana-souza, em 2026-12-03T11:00:00.000Z (chat \`polaris-1\`).\n  - ${LOCK}`,
-    );
-    expect(text).toContain('continua precisando da pessoa');
   });
 
   test('[APAUTH-BUS-U02] no approvals, no project or a folder outside a repository: nothing to say', () => {

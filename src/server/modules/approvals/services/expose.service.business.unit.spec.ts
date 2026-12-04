@@ -38,7 +38,15 @@ describe('ExposeService', () => {
     const file = join(dir, 'approvals', 'projetos-loja-feat-banco.json');
     expect(expose.execute(LOJA, 'feat/banco')).toStrictEqual({ VERBO_APPROVALS: file });
     expect(expose.execute(`${LOJA}-banco`, 'feat/banco')).toStrictEqual({ VERBO_APPROVALS: file });
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ items: [SPEC] });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toStrictEqual({
+      version: 1,
+      project: LOJA,
+      branch: 'feat/banco',
+      items: [SPEC],
+      approvals: [
+        { by: 'ana-souza', at: '2026-12-03T10:00:00.000Z', chat: 'polaris-1', items: [SPEC] },
+      ],
+    });
   });
 
   test('[APEXPO-BUS-U02] without approvals, a branch, a project or a repository, the variable does not go', () => {

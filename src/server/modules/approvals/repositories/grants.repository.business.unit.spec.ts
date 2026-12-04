@@ -65,14 +65,9 @@ describe('GrantsRepository', () => {
     const second = approvalOf('polaris-2', [SPEC, LOCK]);
     approvals.add(LOJA, 'feat/banco', first);
     approvals.add(LOJA, 'feat/banco', second);
-    const published = approvals.publish(LOJA, 'feat/banco');
-    expect(published).toStrictEqual({
-      ok: true,
-      value: join(dir, 'approvals', 'projetos-loja-feat-banco.json'),
-    });
-    expect(
-      JSON.parse(readFileSync(published.ok ? (published.value ?? '') : '', 'utf8')),
-    ).toStrictEqual({
+    const path = join(dir, 'approvals', 'projetos-loja-feat-banco.json');
+    expect(approvals.publish(LOJA, 'feat/banco')).toStrictEqual({ ok: true, value: path });
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toStrictEqual({
       version: 1,
       project: LOJA,
       branch: 'feat/banco',
@@ -84,16 +79,20 @@ describe('GrantsRepository', () => {
   test('[APREPO-BUS-U04] editing the copy approves nothing: it is made again from the private file', () => {
     const dir = folder();
     const approvals = new GrantsRepository(new FsAdapter(dir));
-    approvals.add(LOJA, 'feat/banco', approvalOf('polaris-1', [SPEC]));
-    const published = approvals.publish(LOJA, 'feat/banco');
-    const path = published.ok ? (published.value ?? '') : '';
+    const approval = approvalOf('polaris-1', [SPEC]);
+    approvals.add(LOJA, 'feat/banco', approval);
+    const path = join(dir, 'approvals', 'projetos-loja-feat-banco.json');
+    expect(approvals.publish(LOJA, 'feat/banco')).toStrictEqual({ ok: true, value: path });
     writeFileSync(path, JSON.stringify({ items: [SPEC, LOCK] }));
     approvals.publish(LOJA, 'feat/banco');
-    expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({ items: [SPEC] });
-    expect(approvals.list(LOJA, 'feat/banco')).toMatchObject({
-      ok: true,
-      value: [{ items: [SPEC] }],
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toStrictEqual({
+      version: 1,
+      project: LOJA,
+      branch: 'feat/banco',
+      items: [SPEC],
+      approvals: [approval],
     });
+    expect(approvals.list(LOJA, 'feat/banco')).toStrictEqual({ ok: true, value: [approval] });
   });
 
   test('[APREPO-BUS-U05] a broken approvals file is an error, not an empty list', () => {
@@ -103,9 +102,13 @@ describe('GrantsRepository', () => {
       JSON.stringify({ version: 1, branches: { x: [{}] } }),
     );
     const approvals = new GrantsRepository(new FsAdapter(dir));
-    expect(approvals.list(LOJA, 'feat/banco')).toMatchObject({
+    expect(approvals.list(LOJA, 'feat/banco')).toStrictEqual({
       ok: false,
-      error: { code: 'invalid-approvals' },
+      error: {
+        code: 'invalid-approvals',
+        message:
+          'approvals.json: branches.x.0.by: Invalid input: expected string, received undefined; branches.x.0.at: Invalid input: expected string, received undefined; branches.x.0.chat: Invalid input: expected string, received undefined; branches.x.0.items: Invalid input: expected array, received undefined',
+      },
     });
     expect(approvals.add(LOJA, 'feat/banco', approvalOf('polaris-1', [SPEC])).ok).toBe(false);
     expect(approvals.publish(LOJA, 'feat/banco').ok).toBe(false);
