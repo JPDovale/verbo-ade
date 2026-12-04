@@ -146,11 +146,12 @@ function vitrine(w: World, fields: Record<string, unknown> = {}) {
     status: 'preparing',
     url: 'http://localhost:20000',
     error: null,
-    // No ar, a porta que diz que a aplicação subiu respondeu.
-    ...(fields.status === 'running' ? { health: { PORT: true } } : {}),
     ...fields,
   };
 }
+
+/** No ar: a porta que diz que a aplicação subiu respondeu. */
+const RUNNING = { status: 'running', health: { PORT: true } };
 
 /** Cria o Vitrine e espera a aplicação dele ficar no ar. */
 async function running(w: World) {
@@ -158,7 +159,7 @@ async function running(w: World) {
   await vi.waitFor(async () =>
     expect(await dispatch(w.list, {})).toStrictEqual({
       ok: true,
-      value: { sandboxes: [vitrine(w, { status: 'running' })], limits: {} },
+      value: { sandboxes: [vitrine(w, RUNNING)], limits: {} },
     }),
   );
 }
@@ -176,7 +177,7 @@ describe('StartHandler', () => {
     await vi.waitFor(async () =>
       expect(await dispatch(w.list, {})).toStrictEqual({
         ok: true,
-        value: { sandboxes: [vitrine(w, { status: 'running' })], limits: {} },
+        value: { sandboxes: [vitrine(w, RUNNING)], limits: {} },
       }),
     );
     expect(w.supervisor.spawned.map((run) => run.script)).toStrictEqual([
@@ -190,7 +191,7 @@ describe('StartHandler', () => {
     await running(w);
     expect(await dispatch(w.start, { id: 'main-t1' })).toStrictEqual({
       ok: true,
-      value: vitrine(w, { status: 'running' }),
+      value: vitrine(w, RUNNING),
     });
     expect(w.supervisor.spawned.map((run) => run.script)).toStrictEqual([
       'pnpm install',
@@ -216,7 +217,7 @@ describe('StartHandler', () => {
     await vi.waitFor(async () =>
       expect(await dispatch(w.list, {})).toStrictEqual({
         ok: true,
-        value: { sandboxes: [vitrine(w, { status: 'running' })], limits: {} },
+        value: { sandboxes: [vitrine(w, RUNNING)], limits: {} },
       }),
     );
     expect(w.supervisor.spawned.map((run) => run.script)).toStrictEqual([

@@ -146,11 +146,12 @@ function vitrine(w: World, fields: Record<string, unknown> = {}) {
     status: 'preparing',
     url: 'http://localhost:20000',
     error: null,
-    // No ar, a porta que diz que a aplicação subiu respondeu.
-    ...(fields.status === 'running' ? { health: { PORT: true } } : {}),
     ...fields,
   };
 }
+
+/** No ar: a porta que diz que a aplicação subiu respondeu. */
+const RUNNING = { status: 'running', health: { PORT: true } };
 
 /** Cria o Vitrine e espera a aplicação dele ficar no ar. */
 async function running(w: World) {
@@ -158,7 +159,7 @@ async function running(w: World) {
   await vi.waitFor(async () =>
     expect(await dispatch(w.list, {})).toStrictEqual({
       ok: true,
-      value: { sandboxes: [vitrine(w, { status: 'running' })], limits: {} },
+      value: { sandboxes: [vitrine(w, RUNNING)], limits: {} },
     }),
   );
 }
@@ -180,7 +181,7 @@ describe('ListHandler', () => {
       ok: true,
       value: {
         sandboxes: [
-          vitrine(w, { status: 'running' }),
+          vitrine(w, RUNNING),
           {
             id: 'main-t2',
             kind: 'sandbox',

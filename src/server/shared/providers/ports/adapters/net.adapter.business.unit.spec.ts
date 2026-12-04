@@ -102,10 +102,17 @@ describe('NetAdapter.ready', () => {
 
 const webs: HttpServer[] = [];
 
-/** Um servidor HTTP no 127.0.0.1 que responde a cada caminho com o código dado (404 nos outros). */
-async function serving(codes: Readonly<Record<string, number>>): Promise<number> {
-  const server = createHttp((asked, answer) => {
-    answer.statusCode = codes[asked.url ?? ''] ?? 404;
+/**
+ * Um servidor HTTP no 127.0.0.1 que responde a cada caminho com o código dado (404 nos outros) e
+ * avisa `asked` a cada pedido.
+ */
+async function serving(
+  codes: Readonly<Record<string, number>>,
+  asked: () => void = () => null,
+): Promise<number> {
+  const server = createHttp((request, answer) => {
+    asked();
+    answer.statusCode = codes[request.url ?? ''] ?? 404;
     answer.end();
   });
   webs.push(server);
@@ -168,10 +175,9 @@ describe('NetAdapter.probe', () => {
   });
 
   test('[NET-BUS-U13] an open port whose path keeps failing is not ready when the application goes', async () => {
-    const port = await serving({ '/health': 503 });
-    const gone = new Promise((resolve) => {
-      setTimeout(resolve, 700);
-    });
+    // A aplicação cai assim que o caminho é pedido pela primeira vez (e devolve 503).
+    const { promise: gone, resolve } = Promise.withResolvers<void>();
+    const port = await serving({ '/health': 503 }, resolve);
     expect(await new NetAdapter().ready(port, '/health', gone)).toStrictEqual({
       ok: true,
       value: false,

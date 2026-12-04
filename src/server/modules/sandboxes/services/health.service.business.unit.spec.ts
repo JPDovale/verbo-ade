@@ -57,17 +57,17 @@ const RECORD: SandboxRecord = {
   created: '2026-11-26T12:00:00.000Z',
 };
 
-/** Uma receita com as portas dadas e um `run` geral (ou sem ele). */
-function recipeOf(ports: Recipe['ports'], run?: string): Recipe {
+/** Uma receita com as portas dadas e o resto dado (o `run` geral, por exemplo). */
+function recipeOf(ports: Recipe['ports'], rest: Partial<Recipe> = {}): Recipe {
   return {
     version: 1,
     setup: [],
     seed: [],
-    ...(run === undefined ? {} : { run }),
     ports,
     env: {},
     copy: [],
     compose: [],
+    ...rest,
   };
 }
 
@@ -113,7 +113,9 @@ describe('HealthService', () => {
   });
 
   test('[HEALTH-BUS-U03] without any health, only the open port is checked; a port not leased yet is not', () => {
-    const recipe = recipeOf([{ env: 'PORT', open: true }, { env: 'API_PORT' }], 'pnpm dev');
+    const recipe = recipeOf([{ env: 'PORT', open: true }, { env: 'API_PORT' }], {
+      run: 'pnpm dev',
+    });
     expect(HealthService.checksOf(recipe, { ...RECORD, ports: {}, open: null })).toStrictEqual([]);
     const leased = { ...RECORD, ports: { PORT: 20000 }, open: 'PORT' };
     expect(HealthService.checksOf(recipe, leased)).toStrictEqual([
@@ -122,7 +124,9 @@ describe('HealthService', () => {
   });
 
   test('[HEALTH-BUS-U04] a part with its own command goes up when chosen; a port of the general run, when there is one', () => {
-    const general = recipeOf([{ env: 'PORT' }, { env: 'WEB_PORT', run: 'web' }], 'pnpm dev');
+    const general = recipeOf([{ env: 'PORT' }, { env: 'WEB_PORT', run: 'web' }], {
+      run: 'pnpm dev',
+    });
     expect(HealthService.rises(general, RECORD, 'PORT')).toBe(true);
     expect(HealthService.rises(general, RECORD, 'WEB_PORT')).toBe(true);
     expect(HealthService.rises(general, { ...RECORD, apps: [] }, 'WEB_PORT')).toBe(false);
