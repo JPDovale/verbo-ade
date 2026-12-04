@@ -5851,6 +5851,15 @@
       },
       "level": "unit"
     },
+    "src/server/shared/providers/gate/adapters/flock.adapter.ts": {
+      "code": "FLOCK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/shared/providers/documents/adapters/fs.adapter.ts": {
       "code": "FSADP",
       "categories": {

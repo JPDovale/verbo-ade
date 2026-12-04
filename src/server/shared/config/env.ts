@@ -29,6 +29,14 @@ export function inheritedEnv(
   return { ...source };
 }
 
+/** Põe `folder` na frente do PATH do servidor, e assim no de todo processo que ele abre depois. */
+export function prependPath(
+  folder: string,
+  target: Record<string, string | undefined> = process.env,
+): void {
+  target.PATH = entries(folder, target.PATH);
+}
+
 /** O que cerca o ambiente que o shell imprime: o resto da saída é o que os arquivos dele escrevem. */
 const MARK = '__VERBO_SHELL_ENV__';
 

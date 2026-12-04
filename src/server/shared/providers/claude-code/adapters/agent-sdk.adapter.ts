@@ -526,6 +526,8 @@ export interface AgentSdkOptions {
   readonly query: ClaudeQuery;
   /** O binário do Claude Code; por padrão, o que vem com o Agent SDK. */
   readonly binary?: string;
+  /** O script que o Claude Code roda antes de cada Bash (o do portão põe o pnpm dele no PATH). */
+  readonly envFile?: string;
 }
 
 /** As variáveis que mudam de conta (credencial, pasta, endpoint): nunca vazam do app para a conta. */
@@ -562,6 +564,7 @@ export class AgentSdkAdapter extends ClaudeCodeProvider {
     const key = account.apiKey === undefined ? {} : { ANTHROPIC_API_KEY: account.apiKey };
     return isolatedEnv(this.options.baseEnv, ACCOUNT_VARIABLES, {
       CLAUDE_CONFIG_DIR: account.home,
+      ...(this.options.envFile ? { CLAUDE_ENV_FILE: this.options.envFile } : {}),
       ...key,
     });
   }

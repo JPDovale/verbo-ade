@@ -235,7 +235,14 @@ import { LanguageService } from './modules/settings/services/language.service';
 import { RememberService } from './modules/settings/services/remember.service';
 import { ThemeService } from './modules/settings/services/theme.service';
 import { ValidateService } from './modules/settings/services/validate.service';
-import { adoptShellEnv, inheritedEnv, readEnv, shellEnvArgs, type Env } from './shared/config/env';
+import {
+  adoptShellEnv,
+  inheritedEnv,
+  prependPath,
+  readEnv,
+  shellEnvArgs,
+  type Env,
+} from './shared/config/env';
 import type { Handler } from '../shared/kernel/handler';
 import { ok } from '../shared/kernel/result';
 import type { Job } from '../shared/kernel/job';
@@ -247,6 +254,7 @@ import { FsAdapter } from './shared/providers/documents/adapters/fs.adapter';
 import { ExecFileAdapter } from './shared/providers/git/adapters/exec-file.adapter';
 import { NodeProcessAdapter } from './shared/providers/lifecycle/adapters/node-process.adapter';
 import { HttpAdapter as McpHttpAdapter } from './shared/providers/mcp-host/adapters/http.adapter';
+import { FlockAdapter } from './shared/providers/gate/adapters/flock.adapter';
 import { ChildProcessAdapter } from './shared/providers/processes/adapters/child-process.adapter';
 import { SealedFileAdapter } from './shared/providers/secrets/adapters/sealed-file.adapter';
 import { OsServiceAdapter } from './shared/providers/services/adapters/os-service.adapter';
@@ -309,8 +317,11 @@ function foundations(env: Env) {
   const definitions = new DefinitionsRepository(new FsAdapter(config), disk);
   const turns = new TurnsRepository();
   const grants = new GrantsRepository(documents);
+  // Duas vagas para os comandos pesados da máquina; a segunda só com 6 GB livres.
+  const gate = new FlockAdapter({ folder: join(config, 'pesado'), slots: 2, floor: 6 * 1024 ** 3 });
   return {
     config,
+    gate: gate.install(),
     documents,
     secrets,
     lifecycle,
@@ -367,13 +378,18 @@ interface Workbench {
   readonly evals: EvalsService;
 }
 
+/** O shell do Claude Code lê os arquivos da pessoa (que refazem o PATH): o portão entra depois. */
+function claudeGate(base: Foundations): { envFile?: string } {
+  return base.gate.ok ? { envFile: base.gate.value.env } : {};
+}
+
 function connectionHandlers(base: Foundations, workbench: Workbench): Handler[] {
   const { documents, secrets, definitions, bindings, registry } = base;
   const runner = new ChildProcessAdapter();
   // As ferramentas do app chegam ao Codex por um servidor MCP do Verbo, nesta máquina.
   const host = new McpHttpAdapter();
   const runtimes = new RuntimeService(
-    new AgentSdkAdapter({ baseEnv: inheritedEnv(), runner, query }),
+    new AgentSdkAdapter({ baseEnv: inheritedEnv(), runner, query, ...claudeGate(base) }),
     new OpenaiSdkAdapter({
       baseEnv: inheritedEnv(),
       runner,
@@ -667,6 +683,9 @@ function hostHandlers(base: Foundations, info: IdentityService) {
 /** A montagem do servidor: o único lugar que cria adapters, repositórios, services e handlers. */
 async function serve(env: Env): Promise<void> {
   const base = foundations(env);
+  // Antes de qualquer processo filho: o pnpm e o npx do portão ficam na frente do PATH de todos.
+  if (base.gate.ok) prependPath(base.gate.value.bin);
+  else process.stderr.write(`${base.gate.error.message}\n`);
   // A impressão do código fica a de agora: depois de uma atualização, a interface vê a diferença.
   base.lifecycle.identity();
   const transport = new WebsocketAdapter();

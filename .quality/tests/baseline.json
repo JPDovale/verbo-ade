@@ -2621,6 +2621,10 @@
       "spec": "src/server/shared/providers/claude-code/adapters/agent-sdk.adapter.business.unit.spec.ts",
       "assertions": 1
     },
+    "CLAUDE-BUS-U22": {
+      "spec": "src/server/shared/providers/claude-code/adapters/agent-sdk.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
     "CLAUDE-CTR-U01": {
       "spec": "src/server/shared/providers/claude-code/adapters/agent-sdk.adapter.contract.unit.spec.ts",
       "assertions": 6
@@ -4725,6 +4729,14 @@
       "spec": "src/server/shared/config/env.business.unit.spec.ts",
       "assertions": 3
     },
+    "ENV0-BUS-U10": {
+      "spec": "src/server/shared/config/env.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ENV0-BUS-U11": {
+      "spec": "src/server/shared/config/env.business.unit.spec.ts",
+      "assertions": 1
+    },
     "EXECUT-BUS-U01": {
       "spec": "src/server/modules/tests/services/execute.service.business.unit.spec.ts",
       "assertions": 6
@@ -4839,6 +4851,34 @@
     },
     "FINISH-BUS-U03": {
       "spec": "src/server/modules/tests/services/finish.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FLOCK-BUS-U01": {
+      "spec": "src/server/shared/providers/gate/adapters/flock.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "FLOCK-BUS-U02": {
+      "spec": "src/server/shared/providers/gate/adapters/flock.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FLOCK-BUS-U03": {
+      "spec": "src/server/shared/providers/gate/adapters/flock.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FLOCK-BUS-U04": {
+      "spec": "src/server/shared/providers/gate/adapters/flock.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FLOCK-BUS-U05": {
+      "spec": "src/server/shared/providers/gate/adapters/flock.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FLOCK-BUS-U06": {
+      "spec": "src/server/shared/providers/gate/adapters/flock.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FLOCK-BUS-U07": {
+      "spec": "src/server/shared/providers/gate/adapters/flock.adapter.business.unit.spec.ts",
       "assertions": 1
     },
     "FOLDER-BUS-U01": {

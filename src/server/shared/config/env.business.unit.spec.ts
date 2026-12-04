@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { adoptShellEnv, inheritedEnv, readEnv, shellEnvArgs } from './env';
+import { adoptShellEnv, inheritedEnv, prependPath, readEnv, shellEnvArgs } from './env';
 
 describe('server env', () => {
   test('[ENV0-BUS-U01] reads the variables the server knows', () => {
@@ -83,6 +83,18 @@ describe('server env', () => {
     expect(flags).toBe('-ilc');
     expect(adoptShellEnv(output, target)).toStrictEqual(['PATH']);
     expect(target.PATH).toBe('/from/rc:/usr/bin:/bin');
+  });
+
+  test('[ENV0-BUS-U10] a folder put in front of the PATH comes first, once', () => {
+    const target: Record<string, string | undefined> = { PATH: '/gate/bin:/usr/bin:/bin' };
+    prependPath('/gate/bin', target);
+    expect(target.PATH).toBe('/gate/bin:/usr/bin:/bin');
+  });
+
+  test('[ENV0-BUS-U11] without a PATH, the folder is the whole PATH', () => {
+    const target: Record<string, string | undefined> = {};
+    prependPath('/gate/bin', target);
+    expect(target).toStrictEqual({ PATH: '/gate/bin' });
   });
 });
 

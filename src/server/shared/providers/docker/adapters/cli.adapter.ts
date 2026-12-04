@@ -7,6 +7,7 @@ import {
   realpathSync,
   writeFileSync,
 } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import type { AppError } from '../../../../../shared/kernel/error';
@@ -229,10 +230,14 @@ function statsOf(output: string): Map<string, Spent> {
   return readings;
 }
 
-/** Roda o docker e espera: o que ele escreveu, ou o erro com o que ele disse. */
+/**
+ * Roda o docker e espera: o que ele escreveu, ou o erro com o que ele disse. Roda na pasta do usuário,
+ * não na do servidor: os comandos só usam o nome do projeto, e a pasta de onde o servidor subiu pode
+ * ter sido apagada depois (o compose aborta com `getwd`, e o sandbox fica de pé).
+ */
 function docker(args: readonly string[]): Promise<Result<string, AppError>> {
   return new Promise((done) => {
-    execFile('docker', [...args], (error, stdout, stderr) => {
+    execFile('docker', [...args], { cwd: homedir() }, (error, stdout, stderr) => {
       done(
         error
           ? fail({

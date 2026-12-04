@@ -338,6 +338,21 @@ describe('AgentSdkAdapter.ask', () => {
     ]);
   });
 
+  test('[CLAUDE-BUS-U22] with the gate, Claude Code runs its script before every Bash', async () => {
+    const { query, params } = querying(success('ok'));
+    const gated = new AgentSdkAdapter({
+      baseEnv: BASE_ENV,
+      runner: scripted().runner,
+      query,
+      binary: '/bin/claude',
+      envFile: '/gate/env.sh',
+    });
+    await gated.ask(SUBSCRIPTION, QUESTION);
+    expect(params.map((param) => param.options?.env)).toStrictEqual([
+      { ...ISOLATED, CLAUDE_ENV_FILE: '/gate/env.sh' },
+    ]);
+  });
+
   test('[CLAUDE-BUS-U11] the first result is the answer', async () => {
     const { query } = querying(success('primeira'), success('segunda'));
     expect(await adapter(scripted().runner, query).ask(SUBSCRIPTION, QUESTION)).toStrictEqual({
