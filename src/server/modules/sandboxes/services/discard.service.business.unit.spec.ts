@@ -105,7 +105,11 @@ describe('DiscardService', () => {
     mkdirSync(`${path}.docker`);
     writeFileSync(`${path}.docker/projects`, 'loja-loja-t1\n');
     expect(
-      await new DiscardService(git, new FsAdapter(copies), new DockerCliAdapter()).execute(record),
+      await new DiscardService(
+        git,
+        new FsAdapter(copies),
+        new DockerCliAdapter({ launchers: '/verbo/bin', runtime: 'node', entry: 'server.js' }),
+      ).execute(record),
     ).toStrictEqual({
       ok: false,
       error: {

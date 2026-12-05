@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import {
-  chmodSync,
+  appendFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -8,167 +8,280 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
-import { ContainersProvider, type Route, type Spent } from '../containers.provider';
+import { ContainersProvider, type Relayed, type Route, type Spent } from '../containers.provider';
 
-/** Onde o `docker` do sandbox anota cada projeto do compose que usou. */
+/** Onde o adapter anota cada projeto do compose que um comando do sandbox usou. */
 const PROJECTS = 'projects';
 
-/** Um texto entre aspas simples do shell. */
-function quoted(text: string): string {
-  return `'${text.replaceAll("'", "'\\''")}'`;
+/** Onde ficam as rotas do sandbox: os composes dele, as cópias e os serviços desligados. */
+const ROUTES = 'routes.json';
+
+/** O que o adapter precisa da montagem para os comandos do sandbox chegarem ao servidor. */
+export interface DockerCliConfig {
+  /** A pasta do launcher `docker` deste sistema, que vai à frente no PATH do sandbox. */
+  readonly launchers: string;
+  /** O programa que roda o servidor (o binário do app em modo Node, ou o Node). */
+  readonly runtime: string;
+  /** O script do servidor, que atende o `relay` do launcher. */
+  readonly entry: string;
 }
 
-/** O caminho real (sem links), para bater com o que o `docker` do sandbox calcula. */
+/** As rotas gravadas na pasta do sandbox (o arquivo do projeto já sem links). */
+const routesSchema = z.object({
+  sandbox: z.string(),
+  routes: z.array(z.object({ file: z.string(), rewritten: z.string(), project: z.string() })),
+  off: z.array(z.string()),
+});
+
+type Routes = z.infer<typeof routesSchema>;
+
+/** O caminho real (sem links), para bater com o que o comando do sandbox nomeia. */
 function real(path: string): string {
   return existsSync(path) ? realpathSync(path) : path;
 }
 
-/** A tabela das rotas, em `case`: o arquivo do projeto → a cópia, a pasta e o nome do projeto. */
-function table(routes: readonly Route[]): string {
-  return routes
-    .map(
-      (route) =>
-        `    ${quoted(real(route.file))}) printf '%s\\n' ${quoted(`${route.rewritten}|${dirname(real(route.file))}|${route.project}`)} ;;`,
-    )
-    .join('\n');
+/** O arquivo nomeado por quem chamou, absoluto e com a pasta sem links. */
+function absolute(file: string, cwd: string): string {
+  const full = resolve(cwd, file);
+  return join(real(dirname(full)), basename(full));
 }
 
-/** A função `off` do sh, que diz se o serviço está desligado: sem nenhum, nenhum nome bate. */
-function offOf(off: readonly string[]): string {
-  const names = off.length === 0 ? '' : `\n    ${off.map(quoted).join('|')}) return 0 ;;`;
-  return `off() {\n  case "$1" in${names}\n    *) return 1 ;;\n  esac\n}`;
+/** Os arquivos que o compose acha sozinho numa pasta, na ordem dele. */
+const DEFAULT_FILES = ['compose.yaml', 'compose.yml', 'docker-compose.yaml', 'docker-compose.yml'];
+
+/** As opções do compose (antes do comando) que levam um valor e ficam com ele. */
+const GLOBAL_VALUED = new Set(['--env-file', '--profile', '--ansi', '--progress', '--parallel']);
+
+/** As opções do `up` (e afins) que levam um valor: o valor não é o nome de um serviço. */
+const VALUED = new Set([
+  '-t',
+  '--timeout',
+  '--wait-timeout',
+  '--scale',
+  '--exit-code-from',
+  '--attach',
+  '--no-attach',
+  '--pull',
+]);
+
+/** Os comandos que sobem serviços: neles, os desligados nomeados ficam de fora. */
+const STARTING = new Set(['up', 'start', 'create', 'restart']);
+
+/** O texto dado, ou nada quando vazio (como o sh, que trata o vazio como ausente). */
+function given(text: string | undefined): string | undefined {
+  return text === '' ? undefined : text;
 }
 
-/** Sem `-f`, os arquivos do compose: os do COMPOSE_FILE, senão o de sempre da pasta do projeto. */
-const FILES = `if [ -z "$files" ] && [ -n "\${COMPOSE_FILE:-}" ]; then
-  files=$(printf '%s' "$COMPOSE_FILE" | tr "\${COMPOSE_PATH_SEPARATOR:-:}" '\\n')
-fi
-if [ -z "$files" ]; then
-  for name in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do
-    if [ -f "\${directory:-.}/$name" ]; then files="\${directory:-.}/$name"; break; fi
-  done
-fi`;
+/** O `docker compose` de quem chamou, separado: o que o adapter troca e o que passa adiante. */
+interface Parsed {
+  project: string | undefined;
+  directory: string | undefined;
+  readonly files: string[];
+  /** As opções do compose antes do comando (com os valores), sem -p, -f e --project-directory. */
+  readonly options: string[];
+  command: string | undefined;
+  rest: readonly string[];
+}
+
+/** As opções que o adapter troca (com o valor no seguinte, ou depois de `=`), pelo campo. */
+const TAKEN: Readonly<Record<string, 'project' | 'directory' | 'file'>> = {
+  '-p': 'project',
+  '--project-name': 'project',
+  '-f': 'file',
+  '--file': 'file',
+  '--project-directory': 'directory',
+};
+
+/** Uma opção longa com o valor junto (`--file=x`) separada; as outras, como vieram. */
+function split(arg: string): [string, string | undefined] {
+  const at = arg.indexOf('=');
+  return arg.startsWith('--') && at > 0 ? [arg.slice(0, at), arg.slice(at + 1)] : [arg, undefined];
+}
+
+/** Lê a opção em `at` (antes do comando); devolve onde começa o argumento seguinte. */
+function option(parsed: Parsed, args: readonly string[], at: number): number {
+  const arg = args[at] ?? '';
+  const [flag, inline] = split(arg);
+  const field = TAKEN[flag];
+  if (field === undefined) {
+    parsed.options.push(arg);
+    // A opção que leva valor fica com ele: o valor não é o comando.
+    if (!GLOBAL_VALUED.has(arg)) return at + 1;
+    parsed.options.push(args[at + 1] ?? '');
+    return at + 2;
+  }
+  const value = inline ?? args[at + 1] ?? '';
+  if (field === 'file') parsed.files.push(value);
+  else parsed[field] = given(value);
+  return inline === undefined ? at + 2 : at + 1;
+}
+
+/** Lê os argumentos depois de `compose`, como o compose os lê. */
+function parse(args: readonly string[]): Parsed {
+  const parsed: Parsed = {
+    project: undefined,
+    directory: undefined,
+    files: [],
+    options: [],
+    command: undefined,
+    rest: [],
+  };
+  let at = 0;
+  while (at < args.length) {
+    const arg = args[at] ?? '';
+    if (!arg.startsWith('-')) {
+      parsed.command = arg;
+      parsed.rest = args.slice(at + 1);
+      break;
+    }
+    at = option(parsed, args, at);
+  }
+  return parsed;
+}
 
 /**
- * O fim do `docker` do sandbox: com os argumentos do comando por último, deixa de fora do `up`,
- * `start`, `create` e `restart` de um compose do sandbox os serviços desligados nomeados (não os
- * valores das opções) e roda o compose; se só desligados foram nomeados, nada roda.
+ * Sem -f, os arquivos do compose: os do COMPOSE_FILE, senão o de sempre da pasta do projeto (ou da
+ * de quem chamou).
  */
-const LAUNCH = `case "$command" in up|start|create|restart) filter=$routed ;; *) filter='' ;; esac
-i=0; value=''; asked=''; dropped=''
-while [ "$i" -lt "$kept" ]; do
-  arg=$1; shift; i=$((i + 1))
-  if [ -n "$filter" ] && [ "$i" -gt $((before + 1)) ]; then
-    if [ -n "$value" ]; then
-      value=''
-    else
-      case "$arg" in
-        -t|--timeout|--wait-timeout|--scale|--exit-code-from|--attach|--no-attach|--pull) value=1 ;;
-        -*) ;;
-        *)
-          if off "$arg"; then dropped="$dropped $arg"; continue; fi
-          asked=1 ;;
-      esac
-    fi
-  fi
-  set -- "$@" "$arg"
-done
-if [ -n "$dropped" ] && [ -z "$asked" ]; then
-  printf 'docker do sandbox %s: desligado neste sandbox, não sobe:%s\\n' "$sandbox" "$dropped" >&2
-  exit 0
-fi
-[ -z "$dropped" ] || printf 'docker do sandbox %s: desligado neste sandbox, fica de fora:%s\\n' "$sandbox" "$dropped" >&2
-exec docker compose "$@"
-`;
+function defaultFiles(
+  parsed: Parsed,
+  cwd: string,
+  env: Readonly<Record<string, string>>,
+): string[] {
+  const listed = env.COMPOSE_FILE ?? '';
+  if (listed !== '')
+    return listed.split(env.COMPOSE_PATH_SEPARATOR ?? delimiter).filter((file) => file !== '');
+  const folder = parsed.directory ?? '.';
+  const found = DEFAULT_FILES.map((name) => join(folder, name)).find((file) =>
+    existsSync(resolve(cwd, file)),
+  );
+  return found === undefined ? [] : [found];
+}
 
 /**
- * O `docker` do sandbox, em sh: tira a si mesmo do PATH, deixa passar o que não é `docker compose`
- * e, no compose, troca cada arquivo do projeto pela cópia do sandbox (com a pasta do projeto de
- * sempre, para os caminhos relativos e o `.env` valerem), e o projeto por um só do sandbox. Num
- * compose do sandbox, o `up`, `start`, `create` e `restart` deixam de fora os serviços desligados
- * (`off`) que vierem nomeados, porque nomeado o compose liga o profile desligado; se só desligados
- * foram nomeados, nada sobe (sem nomes, o compose subiria todos os outros).
+ * Os serviços desligados que o comando nomeia, e se ele nomeia algum ligado: só nos comandos que
+ * sobem serviços (os valores das opções não são nomes).
  */
-function script(
-  folder: string,
+function filtered(
+  rest: readonly string[],
+  off: ReadonlySet<string>,
+): { kept: string[]; dropped: string[]; asked: boolean } {
+  const kept: string[] = [];
+  const dropped: string[] = [];
+  let asked = false;
+  let value = false;
+  for (const arg of rest) {
+    const named = !value && !VALUED.has(arg) && !arg.startsWith('-');
+    value = !value && VALUED.has(arg);
+    if (named && off.has(arg)) {
+      dropped.push(arg);
+      continue;
+    }
+    asked ||= named;
+    kept.push(arg);
+  }
+  return { kept, dropped, asked };
+}
+
+/** O PATH sem a pasta do launcher: o `docker` que o adapter roda é o de verdade. */
+function withoutLaunchers(
+  env: Readonly<Record<string, string>>,
+  launchers: string,
+): Record<string, string> {
+  const own = resolve(launchers);
+  const path = (env.PATH ?? '')
+    .split(delimiter)
+    .filter((entry) => entry !== '' && resolve(entry) !== own)
+    .join(delimiter);
+  return { ...env, PATH: path };
+}
+
+/** Os -f do comando levados às cópias, e o que as rotas dizem: a pasta e o projeto de sempre. */
+interface Files {
+  readonly args: string[];
+  readonly routed: boolean;
+  readonly directory: string | undefined;
+  readonly named: string | undefined;
+}
+
+/** Cada arquivo do comando com rota vira a cópia do sandbox; os outros ficam como vieram. */
+function routedFiles(stored: Routes, files: readonly string[], cwd: string): Files {
+  const table = new Map(stored.routes.map((route) => [route.file, route]));
+  const found = files.map((file) => ({ file, route: table.get(absolute(file, cwd)) }));
+  const first = found.find(({ route }) => route !== undefined)?.route;
+  return {
+    args: found.flatMap(({ file, route }) => ['-f', route?.rewritten ?? file]),
+    routed: first !== undefined,
+    directory: first === undefined ? undefined : dirname(first.file),
+    named: first?.project,
+  };
+}
+
+/** O que o comando faz com os serviços desligados que nomeia: roda sem eles, ou não roda. */
+function withoutOff(
+  stored: Routes,
+  head: readonly string[],
+  rest: readonly string[],
+): { args: string[] | null; notice: string | null } {
+  const { kept, dropped, asked } = filtered(rest, new Set(stored.off));
+  const names = dropped.map((name) => ` ${name}`).join('');
+  const said = `docker do sandbox ${stored.sandbox}: desligado neste sandbox`;
+  if (dropped.length === 0) return { args: [...head, ...kept], notice: null };
+  if (!asked) return { args: null, notice: `${said}, não sobe:${names}` };
+  return { args: [...head, ...kept], notice: `${said}, fica de fora:${names}` };
+}
+
+/**
+ * O projeto do compose no sandbox: o dado (pelo comando ou pela rota), senão o do ambiente, senão a
+ * pasta de quem chamou; com o sandbox no fim, uma vez só.
+ */
+function projectOf(
+  named: string | undefined,
   sandbox: string,
-  routes: readonly Route[],
-  off: readonly string[],
+  cwd: string,
+  env: Readonly<Record<string, string>>,
 ): string {
-  return `#!/bin/sh
-# O docker do sandbox ${sandbox} do Verbo ADE (gerado a cada subida: não edite).
-# Todo \`docker compose\` daqui usa a cópia do compose do sandbox e um projeto só dele.
-here=${quoted(folder)}
-sandbox=${quoted(sandbox)}
-PATH=$(printf '%s' "$PATH" | tr ':' '\\n' | grep -vxF "$here" | paste -sd: -)
-export PATH
-if [ "$1" != compose ]; then exec docker "$@"; fi
-shift
-route() {
-  case "$1" in
-${table(routes)}
-    *) return 1 ;;
-  esac
+  const base = named ?? given(env.COMPOSE_PROJECT_NAME) ?? basename(real(cwd));
+  return base.endsWith(sandbox) ? base : `${base}-${sandbox}`;
 }
-${offOf(off)}
-absolute() {
-  ( cd "$(dirname -- "$1")" 2>/dev/null && printf '%s/%s\\n' "$(pwd -P)" "$(basename -- "$1")" ) || printf '%s\\n' "$1"
-}
-project=''; directory=''; files=''; command=''; before=0
-count=$#; seen=0
-while [ "$seen" -lt "$count" ]; do
-  arg=$1; shift; seen=$((seen + 1))
-  case "$arg" in
-    -p|--project-name) project=$1; shift; seen=$((seen + 1)) ;;
-    --project-name=*) project=\${arg#*=} ;;
-    -f|--file) files="$files$1
-"; shift; seen=$((seen + 1)) ;;
-    --file=*) files="$files\${arg#*=}
-" ;;
-    --project-directory) directory=$1; shift; seen=$((seen + 1)) ;;
-    --project-directory=*) directory=\${arg#*=} ;;
-    --env-file|--profile|--ansi|--progress|--parallel)
-      set -- "$@" "$arg" "$1"; shift; seen=$((seen + 1)); before=$((before + 2)) ;;
-    -*) set -- "$@" "$arg"; before=$((before + 1)) ;;
-    *)
-      command=$arg
-      set -- "$@" "$arg"
-      while [ "$seen" -lt "$count" ]; do set -- "$@" "$1"; shift; seen=$((seen + 1)); done ;;
-  esac
-done
-${FILES}
-kept=$#
-named=''; routed=''
-old_ifs=$IFS
-IFS='
-'
-for file in $files; do
-  [ -n "$file" ] || continue
-  found=$(route "$(absolute "$file")") || found=''
-  if [ -n "$found" ]; then
-    routed=1
-    copy=\${found%%|*}; rest=\${found#*|}
-    [ -n "$directory" ] || directory=\${rest%%|*}
-    [ -n "$named" ] || named=\${rest#*|}
-    set -- "$@" -f "$copy"
-  else
-    set -- "$@" -f "$file"
-  fi
-done
-IFS=$old_ifs
-base=\${project:-\${named:-\${COMPOSE_PROJECT_NAME:-$(basename -- "$(pwd -P)")}}}
-case "$base" in
-  *"$sandbox") final=$base ;;
-  *) final="$base-$sandbox" ;;
-esac
-set -- "$@" -p "$final"
-[ -z "$directory" ] || set -- "$@" --project-directory "$directory"
-printf '%s\\n' "$final" >> "$here/${PROJECTS}"
-${LAUNCH}`;
+
+/**
+ * Leva um `docker compose` do sandbox às rotas: cada arquivo do projeto vira a cópia do sandbox (com
+ * a pasta do projeto de sempre, para os caminhos relativos e o `.env` valerem), e o projeto, um só
+ * do sandbox. Num compose do sandbox, o `up`, `start`, `create` e `restart` deixam de fora os
+ * serviços desligados que vierem nomeados (nomeado, o compose ligaria o profile desligado); se só
+ * desligados foram nomeados, nada roda (sem nomes, o compose subiria todos os outros).
+ */
+function composed(
+  stored: Routes,
+  args: readonly string[],
+  cwd: string,
+  env: Readonly<Record<string, string>>,
+): { args: string[] | null; project: string; notice: string | null } {
+  const parsed = parse(args);
+  const files = routedFiles(
+    stored,
+    parsed.files.length > 0 ? parsed.files : defaultFiles(parsed, cwd, env),
+    cwd,
+  );
+  const directory = parsed.directory ?? files.directory;
+  const project = projectOf(parsed.project ?? files.named, stored.sandbox, cwd, env);
+  const head = [
+    'compose',
+    ...files.args,
+    '-p',
+    project,
+    ...(directory === undefined ? [] : ['--project-directory', directory]),
+    ...parsed.options,
+    ...(parsed.command === undefined ? [] : [parsed.command]),
+  ];
+  if (!files.routed || !STARTING.has(parsed.command ?? ''))
+    return { args: [...head, ...parsed.rest], project, notice: null };
+  return { ...withoutOff(stored, head, parsed.rest), project };
 }
 
 /** Um container como o `docker compose ps --format json` o lista: só as portas publicadas. */
@@ -257,27 +370,90 @@ interface Alive {
   readonly service: string;
 }
 
-/** O docker da máquina, pelo CLI: o `docker` do sandbox é um sh na pasta dele. */
+/**
+ * O docker da máquina, pelo CLI. Os comandos de docker do sandbox chegam pelo launcher da montagem,
+ * que os repassa ao servidor (`relay`): nada é gerado além das rotas, em JSON.
+ */
 export class DockerCliAdapter extends ContainersProvider {
-  override shim(
+  constructor(private readonly config: DockerCliConfig) {
+    super();
+  }
+
+  override isolate(
     folder: string,
     sandbox: string,
     routes: readonly Route[],
     off: readonly string[] = [],
-  ): Result<string, AppError> {
+  ): Result<Record<string, string>, AppError> {
+    const stored: Routes = {
+      sandbox,
+      routes: routes.map((route) => ({ ...route, file: real(route.file) })),
+      off: [...off],
+    };
     try {
       mkdirSync(folder, { recursive: true });
-      const file = join(folder, 'docker');
-      writeFileSync(file, script(folder, sandbox, routes, off));
-      chmodSync(file, 0o755);
-      return ok(folder);
+      writeFileSync(join(folder, ROUTES), `${JSON.stringify(stored, null, 2)}\n`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return fail({
-        code: 'shim-failed',
-        message: `O docker do sandbox não foi gravado: ${message}`,
+        code: 'isolate-failed',
+        message: `As rotas do docker do sandbox não foram gravadas: ${message}`,
       });
     }
+    return ok({
+      PATH: `${this.config.launchers}${delimiter}\${PATH}`,
+      VERBO_CONTAINERS: folder,
+      VERBO_RUNTIME: this.config.runtime,
+      VERBO_ENTRY: this.config.entry,
+    });
+  }
+
+  override relay(
+    folder: string,
+    args: readonly string[],
+    cwd: string,
+    env: Readonly<Record<string, string>>,
+  ): Result<Relayed, AppError> {
+    const own = withoutLaunchers(env, this.config.launchers);
+    if (args[0] !== 'compose')
+      return ok({ run: { command: 'docker', args: [...args] }, env: own, notice: null });
+    const stored = this.routesOf(folder);
+    if (!stored.ok) return stored;
+    const relayed = composed(
+      stored.value,
+      args.slice(1),
+      isAbsolute(cwd) ? cwd : resolve(cwd),
+      env,
+    );
+    try {
+      appendFileSync(join(folder, PROJECTS), `${relayed.project}\n`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return fail({
+        code: 'relay-failed',
+        message: `O projeto do sandbox não foi anotado: ${message}`,
+      });
+    }
+    return ok({
+      run: relayed.args === null ? null : { command: 'docker', args: relayed.args },
+      env: own,
+      notice: relayed.notice,
+    });
+  }
+
+  /** As rotas gravadas na pasta do sandbox. */
+  private routesOf(folder: string): Result<Routes, AppError> {
+    const file = join(folder, ROUTES);
+    try {
+      const stored = routesSchema.safeParse(JSON.parse(readFileSync(file, 'utf8')));
+      if (stored.success) return ok(stored.data);
+    } catch {
+      // Sem o arquivo (ou ilegível), o sandbox não tem rotas: cai no erro abaixo.
+    }
+    return fail({
+      code: 'relay-failed',
+      message: `O sandbox não tem as rotas do docker (${file}): suba-o de novo.`,
+    });
   }
 
   override stop(folder: string): Promise<Result<readonly string[], AppError>> {

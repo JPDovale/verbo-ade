@@ -1,4 +1,3 @@
-import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -57,47 +56,54 @@ function fakeDocker(dir: string): void {
   chmodSync(join(dir, 'docker'), 0o755);
 }
 
+/** O adapter com o launcher numa pasta dada (o runtime e o script do servidor não rodam aqui). */
+function adapterOf(launchers: string): DockerCliAdapter {
+  return new DockerCliAdapter({ launchers, runtime: '/app/verbo-ade', entry: '/app/server.js' });
+}
+
 /**
- * A cópia de um sandbox (com o compose da raiz e o de `infra`), o `docker` dele gravado pelo adapter
- * com as rotas dos dois composes (e os serviços desligados dados), e o `docker` de mentira.
+ * A cópia de um sandbox (com o compose da raiz e o de `infra`), as rotas dele gravadas pelo adapter
+ * com os dois composes (e os serviços desligados dados), a pasta do launcher e o `docker` de mentira.
  */
 function world(off: readonly string[] = []) {
   const base = folder();
   const repo = join(base, 'loja-t1');
-  const shim = join(base, 'loja-t1.docker');
+  const sidecar = join(base, 'loja-t1.docker');
   const fake = join(base, 'fake');
+  const launchers = join(base, 'bin');
   mkdirSync(join(repo, 'infra'), { recursive: true });
   mkdirSync(fake);
   writeFileSync(join(repo, 'compose.yaml'), 'services: {}\n');
   writeFileSync(join(repo, 'infra/compose.yaml'), 'services: {}\n');
   fakeDocker(fake);
-  const written = new DockerCliAdapter().shim(
-    shim,
+  const adapter = adapterOf(launchers);
+  const written = adapter.isolate(
+    sidecar,
     'loja-t1',
     [
       {
         file: join(repo, 'compose.yaml'),
-        rewritten: join(shim, '1-compose.yaml'),
+        rewritten: join(sidecar, '1-compose.yaml'),
         project: 'loja',
       },
       {
         file: join(repo, 'infra/compose.yaml'),
-        rewritten: join(shim, '2-compose.yaml'),
+        rewritten: join(sidecar, '2-compose.yaml'),
         project: 'infra',
       },
     ],
     off,
   );
-  /** Roda o `docker` do sandbox na pasta dada; devolve os argumentos que o docker de verdade recebeu. */
+  /** O PATH de dentro do sandbox: o launcher à frente do docker de verdade. */
+  const path = `${launchers}:${fake}:/usr/bin:/bin`;
+  /** Repassa um comando de docker pedido na pasta dada; devolve os argumentos do docker de verdade. */
   const run = (cwd: string, args: readonly string[], env: Record<string, string> = {}) => {
-    execFileSync(join(shim, 'docker'), args, {
-      cwd,
-      env: { ...env, PATH: `${shim}:${fake}:/usr/bin:/bin` },
-    });
-    return readFileSync(join(fake, 'args'), 'utf8').trimEnd().split('\n');
+    const relayed = adapter.relay(sidecar, args, cwd, { ...env, PATH: path });
+    if (!relayed.ok) throw new Error(relayed.error.message);
+    return [...(relayed.value.run?.args ?? [])];
   };
-  const projects = () => readFileSync(join(shim, 'projects'), 'utf8');
-  return { base, repo, shim, fake, written, run, projects };
+  const projects = () => readFileSync(join(sidecar, 'projects'), 'utf8');
+  return { base, repo, sidecar, fake, launchers, path, adapter, written, run, projects };
 }
 
 /** As chamadas ao docker de mentira, em ordem alfabética (as do adapter vão em paralelo). */
@@ -106,31 +112,60 @@ function callsOf(fake: string): string[] {
 }
 
 describe('DockerCliAdapter', () => {
-  test('[CLI-BUS-U01] writes an executable docker in the folder and answers with the folder', () => {
-    const { shim, written } = world();
-    expect(written).toStrictEqual({ ok: true, value: shim });
-    expect(execFileSync('/bin/sh', ['-c', `test -x '${shim}/docker' && echo sim`]).toString()).toBe(
-      'sim\n',
-    );
+  test('[DOCKER-BUS-U01] isolate writes the routes in the folder and answers with the launcher first in the PATH and the folder', () => {
+    const { repo, sidecar, launchers, written } = world(['email']);
+    expect(written).toStrictEqual({
+      ok: true,
+      value: {
+        PATH: `${launchers}:\${PATH}`,
+        VERBO_CONTAINERS: sidecar,
+        VERBO_RUNTIME: '/app/verbo-ade',
+        VERBO_ENTRY: '/app/server.js',
+      },
+    });
+    expect(JSON.parse(readFileSync(join(sidecar, 'routes.json'), 'utf8'))).toStrictEqual({
+      sandbox: 'loja-t1',
+      routes: [
+        {
+          file: join(repo, 'compose.yaml'),
+          rewritten: join(sidecar, '1-compose.yaml'),
+          project: 'loja',
+        },
+        {
+          file: join(repo, 'infra/compose.yaml'),
+          rewritten: join(sidecar, '2-compose.yaml'),
+          project: 'infra',
+        },
+      ],
+      off: ['email'],
+    });
   });
 
-  test('[CLI-BUS-U02] what is not docker compose passes through untouched, and no project is logged', () => {
-    const { repo, shim, run } = world();
+  test('[DOCKER-BUS-U02] what is not docker compose passes through untouched, without the launcher in the PATH, and no project is logged', () => {
+    const { repo, sidecar, fake, adapter, path, run } = world();
+    expect(adapter.relay(sidecar, ['version'], repo, { PATH: path, HOME: '/casa' })).toStrictEqual({
+      ok: true,
+      value: {
+        run: { command: 'docker', args: ['version'] },
+        env: { PATH: `${fake}:/usr/bin:/bin`, HOME: '/casa' },
+        notice: null,
+      },
+    });
     expect(run(repo, ['ps', '-a', '--format', '{{.Names}}'])).toStrictEqual([
       'ps',
       '-a',
       '--format',
       '{{.Names}}',
     ]);
-    expect(existsSync(join(shim, 'projects'))).toBe(false);
+    expect(existsSync(join(sidecar, 'projects'))).toBe(false);
   });
 
-  test('[CLI-BUS-U03] compose without -f, in the folder of a routed file, uses the copy, the folder of the project and a project of the sandbox', () => {
-    const { repo, shim, run } = world();
+  test('[DOCKER-BUS-U03] compose without -f, in the folder of a routed file, uses the copy, the folder of the project and a project of the sandbox', () => {
+    const { repo, sidecar, run } = world();
     expect(run(repo, ['compose', 'up', '-d'])).toStrictEqual([
       'compose',
       '-f',
-      join(shim, '1-compose.yaml'),
+      join(sidecar, '1-compose.yaml'),
       '-p',
       'loja-loja-t1',
       '--project-directory',
@@ -140,12 +175,12 @@ describe('DockerCliAdapter', () => {
     ]);
   });
 
-  test('[CLI-BUS-U04] an explicit project and file give way to the copy, and the project gets the sandbox', () => {
-    const { repo, shim, run } = world();
+  test('[DOCKER-BUS-U04] an explicit project and file give way to the copy, and the project gets the sandbox', () => {
+    const { repo, sidecar, run } = world();
     expect(run(repo, ['compose', '-p', 'otel', '-f', 'infra/compose.yaml', 'up'])).toStrictEqual([
       'compose',
       '-f',
-      join(shim, '2-compose.yaml'),
+      join(sidecar, '2-compose.yaml'),
       '-p',
       'otel-loja-t1',
       '--project-directory',
@@ -154,7 +189,7 @@ describe('DockerCliAdapter', () => {
     ]);
   });
 
-  test('[CLI-BUS-U05] a file without route keeps its -f, and the project still gets the sandbox', () => {
+  test('[DOCKER-BUS-U05] a file without route keeps its -f, and the project still gets the sandbox', () => {
     const { repo, run } = world();
     mkdirSync(join(repo, 'web'));
     writeFileSync(join(repo, 'web/other.yaml'), 'services: {}\n');
@@ -168,12 +203,12 @@ describe('DockerCliAdapter', () => {
     ]);
   });
 
-  test('[CLI-BUS-U06] the options with a value (--env-file) stay with their value, before the command', () => {
-    const { repo, shim, run } = world();
+  test('[DOCKER-BUS-U06] the options with a value (--env-file) stay with their value, before the command', () => {
+    const { repo, sidecar, run } = world();
     expect(run(repo, ['compose', '--env-file', '.env.local', 'up', '-d'])).toStrictEqual([
       'compose',
       '-f',
-      join(shim, '1-compose.yaml'),
+      join(sidecar, '1-compose.yaml'),
       '-p',
       'loja-loja-t1',
       '--project-directory',
@@ -185,19 +220,19 @@ describe('DockerCliAdapter', () => {
     ]);
   });
 
-  test('[CLI-BUS-U07] a project that already ends with the sandbox is not suffixed twice', () => {
+  test('[DOCKER-BUS-U07] a project that already ends with the sandbox is not suffixed twice', () => {
     const { repo, run } = world();
     expect(run(repo, ['compose', '--project-name=loja-loja-t1', 'stop']).slice(3, 5)).toStrictEqual(
       ['-p', 'loja-loja-t1'],
     );
   });
 
-  test('[CLI-BUS-U08] the -f after the command (logs -f) belongs to the command', () => {
-    const { repo, shim, run } = world();
+  test('[DOCKER-BUS-U08] the -f after the command (logs -f) belongs to the command', () => {
+    const { repo, sidecar, run } = world();
     expect(run(repo, ['compose', 'logs', '-f', 'api'])).toStrictEqual([
       'compose',
       '-f',
-      join(shim, '1-compose.yaml'),
+      join(sidecar, '1-compose.yaml'),
       '-p',
       'loja-loja-t1',
       '--project-directory',
@@ -208,14 +243,14 @@ describe('DockerCliAdapter', () => {
     ]);
   });
 
-  test('[CLI-BUS-U09] the files of COMPOSE_FILE are routed when no -f is given', () => {
-    const { base, repo, shim, run } = world();
+  test('[DOCKER-BUS-U09] the files of COMPOSE_FILE are routed when no -f is given', () => {
+    const { base, repo, sidecar, run } = world();
     expect(
       run(base, ['compose', 'config'], { COMPOSE_FILE: `${repo}/infra/compose.yaml` }),
     ).toStrictEqual([
       'compose',
       '-f',
-      join(shim, '2-compose.yaml'),
+      join(sidecar, '2-compose.yaml'),
       '-p',
       'infra-loja-t1',
       '--project-directory',
@@ -224,7 +259,7 @@ describe('DockerCliAdapter', () => {
     ]);
   });
 
-  test('[CLI-BUS-U10] every compose project used is logged in the folder, one per line', () => {
+  test('[DOCKER-BUS-U10] every compose project used is logged in the folder, one per line', () => {
     const { repo, run, projects } = world();
     run(repo, ['compose', 'up', '-d']);
     run(repo, ['compose', '-p', 'otel', '-f', 'infra/compose.yaml', 'up']);
@@ -233,42 +268,42 @@ describe('DockerCliAdapter', () => {
     expect(projects()).toStrictEqual('loja-loja-t1\notel-loja-t1\nloja-loja-t1\n');
   });
 
-  test('[CLI-BUS-U11] stop stops each logged project once, and keeps the containers', async () => {
-    const { shim, fake } = world();
-    writeFileSync(join(shim, 'projects'), 'a-loja-t1\nb-loja-t1\na-loja-t1\n');
+  test('[DOCKER-BUS-U11] stop stops each logged project once, and keeps the containers', async () => {
+    const { sidecar, fake } = world();
+    writeFileSync(join(sidecar, 'projects'), 'a-loja-t1\nb-loja-t1\na-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new DockerCliAdapter().stop(shim)).toStrictEqual({
+    expect(await adapterOf('/verbo/bin').stop(sidecar)).toStrictEqual({
       ok: true,
       value: ['a-loja-t1', 'b-loja-t1'],
     });
     expect(callsOf(fake)).toStrictEqual(['compose -p a-loja-t1 stop', 'compose -p b-loja-t1 stop']);
   });
 
-  test('[CLI-BUS-U12] without logged projects stop and down call nothing', async () => {
-    const { repo, shim, fake } = world();
+  test('[DOCKER-BUS-U12] without logged projects stop and down call nothing', async () => {
+    const { repo, sidecar, fake } = world();
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    const adapter = new DockerCliAdapter();
-    expect(await adapter.stop(shim)).toStrictEqual({ ok: true, value: [] });
-    expect(await adapter.down(shim, repo)).toStrictEqual({ ok: true, value: [] });
-    expect(await adapter.down(join(shim, 'nada'), repo)).toStrictEqual({ ok: true, value: [] });
+    const adapter = adapterOf('/verbo/bin');
+    expect(await adapter.stop(sidecar)).toStrictEqual({ ok: true, value: [] });
+    expect(await adapter.down(sidecar, repo)).toStrictEqual({ ok: true, value: [] });
+    expect(await adapter.down(join(sidecar, 'nada'), repo)).toStrictEqual({ ok: true, value: [] });
     expect(existsSync(join(fake, 'calls'))).toBe(false);
   });
 
-  test('[CLI-BUS-U13] a project that does not stop passes the error on, with what docker said', async () => {
-    const { shim, fake } = world();
-    writeFileSync(join(shim, 'projects'), 'broken-loja-t1\n');
+  test('[DOCKER-BUS-U13] a project that does not stop passes the error on, with what docker said', async () => {
+    const { sidecar, fake } = world();
+    writeFileSync(join(sidecar, 'projects'), 'broken-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new DockerCliAdapter().stop(shim)).toStrictEqual({
+    expect(await adapterOf('/verbo/bin').stop(sidecar)).toStrictEqual({
       ok: false,
       error: { code: 'docker-failed', message: 'docker compose -p broken-loja-t1 stop: boom' },
     });
   });
 
-  test('[CLI-BUS-U14] down brings each project down with its volumes, then gives the copy back with an image the sandbox used', async () => {
-    const { repo, shim, fake } = world();
-    writeFileSync(join(shim, 'projects'), 'img-loja-t1\n');
+  test('[DOCKER-BUS-U14] down brings each project down with its volumes, then gives the copy back with an image the sandbox used', async () => {
+    const { repo, sidecar, fake } = world();
+    writeFileSync(join(sidecar, 'projects'), 'img-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new DockerCliAdapter().down(shim, repo)).toStrictEqual({
+    expect(await adapterOf('/verbo/bin').down(sidecar, repo)).toStrictEqual({
       ok: true,
       value: ['img-loja-t1'],
     });
@@ -282,17 +317,17 @@ describe('DockerCliAdapter', () => {
     );
   });
 
-  test('[CLI-BUS-U15] without an image, or without the copy, nothing is given back', async () => {
-    const { base, shim, fake } = world();
-    writeFileSync(join(shim, 'projects'), 'bare-loja-t1\n');
+  test('[DOCKER-BUS-U15] without an image, or without the copy, nothing is given back', async () => {
+    const { base, sidecar, fake } = world();
+    writeFileSync(join(sidecar, 'projects'), 'bare-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    const adapter = new DockerCliAdapter();
-    expect(await adapter.down(shim, join(base, 'loja-t1'))).toStrictEqual({
+    const adapter = adapterOf('/verbo/bin');
+    expect(await adapter.down(sidecar, join(base, 'loja-t1'))).toStrictEqual({
       ok: true,
       value: ['bare-loja-t1'],
     });
-    writeFileSync(join(shim, 'projects'), 'img-loja-t1\n');
-    expect(await adapter.down(shim, join(base, 'sumiu'))).toStrictEqual({
+    writeFileSync(join(sidecar, 'projects'), 'img-loja-t1\n');
+    expect(await adapter.down(sidecar, join(base, 'sumiu'))).toStrictEqual({
       ok: true,
       value: ['img-loja-t1'],
     });
@@ -304,11 +339,11 @@ describe('DockerCliAdapter', () => {
     ]);
   });
 
-  test('[CLI-BUS-U16] a project that does not go down passes the error on, and nothing is given back', async () => {
-    const { repo, shim, fake } = world();
-    writeFileSync(join(shim, 'projects'), 'img-broken-loja-t1\n');
+  test('[DOCKER-BUS-U16] a project that does not go down passes the error on, and nothing is given back', async () => {
+    const { repo, sidecar, fake } = world();
+    writeFileSync(join(sidecar, 'projects'), 'img-broken-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new DockerCliAdapter().down(shim, repo)).toStrictEqual({
+    expect(await adapterOf('/verbo/bin').down(sidecar, repo)).toStrictEqual({
       ok: false,
       error: {
         code: 'docker-failed',
@@ -321,13 +356,13 @@ describe('DockerCliAdapter', () => {
     ]);
   });
 
-  test('[CLI-BUS-U17] a copy that cannot be given back passes the error on', async () => {
-    const { base, shim, fake } = world();
+  test('[DOCKER-BUS-U17] a copy that cannot be given back passes the error on', async () => {
+    const { base, sidecar, fake } = world();
     const copy = join(base, 'broken-copy');
     mkdirSync(copy);
-    writeFileSync(join(shim, 'projects'), 'img-loja-t1\n');
+    writeFileSync(join(sidecar, 'projects'), 'img-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new DockerCliAdapter().down(shim, copy)).toStrictEqual({
+    expect(await adapterOf('/verbo/bin').down(sidecar, copy)).toStrictEqual({
       ok: false,
       error: {
         code: 'docker-failed',
@@ -336,23 +371,31 @@ describe('DockerCliAdapter', () => {
     });
   });
 
-  test('[CLI-BUS-U18] a folder that cannot be made is told', () => {
-    const { base } = world();
+  test('[DOCKER-BUS-U18] a folder that cannot be made is told, and a folder without routes relays no compose', () => {
+    const { base, repo, launchers } = world();
     writeFileSync(join(base, 'arquivo'), '');
-    expect(new DockerCliAdapter().shim(join(base, 'arquivo/docker'), 'loja-t1', [])).toStrictEqual({
+    const adapter = adapterOf(launchers);
+    expect(adapter.isolate(join(base, 'arquivo/docker'), 'loja-t1', [])).toStrictEqual({
       ok: false,
       error: {
-        code: 'shim-failed',
-        message: `O docker do sandbox não foi gravado: ENOTDIR: not a directory, mkdir '${base}/arquivo/docker'`,
+        code: 'isolate-failed',
+        message: `As rotas do docker do sandbox não foram gravadas: ENOTDIR: not a directory, mkdir '${base}/arquivo/docker'`,
+      },
+    });
+    expect(adapter.relay(join(base, 'nada'), ['compose', 'up'], repo, {})).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'relay-failed',
+        message: `O sandbox não tem as rotas do docker (${join(base, 'nada', 'routes.json')}): suba-o de novo.`,
       },
     });
   });
 
-  test('[CLI-BUS-U19] published lists the host ports the containers of each project publish, once and in order', async () => {
-    const { shim, fake } = world();
-    writeFileSync(join(shim, 'projects'), 'ps-loja-t1\narr-loja-t1\nps-loja-t1\n');
+  test('[DOCKER-BUS-U19] published lists the host ports the containers of each project publish, once and in order', async () => {
+    const { sidecar, fake } = world();
+    writeFileSync(join(sidecar, 'projects'), 'ps-loja-t1\narr-loja-t1\nps-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new DockerCliAdapter().published(shim)).toStrictEqual({
+    expect(await adapterOf('/verbo/bin').published(sidecar)).toStrictEqual({
       ok: true,
       value: [20003, 20005],
     });
@@ -362,13 +405,13 @@ describe('DockerCliAdapter', () => {
     ]);
   });
 
-  test('[CLI-BUS-U20] published without projects is empty, and a project that fails passes the error on', async () => {
-    const { shim, fake } = world();
+  test('[DOCKER-BUS-U20] published without projects is empty, and a project that fails passes the error on', async () => {
+    const { sidecar, fake } = world();
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    const adapter = new DockerCliAdapter();
-    expect(await adapter.published(shim)).toStrictEqual({ ok: true, value: [] });
-    writeFileSync(join(shim, 'projects'), 'broken-loja-t1\n');
-    expect(await adapter.published(shim)).toStrictEqual({
+    const adapter = adapterOf('/verbo/bin');
+    expect(await adapter.published(sidecar)).toStrictEqual({ ok: true, value: [] });
+    writeFileSync(join(sidecar, 'projects'), 'broken-loja-t1\n');
+    expect(await adapter.published(sidecar)).toStrictEqual({
       ok: false,
       error: {
         code: 'docker-failed',
@@ -377,15 +420,15 @@ describe('DockerCliAdapter', () => {
     });
   });
 
-  test('[CLI-BUS-U21] usage adds up what the running containers of each folder spend, and zero for a folder without any', async () => {
-    const { base, shim, fake } = world();
-    writeFileSync(join(shim, 'projects'), 'loja-loja-t1\ninfra-loja-t1\n');
+  test('[DOCKER-BUS-U21] usage adds up what the running containers of each folder spend, and zero for a folder without any', async () => {
+    const { base, sidecar, fake } = world();
+    writeFileSync(join(sidecar, 'projects'), 'loja-loja-t1\ninfra-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
     const empty = join(base, 'vazio.docker');
-    expect(await new DockerCliAdapter().usage([shim, empty])).toStrictEqual({
+    expect(await adapterOf('/verbo/bin').usage([sidecar, empty])).toStrictEqual({
       ok: true,
       value: {
-        [shim]: { cpu: 14, memory: 512 * 1024 ** 2 + 1.5 * 1024 ** 3 },
+        [sidecar]: { cpu: 14, memory: 512 * 1024 ** 2 + 1.5 * 1024 ** 3 },
         [empty]: { cpu: 0, memory: 0 },
       },
     });
@@ -395,21 +438,21 @@ describe('DockerCliAdapter', () => {
     ]);
   });
 
-  test('[CLI-BUS-U23] running lists the services of the sandbox with a container up, once each and in order', async () => {
-    const { shim, fake } = world();
-    writeFileSync(join(shim, 'projects'), 'loja-loja-t1\ninfra-loja-t1\n');
+  test('[DOCKER-BUS-U23] running lists the services of the sandbox with a container up, once each and in order', async () => {
+    const { sidecar, fake } = world();
+    writeFileSync(join(sidecar, 'projects'), 'loja-loja-t1\ninfra-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new DockerCliAdapter().running(shim)).toStrictEqual({
+    expect(await adapterOf('/verbo/bin').running(sidecar)).toStrictEqual({
       ok: true,
       value: ['api', 'postgres', 'redis'],
     });
   });
 
-  test('[CLI-BUS-U24] halt stops only the services given, each in its own compose project', async () => {
-    const { shim, fake } = world();
-    writeFileSync(join(shim, 'projects'), 'loja-loja-t1\ninfra-loja-t1\n');
+  test('[DOCKER-BUS-U24] halt stops only the services given, each in its own compose project', async () => {
+    const { sidecar, fake } = world();
+    writeFileSync(join(sidecar, 'projects'), 'loja-loja-t1\ninfra-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new DockerCliAdapter().halt(shim, ['redis', 'api', 'kafka'])).toStrictEqual({
+    expect(await adapterOf('/verbo/bin').halt(sidecar, ['redis', 'api', 'kafka'])).toStrictEqual({
       ok: true,
       value: ['api', 'redis'],
     });
@@ -420,24 +463,27 @@ describe('DockerCliAdapter', () => {
     ]);
   });
 
-  test('[CLI-BUS-U25] without projects, nothing runs and nothing is stopped, and docker is not asked', async () => {
-    const { shim, fake } = world();
+  test('[DOCKER-BUS-U25] without projects, nothing runs and nothing is stopped, and docker is not asked', async () => {
+    const { sidecar, fake } = world();
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new DockerCliAdapter().running(shim)).toStrictEqual({ ok: true, value: [] });
-    expect(await new DockerCliAdapter().halt(shim, ['api'])).toStrictEqual({ ok: true, value: [] });
+    expect(await adapterOf('/verbo/bin').running(sidecar)).toStrictEqual({ ok: true, value: [] });
+    expect(await adapterOf('/verbo/bin').halt(sidecar, ['api'])).toStrictEqual({
+      ok: true,
+      value: [],
+    });
     expect(existsSync(join(fake, 'calls'))).toBe(false);
   });
 
-  test('[CLI-BUS-U22] usage without projects asks docker nothing', async () => {
-    const { shim, fake } = world();
+  test('[DOCKER-BUS-U22] usage without projects asks docker nothing', async () => {
+    const { sidecar, fake } = world();
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new DockerCliAdapter().usage([shim])).toStrictEqual({
+    expect(await adapterOf('/verbo/bin').usage([sidecar])).toStrictEqual({
       ok: true,
-      value: { [shim]: { cpu: 0, memory: 0 } },
+      value: { [sidecar]: { cpu: 0, memory: 0 } },
     });
   });
-  test('[CLI-BUS-U26] up leaves out the services the sandbox turned off, even named, and keeps the values of its options', () => {
-    const { repo, shim, run } = world(['email', 'grafana']);
+  test('[DOCKER-BUS-U26] up leaves out the services the sandbox turned off, even named, and keeps the values of its options', () => {
+    const { repo, sidecar, run } = world(['email', 'grafana']);
     expect(
       run(repo, [
         'compose',
@@ -457,7 +503,7 @@ describe('DockerCliAdapter', () => {
     ).toStrictEqual([
       'compose',
       '-f',
-      join(shim, '1-compose.yaml'),
+      join(sidecar, '1-compose.yaml'),
       '-p',
       'loja-loja-t1',
       '--project-directory',
@@ -476,23 +522,29 @@ describe('DockerCliAdapter', () => {
   });
 
   test.each(['up', 'start', 'create', 'restart'])(
-    '[CLI-BUS-U27] %s naming only services turned off starts nothing',
+    '[DOCKER-BUS-U27] %s naming only services turned off runs nothing, and says why',
     (command) => {
-      const { repo, shim, fake } = world(['email']);
-      const said = spawnSync(join(shim, 'docker'), ['compose', command, '-d', 'email'], {
-        cwd: repo,
-        env: { PATH: `${shim}:${fake}:/usr/bin:/bin` },
-        encoding: 'utf8',
+      const { repo, sidecar, adapter, path } = world(['email']);
+      const relayed = adapter.relay(sidecar, ['compose', command, '-d', 'email'], repo, {
+        PATH: path,
       });
-      expect([said.status, said.stderr]).toStrictEqual([
-        0,
-        'docker do sandbox loja-t1: desligado neste sandbox, não sobe: email\n',
+      expect(relayed.ok && [relayed.value.run, relayed.value.notice]).toStrictEqual([
+        null,
+        'docker do sandbox loja-t1: desligado neste sandbox, não sobe: email',
       ]);
-      expect(existsSync(join(fake, 'calls'))).toBe(false);
     },
   );
 
-  test('[CLI-BUS-U28] other commands, files without route and sandboxes without services turned off keep the names', () => {
+  test('[DOCKER-BUS-U29] a turned-off service left out of a command that names others is told', () => {
+    const { repo, sidecar, adapter, path } = world(['email']);
+    const relayed = adapter.relay(sidecar, ['compose', 'up', 'email', 'db'], repo, { PATH: path });
+    expect(relayed.ok && [relayed.value.run?.args.slice(-2), relayed.value.notice]).toStrictEqual([
+      ['up', 'db'],
+      'docker do sandbox loja-t1: desligado neste sandbox, fica de fora: email',
+    ]);
+  });
+
+  test('[DOCKER-BUS-U28] other commands, files without route and sandboxes without services turned off keep the names', () => {
     const turnedOff = world(['email']);
     expect(
       turnedOff.run(turnedOff.repo, ['compose', 'logs', '-f', 'email']).slice(-3),

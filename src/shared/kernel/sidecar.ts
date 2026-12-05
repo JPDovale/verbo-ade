@@ -5,9 +5,9 @@ interface Placed {
 }
 
 /**
- * A pasta do `docker` de um sandbox (os composes reescritos, o shim e os projetos que ele subiu): a
- * guardada no registro, quando o sandbox roda na pasta de quem chamou; senão, ao lado da cópia
- * (`<pasta>.docker`).
+ * A pasta dos containers de um sandbox (os composes reescritos, as rotas deles e os projetos que o
+ * sandbox subiu): a guardada no registro, quando o sandbox roda na pasta de quem chamou; senão, ao
+ * lado da cópia (`<pasta>.docker`).
  */
 export function sidecarOf(record: Placed): string {
   return record.sidecar ?? `${record.path}.docker`;

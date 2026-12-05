@@ -252,7 +252,14 @@ import { ChildProcessAdapter } from './shared/providers/processes/adapters/child
 import { SealedFileAdapter } from './shared/providers/secrets/adapters/sealed-file.adapter';
 import { OsServiceAdapter } from './shared/providers/services/adapters/os-service.adapter';
 import { WebsocketAdapter } from './shared/providers/transport/adapters/websocket.adapter';
-import { sandboxing, sandboxKit, staging, type Kit } from './assembly/sandboxes';
+import {
+  containersConfig,
+  relayContainers,
+  sandboxing,
+  sandboxKit,
+  staging,
+  type Kit,
+} from './assembly/sandboxes';
 import { dossier, recoveryJob, shelfHandlers, spotting } from './assembly/chats';
 import { commandQueue } from './assembly/commands';
 import { triggering } from './assembly/triggers';
@@ -676,7 +683,7 @@ async function serve(env: Env): Promise<void> {
   base.lifecycle.identity();
   const transport = new WebsocketAdapter();
   const info = new IdentityService(base.identity, base.lifecycle);
-  const kit = sandboxKit(base, folders(env).secret);
+  const kit = sandboxKit(base, folders(env).secret, containersConfig());
   const tests = testing(base, kit);
   const gh = githubKit(base);
   const browser = browsing(base);
@@ -815,8 +822,11 @@ function adoptLoginShell(): void {
   if (run.error) process.stderr.write(`Sem o ambiente do shell (${shell}): ${run.error.message}\n`);
 }
 
-/** A linha de comando: `serve` (o padrão), `install`, `uninstall` e `metrics`. */
+/** A linha de comando: `serve` (o padrão), `install`, `uninstall`, `metrics` e `containers`. */
 function main(): void {
+  // O launcher dos sandboxes: os argumentos vão inteiros ao docker (até os que terminam em .js).
+  if (process.argv[2] === 'containers')
+    return void relayContainers(process.argv.slice(3), readEnv());
   const env = readEnv();
   const args = process.argv.slice(1).filter((arg) => !arg.endsWith('.js'));
   const [command = 'serve', ...rest] = args;

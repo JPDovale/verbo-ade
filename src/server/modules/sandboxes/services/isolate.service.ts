@@ -5,10 +5,13 @@ import { ok, type Result } from '../../../../shared/kernel/result';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import type { ComposeProvider } from '../../../shared/providers/compose/compose.provider';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
-import type { ContainersProvider, Route } from '../../../shared/providers/containers/containers.provider';
+import type {
+  ContainersProvider,
+  Route,
+} from '../../../shared/providers/containers/containers.provider';
 import { PlanService, type Composed } from './plan.service';
 
-/** A pasta do docker de um sandbox: ao lado da cópia dele, ou a que o registro guarda (fora do git). */
+/** A pasta dos containers de um sandbox: ao lado da cópia dele, ou a que o registro guarda (fora do git). */
 function dockerFolderOf(record: SandboxRecord): string {
   return sidecarOf(record);
 }
@@ -29,10 +32,10 @@ function baseName(file: string): string {
 
 /**
  * Isola os composes de um sandbox: grava a cópia reescrita de cada um (sem nome fixo de container,
- * com as portas do sandbox, um projeto só dele e os serviços que ele não escolheu desligados) e o
- * `docker` do sandbox, que leva todo `docker compose` rodado na cópia a essas cópias e não sobe os
- * desligados nem quando um script os nomeia. Devolve o que o ambiente da aplicação ganha (o `docker`
- * do sandbox à frente no PATH); sem composes na receita, nada.
+ * com as portas do sandbox, um projeto só dele e os serviços que ele não escolheu desligados) e as
+ * rotas delas no provider de containers, que leva todo comando de compose rodado na cópia a essas
+ * cópias e não sobe os desligados nem quando um script os nomeia. Devolve o que o ambiente da
+ * aplicação ganha (o que o provider pede, como o PATH); sem composes na receita, nada.
  */
 export class IsolateService {
   constructor(
@@ -71,7 +74,6 @@ export class IsolateService {
       routes.push({ file: `${record.path}/${composed.file}`, rewritten: copy, project });
     }
     // Nomeado (`docker compose up -d postgres`), o serviço passaria por cima do profile desligado.
-    const shim = this.containers.shim(folder, record.id, routes, off);
-    return shim.ok ? ok({ PATH: `${folder}:\${PATH}` }) : shim;
+    return this.containers.isolate(folder, record.id, routes, off);
   }
 }
