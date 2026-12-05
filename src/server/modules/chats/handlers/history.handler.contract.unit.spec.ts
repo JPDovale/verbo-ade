@@ -79,6 +79,7 @@ describe('HistoryHandler (contract)', () => {
       ok: true,
       value: {
         chat: CHAT,
+        from: 0,
         events: [],
         connection: 'codex-trabalho',
         running: false,

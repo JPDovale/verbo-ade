@@ -177,7 +177,7 @@ describe('LogHandler (contract)', () => {
     await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
     expect(await dispatch(w.logHandler, { id: 't-t1' })).toStrictEqual({
       ok: true,
-      value: testsContract.log.output.parse({ text: '' }),
+      value: testsContract.log.output.parse({ text: '', start: 0, next: 0 }),
     });
   });
 });

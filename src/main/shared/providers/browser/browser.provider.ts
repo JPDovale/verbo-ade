@@ -26,4 +26,6 @@ export abstract class BrowserProvider {
   abstract place(bounds: Bounds | null): Result<BrowserState, AppError>;
   /** Um pedido de um agente; o que dá errado na página também vira texto da resposta. */
   abstract perform(command: BrowserCommand): Promise<Result<BrowserReply, AppError>>;
+  /** Chama `listener` a cada mudança das abas (abriu, navegou, carregou, mudou o título). */
+  abstract watch(listener: () => void): Result<boolean, AppError>;
 }

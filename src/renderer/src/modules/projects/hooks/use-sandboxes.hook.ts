@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
+import { sandboxesEvents } from '../../../../../shared/contracts/sandboxes.contract';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
-
-/** De quanto em quanto tempo os sandboxes são relidos (o estado muda enquanto a aplicação sobe). */
-const POLL_MS = 1500;
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 
 type SandboxesState =
   | { readonly status: 'loading' }
@@ -33,32 +32,31 @@ export interface Sandboxes {
   readonly setLimit: (project: string, limit: number | null) => Promise<AppError | undefined>;
 }
 
-/** O mesmo estado (os mesmos sandboxes, do mesmo jeito). */
-function same(one: SandboxesState, other: SandboxesState): boolean {
-  return JSON.stringify(one) === JSON.stringify(other);
-}
+/** A chave do recurso no store. */
+const KEY = 'sandboxes/list';
+
+/** Os sandboxes, relidos a cada `sandboxes:changed` (o estado muda enquanto a aplicação sobe). */
+const RESOURCE: Resource<SandboxesState> = {
+  load: () =>
+    window.verbo.sandboxes
+      .list({})
+      .then((listed) =>
+        listed.ok
+          ? { status: 'ready', sandboxes: listed.value.sandboxes, limits: listed.value.limits }
+          : { status: 'failed', error: listed.error },
+      ),
+  watch: [{ channel: sandboxesEvents.changed.channel }],
+};
 
 /**
- * Os sandboxes desta máquina, relidos a cada `poll` milissegundos: criar, subir, parar e apagar
- * (cada um relê a lista na hora), e o limite de cada projeto de quantos ficam no ar juntos.
+ * Os sandboxes desta máquina, divididos por quem os mostra e relidos quando o servidor avisa que um
+ * mudou: criar, subir, parar e apagar (cada um relê a lista na hora), e o limite de cada projeto de
+ * quantos ficam no ar juntos.
  */
-export function useSandboxes(poll = POLL_MS): Sandboxes {
-  const [state, setState] = useState<SandboxesState>({ status: 'loading' });
-  const reload = useCallback(
-    () =>
-      window.verbo.sandboxes.list({}).then((listed) => {
-        const next: SandboxesState = listed.ok
-          ? { status: 'ready', sandboxes: listed.value.sandboxes, limits: listed.value.limits }
-          : { status: 'failed', error: listed.error };
-        setState((current) => (same(current, next) ? current : next));
-      }),
-    [],
-  );
-  useEffect(() => {
-    void reload();
-    const timer = setInterval(() => void reload(), poll);
-    return () => clearInterval(timer);
-  }, [reload, poll]);
+export function useSandboxes(): Sandboxes {
+  const { values, reload: again } = useResources([KEY], () => RESOURCE);
+  const state = values.get(KEY) ?? { status: 'loading' };
+  const reload = useCallback(() => again(KEY), [again]);
   const all = state.status === 'ready' ? state.sandboxes : [];
   const act = async (
     run: () => Promise<{ ok: true } | { ok: false; error: AppError }>,

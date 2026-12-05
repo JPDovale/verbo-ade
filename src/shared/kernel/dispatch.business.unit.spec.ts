@@ -93,7 +93,7 @@ describe('dispatch', () => {
         throw error;
       },
     };
-    expect(await dispatch(thrower, { id: '1' }, log)).toStrictEqual({
+    expect(await dispatch(thrower, { id: '1' }, { log })).toStrictEqual({
       ok: false,
       error: { code: 'internal', message: 'Erro interno ao atender notes:read (registro a1b2).' },
     });

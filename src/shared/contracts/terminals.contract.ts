@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { sandboxSchema } from '../schemas/sandbox.schema';
 import { sizeSchema, terminalSchema } from '../schemas/terminal.schema';
 import { defineContract } from '../kernel/contract';
+import { defineEvents } from '../kernel/events';
 
 const byId = z.strictObject({ id: terminalSchema.shape.id });
 
@@ -41,3 +42,6 @@ export const terminalsContract = defineContract('terminals', {
   /** Fecha a sessão: o shell (e o que ele rodava) sai. */
   close: { input: byId, output: byId },
 });
+
+/** O que o servidor avisa dos terminais: `wrote`, a sessão escreveu (ou o shell saiu). */
+export const terminalsEvents = defineEvents('terminals', { wrote: byId });

@@ -1,9 +1,15 @@
-import { renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useUsage } from './use-usage.hook';
+
+afterEach(cleanup);
+
+/** Os avisos do servidor que a ponte reparte. */
+const bus = new Bus();
 
 interface Call {
   readonly channel: string;
@@ -13,10 +19,14 @@ interface Call {
 /** A ponte de verdade, com o servidor respondendo sempre o que está em `main.answer`. */
 function mainAnswering(main: { answer: unknown }): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(main.answer);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(main.answer);
+    },
+    bus.subscribe,
+  );
   return calls;
 }
 

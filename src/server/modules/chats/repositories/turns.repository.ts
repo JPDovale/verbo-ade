@@ -1,3 +1,4 @@
+import { chatsEvents } from '../../../../shared/contracts/chats.contract';
 import { background } from '../../../../shared/kernel/background';
 import type { Answer, Arriving, Ask, Pending } from '../../../../shared/schemas/chat.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
@@ -5,6 +6,7 @@ import type {
   DeadlinesProvider,
   Limits,
 } from '../../../shared/providers/deadlines/deadlines.provider';
+import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
 
 /** Um pedido esperando a pessoa: o id, o pedido e como entregar a resposta ao turno. */
 interface Waiting extends Pending {
@@ -53,9 +55,11 @@ export class TurnsRepository {
   private readonly unread = new Set<string>();
   private asked = 0;
 
+  /** Com o transporte, cada mudança é avisada aos clientes (`chats:changed`, `chats:recorded`). */
   constructor(
     private readonly clock?: ClockProvider,
     private readonly deadlines?: DeadlinesProvider,
+    private readonly transport?: TransportProvider,
   ) {}
 
   /** Marca o chat como ocupado; `false` quando ele já tem um turno rodando. */
@@ -75,6 +79,7 @@ export class TurnsRepository {
       turn.overdue = ms;
       this.stop(chat);
     });
+    this.changed(chat);
     return true;
   }
 
@@ -117,7 +122,9 @@ export class TurnsRepository {
   /** Guarda o texto que está chegando (`null` quando o bloco foi gravado). */
   arrive(chat: string, arriving: Arriving | null): void {
     const turn = this.running.get(chat);
-    if (turn) turn.arriving = arriving;
+    if (!turn) return;
+    turn.arriving = arriving;
+    this.transport?.publish(chatsEvents.recorded, { id: chat }, chat);
   }
 
   /** O texto que está chegando no turno do chat (nenhum sem turno rodando). */
@@ -137,6 +144,7 @@ export class TurnsRepository {
     const id = `ask-${String(this.asked)}`;
     return new Promise((reply) => {
       turn.waiting = { id, ask, reply };
+      this.changed(chat);
       if (unattended) this.after('unattendedAsk', () => this.refuse(chat, id));
     });
   }
@@ -178,6 +186,7 @@ export class TurnsRepository {
     if (!turn || waiting?.id !== id || waiting.ask.kind !== answer.kind) return false;
     turn.waiting = null;
     waiting.reply(answer);
+    this.changed(chat);
     return true;
   }
 
@@ -194,11 +203,14 @@ export class TurnsRepository {
   finish(chat: string): void {
     this.running.delete(chat);
     this.unread.add(chat);
+    this.changed(chat);
   }
 
   /** A pessoa viu o chat; `false` quando ele já estava lido. */
   seen(chat: string): boolean {
-    return this.unread.delete(chat);
+    const was = this.unread.delete(chat);
+    if (was) this.changed(chat);
+    return was;
   }
 
   activity(): Activity {
@@ -211,5 +223,10 @@ export class TurnsRepository {
         .map(([chat]) => chat),
       unread: [...this.unread],
     };
+  }
+
+  /** Avisa os clientes de que o chat mudou (um turno começou ou acabou, um pedido, visto). */
+  private changed(chat: string): void {
+    this.transport?.publish(chatsEvents.changed, { id: chat }, chat);
   }
 }

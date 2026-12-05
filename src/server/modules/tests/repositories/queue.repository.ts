@@ -1,3 +1,4 @@
+import { testsEvents } from '../../../../shared/contracts/tests.contract';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fingerprint } from '../../../../shared/kernel/fingerprint';
 import { ok, type Result } from '../../../../shared/kernel/result';
@@ -10,6 +11,7 @@ import {
   testRunFileStored,
 } from '../../../../shared/schemas/sandbox.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
+import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
 
 /** Na pasta de configuração: uma pasta por execução. */
 const FOLDER = 'tests';
@@ -80,7 +82,11 @@ export class QueueRepository {
   /** Congelada (o servidor saindo), nada mais vai para o disco. */
   private frozen = false;
 
-  constructor(private readonly documents: DocumentsProvider) {}
+  /** Com o transporte, cada execução gravada é avisada aos clientes (`tests:changed`). */
+  constructor(
+    private readonly documents: DocumentsProvider,
+    private readonly transport?: TransportProvider,
+  ) {}
 
   add(run: TestRun): Result<TestRun, AppError> {
     const { ahead: _ahead, ...stored } = run;
@@ -282,11 +288,14 @@ export class QueueRepository {
 
   private persist(entry: Entry): Result<string, AppError> {
     if (this.frozen) return ok(entry.run.id);
-    return this.documents.writeData(`${FOLDER}/${entry.run.id}/run.yaml`, {
+    const written = this.documents.writeData(`${FOLDER}/${entry.run.id}/run.yaml`, {
       version: 1,
       run: entry.run,
       cancelled: entry.cancelled,
     });
+    const { project, id } = entry.run;
+    if (written.ok) this.transport?.publish(testsEvents.changed, { project, id }, id);
+    return written;
   }
 
   private entryOf(id: string): Entry | undefined {

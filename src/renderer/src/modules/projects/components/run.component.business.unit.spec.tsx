@@ -58,7 +58,7 @@ const failed: TestRun = {
 describe('RunComponent', () => {
   test('[RUN0-BUS-U01] closed, a run is one line with its state, its id, its branch and its slot', () => {
     document.documentElement.lang = 'en';
-    mainAnswering({ 'tests:log': ok({ text: '' }) });
+    mainAnswering({ 'tests:log': ok({ text: '', start: 0, next: 0 }) });
     const { container, unmount } = render(<RunComponent onCancel={vi.fn()} run={running} />);
     const view = within(container);
     const line = view.getByRole('button', { name: 't-t1: running' });
@@ -70,7 +70,9 @@ describe('RunComponent', () => {
 
   test('[RUN0-BUS-U02] open, a run going on shows who asked, each suite, its output and the cancel button', async () => {
     document.documentElement.lang = 'en';
-    const calls = mainAnswering({ 'tests:log': ok({ text: '▸ unit: pnpm test\n' }) });
+    const calls = mainAnswering({
+      'tests:log': ok({ text: '▸ unit: pnpm test\n', start: 0, next: 18 }),
+    });
     const onCancel = vi.fn();
     const { container, unmount } = render(<RunComponent onCancel={onCancel} run={running} />);
     const view = within(container);
@@ -86,7 +88,7 @@ describe('RunComponent', () => {
 
   test('[RUN0-BUS-U03] open, a finished run shows the agent that asked, the failed suites, its error and no cancel; closing hides it again', async () => {
     document.documentElement.lang = 'en';
-    const calls = mainAnswering({ 'tests:log': ok({ text: '' }) });
+    const calls = mainAnswering({ 'tests:log': ok({ text: '', start: 0, next: 0 }) });
     const { container, unmount } = render(<RunComponent onCancel={vi.fn()} run={failed} />);
     const view = within(container);
     const line = view.getByRole('button', { name: 't-t2: failed' });

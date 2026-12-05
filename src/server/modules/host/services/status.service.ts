@@ -18,7 +18,7 @@ export class StatusService {
     const activity = this.turns.activity();
     return ok({
       server: server.value,
-      protocol: PROTOCOL,
+      protocol: PROTOCOL.max,
       busy: activity.working.length > 0 || activity.asking.length > 0,
     });
   }

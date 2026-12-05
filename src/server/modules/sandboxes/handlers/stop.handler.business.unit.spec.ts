@@ -182,7 +182,7 @@ describe('StopHandler', () => {
     );
     expect(await dispatch(w.log, { id: 'main-t1' })).toStrictEqual({
       ok: true,
-      value: { text: '▸ pnpm install\n▸ pnpm dev\n▸ parado\n' },
+      value: { text: '▸ pnpm install\n▸ pnpm dev\n▸ parado\n', start: 0, next: 35 },
     });
     expect(existsSync(w.repo)).toBe(true);
   });

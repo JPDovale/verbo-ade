@@ -12,4 +12,6 @@ export abstract class UpdatesProvider {
   abstract check(): Promise<Result<UpdateState, AppError>>;
   /** Fecha o app, instala a versão baixada e o abre de novo. */
   abstract install(): Result<boolean, AppError>;
+  /** Chama `listener` a cada passo da atualização (procurando, baixando, pronta, falhou). */
+  abstract watch(listener: () => void): Result<boolean, AppError>;
 }

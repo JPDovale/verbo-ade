@@ -6,7 +6,9 @@ import {
   type TriggerStateFile,
   triggerStateFileStored,
 } from '../../../../shared/schemas/trigger.schema';
+import { triggersEvents } from '../../../../shared/contracts/triggers.contract';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
+import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
 
 /** Na pasta privada: o estado dos gatilhos nesta máquina (fora do git). */
 const FILE = 'triggers.json';
@@ -31,7 +33,11 @@ function keyOf(project: string, slug: string): string {
  * tratado (é ele que diz se um horário passou sem disparar) e as últimas execuções.
  */
 export class StateRepository {
-  constructor(private readonly documents: DocumentsProvider) {}
+  /** Com o transporte, cada mudança é avisada aos clientes (`triggers:changed`). */
+  constructor(
+    private readonly documents: DocumentsProvider,
+    private readonly transport?: TransportProvider,
+  ) {}
 
   /** O estado do gatilho; `null` se ele nunca foi ligado nesta máquina. */
   read(project: string, slug: string): Result<State | null, AppError> {
@@ -75,7 +81,9 @@ export class StateRepository {
     const key = keyOf(project, slug);
     const kept = Object.fromEntries(Object.entries(entries.value).filter(([at]) => at !== key));
     const saved = this.save(kept);
-    return saved.ok ? ok(true) : saved;
+    if (!saved.ok) return saved;
+    this.changed(project);
+    return ok(true);
   }
 
   private change(
@@ -88,7 +96,13 @@ export class StateRepository {
     const key = keyOf(project, slug);
     const state = next(entries.value[key]);
     const saved = this.save({ ...entries.value, [key]: { ...state, runs: [...state.runs] } });
-    return saved.ok ? ok(state) : saved;
+    if (!saved.ok) return saved;
+    this.changed(project);
+    return ok(state);
+  }
+
+  private changed(project: string): void {
+    this.transport?.publish(triggersEvents.changed, { project }, project);
   }
 
   private load(): Result<Entries, AppError> {

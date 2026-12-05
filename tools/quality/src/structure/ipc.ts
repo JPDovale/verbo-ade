@@ -21,11 +21,15 @@ interface DeclaredContract {
   readonly operations: readonly string[];
 }
 
-function contractCall(source: SourceFile): AstNode | undefined {
+/** O `defineContract(…)` exportado com o nome do contrato; os outros exports só podem ser os eventos. */
+function contractCall(source: SourceFile, name: string): AstNode | undefined {
   const exported = valueExports(source);
-  const only = exported.length === 1 ? exported[0] : undefined;
-  const init = only?.node['init'];
-  return isNode(init) &&
+  const events = name.replace(/Contract$/, 'Events');
+  const contract = exported.find((item) => item.name === name);
+  const init = contract?.node['init'];
+  const others = exported.filter((item) => item.name !== name && item.name !== events);
+  return others.length === 0 &&
+    isNode(init) &&
     init.type === 'CallExpression' &&
     nameOf(init['callee']) === 'defineContract'
     ? init
@@ -40,19 +44,13 @@ function keyName(key: unknown): string {
 
 function contractOf(source: SourceFile): DeclaredContract | Problem {
   const name = `${camel(stemOf(source.path))}Contract`;
-  const call = contractCall(source);
+  const call = contractCall(source, name);
   const [namespace, schemas] = nodes(call?.['arguments']);
-  const exported = valueExports(source)[0]?.name;
-  if (
-    !call ||
-    exported !== name ||
-    namespace?.['value'] !== stemOf(source.path) ||
-    schemas?.type !== 'ObjectExpression'
-  )
+  if (!call || namespace?.['value'] !== stemOf(source.path) || schemas?.type !== 'ObjectExpression')
     return problem(
       'VERBO-S004',
       source.path,
-      `O contrato exporta só const ${name} = defineContract('${stemOf(source.path)}', { … }).`,
+      `O contrato exporta só const ${name} = defineContract('${stemOf(source.path)}', { … }) (e os eventos dele).`,
       'O namespace é o nome do arquivo: o canal de cada operação sai daí, nunca escrito à mão.',
     );
   const operations = nodes(schemas['properties']).map((property) => keyName(property['key']));

@@ -7,6 +7,8 @@ import type { TurnsRepository } from '../repositories/turns.repository';
 
 export interface History {
   chat: Chat;
+  /** De que posição do histórico os eventos começam (0: ele vem inteiro). */
+  from: number;
   events: ChatEvent[];
   connection: string | null;
   running: boolean;
@@ -22,16 +24,22 @@ export class HistoryService {
     private readonly turns: TurnsRepository,
   ) {}
 
-  execute(id: string): Result<History, AppError> {
+  /**
+   * Com `after` (quantos eventos quem lê já tem), só os que vieram depois; um `after` além do fim
+   * (o histórico não continua o que quem lê tem) devolve tudo, desde o começo.
+   */
+  execute(id: string, after?: number): Result<History, AppError> {
     const chat = this.transcripts.read(id);
     if (!chat.ok) return chat;
     const events = this.transcripts.events(chat.value);
     if (!events.ok) return events;
     const connection = this.links.find(id);
     if (!connection.ok) return connection;
+    const from = after !== undefined && after <= events.value.length ? after : 0;
     return ok({
       chat: chat.value,
-      events: events.value,
+      from,
+      events: events.value.slice(from),
       connection: connection.value,
       running: this.turns.isRunning(id),
       partial: this.turns.arriving(id),

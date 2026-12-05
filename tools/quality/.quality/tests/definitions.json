@@ -316,6 +316,15 @@
       },
       "level": "unit"
     },
+    "src/structure/events.ts": {
+      "code": "EVENTS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/structure/exports.ts": {
       "code": "EXPORT",
       "categories": {
@@ -453,6 +462,15 @@
     },
     "src/structure/throwing.ts": {
       "code": "THROWI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/structure/timers.ts": {
+      "code": "TIMERS",
       "categories": {
         "business": true,
         "validation": false,

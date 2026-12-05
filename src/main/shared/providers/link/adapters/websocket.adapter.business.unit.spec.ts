@@ -61,7 +61,19 @@ async function fake(script: Script, path = join(tempFolder(), 's.sock')): Promis
 }
 
 const welcoming: Answer = (_frame, socket) =>
-  send(socket, { type: 'welcome', protocol: 1, server: SERVER });
+  send(socket, {
+    type: 'welcome',
+    protocol: 2,
+    range: { min: 2, max: 2 },
+    capabilities: ['events'],
+    server: SERVER,
+  });
+
+/** Dá as boas-vindas e logo empurra um evento. */
+const pushing: Answer = (frame, socket) => {
+  welcoming(frame, socket);
+  send(socket, { type: 'event', name: 'chats:changed', data: { id: 'c1' } });
+};
 
 /** Responde cada chamada com o canal e a entrada que recebeu. */
 const echoing: Answer = (frame, socket) =>
@@ -116,7 +128,7 @@ describe('WebsocketAdapter', () => {
       ok: true,
       value: SERVER,
     });
-    expect(server.frames).toStrictEqual([{ type: 'hello', protocol: 1 }]);
+    expect(server.frames).toStrictEqual([{ type: 'hello', protocol: { min: 2, max: 2 } }]);
     expect(link.status()).toStrictEqual({
       ok: true,
       value: { state: 'connected', server: SERVER, error: null },
@@ -259,5 +271,21 @@ describe('WebsocketAdapter', () => {
       ok: false,
       error: { code: 'server-offline', message: 'A conexão com o servidor foi refeita.' },
     });
+  });
+
+  test('[WEBSOC-BUS-U17] passes on each event the server pushes, after saying the connection is back', async () => {
+    const heard: { readonly channel: string; readonly data: unknown }[] = [];
+    const server = await fake({ hello: pushing });
+    const link = adapter(server.path);
+    expect(link.listen((channel, data) => heard.push({ channel, data }))).toStrictEqual({
+      ok: true,
+      value: true,
+    });
+    await link.connect();
+    await expect.poll(() => heard.length).toBe(2);
+    expect(heard).toStrictEqual([
+      { channel: 'host:restored', data: {} },
+      { channel: 'chats:changed', data: { id: 'c1' } },
+    ]);
   });
 });

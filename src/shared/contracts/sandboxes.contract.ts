@@ -8,8 +8,14 @@ import {
   sandboxUsageSchema,
 } from '../schemas/sandbox.schema';
 import { defineContract } from '../kernel/contract';
+import { defineEvents } from '../kernel/events';
 
 const byId = z.strictObject({ id: sandboxSchema.shape.id });
+const logSchema = z.strictObject({
+  text: z.string(),
+  start: z.number().int().min(0),
+  next: z.number().int().min(0),
+});
 const byProject = z.strictObject({ project: projectPathSchema });
 const serviceSchema = z.string().trim().min(1);
 
@@ -49,10 +55,17 @@ export const sandboxesContract = defineContract('sandboxes', {
    * chamou fica; só a cópia de uma tarefa (ou uma cópia antiga, na pasta dos sandboxes) sai.
    */
   remove: { input: byId, output: byId },
-  /** O que a aplicação escreveu (o fim, quando é muito); `colored`, com as cores do terminal. */
+  /**
+   * O que a aplicação escreveu (o fim, quando é muito); `colored`, com as cores do terminal. Com
+   * `from` (até onde quem lê já tem), só o que veio depois: o texto vai de `start` a `next` (um
+   * `start` diferente do `from` quer dizer que o começo já foi embora, e quem lê refaz a tela).
+   */
   log: {
-    input: byId.extend({ colored: z.boolean().optional() }),
-    output: z.strictObject({ text: z.string() }),
+    input: byId.extend({
+      colored: z.boolean().optional(),
+      from: z.number().int().min(0).optional(),
+    }),
+    output: logSchema,
   },
   /**
    * A receita do projeto (o texto do `.verbo/sandbox.yaml`; `null` sem ele) e uma sugestão, mapeada
@@ -118,4 +131,14 @@ export const sandboxesContract = defineContract('sandboxes', {
     input: z.strictObject({ project: projectPathSchema, text: z.string().min(1) }),
     output: z.strictObject({ text: z.string() }),
   },
+});
+
+/**
+ * O que o servidor avisa dos sandboxes: `changed`, um sandbox mudou (criado, apagado, o estado, a
+ * saúde das portas, os containers, o limite do projeto); `wrote`, a aplicação dele escreveu.
+ */
+export const sandboxesEvents = defineEvents('sandboxes', {
+  /** `id` nulo: mudou o que vale para o projeto (o limite), não um sandbox. */
+  changed: z.strictObject({ id: sandboxSchema.shape.id.nullable() }),
+  wrote: byId,
 });

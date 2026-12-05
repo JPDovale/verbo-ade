@@ -1,9 +1,16 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { updatesEvents } from '../../../../../shared/contracts/updates.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useUpdate } from './use-update.hook';
+
+afterEach(cleanup);
+
+/** Os avisos do servidor que a ponte reparte. */
+const bus = new Bus();
 
 const IDLE = { status: 'idle', current: '1.0.0', version: null, progress: null, detail: null };
 const READY = { ...IDLE, status: 'ready', version: '1.1.0' };
@@ -11,15 +18,16 @@ const READY = { ...IDLE, status: 'ready', version: '1.1.0' };
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): string[] {
   const calls: string[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel) => {
-    calls.push(channel);
-    return Promise.resolve(answers[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel) => {
+      calls.push(channel);
+      return Promise.resolve(answers[channel]);
+    },
+    bus.subscribe,
+  );
   return calls;
 }
-
-/** Cada caso desmonta o seu hook: um que sobrasse ouviria o foco do caso seguinte. */
-afterEach(cleanup);
 
 describe('useUpdate', () => {
   test('[SHUPDH-BUS-U01] with nothing new there is no version ready', async () => {
@@ -29,15 +37,13 @@ describe('useUpdate', () => {
     expect(result.current.ready).toBe(null);
   });
 
-  test('[SHUPDH-BUS-U02] a downloaded version shows up, read on mount and again on focus', async () => {
+  test('[SHUPDH-BUS-U02] a downloaded version shows up, read on mount and again when the main process says the update changed', async () => {
     const answers: Record<string, unknown> = { 'updates:state': ok(IDLE) };
     const calls = mainAnswering(answers);
     const { result } = renderHook(() => useUpdate());
     await waitFor(() => expect(calls).toStrictEqual(['updates:state']));
     answers['updates:state'] = ok(READY);
-    act(() => {
-      window.dispatchEvent(new Event('focus'));
-    });
+    act(() => bus.emit(updatesEvents.changed.channel, {}));
     await waitFor(() => expect(result.current.ready).toBe('1.1.0'));
     expect(calls).toStrictEqual(['updates:state', 'updates:state']);
   });
@@ -58,9 +64,7 @@ describe('useUpdate', () => {
     const { result } = renderHook(() => useUpdate());
     await waitFor(() => expect(result.current.ready).toBe('1.1.0'));
     answers['updates:state'] = fail({ code: 'io-failed', message: 'sem resposta' });
-    act(() => {
-      window.dispatchEvent(new Event('focus'));
-    });
+    act(() => bus.emit(updatesEvents.changed.channel, {}));
     await waitFor(() => expect(calls).toStrictEqual(['updates:state', 'updates:state']));
     await act(() => Promise.resolve());
     expect(result.current.ready).toBe('1.1.0');
@@ -82,7 +86,7 @@ describe('useUpdate', () => {
     const { unmount } = renderHook(() => useUpdate());
     await waitFor(() => expect(calls).toStrictEqual(['updates:state']));
     unmount();
-    window.dispatchEvent(new Event('focus'));
+    bus.emit(updatesEvents.changed.channel, {});
     expect(calls).toStrictEqual(['updates:state']);
   });
 });

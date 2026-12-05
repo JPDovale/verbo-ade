@@ -10,6 +10,7 @@ import {
   triggerSchema,
 } from '../schemas/trigger.schema';
 import { defineContract } from '../kernel/contract';
+import { defineEvents } from '../kernel/events';
 
 const byTrigger = z.strictObject({ project: projectPathSchema, slug: slugSchema });
 
@@ -51,4 +52,9 @@ export const triggersContract = defineContract('triggers', {
     input: z.strictObject({ cron: cronSchema, timezone: timezoneSchema }),
     output: z.strictObject({ next: z.array(z.string()) }),
   },
+});
+
+/** O que o servidor avisa dos gatilhos: `changed`, os de um projeto mudaram (gravado, ligado, disparado). */
+export const triggersEvents = defineEvents('triggers', {
+  changed: z.strictObject({ project: projectPathSchema }),
 });

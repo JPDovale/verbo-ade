@@ -88,7 +88,7 @@ const LITERAL_HINT =
 function malformed(file: string, name: string, namespace: string) {
   return S004(
     `${CONTRACTS}/${file}`,
-    `O contrato exporta só const ${name} = defineContract('${namespace}', { … }).`,
+    `O contrato exporta só const ${name} = defineContract('${namespace}', { … }) (e os eventos dele).`,
     'O namespace é o nome do arquivo: o canal de cada operação sai daí, nunca escrito à mão.',
   );
 }
@@ -370,6 +370,19 @@ describe('ipcProblems', () => {
     });
     expect(ipcProblems(project)).toStrictEqual([
       S004(CONTRACT, 'A operação versions não tem handler.', COVERAGE_HINT),
+    ]);
+  });
+
+  test('[IPC-BUS-U13] beside the contract, a contract file may export only its events', () => {
+    const project = app({
+      [`${CONTRACTS}/notes.contract.ts`]:
+        "export const notesContract = defineContract('notes', {});\nexport const notesEvents = defineEvents('notes', {});\n",
+      [`${CONTRACTS}/tags.contract.ts`]:
+        "export const tagsContract = defineContract('tags', {});\nexport const tagsEvents = defineEvents('tags', {});\nexport const extra = 1;\n",
+      [BRIDGE]: 'export const verboContracts = { notes: notesContract, tags: tagsContract };\n',
+    });
+    expect(ipcProblems(project)).toStrictEqual([
+      malformed('tags.contract.ts', 'tagsContract', 'tags'),
     ]);
   });
 });

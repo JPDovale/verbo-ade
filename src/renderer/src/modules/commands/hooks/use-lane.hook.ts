@@ -1,30 +1,21 @@
-import { useEffect, useState } from 'react';
+import { commandsEvents } from '../../../../../shared/contracts/commands.contract';
 import type { CommandLane } from '../../../../../shared/schemas/command.schema';
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 
-/** De quanto em quanto tempo a fila é relida (os comandos andam sozinhos). */
-const POLL_MS = 1500;
+/** A fila do projeto (`null`: não deu para ler), relida a cada `commands:changed` dele. */
+function resourceOf(project: string): Resource<CommandLane | null> {
+  return {
+    load: () =>
+      window.verbo.commands.state({ project }).then((state) => (state.ok ? state.value : null)),
+    watch: [{ channel: commandsEvents.changed.channel, when: (data) => data.project === project }],
+  };
+}
 
 /**
- * A fila de comandos de um projeto (a raiz dele) agora, relida a cada `poll` milissegundos: o que
- * roda e o que espera. `undefined` enquanto não veio (ou quando não deu para ler).
+ * A fila de comandos de um projeto (a raiz dela) agora, relida quando o servidor avisa que ela andou:
+ * o que roda e o que espera. `undefined` enquanto não veio (ou quando não deu para ler).
  */
-export function useLane(project: string, poll = POLL_MS): CommandLane | undefined {
-  const [lane, setLane] = useState<CommandLane | undefined>();
-  useEffect(() => {
-    // Uma resposta que chega depois de trocar de projeto (ou de sair) não vale mais.
-    let current = true;
-    const read = (): void =>
-      void window.verbo.commands.state({ project }).then((state) => {
-        if (!current) return;
-        const next = state.ok ? state.value : undefined;
-        setLane((shown) => (JSON.stringify(shown) === JSON.stringify(next) ? shown : next));
-      });
-    read();
-    const timer = setInterval(read, poll);
-    return () => {
-      current = false;
-      clearInterval(timer);
-    };
-  }, [project, poll]);
-  return lane;
+export function useLane(project: string): CommandLane | undefined {
+  const key = `commands/lane/${project}`;
+  return useResources([key], () => resourceOf(project)).values.get(key) ?? undefined;
 }

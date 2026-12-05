@@ -1,8 +1,10 @@
+import { terminalsEvents } from '../../../../shared/contracts/terminals.contract';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Terminal } from '../../../../shared/schemas/terminal.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { Shell } from '../../../shared/providers/terminal/terminal.provider';
+import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
 
 /** O tanto de saída guardado por sessão: passou disso, o começo vai embora. */
 const KEEP = 512 * 1024;
@@ -52,7 +54,11 @@ function chunkOf(session: Session, from: number): Chunk {
 export class SessionsRepository {
   private readonly sessions = new Map<string, Session>();
 
-  constructor(private readonly clock: ClockProvider) {}
+  /** Com o transporte, cada saída (e o fim do shell) é avisada aos clientes (`terminals:wrote`). */
+  constructor(
+    private readonly clock: ClockProvider,
+    private readonly transport?: TransportProvider,
+  ) {}
 
   /**
    * Guarda um shell aberto num sandbox, com um id e o próximo número livre dele. Sem conseguir o id,
@@ -83,12 +89,12 @@ export class SessionsRepository {
       const extra = Math.max(0, output.length - KEEP);
       session.output = output.slice(extra);
       session.dropped += extra;
-      wake(session);
+      this.wake(session);
     });
     const exited = (code: typeof session.code): void => {
       session.exited = true;
       session.code = code;
-      wake(session);
+      this.wake(session);
     };
     void shell.exit.then(exited, () => exited(null));
     return ok(viewOf(session));
@@ -124,7 +130,13 @@ export class SessionsRepository {
     if (!session) return undefined;
     this.sessions.delete(id);
     session.exited = true;
-    wake(session);
+    this.wake(session);
     return session.shell;
+  }
+
+  /** Acorda quem espera a saída da sessão e avisa os clientes. */
+  private wake(session: Session): void {
+    wake(session);
+    this.transport?.publish(terminalsEvents.wrote, { id: session.id }, session.id);
   }
 }

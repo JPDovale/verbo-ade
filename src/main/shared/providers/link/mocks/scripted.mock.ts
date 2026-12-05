@@ -49,4 +49,16 @@ export class ScriptedMock extends LinkProvider {
   override status(): Result<Link, AppError> {
     return this.script.status ?? ok(this.link);
   }
+
+  private readonly listeners: ((channel: string, data: unknown) => void)[] = [];
+
+  override listen(listener: (channel: string, data: unknown) => void): Result<boolean, AppError> {
+    this.listeners.push(listener);
+    return ok(true);
+  }
+
+  /** Um evento chega do servidor (como faria o quadro `event`). */
+  push(channel: string, data: unknown): void {
+    this.listeners.forEach((listener) => listener(channel, data));
+  }
 }

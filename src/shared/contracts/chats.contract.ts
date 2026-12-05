@@ -17,6 +17,7 @@ import { projectPathSchema } from '../schemas/project.schema';
 import { executionSpecSchema } from '../schemas/spec.schema';
 import { findingSchema } from '../schemas/settings.schema';
 import { defineContract } from '../kernel/contract';
+import { defineEvents } from '../kernel/events';
 
 const byId = z.strictObject({ id: chatIdSchema });
 
@@ -58,13 +59,16 @@ export const chatsContract = defineContract('chats', {
     output: chatSchema,
   },
   /**
-   * O chat, o histórico inteiro, a conta que ele usa nesta máquina, se há um turno rodando, o texto
-   * que está chegando nele (ainda não gravado) e o pedido que espera a pessoa responder.
+   * O chat, o histórico, a conta que ele usa nesta máquina, se há um turno rodando, o texto que está
+   * chegando nele (ainda não gravado) e o pedido que espera a pessoa responder. Com `after` (quantos
+   * eventos quem lê já tem), só os eventos dali em diante: `from` diz de que posição eles começam
+   * (0 quando o histórico não continua o que quem lê tem, e ele vem inteiro).
    */
   history: {
-    input: byId,
+    input: byId.extend({ after: z.number().int().min(0).optional() }),
     output: z.strictObject({
       chat: chatSchema,
+      from: z.number().int().min(0),
       events: z.array(chatEventSchema),
       connection: slugSchema.nullable(),
       running: z.boolean(),
@@ -151,4 +155,16 @@ export const chatsContract = defineContract('chats', {
     input: z.strictObject({ id: chatIdSchema, version: z.number().int().min(1).optional() }),
     output: executionSpecSchema.nullable(),
   },
+});
+
+/**
+ * O que o servidor avisa dos chats: `changed`, o chat mudou (o `chat.md`, um turno começou ou
+ * acabou, um pedido chegou ou foi respondido, foi visto ou apagado); `recorded`, o histórico andou
+ * (um evento gravado, o texto chegando); `specified`, a spec de uma execução ganhou versão (o id é
+ * o da raiz).
+ */
+export const chatsEvents = defineEvents('chats', {
+  changed: byId,
+  recorded: byId,
+  specified: byId,
 });

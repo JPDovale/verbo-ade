@@ -1,7 +1,9 @@
 import { connect as connectSocket } from 'node:net';
 import { WebSocket, type RawData } from 'ws';
+import { hostEvents } from '../../../../../shared/contracts/host.contract';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
+import { tolerate } from '../../../../../shared/kernel/tolerant';
 import type { LinkState } from '../../../../../shared/schemas/host.schema';
 import {
   PROTOCOL,
@@ -20,7 +22,11 @@ export interface LinkOptions {
   readonly revive?: () => void;
   /** Quanto uma chamada espera a conexão voltar antes de falhar. */
   readonly waitMs?: number;
+  /** Quem este cliente é e o que ele sabe fazer (o piloto do navegador), dito no `hello`. */
+  readonly client?: { readonly id: string; readonly capabilities: readonly string[] };
 }
+
+type Listener = (channel: string, data: unknown) => void;
 
 type Reply = (result: Result<unknown, AppError>) => void;
 
@@ -29,7 +35,7 @@ const REVIVE_AFTER = 3;
 
 function parse(raw: RawData): ServerFrame | undefined {
   try {
-    const parsed = serverFrameSchema.safeParse(JSON.parse(raw.toString()));
+    const parsed = tolerate(serverFrameSchema, JSON.parse(raw.toString()));
     return parsed.success ? parsed.data : undefined;
   } catch {
     return undefined;
@@ -41,8 +47,9 @@ function offline(message = 'O servidor do Verbo não está respondendo.'): Resul
 }
 
 /**
- * A conexão por WebSocket (`ws`), pelo socket local, com o protocolo do servidor: `hello`, as
- * boas-vindas e então `call` → `reply`.
+ * A conexão por WebSocket (`ws`), pelo socket local, com o protocolo do servidor: `hello` (a faixa
+ * de versões e as capacidades), as boas-vindas e então `call` → `reply`, com os eventos (`event`)
+ * chegando a quem ouve.
  */
 export class WebsocketAdapter extends LinkProvider {
   private socket: WebSocket | undefined;
@@ -56,6 +63,7 @@ export class WebsocketAdapter extends LinkProvider {
   private next = 0;
   private readonly pending = new Map<number, Reply>();
   private waiters: (() => void)[] = [];
+  private readonly listeners: Listener[] = [];
 
   constructor(private readonly options: LinkOptions) {
     super();
@@ -91,6 +99,15 @@ export class WebsocketAdapter extends LinkProvider {
 
   override status(): Result<Link, AppError> {
     return ok({ state: this.state, server: this.server, error: this.error });
+  }
+
+  override listen(listener: Listener): Result<boolean, AppError> {
+    this.listeners.push(listener);
+    return ok(true);
+  }
+
+  private tell(channel: string, data: unknown): void {
+    this.listeners.forEach((listener) => listener(channel, data));
   }
 
   private socketTo(): WebSocket {
@@ -130,7 +147,20 @@ export class WebsocketAdapter extends LinkProvider {
     this.state = 'connecting';
     const socket = this.socketTo();
     return new Promise((resolve) => {
-      socket.once('open', () => this.send(socket, { type: 'hello', protocol: PROTOCOL }));
+      socket.once('open', () =>
+        this.send(socket, {
+          type: 'hello',
+          protocol: PROTOCOL,
+          ...(this.options.client
+            ? {
+                client: {
+                  id: this.options.client.id,
+                  capabilities: [...this.options.client.capabilities],
+                },
+              }
+            : {}),
+        }),
+      );
       socket.on('message', (raw) => this.receive(socket, generation, raw, resolve));
       socket.on('error', (error) => {
         if (generation === this.generation) this.error = error.message;
@@ -157,7 +187,8 @@ export class WebsocketAdapter extends LinkProvider {
       this.error = null;
       this.attempts = 0;
       this.wake();
-      return resolve(ok(frame.server));
+      resolve(ok(frame.server));
+      return this.tell(hostEvents.restored.channel, {});
     }
     if (frame.type === 'refused') {
       this.state = 'refused';
@@ -165,6 +196,7 @@ export class WebsocketAdapter extends LinkProvider {
       this.wake();
       return resolve(fail(frame.error));
     }
+    if (frame.type === 'event') return this.tell(frame.name, frame.data);
     if (frame.type === 'reply') {
       this.pending.get(frame.id)?.(frame.result);
       this.pending.delete(frame.id);

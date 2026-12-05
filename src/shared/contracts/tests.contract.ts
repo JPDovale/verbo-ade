@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { projectPathSchema } from '../schemas/project.schema';
 import { suiteSchema, testRunSchema } from '../schemas/sandbox.schema';
 import { defineContract } from '../kernel/contract';
+import { defineEvents } from '../kernel/events';
 
 const byId = z.strictObject({ id: testRunSchema.shape.id });
 
@@ -46,9 +47,28 @@ export const testsContract = defineContract('tests', {
   },
   /** Cancela uma execução (na fila, ou a bateria que roda). */
   cancel: { input: byId, output: testRunSchema },
-  /** A saída de uma execução (a de agora, se ela roda); `colored`, com as cores do terminal. */
+  /**
+   * A saída de uma execução (a de agora, se ela roda); `colored`, com as cores do terminal. Com
+   * `from`, só o que veio depois, como no `sandboxes.log`: o texto vai de `start` a `next`.
+   */
   log: {
-    input: byId.extend({ colored: z.boolean().optional() }),
-    output: z.strictObject({ text: z.string() }),
+    input: byId.extend({
+      colored: z.boolean().optional(),
+      from: z.number().int().min(0).optional(),
+    }),
+    output: z.strictObject({
+      text: z.string(),
+      start: z.number().int().min(0),
+      next: z.number().int().min(0),
+    }),
   },
+});
+
+/**
+ * O que o servidor avisa da fila de testes: `changed`, uma execução do projeto mudou (pedida,
+ * andou na fila, uma bateria terminou, acabou ou foi cancelada); `wrote`, a execução escreveu.
+ */
+export const testsEvents = defineEvents('tests', {
+  changed: z.strictObject({ project: projectPathSchema, id: testRunSchema.shape.id }),
+  wrote: byId,
 });

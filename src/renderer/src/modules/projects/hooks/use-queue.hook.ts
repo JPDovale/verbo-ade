@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
+import { testsEvents } from '../../../../../shared/contracts/tests.contract';
 import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
-
-/** De quanto em quanto tempo a fila é relida (as execuções andam sozinhas). */
-const POLL_MS = 1500;
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 
 /** O máximo que o contrato aceita: o que anda vem todo. */
 const ALL = 10_000;
@@ -40,27 +39,23 @@ function queueOf(runs: readonly TestRun[]): Queue {
   };
 }
 
+/** O que ainda anda no projeto (`null`: não deu para ler), relido a cada `tests:changed` dele. */
+function resourceOf(project: string): Resource<readonly TestRun[] | null> {
+  return {
+    load: () =>
+      window.verbo.tests
+        .list({ project, live: true, limit: ALL })
+        .then((listed) => (listed.ok ? listed.value.runs : null)),
+    watch: [{ channel: testsEvents.changed.channel, when: (data) => data.project === project }],
+  };
+}
+
 /**
- * A fila de testes de um projeto (a raiz dele), relida a cada `poll` milissegundos: só o que ainda
- * anda. `undefined` enquanto não veio (ou quando não deu para ler).
+ * A fila de testes de um projeto (a raiz dele), relida quando o servidor avisa que uma execução dele
+ * mudou: só o que ainda anda. `undefined` enquanto não veio (ou quando não deu para ler).
  */
-export function useQueue(project: string, poll = POLL_MS): Queue | undefined {
-  const [queue, setQueue] = useState<Queue | undefined>();
-  useEffect(() => {
-    // Uma resposta que chega depois de trocar de projeto (ou de sair) não vale mais.
-    let current = true;
-    const read = (): void =>
-      void window.verbo.tests.list({ project, live: true, limit: ALL }).then((listed) => {
-        if (!current) return;
-        const next = listed.ok ? queueOf(listed.value.runs) : undefined;
-        setQueue((shown) => (JSON.stringify(shown) === JSON.stringify(next) ? shown : next));
-      });
-    read();
-    const timer = setInterval(read, poll);
-    return () => {
-      current = false;
-      clearInterval(timer);
-    };
-  }, [project, poll]);
-  return queue;
+export function useQueue(project: string): Queue | undefined {
+  const key = `tests/queue/${project}`;
+  const runs = useResources([key], () => resourceOf(project)).values.get(key);
+  return useMemo(() => (runs ? queueOf(runs) : undefined), [runs]);
 }

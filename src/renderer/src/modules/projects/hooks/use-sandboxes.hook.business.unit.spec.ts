@@ -1,10 +1,17 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { sandboxesEvents } from '../../../../../shared/contracts/sandboxes.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
 import { useSandboxes } from './use-sandboxes.hook';
+
+afterEach(cleanup);
+
+/** Os avisos do servidor que a ponte reparte. */
+const bus = new Bus();
 
 interface Call {
   readonly channel: string;
@@ -14,10 +21,14 @@ interface Call {
 /** A ponte de verdade, com o servidor respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(answers[channel]);
+    },
+    bus.subscribe,
+  );
   return calls;
 }
 
@@ -52,7 +63,7 @@ const broken = { code: 'io-failed', message: 'sem sandboxes.yaml' };
 describe('useSandboxes', () => {
   test('[USESAN-BUS-U01] starts loading, then lists the sandboxes; of picks those of a project and find the one of an id', async () => {
     mainAnswering({ 'sandboxes:list': ok({ sandboxes: [login, draft], limits: {} }) });
-    const { result, unmount } = renderHook(() => useSandboxes(60_000));
+    const { result, unmount } = renderHook(() => useSandboxes());
     expect(result.current.state).toStrictEqual({ status: 'loading' });
     expect(result.current.of('/home/ana/loja')).toStrictEqual([]);
     expect(result.current.find('login')).toBe(undefined);
@@ -72,7 +83,7 @@ describe('useSandboxes', () => {
 
   test('[USESAN-BUS-U02] a list that does not come is the failed state, with no sandboxes', async () => {
     mainAnswering({ 'sandboxes:list': fail(broken) });
-    const { result, unmount } = renderHook(() => useSandboxes(60_000));
+    const { result, unmount } = renderHook(() => useSandboxes());
     await waitFor(() =>
       expect(result.current.state).toStrictEqual({ status: 'failed', error: broken }),
     );
@@ -80,12 +91,12 @@ describe('useSandboxes', () => {
     unmount();
   });
 
-  test('[USESAN-BUS-U03] reads the list again and again, keeping the same state while nothing changes', async () => {
+  test('[USESAN-BUS-U03] reads the list again when the server says a sandbox changed, keeping the same state while nothing changes', async () => {
     const answers: Record<string, unknown> = {
       'sandboxes:list': ok({ sandboxes: [login], limits: {} }),
     };
     const calls = mainAnswering(answers);
-    const { result, unmount } = renderHook(() => useSandboxes(5));
+    const { result } = renderHook(() => useSandboxes());
     await waitFor(() =>
       expect(result.current.state).toStrictEqual({
         status: 'ready',
@@ -94,12 +105,14 @@ describe('useSandboxes', () => {
       }),
     );
     const first = result.current.state;
-    await waitFor(() => expect(calls.length > 3).toBe(true));
+    act(() => bus.emit(sandboxesEvents.changed.channel, { id: 'login' }));
+    await waitFor(() => expect(calls.length).toBe(2));
     expect(result.current.state).toBe(first);
     answers['sandboxes:list'] = ok({
       sandboxes: [{ ...login, status: 'stopped', url: null }],
       limits: {},
     });
+    act(() => bus.emit(sandboxesEvents.changed.channel, { id: 'login' }));
     await waitFor(() =>
       expect(result.current.state).toStrictEqual({
         status: 'ready',
@@ -107,8 +120,11 @@ describe('useSandboxes', () => {
         limits: {},
       }),
     );
-    unmount();
-    expect(calls.every((call) => call.channel === 'sandboxes:list')).toBe(true);
+    expect(calls).toStrictEqual([
+      { channel: 'sandboxes:list', input: {} },
+      { channel: 'sandboxes:list', input: {} },
+      { channel: 'sandboxes:list', input: {} },
+    ]);
   });
 
   test('[USESAN-BUS-U04] create asks for the sandbox of the folder and lists again, handing back the sandbox or the error', async () => {
@@ -118,7 +134,7 @@ describe('useSandboxes', () => {
       'sandboxes:create': ok(login),
     };
     const calls = mainAnswering(answers);
-    const { result, unmount } = renderHook(() => useSandboxes(60_000));
+    const { result, unmount } = renderHook(() => useSandboxes());
     await waitFor(() => expect(result.current.state.status).toBe('ready'));
     answers['sandboxes:list'] = ok({ sandboxes: [login], limits: {} });
     expect(await act(() => result.current.create(login.project))).toStrictEqual({ sandbox: login });
@@ -146,7 +162,7 @@ describe('useSandboxes', () => {
       'sandboxes:remove': ok({ id: draft.id }),
     };
     const calls = mainAnswering(answers);
-    const { result, unmount } = renderHook(() => useSandboxes(60_000));
+    const { result, unmount } = renderHook(() => useSandboxes());
     await waitFor(() => expect(result.current.state.status).toBe('ready'));
     expect(await act(() => result.current.start('rascunho'))).toStrictEqual(refused);
     expect(await act(() => result.current.stop('rascunho'))).toBe(undefined);
@@ -171,7 +187,7 @@ describe('useSandboxes', () => {
       'sandboxes:limit': ok({ project: login.project, limit: 3 }),
     };
     const calls = mainAnswering(answers);
-    const { result, unmount } = renderHook(() => useSandboxes(60_000));
+    const { result, unmount } = renderHook(() => useSandboxes());
     await waitFor(() => expect(result.current.limitOf(login.project)).toBe(2));
     expect(result.current.limitOf('/repos/outro')).toBe(null);
     answers['sandboxes:list'] = ok({ sandboxes: [login], limits: { [login.project]: 3 } });
@@ -190,7 +206,7 @@ describe('useSandboxes', () => {
       'sandboxes:list': ok({ sandboxes: [login], limits: {} }),
       'browser:open': ok({ opened: true }),
     });
-    const { result, unmount } = renderHook(() => useSandboxes(60_000));
+    const { result, unmount } = renderHook(() => useSandboxes());
     await waitFor(() => expect(result.current.state.status).toBe('ready'));
     result.current.visit(4100);
     expect(calls).toStrictEqual([

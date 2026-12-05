@@ -45,7 +45,7 @@ describe('StatusService', () => {
   test('[STAT0-BUS-U01] answers who the server is, the protocol and that it is idle', () => {
     expect(serviceOf(identityOf(), new TurnsRepository()).execute()).toStrictEqual({
       ok: true,
-      value: { server, protocol: 1, busy: false },
+      value: { server, protocol: 2, busy: false },
     });
   });
 
@@ -58,11 +58,11 @@ describe('StatusService', () => {
     void asking.ask('c2', { kind: 'permission', tool: 'Bash', input: 'ls' });
     expect(serviceOf(identity, working).execute()).toStrictEqual({
       ok: true,
-      value: { server, protocol: 1, busy: true },
+      value: { server, protocol: 2, busy: true },
     });
     expect(serviceOf(identity, asking).execute()).toStrictEqual({
       ok: true,
-      value: { server, protocol: 1, busy: true },
+      value: { server, protocol: 2, busy: true },
     });
   });
 

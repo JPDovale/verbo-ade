@@ -1765,6 +1765,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/hooks/use-histories.hook.ts": {
+      "code": "USEHIS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/hooks/use-images.hook.ts": {
       "code": "USEIMA",
       "categories": {
@@ -2926,6 +2935,33 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/shared/hooks/use-log-text.hook.ts": {
+      "code": "USEL0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/shared/hooks/use-resources.hook.ts": {
+      "code": "USERES",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/shared/hooks/use-sample.hook.ts": {
+      "code": "USESAM",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/agents/handlers/get.handler.ts": {
       "code": "AGGETH",
       "categories": {
@@ -3097,15 +3133,6 @@
       },
       "level": "unit"
     },
-    "src/server/modules/browser/handlers/wait.handler.ts": {
-      "code": "WAIT0",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
     "src/server/modules/browser/repositories/relay.repository.ts": {
       "code": "RELAY",
       "categories": {
@@ -3135,15 +3162,6 @@
     },
     "src/server/modules/browser/services/tools.service.ts": {
       "code": "TOOL0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/browser/services/wait.service.ts": {
-      "code": "WAIT1",
       "categories": {
         "business": true,
         "validation": false,
@@ -6364,6 +6382,15 @@
       },
       "level": "unit"
     },
+    "src/shared/kernel/bus.ts": {
+      "code": "BUS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/shared/kernel/calendar.ts": {
       "code": "KCALDR",
       "categories": {
@@ -6400,6 +6427,15 @@
       },
       "level": "unit"
     },
+    "src/shared/kernel/cursor.ts": {
+      "code": "CURSOR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/shared/kernel/dispatch.ts": {
       "code": "DISP",
       "categories": {
@@ -6411,6 +6447,15 @@
     },
     "src/shared/kernel/dotenv.ts": {
       "code": "DOTENV",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/events.ts": {
+      "code": "EVENTS",
       "categories": {
         "business": true,
         "validation": false,
@@ -6499,6 +6544,15 @@
       },
       "level": "unit"
     },
+    "src/shared/kernel/protocol.ts": {
+      "code": "PROTOC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/shared/kernel/relocate.ts": {
       "code": "RELOCA",
       "categories": {
@@ -6573,6 +6627,15 @@
     },
     "src/shared/kernel/terminal.ts": {
       "code": "TERMKN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/tolerant.ts": {
+      "code": "TOLERA",
       "categories": {
         "business": true,
         "validation": false,

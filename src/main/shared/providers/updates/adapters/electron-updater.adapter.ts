@@ -56,6 +56,7 @@ const SEARCHING = { status: 'checking', version: null, progress: null, detail: n
  */
 export class ElectronUpdaterAdapter extends UpdatesProvider {
   private known: UpdateState;
+  private readonly listeners: (() => void)[] = [];
 
   constructor(
     private readonly feed: Feed,
@@ -91,7 +92,14 @@ export class ElectronUpdaterAdapter extends UpdatesProvider {
 
   /** Uma versão já baixada continua pronta, venha o aviso que vier depois. */
   private move(change: Partial<UpdateState>): void {
-    if (this.known.status !== 'ready') this.known = { ...this.known, ...change };
+    if (this.known.status === 'ready') return;
+    this.known = { ...this.known, ...change };
+    this.listeners.forEach((listener) => listener());
+  }
+
+  override watch(listener: () => void): Result<boolean, AppError> {
+    this.listeners.push(listener);
+    return ok(true);
   }
 
   override state(): Result<UpdateState, AppError> {

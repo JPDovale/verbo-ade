@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { AccountUsage } from '../../../../../shared/schemas/connection.schema';
+import { useSample } from '../../../shared/hooks/use-sample.hook';
 
 /** De quanto em quanto tempo o uso é perguntado de novo, em milissegundos. */
 const EVERY = 5 * 60 * 1000;
@@ -12,8 +13,9 @@ export interface Usage {
 }
 
 /**
- * O uso do plano de cada conta desta máquina: lido ao abrir o app, de novo a cada cinco minutos e
- * quando a janela volta ao foco (o uso muda enquanto a pessoa trabalha em outro lugar).
+ * O uso do plano de cada conta desta máquina, uma medida de fora do app (sem evento): amostrado ao
+ * abrir o app, de novo a cada cinco minutos e quando a janela volta ao foco (o uso muda enquanto a
+ * pessoa trabalha em outro lugar).
  */
 export function useUsage(every = EVERY): Usage {
   const [accounts, setAccounts] = useState<readonly AccountUsage[]>([]);
@@ -22,14 +24,6 @@ export function useUsage(every = EVERY): Usage {
       if (result.ok) setAccounts(result.value.accounts);
     });
   }, []);
-  useEffect(() => {
-    refresh();
-    const timer = setInterval(refresh, every);
-    window.addEventListener('focus', refresh);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('focus', refresh);
-    };
-  }, [refresh, every]);
+  useSample(refresh, every);
   return { accounts, refresh };
 }

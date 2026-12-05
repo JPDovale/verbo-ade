@@ -1,31 +1,26 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { chatsEvents } from '../../../../../shared/contracts/chats.contract';
+import { metricsEvents } from '../../../../../shared/contracts/metrics.contract';
 import type { PullView } from '../../../../../shared/schemas/metrics.schema';
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 
-const POLL_MS = 2500;
-const EMPTY: PullView[] = [];
+const EMPTY: readonly PullView[] = [];
+
+/** A chave do recurso no store. */
+const KEY = 'metrics/pulls';
+
+/** Os PRs das tarefas (uma leitura que falha deixa os de antes), relidos quando as métricas ou um chat mudam. */
+const RESOURCE: Resource<readonly PullView[]> = {
+  load: async (current) => {
+    const result = await window.verbo.metrics.pulls({}).catch(() => null);
+    return result?.ok ? result.value.pulls : (current ?? EMPTY);
+  },
+  watch: [{ channel: metricsEvents.changed.channel }, { channel: chatsEvents.changed.channel }],
+};
 
 /** Uma única consulta local abastece tanto a barra quanto as janelas abertas. */
 export function usePulls(enabled: boolean): ReadonlyMap<string, readonly PullView[]> {
-  const [rows, setRows] = useState(EMPTY);
-  useEffect(() => {
-    if (!enabled || !window.verbo.metrics) return;
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const read = async (): Promise<void> => {
-      const result = await window.verbo.metrics.pulls({}).catch(() => null);
-      if (stopped) return;
-      if (result?.ok) {
-        const { pulls } = result.value;
-        setRows((current) => (JSON.stringify(current) === JSON.stringify(pulls) ? current : pulls));
-      }
-      timer = setTimeout(() => void read(), POLL_MS);
-    };
-    void read();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-  }, [enabled]);
+  const rows = useResources(enabled ? [KEY] : [], () => RESOURCE).values.get(KEY) ?? EMPTY;
 
   return useMemo(() => {
     const indexed = new Map<string, PullView[]>();

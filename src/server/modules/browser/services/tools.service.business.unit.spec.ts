@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import type { Chat } from '../../../../shared/schemas/chat.schema';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { browserEvents } from '../../../../shared/contracts/browser.contract';
+import { CAPABILITIES } from '../../../../shared/schemas/wire.schema';
+import { RecordedMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 import { RelayRepository } from '../repositories/relay.repository';
 import { DriveService } from './drive.service';
 import { ToolsService } from './tools.service';
@@ -22,16 +25,19 @@ const CHAT: Chat = {
 /** As ferramentas de um chat com uma interface esperando os pedidos. */
 function attended() {
   const clock = new FixedMock();
-  const relay = new RelayRepository(clock);
-  const waiting = relay.next('ui-1', 25_000);
+  const transport = new RecordedMock();
+  const relay = new RelayRepository(clock, transport);
+  transport.arrive(CAPABILITIES.pilot, 'ui-1');
   const tools = new ToolsService(relay, new DriveService(relay, clock)).execute(CHAT);
   const named = (name: string) => tools.find((tool) => tool.name === name);
-  return { relay, waiting, tools, named };
+  /** Os pedidos que foram à interface, na ordem. */
+  const sent = () => transport.published.map((item) => item.data);
+  return { relay, sent, tools, named };
 }
 
 describe('ToolsService (browser)', () => {
   test('[TOOL0-BUS-U01] without an interface offering the browser, the chat takes no browser tool', () => {
-    const relay = new RelayRepository(new FixedMock());
+    const relay = new RelayRepository(new FixedMock(), new RecordedMock());
     expect(
       new ToolsService(relay, new DriveService(relay, new FixedMock())).execute(CHAT),
     ).toStrictEqual([]);
@@ -56,33 +62,37 @@ describe('ToolsService (browser)', () => {
   });
 
   test('[TOOL0-BUS-U03] a tool becomes the command of the chat to the browser, and the reply is what the model reads', async () => {
-    const { relay, waiting, named } = attended();
+    const { relay, sent, named } = attended();
     const replied = named('browser_navigate')?.start({ url: 'localhost:5173', tab: 'b2' });
-    expect(await waiting).toStrictEqual({
-      id: 'loja-t1',
-      owner: { chat: 'loja', title: 'Conferir a loja' },
-      tab: 'b2',
-      action: { kind: 'navigate', to: 'localhost:5173' },
-    });
+    expect(sent()).toStrictEqual([
+      {
+        pilot: 'ui-1',
+        command: {
+          id: 'loja-t1',
+          owner: { chat: 'loja', title: 'Conferir a loja' },
+          tab: 'b2',
+          action: { kind: 'navigate', to: 'localhost:5173' },
+        },
+      },
+    ]);
     relay.answer('loja-t1', { text: 'Carregou: http://localhost:5173/ — Loja' });
     expect(await replied).toBe('Carregou: http://localhost:5173/ — Loja');
   });
 
   test('[TOOL0-BUS-U04] a screenshot comes back as text and image', async () => {
-    const { relay, waiting, named } = attended();
+    const { relay, named } = attended();
     const replied = named('browser_screenshot')?.start({});
-    await waiting;
     const image = { mediaType: 'image/jpeg' as const, data: '/9j/AA==' };
     relay.answer('loja-t1', { text: 'Captura da aba b1', image });
     expect(await replied).toStrictEqual({ text: 'Captura da aba b1', image });
   });
 
   test('[TOOL0-BUS-U05] each tool sends only what it was given, with the defaults left to the browser', async () => {
-    const { relay, named } = attended();
-    const sent = (name: string, input: Record<string, unknown>) => {
-      const next = relay.next('ui-2', 1);
+    const { sent: commands, named } = attended();
+    const sent = async (name: string, input: Record<string, unknown>) => {
       void named(name)?.start(input);
-      return next.then((command) => command?.action);
+      await Promise.resolve();
+      return browserEvents.command.data.parse(commands().at(-1)).command.action;
     };
     expect(await sent('browser_tabs', {})).toStrictEqual({ kind: 'tabs' });
     expect(await sent('browser_tabs', { action: 'open', url: 'a.com' })).toStrictEqual({
@@ -132,7 +142,7 @@ describe('ToolsService (browser)', () => {
   });
 
   test('[TOOL0-BUS-U06] an input that does not fit, or a tab that is not one, is told to the model without asking the browser', async () => {
-    const { named, waiting } = attended();
+    const { named, sent } = attended();
     expect(await named('browser_navigate')?.start({})).toBe(
       'A entrada não serve para browser_navigate.',
     );
@@ -142,6 +152,6 @@ describe('ToolsService (browser)', () => {
     expect(await named('browser_read')?.start({ tab: 'aba-1' })).toBe(
       'Essa aba não existe: veja os ids com browser_tabs.',
     );
-    expect(await Promise.race([waiting, Promise.resolve('ninguém pediu')])).toBe('ninguém pediu');
+    expect(sent()).toStrictEqual([]);
   });
 });

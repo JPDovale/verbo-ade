@@ -25,9 +25,26 @@ describe('bridgeOf', () => {
     ]);
   });
 
-  test('[BRIDGE-BUS-U02] the bridge has one entry per module and per operation', () => {
+  test('[BRIDGE-BUS-U02] the bridge has one entry per module and per operation, and on for the events', () => {
     const bridge = bridgeOf({ notes, tags }, () => Promise.resolve(null));
-    expect(Object.keys(bridge)).toStrictEqual(['notes', 'tags']);
+    expect(Object.keys(bridge)).toStrictEqual(['notes', 'tags', 'on']);
     expect(Object.keys(bridge.notes)).toStrictEqual(['read']);
+  });
+
+  test('[BRIDGE-BUS-U03] on subscribes through what the preload gives; without it, no event ever comes', () => {
+    const asked: string[] = [];
+    const bridge = bridgeOf(
+      { notes },
+      () => Promise.resolve(null),
+      (channel) => {
+        asked.push(channel);
+        return () => asked.push(`off ${channel}`);
+      },
+    );
+    const off = bridge.on('notes:changed', () => {});
+    off();
+    expect(asked).toStrictEqual(['notes:changed', 'off notes:changed']);
+    const silent = bridgeOf({ notes }, () => Promise.resolve(null));
+    expect(silent.on('notes:changed', () => {})()).toBe(undefined);
   });
 });

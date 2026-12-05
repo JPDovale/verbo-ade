@@ -1,9 +1,13 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { chatsEvents } from '../../../../../shared/contracts/chats.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useConversation } from './use-conversation.hook';
+
+afterEach(cleanup);
 
 interface Call {
   readonly channel: string;
@@ -16,11 +20,23 @@ interface Call {
  */
 function mainAnswering(answers: Record<string, () => unknown>): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]?.());
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(answers[channel]?.());
+    },
+    bus.subscribe,
+  );
   return calls;
+}
+
+/** Os avisos do servidor que a ponte reparte. */
+const bus = new Bus();
+
+/** O servidor avisa que gravou um evento no chat. */
+function recorded(id = 'ola'): void {
+  act(() => bus.emit(chatsEvents.recorded.channel, { id }));
 }
 
 const chat = {
@@ -45,8 +61,21 @@ function unanswered(): Promise<unknown> {
   });
 }
 
-function historyOf(events: readonly unknown[], running = false): unknown {
-  return ok({ chat, events, connection: 'codex-trabalho', running });
+/** O histórico como o servidor o devolve: os eventos a partir de `from`. */
+function historyOf(events: readonly unknown[], running = false, from = 0): unknown {
+  return ok(shown(events, running, from));
+}
+
+function shown(events: readonly unknown[], running = false, from = 0) {
+  return {
+    chat,
+    from,
+    events,
+    connection: 'codex-trabalho',
+    running,
+    partial: null,
+    pending: null,
+  };
 }
 
 describe('useConversation', () => {
@@ -68,7 +97,7 @@ describe('useConversation', () => {
     await waitFor(() =>
       expect(result.current.state).toStrictEqual({
         status: 'ready',
-        history: { chat, events: [asked, replied], connection: 'codex-trabalho', running: false },
+        history: shown([asked, replied]),
       }),
     );
     expect(calls).toStrictEqual([
@@ -86,7 +115,7 @@ describe('useConversation', () => {
     );
   });
 
-  test('[CHCNVK-BUS-U04] while a message is being sent, the history is read again and again, so each event shows up', async () => {
+  test('[CHCNVK-BUS-U04] while a message is being sent, each event the server records is read from the cursor and joins the history', async () => {
     const finish: ((value: unknown) => void)[] = [];
     const turn = new Promise((resolve) => {
       finish.push(resolve);
@@ -96,27 +125,31 @@ describe('useConversation', () => {
       'chats:send': () => turn,
     };
     const calls = mainAnswering(answers);
-    const { result } = renderHook(() => useConversation('ola', 5));
+    const { result } = renderHook(() => useConversation('ola'));
     await waitFor(() => expect(result.current.state.status).toBe('ready'));
     const sent = result.current.send({ text: 'Oi', images: [] });
     await waitFor(() => expect(result.current.running).toBe(true));
     answers['chats:history'] = () => historyOf([asked], true);
+    recorded();
     await waitFor(() =>
       expect(result.current.state).toStrictEqual({
         status: 'ready',
-        history: { chat, events: [asked], connection: 'codex-trabalho', running: true },
+        history: shown([asked], true),
       }),
     );
-    answers['chats:history'] = () => historyOf([asked, replied]);
+    answers['chats:history'] = () => historyOf([replied], false, 1);
     finish[0]?.(ok({ id: 'ola', ok: true }));
     expect(await act(() => sent)).toBe(undefined);
     expect(result.current.running).toBe(false);
     expect(result.current.state).toStrictEqual({
       status: 'ready',
-      history: { chat, events: [asked, replied], connection: 'codex-trabalho', running: false },
+      history: shown([asked, replied]),
     });
-    expect(calls.filter((call) => call.channel === 'chats:send')).toStrictEqual([
+    expect(calls.filter((call) => call.channel !== 'chats:seen')).toStrictEqual([
+      { channel: 'chats:history', input: { id: 'ola' } },
       { channel: 'chats:send', input: { id: 'ola', text: 'Oi', images: [] } },
+      { channel: 'chats:history', input: { id: 'ola', after: 0 } },
+      { channel: 'chats:history', input: { id: 'ola', after: 1 } },
     ]);
   });
 
@@ -139,38 +172,41 @@ describe('useConversation', () => {
     ).toStrictEqual(refused);
     expect(calls).toStrictEqual([
       { channel: 'chats:send', input: { id: 'outro', text: '', images: [image] } },
-      { channel: 'chats:history', input: { id: 'outro' } },
     ]);
   });
 
-  test('[CHCNVK-BUS-U06] a turn still running in the main process keeps the history fresh; stop interrupts it', async () => {
+  test('[CHCNVK-BUS-U06] a turn still running on the server is followed by its notices; stop interrupts it', async () => {
     const answers: Record<string, () => unknown> = {
       'chats:history': () => historyOf([asked], true),
       'chats:stop': () => ok({ id: 'ola', stopped: true }),
     };
     const calls = mainAnswering(answers);
-    const { result } = renderHook(() => useConversation('ola', 5));
+    const { result } = renderHook(() => useConversation('ola'));
     await waitFor(() => expect(result.current.running).toBe(true));
-    answers['chats:history'] = () => historyOf([asked, replied]);
+    answers['chats:history'] = () => historyOf([replied], false, 1);
+    act(() => bus.emit(chatsEvents.changed.channel, { id: 'ola' }));
     await waitFor(() => expect(result.current.running).toBe(false));
     await act(() => result.current.stop());
     expect(calls.at(-1)).toStrictEqual({ channel: 'chats:stop', input: { id: 'ola' } });
-    expect(calls.filter((call) => call.channel === 'chats:history').length).toBeGreaterThan(1);
+    expect(result.current.state).toStrictEqual({
+      status: 'ready',
+      history: shown([asked, replied]),
+    });
   });
 
-  test('[CHCNVK-BUS-U07] answering the request of the turn reaches the main process and reads the history again', async () => {
+  test('[CHCNVK-BUS-U07] answering the request of the turn reaches the server and reads the history again from the cursor', async () => {
     const calls = mainAnswering({
       'chats:history': () => historyOf([asked], true),
       'chats:answer': () => ok({ id: 'ola', answered: true }),
     });
-    const { result } = renderHook(() => useConversation('ola', 60_000));
+    const { result } = renderHook(() => useConversation('ola'));
     await waitFor(() => expect(result.current.running).toBe(true));
     const answer = { kind: 'permission', decision: 'allow' } as const;
     await act(() => result.current.answer('ask-1', answer));
     expect(calls).toStrictEqual([
       { channel: 'chats:history', input: { id: 'ola' } },
       { channel: 'chats:answer', input: { id: 'ola', ask: 'ask-1', answer } },
-      { channel: 'chats:history', input: { id: 'ola' } },
+      { channel: 'chats:history', input: { id: 'ola', after: 1 } },
     ]);
   });
 
@@ -179,10 +215,9 @@ describe('useConversation', () => {
       'chats:history': () => historyOf([]),
       'chats:send': unanswered,
     });
-    const { result, rerender } = renderHook(
-      (props: { id: string }) => useConversation(props.id, 5),
-      { initialProps: { id: 'ola' } },
-    );
+    const { result, rerender } = renderHook((props: { id: string }) => useConversation(props.id), {
+      initialProps: { id: 'ola' },
+    });
     await waitFor(() => expect(result.current.state.status).toBe('ready'));
     void result.current.send({ text: 'Oi', images: [] });
     await waitFor(() => expect(result.current.running).toBe(true));
@@ -198,24 +233,46 @@ describe('useConversation', () => {
       'chats:send': unanswered,
     };
     mainAnswering(answers);
-    const { result } = renderHook(() => useConversation('ola', 5));
+    const { result } = renderHook(() => useConversation('ola'));
     await waitFor(() => expect(result.current.state.status).toBe('ready'));
     void result.current.send({ text: 'Oi', images: [] });
     await waitFor(() => expect(result.current.running).toBe(true));
     answers['chats:history'] = () => historyOf([asked], true);
+    recorded();
     await waitFor(() =>
-      expect(result.current.state.status === 'ready' && result.current.state.history.running).toBe(
-        true,
-      ),
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        history: shown([asked], true),
+      }),
     );
-    answers['chats:history'] = () => historyOf([asked, replied, ended]);
+    answers['chats:history'] = () => historyOf([replied, ended], false, 1);
+    recorded();
     await waitFor(() => expect(result.current.running).toBe(false));
+  });
+
+  test('[CHCNVK-BUS-U10] a history that does not continue what the window has replaces it whole; a notice for another chat reads nothing', async () => {
+    const answers: Record<string, () => unknown> = {
+      'chats:history': () => historyOf([asked, replied]),
+    };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useConversation('ola'));
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    recorded('outro');
+    answers['chats:history'] = () => historyOf([replied]);
+    recorded();
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'ready', history: shown([replied]) }),
+    );
+    expect(calls.filter((call) => call.channel === 'chats:history')).toStrictEqual([
+      { channel: 'chats:history', input: { id: 'ola' } },
+      { channel: 'chats:history', input: { id: 'ola', after: 2 } },
+    ]);
   });
 
   test('[CHCNVK-BUS-U90] a chat the person is not watching (a hidden tab, the app in the background) is not counted as seen until they watch it', async () => {
     const calls = mainAnswering({ 'chats:history': () => historyOf([asked, replied]) });
     const { result, rerender } = renderHook(
-      (props: { watching: boolean }) => useConversation('ola', undefined, false, props.watching),
+      (props: { watching: boolean }) => useConversation('ola', props.watching),
       { initialProps: { watching: false } },
     );
     await waitFor(() => expect(result.current.state.status).toBe('ready'));

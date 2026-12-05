@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import type { Chat } from '../../../../shared/schemas/chat.schema';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.mock';
+import { RecordedMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 import { TranscriptsRepository } from './transcripts.repository';
 
 const CLAUDE = {
@@ -363,5 +364,18 @@ describe('TranscriptsRepository', () => {
     writeFileSync(join(dir, 'chats/2026-11-26-t1/chat.md'), '---\ntitle: [cortado');
     expect(transcripts.read(CHAT.id)).toStrictEqual({ ok: true, value: CHAT });
     expect(transcripts.list()).toStrictEqual({ ok: true, value: { chats: [CHAT], invalid: [] } });
+  });
+
+  test('[CHTRAN-BUS-U19] tells the clients what changed: the chat saved, an event appended, the live context', () => {
+    const transport = new RecordedMock();
+    const transcripts = new TranscriptsRepository(new FsAdapter(root()), transport);
+    transcripts.save(CHAT);
+    transcripts.append(CHAT.id, { type: 'user', at: 'a', text: 'oi', images: [] });
+    transcripts.saveContext(CHAT.id, { at: 'x', used: 1200 });
+    expect(transport.published).toStrictEqual([
+      { name: 'chats:changed', data: { id: CHAT.id } },
+      { name: 'chats:recorded', data: { id: CHAT.id } },
+      { name: 'chats:recorded', data: { id: CHAT.id } },
+    ]);
   });
 });

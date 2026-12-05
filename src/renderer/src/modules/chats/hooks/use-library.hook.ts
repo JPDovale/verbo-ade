@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
+import { chatsEvents } from '../../../../../shared/contracts/chats.contract';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type { Runtime } from '../../../../../shared/schemas/agent.schema';
 import type { Chat, Subject, WorktreeChoice } from '../../../../../shared/schemas/chat.schema';
-import type { Activity } from './use-activity.hook';
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 
 /**
  * O chat novo: como ele roda e em que conta (e, num projeto, em que worktree), ou com quem ele
@@ -44,39 +45,32 @@ export interface Library {
   readonly conclude: (id: string, concluded: boolean) => Promise<AppError | undefined>;
 }
 
-/** De quanto em quanto tempo a lista é relida enquanto algum chat trabalha. */
-const WORKING_MS = 2000;
+/** A chave do recurso no store. */
+const KEY = 'chats/list';
+
+/** A lista dos chats, relida a cada `chats:changed` (um título, uma branch, um arquivamento). */
+const RESOURCE: Resource<ChatsState> = {
+  load: () =>
+    window.verbo.chats
+      .list({})
+      .then((listed) =>
+        listed.ok
+          ? { status: 'ready', chats: listed.value.chats, iterating: listed.value.iterating }
+          : { status: 'failed', error: listed.error },
+      ),
+  watch: [{ channel: chatsEvents.changed.channel }],
+};
 
 /**
- * Os chats da pasta de configuração (`~/.verbo-ade/chats`): listar, criar e apagar. Com a atividade
- * dos chats, a lista é relida quando ela muda e, enquanto algum chat trabalha, a cada `working`
- * milissegundos: o que muda no meio de um turno (o agente delegado, a cópia de trabalho e a branch
- * da tarefa, o título) aparece na barra desde o começo, sem esperar outra mudança de atividade.
+ * Os chats da pasta de configuração (`~/.verbo-ade/chats`): listar, criar e apagar. A lista é
+ * dividida por quem a mostra e relida quando o servidor avisa que um chat mudou: o que muda no
+ * meio de um turno (o agente delegado, a cópia de trabalho e a branch da tarefa, o título) aparece
+ * na barra na hora.
  */
-export function useLibrary(activity?: Activity, working = WORKING_MS): Library {
-  const [state, setState] = useState<ChatsState>({ status: 'loading' });
-  const reload = useCallback(
-    () =>
-      window.verbo.chats.list({}).then((listed) => {
-        const next: ChatsState = listed.ok
-          ? { status: 'ready', chats: listed.value.chats, iterating: listed.value.iterating }
-          : { status: 'failed', error: listed.error };
-        setState((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
-      }),
-    [],
-  );
-  const busy = (activity?.working.length ?? 0) > 0;
-  useEffect(() => {
-    if (!busy) return;
-    const timer = setInterval(() => void reload(), working);
-    return () => clearInterval(timer);
-  }, [busy, reload, working]);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-  useEffect(() => {
-    if (activity !== undefined) void reload();
-  }, [reload, activity]);
+export function useLibrary(): Library {
+  const { values, reload: again } = useResources([KEY], () => RESOURCE);
+  const state = values.get(KEY) ?? { status: 'loading' };
+  const reload = useCallback(() => again(KEY), [again]);
   return {
     state,
     reload,

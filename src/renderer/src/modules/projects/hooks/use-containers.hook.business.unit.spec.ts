@@ -1,10 +1,17 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { sandboxesEvents } from '../../../../../shared/contracts/sandboxes.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { SandboxApp, SandboxContainer } from '../../../../../shared/schemas/sandbox.schema';
 import { useContainers } from './use-containers.hook';
+
+afterEach(cleanup);
+
+/** Os avisos do servidor que a ponte reparte. */
+const bus = new Bus();
 
 interface Call {
   readonly channel: string;
@@ -22,20 +29,24 @@ function service(name: string, chosen: boolean, running: boolean): SandboxContai
  */
 function mainWith(main: { containers: SandboxContainer[]; apps?: SandboxApp[] }): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    const answers: Record<string, unknown> = {
-      'sandboxes:containers': ok({ containers: main.containers, apps: main.apps ?? [] }),
-      'sandboxes:select': ok({ id: 'loja', services: ['db'], apps: null }),
-      'sandboxes:halt': ok({ id: 'loja', halted: ['inference'] }),
-    };
-    return Promise.resolve(answers[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel, input) => {
+      calls.push({ channel, input });
+      const answers: Record<string, unknown> = {
+        'sandboxes:containers': ok({ containers: main.containers, apps: main.apps ?? [] }),
+        'sandboxes:select': ok({ id: 'loja', services: ['db'], apps: null }),
+        'sandboxes:halt': ok({ id: 'loja', halted: ['inference'] }),
+      };
+      return Promise.resolve(answers[channel]);
+    },
+    bus.subscribe,
+  );
   return calls;
 }
 
 describe('useContainers', () => {
-  test('[USECNT-BUS-U01] reads the services of the sandbox, again and again', async () => {
+  test('[USECNT-BUS-U01] samples the services of the sandbox, again and again (a container falls without notice)', async () => {
     const main = { containers: [service('db', true, true)] };
     const calls = mainWith(main);
     const { result, unmount } = renderHook(() => useContainers('loja', 5));
@@ -88,7 +99,7 @@ describe('useContainers', () => {
       previous,
       Promise.resolve(ok({ containers: [service('redis', true, false)], apps: [] })),
     ];
-    window.verbo = bridgeOf(verboContracts, () => answers.shift() ?? previous);
+    window.verbo = bridgeOf(verboContracts, () => answers.shift() ?? previous, bus.subscribe);
     const { result, rerender, unmount } = renderHook(({ id }) => useContainers(id, 60_000), {
       initialProps: { id: 'a' },
     });
@@ -122,12 +133,29 @@ describe('useContainers', () => {
 
   test('[USECNT-BUS-U06] says when the services are known: not before the first answer, and also after one that fails', async () => {
     const pending = Promise.withResolvers<unknown>();
-    window.verbo = bridgeOf(verboContracts, () => pending.promise);
+    window.verbo = bridgeOf(verboContracts, () => pending.promise, bus.subscribe);
     const { result, unmount } = renderHook(() => useContainers('loja', 60_000));
     expect(result.current.loaded).toBe(false);
     act(() => pending.resolve(fail({ code: 'docker-failed', message: 'sem docker' })));
     await waitFor(() => expect(result.current.loaded).toBe(true));
     expect(result.current.containers).toStrictEqual([]);
     unmount();
+  });
+
+  test('[USECNT-BUS-U07] reads again when the server says this sandbox changed, not another', async () => {
+    const main = { containers: [service('db', true, false)] };
+    const calls = mainWith(main);
+    const { result } = renderHook(() => useContainers('loja', 60_000));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    main.containers = [service('db', true, true)];
+    act(() => bus.emit(sandboxesEvents.changed.channel, { id: 'outro' }));
+    act(() => bus.emit(sandboxesEvents.changed.channel, { id: 'loja' }));
+    await waitFor(() =>
+      expect(result.current.containers).toStrictEqual([service('db', true, true)]),
+    );
+    expect(calls).toStrictEqual([
+      { channel: 'sandboxes:containers', input: { id: 'loja' } },
+      { channel: 'sandboxes:containers', input: { id: 'loja' } },
+    ]);
   });
 });

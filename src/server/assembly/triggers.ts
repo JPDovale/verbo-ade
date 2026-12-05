@@ -34,6 +34,7 @@ import { TickService } from '../modules/triggers/services/tick.service';
 import { ToggleService } from '../modules/triggers/services/toggle.service';
 import { WriteService } from '../modules/triggers/services/write.service';
 import type { ClockProvider } from '../shared/providers/clock/clock.provider';
+import type { TransportProvider } from '../shared/providers/transport/transport.provider';
 import type { DocumentsProvider } from '../shared/providers/documents/documents.provider';
 
 /** Quanto o agendador espera, no máximo, entre duas conferências (e, no mínimo, depois de uma). */
@@ -58,6 +59,8 @@ export interface Triggering {
   readonly send: SendService;
   readonly tasks: TaskService;
   readonly jobs: Job[];
+  /** Por onde o que muda nos gatilhos é avisado aos clientes. */
+  readonly transport: TransportProvider;
   /** O registro do servidor (os disparos, os problemas e os erros do agendador). */
   readonly log: LogProvider;
 }
@@ -68,9 +71,9 @@ export interface Triggering {
  * cada horário (ou a cada minuto, o que vier antes) para conferir de novo os arquivos dos projetos.
  */
 export function triggering(kit: Triggering): Handler[] {
-  const { disk, documents, people, person, turns, clock } = kit;
-  const files = new FilesRepository(disk);
-  const state = new StateRepository(documents);
+  const { disk, documents, people, person, turns, clock, transport } = kit;
+  const files = new FilesRepository(disk, transport);
+  const state = new StateRepository(documents, transport);
   const runs = new RunsService(state, turns);
   const scan = new ScanService(files, person, people, runs);
   const list = new ListService(new OpenedRepository(documents), scan, clock);

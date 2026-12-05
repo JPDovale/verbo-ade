@@ -5,6 +5,8 @@ import type { Chat } from '../../../../shared/schemas/chat.schema';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { ScriptedMock as GithubMock } from '../../../shared/providers/code-host/mocks/scripted.mock';
+import { CAPABILITIES } from '../../../../shared/schemas/wire.schema';
+import { RecordedMock as TransportMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 import { RelayRepository } from '../../browser/repositories/relay.repository';
 import { DriveService } from '../../browser/services/drive.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
@@ -133,12 +135,15 @@ function bench(relay: RelayRepository): BenchService {
 
 describe('BenchService', () => {
   test('[BENCH-BUS-U01] a chat outside a project, with no interface open, takes nothing from the bench', () => {
-    expect(bench(new RelayRepository(new FixedMock())).execute(CHAT)).toStrictEqual([]);
+    expect(
+      bench(new RelayRepository(new FixedMock(), new TransportMock())).execute(CHAT),
+    ).toStrictEqual([]);
   });
 
   test('[BENCH-BUS-U02] with an interface offering the browser, the chat takes the browser tools', () => {
-    const relay = new RelayRepository(new FixedMock());
-    void relay.next('ui-1', 25_000);
+    const transport = new TransportMock();
+    const relay = new RelayRepository(new FixedMock(), transport);
+    transport.arrive(CAPABILITIES.pilot, 'ui-1');
     const names = bench(relay)
       .execute(CHAT)
       .map((tool) => tool.name);

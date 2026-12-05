@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { RecordedMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 import { RelayRepository } from '../repositories/relay.repository';
 import { AnswerService } from './answer.service';
 
 describe('AnswerService', () => {
   test('[ANSW0-BUS-U01] delivers the answer to the command waiting for it, and only once', async () => {
-    const relay = new RelayRepository(new FixedMock());
+    const relay = new RelayRepository(new FixedMock(), new RecordedMock());
     const command = {
       id: 'loja-t1',
       owner: { chat: 'loja', title: '' },

@@ -10,6 +10,7 @@ import { SettingsService } from '../modules/commands/services/settings.service';
 import { StateService } from '../modules/commands/services/state.service';
 import type { ClockProvider } from '../shared/providers/clock/clock.provider';
 import type { DocumentsProvider } from '../shared/providers/documents/documents.provider';
+import type { TransportProvider } from '../shared/providers/transport/transport.provider';
 
 /**
  * A fila de comandos dos agentes, por projeto (outra, separada da dos testes): o portão que cada
@@ -19,8 +20,9 @@ import type { DocumentsProvider } from '../shared/providers/documents/documents.
 export function commandQueue(
   disk: DocumentsProvider,
   clock: ClockProvider,
+  transport: TransportProvider,
 ): { gates: GateService; handlers: Handler[] } {
-  const lanes = new LanesRepository();
+  const lanes = new LanesRepository(transport);
   const settings = new SettingsRepository(disk);
   return {
     gates: new GateService(settings, lanes, clock),

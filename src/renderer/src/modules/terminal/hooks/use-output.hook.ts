@@ -1,4 +1,10 @@
 import { useCallback } from 'react';
+import { hostEvents } from '../../../../../shared/contracts/host.contract';
+import { sandboxesEvents } from '../../../../../shared/contracts/sandboxes.contract';
+import { testsEvents } from '../../../../../shared/contracts/tests.contract';
+import type { Piece } from '../../../../../shared/kernel/cursor';
+import type { AppError } from '../../../../../shared/kernel/error';
+import type { Result } from '../../../../../shared/kernel/result';
 
 /** Onde a saída é escrita (a tela de terminal). */
 export interface Screen {
@@ -9,51 +15,91 @@ export interface Screen {
 /** De que saída se trata: a da aplicação de um sandbox ou a de uma execução de testes. */
 export type Source = { readonly sandbox: string } | { readonly run: string };
 
-/** De quanto em quanto tempo a saída da aplicação é relida. */
-const POLL_MS = 1000;
+/** Lê a saída a partir de `from` (sem ele, o que há) e assina o aviso de que ela escreveu. */
+interface Feed {
+  readonly read: (from: number | undefined) => Promise<Result<Piece, AppError>>;
+  readonly watch: (listener: () => void) => () => void;
+}
 
-/** O que basta do fim do que já foi escrito para achar o ponto de continuação. */
-const OVERLAP = 400;
-
-/**
- * O que de `text` ainda não foi escrito, dado o que já foi (`seen`); `undefined` quando não é a
- * continuação dele. A saída guardada é só o fim: o começo vai embora sem ela recomeçar.
- */
-function newOf(seen: string, text: string): string | undefined {
-  if (seen === '' || text.startsWith(seen)) return text.slice(seen.length);
-  const end = seen.slice(-OVERLAP);
-  const at = text.lastIndexOf(end);
-  return at < 0 ? undefined : text.slice(at + end.length);
+function feedOf(sandbox: string | undefined, run: string): Feed {
+  if (sandbox !== undefined)
+    return {
+      read: (from) =>
+        window.verbo.sandboxes.log({
+          id: sandbox,
+          colored: true,
+          ...(from === undefined ? {} : { from }),
+        }),
+      watch: (listener) =>
+        window.verbo.on(sandboxesEvents.wrote.channel, (data) => {
+          if (data.id === sandbox) listener();
+        }),
+    };
+  return {
+    read: (from) =>
+      window.verbo.tests.log({ id: run, colored: true, ...(from === undefined ? {} : { from }) }),
+    watch: (listener) => {
+      const offs = [
+        window.verbo.on(testsEvents.wrote.channel, (data) => {
+          if (data.id === run) listener();
+        }),
+        window.verbo.on(testsEvents.changed.channel, (data) => {
+          if (data.id === run) listener();
+        }),
+      ];
+      return () => offs.forEach((off) => off());
+    },
+  };
 }
 
 /**
- * A saída da aplicação de um sandbox, ou de uma execução de testes, ligada a uma tela, com as cores,
- * relida a cada `poll` milissegundos: o que é novo é acrescentado; se ela recomeçou, a tela é refeita.
+ * A saída da aplicação de um sandbox, ou de uma execução de testes, ligada a uma tela, com as cores:
+ * lida ao ligar e, a cada aviso de que ela escreveu (ou de que a conexão voltou), só o que veio depois
+ * do cursor, acrescentado na tela; um pedaço que não continua o que a tela tem (a saída recomeçou)
+ * refaz a tela. Uma leitura por vez: avisos no meio dela viram mais uma, logo depois.
  */
-export function useOutput(source: Source, poll = POLL_MS): (screen: Screen) => () => void {
+export function useOutput(source: Source): (screen: Screen) => () => void {
   // Em texto, para a tela só religar quando a fonte muda de verdade.
   const sandbox = 'sandbox' in source ? source.sandbox : undefined;
-  const run = 'run' in source ? source.run : undefined;
+  const run = 'run' in source ? source.run : '';
   return useCallback(
     (screen) => {
-      const seen = { text: '' };
-      const ask = () =>
-        sandbox === undefined
-          ? window.verbo.tests.log({ id: run ?? '', colored: true })
-          : window.verbo.sandboxes.log({ id: sandbox, colored: true });
-      const read = (): void =>
-        void ask().then((log) => {
-          if (!log.ok || log.value.text === seen.text) return;
-          const { text } = log.value;
-          const added = newOf(seen.text, text);
-          if (added === undefined) screen.reset();
-          screen.write((added ?? text).replace(/\r?\n/g, '\r\n'));
-          seen.text = text;
-        });
-      read();
-      const timer = setInterval(read, poll);
-      return () => clearInterval(timer);
+      const feed = feedOf(sandbox, run);
+      const state: { cursor: number | undefined; reading: boolean; again: boolean; live: boolean } =
+        {
+          cursor: undefined,
+          reading: false,
+          again: false,
+          live: true,
+        };
+      const read = async (): Promise<void> => {
+        if (state.reading) {
+          state.again = true;
+          return;
+        }
+        state.reading = true;
+        do {
+          state.again = false;
+          const log = await feed.read(state.cursor);
+          if (!state.live) return;
+          if (!log.ok) continue;
+          const { text, start, next } = log.value;
+          if (state.cursor !== undefined && start !== state.cursor) screen.reset();
+          if (text !== '') screen.write(text.replace(/\r?\n/g, '\r\n'));
+          state.cursor = next;
+        } while (state.again && state.live);
+        state.reading = false;
+      };
+      const offs = [
+        feed.watch(() => void read()),
+        window.verbo.on(hostEvents.restored.channel, () => void read()),
+      ];
+      void read();
+      return () => {
+        state.live = false;
+        offs.forEach((off) => off());
+      };
     },
-    [sandbox, run, poll],
+    [sandbox, run],
   );
 }

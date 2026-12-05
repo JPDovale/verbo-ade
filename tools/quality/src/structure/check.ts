@@ -10,6 +10,7 @@ import { classProblems } from './classes.js';
 import { cycleProblems } from './cycles.js';
 import { designProblems } from './design.js';
 import { environmentProblems } from './environment.js';
+import { eventProblems } from './events.js';
 import { injectionProblems } from './injection.js';
 import { ipcProblems } from './ipc.js';
 import { layoutProblems } from './layout.js';
@@ -26,6 +27,7 @@ import { stateProblems } from './state.js';
 import { tailwindProblems } from './tailwind.js';
 import { blockingProblems } from './blocking.js';
 import { throwingProblems } from './throwing.js';
+import { timerProblems } from './timers.js';
 import { vendorProblems } from './vendors.js';
 import { windowProblems } from './window.js';
 import { writeProblems } from './writes.js';
@@ -74,7 +76,7 @@ function throwingScope(
   };
 }
 
-/** As regras VERBO-S001…S027 sobre o `src` do app. */
+/** As regras VERBO-S001…S029 sobre o `src` do app. */
 async function appProblems(root: string, manifest: Manifest): Promise<Problem[]> {
   const project = loadApp(root, manifest);
   const sources = [...project.sources.values()];
@@ -85,6 +87,8 @@ async function appProblems(root: string, manifest: Manifest): Promise<Problem[]>
     ...layoutProblems(project),
     ...boundaryProblems(project),
     ...ipcProblems(project),
+    ...eventProblems(project),
+    ...timerProblems(project),
     ...providerProblems(project),
     ...roleImportProblems(project),
     ...injectionProblems(project),

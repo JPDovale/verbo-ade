@@ -47,6 +47,8 @@ interface PageEvents {
   readonly protocol: (method: string, params: unknown) => void;
   /** A página pediu uma janela nova (um link para outra aba, `window.open`). */
   readonly popup: (url: string) => void;
+  /** A página mudou do jeito que as abas mostram (navegou, começou ou parou de carregar, o título). */
+  readonly changed: () => void;
 }
 
 /** De onde vêm as páginas, e como esperar (os specs esperam sem relógio). */
@@ -301,9 +303,21 @@ export class WebContentsAdapter extends BrowserProvider {
   private next = 1;
   private uses = 0;
   private driven = 0;
+  private readonly listeners: (() => void)[] = [];
 
   constructor(private readonly source: PageSource) {
     super();
+  }
+
+  override watch(listener: () => void): Result<boolean, AppError> {
+    this.listeners.push(listener);
+    return ok(true);
+  }
+
+  /** Avisa quem ouve que as abas mudaram, e devolve como elas ficaram. */
+  private changed(): Result<BrowserState, AppError> {
+    this.listeners.forEach((listener) => listener());
+    return this.state();
   }
 
   override state(): Result<BrowserState, AppError> {
@@ -326,34 +340,34 @@ export class WebContentsAdapter extends BrowserProvider {
     const tab = this.create(null);
     if (url !== undefined) this.load(tab, addressOf(url)).catch(ignore);
     this.activate(tab, false);
-    return this.state();
+    return this.changed();
   }
 
   override select(tab: TabId): Result<BrowserState, AppError> {
     const found = this.find(tab);
     if (!found) return this.missing(tab);
     this.activate(found, false);
-    return this.state();
+    return this.changed();
   }
 
   override close(tab: TabId): Result<BrowserState, AppError> {
     const found = this.find(tab);
     if (!found) return this.missing(tab);
     this.remove(found);
-    return this.state();
+    return this.changed();
   }
 
   override go(tab: TabId, to: Destination): Result<BrowserState, AppError> {
     const found = this.find(tab);
     if (!found) return this.missing(tab);
     this.step(found, to).catch(ignore);
-    return this.state();
+    return this.changed();
   }
 
   override place(bounds: Bounds | null): Result<BrowserState, AppError> {
     this.bounds = bounds !== null && bounds.width > 0 && bounds.height > 0 ? bounds : null;
     this.layout();
-    return this.state();
+    return this.changed();
   }
 
   override async perform(command: BrowserCommand): Promise<Result<BrowserReply, AppError>> {
@@ -361,6 +375,8 @@ export class WebContentsAdapter extends BrowserProvider {
       return ok(await this.act(command));
     } catch (error) {
       return ok(said(`O navegador não conseguiu: ${reason(error)}`));
+    } finally {
+      this.changed();
     }
   }
 
@@ -676,6 +692,7 @@ export class WebContentsAdapter extends BrowserProvider {
     const page = this.source.create({
       protocol: (method, params) => this.record(id, method, params),
       popup: (url) => this.popup(id, url),
+      changed: () => void this.changed(),
     });
     const tab: Tab = { id, owner, page, console: [], network: [], used: 0 };
     this.tabs.push(tab);

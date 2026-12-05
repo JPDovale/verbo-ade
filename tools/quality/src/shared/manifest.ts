@@ -35,6 +35,11 @@ const manifestSchema = z.strictObject({
      * de segredos e os que gravam fora de uma raiz. Neles, o arquivo inteiro vai num temporário novo.
      */
     writers: z.record(z.string(), sentence).optional(),
+    /**
+     * Os hooks que podem ter relógio (`setInterval`, `setTimeout`): a amostragem do que vem de fora
+     * do app. O resto do renderer lê pelos eventos do servidor (VERBO-S028).
+     */
+    timers: z.array(z.string().min(1)).optional(),
   }),
   tools: z.record(z.string(), z.strictObject({ folders: z.record(z.string(), sentence) })),
 });

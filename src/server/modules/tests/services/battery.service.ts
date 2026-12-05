@@ -50,7 +50,8 @@ export class BatteryService {
     for (const id of run.suites) {
       const next = this.next(run, ready, id);
       // Só a bateria que roda tem espera: a pulada e a do cache entram na hora.
-      const result = 'status' in next ? ok(next) : await this.suite.execute(ready.slot, next, env);
+      const result =
+        'status' in next ? ok(next) : await this.suite.execute(ready.slot, next, env, run.id);
       if (!result.ok) return { status: 'error', error: result.error.message };
       // Uma bateria parada por um cancelamento não diz nada sobre o código: não mexe no cache.
       if (!this.queue.cancelled(run.id)) this.queue.remember(run, ready.recipe, result.value);

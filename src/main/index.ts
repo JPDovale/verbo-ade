@@ -5,6 +5,9 @@ import { electronApp, is, optimizer } from '@electron-toolkit/utils';
 import electronUpdater from 'electron-updater';
 import icon from '../../resources/icon.png?asset';
 import { verboContracts } from '../shared/bridge/verbo.bridge';
+import { browserEvents } from '../shared/contracts/browser.contract';
+import { updatesEvents } from '../shared/contracts/updates.contract';
+import { CAPABILITIES } from '../shared/schemas/wire.schema';
 import type { Handler } from '../shared/kernel/handler';
 import { unixSocket, windowsPipe } from '../shared/kernel/socket';
 import { CloseHandler as CloseTabHandler } from './modules/browser/handlers/close.handler';
@@ -115,6 +118,12 @@ function pageSource(): PageSource {
         },
       });
       const contents = view.webContents;
+      // O que as abas mostram mudou: a janela do navegador é avisada.
+      contents.on('did-start-loading', () => events.changed());
+      contents.on('did-stop-loading', () => events.changed());
+      contents.on('did-navigate', () => events.changed());
+      contents.on('did-navigate-in-page', () => events.changed());
+      contents.on('page-title-updated', () => events.changed());
       contents.setWindowOpenHandler(({ url }) => {
         events.popup(url);
         return { action: 'deny' };
@@ -158,17 +167,22 @@ function pageSource(): PageSource {
   };
 }
 
+/** O id desta interface para o servidor: é a ela que vão os pedidos dos agentes ao navegador. */
+function pilotId(): string {
+  return `ui-${String(process.pid)}`;
+}
+
 /**
- * O navegador embutido: as abas (que a pessoa usa na janela do navegador) e o piloto, que atende os
- * pedidos dos agentes do servidor, uma rodada atrás da outra.
+ * O navegador embutido: as abas (que a pessoa usa na janela do navegador, avisada a cada mudança) e
+ * o piloto, que atende os pedidos dos agentes que o servidor manda por evento a esta interface.
  */
-function browserHandlers(link: WebsocketAdapter): Handler[] {
+function browserHandlers(link: WebsocketAdapter, ipc: ElectronAdapter): Handler[] {
   const browser = new WebContentsAdapter(pageSource());
-  const pilot = new PilotService(link, browser, new TimeoutAdapter());
-  const id = `ui-${String(process.pid)}`;
-  void (async () => {
-    for (;;) await pilot.execute(id);
-  })();
+  const pilot = new PilotService(link, browser);
+  browser.watch(() => void ipc.publish(browserEvents.changed, {}));
+  link.listen((channel, data) => {
+    if (channel === browserEvents.command.channel) void pilot.execute(pilotId(), data);
+  });
   return [
     new BrowserStateHandler(new BrowserStateService(browser)),
     new OpenHandler(new OpenService(browser)),
@@ -226,12 +240,13 @@ function versionSwap(appImage: string | undefined): Swap {
  * A atualização do app: a vigia procura uma versão nova assim que o app abre e de tempos em tempos,
  * uma rodada atrás da outra, e a barra de título lê em que pé isso está.
  */
-function updateHandlers(): Handler[] {
+function updateHandlers(ipc: ElectronAdapter): Handler[] {
   const updater = new ElectronUpdaterAdapter(updateFeed(), {
     version: app.getVersion(),
     packaged: app.isPackaged,
     swap: versionSwap(readEnv().APPIMAGE),
   });
+  updater.watch(() => void ipc.publish(updatesEvents.changed, {}));
   const watch = new WatchService(updater, new TimeoutAdapter());
   void (async () => {
     for (;;) await watch.execute();
@@ -289,19 +304,27 @@ function serveIpc(): void {
     env: launchEnv(secret),
     managed: !is.dev,
   });
-  const link = new WebsocketAdapter({ socket, revive: () => void launcher.start() });
+  const link = new WebsocketAdapter({
+    socket,
+    revive: () => void launcher.start(),
+    client: { id: pilotId(), capabilities: [CAPABILITIES.events, CAPABILITIES.pilot] },
+  });
   const connect = new ConnectService(link, launcher);
+  const ipc = new ElectronAdapter(ipcMain, () =>
+    BrowserWindow.getAllWindows().map((window) => window.webContents),
+  );
+  // Os eventos do servidor (e o `host:restored` de cada volta da conexão) vão às janelas.
+  link.listen((channel, data) => void ipc.forward(channel, data));
   const local: Handler[] = [
     new VersionsHandler(new VersionsService(new ProcessAdapter(process.versions))),
     ...windowHandlers(),
-    ...browserHandlers(link),
-    ...updateHandlers(),
+    ...browserHandlers(link, ipc),
+    ...updateHandlers(ipc),
   ];
   const served = local.map((handler) => handler.contract.channel);
   const operations = Object.values(verboContracts)
     .flatMap((contract) => Object.values(contract))
     .filter((operation) => !served.includes(operation.channel));
-  const ipc = new ElectronAdapter(ipcMain);
   const registered = ipc.serve(local, {
     operations,
     forward: (channel, input) => link.call(channel, input),

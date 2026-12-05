@@ -1,11 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { chatsContract } from '../../../../../shared/contracts/chats.contract';
-import type { OutputOf } from '../../../../../shared/kernel/contract';
+import { useEffect, useMemo } from 'react';
 import type { Answer, Chat, Pending } from '../../../../../shared/schemas/chat.schema';
 import type { Activity } from './use-activity.hook';
 import { useFamily } from './use-family.hook';
-
-type History = OutputOf<typeof chatsContract.history>;
+import { useHistories, type History } from './use-histories.hook';
 
 /** As outras conversas que aparecem junto do chat aberto: as dos agentes que trabalham para ele. */
 export interface Thread {
@@ -30,9 +27,6 @@ export interface Thread {
   readonly stop: (chat: string) => Promise<void>;
 }
 
-/** De quanto em quanto tempo o histórico de quem está respondendo é relido. */
-const POLL_MS = 300;
-
 /** O primeiro pedido esperando a pessoa entre os históricos. */
 function askingOf(histories: readonly History[]): Thread['asking'] {
   const waiting = histories.find((history) => history.pending !== null);
@@ -41,20 +35,17 @@ function askingOf(histories: readonly History[]): Thread['asking'] {
 
 /**
  * Os históricos das conversas delegadas a partir do chat aberto (e das dos subagentes, que só contam
- * para saber se trabalham ou esperam a pessoa): lidos quando entram, relidos
- * quando a atividade dos chats muda e, enquanto um responde, a cada `poll` milissegundos. Vistos
- * aqui, eles deixam de ser não lidos.
+ * para saber se trabalham ou esperam a pessoa): lidos quando entram e relidos a cada evento que o
+ * servidor grava neles (os mesmos históricos que a conversa aberta mostra). Vistos aqui, eles deixam
+ * de ser não lidos.
  */
 export function useThread(
   opened: string | undefined,
   chats: readonly Chat[],
   activity: Activity,
   {
-    poll = POLL_MS,
     watching = true,
   }: {
-    /** De quanto em quanto tempo uma conversa que trabalha é relida. */
-    readonly poll?: number;
     /** Se a pessoa está vendo a conversa (a aba à mostra, o app em foco): só assim ela conta como lida. */
     readonly watching?: boolean;
   } = {},
@@ -66,39 +57,24 @@ export function useThread(
   const parent = chats.find((chat) => chat.id === opened)?.parent;
   const asker = chats.find((chat) => chat.id === parent)?.id;
   const key = [...lineage.map((chat) => chat.id), ...(asker ? [asker] : [])].join(' ');
-  const [loaded, setLoaded] = useState<ReadonlyMap<string, History>>(new Map());
-  const load = useCallback(
-    (id: string) =>
-      window.verbo.chats.history({ id }).then((result) => {
-        if (result.ok) setLoaded((current) => new Map(current).set(id, result.value));
-      }),
-    [],
-  );
+  const ids = useMemo(() => key.split(' ').filter(Boolean), [key]);
+  const { loaded, reload: load } = useHistories(ids);
   useEffect(() => {
-    for (const id of key.split(' ').filter(Boolean)) {
-      void load(id);
+    for (const id of ids)
       if (watching && activity.unread.includes(id)) void window.verbo.chats.seen({ id });
-    }
-  }, [key, activity, load, watching]);
+  }, [ids, activity, watching]);
+  const historyOf = (id: string): History | undefined => {
+    const read = loaded.get(id);
+    return read?.status === 'ready' ? read.history : undefined;
+  };
   const historiesOf = (list: readonly Chat[]): History[] =>
     list.flatMap((chat) => {
-      const history = loaded.get(chat.id);
+      const history = historyOf(chat.id);
       return history ? [history] : [];
     });
   const histories = historiesOf(members);
   const everyone = historiesOf(lineage);
-  const caller = asker === undefined ? undefined : loaded.get(asker);
-  const running = [...everyone, ...(caller ? [caller] : [])]
-    .filter((history) => history.running)
-    .map((history) => history.chat.id)
-    .join(' ');
-  useEffect(() => {
-    if (running === '') return;
-    const timer = setInterval(() => {
-      for (const id of running.split(' ')) void load(id);
-    }, poll);
-    return () => clearInterval(timer);
-  }, [running, poll, load]);
+  const caller = asker === undefined ? undefined : historyOf(asker);
   return {
     members,
     helpers,
