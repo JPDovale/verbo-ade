@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { LayoutRepository } from '../repositories/layout.repository';
-import { FontService } from '../services/font.service';
+import { AppearanceService } from '../services/appearance.service';
 import { FontHandler } from './font.handler';
 
 const roots: string[] = [];
@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 function handler(dir: string): FontHandler {
-  return new FontHandler(new FontService(new LayoutRepository(new FsAdapter(dir))));
+  return new FontHandler(new AppearanceService(new LayoutRepository(new FsAdapter(dir))));
 }
 
 describe('FontHandler', () => {
