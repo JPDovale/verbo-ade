@@ -6,7 +6,6 @@ import { DesktopProvider } from '../desktop.provider';
 
 /** O app e a máquina em que ele roda. */
 export interface Shortcut {
-  readonly platform: string;
   /**
    * O comando que abre o app: o AppImage de onde ele roda ou, em desenvolvimento, o executável do
    * Electron e a pasta do projeto.
@@ -34,7 +33,7 @@ function quoted(path: string): string {
  * `<dados>/applications/<id>.desktop` e o ícone em `<dados>/icons`; os dois são refeitos quando o
  * comando que abre o app muda. Apagado o executável, o `TryExec` tira o atalho do menu.
  */
-export class XdgAdapter extends DesktopProvider {
+export class LinuxXdgAdapter extends DesktopProvider {
   constructor(private readonly shortcut: Shortcut) {
     super();
   }
@@ -57,8 +56,7 @@ export class XdgAdapter extends DesktopProvider {
   }
 
   override register(): Result<boolean, AppError> {
-    const { platform, data, id } = this.shortcut;
-    if (platform !== 'linux') return ok(false);
+    const { data, id } = this.shortcut;
     const icon = join(data, 'icons', 'hicolor', '512x512', 'apps', `${id}.png`);
     const file = join(data, 'applications', `${id}.desktop`);
     const entry = this.entry(icon);

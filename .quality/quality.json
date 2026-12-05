@@ -11,7 +11,8 @@
       "src/server/assembly/sandboxes.ts": "A parte da montagem do servidor dos sandboxes e dos terminais deles, chamada pelo index.ts.",
       "src/server/assembly/chats.ts": "A parte da montagem do servidor dos chats que não depende do resto: arquivar, abandonar e a retomada dos turnos ao subir, chamada pelo index.ts.",
       "src/server/assembly/triggers.ts": "A parte da montagem do servidor dos gatilhos: as operações e o agendador, que sobe com o servidor, chamada pelo index.ts.",
-      "src/server/assembly/commands.ts": "A parte da montagem do servidor da fila de comandos dos agentes: o portão dos turnos e as rotas da configuração e do estado, chamada pelo index.ts."
+      "src/server/assembly/commands.ts": "A parte da montagem do servidor da fila de comandos dos agentes: o portão dos turnos e as rotas da configuração e do estado, chamada pelo index.ts.",
+      "src/server/assembly/system.ts": "A parte da montagem do servidor que escolhe o que depende do sistema operacional da máquina: a tabela de processos, o serviço do sistema, o shell dos terminais, o interpretador dos scripts e o socket local, chamada pelo index.ts e pelo sandboxes.ts."
     },
     "folders": {
       "shared/kernel": {

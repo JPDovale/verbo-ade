@@ -289,8 +289,26 @@
       },
       "level": "unit"
     },
-    "src/main/shared/providers/desktop/adapters/xdg.adapter.ts": {
-      "code": "XDG",
+    "src/main/shared/providers/desktop/adapters/linux-xdg.adapter.ts": {
+      "code": "LINUXX",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/shared/providers/desktop/adapters/macos-bundle.adapter.ts": {
+      "code": "MACOSB",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/shared/providers/desktop/adapters/windows-installer.adapter.ts": {
+      "code": "WININS",
       "categories": {
         "business": true,
         "validation": false,
@@ -6103,8 +6121,8 @@
       },
       "level": "unit"
     },
-    "src/server/shared/providers/meter/adapters/proc.adapter.ts": {
-      "code": "MPROC",
+    "src/server/shared/providers/meter/adapters/tree.adapter.ts": {
+      "code": "TREE",
       "categories": {
         "business": true,
         "validation": false,
@@ -6114,6 +6132,33 @@
     },
     "src/server/shared/providers/ports/adapters/net.adapter.ts": {
       "code": "NET",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/process-tree/adapters/linux-proc.adapter.ts": {
+      "code": "LINUXP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/process-tree/adapters/macos-ps.adapter.ts": {
+      "code": "MACOSP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/process-tree/adapters/windows-cim.adapter.ts": {
+      "code": "WINCIM",
       "categories": {
         "business": true,
         "validation": false,
@@ -6139,8 +6184,26 @@
       },
       "level": "unit"
     },
-    "src/server/shared/providers/services/adapters/os-service.adapter.ts": {
-      "code": "OSSERV",
+    "src/server/shared/providers/services/adapters/linux-systemd.adapter.ts": {
+      "code": "LINUXS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/services/adapters/macos-launchd.adapter.ts": {
+      "code": "MACOSL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/services/adapters/windows-task.adapter.ts": {
+      "code": "WINTSK",
       "categories": {
         "business": true,
         "validation": false,

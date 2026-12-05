@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { XdgAdapter, type Shortcut } from './xdg.adapter';
+import { LinuxXdgAdapter, type Shortcut } from './linux-xdg.adapter';
 
 const roots: string[] = [];
 
@@ -16,7 +16,6 @@ function machine(change: Partial<Shortcut> = {}): Shortcut {
   roots.push(root);
   writeFileSync(join(root, 'icon.png'), 'PNG-1');
   return {
-    platform: 'linux',
     command: ['/home/x/Apps/verbo-ade-x86_64.AppImage'],
     data: join(root, 'share'),
     id: 'verbo-ade',
@@ -35,10 +34,10 @@ function iconFile(shortcut: Shortcut): string {
   return join(shortcut.data, 'icons', 'hicolor', '512x512', 'apps', 'verbo-ade.png');
 }
 
-describe('XdgAdapter', () => {
-  test('[XDG-BUS-U01] an AppImage gets its shortcut, pointing at the AppImage and at the icon', () => {
+describe('LinuxXdgAdapter', () => {
+  test('[LINUXX-BUS-U01] an AppImage gets its shortcut, pointing at the AppImage and at the icon', () => {
     const shortcut = machine();
-    expect(new XdgAdapter(shortcut).register()).toStrictEqual({ ok: true, value: true });
+    expect(new LinuxXdgAdapter(shortcut).register()).toStrictEqual({ ok: true, value: true });
     expect(readFileSync(entryFile(shortcut), 'utf8')).toBe(
       [
         '[Desktop Entry]',
@@ -57,26 +56,20 @@ describe('XdgAdapter', () => {
     expect(readFileSync(iconFile(shortcut), 'utf8')).toBe('PNG-1');
   });
 
-  test('[XDG-BUS-U02] outside Linux there is nothing to do, and nothing is written', () => {
-    const shortcut = machine({ platform: 'win32' });
-    expect(new XdgAdapter(shortcut).register()).toStrictEqual({ ok: true, value: false });
-    expect(existsSync(shortcut.data)).toBe(false);
-  });
-
-  test('[XDG-BUS-U03] in development the shortcut opens the executable with the folder of the app', () => {
+  test('[LINUXX-BUS-U03] in development the shortcut opens the executable with the folder of the app', () => {
     const shortcut = machine({
       command: ['/opt/electron/electron', '/home/x/Meus Projetos/verbo'],
     });
-    expect(new XdgAdapter(shortcut).register()).toStrictEqual({ ok: true, value: true });
+    expect(new LinuxXdgAdapter(shortcut).register()).toStrictEqual({ ok: true, value: true });
     expect(readFileSync(entryFile(shortcut), 'utf8').split('\n').slice(4, 6)).toStrictEqual([
       'Exec="/opt/electron/electron" "/home/x/Meus Projetos/verbo" %U',
       'TryExec=/opt/electron/electron',
     ]);
   });
 
-  test('[XDG-BUS-U04] a shortcut that is already right is left as it is', () => {
+  test('[LINUXX-BUS-U04] a shortcut that is already right is left as it is', () => {
     const shortcut = machine();
-    const adapter = new XdgAdapter(shortcut);
+    const adapter = new LinuxXdgAdapter(shortcut);
     adapter.register();
     const written = statSync(entryFile(shortcut)).mtimeMs;
     writeFileSync(shortcut.icon, 'PNG-2');
@@ -85,20 +78,20 @@ describe('XdgAdapter', () => {
     expect(readFileSync(iconFile(shortcut), 'utf8')).toBe('PNG-2');
   });
 
-  test('[XDG-BUS-U05] an AppImage that moved gets the shortcut rewritten, with the path escaped', () => {
+  test('[LINUXX-BUS-U05] an AppImage that moved gets the shortcut rewritten, with the path escaped', () => {
     const shortcut = machine();
-    new XdgAdapter(shortcut).register();
+    new LinuxXdgAdapter(shortcut).register();
     const moved: Shortcut = { ...shortcut, command: ['/home/x/Meus "Apps"/verbo $1.AppImage'] };
-    expect(new XdgAdapter(moved).register()).toStrictEqual({ ok: true, value: true });
+    expect(new LinuxXdgAdapter(moved).register()).toStrictEqual({ ok: true, value: true });
     const lines = readFileSync(entryFile(shortcut), 'utf8').split('\n');
     expect(lines[4]).toBe('Exec="/home/x/Meus \\"Apps\\"/verbo \\$1.AppImage" %U');
     expect(lines[5]).toBe('TryExec=/home/x/Meus "Apps"/verbo $1.AppImage');
   });
 
-  test('[XDG-BUS-U06] without the icon of the app it fails, and no shortcut is left behind', () => {
+  test('[LINUXX-BUS-U06] without the icon of the app it fails, and no shortcut is left behind', () => {
     const shortcut = machine();
     rmSync(shortcut.icon);
-    expect(new XdgAdapter(shortcut).register()).toStrictEqual({
+    expect(new LinuxXdgAdapter(shortcut).register()).toStrictEqual({
       ok: false,
       error: {
         code: 'shortcut-failed',

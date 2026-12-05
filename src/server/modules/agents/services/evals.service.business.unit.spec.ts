@@ -181,11 +181,6 @@ function scripts(w: World): string[] {
   return w.supervisor.spawned.map((spawned) => spawned.script);
 }
 
-/** Um caminho como ele fica dentro das aspas simples do shell. */
-function escaped(path: string): string {
-  return path.replaceAll("'", String.raw`'\''`);
-}
-
 /** O agente dev, com os evals dados. */
 function dev(evals: Agent['evals']): Agent {
   return {
@@ -227,7 +222,7 @@ function judge(broken: readonly string[] = []) {
 }
 
 describe('EvalsService', () => {
-  test('[AGEVAL-BUS-U01] the scripts run one after the other in the folder of the work, by their shebang or by sh, each with its time', async () => {
+  test('[AGEVAL-BUS-U01] the scripts run one after the other in the folder of the work, each file with its time', async () => {
     const { w, scriptsDir, scripted, evals } = judge();
     const agent = dev([
       { name: 'Lint', script: 'evals/lint.sh' },
@@ -251,8 +246,8 @@ describe('EvalsService', () => {
     expect(
       scripted.spawned.map((spawned) => [spawned.script, spawned.cwd, spawned.limit, spawned.env]),
     ).toStrictEqual([
-      [`/usr/bin/env node '${escaped(join(scriptsDir, 'lint.sh'))}'`, '/copias/busca', 600, {}],
-      [`sh '${escaped(join(scriptsDir, 'tipos.sh'))}'`, '/copias/busca', 180, {}],
+      [join(scriptsDir, 'lint.sh'), '/copias/busca', 600, {}],
+      [join(scriptsDir, 'tipos.sh'), '/copias/busca', 180, {}],
     ]);
   });
 
@@ -289,7 +284,7 @@ describe('EvalsService', () => {
     });
     expect(missing?.passed).toBe(false);
     expect(missing?.error?.startsWith('O script evals/sumido.sh não foi lido: ')).toBe(true);
-    const line = `/usr/bin/env node '${escaped(join(scriptsDir, 'lint.sh'))}'`;
+    const line = join(scriptsDir, 'lint.sh');
     const refusing = new EvalsService(
       new DefinitionsRepository(new FsAdapter(scriptsDir), new FsAdapter('/')),
       new ScriptedMock({}, [line]),
@@ -379,7 +374,7 @@ describe('EvalsService', () => {
       { name: 'Tipos', passed: true, code: 0, output: '', error: null },
     ]);
     expect(scripted.spawned.map((spawned) => [spawned.script, spawned.env])).toStrictEqual([
-      [`sh '${escaped(join(scriptsDir, 'tipos.sh'))}'`, { VERBO_BASE: 'features' }],
+      [join(scriptsDir, 'tipos.sh'), { VERBO_BASE: 'features' }],
     ]);
   });
 

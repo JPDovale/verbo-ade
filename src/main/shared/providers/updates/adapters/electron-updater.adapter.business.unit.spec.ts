@@ -9,14 +9,12 @@ import {
 const WINDOWS: Installation = {
   version: '1.0.0',
   packaged: true,
-  platform: 'win32',
-  appImage: undefined,
+  swap: 'on-request',
 };
 const APPIMAGE: Installation = {
   version: '1.0.0',
   packaged: true,
-  platform: 'linux',
-  appImage: '/home/x/Apps/verbo-ade-x86_64.AppImage',
+  swap: 'on-quit',
 };
 const IDLE = { status: 'idle', current: '1.0.0', version: null, progress: null, detail: null };
 const DISABLED = { ...IDLE, status: 'disabled' };
@@ -90,14 +88,11 @@ describe('ElectronUpdaterAdapter', () => {
     expect(calls).toStrictEqual([]);
   });
 
-  test('[ELUPD-BUS-U04] Linux outside an AppImage and macOS do not update themselves', () => {
-    const linux = fakeFeed();
-    const mac = fakeFeed();
-    const loose = new ElectronUpdaterAdapter(linux.feed, { ...APPIMAGE, appImage: undefined });
-    const darwin = new ElectronUpdaterAdapter(mac.feed, { ...WINDOWS, platform: 'darwin' });
+  test('[ELUPD-BUS-U04] an installation that does not swap versions (Linux outside an AppImage, macOS) does not update itself', () => {
+    const { feed, calls } = fakeFeed();
+    const loose = new ElectronUpdaterAdapter(feed, { ...APPIMAGE, swap: null });
     expect(loose.state()).toStrictEqual({ ok: true, value: DISABLED });
-    expect(darwin.state()).toStrictEqual({ ok: true, value: DISABLED });
-    expect([...linux.calls, ...mac.calls]).toStrictEqual([]);
+    expect(calls).toStrictEqual([]);
   });
 
   test('[ELUPD-BUS-U05] a search that finds nothing goes back to idle, with or without a notice', async () => {

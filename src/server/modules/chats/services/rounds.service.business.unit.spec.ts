@@ -191,7 +191,7 @@ describe('RoundsService', () => {
       value: { ok: true, text: 'Feito.\n\nOs evals passaram.' },
     });
     expect(supervisor.spawned.map((spawned) => [spawned.script, spawned.cwd])).toStrictEqual([
-      [`sh '${join(project, '.verbo/agents/dev/evals/lint.sh')}'`, '/copias/busca'],
+      [join(project, '.verbo/agents/dev/evals/lint.sh'), '/copias/busca'],
     ]);
     const chat = transcripts.read('tarefa');
     expect(chat.ok && transcripts.events(chat.value)).toStrictEqual({

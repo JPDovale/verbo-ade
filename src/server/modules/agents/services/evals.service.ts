@@ -2,7 +2,7 @@ import type { Agent, AgentEval } from '../../../../shared/schemas/agent.schema';
 import type { EvalResult } from '../../../../shared/schemas/chat.schema';
 import type { SupervisorProvider } from '../../../shared/providers/supervisor/supervisor.provider';
 import type { CheckService } from '../../tests/services/check.service';
-import type { DefinitionsRepository, Script } from '../repositories/definitions.repository';
+import type { DefinitionsRepository } from '../repositories/definitions.repository';
 import type { GroundService } from './ground.service';
 
 /** Quanto tempo um script pode rodar quando o eval não diz (em minutos). */
@@ -27,18 +27,6 @@ function tailOf(text: string): string {
   return text.length <= OUTPUT_MAX ? text : `…${text.slice(-OUTPUT_MAX)}`;
 }
 
-/** Um caminho entre aspas simples, para a linha do shell. */
-function quoted(path: string): string {
-  return `'${path.replaceAll("'", String.raw`'\''`)}'`;
-}
-
-/** A linha que roda o script: pelo interpretador do shebang dele, senão pelo `sh`. */
-function commandOf(script: Script): string {
-  const [first = ''] = script.text.split('\n');
-  const interpreter = first.startsWith('#!') ? first.slice(2).trim() : 'sh';
-  return `${interpreter || 'sh'} ${quoted(script.path)}`;
-}
-
 /** Por que um script não terminou sozinho: passou do tempo, ou um sinal o matou (`null`: terminou). */
 function whyStopped(expired: boolean, code: number | null, minutes: number): string | null {
   if (expired) return `Passou de ${String(minutes)} min e foi parado.`;
@@ -52,7 +40,7 @@ function unrun(check: AgentEval, error: string): EvalResult {
 
 /**
  * Roda os evals de um agente, na ordem em que ele os declara: cada script da pasta `evals/` dele, um
- * depois do outro, na pasta em que ele trabalha (pelo shebang, ou pelo `sh`; sem as credenciais do
+ * depois do outro, na pasta em que ele trabalha (pelo shebang, ou pelo interpretador padrão; sem as credenciais do
  * servidor; com a base do código em `VERBO_BASE` e, numa branch com aprovações da pessoa, o arquivo
  * delas em `VERBO_APPROVALS`; parado se passar do tempo); depois as baterias, juntas, na fila de testes do projeto,
  * com a foto da pasta como está (o que ainda não foi commitado também). Todos rodam, para uma falha
@@ -96,7 +84,7 @@ export class EvalsService {
     if (!script.ok)
       return unrun(check, `O script ${check.script ?? ''} não foi lido: ${script.error.message}`);
     const minutes = check.timeout ?? DEFAULT_TIMEOUT;
-    const spawned = this.supervisor.spawn(commandOf(script.value), place.cwd, env, minutes * 60);
+    const spawned = this.supervisor.script(script.value.path, place.cwd, env, minutes * 60);
     if (!spawned.ok) return unrun(check, spawned.error.message);
     let output = '';
     spawned.value.onOutput((text) => {

@@ -25,14 +25,19 @@ export interface Feed {
   install(): void;
 }
 
-/** O app instalado: a versão, se é o empacotado e de onde roda. */
+/**
+ * Como a versão baixada entra, do jeito de cada instalação (a montagem diz qual): quando o app fecha
+ * (o AppImage do Linux), quando a pessoa pede (o instalador do Windows), ou nunca (`null`: o app não
+ * se atualiza sozinho).
+ */
+export type Swap = 'on-quit' | 'on-request' | null;
+
+/** O app instalado: a versão, se é o empacotado e como uma versão nova entra nele. */
 export interface Installation {
   readonly version: string;
   /** O app empacotado (em desenvolvimento não há o que atualizar). */
   readonly packaged: boolean;
-  readonly platform: string;
-  /** O AppImage de onde o app roda (`APPIMAGE`), no Linux. */
-  readonly appImage: string | undefined;
+  readonly swap: Swap;
 }
 
 /** Os estados em que não se procura de novo: sem atualização, ou com uma versão a caminho. */
@@ -57,9 +62,8 @@ export class ElectronUpdaterAdapter extends UpdatesProvider {
     installation: Installation,
   ) {
     super();
-    const { version, packaged, platform, appImage } = installation;
-    const linux = platform === 'linux' && appImage !== undefined;
-    const enabled = packaged && (platform === 'win32' || linux);
+    const { version, packaged, swap } = installation;
+    const enabled = packaged && swap !== null;
     this.known = {
       status: enabled ? 'idle' : 'disabled',
       current: version,
@@ -67,7 +71,7 @@ export class ElectronUpdaterAdapter extends UpdatesProvider {
       progress: null,
       detail: null,
     };
-    if (enabled) this.feed.listen(this.events(), linux);
+    if (enabled) this.feed.listen(this.events(), swap === 'on-quit');
   }
 
   private events(): FeedEvents {
