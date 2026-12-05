@@ -11,6 +11,9 @@ import { PersonService } from '../../projects/services/person.service';
 import { GrantsRepository } from '../../approvals/repositories/grants.repository';
 import { ApprovalToolsService } from './approval-tools.service';
 import { ScopeService } from '../../approvals/services/scope.service';
+import { AskService } from './ask.service';
+import { DeadlineService } from './deadline.service';
+import { StopService } from './stop.service';
 
 const roots: string[] = [];
 
@@ -55,7 +58,12 @@ function setup(git = new FixedGit([LOJA], 'Ana Souza', BRANCHES)) {
   const turns = new TurnsRepository();
   const approvals = new GrantsRepository(new FsAdapter(dir));
   const scope = new ScopeService(git, new PersonService(git));
-  const tools = new ApprovalToolsService(turns, scope, new FixedClock(AT), approvals);
+  const tools = new ApprovalToolsService(
+    new AskService(turns, new DeadlineService()),
+    scope,
+    new FixedClock(AT),
+    approvals,
+  );
   return { turns, approvals, tools };
 }
 
@@ -138,7 +146,7 @@ describe('ApprovalToolsService', () => {
     );
     const stopped = request(w, IN_WORKTREE, { items: [SPEC] });
     await settle();
-    w.turns.stop('polaris-1');
+    new StopService(w.turns).execute('polaris-1');
     expect(await stopped).toBe(
       `${NONE}\n\nSem aprovação (continuam reprovando; não contorne):\n- ${SPEC}`,
     );

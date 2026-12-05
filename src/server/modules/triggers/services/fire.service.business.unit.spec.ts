@@ -120,6 +120,16 @@ import { RunsService } from './runs.service';
 import { LeadService } from '../../chats/services/lead.service';
 import { OfferService } from '../../chats/services/offer.service';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
+import { RecallService } from '../../tests/services/recall.service';
+import { RememberService } from '../../tests/services/remember.service';
+import { OccupyService } from '../../chats/services/occupy.service';
+import { DeadlineService } from '../../chats/services/deadline.service';
+import { AskService } from '../../chats/services/ask.service';
+import { StopService as ChatStopService } from '../../chats/services/stop.service';
+import { FollowService as ChatFollowService } from '../../chats/services/follow.service';
+import { TurnService } from '../../chats/services/turn.service';
+import { StepService } from '../../tests/services/step.service';
+import { AdmitService } from '../../tests/services/admit.service';
 
 const roots: string[] = [];
 
@@ -215,7 +225,7 @@ function sandboxTools(): SandboxToolsService {
 /** As ferramentas de GitHub, do navegador, dos sandboxes e de leitura, sem nada conectado. */
 function bench(): BenchService {
   const chats = new TranscriptsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-chats')));
-  const relay = new RelayRepository(new FixedMock(), new TransportMock());
+  const relay = new RelayRepository(new TransportMock());
   return new BenchService(
     new GithubToolsService(
       new GithubAccountsRepository(
@@ -258,10 +268,24 @@ function queueing(copies: string) {
   const prime = new PrimeService(git, records, new RunService(runs, supervisor, ports));
   const provision = new ProvisionService(prepare, stage, prime, recipes);
   const slot = new SlotService(git, new FsAdapter(copies), records, clock);
-  const battery = new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker);
+  const battery = new BatteryService(
+    new StepService(
+      new SuiteService(runs, supervisor, clock),
+      queue,
+      new RecallService(queue),
+      new RememberService(queue),
+    ),
+    queue,
+    docker,
+  );
   const finish = new FinishService(queue, git, clock, runs);
   const execute = new ExecuteService(slot, provision, battery, finish);
-  const enqueue = new EnqueueService(git, recipes, queue, clock);
+  const enqueue = new EnqueueService(
+    git,
+    recipes,
+    new AdmitService(git, queue, new RecallService(queue)),
+    clock,
+  );
   const pump = new PumpService(queue, recipes, execute, clock);
   const lineage = new LineageService(records, new ManifestsRepository(disk), git);
   const request = new RequestService(enqueue, pump, queue, lineage);
@@ -359,7 +383,7 @@ function toolbox(place: Place, turns: TurnsRepository): ToolsService {
       new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
     ),
     transcripts,
-    turns,
+    new ChatFollowService(turns, new ChatStopService(turns)),
   );
   const aides = new AidesService(resume, subagents);
   return new ToolsService(delegate, testTools(folder()), aides, bench());
@@ -399,9 +423,14 @@ function sending(place: Place, turns: TurnsRepository, claude: HarnessMock): Sen
   );
   return new SendService(
     brief,
-    record,
-    new ConverseService(new RuntimeService(claude, new HarnessMock({ harness: 'codex' }))),
     turns,
+    new OccupyService(turns, new DeadlineService(), new ChatStopService(turns)),
+    new TurnService(
+      record,
+      new ConverseService(new RuntimeService(claude, new HarnessMock({ harness: 'codex' }))),
+      turns,
+      new AskService(turns, new DeadlineService()),
+    ),
   );
 }
 

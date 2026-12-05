@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 import type { BrowserCommand } from '../../../../shared/schemas/browser.schema';
-import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { CAPABILITIES } from '../../../../shared/schemas/wire.schema';
 import { RecordedMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 import { RelayRepository } from '../repositories/relay.repository';
@@ -15,9 +14,9 @@ const COMMAND: BrowserCommand = {
 };
 
 /** Um revezamento com uma interface piloto (`ui-1`) e o último pedido que foi a ela. */
-function piloted(clock = new FixedMock()) {
+function piloted() {
   const transport = new RecordedMock();
-  const relay = new RelayRepository(clock, transport);
+  const relay = new RelayRepository(transport);
   transport.arrive(CAPABILITIES.pilot, 'ui-1');
   const sent = () => transport.published.map((item) => item.data).at(-1);
   return { relay, sent };
@@ -26,7 +25,8 @@ function piloted(clock = new FixedMock()) {
 describe('AnswerHandler', () => {
   test('[ANSWER-BUS-U01] delivers the reply to the command waiting for it; a second time, nobody waits', async () => {
     const { relay, sent } = piloted();
-    const replied = relay.send(COMMAND, { grace: 5000, reply: 90_000 });
+    const replied = relay.expect(COMMAND.id);
+    expect(relay.dispatch(COMMAND)).toBe(true);
     expect(sent()).toStrictEqual({ pilot: 'ui-1', command: COMMAND });
     const handler = new AnswerHandler(new AnswerService(relay));
     const reply = { text: 'Clicou em e2.' };

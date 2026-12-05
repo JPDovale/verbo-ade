@@ -39,17 +39,24 @@ function world(iterating: boolean) {
   const turns = new TurnsRepository();
   const marked: [string, boolean][] = [];
   const asked: string[] = [];
-  const runs = {
-    iterates: (chat: Chat) => {
+  const iterates = {
+    execute: (chat: Chat) => {
       asked.push(chat.id);
       return iterating;
     },
+  };
+  const runs = {
     conclude: (chat: string, concluded: boolean) => {
       marked.push([chat, concluded]);
       return ok(TASK);
     },
   };
-  const service = new ConcludeService(transcripts, turns, runs, new FixedMock());
+  const service = new ConcludeService(
+    transcripts,
+    turns,
+    { runs, iterating: iterates },
+    new FixedMock(),
+  );
   return { transcripts, turns, marked, asked, service };
 }
 

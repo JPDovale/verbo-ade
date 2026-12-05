@@ -10,7 +10,7 @@ import {
 } from '../../../../shared/schemas/chat.schema';
 import type { Connection } from '../../../../shared/schemas/connection.schema';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
-import type { TurnsRepository } from '../repositories/turns.repository';
+import type { FollowService } from './follow.service';
 import type { Helper, RecruitService } from './recruit.service';
 import type { OfferService } from './offer.service';
 
@@ -40,7 +40,7 @@ export class SubagentsService {
     private readonly offer: OfferService,
     private readonly recruit: RecruitService,
     private readonly transcripts: TranscriptsRepository,
-    private readonly turns: TurnsRepository,
+    private readonly follow: FollowService,
   ) {}
 
   execute(chat: Chat, launch: Launch): Result<AppTool | null, AppError> {
@@ -77,7 +77,7 @@ export class SubagentsService {
     if (!helper.ok) return `## ${part.label}\nNão começou: ${helper.error.message}`;
     const begun = await launch(helper.value.id, part.task);
     if (!begun.ok) return `## ${part.label}\nNão começou: ${begun.error.message}`;
-    this.turns.follow(chat.id, helper.value.id);
+    this.follow.execute(chat.id, helper.value.id);
     return told(part, helper.value, await begun.value);
   }
 

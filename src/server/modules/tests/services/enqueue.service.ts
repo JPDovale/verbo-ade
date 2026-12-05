@@ -1,10 +1,10 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
-import type { Recipe, TestRun } from '../../../../shared/schemas/sandbox.schema';
+import type { TestRun } from '../../../../shared/schemas/sandbox.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
-import type { QueueRepository } from '../repositories/queue.repository';
 import type { RecipesPort } from '../../sandboxes/public.port';
+import type { AdmitService } from './admit.service';
 
 /** Um pedido de testes: a pasta de quem pede, as baterias (sem nenhuma, todas) e quem pede. */
 export interface Request {
@@ -39,7 +39,7 @@ export class EnqueueService {
   constructor(
     private readonly git: GitProvider,
     private readonly recipes: RecipesPort,
-    private readonly queue: QueueRepository,
+    private readonly admit: AdmitService,
     private readonly clock: ClockProvider,
   ) {}
 
@@ -93,19 +93,6 @@ export class EnqueueService {
       results: [],
       error: null,
     };
-    return this.queue.add(await this.settled(run, recipe.value));
-  }
-
-  /**
-   * A execução cujas baterias todas já passaram neste código (a mesma foto, base e receita) nasce
-   * terminada, sem esperar a vez nem ocupar uma vaga: os resultados vêm do cache e a foto se solta.
-   */
-  private async settled(run: TestRun, recipe: Recipe | null): Promise<TestRun> {
-    if (recipe === null) return run;
-    const found = run.suites.map((suite) => this.queue.recall(run, recipe, suite));
-    const reused = found.filter((result) => result !== undefined);
-    if (reused.length < run.suites.length) return run;
-    await this.git.release(run.project, `tests/${run.id}`);
-    return { ...run, status: 'passed', results: reused, finished: run.created };
+    return await this.admit.execute(run, recipe.value);
   }
 }

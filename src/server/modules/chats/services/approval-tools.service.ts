@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Answer, AppTool, Chat } from '../../../../shared/schemas/chat.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
-import type { TurnsRepository } from '../repositories/turns.repository';
+import type { AskService } from './ask.service';
 import type { GrantsPort, ScopePort } from '../../approvals/public.port';
 
 /** A entrada da `request_approval`. */
@@ -67,7 +67,7 @@ function report(
  */
 export class ApprovalToolsService {
   constructor(
-    private readonly turns: TurnsRepository,
+    private readonly asks: AskService,
     private readonly scope: ScopePort,
     private readonly clock: ClockProvider,
     private readonly grants: GrantsPort,
@@ -101,7 +101,7 @@ export class ApprovalToolsService {
     const { project, by } = scope.value;
     const items = [...new Set(request.items.map((item) => item.trim()))];
     const reason = request.reason === undefined ? {} : { reason: request.reason };
-    const answer = await this.turns.ask(chat.id, { kind: 'approval', branch, items, ...reason });
+    const answer = await this.asks.execute(chat.id, { kind: 'approval', branch, items, ...reason });
     const approved = approvedOf(items, answer);
     const left = items.filter((item) => !approved.includes(item));
     if (approved.length === 0) return report(branch, by, approved, left);

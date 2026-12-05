@@ -135,14 +135,12 @@ function bench(relay: RelayRepository): BenchService {
 
 describe('BenchService', () => {
   test('[BENCH-BUS-U01] a chat outside a project, with no interface open, takes nothing from the bench', () => {
-    expect(
-      bench(new RelayRepository(new FixedMock(), new TransportMock())).execute(CHAT),
-    ).toStrictEqual([]);
+    expect(bench(new RelayRepository(new TransportMock())).execute(CHAT)).toStrictEqual([]);
   });
 
   test('[BENCH-BUS-U02] with an interface offering the browser, the chat takes the browser tools', () => {
     const transport = new TransportMock();
-    const relay = new RelayRepository(new FixedMock(), transport);
+    const relay = new RelayRepository(transport);
     transport.arrive(CAPABILITIES.pilot, 'ui-1');
     const names = bench(relay)
       .execute(CHAT)

@@ -1,11 +1,5 @@
 import { chatsEvents } from '../../../../shared/contracts/chats.contract';
-import { background } from '../../../../shared/kernel/background';
 import type { Answer, Arriving, Ask, Pending } from '../../../../shared/schemas/chat.schema';
-import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
-import type {
-  DeadlinesProvider,
-  Limits,
-} from '../../../shared/providers/deadlines/deadlines.provider';
 import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
 
 /** Um pedido esperando a pessoa: o id, o pedido e como entregar a resposta ao turno. */
@@ -14,10 +8,11 @@ interface Waiting extends Pending {
 }
 
 /**
- * Um turno rodando: como interrompê-lo, quando o provedor já entregou, o texto que está chegando e o
- * pedido que espera a pessoa.
+ * Um turno rodando: qual é ele, como interrompê-lo, quando o provedor já entregou, o texto que está
+ * chegando e o pedido que espera a pessoa.
  */
 interface Running {
+  readonly id: string;
   stop: (() => void) | undefined;
   stopped: boolean;
   /** Os turnos que param junto com este (os dos subagentes que ele chamou). */
@@ -37,55 +32,58 @@ export interface Activity {
   readonly unread: string[];
 }
 
-/** A negativa de um pedido, quando o turno para antes da resposta. */
-function refusalOf(ask: Ask): Answer {
-  if (ask.kind === 'permission') return { kind: 'permission', decision: 'deny' };
-  return ask.kind === 'approval'
-    ? { kind: 'approval', approved: [] }
-    : { kind: 'questions', answers: {} };
+/** Um pedido deixado esperando a pessoa: o id dele e a resposta que vai chegar. */
+export interface Held {
+  readonly id: string;
+  readonly answer: Promise<Answer>;
 }
 
 /**
  * Os turnos em andamento, por chat, e os chats cujo turno terminou sem a pessoa ver. Só na memória:
- * um turno não sobrevive ao app. Com o relógio e os prazos, um turno que passa do prazo é
- * interrompido, e um pedido de um turno sem pessoa olhando é recusado quando o prazo dele passa.
+ * um turno não sobrevive ao app. O que fazer com eles (parar junto, recusar, os prazos) é dos
+ * services dos chats; aqui fica o estado e o aviso de cada mudança aos clientes.
  */
 export class TurnsRepository {
   private readonly running = new Map<string, Running>();
   private readonly unread = new Set<string>();
+  private turns = 0;
   private asked = 0;
 
   /** Com o transporte, cada mudança é avisada aos clientes (`chats:changed`, `chats:recorded`). */
-  constructor(
-    private readonly clock?: ClockProvider,
-    private readonly deadlines?: DeadlinesProvider,
-    private readonly transport?: TransportProvider,
-  ) {}
+  constructor(private readonly transport?: TransportProvider) {}
 
-  /** Marca o chat como ocupado; `false` quando ele já tem um turno rodando. */
-  start(chat: string): boolean {
-    if (this.running.has(chat)) return false;
-    const turn: Running = {
+  /** Marca o chat como ocupado e devolve o id do turno; nenhum quando ele já tem um rodando. */
+  start(chat: string): string | undefined {
+    if (this.running.has(chat)) return undefined;
+    this.turns += 1;
+    const id = `turn-${String(this.turns)}`;
+    this.running.set(chat, {
+      id,
       stop: undefined,
       stopped: false,
       followers: new Set(),
       arriving: null,
       waiting: null,
       overdue: null,
-    };
-    this.running.set(chat, turn);
-    this.after('turn', (ms) => {
-      if (this.running.get(chat) !== turn) return;
-      turn.overdue = ms;
-      this.stop(chat);
     });
     this.changed(chat);
-    return true;
+    return id;
+  }
+
+  /** O id do turno rodando no chat (nenhum). */
+  turnOf(chat: string): string | undefined {
+    return this.running.get(chat)?.id;
   }
 
   /** O prazo que interrompeu o turno do chat, em ms (`null`: no prazo, ou sem turno rodando). */
   overdue(chat: string): number | null {
     return this.running.get(chat)?.overdue ?? null;
+  }
+
+  /** Anota o prazo (em ms) que o turno do chat passou. */
+  late(chat: string, ms: number): void {
+    const turn = this.running.get(chat);
+    if (turn) turn.overdue = ms;
   }
 
   /** Guarda como interromper o turno; se já pediram para parar, para na hora. */
@@ -96,27 +94,31 @@ export class TurnsRepository {
     if (turn.stopped) stop();
   }
 
-  /** Pede para o turno parar (negando o pedido que espera); `false` quando nenhum está rodando. */
-  stop(chat: string): boolean {
+  /** Marca o turno como parado e o interrompe (se o provedor já entregou como); `false` sem turno. */
+  halt(chat: string): boolean {
     const turn = this.running.get(chat);
     if (!turn) return false;
     turn.stopped = true;
-    if (turn.waiting) this.answer(chat, turn.waiting.id, refusalOf(turn.waiting.ask));
     turn.stop?.();
-    for (const follower of turn.followers) this.stop(follower);
     return true;
   }
 
-  /**
-   * O turno do `follower` passa a parar junto com o do `leader` (se este já parou, para na hora);
-   * `false` quando o `leader` não tem turno rodando.
-   */
+  /** Se o turno do chat já foi parado (sem turno rodando, não). */
+  stopped(chat: string): boolean {
+    return this.running.get(chat)?.stopped ?? false;
+  }
+
+  /** Anota o `follower` entre os que param com o `leader`; `false` quando este não tem turno rodando. */
   follow(leader: string, follower: string): boolean {
     const turn = this.running.get(leader);
     if (!turn) return false;
     turn.followers.add(follower);
-    if (turn.stopped) this.stop(follower);
     return true;
+  }
+
+  /** Os turnos que param junto com o do chat. */
+  followers(chat: string): string[] {
+    return [...(this.running.get(chat)?.followers ?? [])];
   }
 
   /** Guarda o texto que está chegando (`null` quando o bloco foi gravado). */
@@ -132,45 +134,17 @@ export class TurnsRepository {
     return this.running.get(chat)?.arriving ?? null;
   }
 
-  /**
-   * Deixa o pedido esperando a pessoa e devolve a resposta dela. Sem turno rodando, ou com ele já
-   * interrompido, a negativa na hora. Num turno sem pessoa olhando (`unattended`, o de um gatilho),
-   * o pedido é recusado quando o prazo dele passa sem resposta, e o turno segue com a negativa.
-   */
-  ask(chat: string, ask: Ask, unattended = false): Promise<Answer> {
+  /** Deixa o pedido esperando a pessoa no turno do chat; nenhum sem turno rodando. */
+  hold(chat: string, ask: Ask): Held | undefined {
     const turn = this.running.get(chat);
-    if (!turn || turn.stopped) return Promise.resolve(refusalOf(ask));
+    if (!turn) return undefined;
     this.asked += 1;
     const id = `ask-${String(this.asked)}`;
-    return new Promise((reply) => {
+    const answer = new Promise<Answer>((reply) => {
       turn.waiting = { id, ask, reply };
-      this.changed(chat);
-      if (unattended) this.after('unattendedAsk', () => this.refuse(chat, id));
     });
-  }
-
-  /** Recusa o pedido `id`, se ele ainda espera; `false` quando ele já foi respondido. */
-  private refuse(chat: string, id: string): boolean {
-    const waiting = this.running.get(chat)?.waiting;
-    if (waiting?.id !== id) return false;
-    return this.answer(chat, id, refusalOf(waiting.ask));
-  }
-
-  /** Chama `passed` com o prazo do tipo quando ele passa (nada, sem prazo para ele). */
-  private after(kind: keyof Limits, passed: (ms: number) => void): void {
-    const limits = this.deadlines?.limits();
-    const ms = limits?.ok ? limits.value[kind] : null;
-    const { clock } = this;
-    if (ms === null || clock === undefined) return;
-    background(
-      async () => {
-        const slept = await clock.sleep(ms);
-        if (slept.ok) passed(ms);
-      },
-      () => {
-        // Um relógio que falha não interrompe nada: o turno segue sem esse prazo.
-      },
-    );
+    this.changed(chat);
+    return { id, answer };
   }
 
   /** O pedido que espera a pessoa no turno do chat (nenhum). */

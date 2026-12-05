@@ -115,6 +115,15 @@ import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
 import { LeadService } from './lead.service';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
+import { RecallService } from '../../tests/services/recall.service';
+import { RememberService } from '../../tests/services/remember.service';
+import { OccupyService } from './occupy.service';
+import { DeadlineService } from './deadline.service';
+import { AskService } from './ask.service';
+import { StopService as ChatStopService } from './stop.service';
+import { TurnService } from './turn.service';
+import { StepService } from '../../tests/services/step.service';
+import { AdmitService } from '../../tests/services/admit.service';
 
 /** Uma pasta sem conversa nenhuma. */
 const NO_CHATS = join(tmpdir(), 'verbo-sem-chats');
@@ -163,7 +172,7 @@ function sandboxTools(): SandboxToolsService {
 }
 
 /** O revezamento do navegador sem interface nenhuma: os chats não ganham as ferramentas dele. */
-const browserRelay = new RelayRepository(new FixedMock(), new TransportMock());
+const browserRelay = new RelayRepository(new TransportMock());
 
 const CODEX = {
   provider: 'codex' as const,
@@ -188,7 +197,6 @@ afterEach(() => {
 const AT = '2026-11-26T12:00:00.000Z';
 /** O chat `c1` depois de um turno que começou com "Liste". */
 const LISTED = { id: 'c1', title: 'Liste', runtime: CODEX, createdAt: AT, lastAt: AT };
-const QUIET = { working: [], asking: [], approving: [], unread: [] };
 
 /** O servidor MCP da conta do chat: o turno o recebe. */
 const GITHUB: McpServer = {
@@ -202,8 +210,6 @@ const GITHUB: McpServer = {
 /** O que o provedor recebe ao retomar um turno interrompido na mesma sessão. */
 const CONTINUE =
   'Your previous turn was interrupted because the Verbo server stopped (for example, the machine restarted). Continue the task from where you stopped. Check the current state first and do not redo work that is already done.';
-
-const RUN: Ask = { kind: 'permission', tool: 'Bash', input: 'rm -rf build', reason: 'Limpar' };
 
 interface Script {
   readonly session?: string;
@@ -282,14 +288,19 @@ function world(
       ),
       new MemberService(cast),
     ),
-    new RecordService(
-      new TranscriptsRepository(faulty),
-      new IgnoreRepository(faulty),
-      new FixedMock(AT),
-      new PicturesService(new TranscriptsRepository(faulty), faulty, new FixedMock(AT)),
-    ),
-    new ConverseService(new RuntimeService(claude, codex)),
     turns,
+    new OccupyService(turns, new DeadlineService(), new ChatStopService(turns)),
+    new TurnService(
+      new RecordService(
+        new TranscriptsRepository(faulty),
+        new IgnoreRepository(faulty),
+        new FixedMock(AT),
+        new PicturesService(new TranscriptsRepository(faulty), faulty, new FixedMock(AT)),
+      ),
+      new ConverseService(new RuntimeService(claude, codex)),
+      turns,
+      new AskService(turns, new DeadlineService()),
+    ),
   );
   return { config, secret, codex, claude, turns, links, transcripts, send };
 }
@@ -301,10 +312,6 @@ function lines(config: string): unknown[] {
     .map((line) => JSON.parse(line));
 }
 
-/**
- * As ferramentas de testes montadas como no servidor (`testing`): o git dado diz os projetos, e as
- * cópias das vagas ficam na pasta dada.
- */
 /** A cópia de trabalho das tarefas, fora de qualquer projeto (nenhuma pasta é um repositório). */
 function assigner(): WorkplaceService {
   const git = new GitMock([]);
@@ -316,7 +323,8 @@ function assigner(): WorkplaceService {
   return new WorkplaceService(assign, new OwnService(records));
 }
 
-function testTools(git: GitMock, copies: string): TestToolsService {
+/** A fila de testes montada como no servidor, com o git dado e as cópias das vagas na pasta dada. */
+function requesting(git: GitMock, copies: string) {
   const disk = new FsAdapter('/');
   const records = new RecordsRepository(new FsAdapter(copies));
   const recipes = new RecipesRepository(disk);
@@ -335,13 +343,36 @@ function testTools(git: GitMock, copies: string): TestToolsService {
   const prime = new PrimeService(git, records, new RunService(runs, supervisor, ports));
   const provision = new ProvisionService(prepare, stage, prime, recipes);
   const slot = new SlotService(git, new FsAdapter(copies), records, clock);
-  const battery = new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker);
+  const battery = new BatteryService(
+    new StepService(
+      new SuiteService(runs, supervisor, clock),
+      queue,
+      new RecallService(queue),
+      new RememberService(queue),
+    ),
+    queue,
+    docker,
+  );
   const finish = new FinishService(queue, git, clock, runs);
   const execute = new ExecuteService(slot, provision, battery, finish);
-  const enqueue = new EnqueueService(git, recipes, queue, clock);
+  const enqueue = new EnqueueService(
+    git,
+    recipes,
+    new AdmitService(git, queue, new RecallService(queue)),
+    clock,
+  );
   const pump = new PumpService(queue, recipes, execute, clock);
   const lineage = new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git);
   const request = new RequestService(enqueue, pump, queue, lineage);
+  return { request, queue, runs, records, recipes, clock };
+}
+
+/**
+ * As ferramentas de testes montadas como no servidor (`testing`): o git dado diz os projetos, e as
+ * cópias das vagas ficam na pasta dada.
+ */
+function testTools(git: GitMock, copies: string): TestToolsService {
+  const { request, queue, runs, records, recipes, clock } = requesting(git, copies);
   return new TestToolsService(
     request,
     new FollowService(
@@ -384,31 +415,7 @@ function idleResume(
 
 /** A fila de testes de um projeto que não existe: os evals que pedem baterias recebem o erro dela. */
 function checks(git: GitMock, copies: string): CheckService {
-  const disk = new FsAdapter('/');
-  const records = new RecordsRepository(new FsAdapter(copies));
-  const recipes = new RecipesRepository(disk);
-  const compose = new YamlAdapter();
-  const docker = new RecordedDocker();
-  const ports = new TableMock();
-  const supervisor = new SupervisorMock();
-  const clock = new FixedMock();
-  const runs = new RunsRepository();
-  const queue = new QueueRepository(new FsAdapter(root()));
-  const plan = new PlanService(recipes, disk, compose);
-  const lease = new LeaseService(records, ports, new RecordedDocker(), new MemoryLog());
-  const prepare = new PrepareService(records, plan, lease, runs);
-  const isolate = new IsolateService(disk, compose, docker);
-  const stage = new StageService(new CopyService(disk, runs), isolate);
-  const prime = new PrimeService(git, records, new RunService(runs, supervisor, ports));
-  const provision = new ProvisionService(prepare, stage, prime, recipes);
-  const slot = new SlotService(git, new FsAdapter(copies), records, clock);
-  const battery = new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker);
-  const finish = new FinishService(queue, git, clock, runs);
-  const execute = new ExecuteService(slot, provision, battery, finish);
-  const enqueue = new EnqueueService(git, recipes, queue, clock);
-  const pump = new PumpService(queue, recipes, execute, clock);
-  const lineage = new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git);
-  const request = new RequestService(enqueue, pump, queue, lineage);
+  const { request, queue } = requesting(git, copies);
   return new CheckService(request, new WaitService(queue));
 }
 
@@ -484,7 +491,10 @@ describe('SendService', () => {
       error: { code: 'busy', message: 'Este chat já está respondendo: espere ou interrompa.' },
     });
     await vi.waitFor(() => expect(codex.calls.length).toBe(1)); // depois de o brief ler o git
-    expect(turns.stop('c1')).toBe(true);
+    expect(new ChatStopService(turns).execute('c1')).toStrictEqual({
+      ok: true,
+      value: { id: 'c1', stopped: true },
+    });
     expect(codex.stops).toBe(1);
     release.resolve();
     expect(await running).toStrictEqual({ ok: true, value: { id: 'c1', ok: true } });
@@ -544,39 +554,6 @@ describe('SendService', () => {
     ]);
   });
 
-  test('[CHSNDS-BUS-U08] the text arriving is kept only in memory, until its block is recorded; the usage is recorded', async () => {
-    const release = Promise.withResolvers<void>();
-    const { config, turns, send } = world({
-      events: [
-        { type: 'partial', kind: 'text', text: 'Um' },
-        { type: 'partial', kind: 'text', text: 'Um arq' },
-      ],
-      hold: release.promise,
-    });
-    const running = send.execute({ id: 'c1', text: 'Liste', images: [] });
-    await vi.waitFor(() => expect(turns.arriving('c1')?.text).toBe('Um arq'));
-    release.resolve();
-    await running;
-    expect(lines(config)).toStrictEqual([
-      { type: 'user', at: AT, text: 'Liste', images: [] },
-      { type: 'end', at: AT, ok: true },
-    ]);
-    const done = world({
-      events: [
-        { type: 'partial', kind: 'text', text: 'Pronto' },
-        { type: 'text', text: 'Pronto.' },
-        { type: 'usage', used: 1200, limit: 200_000 },
-      ],
-    });
-    await done.send.execute({ id: 'c1', text: 'Oi', images: [] });
-    expect(lines(done.config)).toStrictEqual([
-      { type: 'user', at: AT, text: 'Oi', images: [] },
-      { type: 'text', at: AT, text: 'Pronto.' },
-      { type: 'usage', at: AT, used: 1200, limit: 200_000 },
-      { type: 'end', at: AT, ok: true },
-    ]);
-  });
-
   test('[CHSNDS-BUS-U09] with a runtime, the chat runs as asked from this message on', async () => {
     const { codex, send } = world();
     const faster = { ...CODEX, model: 'gpt-6-luna', reasoningEffort: 'low' as const };
@@ -590,37 +567,6 @@ describe('SendService', () => {
       }),
     ).toStrictEqual({ ok: true, value: { id: 'c1', ok: true } });
     expect(codex.calls.map((call) => call.turn?.runtime)).toStrictEqual([faster]);
-  });
-
-  test('[CHSNDS-BUS-U10] a request of the turn waits for the answer, which goes to the provider and to the history', async () => {
-    const { config, codex, turns, send } = world({ asks: [RUN] });
-    const running = send.execute({ id: 'c1', text: 'Limpe', images: [] });
-    await vi.waitFor(() => expect(turns.pending('c1')).toStrictEqual({ id: 'ask-1', ask: RUN }));
-    expect(turns.activity()).toStrictEqual({ ...QUIET, asking: ['c1'], approving: ['c1'] });
-    expect(turns.answer('c1', 'ask-1', { kind: 'permission', decision: 'always' })).toBe(true);
-    expect(await running).toStrictEqual({ ok: true, value: { id: 'c1', ok: true } });
-    expect(codex.answers).toStrictEqual([{ kind: 'permission', decision: 'always' }]);
-    expect(lines(config).slice(1, 2)).toStrictEqual([
-      {
-        type: 'ask',
-        ask: RUN,
-        answer: { kind: 'permission', decision: 'always' },
-        at: AT,
-      },
-    ]);
-    expect(turns.activity()).toStrictEqual({ ...QUIET, unread: ['c1'] });
-  });
-
-  test('[CHSNDS-BUS-U11] stopping the turn while it asks denies the request', async () => {
-    const { config, codex, turns, send } = world({ asks: [RUN] });
-    const running = send.execute({ id: 'c1', text: 'Limpe', images: [] });
-    await vi.waitFor(() => expect(turns.pending('c1')).toStrictEqual({ id: 'ask-1', ask: RUN }));
-    expect(turns.stop('c1')).toBe(true);
-    await running;
-    expect(codex.answers).toStrictEqual([{ kind: 'permission', decision: 'deny' }]);
-    expect(lines(config).slice(1, 2)).toStrictEqual([
-      { type: 'ask', ask: RUN, answer: { kind: 'permission', decision: 'deny' }, at: AT },
-    ]);
   });
 
   test('[CHSNDS-BUS-U12] a chat with an agent carries its prompt to the provider, with only the MCPs it was given', async () => {

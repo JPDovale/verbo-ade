@@ -67,7 +67,7 @@ describe('HistoryService', () => {
         pending: null,
       },
     });
-    void turns.ask('c1', { kind: 'permission', tool: 'Bash', input: 'ls' });
+    turns.hold('c1', { kind: 'permission', tool: 'Bash', input: 'ls' });
     expect(history.execute('c1')).toStrictEqual({
       ok: true,
       value: {

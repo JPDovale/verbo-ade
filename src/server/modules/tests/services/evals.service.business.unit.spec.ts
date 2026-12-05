@@ -50,6 +50,10 @@ import { CheckService } from './check.service';
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
+import { RecallService } from './recall.service';
+import { RememberService } from './remember.service';
+import { StepService } from './step.service';
+import { AdmitService } from './admit.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -129,11 +133,20 @@ function world(
   const provision = new ProvisionService(prepare, stage, prime, recipes);
   const finish = new FinishService(queue, git, clock, runs);
   const suite = new SuiteService(runs, supervisor, clock);
-  const battery = new BatteryService(suite, queue, docker);
+  const battery = new BatteryService(
+    new StepService(suite, queue, new RecallService(queue), new RememberService(queue)),
+    queue,
+    docker,
+  );
   const slots = new SlotService(git, new FsAdapter(copies), records, clock);
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
-  const enqueue = new EnqueueService(git, recipes, queue, clock);
+  const enqueue = new EnqueueService(
+    git,
+    recipes,
+    new AdmitService(git, queue, new RecallService(queue)),
+    clock,
+  );
   const request = new RequestService(
     enqueue,
     pump,

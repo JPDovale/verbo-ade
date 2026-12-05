@@ -4,7 +4,7 @@ import { registeredEffortOf } from '../../../../shared/schemas/harness.schema';
 import type { AssignService } from './assign.service';
 import type { OwnService } from './own.service';
 import type { RuntimePort } from '../../connections/public.port';
-import type { RunsPort } from '../../metrics/public.port';
+import type { IteratePort } from '../../metrics/public.port';
 
 const input = z.object({
   name: z
@@ -37,7 +37,7 @@ export class IterateService {
   constructor(
     private readonly assign: AssignService,
     private readonly own: OwnService,
-    private readonly runs: RunsPort,
+    private readonly runs: IteratePort,
     private readonly runtimes: RuntimePort,
   ) {}
 
@@ -65,7 +65,7 @@ export class IterateService {
             chat.id,
           );
           if (!created.ok) return `A worktree não foi criada: ${created.error.message}`;
-          this.runs.iterate(chat, registeredEffortOf(this.runtimes.descriptors, chat.runtime));
+          this.runs.execute(chat, registeredEffortOf(this.runtimes.descriptors, chat.runtime));
           return told(created.value, true);
         },
       },

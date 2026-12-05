@@ -7,11 +7,9 @@ import {
   interactionIdsSchema,
   pendingExecutionSchema,
   type Execution,
-  type HumanInteractions,
   type HumanTurn,
   type InteractionIds,
   type PendingExecution,
-  type TaskMode,
   type Tokens,
 } from '../../../../shared/schemas/metrics.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
@@ -27,12 +25,6 @@ const ITERATIONS = 'metrics/iterations';
 /** As tarefas de iteração que a pessoa marcou como concluídas: a próxima iteração começa outra. */
 const CONCLUDED = 'metrics/concluded';
 type Call = Execution['calls'][number];
-/** Quem começa a execução, se ela herda a tarefa de quem chama e como ela anda. */
-interface Entry {
-  readonly caller: string;
-  readonly inherits: boolean;
-  readonly mode?: TaskMode;
-}
 type Status = NonNullable<Call['status']>;
 
 function combined(before: Tokens | null, after: Tokens): Tokens {
@@ -56,18 +48,6 @@ function elapsed(from: string, until: string): number {
   return Math.max(0, Date.parse(until) - Date.parse(from));
 }
 
-/** Duas delegações do mesmo turno podem carregar as mesmas interações. */
-function combineInteractions(
-  before?: InteractionIds,
-  after?: InteractionIds,
-): InteractionIds | undefined {
-  if (before === undefined || after === undefined) return before ?? after;
-  return {
-    messages: [...new Set([...before.messages, ...after.messages])],
-    answers: [...new Set([...before.answers, ...after.answers])],
-  };
-}
-
 /** O harness, o modelo e o esforço de uma chamada (o esforço já lido na chave do harness). */
 function runtimeOf(
   runtime: Chat['runtime'],
@@ -78,8 +58,8 @@ function runtimeOf(
 
 /** Chamadas em andamento na pasta privada. O projeto recebe apenas a execução completa. */
 export class RunsRepository {
-  private readonly pending = new Map<string, PendingExecution>();
-  private readonly active = new Map<string, PendingExecution>();
+  private readonly pendingById = new Map<string, PendingExecution>();
+  private readonly activeByChat = new Map<string, PendingExecution>();
   private readonly dirty = new Set<string>();
 
   constructor(
@@ -105,18 +85,18 @@ export class RunsRepository {
         continue;
       }
       const saved = parsed.data;
-      this.pending.set(saved.execution.executionId, saved);
-      for (const chat of Object.keys(saved.active)) this.active.set(chat, saved);
+      this.pendingById.set(saved.execution.executionId, saved);
+      for (const chat of Object.keys(saved.active)) this.activeByChat.set(chat, saved);
     }
-    return ok(this.pending.size);
+    return ok(this.pendingById.size);
   }
 
   has(chat: string): boolean {
-    return this.active.has(chat);
+    return this.activeByChat.has(chat);
   }
 
   rounds(chat: string): number {
-    const pending = this.active.get(chat);
+    const pending = this.activeByChat.get(chat);
     const call = pending?.active[chat];
     return call === undefined ? 0 : (pending?.execution.calls[call - 1]?.evals.length ?? 0);
   }
@@ -141,7 +121,7 @@ export class RunsRepository {
 
   humanAnswer(chat: string): void {
     const turn = this.humanTurn(chat);
-    const own = this.active.get(chat);
+    const own = this.activeByChat.get(chat);
     if (turn === undefined && own?.interactionIds === undefined) return;
     const answer = this.clock.token();
     if (!answer.ok) return;
@@ -154,78 +134,38 @@ export class RunsRepository {
     for (const id of executions) this.addAnswer(id, answer.value);
   }
 
-  /**
-   * Começa a chamada do agente. `inherits`: quem chama está dentro de um fluxo (um agente com tarefa
-   * delegada) e passa a tarefa dele; a conversa da pessoa nunca passa, então cada delegação dela é
-   * uma tarefa nova (a não ser que ela esteja iterando numa worktree: aí a delegação é da tarefa da
-   * iteração, que passa a ser de fluxo). `effort`: o esforço do runtime, lido por quem conhece o
-   * harness dele.
-   */
-  start(chat: Chat, caller: string, inherits = true, effort: string | null = null): void {
-    if (chat.project === undefined || chat.subject?.kind !== 'agent' || this.has(chat.id)) return;
-    const now = this.clock.now();
-    if (!now.ok) return;
-    const pending = this.executionFor(
-      chat.project,
-      { chat: chat.id, at: now.value },
-      caller,
-      inherits,
-    );
-    if (pending === undefined) return;
-    this.open(chat, pending, { parentId: pending.active[caller] ?? null, effort }, now.value);
-  }
-
-  /**
-   * Se a conversa da pessoa itera numa worktree, sem ser um agente com tarefa delegada: a cópia dela
-   * (escolhida ao abrir o chat) ou uma que ela criou e que fica marcada desde a primeira iteração.
-   */
-  iterates(chat: Chat): boolean {
-    if (chat.project === undefined || chat.parent !== undefined || chat.subagent !== undefined)
-      return false;
-    return chat.worktree !== undefined || this.marked(chat.id);
-  }
-
   /** Se a conversa já iterou (a tarefa gravada nela é a da iteração, não uma de um registro antigo). */
-  private marked(chat: string): boolean {
+  marked(chat: string): boolean {
     return this.privateFiles.readData(`${ITERATIONS}/${chat}.json`).ok;
   }
 
-  /**
-   * As conversas cuja tarefa aberta a execução continua, na ordem: a própria e, se herda, a de quem
-   * chama. A primeira iteração de uma conversa começa uma tarefa sua.
-   */
-  private candidates(
-    chat: string,
-    caller: string,
-    inherits: boolean,
-    mode: TaskMode,
-  ): readonly string[] {
-    if (mode === 'iteration') return this.marked(chat) ? [chat] : [];
-    return inherits ? [chat, caller] : [chat];
+  /** Marca a conversa como uma que itera (desde a primeira iteração dela). */
+  mark(chat: string): void {
+    this.privateFiles.publish(`${ITERATIONS}/${chat}.json`, JSON.stringify(true));
   }
 
-  /**
-   * Começa a execução de iteração da conversa da pessoa (uma por turno dela, ou desde o meio dele,
-   * quando o agente cria a worktree): na tarefa de iteração que ela já tem, enquanto a pessoa não a
-   * marca como concluída (o PR aberto não a encerra), senão numa nova. Uma tarefa nova não herda as
-   * interações da anterior. `effort`: o esforço do runtime, lido por quem conhece o harness dele.
-   */
-  iterate(chat: Chat, effort: string | null = null): void {
-    if (chat.project === undefined || chat.parent !== undefined || this.has(chat.id)) return;
-    const now = this.clock.now();
-    if (!now.ok) return;
-    const pending = this.create(
-      chat.project,
-      { chat: chat.id, at: now.value },
-      { caller: chat.id, inherits: true, mode: 'iteration' },
-    );
-    if (pending === undefined) return;
-    this.privateFiles.publish(`${ITERATIONS}/${chat.id}.json`, JSON.stringify(true));
-    this.open(chat, pending, { parentId: null, effort }, now.value);
+  /** A execução em andamento da chamada do chat (nenhuma sem chamada em andamento). */
+  active(chat: string): PendingExecution | undefined {
+    return this.activeByChat.get(chat);
+  }
+
+  /** Se a execução já está entre as pendentes. */
+  pending(execution: string): boolean {
+    return this.pendingById.has(execution);
+  }
+
+  /** Uma execução nova entre as pendentes (gravada quando a primeira chamada abre). */
+  track(pending: PendingExecution): void {
+    this.pendingById.set(pending.execution.executionId, pending);
+  }
+
+  /** Grava a execução mudada (um PR atribuído a uma chamada dela). */
+  save(pending: PendingExecution): Result<string, AppError> {
+    return this.checkpoint(pending);
   }
 
   /** A chamada do chat na execução: a tarefa passa a ser a dele, e a chamada fica em andamento. */
-  private open(
+  open(
     chat: Chat,
     pending: PendingExecution,
     call: { readonly parentId: number | null; readonly effort: string | null },
@@ -249,7 +189,7 @@ export class RunsRepository {
       evals: [],
     });
     pending.active[chat.id] = id;
-    this.active.set(chat.id, pending);
+    this.activeByChat.set(chat.id, pending);
     this.checkpoint(pending);
   }
 
@@ -269,39 +209,15 @@ export class RunsRepository {
     });
   }
 
-  pull(chat: string, url: string, openedByAgent: boolean): HumanInteractions | undefined {
-    const ids = this.active.get(chat)?.interactionIds;
-    let interactions: HumanInteractions | undefined;
-    this.update(chat, (execution, call) => {
-      const known = execution.pullRequests.find((pull) => pull.url === url);
-      if (!openedByAgent && known !== undefined) return;
-      if (known?.openedByAgent) {
-        interactions = known.humanInteractionsBeforeOpen;
-        return;
-      }
-      if (openedByAgent && ids !== undefined)
-        interactions = { messages: ids.messages.length, answers: ids.answers.length };
-      const pull = {
-        url,
-        callId: call.id,
-        openedByAgent,
-        ...(interactions === undefined ? {} : { humanInteractionsBeforeOpen: interactions }),
-      };
-      if (known === undefined) execution.pullRequests.push(pull);
-      else Object.assign(known, pull);
-    });
-    return interactions;
-  }
-
   finish(chat: string, status: Status): void {
-    const pending = this.active.get(chat);
+    const pending = this.activeByChat.get(chat);
     const now = this.clock.now();
     if (!pending || !now.ok) return;
     this.update(chat, (execution, call) => {
       call.finishedAt = now.value;
       call.durationMs = elapsed(call.startedAt, now.value);
       call.status = status;
-      this.active.delete(chat);
+      this.activeByChat.delete(chat);
       Reflect.deleteProperty(pending.active, chat);
       if (Object.keys(pending.active).length !== 0) return;
       execution.finishedAt = now.value;
@@ -316,7 +232,7 @@ export class RunsRepository {
 
   interruptExcept(resumed: readonly string[]): void {
     const continuing = new Set(resumed);
-    for (const chat of this.active.keys()) {
+    for (const chat of this.activeByChat.keys()) {
       if (!continuing.has(chat)) this.finish(chat, 'interrupted');
     }
     const turns = this.privateFiles.list(HUMAN_TURNS);
@@ -331,14 +247,14 @@ export class RunsRepository {
   flush(): Result<number, AppError> {
     let published = 0;
     let problem: AppError | undefined;
-    for (const [id, pending] of this.pending) {
+    for (const [id, pending] of this.pendingById) {
       const settled = this.deliver(pending);
       if (!settled.ok) {
         problem ??= settled.error;
         continue;
       }
       if (!settled.value) continue;
-      this.pending.delete(id);
+      this.pendingById.delete(id);
       published += 1;
     }
     return problem === undefined ? ok(published) : { ok: false, error: problem };
@@ -373,81 +289,6 @@ export class RunsRepository {
     return removed.ok ? ok(true) : removed;
   }
 
-  /** A execução de quem chama, se ela é do mesmo projeto; senão, uma nova. */
-  private executionFor(
-    project: string,
-    start: { readonly chat: string; readonly at: string },
-    caller: string,
-    inherits: boolean,
-  ): PendingExecution | undefined {
-    const parent = this.active.get(caller);
-    if (parent?.project !== project) return this.create(project, start, { caller, inherits });
-    // Quem a pessoa chama enquanto itera trabalha num fluxo da mesma tarefa, numa execução própria:
-    // as mensagens da iteração não contam como interações do fluxo.
-    return parent.execution.mode === 'iteration'
-      ? this.create(project, start, { caller, inherits: true })
-      : parent;
-  }
-
-  private create(
-    project: string,
-    start: { readonly chat: string; readonly at: string },
-    entry: Entry,
-  ): PendingExecution | undefined {
-    const id = this.clock.token();
-    if (!id.ok || this.pending.has(id.value)) return undefined;
-    const { caller, inherits, mode = 'flow' } = entry;
-    const taskId = this.taskFor(
-      project,
-      this.candidates(start.chat, caller, inherits, mode),
-      id.value,
-    );
-    // A iteração só continua a anterior da conversa dentro da mesma tarefa: depois do PR, recomeça.
-    const continues = mode === 'flow' || this.taskOf(start.chat) === taskId;
-    const previous = continues ? this.previous(start.chat) : undefined;
-    const execution: Execution = {
-      version: 1,
-      executionId: id.value,
-      ...(previous === undefined ? {} : { previousExecutionId: previous }),
-      taskId,
-      ...(mode === 'iteration' ? { mode } : {}),
-      startedAt: start.at,
-      finishedAt: null,
-      elapsedMs: null,
-      calls: [],
-      pullRequests: [],
-    };
-    const interactions = this.interactionsFor(id.value, previous, caller);
-    const pending: PendingExecution = {
-      project,
-      execution,
-      active: {},
-      ...(interactions === undefined ? {} : { interactionIds: structuredClone(interactions) }),
-    };
-    this.pending.set(id.value, pending);
-    return pending;
-  }
-
-  /**
-   * As interações da pessoa que a execução nova carrega: as da anterior (quando elas são conhecidas)
-   * e as do turno de quem chama, que passa a contar com esta execução.
-   */
-  private interactionsFor(
-    execution: string,
-    previous: string | undefined,
-    caller: string,
-  ): InteractionIds | undefined {
-    const turn = this.humanTurn(caller);
-    const history = this.humanHistory(previous);
-    if (turn !== undefined) {
-      turn.executions.push(execution);
-      this.saveHumanTurn(caller, turn);
-    }
-    return previous === undefined || history !== undefined
-      ? combineInteractions(history, turn?.interactions)
-      : undefined;
-  }
-
   /**
    * A tarefa de uma conversa de agente: o fluxo em que ela entrou. Quem delega de dentro de um fluxo
    * passa a tarefa a quem recebe, mesmo depois de uma pausa; a conversa de fora de um fluxo que delega
@@ -475,32 +316,15 @@ export class RunsRepository {
     return done.ok ? ok(task) : done;
   }
 
-  private concluded(task: string): boolean {
+  /** Se a pessoa marcou a tarefa como concluída. */
+  concluded(task: string): boolean {
     return this.privateFiles.readData(`${CONCLUDED}/${task}.json`).ok;
   }
 
-  /**
-   * Se a tarefa da conversa não recebe mais nada. A de iteração (da conversa da pessoa que itera)
-   * termina quando a pessoa a marca como concluída, mesmo com o PR aberto; a de um fluxo de agentes
-   * termina no PR dela: uma tarefa de fluxo tem um PR só.
-   */
-  private closed(project: string, chat: string, task: string): boolean {
-    if (this.concluded(task)) return true;
-    if (this.marked(chat)) return false;
+  /** Se a tarefa já tem um PR gravado no projeto (`metrics/tasks/<tarefa>`). */
+  pulled(project: string, task: string): boolean {
     const files = this.disk.list(`${verboFolderOf(project)}/metrics/tasks/${task}`);
     return files.ok && files.value.some((entry) => entry.kind === 'file');
-  }
-
-  /**
-   * A tarefa aberta da primeira conversa que tem uma (a própria conversa antes de quem chama); nenhuma
-   * tem, ou a delas já terminou, o fluxo começa uma tarefa nova aqui (`fresh`).
-   */
-  private taskFor(project: string, chats: readonly string[], fresh: string): string {
-    for (const chat of chats) {
-      const task = this.taskOf(chat);
-      if (task !== undefined && !this.closed(project, chat, task)) return task;
-    }
-    return fresh;
   }
 
   /** A conversa passa a ser da tarefa em que ela trabalha agora (sem tarefa, de um registro antigo, nada muda). */
@@ -509,33 +333,33 @@ export class RunsRepository {
       this.privateFiles.publish(`${FLOWS}/${chat}.json`, JSON.stringify(task));
   }
 
-  private humanHistory(execution?: string): InteractionIds | undefined {
+  humanHistory(execution?: string): InteractionIds | undefined {
     if (execution === undefined) return undefined;
-    const pending = this.pending.get(execution)?.interactionIds;
+    const pending = this.pendingById.get(execution)?.interactionIds;
     if (pending !== undefined) return pending;
     const stored = this.privateFiles.readData(`${HUMAN_HISTORY}/${execution}.json`);
     const parsed = stored.ok ? interactionIdsSchema.safeParse(stored.value) : undefined;
     return parsed?.data;
   }
 
-  private humanTurn(chat: string): HumanTurn | undefined {
+  humanTurn(chat: string): HumanTurn | undefined {
     const stored = this.privateFiles.readData(`${HUMAN_TURNS}/${chat}.json`);
     const parsed = stored.ok ? humanTurnSchema.safeParse(stored.value) : undefined;
     return parsed?.data;
   }
 
-  private saveHumanTurn(chat: string, turn: HumanTurn): void {
+  saveHumanTurn(chat: string, turn: HumanTurn): void {
     this.privateFiles.publish(`${HUMAN_TURNS}/${chat}.json`, JSON.stringify(turn));
   }
 
   private addAnswer(id: string, answer: string): void {
-    const pending = this.pending.get(id);
+    const pending = this.pendingById.get(id);
     if (pending?.interactionIds === undefined || pending.execution.finishedAt !== null) return;
     pending.interactionIds.answers.push(answer);
     this.checkpoint(pending);
   }
 
-  private previous(chat: string): string | undefined {
+  previous(chat: string): string | undefined {
     const known = this.privateFiles.readData(`${LAST}/${chat}.json`);
     return known.ok && typeof known.value === 'string' && /^[a-f0-9]{32}$/.test(known.value)
       ? known.value
@@ -543,7 +367,7 @@ export class RunsRepository {
   }
 
   private update(chat: string, mutate: (execution: Execution, call: Call) => void): void {
-    const pending = this.active.get(chat);
+    const pending = this.activeByChat.get(chat);
     if (pending === undefined) return;
     const id = pending.active[chat];
     const call = id === undefined ? undefined : pending.execution.calls[id - 1];

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fingerprint } from '../kernel/fingerprint';
 import { storedFile } from '../kernel/stored';
 import { branchSchema, projectPathSchema } from './project.schema';
 
@@ -357,6 +358,31 @@ export type Suite = z.infer<typeof suiteSchema>;
 export type SuiteResult = z.infer<typeof suiteResultSchema>;
 export type TestRun = z.infer<typeof testRunSchema>;
 export type TestCacheEntry = z.infer<typeof testCacheEntrySchema>;
+
+/**
+ * A chave de uma bateria numa execução, no cache dos testes: a árvore da foto (o código, com o que não
+ * foi commitado), a base (`VERBO_BASE`), o id e o resumo do que a define na receita (o comando, o
+ * limite, o setup, as variáveis e os arquivos que entram na cópia). Sem a árvore (uma execução
+ * antiga) ou sem a bateria na receita, nenhuma.
+ */
+export function testCacheKey(
+  run: Omit<TestRun, 'ahead'>,
+  recipe: Recipe,
+  id: string,
+): string | undefined {
+  const suite = recipe.tests?.suites.find((one) => one.id === id);
+  if (run.tree === undefined || suite === undefined) return undefined;
+  const definition = JSON.stringify([
+    suite.run,
+    suite.timeout,
+    recipe.setup,
+    recipe.env,
+    recipe.copy,
+    recipe.compose,
+    recipe.tests?.envFile ?? null,
+  ]);
+  return [run.tree, run.base ?? '-', id, fingerprint(definition)].join(' ');
+}
 
 /** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
 export const recipeStored = storedFile(recipeSchema, 1, {});

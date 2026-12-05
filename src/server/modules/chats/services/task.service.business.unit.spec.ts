@@ -12,6 +12,23 @@ import { ManifestsRepository } from '../../projects/repositories/manifests.repos
 import { TaskService } from './task.service';
 import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { RuntimeService } from '../../connections/services/runtime.service';
+import { BeginService } from '../../metrics/services/begin.service';
+import { StartService } from '../../metrics/services/start.service';
+import { IterateService } from '../../metrics/services/iterate.service';
+import { IteratingService } from '../../metrics/services/iterating.service';
+import { AttributeService } from '../../metrics/services/attribute.service';
+import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
+
+/** O começo, a iteração e o vínculo das execuções das métricas, sobre o mesmo registro e relógio. */
+function tracking(runs: RunsRepository, clock: ClockProvider) {
+  const begin = new BeginService(runs, clock);
+  return {
+    start: new StartService(begin, runs, clock),
+    iterate: new IterateService(begin, runs, clock),
+    iterating: new IteratingService(runs),
+    attribute: new AttributeService(runs),
+  };
+}
 
 const project = mkdtempSync(join(tmpdir(), 'verbo-task-'));
 const AT = '2026-11-28T00:00:00.000Z';
@@ -21,13 +38,11 @@ describe('TaskService', () => {
   test('[TASK-BUS-U01] a turn retried by evals is recorded inside the same call', async () => {
     const disk = new FsAdapter('/');
     new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
-    const runs = new RunsRepository(
-      new FsAdapter(join(project, 'private')),
-      disk,
-      new ScriptedMock(AT, ['a'.repeat(32)]),
-    );
+    const runsClock = new ScriptedMock(AT, ['a'.repeat(32)]);
+    const runs = new RunsRepository(new FsAdapter(join(project, 'private')), disk, runsClock);
+    const track = tracking(runs, runsClock);
     const tasks = new TaskService(
-      runs,
+      { runs: runs, start: track.start, iterate: track.iterate, iterating: track.iterating },
       {
         execute: async (id, first, launch, observer) => {
           await first;
@@ -98,14 +113,12 @@ describe('TaskService', () => {
     const disk = new FsAdapter('/');
     const recordedIds = ['b', 'a', 'c', 'd'].map((char) => char.repeat(32));
     new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
-    const runs = new RunsRepository(
-      new FsAdapter(join(project, 'private')),
-      disk,
-      new ScriptedMock(AT, recordedIds),
-    );
+    const runsClock = new ScriptedMock(AT, recordedIds);
+    const runs = new RunsRepository(new FsAdapter(join(project, 'private')), disk, runsClock);
+    const track = tracking(runs, runsClock);
     const evaluated: string[] = [];
     const tasks = new TaskService(
-      runs,
+      { runs: runs, start: track.start, iterate: track.iterate, iterating: track.iterating },
       {
         execute: (id, first) => {
           evaluated.push(id);
@@ -156,7 +169,7 @@ describe('TaskService', () => {
       task.id,
       (before) => {
         before?.(task);
-        runs.pull(task.id, url, true);
+        track.attribute.execute(task.id, url, true);
         return Promise.resolve(ok(Promise.resolve(reply)));
       },
       launch,
@@ -181,16 +194,14 @@ describe('TaskService', () => {
   test('[TASK-BUS-U03] each delegation from the person’s conversation is a new task; a message to the agent continues its own', async () => {
     const disk = new FsAdapter('/');
     new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
-    const runs = new RunsRepository(
-      new FsAdapter(join(project, 'private')),
-      disk,
-      new ScriptedMock(
-        AT,
-        ['a', 'b', 'c', 'd'].map((char) => char.repeat(32)),
-      ),
+    const runsClock = new ScriptedMock(
+      AT,
+      ['a', 'b', 'c', 'd'].map((char) => char.repeat(32)),
     );
+    const runs = new RunsRepository(new FsAdapter(join(project, 'private')), disk, runsClock);
+    const track = tracking(runs, runsClock);
     const tasks = new TaskService(
-      runs,
+      { runs: runs, start: track.start, iterate: track.iterate, iterating: track.iterating },
       { execute: (_id, first) => first },
       new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
     );
@@ -247,16 +258,14 @@ describe('TaskService', () => {
   test('[TASK-BUS-U04] the person’s turns in a worktree are iteration executions, counted from the moment the agent creates it', async () => {
     const disk = new FsAdapter('/');
     new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
-    const runs = new RunsRepository(
-      new FsAdapter(join(project, 'private')),
-      disk,
-      new ScriptedMock(
-        AT,
-        ['1', 'a', '2', 'b'].map((char) => char.repeat(32)),
-      ),
+    const runsClock = new ScriptedMock(
+      AT,
+      ['1', 'a', '2', 'b'].map((char) => char.repeat(32)),
     );
+    const runs = new RunsRepository(new FsAdapter(join(project, 'private')), disk, runsClock);
+    const track = tracking(runs, runsClock);
     const tasks = new TaskService(
-      runs,
+      { runs: runs, start: track.start, iterate: track.iterate, iterating: track.iterating },
       { execute: (_id, first) => first },
       new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
     );
@@ -282,7 +291,7 @@ describe('TaskService', () => {
       (before) => {
         before?.(person);
         // A ferramenta create_worktree no meio do turno.
-        runs.iterate(person);
+        track.iterate.execute(person);
         return Promise.resolve(ok(Promise.resolve(reply)));
       },
       launch,

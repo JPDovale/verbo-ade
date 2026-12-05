@@ -2962,6 +2962,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/agents/handlers/bind.handler.ts": {
+      "code": "CNBINH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/agents/handlers/get.handler.ts": {
       "code": "AGGETH",
       "categories": {
@@ -3016,8 +3025,8 @@
       },
       "level": "unit"
     },
-    "src/server/modules/tests/services/evals.service.ts": {
-      "code": "AGEVAL",
+    "src/server/modules/agents/services/bind.service.ts": {
+      "code": "CNBINS",
       "categories": {
         "business": true,
         "validation": false,
@@ -3027,15 +3036,6 @@
     },
     "src/server/modules/agents/services/get.service.ts": {
       "code": "AGGETS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/tests/services/ground.service.ts": {
-      "code": "AGGRND",
       "categories": {
         "business": true,
         "validation": false,
@@ -3081,15 +3081,6 @@
     },
     "src/server/modules/approvals/repositories/grants.repository.ts": {
       "code": "APREPO",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/chats/services/approval-tools.service.ts": {
-      "code": "APTOOL",
       "categories": {
         "business": true,
         "validation": false,
@@ -3385,8 +3376,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/approval-tools.service.ts": {
+      "code": "APTOOL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/archive.service.ts": {
       "code": "CHARCS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/ask.service.ts": {
+      "code": "ASK",
       "categories": {
         "business": true,
         "validation": false,
@@ -3448,6 +3457,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/deadline.service.ts": {
+      "code": "DEADLI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/delegate.service.ts": {
       "code": "DELEGA",
       "categories": {
@@ -3477,6 +3495,15 @@
     },
     "src/server/modules/chats/services/file.service.ts": {
       "code": "CHFILS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/follow.service.ts": {
+      "code": "FOLLOW",
       "categories": {
         "business": true,
         "validation": false,
@@ -3538,6 +3565,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/occupy.service.ts": {
+      "code": "OCCUPY",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/offer.service.ts": {
       "code": "CHOFFR",
       "categories": {
@@ -3558,6 +3594,15 @@
     },
     "src/server/modules/chats/services/pictures.service.ts": {
       "code": "CHPICS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/pull-tools.service.ts": {
+      "code": "GHTOOL",
       "categories": {
         "business": true,
         "validation": false,
@@ -3612,6 +3657,15 @@
     },
     "src/server/modules/chats/services/remove.service.ts": {
       "code": "CHREMS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/rename.service.ts": {
+      "code": "RENAME",
       "categories": {
         "business": true,
         "validation": false,
@@ -3745,6 +3799,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/turn.service.ts": {
+      "code": "TURN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/code-host/handlers/cancel.handler.ts": {
       "code": "GHCANH",
       "categories": {
@@ -3871,15 +3934,6 @@
       },
       "level": "unit"
     },
-    "src/server/modules/chats/services/pull-tools.service.ts": {
-      "code": "GHTOOL",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/server/modules/commands/handlers/save.handler.ts": {
       "code": "CMSAVH",
       "categories": {
@@ -3972,15 +4026,6 @@
     },
     "src/server/modules/connections/handlers/answer.handler.ts": {
       "code": "CNANSH",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/agents/handlers/bind.handler.ts": {
-      "code": "CNBINH",
       "categories": {
         "business": true,
         "validation": true,
@@ -4152,15 +4197,6 @@
     },
     "src/server/modules/connections/services/answer.service.ts": {
       "code": "CNANSS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/agents/services/bind.service.ts": {
-      "code": "CNBINS",
       "categories": {
         "business": true,
         "validation": false,
@@ -4438,8 +4474,44 @@
       },
       "level": "unit"
     },
+    "src/server/modules/metrics/services/attribute.service.ts": {
+      "code": "ATTRIB",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/metrics/services/begin.service.ts": {
+      "code": "BEGIN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/metrics/services/details.service.ts": {
       "code": "DETAIL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/metrics/services/iterate.service.ts": {
+      "code": "ITERAT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/metrics/services/iterating.service.ts": {
+      "code": "ITER0",
       "categories": {
         "business": true,
         "validation": false,
@@ -4476,6 +4548,15 @@
     },
     "src/server/modules/metrics/services/settle.service.ts": {
       "code": "SETTLE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/metrics/services/start.service.ts": {
+      "code": "STAR1",
       "categories": {
         "business": true,
         "validation": false,
@@ -5203,15 +5284,6 @@
       },
       "level": "unit"
     },
-    "src/server/modules/chats/services/rename.service.ts": {
-      "code": "RENAME",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/server/modules/sandboxes/services/reset.service.ts": {
       "code": "RESET",
       "categories": {
@@ -5743,6 +5815,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/tests/services/admit.service.ts": {
+      "code": "ADMIT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/tests/services/battery.service.ts": {
       "code": "BATTER",
       "categories": {
@@ -5779,6 +5860,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/tests/services/evals.service.ts": {
+      "code": "AGEVAL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/tests/services/execute.service.ts": {
       "code": "EXECUT",
       "categories": {
@@ -5799,6 +5889,15 @@
     },
     "src/server/modules/tests/services/follow.service.ts": {
       "code": "TSFOLL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/tests/services/ground.service.ts": {
+      "code": "AGGRND",
       "categories": {
         "business": true,
         "validation": false,
@@ -5878,8 +5977,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/tests/services/recall.service.ts": {
+      "code": "RECALL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/tests/services/recover.service.ts": {
       "code": "RECO0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/tests/services/remember.service.ts": {
+      "code": "REMEMB",
       "categories": {
         "business": true,
         "validation": false,
@@ -5898,6 +6015,15 @@
     },
     "src/server/modules/tests/services/slot.service.ts": {
       "code": "SLOT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/tests/services/step.service.ts": {
+      "code": "STEP",
       "categories": {
         "business": true,
         "validation": false,

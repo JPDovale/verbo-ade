@@ -4,7 +4,7 @@ import type { Chat, Launch, Reply } from '../../../../shared/schemas/chat.schema
 import { registeredEffortOf } from '../../../../shared/schemas/harness.schema';
 import type { RoundsService } from './rounds.service';
 import type { RuntimePort } from '../../connections/public.port';
-import type { RunsPort } from '../../metrics/public.port';
+import type { ExecutionsPort } from '../../metrics/public.port';
 
 type Begun = Result<Promise<Result<Reply, AppError>>, AppError>;
 type Start = (before?: Parameters<Launch>[2]) => Promise<Begun>;
@@ -21,18 +21,18 @@ function statusOf(reply: Result<Reply, AppError>): 'succeeded' | 'failed' | 'int
 /** O limite de uma chamada de agente: do primeiro turno até o resultado dos evals. */
 export class TaskService {
   constructor(
-    private readonly runs: RunsPort,
+    private readonly executions: ExecutionsPort,
     private readonly rounds: EvaluationService,
     private readonly runtimes: RuntimePort,
   ) {}
 
   async execute(id: string, first: Start, launch: Launch, entry: Entry): Promise<Begun> {
     if (entry === 'recover') return await this.recover(id, first, launch);
-    if (this.runs.has(id))
+    if (this.executions.runs.has(id))
       return fail({ code: 'busy', message: 'A tarefa ainda está em andamento.' });
     if (entry === 'send') return await this.send(id, first);
     const started = await first((chat) =>
-      this.runs.start(chat, entry.caller, entry.inherits, this.effortOf(chat)),
+      this.executions.start.execute(chat, entry.caller, entry.inherits, this.effortOf(chat)),
     );
     return this.evaluate(id, started, launch);
   }
@@ -43,12 +43,12 @@ export class TaskService {
   }
 
   private async recover(id: string, first: Start, launch: Launch): Promise<Begun> {
-    const humanTurn = this.runs.hasHumanTurn(id);
+    const humanTurn = this.executions.runs.hasHumanTurn(id);
     const started = await first();
     if (!started.ok) {
       if (started.error.code !== 'busy') {
-        this.runs.finish(id, 'interrupted');
-        if (humanTurn) this.runs.humanEnd(id);
+        this.executions.runs.finish(id, 'interrupted');
+        if (humanTurn) this.executions.runs.humanEnd(id);
       }
       return started;
     }
@@ -57,16 +57,20 @@ export class TaskService {
   }
 
   private evaluate(id: string, started: Begun, launch: Launch): Begun {
-    return started.ok && this.runs.has(id) ? ok(this.finish(id, started.value, launch)) : started;
+    return started.ok && this.executions.runs.has(id)
+      ? ok(this.finish(id, started.value, launch))
+      : started;
   }
 
   private async send(id: string, first: Start): Promise<Begun> {
     const started = await first((chat) => {
-      this.runs.humanStart(chat);
+      this.executions.runs.humanStart(chat);
       // Uma mensagem a um agente delegado é mais uma execução da tarefa dele.
-      if (chat.parent !== undefined) this.runs.start(chat, chat.id, true, this.effortOf(chat));
+      if (chat.parent !== undefined)
+        this.executions.start.execute(chat, chat.id, true, this.effortOf(chat));
       // A da pessoa numa worktree, mais uma da iteração.
-      if (this.runs.iterates(chat)) this.runs.iterate(chat, this.effortOf(chat));
+      if (this.executions.iterating.execute(chat))
+        this.executions.iterate.execute(chat, this.effortOf(chat));
     });
     return started.ok ? ok(this.finishHumanTurn(id, started.value)) : started;
   }
@@ -82,8 +86,8 @@ export class TaskService {
       status = statusOf(reply);
       return reply;
     } finally {
-      this.runs.finish(id, status);
-      this.runs.humanEnd(id);
+      this.executions.runs.finish(id, status);
+      this.executions.runs.humanEnd(id);
     }
   }
 
@@ -99,14 +103,14 @@ export class TaskService {
     let finished = false;
     try {
       const reply = await this.rounds.execute(id, this.turn(id, first), tracked, {
-        next: this.runs.rounds(id) + 1,
-        evaluated: (results) => this.runs.evals(id, results),
+        next: this.executions.runs.rounds(id) + 1,
+        evaluated: (results) => this.executions.runs.evals(id, results),
       });
-      this.runs.finish(id, statusOf(reply));
+      this.executions.runs.finish(id, statusOf(reply));
       finished = true;
       return reply;
     } finally {
-      if (!finished) this.runs.finish(id, 'interrupted');
+      if (!finished) this.executions.runs.finish(id, 'interrupted');
     }
   }
 
@@ -115,7 +119,7 @@ export class TaskService {
     reading: Promise<Result<Reply, AppError>>,
   ): Promise<Result<Reply, AppError>> {
     const reply = await reading;
-    this.runs.turn(id, reply.ok ? reply.value.tokens : undefined);
+    this.executions.runs.turn(id, reply.ok ? reply.value.tokens : undefined);
     return reply;
   }
 }
