@@ -6,8 +6,8 @@ import type { Chat } from '../../../../shared/schemas/chat.schema';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
-import { TranscriptsRepository } from '../../chats/repositories/transcripts.repository';
-import { RecordsRepository } from '../repositories/records.repository';
+import { TranscriptsRepository } from '../repositories/transcripts.repository';
+import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
 import { RenameService } from './rename.service';
 
 const roots: string[] = [];

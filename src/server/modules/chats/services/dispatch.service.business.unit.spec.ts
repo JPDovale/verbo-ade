@@ -42,8 +42,8 @@ import { ManifestsRepository } from '../../projects/repositories/manifests.repos
 import { LineageService } from '../../tests/services/lineage.service';
 
 import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
-import { EvalsService } from '../../agents/services/evals.service';
-import { GroundService } from '../../agents/services/ground.service';
+import { EvalsService } from '../../tests/services/evals.service';
+import { GroundService } from '../../tests/services/ground.service';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 

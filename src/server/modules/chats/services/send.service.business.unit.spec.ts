@@ -19,9 +19,9 @@ import { BindingsRepository } from '../../connections/repositories/bindings.repo
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { CheckService } from '../../tests/services/check.service';
 import { RoundsService } from './rounds.service';
-import { EvalsService } from '../../agents/services/evals.service';
-import { GroundService } from '../../agents/services/ground.service';
-import { ToolsService as GithubToolsService } from '../../code-host/services/tools.service';
+import { EvalsService } from '../../tests/services/evals.service';
+import { GroundService } from '../../tests/services/ground.service';
+import { PullToolsService as GithubToolsService } from './pull-tools.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { DriveService } from '../../browser/services/drive.service';
 import { RecordedMock as TransportMock } from '../../../shared/providers/transport/mocks/recorded.mock';
@@ -102,7 +102,7 @@ import { ViewService as SandboxViewService } from '../../sandboxes/services/view
 import { ToolsService as SandboxToolsService } from '../../sandboxes/services/tools.service';
 import { LineageService } from '../../tests/services/lineage.service';
 import { LookService } from '../../sandboxes/services/look.service';
-import { RenameService } from '../../sandboxes/services/rename.service';
+import { RenameService } from './rename.service';
 import { ReadService } from './read.service';
 import { DossierService } from './dossier.service';
 import { CreateService as SandboxCreateService } from '../../sandboxes/services/create.service';

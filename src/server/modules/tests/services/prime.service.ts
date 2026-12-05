@@ -2,8 +2,7 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
-import type { RecordsRepository } from '../../sandboxes/repositories/records.repository';
-import type { RunService } from '../../sandboxes/services/run.service';
+import type { RecordsPort, RunPort } from '../../sandboxes/public.port';
 
 /**
  * Prepara a cópia de uma vaga: roda o `setup` da receita quando ele ou o código da foto mudou desde
@@ -15,8 +14,8 @@ import type { RunService } from '../../sandboxes/services/run.service';
 export class PrimeService {
   constructor(
     private readonly git: GitProvider,
-    private readonly records: RecordsRepository,
-    private readonly run: RunService,
+    private readonly records: RecordsPort,
+    private readonly run: RunPort,
   ) {}
 
   async execute(

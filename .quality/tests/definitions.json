@@ -3016,7 +3016,7 @@
       },
       "level": "unit"
     },
-    "src/server/modules/agents/services/evals.service.ts": {
+    "src/server/modules/tests/services/evals.service.ts": {
       "code": "AGEVAL",
       "categories": {
         "business": true,
@@ -3034,7 +3034,7 @@
       },
       "level": "unit"
     },
-    "src/server/modules/agents/services/ground.service.ts": {
+    "src/server/modules/tests/services/ground.service.ts": {
       "code": "AGGRND",
       "categories": {
         "business": true,
@@ -3088,7 +3088,7 @@
       },
       "level": "unit"
     },
-    "src/server/modules/approvals/services/approval-tools.service.ts": {
+    "src/server/modules/chats/services/approval-tools.service.ts": {
       "code": "APTOOL",
       "categories": {
         "business": true,
@@ -3871,7 +3871,7 @@
       },
       "level": "unit"
     },
-    "src/server/modules/code-host/services/tools.service.ts": {
+    "src/server/modules/chats/services/pull-tools.service.ts": {
       "code": "GHTOOL",
       "categories": {
         "business": true,
@@ -3979,7 +3979,7 @@
       },
       "level": "unit"
     },
-    "src/server/modules/connections/handlers/bind.handler.ts": {
+    "src/server/modules/agents/handlers/bind.handler.ts": {
       "code": "CNBINH",
       "categories": {
         "business": true,
@@ -4159,7 +4159,7 @@
       },
       "level": "unit"
     },
-    "src/server/modules/connections/services/bind.service.ts": {
+    "src/server/modules/agents/services/bind.service.ts": {
       "code": "CNBINS",
       "categories": {
         "business": true,
@@ -5203,7 +5203,7 @@
       },
       "level": "unit"
     },
-    "src/server/modules/sandboxes/services/rename.service.ts": {
+    "src/server/modules/chats/services/rename.service.ts": {
       "code": "RENAME",
       "categories": {
         "business": true,

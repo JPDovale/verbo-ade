@@ -3,10 +3,10 @@ import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import { COLORS } from '../../../../shared/kernel/terminal';
 import type { Suite, SuiteResult, TestRun } from '../../../../shared/schemas/sandbox.schema';
 import type { ContainersProvider } from '../../../shared/providers/containers/containers.provider';
-import type { ExposeService } from '../../approvals/services/expose.service';
 import type { QueueRepository } from '../repositories/queue.repository';
 import type { Ready } from './provision.service';
 import type { SuiteService } from './suite.service';
+import type { ExposePort } from '../../approvals/public.port';
 
 /** Como uma execução terminou: o estado e, num erro, o motivo. */
 export interface Outcome {
@@ -28,7 +28,7 @@ export class BatteryService {
     private readonly suite: SuiteService,
     private readonly queue: QueueRepository,
     private readonly containers: ContainersProvider,
-    private readonly approvals?: ExposeService,
+    private readonly approvals?: ExposePort,
   ) {}
 
   async execute(run: TestRun, ready: Ready): Promise<Outcome> {

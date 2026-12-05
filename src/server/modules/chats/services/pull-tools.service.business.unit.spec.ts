@@ -12,9 +12,9 @@ import {
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
 import { TranscriptsRepository } from '../../chats/repositories/transcripts.repository';
 import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
-import { RenameService } from '../../sandboxes/services/rename.service';
-import { AccountsRepository } from '../repositories/accounts.repository';
-import { ToolsService } from './tools.service';
+import { RenameService } from './rename.service';
+import { AccountsRepository } from '../../code-host/repositories/accounts.repository';
+import { PullToolsService } from './pull-tools.service';
 
 const roots: string[] = [];
 
@@ -84,7 +84,7 @@ function world(script: CodeHostScript = {}, connected = true) {
     git,
     records,
     added,
-    tools: new ToolsService(accounts, github, rename),
+    tools: new PullToolsService(accounts, github, rename),
   };
 }
 
@@ -107,7 +107,7 @@ const FAIL = {
 } as const;
 const PENDING = { ...FAIL, bucket: 'pending' } as const;
 
-describe('ToolsService (github)', () => {
+describe('PullToolsService', () => {
   test('[GHTOOL-BUS-U01] a chat in a project, with a GitHub account, gets push, pull request, checks and read; outside a project or without an account, none', () => {
     const { tools } = world();
     const free: Chat = { ...TASK, id: 'livre', project: undefined, worktree: undefined };

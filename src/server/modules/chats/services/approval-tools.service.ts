@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import type { Answer, AppTool, Chat } from '../../../../shared/schemas/chat.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
-import type { TurnsRepository } from '../../chats/repositories/turns.repository';
-import type { GrantsRepository } from '../repositories/grants.repository';
-import type { ScopeService } from './scope.service';
+import type { TurnsRepository } from '../repositories/turns.repository';
+import type { GrantsPort, ScopePort } from '../../approvals/public.port';
 
 /** A entrada da `request_approval`. */
 const requestInput = z.object({
@@ -69,9 +68,9 @@ function report(
 export class ApprovalToolsService {
   constructor(
     private readonly turns: TurnsRepository,
-    private readonly scope: ScopeService,
+    private readonly scope: ScopePort,
     private readonly clock: ClockProvider,
-    private readonly grants: GrantsRepository,
+    private readonly grants: GrantsPort,
   ) {}
 
   execute(chat: Chat): AppTool[] {

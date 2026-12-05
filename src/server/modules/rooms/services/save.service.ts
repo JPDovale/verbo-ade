@@ -1,8 +1,8 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
 import type { Room } from '../../../../shared/schemas/room.schema';
-import type { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
 import type { PlansRepository } from '../repositories/plans.repository';
+import type { DefinitionsPort } from '../../agents/public.port';
 
 /** O que está errado na sala, dado quem existe: um texto por problema. */
 function problemsOf(room: Room, agents: ReadonlySet<string>): string[] {
@@ -33,7 +33,7 @@ function problemsOf(room: Room, agents: ReadonlySet<string>): string[] {
 export class SaveService {
   constructor(
     private readonly plans: PlansRepository,
-    private readonly agents: DefinitionsRepository,
+    private readonly agents: DefinitionsPort,
   ) {}
 
   execute(room: Room, project?: string, revision?: string): Result<Room, AppError> {

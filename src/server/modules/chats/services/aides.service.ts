@@ -1,7 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { AppTool, Chat, Launch } from '../../../../shared/schemas/chat.schema';
-import type { ApprovalToolsService } from '../../approvals/services/approval-tools.service';
+import type { ApprovalToolsService } from './approval-tools.service';
 import type { ContinueService } from './continue.service';
 import type { SubagentsService } from './subagents.service';
 

@@ -3,10 +3,9 @@ import { nextRun, parseCron } from '../../../../shared/kernel/cron';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { BrokenTrigger, Trigger } from '../../../../shared/schemas/trigger.schema';
-import type { PeopleRepository } from '../../projects/repositories/people.repository';
-import type { PersonService } from '../../projects/services/person.service';
 import type { Found, FilesRepository } from '../repositories/files.repository';
 import type { RunsService } from './runs.service';
+import type { PeoplePort, PersonPort } from '../../projects/public.port';
 
 /** Os gatilhos e os arquivos com problema. */
 export interface Listing {
@@ -28,8 +27,8 @@ function nextOf(found: Found, now: number): string | null {
 export class ScanService {
   constructor(
     private readonly files: FilesRepository,
-    private readonly person: PersonService,
-    private readonly people: PeopleRepository,
+    private readonly person: PersonPort,
+    private readonly people: PeoplePort,
     private readonly runs: RunsService,
   ) {}
 

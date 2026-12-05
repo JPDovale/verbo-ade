@@ -11,7 +11,7 @@ import { RelayRepository } from '../../browser/repositories/relay.repository';
 import { DriveService } from '../../browser/services/drive.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { AccountsRepository } from '../../code-host/repositories/accounts.repository';
-import { ToolsService as GithubToolsService } from '../../code-host/services/tools.service';
+import { PullToolsService as GithubToolsService } from './pull-tools.service';
 import { BenchService } from './bench.service';
 
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
@@ -37,7 +37,7 @@ import { ToolsService as SandboxToolsService } from '../../sandboxes/services/to
 import { LookService } from '../../sandboxes/services/look.service';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
-import { RenameService } from '../../sandboxes/services/rename.service';
+import { RenameService } from './rename.service';
 import { ReadService } from './read.service';
 import { DossierService } from './dossier.service';
 

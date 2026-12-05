@@ -6,7 +6,7 @@ import type { SandboxRecord, Suite, SuiteResult } from '../../../../shared/schem
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { SupervisorProvider } from '../../../shared/providers/supervisor/supervisor.provider';
 import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
-import type { RunsRepository } from '../../sandboxes/repositories/runs.repository';
+import type { RunsPort } from '../../sandboxes/public.port';
 
 /** O tanto do fim da saída de uma bateria que vai no resultado. */
 const TAIL = 6000;
@@ -29,7 +29,7 @@ function statusOf(expired: boolean, code: number | null): SuiteResult['status'] 
  */
 export class SuiteService {
   constructor(
-    private readonly runs: RunsRepository,
+    private readonly runs: RunsPort,
     private readonly supervisor: SupervisorProvider,
     private readonly clock: ClockProvider,
     /** Com o transporte, cada pedaço da saída é avisado (`tests:wrote`, com o id da execução). */

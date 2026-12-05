@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.mock';
-import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
-import { BindingsRepository } from '../repositories/bindings.repository';
-import { RegistryRepository } from '../repositories/registry.repository';
+import { DefinitionsRepository } from '../repositories/definitions.repository';
+import { BindingsRepository } from '../../connections/repositories/bindings.repository';
+import { RegistryRepository } from '../../connections/repositories/registry.repository';
 import { BindService } from './bind.service';
 
 const dirs: string[] = [];

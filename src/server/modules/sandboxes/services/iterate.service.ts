@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import type { AppTool, Chat, Worktree } from '../../../../shared/schemas/chat.schema';
 import { registeredEffortOf } from '../../../../shared/schemas/harness.schema';
-import type { RuntimeService } from '../../connections/services/runtime.service';
-import type { RunsRepository } from '../../metrics/repositories/runs.repository';
 import type { AssignService } from './assign.service';
 import type { OwnService } from './own.service';
+import type { RuntimePort } from '../../connections/public.port';
+import type { RunsPort } from '../../metrics/public.port';
 
 const input = z.object({
   name: z
@@ -37,8 +37,8 @@ export class IterateService {
   constructor(
     private readonly assign: AssignService,
     private readonly own: OwnService,
-    private readonly runs: RunsRepository,
-    private readonly runtimes: RuntimeService,
+    private readonly runs: RunsPort,
+    private readonly runtimes: RuntimePort,
   ) {}
 
   execute(chat: Chat): AppTool[] {

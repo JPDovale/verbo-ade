@@ -4,7 +4,7 @@ import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { PullDetails } from '../../../../shared/schemas/metrics.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { CodeHostProvider } from '../../../shared/providers/code-host/code-host.provider';
-import type { AccountsRepository } from '../../code-host/repositories/accounts.repository';
+import type { AccountsPort } from '../../code-host/public.port';
 
 /** Por quanto tempo o que o GitHub disse de um PR vale (passar o mouse de novo não pergunta outra vez). */
 const FRESH_MS = 60_000;
@@ -70,7 +70,7 @@ export class DetailsService {
 
   constructor(
     private readonly github: CodeHostProvider,
-    private readonly accounts: AccountsRepository,
+    private readonly accounts: AccountsPort,
     private readonly clock: ClockProvider,
   ) {}
 

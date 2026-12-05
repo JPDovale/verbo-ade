@@ -1,12 +1,12 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
-import type { RunsRepository } from '../../metrics/repositories/runs.repository';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { TurnsRepository } from '../repositories/turns.repository';
+import type { RunsPort } from '../../metrics/public.port';
 
 /** A tarefa de iteração da conversa: se ela itera e marcar a tarefa como concluída. */
-type IterationsRepository = Pick<RunsRepository, 'iterates' | 'conclude'>;
+type IterationsRepository = Pick<RunsPort, 'iterates' | 'conclude'>;
 
 const NOT_ITERATING = {
   code: 'not-iterating',

@@ -70,6 +70,10 @@
         "role": "handler",
         "description": "A entrada de cada operação do IPC no módulo: atende o contrato chamando um service."
       },
+      "server/modules/*": {
+        "role": "port",
+        "description": "A porta de cada módulo do servidor (public.port.ts): só tipos, o que os outros módulos enxergam dele, recortes dos repositories e services do módulo."
+      },
       "server/modules/*/handlers": {
         "role": "handler",
         "description": "A entrada de cada operação do IPC no módulo: atende o contrato chamando um service (no servidor)."
@@ -147,7 +151,38 @@
       "src/server/shared/providers/log/adapters/rotating-file.adapter.ts": "O log do servidor: linhas acrescentadas ao fim e arquivos girados por rename, na pasta privada.",
       "src/server/shared/providers/supervisor/adapters/child-process.adapter.ts": "O livro dos grupos de processo vivos, para colher os órfãos na próxima subida, na pasta privada."
     },
-    "timers": ["src/renderer/src/shared/hooks/use-sample.hook.ts"]
+    "timers": ["src/renderer/src/shared/hooks/use-sample.hook.ts"],
+    "modules": {
+      "agents": ["connections"],
+      "approvals": ["projects"],
+      "browser": [],
+      "chats": [
+        "agents",
+        "approvals",
+        "browser",
+        "code-host",
+        "commands",
+        "connections",
+        "metrics",
+        "projects",
+        "rooms",
+        "sandboxes",
+        "tests"
+      ],
+      "code-host": [],
+      "commands": [],
+      "connections": [],
+      "host": ["chats"],
+      "machine": [],
+      "metrics": ["code-host"],
+      "projects": ["agents", "connections"],
+      "rooms": ["agents"],
+      "sandboxes": ["connections", "metrics", "projects"],
+      "settings": ["agents", "connections"],
+      "terminals": ["sandboxes"],
+      "tests": ["agents", "approvals", "projects", "sandboxes"],
+      "triggers": ["agents", "chats", "projects", "sandboxes"]
+    }
   },
   "tools": {
     "quality": {
@@ -156,7 +191,7 @@
         "cli": "Os comandos (check, test, format, hooks, pre-commit, commit-msg) e a leitura dos argumentos.",
         "shared": "O que todo gate usa: arquivos, leitura de código, caminhos, problemas, papéis e o manifesto.",
         "shared/config": "As variáveis de ambiente da ferramenta.",
-        "structure": "As regras de estrutura VERBO-S001 a S029.",
+        "structure": "As regras de estrutura VERBO-S001 a S031.",
         "tests": "O motor de testes: definições, regras das specs (VERBO-T), execução, baselines e mutação.",
         "gates": "Cada gate do pnpm check e a ordem em que rodam.",
         "diff": "A política de diff: achados FIX e HUMAN sobre o que mudou."

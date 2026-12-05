@@ -1,9 +1,9 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { pieceOf, type Piece } from '../../../../shared/kernel/cursor';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import type { RunsRepository } from '../../sandboxes/repositories/runs.repository';
 import type { QueueRepository } from '../repositories/queue.repository';
 import type { LocateService } from './locate.service';
+import type { RunsPort } from '../../sandboxes/public.port';
 
 /**
  * A saída de uma execução: a da vaga enquanto ela roda, a guardada depois que termina; limpa, ou
@@ -12,7 +12,7 @@ import type { LocateService } from './locate.service';
 export class LogService {
   constructor(
     private readonly queue: QueueRepository,
-    private readonly runs: RunsRepository,
+    private readonly runs: RunsPort,
     private readonly locate: LocateService,
   ) {}
 

@@ -5,9 +5,9 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { connectionsContract } from '../../../../shared/contracts/connections.contract';
 import { dispatch } from '../../../../shared/kernel/dispatch';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
-import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
-import { BindingsRepository } from '../repositories/bindings.repository';
-import { RegistryRepository } from '../repositories/registry.repository';
+import { DefinitionsRepository } from '../repositories/definitions.repository';
+import { BindingsRepository } from '../../connections/repositories/bindings.repository';
+import { RegistryRepository } from '../../connections/repositories/registry.repository';
 import { BindService } from '../services/bind.service';
 import { BindHandler } from './bind.handler';
 

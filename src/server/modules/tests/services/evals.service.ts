@@ -1,9 +1,9 @@
 import type { Agent, AgentEval } from '../../../../shared/schemas/agent.schema';
 import type { EvalResult } from '../../../../shared/schemas/chat.schema';
 import type { SupervisorProvider } from '../../../shared/providers/supervisor/supervisor.provider';
-import type { CheckService } from '../../tests/services/check.service';
-import type { DefinitionsRepository } from '../repositories/definitions.repository';
+import type { CheckService } from './check.service';
 import type { GroundService } from './ground.service';
+import type { DefinitionsPort } from '../../agents/public.port';
 
 /** Quanto tempo um script pode rodar quando o eval não diz (em minutos). */
 const DEFAULT_TIMEOUT = 10;
@@ -49,7 +49,7 @@ function unrun(check: AgentEval, error: string): EvalResult {
  */
 export class EvalsService {
   constructor(
-    private readonly definitions: DefinitionsRepository,
+    private readonly definitions: DefinitionsPort,
     private readonly supervisor: SupervisorProvider,
     private readonly suites: CheckService,
     private readonly ground: GroundService,

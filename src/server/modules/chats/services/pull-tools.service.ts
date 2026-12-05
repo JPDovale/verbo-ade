@@ -8,9 +8,9 @@ import type {
   Checkout,
   CodeHostProvider,
 } from '../../../shared/providers/code-host/code-host.provider';
-import type { RenameService } from '../../sandboxes/services/rename.service';
-import type { LinkService } from '../../metrics/services/link.service';
-import type { AccountsRepository } from '../repositories/accounts.repository';
+import type { RenameService } from './rename.service';
+import type { AccountsPort } from '../../code-host/public.port';
+import type { LinkPort } from '../../metrics/public.port';
 
 const pushInput = z.object({});
 
@@ -100,12 +100,12 @@ interface Place {
  * para `main`/`master` direto, nada é forçado, e o merge fica com a pessoa. Fora de um projeto, ou
  * sem conta, nenhuma.
  */
-export class ToolsService {
+export class PullToolsService {
   constructor(
-    private readonly accounts: AccountsRepository,
+    private readonly accounts: AccountsPort,
     private readonly host: CodeHostProvider,
     private readonly rename: RenameService,
-    private readonly links?: LinkService,
+    private readonly links?: LinkPort,
   ) {}
 
   execute(chat: Chat): AppTool[] {

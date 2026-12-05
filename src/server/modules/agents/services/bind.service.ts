@@ -1,8 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import type { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
-import type { BindingsRepository } from '../repositories/bindings.repository';
-import type { RegistryRepository } from '../repositories/registry.repository';
+import type { DefinitionsRepository } from '../repositories/definitions.repository';
+import type { BindingsPort, RegistryPort } from '../../connections/public.port';
 
 export interface Binding {
   readonly agent: string;
@@ -13,8 +12,8 @@ export interface Binding {
 export class BindService {
   constructor(
     private readonly definitions: DefinitionsRepository,
-    private readonly registry: RegistryRepository,
-    private readonly bindings: BindingsRepository,
+    private readonly registry: RegistryPort,
+    private readonly bindings: BindingsPort,
   ) {}
 
   execute(binding: Binding): Result<Binding, AppError> {

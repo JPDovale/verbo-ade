@@ -3,9 +3,9 @@ import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Agent } from '../../../../shared/schemas/agent.schema';
 import type { Chat } from '../../../../shared/schemas/chat.schema';
 import type { Room } from '../../../../shared/schemas/room.schema';
-import type { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
-import type { PlansRepository } from '../../rooms/repositories/plans.repository';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
+import type { DefinitionsPort } from '../../agents/public.port';
+import type { PlansPort } from '../../rooms/public.port';
 
 /**
  * A quem um agente passa partes do trabalho, pelo desenho das salas: as ligações de chamada que
@@ -27,8 +27,8 @@ function calleesOf(slug: string, rooms: readonly Room[]): Set<string> {
  */
 export class ReachService {
   constructor(
-    private readonly definitions: DefinitionsRepository,
-    private readonly plans: PlansRepository,
+    private readonly definitions: DefinitionsPort,
+    private readonly plans: PlansPort,
     private readonly transcripts: TranscriptsRepository,
   ) {}
 

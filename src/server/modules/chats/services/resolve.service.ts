@@ -1,10 +1,10 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { Chat } from '../../../../shared/schemas/chat.schema';
-import type { Account, AccountService } from '../../connections/services/account.service';
 import type { LinksRepository } from '../repositories/links.repository';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { Retarget, RetargetService } from './retarget.service';
+import type { Account, AccountPort } from '../../connections/public.port';
 
 /** Um chat pronto para rodar: ele e a conta que ele usa nesta máquina. */
 export interface Target {
@@ -17,7 +17,7 @@ export class ResolveService {
   constructor(
     private readonly transcripts: TranscriptsRepository,
     private readonly links: LinksRepository,
-    private readonly accounts: AccountService,
+    private readonly accounts: AccountPort,
     private readonly retarget: RetargetService,
   ) {}
 

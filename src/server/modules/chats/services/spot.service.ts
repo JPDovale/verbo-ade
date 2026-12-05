@@ -2,15 +2,15 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { openedPull, showsPull } from '../../../../shared/kernel/opened';
 import type { Result } from '../../../../shared/kernel/result';
 import type { Chat, TurnEvent } from '../../../../shared/schemas/chat.schema';
-import type { LinkService } from '../../metrics/services/link.service';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { Entry, Recorded, RecordService } from './record.service';
+import type { LinkPort } from '../../metrics/public.port';
 
 /** Quem grava no histórico: o que este serviço acompanha. */
 type HistoryService = Pick<RecordService, 'execute'>;
 
 /** Quem liga o PR à conversa, à execução em andamento e à tarefa dela, nas métricas. */
-type PullLinkService = Pick<LinkService, 'execute'>;
+type PullLinkService = Pick<LinkPort, 'execute'>;
 
 type Done = Extract<TurnEvent, { type: 'result' }>;
 

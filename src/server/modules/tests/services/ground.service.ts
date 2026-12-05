@@ -1,7 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
-import type { ExposeService } from '../../approvals/services/expose.service';
-import type { GuardService } from '../../sandboxes/services/guard.service';
+import type { ExposePort } from '../../approvals/public.port';
+import type { GuardPort } from '../../sandboxes/public.port';
 
 /** Onde os evals rodam (o `Place` do `EvalsService`). */
 interface Ground {
@@ -18,8 +18,8 @@ interface Ground {
  */
 export class GroundService {
   constructor(
-    private readonly guard: GuardService,
-    private readonly approvals?: ExposeService,
+    private readonly guard: GuardPort,
+    private readonly approvals?: ExposePort,
   ) {}
 
   async execute(place: Ground): Promise<Result<Record<string, string>, AppError>> {

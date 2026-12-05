@@ -3,9 +3,9 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { PULL_OBSERVATION_MS, type PullEvent } from '../../../../shared/schemas/metrics.schema';
 import type { CodeHostProvider } from '../../../shared/providers/code-host/code-host.provider';
-import type { AccountsRepository } from '../../code-host/repositories/accounts.repository';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { RecordsRepository } from '../repositories/records.repository';
+import type { AccountsPort } from '../../code-host/public.port';
 
 const FIX_VERBS = 'fix(?:es|ed)?|corrige|hotfix';
 const PULL = /^https:\/\/github\.com\/([\w-]+\/(?!\.{1,2}\/)[\w.-]+)\/pull\/([1-9]\d*)$/i;
@@ -67,7 +67,7 @@ export class SyncService {
   constructor(
     private readonly records: RecordsRepository,
     private readonly github: CodeHostProvider,
-    private readonly accounts: AccountsRepository,
+    private readonly accounts: AccountsPort,
     private readonly clock: ClockProvider,
   ) {}
 

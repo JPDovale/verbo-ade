@@ -2,14 +2,14 @@ import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
 import type { Terminal, TerminalSize } from '../../../../shared/schemas/terminal.schema';
 import type { TerminalProvider } from '../../../shared/providers/terminal/terminal.provider';
-import type { RecordsRepository } from '../../sandboxes/repositories/records.repository';
 import type { SessionsRepository } from '../repositories/sessions.repository';
 import type { EnvironService } from './environ.service';
+import type { RecordsPort } from '../../sandboxes/public.port';
 
 /** Abre um shell na pasta de um sandbox, com o ambiente dele. */
 export class OpenService {
   constructor(
-    private readonly records: RecordsRepository,
+    private readonly records: RecordsPort,
     private readonly environ: EnvironService,
     private readonly terminals: TerminalProvider,
     private readonly sessions: SessionsRepository,

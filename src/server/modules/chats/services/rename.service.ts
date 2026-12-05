@@ -3,8 +3,8 @@ import { fail, type Result } from '../../../../shared/kernel/result';
 import { branchSchema } from '../../../../shared/schemas/project.schema';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
-import type { TranscriptsRepository } from '../../chats/repositories/transcripts.repository';
-import type { RecordsRepository } from '../repositories/records.repository';
+import type { TranscriptsRepository } from '../repositories/transcripts.repository';
+import type { RecordsPort } from '../../sandboxes/public.port';
 
 /** Branches que uma cópia de trabalho nunca toma o nome. */
 const PROTECTED = new Set(['main', 'master']);
@@ -17,7 +17,7 @@ const PROTECTED = new Set(['main', 'master']);
  */
 export class RenameService {
   constructor(
-    private readonly records: RecordsRepository,
+    private readonly records: RecordsPort,
     private readonly git: GitProvider,
     private readonly transcripts: TranscriptsRepository,
   ) {}

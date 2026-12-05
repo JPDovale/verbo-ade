@@ -1,8 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
-import type { PlanService } from '../../sandboxes/services/plan.service';
-import type { StageService } from '../../sandboxes/services/stage.service';
+import type { PlanPort, StagePort } from '../../sandboxes/public.port';
 
 /**
  * O ambiente de um terminal num sandbox: o mesmo da aplicação (as variáveis da receita com as portas
@@ -11,8 +10,8 @@ import type { StageService } from '../../sandboxes/services/stage.service';
  */
 export class EnvironService {
   constructor(
-    private readonly plans: PlanService,
-    private readonly stage: StageService,
+    private readonly plans: PlanPort,
+    private readonly stage: StagePort,
   ) {}
 
   execute(record: SandboxRecord): Result<Record<string, string>, AppError> {

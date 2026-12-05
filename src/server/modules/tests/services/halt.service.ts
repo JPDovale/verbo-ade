@@ -1,6 +1,6 @@
-import type { RunsRepository } from '../../sandboxes/repositories/runs.repository';
 import type { QueueRepository } from '../repositories/queue.repository';
 import type { LocateService } from './locate.service';
+import type { RunsPort } from '../../sandboxes/public.port';
 
 /**
  * Para a fila quando o servidor sai: o disco fica como está (o que rodava continua gravado rodando,
@@ -10,7 +10,7 @@ import type { LocateService } from './locate.service';
 export class HaltService {
   constructor(
     private readonly queue: QueueRepository,
-    private readonly runs: RunsRepository,
+    private readonly runs: RunsPort,
     private readonly locate: LocateService,
   ) {}
 

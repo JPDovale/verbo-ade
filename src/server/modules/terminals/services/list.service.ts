@@ -1,8 +1,8 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Terminal } from '../../../../shared/schemas/terminal.schema';
-import type { RecordsRepository } from '../../sandboxes/repositories/records.repository';
 import type { SessionsRepository } from '../repositories/sessions.repository';
+import type { RecordsPort } from '../../sandboxes/public.port';
 
 /**
  * As sessões de um sandbox. De passagem, fecha as dos sandboxes apagados: a pasta deles pode nem
@@ -10,7 +10,7 @@ import type { SessionsRepository } from '../repositories/sessions.repository';
  */
 export class ListService {
   constructor(
-    private readonly records: RecordsRepository,
+    private readonly records: RecordsPort,
     private readonly sessions: SessionsRepository,
   ) {}
 

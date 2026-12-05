@@ -1,10 +1,10 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { TriggerFile, TriggerRun } from '../../../../shared/schemas/trigger.schema';
-import type { CreateService } from '../../chats/services/create.service';
-import type { AssignService } from '../../sandboxes/services/assign.service';
 import type { StateRepository } from '../repositories/state.repository';
 import type { RunsService } from './runs.service';
+import type { CreatePort } from '../../chats/public.port';
+import type { AssignPort } from '../../sandboxes/public.port';
 
 /** O começo de uma execução: o gatilho, o arquivo dele e o disparo (o horário e quando começou). */
 interface Start {
@@ -26,8 +26,8 @@ type Launched = TriggerRun & { readonly chat: string };
 export class LaunchService {
   constructor(
     private readonly runs: RunsService,
-    private readonly assign: AssignService,
-    private readonly create: CreateService,
+    private readonly assign: AssignPort,
+    private readonly create: CreatePort,
     private readonly state: StateRepository,
   ) {}
 

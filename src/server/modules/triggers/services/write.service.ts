@@ -3,9 +3,9 @@ import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { slugify } from '../../../../shared/kernel/slug';
 import type { TriggerFile } from '../../../../shared/schemas/trigger.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
-import type { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
 import type { FilesRepository } from '../repositories/files.repository';
 import type { StateRepository } from '../repositories/state.repository';
+import type { DefinitionsPort } from '../../agents/public.port';
 
 /** O que gravar: o projeto, o gatilho (sem slug, um novo) e o arquivo. */
 export interface Saving extends TriggerFile {
@@ -22,7 +22,7 @@ export interface Saving extends TriggerFile {
 export class WriteService {
   constructor(
     private readonly files: FilesRepository,
-    private readonly definitions: DefinitionsRepository,
+    private readonly definitions: DefinitionsPort,
     private readonly state: StateRepository,
     private readonly clock: ClockProvider,
   ) {}

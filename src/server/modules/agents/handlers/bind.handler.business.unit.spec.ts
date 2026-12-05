@@ -2,11 +2,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { dispatch } from '../../../../shared/kernel/dispatch';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
-import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
-import { BindingsRepository } from '../repositories/bindings.repository';
-import { RegistryRepository } from '../repositories/registry.repository';
+import { DefinitionsRepository } from '../repositories/definitions.repository';
+import { BindingsRepository } from '../../connections/repositories/bindings.repository';
+import { RegistryRepository } from '../../connections/repositories/registry.repository';
 import { BindService } from '../services/bind.service';
 import { BindHandler } from './bind.handler';
 
@@ -55,45 +54,34 @@ function machine(): { handler: BindHandler; bindings: BindingsRepository } {
   return { handler: new BindHandler(new BindService(definitions, registry, bindings)), bindings };
 }
 
-describe('BindHandler (validation)', () => {
-  test('[CNBINH-VAL-U01] refuses an input without the connection (null unbinds, absence does not)', async () => {
-    expect(await dispatch(machine().handler, { agent: 'autor' })).toStrictEqual({
-      ok: false,
-      error: {
-        code: 'invalid-input',
-        message: 'connection: Invalid input: expected string, received undefined',
-      },
+describe('BindHandler', () => {
+  test('[CNBINH-BUS-U01] answers the binding the service saves', async () => {
+    const { handler, bindings } = machine();
+    expect(await handler.handle({ agent: 'autor', connection: 'codex-trabalho' })).toStrictEqual({
+      ok: true,
+      value: { agent: 'autor', connection: 'codex-trabalho' },
     });
+    expect(bindings.all()).toStrictEqual({ ok: true, value: { autor: 'codex-trabalho' } });
   });
 
-  test('[CNBINH-VAL-U02] refuses an agent that is not kebab-case', async () => {
-    expect(await dispatch(machine().handler, { agent: 'Autor', connection: null })).toStrictEqual({
-      ok: false,
-      error: {
-        code: 'invalid-input',
-        message: 'agent: Use kebab-case: letras minúsculas, dígitos e hífens.',
-      },
+  test('[CNBINH-BUS-U02] null undoes the binding', async () => {
+    const { handler, bindings } = machine();
+    await handler.handle({ agent: 'autor', connection: 'codex-trabalho' });
+    expect(await handler.handle({ agent: 'autor', connection: null })).toStrictEqual({
+      ok: true,
+      value: { agent: 'autor', connection: null },
     });
+    expect(bindings.all()).toStrictEqual({ ok: true, value: {} });
   });
 
-  test('[CNBINH-VAL-U03] refuses a connection that is not kebab-case', async () => {
-    expect(
-      await dispatch(machine().handler, { agent: 'autor', connection: 'codex trabalho' }),
-    ).toStrictEqual({
+  test('[CNBINH-BUS-U03] a failure of the service is the answer', async () => {
+    const { handler } = machine();
+    expect(await handler.handle({ agent: 'autor', connection: 'claude-code-casa' })).toStrictEqual({
       ok: false,
       error: {
-        code: 'invalid-input',
-        message: 'connection: Use kebab-case: letras minúsculas, dígitos e hífens.',
+        code: 'provider-mismatch',
+        message: 'O agente autor roda no codex, e a conta claude-code-casa é do claude-code.',
       },
-    });
-  });
-
-  test('[CNBINH-VAL-U04] refuses an input with fields the contract does not know', async () => {
-    expect(
-      await dispatch(machine().handler, { agent: 'autor', connection: null, provider: 'codex' }),
-    ).toStrictEqual({
-      ok: false,
-      error: { code: 'invalid-input', message: '(raiz): Unrecognized key: "provider"' },
     });
   });
 });

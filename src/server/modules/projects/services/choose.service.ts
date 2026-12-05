@@ -2,10 +2,10 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
 import type { Runtime } from '../../../../shared/schemas/agent.schema';
 import { unfit } from '../../../../shared/schemas/harness.schema';
-import type { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
 import type { PeopleRepository, Runtimes } from '../repositories/people.repository';
 import type { PersonService } from './person.service';
-import type { RuntimeService } from '../../connections/services/runtime.service';
+import type { DefinitionsPort } from '../../agents/public.port';
+import type { RuntimePort } from '../../connections/public.port';
 
 /**
  * Escolhe como um agente do projeto roda para a pessoa (outro provedor, modelo, esforço ou
@@ -16,8 +16,8 @@ export class ChooseService {
   constructor(
     private readonly person: PersonService,
     private readonly people: PeopleRepository,
-    private readonly definitions: DefinitionsRepository,
-    private readonly runtimes: RuntimeService,
+    private readonly definitions: DefinitionsPort,
+    private readonly runtimes: RuntimePort,
   ) {}
 
   async execute(

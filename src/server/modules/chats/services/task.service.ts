@@ -2,9 +2,9 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { Chat, Launch, Reply } from '../../../../shared/schemas/chat.schema';
 import { registeredEffortOf } from '../../../../shared/schemas/harness.schema';
-import type { RuntimeService } from '../../connections/services/runtime.service';
-import type { RunsRepository } from '../../metrics/repositories/runs.repository';
 import type { RoundsService } from './rounds.service';
+import type { RuntimePort } from '../../connections/public.port';
+import type { RunsPort } from '../../metrics/public.port';
 
 type Begun = Result<Promise<Result<Reply, AppError>>, AppError>;
 type Start = (before?: Parameters<Launch>[2]) => Promise<Begun>;
@@ -21,9 +21,9 @@ function statusOf(reply: Result<Reply, AppError>): 'succeeded' | 'failed' | 'int
 /** O limite de uma chamada de agente: do primeiro turno até o resultado dos evals. */
 export class TaskService {
   constructor(
-    private readonly runs: RunsRepository,
+    private readonly runs: RunsPort,
     private readonly rounds: EvaluationService,
-    private readonly runtimes: RuntimeService,
+    private readonly runtimes: RuntimePort,
   ) {}
 
   async execute(id: string, first: Start, launch: Launch, entry: Entry): Promise<Begun> {

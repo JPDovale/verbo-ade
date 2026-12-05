@@ -1,9 +1,9 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Chat, Launch, Reply } from '../../../../shared/schemas/chat.schema';
-import type { GuardService } from '../../sandboxes/services/guard.service';
 import type { RoundsService } from './rounds.service';
 import type { TaskService } from './task.service';
+import type { GuardPort } from '../../sandboxes/public.port';
 
 /** A tarefa começada: o que o agente responde no fim, com as rodadas dos evals dele. */
 export interface Dispatched {
@@ -16,7 +16,7 @@ export interface Dispatched {
  */
 export class DispatchService {
   constructor(
-    private readonly guard: GuardService,
+    private readonly guard: GuardPort,
     private readonly rounds: RoundsService,
     private readonly tasks?: TaskService,
   ) {}

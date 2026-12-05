@@ -2,11 +2,11 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Chat } from '../../../../shared/schemas/chat.schema';
 import type { Finding } from '../../../../shared/schemas/settings.schema';
-import type { RunsRepository } from '../../metrics/repositories/runs.repository';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
+import type { RunsPort } from '../../metrics/public.port';
 
 /** Quem sabe se a conversa da pessoa itera numa worktree (a tarefa dela é de iteração). */
-type IterationsRepository = Pick<RunsRepository, 'iterates'>;
+type IterationsRepository = Pick<RunsPort, 'iterates'>;
 
 /**
  * Os chats de `~/.verbo-ade/chats`, do mais novo para o mais antigo, o que lá não é um chat válido e

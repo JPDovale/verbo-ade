@@ -1,11 +1,11 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { TestRun } from '../../../../shared/schemas/sandbox.schema';
-import type { RecordsRepository } from '../../sandboxes/repositories/records.repository';
+import type { RecordsPort } from '../../sandboxes/public.port';
 
 /** O registro da vaga em que uma execução roda (o id dele); `null` fora de uma vaga. */
 export class LocateService {
-  constructor(private readonly records: RecordsRepository) {}
+  constructor(private readonly records: RecordsPort) {}
 
   execute(run: TestRun): Result<string | null, AppError> {
     if (run.slot === null) return ok(null);

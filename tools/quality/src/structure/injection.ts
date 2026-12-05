@@ -11,8 +11,9 @@ const ACCEPTS: Readonly<
   Partial<Record<string, { readonly types: RegExp; readonly receives: string }>>
 > = {
   service: {
-    types: /(?:Provider|Repository|Service)$/,
-    receives: 'providers (a interface, nunca o adapter), repositories e services',
+    types: /(?:Provider|Repository|Service|Port)$/,
+    receives:
+      'providers (a interface, nunca o adapter), repositories, services e as portas de outros módulos',
   },
   handler: { types: /Service$/, receives: 'services' },
   repository: { types: /Provider$/, receives: 'providers (a interface, nunca o adapter)' },

@@ -6,11 +6,11 @@ import type { Chat } from '../../../../shared/schemas/chat.schema';
 import { FixedMock as FixedClock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FixedMock as FixedGit } from '../../../shared/providers/git/mocks/fixed.mock';
-import { TurnsRepository } from '../../chats/repositories/turns.repository';
+import { TurnsRepository } from '../repositories/turns.repository';
 import { PersonService } from '../../projects/services/person.service';
-import { GrantsRepository } from '../repositories/grants.repository';
+import { GrantsRepository } from '../../approvals/repositories/grants.repository';
 import { ApprovalToolsService } from './approval-tools.service';
-import { ScopeService } from './scope.service';
+import { ScopeService } from '../../approvals/services/scope.service';
 
 const roots: string[] = [];
 

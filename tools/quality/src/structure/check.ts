@@ -15,6 +15,7 @@ import { injectionProblems } from './injection.js';
 import { ipcProblems } from './ipc.js';
 import { layoutProblems } from './layout.js';
 import { migrationProblems } from './migrations.js';
+import { moduleProblems } from './modules.js';
 import { paletteProblems } from './palette.js';
 import { platformProblems, systemAdapterProblems } from './platform.js';
 import { loadApp, roleOf, type AppProject } from './project.js';
@@ -23,6 +24,7 @@ import { providerProblems } from './providers.js';
 import { purityProblems } from './purity.js';
 import { roleImportProblems } from './roles.js';
 import { shellProblems } from './shells.js';
+import { singletonProblems } from './singletons.js';
 import { stateProblems } from './state.js';
 import { tailwindProblems } from './tailwind.js';
 import { blockingProblems } from './blocking.js';
@@ -76,7 +78,7 @@ function throwingScope(
   };
 }
 
-/** As regras VERBO-S001…S029 sobre o `src` do app. */
+/** As regras VERBO-S001…S031 sobre o `src` do app. */
 async function appProblems(root: string, manifest: Manifest): Promise<Problem[]> {
   const project = loadApp(root, manifest);
   const sources = [...project.sources.values()];
@@ -97,6 +99,8 @@ async function appProblems(root: string, manifest: Manifest): Promise<Problem[]>
     ...systemAdapterProblems(project),
     ...writeProblems(project),
     ...migrationProblems(project),
+    ...moduleProblems(project),
+    ...singletonProblems(project),
     ...sources.flatMap((source) => [
       ...stateProblems(source),
       ...environmentProblems(source, envOf(project, source.path)),

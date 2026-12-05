@@ -3,8 +3,8 @@ import { fail, type Result } from '../../../../shared/kernel/result';
 import type { Recipe, TestRun } from '../../../../shared/schemas/sandbox.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
-import type { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
 import type { QueueRepository } from '../repositories/queue.repository';
+import type { RecipesPort } from '../../sandboxes/public.port';
 
 /** Um pedido de testes: a pasta de quem pede, as baterias (sem nenhuma, todas) e quem pede. */
 export interface Request {
@@ -38,7 +38,7 @@ function freshOf(fresh: boolean | undefined): Partial<Pick<TestRun, 'fresh'>> {
 export class EnqueueService {
   constructor(
     private readonly git: GitProvider,
-    private readonly recipes: RecipesRepository,
+    private readonly recipes: RecipesPort,
     private readonly queue: QueueRepository,
     private readonly clock: ClockProvider,
   ) {}
