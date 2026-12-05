@@ -175,7 +175,7 @@ describe('LogHandler (contract)', () => {
     await running(w);
     expect(await dispatch(w.log, { id: 'main-t1' })).toStrictEqual({
       ok: true,
-      value: { text: '▸ pnpm install\n▸ pnpm dev\n' },
+      value: { text: '▸ pnpm install\n▸ pnpm dev\n', start: 0, next: 26 },
     });
   });
 });

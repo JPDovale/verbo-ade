@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { commandLaneSchema, commandQueueSchema } from '../schemas/command.schema';
 import { projectPathSchema } from '../schemas/project.schema';
 import { defineContract } from '../kernel/contract';
+import { defineEvents } from '../kernel/events';
 
 const byProject = z.strictObject({ project: projectPathSchema });
 
@@ -25,3 +26,6 @@ export const commandsContract = defineContract('commands', {
   /** O que roda e o que espera na fila do projeto agora. */
   state: { input: byProject, output: commandLaneSchema },
 });
+
+/** O que o servidor avisa da fila de comandos: `changed`, a de um projeto andou. */
+export const commandsEvents = defineEvents('commands', { changed: byProject });

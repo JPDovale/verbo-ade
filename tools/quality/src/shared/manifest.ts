@@ -30,6 +30,11 @@ const manifestSchema = z.strictObject({
      * no adapter dele, nos mocks, na montagem e na marca (VERBO-S021).
      */
     vendors: z.array(z.string().min(1)).optional(),
+    /**
+     * Os hooks que podem ter relógio (`setInterval`, `setTimeout`): a amostragem do que vem de fora
+     * do app. O resto do renderer lê pelos eventos do servidor (VERBO-S028).
+     */
+    timers: z.array(z.string().min(1)).optional(),
   }),
   tools: z.record(z.string(), z.strictObject({ folders: z.record(z.string(), sentence) })),
 });

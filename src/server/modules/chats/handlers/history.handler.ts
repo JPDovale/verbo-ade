@@ -7,13 +7,13 @@ import type { HistoryService } from '../services/history.service';
 
 type Operation = typeof chatsContract.history;
 
-/** `chats:history`: o chat e o histórico inteiro, lidos do disco. */
+/** `chats:history`: o chat e o histórico (desde `after`, quando dado), lidos do disco. */
 export class HistoryHandler implements Handler {
   readonly contract = chatsContract.history;
 
   constructor(private readonly service: HistoryService) {}
 
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    return Promise.resolve(this.service.execute(input.id));
+    return Promise.resolve(this.service.execute(input.id, input.after));
   }
 }

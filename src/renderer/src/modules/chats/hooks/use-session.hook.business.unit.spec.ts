@@ -31,6 +31,7 @@ function ready(
       status: 'ready',
       history: {
         chat: { id: 'a', title: 'Oi', runtime, createdAt: at },
+        from: 0,
         events,
         connection: 'codex-trabalho',
         running: false,

@@ -96,6 +96,10 @@
         "role": "hook",
         "description": "Os hooks do módulo: o único lugar do renderer que chama a ponte (window.verbo)."
       },
+      "renderer/src/shared/hooks": {
+        "role": "hook",
+        "description": "Os hooks que todos os módulos usam: o store dos recursos do servidor (relidos pelos eventos), a saída lida pelo cursor e a única amostragem com relógio (o que vem de fora do app)."
+      },
       "server/modules/*/repositories": {
         "role": "repository",
         "description": "Os arquivos do módulo nas pastas do usuário, lidos e escritos já validados pelos schemas (no servidor)."
@@ -128,7 +132,8 @@
         "remark-gfm"
       ]
     },
-    "vendors": ["claude-code", "codex", "github", "docker"]
+    "vendors": ["claude-code", "codex", "github", "docker"],
+    "timers": ["src/renderer/src/shared/hooks/use-sample.hook.ts"]
   },
   "tools": {
     "quality": {
@@ -137,7 +142,7 @@
         "cli": "Os comandos (check, test, format, hooks, pre-commit, commit-msg) e a leitura dos argumentos.",
         "shared": "O que todo gate usa: arquivos, leitura de código, caminhos, problemas, papéis e o manifesto.",
         "shared/config": "As variáveis de ambiente da ferramenta.",
-        "structure": "As regras de estrutura VERBO-S001 a S023.",
+        "structure": "As regras de estrutura VERBO-S001 a S023, S028 e S029.",
         "tests": "O motor de testes: definições, regras das specs (VERBO-T), execução, baselines e mutação.",
         "gates": "Cada gate do pnpm check e a ordem em que rodam.",
         "diff": "A política de diff: achados FIX e HUMAN sobre o que mudou."

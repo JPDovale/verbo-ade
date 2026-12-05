@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
 import { z } from 'zod';
 import { defineContract } from '../../../../../shared/kernel/contract';
+import { defineEvents } from '../../../../../shared/kernel/events';
 import type { Handler } from '../../../../../shared/kernel/handler';
 import { ok } from '../../../../../shared/kernel/result';
 import type { Gate } from '../transport.provider';
@@ -22,7 +23,12 @@ const reader: Handler = {
   handle: (input) => Promise.resolve(ok({ title: `nota ${JSON.stringify(input)}` })),
 };
 
+const events = defineEvents('notes', { changed: z.strictObject({ id: z.string().min(1) }) });
+
 const server = { id: 's1', name: 'casa', version: '1.0.0', build: '1.0.0-1-1' };
+
+/** O `hello` de um cliente desta versão: a faixa que ele fala. */
+const HELLO = { type: 'hello', protocol: { min: 2, max: 2 } };
 
 /** O porteiro: diz quem é o servidor. */
 const gate: Gate = { info: () => ok(server) };
@@ -91,10 +97,10 @@ class Peer {
 }
 
 /** Um cliente do socket local já recebido (`hello` → `welcome`). */
-async function welcomed(path: string): Promise<Peer> {
+async function welcomed(path: string, greeting: object = HELLO): Promise<Peer> {
   const peer = Peer.local(path);
   await peer.opened;
-  peer.send({ type: 'hello', protocol: 1 });
+  peer.send(greeting);
   await peer.next();
   return peer;
 }
@@ -109,13 +115,19 @@ describe('WebsocketAdapter', () => {
     expect(statSync(path).mode & 0o777).toBe(0o600);
   });
 
-  test('[WEBS0-BUS-U02] over the local socket a hello is welcomed', async () => {
+  test('[WEBS0-BUS-U02] over the local socket a hello is welcomed with the version chosen', async () => {
     const path = tempSocket();
     await adapter().listen([reader], gate, path);
     const peer = Peer.local(path);
     await peer.opened;
-    peer.send({ type: 'hello', protocol: 1 });
-    expect(await peer.next()).toStrictEqual({ type: 'welcome', protocol: 1, server });
+    peer.send({ ...HELLO, protocol: { min: 1, max: 5 }, future: true });
+    expect(await peer.next()).toStrictEqual({
+      type: 'welcome',
+      protocol: 2,
+      range: { min: 2, max: 2 },
+      capabilities: ['events'],
+      server,
+    });
   });
 
   test('[WEBS0-BUS-U03] a call reaches the handler and the reply carries its id', async () => {
@@ -163,17 +175,17 @@ describe('WebsocketAdapter', () => {
     });
   });
 
-  test('[WEBS0-BUS-U06] a client of another protocol is refused and disconnected', async () => {
+  test('[WEBS0-BUS-U06] a client with no version in common is refused and disconnected', async () => {
     const path = tempSocket();
     await adapter().listen([reader], gate, path);
     const peer = Peer.local(path);
     await peer.opened;
-    peer.send({ type: 'hello', protocol: 2 });
+    peer.send({ type: 'hello', protocol: 1 });
     expect(await peer.next()).toStrictEqual({
       type: 'refused',
       error: {
         code: 'protocol-mismatch',
-        message: 'O servidor fala o protocolo 1; o cliente, o 2.',
+        message: 'O servidor fala o protocolo 2; o cliente, 1.',
       },
     });
     expect(await peer.closed).toStrictEqual({ code: 1008, reason: 'protocol-mismatch' });
@@ -199,7 +211,7 @@ describe('WebsocketAdapter', () => {
     await stranger.opened;
     stranger.socket.send('not json');
     const repeated = await welcomed(path);
-    repeated.send({ type: 'hello', protocol: 1 });
+    repeated.send(HELLO);
     expect([await stranger.next(), await repeated.next()]).toStrictEqual([
       { type: 'refused', error: { code: 'invalid-frame', message: 'Quadro fora do protocolo.' } },
       {
@@ -225,20 +237,66 @@ describe('WebsocketAdapter', () => {
     });
   });
 
-  test('[WEBS0-BUS-U11] broadcast sends the event to every client and counts them', async () => {
+  test('[WEBS0-BUS-U11] publish sends the event of the contract to every client and counts them', async () => {
     const path = tempSocket();
     const transport = adapter();
     await transport.listen([reader], gate, path);
     const first = await welcomed(path);
     const second = await welcomed(path);
-    expect(transport.broadcast('chats:changed', { id: 'c1' })).toStrictEqual({
-      ok: true,
-      value: 2,
-    });
+    expect(transport.publish(events.changed, { id: 'c1' })).toStrictEqual({ ok: true, value: 2 });
     expect([await first.next(), await second.next()]).toStrictEqual([
-      { type: 'event', name: 'chats:changed', data: { id: 'c1' } },
-      { type: 'event', name: 'chats:changed', data: { id: 'c1' } },
+      { type: 'event', name: 'notes:changed', data: { id: 'c1' } },
+      { type: 'event', name: 'notes:changed', data: { id: 'c1' } },
     ]);
+  });
+
+  test('[WEBS0-BUS-U13] an event out of its schema is refused and goes to nobody', () => {
+    expect(adapter().publish(events.changed, { id: '' })).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-event',
+        message: 'notes:changed: id: Too small: expected string to have >=1 characters',
+      },
+    });
+  });
+
+  test('[WEBS0-BUS-U14] events with the same key in a quick row become the first and the last', async () => {
+    const path = tempSocket();
+    const transport = adapter();
+    await transport.listen([reader], gate, path);
+    const peer = await welcomed(path);
+    expect([
+      transport.publish(events.changed, { id: 'a' }, 'k'),
+      transport.publish(events.changed, { id: 'b' }, 'k'),
+      transport.publish(events.changed, { id: 'c' }, 'k'),
+    ]).toStrictEqual([
+      { ok: true, value: 1 },
+      { ok: true, value: 0 },
+      { ok: true, value: 0 },
+    ]);
+    expect([await peer.next(), await peer.next()]).toStrictEqual([
+      { type: 'event', name: 'notes:changed', data: { id: 'a' } },
+      { type: 'event', name: 'notes:changed', data: { id: 'c' } },
+    ]);
+  });
+
+  test('[WEBS0-BUS-U15] the clients with a capability are its audience, and each arrival is told', async () => {
+    const path = tempSocket();
+    const transport = adapter();
+    const arrived: string[] = [];
+    transport.arrivals('browser.pilot', (client) => arrived.push(client));
+    await transport.listen([reader], gate, path);
+    await welcomed(path);
+    await welcomed(path, { ...HELLO, client: { id: 'ui-1', capabilities: ['browser.pilot'] } });
+    await welcomed(path, {
+      ...HELLO,
+      client: { id: 'ui-2', capabilities: ['events', 'browser.pilot'] },
+    });
+    expect(transport.audience('browser.pilot')).toStrictEqual({
+      ok: true,
+      value: ['ui-1', 'ui-2'],
+    });
+    expect(arrived).toStrictEqual(['ui-1', 'ui-2']);
   });
 
   test('[WEBS0-BUS-U12] closing disconnects the clients with going-away', async () => {

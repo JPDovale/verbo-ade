@@ -9,14 +9,16 @@ import {
   tabIdSchema,
 } from '../schemas/browser.schema';
 import { defineContract } from '../kernel/contract';
+import { defineEvents } from '../kernel/events';
 
 const byTab = z.strictObject({ tab: tabIdSchema });
 
 /**
  * O navegador embutido. Ele mora na interface (o processo principal do Electron, com uma página de
  * verdade que a pessoa usa na janela do navegador), e as operações das abas são atendidas lá. Os
- * agentes rodam no servidor: o servidor pede ao navegador pela espera longa (`wait`), e a interface
- * devolve o que fez (`answer`); essas duas são atendidas no servidor.
+ * agentes rodam no servidor: o servidor manda o pedido ao navegador pelo evento `command` (à
+ * interface que se apresentou com a capacidade de piloto), e a interface devolve o que fez
+ * (`answer`, atendida no servidor).
  */
 export const browserContract = defineContract('browser', {
   /** As abas, a que está à mostra e quantas vezes um agente mexeu nele. */
@@ -40,17 +42,18 @@ export const browserContract = defineContract('browser', {
    * esconde (a janela do navegador fechou ou saiu da tela).
    */
   place: { input: z.strictObject({ bounds: boundsSchema.nullable() }), output: browserStateSchema },
-  /**
-   * A interface se oferece para atender os agentes e espera o próximo pedido ao navegador; sem
-   * nenhum em alguns segundos, `null` (e ela pergunta de novo).
-   */
-  wait: {
-    input: z.strictObject({ pilot: pilotIdSchema }),
-    output: browserCommandSchema.nullable(),
-  },
   /** A resposta da interface a um pedido; `false` quando ninguém esperava mais por ela. */
   answer: {
     input: z.strictObject({ id: browserCommandSchema.shape.id, reply: browserReplySchema }),
     output: z.strictObject({ delivered: z.boolean() }),
   },
+});
+
+/**
+ * O que se avisa do navegador: `changed`, as abas mudaram (o processo principal avisa a janela);
+ * `command`, um pedido de agente ao navegador, para a interface `pilot` (o servidor avisa).
+ */
+export const browserEvents = defineEvents('browser', {
+  changed: z.strictObject({}),
+  command: z.strictObject({ pilot: pilotIdSchema, command: browserCommandSchema }),
 });

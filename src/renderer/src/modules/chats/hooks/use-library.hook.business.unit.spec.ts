@@ -1,24 +1,34 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { chatsEvents } from '../../../../../shared/contracts/chats.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
-import type { Activity } from './use-activity.hook';
 import { useLibrary } from './use-library.hook';
+
+afterEach(cleanup);
 
 interface Call {
   readonly channel: string;
   readonly input: unknown;
 }
 
+/** Os avisos do servidor que a ponte reparte. */
+const bus = new Bus();
+
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(answers[channel]);
+    },
+    bus.subscribe,
+  );
   return calls;
 }
 
@@ -132,20 +142,17 @@ describe('useLibrary (chats)', () => {
       list,
     ]);
   });
-  test('[CHLSTK-BUS-U06] with the activity, the list is read again whenever it changes (a delegated agent shows up)', async () => {
+  test('[CHLSTK-BUS-U06] the list is read again when the server says a chat changed (a delegated agent, a branch, a title shows up mid-turn)', async () => {
     const answers: Record<string, unknown> = {
       'chats:list': ok({ chats: [], invalid: [], iterating: [] }),
     };
     const calls = mainAnswering(answers);
-    const idle: Activity = { working: [], asking: [], approving: [], unread: [] };
-    const { result, rerender } = renderHook(({ activity }) => useLibrary(activity), {
-      initialProps: { activity: idle },
-    });
+    const { result } = renderHook(() => useLibrary());
     await waitFor(() =>
       expect(result.current.state).toStrictEqual({ status: 'ready', chats: [], iterating: [] }),
     );
     answers['chats:list'] = ok({ chats: [hello], invalid: [], iterating: [] });
-    rerender({ activity: { ...idle, working: [hello.id] } });
+    act(() => bus.emit(chatsEvents.changed.channel, { id: hello.id }));
     await waitFor(() =>
       expect(result.current.state).toStrictEqual({
         status: 'ready',
@@ -153,28 +160,7 @@ describe('useLibrary (chats)', () => {
         iterating: [],
       }),
     );
-    expect(calls.length).toBe(3);
-  });
-
-  test('[CHLSTK-BUS-U07] while a chat works, the list is read again on its own (what changes mid-turn shows up)', async () => {
-    const answers: Record<string, unknown> = {
-      'chats:list': ok({ chats: [], invalid: [], iterating: [] }),
-    };
-    mainAnswering(answers);
-    const busy: Activity = { working: ['outro'], asking: [], approving: [], unread: [] };
-    const { result, unmount } = renderHook(() => useLibrary(busy, 20));
-    await waitFor(() =>
-      expect(result.current.state).toStrictEqual({ status: 'ready', chats: [], iterating: [] }),
-    );
-    answers['chats:list'] = ok({ chats: [hello], invalid: [], iterating: [] });
-    await waitFor(() =>
-      expect(result.current.state).toStrictEqual({
-        status: 'ready',
-        chats: [hello],
-        iterating: [],
-      }),
-    );
-    unmount();
+    expect(calls).toStrictEqual([list, list]);
   });
 
   test('[CHLSTK-BUS-U08] knows which chats iterate; concluding their task asks the server, lists again and hands back a refusal', async () => {

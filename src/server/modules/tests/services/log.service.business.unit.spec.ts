@@ -181,7 +181,7 @@ describe('LogService', () => {
     w.supervisor.spawned[1]?.say('3 passed\n');
     expect(w.log.execute('t-t1')).toStrictEqual({
       ok: true,
-      value: '▸ pnpm install\n▸ unit: pnpm test\n3 passed\n',
+      value: { text: '▸ pnpm install\n▸ unit: pnpm test\n3 passed\n', start: 0, next: 42 },
     });
   });
 
@@ -192,21 +192,27 @@ describe('LogService', () => {
     await end(w, 1, 0);
     expect(w.log.execute('t-t1')).toStrictEqual({
       ok: true,
-      value: '▸ pnpm install\n▸ unit: pnpm test\n▸ unit: código 0\n',
+      value: { text: '▸ pnpm install\n▸ unit: pnpm test\n▸ unit: código 0\n', start: 0, next: 50 },
     });
   });
 
   test('[LOG2-BUS-U03] a run in line has no output yet', () => {
     const w = world();
     w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
-    expect(w.log.execute('t-t1')).toStrictEqual({ ok: true, value: '' });
+    expect(w.log.execute('t-t1')).toStrictEqual({
+      ok: true,
+      value: { text: '', start: 0, next: 0 },
+    });
   });
 
   test('[LOG2-BUS-U04] a running run whose slot is not recorded shows nothing', () => {
     const w = world();
     w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
     w.queue.update('t-t1', { status: 'running', slot: 2 });
-    expect(w.log.execute('t-t1')).toStrictEqual({ ok: true, value: '' });
+    expect(w.log.execute('t-t1')).toStrictEqual({
+      ok: true,
+      value: { text: '', start: 0, next: 0 },
+    });
   });
 
   test('[LOG2-BUS-U05] a run that does not exist is not found', () => {
@@ -226,8 +232,8 @@ describe('LogService', () => {
     const clean = w.log.execute('t-t1');
     const colored = w.log.execute('t-t1', true);
     expect([
-      clean.ok && clean.value.endsWith('ok\n'),
-      colored.ok && colored.value.endsWith(green),
+      clean.ok && clean.value.text.endsWith('ok\n'),
+      colored.ok && colored.value.text.endsWith(green),
     ]).toStrictEqual([true, true]);
   });
 });

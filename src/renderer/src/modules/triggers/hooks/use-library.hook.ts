@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
+import { triggersEvents } from '../../../../../shared/contracts/triggers.contract';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type {
   BrokenTrigger,
   Trigger,
   TriggerFile,
 } from '../../../../../shared/schemas/trigger.schema';
-
-/** De quanto em quanto tempo os gatilhos são relidos (as execuções e os arquivos mudam sozinhos). */
-const POLL_MS = 5000;
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 
 type TriggersState =
   | { readonly status: 'loading' }
@@ -35,32 +34,36 @@ export interface Library {
   readonly fire: (project: string, slug: string) => Promise<AppError | undefined>;
 }
 
-/** O mesmo estado (os mesmos gatilhos, do mesmo jeito). */
-function same(one: TriggersState, other: TriggersState): boolean {
-  return JSON.stringify(one) === JSON.stringify(other);
+/** Os gatilhos de um projeto (ou de todos), relidos a cada `triggers:changed` que vale para eles. */
+function resourceOf(project: string | undefined): Resource<TriggersState> {
+  return {
+    load: () =>
+      window.verbo.triggers
+        .list(project === undefined ? {} : { project })
+        .then((listed) =>
+          listed.ok
+            ? { status: 'ready', triggers: listed.value.triggers, invalid: listed.value.invalid }
+            : { status: 'failed', error: listed.error },
+        ),
+    watch: [
+      {
+        channel: triggersEvents.changed.channel,
+        when: (data) => project === undefined || data.project === project,
+      },
+    ],
+  };
 }
 
 /**
- * Os gatilhos de um projeto (sem ele, os de todos os abertos), relidos a cada `poll` milissegundos:
- * gravar, apagar, ligar, desligar e disparar agora (cada um relê a lista na hora).
+ * Os gatilhos de um projeto (sem ele, os de todos os abertos), relidos quando o servidor avisa que um
+ * mudou (gravado, apagado, ligado, disparado): gravar, apagar, ligar, desligar e disparar agora (cada
+ * um relê a lista na hora).
  */
-export function useLibrary(project?: string, poll = POLL_MS): Library {
-  const [state, setState] = useState<TriggersState>({ status: 'loading' });
-  const reload = useCallback(
-    () =>
-      window.verbo.triggers.list(project === undefined ? {} : { project }).then((listed) => {
-        const next: TriggersState = listed.ok
-          ? { status: 'ready', triggers: listed.value.triggers, invalid: listed.value.invalid }
-          : { status: 'failed', error: listed.error };
-        setState((current) => (same(current, next) ? current : next));
-      }),
-    [project],
-  );
-  useEffect(() => {
-    void reload();
-    const timer = setInterval(() => void reload(), poll);
-    return () => clearInterval(timer);
-  }, [reload, poll]);
+export function useLibrary(project?: string): Library {
+  const key = `triggers/list/${project ?? ''}`;
+  const { values, reload: again } = useResources([key], () => resourceOf(project));
+  const state = values.get(key) ?? { status: 'loading' };
+  const reload = useCallback(() => again(key), [again, key]);
   const act = async (
     run: () => Promise<{ ok: true } | { ok: false; error: AppError }>,
   ): Promise<AppError | undefined> => {

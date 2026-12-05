@@ -19,7 +19,7 @@ function isLive(run: TestRun): boolean {
 /** A saída da execução, relida enquanto ela anda. */
 function Log({ run }: { readonly run: TestRun }): ReactElement {
   const wording = useWording();
-  const log = useTestLog(run.id, isLive(run));
+  const log = useTestLog(run.id);
   return <Output text={log === '' ? wording.noOutput : log} />;
 }
 

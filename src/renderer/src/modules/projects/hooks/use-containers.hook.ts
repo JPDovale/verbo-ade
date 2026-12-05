@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { sandboxesEvents } from '../../../../../shared/contracts/sandboxes.contract';
 import type { SandboxApp, SandboxContainer } from '../../../../../shared/schemas/sandbox.schema';
+import { useSample } from '../../../shared/hooks/use-sample.hook';
 
 /** A última leitura, com o sandbox de que ela é (a de outro não aparece). */
 interface Seen {
@@ -10,7 +12,7 @@ interface Seen {
   readonly loaded: boolean;
 }
 
-/** De quanto em quanto tempo os containers são relidos (quais estão no ar). */
+/** De quanto em quanto tempo os containers são amostrados (quais estão no ar: o Docker não avisa). */
 const POLL_MS = 5000;
 
 /** Os serviços dos composes de um sandbox e o que dá para fazer com eles. */
@@ -33,8 +35,8 @@ export interface Containers {
 
 /**
  * Os serviços dos composes de um sandbox: os marcados para a próxima subida, os que sobem por
- * dependência e os no ar agora, relidos a cada `poll` milissegundos (5 s) enquanto quem mostra
- * estiver na tela. Outro sandbox começa sem nenhum e sem leitura (nada do anterior fica à vista).
+ * dependência e os no ar agora, relidos quando o servidor avisa que o sandbox mudou e amostrados a
+ * cada `poll` milissegundos (5 s) enquanto quem mostra estiver na tela (um container cai sem aviso). Outro sandbox começa sem nenhum e sem leitura (nada do anterior fica à vista).
  * Marcar já aparece marcado; uma leitura que falha deixa a anterior.
  */
 export function useContainers(id: string, poll = POLL_MS): Containers {
@@ -59,11 +61,15 @@ export function useContainers(id: string, poll = POLL_MS): Containers {
       }),
     [id],
   );
-  useEffect(() => {
-    void read();
-    const timer = setInterval(() => void read(), poll);
-    return () => clearInterval(timer);
-  }, [read, poll]);
+  const sample = useCallback(() => void read(), [read]);
+  useSample(sample, poll);
+  useEffect(
+    () =>
+      window.verbo.on(sandboxesEvents.changed.channel, (data) => {
+        if (data.id === id) void read();
+      }),
+    [id, read],
+  );
   const choose = async (name: string, chosen: boolean): Promise<void> => {
     const next = containers.map((one) => (one.name === name ? { ...one, chosen } : one));
     setSeen({ ...current, containers: next });

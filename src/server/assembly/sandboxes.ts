@@ -92,6 +92,7 @@ import { ShutdownService as ShutdownTerminalsService } from '../modules/terminal
 import { WriteService as WriteTerminalService } from '../modules/terminals/services/write.service';
 import type { Job } from '../../shared/kernel/job';
 import type { ClockProvider } from '../shared/providers/clock/clock.provider';
+import type { TransportProvider } from '../shared/providers/transport/transport.provider';
 import type { DocumentsProvider } from '../shared/providers/documents/documents.provider';
 import type { GitProvider } from '../shared/providers/git/git.provider';
 
@@ -107,6 +108,8 @@ interface Base {
   readonly clock: ClockProvider;
   readonly git: GitProvider;
   readonly jobs: Job[];
+  /** Por onde o que muda nos sandboxes e terminais é avisado aos clientes. */
+  readonly transport: TransportProvider;
 }
 
 /**
@@ -165,7 +168,7 @@ export async function relayContainers(args: readonly string[], own: Env): Promis
  * e os containers (com o launcher que a montagem escolheu).
  */
 export function sandboxKit(base: Base, secret: string, containers: DockerCliConfig) {
-  const records = new RecordsRepository(base.documents);
+  const records = new RecordsRepository(base.documents, base.transport);
   const recipes = new RecipesRepository(base.disk);
   const ports = new NetAdapter();
   const compose = new YamlAdapter();
@@ -199,7 +202,7 @@ export function staging(base: Base, kit: Kit, runs: RunsRepository): StageServic
  * sessões ficam na memória e saem junto com o servidor.
  */
 function terminaling(base: Base, kit: Kit, runs: RunsRepository): Handler[] {
-  const sessions = new SessionsRepository(base.clock);
+  const sessions = new SessionsRepository(base.clock, base.transport);
   const environ = new EnvironService(kit.plans, staging(base, kit, runs));
   const shutdown = new ShutdownTerminalsService(sessions);
   base.jobs.push({
@@ -288,7 +291,7 @@ function sandboxesJob(
  */
 export function sandboxing(base: Base, kit: Kit) {
   const { records, recipes, docker, copies } = kit;
-  const runs = new RunsRepository(base.clock);
+  const runs = new RunsRepository(base.clock, base.transport);
   const view = new SandboxViewService(runs);
   const run = new RunService(runs, kit.supervisor, kit.ports);
   const launch = new LaunchService(records, runs, staging(base, kit, runs), run);

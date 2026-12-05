@@ -43,13 +43,16 @@ describe('LogService', () => {
     runs.append('loja-t1', '▸ pnpm dev\nescutando na 20000\n');
     expect(log.execute('loja-t1')).toStrictEqual({
       ok: true,
-      value: '▸ pnpm dev\nescutando na 20000\n',
+      value: { text: '▸ pnpm dev\nescutando na 20000\n', start: 0, next: 30 },
     });
   });
 
   test('[LOG0-BUS-U02] a sandbox that never ran has an empty output', () => {
     const { log } = world();
-    expect(log.execute('loja-t1')).toStrictEqual({ ok: true, value: '' });
+    expect(log.execute('loja-t1')).toStrictEqual({
+      ok: true,
+      value: { text: '', start: 0, next: 0 },
+    });
   });
 
   test('[LOG0-BUS-U03] an unknown sandbox is refused', () => {
@@ -66,8 +69,18 @@ describe('LogService', () => {
     const green = `${String.fromCharCode(27)}[32mok${String.fromCharCode(27)}[0m`;
     runs.append('loja-t1', green);
     expect([log.execute('loja-t1'), log.execute('loja-t1', true)]).toStrictEqual([
-      { ok: true, value: 'ok' },
-      { ok: true, value: green },
+      { ok: true, value: { text: 'ok', start: 0, next: 2 } },
+      { ok: true, value: { text: green, start: 0, next: green.length } },
     ]);
+  });
+
+  test('[LOG0-BUS-U05] with a cursor, only what the application wrote after it', () => {
+    const { runs, log } = world();
+    runs.append('loja-t1', 'um\n');
+    runs.append('loja-t1', 'dois\n');
+    expect(log.execute('loja-t1', false, 3)).toStrictEqual({
+      ok: true,
+      value: { text: 'dois\n', start: 3, next: 8 },
+    });
   });
 });

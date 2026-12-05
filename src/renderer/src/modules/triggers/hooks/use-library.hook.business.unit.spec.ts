@@ -1,10 +1,17 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { triggersEvents } from '../../../../../shared/contracts/triggers.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Trigger } from '../../../../../shared/schemas/trigger.schema';
 import { useLibrary } from './use-library.hook';
+
+afterEach(cleanup);
+
+/** Os avisos do servidor que a ponte reparte. */
+const bus = new Bus();
 
 interface Call {
   readonly channel: string;
@@ -14,10 +21,14 @@ interface Call {
 /** A ponte de verdade, com o servidor respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(answers[channel]);
+    },
+    bus.subscribe,
+  );
   return calls;
 }
 
@@ -45,7 +56,7 @@ const RUN = {
 describe('useLibrary', () => {
   test('[TGHOOK-BUS-U01] starts loading, then lists the triggers of the project; a failure is the failed state', async () => {
     const calls = mainAnswering({ 'triggers:list': ok({ triggers: [REVIEW], invalid: [] }) });
-    const { result } = renderHook(() => useLibrary('/home/ana/loja', 60_000));
+    const { result } = renderHook(() => useLibrary('/home/ana/loja'));
     expect(result.current.state).toStrictEqual({ status: 'loading' });
     await waitFor(() => expect(result.current.triggers).toStrictEqual([REVIEW]));
     expect(calls).toStrictEqual([
@@ -53,7 +64,7 @@ describe('useLibrary', () => {
     ]);
     const broken = { code: 'invalid-trigger-state', message: 'triggers.json: (raiz): ruim' };
     mainAnswering({ 'triggers:list': fail(broken) });
-    const failed = renderHook(() => useLibrary(undefined, 60_000));
+    const failed = renderHook(() => useLibrary());
     await waitFor(() =>
       expect(failed.result.current.state).toStrictEqual({ status: 'failed', error: broken }),
     );
@@ -68,7 +79,7 @@ describe('useLibrary', () => {
       'triggers:fire': ok(RUN),
       'triggers:remove': ok({ project: '/home/ana/loja', slug: 'revisao' }),
     });
-    const { result } = renderHook(() => useLibrary(undefined, 60_000));
+    const { result } = renderHook(() => useLibrary());
     await waitFor(() => expect(calls).toHaveLength(1));
     const file = { name: 'Revisão', agent: 'vega', cron: '0 9 * * 1-5', timezone: 'UTC' };
     expect(await act(() => result.current.save('/home/ana/loja', file))).toBe(undefined);
@@ -104,10 +115,24 @@ describe('useLibrary', () => {
       'triggers:list': ok({ triggers: [REVIEW], invalid: [] }),
       'triggers:fire': fail(refused),
     });
-    const { result } = renderHook(() => useLibrary(undefined, 60_000));
+    const { result } = renderHook(() => useLibrary());
     await waitFor(() => expect(result.current.triggers).toStrictEqual([REVIEW]));
     expect(await act(() => result.current.fire('/home/ana/loja', 'revisao'))).toStrictEqual(
       refused,
+    );
+  });
+
+  test('[TGHOOK-BUS-U04] the list of a project is read again when the server says its triggers changed, not those of another', async () => {
+    const calls = mainAnswering({ 'triggers:list': ok({ triggers: [], invalid: [] }) });
+    renderHook(() => useLibrary('/home/ana/loja'));
+    await waitFor(() => expect(calls.length).toBe(1));
+    act(() => bus.emit(triggersEvents.changed.channel, { project: '/home/ana/blog' }));
+    act(() => bus.emit(triggersEvents.changed.channel, { project: '/home/ana/loja' }));
+    await waitFor(() =>
+      expect(calls).toStrictEqual([
+        { channel: 'triggers:list', input: { project: '/home/ana/loja' } },
+        { channel: 'triggers:list', input: { project: '/home/ana/loja' } },
+      ]),
     );
   });
 });

@@ -1,9 +1,11 @@
+import { chatsEvents } from '../../../../shared/contracts/chats.contract';
 import type { AppError } from '../../../../shared/kernel/error';
 import { describeIssues } from '../../../../shared/kernel/issues';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { chatIdSchema } from '../../../../shared/schemas/chat.schema';
 import { specVersionSchema, type SpecVersion } from '../../../../shared/schemas/spec.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
+import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
 
 /** A pasta dos chats, na pasta de configuração (`~/.verbo-ade`). */
 const FOLDER = 'chats';
@@ -39,7 +41,11 @@ function parseLine(line: string, index: number): Result<SpecVersion, AppError> {
  * mudou) em `spec/versions.jsonl`. Versionada com o chat, sobrevive a um reboot.
  */
 export class SpecsRepository {
-  constructor(private readonly documents: DocumentsProvider) {}
+  /** Com o transporte, cada versão nova é avisada aos clientes (`chats:specified`). */
+  constructor(
+    private readonly documents: DocumentsProvider,
+    private readonly transport?: TransportProvider,
+  ) {}
 
   /** As versões gravadas, da primeira à última (nenhuma: a execução ainda não tem spec). */
   versions(root: string): Result<SpecVersion[], AppError> {
@@ -86,6 +92,7 @@ export class SpecsRepository {
       const done = step();
       if (!done.ok) return done;
     }
+    this.transport?.publish(chatsEvents.specified, { id: root });
     return this.path(root);
   }
 }

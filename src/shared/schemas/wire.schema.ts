@@ -1,13 +1,24 @@
 import { z } from 'zod';
 
 /**
- * A versão do protocolo entre a interface e o servidor. Sobe quando uma mudança nos contratos ou nos
- * quadros deixa uma ponta incapaz de falar com a outra: aí a conexão é recusada com
- * `protocol-mismatch` em vez de quebrar no meio de uma chamada.
+ * As versões do protocolo entre a interface e o servidor que este código fala. O cliente diz a
+ * faixa dele no `hello`, e o servidor escolhe a mais nova em comum (ou recusa com
+ * `protocol-mismatch`, em vez de quebrar no meio de uma chamada). A 2 traz os eventos (o quadro
+ * `event`), as capacidades e o piloto do navegador por evento.
  */
-export const PROTOCOL = 1;
+export const PROTOCOL = { min: 2, max: 2 } as const;
+
+/** O que uma ponta sabe fazer além do básico, dito no `hello` (cliente) e no `welcome` (servidor). */
+export const CAPABILITIES = {
+  /** O servidor empurra eventos (quadro `event`). */
+  events: 'events',
+  /** O cliente tem o navegador embutido e atende os pedidos dos agentes a ele. */
+  pilot: 'browser.pilot',
+} as const;
 
 const errorSchema = z.strictObject({ code: z.string(), message: z.string() });
+
+const rangeSchema = z.strictObject({ min: z.number().int(), max: z.number().int() });
 
 /** Quem é o servidor: o id estável, o nome (da máquina, por padrão) e o que está rodando nele. */
 export const serverInfoSchema = z.strictObject({
@@ -18,10 +29,19 @@ export const serverInfoSchema = z.strictObject({
   build: z.string(),
 });
 
-/** O primeiro quadro do cliente: a versão do protocolo que ele fala. */
+/**
+ * O primeiro quadro do cliente: as versões do protocolo que ele fala (um número, no cliente
+ * antigo), quem ele é e o que sabe fazer.
+ */
 const helloSchema = z.strictObject({
   type: z.literal('hello'),
-  protocol: z.number().int(),
+  protocol: z.union([z.number().int(), rangeSchema]),
+  client: z
+    .strictObject({
+      id: z.string().min(1).max(200),
+      capabilities: z.array(z.string().min(1).max(100)).max(50),
+    })
+    .optional(),
 });
 
 /** Uma chamada de operação de contrato: o id, para casar a resposta, o canal e a entrada. */
@@ -35,11 +55,15 @@ const callSchema = z.strictObject({
 /** Os quadros que o cliente manda ao servidor. */
 export const clientFrameSchema = z.discriminatedUnion('type', [helloSchema, callSchema]);
 
-/** Os quadros que o servidor manda ao cliente. */
+/** Os quadros que o servidor manda ao cliente (lidos com `tolerate`: campo novo não quebra). */
 export const serverFrameSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('welcome'),
+    /** A versão escolhida. */
     protocol: z.number().int(),
+    /** As versões que o servidor fala. */
+    range: rangeSchema,
+    capabilities: z.array(z.string()),
     server: serverInfoSchema,
   }),
   z.strictObject({ type: z.literal('refused'), error: errorSchema }),

@@ -66,7 +66,7 @@ export function AppView(): ReactElement {
   const appearance = usePreferences();
   const pack = useIconPacks().find(({ id }) => id === appearance.icons);
   const activity = useActivity();
-  const library = useChats(activity);
+  const library = useChats();
   const pulls = usePulls(section === 'agents');
   const desk = useDesk();
   // Sair da seção desfaz as criações abertas: o rascunho delas não sobrevive a ela.

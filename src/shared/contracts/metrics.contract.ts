@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { defineContract } from '../kernel/contract';
+import { defineEvents } from '../kernel/events';
 import {
   metricsReportSchema,
   pullDetailsSchema,
@@ -14,3 +15,6 @@ export const metricsContract = defineContract('metrics', {
   /** O PR como o GitHub o vê agora (o cartão ao passar o mouse). */
   pull: { input: z.strictObject({ url: pullUrlSchema }), output: pullDetailsSchema },
 });
+
+/** O que o servidor avisa das métricas: `changed`, os registros ou os PRs observados mudaram. */
+export const metricsEvents = defineEvents('metrics', { changed: z.strictObject({}) });

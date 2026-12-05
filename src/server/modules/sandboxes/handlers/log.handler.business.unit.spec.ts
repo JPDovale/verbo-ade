@@ -171,7 +171,11 @@ describe('LogHandler', () => {
     w.supervisor.spawned[1]?.say('\u001b[32mpronto\u001b[0m na porta 20000\r\n');
     expect(await dispatch(w.log, { id: 'main-t1' })).toStrictEqual({
       ok: true,
-      value: { text: '▸ pnpm install\n▸ pnpm dev\npronto na porta 20000\n' },
+      value: {
+        text: '▸ pnpm install\n▸ pnpm dev\npronto na porta 20000\n',
+        start: 0,
+        next: 48,
+      },
     });
   });
 
@@ -181,7 +185,7 @@ describe('LogHandler', () => {
     await dispatch(w.create, { folder: w.repo });
     expect(await dispatch(w.log, { id: 'main-t1' })).toStrictEqual({
       ok: true,
-      value: { text: '' },
+      value: { text: '', start: 0, next: 0 },
     });
   });
 
@@ -201,7 +205,7 @@ describe('LogHandler', () => {
     );
     expect(await dispatch(w.log, { id: 'main-t1' })).toStrictEqual({
       ok: true,
-      value: { text: '▸ pnpm install\n' },
+      value: { text: '▸ pnpm install\n', start: 0, next: 15 },
     });
   });
 

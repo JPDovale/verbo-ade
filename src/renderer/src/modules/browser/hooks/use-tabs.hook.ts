@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
+import { browserEvents } from '../../../../../shared/contracts/browser.contract';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Result } from '../../../../../shared/kernel/result';
 import type {
@@ -7,9 +8,7 @@ import type {
   Destination,
   TabId,
 } from '../../../../../shared/schemas/browser.schema';
-
-/** De quanto em quanto tempo as abas são relidas (as páginas carregam e os agentes navegam sozinhos). */
-const POLL_MS = 500;
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 
 type BrowserView =
   | { readonly status: 'loading' }
@@ -28,11 +27,6 @@ export interface Tabs {
   readonly place: (bounds: Bounds | null) => void;
 }
 
-/** O mesmo estado (as mesmas abas, do mesmo jeito). */
-function same(one: BrowserView, other: BrowserView): boolean {
-  return JSON.stringify(one) === JSON.stringify(other);
-}
-
 /** O que a resposta de uma operação vira (todas devolvem o navegador como ficou). */
 function viewOf(result: Result<BrowserState, AppError>): BrowserView {
   return result.ok
@@ -40,19 +34,26 @@ function viewOf(result: Result<BrowserState, AppError>): BrowserView {
     : { status: 'failed', error: result.error };
 }
 
-/** O navegador embutido: as abas, relidas a cada `poll` milissegundos, e o que a pessoa faz nelas. */
-export function useTabs(poll = POLL_MS): Tabs {
-  const [view, setView] = useState<BrowserView>({ status: 'loading' });
-  const apply = useCallback((result: Result<BrowserState, AppError>) => {
-    const next = viewOf(result);
-    setView((current) => (same(current, next) ? current : next));
-  }, []);
-  useEffect(() => {
-    const reload = (): void => void window.verbo.browser.state({}).then(apply);
-    reload();
-    const timer = setInterval(reload, poll);
-    return () => clearInterval(timer);
-  }, [apply, poll]);
+/** A chave do recurso no store. */
+const KEY = 'browser/state';
+
+/** As abas, relidas a cada `browser:changed` (as páginas carregam e os agentes navegam sozinhos). */
+const RESOURCE: Resource<BrowserView> = {
+  load: () => window.verbo.browser.state({}).then(viewOf),
+  watch: [{ channel: browserEvents.changed.channel }],
+};
+
+/**
+ * O navegador embutido: as abas, relidas quando o processo principal avisa que ele mudou, e o que a
+ * pessoa faz nelas (cada ação devolve as abas como ficaram, que aparecem na hora).
+ */
+export function useTabs(): Tabs {
+  const { values, put } = useResources([KEY], () => RESOURCE);
+  const view = values.get(KEY) ?? { status: 'loading' };
+  const apply = useCallback(
+    (result: Result<BrowserState, AppError>) => put(KEY, viewOf(result)),
+    [put],
+  );
   return {
     view,
     open: (url) => void window.verbo.browser.open(url === undefined ? {} : { url }).then(apply),

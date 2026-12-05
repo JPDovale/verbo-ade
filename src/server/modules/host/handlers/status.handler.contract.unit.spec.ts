@@ -44,7 +44,7 @@ function handler(turns: TurnsRepository = new TurnsRepository()): StatusHandler 
 
 const idle = {
   server: { id: 's1', name: 'maquina', version: '1.2.3', build: 'b1' },
-  protocol: 1,
+  protocol: 2,
   busy: false,
 };
 

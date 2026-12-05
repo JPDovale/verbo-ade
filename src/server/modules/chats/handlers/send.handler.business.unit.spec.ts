@@ -25,6 +25,7 @@ import { GroundService } from '../../agents/services/ground.service';
 import { ToolsService as GithubToolsService } from '../../code-host/services/tools.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { DriveService } from '../../browser/services/drive.service';
+import { RecordedMock as TransportMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 import { RelayRepository } from '../../browser/repositories/relay.repository';
 import { BenchService } from '../services/bench.service';
 import { AccountsRepository as GithubAccountsRepository } from '../../code-host/repositories/accounts.repository';
@@ -171,7 +172,7 @@ function sandboxTools(): SandboxToolsService {
 }
 
 /** O revezamento do navegador sem interface nenhuma: os chats não ganham as ferramentas dele. */
-const browserRelay = new RelayRepository(new FixedMock());
+const browserRelay = new RelayRepository(new FixedMock(), new TransportMock());
 
 const CODEX = {
   provider: 'codex' as const,

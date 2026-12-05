@@ -40,4 +40,16 @@ export class ScriptedMock extends UpdatesProvider {
     this.calls.push('install');
     return this.script.install ?? ok(true);
   }
+
+  /** Quem ouve as mudanças, e como fazer uma acontecer (como faria o app de verdade). */
+  private readonly listeners: (() => void)[] = [];
+
+  override watch(listener: () => void): Result<boolean, AppError> {
+    this.listeners.push(listener);
+    return ok(true);
+  }
+
+  change(): void {
+    this.listeners.forEach((listener) => listener());
+  }
 }

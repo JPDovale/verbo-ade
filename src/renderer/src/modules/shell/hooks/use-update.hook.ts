@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react';
-
-/** De quanto em quanto tempo a barra pergunta se há uma versão pronta, em milissegundos. */
-const EVERY = 60 * 1000;
+import { updatesEvents } from '../../../../../shared/contracts/updates.contract';
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 
 export interface Update {
   /** A versão nova já baixada, pronta para instalar; `null` sem nenhuma. */
@@ -10,26 +8,24 @@ export interface Update {
   readonly install: () => void;
 }
 
+/** A chave do recurso no store. */
+const KEY = 'updates/ready';
+
+/** A versão pronta (`null`: nenhuma), relida a cada `updates:changed`; uma leitura que falha deixa a de antes. */
+const RESOURCE: Resource<string | null> = {
+  load: (current) =>
+    window.verbo.updates.state({}).then((result) => {
+      if (!result.ok) return current ?? null;
+      return result.value.status === 'ready' ? result.value.version : null;
+    }),
+  watch: [{ channel: updatesEvents.changed.channel }],
+};
+
 /**
  * A atualização do app vista da barra de título: o processo principal procura e baixa as versões
- * novas sozinho, e aqui só se pergunta se há uma pronta (ao abrir, a cada minuto e quando a janela
- * volta ao foco).
+ * novas sozinho e avisa quando o estado muda (`updates:changed`); aqui se lê se há uma pronta.
  */
-export function useUpdate(every = EVERY): Update {
-  const [ready, setReady] = useState<string | null>(null);
-  useEffect(() => {
-    const read = (): void => {
-      void window.verbo.updates.state({}).then((result) => {
-        if (result.ok) setReady(result.value.status === 'ready' ? result.value.version : null);
-      });
-    };
-    read();
-    const timer = setInterval(read, every);
-    window.addEventListener('focus', read);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('focus', read);
-    };
-  }, [every]);
+export function useUpdate(): Update {
+  const ready = useResources([KEY], () => RESOURCE).values.get(KEY) ?? null;
   return { ready, install: () => void window.verbo.updates.install({}) };
 }

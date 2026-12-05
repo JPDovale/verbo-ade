@@ -8,7 +8,9 @@ import {
   type BrokenTrigger,
   type TriggerFile,
 } from '../../../../shared/schemas/trigger.schema';
+import { triggersEvents } from '../../../../shared/contracts/triggers.contract';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
+import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
 
 /** Na `.verbo` de um projeto: um arquivo por gatilho, versionado com o projeto. */
 const FOLDER = 'triggers';
@@ -30,7 +32,11 @@ export interface Folder {
  * arquivo que não se lê não derruba os outros: ele volta como um problema.
  */
 export class FilesRepository {
-  constructor(private readonly disk: DocumentsProvider) {}
+  /** Com o transporte, cada gravação é avisada aos clientes (`triggers:changed`). */
+  constructor(
+    private readonly disk: DocumentsProvider,
+    private readonly transport?: TransportProvider,
+  ) {}
 
   list(project: string): Result<Folder, AppError> {
     const entries = this.disk.list(`${verboFolderOf(project)}/${FOLDER}`);
@@ -68,12 +74,17 @@ export class FilesRepository {
     const path = this.pathOf(slug);
     if (!path.ok) return path;
     const written = this.disk.writeData(`${verboFolderOf(project)}/${path.value}`, file);
-    return written.ok ? ok(file) : written;
+    if (!written.ok) return written;
+    this.transport?.publish(triggersEvents.changed, { project }, project);
+    return ok(file);
   }
 
   remove(project: string, slug: string): Result<string, AppError> {
     const path = this.pathOf(slug);
-    return path.ok ? this.disk.remove(`${verboFolderOf(project)}/${path.value}`) : path;
+    if (!path.ok) return path;
+    const removed = this.disk.remove(`${verboFolderOf(project)}/${path.value}`);
+    if (removed.ok) this.transport?.publish(triggersEvents.changed, { project }, project);
+    return removed;
   }
 
   /** O arquivo do gatilho, conferido antes de tocar no disco (nada de `../` saindo de `triggers/`). */

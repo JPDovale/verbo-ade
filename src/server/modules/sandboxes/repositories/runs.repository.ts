@@ -1,7 +1,10 @@
+import { sandboxesEvents } from '../../../../shared/contracts/sandboxes.contract';
+import { pieceOf, type Piece } from '../../../../shared/kernel/cursor';
 import { plain } from '../../../../shared/kernel/terminal';
 import type { SandboxStatus } from '../../../../shared/schemas/sandbox.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { Supervised } from '../../../shared/providers/supervisor/supervisor.provider';
+import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
 
 /** O tanto de saída guardado por sandbox: passou disso, o começo vai embora. */
 const KEEP = 256 * 1024;
@@ -13,6 +16,9 @@ interface Run {
   log: string;
   /** A mesma saída como o terminal a mostra: com as cores e os movimentos dele. */
   screen: string;
+  /** Quantos caracteres da saída limpa e da do terminal já foram embora (o começo cortado). */
+  logDropped: number;
+  screenDropped: number;
   current: Supervised | undefined;
   /** Quando alguém usou o sandbox pela última vez (em ms); sem uso desde que o servidor subiu, nada. */
   touched: number | undefined;
@@ -37,6 +43,8 @@ const IDLE: Readonly<Run> = {
   error: null,
   log: '',
   screen: '',
+  logDropped: 0,
+  screenDropped: 0,
   current: undefined,
   touched: undefined,
   queued: 0,
@@ -59,7 +67,11 @@ export class RunsRepository {
   private readonly born: number | undefined;
   private arrivals = 0;
 
-  constructor(private readonly clock?: ClockProvider) {
+  /** Com o transporte, cada mudança é avisada aos clientes (`sandboxes:changed`, `sandboxes:wrote`). */
+  constructor(
+    private readonly clock?: ClockProvider,
+    private readonly transport?: TransportProvider,
+  ) {
     this.born = this.now();
   }
 
@@ -83,13 +95,16 @@ export class RunsRepository {
       run.queued = this.arrivals;
     }
     if (changed) for (const watcher of this.watchers) watcher(id, status);
+    this.transport?.publish(sandboxesEvents.changed, { id }, id);
   }
 
   /** Anota se a porta da variável responde agora (só subindo ou no ar; fora disso, nada muda). */
   heal(id: string, variable: string, healthy: boolean): void {
     const run = this.runs.get(id);
     if (run === undefined || !ALIVE.includes(run.status)) return;
+    if (run.health[variable] === healthy) return;
     run.health = { ...run.health, [variable]: healthy };
+    this.transport?.publish(sandboxesEvents.changed, { id }, id);
   }
 
   /** Se cada porta conferida responde, pela variável (nada, parado ou sem conferência). */
@@ -128,8 +143,13 @@ export class RunsRepository {
   /** Acrescenta à saída (o texto limpo e o do terminal), guardando só o fim. */
   append(id: string, text: string): void {
     const run = this.runOf(id);
-    run.log = tail(run.log + plain(text));
-    run.screen = tail(run.screen + text);
+    const log = run.log + plain(text);
+    const screen = run.screen + text;
+    run.log = tail(log);
+    run.screen = tail(screen);
+    run.logDropped += log.length - run.log.length;
+    run.screenDropped += screen.length - run.screen.length;
+    this.transport?.publish(sandboxesEvents.wrote, { id }, id);
   }
 
   log(id: string): string {
@@ -139,6 +159,15 @@ export class RunsRepository {
   /** A saída como um terminal a mostra, com as cores. */
   screen(id: string): string {
     return this.runs.get(id)?.screen ?? '';
+  }
+
+  /** A saída (limpa, ou `colored`) a partir de `from` (sem ele, toda a guardada). */
+  piece(id: string, colored: boolean, from?: number): Piece {
+    const run = this.runs.get(id);
+    if (run === undefined) return pieceOf('', 0, from);
+    return colored
+      ? pieceOf(run.screen, run.screenDropped, from)
+      : pieceOf(run.log, run.logDropped, from);
   }
 
   /** O comando que roda no sandbox agora (um passo do setup ou a aplicação). */

@@ -1,23 +1,23 @@
 import { agentsContract } from '../contracts/agents.contract';
-import { browserContract } from '../contracts/browser.contract';
-import { chatsContract } from '../contracts/chats.contract';
+import { browserContract, browserEvents } from '../contracts/browser.contract';
+import { chatsContract, chatsEvents } from '../contracts/chats.contract';
 import { codeHostContract } from '../contracts/code-host.contract';
-import { commandsContract } from '../contracts/commands.contract';
+import { commandsContract, commandsEvents } from '../contracts/commands.contract';
 import { connectionsContract } from '../contracts/connections.contract';
-import { hostContract } from '../contracts/host.contract';
+import { hostContract, hostEvents } from '../contracts/host.contract';
 import { machineContract } from '../contracts/machine.contract';
-import { metricsContract } from '../contracts/metrics.contract';
+import { metricsContract, metricsEvents } from '../contracts/metrics.contract';
 import { projectsContract } from '../contracts/projects.contract';
 import { roomsContract } from '../contracts/rooms.contract';
-import { sandboxesContract } from '../contracts/sandboxes.contract';
+import { sandboxesContract, sandboxesEvents } from '../contracts/sandboxes.contract';
 import { settingsContract } from '../contracts/settings.contract';
 import { systemContract } from '../contracts/system.contract';
-import { terminalsContract } from '../contracts/terminals.contract';
-import { testsContract } from '../contracts/tests.contract';
-import { triggersContract } from '../contracts/triggers.contract';
-import { updatesContract } from '../contracts/updates.contract';
+import { terminalsContract, terminalsEvents } from '../contracts/terminals.contract';
+import { testsContract, testsEvents } from '../contracts/tests.contract';
+import { triggersContract, triggersEvents } from '../contracts/triggers.contract';
+import { updatesContract, updatesEvents } from '../contracts/updates.contract';
 import { windowContract } from '../contracts/window.contract';
-import type { BridgeOf } from '../kernel/bridge';
+import type { BridgeOf, On } from '../kernel/bridge';
 
 /** Todos os contratos expostos ao renderer, por módulo. */
 export const verboContracts = {
@@ -42,4 +42,21 @@ export const verboContracts = {
   window: windowContract,
 };
 
-export type VerboBridge = BridgeOf<typeof verboContracts>;
+/** Todos os eventos que chegam ao renderer, por módulo (os do servidor e os do processo principal). */
+export const verboEvents = {
+  browser: browserEvents,
+  chats: chatsEvents,
+  commands: commandsEvents,
+  host: hostEvents,
+  metrics: metricsEvents,
+  sandboxes: sandboxesEvents,
+  terminals: terminalsEvents,
+  tests: testsEvents,
+  triggers: triggersEvents,
+  updates: updatesEvents,
+};
+
+/** O `window.verbo`: uma função por operação e o `on`, que assina um evento pelo canal dele. */
+export type VerboBridge = BridgeOf<typeof verboContracts> & {
+  readonly on: On<typeof verboEvents>;
+};

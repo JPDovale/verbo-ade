@@ -18,6 +18,7 @@ import { ScriptedMock as SupervisorMock } from '../../../shared/providers/superv
 import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
 import { EvalsService } from '../../agents/services/evals.service';
 import { GroundService } from '../../agents/services/ground.service';
+import { RecordedMock as TransportMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 import { RelayRepository } from '../../browser/repositories/relay.repository';
 import { DriveService } from '../../browser/services/drive.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
@@ -216,7 +217,7 @@ function sandboxTools(): SandboxToolsService {
 /** As ferramentas de GitHub, do navegador, dos sandboxes e de leitura, sem nada conectado. */
 function bench(): BenchService {
   const chats = new TranscriptsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-chats')));
-  const relay = new RelayRepository(new FixedMock());
+  const relay = new RelayRepository(new FixedMock(), new TransportMock());
   return new BenchService(
     new GithubToolsService(
       new GithubAccountsRepository(

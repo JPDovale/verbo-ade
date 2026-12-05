@@ -74,6 +74,7 @@ describe('HistoryHandler', () => {
       ok: true,
       value: {
         chat: CHAT,
+        from: 0,
         events: [{ type: 'end', at: 'a', ok: true }],
         connection: 'codex-trabalho',
         running: false,

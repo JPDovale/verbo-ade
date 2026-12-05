@@ -190,7 +190,7 @@ describe('LogHandler', () => {
     w.supervisor.spawned[1]?.say('rodando\n');
     expect(await dispatch(w.logHandler, { id: 't-t1' })).toStrictEqual({
       ok: true,
-      value: { text: '▸ pnpm install\n▸ unit: pnpm test\nrodando\n' },
+      value: { text: '▸ pnpm install\n▸ unit: pnpm test\nrodando\n', start: 0, next: 41 },
     });
   });
 
@@ -201,7 +201,7 @@ describe('LogHandler', () => {
     await end(w, 1, 1);
     expect(await dispatch(w.logHandler, { id: 't-t1' })).toStrictEqual({
       ok: true,
-      value: { text: '▸ pnpm install\n▸ unit: pnpm test\n▸ unit: código 1\n' },
+      value: { text: '▸ pnpm install\n▸ unit: pnpm test\n▸ unit: código 1\n', start: 0, next: 50 },
     });
   });
 

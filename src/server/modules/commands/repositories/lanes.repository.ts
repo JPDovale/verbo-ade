@@ -1,4 +1,6 @@
+import { commandsEvents } from '../../../../shared/contracts/commands.contract';
 import type { CommandLane, QueuedCommand } from '../../../../shared/schemas/command.schema';
+import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
 
 /** Quem espera a vez: o comando e como acordar quem o segura. */
 interface Waiter {
@@ -23,6 +25,9 @@ export class LanesRepository {
   private readonly lanes = new Map<string, Lane>();
   private turns = 0;
 
+  /** Com o transporte, cada mudança de uma fila é avisada aos clientes (`commands:changed`). */
+  constructor(private readonly transport?: TransportProvider) {}
+
   /** Uma chave nova de turno, para as chaves dos comandos dele. */
   open(): string {
     this.turns += 1;
@@ -34,10 +39,12 @@ export class LanesRepository {
     const lane = this.laneOf(project);
     if (lane.waiting.length === 0 && lane.running.size < concurrency) {
       lane.running.set(key, command);
+      this.changed(project);
       return Promise.resolve();
     }
     return new Promise((wake) => {
       lane.waiting.push({ key, command, wake });
+      this.changed(project);
     });
   }
 
@@ -58,6 +65,7 @@ export class LanesRepository {
       next.wake();
     }
     if (lane.running.size === 0 && lane.waiting.length === 0) this.lanes.delete(project);
+    this.changed(project);
   }
 
   /** O que roda e o que espera no projeto agora. */
@@ -67,6 +75,10 @@ export class LanesRepository {
       running: [...(lane?.running.values() ?? [])],
       waiting: (lane?.waiting ?? []).map((waiter) => waiter.command),
     };
+  }
+
+  private changed(project: string): void {
+    this.transport?.publish(commandsEvents.changed, { project }, project);
   }
 
   private laneOf(project: string): Lane {

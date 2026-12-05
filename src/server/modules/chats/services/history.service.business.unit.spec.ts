@@ -45,6 +45,7 @@ describe('HistoryService', () => {
       ok: true,
       value: {
         chat: CHAT,
+        from: 0,
         events: [{ type: 'text', at: 'a', text: 'olá' }],
         connection: 'codex-trabalho',
         running: false,
@@ -58,6 +59,7 @@ describe('HistoryService', () => {
       ok: true,
       value: {
         chat: CHAT,
+        from: 0,
         events: [{ type: 'text', at: 'a', text: 'olá' }],
         connection: 'codex-trabalho',
         running: true,
@@ -70,6 +72,7 @@ describe('HistoryService', () => {
       ok: true,
       value: {
         chat: CHAT,
+        from: 0,
         events: [{ type: 'text', at: 'a', text: 'olá' }],
         connection: 'codex-trabalho',
         running: true,
@@ -99,5 +102,24 @@ describe('HistoryService', () => {
     expect(
       new HistoryService(transcripts, brokenLinks, new TurnsRepository()).execute('c1'),
     ).toStrictEqual({ ok: false, error: BROKEN });
+  });
+
+  test('[CHHISS-BUS-U03] with a cursor, only the events after it; a cursor past the end gives the history whole', () => {
+    const transcripts = new TranscriptsRepository(new FsAdapter(root()));
+    transcripts.save(CHAT);
+    transcripts.append('c1', { type: 'text', at: 'a', text: 'olá' });
+    transcripts.append('c1', { type: 'text', at: 'b', text: 'tudo bem?' });
+    const history = new HistoryService(
+      transcripts,
+      new LinksRepository(new FsAdapter(root())),
+      new TurnsRepository(),
+    );
+    const after = history.execute('c1', 1);
+    expect(after.ok && [after.value.from, after.value.events]).toStrictEqual([
+      1,
+      [{ type: 'text', at: 'b', text: 'tudo bem?' }],
+    ]);
+    const past = history.execute('c1', 9);
+    expect(past.ok && [past.value.from, past.value.events.length]).toStrictEqual([0, 2]);
   });
 });

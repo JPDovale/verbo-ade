@@ -66,7 +66,7 @@ export function useDock(source: DockSource): Dock {
   const root = listed.find((sandbox) => sandbox.path === source.project)?.project ?? source.project;
   // A raiz do projeto é de todo mundo: pelo código, só contam as cópias da conversa e as pastas e
   // branches dos sandboxes dela.
-  const tests = useTests(root, undefined, {
+  const tests = useTests(root, {
     chats: source.chats,
     sources: [
       ...new Set([

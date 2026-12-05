@@ -1,3 +1,4 @@
+import { chatsEvents } from '../../../../shared/contracts/chats.contract';
 import type { AppError } from '../../../../shared/kernel/error';
 import { describeIssues } from '../../../../shared/kernel/issues';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
@@ -10,6 +11,7 @@ import {
 } from '../../../../shared/schemas/chat.schema';
 import type { Finding } from '../../../../shared/schemas/settings.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
+import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
 
 /** A pasta dos chats, na pasta de configuração (`~/.verbo-ade`): uma pasta por chat. */
 const FOLDER = 'chats';
@@ -69,7 +71,11 @@ function callerOf(chat: Chat): string | undefined {
  * em `attachments/` e a saída dos comandos em `outputs/`.
  */
 export class TranscriptsRepository {
-  constructor(private readonly documents: DocumentsProvider) {}
+  /** Com o transporte, o que muda é avisado aos clientes (`chats:changed`, `chats:recorded`). */
+  constructor(
+    private readonly documents: DocumentsProvider,
+    private readonly transport?: TransportProvider,
+  ) {}
 
   read(id: string): Result<Chat, AppError> {
     const name = checkId(id);
@@ -122,7 +128,9 @@ export class TranscriptsRepository {
     const prepared = [ATTACHMENTS, OUTPUTS]
       .map((folder) => this.documents.prepare(`${folderOf(id)}/${folder}`))
       .find((result) => !result.ok);
-    return prepared && !prepared.ok ? prepared : ok(chat);
+    if (prepared && !prepared.ok) return prepared;
+    this.transport?.publish(chatsEvents.changed, { id }, id);
+    return ok(chat);
   }
 
   /**
@@ -177,7 +185,9 @@ export class TranscriptsRepository {
       `${folderOf(id)}/${MESSAGES}`,
       `${JSON.stringify(event)}\n`,
     );
-    return written.ok ? ok(event) : written;
+    if (!written.ok) return written;
+    this.transport?.publish(chatsEvents.recorded, { id }, id);
+    return ok(event);
   }
 
   /** O histórico inteiro, na ordem (sem arquivo, nenhum evento). */
@@ -224,6 +234,8 @@ export class TranscriptsRepository {
     const current = this.read(id);
     if (!current.ok) return current;
     const removed = this.documents.remove(folderOf(id));
-    return removed.ok ? ok(id) : removed;
+    if (!removed.ok) return removed;
+    this.transport?.publish(chatsEvents.changed, { id }, id);
+    return ok(id);
   }
 }

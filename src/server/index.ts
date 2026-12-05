@@ -190,7 +190,6 @@ import { WaitService } from './modules/tests/services/wait.service';
 import { ToolsService as ChatToolsService } from './modules/chats/services/tools.service';
 import { BenchService } from './modules/chats/services/bench.service';
 import { AnswerHandler as AnswerBrowserHandler } from './modules/browser/handlers/answer.handler';
-import { WaitHandler as WaitBrowserHandler } from './modules/browser/handlers/wait.handler';
 import { RelayRepository } from './modules/browser/repositories/relay.repository';
 import { AnswerService as AnswerBrowserService } from './modules/browser/services/answer.service';
 import { DriveService } from './modules/browser/services/drive.service';
@@ -210,7 +209,6 @@ import { SettleService } from './modules/metrics/services/settle.service';
 import { ReportService } from './modules/metrics/services/report.service';
 import { SyncService } from './modules/metrics/services/sync.service';
 import { LineageService } from './modules/tests/services/lineage.service';
-import { WaitService as WaitBrowserService } from './modules/browser/services/wait.service';
 import { ListHandler as ListRoomsHandler } from './modules/rooms/handlers/list.handler';
 import { RemoveHandler as RemoveRoomHandler } from './modules/rooms/handlers/remove.handler';
 import { SaveHandler as SaveRoomHandler } from './modules/rooms/handlers/save.handler';
@@ -239,6 +237,7 @@ import { RememberService } from './modules/settings/services/remember.service';
 import { ThemeService } from './modules/settings/services/theme.service';
 import { ValidateService } from './modules/settings/services/validate.service';
 import { adoptShellEnv, inheritedEnv, readEnv, shellEnvArgs, type Env } from './shared/config/env';
+import { metricsEvents } from '../shared/contracts/metrics.contract';
 import type { Handler } from '../shared/kernel/handler';
 import { ok } from '../shared/kernel/result';
 import type { Job } from '../shared/kernel/job';
@@ -311,7 +310,9 @@ function foundations(env: Env) {
   const person = new PersonService(git);
   const mine = new MineService(person, people);
   const definitions = new DefinitionsRepository(new FsAdapter(config), disk);
-  const turns = new TurnsRepository();
+  /** O socket dos clientes, criado já aqui: os repositórios avisam por ele o que muda. */
+  const transport = new WebsocketAdapter();
+  const turns = new TurnsRepository(transport);
   const grants = new GrantsRepository(documents);
   const [first, second] = harnesses();
   const runtimes = new RuntimeService(first, second);
@@ -328,6 +329,7 @@ function foundations(env: Env) {
     mine,
     definitions,
     runtimes,
+    transport,
     cast: new CastService(definitions, mine),
     guard: new GuardService(git),
     plans: new PlansRepository(new FsAdapter(config), disk),
@@ -426,7 +428,7 @@ function chatHandlers(
 ): Handler[] {
   const { documents, definitions, plans, turns, clock, cast, registry, runs } = base;
   const config = new FsAdapter(base.config);
-  const transcripts = new TranscriptsRepository(config);
+  const transcripts = new TranscriptsRepository(config, base.transport);
   const links = new LinksRepository(documents);
   const record = new RecordService(
     transcripts,
@@ -477,7 +479,7 @@ function chatHandlers(
     ),
     member,
   );
-  const queue = commandQueue(base.disk, base.clock);
+  const queue = commandQueue(base.disk, base.clock, base.transport);
   const converse = new ConverseService(runtimes, queue.gates);
   const send = new SendChatService(brief, spotting(record, transcripts, base), converse, turns);
   base.jobs.push(recoveryJob(new RecoverService(transcripts, turns, record, send), tasks, runs));
@@ -492,7 +494,7 @@ function chatHandlers(
     new AnswerChatHandler(new AnswerChatService(turns, runs)),
     new ActivityHandler(new ActivityService(turns)),
     new SeenHandler(new SeenService(turns)),
-    ...shelfHandlers({ ...base, transcripts, specs: new SpecsRepository(config) }),
+    ...shelfHandlers({ ...base, transcripts, specs: new SpecsRepository(config, base.transport) }),
     new RemoveChatHandler(new RemoveChatService(transcripts, links, turns)),
     new ChatFileHandler(new ChatFileService(transcripts)),
     ...queue.handlers,
@@ -545,6 +547,7 @@ function metricsJob(base: Foundations, gh: ReturnType<typeof codeHostKit>): Job 
       const refreshed = await sync.execute(project, false, base.pulls.forProject(project));
       if (!refreshed.ok) say(`metrics: ${refreshed.error.message}`);
     }
+    base.transport.publish(metricsEvents.changed, {});
     await base.clock.sleep(5 * 60_000);
     void watch();
   }
@@ -588,15 +591,15 @@ function projectHandlers(base: Foundations): Handler[] {
  */
 function testing(base: Foundations, kit: Kit) {
   const { records, recipes, docker } = kit;
-  const runs = new RunsRepository();
+  const runs = new RunsRepository(undefined, base.transport);
   // A fila fica na pasta de configuração (`tests/<id>/`), como os chats: ela se recupera ao subir.
-  const queue = new QueueRepository(new FsAdapter(base.config));
+  const queue = new QueueRepository(new FsAdapter(base.config), base.transport);
   const run = new RunService(runs, kit.supervisor, kit.ports);
   const prepare = new PrepareService(records, kit.plans, kit.lease, runs);
   const prime = new PrimeService(base.git, records, run);
   const provision = new ProvisionService(prepare, staging(base, kit, runs), prime, recipes);
   const finish = new FinishTestsService(queue, base.git, base.clock, runs);
-  const suite = new SuiteService(runs, kit.supervisor, base.clock);
+  const suite = new SuiteService(runs, kit.supervisor, base.clock, base.transport);
   const battery = new BatteryService(suite, queue, docker, base.approvals.expose);
   const slots = new SlotService(base.git, kit.copies, records, base.clock);
   const execute = new ExecuteService(slots, provision, battery, finish);
@@ -646,13 +649,10 @@ function testing(base: Foundations, kit: Kit) {
  * interface o oferece.
  */
 function browsing(base: Foundations) {
-  const relay = new RelayRepository(base.clock);
+  const relay = new RelayRepository(base.clock, base.transport);
   return {
     tools: new BrowserToolsService(relay, new DriveService(relay, base.clock)),
-    handlers: [
-      new WaitBrowserHandler(new WaitBrowserService(relay)),
-      new AnswerBrowserHandler(new AnswerBrowserService(relay)),
-    ],
+    handlers: [new AnswerBrowserHandler(new AnswerBrowserService(relay))],
   };
 }
 
@@ -670,14 +670,14 @@ async function serve(env: Env): Promise<void> {
   const base = foundations(env);
   // A impressão do código fica a de agora: depois de uma atualização, a interface vê a diferença.
   base.lifecycle.identity();
-  const transport = new WebsocketAdapter();
+  const { transport } = base;
   const info = new IdentityService(base.identity, base.lifecycle);
   const kit = sandboxKit(base, folders(env).secret, containersConfig());
   const tests = testing(base, kit);
   const gh = codeHostKit(base);
   const browser = browsing(base);
   const sandboxes = sandboxing(base, kit);
-  const history = new TranscriptsRepository(new FsAdapter(base.config));
+  const history = new TranscriptsRepository(new FsAdapter(base.config), base.transport);
   const rename = new RenameService(kit.records, base.git, history);
   // A cópia de trabalho de cada tarefa que a pessoa delega num projeto: um sandbox da tarefa.
   const assign = new AssignService(
@@ -713,7 +713,11 @@ async function serve(env: Env): Promise<void> {
         new CodeHostToolsService(gh.accounts, gh.host, rename, gh.link),
         browser.tools,
         new ToolboxService(sandboxes.tools, sandboxes.containers, iterate),
-        dossier(history, new SpecsRepository(new FsAdapter(base.config)), base.clock),
+        dossier(
+          history,
+          new SpecsRepository(new FsAdapter(base.config), base.transport),
+          base.clock,
+        ),
       ),
       evals: new EvalsService(
         base.definitions,

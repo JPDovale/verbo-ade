@@ -174,11 +174,6 @@ function useInvitation(chat: Chat | undefined, thread: Thread, crew: Crew): stri
   return wording.messageTo(crew.agents.find((agent) => agent.slug === slug)?.name ?? slug);
 }
 
-/** Se o chat está respondendo ou esperando a pessoa, mesmo sem ter sido mandado daqui. */
-function isBusy(activity: Activity, chat: string | undefined): boolean {
-  return [...activity.working, ...activity.asking].includes(chat ?? '');
-}
-
 /** O que o chat aberto mostra: só a conversa dele ou, numa sala, as conversas de todos juntas. */
 function Talk({
   history,
@@ -701,7 +696,7 @@ export function PanelComponent({
   // Quem pediu a tarefa pode mandar mais trabalho ao chat aberto: aí ele é relido.
   // Só conta como lido o chat que a pessoa vê: a aba dele à mostra, com o app em primeiro plano.
   const watching = usePresence() && tile.shown;
-  const conversation = useConversation(opened, undefined, isBusy(activity, opened), watching);
+  const conversation = useConversation(opened, watching);
   const { session, change } = useSession(opened, conversation, accounts);
   const list = library.state.status === 'ready' ? library.state.chats : [];
   const thread = useThread(opened, list, activity, { watching });

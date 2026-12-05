@@ -20,4 +20,10 @@ export abstract class LinkProvider {
   /** Chama uma operação no servidor. */
   abstract call(channel: string, input: unknown): Promise<Result<unknown, AppError>>;
   abstract status(): Result<Link, AppError>;
+  /**
+   * Chama `listener` com cada evento que o servidor empurra (o canal e o que ele carrega) e, a cada
+   * vez que a conexão entra (ou volta), com `host:restored`: o que se perdeu enquanto ela esteve
+   * fora quem mostra relê.
+   */
+  abstract listen(listener: (channel: string, data: unknown) => void): Result<boolean, AppError>;
 }

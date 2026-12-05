@@ -1,10 +1,17 @@
-import { renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { testsEvents } from '../../../../../shared/contracts/tests.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import { useQueue } from './use-queue.hook';
+
+afterEach(cleanup);
+
+/** Os avisos do servidor que a ponte reparte. */
+const bus = new Bus();
 
 interface Call {
   readonly channel: string;
@@ -14,10 +21,14 @@ interface Call {
 /** A ponte de verdade, com o servidor respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(answers[channel]);
+    },
+    bus.subscribe,
+  );
   return calls;
 }
 
@@ -66,7 +77,7 @@ const board = (runs: readonly TestRun[]) =>
 describe('useQueue', () => {
   test('[USEQUE-BUS-U01] asks only for what is live and orders it: running by slot, then the queue in order', async () => {
     const calls = mainAnswering({ 'tests:list': board([later, next, first, base]) });
-    const { result, unmount } = renderHook(() => useQueue(shop, 60_000));
+    const { result, unmount } = renderHook(() => useQueue(shop));
     expect(result.current).toBe(undefined);
     await waitFor(() =>
       expect(result.current).toStrictEqual({
@@ -84,7 +95,7 @@ describe('useQueue', () => {
   test('[USEQUE-BUS-U02] nothing live is an empty queue; a queue that does not come is undefined', async () => {
     const answers: Record<string, unknown> = { 'tests:list': board([]) };
     mainAnswering(answers);
-    const { result, unmount } = renderHook(() => useQueue(shop, 5));
+    const { result, unmount } = renderHook(() => useQueue(shop));
     await waitFor(() =>
       expect(result.current).toStrictEqual({
         running: [],
@@ -93,19 +104,22 @@ describe('useQueue', () => {
       }),
     );
     answers['tests:list'] = fail({ code: 'io-failed', message: 'sem fila' });
+    act(() => bus.emit(testsEvents.changed.channel, { project: shop, id: 't-t3' }));
     await waitFor(() => expect(result.current).toBe(undefined));
     unmount();
   });
 
-  test('[USEQUE-BUS-U03] reads again and again, keeping the same queue while nothing changes', async () => {
+  test('[USEQUE-BUS-U03] reads again when the server says a run of the project changed, keeping the same queue while nothing changes', async () => {
     const answers: Record<string, unknown> = { 'tests:list': board([next]) };
     const calls = mainAnswering(answers);
-    const { result, unmount } = renderHook(() => useQueue(shop, 5));
+    const { result, unmount } = renderHook(() => useQueue(shop));
     await waitFor(() => expect(result.current?.queued).toStrictEqual([next]));
     const shown = result.current;
-    await waitFor(() => expect(calls.length > 3).toBe(true));
+    act(() => bus.emit(testsEvents.changed.channel, { project: shop, id: 't-t3' }));
+    await waitFor(() => expect(calls.length).toBe(2));
     expect(result.current).toBe(shown);
     answers['tests:list'] = board([{ ...next, status: 'running', slot: 1 }]);
+    act(() => bus.emit(testsEvents.changed.channel, { project: shop, id: 't-t3' }));
     await waitFor(() =>
       expect(result.current?.running.map((run) => run.id)).toStrictEqual(['t-t3']),
     );

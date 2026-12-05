@@ -59,4 +59,16 @@ export class ScriptedMock extends BrowserProvider {
     this.commands.push(command);
     return Promise.resolve(this.reply);
   }
+
+  /** Quem ouve as mudanças, e como fazer uma acontecer (como faria o app de verdade). */
+  private readonly listeners: (() => void)[] = [];
+
+  override watch(listener: () => void): Result<boolean, AppError> {
+    this.listeners.push(listener);
+    return ok(true);
+  }
+
+  change(): void {
+    this.listeners.forEach((listener) => listener());
+  }
 }
