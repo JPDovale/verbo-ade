@@ -38,7 +38,15 @@ export interface Wording {
   /** O nome de uma aba pelo que ela mostra, quando o que ela mostra não tem nome próprio. */
   readonly tabNames: Readonly<
     Record<
-      'chat' | 'sandbox' | 'new-sandbox' | 'tests' | 'metrics' | 'mine' | 'browser' | 'automations',
+      | 'chat'
+      | 'sandbox'
+      | 'new-sandbox'
+      | 'tests'
+      | 'metrics'
+      | 'commands'
+      | 'mine'
+      | 'browser'
+      | 'automations',
       string
     >
   >;
@@ -79,6 +87,7 @@ const EN: Wording = {
     'new-sandbox': 'New sandbox',
     tests: 'Tests',
     metrics: 'Metrics',
+    commands: 'Command queue',
     mine: 'My settings',
     browser: 'Browser',
     automations: 'Automations',
@@ -122,6 +131,7 @@ const PT: Wording = {
     'new-sandbox': 'Novo sandbox',
     tests: 'Testes',
     metrics: 'Métricas',
+    commands: 'Fila de comandos',
     mine: 'Minhas configurações',
     browser: 'Navegador',
     automations: 'Automações',

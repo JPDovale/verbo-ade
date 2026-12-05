@@ -69,6 +69,7 @@ function mainAnswering(runs: readonly TestRun[] = [], sandboxes: readonly Sandbo
   const answers: Record<string, unknown> = {
     'tests:list': ok({ parallel: 1, suites: [], runs, total: runs.length }),
     'sandboxes:list': ok({ sandboxes, limits: {} }),
+    'commands:state': ok({ running: [], waiting: [] }),
     'agents:list': ok({ agents: [vega], invalid: [] }),
     'agents:scripts': ok({ scripts: {} }),
     'rooms:list': ok({ rooms: [], invalid: [] }),

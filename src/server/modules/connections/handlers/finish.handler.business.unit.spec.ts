@@ -5,8 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import type { SignInFlow } from '../../../../shared/kernel/command';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { LoginsRepository } from '../repositories/logins.repository';
@@ -69,7 +68,7 @@ function flow(done: Result<void, AppError>): SignInFlow {
 describe('FinishHandler', () => {
   test('[CNFINH-BUS-U01] answers how the account is once the login finishes', async () => {
     const { dir, accounts } = account();
-    const claude = new ClaudeMock({
+    const claude = new HarnessMock({
       status: ok({ signedIn: true, detail: 'Conectada (claude.ai).' }),
     });
     const logins = new LoginsRepository();
@@ -77,7 +76,7 @@ describe('FinishHandler', () => {
     const handler = new FinishHandler(
       new FinishService(
         logins,
-        new StatusService(accounts, new RuntimeService(claude, new CodexMock()), NAMES),
+        new StatusService(accounts, new RuntimeService(claude, new HarnessMock()), NAMES),
       ),
     );
     expect(await handler.handle({ id: 'claude-code-pessoal' })).toStrictEqual({
@@ -104,7 +103,7 @@ describe('FinishHandler', () => {
         logins,
         new StatusService(
           account().accounts,
-          new RuntimeService(new ClaudeMock(), new CodexMock()),
+          new RuntimeService(new HarnessMock(), new HarnessMock()),
           NAMES,
         ),
       ),
@@ -121,7 +120,7 @@ describe('FinishHandler', () => {
         new LoginsRepository(),
         new StatusService(
           account().accounts,
-          new RuntimeService(new ClaudeMock(), new CodexMock()),
+          new RuntimeService(new HarnessMock(), new HarnessMock()),
           NAMES,
         ),
       ),

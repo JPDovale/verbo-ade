@@ -3,8 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { fail, ok } from '../../../../shared/kernel/result';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { RegistryRepository } from '../repositories/registry.repository';
@@ -50,8 +49,8 @@ function accounts(): { dir: string; service: AccountService; registry: RegistryR
 describe('StatusService', () => {
   test('[CNSTAS-BUS-U01] answers what the claude code says about the account', async () => {
     const { dir, service: accountService } = accounts();
-    const claude = new ClaudeMock({ status: ok({ signedIn: false, detail: 'Sem login.' }) });
-    const codex = new CodexMock();
+    const claude = new HarnessMock({ status: ok({ signedIn: false, detail: 'Sem login.' }) });
+    const codex = new HarnessMock();
     const service = new StatusService(accountService, new RuntimeService(claude, codex), NAMES);
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: true,
@@ -72,8 +71,8 @@ describe('StatusService', () => {
   test('[CNSTAS-BUS-U02] a codex account asks the codex, and its failure is the answer', async () => {
     const { dir, service: accountService } = accounts();
     const broken = { code: 'cli-missing', message: 'O codex não está instalado.' };
-    const claude = new ClaudeMock();
-    const codex = new CodexMock({ status: fail(broken) });
+    const claude = new HarnessMock();
+    const codex = new HarnessMock({ status: fail(broken) });
     const service = new StatusService(accountService, new RuntimeService(claude, codex), NAMES);
     expect(await service.execute('codex-trabalho')).toStrictEqual({ ok: false, error: broken });
     expect(codex.calls).toStrictEqual([
@@ -87,8 +86,8 @@ describe('StatusService', () => {
 
   test('[CNSTAS-BUS-U03] an unknown account fails without calling any provider', async () => {
     const { service: accountService } = accounts();
-    const claude = new ClaudeMock();
-    const codex = new CodexMock();
+    const claude = new HarnessMock();
+    const codex = new HarnessMock();
     const service = new StatusService(accountService, new RuntimeService(claude, codex), NAMES);
     expect(await service.execute('codex-fantasma')).toStrictEqual({
       ok: false,
@@ -99,12 +98,12 @@ describe('StatusService', () => {
 
   test('[CNSTAS-BUS-U04] when the provider tells the e-mail of the account, the account is named by it', async () => {
     const { registry, service: accountService } = accounts();
-    const claude = new ClaudeMock({
+    const claude = new HarnessMock({
       status: ok({ signedIn: true, detail: 'Conectada.', email: 'ana@exemplo.com' }),
     });
     const service = new StatusService(
       accountService,
-      new RuntimeService(claude, new CodexMock()),
+      new RuntimeService(claude, new HarnessMock()),
       registry,
     );
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({

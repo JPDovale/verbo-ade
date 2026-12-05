@@ -4,8 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { SignInFlow } from '../../../../shared/kernel/command';
 import { fail, ok } from '../../../../shared/kernel/result';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { LoginsRepository } from '../repositories/logins.repository';
@@ -56,8 +55,8 @@ const FLOW: SignInFlow = {
 describe('LoginService', () => {
   test('[CNLOGS-BUS-U01] starts the login of a claude-code account inside its own home, and keeps it', async () => {
     const { dir, service: accountService } = accounts();
-    const claude = new ClaudeMock({ login: ok(FLOW) });
-    const codex = new CodexMock();
+    const claude = new HarnessMock({ login: ok(FLOW) });
+    const codex = new HarnessMock();
     const logins = new LoginsRepository();
     const service = new LoginService(accountService, new RuntimeService(claude, codex), logins);
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
@@ -87,8 +86,8 @@ describe('LoginService', () => {
       code: 'login-not-needed',
       message: 'Esta conta usa uma API key: não há login.',
     };
-    const claude = new ClaudeMock();
-    const codex = new CodexMock({ login: fail(refused) });
+    const claude = new HarnessMock();
+    const codex = new HarnessMock({ login: fail(refused) });
     const logins = new LoginsRepository();
     const service = new LoginService(accountService, new RuntimeService(claude, codex), logins);
     expect(await service.execute('codex-trabalho')).toStrictEqual({ ok: false, error: refused });
@@ -104,8 +103,8 @@ describe('LoginService', () => {
 
   test('[CNLOGS-BUS-U03] an unknown account fails without calling any provider', async () => {
     const { service: accountService } = accounts();
-    const claude = new ClaudeMock();
-    const codex = new CodexMock();
+    const claude = new HarnessMock();
+    const codex = new HarnessMock();
     const logins = new LoginsRepository();
     const service = new LoginService(accountService, new RuntimeService(claude, codex), logins);
     expect(await service.execute('codex-fantasma')).toStrictEqual({

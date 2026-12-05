@@ -3,8 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { fail, ok } from '../../../../shared/kernel/result';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { RegistryRepository } from '../repositories/registry.repository';
@@ -46,8 +45,8 @@ function accounts(): { dir: string; service: AccountService } {
 describe('TestService', () => {
   test('[CNTESS-BUS-U01] without a prompt, asks the probe question in the workspace of the account', async () => {
     const { dir, service: accountService } = accounts();
-    const claude = new ClaudeMock({ ask: ok('ok') });
-    const codex = new CodexMock();
+    const claude = new HarnessMock({ ask: ok('ok') });
+    const codex = new HarnessMock();
     const service = new TestService(accountService, new RuntimeService(claude, codex));
     expect(await service.execute({ id: 'claude-code-pessoal' })).toStrictEqual({
       ok: true,
@@ -71,8 +70,8 @@ describe('TestService', () => {
 
   test('[CNTESS-BUS-U02] asks the given prompt, on the codex for a codex account', async () => {
     const { dir, service: accountService } = accounts();
-    const claude = new ClaudeMock();
-    const codex = new CodexMock({ ask: ok('4') });
+    const claude = new HarnessMock();
+    const codex = new HarnessMock({ ask: ok('4') });
     const service = new TestService(accountService, new RuntimeService(claude, codex));
     expect(
       await service.execute({ id: 'codex-trabalho', prompt: 'Quanto é 2 + 2?' }),
@@ -98,7 +97,7 @@ describe('TestService', () => {
     const unauthorized = { code: 'unauthorized', message: 'API key inválida.' };
     const service = new TestService(
       accountService,
-      new RuntimeService(new ClaudeMock(), new CodexMock({ ask: fail(unauthorized) })),
+      new RuntimeService(new HarnessMock(), new HarnessMock({ ask: fail(unauthorized) })),
     );
     expect(await service.execute({ id: 'codex-trabalho' })).toStrictEqual({
       ok: false,
@@ -108,8 +107,8 @@ describe('TestService', () => {
 
   test('[CNTESS-BUS-U04] an unknown account fails without calling any provider', async () => {
     const { service: accountService } = accounts();
-    const claude = new ClaudeMock();
-    const codex = new CodexMock();
+    const claude = new HarnessMock();
+    const codex = new HarnessMock();
     const service = new TestService(accountService, new RuntimeService(claude, codex));
     expect(await service.execute({ id: 'codex-fantasma' })).toStrictEqual({
       ok: false,

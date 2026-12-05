@@ -5,8 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { dispatch } from '../../../../shared/kernel/dispatch';
 import { fail, ok } from '../../../../shared/kernel/result';
 import type { Quota } from '../../../../shared/schemas/connection.schema';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { RegistryRepository } from '../repositories/registry.repository';
@@ -51,8 +50,8 @@ function world(): { dir: string; handler: UsageHandler } {
     new McpsRepository(new MemoryMock()),
   );
   const runtimes = new RuntimeService(
-    new ClaudeMock({ usage: ok(weekly) }),
-    new CodexMock({ usage: fail({ code: 'usage-unavailable', message: 'sem rede' }) }),
+    new HarnessMock({ usage: ok(weekly) }),
+    new HarnessMock({ usage: fail({ code: 'usage-unavailable', message: 'sem rede' }) }),
   );
   return { dir, handler: new UsageHandler(new UsageService(registry, accounts, runtimes)) };
 }

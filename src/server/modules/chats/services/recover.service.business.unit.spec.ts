@@ -31,9 +31,8 @@ import { CheckoutService } from '../../sandboxes/services/checkout.service';
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Chat, ChatEvent } from '../../../../shared/schemas/chat.schema';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.mock';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
@@ -60,6 +59,7 @@ import { RecoverService } from './recover.service';
 import { ResolveService } from './resolve.service';
 import { RetargetService } from './retarget.service';
 import { SendService } from './send.service';
+import { ConverseService } from './converse.service';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
 import { PeopleRepository } from '../../projects/repositories/people.repository';
 import { CastService } from '../../projects/services/cast.service';
@@ -202,7 +202,7 @@ afterEach(() => {
   roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
 });
 
-type CodexScript = ConstructorParameters<typeof CodexMock>[0];
+type CodexScript = ConstructorParameters<typeof HarnessMock>[0];
 
 /** Um chat no histórico: o `chat.md`, a conta dele nesta máquina e os eventos que já tem. */
 interface Seed {
@@ -238,7 +238,7 @@ function world(
     links.link(chat.id, link);
     events.forEach((event) => transcripts.append(chat.id, event));
   });
-  const codex = new CodexMock(script);
+  const codex = new HarnessMock(script);
   const turns = new TurnsRepository();
   const accounts = new AccountService(
     registry,
@@ -359,7 +359,7 @@ function world(
       ),
     ),
     record,
-    new RuntimeService(new ClaudeMock(), codex),
+    new ConverseService(new RuntimeService(new HarnessMock(), codex)),
     turns,
   );
   const recover = new RecoverService(transcripts, turns, record, send);

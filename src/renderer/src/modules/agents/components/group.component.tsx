@@ -3,6 +3,8 @@ import {
   NavGroup,
   type NavGroupProps,
 } from '../../../design-system/primitives/nav-group.primitive';
+import { LaneComponent } from '../../commands/components/lane.component';
+import { useWording as useCommandsWording } from '../../commands/hooks/use-wording.hook';
 import type { PlaceGroup } from '../../projects/components/place.component';
 import { QueueComponent } from '../../projects/components/queue.component';
 import { SandboxesComponent } from '../../projects/components/sandboxes.component';
@@ -26,11 +28,15 @@ function foldersOf({ root, sandboxes }: PlaceGroup): (string | undefined)[] {
   return [root, ...sandboxes.map((sandbox) => sandbox.path)];
 }
 
-/** Os botões do cabeçalho: a galeria dos agentes e salas do lugar e, num projeto, os testes dele. */
+/**
+ * Os botões do cabeçalho: a galeria dos agentes e salas do lugar e, num projeto, os testes, as
+ * métricas e a fila de comandos dele.
+ */
 function buttonsOf(
   { group, tiles }: GroupProps,
   wording: ReturnType<typeof useAgentWording>,
   metrics: ReturnType<typeof useWording>['metrics'],
+  commands: ReturnType<typeof useCommandsWording>,
 ): NavGroupProps['buttons'] {
   const { root, header } = group;
   const gallery = {
@@ -50,6 +56,11 @@ function buttonsOf(
       label: metrics.of(header.title),
       onPress: () => tiles.open({ kind: 'metrics', slug: root }),
     },
+    {
+      icon: 'queued',
+      label: commands.of(header.title),
+      onPress: () => tiles.open({ kind: 'commands', slug: root }),
+    },
     gallery,
   ];
 }
@@ -62,6 +73,7 @@ function buttonsOf(
 export function GroupComponent(props: GroupProps): ReactElement {
   const wording = useWording();
   const agentWording = useAgentWording();
+  const commandsWording = useCommandsWording();
   const { group, chats, chatTiles } = props;
   const { root, header } = group;
   const crew = useCrew(root, props.revision);
@@ -77,7 +89,7 @@ export function GroupComponent(props: GroupProps): ReactElement {
           onPress: () => chatTiles.open(undefined, root),
         }
       }
-      buttons={buttonsOf(props, agentWording, wording.metrics)}
+      buttons={buttonsOf(props, agentWording, wording.metrics, commandsWording)}
     >
       {root !== undefined && (
         <>
@@ -86,6 +98,10 @@ export function GroupComponent(props: GroupProps): ReactElement {
             onOpen={() => props.tiles.open({ kind: 'tests', slug: root })}
             project={root}
             titleOf={chats?.titleOf}
+          />
+          <LaneComponent
+            onOpen={() => props.tiles.open({ kind: 'commands', slug: root })}
+            project={root}
           />
           <SandboxesComponent
             faceOf={faceOf}

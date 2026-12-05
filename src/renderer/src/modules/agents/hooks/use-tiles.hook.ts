@@ -25,6 +25,8 @@ export type Context =
   /** Os testes do projeto (o slug é a raiz dele). */
   | { readonly kind: 'tests'; readonly slug: string }
   | { readonly kind: 'metrics'; readonly slug: string }
+  /** A fila de comandos dos agentes no projeto (o slug é a raiz dele). */
+  | { readonly kind: 'commands'; readonly slug: string }
   /** As configurações da pessoa no projeto (o slug é a raiz dele). */
   | { readonly kind: 'mine'; readonly slug: string }
   /** O navegador embutido. */

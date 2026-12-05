@@ -4,13 +4,14 @@ import type { Runtime } from '../../../../shared/schemas/agent.schema';
 import type {
   Chat,
   ImageInput,
+  Turn,
   TurnEvent,
   TurnImage,
 } from '../../../../shared/schemas/chat.schema';
 import type { Tokens } from '../../../../shared/schemas/metrics.schema';
-import type { RuntimeService } from '../../connections/services/runtime.service';
 import type { TurnsRepository } from '../repositories/turns.repository';
 import type { BriefService, Briefed } from './brief.service';
+import type { ConverseService } from './converse.service';
 import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
 import type { RecordService } from './record.service';
 import type { TaskService } from './task.service';
@@ -74,7 +75,7 @@ export class SendService {
   constructor(
     private readonly brief: BriefService,
     private readonly record: HistoryService,
-    private readonly runtimes: RuntimeService,
+    private readonly converse: ConverseService,
     private readonly turns: TurnsRepository,
   ) {}
 
@@ -155,36 +156,39 @@ export class SendService {
       const recorded = this.record.execute(current, { kind: 'event', event });
       if (!recorded.ok) broken ??= recorded.error;
     };
-    const outcome = await this.runtimes.execute(chat.runtime.provider).converse(
-      account.environment,
-      {
-        prompt,
-        images: opened.value.images,
-        cwd: workspaceOf(chat, account.workspace),
-        runtime: chat.runtime,
-        session: chat.session,
-        ...brief,
-        onSession: (session) => {
-          const recorded = this.record.execute(current, { kind: 'session', session });
-          if (!recorded.ok) broken ??= recorded.error;
-        },
-        onStop: (stop) =>
-          this.turns.bind(chat.id, () => {
-            interrupted = true;
-            stop();
-          }),
-        // O consumo vai às métricas quando o turno é de uma execução (delegação ou iteração).
-        onTokens: (value) => {
-          tokens = value;
-        },
-        ask: async (request) => {
-          const answer = await this.turns.ask(chat.id, request);
-          emit({ type: 'ask', ask: request, answer });
-          return answer;
-        },
+    const turn: Turn = {
+      prompt,
+      images: opened.value.images,
+      cwd: workspaceOf(chat, account.workspace),
+      runtime: chat.runtime,
+      session: chat.session,
+      ...brief,
+      onSession: (session) => {
+        const recorded = this.record.execute(current, { kind: 'session', session });
+        if (!recorded.ok) broken ??= recorded.error;
       },
+      onStop: (stop) =>
+        this.turns.bind(chat.id, () => {
+          interrupted = true;
+          stop();
+        }),
+      // O consumo vai às métricas quando o turno é de uma execução (delegação ou iteração).
+      onTokens: (value) => {
+        tokens = value;
+      },
+      ask: async (request) => {
+        const answer = await this.turns.ask(chat.id, request);
+        emit({ type: 'ask', ask: request, answer });
+        return answer;
+      },
+    };
+    const outcome = await this.converse.execute({
+      provider: chat.runtime.provider,
+      project: chat.project,
+      account: account.environment,
+      turn,
       emit,
-    );
+    });
     if (!outcome.ok) emit({ type: 'error', message: outcome.error.message });
     const succeeded = outcome.ok && outcome.value.ok && broken === undefined;
     const session = outcome.ok ? outcome.value.session : undefined;

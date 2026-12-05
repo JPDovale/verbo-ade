@@ -1,0 +1,27 @@
+import { z } from 'zod';
+import { commandLaneSchema, commandQueueSchema } from '../schemas/command.schema';
+import { projectPathSchema } from '../schemas/project.schema';
+import { defineContract } from '../kernel/contract';
+
+const byProject = z.strictObject({ project: projectPathSchema });
+
+/**
+ * A fila de comandos de um projeto: os comandos de shell dos agentes que casam com os padrões do
+ * projeto (`.verbo/commands.yaml`) esperam a vez deles, quantos o projeto deixar rodarem juntos. É
+ * outra fila, separada da dos testes.
+ */
+export const commandsContract = defineContract('commands', {
+  /** A configuração da fila do projeto (sem o arquivo, a padrão: nada espera). */
+  settings: { input: byProject, output: commandQueueSchema },
+  /** Grava a configuração da fila no `.verbo/commands.yaml` do projeto. */
+  save: {
+    input: z.strictObject({
+      project: projectPathSchema,
+      concurrency: commandQueueSchema.shape.concurrency.unwrap(),
+      queued: commandQueueSchema.shape.queued.unwrap(),
+    }),
+    output: commandQueueSchema,
+  },
+  /** O que roda e o que espera na fila do projeto agora. */
+  state: { input: byProject, output: commandLaneSchema },
+});

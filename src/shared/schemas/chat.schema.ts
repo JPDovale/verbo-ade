@@ -3,6 +3,7 @@ import type { AppError } from '../kernel/error';
 import type { Result } from '../kernel/result';
 import { runtimeSchema, slugSchema, type Runtime } from './agent.schema';
 import { approvalItemSchema } from './approval.schema';
+import type { CommandGate } from './command.schema';
 import type { McpServer } from './mcp.schema';
 import type { Tokens } from './metrics.schema';
 import { branchSchema, projectPathSchema } from './project.schema';
@@ -414,6 +415,8 @@ export interface AppTool {
   readonly description: string;
   readonly input: z.ZodObject<z.ZodRawShape>;
   readonly start: (input: Record<string, unknown>) => Promise<ToolAnswer>;
+  /** Fora da lista que o modelo vê: só quem já sabe o nome a chama (os hooks do harness). */
+  readonly hidden?: boolean;
 }
 
 /** Uma imagem de um turno, já gravada: o caminho absoluto (o Codex lê do disco) e os bytes. */
@@ -444,6 +447,8 @@ export interface Turn {
   readonly tools?: readonly AppTool[];
   /** Uma tarefa delegada: ninguém está olhando este chat para aprovar um plano. */
   readonly delegated?: boolean;
+  /** A fila de comandos do projeto (sem projeto, ou sem fila configurada, nenhuma). */
+  readonly commands?: CommandGate;
   /**
    * Recebe a sessão do provedor assim que ele a conhece (no começo do turno, não só no fim): com ela
    * gravada, um turno interrompido pode ser retomado na mesma conversa.

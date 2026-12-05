@@ -3,8 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { dispatch } from '../../../../shared/kernel/dispatch';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { RegistryRepository } from '../repositories/registry.repository';
@@ -45,7 +44,7 @@ function account(): { dir: string; accounts: AccountService } {
 
 function handler(): TestHandler {
   return new TestHandler(
-    new TestService(account().accounts, new RuntimeService(new ClaudeMock(), new CodexMock())),
+    new TestService(account().accounts, new RuntimeService(new HarnessMock(), new HarnessMock())),
   );
 }
 

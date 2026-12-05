@@ -6,8 +6,7 @@ import { connectionsContract } from '../../../../shared/contracts/connections.co
 import { dispatch } from '../../../../shared/kernel/dispatch';
 import { ok } from '../../../../shared/kernel/result';
 import type { McpInventory } from '../../../../shared/schemas/mcp.schema';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { McpsRepository } from '../repositories/mcps.repository';
@@ -44,7 +43,7 @@ function handler(): ToolsHandler {
   registry.add({ id: 'claude-casa', provider: 'claude-code', label: 'Casa', auth: 'subscription' });
   const secrets = new MemoryMock({ 'mcp-claude-casa': JSON.stringify([GITHUB]) });
   const accounts = new AccountService(registry, secrets, documents, new McpsRepository(secrets));
-  const runtimes = new RuntimeService(new ClaudeMock({ tools: ok(SEEN) }), new CodexMock());
+  const runtimes = new RuntimeService(new HarnessMock({ tools: ok(SEEN) }), new HarnessMock());
   return new ToolsHandler(new ToolsService(accounts, runtimes));
 }
 

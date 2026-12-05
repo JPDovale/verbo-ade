@@ -12,6 +12,7 @@ type TabIcon =
   | 'terminal'
   | 'lab'
   | 'metrics'
+  | 'queued'
   | 'settings'
   | 'browser'
   | 'automations';
@@ -49,6 +50,7 @@ const ICONS: Readonly<Record<Kind, TabIcon>> = {
   'new-sandbox': 'terminal',
   tests: 'lab',
   metrics: 'metrics',
+  commands: 'queued',
   mine: 'settings',
   browser: 'browser',
   automations: 'automations',

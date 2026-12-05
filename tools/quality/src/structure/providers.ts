@@ -89,19 +89,19 @@ function adapterCount(project: AppProject): Problem[] {
         !file.spec &&
         posix.dirname(posix.dirname(file.path)) === folder,
     );
-    if (adapters.length === 1) return [];
+    if (adapters.length > 0) return [];
     return [
       problem(
         'VERBO-S005',
         provider.path,
-        `O provider tem ${adapters.length} adapters.`,
-        'Cada provider tem exatamente um adapter, em adapters/<biblioteca>.adapter.ts.',
+        'O provider não tem adapter.',
+        'Cada provider tem ao menos um adapter, em adapters/<biblioteca>.adapter.ts: uma interface, uma implementação por biblioteca.',
       ),
     ];
   });
 }
 
-/** VERBO-S005: cada integração é um provider abstrato com um adapter (e mocks) que o estendem. */
+/** VERBO-S005: cada integração é um provider abstrato com adapters (e mocks) que o estendem. */
 export function providerProblems(project: AppProject): Problem[] {
   return [
     ...adapterCount(project),

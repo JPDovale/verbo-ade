@@ -38,9 +38,8 @@ import { OwnService } from '../../sandboxes/services/own.service';
 import { WorkplaceService } from '../../sandboxes/services/workplace.service';
 import { CheckoutService } from '../../sandboxes/services/checkout.service';
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { RegistryRepository } from '../../connections/repositories/registry.repository';
@@ -55,6 +54,7 @@ import { RecordService } from '../services/record.service';
 import { ResolveService } from '../services/resolve.service';
 import { RetargetService } from '../services/retarget.service';
 import { SendService } from '../services/send.service';
+import { ConverseService } from '../services/converse.service';
 import { SendHandler } from './send.handler';
 import { McpsRepository } from '../../connections/repositories/mcps.repository';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
@@ -225,7 +225,7 @@ function world(): {
 
 function handler(
   w: ReturnType<typeof world>,
-  codex = new CodexMock({ events: [{ type: 'text', text: 'Olá!' }] }),
+  codex = new HarnessMock({ events: [{ type: 'text', text: 'Olá!' }] }),
 ): SendHandler {
   return new SendHandler(
     new SendService(
@@ -344,7 +344,7 @@ function handler(
         new FixedMock(),
         new PicturesService(w.transcripts, new FsAdapter(w.config), new FixedMock()),
       ),
-      new RuntimeService(new ClaudeMock(), codex),
+      new ConverseService(new RuntimeService(new HarnessMock(), codex)),
       w.turns,
     ),
   );
@@ -477,7 +477,7 @@ describe('SendHandler', () => {
     const w = world();
     const project = w.config;
     w.transcripts.save({ ...CHAT, project });
-    const codex = new CodexMock({ events: [] });
+    const codex = new HarnessMock({ events: [] });
     await handler(w, codex).handle({ id: 'c1', text: 'Oi', images: [] });
     expect(codex.calls.map((call) => [call.method, call.turn?.cwd])).toStrictEqual([
       ['converse', project],

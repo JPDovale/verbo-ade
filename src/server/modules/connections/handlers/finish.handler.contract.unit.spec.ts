@@ -6,8 +6,7 @@ import { connectionsContract } from '../../../../shared/contracts/connections.co
 import type { SignInFlow } from '../../../../shared/kernel/command';
 import { ok } from '../../../../shared/kernel/result';
 import { dispatch } from '../../../../shared/kernel/dispatch';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { LoginsRepository } from '../repositories/logins.repository';
@@ -65,7 +64,7 @@ const FLOW: SignInFlow = {
 };
 
 function handler(): FinishHandler {
-  const claude = new ClaudeMock({
+  const claude = new HarnessMock({
     status: ok({ signedIn: true, detail: 'Conectada (claude.ai).' }),
   });
   const logins = new LoginsRepository();
@@ -73,7 +72,7 @@ function handler(): FinishHandler {
   return new FinishHandler(
     new FinishService(
       logins,
-      new StatusService(account().accounts, new RuntimeService(claude, new CodexMock()), NAMES),
+      new StatusService(account().accounts, new RuntimeService(claude, new HarnessMock()), NAMES),
     ),
   );
 }

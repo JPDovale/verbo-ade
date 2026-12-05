@@ -79,11 +79,13 @@ async function answer(
   if (method === 'tools/list')
     return {
       result: {
-        tools: tools.map((tool) => ({
-          name: tool.name,
-          description: tool.description,
-          inputSchema: schemaOf(tool),
-        })),
+        tools: tools
+          .filter((tool) => tool.hidden !== true)
+          .map((tool) => ({
+            name: tool.name,
+            description: tool.description,
+            inputSchema: schemaOf(tool),
+          })),
       },
     };
   if (method !== 'tools/call')

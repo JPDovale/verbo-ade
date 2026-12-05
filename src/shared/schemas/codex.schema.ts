@@ -70,6 +70,25 @@ export const codexAccountSchema = z
 /** O resultado do `thread/start` e do `thread/resume`: a thread (a sessão do chat). */
 export const codexThreadSchema = z.object({ thread: z.object({ id: z.string() }) });
 
+/**
+ * O resultado do `hooks/list`: os hooks de cada pasta, com a chave, o arquivo de onde vêm, o hash
+ * de agora e se já são de confiança (um hook sem confiança gravada não roda).
+ */
+export const codexHooksSchema = z.object({
+  data: z.array(
+    z.object({
+      hooks: z.array(
+        z.object({
+          key: z.string(),
+          sourcePath: z.string().nullish(),
+          currentHash: z.string(),
+          trustStatus: z.string(),
+        }),
+      ),
+    }),
+  ),
+});
+
 /** O resultado do `turn/start`: o turno, para interrompê-lo. */
 export const codexTurnSchema = z.object({ turn: z.object({ id: z.string() }) });
 

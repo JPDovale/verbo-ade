@@ -3,8 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { fail } from '../../../../shared/kernel/result';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { LoginsRepository } from '../repositories/logins.repository';
@@ -47,10 +46,10 @@ function account(): { dir: string; accounts: AccountService } {
 describe('LoginHandler', () => {
   test('[CNLOGH-BUS-U01] answers the login page the service starts, in the home of the account', async () => {
     const { dir, accounts } = account();
-    const codex = new CodexMock();
+    const codex = new HarnessMock();
     const logins = new LoginsRepository();
     const handler = new LoginHandler(
-      new LoginService(accounts, new RuntimeService(new ClaudeMock(), codex), logins),
+      new LoginService(accounts, new RuntimeService(new HarnessMock(), codex), logins),
     );
     expect(await handler.handle({ id: 'codex-trabalho' })).toStrictEqual({
       ok: true,
@@ -70,7 +69,7 @@ describe('LoginHandler', () => {
     const handler = new LoginHandler(
       new LoginService(
         account().accounts,
-        new RuntimeService(new ClaudeMock(), new CodexMock({ login: fail(failed) })),
+        new RuntimeService(new HarnessMock(), new HarnessMock({ login: fail(failed) })),
         new LoginsRepository(),
       ),
     );

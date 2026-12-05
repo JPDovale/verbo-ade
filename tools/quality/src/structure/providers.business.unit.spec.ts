@@ -58,7 +58,8 @@ function S005(location: string, message: string, hint: string) {
   return { code: 'VERBO-S005', location, message, hint };
 }
 
-const COUNT_HINT = 'Cada provider tem exatamente um adapter, em adapters/<biblioteca>.adapter.ts.';
+const COUNT_HINT =
+  'Cada provider tem ao menos um adapter, em adapters/<biblioteca>.adapter.ts: uma interface, uma implementação por biblioteca.';
 const ABSTRACT_HINT = 'A implementação mora no adapter da pasta adapters/.';
 const RESULT_HINT =
   'Falhar faz parte do contrato de uma integração: retorne Result<…, AppError> (ou Promise<Result<…>>).';
@@ -79,7 +80,7 @@ describe('providerProblems', () => {
     expect(providerProblems(project)).toStrictEqual([]);
   });
 
-  test('[PROVID-BUS-U02] a provider without an adapter, or with two, is reported', () => {
+  test('[PROVID-BUS-U02] a provider without an adapter is reported, and one with two adapters passes', () => {
     const project = app({
       [PROVIDER]: RUNTIME_PROVIDER,
       'src/main/shared/providers/clock/clock.provider.ts':
@@ -90,12 +91,7 @@ describe('providerProblems', () => {
         'export class FakeAdapter extends ClockProvider {}\n',
     });
     expect(providerProblems(project)).toStrictEqual([
-      S005(
-        'src/main/shared/providers/clock/clock.provider.ts',
-        'O provider tem 2 adapters.',
-        COUNT_HINT,
-      ),
-      S005(PROVIDER, 'O provider tem 0 adapters.', COUNT_HINT),
+      S005(PROVIDER, 'O provider não tem adapter.', COUNT_HINT),
     ]);
   });
 
@@ -227,7 +223,7 @@ describe('providerProblems', () => {
       [MOCK]: 'export class FixedMock {}\n',
     });
     expect(providerProblems(project)).toStrictEqual([
-      S005(PROVIDER, 'O provider tem 0 adapters.', COUNT_HINT),
+      S005(PROVIDER, 'O provider não tem adapter.', COUNT_HINT),
       S005(
         MOCK,
         'FixedMock precisa estender RuntimeProvider.',

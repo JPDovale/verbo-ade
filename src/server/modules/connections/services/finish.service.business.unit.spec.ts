@@ -5,8 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import type { SignInFlow } from '../../../../shared/kernel/command';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { LoginsRepository } from '../repositories/logins.repository';
@@ -63,14 +62,14 @@ function flow(done: Result<void, AppError>): SignInFlow {
 describe('FinishService', () => {
   test('[CNFINS-BUS-U01] waits for the login, forgets it and answers how the account is now', async () => {
     const { dir, service: accountService } = accounts();
-    const claude = new ClaudeMock({
+    const claude = new HarnessMock({
       status: ok({ signedIn: true, detail: 'Conectada (claude.ai).' }),
     });
     const logins = new LoginsRepository();
     logins.save('claude-code-pessoal', flow({ ok: true, value: undefined }));
     const service = new FinishService(
       logins,
-      new StatusService(accountService, new RuntimeService(claude, new CodexMock()), NAMES),
+      new StatusService(accountService, new RuntimeService(claude, new HarnessMock()), NAMES),
     );
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: true,
@@ -90,12 +89,12 @@ describe('FinishService', () => {
 
   test('[CNFINS-BUS-U02] a login that did not finish is the answer, and is forgotten too', async () => {
     const failed = { code: 'login-failed', message: 'O login não terminou: código inválido' };
-    const claude = new ClaudeMock();
+    const claude = new HarnessMock();
     const logins = new LoginsRepository();
     logins.save('claude-code-pessoal', flow(fail(failed)));
     const service = new FinishService(
       logins,
-      new StatusService(accounts().service, new RuntimeService(claude, new CodexMock()), NAMES),
+      new StatusService(accounts().service, new RuntimeService(claude, new HarnessMock()), NAMES),
     );
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: false,
@@ -106,10 +105,10 @@ describe('FinishService', () => {
   });
 
   test('[CNFINS-BUS-U03] an account without a login in progress has nothing to wait for', async () => {
-    const claude = new ClaudeMock();
+    const claude = new HarnessMock();
     const service = new FinishService(
       new LoginsRepository(),
-      new StatusService(accounts().service, new RuntimeService(claude, new CodexMock()), NAMES),
+      new StatusService(accounts().service, new RuntimeService(claude, new HarnessMock()), NAMES),
     );
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: false,

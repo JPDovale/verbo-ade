@@ -3,8 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { fail, ok } from '../../../../shared/kernel/result';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { RegistryRepository } from '../repositories/registry.repository';
@@ -46,9 +45,9 @@ function account(): { dir: string; accounts: AccountService } {
 describe('TestHandler', () => {
   test('[CNTESH-BUS-U01] passes the prompt to the service and answers the reply', async () => {
     const { dir, accounts } = account();
-    const codex = new CodexMock({ ask: ok('4') });
+    const codex = new HarnessMock({ ask: ok('4') });
     const handler = new TestHandler(
-      new TestService(accounts, new RuntimeService(new ClaudeMock(), codex)),
+      new TestService(accounts, new RuntimeService(new HarnessMock(), codex)),
     );
     expect(await handler.handle({ id: 'codex-trabalho', prompt: 'Quanto é 2 + 2?' })).toStrictEqual(
       {
@@ -70,9 +69,9 @@ describe('TestHandler', () => {
 
   test('[CNTESH-BUS-U02] without a prompt, the service asks its probe question', async () => {
     const { dir, accounts } = account();
-    const codex = new CodexMock();
+    const codex = new HarnessMock();
     const handler = new TestHandler(
-      new TestService(accounts, new RuntimeService(new ClaudeMock(), codex)),
+      new TestService(accounts, new RuntimeService(new HarnessMock(), codex)),
     );
     expect(await handler.handle({ id: 'codex-trabalho' })).toStrictEqual({
       ok: true,
@@ -95,7 +94,7 @@ describe('TestHandler', () => {
     const handler = new TestHandler(
       new TestService(
         account().accounts,
-        new RuntimeService(new ClaudeMock(), new CodexMock({ ask: fail(unauthorized) })),
+        new RuntimeService(new HarnessMock(), new HarnessMock({ ask: fail(unauthorized) })),
       ),
     );
     expect(await handler.handle({ id: 'codex-trabalho' })).toStrictEqual({

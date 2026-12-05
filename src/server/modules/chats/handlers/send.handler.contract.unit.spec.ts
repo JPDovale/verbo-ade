@@ -40,9 +40,8 @@ import { CheckoutService } from '../../sandboxes/services/checkout.service';
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { chatsContract } from '../../../../shared/contracts/chats.contract';
 import { dispatch } from '../../../../shared/kernel/dispatch';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { RegistryRepository } from '../../connections/repositories/registry.repository';
@@ -57,6 +56,7 @@ import { RecordService } from '../services/record.service';
 import { ResolveService } from '../services/resolve.service';
 import { RetargetService } from '../services/retarget.service';
 import { SendService } from '../services/send.service';
+import { ConverseService } from '../services/converse.service';
 import { SendHandler } from './send.handler';
 import { McpsRepository } from '../../connections/repositories/mcps.repository';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
@@ -343,9 +343,11 @@ function handler(w: ReturnType<typeof world>): SendHandler {
         new FixedMock(),
         new PicturesService(w.transcripts, new FsAdapter(w.config), new FixedMock()),
       ),
-      new RuntimeService(
-        new ClaudeMock(),
-        new CodexMock({ events: [{ type: 'text', text: 'Olá!' }] }),
+      new ConverseService(
+        new RuntimeService(
+          new HarnessMock(),
+          new HarnessMock({ events: [{ type: 'text', text: 'Olá!' }] }),
+        ),
       ),
       w.turns,
     ),

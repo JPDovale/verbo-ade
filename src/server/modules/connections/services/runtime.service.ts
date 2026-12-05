@@ -1,15 +1,15 @@
 import type { Provider } from '../../../../shared/schemas/connection.schema';
-import type { ClaudeCodeProvider } from '../../../shared/providers/claude-code/claude-code.provider';
-import type { CodexProvider } from '../../../shared/providers/codex/codex.provider';
+import type { HarnessProvider } from '../../../shared/providers/harness/harness.provider';
 
-/** O provedor de agentes de uma conta. */
+/** O harness de agentes de uma conta, pelo provedor dela: todos cumprem o mesmo contrato. */
 export class RuntimeService {
-  constructor(
-    private readonly claude: ClaudeCodeProvider,
-    private readonly codex: CodexProvider,
-  ) {}
+  private readonly harnesses: Readonly<Record<Provider, HarnessProvider>>;
 
-  execute(provider: Provider): ClaudeCodeProvider | CodexProvider {
-    return provider === 'codex' ? this.codex : this.claude;
+  constructor(claude: HarnessProvider, codex: HarnessProvider) {
+    this.harnesses = { 'claude-code': claude, codex };
+  }
+
+  execute(provider: Provider): HarnessProvider {
+    return this.harnesses[provider];
   }
 }

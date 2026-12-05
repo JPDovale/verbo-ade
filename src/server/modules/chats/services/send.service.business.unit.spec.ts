@@ -41,9 +41,8 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { Ask, TurnEvent, TurnOutcome } from '../../../../shared/schemas/chat.schema';
 import type { McpServer } from '../../../../shared/schemas/mcp.schema';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.mock';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
@@ -59,6 +58,7 @@ import { RecordService } from './record.service';
 import { ResolveService } from './resolve.service';
 import { RetargetService } from './retarget.service';
 import { SendService } from './send.service';
+import { ConverseService } from './converse.service';
 import { McpsRepository } from '../../connections/repositories/mcps.repository';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
 import { PeopleRepository } from '../../projects/repositories/people.repository';
@@ -211,7 +211,7 @@ interface Script {
 
 /** Um chat do Codex (`c1`) ligado à conta `codex-trabalho`, com o Codex roteirizado. */
 /** O roteiro do Claude Code: as conversas que o turno abre. */
-type ClaudeScript = ConstructorParameters<typeof ClaudeMock>[0];
+type ClaudeScript = ConstructorParameters<typeof HarnessMock>[0];
 
 function world(
   script: Script = {},
@@ -227,8 +227,8 @@ function world(
   transcripts.save({ id: 'c1', title: '', runtime: CODEX, createdAt: AT });
   const links = new LinksRepository(new FsAdapter(secret));
   links.link('c1', 'codex-trabalho');
-  const codex = new CodexMock(script);
-  const claude = new ClaudeMock(claudeScript);
+  const codex = new HarnessMock(script);
+  const claude = new HarnessMock(claudeScript);
   const turns = new TurnsRepository();
   const accounts = new AccountService(
     registry,
@@ -285,7 +285,7 @@ function world(
       new FixedMock(AT),
       new PicturesService(new TranscriptsRepository(faulty), faulty, new FixedMock(AT)),
     ),
-    new RuntimeService(claude, codex),
+    new ConverseService(new RuntimeService(claude, codex)),
     turns,
   );
   return { config, secret, codex, claude, turns, links, transcripts, send };

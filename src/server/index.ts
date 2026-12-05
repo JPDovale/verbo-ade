@@ -43,6 +43,7 @@ import { RecordService } from './modules/chats/services/record.service';
 import { RemoveService as RemoveChatService } from './modules/chats/services/remove.service';
 import { ResolveService } from './modules/chats/services/resolve.service';
 import { RetargetService } from './modules/chats/services/retarget.service';
+import { ConverseService } from './modules/chats/services/converse.service';
 import { SendService as SendChatService } from './modules/chats/services/send.service';
 import { StopService as StopChatService } from './modules/chats/services/stop.service';
 import { AnswerService as AnswerChatService } from './modules/chats/services/answer.service';
@@ -235,33 +236,25 @@ import { LanguageService } from './modules/settings/services/language.service';
 import { RememberService } from './modules/settings/services/remember.service';
 import { ThemeService } from './modules/settings/services/theme.service';
 import { ValidateService } from './modules/settings/services/validate.service';
-import {
-  adoptShellEnv,
-  inheritedEnv,
-  prependPath,
-  readEnv,
-  shellEnvArgs,
-  useZdotdir,
-  type Env,
-} from './shared/config/env';
+import { adoptShellEnv, inheritedEnv, readEnv, shellEnvArgs, type Env } from './shared/config/env';
 import type { Handler } from '../shared/kernel/handler';
 import { ok } from '../shared/kernel/result';
 import type { Job } from '../shared/kernel/job';
 import { localSocket } from '../shared/kernel/socket';
 import { SystemAdapter } from './shared/providers/clock/adapters/system.adapter';
-import { AgentSdkAdapter } from './shared/providers/claude-code/adapters/agent-sdk.adapter';
-import { OpenaiSdkAdapter } from './shared/providers/codex/adapters/openai-sdk.adapter';
+import { AgentSdkAdapter } from './shared/providers/harness/adapters/agent-sdk.adapter';
+import { OpenaiSdkAdapter } from './shared/providers/harness/adapters/openai-sdk.adapter';
 import { FsAdapter } from './shared/providers/documents/adapters/fs.adapter';
 import { ExecFileAdapter } from './shared/providers/git/adapters/exec-file.adapter';
 import { NodeProcessAdapter } from './shared/providers/lifecycle/adapters/node-process.adapter';
 import { HttpAdapter as McpHttpAdapter } from './shared/providers/mcp-host/adapters/http.adapter';
-import { FlockAdapter } from './shared/providers/gate/adapters/flock.adapter';
 import { ChildProcessAdapter } from './shared/providers/processes/adapters/child-process.adapter';
 import { SealedFileAdapter } from './shared/providers/secrets/adapters/sealed-file.adapter';
 import { OsServiceAdapter } from './shared/providers/services/adapters/os-service.adapter';
 import { WebsocketAdapter } from './shared/providers/transport/adapters/websocket.adapter';
 import { sandboxing, sandboxKit, staging, type Kit } from './assembly/sandboxes';
 import { dossier, recoveryJob, shelfHandlers, spotting } from './assembly/chats';
+import { commandQueue } from './assembly/commands';
 import { triggering } from './assembly/triggers';
 
 /** O nome do app, que o Electron usa na pasta de dados (a privada fica dentro dela). */
@@ -318,11 +311,8 @@ function foundations(env: Env) {
   const definitions = new DefinitionsRepository(new FsAdapter(config), disk);
   const turns = new TurnsRepository();
   const grants = new GrantsRepository(documents);
-  // Duas vagas para os comandos pesados da máquina; a segunda só com 6 GB livres.
-  const gate = new FlockAdapter({ folder: join(config, 'pesado'), slots: 2, floor: 6 * 1024 ** 3 });
   return {
     config,
-    gate: gate.install(),
     documents,
     secrets,
     lifecycle,
@@ -379,18 +369,13 @@ interface Workbench {
   readonly evals: EvalsService;
 }
 
-/** O shell do Claude Code lê os arquivos da pessoa (que refazem o PATH): o portão entra depois. */
-function claudeGate(base: Foundations): { envFile?: string } {
-  return base.gate.ok ? { envFile: base.gate.value.env } : {};
-}
-
 function connectionHandlers(base: Foundations, workbench: Workbench): Handler[] {
   const { documents, secrets, definitions, bindings, registry } = base;
   const runner = new ChildProcessAdapter();
   // As ferramentas do app chegam ao Codex por um servidor MCP do Verbo, nesta máquina.
   const host = new McpHttpAdapter();
   const runtimes = new RuntimeService(
-    new AgentSdkAdapter({ baseEnv: inheritedEnv(), runner, query, ...claudeGate(base) }),
+    new AgentSdkAdapter({ baseEnv: inheritedEnv(), runner, query }),
     new OpenaiSdkAdapter({
       baseEnv: inheritedEnv(),
       runner,
@@ -499,7 +484,9 @@ function chatHandlers(
     ),
     new MemberService(cast, base.approvals.authority),
   );
-  const send = new SendChatService(brief, spotting(record, transcripts, base), runtimes, turns);
+  const queue = commandQueue(base.disk, base.clock);
+  const converse = new ConverseService(runtimes, queue.gates);
+  const send = new SendChatService(brief, spotting(record, transcripts, base), converse, turns);
   base.jobs.push(recoveryJob(new RecoverService(transcripts, turns, record, send), tasks, runs));
   return [
     ...triggering({ ...base, assign: workbench.assign, create, send, tasks, say }),
@@ -515,6 +502,7 @@ function chatHandlers(
     ...shelfHandlers({ ...base, transcripts, specs: new SpecsRepository(config) }),
     new RemoveChatHandler(new RemoveChatService(transcripts, links, turns)),
     new ChatFileHandler(new ChatFileService(transcripts)),
+    ...queue.handlers,
   ];
 }
 
@@ -684,11 +672,6 @@ function hostHandlers(base: Foundations, info: IdentityService) {
 /** A montagem do servidor: o único lugar que cria adapters, repositórios, services e handlers. */
 async function serve(env: Env): Promise<void> {
   const base = foundations(env);
-  // Antes de qualquer processo filho: o pnpm e o npx do portão ficam na frente do PATH de todos.
-  // O zsh que refaz o PATH pelos arquivos da pessoa (o shell do Codex) também acaba nele.
-  if (base.gate.ok) prependPath(base.gate.value.bin);
-  if (base.gate.ok) useZdotdir(base.gate.value.zdotdir);
-  else process.stderr.write(`${base.gate.error.message}\n`);
   // A impressão do código fica a de agora: depois de uma atualização, a interface vê a diferença.
   base.lifecycle.identity();
   const transport = new WebsocketAdapter();

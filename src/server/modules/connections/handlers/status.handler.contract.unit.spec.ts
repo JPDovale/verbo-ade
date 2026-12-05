@@ -5,8 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { connectionsContract } from '../../../../shared/contracts/connections.contract';
 import { ok } from '../../../../shared/kernel/result';
 import { dispatch } from '../../../../shared/kernel/dispatch';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { RegistryRepository } from '../repositories/registry.repository';
@@ -49,9 +48,9 @@ function account(): { dir: string; accounts: AccountService } {
 }
 
 function handler(): StatusHandler {
-  const codex = new CodexMock({ status: ok({ signedIn: true, detail: 'Conectado como ana.' }) });
+  const codex = new HarnessMock({ status: ok({ signedIn: true, detail: 'Conectado como ana.' }) });
   return new StatusHandler(
-    new StatusService(account().accounts, new RuntimeService(new ClaudeMock(), codex), NAMES),
+    new StatusService(account().accounts, new RuntimeService(new HarnessMock(), codex), NAMES),
   );
 }
 

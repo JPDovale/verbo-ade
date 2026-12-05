@@ -838,6 +838,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/nav-tree.primitive.tsx": {
+      "code": "NAVTRE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/option.primitive.tsx": {
       "code": "OPTION",
       "categories": {
@@ -885,6 +894,15 @@
     },
     "src/renderer/src/design-system/primitives/press.primitive.tsx": {
       "code": "PRESS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/process-line.primitive.tsx": {
+      "code": "PRCLIN",
       "categories": {
         "business": true,
         "validation": false,
@@ -1594,6 +1612,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/components/subagents.component.tsx": {
+      "code": "SUBAGS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/components/thread.component.tsx": {
       "code": "THREAD",
       "categories": {
@@ -1695,6 +1722,15 @@
     },
     "src/renderer/src/modules/chats/hooks/use-file.hook.ts": {
       "code": "CHFILK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/chats/hooks/use-helpers.hook.ts": {
+      "code": "USEHLP",
       "categories": {
         "business": true,
         "validation": false,
@@ -1819,6 +1855,69 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/commands/components/lane.component.tsx": {
+      "code": "CMLANC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/commands/components/list.component.tsx": {
+      "code": "CMLSTC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/commands/components/settings.component.tsx": {
+      "code": "CMSETC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/commands/components/window.component.tsx": {
+      "code": "CMWINC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/commands/hooks/use-lane.hook.ts": {
+      "code": "CMUSLN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/commands/hooks/use-settings.hook.ts": {
+      "code": "CMUSST",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/commands/hooks/use-wording.hook.ts": {
+      "code": "CMUSWD",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/language/components/select.component.tsx": {
       "code": "LASELC",
       "categories": {
@@ -1866,6 +1965,15 @@
     },
     "src/renderer/src/modules/projects/components/context.component.tsx": {
       "code": "CONTEX",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/count.component.tsx": {
+      "code": "COUNT",
       "categories": {
         "business": true,
         "validation": false,
@@ -1992,6 +2100,15 @@
     },
     "src/renderer/src/modules/projects/components/sandbox.component.tsx": {
       "code": "SAND0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/sandboxes.component.tsx": {
+      "code": "SBXS",
       "categories": {
         "business": true,
         "validation": false,
@@ -3259,6 +3376,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/converse.service.ts": {
+      "code": "CHCVRS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/create.service.ts": {
       "code": "CHCRES",
       "categories": {
@@ -3540,6 +3666,87 @@
     },
     "src/server/modules/chats/services/tools.service.ts": {
       "code": "TOOLS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/handlers/save.handler.ts": {
+      "code": "CMSAVH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/handlers/settings.handler.ts": {
+      "code": "CMSETH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/handlers/state.handler.ts": {
+      "code": "CMSTAH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/repositories/lanes.repository.ts": {
+      "code": "CMLANR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/repositories/settings.repository.ts": {
+      "code": "CMSETR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/services/gate.service.ts": {
+      "code": "CMGATS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/services/save.service.ts": {
+      "code": "CMSAVS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/services/settings.service.ts": {
+      "code": "CMSETS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/services/state.service.ts": {
+      "code": "CMSTAS",
       "categories": {
         "business": true,
         "validation": false,
@@ -5806,30 +6013,12 @@
       },
       "level": "unit"
     },
-    "src/server/shared/providers/claude-code/adapters/agent-sdk.adapter.ts": {
-      "code": "CLAUDE",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
     "src/server/shared/providers/clock/adapters/system.adapter.ts": {
       "code": "CLKSYS",
       "categories": {
         "business": true,
         "validation": false,
         "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/shared/providers/codex/adapters/openai-sdk.adapter.ts": {
-      "code": "CODEX",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
       },
       "level": "unit"
     },
@@ -5844,15 +6033,6 @@
     },
     "src/server/shared/providers/docker/adapters/cli.adapter.ts": {
       "code": "CLI",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/shared/providers/gate/adapters/flock.adapter.ts": {
-      "code": "FLOCK",
       "categories": {
         "business": true,
         "validation": false,
@@ -5884,6 +6064,24 @@
         "business": true,
         "validation": false,
         "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/harness/adapters/agent-sdk.adapter.ts": {
+      "code": "CLAUDE",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/harness/adapters/openai-sdk.adapter.ts": {
+      "code": "CODEX",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
       },
       "level": "unit"
     },
@@ -6168,60 +6366,6 @@
     },
     "src/shared/kernel/terminal.ts": {
       "code": "TERMKN",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/design-system/primitives/process-line.primitive.tsx": {
-      "code": "PRCLIN",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/design-system/primitives/nav-tree.primitive.tsx": {
-      "code": "NAVTRE",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/chats/hooks/use-helpers.hook.ts": {
-      "code": "USEHLP",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/chats/components/subagents.component.tsx": {
-      "code": "SUBAGS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/components/count.component.tsx": {
-      "code": "COUNT",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/components/sandboxes.component.tsx": {
-      "code": "SBXS",
       "categories": {
         "business": true,
         "validation": false,

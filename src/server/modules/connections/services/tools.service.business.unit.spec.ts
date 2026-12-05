@@ -4,8 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { fail, ok } from '../../../../shared/kernel/result';
 import type { McpInventory } from '../../../../shared/schemas/mcp.schema';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { McpsRepository } from '../repositories/mcps.repository';
@@ -37,7 +36,7 @@ const SEEN: McpInventory[] = [
 ];
 
 /** A conta `codex-trabalho` com o servidor `github`, e o Codex roteirizado. */
-function world(codex: CodexMock): { dir: string; service: ToolsService } {
+function world(codex: HarnessMock): { dir: string; service: ToolsService } {
   const dir = mkdtempSync(join(tmpdir(), 'verbo-tools-'));
   dirs.push(dir);
   const documents = new FsAdapter(dir);
@@ -50,12 +49,12 @@ function world(codex: CodexMock): { dir: string; service: ToolsService } {
   });
   const secrets = new MemoryMock({ 'mcp-codex-trabalho': JSON.stringify([GITHUB]) });
   const accounts = new AccountService(registry, secrets, documents, new McpsRepository(secrets));
-  return { dir, service: new ToolsService(accounts, new RuntimeService(new ClaudeMock(), codex)) };
+  return { dir, service: new ToolsService(accounts, new RuntimeService(new HarnessMock(), codex)) };
 }
 
 describe('ToolsService', () => {
   test('[CNTOLS-BUS-U01] asks the provider of the account about its MCP servers', async () => {
-    const codex = new CodexMock({ tools: ok(SEEN) });
+    const codex = new HarnessMock({ tools: ok(SEEN) });
     const { dir, service } = world(codex);
     expect(await service.execute('codex-trabalho')).toStrictEqual({
       ok: true,
@@ -73,9 +72,9 @@ describe('ToolsService', () => {
   test('[CNTOLS-BUS-U02] a provider that cannot list, or an unknown account, fail', async () => {
     const broken = { code: 'tools-unavailable', message: 'O Codex não listou os MCPs.' };
     expect(
-      await world(new CodexMock({ tools: fail(broken) })).service.execute('codex-trabalho'),
+      await world(new HarnessMock({ tools: fail(broken) })).service.execute('codex-trabalho'),
     ).toStrictEqual({ ok: false, error: broken });
-    expect(await world(new CodexMock()).service.execute('codex-fantasma')).toStrictEqual({
+    expect(await world(new HarnessMock()).service.execute('codex-fantasma')).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'Não há conta "codex-fantasma".' },
     });

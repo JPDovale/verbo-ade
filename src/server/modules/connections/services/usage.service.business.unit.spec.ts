@@ -4,8 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { fail, ok } from '../../../../shared/kernel/result';
 import type { Quota } from '../../../../shared/schemas/connection.schema';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { RegistryRepository } from '../repositories/registry.repository';
@@ -49,8 +48,8 @@ function world(): { dir: string; service: UsageService } {
     new McpsRepository(new MemoryMock()),
   );
   const runtimes = new RuntimeService(
-    new ClaudeMock({ usage: ok(weekly) }),
-    new CodexMock({ usage: fail({ code: 'usage-unavailable', message: 'sem rede' }) }),
+    new HarnessMock({ usage: ok(weekly) }),
+    new HarnessMock({ usage: fail({ code: 'usage-unavailable', message: 'sem rede' }) }),
   );
   return { dir, service: new UsageService(registry, accounts, runtimes) };
 }
@@ -81,7 +80,7 @@ describe('UsageService', () => {
     dirs.push(dir);
     const documents = new FsAdapter(dir);
     const registry = new RegistryRepository(documents);
-    const runtimes = new RuntimeService(new ClaudeMock(), new CodexMock());
+    const runtimes = new RuntimeService(new HarnessMock(), new HarnessMock());
     const empty = new UsageService(
       registry,
       new AccountService(

@@ -122,6 +122,7 @@ Um repositório git com a pasta `.verbo` é um ambiente do Verbo ADE, como o `.v
   agents/<slug>/agent.md     o mesmo formato de ~/.verbo-ade/agents (o runtime é o padrão do projeto)
   rooms/<slug>/room.md       o mesmo formato de ~/.verbo-ade/rooms, só com agentes do projeto
   triggers/<slug>.yaml       os gatilhos: um cron que chama um agente do projeto (veja automacoes.md)
+  commands.yaml              a fila de comandos dos agentes: o que espera a vez e quantos rodam juntos (abaixo)
   people/<pessoa>.yaml       como cada agente roda para cada pessoa, com que conta e os gatilhos que ela ligou (um arquivo por pessoa)
 ```
 
@@ -148,6 +149,17 @@ Qual conta vale num projeto: a que a pessoa escolheu para o agente em `accounts`
 Um agente que se perdeu não precisa recomeçar: a ferramenta `continue_agent` (ao lado da `delegate`) retoma a conversa de um agente que parou, no meio de um turno, com erro ou com a tarefa pela metade, na mesma sessão do provedor e na mesma cópia de trabalho. Ela lista as conversas dos agentes que o chat alcança (os mesmos da `delegate`), no mesmo lugar, das mais novas para as mais antigas, cada uma com o pé em que está; a que está rodando agora não é retomada. Como na `delegate`, o chat da pessoa segue sem esperar, e um agente com uma tarefa delegada espera a resposta.
 
 Para dividir o próprio trabalho, um chat (da pessoa ou de um agente) tem a ferramenta `run_subagents`: ela passa de 1 a 4 partes a **subagentes**, que rodam ao mesmo tempo, e espera a resposta de todos. Cada parte diz o rótulo, a tarefa completa e, se quiser, o provedor, o modelo (um do catálogo do provedor), o esforço e a conta, entre as contas conectadas nesta máquina; o que a parte não diz é como o chat que chama roda. Um subagente é um chat do Verbo ADE como os outros, com `subagent` (quem chamou e o rótulo) no `chat.md`: roda no servidor, na mesma pasta de quem chama (a cópia de trabalho dele, ou a worktree que ele criou para iterar), com permissões equivalentes às dele noutro provedor, nunca mais livres. Por rodar no servidor, ele não some quando o turno de quem chama acaba, e para junto quando esse turno é interrompido. A conversa dele aparece dentro da de quem chamou (como os agentes de uma sala), não na barra; ele não delega, não retoma agentes nem chama subagentes. Para mandar mais uma mensagem a um subagente, a chamada passa o `conversation` dele. Os subagentes próprios do Claude Code (a ferramenta `Agent`) ficam desligados fora das salas, porque os que rodam em segundo plano morrem com o turno sem ninguém saber.
+
+**A fila de comandos** (`commands.yaml`, opcional) põe os comandos de shell dos agentes do projeto na vez deles, para os pesados não rodarem uns em cima dos outros na mesma máquina. É outra fila, separada da dos testes. Cada padrão é um trecho do comando, com `*` valendo qualquer coisa; um comando que casa com algum espera uma vaga, e os outros rodam na hora. Sem o arquivo, nada espera.
+
+```yaml
+concurrency: 1 # quantos comandos da fila rodam ao mesmo tempo no projeto (1 a 64)
+queued: # os padrões dos comandos que esperam a vez
+  - pnpm test*
+  - vitest
+```
+
+Vale para todo harness pelo mesmo contrato: o turno recebe a fila (`Turn.commands`: `before` antes de rodar, `after` no fim) e cada adapter a liga do jeito do seu harness — o do Claude Code pelos hooks `PreToolUse`/`PostToolUse` do SDK, o do Codex por hooks `mcp_tool` no `hooks.json` da conta, que chamam ferramentas escondidas do servidor MCP do Verbo. A configuração é relida a cada comando, e o que um turno ainda segura sai quando ele acaba. Na interface, o botão de ampulheta no cabeçalho do projeto abre a fila (a configuração e, ao vivo, o que roda e o que espera), e uma linha embaixo do projeto aparece enquanto há comandos nela.
 
 Os chats de um projeto ficam em `~/.verbo-ade/chats`, como os outros (o histórico é de cada pessoa, não do repositório), com a raiz do projeto no `project` do `chat.md`. Eles trabalham na pasta do projeto (o `cwd` do turno), e os agentes e as salas que eles chamam ou a quem delegam são os da `.verbo`; uma tarefa delegada fica no mesmo projeto. A tarefa que a pessoa delega ganha uma **cópia de trabalho** só dela (o `worktree` do `chat.md`): uma worktree numa branch nova `verbo/<nome>-<sufixo>`, saída da branch base do projeto, onde o agente trabalha e commita; os agentes que ele chama trabalham na mesma cópia (veja [sandboxes.md](sandboxes.md#a-cópia-de-trabalho-de-uma-tarefa)). A barra lateral mostra só os chats do ambiente escolhido, e o chat da tarefa continua no projeto, com a branch embaixo do nome do agente.
 

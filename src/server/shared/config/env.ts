@@ -29,28 +29,6 @@ export function inheritedEnv(
   return { ...source };
 }
 
-/** Põe `folder` na frente do PATH do servidor, e assim no de todo processo que ele abre depois. */
-export function prependPath(
-  folder: string,
-  target: Record<string, string | undefined> = process.env,
-): void {
-  target.PATH = entries(folder, target.PATH);
-}
-
-/**
- * Faz o zsh dos processos filhos ler os arquivos de `folder`; a pasta de antes (o `ZDOTDIR` da pessoa,
- * ou a casa dela) fica em `VERBO_ZDOTDIR`, de onde eles leem os dela.
- */
-export function useZdotdir(
-  folder: string,
-  target: Record<string, string | undefined> = process.env,
-): void {
-  if (target.ZDOTDIR === folder) return;
-  const own = target.ZDOTDIR ?? target.HOME;
-  if (own !== undefined) target.VERBO_ZDOTDIR = own;
-  target.ZDOTDIR = folder;
-}
-
 /** O que cerca o ambiente que o shell imprime: o resto da saída é o que os arquivos dele escrevem. */
 const MARK = '__VERBO_SHELL_ENV__';
 

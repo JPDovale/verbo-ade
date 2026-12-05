@@ -1,0 +1,52 @@
+import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { ok } from '../../../../../shared/kernel/result';
+import { LaneComponent } from './lane.component';
+
+/** A ponte de verdade, com a fila respondendo o que se der. */
+function mainAnswering(answers: Record<string, unknown>): void {
+  window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+}
+
+const shop = '/home/ana/loja';
+const command = { id: 'a', command: 'pnpm test', cwd: shop, since: '2026-12-05T10:00:00.000Z' };
+/** O que pressionar a linha abriu. */
+const pressed: string[] = [];
+const press = (): void => {
+  pressed.push('commands');
+};
+
+describe('LaneComponent', () => {
+  test('[CMLANC-BUS-U01] with commands in the queue, an item says how many run and wait; focusing it shows them, pressing it opens the queue', async () => {
+    document.documentElement.lang = 'pt';
+    mainAnswering({
+      'commands:state': ok({
+        running: [command],
+        waiting: [{ ...command, id: 'b', command: 'vitest' }],
+      }),
+    });
+    pressed.splice(0);
+    const { container, unmount } = render(<LaneComponent onOpen={press} project={shop} />);
+    const line = await within(container).findByRole('button', {
+      name: 'Fila de comandos 1 rodando, 1 esperando',
+    });
+    expect(line.textContent).toBe('Fila de comandos11');
+    fireEvent.focus(line);
+    expect((await within(container).findByRole('tooltip')).textContent).toBe(
+      `pnpm test${shop}vitest${shop}`,
+    );
+    fireEvent.click(line);
+    expect(pressed).toStrictEqual(['commands']);
+    unmount();
+    document.documentElement.lang = 'en';
+  });
+
+  test('[CMLANC-BUS-U02] an empty queue shows nothing, nor a sign that something runs', async () => {
+    mainAnswering({ 'commands:state': ok({ running: [], waiting: [] }) });
+    const { container, unmount } = render(<LaneComponent onOpen={press} project={shop} />);
+    await waitFor(() => expect(container.innerHTML).toBe(''));
+    unmount();
+  });
+});

@@ -3,10 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Connection } from '../../../../shared/schemas/connection.schema';
-import { ScriptedMock as ClaudeMock } from '../../../shared/providers/claude-code/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { ScriptedMock as ClockMock } from '../../../shared/providers/clock/mocks/scripted.mock';
-import { ScriptedMock as CodexMock } from '../../../shared/providers/codex/mocks/scripted.mock';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
 import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
@@ -46,6 +45,7 @@ import { RetargetService } from '../../chats/services/retarget.service';
 import { RoundsService } from '../../chats/services/rounds.service';
 import { SeatService } from '../../chats/services/seat.service';
 import { SendService } from '../../chats/services/send.service';
+import { ConverseService } from '../../chats/services/converse.service';
 import { SubagentsService } from '../../chats/services/subagents.service';
 import { TaskService } from '../../chats/services/task.service';
 import { ToolsService } from '../../chats/services/tools.service';
@@ -343,7 +343,7 @@ function toolbox(place: Place, turns: TurnsRepository): ToolsService {
 }
 
 /** O envio das mensagens como no servidor, com o Claude Code dado e sem segredo nenhum. */
-function sending(place: Place, turns: TurnsRepository, claude: ClaudeMock): SendService {
+function sending(place: Place, turns: TurnsRepository, claude: HarnessMock): SendService {
   const disk = new FsAdapter('/');
   const registry = new RegistryRepository(new FsAdapter(place.secret));
   const transcripts = new TranscriptsRepository(new FsAdapter(place.config));
@@ -370,11 +370,16 @@ function sending(place: Place, turns: TurnsRepository, claude: ClaudeMock): Send
     new FixedMock(NOW),
     new PicturesService(transcripts, documents, new FixedMock(NOW)),
   );
-  return new SendService(brief, record, new RuntimeService(claude, new CodexMock()), turns);
+  return new SendService(
+    brief,
+    record,
+    new ConverseService(new RuntimeService(claude, new HarnessMock())),
+    turns,
+  );
 }
 
 /** O roteiro do Claude Code: o que o turno emite e como termina. */
-type ClaudeScript = ConstructorParameters<typeof ClaudeMock>[0];
+type ClaudeScript = ConstructorParameters<typeof HarnessMock>[0];
 
 /**
  * Um projeto com o agente vega, a conta do Claude Code, o chat do vega aberto para a execução
@@ -392,7 +397,7 @@ function world(script: ClaudeScript = {}) {
   const state = new StateRepository(new FsAdapter(place.secret));
   state.record(repo, 'revisao', RUN);
   const turns = new TurnsRepository();
-  const claude = new ClaudeMock(script);
+  const claude = new HarnessMock(script);
   const send = sending(place, turns, claude);
   const metrics = new MetricsRepository(
     new FsAdapter(place.secret),

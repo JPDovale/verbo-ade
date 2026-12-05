@@ -301,24 +301,22 @@ function statePt(run: TestRun): string {
   return `${RUN_PT[run.status]}${run.status === 'queued' ? ` (${String(run.ahead)} na frente)` : ''}${run.slot === null ? '' : ` · vaga ${String(run.slot)}`}`;
 }
 
-/**
- * A linha da fila de testes: rodando, na fila, baterias que faltam e falhas, só as que têm algo.
- * `words` traz, separados por `|`, o singular e o plural de cada uma, nessa ordem.
- */
-function counted({ running, queued, suites }: Queue, words: string): string {
-  const names = words.split('|');
-  return [running.length, queued.length, suites.pending, suites.failed]
-    .flatMap((count, at) =>
-      count === 0 ? [] : [`${String(count)} ${names[at * 2 + (count === 1 ? 0 : 1)] ?? ''}`],
-    )
-    .join(' · ');
-}
-
 /** Os números com o nome de cada um, só os que não são zero (`2 no ar · 1 mudando`). */
 function counts(values: readonly number[], names: readonly string[]): string {
   return values
     .flatMap((value, at) => (value === 0 ? [] : [`${String(value)} ${names[at] ?? ''}`]))
     .join(' · ');
+}
+
+/**
+ * A linha da fila de testes: rodando, na fila, baterias que faltam e falhas, só as que têm algo.
+ * `words` traz, separados por `|`, o singular e o plural de cada uma, nessa ordem.
+ */
+function counted({ running, queued, suites }: Queue, words: string): string {
+  const values = [running.length, queued.length, suites.pending, suites.failed];
+  const names = words.split('|');
+  const named = values.map((count, at) => names[at * 2 + (count === 1 ? 0 : 1)] ?? '');
+  return counts(values, named);
 }
 
 /** Um tempo como se lê: segundos até um minuto, depois minutos, depois horas. */

@@ -278,4 +278,48 @@ describe('HttpAdapter', () => {
       },
     });
   });
+
+  test('[HTTP-BUS-U13] a hidden tool is out of tools/list, but whoever knows its name can call it', async () => {
+    const calls: Record<string, unknown>[] = [];
+    const hidden: AppTool = {
+      name: 'command_after',
+      description: 'Tira o comando da fila.',
+      input: z.strictObject({ id: z.string() }),
+      hidden: true,
+      start: (input) => {
+        calls.push(input);
+        return Promise.resolve('{}');
+      },
+    };
+    const { url } = await exposed([...testing().tools, hidden]);
+    expect(await rpc(url, 1, 'tools/list')).toStrictEqual({
+      jsonrpc: '2.0',
+      id: 1,
+      result: {
+        tools: [
+          {
+            name: 'run_tests',
+            description: 'Roda os testes.',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                suites: { type: 'array', items: { type: 'string' } },
+                wait: { type: 'boolean' },
+              },
+              required: ['wait'],
+              additionalProperties: false,
+            },
+          },
+        ],
+      },
+    });
+    expect(
+      await rpc(url, 2, 'tools/call', { name: 'command_after', arguments: { id: 'call_1' } }),
+    ).toStrictEqual({
+      jsonrpc: '2.0',
+      id: 2,
+      result: { content: [{ type: 'text', text: '{}' }], isError: false },
+    });
+    expect(calls).toStrictEqual([{ id: 'call_1' }]);
+  });
 });
