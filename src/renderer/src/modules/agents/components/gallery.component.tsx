@@ -9,7 +9,7 @@ import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import { MODELS, type Agent } from '../../../../../shared/schemas/agent.schema';
+import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
 import type { Sandbox, SandboxUsage } from '../../../../../shared/schemas/sandbox.schema';
 import { useText } from '../../language/hooks/use-text.hook';
@@ -19,6 +19,7 @@ import { useSandboxes } from '../../projects/hooks/use-sandboxes.hook';
 import { useUsage } from '../../projects/hooks/use-usage.hook';
 import { useWording as useProjectWording } from '../../projects/hooks/use-wording.hook';
 import { MarkComponent } from '../../rooms/components/mark.component';
+import { useRuntimeLabel } from '../hooks/use-runtime-label.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
 export interface GalleryProps {
@@ -41,15 +42,9 @@ export interface GalleryProps {
   readonly archived?: ((folders: readonly (string | undefined)[]) => ReactNode) | undefined;
 }
 
-/** O modelo em que o agente roda, pelo nome (um que o app não conhece, pelo id). */
-function modelOf(agent: Agent): string {
-  const { model } = agent.runtime;
-  return MODELS.find(({ id }) => id === model)?.name ?? model;
-}
-
-/** O que vai embaixo do nome: o modelo e o codinome (sem codinome, só o modelo). */
-function detailOf(agent: Agent): string {
-  const model = modelOf(agent);
+/** O que vai embaixo do nome: o modelo, pelo nome, e o codinome (sem codinome, só o modelo). */
+function detailOf(agent: Agent, modelOf: (id: string) => string): string {
+  const model = modelOf(agent.runtime.model);
   return agent.codename ? `${model} · ${agent.codename}` : model;
 }
 
@@ -230,6 +225,7 @@ function ProjectParts({
  */
 export function GalleryComponent(props: GalleryProps): ReactElement {
   const text = useText();
+  const { modelOf } = useRuntimeLabel();
   const wording = useWording();
   const projects = useProjectWording();
   const { agents, rooms, onOpen, project } = props;
@@ -250,7 +246,7 @@ export function GalleryComponent(props: GalleryProps): ReactElement {
               <NavItem
                 accessory={<Brand name={agent.runtime.provider} size="small" />}
                 active={false}
-                detail={pending ? projects.pending : detailOf(agent)}
+                detail={pending ? projects.pending : detailOf(agent, modelOf)}
                 height="roomy"
                 label={agent.name}
                 leading={

@@ -1,11 +1,12 @@
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
 import { GalleryComponent } from './gallery.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 const runtime: Agent['runtime'] = {
   provider: 'claude-code',
@@ -63,9 +64,30 @@ function galleryOf(
   );
 }
 
+/** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
+const HARNESSES: Record<string, unknown> = {
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
+
+/** Os harnesses chegam do servidor (uma volta da fila de tarefas). */
+async function settled(): Promise<void> {
+  await act(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      }),
+  );
+}
+
+/** Sem ponte própria no teste, o servidor responde só os harnesses. */
+beforeEach(() => {
+  window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(HARNESSES[channel]));
+});
+
 describe('GalleryComponent', () => {
-  test('[GALLER-BUS-U01] the agents and the rooms, each part with its title; a room shows the mascots of its agents', () => {
+  test('[GALLER-BUS-U01] the agents and the rooms, each part with its title; a room shows the mascots of its agents', async () => {
     const { container } = galleryOf([]);
+    await settled();
     const view = within(container);
     expect(container.textContent).toBe(
       'AgentsNew agentRevisoraOpus 5.5 · VegaSiriusOpus 5.5 · SiriusRoomsNew roomRevisão',
@@ -77,9 +99,10 @@ describe('GalleryComponent', () => {
     ).toStrictEqual(['hexa', 'sun']);
   });
 
-  test('[GALLER-BUS-U02] opens an agent or a room on press, and each part asks for a new one', () => {
+  test('[GALLER-BUS-U02] opens an agent or a room on press, and each part asks for a new one', async () => {
     const asked: unknown[] = [];
     const { container } = galleryOf(asked);
+    await settled();
     const view = within(container);
     fireEvent.click(view.getByRole('button', { name: 'Sirius Opus 5.5 · Sirius' }));
     fireEvent.click(view.getByRole('button', { name: 'Revisão' }));
@@ -98,8 +121,9 @@ describe('GalleryComponent', () => {
     expect(container.textContent).toBe('AgentsNew agentNo agents yet.RoomsNew roomNo rooms yet.');
   });
 
-  test('[GALLER-BUS-U04] a pending agent says to choose its account in place of its codename, and sleeps', () => {
+  test('[GALLER-BUS-U04] a pending agent says to choose its account in place of its codename, and sleeps', async () => {
     const { container } = galleryOf([], [vega, sirius], ['vega']);
+    await settled();
     expect(container.textContent).toBe(
       'AgentsNew agentRevisoraPending: choose the accountSiriusOpus 5.5 · SiriusRoomsNew roomRevisão',
     );
@@ -110,7 +134,7 @@ describe('GalleryComponent', () => {
     ).toStrictEqual(['sleeping', 'idle']);
   });
 
-  test('[GALLER-BUS-U09] each agent shows the model it runs on by name (one the app does not know, by its id) and the mark of its provider', () => {
+  test('[GALLER-BUS-U09] each agent shows the model it runs on by name (one the app does not know, by its id) and the mark of its provider', async () => {
     const codex: Agent = {
       ...sirius,
       runtime: {
@@ -124,6 +148,7 @@ describe('GalleryComponent', () => {
       },
     };
     const { container } = galleryOf([], [vega, codex], [], []);
+    await settled();
     expect(
       Array.from(container.querySelectorAll('section'), (card) => card.textContent),
     ).toStrictEqual(['RevisoraOpus 5.5 · Vega', 'Siriusgpt-7-futuro · Sirius']);
@@ -170,7 +195,9 @@ describe('GalleryComponent', () => {
       'sandboxes:list': ok({ sandboxes, limits: {} }),
       'sandboxes:usage': ok({ usage: [] }),
     };
-    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+    window.verbo = bridgeOf(verboContracts, (channel) =>
+      Promise.resolve({ ...HARNESSES, ...answers }[channel]),
+    );
     const asked: unknown[] = [];
     const { container, unmount } = render(
       <GalleryComponent
@@ -235,8 +262,8 @@ describe('GalleryComponent', () => {
       'sandboxes:limit': ok({ project: '/loja', limit: 2 }),
     };
     window.verbo = bridgeOf(verboContracts, (channel, input) => {
-      calls.push({ channel, input });
-      return Promise.resolve(answers[channel]);
+      if (channel !== 'connections:harnesses') calls.push({ channel, input });
+      return Promise.resolve({ ...HARNESSES, ...answers }[channel]);
     });
     const { container, unmount } = render(
       <GalleryComponent

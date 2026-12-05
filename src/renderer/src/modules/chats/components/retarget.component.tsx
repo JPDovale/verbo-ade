@@ -1,59 +1,58 @@
 import type { ReactElement } from 'react';
 import { Divider } from '../../../design-system/primitives/divider.primitive';
 import type { Runtime } from '../../../../../shared/schemas/agent.schema';
+import {
+  harnessEffortOf,
+  settingOf,
+  type HarnessDescriptor,
+} from '../../../../../shared/schemas/harness.schema';
+import { useRuntimeLabel, type RuntimeLabel } from '../../agents/hooks/use-runtime-label.hook';
 import { useText } from '../../language/hooks/use-text.hook';
 
 type Texts = ReturnType<typeof useText>;
-type Setting = 'model' | 'effort' | 'permissionMode' | 'approvalPolicy' | 'sandbox';
 
-/** Os nomes dos provedores, como aparecem na troca. */
-const PROVIDERS: Readonly<Record<Runtime['provider'], string>> = {
-  'claude-code': 'Claude Code',
-  codex: 'Codex',
-};
+/** As escolhas que a troca compara, antes das permissões que o harness declara. */
+const MODEL = 'model';
+const EFFORT = 'effort';
 
-/** As configurações, na ordem em que a troca as mostra. */
-const SETTINGS: readonly Setting[] = [
-  'model',
-  'effort',
-  'permissionMode',
-  'approvalPolicy',
-  'sandbox',
-];
-
-/** O que a troca mostra de um runtime: o modelo, o esforço e as permissões da forma do provedor. */
-function settingsOf(runtime: Runtime): Partial<Record<Setting, string>> {
-  if (runtime.provider === 'codex')
-    return {
-      model: runtime.model,
-      effort: runtime.reasoningEffort,
-      approvalPolicy: runtime.approvalPolicy,
-      sandbox: runtime.sandbox,
-    };
-  return { model: runtime.model, effort: runtime.effort, permissionMode: runtime.permissionMode };
+/**
+ * O que a troca mostra de um runtime: o modelo, o esforço e as escolhas que o harness dele mostra na
+ * caixa de mensagem, as que se trocam no meio do chat (sem o harness conhecido, só o modelo).
+ */
+function settingsOf(runtime: Runtime, harness: HarnessDescriptor | undefined): Map<string, string> {
+  if (!harness) return new Map([[MODEL, runtime.model]]);
+  return new Map([
+    [MODEL, runtime.model],
+    [EFFORT, harnessEffortOf(harness, runtime)],
+    ...harness.settings
+      .filter((setting) => setting.composer)
+      .map((setting): [string, string] => [setting.key, settingOf(runtime, setting)]),
+  ]);
 }
 
 /** O nome de uma configuração e o de um valor dela, nos textos. */
-function named(text: Texts, setting: Setting, value: string): { label: string; value: string } {
-  if (setting === 'model') return { label: text.model, value };
-  if (setting === 'effort') {
-    const effort = Object.entries(text.efforts).find(([id]) => id === value);
-    return { label: text.effort, value: effort?.[1] ?? value };
-  }
-  return { label: text.permission[setting].title, value: text.permissionOptions[value] ?? value };
+function named(text: Texts, setting: string, value: string): { label: string; value: string } {
+  if (setting === MODEL) return { label: text.model, value };
+  if (setting === EFFORT) return { label: text.effort, value: text.efforts[value] ?? value };
+  return {
+    label: text.permission[setting]?.title ?? setting,
+    value: text.permissionOptions[value] ?? value,
+  };
 }
 
-/** Cada mudança numa frase: o provedor, e cada configuração que mudou (de → para). */
-function changesOf(text: Texts, from: Runtime, to: Runtime): string[] {
-  const before = settingsOf(from);
-  const after = settingsOf(to);
+/** Cada mudança numa frase: o harness, e cada configuração que mudou (de → para). */
+function changesOf(text: Texts, label: RuntimeLabel, from: Runtime, to: Runtime): string[] {
+  const find = (provider: string): HarnessDescriptor | undefined =>
+    label.harnesses.find((harness) => harness.id === provider);
+  const before = settingsOf(from, find(from.provider));
+  const after = settingsOf(to, find(to.provider));
   const provider =
     from.provider === to.provider
       ? []
-      : [`${PROVIDERS[from.provider]} → ${PROVIDERS[to.provider]}`];
-  const settings = SETTINGS.flatMap((setting) => {
-    const next = after[setting];
-    const previous = before[setting];
+      : [`${label.nameOf(from.provider)} → ${label.nameOf(to.provider)}`];
+  const settings = [...after.keys()].flatMap((setting) => {
+    const next = after.get(setting);
+    const previous = before.get(setting);
     if (next === undefined || next === previous) return [];
     const now = named(text, setting, next);
     if (previous === undefined) return [`${now.label}: ${now.value}`];
@@ -74,5 +73,6 @@ export function RetargetComponent({
   readonly to: Runtime;
 }): ReactElement {
   const text = useText();
-  return <Divider>{changesOf(text, from, to).join(' · ')}</Divider>;
+  const label = useRuntimeLabel();
+  return <Divider>{changesOf(text, label, from, to).join(' · ')}</Divider>;
 }

@@ -7,6 +7,8 @@ import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapt
 import { DefinitionsRepository } from '../repositories/definitions.repository';
 import { SaveService } from '../services/save.service';
 import { SaveHandler } from './save.handler';
+import { ScriptedMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
 
 const roots: string[] = [];
 
@@ -22,7 +24,10 @@ afterEach(() => {
 
 function handler(dir: string): SaveHandler {
   return new SaveHandler(
-    new SaveService(new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'))),
+    new SaveService(
+      new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')),
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+    ),
   );
 }
 
@@ -57,18 +62,24 @@ describe('SaveHandler (validation)', () => {
       }),
     ).toStrictEqual({
       ok: false,
-      error: { code: 'invalid-input', message: 'runtime: Unrecognized key: "permissionMode"' },
+      error: { code: 'runtime-invalid', message: 'permissionMode não é uma escolha do Codex.' },
     });
   });
 
-  test('[AGSAVH-VAL-U03] refuses a provider the Verbo ADE does not know', async () => {
+  test('[AGSAVH-VAL-U03] refuses a provider no registered harness declares, and a runtime without a model', async () => {
+    expect(
+      await dispatch(handler(root()), { ...writer, runtime: { provider: 'gemini', model: 'g' } }),
+    ).toStrictEqual({
+      ok: false,
+      error: { code: 'runtime-invalid', message: 'Nenhum harness registrado tem o id gemini.' },
+    });
     expect(
       await dispatch(handler(root()), { ...writer, runtime: { provider: 'gemini' } }),
     ).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-input',
-        message: "runtime.provider: Invalid discriminator value. Expected 'claude-code' | 'codex'",
+        message: 'runtime.model: Invalid input: expected string, received undefined',
       },
     });
   });

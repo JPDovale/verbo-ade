@@ -6,6 +6,7 @@ import { ok } from '../../../../../shared/kernel/result';
 import type { Agent, Runtime } from '../../../../../shared/schemas/agent.schema';
 import { useMine } from '../../projects/hooks/use-mine.hook';
 import { RuntimeComponent } from './runtime.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 interface Call {
   readonly channel: string;
@@ -15,8 +16,8 @@ interface Call {
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
+    if (channel !== 'connections:harnesses') calls.push({ channel, input });
+    return Promise.resolve({ ...HARNESSES, ...answers }[channel]);
   });
   return calls;
 }
@@ -50,6 +51,11 @@ function Host({ agent }: { readonly agent: Agent }) {
   const mine = useMine(PROJECT);
   return <RuntimeComponent agent={agent} mine={mine} onConnect={vi.fn()} />;
 }
+
+/** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
+const HARNESSES: Record<string, unknown> = {
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
 
 describe('RuntimeComponent', () => {
   test('[PJRUNC-BUS-U01] without an account of the default provider, it warns and says where the choice is saved', async () => {

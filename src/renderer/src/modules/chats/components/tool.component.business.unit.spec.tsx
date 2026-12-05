@@ -1,9 +1,10 @@
-import { fireEvent, render, within } from '@testing-library/react';
+import { act, fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { ToolComponent } from './tool.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 interface Call {
   readonly channel: string;
@@ -14,8 +15,8 @@ interface Call {
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
+    if (channel !== 'connections:harnesses') calls.push({ channel, input });
+    return Promise.resolve({ ...HARNESSES, ...answers }[channel]);
   });
   return calls;
 }
@@ -23,8 +24,23 @@ function mainAnswering(answers: Record<string, unknown>): Call[] {
 const at = '2026-11-26T10:00:00.000Z';
 const tool = { type: 'tool', at, call: 'c1', name: 'Bash', input: 'ls -la' } as const;
 
+/** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
+const HARNESSES: Record<string, unknown> = {
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
+
+/** Os harnesses chegam do servidor (uma volta da fila de tarefas). */
+async function settled(): Promise<void> {
+  await act(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      }),
+  );
+}
+
 describe('ToolComponent', () => {
-  test('[CHTOOC-BUS-U01] closed in one line (the tool, the start of its input, how it went); opened, its input and the summary; without output, no button', () => {
+  test('[CHTOOC-BUS-U01] closed in one line (the tool, the start of its input, how it went); opened, its input and the summary; without output, no button', async () => {
     document.documentElement.lang = 'en';
     const calls = mainAnswering({});
     const { container } = render(
@@ -34,6 +50,7 @@ describe('ToolComponent', () => {
         tool={tool}
       />,
     );
+    await settled();
     const line = within(container).getByRole('button', { name: 'Bash' });
     expect(line.getAttribute('aria-expanded')).toBe('false');
     expect(container.textContent).toBe('Bashls -la');
@@ -63,6 +80,7 @@ describe('ToolComponent', () => {
         tool={tool}
       />,
     );
+    await settled();
     const view = within(container);
     expect(calls).toStrictEqual([]);
     fireEvent.click(view.getByRole('button', { name: 'Bash' }));

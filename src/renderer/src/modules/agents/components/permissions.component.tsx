@@ -6,49 +6,39 @@ import { useText } from '../../language/hooks/use-text.hook';
 import type { DraftEditor } from '../hooks/use-draft.hook';
 import { OptionsComponent as Options } from './options.component';
 
-type Permissions = DraftEditor['permissions'];
-type Choice = keyof Permissions['options'];
-
-/** As escolhas de cada provedor, na ordem em que aparecem. */
-const CHOICES: Readonly<Record<'claude-code' | 'codex', readonly Choice[]>> = {
-  'claude-code': ['permissionMode'],
-  codex: ['approvalPolicy', 'sandbox', 'network', 'webSearch'],
-};
-
 /**
- * As permissões do agente novo, na forma do provedor do modelo escolhido: no Claude Code, o modo de
- * permissão e a regra de cada ferramenta; no Codex, as aprovações, a sandbox, a rede e a busca na web.
+ * As permissões do agente novo, na forma do harness do modelo escolhido: cada escolha que ele
+ * declara (o modo de permissão, as aprovações, a sandbox…) e, se ele deixa, a regra de cada
+ * ferramenta.
  */
 export function PermissionsComponent({ editor }: { readonly editor: DraftEditor }): ReactElement {
   const text = useText();
-  const permissions = editor.permissions;
-  const provider =
-    editor.models.find((model) => model.id === editor.draft.model)?.provider ?? 'claude-code';
+  const { permissions, harness } = editor;
+  const tools = harness?.rules?.tools ?? [];
   return (
     <>
       <Field title={text.permissions}>
         <Card>
-          {CHOICES[provider].map((choice) => (
-            <SettingRow
-              description={text.permission[choice].hint}
-              key={choice}
-              title={text.permission[choice].title}
-            >
-              <Options
-                label={text.permission[choice].title}
-                names={text.permissionOptions}
-                onChoose={(id) => permissions.choose(choice, id)}
-                options={permissions.options[choice]}
-                selected={permissions.choices[choice]}
-              />
-            </SettingRow>
-          ))}
+          {(harness?.settings ?? []).map((setting) => {
+            const named = text.permission[setting.key] ?? { title: setting.key, hint: '' };
+            return (
+              <SettingRow description={named.hint} key={setting.key} title={named.title}>
+                <Options
+                  label={named.title}
+                  names={text.permissionOptions}
+                  onChoose={(id) => permissions.choose(setting, id)}
+                  options={setting.options}
+                  selected={permissions.valueOf(setting)}
+                />
+              </SettingRow>
+            );
+          })}
         </Card>
       </Field>
-      {provider === 'claude-code' && (
+      {tools.length > 0 && (
         <Field title={text.tools}>
           <Card>
-            {permissions.tools.map((tool) => (
+            {tools.map((tool) => (
               <SettingRow description={text.toolHints[tool] ?? ''} key={tool} title={tool}>
                 <Options
                   label={tool}

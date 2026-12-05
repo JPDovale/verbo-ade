@@ -26,6 +26,9 @@ import { LineupService } from './lineup.service';
 import { SeatService } from './seat.service';
 import { RecruitService } from './recruit.service';
 import { SubagentsService } from './subagents.service';
+import { ScriptedMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
+import { OfferService } from './offer.service';
 
 const roots: string[] = [];
 
@@ -93,8 +96,16 @@ function world(connections = true) {
   const records = new RecordsRepository(new FsAdapter(root()));
   const turns = new TurnsRepository();
   const service = new SubagentsService(
-    registry,
-    new RecruitService(links, create, new OwnService(records)),
+    new OfferService(
+      registry,
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+    ),
+    new RecruitService(
+      links,
+      create,
+      new OwnService(records),
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+    ),
     transcripts,
     turns,
   );
@@ -257,7 +268,10 @@ describe('SubagentsService', () => {
     const registry = new RegistryRepository(new FsAdapter(secret));
     registry.add({ id: 'claude-so', provider: 'claude-code', label: 'Só', auth: 'subscription' });
     const service = new SubagentsService(
-      registry,
+      new OfferService(
+        registry,
+        new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+      ),
       new RecruitService(
         w.links,
         new CreateService(
@@ -285,6 +299,7 @@ describe('SubagentsService', () => {
           ),
         ),
         new OwnService(w.records),
+        new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
       ),
       w.transcripts,
       w.turns,

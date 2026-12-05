@@ -1,11 +1,7 @@
 import { useState } from 'react';
 import { slugify } from '../../../../../shared/kernel/slug';
-import {
-  DEFAULT_MODEL,
-  MODELS,
-  type Agent,
-  type ModelChoice,
-} from '../../../../../shared/schemas/agent.schema';
+import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import type { HarnessDescriptor } from '../../../../../shared/schemas/harness.schema';
 import type { McpAccess } from '../../../../../shared/schemas/mcp.schema';
 import {
   STAR_NAMES,
@@ -14,17 +10,17 @@ import {
   type StarColor,
   type StarShape,
 } from '../../../../../shared/schemas/star.schema';
+import { useHarnesses } from '../../settings/hooks/use-harnesses.hook';
 import { usePermissions, type PermissionsEditor } from './use-permissions.hook';
 
 type Runtime = Agent['runtime'];
-type ClaudeEffort = Extract<Runtime, { provider: 'claude-code' }>['effort'];
-type CodexEffort = Extract<Runtime, { provider: 'codex' }>['reasoningEffort'];
 
-type Model = ModelChoice;
-
-const CLAUDE_EFFORTS: readonly ClaudeEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
-const CODEX_EFFORTS: readonly CodexEffort[] = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
-const EFFORTS = { 'claude-code': CLAUDE_EFFORTS, codex: CODEX_EFFORTS } as const;
+/** Um modelo oferecido, com o harness que o roda. */
+export interface Model {
+  readonly id: string;
+  readonly name: string;
+  readonly provider: string;
+}
 
 /** O que o diálogo de criação junta, campo a campo. */
 interface Draft {
@@ -34,8 +30,9 @@ interface Draft {
   readonly shape: StarShape;
   readonly color: StarColor;
   readonly prompt: string;
+  /** O modelo escolhido (vazio: o padrão do primeiro harness oferecido). */
   readonly model: string;
-  readonly effort: ClaudeEffort | CodexEffort;
+  readonly effort: string;
   /** Os servidores MCP (da conta do agente) que ele pode usar, e quais ferramentas de cada um. */
   readonly mcp: readonly McpAccess[];
 }
@@ -44,11 +41,18 @@ type Editable = Pick<Draft, 'name' | 'shape' | 'color' | 'prompt' | 'effort' | '
 
 export interface DraftEditor {
   readonly draft: Draft;
+  /** Os modelos dos harnesses com conta conectada (nenhum, sem conta). */
   readonly models: readonly Model[];
-  /** Os modelos dos provedores com conta conectada (nenhum, sem conta). */
-  readonly efforts: readonly (ClaudeEffort | CodexEffort)[];
+  /** Os harnesses desses modelos, na ordem do servidor. */
+  readonly harnesses: readonly HarnessDescriptor[];
+  /** Todos os harnesses que o servidor tem, com conta ou sem (nenhum, enquanto chegam). */
+  readonly known: readonly HarnessDescriptor[];
+  /** O harness do modelo escolhido (nenhum, sem modelo). */
+  readonly harness: HarnessDescriptor | undefined;
+  /** Os esforços que o harness do modelo escolhido aceita. */
+  readonly efforts: readonly string[];
   readonly change: (patch: Partial<Editable>) => void;
-  /** Troca o modelo; o esforço que o novo não aceita volta para o médio, e outro provedor limpa os MCPs. */
+  /** Troca o modelo; o esforço que o novo não aceita volta para o padrão, e outro harness limpa os MCPs. */
   readonly chooseModel: (id: string) => void;
   /** Troca o esforço, se o modelo escolhido o aceita. */
   readonly chooseEffort: (id: string) => void;
@@ -59,11 +63,11 @@ export interface DraftEditor {
    * agentes dados (os de outro projeto), as livres são as deles.
    */
   readonly restart: (others?: readonly Agent[]) => void;
-  /** As permissões, na forma do provedor do modelo escolhido. */
+  /** As permissões, na forma do harness do modelo escolhido. */
   readonly permissions: PermissionsEditor;
-  /** O agente pronto para gravar: com nome, codinome livre e um modelo de provedor conectado. */
+  /** O agente pronto para gravar: com nome, codinome livre e um modelo de harness conectado. */
   readonly agent: Agent | undefined;
-  /** Como ele vai rodar (modelo, esforço e permissões), já com um modelo de provedor conectado. */
+  /** Como ele vai rodar (modelo, esforço e permissões), já com um modelo de harness conectado. */
   readonly runtime: Runtime | undefined;
 }
 
@@ -82,23 +86,42 @@ function pick<T>(options: readonly T[], random: () => number): T | undefined {
   return options[Math.floor(random() * options.length)];
 }
 
-function modelOf(id: string): Model {
-  return MODELS.find((model) => model.id === id) ?? DEFAULT_MODEL;
+/** Os modelos dos harnesses, cada um com o harness dele. */
+function modelsOf(harnesses: readonly HarnessDescriptor[]): Model[] {
+  return harnesses.flatMap((harness) =>
+    harness.models.map((model) => ({ ...model, provider: harness.id })),
+  );
 }
 
-function runtimeOf(model: Model, effort: string, permissions: PermissionsEditor): Runtime {
-  if (model.provider === 'codex')
-    return {
-      provider: 'codex',
-      model: model.id,
-      reasoningEffort: CODEX_EFFORTS.find((option) => option === effort) ?? 'medium',
-      ...permissions.codex,
-    };
+/** O modelo de um id; sem ele (ou vazio), o padrão do primeiro harness, senão o primeiro modelo. */
+function modelOf(
+  id: string,
+  models: readonly Model[],
+  harnesses: readonly HarnessDescriptor[],
+): Model | undefined {
+  return (
+    models.find((model) => model.id === id) ??
+    models.find((model) => model.id === harnesses[0]?.defaultModel) ??
+    models[0]
+  );
+}
+
+/** O esforço dado, se o harness o aceita; senão, o padrão dele. */
+function effortIn(harness: HarnessDescriptor, effort: string): string {
+  return harness.effort.options.includes(effort) ? effort : harness.effort.default;
+}
+
+function runtimeOf(
+  model: Model,
+  harness: HarnessDescriptor,
+  effort: string,
+  permissions: PermissionsEditor,
+): Runtime {
   return {
-    provider: 'claude-code',
+    provider: harness.id,
     model: model.id,
-    effort: CLAUDE_EFFORTS.find((option) => option === effort) ?? 'medium',
-    ...permissions.claude,
+    [harness.effort.key]: effortIn(harness, effort),
+    ...permissions.grantedBy(harness),
   };
 }
 
@@ -107,16 +130,7 @@ function ready(draft: Draft): boolean {
   return draft.codename !== '' && draft.name.trim() !== '';
 }
 
-/** O runtime do modelo escolhido; sem modelo (nenhum provedor conectado), nenhum. */
-function runtimeFor(
-  model: Model | undefined,
-  effort: string,
-  permissions: PermissionsEditor,
-): Runtime | undefined {
-  return model && runtimeOf(model, effort, permissions);
-}
-
-function agentOf(draft: Draft, permissions: PermissionsEditor): Agent {
+function agentOf(draft: Draft, runtime: Runtime): Agent {
   const mcp = draft.mcp.length === 0 ? {} : { mcp: [...draft.mcp] };
   return {
     slug: slugify(draft.codename),
@@ -124,7 +138,7 @@ function agentOf(draft: Draft, permissions: PermissionsEditor): Agent {
     description: '',
     codename: draft.codename,
     avatar: { shape: draft.shape, color: draft.color },
-    runtime: runtimeOf(modelOf(draft.model), draft.effort, permissions),
+    runtime,
     systemPrompt: draft.prompt.trim(),
     ...mcp,
   };
@@ -138,50 +152,63 @@ function fresh(free: readonly string[], random: () => number): Draft {
     shape: pick(starShapeSchema.options, random) ?? 'classic',
     color: pick(starColorSchema.options, random) ?? 'yellow',
     prompt: '',
-    model: DEFAULT_MODEL.id,
+    model: '',
     effort: 'high',
     mcp: [],
   };
 }
 
+/** O agente do rascunho, quando ele está pronto e tem um runtime; senão, nenhum. */
+function finished(shown: Draft, runtime: Runtime | undefined): Agent | undefined {
+  return runtime && ready(shown) ? agentOf(shown, runtime) : undefined;
+}
+
 /**
  * O rascunho de um agente novo: um codinome sorteado entre as estrelas que nenhum agente usa (nem
  * como codinome, nem como nome de arquivo), um corpo e uma cor sorteados, e o modelo padrão. Só os
- * modelos dos provedores dados (os que têm conta conectada) entram; sem nenhum, não há agente.
+ * modelos dos harnesses dados (os que têm conta conectada; sem a lista, todos) entram; sem nenhum,
+ * não há agente.
  */
 export function useDraft(
   agents: readonly Agent[],
   random: () => number = Math.random,
-  providers: readonly Runtime['provider'][] = ['claude-code', 'codex'],
+  providers?: readonly string[],
 ): DraftEditor {
   const free = freeOf(agents);
   const [draft, setDraft] = useState<Draft>(() => fresh(free, random));
   const permissions = usePermissions();
-  const models = MODELS.filter((model) => providers.includes(model.provider));
-  const chosen = models.find((model) => model.id === draft.model) ?? models[0];
-  const provider = chosen?.provider ?? DEFAULT_MODEL.provider;
+  const all = useHarnesses();
+  const harnesses = providers ? all.filter((harness) => providers.includes(harness.id)) : all;
+  const models = modelsOf(harnesses);
+  const chosen = modelOf(draft.model, models, harnesses);
+  const harness = harnesses.find((one) => one.id === chosen?.provider);
   const codename = codenameOf(draft.codename, free);
   const shown = { ...draft, codename, model: chosen?.id ?? draft.model };
+  const runtime = chosen && harness && runtimeOf(chosen, harness, draft.effort, permissions);
   return {
     draft: shown,
     models,
-    efforts: EFFORTS[provider],
+    harnesses,
+    known: all,
+    harness,
+    efforts: harness?.effort.options ?? [],
     change: (patch) => setDraft((current) => ({ ...current, ...patch })),
-    chooseModel: (id) =>
-      models.some((model) => model.id === id) &&
-      setDraft((current) => {
-        const next = modelOf(id).provider;
-        const efforts: readonly string[] = EFFORTS[next];
-        return {
-          ...current,
-          model: id,
-          effort: efforts.includes(current.effort) ? current.effort : 'medium',
-          mcp: next === modelOf(current.model).provider ? current.mcp : [],
-        };
-      }),
+    chooseModel: (id) => {
+      const next = models.find((model) => model.id === id);
+      const target = harnesses.find((one) => one.id === next?.provider);
+      if (!next || !target) return;
+      setDraft((current) => ({
+        ...current,
+        model: id,
+        effort: target.effort.options.includes(current.effort)
+          ? current.effort
+          : target.effort.default,
+        mcp:
+          next.provider === modelOf(current.model, models, harnesses)?.provider ? current.mcp : [],
+      }));
+    },
     chooseEffort: (id) => {
-      const effort = EFFORTS[provider].find((option) => option === id);
-      if (effort) setDraft((current) => ({ ...current, effort }));
+      if (harness?.effort.options.includes(id)) setDraft((current) => ({ ...current, effort: id }));
     },
     reroll: () => {
       const others = free.filter((star) => star !== codename);
@@ -193,7 +220,7 @@ export function useDraft(
       permissions.reset();
     },
     permissions,
-    agent: chosen && ready(shown) ? agentOf(shown, permissions) : undefined,
-    runtime: runtimeFor(chosen, draft.effort, permissions),
+    agent: finished(shown, runtime),
+    runtime,
   };
 }

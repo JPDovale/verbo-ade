@@ -49,7 +49,7 @@ function handler(): StatusHandler {
   return new StatusHandler(
     new StatusService(
       account().accounts,
-      new RuntimeService(new HarnessMock(), new HarnessMock()),
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
       NAMES,
     ),
   );

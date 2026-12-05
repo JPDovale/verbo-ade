@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Runtime } from '../../../../../shared/schemas/agent.schema';
 import type { Connection } from '../../../../../shared/schemas/connection.schema';
+import { harnessEffortOf, settingOf } from '../../../../../shared/schemas/harness.schema';
 import type { DraftEditor } from '../../agents/hooks/use-draft.hook';
 import type { Choices } from './use-choices.hook';
 
@@ -11,16 +12,15 @@ export interface Opened {
   readonly connection: string | null;
 }
 
-/** Leva o runtime do chat ao rascunho: o modelo e o esforço, e as permissões da forma do provedor. */
+/** Leva o runtime do chat ao rascunho: o modelo e o esforço, e as escolhas que o harness declara. */
 function load(editor: DraftEditor, runtime: Runtime): void {
-  editor.change({
-    effort: runtime.provider === 'codex' ? runtime.reasoningEffort : runtime.effort,
-  });
+  const harness = editor.harnesses.find((one) => one.id === runtime.provider);
+  if (!harness) return;
+  editor.change({ effort: harnessEffortOf(harness, runtime) });
   editor.chooseModel(runtime.model);
-  if (runtime.provider === 'claude-code')
-    return editor.permissions.choose('permissionMode', runtime.permissionMode);
-  editor.permissions.choose('approvalPolicy', runtime.approvalPolicy);
-  editor.permissions.choose('sandbox', runtime.sandbox);
+  harness.settings.forEach((setting) =>
+    editor.permissions.choose(setting, settingOf(runtime, setting)),
+  );
 }
 
 /**
@@ -35,7 +35,8 @@ export function useRetarget(
 ): Choices {
   const [choice, setChoice] = useState<string>();
   const [loaded, setLoaded] = useState<string>();
-  if (opened !== undefined && opened.id !== loaded) {
+  // O chat só é lido no rascunho quando os harnesses chegam: antes, os modelos ainda não existem.
+  if (opened !== undefined && opened.id !== loaded && editor.harnesses.length > 0) {
     setLoaded(opened.id);
     load(editor, opened.runtime);
     setChoice(opened.connection ?? undefined);

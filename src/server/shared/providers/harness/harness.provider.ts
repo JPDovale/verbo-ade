@@ -8,15 +8,28 @@ import type {
   Quota,
   SignInStatus,
 } from '../../../../shared/schemas/connection.schema';
+import type { HarnessDescriptor } from '../../../../shared/schemas/harness.schema';
 import type { McpInventory, McpServer } from '../../../../shared/schemas/mcp.schema';
 
 /**
- * Um harness de agentes (Claude Code, Codex…), numa conta: cada chamada roda isolada na pasta da
+ * O sistema em que o servidor roda, como a montagem o lê (`process.platform`, `process.arch` e o
+ * sufixo dos executáveis, `.exe` no Windows): o adapter acha com ele o binário nativo do harness.
+ */
+export interface HostSystem {
+  readonly platform: string;
+  readonly arch: string;
+  readonly executable: string;
+}
+
+/**
+ * Um harness de agentes, numa conta: cada chamada roda isolada na pasta da
  * conta. Todo adapter cumpre o mesmo contrato; num turno com fila de comandos (`turn.commands`),
  * cada comando de shell do agente espera a vez dele antes de rodar e avisa quando termina, pelo
  * mecanismo que o harness tiver.
  */
 export abstract class HarnessProvider {
+  /** O que o harness declara ao app: o id, o nome, os modelos, as escolhas e as ferramentas dele. */
+  abstract readonly descriptor: HarnessDescriptor;
   abstract status(account: AccountEnvironment): Promise<Result<SignInStatus, AppError>>;
   /** O login: o CLI mostra a URL do provedor e espera (ou volta sozinho pelo localhost). */
   abstract login(account: AccountEnvironment): Promise<Result<SignInFlow, AppError>>;

@@ -5,6 +5,7 @@ import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { PreferencesState } from '../../appearance/hooks/use-preferences.hook';
 import { PanelComponent } from './panel.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 /** O que o processo principal responde quando a spec não diz outra coisa: nenhuma conta do GitHub. */
 const QUIET: Record<string, unknown> = {
@@ -16,9 +17,9 @@ const QUIET: Record<string, unknown> = {
 /** A ponte de verdade, com o processo principal respondendo por canal (e anotando os canais). */
 function mainAnswering(answers: Record<string, unknown>): string[] {
   const channels: string[] = [];
-  const all = { ...QUIET, ...answers };
+  const all = { ...HARNESSES, ...QUIET, ...answers };
   window.verbo = bridgeOf(verboContracts, (channel) => {
-    channels.push(channel);
+    if (channel !== 'connections:harnesses') channels.push(channel);
     return Promise.resolve(all[channel]);
   });
   return channels;
@@ -55,6 +56,11 @@ function pageOf(container: HTMLElement) {
 }
 
 const answers = { 'connections:list': ok({ connections: [] }) };
+
+/** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
+const HARNESSES: Record<string, unknown> = {
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
 
 describe('PanelComponent', () => {
   test('[STPANC-BUS-U01] opens on Connections: the bar titled Settings with the pages, and the page named in the header', async () => {

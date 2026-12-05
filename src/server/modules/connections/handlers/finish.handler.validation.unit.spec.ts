@@ -58,7 +58,7 @@ function handler(): FinishHandler {
       new LoginsRepository(),
       new StatusService(
         account().accounts,
-        new RuntimeService(new HarnessMock(), new HarnessMock()),
+        new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
         NAMES,
       ),
     ),

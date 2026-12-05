@@ -10,10 +10,10 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import { AccountComponent } from './account.component';
 import { useText } from '../../language/hooks/use-text.hook';
 
-const NAMES = { 'claude-code': 'Claude Code', codex: 'Codex' } as const;
-
 export interface ProviderProps {
   readonly provider: Provider;
+  /** O nome do harness, como o adapter dele se declara. */
+  readonly label: string;
   readonly connections: readonly Connection[];
   readonly onConnect: () => void;
   readonly onReconnect: (connection: Connection) => void;
@@ -25,6 +25,7 @@ export interface ProviderProps {
 /** Um harness: a marca, o botão de conectar e as contas dele, uma por linha. */
 export function ProviderComponent({
   provider,
+  label,
   connections,
   onConnect,
   onReconnect,
@@ -37,7 +38,7 @@ export function ProviderComponent({
     <Card>
       <Row>
         <Brand name={provider} />
-        <Text inline>{NAMES[provider]}</Text>
+        <Text inline>{label}</Text>
         <Spacer />
         {connections.length === 0 ? (
           <Button icon="add" onPress={onConnect}>

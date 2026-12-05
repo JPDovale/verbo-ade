@@ -21,6 +21,8 @@ import { ChooseHandler } from './choose.handler';
 import { ListHandler } from './list.handler';
 import { MineHandler } from './mine.handler';
 import { RemoveHandler } from './remove.handler';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
 
 const roots: string[] = [];
 
@@ -57,7 +59,12 @@ function world() {
     remove: new RemoveHandler(new RemoveService(opened)),
     mine: new MineHandler(new MineService(person, people)),
     choose: new ChooseHandler(
-      new ChooseService(person, people, new DefinitionsRepository(new FsAdapter(folder()), disk)),
+      new ChooseService(
+        person,
+        people,
+        new DefinitionsRepository(new FsAdapter(folder()), disk),
+        new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+      ),
     ),
   };
 }
@@ -73,9 +80,9 @@ describe('ChooseHandler (validation)', () => {
     expect(chosen).toStrictEqual({
       ok: false,
       error: {
-        code: 'invalid-input',
+        code: 'runtime-invalid',
         message:
-          'runtime.reasoningEffort: Invalid option: expected one of "minimal"|"low"|"medium"|"high"|"xhigh"|"max"; runtime.approvalPolicy: Invalid option: expected one of "untrusted"|"on-failure"|"on-request"|"never"; runtime.sandbox: Invalid option: expected one of "read-only"|"workspace-write"|"danger-full-access"',
+          'O esforço (reasoningEffort) do Codex é um de: minimal, low, medium, high, xhigh, max.',
       },
     });
     expect(await dispatch(w.mine, { path: w.repo })).toStrictEqual({

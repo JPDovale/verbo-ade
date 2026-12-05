@@ -5,6 +5,7 @@ import { Markdown } from '../../../design-system/primitives/markdown.primitive';
 import { Speech } from '../../../design-system/primitives/speech.primitive';
 import type { Arriving, Chat, ChatEvent } from '../../../../../shared/schemas/chat.schema';
 import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
+import { useRuntimeLabel } from '../../agents/hooks/use-runtime-label.hook';
 import { useTimeline, type Segment } from '../hooks/use-timeline.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { ConversationComponent } from './conversation.component';
@@ -21,12 +22,13 @@ export interface ThreadPart {
   readonly partial: Arriving | null;
 }
 
-const PROVIDERS = { 'claude-code': 'Claude Code', codex: 'Codex' } as const;
+/** O nome de um harness pelo id. */
+type HarnessName = (provider: string) => string;
 
-/** Como chamar quem fala numa conversa: o agente, a sala ou, sem nenhum deles, o provedor. */
-function nameOf(chat: Chat, crew: Crew): string {
+/** Como chamar quem fala numa conversa: o agente, a sala ou, sem nenhum deles, o harness. */
+function nameOf(chat: Chat, crew: Crew, harnessName: HarnessName): string {
   const { subject } = chat;
-  if (!subject) return PROVIDERS[chat.runtime.provider];
+  if (!subject) return harnessName(chat.runtime.provider);
   const known = subject.kind === 'agent' ? crew.agents : crew.rooms;
   return known.find((candidate) => candidate.slug === subject.slug)?.name ?? subject.slug;
 }
@@ -34,15 +36,23 @@ function nameOf(chat: Chat, crew: Crew): string {
 type Message = Extract<Segment, { kind: 'message' }>;
 
 /** A mensagem de um agente a outro, com a menção a quem a recebe. */
-function Sent({ segment, crew }: { readonly segment: Message; readonly crew: Crew }): ReactElement {
+function Sent({
+  segment,
+  crew,
+  harnessName,
+}: {
+  readonly segment: Message;
+  readonly crew: Crew;
+  readonly harnessName: HarnessName;
+}): ReactElement {
   const { from, to, event } = segment;
   return (
     <Speech
       avatar={<FaceComponent chat={from} crew={crew} size="medium" />}
-      name={nameOf(from, crew)}
+      name={nameOf(from, crew, harnessName)}
     >
       <Bubble variant="message">
-        <Markdown mention={nameOf(to, crew)}>{event.text}</Markdown>
+        <Markdown mention={nameOf(to, crew, harnessName)}>{event.text}</Markdown>
       </Bubble>
     </Speech>
   );
@@ -54,6 +64,7 @@ function Turn({
   events,
   live,
   crew,
+  harnessName,
   onStop,
 }: {
   readonly part: ThreadPart;
@@ -61,12 +72,13 @@ function Turn({
   /** Este trecho é o fim da conversa dele: mostra que ele ainda trabalha. */
   readonly live: boolean;
   readonly crew: Crew;
+  readonly harnessName: HarnessName;
   /** Interrompe o turno dele (quem conduz para pela caixa de mensagem, não por aqui). */
   readonly onStop: ((chat: string) => void) | undefined;
 }): ReactElement {
   const wording = useWording();
   const { chat } = part;
-  const name = nameOf(chat, crew);
+  const name = nameOf(chat, crew, harnessName);
   const working = part.asking ? 'asking' : 'working';
   return (
     <Speech
@@ -129,6 +141,7 @@ export interface ThreadProps {
  */
 export function ThreadComponent({ parts, caller, crew, onStop }: ThreadProps): ReactElement {
   const segments = useTimeline(parts, caller);
+  const { nameOf: harnessName } = useRuntimeLabel();
   const busy = busyOf(parts);
   const byChat = new Map(parts.map((part) => [part.chat.id, part]));
   const last = segments.at(-1);
@@ -147,12 +160,13 @@ export function ThreadComponent({ parts, caller, crew, onStop }: ThreadProps): R
             />
           );
         if (segment.kind === 'message')
-          return <Sent crew={crew} key={segment.key} segment={segment} />;
+          return <Sent crew={crew} harnessName={harnessName} key={segment.key} segment={segment} />;
         const part = byChat.get(segment.chat.id);
         if (!part) return null;
         return (
           <Turn
             crew={crew}
+            harnessName={harnessName}
             events={segment.events}
             key={segment.key}
             live={busy.has(part.chat.id) && segment === last}
@@ -166,6 +180,7 @@ export function ThreadComponent({ parts, caller, crew, onStop }: ThreadProps): R
         .map((part) => (
           <Turn
             crew={crew}
+            harnessName={harnessName}
             events={[]}
             key={`live-${part.chat.id}`}
             live

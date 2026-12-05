@@ -1,5 +1,5 @@
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, test } from 'vitest';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
@@ -12,6 +12,7 @@ import { WindowComponent } from './window.component';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 const runtime: Agent['runtime'] = {
   provider: 'claude-code',
@@ -100,6 +101,26 @@ function Harness({
   );
 }
 
+/** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
+const HARNESSES: Record<string, unknown> = {
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
+
+/** Os harnesses chegam do servidor (uma volta da fila de tarefas). */
+async function settled(): Promise<void> {
+  await act(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      }),
+  );
+}
+
+/** Sem ponte própria no teste, o servidor responde só os harnesses. */
+beforeEach(() => {
+  window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(HARNESSES[channel]));
+});
+
 describe('WindowComponent', () => {
   test('[WIND0-BUS-U01] the welcome sits in the middle, and its button starts an agent in this window', () => {
     const asked: string[] = [];
@@ -141,12 +162,15 @@ describe('WindowComponent', () => {
 
   test('[WIND0-BUS-U04] creating an agent, the created one replaces the creation in the window', async () => {
     const answers: Record<string, unknown> = { 'connections:list': ok({ connections: [] }) };
-    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+    window.verbo = bridgeOf(verboContracts, (channel) =>
+      Promise.resolve({ ...HARNESSES, ...answers }[channel]),
+    );
     const asked: string[] = [];
     const { container } = render(
       <Harness agents={[vega]} asked={asked} context={{ kind: 'new-agent' }} />,
     );
     const view = within(container);
+    await settled();
     expect(view.getByRole('banner').textContent).toBe('New agentAcamar');
     fireEvent.change(view.getByLabelText('Agent name'), { target: { value: 'Revisora' } });
     fireEvent.click(view.getByRole('button', { name: 'Create agent' }));
@@ -180,8 +204,10 @@ describe('WindowComponent', () => {
       'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
       'connections:list': ok({ connections: [] }),
     };
-    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
-    const { container } = render(
+    window.verbo = bridgeOf(verboContracts, (channel) =>
+      Promise.resolve({ ...HARNESSES, ...answers }[channel]),
+    );
+    const { container, unmount } = render(
       <Harness
         agents={[vega]}
         asked={[]}
@@ -190,6 +216,7 @@ describe('WindowComponent', () => {
       />,
     );
     expect(await within(container).findByText('How you run it')).toBeInstanceOf(HTMLElement);
+    unmount();
   });
 
   test('[WIND0-BUS-U11] the settings of the project open in a window with each agent and its account', async () => {
@@ -198,9 +225,11 @@ describe('WindowComponent', () => {
       'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
       'projects:branches': ok({ branches: ['main'], current: 'main', base: null }),
     };
-    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+    window.verbo = bridgeOf(verboContracts, (channel) =>
+      Promise.resolve({ ...HARNESSES, ...answers }[channel]),
+    );
     const asked: string[] = [];
-    const { container } = render(
+    const { container, unmount } = render(
       <Harness
         agents={[vega]}
         asked={asked}
@@ -221,6 +250,7 @@ describe('WindowComponent', () => {
     expect(view.getByText('Project settings')).toBeInstanceOf(HTMLElement);
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
     expect(asked).toStrictEqual(['close']);
+    unmount();
   });
 
   test('[WIND0-BUS-U08] a sandbox opens the window of the sandboxes, with the small buttons to maximize and close', async () => {
@@ -247,7 +277,9 @@ describe('WindowComponent', () => {
       'sandboxes:log': ok({ text: '' }),
       'connections:list': ok({ connections: [] }),
     };
-    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+    window.verbo = bridgeOf(verboContracts, (channel) =>
+      Promise.resolve({ ...HARNESSES, ...answers }[channel]),
+    );
     const asked: string[] = [];
     const { container, unmount } = render(
       <Harness agents={[vega]} asked={asked} context={{ kind: 'sandbox', slug: 'login' }} />,
@@ -275,8 +307,8 @@ describe('WindowComponent', () => {
       'connections:list': ok({ connections: [] }),
     };
     window.verbo = bridgeOf(verboContracts, (channel, input) => {
-      calls.push({ channel, input });
-      return Promise.resolve(answers[channel]);
+      if (channel !== 'connections:harnesses') calls.push({ channel, input });
+      return Promise.resolve({ ...HARNESSES, ...answers }[channel]);
     });
     const asked: string[] = [];
     const { container, unmount } = render(
@@ -303,8 +335,8 @@ describe('WindowComponent', () => {
 
   test('[WIND0-BUS-U10] the browser opens its own window, with the small buttons to maximize and close', async () => {
     document.documentElement.lang = 'en';
-    window.verbo = bridgeOf(verboContracts, () =>
-      Promise.resolve(ok({ tabs: [], active: null, driven: 0 })),
+    window.verbo = bridgeOf(verboContracts, (channel) =>
+      Promise.resolve(HARNESSES[channel] ?? ok({ tabs: [], active: null, driven: 0 })),
     );
     const asked: string[] = [];
     const { container, unmount } = render(
@@ -321,7 +353,7 @@ describe('WindowComponent', () => {
     unmount();
   });
 
-  test('[WIND0-BUS-U12] the gallery window lists the agents and the rooms; it opens one in this window and starts new ones', () => {
+  test('[WIND0-BUS-U12] the gallery window lists the agents and the rooms; it opens one in this window and starts new ones', async () => {
     document.documentElement.lang = 'en';
     const asked: string[] = [];
     const { container } = render(
@@ -329,7 +361,7 @@ describe('WindowComponent', () => {
     );
     const view = within(container);
     expect(view.getByRole('banner').textContent).toBe('Agents and rooms');
-    fireEvent.click(view.getByRole('button', { name: 'Revisora Opus 5.5 · Vega' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Revisora Opus 5.5 · Vega' }));
     fireEvent.click(view.getByRole('button', { name: 'Revisão' }));
     fireEvent.click(view.getByRole('button', { name: 'New agent' }));
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
@@ -342,7 +374,9 @@ describe('WindowComponent', () => {
       'projects:list': ok({ projects: [], invalid: [] }),
       'triggers:list': ok({ triggers: [], invalid: [] }),
     };
-    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+    window.verbo = bridgeOf(verboContracts, (channel) =>
+      Promise.resolve({ ...HARNESSES, ...answers }[channel]),
+    );
     const asked: string[] = [];
     const { container, unmount } = render(
       <Harness agents={[vega]} asked={asked} context={{ kind: 'automations' }} />,
@@ -387,7 +421,9 @@ describe('WindowComponent', () => {
         invalid: [],
       }),
     };
-    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+    window.verbo = bridgeOf(verboContracts, (channel) =>
+      Promise.resolve({ ...HARNESSES, ...answers }[channel]),
+    );
     const asked: string[] = [];
     const { container, unmount } = render(
       <Harness

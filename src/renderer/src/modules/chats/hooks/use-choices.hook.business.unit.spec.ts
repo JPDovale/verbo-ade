@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
@@ -16,6 +17,8 @@ interface Call {
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
+    if (channel === 'connections:harnesses')
+      return Promise.resolve(ok({ harnesses: ScriptedMock.harnesses }));
     calls.push({ channel, input });
     return Promise.resolve(answers[channel]);
   });
@@ -44,6 +47,20 @@ function useBoth(accounts: readonly Connection[] | undefined, fresh = true) {
     (accounts ?? []).map((connection) => connection.provider),
   );
   return { editor, choices: useChoices(editor, accounts, fresh) };
+}
+
+/** Uma escolha de algum harness pela chave dela no runtime. */
+function settingOf(editor: ReturnType<typeof useDraft>, key: string) {
+  const setting = editor.known
+    .flatMap((harness) => harness.settings)
+    .find((one) => one.key === key);
+  if (!setting) throw new Error(`nenhum harness declara ${key}`);
+  return setting;
+}
+
+/** O valor escolhido de uma escolha de algum harness. */
+function chosen(editor: ReturnType<typeof useDraft>, key: string): string {
+  return editor.permissions.valueOf(settingOf(editor, key));
 }
 
 /** As gravações das escolhas, na ordem. */
@@ -89,6 +106,7 @@ describe('useChoices', () => {
     });
     const { result } = renderHook(() => useBoth([work]));
     await waitFor(() => expect(calls).toHaveLength(1));
+    await waitFor(() => expect(result.current.editor.draft.model).toBe('gpt-6.2-sol'));
     expect(result.current.editor.draft.model).toBe('gpt-6.2-sol');
     expect(result.current.choices.account).toBe('codex-trabalho');
     act(() => result.current.editor.chooseEffort('low'));
@@ -138,9 +156,7 @@ describe('useChoices', () => {
       'settings:remember': ok({}),
     });
     const { result } = renderHook(() => useBoth([personal]));
-    await waitFor(() =>
-      expect(result.current.editor.permissions.choices.permissionMode).toBe('plan'),
-    );
+    await waitFor(() => expect(chosen(result.current.editor, 'permissionMode')).toBe('plan'));
     expect(result.current.editor.runtime).toStrictEqual({
       provider: 'claude-code',
       model: 'claude-opus-5-5',
@@ -159,7 +175,12 @@ describe('useChoices', () => {
     });
     const { result } = renderHook(() => useBoth([personal]));
     await waitFor(() => expect(calls).toStrictEqual([{ channel: 'settings:composer', input: {} }]));
-    act(() => result.current.editor.permissions.choose('permissionMode', 'acceptEdits'));
+    act(() =>
+      result.current.editor.permissions.choose(
+        settingOf(result.current.editor, 'permissionMode'),
+        'acceptEdits',
+      ),
+    );
     await waitFor(() =>
       expect(remembered(calls)).toStrictEqual([
         {
@@ -186,15 +207,11 @@ describe('useChoices', () => {
       ({ fresh }) => useBoth([personal], fresh),
       { initialProps: { fresh: true } },
     );
-    await waitFor(() =>
-      expect(result.current.editor.permissions.choices.permissionMode).toBe('auto'),
-    );
+    await waitFor(() => expect(chosen(result.current.editor, 'permissionMode')).toBe('auto'));
     rerender({ fresh: false });
     answers['settings:composer'] = ok({ model: 'claude-opus-5-5', permissionMode: 'default' });
     rerender({ fresh: true });
-    await waitFor(() =>
-      expect(result.current.editor.permissions.choices.permissionMode).toBe('default'),
-    );
+    await waitFor(() => expect(chosen(result.current.editor, 'permissionMode')).toBe('default'));
     expect(calls.filter((call) => call.channel === 'settings:composer')).toHaveLength(2);
     expect(remembered(calls)).toStrictEqual([]);
   });

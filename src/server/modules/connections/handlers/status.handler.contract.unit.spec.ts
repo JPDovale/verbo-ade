@@ -48,7 +48,10 @@ function account(): { dir: string; accounts: AccountService } {
 }
 
 function handler(): StatusHandler {
-  const codex = new HarnessMock({ status: ok({ signedIn: true, detail: 'Conectado como ana.' }) });
+  const codex = new HarnessMock({
+    harness: 'codex',
+    status: ok({ signedIn: true, detail: 'Conectado como ana.' }),
+  });
   return new StatusHandler(
     new StatusService(account().accounts, new RuntimeService(new HarnessMock(), codex), NAMES),
   );

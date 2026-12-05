@@ -7,6 +7,8 @@ import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.moc
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { RegistryRepository } from '../repositories/registry.repository';
 import { AddService } from './add.service';
+import { ScriptedMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from './runtime.service';
 
 const dirs: string[] = [];
 
@@ -26,7 +28,12 @@ describe('AddService', () => {
   test('[CNADDS-BUS-U01] registers a subscription account named after the provider and the label, with its home folder', () => {
     const dir = tempDir();
     const registry = new RegistryRepository(new FsAdapter(dir));
-    const service = new AddService(registry, new MemoryMock(), new FsAdapter(dir));
+    const service = new AddService(
+      registry,
+      new MemoryMock(),
+      new FsAdapter(dir),
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+    );
     expect(
       service.execute({
         provider: 'claude-code',
@@ -65,6 +72,7 @@ describe('AddService', () => {
       new RegistryRepository(new FsAdapter(dir)),
       secrets,
       new FsAdapter(dir),
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
     );
     expect(
       service.execute({ provider: 'codex', label: 'Casa', auth: 'subscription' }),
@@ -81,6 +89,7 @@ describe('AddService', () => {
       new RegistryRepository(new FsAdapter(dir)),
       secrets,
       new FsAdapter(dir),
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
     );
     expect(
       service.execute({
@@ -100,7 +109,12 @@ describe('AddService', () => {
   test('[CNADDS-BUS-U04] refuses a label without letters or digits and registers nothing', () => {
     const dir = tempDir();
     const registry = new RegistryRepository(new FsAdapter(dir));
-    const service = new AddService(registry, new MemoryMock(), new FsAdapter(dir));
+    const service = new AddService(
+      registry,
+      new MemoryMock(),
+      new FsAdapter(dir),
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+    );
     expect(
       service.execute({ provider: 'codex', label: ' !!! ', auth: 'subscription' }),
     ).toStrictEqual({
@@ -115,7 +129,12 @@ describe('AddService', () => {
     const dir = tempDir();
     const secrets = new MemoryMock();
     const registry = new RegistryRepository(new FsAdapter(dir));
-    const service = new AddService(registry, secrets, new FsAdapter(dir));
+    const service = new AddService(
+      registry,
+      secrets,
+      new FsAdapter(dir),
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+    );
     service.execute({ provider: 'codex', label: 'Trabalho', auth: 'api-key', apiKey: 'sk-1' });
     expect(
       service.execute({ provider: 'codex', label: 'trabalho', auth: 'api-key', apiKey: 'sk-2' }),
@@ -134,7 +153,12 @@ describe('AddService', () => {
     const dir = tempDir();
     const registry = new RegistryRepository(new FsAdapter(dir));
     const secrets = new MemoryMock({}, { save: keychainDown });
-    const service = new AddService(registry, secrets, new FsAdapter(dir));
+    const service = new AddService(
+      registry,
+      secrets,
+      new FsAdapter(dir),
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+    );
     expect(
       service.execute({ provider: 'codex', label: 'Trabalho', auth: 'api-key', apiKey: 'sk-1' }),
     ).toStrictEqual({ ok: false, error: keychainDown });
@@ -150,6 +174,7 @@ describe('AddService', () => {
       new RegistryRepository(new FsAdapter(dir)),
       secrets,
       new FsAdapter(dir),
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
     );
     expect(
       service.execute({ provider: 'codex', label: 'Trabalho', auth: 'api-key', apiKey: 'sk-1' }),
@@ -174,6 +199,7 @@ describe('AddService', () => {
       new RegistryRepository(new FsAdapter(dir)),
       new MemoryMock(),
       folders,
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
     );
     expect(
       service.execute({ provider: 'codex', label: 'Casa', auth: 'subscription' }),

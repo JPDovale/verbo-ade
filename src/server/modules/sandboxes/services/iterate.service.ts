@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { AppTool, Chat, Worktree } from '../../../../shared/schemas/chat.schema';
+import { registeredEffortOf } from '../../../../shared/schemas/harness.schema';
+import type { RuntimeService } from '../../connections/services/runtime.service';
 import type { RunsRepository } from '../../metrics/repositories/runs.repository';
 import type { AssignService } from './assign.service';
 import type { OwnService } from './own.service';
@@ -36,6 +38,7 @@ export class IterateService {
     private readonly assign: AssignService,
     private readonly own: OwnService,
     private readonly runs: RunsRepository,
+    private readonly runtimes: RuntimeService,
   ) {}
 
   execute(chat: Chat): AppTool[] {
@@ -62,7 +65,7 @@ export class IterateService {
             chat.id,
           );
           if (!created.ok) return `A worktree não foi criada: ${created.error.message}`;
-          this.runs.iterate(chat);
+          this.runs.iterate(chat, registeredEffortOf(this.runtimes.descriptors, chat.runtime));
           return told(created.value, true);
         },
       },

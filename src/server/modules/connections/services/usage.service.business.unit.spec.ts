@@ -49,7 +49,10 @@ function world(): { dir: string; service: UsageService } {
   );
   const runtimes = new RuntimeService(
     new HarnessMock({ usage: ok(weekly) }),
-    new HarnessMock({ usage: fail({ code: 'usage-unavailable', message: 'sem rede' }) }),
+    new HarnessMock({
+      harness: 'codex',
+      usage: fail({ code: 'usage-unavailable', message: 'sem rede' }),
+    }),
   );
   return { dir, service: new UsageService(registry, accounts, runtimes) };
 }
@@ -80,7 +83,7 @@ describe('UsageService', () => {
     dirs.push(dir);
     const documents = new FsAdapter(dir);
     const registry = new RegistryRepository(documents);
-    const runtimes = new RuntimeService(new HarnessMock(), new HarnessMock());
+    const runtimes = new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' }));
     const empty = new UsageService(
       registry,
       new AccountService(

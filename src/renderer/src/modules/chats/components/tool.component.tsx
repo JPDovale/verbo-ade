@@ -6,6 +6,7 @@ import { Output } from '../../../design-system/primitives/output.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { ChatEvent } from '../../../../../shared/schemas/chat.schema';
+import { useHarnesses } from '../../settings/hooks/use-harnesses.hook';
 import { useFile } from '../hooks/use-file.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
@@ -49,9 +50,12 @@ function firstLine(input: string): string {
   return input.split('\n', 1)[0] ?? '';
 }
 
-/** A linguagem da entrada: um comando de shell é bash; o resto, a que o texto aparentar. */
-function inputLanguage(name: string): string | undefined {
-  return name === 'Bash' || name === 'command' ? 'bash' : undefined;
+/**
+ * A linguagem da entrada: um comando de shell (uma ferramenta que algum harness declara como a de
+ * shell) é bash; o resto, a que o texto aparentar.
+ */
+function inputLanguage(name: string, shells: readonly string[]): string | undefined {
+  return shells.includes(name) ? 'bash' : undefined;
 }
 
 /** Como a ferramenta está: rodando, deu certo ou falhou. */
@@ -71,6 +75,7 @@ function Status({ result }: { readonly result: ResultEvent | undefined }): React
  */
 export function ToolComponent({ chat, tool, result }: ToolProps): ReactElement {
   const wording = useWording();
+  const shells = useHarnesses().flatMap((harness) => harness.shell);
   const [expanded, setExpanded] = useState(false);
   const [open, setOpen] = useState(false);
   const output = result?.output;
@@ -92,7 +97,7 @@ export function ToolComponent({ chat, tool, result }: ToolProps): ReactElement {
         </>
       }
     >
-      {tool.input && <Output language={inputLanguage(tool.name)} text={tool.input} />}
+      {tool.input && <Output language={inputLanguage(tool.name, shells)} text={tool.input} />}
       {result && (
         <Text size="small" tone={result.ok ? 'faint' : 'danger'}>
           {result.summary}

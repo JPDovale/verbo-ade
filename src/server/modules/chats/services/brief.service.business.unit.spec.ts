@@ -105,6 +105,10 @@ import { GlanceService } from '../../sandboxes/services/glance.service';
 import { HealthService } from '../../sandboxes/services/health.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
+import { LeadService } from './lead.service';
+
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
   return new RenameService(
@@ -296,15 +300,11 @@ function world() {
   transcripts.save({ ...base, id: 'agente', subject: { kind: 'agent', slug: 'revisor' } });
   transcripts.save({ ...base, id: 'sala', subject: { kind: 'room', slug: 'entrega' } });
   transcripts.save({ ...base, id: 'ajudante', subagent: { caller: 'livre', label: 'testes' } });
-  links.link('livre', 'claude-casa');
-  links.link('ajudante', 'claude-casa');
-  links.link('solto', 'codex-casa');
-  links.link('agente', 'claude-casa');
-  links.link('sala', 'claude-casa');
   transcripts.save({ ...base, id: 'testado', project: tested });
   transcripts.save({ ...base, id: 'cru', project: untested });
-  links.link('testado', 'claude-casa');
-  links.link('cru', 'claude-casa');
+  for (const id of ['livre', 'ajudante', 'agente', 'sala', 'testado', 'cru'])
+    links.link(id, 'claude-casa');
+  links.link('solto', 'codex-casa');
   DELEGATED.map(([id, slug, parent]) =>
     transcripts.save({ ...base, id, subject: { kind: 'agent', slug }, parent }),
   );
@@ -319,6 +319,8 @@ function world() {
     new PersonService(new GitMock([])),
     new PeopleRepository(new FsAdapter('/')),
   );
+  const member = new MemberService(new CastService(definitions, mine));
+  const runtimes = new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' }));
   const brief = new BriefService(
     new ResolveService(
       transcripts,
@@ -326,7 +328,7 @@ function world() {
       accounts,
       new RetargetService(transcripts, links, registry, new FixedMock(AT)),
     ),
-    plans,
+    new LeadService(plans, member, runtimes),
     new ToolsService(
       new DelegateService(
         new ReachService(definitions, plans, transcripts),
@@ -359,7 +361,7 @@ function world() {
         readings(),
       ),
     ),
-    new MemberService(new CastService(definitions, mine)),
+    member,
   );
   const launched: (readonly [string, string])[] = [];
   const replies: Result<Reply, AppError>[] = [];

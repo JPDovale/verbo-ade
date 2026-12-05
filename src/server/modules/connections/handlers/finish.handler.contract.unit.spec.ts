@@ -72,7 +72,11 @@ function handler(): FinishHandler {
   return new FinishHandler(
     new FinishService(
       logins,
-      new StatusService(account().accounts, new RuntimeService(claude, new HarnessMock()), NAMES),
+      new StatusService(
+        account().accounts,
+        new RuntimeService(claude, new HarnessMock({ harness: 'codex' })),
+        NAMES,
+      ),
     ),
   );
 }

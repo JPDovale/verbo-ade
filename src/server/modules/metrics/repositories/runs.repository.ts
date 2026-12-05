@@ -68,12 +68,12 @@ function combineInteractions(
   };
 }
 
-function runtimeOf(runtime: Chat['runtime']): Pick<Call, 'provider' | 'model' | 'effort'> {
-  return {
-    provider: runtime.provider,
-    model: runtime.model ?? null,
-    effort: (runtime.provider === 'codex' ? runtime.reasoningEffort : runtime.effort) ?? null,
-  };
+/** O harness, o modelo e o esforço de uma chamada (o esforço já lido na chave do harness). */
+function runtimeOf(
+  runtime: Chat['runtime'],
+  effort: string | null,
+): Pick<Call, 'provider' | 'model' | 'effort'> {
+  return { provider: runtime.provider, model: runtime.model, effort };
 }
 
 /** Chamadas em andamento na pasta privada. O projeto recebe apenas a execução completa. */
@@ -155,9 +155,10 @@ export class RunsRepository {
    * Começa a chamada do agente. `inherits`: quem chama está dentro de um fluxo (um agente com tarefa
    * delegada) e passa a tarefa dele; a conversa da pessoa nunca passa, então cada delegação dela é
    * uma tarefa nova (a não ser que ela esteja iterando numa worktree: aí a delegação é da tarefa da
-   * iteração, que passa a ser de fluxo).
+   * iteração, que passa a ser de fluxo). `effort`: o esforço do runtime, lido por quem conhece o
+   * harness dele.
    */
-  start(chat: Chat, caller: string, inherits = true): void {
+  start(chat: Chat, caller: string, inherits = true, effort: string | null = null): void {
     if (chat.project === undefined || chat.subject?.kind !== 'agent' || this.has(chat.id)) return;
     const now = this.clock.now();
     if (!now.ok) return;
@@ -168,7 +169,7 @@ export class RunsRepository {
       inherits,
     );
     if (pending === undefined) return;
-    this.open(chat, pending, pending.active[caller] ?? null, now.value);
+    this.open(chat, pending, { parentId: pending.active[caller] ?? null, effort }, now.value);
   }
 
   /**
@@ -204,9 +205,9 @@ export class RunsRepository {
    * Começa a execução de iteração da conversa da pessoa (uma por turno dela, ou desde o meio dele,
    * quando o agente cria a worktree): na tarefa de iteração que ela já tem, enquanto a pessoa não a
    * marca como concluída (o PR aberto não a encerra), senão numa nova. Uma tarefa nova não herda as
-   * interações da anterior.
+   * interações da anterior. `effort`: o esforço do runtime, lido por quem conhece o harness dele.
    */
-  iterate(chat: Chat): void {
+  iterate(chat: Chat, effort: string | null = null): void {
     if (chat.project === undefined || chat.parent !== undefined || this.has(chat.id)) return;
     const now = this.clock.now();
     if (!now.ok) return;
@@ -217,19 +218,24 @@ export class RunsRepository {
     );
     if (pending === undefined) return;
     this.privateFiles.publish(`${ITERATIONS}/${chat.id}.json`, JSON.stringify(true));
-    this.open(chat, pending, null, now.value);
+    this.open(chat, pending, { parentId: null, effort }, now.value);
   }
 
   /** A chamada do chat na execução: a tarefa passa a ser a dele, e a chamada fica em andamento. */
-  private open(chat: Chat, pending: PendingExecution, parentId: number | null, at: string): void {
+  private open(
+    chat: Chat,
+    pending: PendingExecution,
+    call: { readonly parentId: number | null; readonly effort: string | null },
+    at: string,
+  ): void {
     this.join(chat.id, pending.execution.taskId);
     const id = pending.execution.calls.length + 1;
     pending.execution.calls.push({
       id,
-      parentId,
+      parentId: call.parentId,
       // Um chat livre (sem agente) aparece pelo provedor.
       agent: chat.subject?.slug ?? chat.runtime.provider,
-      ...runtimeOf(chat.runtime),
+      ...runtimeOf(chat.runtime, call.effort),
       startedAt: at,
       finishedAt: null,
       durationMs: null,

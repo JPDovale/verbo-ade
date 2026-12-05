@@ -1,5 +1,3 @@
-import { query } from '@anthropic-ai/claude-agent-sdk';
-import { Codex } from '@openai/codex-sdk';
 import { spawnSync } from 'node:child_process';
 import { homedir, userInfo } from 'node:os';
 import { join, parse, resolve as absolutePath } from 'node:path';
@@ -91,6 +89,7 @@ import { CancelHandler } from './modules/connections/handlers/cancel.handler';
 import { ConfigureHandler } from './modules/connections/handlers/configure.handler';
 import { FinishHandler } from './modules/connections/handlers/finish.handler';
 import { ListHandler as ListConnectionsHandler } from './modules/connections/handlers/list.handler';
+import { HarnessesHandler } from './modules/connections/handlers/harnesses.handler';
 import { LoginHandler } from './modules/connections/handlers/login.handler';
 import { McpsHandler } from './modules/connections/handlers/mcps.handler';
 import { RemoveHandler as RemoveConnectionHandler } from './modules/connections/handlers/remove.handler';
@@ -110,6 +109,7 @@ import { CancelService } from './modules/connections/services/cancel.service';
 import { ConfigureService as ConfigureMcpService } from './modules/connections/services/configure.service';
 import { FinishService } from './modules/connections/services/finish.service';
 import { ListService as ListConnectionsService } from './modules/connections/services/list.service';
+import { HarnessesService } from './modules/connections/services/harnesses.service';
 import { LoginService } from './modules/connections/services/login.service';
 import { McpsService } from './modules/connections/services/mcps.service';
 import { RemoveService as RemoveConnectionService } from './modules/connections/services/remove.service';
@@ -243,12 +243,9 @@ import type { Handler } from '../shared/kernel/handler';
 import { ok } from '../shared/kernel/result';
 import type { Job } from '../shared/kernel/job';
 import { SystemAdapter } from './shared/providers/clock/adapters/system.adapter';
-import { AgentSdkAdapter } from './shared/providers/harness/adapters/agent-sdk.adapter';
-import { OpenaiSdkAdapter } from './shared/providers/harness/adapters/openai-sdk.adapter';
 import { FsAdapter } from './shared/providers/documents/adapters/fs.adapter';
 import { ExecFileAdapter } from './shared/providers/git/adapters/exec-file.adapter';
 import { NodeProcessAdapter } from './shared/providers/lifecycle/adapters/node-process.adapter';
-import { HttpAdapter as McpHttpAdapter } from './shared/providers/mcp-host/adapters/http.adapter';
 import { ChildProcessAdapter } from './shared/providers/processes/adapters/child-process.adapter';
 import { SealedFileAdapter } from './shared/providers/secrets/adapters/sealed-file.adapter';
 import { WebsocketAdapter } from './shared/providers/transport/adapters/websocket.adapter';
@@ -263,6 +260,9 @@ import {
 import { dossier, recoveryJob, shelfHandlers, spotting } from './assembly/chats';
 import { commandQueue } from './assembly/commands';
 import { triggering } from './assembly/triggers';
+import { harnesses } from './assembly/harnesses';
+import { LeadService } from './modules/chats/services/lead.service';
+import { OfferService } from './modules/chats/services/offer.service';
 import { processTree, serverSocket, systemService } from './assembly/system';
 
 /** O nome do app, que o Electron usa na pasta de dados (a privada fica dentro dela). */
@@ -313,6 +313,8 @@ function foundations(env: Env) {
   const definitions = new DefinitionsRepository(new FsAdapter(config), disk);
   const turns = new TurnsRepository();
   const grants = new GrantsRepository(documents);
+  const [first, second] = harnesses();
+  const runtimes = new RuntimeService(first, second);
   return {
     config,
     documents,
@@ -325,6 +327,7 @@ function foundations(env: Env) {
     person,
     mine,
     definitions,
+    runtimes,
     cast: new CastService(definitions, mine),
     guard: new GuardService(git),
     plans: new PlansRepository(new FsAdapter(config), disk),
@@ -372,19 +375,7 @@ interface Workbench {
 }
 
 function connectionHandlers(base: Foundations, workbench: Workbench): Handler[] {
-  const { documents, secrets, definitions, bindings, registry } = base;
-  const runner = new ChildProcessAdapter();
-  // As ferramentas do app chegam ao Codex por um servidor MCP do Verbo, nesta máquina.
-  const host = new McpHttpAdapter();
-  const runtimes = new RuntimeService(
-    new AgentSdkAdapter({ baseEnv: inheritedEnv(), runner, query }),
-    new OpenaiSdkAdapter({
-      baseEnv: inheritedEnv(),
-      runner,
-      expose: (tools) => host.expose(tools),
-      codex: (options) => new Codex(options),
-    }),
-  );
+  const { documents, secrets, definitions, bindings, registry, runtimes } = base;
   const mcps = new McpsRepository(secrets);
   const accounts = new AccountService(registry, secrets, documents, mcps);
   const logins = new LoginsRepository();
@@ -395,7 +386,8 @@ function connectionHandlers(base: Foundations, workbench: Workbench): Handler[] 
   return [
     ...chatHandlers(base, { accounts, runtimes }, workbench),
     new ListConnectionsHandler(new ListConnectionsService(registry)),
-    new AddHandler(new AddService(registry, secrets, documents)),
+    new HarnessesHandler(new HarnessesService(runtimes)),
+    new AddHandler(new AddService(registry, secrets, documents, runtimes)),
     new RemoveConnectionHandler(
       new RemoveConnectionService(registry, secrets, documents, bindings),
     ),
@@ -418,7 +410,7 @@ function connectionHandlers(base: Foundations, workbench: Workbench): Handler[] 
     new FontHandler(new FontService(layout)),
     new LanguageHandler(new LanguageService(layout)),
     new ComposerHandler(new ComposerService(composer)),
-    new RememberHandler(new RememberService(composer)),
+    new RememberHandler(new RememberService(composer, runtimes)),
   ];
 }
 
@@ -432,9 +424,7 @@ function chatHandlers(
   { accounts, runtimes }: { readonly accounts: AccountService; readonly runtimes: RuntimeService },
   workbench: Workbench,
 ): Handler[] {
-  const { documents, definitions, plans, bindings, turns, clock, cast, mine, registry, runs } =
-    base;
-  const { tests, pick } = workbench;
+  const { documents, definitions, plans, turns, clock, cast, registry, runs } = base;
   const config = new FsAdapter(base.config);
   const transcripts = new TranscriptsRepository(config);
   const links = new LinksRepository(documents);
@@ -450,15 +440,16 @@ function chatHandlers(
     accounts,
     new RetargetService(transcripts, links, registry, clock),
   );
-  const seats = new SeatService(bindings, registry, mine);
+  const seats = new SeatService(base.bindings, registry, base.mine);
   const lineup = new LineupService(plans, registry, cast, seats);
   const create = new CreateChatService(transcripts, links, clock, lineup);
   const reach = new ReachService(definitions, plans, transcripts);
   const rounds = new RoundsService(definitions, workbench.evals, transcripts, clock);
-  const tasks = new TaskService(runs, rounds);
+  const tasks = new TaskService(runs, rounds, runtimes);
+  const member = new MemberService(cast, base.approvals.authority);
   const brief = new BriefService(
     resolve,
-    plans,
+    new LeadService(plans, member, runtimes),
     new ChatToolsService(
       new DelegateService(
         reach,
@@ -466,7 +457,7 @@ function chatHandlers(
         rounds,
         tasks,
       ),
-      tests,
+      workbench.tests,
       new AidesService(
         new ContinueService(
           reach,
@@ -475,8 +466,8 @@ function chatHandlers(
           new DispatchService(base.guard, rounds, tasks),
         ),
         new SubagentsService(
-          registry,
-          new RecruitService(links, create, workbench.own),
+          new OfferService(registry, runtimes),
+          new RecruitService(links, create, workbench.own, runtimes),
           transcripts,
           turns,
         ),
@@ -484,7 +475,7 @@ function chatHandlers(
       ),
       workbench.bench,
     ),
-    new MemberService(cast, base.approvals.authority),
+    member,
   );
   const queue = commandQueue(base.disk, base.clock);
   const converse = new ConverseService(runtimes, queue.gates);
@@ -493,7 +484,7 @@ function chatHandlers(
   return [
     ...triggering({ ...base, assign: workbench.assign, create, send, tasks, say }),
     new ListChatsHandler(new ListChatsService(transcripts, runs)),
-    new CreateChatHandler(new OpenChatService(lineup, pick, create)),
+    new CreateChatHandler(new OpenChatService(lineup, workbench.pick, create, runtimes)),
     new CallChatHandler(create),
     new ChatHistoryHandler(new ChatHistoryService(transcripts, links, turns)),
     new SendChatHandler(send, tasks),
@@ -583,7 +574,7 @@ function projectHandlers(base: Foundations): Handler[] {
     new AddProjectHandler(new AddProjectService(base.git, manifests, opened, describe)),
     new RemoveProjectHandler(new RemoveProjectService(opened)),
     new MineHandler(base.mine),
-    new ChooseHandler(new ChooseService(base.person, base.people, base.definitions)),
+    new ChooseHandler(new ChooseService(base.person, base.people, base.definitions, base.runtimes)),
     new PickHandler(new PickService(base.person, base.people, base.cast, base.registry)),
     new BranchesHandler(new BranchesService(base.git, manifests)),
     new BaseHandler(new BaseService(base.git, manifests, describe)),
@@ -697,12 +688,12 @@ async function serve(env: Env): Promise<void> {
   );
   const own = new OwnService(kit.records);
   // A worktree que o agente cria para iterar com a pessoa: daí em diante, uma tarefa de iteração.
-  const iterate = new IterateService(assign, own, base.runs);
+  const iterate = new IterateService(assign, own, base.runs, base.runtimes);
   const handlers: Handler[] = [
     new ListAgentsHandler(new ListAgentsService(base.definitions)),
     new GetAgentHandler(new GetAgentService(base.definitions)),
     new ScriptsHandler(new ScriptsService(base.definitions)),
-    new SaveAgentHandler(new SaveAgentService(base.definitions)),
+    new SaveAgentHandler(new SaveAgentService(base.definitions, base.runtimes)),
     new RemoveAgentHandler(new RemoveAgentService(base.definitions, base.bindings)),
     new ListRoomsHandler(new ListRoomsService(base.plans)),
     new SaveRoomHandler(new SaveRoomService(base.plans, base.definitions)),

@@ -275,10 +275,12 @@ describe('OpenaiSdkAdapter.ask', () => {
 });
 
 describe('OpenaiSdkAdapter binary', () => {
-  test('[CODEX-BUS-U15] by default runs the native binary of the platform package', async () => {
+  test('[CODEX-BUS-U15] without a binary, runs the native binary of the platform package for the system the assembly reads', async () => {
     const server = appServer(accountScript([result(2, { account: null })]));
     const { codex, seen } = answering(replying('ok'));
-    const adapterWithDefault = new OpenaiSdkAdapter({ baseEnv: {}, runner: server.runner, codex });
+    const system = { platform: 'linux', arch: 'x64', executable: '' };
+    const options = { baseEnv: {}, runner: server.runner, codex, system };
+    const adapterWithDefault = new OpenaiSdkAdapter(options);
     await adapterWithDefault.status(SUBSCRIPTION);
     await adapterWithDefault.ask(SUBSCRIPTION, QUESTION);
     const binary = String(server.started[0]?.[0] ?? '');

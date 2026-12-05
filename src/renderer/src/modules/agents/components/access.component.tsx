@@ -110,8 +110,7 @@ function ServerAccess({
  */
 export function AccessComponent({ editor }: { readonly editor: DraftEditor }): ReactElement {
   const wording = useWording();
-  const provider =
-    editor.models.find((model) => model.id === editor.draft.model)?.provider ?? 'claude-code';
+  const provider = editor.harness?.id ?? '';
   const catalog = useMcpCatalog(provider);
   const { mcp } = editor.draft;
   const change = (name: string, access: McpAccess | null): void => {

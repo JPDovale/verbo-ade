@@ -46,8 +46,9 @@ import {
   claudeQuestionsSchema,
   claudeUsageSchema,
 } from '../../../../../shared/schemas/claude.schema';
+import type { HarnessDescriptor } from '../../../../../shared/schemas/harness.schema';
 import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
-import { HarnessProvider } from '../harness.provider';
+import { HarnessProvider, type HostSystem } from '../harness.provider';
 
 /** O método do `Query` que lê o uso do plano (experimental no SDK: pode faltar). */
 const READ_USAGE = 'usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET';
@@ -299,7 +300,77 @@ class Arrival {
   }
 }
 
-type ClaudeRuntime = Extract<Turn['runtime'], { provider: 'claude-code' }>;
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+
+const PERMISSION_MODES = [
+  'default',
+  'acceptEdits',
+  'plan',
+  'dontAsk',
+  'auto',
+  'bypassPermissions',
+] as const;
+
+/** As ferramentas que a criação de um agente deixa liberar ou bloquear, com os nomes do SDK. */
+const RULED_TOOLS = [
+  'Read',
+  'Glob',
+  'Grep',
+  'Edit',
+  'Write',
+  'NotebookEdit',
+  'Bash',
+  'WebFetch',
+  'WebSearch',
+  'Agent',
+  'TodoWrite',
+];
+
+/** O que o Claude Code declara ao app: os modelos, o esforço, o modo de permissão e as ferramentas. */
+const DESCRIPTOR: HarnessDescriptor = {
+  id: 'claude-code',
+  label: 'Claude Code',
+  models: [
+    { id: 'claude-fable-5-2', name: 'Fable 5.2' },
+    { id: 'claude-opus-5-5', name: 'Opus 5.5' },
+    { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5' },
+    { id: 'claude-haiku-5-5', name: 'Haiku 5.5' },
+  ],
+  defaultModel: 'claude-opus-5-5',
+  effort: { key: 'effort', options: [...EFFORTS], default: 'medium' },
+  settings: [
+    {
+      key: 'permissionMode',
+      kind: 'choice',
+      options: [...PERMISSION_MODES],
+      default: 'default',
+      composer: true,
+    },
+  ],
+  rules: { allow: 'allowedTools', deny: 'disallowedTools', tools: RULED_TOOLS },
+  shell: ['Bash'],
+  crew: true,
+  autonomy: [
+    { level: 'full', settings: { permissionMode: 'bypassPermissions' } },
+    { level: 'plan', settings: { permissionMode: 'plan' } },
+    { level: 'auto', settings: { permissionMode: 'auto' } },
+    { level: 'auto', settings: { permissionMode: 'dontAsk' } },
+    { level: 'edits', settings: { permissionMode: 'acceptEdits' } },
+    { level: 'ask', settings: { permissionMode: 'default' } },
+  ],
+};
+
+/** Como um chat roda no Claude Code: modelo, esforço e o que ele pode fazer sem perguntar. */
+const claudeRuntimeSchema = z.strictObject({
+  provider: z.literal(DESCRIPTOR.id),
+  model: z.string().min(1),
+  effort: z.enum(EFFORTS),
+  permissionMode: z.enum(PERMISSION_MODES),
+  allowedTools: z.array(z.string().min(1)).default([]),
+  disallowedTools: z.array(z.string().min(1)).default([]),
+});
+
+type ClaudeRuntime = z.infer<typeof claudeRuntimeSchema>;
 
 function recordSpend(turn: Turn, message: Extract<SDKMessage, { type: 'result' }>): void {
   if (!message.usage) return;
@@ -565,14 +636,18 @@ function permitting(ask: Turn['ask'], delegated: boolean, gate?: CommandGate): P
   };
 }
 
-export interface AgentSdkOptions {
+/**
+ * O binário do Claude Code: o dado, ou o que vem com o Agent SDK para o sistema em que o servidor
+ * roda (que a montagem lê).
+ */
+type Executable = { readonly binary: string } | { readonly system: HostSystem };
+
+export type AgentSdkOptions = Executable & {
   /** O ambiente do app: dele só passam as variáveis que não são do Claude (nem do Anthropic). */
   readonly baseEnv: Readonly<Record<string, string | undefined>>;
   readonly runner: CommandRunner;
   readonly query: ClaudeQuery;
-  /** O binário do Claude Code; por padrão, o que vem com o Agent SDK. */
-  readonly binary?: string;
-}
+};
 
 /** As variáveis que mudam de conta (credencial, pasta, endpoint): nunca vazam do app para a conta. */
 const ACCOUNT_VARIABLES = /^(?:ANTHROPIC_|CLAUDE_)/;
@@ -582,11 +657,11 @@ const TOOLS_FAILED = 'O Claude Code não listou os MCPs: ';
 const API_KEY_DETAIL = 'Conectada com uma API key (guardada criptografada).';
 
 /** O binário nativo do pacote de plataforma do Agent SDK (`claude-agent-sdk-<os>-<arch>`). */
-function bundledBinary(): string {
+function bundledBinary(system: HostSystem): string {
   const sdk = fileURLToPath(import.meta.resolve('@anthropic-ai/claude-agent-sdk'));
-  const platform = `@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}`;
+  const platform = `@anthropic-ai/claude-agent-sdk-${system.platform}-${system.arch}`;
   const manifest = createRequire(sdk).resolve(`${platform}/package.json`);
-  return join(dirname(manifest), process.platform === 'win32' ? 'claude.exe' : 'claude');
+  return join(dirname(manifest), `claude${system.executable}`);
 }
 
 interface AuthStatus {
@@ -597,11 +672,13 @@ interface AuthStatus {
 
 /** O Claude Code do Agent SDK, isolado por conta com `CLAUDE_CONFIG_DIR`. */
 export class AgentSdkAdapter extends HarnessProvider {
+  readonly descriptor = DESCRIPTOR;
+
   private readonly binary: string;
 
   constructor(private readonly options: AgentSdkOptions) {
     super();
-    this.binary = options.binary ?? bundledBinary();
+    this.binary = 'binary' in options ? options.binary : bundledBinary(options.system);
   }
 
   private environment(account: AccountEnvironment): Record<string, string> {
@@ -741,12 +818,18 @@ export class AgentSdkAdapter extends HarnessProvider {
     turn: Turn,
     emit: (event: TurnEvent) => void,
   ): Promise<Result<TurnOutcome, AppError>> {
-    const { runtime } = turn;
-    if (runtime.provider !== 'claude-code')
+    if (turn.runtime.provider !== DESCRIPTOR.id)
       return fail({
         code: 'wrong-provider',
-        message: `Este chat roda no ${runtime.provider}, não no Claude Code.`,
+        message: `Este chat roda no ${turn.runtime.provider}, não no Claude Code.`,
       });
+    const parsed = claudeRuntimeSchema.safeParse(turn.runtime);
+    if (!parsed.success)
+      return fail({
+        code: 'runtime-invalid',
+        message: `O runtime deste chat não serve ao Claude Code: ${z.prettifyError(parsed.error)}`,
+      });
+    const runtime = parsed.data;
     const controller = new AbortController();
     turn.onStop(() => controller.abort());
     const options: Options = {

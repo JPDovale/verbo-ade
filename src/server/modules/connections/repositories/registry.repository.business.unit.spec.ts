@@ -110,7 +110,7 @@ describe('RegistryRepository', () => {
       error: {
         code: 'invalid-connections',
         message:
-          'connections.yaml: version: Invalid input: expected 1; connections.0.id: Use kebab-case: letras minúsculas, dígitos e hífens.; connections.0.provider: Invalid option: expected one of "claude-code"|"codex"; connections.0.label: Invalid input: expected string, received undefined; connections.0.auth: Invalid option: expected one of "subscription"|"api-key"',
+          'connections.yaml: version: Invalid input: expected 1; connections.0.id: Use kebab-case: letras minúsculas, dígitos e hífens.; connections.0.label: Invalid input: expected string, received undefined; connections.0.auth: Invalid option: expected one of "subscription"|"api-key"',
       },
     });
   });

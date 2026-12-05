@@ -69,7 +69,11 @@ describe('FinishService', () => {
     logins.save('claude-code-pessoal', flow({ ok: true, value: undefined }));
     const service = new FinishService(
       logins,
-      new StatusService(accountService, new RuntimeService(claude, new HarnessMock()), NAMES),
+      new StatusService(
+        accountService,
+        new RuntimeService(claude, new HarnessMock({ harness: 'codex' })),
+        NAMES,
+      ),
     );
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: true,
@@ -94,7 +98,11 @@ describe('FinishService', () => {
     logins.save('claude-code-pessoal', flow(fail(failed)));
     const service = new FinishService(
       logins,
-      new StatusService(accounts().service, new RuntimeService(claude, new HarnessMock()), NAMES),
+      new StatusService(
+        accounts().service,
+        new RuntimeService(claude, new HarnessMock({ harness: 'codex' })),
+        NAMES,
+      ),
     );
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: false,
@@ -108,7 +116,11 @@ describe('FinishService', () => {
     const claude = new HarnessMock();
     const service = new FinishService(
       new LoginsRepository(),
-      new StatusService(accounts().service, new RuntimeService(claude, new HarnessMock()), NAMES),
+      new StatusService(
+        accounts().service,
+        new RuntimeService(claude, new HarnessMock({ harness: 'codex' })),
+        NAMES,
+      ),
     );
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: false,

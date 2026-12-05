@@ -1,17 +1,22 @@
 import type { z } from 'zod';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import { DEFAULT_MODEL, MODELS, type Runtime } from '../../../../shared/schemas/agent.schema';
+import type { Runtime } from '../../../../shared/schemas/agent.schema';
 import type { Chat, subagentsCallSchema } from '../../../../shared/schemas/chat.schema';
 import type { Connection, Provider } from '../../../../shared/schemas/connection.schema';
+import {
+  autonomyOf,
+  effortOf,
+  retune,
+  translate,
+  type HarnessDescriptor,
+} from '../../../../shared/schemas/harness.schema';
 import type { OwnService } from '../../sandboxes/services/own.service';
 import type { LinksRepository } from '../repositories/links.repository';
 import type { CreateService } from './create.service';
+import type { RuntimeService } from '../../connections/services/runtime.service';
 
 type Part = z.infer<typeof subagentsCallSchema>['subagents'][number];
-type Effort = NonNullable<Part['effort']>;
-type ClaudeRuntime = Extract<Runtime, { provider: 'claude-code' }>;
-type CodexRuntime = Extract<Runtime, { provider: 'codex' }>;
 
 /** O subagente que recebe a parte: o chat dele e como ele roda. */
 export interface Helper {
@@ -19,84 +24,52 @@ export interface Helper {
   readonly runtime: Runtime;
 }
 
-const PROVIDERS: Readonly<Record<Provider, string>> = {
-  'claude-code': 'Claude Code',
-  codex: 'Codex',
-};
-
-/** O modelo de um provedor quando ninguém escolhe: o padrão do app, ou o primeiro do catálogo dele. */
-function defaultModel(provider: Provider): string {
-  if (provider === DEFAULT_MODEL.provider) return DEFAULT_MODEL.id;
-  return MODELS.find((model) => model.provider === provider)?.id ?? '';
-}
-
-/** O esforço que a conversa usa, na escala comum aos dois provedores. */
-function effortOf(runtime: Runtime): Effort {
-  if (runtime.provider === 'claude-code') return runtime.effort;
-  return runtime.reasoningEffort === 'minimal' ? 'low' : runtime.reasoningEffort;
-}
-
-/** As permissões de quem chama, no Codex: tão livre quanto ele, nunca mais. */
-function codexFrom(caller: ClaudeRuntime, model: string, effort: Effort): CodexRuntime {
-  const base = { provider: 'codex', model, reasoningEffort: effort } as const;
-  const mode = caller.permissionMode;
-  if (mode === 'bypassPermissions')
-    return { ...base, approvalPolicy: 'never', sandbox: 'danger-full-access' };
-  if (mode === 'plan') return { ...base, approvalPolicy: 'never', sandbox: 'read-only' };
-  if (mode === 'dontAsk' || mode === 'auto')
-    return { ...base, approvalPolicy: 'never', sandbox: 'workspace-write' };
-  const approvalPolicy = mode === 'acceptEdits' ? 'on-request' : 'untrusted';
-  return { ...base, approvalPolicy, sandbox: 'workspace-write' };
-}
-
-/** O modo de permissões do Claude Code equivalente às aprovações e à sandbox do Codex. */
-function modeFrom(caller: CodexRuntime): ClaudeRuntime['permissionMode'] {
-  if (caller.sandbox === 'read-only') return 'plan';
-  if (caller.approvalPolicy !== 'never') return 'default';
-  return caller.sandbox === 'danger-full-access' ? 'bypassPermissions' : 'acceptEdits';
-}
-
-/** As permissões de quem chama, no Claude Code: tão livre quanto ele, nunca mais. */
-function claudeFrom(caller: CodexRuntime, model: string, effort: Effort): ClaudeRuntime {
-  return {
-    provider: 'claude-code',
-    model,
-    effort,
-    permissionMode: modeFrom(caller),
-    allowedTools: [],
-    disallowedTools: [],
-  };
+/** O descritor de um harness registrado, ou o erro de um que a montagem não conhece. */
+function harnessOf(
+  harnesses: readonly HarnessDescriptor[],
+  provider: Provider,
+): Result<HarnessDescriptor, AppError> {
+  const found = harnesses.find((harness) => harness.id === provider);
+  return found
+    ? ok(found)
+    : fail({
+        code: 'unknown-harness',
+        message: `Nenhum provedor tem o id ${provider}: use um provedor da descrição.`,
+      });
 }
 
 /**
- * Como o subagente roda: no provedor de quem chama, com as mesmas permissões e outro modelo e
- * esforço; noutro provedor, com as permissões equivalentes.
+ * Como o subagente roda: no harness de quem chama, com as mesmas permissões e outro modelo e esforço;
+ * noutro harness, com as permissões equivalentes (tão livre quanto quem chama, nunca mais).
  */
-function runtimeFor(caller: Runtime, provider: Provider, model: string, effort: Effort): Runtime {
-  if (caller.provider === 'claude-code')
-    return provider === 'claude-code'
-      ? { ...caller, model, effort }
-      : codexFrom(caller, model, effort);
-  return provider === 'codex'
-    ? { ...caller, model, reasoningEffort: effort }
-    : claudeFrom(caller, model, effort);
+function runtimeFor(
+  caller: { readonly runtime: Runtime; readonly harness: HarnessDescriptor },
+  harness: HarnessDescriptor,
+  choice: { readonly model: string; readonly effort: NonNullable<Part['effort']> },
+): Runtime {
+  if (harness.id === caller.harness.id) return retune(harness, caller.runtime, choice);
+  return translate(harness, { ...choice, autonomy: autonomyOf(caller.harness, caller.runtime) });
 }
 
 /**
- * Como o subagente roda: o modelo escolhido (um do catálogo do provedor, ou o de quem chama), senão
- * o de quem chama no mesmo provedor, senão o padrão do provedor; o esforço, igual.
+ * Como o subagente roda: o modelo escolhido (um do catálogo do harness, ou o de quem chama), senão
+ * o de quem chama no mesmo harness, senão o padrão do harness; o esforço, igual.
  */
-function runtimeOf(caller: Runtime, provider: Provider, part: Part): Result<Runtime, AppError> {
-  const same = provider === caller.provider;
-  const model = part.model ?? (same ? caller.model : defaultModel(provider));
-  const offered = MODELS.some((one) => one.provider === provider && one.id === model);
-  if (!offered && !(same && model === caller.model))
+function runtimeOf(
+  caller: { readonly runtime: Runtime; readonly harness: HarnessDescriptor },
+  harness: HarnessDescriptor,
+  part: Part,
+): Result<Runtime, AppError> {
+  const same = harness.id === caller.runtime.provider;
+  const model = part.model ?? (same ? caller.runtime.model : harness.defaultModel);
+  const offered = harness.models.some((one) => one.id === model);
+  if (!offered && !(same && model === caller.runtime.model))
     return fail({
       code: 'unknown-model',
-      message: `O ${PROVIDERS[provider]} não oferece o modelo ${model}: use um dos da descrição.`,
+      message: `O ${harness.label} não oferece o modelo ${model}: use um dos da descrição.`,
     });
-  const effort = part.effort ?? (same ? effortOf(caller) : 'medium');
-  return ok(runtimeFor(caller, provider, model, effort));
+  const effort = part.effort ?? (same ? effortOf(caller.harness, caller.runtime) : 'medium');
+  return ok(runtimeFor(caller, harness, { model, effort }));
 }
 
 /**
@@ -110,13 +83,18 @@ export class RecruitService {
     private readonly links: LinksRepository,
     private readonly create: CreateService,
     private readonly own: OwnService,
+    private readonly runtimes: RuntimeService,
   ) {}
 
   execute(chat: Chat, part: Part, accounts: readonly Connection[]): Result<Helper, AppError> {
-    const provider = part.provider ?? chat.runtime.provider;
-    const connection = this.accountOf(chat, provider, part.account, accounts);
+    const harness = harnessOf(this.runtimes.descriptors, part.provider ?? chat.runtime.provider);
+    if (!harness.ok) return harness;
+    const own = harnessOf(this.runtimes.descriptors, chat.runtime.provider);
+    if (!own.ok) return own;
+    const connection = this.accountOf(chat, harness.value, part.account, accounts);
     if (!connection.ok) return connection;
-    const runtime = runtimeOf(chat.runtime, provider, part);
+    const caller = { runtime: chat.runtime, harness: own.value };
+    const runtime = runtimeOf(caller, harness.value, part);
     if (!runtime.ok) return runtime;
     const worktree = this.worktreeOf(chat);
     if (!worktree.ok) return worktree;
@@ -144,23 +122,23 @@ export class RecruitService {
    */
   private accountOf(
     chat: Chat,
-    provider: Provider,
+    harness: HarnessDescriptor,
     chosen: string | undefined,
     accounts: readonly Connection[],
   ): Result<string, AppError> {
-    const own = accounts.filter((account) => account.provider === provider);
+    const own = accounts.filter((account) => account.provider === harness.id);
     const first = own[0];
     if (first === undefined)
       return fail({
         code: 'no-account',
-        message: `Nenhuma conta do ${PROVIDERS[provider]} está conectada: use um provedor da descrição.`,
+        message: `Nenhuma conta do ${harness.label} está conectada: use um provedor da descrição.`,
       });
     if (chosen !== undefined)
       return own.some((account) => account.id === chosen)
         ? ok(chosen)
         : fail({
             code: 'unknown-account',
-            message: `A conta ${chosen} não é do ${PROVIDERS[provider]}: use uma da descrição.`,
+            message: `A conta ${chosen} não é do ${harness.label}: use uma da descrição.`,
           });
     const linked = this.links.find(chat.id);
     const current = linked.ok ? linked.value : null;

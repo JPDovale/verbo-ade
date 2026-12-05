@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { runtimeSchema, slugSchema } from './agent.schema';
+import { slugSchema } from './agent.schema';
 
 /** Os idiomas da interface: inglês (o padrão) e português. */
 export const languageSchema = z.enum(['en', 'pt']);
@@ -28,28 +28,29 @@ export const appearanceFileSchema = appearanceSchema.extend({ version: z.literal
  */
 export const iconPackSchema = z.strictObject({ id: slugSchema, source: z.string() });
 
-const [claudeCode, codex] = runtimeSchema.options;
+const choiceSchema = z.string().trim().min(1).max(100);
 
 /**
- * As últimas escolhas da caixa de mensagem de um chat novo: o modelo (e com ele o provedor), o
- * esforço, a conta e as aprovações de cada provedor. O que faltar (ou não servir mais) cai no padrão.
+ * As últimas escolhas da caixa de mensagem de um chat novo: o modelo (e com ele o harness), o
+ * esforço, a conta e as aprovações de cada harness, cada uma na chave do runtime que o descritor dele
+ * diz (`permissionMode`, `approvalPolicy`…). O que faltar (ou não servir mais) cai no padrão.
  */
-export const composerSchema = z.strictObject({
-  model: z.string().trim().min(1).max(100).optional(),
-  effort: codex.shape.reasoningEffort.optional(),
-  account: slugSchema.optional(),
-  permissionMode: claudeCode.shape.permissionMode.optional(),
-  approvalPolicy: codex.shape.approvalPolicy.optional(),
-  sandbox: codex.shape.sandbox.optional(),
-});
+export const composerSchema = z
+  .object({
+    model: choiceSchema.optional(),
+    effort: choiceSchema.optional(),
+    account: slugSchema.optional(),
+  })
+  .catchall(choiceSchema.optional());
 
 /**
  * `~/.verbo-ade/config/composer.yaml`: as escolhas da caixa de mensagem, menos a conta (que é de cada
  * máquina e mora na pasta privada), com a versão do formato do arquivo.
  */
-export const composerFileSchema = composerSchema
-  .omit({ account: true })
-  .extend({ version: z.literal(1) });
+export const composerFileSchema = composerSchema.omit({ account: true }).extend({
+  version: z.literal(1),
+  account: z.never('A conta fica na pasta privada, não em config.').optional(),
+});
 
 /** `composer.yaml`, na pasta privada: a conta escolhida na caixa de mensagem, nesta máquina. */
 export const accountFileSchema = z.strictObject({

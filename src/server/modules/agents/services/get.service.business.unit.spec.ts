@@ -41,8 +41,6 @@ describe('GetService', () => {
           model: 'opus',
           effort: 'max',
           permissionMode: 'default',
-          allowedTools: [],
-          disallowedTools: [],
         },
         slug: 'reviewer',
         systemPrompt: 'Revise.\n',

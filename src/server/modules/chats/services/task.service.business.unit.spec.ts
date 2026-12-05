@@ -10,6 +10,8 @@ import { RecordsRepository } from '../../metrics/repositories/records.repository
 import { RunsRepository } from '../../metrics/repositories/runs.repository';
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { TaskService } from './task.service';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
 
 const project = mkdtempSync(join(tmpdir(), 'verbo-task-'));
 const AT = '2026-11-28T00:00:00.000Z';
@@ -24,17 +26,21 @@ describe('TaskService', () => {
       disk,
       new ScriptedMock(AT, ['a'.repeat(32)]),
     );
-    const tasks = new TaskService(runs, {
-      execute: async (id, first, launch, observer) => {
-        await first;
-        observer?.evaluated([
-          { name: 'Teste', passed: false, code: 1, output: 'private', error: null },
-        ]);
-        const next = launch(id, 'Retry');
-        assert(next.ok);
-        return next.value;
+    const tasks = new TaskService(
+      runs,
+      {
+        execute: async (id, first, launch, observer) => {
+          await first;
+          observer?.evaluated([
+            { name: 'Teste', passed: false, code: 1, output: 'private', error: null },
+          ]);
+          const next = launch(id, 'Retry');
+          assert(next.ok);
+          return next.value;
+        },
       },
-    });
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+    );
     const chat: Chat = {
       id: 'chat',
       title: 'private',
@@ -93,12 +99,16 @@ describe('TaskService', () => {
       new ScriptedMock(AT, recordedIds),
     );
     const evaluated: string[] = [];
-    const tasks = new TaskService(runs, {
-      execute: (id, first) => {
-        evaluated.push(id);
-        return first;
+    const tasks = new TaskService(
+      runs,
+      {
+        execute: (id, first) => {
+          evaluated.push(id);
+          return first;
+        },
       },
-    });
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+    );
     const task: Chat = {
       id: 'chat',
       title: 'private',
@@ -174,7 +184,11 @@ describe('TaskService', () => {
         ['a', 'b', 'c', 'd'].map((char) => char.repeat(32)),
       ),
     );
-    const tasks = new TaskService(runs, { execute: (_id, first) => first });
+    const tasks = new TaskService(
+      runs,
+      { execute: (_id, first) => first },
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+    );
     const runtime = {
       provider: 'codex',
       model: 'gpt-6.2-sol',
@@ -236,7 +250,11 @@ describe('TaskService', () => {
         ['1', 'a', '2', 'b'].map((char) => char.repeat(32)),
       ),
     );
-    const tasks = new TaskService(runs, { execute: (_id, first) => first });
+    const tasks = new TaskService(
+      runs,
+      { execute: (_id, first) => first },
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+    );
     const person: Chat = {
       id: 'person',
       title: 'private',

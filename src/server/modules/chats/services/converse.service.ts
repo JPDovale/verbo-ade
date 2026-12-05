@@ -1,5 +1,5 @@
 import type { AppError } from '../../../../shared/kernel/error';
-import type { Result } from '../../../../shared/kernel/result';
+import { fail, type Result } from '../../../../shared/kernel/result';
 import type { Turn, TurnEvent, TurnOutcome } from '../../../../shared/schemas/chat.schema';
 import type { AccountEnvironment, Provider } from '../../../../shared/schemas/connection.schema';
 import type { GateService } from '../../commands/services/gate.service';
@@ -24,6 +24,11 @@ export class ConverseService {
     readonly emit: (event: TurnEvent) => void;
   }): Promise<Result<TurnOutcome, AppError>> {
     const harness = this.runtimes.execute(run.provider);
+    if (!harness)
+      return fail({
+        code: 'unknown-harness',
+        message: `Nenhum harness registrado tem o id ${run.provider}.`,
+      });
     const commands = this.gates?.execute(run.project);
     if (commands === undefined) return harness.converse(run.account, run.turn, run.emit);
     try {

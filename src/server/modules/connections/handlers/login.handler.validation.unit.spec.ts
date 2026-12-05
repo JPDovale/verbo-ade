@@ -47,7 +47,7 @@ function handler(): LoginHandler {
   return new LoginHandler(
     new LoginService(
       account().accounts,
-      new RuntimeService(new HarnessMock(), new HarnessMock()),
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
       new LoginsRepository(),
     ),
   );

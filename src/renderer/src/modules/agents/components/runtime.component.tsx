@@ -7,11 +7,10 @@ import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent, Runtime } from '../../../../../shared/schemas/agent.schema';
 import { seatOf } from '../../../../../shared/kernel/seat';
-import type { Provider } from '../../../../../shared/schemas/connection.schema';
 import { ModelComponent } from './model.component';
 import { PermissionsComponent } from './permissions.component';
 import { useDraft } from '../hooks/use-draft.hook';
-import { useText } from '../../language/hooks/use-text.hook';
+import { useRuntimeLabel } from '../hooks/use-runtime-label.hook';
 import { useConnections } from '../../settings/hooks/use-connections.hook';
 import type { Mine } from '../../projects/hooks/use-mine.hook';
 import { useWording } from '../../projects/hooks/use-wording.hook';
@@ -24,8 +23,7 @@ function Line({
   readonly title: string;
   readonly runtime: Runtime;
 }): ReactElement {
-  const text = useText();
-  const effort = runtime.provider === 'codex' ? runtime.reasoningEffort : runtime.effort;
+  const label = useRuntimeLabel();
   return (
     <Stack direction="row" gap="small">
       <Text inline size="small" tone="muted">
@@ -33,7 +31,7 @@ function Line({
       </Text>
       <Brand name={runtime.provider} size="small" />
       <Text inline size="small" tone="faint">
-        {`${runtime.model} · ${text.efforts[effort]}`}
+        {label.summaryOf(runtime)}
       </Text>
     </Stack>
   );
@@ -45,7 +43,7 @@ function Chooser({
   onConnect,
   onUse,
 }: {
-  readonly providers: readonly Provider[];
+  readonly providers: readonly string[];
   readonly onConnect: () => void;
   readonly onUse: (runtime: Runtime) => void;
 }): ReactElement {
@@ -75,7 +73,7 @@ function Choices({
 }: {
   readonly person: string;
   readonly own: boolean;
-  readonly providers: readonly Provider[];
+  readonly providers: readonly string[];
   readonly onConnect: () => void;
   readonly onChoose: (runtime: Runtime | null) => Promise<boolean>;
 }): ReactElement {
@@ -119,22 +117,23 @@ function Notes({
   person,
 }: {
   /** O provedor sem conta conectada (nenhum, quando há conta). */
-  readonly missing: Provider | undefined;
+  readonly missing: string | undefined;
   /** O provedor em que a pessoa tem mais de uma conta e não escolheu (nenhum, quando não falta). */
-  readonly pending: Provider | undefined;
+  readonly pending: string | undefined;
   readonly person: string | null | undefined;
 }): ReactElement {
   const wording = useWording();
+  const { nameOf } = useRuntimeLabel();
   return (
     <>
       {missing && (
         <Text size="small" tone="danger">
-          {wording.noAccountFor(missing)}
+          {wording.noAccountFor(nameOf(missing))}
         </Text>
       )}
       {pending && (
         <Text size="small" tone="danger">
-          {`${wording.pendingHint(pending)} ${wording.pendingWhere}`}
+          {`${wording.pendingHint(nameOf(pending))} ${wording.pendingWhere}`}
         </Text>
       )}
       {person === null && (
@@ -147,7 +146,7 @@ function Notes({
 }
 
 /** Os provedores com conta conectada (nenhum enquanto a lista não chega). */
-function connectedOf(state: ReturnType<typeof useConnections>['state']): readonly Provider[] {
+function connectedOf(state: ReturnType<typeof useConnections>['state']): readonly string[] {
   return state.status === 'ready' ? state.connections.map((entry) => entry.provider) : [];
 }
 
@@ -159,13 +158,13 @@ interface View {
   readonly own: Runtime | undefined;
   readonly person: string | null | undefined;
   /** Só depois que as contas chegam: antes, nada falta. */
-  readonly missing: Provider | undefined;
-  readonly pending: Provider | undefined;
+  readonly missing: string | undefined;
+  readonly pending: string | undefined;
 }
 
 /** A conta do agente no provedor: o que falta (nenhuma conta) ou o que espera (mais de uma). */
 function lackOf(
-  provider: Provider,
+  provider: string,
   chosen: string | undefined,
   connections: ReturnType<typeof useConnections>['state'],
 ): Pick<View, 'missing' | 'pending'> {

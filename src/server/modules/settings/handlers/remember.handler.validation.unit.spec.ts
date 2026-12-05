@@ -7,6 +7,8 @@ import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapt
 import { ComposerRepository } from '../repositories/composer.repository';
 import { RememberService } from '../services/remember.service';
 import { RememberHandler } from './remember.handler';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
 
 const roots: string[] = [];
 
@@ -33,7 +35,12 @@ function repository(config: string): ComposerRepository {
 }
 
 function handler(config: string): RememberHandler {
-  return new RememberHandler(new RememberService(repository(config)));
+  return new RememberHandler(
+    new RememberService(
+      repository(config),
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+    ),
+  );
 }
 
 describe('RememberHandler (validation)', () => {
@@ -41,9 +48,8 @@ describe('RememberHandler (validation)', () => {
     expect(await dispatch(handler(configured()), { composer: { effort: 'turbo' } })).toStrictEqual({
       ok: false,
       error: {
-        code: 'invalid-input',
-        message:
-          'composer.effort: Invalid option: expected one of "minimal"|"low"|"medium"|"high"|"xhigh"|"max"',
+        code: 'invalid-composer',
+        message: 'O esforço turbo não é de nenhum harness registrado.',
       },
     });
   });
@@ -61,7 +67,10 @@ describe('RememberHandler (validation)', () => {
   test('[STREMH-VAL-U03] refuses choices the contract does not know', async () => {
     expect(await dispatch(handler(configured()), { composer: { theme: 'escuro' } })).toStrictEqual({
       ok: false,
-      error: { code: 'invalid-input', message: 'composer: Unrecognized key: "theme"' },
+      error: {
+        code: 'invalid-composer',
+        message: 'theme não é uma escolha de nenhum harness registrado.',
+      },
     });
   });
 });

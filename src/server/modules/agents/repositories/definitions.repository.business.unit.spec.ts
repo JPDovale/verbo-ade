@@ -78,6 +78,18 @@ const reviewer: Agent = {
   systemPrompt: 'Você revisa código.\n',
 };
 
+/** O revisor como o arquivo o tem: a lista que ele não escreve fica de fora (o adapter a preenche ao rodar). */
+const reviewerRead: Agent = {
+  ...reviewer,
+  runtime: {
+    provider: 'claude-code',
+    model: 'sonnet',
+    effort: 'high',
+    permissionMode: 'plan',
+    allowedTools: ['Read'],
+  },
+};
+
 const writer: Agent = {
   name: 'Escritor',
   description: '',
@@ -118,7 +130,7 @@ describe('DefinitionsRepository', () => {
     put(dir, 'agents/reviewer/agent.md', REVIEWER);
     put(dir, 'agents/writer/agent.md', WRITER);
     const repository = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'));
-    expect(repository.read('reviewer')).toStrictEqual({ ok: true, value: reviewer });
+    expect(repository.read('reviewer')).toStrictEqual({ ok: true, value: reviewerRead });
     expect(repository.read('writer')).toStrictEqual({ ok: true, value: writer });
   });
 
@@ -181,8 +193,7 @@ describe('DefinitionsRepository', () => {
       ok: false,
       error: {
         code: 'invalid-agent',
-        message:
-          'agents/mixed/agent.md: runtime: Unrecognized key: "effort"; (raiz): Unrecognized key: "color"',
+        message: 'agents/mixed/agent.md: (raiz): Unrecognized key: "color"',
       },
     });
   });
@@ -198,7 +209,7 @@ describe('DefinitionsRepository', () => {
     expect(new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')).list()).toStrictEqual({
       ok: true,
       value: {
-        agents: [reviewer, writer],
+        agents: [reviewerRead, writer],
         invalid: [
           {
             scope: 'config',

@@ -6,6 +6,7 @@ import { Mascot } from '../../../design-system/primitives/mascot.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import { useText } from '../../language/hooks/use-text.hook';
+import { useRuntimeLabel } from '../hooks/use-runtime-label.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
 /** Os servidores MCP que o agente pode usar, cada um com todas ou quantas ferramentas (nenhum, nada). */
@@ -36,7 +37,7 @@ export function AgentComponent({
 }): ReactElement {
   const text = useText();
   const { runtime } = agent;
-  const effort = runtime.provider === 'codex' ? runtime.reasoningEffort : runtime.effort;
+  const label = useRuntimeLabel();
   return (
     <Stack align="stretch" gap="large">
       <Stack direction="row" gap="large">
@@ -57,7 +58,7 @@ export function AgentComponent({
           <Stack direction="row" gap="small">
             <Brand name={runtime.provider} size="small" />
             <Text inline size="small" tone="faint">
-              {`${runtime.model} · ${text.efforts[effort]}`}
+              {label.summaryOf(runtime)}
             </Text>
           </Stack>
         </Stack>

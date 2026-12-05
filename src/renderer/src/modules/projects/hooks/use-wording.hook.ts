@@ -1,5 +1,4 @@
 import type { ContextPart } from '../../../../../shared/schemas/chat.schema';
-import type { Provider } from '../../../../../shared/schemas/connection.schema';
 import type { SandboxStatus, TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import type { Language } from '../../../../../shared/schemas/settings.schema';
 import type {
@@ -102,7 +101,7 @@ export interface Wording {
   readonly useThis: string;
   readonly backToDefault: string;
   /** O provedor com que o agente roda para a pessoa não tem conta conectada nesta máquina. */
-  readonly noAccountFor: (provider: Provider) => string;
+  readonly noAccountFor: (harness: string) => string;
   readonly whoYouAre: (person: string) => string;
   readonly noPersonHint: string;
   /** As configurações do projeto: a branch base e com que conta cada agente roda para a pessoa. */
@@ -111,12 +110,12 @@ export interface Wording {
   readonly account: string;
   /** O agente roda num provedor em que a pessoa tem mais de uma conta e não escolheu nenhuma. */
   readonly pending: string;
-  readonly pendingHint: (provider: Provider) => string;
+  readonly pendingHint: (harness: string) => string;
   /** Onde a pessoa escolhe a conta do agente pendente. */
   readonly pendingWhere: string;
   /** A única conta do provedor: não há o que escolher. */
   readonly onlyAccount: (label: string) => string;
-  readonly noAccount: (provider: Provider) => string;
+  readonly noAccount: (harness: string) => string;
   readonly connect: string;
   readonly noAgents: string;
   /** A branch de onde os sandboxes saem quando não se diz outra. */
@@ -242,11 +241,6 @@ export interface Wording {
   /** Quem pediu quando foi a pessoa. */
   readonly you: string;
 }
-
-const PROVIDERS: Readonly<Record<Provider, string>> = {
-  'claude-code': 'Claude Code',
-  codex: 'Codex',
-};
 
 const STATUS_EN: Readonly<Record<SandboxStatus, string>> = {
   stopped: 'stopped',
@@ -381,8 +375,8 @@ const EN: Wording = {
   change: 'Change',
   useThis: 'Use this runtime',
   backToDefault: 'Back to the default',
-  noAccountFor: (provider) =>
-    `No ${PROVIDERS[provider]} account is connected here: pick another provider below or connect one.`,
+  noAccountFor: (harness) =>
+    `No ${harness} account is connected here: pick another provider below or connect one.`,
   whoYouAre: (person) => `Saved in .verbo/people/${person}.yaml, versioned with the project.`,
   noPersonHint: 'Git does not say who you are here: set git config user.name to choose your own.',
   projectSettings: 'Project settings',
@@ -390,11 +384,11 @@ const EN: Wording = {
     'Which account each agent of this project uses for you, when you have more than one of its provider.',
   account: 'Account',
   pending: 'Pending: choose the account',
-  pendingHint: (provider) =>
-    `You have more than one ${PROVIDERS[provider]} account: the agent only runs once you choose one.`,
+  pendingHint: (harness) =>
+    `You have more than one ${harness} account: the agent only runs once you choose one.`,
   pendingWhere: 'Choose it in Project settings: right-click the project in the sidebar.',
   onlyAccount: (label) => `${label}, the only account of this provider`,
-  noAccount: (provider) => `No ${PROVIDERS[provider]} account is connected here.`,
+  noAccount: (harness) => `No ${harness} account is connected here.`,
   connect: 'Connect an account',
   noAgents: 'This project has no agents yet.',
   base: 'Base branch',
@@ -612,8 +606,8 @@ const PT: Wording = {
   change: 'Trocar',
   useThis: 'Usar este runtime',
   backToDefault: 'Voltar ao padrão',
-  noAccountFor: (provider) =>
-    `Nenhuma conta do ${PROVIDERS[provider]} conectada aqui: escolha outro provedor abaixo ou conecte uma.`,
+  noAccountFor: (harness) =>
+    `Nenhuma conta do ${harness} conectada aqui: escolha outro provedor abaixo ou conecte uma.`,
   whoYouAre: (person) => `Fica em .verbo/people/${person}.yaml, versionado com o projeto.`,
   noPersonHint:
     'O git não diz quem você é aqui: configure o git config user.name para escolher o seu.',
@@ -622,12 +616,12 @@ const PT: Wording = {
     'Qual conta cada agente deste projeto usa para você, quando você tem mais de uma do provedor dele.',
   account: 'Conta',
   pending: 'Pendente: escolha a conta',
-  pendingHint: (provider) =>
-    `Você tem mais de uma conta do ${PROVIDERS[provider]}: o agente só roda depois que você escolher uma.`,
+  pendingHint: (harness) =>
+    `Você tem mais de uma conta do ${harness}: o agente só roda depois que você escolher uma.`,
   pendingWhere:
     'Escolha em Configurações do projeto: clique com o botão direito no projeto, na barra.',
   onlyAccount: (label) => `${label}, a única conta deste provedor`,
-  noAccount: (provider) => `Nenhuma conta do ${PROVIDERS[provider]} conectada aqui.`,
+  noAccount: (harness) => `Nenhuma conta do ${harness} conectada aqui.`,
   connect: 'Conectar uma conta',
   noAgents: 'Este projeto ainda não tem agentes.',
   base: 'Branch base',

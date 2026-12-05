@@ -48,7 +48,10 @@ function account(): { dir: string; accounts: AccountService } {
 describe('StatusHandler', () => {
   test('[CNSTAH-BUS-U01] answers the status the service finds', async () => {
     const { dir, accounts } = account();
-    const codex = new HarnessMock({ status: ok({ signedIn: false, detail: 'Sem login.' }) });
+    const codex = new HarnessMock({
+      harness: 'codex',
+      status: ok({ signedIn: false, detail: 'Sem login.' }),
+    });
     const handler = new StatusHandler(
       new StatusService(accounts, new RuntimeService(new HarnessMock(), codex), NAMES),
     );
@@ -68,7 +71,7 @@ describe('StatusHandler', () => {
     const handler = new StatusHandler(
       new StatusService(
         account().accounts,
-        new RuntimeService(new HarnessMock(), new HarnessMock()),
+        new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
         NAMES,
       ),
     );
@@ -83,7 +86,10 @@ describe('StatusHandler', () => {
     const handler = new StatusHandler(
       new StatusService(
         account().accounts,
-        new RuntimeService(new HarnessMock(), new HarnessMock({ status: fail(broken) })),
+        new RuntimeService(
+          new HarnessMock(),
+          new HarnessMock({ harness: 'codex', status: fail(broken) }),
+        ),
         NAMES,
       ),
     );

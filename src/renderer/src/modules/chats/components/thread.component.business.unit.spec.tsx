@@ -1,7 +1,11 @@
-import { fireEvent, render, within } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, fireEvent, render, within } from '@testing-library/react';
+import { beforeEach, describe, expect, test } from 'vitest';
 import type { Chat, ChatEvent } from '../../../../../shared/schemas/chat.schema';
 import { ThreadComponent } from './thread.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { ok } from '../../../../../shared/kernel/result';
 
 const person: Chat = {
   id: 'pessoa',
@@ -44,8 +48,27 @@ function speeches(container: HTMLElement): (string | null)[] {
     .map((article) => article.getAttribute('aria-label'));
 }
 
+/** O servidor responde os harnesses como os adapters se declaram. */
+beforeEach(() => {
+  window.verbo = bridgeOf(verboContracts, (channel) =>
+    Promise.resolve(
+      channel === 'connections:harnesses' ? ok({ harnesses: ScriptedMock.harnesses }) : undefined,
+    ),
+  );
+});
+
+/** Os harnesses chegam do servidor (uma volta da fila de tarefas). */
+async function settled(): Promise<void> {
+  await act(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      }),
+  );
+}
+
 describe('ThreadComponent', () => {
-  test('[THREAD-BUS-U01] shows the conversations as one: the message from one to the other and what each one said, with their names', () => {
+  test('[THREAD-BUS-U01] shows the conversations as one: the message from one to the other and what each one said, with their names', async () => {
     document.documentElement.lang = 'en';
     const { container } = render(
       <ThreadComponent
@@ -57,12 +80,13 @@ describe('ThreadComponent', () => {
         ]}
       />,
     );
+    await settled();
     expect(speeches(container)).toStrictEqual(['Claude Code', 'Rigel verbo/tarefa']);
     expect(within(container).getByText('Feito').textContent).toBe('Feito');
     expect(within(container).queryByRole('button', { name: 'Stop Rigel' })).toBe(null);
   });
 
-  test('[THREAD-BUS-U02] who is still working shows it at the end and can be stopped from there; the one who leads, only waiting for it, does not show as working', () => {
+  test('[THREAD-BUS-U02] who is still working shows it at the end and can be stopped from there; the one who leads, only waiting for it, does not show as working', async () => {
     document.documentElement.lang = 'en';
     const stops: string[] = [];
     const { container } = render(
@@ -75,13 +99,14 @@ describe('ThreadComponent', () => {
         ]}
       />,
     );
+    await settled();
     expect(speeches(container)).toStrictEqual(['Claude Code', 'Rigel verbo/tarefa']);
     fireEvent.click(within(container).getByRole('button', { name: 'Stop Rigel' }));
     expect(stops).toStrictEqual(['autor']);
     expect(within(container).queryByRole('button', { name: 'Stop Claude Code' })).toBe(null);
   });
 
-  test('[THREAD-BUS-U03] the one who leads shows as working when nobody works for it, or when it asks the person something', () => {
+  test('[THREAD-BUS-U03] the one who leads shows as working when nobody works for it, or when it asks the person something', async () => {
     document.documentElement.lang = 'en';
     const lead = { ...quiet, chat: person, events: [asked], running: true };
     const { container, rerender } = render(
@@ -91,6 +116,7 @@ describe('ThreadComponent', () => {
         parts={[lead, { ...quiet, chat: maker, events: [task, said] }]}
       />,
     );
+    await settled();
     expect(speeches(container)).toStrictEqual(['Claude Code', 'Rigel verbo/tarefa', 'Claude Code']);
     rerender(
       <ThreadComponent
@@ -105,7 +131,7 @@ describe('ThreadComponent', () => {
     expect(speeches(container)).toStrictEqual(['Claude Code', 'Claude Code', 'Rigel verbo/tarefa']);
   });
 
-  test('[THREAD-BUS-U04] a run_subagents call shows in the turn of whoever called, as a process line; the caller, waiting for it, shows as working', () => {
+  test('[THREAD-BUS-U04] a run_subagents call shows in the turn of whoever called, as a process line; the caller, waiting for it, shows as working', async () => {
     document.documentElement.lang = 'en';
     const handed: ChatEvent = {
       type: 'tool',
@@ -124,6 +150,7 @@ describe('ThreadComponent', () => {
         ]}
       />,
     );
+    await settled();
     expect(speeches(container)).toStrictEqual(['Claude Code', 'Rigel verbo/tarefa']);
     expect(within(container).getByRole('button', { name: 'Stop Rigel' }).tagName).toBe('BUTTON');
     expect(

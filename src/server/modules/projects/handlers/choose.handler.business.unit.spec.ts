@@ -21,6 +21,8 @@ import { ChooseHandler } from './choose.handler';
 import { ListHandler } from './list.handler';
 import { MineHandler } from './mine.handler';
 import { RemoveHandler } from './remove.handler';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
 
 const roots: string[] = [];
 
@@ -65,7 +67,12 @@ function world() {
     remove: new RemoveHandler(new RemoveService(opened)),
     mine: new MineHandler(new MineService(person, people)),
     choose: new ChooseHandler(
-      new ChooseService(person, people, new DefinitionsRepository(new FsAdapter(folder()), disk)),
+      new ChooseService(
+        person,
+        people,
+        new DefinitionsRepository(new FsAdapter(folder()), disk),
+        new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+      ),
     ),
   };
 }

@@ -112,6 +112,8 @@ import { GlanceService } from '../../sandboxes/services/glance.service';
 import { HealthService } from '../../sandboxes/services/health.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
+import { LeadService } from '../services/lead.service';
+
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
   return new RenameService(
@@ -225,7 +227,7 @@ function world(): {
 
 function handler(
   w: ReturnType<typeof world>,
-  codex = new HarnessMock({ events: [{ type: 'text', text: 'Olá!' }] }),
+  codex = new HarnessMock({ harness: 'codex', events: [{ type: 'text', text: 'Olá!' }] }),
 ): SendHandler {
   return new SendHandler(
     new SendService(
@@ -241,7 +243,19 @@ function handler(
           ),
           new RetargetService(w.transcripts, w.links, w.registry, new FixedMock()),
         ),
-        new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
+        new LeadService(
+          new PlansRepository(new FsAdapter(w.config), new FsAdapter('/')),
+          new MemberService(
+            new CastService(
+              new DefinitionsRepository(new FsAdapter(w.config), new FsAdapter('/')),
+              new MineService(
+                new PersonService(new GitMock([])),
+                new PeopleRepository(new FsAdapter('/')),
+              ),
+            ),
+          ),
+          new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+        ),
         new ToolsService(
           new DelegateService(
             new ReachService(
@@ -480,7 +494,7 @@ describe('SendHandler', () => {
     const w = world();
     const project = w.config;
     w.transcripts.save({ ...CHAT, project });
-    const codex = new HarnessMock({ events: [] });
+    const codex = new HarnessMock({ harness: 'codex', events: [] });
     await handler(w, codex).handle({ id: 'c1', text: 'Oi', images: [] });
     expect(codex.calls.map((call) => [call.method, call.turn?.cwd])).toStrictEqual([
       ['converse', project],

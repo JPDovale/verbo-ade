@@ -1,9 +1,14 @@
 import type { AppError } from '../../../../shared/kernel/error';
-import { ok, type Result } from '../../../../shared/kernel/result';
+import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { SignInStatus } from '../../../../shared/schemas/connection.schema';
 import type { RegistryRepository } from '../repositories/registry.repository';
 import type { AccountService } from './account.service';
 import type { RuntimeService } from './runtime.service';
+
+/** O que dizer de uma conta cujo harness a montagem não registrou. */
+function unregistered(provider: string): string {
+  return `Nenhum harness registrado tem o id ${provider}.`;
+}
 
 /**
  * Se a conta está conectada, segundo o CLI do provedor dela. Quando ele diz o e-mail da conta, ela
@@ -22,9 +27,10 @@ export class StatusService {
   ): Promise<Result<Omit<SignInStatus, 'email'> & { id: string }, AppError>> {
     const account = this.accounts.execute(id);
     if (!account.ok) return account;
-    const status = await this.runtimes
-      .execute(account.value.connection.provider)
-      .status(account.value.environment);
+    const { provider } = account.value.connection;
+    const harness = this.runtimes.execute(provider);
+    if (!harness) return fail({ code: 'unknown-harness', message: unregistered(provider) });
+    const status = await harness.status(account.value.environment);
     if (!status.ok) return status;
     const { email, ...signIn } = status.value;
     if (email !== undefined && email !== account.value.connection.label) {

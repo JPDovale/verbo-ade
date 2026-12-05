@@ -46,7 +46,7 @@ function account(): { dir: string; accounts: AccountService } {
 describe('LoginHandler', () => {
   test('[CNLOGH-BUS-U01] answers the login page the service starts, in the home of the account', async () => {
     const { dir, accounts } = account();
-    const codex = new HarnessMock();
+    const codex = new HarnessMock({ harness: 'codex' });
     const logins = new LoginsRepository();
     const handler = new LoginHandler(
       new LoginService(accounts, new RuntimeService(new HarnessMock(), codex), logins),
@@ -69,7 +69,10 @@ describe('LoginHandler', () => {
     const handler = new LoginHandler(
       new LoginService(
         account().accounts,
-        new RuntimeService(new HarnessMock(), new HarnessMock({ login: fail(failed) })),
+        new RuntimeService(
+          new HarnessMock(),
+          new HarnessMock({ harness: 'codex', login: fail(failed) }),
+        ),
         new LoginsRepository(),
       ),
     );

@@ -2,12 +2,6 @@ import { useSyncExternalStore } from 'react';
 import type { Language } from '../../../../../shared/schemas/settings.schema';
 import type { StarColor, StarShape } from '../../../../../shared/schemas/star.schema';
 
-/** Os esforços que algum modelo aceita (o Claude Code não tem o mínimo; o Codex tem). */
-type Effort = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
-
-/** As escolhas de permissão: a do Claude Code e as do Codex. */
-type PermissionChoice = 'permissionMode' | 'approvalPolicy' | 'sandbox' | 'network' | 'webSearch';
-
 /** O que vale para uma ferramenta do Claude Code. */
 type ToolRule = 'ask' | 'allow' | 'deny';
 
@@ -73,7 +67,11 @@ export interface Texts {
   readonly noPrompt: string;
   readonly permissions: string;
   readonly tools: string;
-  readonly permission: Readonly<Record<PermissionChoice, { title: string; hint: string }>>;
+  /**
+   * O nome e a frase de cada escolha de permissão, pela chave do runtime que o harness declara (uma
+   * que não está aqui mostra a chave).
+   */
+  readonly permission: Readonly<Record<string, { title: string; hint: string }>>;
   readonly permissionOptions: Readonly<Record<string, string>>;
   readonly rules: Readonly<Record<ToolRule, string>>;
   readonly toolHints: Readonly<Record<string, string>>;
@@ -114,7 +112,8 @@ export interface Texts {
   readonly roomsFailed: string;
   readonly shapes: Readonly<Record<StarShape, string>>;
   readonly colors: Readonly<Record<StarColor, string>>;
-  readonly efforts: Readonly<Record<Effort, string>>;
+  /** O nome de cada esforço que algum harness aceita (um que não está aqui mostra o id). */
+  readonly efforts: Readonly<Record<string, string>>;
 }
 
 const EN: Texts = {
@@ -180,7 +179,7 @@ const EN: Texts = {
     permissionMode: { title: 'Permission mode', hint: 'How Claude Code asks before acting.' },
     approvalPolicy: { title: 'Approvals', hint: 'When Codex stops to ask.' },
     sandbox: { title: 'Sandbox', hint: 'What its commands can touch.' },
-    network: { title: 'Network', hint: 'Whether commands in the sandbox reach the network.' },
+    networkAccess: { title: 'Network', hint: 'Whether commands in the sandbox reach the network.' },
     webSearch: { title: 'Web search', hint: 'Whether it searches the web, and how fresh.' },
   },
   permissionOptions: {
@@ -359,7 +358,7 @@ const PT: Texts = {
     },
     approvalPolicy: { title: 'Aprovações', hint: 'Quando o Codex para e pergunta.' },
     sandbox: { title: 'Sandbox', hint: 'O que os comandos dele podem tocar.' },
-    network: { title: 'Rede', hint: 'Se os comandos da sandbox chegam à rede.' },
+    networkAccess: { title: 'Rede', hint: 'Se os comandos da sandbox chegam à rede.' },
     webSearch: { title: 'Busca na web', hint: 'Se ele busca na web, e quão atual.' },
   },
   permissionOptions: {

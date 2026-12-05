@@ -45,7 +45,7 @@ function account(): { dir: string; accounts: AccountService } {
 }
 
 function handler(): TestHandler {
-  const codex = new HarnessMock({ ask: ok('pong') });
+  const codex = new HarnessMock({ harness: 'codex', ask: ok('pong') });
   return new TestHandler(
     new TestService(account().accounts, new RuntimeService(new HarnessMock(), codex)),
   );

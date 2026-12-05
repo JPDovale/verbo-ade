@@ -112,6 +112,8 @@ import { GlanceService } from '../../sandboxes/services/glance.service';
 import { HealthService } from '../../sandboxes/services/health.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
+import { LeadService } from './lead.service';
+
 /** Uma pasta sem conversa nenhuma. */
 const NO_CHATS = join(tmpdir(), 'verbo-sem-chats');
 
@@ -230,7 +232,7 @@ function world(
   transcripts.save({ id: 'c1', title: '', runtime: CODEX, createdAt: AT });
   const links = new LinksRepository(new FsAdapter(secret));
   links.link('c1', 'codex-trabalho');
-  const codex = new HarnessMock(script);
+  const codex = new HarnessMock({ harness: 'codex', ...script });
   const claude = new HarnessMock(claudeScript);
   const turns = new TurnsRepository();
   const accounts = new AccountService(
@@ -247,15 +249,11 @@ function world(
   const cast = new CastService(definitions, mine);
   const seats = new SeatService(new BindingsRepository(new FsAdapter(secret)), registry, mine);
   const lineup = new LineupService(plans, registry, cast, seats);
+  const retarget = new RetargetService(transcripts, links, registry, new FixedMock(AT));
   const send = new SendService(
     new BriefService(
-      new ResolveService(
-        transcripts,
-        links,
-        accounts,
-        new RetargetService(transcripts, links, registry, new FixedMock(AT)),
-      ),
-      plans,
+      new ResolveService(transcripts, links, accounts, retarget),
+      new LeadService(plans, new MemberService(cast), new RuntimeService(claude, codex)),
       new ToolsService(
         new DelegateService(
           new ReachService(definitions, plans, transcripts),

@@ -8,6 +8,8 @@ import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapt
 import { DefinitionsRepository } from '../repositories/definitions.repository';
 import { SaveService } from '../services/save.service';
 import { SaveHandler } from './save.handler';
+import { ScriptedMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
 
 const roots: string[] = [];
 
@@ -23,7 +25,10 @@ afterEach(() => {
 
 function handler(dir: string): SaveHandler {
   return new SaveHandler(
-    new SaveService(new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'))),
+    new SaveService(
+      new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')),
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+    ),
   );
 }
 
@@ -55,8 +60,6 @@ describe('SaveHandler (contract)', () => {
           model: 'sonnet',
           effort: 'high',
           permissionMode: 'auto',
-          allowedTools: [],
-          disallowedTools: [],
         },
         slug: 'reviewer',
         systemPrompt: 'Revise.',
