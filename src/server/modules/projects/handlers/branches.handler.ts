@@ -13,16 +13,14 @@ export class BranchesHandler implements Handler {
 
   constructor(private readonly service: BranchesService) {}
 
-  handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    const found = this.service.execute(input.path);
-    return Promise.resolve(
-      found.ok
-        ? ok({
-            branches: [...found.value.branches],
-            current: found.value.current,
-            base: found.value.base,
-          })
-        : found,
-    );
+  async handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
+    const found = await this.service.execute(input.path);
+    return found.ok
+      ? ok({
+          branches: [...found.value.branches],
+          current: found.value.current,
+          base: found.value.base,
+        })
+      : found;
   }
 }

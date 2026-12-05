@@ -117,7 +117,7 @@ function recording() {
   const sent: { id: string; text: string }[] = [];
   const launch: Launch = (id, text) => {
     sent.push({ id, text });
-    return ok(Promise.resolve(ok(replied(`feito: ${text}`))));
+    return Promise.resolve(ok(Promise.resolve(ok(replied(`feito: ${text}`)))));
   };
   return { sent, launch };
 }
@@ -128,16 +128,28 @@ function toolOf(w: ReturnType<typeof world>, launch: Launch, chat: Chat = CALLER
   return (given.ok && given.value) || null;
 }
 
+/** Deixa rodar tudo o que já está na fila das promessas (sem esperar tempo nenhum). */
+function settle(): Promise<void> {
+  return new Promise<void>((done) => {
+    setImmediate(() => {
+      done();
+    });
+  });
+}
+
 /** Um subagente cujo turno não começa. */
-const busy: Launch = () => ({ ok: false, error: { code: 'busy', message: 'Ocupado.' } });
+const busy: Launch = () =>
+  Promise.resolve({ ok: false, error: { code: 'busy', message: 'Ocupado.' } });
 /** Um subagente que termina com erro. */
 const failing: Launch = () =>
-  ok(Promise.resolve(ok({ ok: false, text: 'Sem cota.', interrupted: false })));
+  Promise.resolve(ok(Promise.resolve(ok({ ok: false, text: 'Sem cota.', interrupted: false }))));
 /** Um subagente cujo turno quebra. */
 const broken: Launch = () =>
-  ok(Promise.resolve({ ok: false, error: { code: 'io', message: 'Disco cheio.' } }));
+  Promise.resolve(
+    ok(Promise.resolve({ ok: false, error: { code: 'io', message: 'Disco cheio.' } })),
+  );
 /** Um subagente que não diz nada. */
-const silent: Launch = () => ok(Promise.resolve(ok(replied('  '))));
+const silent: Launch = () => Promise.resolve(ok(Promise.resolve(ok(replied('  ')))));
 
 describe('SubagentsService', () => {
   test('[SUBAG-BUS-U01] the conversation takes run_subagents, listing the connected providers with their accounts and models', () => {
@@ -342,7 +354,7 @@ describe('SubagentsService', () => {
       const stopped = new Promise<Reply>((resolve) => {
         w.turns.bind(id, () => resolve({ ok: false, text: '', interrupted: true }));
       });
-      return ok(stopped.then((reply) => ok(reply)));
+      return Promise.resolve(ok(stopped.then((reply) => ok(reply))));
     };
     const answering = toolOf(w, launch)?.start({
       subagents: [
@@ -350,7 +362,7 @@ describe('SubagentsService', () => {
         { label: 'parte dois', task: 'Dois.' },
       ],
     });
-    await Promise.resolve();
+    await settle();
     expect(w.turns.activity().working).toStrictEqual(['pessoa', '2026-12-01-t1', '2026-12-01-t2']);
     w.turns.stop('pessoa');
     expect(await answering).toBe(

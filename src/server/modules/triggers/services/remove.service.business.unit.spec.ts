@@ -45,11 +45,11 @@ function world(author: string | null = 'Ana Souza') {
 }
 
 describe('RemoveService', () => {
-  test('[TGREMS-BUS-U01] removing takes the file away, disarms it for the person and forgets its state', () => {
+  test('[TGREMS-BUS-U01] removing takes the file away, disarms it for the person and forgets its state', async () => {
     const w = world();
     w.people.arm(w.repo, 'ana-souza', 'revisao', true);
     w.people.arm(w.repo, 'ana-souza', 'varredura', true);
-    expect(w.remove.execute(w.repo, 'revisao')).toStrictEqual({ ok: true, value: 'revisao' });
+    expect(await w.remove.execute(w.repo, 'revisao')).toStrictEqual({ ok: true, value: 'revisao' });
     expect(existsSync(join(w.repo, '.verbo/triggers/revisao.yaml'))).toBe(false);
     expect(w.people.armed(w.repo, 'ana-souza')).toStrictEqual({ ok: true, value: ['varredura'] });
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({ ok: true, value: null });
@@ -59,22 +59,22 @@ describe('RemoveService', () => {
     });
   });
 
-  test('[TGREMS-BUS-U02] a person who never armed a trigger does not get a file', () => {
+  test('[TGREMS-BUS-U02] a person who never armed a trigger does not get a file', async () => {
     const w = world();
-    expect(w.remove.execute(w.repo, 'revisao')).toStrictEqual({ ok: true, value: 'revisao' });
+    expect(await w.remove.execute(w.repo, 'revisao')).toStrictEqual({ ok: true, value: 'revisao' });
     expect(existsSync(join(w.repo, '.verbo/people'))).toBe(false);
   });
 
-  test('[TGREMS-BUS-U03] the file of another person stays as it was', () => {
+  test('[TGREMS-BUS-U03] the file of another person stays as it was', async () => {
     const w = world();
     w.people.arm(w.repo, 'bruno', 'revisao', true);
-    w.remove.execute(w.repo, 'revisao');
+    await w.remove.execute(w.repo, 'revisao');
     expect(w.people.armed(w.repo, 'bruno')).toStrictEqual({ ok: true, value: ['revisao'] });
   });
 
-  test('[TGREMS-BUS-U04] without a git user.name the trigger is still removed and forgotten', () => {
+  test('[TGREMS-BUS-U04] without a git user.name the trigger is still removed and forgotten', async () => {
     const w = world(null);
-    expect(w.remove.execute(w.repo, 'revisao')).toStrictEqual({ ok: true, value: 'revisao' });
+    expect(await w.remove.execute(w.repo, 'revisao')).toStrictEqual({ ok: true, value: 'revisao' });
     expect(w.files.read(w.repo, 'revisao')).toStrictEqual({
       ok: false,
       error: {
@@ -85,9 +85,9 @@ describe('RemoveService', () => {
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({ ok: true, value: null });
   });
 
-  test('[TGREMS-BUS-U05] a slug that is not kebab-case removes nothing', () => {
+  test('[TGREMS-BUS-U05] a slug that is not kebab-case removes nothing', async () => {
     const w = world();
-    expect(w.remove.execute(w.repo, '../people')).toStrictEqual({
+    expect(await w.remove.execute(w.repo, '../people')).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-trigger',

@@ -78,9 +78,9 @@ function world(failures: Readonly<Record<string, typeof BROKEN>> = {}) {
 }
 
 describe('CreateService', () => {
-  test('[CHCRES-BUS-U01] creates the chat folder with the chosen runtime and links the account', () => {
+  test('[CHCRES-BUS-U01] creates the chat folder with the chosen runtime and links the account', async () => {
     const { config, links, create } = world();
-    expect(create.execute({ connection: 'claude-casa', runtime: CLAUDE })).toStrictEqual({
+    expect(await create.execute({ connection: 'claude-casa', runtime: CLAUDE })).toStrictEqual({
       ok: true,
       value: { id: '2026-11-26-t1', title: '', runtime: CLAUDE, createdAt: AT },
     });
@@ -105,7 +105,7 @@ describe('CreateService', () => {
     expect(links.find('2026-11-26-t1')).toStrictEqual({ ok: true, value: 'claude-casa' });
   });
 
-  test('[CHCRES-BUS-U02] a runtime of another provider than the account creates nothing', () => {
+  test('[CHCRES-BUS-U02] a runtime of another provider than the account creates nothing', async () => {
     const { config, create } = world();
     const codex = {
       provider: 'codex' as const,
@@ -114,7 +114,7 @@ describe('CreateService', () => {
       approvalPolicy: 'never' as const,
       sandbox: 'read-only' as const,
     };
-    expect(create.execute({ connection: 'claude-casa', runtime: codex })).toStrictEqual({
+    expect(await create.execute({ connection: 'claude-casa', runtime: codex })).toStrictEqual({
       ok: false,
       error: {
         code: 'provider-mismatch',
@@ -124,29 +124,33 @@ describe('CreateService', () => {
     expect(existsSync(join(config, 'chats'))).toBe(false);
   });
 
-  test('[CHCRES-BUS-U03] an account that does not exist creates nothing', () => {
+  test('[CHCRES-BUS-U03] an account that does not exist creates nothing', async () => {
     const { config, create } = world();
-    expect(create.execute({ connection: 'sumiu', runtime: CLAUDE })).toStrictEqual({
+    expect(await create.execute({ connection: 'sumiu', runtime: CLAUDE })).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'Não há conta "sumiu".' },
     });
     expect(existsSync(join(config, 'chats'))).toBe(false);
   });
 
-  test('[CHCRES-BUS-U04] a failure saving the chat or the link comes back', () => {
+  test('[CHCRES-BUS-U04] a failure saving the chat or the link comes back', async () => {
     const unsaved = world({ 'chats/2026-11-26-t1/chat.md': BROKEN });
     const unlinked = world({ 'chats.yaml': BROKEN });
-    expect(unsaved.create.execute({ connection: 'claude-casa', runtime: CLAUDE })).toStrictEqual({
+    expect(
+      await unsaved.create.execute({ connection: 'claude-casa', runtime: CLAUDE }),
+    ).toStrictEqual({
       ok: false,
       error: BROKEN,
     });
-    expect(unlinked.create.execute({ connection: 'claude-casa', runtime: CLAUDE })).toStrictEqual({
+    expect(
+      await unlinked.create.execute({ connection: 'claude-casa', runtime: CLAUDE }),
+    ).toStrictEqual({
       ok: false,
       error: BROKEN,
     });
   });
 
-  test('[CHCRES-BUS-U05] a conversation with an agent keeps who it talks with and runs as the agent, on its account', () => {
+  test('[CHCRES-BUS-U05] a conversation with an agent keeps who it talks with and runs as the agent, on its account', async () => {
     const { config, links, create } = world();
     new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')).write({
       slug: 'revisor',
@@ -155,7 +159,7 @@ describe('CreateService', () => {
       runtime: CLAUDE,
       systemPrompt: '',
     });
-    expect(create.execute({ subject: { kind: 'agent', slug: 'revisor' } })).toStrictEqual({
+    expect(await create.execute({ subject: { kind: 'agent', slug: 'revisor' } })).toStrictEqual({
       ok: true,
       value: {
         id: '2026-11-26-t1',
@@ -166,18 +170,20 @@ describe('CreateService', () => {
       },
     });
     expect(links.find('2026-11-26-t1')).toStrictEqual({ ok: true, value: 'claude-casa' });
-    expect(create.execute({ subject: { kind: 'room', slug: 'sumida' } }).ok).toBe(false);
+    expect((await create.execute({ subject: { kind: 'room', slug: 'sumida' } })).ok).toBe(false);
   });
 
-  test('[CHCRES-BUS-U06] a chat of a project keeps the root of the project', () => {
+  test('[CHCRES-BUS-U06] a chat of a project keeps the root of the project', async () => {
     const { create } = world();
     const project = root();
-    expect(create.execute({ connection: 'claude-casa', runtime: CLAUDE, project })).toStrictEqual({
+    expect(
+      await create.execute({ connection: 'claude-casa', runtime: CLAUDE, project }),
+    ).toStrictEqual({
       ok: true,
       value: { id: '2026-11-26-t1', title: '', runtime: CLAUDE, createdAt: AT, project },
     });
   });
-  test('[CHCRES-BUS-U07] a delegated task keeps who delegated and the worktree it works in', () => {
+  test('[CHCRES-BUS-U07] a delegated task keeps who delegated and the worktree it works in', async () => {
     const { config, create } = world();
     new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')).write({
       slug: 'revisor',
@@ -188,7 +194,11 @@ describe('CreateService', () => {
     });
     const worktree = { path: '/sandboxes/busca-t2', branch: 'verbo/busca-t1', from: 'main' };
     expect(
-      create.execute({ subject: { kind: 'agent', slug: 'revisor' }, parent: 'livre', worktree }),
+      await create.execute({
+        subject: { kind: 'agent', slug: 'revisor' },
+        parent: 'livre',
+        worktree,
+      }),
     ).toStrictEqual({
       ok: true,
       value: {
@@ -203,11 +213,11 @@ describe('CreateService', () => {
     });
   });
 
-  test('[CHCRES-BUS-U08] a subagent keeps who called it, the label of its part and the worktree of the caller', () => {
+  test('[CHCRES-BUS-U08] a subagent keeps who called it, the label of its part and the worktree of the caller', async () => {
     const { create } = world();
     const worktree = { path: '/copias/loja-t1', branch: 'verbo/indicacao', from: 'main' };
     expect(
-      create.execute({
+      await create.execute({
         connection: 'claude-casa',
         runtime: CLAUDE,
         project: '/repos/loja',

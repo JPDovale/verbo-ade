@@ -17,10 +17,10 @@ export class BranchesService {
     private readonly manifests: ManifestsRepository,
   ) {}
 
-  execute(project: string): Result<Branches, AppError> {
-    const branches = this.git.branches(project);
+  async execute(project: string): Promise<Result<Branches, AppError>> {
+    const branches = await this.git.branches(project);
     if (!branches.ok) return branches;
-    const current = this.git.current(project);
+    const current = await this.git.current(project);
     if (!current.ok) return current;
     const manifest = this.manifests.read(project);
     if (!manifest.ok) return manifest;

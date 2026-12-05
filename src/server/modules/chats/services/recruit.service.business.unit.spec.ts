@@ -97,53 +97,61 @@ function world() {
 type Part = Parameters<RecruitService['execute']>[1];
 
 /** Como roda o subagente que a conversa recruta para a parte (ou o erro). */
-function runtimeFor(caller: Chat, part: Omit<Part, 'label' | 'task'>): unknown {
-  const helper = world().recruit.execute(caller, { label: 'parte', task: 'x', ...part }, ACCOUNTS);
+async function runtimeFor(caller: Chat, part: Omit<Part, 'label' | 'task'>): Promise<unknown> {
+  const helper = await world().recruit.execute(
+    caller,
+    { label: 'parte', task: 'x', ...part },
+    ACCOUNTS,
+  );
   return (helper.ok && helper.value.runtime) || (!helper.ok && helper.error.message);
 }
 
 /** Como roda no Codex o subagente de uma conversa do Claude Code com estas permissões. */
-function codex(permissionMode: (typeof CLAUDE)['permissionMode']): unknown {
+function codex(permissionMode: (typeof CLAUDE)['permissionMode']): Promise<unknown> {
   return runtimeFor({ ...CALLER, runtime: { ...CLAUDE, permissionMode } }, { provider: 'codex' });
 }
 
 /** Como roda no Claude Code o subagente de uma conversa do Codex com estas aprovações e sandbox. */
-function claude(runtime: Partial<typeof CODEX>): unknown {
+function claude(runtime: Partial<typeof CODEX>): Promise<unknown> {
   return runtimeFor({ ...CALLER, runtime: { ...CODEX, ...runtime } }, { provider: 'claude-code' });
 }
 
 describe('RecruitService', () => {
-  test('[RECRUT-BUS-U01] on the Codex, a subagent of Claude Code is as free as its caller, never more', () => {
+  test('[RECRUT-BUS-U01] on the Codex, a subagent of Claude Code is as free as its caller, never more', async () => {
     const base = { provider: 'codex', model: 'gpt-6.2-sol', reasoningEffort: 'medium' };
-    expect(codex('bypassPermissions')).toStrictEqual({
+    expect(await codex('bypassPermissions')).toStrictEqual({
       ...base,
       approvalPolicy: 'never',
       sandbox: 'danger-full-access',
     });
-    expect(codex('plan')).toStrictEqual({ ...base, approvalPolicy: 'never', sandbox: 'read-only' });
-    expect(codex('auto')).toStrictEqual({
+    expect(await codex('plan')).toStrictEqual({
+      ...base,
+      approvalPolicy: 'never',
+      sandbox: 'read-only',
+    });
+    expect(await codex('auto')).toStrictEqual({
       ...base,
       approvalPolicy: 'never',
       sandbox: 'workspace-write',
     });
-    expect(codex('dontAsk')).toStrictEqual({
+    expect(await codex('dontAsk')).toStrictEqual({
       ...base,
       approvalPolicy: 'never',
       sandbox: 'workspace-write',
     });
-    expect(codex('acceptEdits')).toStrictEqual({
+    expect(await codex('acceptEdits')).toStrictEqual({
       ...base,
       approvalPolicy: 'on-request',
       sandbox: 'workspace-write',
     });
-    expect(codex('default')).toStrictEqual({
+    expect(await codex('default')).toStrictEqual({
       ...base,
       approvalPolicy: 'untrusted',
       sandbox: 'workspace-write',
     });
   });
 
-  test('[RECRUT-BUS-U02] on Claude Code, a subagent of the Codex is as free as its caller, never more', () => {
+  test('[RECRUT-BUS-U02] on Claude Code, a subagent of the Codex is as free as its caller, never more', async () => {
     const base = {
       provider: 'claude-code',
       model: 'claude-opus-5-5',
@@ -151,42 +159,45 @@ describe('RecruitService', () => {
       allowedTools: [],
       disallowedTools: [],
     };
-    expect(claude({ sandbox: 'danger-full-access' })).toStrictEqual({
+    expect(await claude({ sandbox: 'danger-full-access' })).toStrictEqual({
       ...base,
       permissionMode: 'bypassPermissions',
     });
-    expect(claude({})).toStrictEqual({ ...base, permissionMode: 'acceptEdits' });
-    expect(claude({ sandbox: 'read-only' })).toStrictEqual({ ...base, permissionMode: 'plan' });
-    expect(claude({ approvalPolicy: 'on-request' })).toStrictEqual({
+    expect(await claude({})).toStrictEqual({ ...base, permissionMode: 'acceptEdits' });
+    expect(await claude({ sandbox: 'read-only' })).toStrictEqual({
+      ...base,
+      permissionMode: 'plan',
+    });
+    expect(await claude({ approvalPolicy: 'on-request' })).toStrictEqual({
       ...base,
       permissionMode: 'default',
     });
   });
 
-  test('[RECRUT-BUS-U03] on the caller’s provider it keeps every permission and changes only the model and the effort it was given', () => {
-    expect(runtimeFor(CALLER, { model: 'claude-haiku-5-5', effort: 'low' })).toStrictEqual({
+  test('[RECRUT-BUS-U03] on the caller’s provider it keeps every permission and changes only the model and the effort it was given', async () => {
+    expect(await runtimeFor(CALLER, { model: 'claude-haiku-5-5', effort: 'low' })).toStrictEqual({
       ...CLAUDE,
       model: 'claude-haiku-5-5',
       effort: 'low',
     });
-    expect(runtimeFor({ ...CALLER, runtime: CODEX }, {})).toStrictEqual({
+    expect(await runtimeFor({ ...CALLER, runtime: CODEX }, {})).toStrictEqual({
       ...CODEX,
       reasoningEffort: 'low',
     });
     expect(
-      runtimeFor({ ...CALLER, runtime: { ...CLAUDE, model: 'claude-opus-4-7' } }, {}),
+      await runtimeFor({ ...CALLER, runtime: { ...CLAUDE, model: 'claude-opus-4-7' } }, {}),
     ).toStrictEqual({ ...CLAUDE, model: 'claude-opus-4-7' });
   });
 
-  test('[RECRUT-BUS-U04] a model the provider does not offer, a provider with no account or an account of another provider is refused', () => {
-    expect(runtimeFor(CALLER, { model: 'gpt-6.2-sol' })).toBe(
+  test('[RECRUT-BUS-U04] a model the provider does not offer, a provider with no account or an account of another provider is refused', async () => {
+    expect(await runtimeFor(CALLER, { model: 'gpt-6.2-sol' })).toBe(
       'O Claude Code não oferece o modelo gpt-6.2-sol: use um dos da descrição.',
     );
-    expect(runtimeFor(CALLER, { account: 'codex-pessoal' })).toBe(
+    expect(await runtimeFor(CALLER, { account: 'codex-pessoal' })).toBe(
       'A conta codex-pessoal não é do Claude Code: use uma da descrição.',
     );
     const w = world();
-    const alone = w.recruit.execute(
+    const alone = await w.recruit.execute(
       CALLER,
       { label: 'parte', task: 'x', provider: 'codex' },
       ACCOUNTS.filter((account) => account.provider === 'claude-code'),
@@ -200,16 +211,16 @@ describe('RecruitService', () => {
     });
   });
 
-  test('[RECRUT-BUS-U05] the subagent takes the chosen account, else the caller’s on the same provider, else the first of the provider', () => {
+  test('[RECRUT-BUS-U05] the subagent takes the chosen account, else the caller’s on the same provider, else the first of the provider', async () => {
     const w = world();
-    const chosen = w.recruit.execute(
+    const chosen = await w.recruit.execute(
       CALLER,
       { label: 'a', task: 'x', account: 'claude-pessoal' },
       ACCOUNTS,
     );
-    const same = w.recruit.execute(CALLER, { label: 'b', task: 'x' }, ACCOUNTS);
+    const same = await w.recruit.execute(CALLER, { label: 'b', task: 'x' }, ACCOUNTS);
     w.links.link('pessoa', 'codex-pessoal');
-    const first = w.recruit.execute(CALLER, { label: 'c', task: 'x' }, ACCOUNTS);
+    const first = await w.recruit.execute(CALLER, { label: 'c', task: 'x' }, ACCOUNTS);
     const ids = [chosen, same, first].map((one) => one.ok && one.value.id);
     expect(ids).toStrictEqual(['2026-12-01-t1', '2026-12-01-t2', '2026-12-01-t3']);
     expect(ids.map((id) => w.links.find(String(id)))).toStrictEqual([
@@ -219,16 +230,16 @@ describe('RecruitService', () => {
     ]);
   });
 
-  test('[RECRUT-BUS-U06] the subagent works where the caller does: its copy, else the worktree it created to iterate, else the project root', () => {
+  test('[RECRUT-BUS-U06] the subagent works where the caller does: its copy, else the worktree it created to iterate, else the project root', async () => {
     const w = world();
     const copy = { path: '/copias/loja-t1', branch: 'verbo/loja', from: 'main' };
-    const worktreeOf = (caller: Chat) => {
-      const helper = w.recruit.execute(caller, { label: 'parte', task: 'x' }, ACCOUNTS);
+    const worktreeOf = async (caller: Chat) => {
+      const helper = await w.recruit.execute(caller, { label: 'parte', task: 'x' }, ACCOUNTS);
       const chat = helper.ok && w.transcripts.read(helper.value.id);
       return chat && chat.ok && [chat.value.project, chat.value.worktree];
     };
-    expect(worktreeOf({ ...CALLER, worktree: copy })).toStrictEqual(['/loja', copy]);
-    expect(worktreeOf(CALLER)).toStrictEqual(['/loja', undefined]);
+    expect(await worktreeOf({ ...CALLER, worktree: copy })).toStrictEqual(['/loja', copy]);
+    expect(await worktreeOf(CALLER)).toStrictEqual(['/loja', undefined]);
     w.records.put({
       id: 'iteracao-t1',
       project: '/loja',
@@ -243,7 +254,7 @@ describe('RecruitService', () => {
       kind: 'task',
       chat: 'pessoa',
     });
-    expect(worktreeOf(CALLER)).toStrictEqual([
+    expect(await worktreeOf(CALLER)).toStrictEqual([
       '/loja',
       { path: '/copias/iteracao-t1', branch: 'verbo/iteracao', from: 'main' },
     ]);

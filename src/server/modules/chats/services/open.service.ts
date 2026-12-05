@@ -30,16 +30,16 @@ export class OpenService {
   async execute({ worktree: choice, ...opening }: Request): Promise<Result<Chat, AppError>> {
     const wrong = unfit(this.runtimes.descriptors, opening.runtime);
     if (wrong !== undefined) return fail({ code: 'runtime-invalid', message: wrong });
-    if (choice === undefined) return this.create.execute(opening);
+    if (choice === undefined) return await this.create.execute(opening);
     if (opening.project === undefined)
       return fail({
         code: 'no-project',
         message: 'Só um chat de um projeto trabalha numa worktree.',
       });
-    const lineup = this.lineups.execute(opening);
+    const lineup = await this.lineups.execute(opening);
     if (!lineup.ok) return lineup;
     const worktree = await this.pick.execute(opening.project, choice);
     if (!worktree.ok) return worktree;
-    return this.create.execute({ ...opening, worktree: worktree.value });
+    return await this.create.execute({ ...opening, worktree: worktree.value });
   }
 }

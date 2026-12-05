@@ -49,6 +49,7 @@ import { CheckService } from '../../tests/services/check.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from '../../tests/services/lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -117,7 +118,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -423,7 +424,7 @@ describe('EvalsService', () => {
     await results;
     expect(scripted.spawned[0]?.env).toStrictEqual({
       VERBO_BASE: 'features',
-      ...expose.execute(w.project, 'verbo/busca'),
+      ...(await expose.execute(w.project, 'verbo/busca')),
     });
   });
 });

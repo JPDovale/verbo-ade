@@ -46,6 +46,7 @@ import { RoundsService } from './rounds.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from '../../tests/services/lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 
 function root(): string {
@@ -135,7 +136,7 @@ function world(agent: Agent = DEV, task: Partial<Chat> = {}, head: string | null
   const launched: (readonly [string, string])[] = [];
   const launch: Launch = (id, text) => {
     launched.push([id, text]);
-    return ok(replied('Corrigi.'));
+    return Promise.resolve(ok(replied('Corrigi.')));
   };
   return { project, transcripts, supervisor, rounds, launch, launched };
 }
@@ -155,7 +156,7 @@ function checks(git: GitMock, copies: string): CheckService {
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const provision = new ProvisionService(
@@ -281,13 +282,15 @@ describe('RoundsService', () => {
   test('[ROUNDS-BUS-U05] a retry the chat refuses, or a retried turn that fails, ends the rounds with it', async () => {
     const busy = { code: 'busy', message: 'Este chat já está respondendo.' };
     const refusing = world();
-    const done = refusing.rounds.execute('tarefa', replied('Feito.'), () => fail(busy));
+    const done = refusing.rounds.execute('tarefa', replied('Feito.'), () =>
+      Promise.resolve(fail(busy)),
+    );
     await settle();
     refusing.supervisor.spawned[0]?.finish(1);
     expect(await done).toStrictEqual({ ok: false, error: busy });
     const broken = world();
     const lost = broken.rounds.execute('tarefa', replied('Feito.'), () =>
-      ok(Promise.resolve(ok({ ok: false, text: 'Caiu.' }))),
+      Promise.resolve(ok(Promise.resolve(ok({ ok: false, text: 'Caiu.' })))),
     );
     await settle();
     broken.supervisor.spawned[0]?.finish(1);

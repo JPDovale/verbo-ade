@@ -63,28 +63,28 @@ function world() {
 }
 
 describe('CastService', () => {
-  test('[PJCSTS-BUS-U01] outside a project, the agent of the config folder runs as its file says', () => {
-    expect(world().cast.execute('vega')).toStrictEqual({ ok: true, value: VEGA });
+  test('[PJCSTS-BUS-U01] outside a project, the agent of the config folder runs as its file says', async () => {
+    expect(await world().cast.execute('vega')).toStrictEqual({ ok: true, value: VEGA });
   });
 
-  test('[PJCSTS-BUS-U02] in a project, the person without a choice runs the default runtime', () => {
+  test('[PJCSTS-BUS-U02] in a project, the person without a choice runs the default runtime', async () => {
     const { repo, cast } = world();
-    expect(cast.execute('vega', repo)).toStrictEqual({ ok: true, value: VEGA });
+    expect(await cast.execute('vega', repo)).toStrictEqual({ ok: true, value: VEGA });
   });
 
-  test('[PJCSTS-BUS-U03] in a project, the runtime the person chose replaces the default', () => {
+  test('[PJCSTS-BUS-U03] in a project, the runtime the person chose replaces the default', async () => {
     const { repo, people, cast } = world();
     people.choose(repo, 'ana-souza', 'vega', CODEX);
-    expect(cast.execute('vega', repo)).toStrictEqual({
+    expect(await cast.execute('vega', repo)).toStrictEqual({
       ok: true,
       value: { ...VEGA, runtime: CODEX },
     });
-    expect(cast.execute('vega')).toStrictEqual({ ok: true, value: VEGA });
+    expect(await cast.execute('vega')).toStrictEqual({ ok: true, value: VEGA });
   });
 
-  test('[PJCSTS-BUS-U04] an agent the project does not have is not found', () => {
+  test('[PJCSTS-BUS-U04] an agent the project does not have is not found', async () => {
     const { repo, cast } = world();
-    expect(cast.execute('sirius', repo)).toStrictEqual({
+    expect(await cast.execute('sirius', repo)).toStrictEqual({
       ok: false,
       error: {
         code: 'not-found',

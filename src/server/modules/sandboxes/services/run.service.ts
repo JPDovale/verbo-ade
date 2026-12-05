@@ -10,7 +10,9 @@ import type { Check } from './health.service';
  * Roda um comando na cópia de um sandbox até ele sair, com a saída indo para o sandbox e o comando
  * guardado como o que roda nele agora (é ele que parar interrompe). Com as portas a conferir
  * (`watch`), o sandbox fica `starting` e passa a `running` quando todas responderem (cada uma que
- * responde fica anotada como saudável). Devolve o código de saída.
+ * responde fica anotada como saudável). Devolve o código de saída. Sem prazo, de propósito: a
+ * aplicação é um servidor que fica no ar até alguém parar (e a limpeza apaga o sandbox sem uso), e os
+ * passos de `setup`/`seed` rodam sem entrada e param pelo botão (ver `docs/servidor.md`).
  */
 export class RunService {
   constructor(

@@ -14,6 +14,7 @@ import { PlanService } from './plan.service';
 import { PrepareService } from './prepare.service';
 
 import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 
 function folder(): string {
@@ -53,7 +54,7 @@ function world(busy: readonly number[] = []) {
   const prepare = new PrepareService(
     records,
     new PlanService(new RecipesRepository(disk), disk, new YamlAdapter()),
-    new LeaseService(records, table, new RecordedDocker()),
+    new LeaseService(records, table, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const record: SandboxRecord = {

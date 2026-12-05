@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { ProcessRow } from '../../../../../shared/kernel/process-tree';
 import { ok, type Result } from '../../../../../shared/kernel/result';
@@ -14,8 +14,8 @@ export interface WindowsTools {
   readonly powershell: string;
   /** Roda o programa e devolve a saída, sem segurar o servidor. */
   readonly query?: (file: string, args: readonly string[]) => Promise<string>;
-  /** Roda o programa até o fim (lança quando ele falha). */
-  readonly run?: (file: string, args: readonly string[]) => void;
+  /** Roda o programa até o fim (lança quando ele falha); a montagem dá um com prazo. */
+  readonly run: (file: string, args: readonly string[]) => void;
 }
 
 /** Uma linha da consulta: o processo, o pai, as duas CPUs e a memória (uma linha torta fica de fora). */
@@ -32,9 +32,13 @@ function rowOf(line: string): ProcessRow[] {
   return Object.values(row).every(Number.isFinite) ? [row] : [];
 }
 
+/** Quanto uma consulta do PowerShell pode levar. */
+const QUERY_TIMEOUT_MS = 30_000;
+
 function queried(file: string, args: readonly string[]): Promise<string> {
+  const options = { encoding: 'utf8' as const, windowsHide: true, timeout: QUERY_TIMEOUT_MS };
   return new Promise((done, failed) => {
-    execFile(file, [...args], { encoding: 'utf8', windowsHide: true }, (error, stdout) => {
+    execFile(file, [...args], options, (error, stdout) => {
       if (error) failed(error);
       else done(stdout);
     });
@@ -54,12 +58,22 @@ export class WindowsCimAdapter extends ProcessTreeProvider {
 
   private readonly query: (file: string, args: readonly string[]) => Promise<string>;
 
-  private readonly run: (file: string, args: readonly string[]) => void;
-
   constructor(private readonly tools: WindowsTools) {
     super();
     this.query = tools.query ?? queried;
-    this.run = tools.run ?? ((file, args) => void execFileSync(file, args, { windowsHide: true }));
+  }
+
+  /** A hora em que o processo nasceu (`CreationDate` do CIM); nada na consulta, ele saiu. */
+  override async identity(pid: number): Promise<Result<string | null, AppError>> {
+    const filter = `ProcessId=${String(Math.trunc(pid))}`;
+    const command = `(Get-CimInstance Win32_Process -Filter "${filter}").CreationDate.ToString('o')`;
+    try {
+      const args = ['-NoProfile', '-NonInteractive', '-Command', command];
+      const started = (await this.query(this.tools.powershell, args)).trim();
+      return ok(started === '' ? null : started);
+    } catch {
+      return ok(null);
+    }
   }
 
   /** Começa uma consulta, se nenhuma está a caminho: ela troca a tabela quando volta. */
@@ -87,7 +101,7 @@ export class WindowsCimAdapter extends ProcessTreeProvider {
 
   override stop(leader: number, force: boolean): Result<boolean, AppError> {
     try {
-      this.run('taskkill', ['/pid', String(leader), '/T', ...(force ? ['/F'] : [])]);
+      this.tools.run('taskkill', ['/pid', String(leader), '/T', ...(force ? ['/F'] : [])]);
       return ok(true);
     } catch {
       // A árvore já tinha saído.

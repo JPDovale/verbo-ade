@@ -14,12 +14,12 @@ export class ChooseService {
     private readonly select: SelectService,
   ) {}
 
-  execute(
+  async execute(
     folder: string,
     services: readonly string[] | null,
     owner?: Owner,
-  ): Result<Chosen, AppError> {
-    const record = this.register.execute(folder, owner);
+  ): Promise<Result<Chosen, AppError>> {
+    const record = await this.register.execute(folder, owner);
     if (!record.ok) return record;
     return this.select.execute(record.value.id, services);
   }

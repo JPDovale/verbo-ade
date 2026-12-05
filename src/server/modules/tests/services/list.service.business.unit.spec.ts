@@ -41,6 +41,7 @@ import { WaitService } from './wait.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -103,7 +104,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -187,12 +188,12 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
 }
 
 describe('ListService', () => {
-  test('[LIST6-BUS-U01] the board has the slots, the suites and the runs of the project, newest first', () => {
+  test('[LIST6-BUS-U01] the board has the slots, the suites and the runs of the project, newest first', async () => {
     const w = world();
     const other = world();
-    other.request.execute({ source: other.project, suites: [], requester: null });
-    w.request.execute({ source: w.project, suites: [], requester: null });
-    w.request.execute({ source: w.project, suites: ['e2e'], requester: 'chat-1' });
+    await other.request.execute({ source: other.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: ['e2e'], requester: 'chat-1' });
     expect(w.board.execute(w.project)).toStrictEqual({
       ok: true,
       value: {
@@ -233,11 +234,11 @@ describe('ListService', () => {
     });
   });
 
-  test('[LIST6-BUS-U04] only the newest runs up to the limit come, with how many the project has in all', () => {
+  test('[LIST6-BUS-U04] only the newest runs up to the limit come, with how many the project has in all', async () => {
     const w = world();
-    w.request.execute({ source: w.project, suites: [], requester: null });
-    w.request.execute({ source: w.project, suites: ['e2e'], requester: 'chat-1' });
-    w.request.execute({ source: w.project, suites: ['unit'], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: ['e2e'], requester: 'chat-1' });
+    await w.request.execute({ source: w.project, suites: ['unit'], requester: null });
     expect(w.board.execute(w.project, 2)).toStrictEqual({
       ok: true,
       value: {
@@ -292,10 +293,10 @@ describe('ListService', () => {
     });
   });
 
-  test('[LIST6-BUS-U05] asked by chats or folders, only their runs come, and the total is theirs', () => {
+  test('[LIST6-BUS-U05] asked by chats or folders, only their runs come, and the total is theirs', async () => {
     const w = world();
-    w.request.execute({ source: w.project, suites: [], requester: null });
-    w.request.execute({ source: w.project, suites: ['e2e'], requester: 'chat-1' });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: ['e2e'], requester: 'chat-1' });
     const idsOf = (chats: readonly string[], sources: readonly string[]) => {
       const board = w.board.execute(w.project, 50, { chats, sources });
       return board.ok && [board.value.total, board.value.runs.map((run) => run.requester)];
@@ -310,10 +311,10 @@ describe('ListService', () => {
     ]);
   });
 
-  test('[LIST6-BUS-U06] since a moment, folders and branches only match runs from then on; the chat that asked always does', () => {
+  test('[LIST6-BUS-U06] since a moment, folders and branches only match runs from then on; the chat that asked always does', async () => {
     const w = world();
-    w.request.execute({ source: w.project, suites: [], requester: null });
-    w.request.execute({ source: w.project, suites: ['e2e'], requester: 'chat-1' });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: ['e2e'], requester: 'chat-1' });
     const later = '2026-11-26T12:01:00.000Z';
     const totalOf = (asked: Parameters<typeof w.board.execute>[2]) => {
       const board = w.board.execute(w.project, 50, asked);
@@ -324,11 +325,11 @@ describe('ListService', () => {
     expect(totalOf({ sources: [w.project], since: AT })).toBe(2);
   });
 
-  test('[LIST6-BUS-U07] asked for the live ones, only what runs or waits in the queue comes, with their total', () => {
+  test('[LIST6-BUS-U07] asked for the live ones, only what runs or waits in the queue comes, with their total', async () => {
     const w = world();
-    w.request.execute({ source: w.project, suites: [], requester: null });
-    w.request.execute({ source: w.project, suites: ['e2e'], requester: 'chat-1' });
-    w.request.execute({ source: w.project, suites: ['unit'], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: ['e2e'], requester: 'chat-1' });
+    await w.request.execute({ source: w.project, suites: ['unit'], requester: null });
     w.queue.update('t-t1', { status: 'passed', finished: AT });
     const board = w.board.execute(w.project, 50, { live: true });
     expect(board.ok && [board.value.total, board.value.runs.map((run) => run.id)]).toStrictEqual([

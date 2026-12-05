@@ -70,7 +70,9 @@ const PLAN: Plan = {
  * CheckoutService, na pasta dos sandboxes) gravado com uma porta. `folders` troca o provider da
  * pasta dos sandboxes na hora de apagar.
  */
-function world(folders: (copies: string) => DocumentsProvider = (copies) => new FsAdapter(copies)) {
+async function world(
+  folders: (copies: string) => DocumentsProvider = (copies) => new FsAdapter(copies),
+) {
   const repo = folder();
   const copies = folder();
   const git = new FixedMock([repo]);
@@ -86,7 +88,7 @@ function world(folders: (copies: string) => DocumentsProvider = (copies) => new 
   );
   const launch = new LaunchService(records, runs, stage, run);
   const checkout = new CheckoutService(git, new FsAdapter(copies), new FixedClock());
-  const copy = checkout.execute({ project: repo, name: 'Loja', from: 'main', branch: null });
+  const copy = await checkout.execute({ project: repo, name: 'Loja', from: 'main', branch: null });
   const record: SandboxRecord = {
     id: 'loja-t1',
     project: repo,
@@ -112,7 +114,7 @@ function world(folders: (copies: string) => DocumentsProvider = (copies) => new 
 
 describe('RemoveService', () => {
   test('[REMO3-BUS-U01] the worktree, the folder, the record and the memory of the sandbox go away', async () => {
-    const { git, records, runs, docker, record, copy, remove } = world();
+    const { git, records, runs, docker, record, copy, remove } = await world();
     runs.append('loja-t1', 'saída antiga\n');
     expect(copy).toStrictEqual({
       ok: true,
@@ -128,7 +130,7 @@ describe('RemoveService', () => {
   });
 
   test('[REMO3-BUS-U02] a running application is stopped before the copy goes away', async () => {
-    const { runs, supervisor, launch, record, remove } = world();
+    const { runs, supervisor, launch, record, remove } = await world();
     const launched = launch.execute(record, PLAN);
     await settle();
     expect(runs.status('loja-t1')).toBe('running');
@@ -140,7 +142,7 @@ describe('RemoveService', () => {
 
   test('[REMO3-BUS-U03] a copy that cannot be discarded keeps the record', async () => {
     const error = { code: 'io-failed', message: 'loja-t1: ocupado' };
-    const { records, record, remove } = world(
+    const { records, record, remove } = await world(
       (copies) => new FaultyMock(new FsAdapter(copies), { 'loja-t1': error }),
     );
     expect(await remove.execute('loja-t1')).toStrictEqual({ ok: false, error });
@@ -148,7 +150,7 @@ describe('RemoveService', () => {
   });
 
   test('[REMO3-BUS-U04] an unknown sandbox is refused', async () => {
-    const { git, record, remove } = world();
+    const { git, record, remove } = await world();
     expect(await remove.execute('fantasma')).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'O sandbox fantasma não existe.' },

@@ -13,8 +13,8 @@ export class RemoveHandler implements Handler {
 
   constructor(private readonly service: RemoveService) {}
 
-  handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    const removed = this.service.execute(input.project, input.slug);
-    return Promise.resolve(removed.ok ? ok({ project: input.project, slug: input.slug }) : removed);
+  async handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
+    const removed = await this.service.execute(input.project, input.slug);
+    return removed.ok ? ok({ project: input.project, slug: input.slug }) : removed;
   }
 }

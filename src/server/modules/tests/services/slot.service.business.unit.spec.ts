@@ -41,6 +41,7 @@ import { WaitService } from './wait.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -100,7 +101,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -186,7 +187,7 @@ function slotOf(w: World, fields: Partial<SandboxRecord> = {}): SandboxRecord {
 }
 
 describe('SlotService', () => {
-  test('[SLOT-BUS-U01] the first use of a slot makes a detached worktree of the snapshot, recorded as a slot', () => {
+  test('[SLOT-BUS-U01] the first use of a slot makes a detached worktree of the snapshot, recorded as a slot', async () => {
     const w = world();
     const path = slotPath(w, 'tests-loja-1-t1');
     const record = {
@@ -202,26 +203,29 @@ describe('SlotService', () => {
       created: AT,
       kind: 'slot',
     };
-    expect(w.slots.execute(w.project, 1, 'foto-1')).toStrictEqual({ ok: true, value: record });
+    expect(await w.slots.execute(w.project, 1, 'foto-1')).toStrictEqual({
+      ok: true,
+      value: record,
+    });
     expect(w.git.worktrees).toStrictEqual([{ path, checkout: { from: 'foto-1', branch: null } }]);
     expect(w.records.all()).toStrictEqual({ ok: true, value: [record] });
     expect(readdirSync(w.copies)).toStrictEqual(['tests-loja-1-t1']);
   });
 
-  test('[SLOT-BUS-U02] the slot is reused: the new snapshot is checked out in the same copy', () => {
+  test('[SLOT-BUS-U02] the slot is reused: the new snapshot is checked out in the same copy', async () => {
     const w = world();
-    const first = w.slots.execute(w.project, 1, 'foto-1');
-    expect(w.slots.execute(w.project, 1, 'foto-2')).toStrictEqual(first);
+    const first = await w.slots.execute(w.project, 1, 'foto-1');
+    expect(await w.slots.execute(w.project, 1, 'foto-2')).toStrictEqual(first);
     expect(w.git.worktrees.length).toBe(1);
     expect(w.git.checkouts).toStrictEqual([
       { path: slotPath(w, 'tests-loja-1-t1'), commit: 'foto-2' },
     ]);
   });
 
-  test('[SLOT-BUS-U03] another slot number gets its own copy', () => {
+  test('[SLOT-BUS-U03] another slot number gets its own copy', async () => {
     const w = world();
-    w.slots.execute(w.project, 1, 'foto-1');
-    w.slots.execute(w.project, 2, 'foto-1');
+    await w.slots.execute(w.project, 1, 'foto-1');
+    await w.slots.execute(w.project, 2, 'foto-1');
     expect(w.git.worktrees.map((worktree) => worktree.path)).toStrictEqual([
       slotPath(w, 'tests-loja-1-t1'),
       slotPath(w, 'tests-loja-2-t2'),
@@ -229,10 +233,10 @@ describe('SlotService', () => {
     expect(w.git.checkouts).toStrictEqual([]);
   });
 
-  test('[SLOT-BUS-U04] a sandbox with the same name is not a slot', () => {
+  test('[SLOT-BUS-U04] a sandbox with the same name is not a slot', async () => {
     const w = world();
     slotOf(w, { id: 'tests-1', kind: 'sandbox' });
-    expect(w.slots.execute(w.project, 1, 'foto-1')).toStrictEqual({
+    expect(await w.slots.execute(w.project, 1, 'foto-1')).toStrictEqual({
       ok: true,
       value: {
         id: 'tests-loja-1-t1',
@@ -251,9 +255,9 @@ describe('SlotService', () => {
     expect(w.git.checkouts).toStrictEqual([]);
   });
 
-  test('[SLOT-BUS-U05] a worktree that does not come up leaves no folder behind', () => {
+  test('[SLOT-BUS-U05] a worktree that does not come up leaves no folder behind', async () => {
     const w = world();
-    expect(w.slots.execute(w.project, 1, 'foto-9')).toStrictEqual({
+    expect(await w.slots.execute(w.project, 1, 'foto-9')).toStrictEqual({
       ok: false,
       error: { code: 'worktree-failed', message: 'A worktree não nasceu: foto-9?' },
     });

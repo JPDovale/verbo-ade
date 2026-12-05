@@ -13,6 +13,7 @@
       "src/server/assembly/triggers.ts": "A parte da montagem do servidor dos gatilhos: as operações e o agendador, que sobe com o servidor, chamada pelo index.ts.",
       "src/server/assembly/commands.ts": "A parte da montagem do servidor da fila de comandos dos agentes: o portão dos turnos e as rotas da configuração e do estado, chamada pelo index.ts.",
       "src/server/assembly/harnesses.ts": "A parte da montagem do servidor dos harnesses de agentes: um adapter por harness e o sistema em que o binário nativo de cada um roda, chamada pelo index.ts.",
+      "src/server/assembly/survival.ts": "A parte da montagem do servidor que o mantém de pé: os prazos, o registro, os erros soltos do processo, os órfãos de uma vida anterior e a parada nos sinais, chamada pelo index.ts.",
       "src/server/assembly/system.ts": "A parte da montagem do servidor que escolhe o que depende do sistema operacional da máquina: a tabela de processos, o serviço do sistema, o shell dos terminais, o interpretador dos scripts e o socket local, chamada pelo index.ts e pelo sandboxes.ts."
     },
     "folders": {
@@ -137,7 +138,7 @@
         "cli": "Os comandos (check, test, format, hooks, pre-commit, commit-msg) e a leitura dos argumentos.",
         "shared": "O que todo gate usa: arquivos, leitura de código, caminhos, problemas, papéis e o manifesto.",
         "shared/config": "As variáveis de ambiente da ferramenta.",
-        "structure": "As regras de estrutura VERBO-S001 a S023.",
+        "structure": "As regras de estrutura VERBO-S001 a S027.",
         "tests": "O motor de testes: definições, regras das specs (VERBO-T), execução, baselines e mutação.",
         "gates": "Cada gate do pnpm check e a ordem em que rodam.",
         "diff": "A política de diff: achados FIX e HUMAN sobre o que mudou."

@@ -18,10 +18,10 @@ export class RequestService {
     private readonly lineage: LineageService,
   ) {}
 
-  execute(request: Request): Result<TestRun, AppError> {
-    const queued = this.enqueue.execute({
+  async execute(request: Request): Promise<Result<TestRun, AppError>> {
+    const queued = await this.enqueue.execute({
       ...request,
-      base: this.lineage.execute(request.source),
+      base: await this.lineage.execute(request.source),
     });
     if (!queued.ok) return queued;
     this.pump.execute(queued.value.project);

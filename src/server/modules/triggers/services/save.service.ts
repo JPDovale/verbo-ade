@@ -16,18 +16,18 @@ export class SaveService {
     private readonly list: ListService,
   ) {}
 
-  execute(saving: Saving): Result<Trigger, AppError> {
+  async execute(saving: Saving): Promise<Result<Trigger, AppError>> {
     const written = this.write.execute(saving);
     if (!written.ok) return written;
     if (saving.slug === undefined) {
-      const armed = this.toggle.execute(saving.project, written.value, true);
+      const armed = await this.toggle.execute(saving.project, written.value, true);
       if (!armed.ok && armed.error.code !== 'no-person') return armed;
     }
-    return this.found(saving.project, written.value);
+    return await this.found(saving.project, written.value);
   }
 
-  private found(project: string, slug: string): Result<Trigger, AppError> {
-    const listed = this.list.execute(project);
+  private async found(project: string, slug: string): Promise<Result<Trigger, AppError>> {
+    const listed = await this.list.execute(project);
     if (!listed.ok) return listed;
     const trigger = listed.value.triggers.find((candidate) => candidate.slug === slug);
     return trigger ? ok(trigger) : fail({ code: 'not-found', message: `Nenhum gatilho ${slug}.` });

@@ -25,7 +25,7 @@ export class DiscardService {
     const downed = await this.containers.down(sidecarOf(record), copy ? record.path : '');
     if (!downed.ok) return downed;
     if (copy) {
-      const removed = this.git.removeWorktree(record.project, record.path);
+      const removed = await this.git.removeWorktree(record.project, record.path);
       if (!removed.ok) return removed;
       const cleaned = this.folders.remove(record.id);
       if (!cleaned.ok) return cleaned;

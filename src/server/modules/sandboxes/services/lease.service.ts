@@ -3,6 +3,7 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import type { ContainersProvider } from '../../../shared/providers/containers/containers.provider';
+import type { LogProvider } from '../../../shared/providers/log/log.provider';
 import type { PortsProvider } from '../../../shared/providers/ports/ports.provider';
 import type { RecordsRepository } from '../repositories/records.repository';
 
@@ -33,6 +34,7 @@ export class LeaseService {
     private readonly records: RecordsRepository,
     private readonly ports: PortsProvider,
     private readonly containers: ContainersProvider,
+    private readonly log: LogProvider,
   ) {}
 
   execute<T>(
@@ -42,7 +44,16 @@ export class LeaseService {
     commit: (ports: Ports) => Result<T, AppError>,
   ): Promise<Result<T, AppError>> {
     const turn = this.queue.then(() => this.lease(id, names, kept, commit));
-    this.queue = turn.catch(() => null);
+    // A fila segue depois de uma vez que lançou; quem pediu recebe a rejeição, e o registro, o erro.
+    this.queue = turn.catch((error: unknown) => {
+      this.log.write({
+        level: 'error',
+        scope: 'sandboxes',
+        message: `A reserva de portas de ${id} lançou.`,
+        error,
+      });
+      return null;
+    });
     return turn;
   }
 

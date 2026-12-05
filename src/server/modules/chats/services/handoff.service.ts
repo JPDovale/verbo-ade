@@ -38,14 +38,14 @@ export class HandoffService {
     if (conversation === undefined) return await this.opened(chat, agent, name);
     const child = this.continued(chat, agent, conversation);
     if (!child.ok) return child;
-    const guarded = this.guarded(child.value.worktree, agent);
+    const guarded = await this.guarded(child.value.worktree, agent);
     return guarded.ok ? child : guarded;
   }
 
   /** A cópia (se há uma) está na branch da tarefa. */
-  private guarded(worktree: Worktree | null, agent: Agent): Result<true, AppError> {
+  private async guarded(worktree: Worktree | null, agent: Agent): Promise<Result<true, AppError>> {
     if (worktree === null) return ok(true);
-    const guarded = this.guard.execute(worktree.path, worktree.branch);
+    const guarded = await this.guard.execute(worktree.path, worktree.branch);
     if (guarded.ok) return guarded;
     return fail({
       code: guarded.error.code,
@@ -83,9 +83,9 @@ export class HandoffService {
       });
     const { worktree, fresh } = place.value;
     // A cópia de quem delega é conferida antes do chat novo, para não sobrar um chat sem tarefa.
-    const guarded = fresh ? ok(true) : this.guarded(worktree, agent);
+    const guarded = fresh ? ok(true) : await this.guarded(worktree, agent);
     if (!guarded.ok) return guarded;
-    const created = this.create.execute({
+    const created = await this.create.execute({
       subject: { kind: 'agent', slug: agent.slug },
       parent: chat.id,
       project: chat.project,

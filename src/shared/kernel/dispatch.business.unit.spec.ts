@@ -4,6 +4,7 @@ import { defineContract } from './contract';
 import { fail, ok } from './result';
 import { dispatch } from './dispatch';
 import type { Handler } from './handler';
+import type { LogEntry } from './log';
 
 const contract = defineContract('notes', {
   read: {
@@ -74,6 +75,41 @@ describe('dispatch', () => {
     expect(await dispatch(handler, { id: '1' })).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'Nada aqui.' },
+    });
+  });
+
+  test('[DISP-BUS-U06] a handler that throws fails with internal and the error goes to the log', async () => {
+    const written: LogEntry[] = [];
+    const log = {
+      write: (entry: LogEntry) => {
+        written.push(entry);
+        return ok('a1b2');
+      },
+    };
+    const error = new Error('quebrou');
+    const thrower: Handler = {
+      contract: contract.read,
+      handle: () => {
+        throw error;
+      },
+    };
+    expect(await dispatch(thrower, { id: '1' }, log)).toStrictEqual({
+      ok: false,
+      error: { code: 'internal', message: 'Erro interno ao atender notes:read (registro a1b2).' },
+    });
+    expect(written).toStrictEqual([
+      { level: 'error', scope: 'notes:read', message: 'O handler lançou uma exceção.', error },
+    ]);
+  });
+
+  test('[DISP-BUS-U07] a rejected handler without a log still fails with internal', async () => {
+    const rejecting: Handler = {
+      contract: contract.read,
+      handle: () => Promise.reject(new Error('quebrou')),
+    };
+    expect(await dispatch(rejecting, { id: '1' })).toStrictEqual({
+      ok: false,
+      error: { code: 'internal', message: 'Erro interno ao atender notes:read.' },
     });
   });
 });

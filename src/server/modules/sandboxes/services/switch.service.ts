@@ -30,7 +30,7 @@ export class SwitchService {
     services: readonly string[] | null,
     owner?: Owner,
   ): Promise<Result<SandboxRecord, AppError>> {
-    const chosen = this.choose.execute(folder, services, owner);
+    const chosen = await this.choose.execute(folder, services, owner);
     if (!chosen.ok) return chosen;
     const { record, changed } = chosen.value;
     if (!changed || !this.busy(record.path)) return ok(record);

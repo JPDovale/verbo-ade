@@ -41,7 +41,8 @@ export class FixedMock extends GitProvider {
     super();
   }
 
-  override root(folder: string): Result<string, AppError> {
+  /** A raiz, sem esperar: o dublê responde na hora, e os outros métodos a usam. */
+  private rootOf(folder: string): Result<string, AppError> {
     const added = [...this.mains.keys()].find(
       (path) => folder === path || folder.startsWith(`${path}/`),
     );
@@ -54,21 +55,25 @@ export class FixedMock extends GitProvider {
       : ok(found);
   }
 
-  override author(): Result<string | null, AppError> {
-    return ok(this.name);
+  override root(folder: string): Promise<Result<string, AppError>> {
+    return Promise.resolve(this.rootOf(folder));
   }
 
-  override branches(folder: string): Result<readonly string[], AppError> {
-    const root = this.root(folder);
-    return root.ok ? ok(this.known.all) : root;
+  override author(): Promise<Result<string | null, AppError>> {
+    return Promise.resolve(ok(this.name));
+  }
+
+  override branches(folder: string): Promise<Result<readonly string[], AppError>> {
+    const root = this.rootOf(folder);
+    return Promise.resolve(root.ok ? ok(this.known.all) : root);
   }
 
   /** Uma worktree criada está na branch com que nasceu; o resto, na branch atual conhecida. */
-  override current(folder: string): Result<string | null, AppError> {
+  override current(folder: string): Promise<Result<string | null, AppError>> {
     const added = this.worktrees.find((worktree) => worktree.path === folder);
-    if (added !== undefined) return ok(added.checkout.branch);
-    const root = this.root(folder);
-    return root.ok ? ok(this.known.current) : root;
+    if (added !== undefined) return Promise.resolve(ok(added.checkout.branch));
+    const root = this.rootOf(folder);
+    return Promise.resolve(root.ok ? ok(this.known.current) : root);
   }
 
   override syncBase(folder: string, base: string): Promise<Result<string | null, AppError>> {
@@ -76,82 +81,94 @@ export class FixedMock extends GitProvider {
     return Promise.resolve(this.syncError === undefined ? ok(null) : fail(this.syncError));
   }
 
-  override addWorktree(folder: string, path: string, checkout: Checkout): Result<string, AppError> {
-    const root = this.root(folder);
-    if (!root.ok) return root;
+  override addWorktree(
+    folder: string,
+    path: string,
+    checkout: Checkout,
+  ): Promise<Result<string, AppError>> {
+    const root = this.rootOf(folder);
+    if (!root.ok) return Promise.resolve(root);
     if (!this.known.all.includes(checkout.from))
-      return fail({ code: 'worktree-failed', message: `A worktree não nasceu: ${checkout.from}?` });
+      return Promise.resolve(
+        fail({ code: 'worktree-failed', message: `A worktree não nasceu: ${checkout.from}?` }),
+      );
     if (
       checkout.branch !== null &&
       checkout.branch !== checkout.from &&
       this.known.all.includes(checkout.branch)
     )
-      return fail({
-        code: 'worktree-failed',
-        message: `A worktree não nasceu: a branch ${checkout.branch} já existe.`,
-      });
+      return Promise.resolve(
+        fail({
+          code: 'worktree-failed',
+          message: `A worktree não nasceu: a branch ${checkout.branch} já existe.`,
+        }),
+      );
     this.worktrees.push({ path, checkout });
     this.mains.set(path, root.value);
-    return ok(path);
+    return Promise.resolve(ok(path));
   }
 
-  override removeWorktree(_folder: string, path: string): Result<string, AppError> {
+  override removeWorktree(_folder: string, path: string): Promise<Result<string, AppError>> {
     const index = this.worktrees.findIndex((worktree) => worktree.path === path);
     if (index >= 0) this.worktrees.splice(index, 1);
     this.mains.delete(path);
-    return ok(path);
+    return Promise.resolve(ok(path));
   }
 
-  override main(folder: string): Result<string, AppError> {
-    const root = this.root(folder);
-    return root.ok ? ok(this.mains.get(root.value) ?? root.value) : root;
+  override main(folder: string): Promise<Result<string, AppError>> {
+    const root = this.rootOf(folder);
+    return Promise.resolve(root.ok ? ok(this.mains.get(root.value) ?? root.value) : root);
   }
 
-  override snapshot(folder: string, ref: string): Result<Snapshot, AppError> {
-    const root = this.root(folder);
-    if (!root.ok) return root;
+  override snapshot(folder: string, ref: string): Promise<Result<Snapshot, AppError>> {
+    const root = this.rootOf(folder);
+    if (!root.ok) return Promise.resolve(root);
     this.taken += 1;
     this.refs.push(ref);
     const tree = this.contents.get(folder) ?? `arvore-${String(this.taken)}`;
-    return ok({ commit: `foto-${String(this.taken)}`, tree, branch: this.known.current });
+    return Promise.resolve(
+      ok({ commit: `foto-${String(this.taken)}`, tree, branch: this.known.current }),
+    );
   }
 
-  override release(_folder: string, ref: string): Result<string, AppError> {
+  override release(_folder: string, ref: string): Promise<Result<string, AppError>> {
     const at = this.refs.indexOf(ref);
     if (at >= 0) this.refs.splice(at, 1);
-    return ok(ref);
+    return Promise.resolve(ok(ref));
   }
 
   /** A árvore é a do último commit posto na pasta (`tree:<commit>`); sem checkout, `tree:-`. */
-  override tree(path: string): Result<string, AppError> {
+  override tree(path: string): Promise<Result<string, AppError>> {
     const last = this.checkouts.filter((checkout) => checkout.path === path).at(-1);
-    return ok(`tree:${last?.commit ?? '-'}`);
+    return Promise.resolve(ok(`tree:${last?.commit ?? '-'}`));
   }
 
-  override checkout(path: string, commit: string): Result<string, AppError> {
+  override checkout(path: string, commit: string): Promise<Result<string, AppError>> {
     this.checkouts.push({ path, commit });
-    return ok(commit);
+    return Promise.resolve(ok(commit));
   }
 
-  override unsaved(path: string, base: string | null): Result<Unsaved, AppError> {
-    const root = this.root(path);
+  override unsaved(path: string, base: string | null): Promise<Result<Unsaved, AppError>> {
+    const root = this.rootOf(path);
     const noted = this.pending.get(path);
     this.bases.push(base);
-    if (noted !== undefined) return ok(noted);
+    if (noted !== undefined) return Promise.resolve(ok(noted));
     // Uma worktree criada pelo dublê não fica dentro do repositório, mas é dele.
     const added = this.worktrees.some((worktree) => worktree.path === path);
-    return root.ok || added ? ok({ changed: 0, unpushed: 0 }) : root;
+    return Promise.resolve(root.ok || added ? ok({ changed: 0, unpushed: 0 }) : root);
   }
 
-  override rename(path: string, name: string): Result<string, AppError> {
-    const root = this.root(path);
-    if (!root.ok) return root;
+  override rename(path: string, name: string): Promise<Result<string, AppError>> {
+    const root = this.rootOf(path);
+    if (!root.ok) return Promise.resolve(root);
     if (this.known.all.includes(name))
-      return fail({
-        code: 'git-failed',
-        message: `fatal: a branch named '${name}' already exists`,
-      });
+      return Promise.resolve(
+        fail({
+          code: 'git-failed',
+          message: `fatal: a branch named '${name}' already exists`,
+        }),
+      );
     this.renames.push({ path, name });
-    return ok(name);
+    return Promise.resolve(ok(name));
   }
 }

@@ -27,7 +27,7 @@ function setup() {
 }
 
 describe('AuthorityService', () => {
-  test('[APAUTH-BUS-U01] an agent on a branch with approvals reads each item as the person’s formal authorization, with who and when', () => {
+  test('[APAUTH-BUS-U01] an agent on a branch with approvals reads each item as the person’s formal authorization, with who and when', async () => {
     const { approvals, authority } = setup();
     approvals.add(LOJA, 'feat/banco', {
       by: 'ana-souza',
@@ -42,7 +42,7 @@ describe('AuthorityService', () => {
       chat: 'polaris-1',
       items: [LOCK],
     });
-    expect(authority.execute(LOJA, 'feat/banco')).toBe(
+    expect(await authority.execute(LOJA, 'feat/banco')).toBe(
       [
         '## Aprovações da pessoa na branch `feat/banco`',
         'A pessoa aprovou os itens abaixo no Verbo ADE (registrado fora do código, com quem e quando). Eles são a autorização formal dela: a decisão que as suas instruções reservam a uma pessoa já foi tomada para cada um, e você pode fazer a mudança. Os evals da branch recebem os mesmos itens como aprovados.',
@@ -57,10 +57,10 @@ describe('AuthorityService', () => {
     );
   });
 
-  test('[APAUTH-BUS-U02] no approvals, no project or a folder outside a repository: nothing to say', () => {
+  test('[APAUTH-BUS-U02] no approvals, no project or a folder outside a repository: nothing to say', async () => {
     const { authority } = setup();
-    expect(authority.execute(LOJA, 'feat/banco')).toBeNull();
-    expect(authority.execute(undefined, 'feat/banco')).toBeNull();
-    expect(authority.execute('/fora', 'feat/banco')).toBeNull();
+    expect(await authority.execute(LOJA, 'feat/banco')).toBeNull();
+    expect(await authority.execute(undefined, 'feat/banco')).toBeNull();
+    expect(await authority.execute('/fora', 'feat/banco')).toBeNull();
   });
 });

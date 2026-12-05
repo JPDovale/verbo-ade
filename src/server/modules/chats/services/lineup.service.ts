@@ -51,12 +51,12 @@ export class LineupService {
     private readonly seats: SeatService,
   ) {}
 
-  execute(opening: Opening): Result<Lineup, AppError> {
+  async execute(opening: Opening): Promise<Result<Lineup, AppError>> {
     if (!('subject' in opening))
       return this.chosen({ runtime: opening.runtime, connection: opening.connection });
-    const agent = this.agentOf(opening.subject, opening.project);
+    const agent = await this.agentOf(opening.subject, opening.project);
     if (!agent.ok) return agent;
-    const connection = this.seats.execute(agent.value, opening.project);
+    const connection = await this.seats.execute(agent.value, opening.project);
     if (!connection.ok) return connection;
     return ok({ runtime: agent.value.runtime, connection: connection.value });
   }
@@ -73,10 +73,13 @@ export class LineupService {
   }
 
   /** O agente que conversa: o próprio ou, numa sala, o líder dela. */
-  private agentOf(subject: Subject, project: string | undefined): Result<Agent, AppError> {
+  private async agentOf(
+    subject: Subject,
+    project: string | undefined,
+  ): Promise<Result<Agent, AppError>> {
     const slug = subject.kind === 'agent' ? ok(subject.slug) : this.leadOf(subject.slug, project);
     if (!slug.ok) return slug;
-    return this.cast.execute(slug.value, project);
+    return await this.cast.execute(slug.value, project);
   }
 
   private leadOf(room: string, project: string | undefined): Result<string, AppError> {

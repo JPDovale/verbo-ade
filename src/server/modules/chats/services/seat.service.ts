@@ -23,9 +23,9 @@ export class SeatService {
    * A conta escolhida para o agente (se ainda é do provedor dele), senão a única do provedor. Com
    * mais de uma e nenhuma escolhida, fora de um projeto vai a primeira; num projeto, fica pendente.
    */
-  execute(agent: Agent, project?: string): Result<string, AppError> {
+  async execute(agent: Agent, project?: string): Promise<Result<string, AppError>> {
     const { provider } = agent.runtime;
-    const chosen = this.chosenOf(agent.slug, project);
+    const chosen = await this.chosenOf(agent.slug, project);
     if (!chosen.ok) return chosen;
     const connections = this.registry.list();
     if (!connections.ok) return connections;
@@ -45,15 +45,15 @@ export class SeatService {
   }
 
   /** A escolha de conta do agente: a da pessoa, num projeto; a desta máquina, fora dele. */
-  private chosenOf(
+  private async chosenOf(
     agent: string,
     project: string | undefined,
-  ): Result<string | undefined, AppError> {
+  ): Promise<Result<string | undefined, AppError>> {
     if (project === undefined) {
       const bindings = this.bindings.all();
       return bindings.ok ? ok(bindings.value[agent]) : bindings;
     }
-    const mine = this.mine.execute(project);
+    const mine = await this.mine.execute(project);
     return mine.ok ? ok(mine.value.accounts[agent]) : mine;
   }
 }

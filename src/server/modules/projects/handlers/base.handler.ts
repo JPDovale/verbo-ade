@@ -13,8 +13,8 @@ export class BaseHandler implements Handler {
 
   constructor(private readonly service: BaseService) {}
 
-  handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    const chosen = this.service.execute(input.path, input.branch);
-    return Promise.resolve(chosen.ok ? ok({ base: chosen.value }) : chosen);
+  async handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
+    const chosen = await this.service.execute(input.path, input.branch);
+    return chosen.ok ? ok({ base: chosen.value }) : chosen;
   }
 }

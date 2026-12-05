@@ -57,36 +57,36 @@ function recordOf(
 }
 
 describe('LineageService', () => {
-  test('[LINEAG-BUS-U01] a task copy or a sandbox gives the branch it came from, without origin/', () => {
+  test('[LINEAG-BUS-U01] a task copy or a sandbox gives the branch it came from, without origin/', async () => {
     const { project, records, lineage } = world();
     const copy = join(project, 'copias/busca');
     records.put(recordOf(project, copy, 'origin/features', 'task'));
-    expect(lineage.execute(copy)).toBe('features');
+    expect(await lineage.execute(copy)).toBe('features');
     records.put(recordOf(project, copy, 'develop', 'sandbox'));
-    expect(lineage.execute(copy)).toBe('develop');
+    expect(await lineage.execute(copy)).toBe('develop');
   });
 
-  test('[LINEAG-BUS-U02] a folder that is not a sandbox gives the base of its project', () => {
+  test('[LINEAG-BUS-U02] a folder that is not a sandbox gives the base of its project', async () => {
     const { project, lineage } = world();
     writeFileSync(
       join(project, '.verbo/verbo.yaml'),
       'version: 1\nname: loja\nbase: origin/main\n',
     );
-    expect(lineage.execute(project)).toBe('main');
-    expect(lineage.execute(join(project, 'apps/web'))).toBe('main');
+    expect(await lineage.execute(project)).toBe('main');
+    expect(await lineage.execute(join(project, 'apps/web'))).toBe('main');
   });
 
-  test('[LINEAG-BUS-U03] a test slot does not count: the base of the project does', () => {
+  test('[LINEAG-BUS-U03] a test slot does not count: the base of the project does', async () => {
     const { project, records, lineage } = world();
     const slot = join(project, 'copias/vaga');
     records.put(recordOf(project, slot, 'foto-1', 'slot'));
     writeFileSync(join(project, '.verbo/verbo.yaml'), 'version: 1\nname: loja\nbase: develop\n');
-    expect(lineage.execute(slot)).toBe('develop');
+    expect(await lineage.execute(slot)).toBe('develop');
   });
 
-  test('[LINEAG-BUS-U04] no base anywhere, or a folder outside a repository, gives none', () => {
+  test('[LINEAG-BUS-U04] no base anywhere, or a folder outside a repository, gives none', async () => {
     const { project, lineage } = world();
-    expect(lineage.execute(project)).toBe(null);
-    expect(lineage.execute(folder())).toBe(null);
+    expect(await lineage.execute(project)).toBe(null);
+    expect(await lineage.execute(folder())).toBe(null);
   });
 });

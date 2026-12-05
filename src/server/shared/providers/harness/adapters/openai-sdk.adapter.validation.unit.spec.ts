@@ -7,6 +7,7 @@ import {
   type AppTool,
   type Turn,
 } from '../../../../../shared/schemas/chat.schema';
+import { appToolsOf, commandHooksOf } from '../../../../../shared/schemas/codex.schema';
 import { OpenaiSdkAdapter, type OpenaiSdkOptions } from './openai-sdk.adapter';
 
 type Script = Readonly<Record<string, readonly string[]>>;
@@ -125,6 +126,7 @@ describe('OpenaiSdkAdapter.converse (validation)', () => {
     expect(
       await new OpenaiSdkAdapter({
         baseEnv: {},
+        longWait: 86_400_000,
         runner: server.runner,
         codex: () => ({ startThread: () => ({ run: () => Promise.reject(new Error('nunca')) }) }),
         binary: '/bin/codex',
@@ -179,6 +181,7 @@ describe('OpenaiSdkAdapter.converse (validation)', () => {
     const host = exposing();
     await new OpenaiSdkAdapter({
       baseEnv: {},
+      longWait: 86_400_000,
       runner: server.runner,
       codex: () => ({ startThread: () => ({ run: () => Promise.reject(new Error('nunca')) }) }),
       binary: '/bin/codex',
@@ -200,5 +203,59 @@ describe('OpenaiSdkAdapter.converse (validation)', () => {
     expect(server.written.slice(4)).toStrictEqual([{ id: 60, error: UNHANDLED }]);
     expect(emitted).toStrictEqual([]);
     expect(host.closes).toStrictEqual(['close']);
+  });
+});
+
+/** A fila de comandos que anota o que entrou e o que saiu. */
+function gate() {
+  const seen: string[] = [];
+  return {
+    seen,
+    commands: {
+      before: (entry: { id: string; command: string }) => {
+        seen.push(`antes ${entry.id} ${entry.command}`);
+        return Promise.resolve();
+      },
+      after: (id: string) => {
+        seen.push(`depois ${id}`);
+      },
+    },
+  };
+}
+
+describe('OpenaiSdkAdapter app tools', () => {
+  test('[CODEX-VAL-U03] the hook that waits for the command queue holds the turn for the long wait', () => {
+    const hooks = commandHooksOf(7200);
+    expect(hooks.hooks.PreToolUse[0]?.hooks[0]?.timeout).toBe(7200);
+    expect(hooks.hooks.PostToolUse[0]?.hooks[0]?.tool).toBe('command_after');
+  });
+
+  test('[CODEX-VAL-U04] the queue tools pass the command through, and an entry out of the schema is refused without running', async () => {
+    const queue = gate();
+    const [before, after] = appToolsOf({ commands: queue.commands });
+    expect(await before?.start({ id: 'b1', command: 'ls', cwd: '/tmp' })).toBe('{}');
+    expect(await after?.start({ id: 'b1' })).toBe('{}');
+    expect(await before?.start({ id: 'b2' })).toBe(
+      'Entrada inválida: ✖ Invalid input: expected string, received undefined\n  → at command\n✖ Invalid input: expected string, received undefined\n  → at cwd',
+    );
+    expect(queue.seen).toStrictEqual(['antes b1 ls', 'depois b1']);
+  });
+
+  test('[CODEX-VAL-U05] a delegate call out of the schema is refused, the valid one reaches the chat', async () => {
+    const calls: unknown[] = [];
+    const [delegate] = appToolsOf({
+      calls: {
+        description: 'Delega',
+        start: (call) => {
+          calls.push(call);
+          return Promise.resolve('feito');
+        },
+      },
+    });
+    expect(await delegate?.start({ agent: '' })).toBe(
+      'Entrada inválida: ✖ Too small: expected string to have >=1 characters\n  → at agent\n✖ Invalid input: expected string, received undefined\n  → at task',
+    );
+    expect(await delegate?.start({ agent: 'escritor', task: 'Um conto' })).toBe('feito');
+    expect(calls).toStrictEqual([{ agent: 'escritor', task: 'Um conto' }]);
   });
 });

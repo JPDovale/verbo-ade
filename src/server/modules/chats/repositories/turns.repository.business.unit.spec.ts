@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'vitest';
+import { FixedMock as FixedClock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { FixedMock as FixedDeadlines } from '../../../shared/providers/deadlines/mocks/fixed.mock';
 import { TurnsRepository } from './turns.repository';
 
 describe('TurnsRepository', () => {
@@ -148,5 +150,62 @@ describe('TurnsRepository', () => {
     expect(turns.answer('c1', 'ask-1', { kind: 'questions', answers: {} })).toBe(false);
     turns.stop('c1');
     expect(await stopped).toStrictEqual({ kind: 'approval', approved: [] });
+  });
+
+  test('[CHTURN-BUS-U11] a request of a turn without a person is refused when its deadline passes; one the person follows waits', async () => {
+    const clock = new FixedClock();
+    const turns = new TurnsRepository(
+      clock,
+      new FixedDeadlines({ turn: null, unattendedAsk: 600_000 }),
+    );
+    turns.start('c1');
+    turns.start('c2');
+    const ask = { kind: 'permission' as const, tool: 'Bash', input: 'ls' };
+    const unattended = turns.ask('c1', ask, true);
+    turns.ask('c2', ask);
+    expect(clock.sleeps).toStrictEqual([600_000]);
+    await clock.elapse();
+    expect(await unattended).toStrictEqual({ kind: 'permission', decision: 'deny' });
+    expect([turns.pending('c1'), turns.pending('c2')]).toStrictEqual([null, { id: 'ask-2', ask }]);
+  });
+
+  test('[CHTURN-BUS-U13] a turn past its deadline is stopped and tells which deadline it passed', async () => {
+    const clock = new FixedClock();
+    const turns = new TurnsRepository(
+      clock,
+      new FixedDeadlines({ turn: 3_600_000, unattendedAsk: null }),
+    );
+    const stops: string[] = [];
+    turns.start('c1');
+    turns.bind('c1', () => stops.push('c1'));
+    expect([clock.sleeps, turns.overdue('c1')]).toStrictEqual([[3_600_000], null]);
+    await clock.elapse();
+    expect([stops, turns.overdue('c1')]).toStrictEqual([['c1'], 3_600_000]);
+  });
+
+  test('[CHTURN-BUS-U14] a deadline of a turn that already finished touches nothing', async () => {
+    const clock = new FixedClock();
+    const turns = new TurnsRepository(
+      clock,
+      new FixedDeadlines({ turn: 3_600_000, unattendedAsk: null }),
+    );
+    const stops: string[] = [];
+    turns.start('c1');
+    turns.finish('c1');
+    turns.start('c1');
+    turns.bind('c1', () => stops.push('segundo'));
+    await clock.elapse();
+    expect([stops, turns.overdue('c1')]).toStrictEqual([['segundo'], 3_600_000]);
+  });
+
+  test('[CHTURN-BUS-U12] releasing a turn that never began frees the chat without marking it unread', () => {
+    const turns = new TurnsRepository();
+    turns.start('c1');
+    turns.release('c1');
+    expect([turns.isRunning('c1'), turns.seen('c1'), turns.start('c1')]).toStrictEqual([
+      false,
+      false,
+      true,
+    ]);
   });
 });

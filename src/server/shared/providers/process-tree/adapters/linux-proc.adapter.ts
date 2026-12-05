@@ -51,6 +51,15 @@ export class LinuxProcAdapter extends ProcessTreeProvider {
     );
   }
 
+  /** O boot (`boot_id`) e o tique em que o processo nasceu (o 22º campo do `stat`). */
+  override identity(pid: number): Promise<Result<string | null, AppError>> {
+    const stat = read(`/proc/${String(pid)}/stat`);
+    const boot = read('/proc/sys/kernel/random/boot_id');
+    if (stat === null || boot === null) return Promise.resolve(ok(null));
+    const started = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19];
+    return Promise.resolve(ok(started === undefined ? null : `${boot.trim()}/${started}`));
+  }
+
   override stop(leader: number, force: boolean): Result<boolean, AppError> {
     try {
       process.kill(-leader, force ? 'SIGKILL' : 'SIGTERM');

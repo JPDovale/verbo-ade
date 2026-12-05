@@ -94,4 +94,12 @@ export class ScriptedMock extends SupervisorProvider {
       pid: 1000 + this.spawned.length,
     });
   }
+
+  /** As colheitas pedidas (o dublê não tem órfãos: cada uma colhe 0). */
+  reaps = 0;
+
+  override reap(): Promise<Result<number, AppError>> {
+    this.reaps += 1;
+    return Promise.resolve(ok(0));
+  }
 }

@@ -15,8 +15,8 @@ export class SettingsRepository {
   /** A configuração da fila; sem o arquivo (ou vazio), a padrão: nada espera. */
   read(project: string): Result<CommandQueue, AppError> {
     const data = this.disk.readData(this.pathOf(project));
-    if (!data.ok) return data.error.code === 'not-found' ? ok(commandQueueSchema.parse({})) : data;
-    const queue = commandQueueSchema.safeParse(data.value ?? {});
+    if (!data.ok && data.error.code !== 'not-found') return data;
+    const queue = commandQueueSchema.safeParse(data.ok ? (data.value ?? {}) : {});
     if (queue.success) return ok(queue.data);
     return fail({
       code: 'invalid-commands',

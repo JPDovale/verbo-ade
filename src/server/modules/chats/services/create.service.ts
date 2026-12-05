@@ -30,8 +30,8 @@ export class CreateService {
     private readonly lineups: LineupService,
   ) {}
 
-  execute(opening: Opening): Result<Chat, AppError> {
-    const lineup = this.lineups.execute(opening);
+  async execute(opening: Opening): Promise<Result<Chat, AppError>> {
+    const lineup = await this.lineups.execute(opening);
     if (!lineup.ok) return lineup;
     const now = this.clock.now();
     if (!now.ok) return now;

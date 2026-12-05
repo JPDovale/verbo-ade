@@ -37,6 +37,7 @@ import { SuiteService } from './suite.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 const queues: QueueRepository[] = [];
@@ -111,7 +112,7 @@ function world(at: Place = place(), records = new RecordsRepository(new FsAdapte
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -180,21 +181,21 @@ function spawned(w: World): string[][] {
 describe('HaltService', () => {
   test('[HALT-BUS-U01] stops the commands of the running runs, answers their ids and leaves the disk as it was', async () => {
     const w = world();
-    w.request.execute({ source: w.project, suites: [], requester: null });
-    w.request.execute({ source: w.project, suites: ['unit'], requester: 'chat-1' });
-    w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: ['unit'], requester: 'chat-1' });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
     await settle();
     expect(spawned(w)).toStrictEqual([
       ['pnpm install', slotPath(w, 'tests-loja-1-t2')],
-      ['pnpm install', slotPath(w, 'tests-loja-2-t4')],
       ['pnpm test', slotPath(w, 'tests-loja-1-t2')],
+      ['pnpm install', slotPath(w, 'tests-loja-2-t4')],
       ['pnpm test', slotPath(w, 'tests-loja-2-t4')],
     ]);
     expect(await w.halt.execute()).toStrictEqual(['t-t3', 't-t1']);
     expect(w.supervisor.spawned.slice(0, 4).map((command) => command.stopped)).toStrictEqual([
       false,
-      false,
       true,
+      false,
       true,
     ]);
     await settle();
@@ -207,7 +208,7 @@ describe('HaltService', () => {
 
   test('[HALT-BUS-U02] with nothing running it stops nothing, and the queue writes nothing more', async () => {
     const w = world(place(RECIPE.replace('  parallel: 2\n', '')));
-    w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
     await settle();
     w.supervisor.spawned[1]?.finish(0);
     await settle();
@@ -220,7 +221,7 @@ describe('HaltService', () => {
       false,
       false,
     ]);
-    w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
     expect(w.queue.all(w.project).map((run) => run.id)).toStrictEqual(['t-t3', 't-t1']);
     expect(
       new QueueRepository(new FsAdapter(w.config)).all(w.project).map((run) => run.id),
@@ -229,7 +230,7 @@ describe('HaltService', () => {
 
   test('[HALT-BUS-U03] a running run without a slot, or whose slot has no record, has nothing to stop but is still answered', async () => {
     const w = world();
-    w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
     await settle();
     w.queue.add(testRun(w, { id: 't-solta', slot: null }));
     const blind = new HaltService(

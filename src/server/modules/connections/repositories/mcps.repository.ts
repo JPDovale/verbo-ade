@@ -13,13 +13,22 @@ function secretOf(connection: string): string {
  * Os servidores MCP de cada conta, guardados criptografados pelo chaveiro do sistema como a API
  * key: as variáveis e os cabeçalhos costumam levar tokens. Sem segredo, nenhum servidor.
  */
+/** O JSON guardado; um texto que não é JSON vira `undefined` (e o schema o recusa). */
+function jsonOf(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 export class McpsRepository {
   constructor(private readonly secrets: SecretsProvider) {}
 
   list(connection: string): Result<McpServer[], AppError> {
     const stored = this.secrets.read(secretOf(connection));
     if (!stored.ok) return stored.error.code === 'not-found' ? ok([]) : stored;
-    const parsed = mcpServersSchema.safeParse(JSON.parse(stored.value));
+    const parsed = mcpServersSchema.safeParse(jsonOf(stored.value));
     if (!parsed.success)
       return fail({
         code: 'invalid-mcps',

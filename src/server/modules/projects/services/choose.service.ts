@@ -20,10 +20,14 @@ export class ChooseService {
     private readonly runtimes: RuntimeService,
   ) {}
 
-  execute(project: string, agent: string, runtime: Runtime | null): Result<Runtimes, AppError> {
+  async execute(
+    project: string,
+    agent: string,
+    runtime: Runtime | null,
+  ): Promise<Result<Runtimes, AppError>> {
     const wrong = runtime === null ? undefined : unfit(this.runtimes.descriptors, runtime);
     if (wrong !== undefined) return fail({ code: 'runtime-invalid', message: wrong });
-    const person = this.person.execute(project);
+    const person = await this.person.execute(project);
     if (!person.ok) return person;
     if (person.value === null)
       return fail({

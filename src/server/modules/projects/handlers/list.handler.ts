@@ -13,12 +13,10 @@ export class ListHandler implements Handler {
 
   constructor(private readonly service: ListService) {}
 
-  handle(_input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    const listed = this.service.execute();
-    return Promise.resolve(
-      listed.ok
-        ? ok({ projects: [...listed.value.projects], invalid: [...listed.value.invalid] })
-        : listed,
-    );
+  async handle(_input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
+    const listed = await this.service.execute();
+    return listed.ok
+      ? ok({ projects: [...listed.value.projects], invalid: [...listed.value.invalid] })
+      : listed;
   }
 }

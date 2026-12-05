@@ -61,9 +61,9 @@ function world(author: string | null = 'Ana Souza') {
 }
 
 describe('ArmService', () => {
-  test('[TGARMS-BUS-U01] arming writes the slug in the file of the person and counts slots from now on', () => {
+  test('[TGARMS-BUS-U01] arming writes the slug in the file of the person and counts slots from now on', async () => {
     const w = world();
-    expect(w.arm.execute(w.repo, 'revisao', true)).toStrictEqual({
+    expect(await w.arm.execute(w.repo, 'revisao', true)).toStrictEqual({
       ok: true,
       value: {
         project: w.repo,
@@ -84,38 +84,38 @@ describe('ArmService', () => {
     });
   });
 
-  test('[TGARMS-BUS-U02] arming a trigger already armed keeps the slot it counts from', () => {
+  test('[TGARMS-BUS-U02] arming a trigger already armed keeps the slot it counts from', async () => {
     const w = world();
-    w.arm.execute(w.repo, 'revisao', true);
+    await w.arm.execute(w.repo, 'revisao', true);
     w.clock.set(LATER);
-    w.arm.execute(w.repo, 'revisao', true);
+    await w.arm.execute(w.repo, 'revisao', true);
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
       value: { handled: NOW, runs: [] },
     });
   });
 
-  test('[TGARMS-BUS-U03] disarming takes the slug out of the file, and arming again counts from the new now', () => {
+  test('[TGARMS-BUS-U03] disarming takes the slug out of the file, and arming again counts from the new now', async () => {
     const w = world();
-    w.arm.execute(w.repo, 'revisao', true);
+    await w.arm.execute(w.repo, 'revisao', true);
     w.clock.set(LATER);
-    const disarmed = w.arm.execute(w.repo, 'revisao', false);
+    const disarmed = await w.arm.execute(w.repo, 'revisao', false);
     expect(disarmed.ok && disarmed.value.armed).toBe(false);
     expect(readFileSync(w.personFile, 'utf8')).toBe('version: 1\nruntimes: {}\n');
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
       value: { handled: NOW, runs: [] },
     });
-    w.arm.execute(w.repo, 'revisao', true);
+    await w.arm.execute(w.repo, 'revisao', true);
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
       value: { handled: LATER, runs: [] },
     });
   });
 
-  test('[TGARMS-BUS-U04] without a git user.name nothing is armed, and no file is written', () => {
+  test('[TGARMS-BUS-U04] without a git user.name nothing is armed, and no file is written', async () => {
     const w = world(null);
-    expect(w.arm.execute(w.repo, 'revisao', true)).toStrictEqual({
+    expect(await w.arm.execute(w.repo, 'revisao', true)).toStrictEqual({
       ok: false,
       error: {
         code: 'no-person',
@@ -127,9 +127,9 @@ describe('ArmService', () => {
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({ ok: true, value: null });
   });
 
-  test('[TGARMS-BUS-U05] a trigger that does not exist is not armed', () => {
+  test('[TGARMS-BUS-U05] a trigger that does not exist is not armed', async () => {
     const w = world();
-    expect(w.arm.execute(w.repo, 'nada', true)).toStrictEqual({
+    expect(await w.arm.execute(w.repo, 'nada', true)).toStrictEqual({
       ok: false,
       error: {
         code: 'not-found',

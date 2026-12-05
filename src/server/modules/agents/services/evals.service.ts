@@ -57,7 +57,7 @@ export class EvalsService {
 
   async execute(agent: Agent, place: Place, requester: string): Promise<EvalResult[]> {
     const checks = agent.evals ?? [];
-    const env = this.ground.execute(place);
+    const env = await this.ground.execute(place);
     if (!env.ok) return checks.map((check) => unrun(check, env.error.message));
     const results = new Map<string, EvalResult>();
     for (const check of checks.filter((candidate) => candidate.script !== undefined))

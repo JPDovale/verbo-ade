@@ -34,7 +34,7 @@ describe('TaskService', () => {
           observer?.evaluated([
             { name: 'Teste', passed: false, code: 1, output: 'private', error: null },
           ]);
-          const next = launch(id, 'Retry');
+          const next = await launch(id, 'Retry');
           assert(next.ok);
           return next.value;
         },
@@ -59,12 +59,17 @@ describe('TaskService', () => {
     const tokens = { input: { total: 12, cacheRead: 4, cacheWrite: null }, output: 3 };
     const launch: Launch = (_id, _text, before) => {
       before?.(chat);
-      return ok(Promise.resolve(ok({ ok: true, text: 'private', tokens })));
+      return Promise.resolve(ok(Promise.resolve(ok({ ok: true, text: 'private', tokens }))));
     };
-    const started = tasks.execute(chat.id, (before) => launch(chat.id, 'Start', before), launch, {
-      caller: 'person',
-      inherits: false,
-    });
+    const started = await tasks.execute(
+      chat.id,
+      (before) => launch(chat.id, 'Start', before),
+      launch,
+      {
+        caller: 'person',
+        inherits: false,
+      },
+    );
     expect(await (started.ok && started.value)).toStrictEqual({
       ok: true,
       value: { ok: true, text: 'private', tokens },
@@ -127,9 +132,9 @@ describe('TaskService', () => {
     const reply = ok({ ok: true, text: 'private' });
     const launch: Launch = (_id, _text, before) => {
       before?.(task);
-      return ok(Promise.resolve(reply));
+      return Promise.resolve(ok(Promise.resolve(reply)));
     };
-    const initial = tasks.execute(
+    const initial = await tasks.execute(
       'person',
       (before) => {
         before?.({ ...task, id: 'person' });
@@ -147,12 +152,12 @@ describe('TaskService', () => {
     expect(await initial.value).toStrictEqual(reply);
 
     const url = 'https://github.com/ana/loja/pull/7';
-    const next = tasks.execute(
+    const next = await tasks.execute(
       task.id,
       (before) => {
         before?.(task);
         runs.pull(task.id, url, true);
-        return ok(Promise.resolve(reply));
+        return Promise.resolve(ok(Promise.resolve(reply)));
       },
       launch,
       'send',
@@ -212,9 +217,9 @@ describe('TaskService', () => {
     ): Promise<void> => {
       const launch: Launch = (_id, _text, before) => {
         before?.(chat);
-        return ok(Promise.resolve(reply));
+        return Promise.resolve(ok(Promise.resolve(reply)));
       };
-      const begun = tasks.execute(
+      const begun = await tasks.execute(
         chat.id,
         (before) => launch(chat.id, 'private', before),
         launch,
@@ -271,25 +276,25 @@ describe('TaskService', () => {
     };
     const tokens = { input: { total: 12, cacheRead: 4, cacheWrite: null }, output: 3 };
     const reply = ok({ ok: true, text: 'private', tokens });
-    const launch: Launch = () => ok(Promise.resolve(reply));
-    const created = tasks.execute(
+    const launch: Launch = () => Promise.resolve(ok(Promise.resolve(reply)));
+    const created = await tasks.execute(
       'person',
       (before) => {
         before?.(person);
         // A ferramenta create_worktree no meio do turno.
         runs.iterate(person);
-        return ok(Promise.resolve(reply));
+        return Promise.resolve(ok(Promise.resolve(reply)));
       },
       launch,
       'send',
     );
     assert(created.ok);
     expect(await created.value).toStrictEqual(reply);
-    const next = tasks.execute(
+    const next = await tasks.execute(
       'person',
       (before) => {
         before?.(person);
-        return ok(Promise.resolve(reply));
+        return Promise.resolve(ok(Promise.resolve(reply)));
       },
       launch,
       'send',

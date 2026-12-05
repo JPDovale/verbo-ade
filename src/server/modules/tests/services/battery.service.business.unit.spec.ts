@@ -45,6 +45,7 @@ import { WaitService } from './wait.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -113,7 +114,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -397,6 +398,8 @@ describe('BatteryService', () => {
     const run = testRun(w);
     w.queue.add(run);
     const outcome = battery.execute(run, { slot, env: {}, suites: SUITES, recipe: READY_RECIPE });
+    // As aprovações são lidas do git antes da primeira bateria subir.
+    await settle();
     await end(w, 0, 0);
     await end(w, 1, 0);
     expect(await outcome).toStrictEqual({ status: 'passed' });
@@ -425,6 +428,7 @@ describe('BatteryService', () => {
       suites: SUITES,
       recipe: READY_RECIPE,
     });
+    await settle();
     await end(w, 2, 0);
     await end(w, 3, 0);
     await second;

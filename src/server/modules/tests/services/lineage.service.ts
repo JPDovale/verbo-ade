@@ -19,11 +19,11 @@ export class LineageService {
     private readonly git: GitProvider,
   ) {}
 
-  execute(source: string): string | null {
+  async execute(source: string): Promise<string | null> {
     const records = this.records.all();
     const own = records.ok ? records.value.find((record) => record.path === source) : undefined;
     if (own !== undefined && own.kind !== 'slot') return localOf(own.from);
-    const project = this.git.main(source);
+    const project = await this.git.main(source);
     if (!project.ok) return null;
     const manifest = this.manifests.read(project.value);
     const base = manifest.ok ? manifest.value?.base : undefined;

@@ -21,13 +21,15 @@ import {
 } from '../../../../../shared/kernel/json-rpc';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import {
-  delegateCallSchema,
   type AppTool,
   type Turn,
   type TurnEvent,
   type TurnOutcome,
 } from '../../../../../shared/schemas/chat.schema';
 import {
+  APP_SERVER,
+  appToolsOf,
+  commandHooksOf,
   codexCommandAskSchema,
   codexCompletedSchema,
   codexDeltaSchema,
@@ -50,7 +52,6 @@ import {
   type CodexMcpCall,
   type CodexPrompt,
 } from '../../../../../shared/schemas/codex.schema';
-import type { CommandGate } from '../../../../../shared/schemas/command.schema';
 import type {
   AccountEnvironment,
   Question,
@@ -88,7 +89,9 @@ function spendDelta(total: TokenBreakdown, before: TokenBreakdown): TokenBreakdo
   };
 }
 /** Roda `run` daqui a `ms` milissegundos (os timers da conversa com o app-server). */
-const later = (ms: number, run: () => void): void => void setTimeout(run, ms);
+const later = (ms: number, run: () => void): void => {
+  setTimeout(run, ms);
+};
 /** O quanto do resultado de uma ferramenta vira resumo (a saída inteira vai para `outputs/`). */
 const SUMMARY_LIMIT = 200;
 
@@ -112,9 +115,6 @@ const HELLO = {
   clientInfo: { name: 'verbo', title: 'Verbo ADE', version: '0.1.0' },
   capabilities: { experimentalApi: true, requestAttestation: false },
 };
-
-/** A ferramenta do app que passa tarefas aos agentes (o Codex a chama por `item/tool/call`). */
-const DELEGATE = 'delegate';
 
 /** Um servidor que o app-server não listou: um que não subiu. */
 const UNLISTED = { status: 'failed', detail: 'O Codex não listou o servidor.', tools: [] } as const;
@@ -304,10 +304,17 @@ function workspaceWrite(runtime: CodexRuntime, cwd: string): Record<string, unkn
 function threadParams(
   runtime: CodexRuntime,
   turn: Turn,
-  exposure?: Exposure,
-): Record<string, unknown> {
+  exposure: Exposure | undefined,
+  longWait: number,
+): Result<Record<string, unknown>, AppError> {
   const search = runtime.webSearch === undefined ? {} : { web_search: runtime.webSearch };
-  return {
+  const mcp = codexMcpConfigSchema.safeParse(turn.mcp);
+  if (!mcp.success)
+    return fail({
+      code: 'converse-failed',
+      message: `Os MCPs do chat não servem ao Codex: ${z.prettifyError(mcp.error)}`,
+    });
+  return ok({
     cwd: turn.cwd,
     model: runtime.model,
     // O "só quando falhar" do `exec` não existe no app-server: lá, ele pede quando precisa.
@@ -317,12 +324,12 @@ function threadParams(
       ...workspaceWrite(runtime, turn.cwd),
       ...search,
       mcp_servers: {
-        ...codexMcpConfigSchema.parse(turn.mcp),
+        ...mcp.data,
         // As ferramentas do app rodam sem pedir, como no Claude Code (o turno já as escolheu).
         ...(exposure && {
           [APP_SERVER]: {
             url: exposure.url,
-            tool_timeout_sec: APP_TOOL_TIMEOUT,
+            tool_timeout_sec: longWait,
             default_tools_approval_mode: 'approve',
           },
         }),
@@ -330,112 +337,12 @@ function threadParams(
     },
     // O prompt do agente (ou o do líder, com o fluxo da sala), somado às instruções do Codex.
     ...(turn.instructions === undefined ? {} : { developerInstructions: turn.instructions }),
-  };
-}
-
-/** O nome do servidor MCP do Verbo na thread (as ferramentas aparecem como `verbo.<nome>`). */
-const APP_SERVER = 'verbo';
-
-/** As ferramentas escondidas que os hooks do Codex chamam no servidor MCP do Verbo (o modelo não as vê). */
-const COMMAND_BEFORE = 'command_before';
-const COMMAND_AFTER = 'command_after';
-
-const beforeSchema = z.strictObject({ id: z.string(), command: z.string(), cwd: z.string() });
-const afterSchema = z.strictObject({ id: z.string() });
-
-/** Um campo do evento do hook, que o Codex põe no lugar na entrada da ferramenta. */
-const field = (name: string): string => `\${${name}}`;
-
-/**
- * Os hooks do Codex que passam o Bash pela fila de comandos do turno: antes de rodar, a ferramenta
- * escondida segura o comando até a vez dele; no fim (o do processo, mesmo quando o Codex devolve o
- * controle ao modelo antes), ele sai da fila. Ficam no `hooks.json` da pasta da conta.
- */
-const COMMAND_HOOKS = {
-  hooks: {
-    PreToolUse: [
-      {
-        matcher: '^Bash$',
-        hooks: [
-          {
-            type: 'mcp_tool',
-            server: APP_SERVER,
-            tool: COMMAND_BEFORE,
-            input: {
-              id: field('tool_use_id'),
-              command: field('tool_input.command'),
-              cwd: field('cwd'),
-            },
-            timeout: 86_400,
-          },
-        ],
-      },
-    ],
-    PostToolUse: [
-      {
-        matcher: '^Bash$',
-        hooks: [
-          {
-            type: 'mcp_tool',
-            server: APP_SERVER,
-            tool: COMMAND_AFTER,
-            input: { id: field('tool_use_id') },
-          },
-        ],
-      },
-    ],
-  },
-};
-
-/** As ferramentas da fila de comandos, para os hooks: entrar na fila e sair dela. */
-function commandTools(gate: CommandGate | undefined): AppTool[] {
-  if (gate === undefined) return [];
-  return [
-    {
-      name: COMMAND_BEFORE,
-      description: 'Espera a vez do comando na fila de comandos do projeto.',
-      input: beforeSchema,
-      hidden: true,
-      start: async (entry) => {
-        await gate.before(beforeSchema.parse(entry));
-        return '{}';
-      },
-    },
-    {
-      name: COMMAND_AFTER,
-      description: 'Tira o comando da fila de comandos do projeto.',
-      input: afterSchema,
-      hidden: true,
-      start: (entry) => {
-        gate.after(afterSchema.parse(entry).id);
-        return Promise.resolve('{}');
-      },
-    },
-  ];
-}
-
-/** As ferramentas do app no turno: a `delegate` (se o chat delega), como as outras, e as outras. */
-function appToolsOf({
-  calls,
-  tools = [],
-  commands,
-}: Pick<Turn, 'calls' | 'tools' | 'commands'>): AppTool[] {
-  const delegate: AppTool[] = calls
-    ? [
-        {
-          name: DELEGATE,
-          description: calls.description,
-          input: delegateCallSchema,
-          start: (entry) => calls.start(delegateCallSchema.parse(entry)),
-        },
-      ]
-    : [];
-  return [...delegate, ...tools, ...commandTools(commands)];
+  });
 }
 
 /** Escreve os hooks da fila de comandos no `hooks.json` da conta, quando ele não é o de agora. */
-function installHooks(file: string): Result<string, AppError> {
-  const text = `${JSON.stringify(COMMAND_HOOKS, null, 2)}\n`;
+function installHooks(file: string, longWait: number): Result<string, AppError> {
+  const text = `${JSON.stringify(commandHooksOf(longWait), null, 2)}\n`;
   try {
     if (!existsSync(file) || readFileSync(file, 'utf8') !== text) writeFileSync(file, text);
     return ok(file);
@@ -456,9 +363,6 @@ interface Exposure {
 
 /** Como expor as ferramentas do app de um turno. */
 type Expose = (tools: readonly AppTool[]) => Promise<Result<Exposure, AppError>>;
-
-/** Uma ferramenta do app pode segurar a resposta por horas (os testes): o limite do Codex sobe junto. */
-const APP_TOOL_TIMEOUT = 86_400;
 
 /** Os pedidos do app-server que viram perguntas no chat, por método. */
 const PROMPTS: Readonly<Record<string, ZodType<CodexPrompt, unknown>>> = {
@@ -496,11 +400,17 @@ class Conversation {
     private readonly turn: Turn,
     private readonly emit: (event: TurnEvent) => void,
     /** Como expor as ferramentas do app e o `hooks.json` da conta, com os hooks da fila de comandos. */
-    private readonly setup: { readonly expose: Expose | undefined; readonly hooksFile: string },
+    private readonly setup: {
+      readonly expose: Expose | undefined;
+      readonly hooksFile: string;
+      /** Quanto uma ferramenta do app ou a vez na fila de comandos segura o turno (em segundos). */
+      readonly longWait: number;
+    },
   ) {
     this.session = turn.session;
     this.rpc = new JsonRpc(server, (message) => this.received(message), later);
-    void server.exit.then(() => this.finish());
+    const finish = (): void => this.finish();
+    void server.exit.then(finish, finish);
   }
 
   /** O turno inteiro: como ele terminou, ou por que o Codex parou. */
@@ -543,13 +453,10 @@ class Conversation {
     const hello = await this.rpc.handshake(HELLO);
     if (hello.error) return hello.error.message;
     await this.trust();
-    const params = threadParams(runtime, this.turn, exposure);
-    const thread = await (this.session === undefined
-      ? this.rpc.request('thread/start', params)
-      : this.rpc.request('thread/resume', { ...params, threadId: this.session }));
-    const opened = codexThreadSchema.safeParse(thread.result);
-    if (!opened.success) return thread.error?.message ?? 'a thread não abriu';
-    this.session = opened.data.thread.id;
+    const built = threadParams(runtime, this.turn, exposure, this.setup.longWait);
+    if (!built.ok) return built.error.message;
+    const problem = await this.thread(built.value);
+    if (problem !== undefined) return problem;
     const input = [
       { type: 'text', text: this.turn.prompt },
       ...this.turn.images.map((image) => ({ type: 'localImage', path: image.path })),
@@ -560,6 +467,17 @@ class Conversation {
     if (!begun.success) return started.error?.message ?? 'o turno não começou';
     this.turnId = begun.data.turn.id;
     if (this.stopped) this.interrupt();
+    return undefined;
+  }
+
+  /** Abre a thread (ou retoma a da sessão) e guarda o id dela; o motivo, quando ela não abre. */
+  private async thread(params: Record<string, unknown>): Promise<string | undefined> {
+    const thread = await (this.session === undefined
+      ? this.rpc.request('thread/start', params)
+      : this.rpc.request('thread/resume', { ...params, threadId: this.session }));
+    const opened = codexThreadSchema.safeParse(thread.result);
+    if (!opened.success) return thread.error?.message ?? 'a thread não abriu';
+    this.session = opened.data.thread.id;
     return undefined;
   }
 
@@ -592,13 +510,22 @@ class Conversation {
 
   private interrupt(): void {
     if (this.session === undefined || this.turnId === undefined) return;
-    void this.rpc.request('turn/interrupt', { threadId: this.session, turnId: this.turnId });
+    // Um pedido de parar que não chega ainda deixa o turno terminado do lado do Verbo.
+    void this.rpc
+      .request('turn/interrupt', { threadId: this.session, turnId: this.turnId })
+      .catch(() => this.finish());
   }
 
   private received(message: JsonRpcMessage): void {
     if (message.method === undefined) return;
     if (message.id === undefined) this.notices[message.method]?.(message.params);
-    else void this.requested(message.id, message.method, message.params);
+    else {
+      const { id, method } = message;
+      // Um pedido que o Verbo não conseguiu atender é recusado, para o Codex não esperar para sempre.
+      void this.requested(id, method, message.params).catch(() =>
+        this.rpc.refuse(id, `O Verbo ADE falhou ao atender ${method}.`),
+      );
+    }
   }
 
   /** Um pedido do app-server: uma pergunta à pessoa, ou a recusa do que o chat não sabe responder. */
@@ -663,7 +590,9 @@ class Conversation {
     'item/agentMessage/delta': (params) => this.partial('text', params),
     'item/reasoning/textDelta': (params) => this.partial('reasoning', params),
     'item/reasoning/summaryTextDelta': (params) => this.partial('reasoning', params),
-    'item/commandExecution/outputDelta': (params) => void this.grow(params),
+    'item/commandExecution/outputDelta': (params) => {
+      this.grow(params);
+    },
     'thread/tokenUsage/updated': (params) => {
       const tokens = codexTokensSchema.safeParse(params);
       if (tokens.success) this.usage = tokens.data;
@@ -704,6 +633,8 @@ export type OpenaiSdkOptions = Executable & {
    * tirá-las): é por ele que o Codex as recebe, numa thread nova ou retomada.
    */
   readonly expose?: Expose;
+  /** Quanto uma ferramenta do app ou a vez na fila de comandos pode segurar o turno (em ms). */
+  readonly longWait: number;
 };
 
 const ACCOUNT_VARIABLES = /^(?:OPENAI_|CODEX_)/;
@@ -719,14 +650,19 @@ const TARGETS: Readonly<Record<string, string>> = {
 };
 
 /** O binário nativo que o SDK usa (`vendor/<alvo>/bin/codex` do pacote de plataforma). */
-function bundledBinary(system: HostSystem): string {
+function bundledBinary(system: HostSystem): Result<string, AppError> {
   const platform = `${system.platform}-${system.arch}`;
   const target = TARGETS[platform];
-  if (!target) throw new Error(`O Codex não tem binário para ${platform}.`);
-  const sdk = fileURLToPath(import.meta.resolve('@openai/codex-sdk'));
-  const codex = createRequire(sdk).resolve('@openai/codex/package.json');
-  const manifest = createRequire(codex).resolve(`@openai/codex-${platform}/package.json`);
-  return join(dirname(manifest), 'vendor', target, 'bin', `codex${system.executable}`);
+  const missing = { code: 'codex-missing', message: `O Codex não tem binário para ${platform}.` };
+  if (!target) return fail(missing);
+  try {
+    const sdk = fileURLToPath(import.meta.resolve('@openai/codex-sdk'));
+    const codex = createRequire(sdk).resolve('@openai/codex/package.json');
+    const manifest = createRequire(codex).resolve(`@openai/codex-${platform}/package.json`);
+    return ok(join(dirname(manifest), 'vendor', target, 'bin', `codex${system.executable}`));
+  } catch {
+    return fail(missing);
+  }
 }
 
 /**
@@ -736,11 +672,12 @@ function bundledBinary(system: HostSystem): string {
 export class OpenaiSdkAdapter extends HarnessProvider {
   readonly descriptor = DESCRIPTOR;
 
-  private readonly binary: string;
+  /** O binário do Codex, ou por que este sistema não tem um (cada operação devolve o motivo). */
+  private readonly binary: Result<string, AppError>;
 
   constructor(private readonly options: OpenaiSdkOptions) {
     super();
-    this.binary = 'binary' in options ? options.binary : bundledBinary(options.system);
+    this.binary = 'binary' in options ? ok(options.binary) : bundledBinary(options.system);
   }
 
   private environment(account: AccountEnvironment, key = false): Record<string, string> {
@@ -753,7 +690,12 @@ export class OpenaiSdkAdapter extends HarnessProvider {
 
   /** O app-server do Codex na conta (com a API key dela, quando ela usa uma). */
   private appServer(account: AccountEnvironment): Result<RunningCommand, AppError> {
-    return this.options.runner.start(this.binary, ['app-server'], this.environment(account, true));
+    if (!this.binary.ok) return this.binary;
+    return this.options.runner.start(
+      this.binary.value,
+      ['app-server'],
+      this.environment(account, true),
+    );
   }
 
   /** A conta pelo app-server (`account/read`): se está conectada e, numa assinatura, o e-mail. */
@@ -800,8 +742,9 @@ export class OpenaiSdkAdapter extends HarnessProvider {
   }
 
   override login(account: AccountEnvironment): Promise<Result<SignInFlow, AppError>> {
+    if (!this.binary.ok) return Promise.resolve(this.binary);
     return startSignIn(this.options.runner, {
-      command: [this.binary, 'login'],
+      command: [this.binary.value, 'login'],
       env: this.environment(account),
       apiKey: account.apiKey,
       needsCode: false,
@@ -813,8 +756,9 @@ export class OpenaiSdkAdapter extends HarnessProvider {
     question: Question,
   ): Promise<Result<string, AppError>> {
     const key = account.apiKey === undefined ? {} : { apiKey: account.apiKey };
+    if (!this.binary.ok) return this.binary;
     const codex = this.options.codex({
-      codexPathOverride: this.binary,
+      codexPathOverride: this.binary.value,
       env: this.environment(account),
       ...key,
     });
@@ -849,7 +793,8 @@ export class OpenaiSdkAdapter extends HarnessProvider {
       });
     const runtime = parsed.data;
     const hooksFile = join(account.home, 'hooks.json');
-    const installed = turn.commands ? installHooks(hooksFile) : ok(hooksFile);
+    const longWait = Math.ceil(this.options.longWait / 1000);
+    const installed = turn.commands ? installHooks(hooksFile, longWait) : ok(hooksFile);
     if (!installed.ok) return installed;
     const started = this.appServer(account);
     if (!started.ok)
@@ -858,6 +803,7 @@ export class OpenaiSdkAdapter extends HarnessProvider {
       const conversation = new Conversation(started.value, turn, emit, {
         expose: this.options.expose,
         hooksFile,
+        longWait,
       });
       return await conversation.execute(runtime);
     } finally {
@@ -894,7 +840,9 @@ export class OpenaiSdkAdapter extends HarnessProvider {
   ): Promise<ReadonlyMap<string, McpInventory> | string> {
     const hello = await rpc.handshake(HELLO, TIMEOUT);
     if (hello.error) return hello.error.message;
-    const config = { mcp_servers: codexMcpConfigSchema.parse(servers) };
+    const mcp = codexMcpConfigSchema.safeParse(servers);
+    if (!mcp.success) return z.prettifyError(mcp.error);
+    const config = { mcp_servers: mcp.data };
     const params = { cwd: account.home, ephemeral: true, config };
     const thread = await rpc.request('thread/start', params, TIMEOUT);
     const opened = codexThreadSchema.safeParse(thread.result);

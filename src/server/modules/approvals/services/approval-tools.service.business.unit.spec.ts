@@ -60,10 +60,10 @@ function setup(git = new FixedGit([LOJA], 'Ana Souza', BRANCHES)) {
 }
 
 /** Pede a aprovação pelo chat dado, com a entrada dada, dentro de um turno dele. */
-function request(w: ReturnType<typeof setup>, chat: Chat, input: Record<string, unknown>) {
+async function request(w: ReturnType<typeof setup>, chat: Chat, input: Record<string, unknown>) {
   const [tool] = w.tools.execute(chat);
   w.turns.start(chat.id);
-  return tool?.start(input) ?? Promise.resolve('sem ferramenta');
+  return (await tool?.start(input)) ?? Promise.resolve('sem ferramenta');
 }
 
 /** Deixa rodar tudo o que já está na fila das promessas. */

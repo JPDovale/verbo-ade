@@ -15,6 +15,14 @@ const schema = z.object({
   VERBO_CONTAINERS: z.string().min(1).optional(),
   /** O servidor está rodando no binário do Electron, em modo Node. */
   ELECTRON_RUN_AS_NODE: z.string().optional(),
+  /** Quanto um comando local do git pode levar (ms) antes de ser parado. */
+  VERBO_GIT_TIMEOUT_MS: z.coerce.number().int().positive().optional(),
+  /** O prazo máximo de um turno de agente (ms): passou dele, o turno é interrompido. */
+  VERBO_TURN_TIMEOUT_MS: z.coerce.number().int().positive().optional(),
+  /** Quanto um pedido de permissão espera num turno sem pessoa olhando (gatilho, fluxo) antes de ser recusado (ms). */
+  VERBO_UNATTENDED_ASK_MS: z.coerce.number().int().positive().optional(),
+  /** Quanto uma ferramenta do app ou a vez na fila de comandos pode segurar o turno (ms). */
+  VERBO_LONG_WAIT_MS: z.coerce.number().int().positive().optional(),
 });
 
 export type Env = z.infer<typeof schema>;

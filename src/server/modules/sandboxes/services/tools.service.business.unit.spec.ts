@@ -36,6 +36,7 @@ import { ToolsService } from './tools.service';
 import { ViewService } from './view.service';
 
 import { LookService } from './look.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 
 function folder(): string {
@@ -88,7 +89,7 @@ function world(setup = 0, answering = true, others: readonly string[] = [], reci
   const prepare = new PrepareService(
     records,
     plans,
-    new LeaseService(records, table, new RecordedDocker()),
+    new LeaseService(records, table, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const record: SandboxRecord = {
@@ -110,7 +111,11 @@ function world(setup = 0, answering = true, others: readonly string[] = [], reci
   const register = new RegisterService(records, git, new FsAdapter(folder()), clock);
   const look = new LookService(records, runs, view, plans);
   const stop = new StopService(records, runs, view, docker);
-  const create = new CreateService(register, new StartService(prepare, launch, view), view);
+  const create = new CreateService(
+    register,
+    new StartService(prepare, launch, view, new MemoryLog()),
+    view,
+  );
   const health = new HealthService(records, plans, table, runs);
   const tools = new ToolsService(
     new GlanceService(look, health),
@@ -150,14 +155,14 @@ function chatIn(path: string, project: string): Chat {
 }
 
 /** A ferramenta de nome dado, chamada com a entrada dada. */
-function call(
+async function call(
   tools: ToolsService,
   chat: Chat,
   name: string,
   input: Record<string, unknown>,
 ): Promise<unknown> {
   const tool = tools.execute(chat).find((candidate) => candidate.name === name);
-  return tool?.start(input) ?? Promise.resolve(`sem ${name}`);
+  return (await tool?.start(input)) ?? Promise.resolve(`sem ${name}`);
 }
 
 /** A receita com um compose (banco, inferência e um worker que depende do banco) na cópia. */
@@ -360,7 +365,7 @@ describe('ToolsService (sandboxes)', () => {
   test('[TOOL1-BUS-U10] with a path, the application of another worktree of the project goes up, noted as the chat’s', async () => {
     const { project, records, supervisor, clock, tools, git } = world();
     const copy = folder();
-    git.addWorktree(project, copy, { from: 'main', branch: 'verbo/filtro' });
+    await git.addWorktree(project, copy, { from: 'main', branch: 'verbo/filtro' });
     const chat = outside(project);
     const answer = call(tools, chat, 'sandbox_start', { path: copy });
     await settle();

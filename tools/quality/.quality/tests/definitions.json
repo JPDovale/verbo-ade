@@ -244,6 +244,15 @@
       },
       "level": "e2e"
     },
+    "src/structure/blocking.ts": {
+      "code": "BLOCKI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/structure/boundaries.ts": {
       "code": "BOUNDA",
       "categories": {
@@ -426,6 +435,15 @@
     },
     "src/structure/tailwind.ts": {
       "code": "TAILW",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/structure/throwing.ts": {
+      "code": "THROWI",
       "categories": {
         "business": true,
         "validation": false,

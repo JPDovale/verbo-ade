@@ -48,9 +48,14 @@ export class NodePtyAdapter extends TerminalProvider {
       const { promise: exit, resolve } = Promise.withResolvers<number>();
       child.onExit(({ exitCode }) => resolve(exitCode));
       const live = { ended: false };
-      void exit.then(() => (live.ended = true));
+      const ended = (): void => {
+        live.ended = true;
+      };
+      void exit.then(ended, ended);
       return ok({
-        onData: (listener) => void child.onData(listener),
+        onData: (listener) => {
+          child.onData(listener);
+        },
         write: (data) => {
           if (!live.ended) child.write(data);
         },

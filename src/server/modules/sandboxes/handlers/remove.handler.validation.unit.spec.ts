@@ -43,6 +43,7 @@ import { StartHandler } from './start.handler';
 import { StopHandler } from './stop.handler';
 
 import { RegisterService } from '../services/register.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -101,10 +102,10 @@ function world(
   const prepare = new PrepareService(
     records,
     plans,
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
-  const start = new StartService(prepare, launch, view);
+  const start = new StartService(prepare, launch, view, new MemoryLog());
   const stop = new StopService(records, runs, view, docker);
   return {
     repo,

@@ -7,7 +7,7 @@ import type { RunsRepository } from '../../metrics/repositories/runs.repository'
 import type { RoundsService } from './rounds.service';
 
 type Begun = Result<Promise<Result<Reply, AppError>>, AppError>;
-type Start = (before?: Parameters<Launch>[2]) => Begun;
+type Start = (before?: Parameters<Launch>[2]) => Promise<Begun>;
 /** `inherits`: quem chama está num fluxo de agentes e passa a tarefa dele a quem recebe. */
 type Entry = { readonly caller: string; readonly inherits: boolean } | 'recover' | 'send';
 type EvaluationService = Pick<RoundsService, 'execute'>;
@@ -26,12 +26,12 @@ export class TaskService {
     private readonly runtimes: RuntimeService,
   ) {}
 
-  execute(id: string, first: Start, launch: Launch, entry: Entry): Begun {
-    if (entry === 'recover') return this.recover(id, first, launch);
+  async execute(id: string, first: Start, launch: Launch, entry: Entry): Promise<Begun> {
+    if (entry === 'recover') return await this.recover(id, first, launch);
     if (this.runs.has(id))
       return fail({ code: 'busy', message: 'A tarefa ainda está em andamento.' });
-    if (entry === 'send') return this.send(id, first);
-    const started = first((chat) =>
+    if (entry === 'send') return await this.send(id, first);
+    const started = await first((chat) =>
       this.runs.start(chat, entry.caller, entry.inherits, this.effortOf(chat)),
     );
     return this.evaluate(id, started, launch);
@@ -42,9 +42,9 @@ export class TaskService {
     return registeredEffortOf(this.runtimes.descriptors, chat.runtime);
   }
 
-  private recover(id: string, first: Start, launch: Launch): Begun {
+  private async recover(id: string, first: Start, launch: Launch): Promise<Begun> {
     const humanTurn = this.runs.hasHumanTurn(id);
-    const started = first();
+    const started = await first();
     if (!started.ok) {
       if (started.error.code !== 'busy') {
         this.runs.finish(id, 'interrupted');
@@ -60,8 +60,8 @@ export class TaskService {
     return started.ok && this.runs.has(id) ? ok(this.finish(id, started.value, launch)) : started;
   }
 
-  private send(id: string, first: Start): Begun {
-    const started = first((chat) => {
+  private async send(id: string, first: Start): Promise<Begun> {
+    const started = await first((chat) => {
       this.runs.humanStart(chat);
       // Uma mensagem a um agente delegado é mais uma execução da tarefa dele.
       if (chat.parent !== undefined) this.runs.start(chat, chat.id, true, this.effortOf(chat));
@@ -92,8 +92,8 @@ export class TaskService {
     first: Promise<Result<Reply, AppError>>,
     launch: Launch,
   ): Promise<Result<Reply, AppError>> {
-    const tracked: Launch = (chat, text) => {
-      const started = launch(chat, text);
+    const tracked: Launch = async (chat, text) => {
+      const started = await launch(chat, text);
       return started.ok ? ok(this.turn(chat, started.value)) : started;
     };
     let finished = false;

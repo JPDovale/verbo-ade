@@ -104,18 +104,18 @@ export class LeadService {
     private readonly runtimes: RuntimeService,
   ) {}
 
-  execute(
+  async execute(
     slug: string,
     project: string | undefined,
     mcp: readonly McpServer[],
-  ): Result<Lead, AppError> {
+  ): Promise<Result<Lead, AppError>> {
     const room = this.plans.read(slug, project);
     if (!room.ok) return room;
-    const lead = this.members.execute(room.value.lead, project);
+    const lead = await this.members.execute(room.value.lead, project);
     if (!lead.ok) return lead;
     const members: Agent[] = [];
     for (const member of room.value.members.filter((name) => name !== room.value.lead)) {
-      const agent = this.members.execute(member, project);
+      const agent = await this.members.execute(member, project);
       if (!agent.ok) return agent;
       members.push(agent.value);
     }

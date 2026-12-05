@@ -16,7 +16,7 @@ export class ListService {
     private readonly clock: ClockProvider,
   ) {}
 
-  execute(project?: string): Result<Listing, AppError> {
+  async execute(project?: string): Promise<Result<Listing, AppError>> {
     const projects = project === undefined ? this.opened.all() : ok([project]);
     if (!projects.ok) return projects;
     const now = this.clock.now();
@@ -24,7 +24,7 @@ export class ListService {
     const triggers: Trigger[] = [];
     const invalid: BrokenTrigger[] = [];
     for (const path of projects.value) {
-      const listed = this.scan.execute(path, Date.parse(now.value));
+      const listed = await this.scan.execute(path, Date.parse(now.value));
       // Um projeto que não se lê (a pasta sumiu, o git falhou) não esconde os outros.
       if (!listed.ok) {
         invalid.push({ project: path, path: '.verbo/triggers', message: listed.error.message });

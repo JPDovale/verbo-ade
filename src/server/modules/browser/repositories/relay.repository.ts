@@ -66,7 +66,8 @@ export class RelayRepository {
     return new Promise((resolve) => {
       const waiter: Waiter = { pilot, deliver: resolve };
       this.waiters.push(waiter);
-      void this.clock.sleep(ms).then(() => this.drop(waiter, null));
+      const drop = (): void => this.drop(waiter, null);
+      void this.clock.sleep(ms).then(drop, drop);
     });
   }
 
@@ -79,14 +80,18 @@ export class RelayRepository {
     if (waiter) waiter.deliver(command);
     else {
       this.queue.push(command);
-      void this.clock.sleep(limits.grace).then(() => {
+      const unclaimed = (): void => {
         const at = this.queue.indexOf(command);
         if (at === -1) return;
         this.queue.splice(at, 1);
         this.settle(command.id, NOBODY);
-      });
+      };
+      void this.clock.sleep(limits.grace).then(unclaimed, unclaimed);
     }
-    void this.clock.sleep(limits.reply).then(() => this.settle(command.id, SILENT));
+    const silent = (): void => {
+      this.settle(command.id, SILENT);
+    };
+    void this.clock.sleep(limits.reply).then(silent, silent);
     return replied;
   }
 
