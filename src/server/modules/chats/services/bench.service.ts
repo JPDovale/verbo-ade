@@ -1,6 +1,6 @@
 import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
 import type { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
-import type { ToolsService as GithubToolsService } from '../../github/services/tools.service';
+import type { ToolsService as GithubToolsService } from '../../code-host/services/tools.service';
 import type { ToolboxService } from '../../sandboxes/services/toolbox.service';
 import type { DossierService } from './dossier.service';
 

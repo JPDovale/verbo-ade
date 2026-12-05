@@ -14,7 +14,7 @@ import {
 import { Fact } from '../../../design-system/patterns/fact.pattern';
 import { useFormats } from '../hooks/use-formats.hook';
 import { usePullDetails, type PullDetailsState } from '../hooks/use-pull-details.hook';
-import { GithubComponent } from './github.component';
+import { PullDetailsComponent } from './pull-details.component';
 import { useVerdicts } from '../hooks/use-verdicts.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
@@ -41,16 +41,16 @@ function placeOf(url: string): { readonly repo: string; readonly number: string 
 }
 
 /**
- * Os detalhes do PR ao passar o mouse: onde ele está e o desfecho; o que o GitHub diz dele agora
+ * Os detalhes do PR ao passar o mouse: onde ele está e o desfecho; o que a hospedagem diz dele agora
  * (título, linhas, checks, revisão); e o que o Verbo registrou: quem o abriu, quanta intervenção
  * humana precisou e o que aconteceu com ele depois.
  */
 function Details({
   pull,
-  github,
+  host,
 }: {
   readonly pull: Pull;
-  readonly github: PullDetailsState;
+  readonly host: PullDetailsState;
 }): ReactElement {
   const { metrics } = useWording();
   const verdicts = useVerdicts();
@@ -70,7 +70,7 @@ function Details({
           {verdicts.label(pull.verdict)}
         </Text>
       </Stack>
-      <GithubComponent state={github} />
+      <PullDetailsComponent state={host} />
       <Stack align="stretch" gap="hair">
         <Text size="small" tone="muted">
           {pull.openedByAgent ? metrics.openedByAgent : metrics.existingPull}
@@ -95,7 +95,7 @@ function Details({
         ))}
       </Stack>
       <Text size="small" tone="faint">
-        {metrics.openOnGithub}
+        {metrics.openHint}
       </Text>
     </>
   );
@@ -104,7 +104,7 @@ function Details({
 /**
  * Um pull request: na barra lateral, só o ícone (`compact`); na seção lateral, uma linha com o
  * número, o repositório e o estado. Passar o mouse mostra os detalhes (num cartão só, que abre já
- * com o que o GitHub diz); pressionar abre no GitHub.
+ * com o que a hospedagem do código diz); pressionar abre o PR lá.
  */
 export function PullComponent({
   pull,
@@ -116,13 +116,13 @@ export function PullComponent({
   const { metrics } = useWording();
   const verdicts = useVerdicts();
   const [asks, setAsks] = useState(0);
-  const github = usePullDetails(pull.url, asks);
+  const host = usePullDetails(pull.url, asks);
   const { repo, number } = placeOf(pull.url);
   const label = metrics.openPull(number);
-  // O cartão abre uma vez só, já com o que o GitHub diz: a leitura começa quando a pessoa quer vê-lo.
+  // O cartão abre uma vez só, já com o que a hospedagem diz: a leitura começa quando a pessoa quer vê-lo.
   const card = {
-    content: <Details github={github} pull={pull} />,
-    ready: github.status !== 'loading',
+    content: <Details host={host} pull={pull} />,
+    ready: host.status !== 'loading',
     onIntent: () => setAsks((before) => before + 1),
     width: 'wide',
   } as const;

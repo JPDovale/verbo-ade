@@ -89,6 +89,10 @@ describe('Brand', () => {
     });
   });
 
+  test('[BRAND-BUS-U10] an id with no mark (one an adapter declares) draws nothing', () => {
+    expect(render(<Brand name="gitea" />).container.innerHTML).toBe('');
+  });
+
   test('[BRAND-BUS-U07] the pack draws around the logo: by default a halo, a dark disc and the light', () => {
     const { container } = render(<Brand name="codex" />);
     expect(container.querySelector('circle[r="40"]')?.getAttribute('opacity')).toBe('0.5');

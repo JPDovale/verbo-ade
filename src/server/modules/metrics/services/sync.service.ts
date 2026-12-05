@@ -2,8 +2,8 @@ import { z } from 'zod';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { PULL_OBSERVATION_MS, type PullEvent } from '../../../../shared/schemas/metrics.schema';
-import type { GithubProvider } from '../../../shared/providers/github/github.provider';
-import type { AccountsRepository } from '../../github/repositories/accounts.repository';
+import type { CodeHostProvider } from '../../../shared/providers/code-host/code-host.provider';
+import type { AccountsRepository } from '../../code-host/repositories/accounts.repository';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { RecordsRepository } from '../repositories/records.repository';
 
@@ -66,7 +66,7 @@ function mentions(titleAndBody: string, place: Place, verb: string): boolean {
 export class SyncService {
   constructor(
     private readonly records: RecordsRepository,
-    private readonly github: GithubProvider,
+    private readonly github: CodeHostProvider,
     private readonly accounts: AccountsRepository,
     private readonly clock: ClockProvider,
   ) {}

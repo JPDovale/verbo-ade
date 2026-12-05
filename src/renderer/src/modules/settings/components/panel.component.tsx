@@ -20,11 +20,11 @@ import { SelectComponent as LanguageSelect } from '../../language/components/sel
 import { useText } from '../../language/hooks/use-text.hook';
 import { useConnect } from '../hooks/use-connect.hook';
 import { useConnections } from '../hooks/use-connections.hook';
-import { useGithub } from '../hooks/use-github.hook';
+import { useCodeHost, type CodeHostConnection } from '../hooks/use-code-host.hook';
 import { ConnectStepComponent } from './connect-step.component';
 import { ConnectionsComponent } from './connections.component';
-import { GithubStepComponent } from './github-step.component';
-import { GithubComponent } from './github.component';
+import { CodeHostStepComponent } from './code-host-step.component';
+import { CodeHostComponent } from './code-host.component';
 import { McpsComponent } from './mcps.component';
 import { useWording } from '../hooks/use-wording.hook';
 
@@ -63,14 +63,19 @@ function ConnectHeading({
   );
 }
 
-/** O cabeçalho da janela de conectar ao GitHub: a marca, o título e o botão de fechar. */
-function GithubHeading({ onClose }: { readonly onClose: () => void }): ReactElement {
+/** O cabeçalho da janela de conectar à hospedagem do código: a marca, o título e o botão de fechar. */
+function CodeHostHeading({
+  connection,
+}: {
+  readonly connection: CodeHostConnection;
+}): ReactElement {
   const text = useText();
   const wording = useWording();
+  const { host, close: onClose } = connection;
   return (
     <>
-      <Brand name="github" size="small" />
-      <Text inline>{wording.connectGithub}</Text>
+      {host && <Brand name={host.id} size="small" />}
+      <Text inline>{wording.connectTo(host?.label ?? '')}</Text>
       <Spacer />
       <IconButton icon="close" label={text.close} onPress={onClose} shape="tiny" />
     </>
@@ -99,7 +104,7 @@ function McpsHeading({
 
 /**
  * A seção Configurações: a barra das páginas (Conexões, Aparência), que pode ser recolhida, a página
- * aberta numa janela e, conectando uma conta (de um harness ou do GitHub), uma janela nova ao lado
+ * aberta numa janela e, conectando uma conta (de um harness ou da hospedagem do código), uma janela nova ao lado
  * com o login; os servidores MCP de uma conta também abrem ao lado.
  */
 export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElement {
@@ -108,7 +113,7 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
   const connections = useConnections();
   const all = connections.state.status === 'ready' ? connections.state.connections : [];
   const connect = useConnect(all, () => void connections.reload());
-  const github = useGithub();
+  const codeHost = useCodeHost();
   const [mcps, setMcps] = useState<Connection | undefined>();
   const opened = all.find((connection) => connection.id === mcps?.id);
   return (
@@ -138,7 +143,7 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
           {page.id === 'connections' && (
             <Stack align="stretch" gap="small">
               <ConnectionsComponent connect={connect} connections={connections} onMcps={setMcps} />
-              <GithubComponent github={github} />
+              <CodeHostComponent connection={codeHost} />
             </Stack>
           )}
           {page.id === 'appearance' && (
@@ -157,14 +162,14 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
             <ConnectStepComponent connect={connect} />
           </Window>
         )}
-        {github.flow.step !== 'closed' && (
-          <Window header={<GithubHeading onClose={github.close} />}>
-            <GithubStepComponent github={github} />
+        {codeHost.flow.step !== 'closed' && (
+          <Window header={<CodeHostHeading connection={codeHost} />}>
+            <CodeHostStepComponent connection={codeHost} />
           </Window>
         )}
         {page.id === 'connections' && opened && (
           <Window header={<McpsHeading connection={opened} onClose={() => setMcps(undefined)} />}>
-            <McpsComponent id={opened.id} key={opened.id} />
+            <McpsComponent host={codeHost.host} id={opened.id} key={opened.id} />
           </Window>
         )}
       </Layout>

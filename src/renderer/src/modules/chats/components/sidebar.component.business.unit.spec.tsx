@@ -341,7 +341,7 @@ describe('SidebarComponent (chats)', () => {
       <SidebarComponent {...base} pulls={new Map([['delegate', [pull]]])} />,
     );
     const view = within(container);
-    const label = 'Open pull request #7 on GitHub';
+    const label = 'Open pull request #7';
     expect(view.getByRole('link', { name: label }).getAttribute('href')).toBe(url);
     expect(view.getByRole('link', { name: label }).textContent).toBe('');
     expect(view.getAllByRole('button').length).toBe(1);

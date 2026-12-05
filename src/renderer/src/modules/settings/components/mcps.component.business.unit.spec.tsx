@@ -5,6 +5,9 @@ import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import { McpsComponent } from './mcps.component';
 
+/** A hospedagem do código como o adapter do GitHub a declara, com o servidor MCP dela. */
+const GITHUB = { id: 'github', label: 'GitHub', mcp: 'https://api.githubcopilot.com/mcp/' };
+
 interface Call {
   readonly channel: string;
   readonly input: unknown;
@@ -40,7 +43,7 @@ describe('McpsComponent', () => {
   test('[STMCPC-BUS-U01] without servers: an invitation, the catalog in sections to connect from, and Add via HTTP discreet in the corner', async () => {
     document.documentElement.lang = 'en';
     mainWith([]);
-    const { container } = render(<McpsComponent id="claude-casa" />);
+    const { container } = render(<McpsComponent host={GITHUB} id="claude-casa" />);
     const view = within(container);
     expect((await view.findByText('No MCP server connected yet')).tagName).toBe('P');
     expect(view.queryByRole('button', { name: 'Check' })).toBe(null);
@@ -62,7 +65,7 @@ describe('McpsComponent', () => {
   test('[STMCPC-BUS-U02] connecting from the catalog saves the server; a token one asks for it first', async () => {
     document.documentElement.lang = 'en';
     const calls = mainWith([]);
-    const { container } = render(<McpsComponent id="claude-casa" />);
+    const { container } = render(<McpsComponent host={GITHUB} id="claude-casa" />);
     const view = within(container);
     await view.findByText('No MCP server connected yet');
     const row = (name: string) => view.getByText(name).closest('section');
@@ -98,7 +101,7 @@ describe('McpsComponent', () => {
   test('[STMCPC-BUS-U03] the connected servers in a card; Check asks the provider and shows the tools of each', async () => {
     document.documentElement.lang = 'en';
     const calls = mainWith([PLAYWRIGHT]);
-    const { container } = render(<McpsComponent id="claude-casa" />);
+    const { container } = render(<McpsComponent host={GITHUB} id="claude-casa" />);
     const view = within(container);
     expect((await view.findByText('npx @playwright/mcp@latest')).className).toBe(
       'min-w-0 truncate text-xs text-faint',

@@ -37,8 +37,14 @@ const SIZES = {
   large: 'size-10',
 } as const;
 
+/** As marcas e as cores por um id qualquer: o que um adapter declara pode não ter marca aqui. */
+const MARKS_BY_ID: Readonly<Record<string, { readonly title: string; readonly path: string }>> =
+  MARKS;
+const COLORS_BY_ID: Readonly<Record<string, string>> = COLORS;
+
 export interface BrandProps {
-  readonly name: keyof typeof MARKS;
+  /** O id do fornecedor (o de um harness, o da hospedagem do código): sem marca, nada é desenhado. */
+  readonly name: string;
   readonly size?: keyof typeof SIZES;
   /** Um número no canto, separando contas do mesmo provedor (a segunda assinatura do Codex). */
   readonly badge?: string | undefined;
@@ -53,20 +59,22 @@ const BADGE =
   'flex size-3.5 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-micro font-medium text-chrome tabular-nums';
 
 /**
- * A marca de um harness (Claude Code, Codex) ou do GitHub, desenhada pelo pacote de ícones em uso na
- * cor dela e, com várias contas dele, o número da conta no canto.
+ * A marca de um fornecedor (um harness, a hospedagem do código), desenhada pelo pacote de ícones em
+ * uso na cor dela e, com várias contas dele, o número da conta no canto. Um id sem marca não desenha
+ * nada.
  */
 export function Brand({
   name,
   size = 'medium',
   badge,
   badgeAt = 'corner',
-}: BrandProps): ReactElement {
-  const mark = MARKS[name];
+}: BrandProps): ReactElement | null {
+  const mark = MARKS_BY_ID[name];
+  if (mark === undefined) return null;
   const drawing = (
     <svg
       aria-label={mark.title}
-      className={`shrink-0 overflow-visible ${COLORS[name]} ${SIZES[size]}`}
+      className={`shrink-0 overflow-visible ${COLORS_BY_ID[name] ?? ''} ${SIZES[size]}`}
       role="img"
       viewBox="0 0 64 64"
     >

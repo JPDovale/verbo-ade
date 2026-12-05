@@ -1999,15 +1999,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/projects/components/github.component.tsx": {
-      "code": "GITHUB",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/projects/components/metrics-window.component.tsx": {
       "code": "METRIC",
       "categories": {
@@ -2046,6 +2037,15 @@
     },
     "src/renderer/src/modules/projects/components/place.component.tsx": {
       "code": "PJPLCC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/pull-details.component.tsx": {
+      "code": "GITHUB",
       "categories": {
         "business": true,
         "validation": false,
@@ -2467,6 +2467,24 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/settings/components/code-host-step.component.tsx": {
+      "code": "GHSTEP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/settings/components/code-host.component.tsx": {
+      "code": "GHCOMP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/settings/components/connect-step.component.tsx": {
       "code": "STDLGC",
       "categories": {
@@ -2478,24 +2496,6 @@
     },
     "src/renderer/src/modules/settings/components/connections.component.tsx": {
       "code": "STCNSC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/settings/components/github-step.component.tsx": {
-      "code": "GHSTEP",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/settings/components/github.component.tsx": {
-      "code": "GHCOMP",
       "categories": {
         "business": true,
         "validation": false,
@@ -2575,6 +2575,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/settings/hooks/use-code-host.hook.ts": {
+      "code": "USEGH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/settings/hooks/use-connect.hook.ts": {
       "code": "STCNTK",
       "categories": {
@@ -2586,15 +2595,6 @@
     },
     "src/renderer/src/modules/settings/hooks/use-connections.hook.ts": {
       "code": "STCONK",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/settings/hooks/use-github.hook.ts": {
-      "code": "USEGH",
       "categories": {
         "business": true,
         "validation": false,
@@ -3673,6 +3673,141 @@
       },
       "level": "unit"
     },
+    "src/server/modules/code-host/handlers/cancel.handler.ts": {
+      "code": "GHCANH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/handlers/describe.handler.ts": {
+      "code": "CHDESH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/handlers/finish.handler.ts": {
+      "code": "GHFINH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/handlers/list.handler.ts": {
+      "code": "GHLSTH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/handlers/login.handler.ts": {
+      "code": "GHLGNH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/handlers/remove.handler.ts": {
+      "code": "GHREMH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/repositories/accounts.repository.ts": {
+      "code": "GHACC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/repositories/flows.repository.ts": {
+      "code": "GHFLOW",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/services/cancel.service.ts": {
+      "code": "GHCANC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/services/describe.service.ts": {
+      "code": "CHDESC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/services/finish.service.ts": {
+      "code": "GHFINI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/services/list.service.ts": {
+      "code": "GHLIST",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/services/login.service.ts": {
+      "code": "GHLOGN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/services/remove.service.ts": {
+      "code": "GHREMO",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/services/tools.service.ts": {
+      "code": "GHTOOL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/commands/handlers/save.handler.ts": {
       "code": "CMSAVH",
       "categories": {
@@ -4053,123 +4188,6 @@
     },
     "src/server/modules/connections/services/usage.service.ts": {
       "code": "CNUSGS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/github/handlers/cancel.handler.ts": {
-      "code": "GHCANH",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/github/handlers/finish.handler.ts": {
-      "code": "GHFINH",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/github/handlers/list.handler.ts": {
-      "code": "GHLSTH",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/github/handlers/login.handler.ts": {
-      "code": "GHLGNH",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/github/handlers/remove.handler.ts": {
-      "code": "GHREMH",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/github/repositories/accounts.repository.ts": {
-      "code": "GHACC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/github/repositories/flows.repository.ts": {
-      "code": "GHFLOW",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/github/services/cancel.service.ts": {
-      "code": "GHCANC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/github/services/finish.service.ts": {
-      "code": "GHFINI",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/github/services/list.service.ts": {
-      "code": "GHLIST",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/github/services/login.service.ts": {
-      "code": "GHLOGN",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/github/services/remove.service.ts": {
-      "code": "GHREMO",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/github/services/tools.service.ts": {
-      "code": "GHTOOL",
       "categories": {
         "business": true,
         "validation": false,
@@ -6022,6 +6040,15 @@
       },
       "level": "unit"
     },
+    "src/server/shared/providers/code-host/adapters/github-cli.adapter.ts": {
+      "code": "GHCLI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/shared/providers/compose/adapters/yaml.adapter.ts": {
       "code": "YAML",
       "categories": {
@@ -6051,15 +6078,6 @@
     },
     "src/server/shared/providers/git/adapters/exec-file.adapter.ts": {
       "code": "GITEFA",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/shared/providers/github/adapters/cli.adapter.ts": {
-      "code": "GHCLI",
       "categories": {
         "business": true,
         "validation": false,
