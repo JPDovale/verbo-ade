@@ -352,6 +352,15 @@
       },
       "level": "unit"
     },
+    "src/structure/platform.ts": {
+      "code": "PLATFO",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/structure/project.ts": {
       "code": "PROJEC",
       "categories": {
@@ -397,6 +406,15 @@
       },
       "level": "unit"
     },
+    "src/structure/shells.ts": {
+      "code": "SHELLS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/structure/state.ts": {
       "code": "STATE",
       "categories": {
@@ -408,6 +426,15 @@
     },
     "src/structure/tailwind.ts": {
       "code": "TAILW",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/structure/vendors.ts": {
+      "code": "VENDOR",
       "categories": {
         "business": true,
         "validation": false,

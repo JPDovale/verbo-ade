@@ -1497,6 +1497,18 @@
       "spec": "src/shared/paths.business.unit.spec.ts",
       "assertions": 4
     },
+    "PLATFO-BUS-U01": {
+      "spec": "src/structure/platform.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PLATFO-BUS-U02": {
+      "spec": "src/structure/platform.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PLATFO-BUS-U03": {
+      "spec": "src/structure/platform.business.unit.spec.ts",
+      "assertions": 1
+    },
     "POLICY-BUS-U01": {
       "spec": "src/diff/policy.business.unit.spec.ts",
       "assertions": 1
@@ -2137,6 +2149,14 @@
       "spec": "src/tests/scope.business.unit.spec.ts",
       "assertions": 2
     },
+    "SHELLS-BUS-U01": {
+      "spec": "src/structure/shells.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SHELLS-BUS-U02": {
+      "spec": "src/structure/shells.business.unit.spec.ts",
+      "assertions": 1
+    },
     "SOURCE-BUS-U01": {
       "spec": "src/shared/source.business.unit.spec.ts",
       "assertions": 1
@@ -2487,6 +2507,22 @@
     },
     "TYPES-BUS-E04": {
       "spec": "src/gates/types.business.e2e.spec.ts",
+      "assertions": 1
+    },
+    "VENDOR-BUS-U01": {
+      "spec": "src/structure/vendors.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "VENDOR-BUS-U02": {
+      "spec": "src/structure/vendors.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "VENDOR-BUS-U03": {
+      "spec": "src/structure/vendors.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "VENDOR-BUS-U04": {
+      "spec": "src/structure/vendors.business.unit.spec.ts",
       "assertions": 1
     },
     "WINDOW-BUS-U01": {

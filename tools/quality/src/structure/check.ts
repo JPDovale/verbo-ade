@@ -14,13 +14,16 @@ import { injectionProblems } from './injection.js';
 import { ipcProblems } from './ipc.js';
 import { layoutProblems } from './layout.js';
 import { paletteProblems } from './palette.js';
+import { platformProblems, systemAdapterProblems } from './platform.js';
 import { loadApp, roleOf, type AppProject } from './project.js';
 import { isNodeZone } from '../shared/roles.js';
 import { providerProblems } from './providers.js';
 import { purityProblems } from './purity.js';
 import { roleImportProblems } from './roles.js';
+import { shellProblems } from './shells.js';
 import { stateProblems } from './state.js';
 import { tailwindProblems } from './tailwind.js';
+import { vendorProblems } from './vendors.js';
 import { windowProblems } from './window.js';
 
 /** O arquivo de configuração de cada processo de Node: o único que lê process.env. */
@@ -44,7 +47,13 @@ function envOf(project: AppProject, path: string): string {
   return (zone === undefined ? undefined : APP_ENVS[zone]) ?? APP_ENV;
 }
 
-/** As regras VERBO-S001…S013 sobre o `src` do app. */
+/** Fora das entradas (a montagem), no Node e no shared: onde o sistema e o shell não se escolhem. */
+function outsideAssembly(project: AppProject, path: string): boolean {
+  const file = project.byPath.get(path);
+  return file !== undefined && !file.entry && file.zone !== 'renderer';
+}
+
+/** As regras VERBO-S001…S023 sobre o `src` do app. */
 async function appProblems(root: string, manifest: Manifest): Promise<Problem[]> {
   const project = loadApp(root, manifest);
   const sources = [...project.sources.values()];
@@ -59,11 +68,16 @@ async function appProblems(root: string, manifest: Manifest): Promise<Problem[]>
     ...roleImportProblems(project),
     ...injectionProblems(project),
     ...classProblems(project),
+    ...vendorProblems(project),
+    ...systemAdapterProblems(project),
     ...sources.flatMap((source) => [
       ...stateProblems(source),
       ...environmentProblems(source, envOf(project, source.path)),
       ...elseIfProblems(source),
       ...(mustBePure(project, source.path) ? purityProblems(source) : []),
+      ...(outsideAssembly(project, source.path)
+        ? [...platformProblems(source), ...shellProblems(source)]
+        : []),
     ]),
     ...cycleProblems(project.sources, new Set(project.byPath.keys())),
     ...windowProblems(project),

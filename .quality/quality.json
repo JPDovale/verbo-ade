@@ -125,7 +125,8 @@
         "react-markdown",
         "remark-gfm"
       ]
-    }
+    },
+    "vendors": ["claude-code", "codex", "github", "docker"]
   },
   "tools": {
     "quality": {
@@ -134,7 +135,7 @@
         "cli": "Os comandos (check, test, format, hooks, pre-commit, commit-msg) e a leitura dos argumentos.",
         "shared": "O que todo gate usa: arquivos, leitura de código, caminhos, problemas, papéis e o manifesto.",
         "shared/config": "As variáveis de ambiente da ferramenta.",
-        "structure": "As regras de estrutura VERBO-S001 a S013.",
+        "structure": "As regras de estrutura VERBO-S001 a S023.",
         "tests": "O motor de testes: definições, regras das specs (VERBO-T), execução, baselines e mutação.",
         "gates": "Cada gate do pnpm check e a ordem em que rodam.",
         "diff": "A política de diff: achados FIX e HUMAN sobre o que mudou."

@@ -25,6 +25,11 @@ const manifestSchema = z.strictObject({
       /** Bibliotecas de UI: só as primitives as importam (VERBO-S019). */
       primitives: z.array(z.string()),
     }),
+    /**
+     * Os fornecedores das integrações (os harnesses, o GitHub, o docker…): o nome de um só aparece
+     * no adapter dele, nos mocks, na montagem e na marca (VERBO-S021).
+     */
+    vendors: z.array(z.string().min(1)).optional(),
   }),
   tools: z.record(z.string(), z.strictObject({ folders: z.record(z.string(), sentence) })),
 });
