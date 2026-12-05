@@ -18,10 +18,13 @@ const QUIET: Record<string, unknown> = {
 function mainAnswering(answers: Record<string, unknown>): string[] {
   const channels: string[] = [];
   const all = { ...HARNESSES, ...QUIET, ...answers };
-  window.verbo = bridgeOf(verboContracts, (channel) => {
-    if (channel !== 'connections:harnesses') channels.push(channel);
-    return Promise.resolve(all[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    ScriptedMock.answering((channel) => {
+      channels.push(channel);
+      return Promise.resolve(all[channel]);
+    }),
+  );
   return channels;
 }
 

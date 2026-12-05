@@ -25,10 +25,13 @@ const QUIET: Record<string, unknown> = {
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    if (channel !== 'connections:harnesses') calls.push({ channel, input });
-    return Promise.resolve({ ...HARNESSES, ...QUIET, ...answers }[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    ScriptedMock.answering((channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve({ ...HARNESSES, ...QUIET, ...answers }[channel]);
+    }),
+  );
   return calls;
 }
 

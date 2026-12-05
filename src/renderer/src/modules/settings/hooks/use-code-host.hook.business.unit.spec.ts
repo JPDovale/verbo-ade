@@ -15,8 +15,8 @@ function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
     calls.push({ channel, input });
-    if (channel === 'code-host:describe') return Promise.resolve(ok(GITHUB));
-    return Promise.resolve(answers[channel]);
+    // A hospedagem se descreve sempre como o adapter do GitHub.
+    return Promise.resolve({ ...answers, 'code-host:describe': ok(GITHUB) }[channel]);
   });
   return calls;
 }

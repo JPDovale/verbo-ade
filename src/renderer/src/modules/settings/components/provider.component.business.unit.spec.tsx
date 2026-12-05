@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 import type { Connection, Provider } from '../../../../../shared/schemas/connection.schema';
 import { ProviderComponent } from './provider.component';
 
@@ -17,7 +18,7 @@ function providerOf(provider: Provider, connections: readonly Connection[]) {
   const { container } = render(
     <ProviderComponent
       connections={connections}
-      label={provider === 'codex' ? 'Codex' : 'Claude Code'}
+      label={ScriptedMock.harnesses.find((harness) => harness.id === provider)?.label ?? provider}
       onConnect={() => actions.push('connect')}
       onReconnect={(connection) => actions.push(['reconnect', connection.id])}
       onRemove={(id) => actions.push(['remove', id])}

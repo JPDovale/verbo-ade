@@ -49,12 +49,7 @@ const HARNESSES: Record<string, unknown> = {
 
 /** Os harnesses chegam do servidor (uma volta da fila de tarefas). */
 async function settled(): Promise<void> {
-  await act(
-    () =>
-      new Promise((resolve) => {
-        setTimeout(resolve, 0);
-      }),
-  );
+  await act(() => Promise.resolve());
 }
 
 describe('CreatorComponent', () => {

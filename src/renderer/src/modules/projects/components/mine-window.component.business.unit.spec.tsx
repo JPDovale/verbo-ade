@@ -16,10 +16,13 @@ interface Call {
 
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    if (channel !== 'connections:harnesses') calls.push({ channel, input });
-    return Promise.resolve({ ...HARNESSES, ...BRANCHES, ...answers }[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    ScriptedMock.answering((channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve({ ...HARNESSES, ...BRANCHES, ...answers }[channel]);
+    }),
+  );
   return calls;
 }
 

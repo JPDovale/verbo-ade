@@ -5,7 +5,6 @@ import { AgentComponent } from './agent.component';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
-import { ok } from '../../../../../shared/kernel/result';
 
 const vega: Agent = {
   slug: 'vega',
@@ -40,11 +39,7 @@ const plain: Agent = {
 
 /** O servidor responde os harnesses como os adapters se declaram. */
 beforeEach(() => {
-  window.verbo = bridgeOf(verboContracts, (channel) =>
-    Promise.resolve(
-      channel === 'connections:harnesses' ? ok({ harnesses: ScriptedMock.harnesses }) : undefined,
-    ),
-  );
+  window.verbo = bridgeOf(verboContracts, ScriptedMock.answering());
 });
 
 describe('AgentComponent', () => {

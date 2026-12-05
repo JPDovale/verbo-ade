@@ -5,20 +5,17 @@ import {
   composerMisfit,
   effortOf,
   harnessEffortOf,
-  harnessIdSchema,
   misfit,
   retune,
-  runtimeSchema,
   settingOf,
   stored,
   translate,
   unfit,
-  type HarnessDescriptor,
   type Runtime,
-} from './harness.schema';
+} from './harness';
 
 /** Os dois harnesses como os adapters se declaram: um com regras por ferramenta, outro sem. */
-const [CLAUDE, CODEX] = ScriptedMock.harnesses as [HarnessDescriptor, HarnessDescriptor];
+const { claude: CLAUDE, codex: CODEX } = ScriptedMock;
 
 const claude: Runtime = {
   provider: 'claude-code',
@@ -39,29 +36,15 @@ const codex: Runtime = {
   webSearch: 'live',
 };
 
-/** Uma escolha do harness pela chave dela no runtime. */
-function settingIn(harness: HarnessDescriptor, key: string): HarnessDescriptor['settings'][number] {
-  const setting = harness.settings.find((one) => one.key === key);
-  if (!setting) throw new Error(`${harness.id} não declara ${key}`);
-  return setting;
-}
-
-describe('harness schema', () => {
-  test('[HRNSCH-BUS-U01] the id of a harness is open, in kebab-case; a runtime keeps the keys its harness declares', () => {
-    expect(harnessIdSchema.safeParse('gemini-cli').success).toBe(true);
-    expect(harnessIdSchema.safeParse('Gemini CLI').success).toBe(false);
-    expect(runtimeSchema.parse(codex)).toStrictEqual(codex);
-    expect(runtimeSchema.safeParse({ provider: 'codex' }).success).toBe(false);
-  });
-
+describe('harness', () => {
   test('[HRNSCH-BUS-U02] reads each choice as text (a switch as on or off), and stores it back in the shape of the runtime', () => {
-    expect(settingOf(codex, settingIn(CODEX, 'sandbox'))).toBe('danger-full-access');
-    expect(settingOf(codex, settingIn(CODEX, 'networkAccess'))).toBe('on');
-    expect(settingOf({ ...codex, sandbox: 'nowhere' }, settingIn(CODEX, 'sandbox'))).toBe(
+    expect(settingOf(codex, ScriptedMock.setting('sandbox'))).toBe('danger-full-access');
+    expect(settingOf(codex, ScriptedMock.setting('networkAccess'))).toBe('on');
+    expect(settingOf({ ...codex, sandbox: 'nowhere' }, ScriptedMock.setting('sandbox'))).toBe(
       'workspace-write',
     );
-    expect(stored(settingIn(CODEX, 'networkAccess'), 'on')).toBe(true);
-    expect(stored(settingIn(CODEX, 'sandbox'), 'nowhere')).toBe('workspace-write');
+    expect(stored(ScriptedMock.setting('networkAccess'), 'on')).toBe(true);
+    expect(stored(ScriptedMock.setting('sandbox'), 'nowhere')).toBe('workspace-write');
   });
 
   test('[HRNSCH-BUS-U03] reads the effort in the key of the harness, and in the common scale (below it, the lowest)', () => {

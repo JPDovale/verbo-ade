@@ -1,8 +1,14 @@
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assert, describe, expect, test } from 'vitest';
+import { afterEach, assert, describe, expect, test } from 'vitest';
 import { ChildProcessAdapter } from './child-process.adapter';
+
+const roots: string[] = [];
+
+afterEach(() => {
+  roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
 
 const node = process.execPath;
 
@@ -135,24 +141,21 @@ describe('ChildProcessAdapter.start', () => {
 describe('ChildProcessAdapter.attach', () => {
   test('[CHILD-BUS-U11] runs the program in the given folder with the arguments and exactly the given environment, and answers with its exit code', async () => {
     const folder = realpathSync(mkdtempSync(join(tmpdir(), 'verbo-attach-')));
+    roots.push(folder);
     const script =
       "require('fs').writeFileSync('seen.json', JSON.stringify({ args: process.argv.slice(1), env: process.env })); process.exit(4)";
-    try {
-      expect(
-        await new ChildProcessAdapter().attach(
-          node,
-          ['-e', script, 'a', 'b c'],
-          { ONLY: 'sim' },
-          folder,
-        ),
-      ).toStrictEqual({ ok: true, value: 4 });
-      expect(JSON.parse(readFileSync(join(folder, 'seen.json'), 'utf8'))).toStrictEqual({
-        args: ['a', 'b c'],
-        env: { ONLY: 'sim' },
-      });
-    } finally {
-      rmSync(folder, { recursive: true, force: true });
-    }
+    expect(
+      await new ChildProcessAdapter().attach(
+        node,
+        ['-e', script, 'a', 'b c'],
+        { ONLY: 'sim' },
+        folder,
+      ),
+    ).toStrictEqual({ ok: true, value: 4 });
+    expect(JSON.parse(readFileSync(join(folder, 'seen.json'), 'utf8'))).toStrictEqual({
+      args: ['a', 'b c'],
+      env: { ONLY: 'sim' },
+    });
   });
 
   test('[CHILD-BUS-U12] the signals to stop are held only while the program runs, and a program that does not exist fails', async () => {

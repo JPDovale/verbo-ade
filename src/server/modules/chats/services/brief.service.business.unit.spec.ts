@@ -302,8 +302,9 @@ function world() {
   transcripts.save({ ...base, id: 'ajudante', subagent: { caller: 'livre', label: 'testes' } });
   transcripts.save({ ...base, id: 'testado', project: tested });
   transcripts.save({ ...base, id: 'cru', project: untested });
-  for (const id of ['livre', 'ajudante', 'agente', 'sala', 'testado', 'cru'])
-    links.link(id, 'claude-casa');
+  ['livre', 'ajudante', 'agente', 'sala', 'testado', 'cru'].forEach((id) =>
+    links.link(id, 'claude-casa'),
+  );
   links.link('solto', 'codex-casa');
   DELEGATED.map(([id, slug, parent]) =>
     transcripts.save({ ...base, id, subject: { kind: 'agent', slug }, parent }),

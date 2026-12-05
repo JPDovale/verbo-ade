@@ -5,7 +5,6 @@ import { ModelComponent } from './model.component';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
-import { ok } from '../../../../../shared/kernel/result';
 
 /** O componente com um rascunho de verdade, com os provedores dados conectados. */
 function Harness({
@@ -21,21 +20,12 @@ function Harness({
 
 /** O servidor responde os harnesses como os adapters se declaram. */
 beforeEach(() => {
-  window.verbo = bridgeOf(verboContracts, (channel) =>
-    Promise.resolve(
-      channel === 'connections:harnesses' ? ok({ harnesses: ScriptedMock.harnesses }) : undefined,
-    ),
-  );
+  window.verbo = bridgeOf(verboContracts, ScriptedMock.answering());
 });
 
 /** Os harnesses chegam do servidor (uma volta da fila de tarefas). */
 async function settled(): Promise<void> {
-  await act(
-    () =>
-      new Promise((resolve) => {
-        setTimeout(resolve, 0);
-      }),
-  );
+  await act(() => Promise.resolve());
 }
 
 describe('ModelComponent', () => {

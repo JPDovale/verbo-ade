@@ -8,7 +8,6 @@ import { SubagentsComponent } from './subagents.component';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
-import { ok } from '../../../../../shared/kernel/result';
 
 type ToolEvent = Extract<ChatEvent, { type: 'tool' }>;
 type ResultEvent = Extract<ChatEvent, { type: 'result' }>;
@@ -82,21 +81,12 @@ function lines(container: HTMLElement): string[] {
 
 /** O servidor responde os harnesses como os adapters se declaram. */
 beforeEach(() => {
-  window.verbo = bridgeOf(verboContracts, (channel) =>
-    Promise.resolve(
-      channel === 'connections:harnesses' ? ok({ harnesses: ScriptedMock.harnesses }) : undefined,
-    ),
-  );
+  window.verbo = bridgeOf(verboContracts, ScriptedMock.answering());
 });
 
 /** Os harnesses chegam do servidor (uma volta da fila de tarefas). */
 async function settled(): Promise<void> {
-  await act(
-    () =>
-      new Promise((resolve) => {
-        setTimeout(resolve, 0);
-      }),
-  );
+  await act(() => Promise.resolve());
 }
 
 describe('SubagentsComponent', () => {
@@ -126,15 +116,15 @@ describe('SubagentsComponent', () => {
       ...call,
       input: JSON.stringify({
         subagents: [
-          { label: 'um', task: 'Faça um' },
+          { label: 'uma', task: 'Faça uma' },
           { label: 'de novo', task: 'Mais', conversation: 'antigo' },
         ],
       }),
     };
     const chats = [
-      helper('antes', 'um', 5),
-      helper('outro', 'um', 11, 'outra'),
-      helper('parte-1', 'um', 12),
+      helper('antes', 'uma', 5),
+      helper('outro', 'uma', 11, 'outra'),
+      helper('parte-1', 'uma', 12),
       helper('antigo', 'velho', 1),
     ];
     const { container } = render(<SubagentsComponent chat="ola" result={done} tool={continued} />, {
@@ -142,7 +132,7 @@ describe('SubagentsComponent', () => {
     });
     await settled();
     expect(lines(container)).toStrictEqual([
-      'um · claude-opus-5-5 – abrir ao lado [ok]',
+      'uma · claude-opus-5-5 – abrir ao lado [ok]',
       'de novo · claude-opus-5-5 – abrir ao lado [unfold]',
     ]);
     expect(within(container).getByLabelText('Espera sua resposta').tagName).toBe('svg');

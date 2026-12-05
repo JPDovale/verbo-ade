@@ -14,10 +14,13 @@ interface Call {
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    if (channel !== 'connections:harnesses') calls.push({ channel, input });
-    return Promise.resolve({ ...HARNESSES, ...answers }[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    ScriptedMock.answering((channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve({ ...HARNESSES, ...answers }[channel]);
+    }),
+  );
   return calls;
 }
 
@@ -31,12 +34,7 @@ const HARNESSES: Record<string, unknown> = {
 
 /** Os harnesses chegam do servidor (uma volta da fila de tarefas). */
 async function settled(): Promise<void> {
-  await act(
-    () =>
-      new Promise((resolve) => {
-        setTimeout(resolve, 0);
-      }),
-  );
+  await act(() => Promise.resolve());
 }
 
 describe('ToolComponent', () => {

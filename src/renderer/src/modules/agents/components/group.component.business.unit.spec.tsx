@@ -107,7 +107,7 @@ function Harness({
         revision={useRevision()}
         tiles={tiles}
       />
-      <output>{JSON.stringify(tiles.columns.flat().at(-1)?.context)}</output>
+      <output data-tile>{JSON.stringify(tiles.columns.flat().at(-1)?.context)}</output>
     </>
   );
 }
@@ -127,7 +127,7 @@ describe('GroupComponent', () => {
     expect(view.getByText('chats de /loja')).toBeInstanceOf(HTMLElement);
     expect(view.getByRole('button', { name: 'Tests of Loja' })).toBeInstanceOf(HTMLButtonElement);
     await waitFor(() =>
-      expect(container.querySelector('output')?.textContent).toBe(
+      expect(container.querySelector('output[data-tile]')?.textContent).toBe(
         '{"kind":"gallery","project":"/loja"}',
       ),
     );
@@ -153,7 +153,7 @@ describe('GroupComponent', () => {
     expect(view.queryByRole('button', { name: 'Add to Loja' })).toBe(null);
     fireEvent.click(view.getByRole('button', { name: 'New chat in Loja' }));
     expect(view.queryByRole('menu')).toBe(null);
-    expect(container.querySelector('output')?.textContent).toBe(
+    expect(container.querySelector('output[data-tile]')?.textContent).toBe(
       '{"kind":"new-chat","project":"/loja"}',
     );
     expect(view.queryByRole('menuitem')).toBe(null);
@@ -168,7 +168,7 @@ describe('GroupComponent', () => {
     await view.findByText(/^chats de/);
     fireEvent.click(view.getByRole('button', { name: 'New chat in Personal' }));
     expect(view.queryByRole('menu')).toBe(null);
-    expect(container.querySelector('output')?.textContent).toBe('{"kind":"new-chat"}');
+    expect(container.querySelector('output[data-tile]')?.textContent).toBe('{"kind":"new-chat"}');
     unmount();
   });
 
@@ -179,7 +179,9 @@ describe('GroupComponent', () => {
     const view = within(container);
     await view.findByText(/^chats de/);
     fireEvent.click(view.getByRole('button', { name: 'Tests of Loja' }));
-    expect(container.querySelector('output')?.textContent).toBe('{"kind":"tests","slug":"/loja"}');
+    expect(container.querySelector('output[data-tile]')?.textContent).toBe(
+      '{"kind":"tests","slug":"/loja"}',
+    );
     unmount();
   });
 
@@ -189,7 +191,9 @@ describe('GroupComponent', () => {
     const { container, unmount } = render(<Harness root="/loja" />);
     const view = within(container);
     fireEvent.click(await view.findByRole('button', { name: 'Tests 1 running · 1 suite left' }));
-    expect(container.querySelector('output')?.textContent).toBe('{"kind":"tests","slug":"/loja"}');
+    expect(container.querySelector('output[data-tile]')?.textContent).toBe(
+      '{"kind":"tests","slug":"/loja"}',
+    );
     unmount();
   });
 
@@ -199,7 +203,7 @@ describe('GroupComponent', () => {
     const { container, unmount } = render(<Harness root="/loja" />);
     const view = within(container);
     fireEvent.click(await view.findByRole('button', { name: 'Sandboxes 1 up' }));
-    expect(container.querySelector('output')?.textContent).toBe(
+    expect(container.querySelector('output[data-tile]')?.textContent).toBe(
       '{"kind":"sandbox","slug":"login"}',
     );
     unmount();

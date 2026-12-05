@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
-import { ok } from '../../../../../shared/kernel/result';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import { STAR_NAMES } from '../../../../../shared/schemas/star.schema';
 import { useDraft } from './use-draft.hook';
@@ -37,21 +36,12 @@ const NOBODY: readonly Agent[] = [];
 
 /** O servidor responde os harnesses como os adapters se declaram. */
 beforeEach(() => {
-  window.verbo = bridgeOf(verboContracts, (channel) =>
-    Promise.resolve(
-      channel === 'connections:harnesses' ? ok({ harnesses: ScriptedMock.harnesses }) : undefined,
-    ),
-  );
+  window.verbo = bridgeOf(verboContracts, ScriptedMock.answering());
 });
 
 /** O hook depois que os harnesses chegam do servidor. */
 async function settled<T>(hook: T): Promise<T> {
-  await act(
-    () =>
-      new Promise((resolve) => {
-        setTimeout(resolve, 0);
-      }),
-  );
+  await act(() => Promise.resolve());
   return hook;
 }
 
@@ -218,8 +208,7 @@ describe('useDraft', () => {
   test('[USEDRA-BUS-U12] the runtime exists without a name, as soon as a connected model is chosen', async () => {
     const { result } = await settled(renderHook(() => useDraft([], FIRST, ['codex'])));
     act(() => result.current.chooseEffort('xhigh'));
-    const sandbox = result.current.harness?.settings.find((setting) => setting.key === 'sandbox');
-    if (sandbox) act(() => result.current.permissions.choose(sandbox, 'read-only'));
+    act(() => result.current.permissions.choose(ScriptedMock.setting('sandbox'), 'read-only'));
     expect(result.current.agent).toBe(undefined);
     expect(result.current.runtime).toStrictEqual({
       provider: 'codex',

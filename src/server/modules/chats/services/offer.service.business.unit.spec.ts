@@ -48,12 +48,11 @@ describe('OfferService', () => {
     const codex = { id: 'codex-casa', provider: 'codex', label: 'Casa', auth: 'api-key' } as const;
     const offered = offer([codex]).execute(CALLER);
     expect(offered.ok && offered.value?.accounts).toStrictEqual([codex]);
-    const description = offered.ok ? (offered.value?.description ?? '') : '';
-    expect(description).toContain(
-      '- `codex` (Codex): contas `codex-casa` (Casa); modelos `gpt-6.2-sol` (GPT-6.2 Sol)',
-    );
-    expect(description).not.toContain('`claude-code` (');
-    expect(description).toContain('Esta conversa roda no `codex`, com `gpt-6-luna`');
+    // Depois do que a ferramenta faz: os harnesses com conta e o da conversa.
+    expect(offered.ok && offered.value?.description.split('\n\n').slice(4)).toStrictEqual([
+      'Provedores com conta conectada:\n- `codex` (Codex): contas `codex-casa` (Casa); modelos `gpt-6.2-sol` (GPT-6.2 Sol), `gpt-6.2-astra` (GPT-6.2 Astra), `gpt-6.1-terra` (GPT-6.1 Terra), `gpt-6-luna` (GPT-6 Luna).',
+      'Esta conversa roda no `codex`, com `gpt-6-luna`: sem `provider`, o subagente usa o mesmo provedor, modelo, esforço e conta.',
+    ]);
   });
 
   test('[CHOFFR-BUS-U02] with no account connected there is nothing to offer', () => {

@@ -58,13 +58,13 @@ function agent(slug: string, runtime: Agent['runtime']): Agent {
 }
 
 /** Uma sala com o líder `lider`, `perto` no mesmo harness dele e `longe` no outro. */
-function setup(lead: Agent['runtime']) {
+function setup(lead: Agent['runtime'], other: Agent['runtime']) {
   const config = folder();
   const disk = new FsAdapter('/');
   const definitions = new DefinitionsRepository(new FsAdapter(config), disk);
   definitions.write(agent('lider', lead));
   definitions.write(agent('perto', lead));
-  definitions.write(agent('longe', lead === CREW ? ALONE : CREW));
+  definitions.write(agent('longe', other));
   const plans = new PlansRepository(new FsAdapter(config), disk);
   plans.write({
     slug: 'sala',
@@ -80,24 +80,62 @@ function setup(lead: Agent['runtime']) {
   return new LeadService(plans, new MemberService(new CastService(definitions, mine)), runtimes);
 }
 
+/** O começo das instruções do líder, igual nos dois harnesses: o prompt, a missão e os agentes. */
+const ROOM = [
+  'Seja lider.',
+  '# A sala Sala',
+  'Você é LIDER e lidera a sala Sala.',
+  '## Missão\nEntregar.',
+  '## Os agentes da sala\n- PERTO (`perto`): sem descrição\n- LONGE (`longe`): sem descrição',
+  '## O fluxo\n- Sem ligações: você decide quem chamar.',
+];
+
+/** Como o líder conduz quando chama os agentes pelo harness. */
+const DELEGATE = [
+  'Quem conversa com a pessoa é você. Divida o trabalho como o fluxo prevê: para cada parte, chame o agente responsável com a ferramenta de agentes, pelo slug dele, passando o contexto de que ele precisa.',
+  'Quando o fluxo diz que um agente chama outro, você faz a ponte: chame o segundo com o que o primeiro produziu. Os relatos voltam para você; junte-os e responda à pessoa.',
+];
+
 describe('LeadService', () => {
   test('[CHLEAD-BUS-U01] a lead whose harness calls subagents gets the members on the same harness as its crew', () => {
-    const lead = setup(CREW).execute('sala', undefined, []);
-    expect(lead.ok && lead.value.crew?.map((member) => member.name)).toStrictEqual(['perto']);
-    expect(lead.ok && lead.value.instructions).toContain(
-      'LONGE não pode ser chamado daqui: faça essa parte você mesmo',
-    );
+    expect(setup(CREW, ALONE).execute('sala', undefined, [])).toStrictEqual({
+      ok: true,
+      value: {
+        mcp: [],
+        instructions: [
+          ...ROOM,
+          `## Como conduzir\n${DELEGATE.join('\n\n')}\n\nLONGE não pode ser chamado daqui: faça essa parte você mesmo, seguindo o papel descrito acima.`,
+        ].join('\n\n'),
+        crew: [
+          {
+            name: 'perto',
+            description: 'PERTO, da sala Sala.',
+            prompt:
+              'Seja perto.\n\nVocê faz parte da sala Sala, liderada por LIDER, que te chama para uma parte do trabalho. Responda com o que fez, como um relato.',
+            model: 'claude-opus-5-5',
+          },
+        ],
+      },
+    });
   });
 
   test('[CHLEAD-BUS-U02] a lead whose harness does not call subagents does every part itself', () => {
-    const lead = setup(ALONE).execute('sala', undefined, []);
-    expect(lead.ok && lead.value.crew).toBe(undefined);
-    expect(lead.ok && lead.value.instructions).toContain(
-      'PERTO, LONGE não podem ser chamados daqui',
-    );
+    expect(setup(ALONE, CREW).execute('sala', undefined, [])).toStrictEqual({
+      ok: true,
+      value: {
+        mcp: [],
+        instructions: [
+          ...ROOM,
+          '## Como conduzir\nPERTO, LONGE não podem ser chamados daqui: faça essa parte você mesmo, seguindo o papel descrito acima.',
+        ].join('\n\n'),
+      },
+    });
   });
 
   test('[CHLEAD-BUS-U03] a room that does not exist is the error', () => {
-    expect(setup(CREW).execute('sumida', undefined, []).ok).toBe(false);
+    expect(setup(CREW, ALONE).execute('sumida', undefined, [])).toStrictEqual({
+      ok: false,
+      error: { code: 'not-found', message: 'rooms/sumida/room.md não existe.' },
+    });
   });
 });

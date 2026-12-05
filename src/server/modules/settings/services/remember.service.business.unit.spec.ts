@@ -77,6 +77,9 @@ describe('RememberService', () => {
         message: 'networkAccess não é uma escolha de nenhum harness registrado.',
       },
     });
-    expect(() => readFileSync(join(config, 'config/composer.yaml'), 'utf8')).toThrow();
+    const file = join(config, 'config/composer.yaml');
+    expect(() => readFileSync(file, 'utf8')).toThrow(
+      `ENOENT: no such file or directory, open '${file}'`,
+    );
   });
 });

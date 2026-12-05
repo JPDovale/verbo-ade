@@ -1,3 +1,5 @@
+import { connectionsContract } from '../../../../../shared/contracts/connections.contract';
+import type { Invoke } from '../../../../../shared/kernel/bridge';
 import type { SignInFlow } from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../../shared/kernel/result';
@@ -166,6 +168,32 @@ function describedAs(id: string): HarnessDescriptor {
 export class ScriptedMock extends HarnessProvider {
   /** Os dois harnesses como os adapters se declaram, para as specs que montam a interface. */
   static readonly harnesses: readonly HarnessDescriptor[] = [CLAUDE_LIKE, CODEX_LIKE];
+
+  /** O harness com regras por ferramenta (o primeiro). */
+  static readonly claude: HarnessDescriptor = CLAUDE_LIKE;
+
+  /** O harness sem regras por ferramenta (o segundo). */
+  static readonly codex: HarnessDescriptor = CODEX_LIKE;
+
+  /** Uma escolha de um dos dois harnesses pela chave dela no runtime (as chaves não se repetem). */
+  static setting(key: string): HarnessDescriptor['settings'][number] {
+    const setting = ScriptedMock.harnesses
+      .flatMap((harness) => harness.settings)
+      .find((one) => one.key === key);
+    if (!setting) throw new Error(`Nenhum harness do mock declara ${key}.`);
+    return setting;
+  }
+
+  /**
+   * A ponte da interface com estes harnesses: `connections:harnesses` responde os descritores, e o
+   * resto vai para `invoke` (sem ele, nenhuma resposta). Assim a spec só anota o que é dela.
+   */
+  static answering(invoke: Invoke = () => Promise.resolve()): Invoke {
+    return (channel, input) =>
+      channel === connectionsContract.harnesses.channel
+        ? Promise.resolve(ok({ harnesses: ScriptedMock.harnesses }))
+        : invoke(channel, input);
+  }
 
   readonly descriptor: HarnessDescriptor;
 

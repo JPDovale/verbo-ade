@@ -31,10 +31,13 @@ const QUIET: Record<string, unknown> = {
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   localStorage.clear();
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    if (channel !== 'connections:harnesses') calls.push({ channel, input });
-    return Promise.resolve({ ...HARNESSES, ...QUIET, ...answers }[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    ScriptedMock.answering((channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve({ ...HARNESSES, ...QUIET, ...answers }[channel]);
+    }),
+  );
   return calls;
 }
 

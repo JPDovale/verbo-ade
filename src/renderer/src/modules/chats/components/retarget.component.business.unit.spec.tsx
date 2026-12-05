@@ -4,7 +4,6 @@ import { RetargetComponent } from './retarget.component';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
-import { ok } from '../../../../../shared/kernel/result';
 
 const claude = {
   provider: 'claude-code' as const,
@@ -24,11 +23,7 @@ const codex = {
 
 /** O servidor responde os harnesses como os adapters se declaram. */
 beforeEach(() => {
-  window.verbo = bridgeOf(verboContracts, (channel) =>
-    Promise.resolve(
-      channel === 'connections:harnesses' ? ok({ harnesses: ScriptedMock.harnesses }) : undefined,
-    ),
-  );
+  window.verbo = bridgeOf(verboContracts, ScriptedMock.answering());
 });
 
 describe('RetargetComponent', () => {

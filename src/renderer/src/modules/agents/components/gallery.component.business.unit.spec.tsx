@@ -71,12 +71,7 @@ const HARNESSES: Record<string, unknown> = {
 
 /** Os harnesses chegam do servidor (uma volta da fila de tarefas). */
 async function settled(): Promise<void> {
-  await act(
-    () =>
-      new Promise((resolve) => {
-        setTimeout(resolve, 0);
-      }),
-  );
+  await act(() => Promise.resolve());
 }
 
 /** Sem ponte própria no teste, o servidor responde só os harnesses. */
@@ -261,10 +256,13 @@ describe('GalleryComponent', () => {
       }),
       'sandboxes:limit': ok({ project: '/loja', limit: 2 }),
     };
-    window.verbo = bridgeOf(verboContracts, (channel, input) => {
-      if (channel !== 'connections:harnesses') calls.push({ channel, input });
-      return Promise.resolve({ ...HARNESSES, ...answers }[channel]);
-    });
+    window.verbo = bridgeOf(
+      verboContracts,
+      ScriptedMock.answering((channel, input) => {
+        calls.push({ channel, input });
+        return Promise.resolve({ ...HARNESSES, ...answers }[channel]);
+      }),
+    );
     const { container, unmount } = render(
       <GalleryComponent
         agents={[]}

@@ -16,12 +16,13 @@ interface Call {
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    if (channel === 'connections:harnesses')
-      return Promise.resolve(ok({ harnesses: ScriptedMock.harnesses }));
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    ScriptedMock.answering((channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(answers[channel]);
+    }),
+  );
   return calls;
 }
 
@@ -49,18 +50,9 @@ function useBoth(accounts: readonly Connection[] | undefined, fresh = true) {
   return { editor, choices: useChoices(editor, accounts, fresh) };
 }
 
-/** Uma escolha de algum harness pela chave dela no runtime. */
-function settingOf(editor: ReturnType<typeof useDraft>, key: string) {
-  const setting = editor.known
-    .flatMap((harness) => harness.settings)
-    .find((one) => one.key === key);
-  if (!setting) throw new Error(`nenhum harness declara ${key}`);
-  return setting;
-}
-
 /** O valor escolhido de uma escolha de algum harness. */
 function chosen(editor: ReturnType<typeof useDraft>, key: string): string {
-  return editor.permissions.valueOf(settingOf(editor, key));
+  return editor.permissions.valueOf(ScriptedMock.setting(key));
 }
 
 /** As gravações das escolhas, na ordem. */
@@ -177,7 +169,7 @@ describe('useChoices', () => {
     await waitFor(() => expect(calls).toStrictEqual([{ channel: 'settings:composer', input: {} }]));
     act(() =>
       result.current.editor.permissions.choose(
-        settingOf(result.current.editor, 'permissionMode'),
+        ScriptedMock.setting('permissionMode'),
         'acceptEdits',
       ),
     );

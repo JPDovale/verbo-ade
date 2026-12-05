@@ -1379,7 +1379,7 @@
       "level": "unit"
     },
     "src/renderer/src/modules/agents/hooks/use-runtime-label.hook.ts": {
-      "code": "USERUN",
+      "code": "AGRUNL",
       "categories": {
         "business": true,
         "validation": false,
@@ -2630,7 +2630,7 @@
       "level": "unit"
     },
     "src/renderer/src/modules/settings/hooks/use-harnesses.hook.ts": {
-      "code": "USEHAR",
+      "code": "STUHRN",
       "categories": {
         "business": true,
         "validation": false,
@@ -3485,7 +3485,7 @@
       "level": "unit"
     },
     "src/server/modules/chats/services/lead.service.ts": {
-      "code": "LEAD",
+      "code": "CHLEAD",
       "categories": {
         "business": true,
         "validation": false,
@@ -3521,7 +3521,7 @@
       "level": "unit"
     },
     "src/server/modules/chats/services/offer.service.ts": {
-      "code": "OFFER",
+      "code": "CHOFFR",
       "categories": {
         "business": true,
         "validation": false,
@@ -3998,7 +3998,7 @@
       "level": "unit"
     },
     "src/server/modules/connections/handlers/harnesses.handler.ts": {
-      "code": "HARNES",
+      "code": "CNHRNH",
       "categories": {
         "business": true,
         "validation": true,
@@ -4178,7 +4178,7 @@
       "level": "unit"
     },
     "src/server/modules/connections/services/harnesses.service.ts": {
-      "code": "HARN0",
+      "code": "CNHRNS",
       "categories": {
         "business": true,
         "validation": false,
@@ -6393,6 +6393,15 @@
     },
     "src/shared/kernel/folder.ts": {
       "code": "FOLDER",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/harness.ts": {
+      "code": "HRNSCH",
       "categories": {
         "business": true,
         "validation": false,

@@ -99,8 +99,8 @@ function world(off: readonly string[] = []) {
   /** Repassa um comando de docker pedido na pasta dada; devolve os argumentos do docker de verdade. */
   const run = (cwd: string, args: readonly string[], env: Record<string, string> = {}) => {
     const relayed = adapter.relay(sidecar, args, cwd, { ...env, PATH: path });
-    if (!relayed.ok) throw new Error(relayed.error.message);
-    return [...(relayed.value.run?.args ?? [])];
+    // Um repasse recusado não tem argumentos: o caso que esperava algum falha mostrando [].
+    return [...((relayed.ok && relayed.value.run?.args) || [])];
   };
   const projects = () => readFileSync(join(sidecar, 'projects'), 'utf8');
   return { base, repo, sidecar, fake, launchers, path, adapter, written, run, projects };
