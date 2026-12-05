@@ -176,7 +176,7 @@ describe('IsolateService', () => {
       ok: false,
       error: {
         code: 'io-failed',
-        message: `${path.slice(1)}.docker/1-compose.yaml: EISDIR: illegal operation on a directory, open '${path}.docker/1-compose.yaml'`,
+        message: `${path.slice(1)}.docker/1-compose.yaml: EISDIR: illegal operation on a directory, rename '${path}.docker/1-compose.yaml'`,
       },
     });
     expect(docker.isolated).toStrictEqual([]);

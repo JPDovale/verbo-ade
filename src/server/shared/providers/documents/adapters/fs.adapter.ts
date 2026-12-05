@@ -33,7 +33,9 @@ function failure(code: string, message: string): Result<never, AppError> {
 }
 
 function reason(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  const message = error instanceof Error ? error.message : String(error);
+  // A troca atômica falha no rename: a mensagem fala do arquivo, não do temporário que já foi apagado.
+  return message.replace(/'[^']*\.[0-9a-f-]{36}\.tmp' -> /u, '');
 }
 
 /** Uma operação no disco: o erro do sistema (permissão, pasta no lugar de arquivo…) vira `io-failed`. */

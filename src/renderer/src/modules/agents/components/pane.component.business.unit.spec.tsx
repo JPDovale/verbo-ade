@@ -80,7 +80,7 @@ describe('PaneComponent', () => {
       expect(container.querySelector('header')?.textContent).toBe('RevisoraVega'),
     );
     expect(within(container).getAllByRole('button', { name: 'Close' })).toHaveLength(1);
-    expect(labels.at(-1)).toBe('Revisora');
+    await waitFor(() => expect(labels.at(-1)).toBe('Revisora'));
     unmount();
   });
 });
