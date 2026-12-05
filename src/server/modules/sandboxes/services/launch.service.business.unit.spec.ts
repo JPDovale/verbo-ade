@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { Recipe, SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { RecordedMock } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
@@ -229,7 +229,7 @@ describe('LaunchService', () => {
     expect(runs.status('loja-t1')).toBe('stopped');
   });
 
-  test('[LAUNCH-BUS-U11] the composes of the plan are isolated, and the application finds the docker of the sandbox first in the PATH', async () => {
+  test('[LAUNCH-BUS-U11] the composes of the plan are isolated, and the application finds the containers of the sandbox first in the PATH', async () => {
     const { path, supervisor, docker, launch, record } = world();
     const composed: Composed = {
       file: 'compose.yaml',
@@ -260,7 +260,7 @@ describe('LaunchService', () => {
     expect(readFileSync(`${path}.docker/1-compose.yaml`, 'utf8')).toBe(
       `services:\n  db:\n    image: postgres\n    ports:\n      - 20002:5432\nname: ${basename(record.project)}-loja-t1\n`,
     );
-    expect(docker.shims).toStrictEqual([
+    expect(docker.isolated).toStrictEqual([
       {
         folder: `${path}.docker`,
         sandbox: 'loja-t1',
@@ -283,7 +283,8 @@ describe('LaunchService', () => {
           COMPOSE_ANSI: 'always',
           API_URL: 'http://localhost:20000',
           MODE: 'sandbox',
-          PATH: `${path}.docker:\${PATH}`,
+          PATH: `/verbo/bin:\${PATH}`,
+          VERBO_CONTAINERS: `${path}.docker`,
           API_PORT: '20000',
           WEB_PORT: '20001',
           COMPOSE_DB_5432: '20002',
@@ -306,7 +307,7 @@ describe('LaunchService', () => {
     };
     await launch.execute({ ...record, prepared: true }, planOf(RECIPE, [composed]));
     expect(supervisor.spawned).toStrictEqual([]);
-    expect(docker.shims).toStrictEqual([]);
+    expect(docker.isolated).toStrictEqual([]);
     expect(runs.status('loja-t1')).toBe('failed');
     expect(runs.error('loja-t1')).toBe(
       'O compose não é um YAML válido: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nservices: [\n\n^\n',

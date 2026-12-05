@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { RecordedMock } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FixedMock as FixedGit } from '../../../shared/providers/git/mocks/fixed.mock';
 import { RecipesRepository } from '../repositories/recipes.repository';

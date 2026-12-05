@@ -1,19 +1,21 @@
 import type { AppError } from '../../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../../shared/kernel/result';
-import { DockerProvider, type Route, type Spent } from '../docker.provider';
+import { ContainersProvider, type Relayed, type Route, type Spent } from '../containers.provider';
 
 /**
- * Um docker de mentira: anota os `docker` gravados e as pastas paradas e derrubadas; as portas
+ * Containers de mentira: anota as pastas isoladas (o ambiente que devolve põe `/verbo/bin` à frente
+ * no PATH e diz a pasta), os comandos repassados (que rodam como vieram) e as pastas paradas e derrubadas; as portas
  * publicadas por pasta são as dadas (sem elas, nenhuma), o gasto dos containers por pasta, o que
  * a spec puser em `spent` (sem nada, zero), e os serviços no ar, os de `up` (parar anota e os tira).
  */
-export class RecordedMock extends DockerProvider {
-  readonly shims: {
+export class RecordedMock extends ContainersProvider {
+  readonly isolated: {
     folder: string;
     sandbox: string;
     routes: readonly Route[];
     off: readonly string[];
   }[] = [];
+  readonly relayed: { folder: string; args: readonly string[]; cwd: string }[] = [];
   readonly stopped: string[] = [];
   readonly downed: string[] = [];
   readonly spent: Record<string, Spent> = {};
@@ -25,14 +27,24 @@ export class RecordedMock extends DockerProvider {
     super();
   }
 
-  override shim(
+  override isolate(
     folder: string,
     sandbox: string,
     routes: readonly Route[],
     off: readonly string[] = [],
-  ): Result<string, AppError> {
-    this.shims.push({ folder, sandbox, routes, off });
-    return ok(folder);
+  ): Result<Record<string, string>, AppError> {
+    this.isolated.push({ folder, sandbox, routes, off });
+    return ok({ PATH: `/verbo/bin:\${PATH}`, VERBO_CONTAINERS: folder });
+  }
+
+  override relay(
+    folder: string,
+    args: readonly string[],
+    cwd: string,
+    env: Readonly<Record<string, string>>,
+  ): Result<Relayed, AppError> {
+    this.relayed.push({ folder, args, cwd });
+    return ok({ run: { command: 'containers', args }, env, notice: null });
   }
 
   override stop(folder: string): Promise<Result<readonly string[], AppError>> {

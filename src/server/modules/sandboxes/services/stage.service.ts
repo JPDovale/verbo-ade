@@ -57,7 +57,7 @@ export class StageService {
         Object.entries(values).map(([name, value]) => [name, relocate(fill(value, vars), moves)]),
       );
     const own = placed(plan.recipe.env);
-    // O `docker` do sandbox vai à frente do PATH da receita, se ela diz um.
+    // O launcher dos containers do sandbox vai à frente do PATH da receita, se ela diz um.
     const { PATH: path, ...isolation } = isolated.value;
     const joined =
       path === undefined ? {} : { PATH: path.replace('${PATH}', own.PATH ?? '${PATH}') };

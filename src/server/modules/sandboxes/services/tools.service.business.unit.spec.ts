@@ -6,7 +6,7 @@ import type { Chat } from '../../../../shared/schemas/chat.schema';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';

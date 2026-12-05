@@ -1,0 +1,4 @@
+#!/bin/sh
+# O docker dos sandboxes do Verbo ADE: repassa o comando, como veio, ao servidor do app, que o leva
+# às cópias dos composes do sandbox e roda o docker de verdade. As rotas ficam com o servidor.
+ELECTRON_RUN_AS_NODE=1 exec "$VERBO_RUNTIME" "$VERBO_ENTRY" containers "$@"

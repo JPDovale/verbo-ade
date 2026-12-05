@@ -2,7 +2,7 @@ import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
-import type { DockerProvider } from '../../../shared/providers/docker/docker.provider';
+import type { ContainersProvider } from '../../../shared/providers/containers/containers.provider';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 import type { RecordsRepository } from '../repositories/records.repository';
 import type { StopService } from './stop.service';
@@ -17,7 +17,7 @@ export class ResetService {
   constructor(
     private readonly records: RecordsRepository,
     private readonly stop: StopService,
-    private readonly docker: DockerProvider,
+    private readonly containers: ContainersProvider,
     private readonly folders: DocumentsProvider,
   ) {}
 
@@ -26,7 +26,7 @@ export class ResetService {
     if (!record.ok) return record;
     const stopped = await this.stop.execute(id);
     if (!stopped.ok) return stopped;
-    const downed = await this.docker.down(sidecarOf(record.value), record.value.path);
+    const downed = await this.containers.down(sidecarOf(record.value), record.value.path);
     if (!downed.ok) return downed;
     const cleaned = this.folders.remove(`${id}.docker`);
     if (!cleaned.ok) return cleaned;

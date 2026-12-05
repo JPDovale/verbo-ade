@@ -11,6 +11,8 @@ files:
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
+  # O ícone e os launchers dos sandboxes (resources/bin): o `docker` que vai à frente no PATH deles
+  # tem de rodar de fora do asar.
   - resources/**
   # Os CLIs nativos que os SDKs dos provedores rodam: binários não executam de dentro do asar.
   - node_modules/@anthropic-ai/claude-agent-sdk-*/**

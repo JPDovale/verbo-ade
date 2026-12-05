@@ -2,7 +2,7 @@ import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
-import type { DockerProvider } from '../../../shared/providers/docker/docker.provider';
+import type { ContainersProvider } from '../../../shared/providers/containers/containers.provider';
 import type { PortsProvider } from '../../../shared/providers/ports/ports.provider';
 import type { RecordsRepository } from '../repositories/records.repository';
 
@@ -32,7 +32,7 @@ export class LeaseService {
   constructor(
     private readonly records: RecordsRepository,
     private readonly ports: PortsProvider,
-    private readonly docker: DockerProvider,
+    private readonly containers: ContainersProvider,
   ) {}
 
   execute<T>(
@@ -88,7 +88,7 @@ export class LeaseService {
   private async keeps(port: number, own: SandboxRecord | undefined): Promise<boolean> {
     if (await this.isFree(port)) return true;
     if (own === undefined) return false;
-    const published = await this.docker.published(sidecarOf(own));
+    const published = await this.containers.published(sidecarOf(own));
     return published.ok && published.value.includes(port);
   }
 

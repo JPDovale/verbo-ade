@@ -64,7 +64,7 @@ import { CastService } from '../../projects/services/cast.service';
 import { MineService } from '../../projects/services/mine.service';
 import { PersonService } from '../../projects/services/person.service';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
 import { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';

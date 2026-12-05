@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { Recipe, SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { RecordedMock } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { RunsRepository } from '../repositories/runs.repository';
 import { CopyService } from './copy.service';
@@ -107,7 +107,8 @@ describe('StageService', () => {
       value: {
         API_URL: 'http://localhost:20000',
         DATABASE_URL: 'postgres://localhost:20001/loja',
-        PATH: `${path}.docker:/da/receita`,
+        PATH: '/verbo/bin:/da/receita',
+        VERBO_CONTAINERS: `${path}.docker`,
         API_PORT: '20000',
         COMPOSE_DB_5432: '20001',
         COMPOSE_DB_5432_2: '20002',
@@ -123,7 +124,7 @@ describe('StageService', () => {
     expect(readFileSync(`${path}.docker/1-compose.yaml`, 'utf8')).toBe(
       `services:\n  db:\n    ports:\n      - 20001:5432\nname: ${basename(project)}-loja-t1\n`,
     );
-    expect(docker.shims.map((shim) => shim.folder)).toStrictEqual([`${path}.docker`]);
+    expect(docker.isolated.map((isolated) => isolated.folder)).toStrictEqual([`${path}.docker`]);
     expect(runs.log('loja-t1')).toBe('▸ .env copiado\n');
   });
 
@@ -144,7 +145,7 @@ describe('StageService', () => {
         COMPOSE_PROJECT_NAME: 'verbo-loja-t1',
       },
     });
-    expect(docker.shims).toStrictEqual([]);
+    expect(docker.isolated).toStrictEqual([]);
     expect(runs.log('loja-t1')).toBe(`▸ .env não copiado: ${project.slice(1)}/.env não existe.\n`);
   });
 
@@ -162,7 +163,7 @@ describe('StageService', () => {
       },
     });
     expect(readFileSync(join(path, '.env'), 'utf8')).toBe('PORT=20000\n');
-    expect(docker.shims).toStrictEqual([]);
+    expect(docker.isolated).toStrictEqual([]);
   });
 
   test('[STAGE-BUS-U04] the extra variables go over every other one, with the ports of the sandbox in place', () => {
@@ -179,7 +180,8 @@ describe('StageService', () => {
       value: {
         API_URL: 'http://localhost:20000',
         DATABASE_URL: 'postgres://localhost:20001/loja',
-        PATH: `${path}.docker:/da/receita`,
+        PATH: '/verbo/bin:/da/receita',
+        VERBO_CONTAINERS: `${path}.docker`,
         API_PORT: '1',
         COMPOSE_DB_5432: '20001',
         COMPOSE_DB_5432_2: '20002',

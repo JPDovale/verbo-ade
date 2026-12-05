@@ -13,7 +13,7 @@ import { GrantsRepository } from '../../approvals/repositories/grants.repository
 import { ExposeService } from '../../approvals/services/expose.service';
 import { FixedMock as FixedClock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FixedMock as FixedGit } from '../../../shared/providers/git/mocks/fixed.mock';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';

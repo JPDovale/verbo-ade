@@ -5113,6 +5113,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/relay.service.ts": {
+      "code": "RELA0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/remove.service.ts": {
       "code": "REMO3",
       "categories": {
@@ -6076,8 +6085,8 @@
       },
       "level": "unit"
     },
-    "src/server/shared/providers/docker/adapters/cli.adapter.ts": {
-      "code": "CLI",
+    "src/server/shared/providers/containers/adapters/docker-cli.adapter.ts": {
+      "code": "DOCKER",
       "categories": {
         "business": true,
         "validation": false,

@@ -10,7 +10,7 @@ import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { RecordsRepository } from '../repositories/records.repository';
 import { LeaseService, type Ports } from './lease.service';
 
-import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 const roots: string[] = [];
 
 function folder(): string {

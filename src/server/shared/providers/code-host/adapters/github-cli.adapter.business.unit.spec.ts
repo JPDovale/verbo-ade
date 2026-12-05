@@ -90,6 +90,11 @@ function printing(code: number, stdout: string, stderr = ''): Result<CommandOutp
   return ok({ code, stdout, stderr });
 }
 
+/** A recusa de um comando gh que não só lê. */
+function notReadOnly(message: string) {
+  return fail({ code: 'not-read-only', message });
+}
+
 describe('GithubCliAdapter (github)', () => {
   test('[GHCLI-BUS-U01] the login shows the page and the code as gh prints them, in the folder of the account and with nothing of the app that swaps accounts', async () => {
     const { runner, calls } = starting(
@@ -451,16 +456,15 @@ describe('GithubCliAdapter (github)', () => {
     expect(ready(['issue', 'list', '-R', 'ana/outra'])).toStrictEqual(
       ok(['issue', 'list', '-R', 'ana/outra']),
     );
-    const refused = (message: string) => fail({ code: 'not-read-only', message });
     expect(ready(['pr', 'merge', '7'])).toStrictEqual(
-      refused('gh pr só aceita, aqui, view, list, diff, checks, status.'),
+      notReadOnly('gh pr só aceita, aqui, view, list, diff, checks, status.'),
     );
     expect(ready(['auth', 'token'])).toStrictEqual(
-      refused(
+      notReadOnly(
         'O comando gh auth não está entre os de leitura: pr, issue, run, workflow, release, repo, search, api.',
       ),
     );
-    const writes = refused('A api do gh, aqui, só lê: sem método, campos (-f, -F) ou corpo.');
+    const writes = notReadOnly('A api do gh, aqui, só lê: sem método, campos (-f, -F) ou corpo.');
     expect(ready(['api', '-X', 'DELETE', 'repos/ana/loja'])).toStrictEqual(writes);
     expect(ready(['api', 'repos/ana/loja/issues', '-fbody=oi'])).toStrictEqual(writes);
   });

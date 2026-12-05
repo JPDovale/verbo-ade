@@ -339,9 +339,9 @@ describe('ToolsService (github)', () => {
     expect(refused.github.calls.some((call) => call.method === 'read')).toBe(false);
     expect(await read?.start({})).toBe('Diga os argumentos do gh em args.');
     const failing = world({ read: fail({ code: 'gh-failed', message: 'no pull requests found' }) });
-    expect(
-      await tool(failing.tools.execute(TASK), 'github')?.start({ args: ['pr', 'list'] }),
-    ).toBe('O gh falhou: no pull requests found');
+    expect(await tool(failing.tools.execute(TASK), 'github')?.start({ args: ['pr', 'list'] })).toBe(
+      'O gh falhou: no pull requests found',
+    );
     const quiet = world({ read: ok('  \n') });
     expect(
       await tool(quiet.tools.execute(TASK), 'github')?.start({

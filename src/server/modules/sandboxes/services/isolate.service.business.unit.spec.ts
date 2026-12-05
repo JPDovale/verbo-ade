@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { RecordedMock } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { IsolateService } from './isolate.service';
 import type { Composed } from './plan.service';
@@ -96,11 +96,11 @@ function world() {
 }
 
 describe('IsolateService', () => {
-  test('[ISOLAT-BUS-U01] each compose gets a rewritten copy beside the sandbox, and the docker of the sandbox goes first in the PATH', () => {
+  test('[ISOLAT-BUS-U01] each compose gets a rewritten copy beside the sandbox, and the containers of the sandbox go first in the PATH', () => {
     const { path, docker, isolate, record } = world();
     expect(isolate.execute(record, [ROOT, INFRA], { 5432: 20001, 4317: 20002 })).toStrictEqual({
       ok: true,
-      value: { PATH: `${path}.docker:\${PATH}` },
+      value: { PATH: `/verbo/bin:\${PATH}`, VERBO_CONTAINERS: `${path}.docker` },
     });
     expect(readFileSync(`${path}.docker/1-compose.yaml`, 'utf8')).toBe(
       [
@@ -120,7 +120,7 @@ describe('IsolateService', () => {
     expect(readFileSync(`${path}.docker/2-compose.yaml`, 'utf8')).toBe(
       'name: loja-loja-t1\nservices:\n  otel:\n    ports:\n      - 20002:4317\n      - "9411:9411"\n',
     );
-    expect(docker.shims).toStrictEqual([
+    expect(docker.isolated).toStrictEqual([
       {
         folder: `${path}.docker`,
         sandbox: 'loja-t1',
@@ -144,15 +144,15 @@ describe('IsolateService', () => {
   test('[ISOLAT-BUS-U02] a compose without name in a subfolder is named after the folder', () => {
     const { docker, isolate, record } = world();
     isolate.execute(record, [{ ...INFRA, file: 'deploy/local/compose.yml', name: null }], {});
-    expect(docker.shims.map((shim) => shim.routes.map((route) => route.project))).toStrictEqual([
-      ['local'],
-    ]);
+    expect(
+      docker.isolated.map((isolated) => isolated.routes.map((route) => route.project)),
+    ).toStrictEqual([['local']]);
   });
 
   test('[ISOLAT-BUS-U03] without composes nothing is written and the environment gains nothing', () => {
     const { path, docker, isolate, record } = world();
     expect(isolate.execute(record, [], { 5432: 20001 })).toStrictEqual({ ok: true, value: {} });
-    expect(docker.shims).toStrictEqual([]);
+    expect(docker.isolated).toStrictEqual([]);
     expect(existsSync(`${path}.docker`)).toBe(false);
   });
 
@@ -166,7 +166,7 @@ describe('IsolateService', () => {
           'O compose não é um YAML válido: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nservices: [\n\n^\n',
       },
     });
-    expect(docker.shims).toStrictEqual([]);
+    expect(docker.isolated).toStrictEqual([]);
   });
 
   test('[ISOLAT-BUS-U05] a copy that cannot be written passes the error on, and no docker is written', () => {
@@ -179,7 +179,7 @@ describe('IsolateService', () => {
         message: `${path.slice(1)}.docker/1-compose.yaml: EISDIR: illegal operation on a directory, open '${path}.docker/1-compose.yaml'`,
       },
     });
-    expect(docker.shims).toStrictEqual([]);
+    expect(docker.isolated).toStrictEqual([]);
   });
 
   test('[ISOLAT-BUS-U06] the compose services the sandbox did not choose are turned off in the copies and in its docker', () => {
@@ -206,6 +206,6 @@ describe('IsolateService', () => {
     expect(readFileSync(`${path}.docker/2-compose.yaml`, 'utf8')).toBe(
       'name: loja-loja-t1\nservices:\n  otel:\n    ports:\n      - 20002:4317\n      - "9411:9411"\n    profiles:\n      - verbo-desligado\n',
     );
-    expect(docker.shims.map((shim) => shim.off)).toStrictEqual([['api', 'otel']]);
+    expect(docker.isolated.map((isolated) => isolated.off)).toStrictEqual([['api', 'otel']]);
   });
 });
