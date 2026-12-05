@@ -2,10 +2,10 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { Agent, Runtime } from '../../../../shared/schemas/agent.schema';
 import type { Chat, Subject, Worktree } from '../../../../shared/schemas/chat.schema';
-import type { RegistryRepository } from '../../connections/repositories/registry.repository';
-import type { CastService } from '../../projects/services/cast.service';
-import type { PlansRepository } from '../../rooms/repositories/plans.repository';
 import type { SeatService } from './seat.service';
+import type { RegistryPort } from '../../connections/public.port';
+import type { CastPort } from '../../projects/public.port';
+import type { PlansPort } from '../../rooms/public.port';
 
 /** Como um chat roda: o runtime e a conta (do mesmo provedor). */
 export interface Lineup {
@@ -45,9 +45,9 @@ export type Opening =
  */
 export class LineupService {
   constructor(
-    private readonly plans: PlansRepository,
-    private readonly registry: RegistryRepository,
-    private readonly cast: CastService,
+    private readonly plans: PlansPort,
+    private readonly registry: RegistryPort,
+    private readonly cast: CastPort,
     private readonly seats: SeatService,
   ) {}
 

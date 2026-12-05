@@ -1,9 +1,8 @@
 import { thrown } from '../../../../shared/kernel/log';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
-import type { SendService } from '../../chats/services/send.service';
-import type { TaskService } from '../../chats/services/task.service';
 import type { StateRepository } from '../repositories/state.repository';
+import type { SendPort, TaskPort } from '../../chats/public.port';
 
 /**
  * Manda a chamada do gatilho ao chat de uma execução e espera o turno: ele roda como uma tarefa de
@@ -11,9 +10,9 @@ import type { StateRepository } from '../repositories/state.repository';
  */
 export class CallService {
   constructor(
-    private readonly send: SendService,
+    private readonly send: SendPort,
     private readonly state: StateRepository,
-    private readonly tasks?: TaskService,
+    private readonly tasks?: TaskPort,
   ) {}
 
   async execute(

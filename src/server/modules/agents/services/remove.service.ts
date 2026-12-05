@@ -1,7 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
-import type { BindingsRepository } from '../../connections/repositories/bindings.repository';
 import type { DefinitionsRepository } from '../repositories/definitions.repository';
+import type { BindingsPort } from '../../connections/public.port';
 
 /**
  * Apaga o agente e a ligação dele com uma conta nesta máquina. O de um projeto sai da `.verbo` (as
@@ -10,7 +10,7 @@ import type { DefinitionsRepository } from '../repositories/definitions.reposito
 export class RemoveService {
   constructor(
     private readonly definitions: DefinitionsRepository,
-    private readonly bindings: BindingsRepository,
+    private readonly bindings: BindingsPort,
   ) {}
 
   execute(slug: string, project?: string): Result<string, AppError> {

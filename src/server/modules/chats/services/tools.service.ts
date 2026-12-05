@@ -1,11 +1,11 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { AppTool, Calls, Chat } from '../../../../shared/schemas/chat.schema';
-import type { TestToolsService } from '../../tests/services/test-tools.service';
 import type { AidesService } from './aides.service';
 import type { Launch } from '../../../../shared/schemas/chat.schema';
 import type { BenchService } from './bench.service';
 import type { DelegateService } from './delegate.service';
+import type { TestToolsPort } from '../../tests/public.port';
 
 /** As ferramentas do app num turno: a `delegate` (se o chat delega) e as outras. */
 export interface Toolbox {
@@ -25,7 +25,7 @@ export interface Toolbox {
 export class ToolsService {
   constructor(
     private readonly delegate: DelegateService,
-    private readonly tests: TestToolsService,
+    private readonly tests: TestToolsPort,
     private readonly aides: AidesService,
     private readonly bench: BenchService,
   ) {}

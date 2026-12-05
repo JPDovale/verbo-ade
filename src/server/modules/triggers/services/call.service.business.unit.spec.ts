@@ -15,8 +15,8 @@ import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
 import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
-import { EvalsService } from '../../agents/services/evals.service';
-import { GroundService } from '../../agents/services/ground.service';
+import { EvalsService } from '../../tests/services/evals.service';
+import { GroundService } from '../../tests/services/ground.service';
 import { RecordedMock as TransportMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 import { RelayRepository } from '../../browser/repositories/relay.repository';
 import { DriveService } from '../../browser/services/drive.service';
@@ -56,7 +56,7 @@ import { RegistryRepository } from '../../connections/repositories/registry.repo
 import { AccountService } from '../../connections/services/account.service';
 import { RuntimeService } from '../../connections/services/runtime.service';
 import { AccountsRepository as GithubAccountsRepository } from '../../code-host/repositories/accounts.repository';
-import { ToolsService as GithubToolsService } from '../../code-host/services/tools.service';
+import { PullToolsService as GithubToolsService } from '../../chats/services/pull-tools.service';
 import { RunsRepository as MetricsRepository } from '../../metrics/repositories/runs.repository';
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { PeopleRepository } from '../../projects/repositories/people.repository';
@@ -82,7 +82,7 @@ import { OwnService } from '../../sandboxes/services/own.service';
 import { PlanService } from '../../sandboxes/services/plan.service';
 import { PrepareService } from '../../sandboxes/services/prepare.service';
 import { RegisterService } from '../../sandboxes/services/register.service';
-import { RenameService } from '../../sandboxes/services/rename.service';
+import { RenameService } from '../../chats/services/rename.service';
 import { GlanceService } from '../../sandboxes/services/glance.service';
 import { HealthService } from '../../sandboxes/services/health.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
@@ -122,6 +122,33 @@ import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/mem
 import { FixedMock as FixedDeadlines } from '../../../shared/providers/deadlines/mocks/fixed.mock';
 import type { Limits } from '../../../shared/providers/deadlines/deadlines.provider';
 import type { Ask, ChatEvent } from '../../../../shared/schemas/chat.schema';
+import { RecallService } from '../../tests/services/recall.service';
+import { RememberService } from '../../tests/services/remember.service';
+import { OccupyService } from '../../chats/services/occupy.service';
+import { DeadlineService } from '../../chats/services/deadline.service';
+import { AskService } from '../../chats/services/ask.service';
+import { BeginService } from '../../metrics/services/begin.service';
+import { StartService } from '../../metrics/services/start.service';
+import { IterateService } from '../../metrics/services/iterate.service';
+import { IteratingService } from '../../metrics/services/iterating.service';
+import { AttributeService } from '../../metrics/services/attribute.service';
+import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
+import { StopService as ChatStopService } from '../../chats/services/stop.service';
+import { FollowService as ChatFollowService } from '../../chats/services/follow.service';
+import { TurnService } from '../../chats/services/turn.service';
+import { StepService } from '../../tests/services/step.service';
+import { AdmitService } from '../../tests/services/admit.service';
+
+/** O começo, a iteração e o vínculo das execuções das métricas, sobre o mesmo registro e relógio. */
+function tracking(runs: MetricsRepository, clock: ClockProvider) {
+  const begin = new BeginService(runs, clock);
+  return {
+    start: new StartService(begin, runs, clock),
+    iterate: new IterateService(begin, runs, clock),
+    iterating: new IteratingService(runs),
+    attribute: new AttributeService(runs),
+  };
+}
 
 const roots: string[] = [];
 
@@ -218,7 +245,7 @@ function sandboxTools(): SandboxToolsService {
 /** As ferramentas de GitHub, do navegador, dos sandboxes e de leitura, sem nada conectado. */
 function bench(): BenchService {
   const chats = new TranscriptsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-chats')));
-  const relay = new RelayRepository(new FixedMock(), new TransportMock());
+  const relay = new RelayRepository(new TransportMock());
   return new BenchService(
     new GithubToolsService(
       new GithubAccountsRepository(
@@ -261,10 +288,24 @@ function queueing(copies: string) {
   const prime = new PrimeService(git, records, new RunService(runs, supervisor, ports));
   const provision = new ProvisionService(prepare, stage, prime, recipes);
   const slot = new SlotService(git, new FsAdapter(copies), records, clock);
-  const battery = new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker);
+  const battery = new BatteryService(
+    new StepService(
+      new SuiteService(runs, supervisor, clock),
+      queue,
+      new RecallService(queue),
+      new RememberService(queue),
+    ),
+    queue,
+    docker,
+  );
   const finish = new FinishService(queue, git, clock, runs);
   const execute = new ExecuteService(slot, provision, battery, finish);
-  const enqueue = new EnqueueService(git, recipes, queue, clock);
+  const enqueue = new EnqueueService(
+    git,
+    recipes,
+    new AdmitService(git, queue, new RecallService(queue)),
+    clock,
+  );
   const pump = new PumpService(queue, recipes, execute, clock);
   const lineage = new LineageService(records, new ManifestsRepository(disk), git);
   const request = new RequestService(enqueue, pump, queue, lineage);
@@ -362,14 +403,19 @@ function toolbox(place: Place, turns: TurnsRepository): ToolsService {
       new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
     ),
     transcripts,
-    turns,
+    new ChatFollowService(turns, new ChatStopService(turns)),
   );
   const aides = new AidesService(resume, subagents);
   return new ToolsService(delegate, testTools(folder()), aides, bench());
 }
 
 /** O envio das mensagens como no servidor, com o Claude Code dado e sem segredo nenhum. */
-function sending(place: Place, turns: TurnsRepository, claude: HarnessMock): SendService {
+function sending(
+  place: Place,
+  turns: TurnsRepository,
+  claude: HarnessMock,
+  deadline = new DeadlineService(),
+): SendService {
   const disk = new FsAdapter('/');
   const registry = new RegistryRepository(new FsAdapter(place.secret));
   const transcripts = new TranscriptsRepository(new FsAdapter(place.config));
@@ -402,9 +448,14 @@ function sending(place: Place, turns: TurnsRepository, claude: HarnessMock): Sen
   );
   return new SendService(
     brief,
-    record,
-    new ConverseService(new RuntimeService(claude, new HarnessMock({ harness: 'codex' }))),
     turns,
+    new OccupyService(turns, deadline, new ChatStopService(turns)),
+    new TurnService(
+      record,
+      new ConverseService(new RuntimeService(claude, new HarnessMock({ harness: 'codex' }))),
+      turns,
+      new AskService(turns, deadline),
+    ),
   );
 }
 
@@ -428,16 +479,19 @@ async function world(script: ClaudeScript = {}, limits?: Limits) {
   state.record(repo, 'revisao', RUN);
   // O relógio dos prazos: as esperas só acabam quando a spec manda.
   const deadlines = new FixedMock(NOW);
-  const turns = new TurnsRepository(deadlines, new FixedDeadlines(limits));
+  const turns = new TurnsRepository();
   const claude = new HarnessMock(script);
-  const send = sending(place, turns, claude);
-  const metrics = new MetricsRepository(
-    new FsAdapter(place.secret),
-    new FsAdapter('/'),
-    new ClockMock(NOW, ['a'.repeat(32)]),
+  const send = sending(
+    place,
+    turns,
+    claude,
+    new DeadlineService(deadlines, new FixedDeadlines(limits)),
   );
+  const runsClock = new ClockMock(NOW, ['a'.repeat(32)]);
+  const metrics = new MetricsRepository(new FsAdapter(place.secret), new FsAdapter('/'), runsClock);
+  const track = tracking(metrics, runsClock);
   const tasks = new TaskService(
-    metrics,
+    { runs: metrics, start: track.start, iterate: track.iterate, iterating: track.iterating },
     idleRounds(place),
     new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
   );

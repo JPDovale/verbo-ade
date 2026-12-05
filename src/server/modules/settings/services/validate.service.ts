@@ -3,10 +3,9 @@ import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Agent } from '../../../../shared/schemas/agent.schema';
 import type { Connection } from '../../../../shared/schemas/connection.schema';
 import type { Finding } from '../../../../shared/schemas/settings.schema';
-import type { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
-import type { BindingsRepository } from '../../connections/repositories/bindings.repository';
-import type { RegistryRepository } from '../../connections/repositories/registry.repository';
 import type { LayoutRepository } from '../repositories/layout.repository';
+import type { DefinitionsPort } from '../../agents/public.port';
+import type { BindingsPort, RegistryPort } from '../../connections/public.port';
 
 function config(path: string, message: string): Finding {
   return { scope: 'config', path, message };
@@ -43,9 +42,9 @@ function bindingFindings(
 export class ValidateService {
   constructor(
     private readonly layout: LayoutRepository,
-    private readonly definitions: DefinitionsRepository,
-    private readonly registry: RegistryRepository,
-    private readonly bindings: BindingsRepository,
+    private readonly definitions: DefinitionsPort,
+    private readonly registry: RegistryPort,
+    private readonly bindings: BindingsPort,
   ) {}
 
   execute(): Result<{ findings: Finding[] }, AppError> {

@@ -7,6 +7,7 @@ import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapt
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { TurnsRepository } from '../repositories/turns.repository';
 import { AbandonService } from './abandon.service';
+import { StopService } from './stop.service';
 
 const CODEX = {
   provider: 'codex' as const,
@@ -31,7 +32,11 @@ function world() {
   transcripts.save({ ...base, id: 'c1' });
   transcripts.save({ ...base, id: 'c2', parent: 'c1' });
   const turns = new TurnsRepository();
-  return { transcripts, turns, abandon: new AbandonService(transcripts, turns, new FixedMock()) };
+  return {
+    transcripts,
+    turns,
+    abandon: new AbandonService(transcripts, new StopService(turns), new FixedMock()),
+  };
 }
 
 describe('AbandonService', () => {

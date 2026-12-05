@@ -6,7 +6,7 @@ describe('AnswerService', () => {
   test('[CHANSS-BUS-U01] delivers the answer to the request the turn is waiting on', async () => {
     const turns = new TurnsRepository();
     turns.start('c1');
-    const answered = turns.ask('c1', { kind: 'permission', tool: 'Bash', input: 'ls' });
+    const answered = turns.hold('c1', { kind: 'permission', tool: 'Bash', input: 'ls' })?.answer;
     const recorded: string[] = [];
     const service = new AnswerService(turns, { humanAnswer: (id) => recorded.push(id) });
     const answer = { kind: 'permission' as const, decision: 'deny' as const };

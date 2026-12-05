@@ -42,10 +42,14 @@ import { ManifestsRepository } from '../../projects/repositories/manifests.repos
 import { LineageService } from '../../tests/services/lineage.service';
 
 import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
-import { EvalsService } from '../../agents/services/evals.service';
-import { GroundService } from '../../agents/services/ground.service';
+import { EvalsService } from '../../tests/services/evals.service';
+import { GroundService } from '../../tests/services/ground.service';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
+import { RecallService } from '../../tests/services/recall.service';
+import { RememberService } from '../../tests/services/remember.service';
+import { StepService } from '../../tests/services/step.service';
+import { AdmitService } from '../../tests/services/admit.service';
 
 const roots: string[] = [];
 
@@ -163,11 +167,20 @@ function checks(git: GitMock, copies: string): CheckService {
   const execute = new ExecuteService(
     new SlotService(git, new FsAdapter(copies), records, clock),
     provision,
-    new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker),
+    new BatteryService(
+      new StepService(
+        new SuiteService(runs, supervisor, clock),
+        queue,
+        new RecallService(queue),
+        new RememberService(queue),
+      ),
+      queue,
+      docker,
+    ),
     new FinishService(queue, git, clock, runs),
   );
   const request = new RequestService(
-    new EnqueueService(git, recipes, queue, clock),
+    new EnqueueService(git, recipes, new AdmitService(git, queue, new RecallService(queue)), clock),
     new PumpService(queue, recipes, execute, clock),
     queue,
     new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),

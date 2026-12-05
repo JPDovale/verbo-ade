@@ -9,6 +9,23 @@ import { ManifestsRepository } from '../../projects/repositories/manifests.repos
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
 import { ReportService } from './report.service';
+import { BeginService } from './begin.service';
+import { StartService } from './start.service';
+import { IterateService } from './iterate.service';
+import { IteratingService } from './iterating.service';
+import { AttributeService } from './attribute.service';
+import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
+
+/** O começo, a iteração e o vínculo das execuções das métricas, sobre o mesmo registro e relógio. */
+function tracking(runs: RunsRepository, clock: ClockProvider) {
+  const begin = new BeginService(runs, clock);
+  return {
+    start: new StartService(begin, runs, clock),
+    iterate: new IterateService(begin, runs, clock),
+    iterating: new IteratingService(runs),
+    attribute: new AttributeService(runs),
+  };
+}
 
 const project = mkdtempSync(join(tmpdir(), 'verbo-metrics-report-'));
 const AT = '2026-11-28T00:00:00.000Z';
@@ -19,13 +36,11 @@ afterEach(() => rmSync(project, { recursive: true, force: true }));
 describe('ReportService', () => {
   test('[REPORT-BUS-U01] merge is in observation until a full check and later fix supersedes acceptance', () => {
     const disk = new FsAdapter('/');
-    const runs = new RunsRepository(
-      new FsAdapter(join(project, 'private')),
-      disk,
-      new ScriptedMock(AT, ['a'.repeat(32)]),
-    );
+    const runsClock = new ScriptedMock(AT, ['a'.repeat(32)]);
+    const runs = new RunsRepository(new FsAdapter(join(project, 'private')), disk, runsClock);
+    const track = tracking(runs, runsClock);
     new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
-    runs.start(
+    track.start.execute(
       {
         id: 'child',
         title: '',
@@ -43,7 +58,7 @@ describe('ReportService', () => {
       },
       'person',
     );
-    runs.pull('child', URL, true);
+    track.attribute.execute('child', URL, true);
     runs.finish('child', 'succeeded');
 
     const records = new RecordsRepository(disk);
@@ -67,11 +82,9 @@ describe('ReportService', () => {
 
   test('[REPORT-BUS-U02] the executions of one conversation are one task: its duration is the work of all of them', () => {
     const disk = new FsAdapter('/');
-    const runs = new RunsRepository(
-      new FsAdapter(join(project, 'private')),
-      disk,
-      new ScriptedMock(AT, ['a'.repeat(32), 'b'.repeat(32)]),
-    );
+    const runsClock = new ScriptedMock(AT, ['a'.repeat(32), 'b'.repeat(32)]);
+    const runs = new RunsRepository(new FsAdapter(join(project, 'private')), disk, runsClock);
+    const track = tracking(runs, runsClock);
     new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
     const chat = {
       id: 'child',
@@ -88,10 +101,10 @@ describe('ReportService', () => {
         sandbox: 'workspace-write',
       },
     } as const;
-    runs.start(chat, 'person');
-    runs.pull('child', URL, true);
+    track.start.execute(chat, 'person');
+    track.attribute.execute('child', URL, true);
     runs.finish('child', 'succeeded');
-    runs.start(chat, 'person');
+    track.start.execute(chat, 'person');
     runs.finish('child', 'succeeded');
     const report = new ReportService(new RecordsRepository(disk)).execute(project);
     expect(report.ok && report.value.summary).toStrictEqual({ open: 1 });

@@ -3,7 +3,7 @@ import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { Agent } from '../../../../shared/schemas/agent.schema';
 import { unfit } from '../../../../shared/schemas/harness.schema';
 import type { DefinitionsRepository } from '../repositories/definitions.repository';
-import type { RuntimeService } from '../../connections/services/runtime.service';
+import type { RuntimePort } from '../../connections/public.port';
 
 /**
  * Cria ou atualiza um agente (na pasta de configuração ou na `.verbo` do projeto). Com `scripts`, a
@@ -15,7 +15,7 @@ import type { RuntimeService } from '../../connections/services/runtime.service'
 export class SaveService {
   constructor(
     private readonly definitions: DefinitionsRepository,
-    private readonly runtimes: RuntimeService,
+    private readonly runtimes: RuntimePort,
   ) {}
 
   execute(

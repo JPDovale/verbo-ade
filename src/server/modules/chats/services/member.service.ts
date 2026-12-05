@@ -1,18 +1,18 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Agent } from '../../../../shared/schemas/agent.schema';
-import type { AuthorityService } from '../../approvals/services/authority.service';
-import type { CastService } from '../../projects/services/cast.service';
+import type { AuthorityPort } from '../../approvals/public.port';
+import type { CastPort } from '../../projects/public.port';
 
 /**
- * Um agente como ele trabalha num chat: como ele roda para a pessoa (o `CastService`) e, numa branch
+ * Um agente como ele trabalha num chat: como ele roda para a pessoa (o `CastPort`) e, numa branch
  * em que ela aprovou itens, com essas aprovações ao fim das instruções dele, como autorização formal
- * dela (o `AuthorityService`).
+ * dela (o `AuthorityPort`).
  */
 export class MemberService {
   constructor(
-    private readonly cast: CastService,
-    private readonly authority?: AuthorityService,
+    private readonly cast: CastPort,
+    private readonly authority?: AuthorityPort,
   ) {}
 
   async execute(slug: string, project?: string, branch?: string): Promise<Result<Agent, AppError>> {

@@ -1,7 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
-import type { PersonService } from '../../projects/services/person.service';
+import type { PersonPort } from '../../projects/public.port';
 
 /** Onde uma aprovação vale e quem a dá: o projeto (a pasta principal), a branch e a pessoa. */
 export interface Scope {
@@ -18,7 +18,7 @@ export interface Scope {
 export class ScopeService {
   constructor(
     private readonly git: GitProvider,
-    private readonly person: PersonService,
+    private readonly person: PersonPort,
   ) {}
 
   async execute(folder: string, branch: string): Promise<Result<Scope, AppError>> {

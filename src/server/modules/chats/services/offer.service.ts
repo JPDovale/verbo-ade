@@ -3,8 +3,7 @@ import { ok, type Result } from '../../../../shared/kernel/result';
 import { MAX_SUBAGENTS, type Chat } from '../../../../shared/schemas/chat.schema';
 import type { Connection } from '../../../../shared/schemas/connection.schema';
 import type { HarnessDescriptor } from '../../../../shared/schemas/harness.schema';
-import type { RegistryRepository } from '../../connections/repositories/registry.repository';
-import type { RuntimeService } from '../../connections/services/runtime.service';
+import type { RegistryPort, RuntimePort } from '../../connections/public.port';
 
 /** A oferta da ferramenta: as contas conectadas e o que ela diz ao modelo. */
 export interface Offer {
@@ -47,8 +46,8 @@ function describe(
  */
 export class OfferService {
   constructor(
-    private readonly registry: RegistryRepository,
-    private readonly runtimes: RuntimeService,
+    private readonly registry: RegistryPort,
+    private readonly runtimes: RuntimePort,
   ) {}
 
   execute(chat: Chat): Result<Offer | null, AppError> {

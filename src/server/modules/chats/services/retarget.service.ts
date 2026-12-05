@@ -3,9 +3,9 @@ import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { Runtime } from '../../../../shared/schemas/agent.schema';
 import type { Chat } from '../../../../shared/schemas/chat.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
-import type { RegistryRepository } from '../../connections/repositories/registry.repository';
 import type { LinksRepository } from '../repositories/links.repository';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
+import type { RegistryPort } from '../../connections/public.port';
 
 /** O que muda num chat aberto: como ele roda daqui em diante e, se for o caso, a conta. */
 export interface Retarget {
@@ -29,7 +29,7 @@ export class RetargetService {
   constructor(
     private readonly transcripts: TranscriptsRepository,
     private readonly links: LinksRepository,
-    private readonly registry: RegistryRepository,
+    private readonly registry: RegistryPort,
     private readonly clock: ClockProvider,
   ) {}
 

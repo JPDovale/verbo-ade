@@ -5,7 +5,7 @@ import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
-import type { RecordsRepository } from '../../sandboxes/repositories/records.repository';
+import type { RecordsPort } from '../../sandboxes/public.port';
 
 /** O nome do registro de uma vaga: o que a acha de novo (o projeto e o número dela). */
 function nameOf(slot: number): string {
@@ -22,7 +22,7 @@ export class SlotService {
   constructor(
     private readonly git: GitProvider,
     private readonly folders: DocumentsProvider,
-    private readonly records: RecordsRepository,
+    private readonly records: RecordsPort,
     private readonly clock: ClockProvider,
   ) {}
 

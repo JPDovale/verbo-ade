@@ -1,7 +1,7 @@
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
-import type { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
 import type { QueueRepository } from '../repositories/queue.repository';
 import type { ExecuteService } from './execute.service';
+import type { RecipesPort } from '../../sandboxes/public.port';
 
 /**
  * Leva a fila de um projeto adiante: enquanto houver vaga livre (o `parallel` dos testes da
@@ -12,7 +12,7 @@ import type { ExecuteService } from './execute.service';
 export class PumpService {
   constructor(
     private readonly queue: QueueRepository,
-    private readonly recipes: RecipesRepository,
+    private readonly recipes: RecipesPort,
     private readonly run: ExecuteService,
     private readonly clock: ClockProvider,
   ) {}

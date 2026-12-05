@@ -38,6 +38,10 @@ import { SuiteService } from './suite.service';
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
+import { RecallService } from './recall.service';
+import { RememberService } from './remember.service';
+import { StepService } from './step.service';
+import { AdmitService } from './admit.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 const queues: QueueRepository[] = [];
@@ -126,12 +130,21 @@ function world(at: Place = place(), records = new RecordsRepository(new FsAdapte
     recipes,
   );
   const finish = new FinishService(queue, git, clock, runs);
-  const battery = new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker);
+  const battery = new BatteryService(
+    new StepService(
+      new SuiteService(runs, supervisor, clock),
+      queue,
+      new RecallService(queue),
+      new RememberService(queue),
+    ),
+    queue,
+    docker,
+  );
   const slots = new SlotService(git, new FsAdapter(copies), records, clock);
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
   const request = new RequestService(
-    new EnqueueService(git, recipes, queue, clock),
+    new EnqueueService(git, recipes, new AdmitService(git, queue, new RecallService(queue)), clock),
     pump,
     queue,
     new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),

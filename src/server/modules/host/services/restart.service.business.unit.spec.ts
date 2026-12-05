@@ -30,7 +30,7 @@ describe('RestartService', () => {
   test('[REST0-BUS-U03] with a turn waiting for the person, does not restart', () => {
     const turns = new TurnsRepository();
     turns.start('c1');
-    void turns.ask('c1', { kind: 'permission', tool: 'Bash', input: 'ls' });
+    turns.hold('c1', { kind: 'permission', tool: 'Bash', input: 'ls' });
     const lifecycle = new FixedMock();
     expect(turns.activity().asking).toStrictEqual(['c1']);
     expect(new RestartService(turns, lifecycle).execute()).toStrictEqual({

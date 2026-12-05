@@ -26,7 +26,7 @@ const CHAT: Chat = {
 function attended() {
   const clock = new FixedMock();
   const transport = new RecordedMock();
-  const relay = new RelayRepository(clock, transport);
+  const relay = new RelayRepository(transport);
   transport.arrive(CAPABILITIES.pilot, 'ui-1');
   const tools = new ToolsService(relay, new DriveService(relay, clock)).execute(CHAT);
   const named = (name: string) => tools.find((tool) => tool.name === name);
@@ -37,7 +37,7 @@ function attended() {
 
 describe('ToolsService (browser)', () => {
   test('[TOOL0-BUS-U01] without an interface offering the browser, the chat takes no browser tool', () => {
-    const relay = new RelayRepository(new FixedMock(), new RecordedMock());
+    const relay = new RelayRepository(new RecordedMock());
     expect(
       new ToolsService(relay, new DriveService(relay, new FixedMock())).execute(CHAT),
     ).toStrictEqual([]);

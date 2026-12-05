@@ -1,10 +1,10 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { TestRun } from '../../../../shared/schemas/sandbox.schema';
-import type { RunsRepository } from '../../sandboxes/repositories/runs.repository';
 import type { QueueRepository } from '../repositories/queue.repository';
 import type { FinishService } from './finish.service';
 import type { LocateService } from './locate.service';
+import type { RunsPort } from '../../sandboxes/public.port';
 
 /**
  * Cancela uma execução: na fila, ela sai na hora; rodando, a bateria da vez é parada e as que
@@ -13,7 +13,7 @@ import type { LocateService } from './locate.service';
 export class CancelService {
   constructor(
     private readonly queue: QueueRepository,
-    private readonly runs: RunsRepository,
+    private readonly runs: RunsPort,
     private readonly locate: LocateService,
     private readonly finish: FinishService,
   ) {}

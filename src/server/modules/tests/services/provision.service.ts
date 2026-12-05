@@ -1,10 +1,8 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { Recipe, SandboxRecord, Suite } from '../../../../shared/schemas/sandbox.schema';
-import type { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
-import type { PrepareService } from '../../sandboxes/services/prepare.service';
-import type { StageService } from '../../sandboxes/services/stage.service';
 import type { PrimeService } from './prime.service';
+import type { PreparePort, RecipesPort, StagePort } from '../../sandboxes/public.port';
 
 /** Uma vaga pronta: o registro dela, o ambiente dos comandos, as baterias e a receita delas. */
 export interface Ready {
@@ -23,10 +21,10 @@ export interface Ready {
  */
 export class ProvisionService {
   constructor(
-    private readonly prepare: PrepareService,
-    private readonly stage: StageService,
+    private readonly prepare: PreparePort,
+    private readonly stage: StagePort,
     private readonly prime: PrimeService,
-    private readonly recipes: RecipesRepository,
+    private readonly recipes: RecipesPort,
   ) {}
 
   async execute(slot: SandboxRecord): Promise<Result<Ready, AppError>> {

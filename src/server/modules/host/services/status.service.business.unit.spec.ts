@@ -55,7 +55,7 @@ describe('StatusService', () => {
     working.start('c1');
     const asking = new TurnsRepository();
     asking.start('c2');
-    void asking.ask('c2', { kind: 'permission', tool: 'Bash', input: 'ls' });
+    asking.hold('c2', { kind: 'permission', tool: 'Bash', input: 'ls' });
     expect(serviceOf(identity, working).execute()).toStrictEqual({
       ok: true,
       value: { server, protocol: 2, busy: true },

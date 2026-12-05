@@ -10,6 +10,23 @@ import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
 import { ReportService } from './report.service';
 import { SettleService } from './settle.service';
+import { BeginService } from './begin.service';
+import { StartService } from './start.service';
+import { IterateService } from './iterate.service';
+import { IteratingService } from './iterating.service';
+import { AttributeService } from './attribute.service';
+import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
+
+/** O começo, a iteração e o vínculo das execuções das métricas, sobre o mesmo registro e relógio. */
+function tracking(runs: RunsRepository, clock: ClockProvider) {
+  const begin = new BeginService(runs, clock);
+  return {
+    start: new StartService(begin, runs, clock),
+    iterate: new IterateService(begin, runs, clock),
+    iterating: new IteratingService(runs),
+    attribute: new AttributeService(runs),
+  };
+}
 
 const root = mkdtempSync(join(tmpdir(), 'verbo-settle-'));
 afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -22,8 +39,10 @@ describe('SettleService', () => {
     const files = new FsAdapter(join(root, 'private'));
     const disk = new FsAdapter('/');
     new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
-    const runs = new RunsRepository(files, disk, new ScriptedMock(AT, ['d'.repeat(32)]));
-    runs.start(
+    const runsClock = new ScriptedMock(AT, ['d'.repeat(32)]);
+    const runs = new RunsRepository(files, disk, runsClock);
+    const track = tracking(runs, runsClock);
+    track.start.execute(
       {
         id: 'lead',
         project,

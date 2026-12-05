@@ -1,9 +1,9 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import type { RegistryRepository } from '../../connections/repositories/registry.repository';
 import type { Accounts, PeopleRepository } from '../repositories/people.repository';
 import type { CastService } from './cast.service';
 import type { PersonService } from './person.service';
+import type { RegistryPort } from '../../connections/public.port';
 
 /**
  * Escolhe a conta com que um agente do projeto roda para a pessoa (quando ela tem mais de uma do
@@ -15,7 +15,7 @@ export class PickService {
     private readonly person: PersonService,
     private readonly people: PeopleRepository,
     private readonly cast: CastService,
-    private readonly registry: RegistryRepository,
+    private readonly registry: RegistryPort,
   ) {}
 
   async execute(

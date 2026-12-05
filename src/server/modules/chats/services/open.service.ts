@@ -2,10 +2,10 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
 import type { Chat, WorktreeChoice } from '../../../../shared/schemas/chat.schema';
 import { unfit } from '../../../../shared/schemas/harness.schema';
-import type { RuntimeService } from '../../connections/services/runtime.service';
-import type { PickService } from '../../sandboxes/services/pick.service';
 import type { CreateService } from './create.service';
 import type { Lineup, LineupService } from './lineup.service';
+import type { RuntimePort } from '../../connections/public.port';
+import type { PickPort } from '../../sandboxes/public.port';
 
 /** O chat novo da pessoa: como ele roda, o projeto e, nele, a worktree escolhida. */
 export type Request = Lineup & {
@@ -22,9 +22,9 @@ export type Request = Lineup & {
 export class OpenService {
   constructor(
     private readonly lineups: LineupService,
-    private readonly pick: PickService,
+    private readonly pick: PickPort,
     private readonly create: CreateService,
-    private readonly runtimes: RuntimeService,
+    private readonly runtimes: RuntimePort,
   ) {}
 
   async execute({ worktree: choice, ...opening }: Request): Promise<Result<Chat, AppError>> {

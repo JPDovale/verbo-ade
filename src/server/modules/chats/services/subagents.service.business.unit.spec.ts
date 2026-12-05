@@ -29,6 +29,8 @@ import { SubagentsService } from './subagents.service';
 import { ScriptedMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { RuntimeService } from '../../connections/services/runtime.service';
 import { OfferService } from './offer.service';
+import { StopService } from './stop.service';
+import { FollowService } from './follow.service';
 
 const roots: string[] = [];
 
@@ -107,7 +109,7 @@ function world(connections = true) {
       new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
     ),
     transcripts,
-    turns,
+    new FollowService(turns, new StopService(turns)),
   );
   return { service, transcripts, links, turns, records };
 }
@@ -314,7 +316,7 @@ describe('SubagentsService', () => {
         new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
       ),
       w.transcripts,
-      w.turns,
+      new FollowService(w.turns, new StopService(w.turns)),
     );
     const given = service.execute(CALLER, recording().launch);
     const tool = (given.ok && given.value) || null;
@@ -364,7 +366,7 @@ describe('SubagentsService', () => {
     });
     await settle();
     expect(w.turns.activity().working).toStrictEqual(['pessoa', '2026-12-01-t1', '2026-12-01-t2']);
-    w.turns.stop('pessoa');
+    new StopService(w.turns).execute('pessoa');
     expect(await answering).toBe(
       [
         '## parte um (conversation: 2026-12-01-t1; claude-code, claude-opus-5-5)\nFoi interrompido.',

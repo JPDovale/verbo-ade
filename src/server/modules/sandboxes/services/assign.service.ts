@@ -3,9 +3,9 @@ import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { slugify } from '../../../../shared/kernel/slug';
 import type { Worktree } from '../../../../shared/schemas/chat.schema';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
-import type { Branches, BranchesService } from '../../projects/services/branches.service';
 import type { RecordsRepository } from '../repositories/records.repository';
 import type { CheckoutService } from './checkout.service';
+import type { Branches, BranchesPort } from '../../projects/public.port';
 
 /** O tanto do nome da tarefa que vai para o nome da branch. */
 const BRANCH_WORDS = 40;
@@ -50,7 +50,7 @@ function baseOf(known: Branches): Result<string, AppError> {
 export class AssignService {
   constructor(
     private readonly git: GitProvider,
-    private readonly branches: BranchesService,
+    private readonly branches: BranchesPort,
     private readonly checkout: CheckoutService,
     private readonly records: RecordsRepository,
   ) {}

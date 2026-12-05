@@ -2,11 +2,10 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Chat } from '../../../../shared/schemas/chat.schema';
 import type { Finding } from '../../../../shared/schemas/settings.schema';
-import type { RunsRepository } from '../../metrics/repositories/runs.repository';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
+import type { IteratingPort } from '../../metrics/public.port';
 
 /** Quem sabe se a conversa da pessoa itera numa worktree (a tarefa dela é de iteração). */
-type IterationsRepository = Pick<RunsRepository, 'iterates'>;
 
 /**
  * Os chats de `~/.verbo-ade/chats`, do mais novo para o mais antigo, o que lá não é um chat válido e
@@ -15,7 +14,7 @@ type IterationsRepository = Pick<RunsRepository, 'iterates'>;
 export class ListService {
   constructor(
     private readonly transcripts: TranscriptsRepository,
-    private readonly runs: IterationsRepository,
+    private readonly iterating: IteratingPort,
   ) {}
 
   execute(): Result<{ chats: Chat[]; invalid: Finding[]; iterating: string[] }, AppError> {
@@ -25,7 +24,7 @@ export class ListService {
     return ok({
       chats,
       invalid: [...archive.value.invalid],
-      iterating: chats.filter((chat) => this.runs.iterates(chat)).map((chat) => chat.id),
+      iterating: chats.filter((chat) => this.iterating.execute(chat)).map((chat) => chat.id),
     });
   }
 }

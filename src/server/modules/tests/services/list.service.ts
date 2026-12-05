@@ -1,8 +1,8 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Suite, TestRun } from '../../../../shared/schemas/sandbox.schema';
-import type { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
 import type { QueueRepository } from '../repositories/queue.repository';
+import type { RecipesPort } from '../../sandboxes/public.port';
 
 /** Quantas execuções o quadro traz quando não se diz quantas. */
 const LIMIT = 50;
@@ -52,7 +52,7 @@ export interface Board {
 export class ListService {
   constructor(
     private readonly queue: QueueRepository,
-    private readonly recipes: RecipesRepository,
+    private readonly recipes: RecipesPort,
   ) {}
 
   execute(project: string, limit = LIMIT, asked: Asked = {}): Result<Board, AppError> {

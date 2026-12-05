@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { dispatch } from '../../../../shared/kernel/dispatch';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { LayoutRepository } from '../repositories/layout.repository';
-import { ThemeService } from '../services/theme.service';
+import { AppearanceService } from '../services/appearance.service';
 import { ThemeHandler } from './theme.handler';
 
 const roots: string[] = [];
@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 function handler(dir: string): ThemeHandler {
-  return new ThemeHandler(new ThemeService(new LayoutRepository(new FsAdapter(dir))));
+  return new ThemeHandler(new AppearanceService(new LayoutRepository(new FsAdapter(dir))));
 }
 
 describe('ThemeHandler (validation)', () => {

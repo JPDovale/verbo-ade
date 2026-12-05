@@ -1,12 +1,15 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
-import type { RunsRepository } from '../../metrics/repositories/runs.repository';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { TurnsRepository } from '../repositories/turns.repository';
+import type { IteratingPort, RunsPort } from '../../metrics/public.port';
 
 /** A tarefa de iteração da conversa: se ela itera e marcar a tarefa como concluída. */
-type IterationsRepository = Pick<RunsRepository, 'iterates' | 'conclude'>;
+interface IterationsPort {
+  readonly runs: Pick<RunsPort, 'conclude'>;
+  readonly iterating: IteratingPort;
+}
 
 const NOT_ITERATING = {
   code: 'not-iterating',
@@ -28,18 +31,18 @@ export class ConcludeService {
   constructor(
     private readonly transcripts: TranscriptsRepository,
     private readonly turns: TurnsRepository,
-    private readonly runs: IterationsRepository,
+    private readonly iterations: IterationsPort,
     private readonly clock: ClockProvider,
   ) {}
 
   execute(id: string, concluded: boolean): Result<{ id: string; concluded: boolean }, AppError> {
     const chat = this.transcripts.read(id);
     if (!chat.ok) return chat;
-    if (!this.runs.iterates(chat.value)) return fail(NOT_ITERATING);
+    if (!this.iterations.iterating.execute(chat.value)) return fail(NOT_ITERATING);
     if (this.turns.isRunning(id)) return fail(BUSY);
     const now = this.clock.now();
     if (!now.ok) return now;
-    const marked = this.runs.conclude(id, concluded);
+    const marked = this.iterations.runs.conclude(id, concluded);
     if (!marked.ok) return marked;
     const saved = this.transcripts.patch(id, (current) => {
       const { concludedAt: _concluded, ...rest } = current;

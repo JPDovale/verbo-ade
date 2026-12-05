@@ -3,10 +3,10 @@ import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { DEFAULT_ATTEMPTS, type Agent } from '../../../../shared/schemas/agent.schema';
 import type { Chat, EvalResult } from '../../../../shared/schemas/chat.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
-import type { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
-import type { EvalsService } from '../../agents/services/evals.service';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
+import type { DefinitionsPort } from '../../agents/public.port';
+import type { EvalsPort } from '../../tests/public.port';
 
 /** O fim da saída de um eval que vai para a mensagem: as últimas linhas. */
 const OUTPUT_LINES = 60;
@@ -101,8 +101,8 @@ interface Judged {
  */
 export class RoundsService {
   constructor(
-    private readonly definitions: DefinitionsRepository,
-    private readonly evals: EvalsService,
+    private readonly definitions: DefinitionsPort,
+    private readonly evals: EvalsPort,
     private readonly transcripts: TranscriptsRepository,
     private readonly clock: ClockProvider,
   ) {}

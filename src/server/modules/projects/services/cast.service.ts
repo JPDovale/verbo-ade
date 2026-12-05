@@ -1,8 +1,8 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Agent } from '../../../../shared/schemas/agent.schema';
-import type { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
 import type { MineService } from './mine.service';
+import type { DefinitionsPort } from '../../agents/public.port';
 
 /**
  * Um agente como ele roda para a pessoa: fora de um projeto, o da pasta de configuração, como o
@@ -11,7 +11,7 @@ import type { MineService } from './mine.service';
  */
 export class CastService {
   constructor(
-    private readonly definitions: DefinitionsRepository,
+    private readonly definitions: DefinitionsPort,
     private readonly mine: MineService,
   ) {}
 

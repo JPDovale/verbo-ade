@@ -1,0 +1,73 @@
+import { AddHandler } from '../modules/projects/handlers/add.handler';
+import { BaseHandler } from '../modules/projects/handlers/base.handler';
+import { BranchesHandler } from '../modules/projects/handlers/branches.handler';
+import { ChooseHandler } from '../modules/projects/handlers/choose.handler';
+import { ListHandler } from '../modules/projects/handlers/list.handler';
+import { MineHandler } from '../modules/projects/handlers/mine.handler';
+import { PickHandler } from '../modules/projects/handlers/pick.handler';
+import { RemoveHandler } from '../modules/projects/handlers/remove.handler';
+import { ManifestsRepository } from '../modules/projects/repositories/manifests.repository';
+import { OpenedRepository } from '../modules/projects/repositories/opened.repository';
+import { PeopleRepository } from '../modules/projects/repositories/people.repository';
+import { AddService } from '../modules/projects/services/add.service';
+import { BaseService } from '../modules/projects/services/base.service';
+import { BranchesService } from '../modules/projects/services/branches.service';
+import { CastService } from '../modules/projects/services/cast.service';
+import { ChooseService } from '../modules/projects/services/choose.service';
+import { DescribeService } from '../modules/projects/services/describe.service';
+import { ListService } from '../modules/projects/services/list.service';
+import { MineService } from '../modules/projects/services/mine.service';
+import { PersonService } from '../modules/projects/services/person.service';
+import { PickService } from '../modules/projects/services/pick.service';
+import { RemoveService } from '../modules/projects/services/remove.service';
+import type { Agents } from './agents';
+import type { Assembled, Base } from './base';
+import type { Connections } from './connections';
+
+/**
+ * O que os projetos expõem: os abertos nesta máquina, os manifestos, as pessoas (quem é a pessoa
+ * desta máquina em cada projeto e o arquivo dela) e o elenco de agentes de cada projeto.
+ */
+export interface Projects {
+  readonly opened: OpenedRepository;
+  readonly manifests: ManifestsRepository;
+  readonly people: PeopleRepository;
+  readonly person: PersonService;
+  readonly mine: MineService;
+  readonly cast: CastService;
+  readonly branches: BranchesService;
+}
+
+/**
+ * Os projetos: repositórios git com a `.verbo` (os agentes e as salas deles passam pelos módulos de
+ * agentes e salas), a lista dos abertos nesta máquina e o arquivo de cada pessoa em `.verbo/people/`.
+ */
+export function projects(
+  base: Base,
+  { definitions }: Agents,
+  { registry, runtimes }: Connections,
+): Assembled<Projects> {
+  const { git } = base;
+  const opened = new OpenedRepository(base.documents);
+  const manifests = new ManifestsRepository(base.disk);
+  const people = new PeopleRepository(base.disk);
+  const person = new PersonService(git);
+  const mine = new MineService(person, people);
+  const cast = new CastService(definitions, mine);
+  const branches = new BranchesService(git, manifests);
+  const describe = new DescribeService(manifests, person);
+  return {
+    handlers: [
+      new ListHandler(new ListService(opened, describe)),
+      new AddHandler(new AddService(git, manifests, opened, describe)),
+      new RemoveHandler(new RemoveService(opened)),
+      new MineHandler(mine),
+      new ChooseHandler(new ChooseService(person, people, definitions, runtimes)),
+      new PickHandler(new PickService(person, people, cast, registry)),
+      new BranchesHandler(branches),
+      new BaseHandler(new BaseService(git, manifests, describe)),
+    ],
+    jobs: [],
+    exports: { opened, manifests, people, person, mine, cast, branches },
+  };
+}

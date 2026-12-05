@@ -2,9 +2,8 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { seatOf } from '../../../../shared/kernel/seat';
 import type { Agent } from '../../../../shared/schemas/agent.schema';
-import type { BindingsRepository } from '../../connections/repositories/bindings.repository';
-import type { RegistryRepository } from '../../connections/repositories/registry.repository';
-import type { MineService } from '../../projects/services/mine.service';
+import type { BindingsPort, RegistryPort } from '../../connections/public.port';
+import type { MinePort } from '../../projects/public.port';
 
 /**
  * A conta com que um agente roda: a escolhida (se ainda é do provedor dele), senão a única do
@@ -14,9 +13,9 @@ import type { MineService } from '../../projects/services/mine.service';
  */
 export class SeatService {
   constructor(
-    private readonly bindings: BindingsRepository,
-    private readonly registry: RegistryRepository,
-    private readonly mine: MineService,
+    private readonly bindings: BindingsPort,
+    private readonly registry: RegistryPort,
+    private readonly mine: MinePort,
   ) {}
 
   /**

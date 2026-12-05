@@ -50,7 +50,7 @@ describe('ListService', () => {
     transcripts.save(fresh);
     mkdirSync(join(dir, 'chats/c'));
     writeFileSync(join(dir, 'chats/c/chat.md'), 'sem frontmatter');
-    const iterating = { iterates: (chat: { readonly id: string }) => chat.id === 'b' };
+    const iterating = { execute: (chat: { readonly id: string }) => chat.id === 'b' };
     expect(new ListService(transcripts, iterating).execute()).toStrictEqual({
       ok: true,
       value: {
@@ -69,7 +69,7 @@ describe('ListService', () => {
 
   test('[CHLSTS-BUS-U02] without the chats folder there are no chats; a disk failure comes back', () => {
     const broken = { code: 'io-failed', message: 'sem permissão' };
-    const none = { iterates: () => true };
+    const none = { execute: () => true };
     const empty = new ListService(new TranscriptsRepository(new FsAdapter(root())), none);
     const faulty = new ListService(
       new TranscriptsRepository(new FaultyMock(new FsAdapter(root()), { chats: broken })),

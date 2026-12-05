@@ -1,9 +1,9 @@
 import type { TestRun } from '../../../../shared/schemas/sandbox.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
-import type { RunsRepository } from '../../sandboxes/repositories/runs.repository';
 import type { QueueRepository } from '../repositories/queue.repository';
 import type { Outcome } from './battery.service';
+import type { RunsPort } from '../../sandboxes/public.port';
 
 /**
  * Termina uma execução: guarda a saída da vaga nela (e a vaga fica livre e limpa para a próxima),
@@ -14,7 +14,7 @@ export class FinishService {
     private readonly queue: QueueRepository,
     private readonly git: GitProvider,
     private readonly clock: ClockProvider,
-    private readonly runs: RunsRepository,
+    private readonly runs: RunsPort,
   ) {}
 
   async execute(run: TestRun, slot: string | null, outcome: Outcome): Promise<void> {

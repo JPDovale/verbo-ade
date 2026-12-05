@@ -2,11 +2,11 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { openedPull } from '../../../../shared/kernel/opened';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Chat, ChatEvent } from '../../../../shared/schemas/chat.schema';
-import type { LinkService } from '../../metrics/services/link.service';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
+import type { LinkPort } from '../../metrics/public.port';
 
 /** Quem liga o PR à conversa e à tarefa dela, nas métricas. */
-type PullLinkService = Pick<LinkService, 'execute'>;
+type PullLinkService = Pick<LinkPort, 'execute'>;
 
 type Done = Extract<ChatEvent, { type: 'result' }>;
 

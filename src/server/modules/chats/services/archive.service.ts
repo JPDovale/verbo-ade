@@ -1,12 +1,12 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
-import type { PullsService } from '../../metrics/services/pulls.service';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { TurnsRepository } from '../repositories/turns.repository';
+import type { PullsPort } from '../../metrics/public.port';
 
 /** Os PRs ligados aos chats, com o desfecho apurado de cada um. */
-type LinkedPullsService = Pick<PullsService, 'execute'>;
+type LinkedPullsService = Pick<PullsPort, 'execute'>;
 
 const BUSY = {
   code: 'busy',

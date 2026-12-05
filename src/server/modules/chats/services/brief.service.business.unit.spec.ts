@@ -11,9 +11,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { CheckService } from '../../tests/services/check.service';
 import { RoundsService } from './rounds.service';
-import { EvalsService } from '../../agents/services/evals.service';
-import { GroundService } from '../../agents/services/ground.service';
-import { ToolsService as GithubToolsService } from '../../code-host/services/tools.service';
+import { EvalsService } from '../../tests/services/evals.service';
+import { GroundService } from '../../tests/services/ground.service';
+import { PullToolsService as GithubToolsService } from './pull-tools.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { DriveService } from '../../browser/services/drive.service';
 import { RelayRepository } from '../../browser/repositories/relay.repository';
@@ -94,7 +94,7 @@ import { ViewService as SandboxViewService } from '../../sandboxes/services/view
 import { ToolsService as SandboxToolsService } from '../../sandboxes/services/tools.service';
 import { LineageService } from '../../tests/services/lineage.service';
 import { LookService } from '../../sandboxes/services/look.service';
-import { RenameService } from '../../sandboxes/services/rename.service';
+import { RenameService } from './rename.service';
 import { ReadService } from './read.service';
 import { DossierService } from './dossier.service';
 import { CreateService as SandboxCreateService } from '../../sandboxes/services/create.service';
@@ -109,6 +109,10 @@ import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/m
 import { RuntimeService } from '../../connections/services/runtime.service';
 import { LeadService } from './lead.service';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
+import { RecallService } from '../../tests/services/recall.service';
+import { RememberService } from '../../tests/services/remember.service';
+import { StepService } from '../../tests/services/step.service';
+import { AdmitService } from '../../tests/services/admit.service';
 
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
@@ -157,7 +161,7 @@ function sandboxTools(): SandboxToolsService {
 }
 
 /** O revezamento do navegador sem interface nenhuma: os chats não ganham as ferramentas dele. */
-const browserRelay = new RelayRepository(new FixedMock());
+const browserRelay = new RelayRepository();
 
 const CLAUDE = {
   provider: 'claude-code' as const,
@@ -400,7 +404,8 @@ function assigner(): WorkplaceService {
   return new WorkplaceService(assign, new OwnService(records));
 }
 
-function testTools(git: GitMock, copies: string): TestToolsService {
+/** A fila de testes montada como no servidor, com o git dado e as cópias das vagas na pasta dada. */
+function requesting(git: GitMock, copies: string) {
   const disk = new FsAdapter('/');
   const records = new RecordsRepository(new FsAdapter(copies));
   const recipes = new RecipesRepository(disk);
@@ -419,13 +424,32 @@ function testTools(git: GitMock, copies: string): TestToolsService {
   const prime = new PrimeService(git, records, new RunService(runs, supervisor, ports));
   const provision = new ProvisionService(prepare, stage, prime, recipes);
   const slot = new SlotService(git, new FsAdapter(copies), records, clock);
-  const battery = new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker);
+  const battery = new BatteryService(
+    new StepService(
+      new SuiteService(runs, supervisor, clock),
+      queue,
+      new RecallService(queue),
+      new RememberService(queue),
+    ),
+    queue,
+    docker,
+  );
   const finish = new FinishService(queue, git, clock, runs);
   const execute = new ExecuteService(slot, provision, battery, finish);
-  const enqueue = new EnqueueService(git, recipes, queue, clock);
+  const enqueue = new EnqueueService(
+    git,
+    recipes,
+    new AdmitService(git, queue, new RecallService(queue)),
+    clock,
+  );
   const pump = new PumpService(queue, recipes, execute, clock);
   const lineage = new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git);
   const request = new RequestService(enqueue, pump, queue, lineage);
+  return { request, queue, runs, records, recipes, clock };
+}
+
+function testTools(git: GitMock, copies: string): TestToolsService {
+  const { request, queue, runs, records, recipes, clock } = requesting(git, copies);
   return new TestToolsService(
     request,
     new FollowService(
@@ -481,31 +505,7 @@ function idleLineup(
 
 /** A fila de testes de um projeto que não existe: os evals que pedem baterias recebem o erro dela. */
 function checks(git: GitMock, copies: string): CheckService {
-  const disk = new FsAdapter('/');
-  const records = new RecordsRepository(new FsAdapter(copies));
-  const recipes = new RecipesRepository(disk);
-  const compose = new YamlAdapter();
-  const docker = new RecordedDocker();
-  const ports = new TableMock();
-  const supervisor = new SupervisorMock();
-  const clock = new FixedMock();
-  const runs = new RunsRepository();
-  const queue = new QueueRepository(new FsAdapter(root()));
-  const plan = new PlanService(recipes, disk, compose);
-  const lease = new LeaseService(records, ports, new RecordedDocker(), new MemoryLog());
-  const prepare = new PrepareService(records, plan, lease, runs);
-  const isolate = new IsolateService(disk, compose, docker);
-  const stage = new StageService(new CopyService(disk, runs), isolate);
-  const prime = new PrimeService(git, records, new RunService(runs, supervisor, ports));
-  const provision = new ProvisionService(prepare, stage, prime, recipes);
-  const slot = new SlotService(git, new FsAdapter(copies), records, clock);
-  const battery = new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker);
-  const finish = new FinishService(queue, git, clock, runs);
-  const execute = new ExecuteService(slot, provision, battery, finish);
-  const enqueue = new EnqueueService(git, recipes, queue, clock);
-  const pump = new PumpService(queue, recipes, execute, clock);
-  const lineage = new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git);
-  const request = new RequestService(enqueue, pump, queue, lineage);
+  const { request, queue } = requesting(git, copies);
   return new CheckService(request, new WaitService(queue));
 }
 

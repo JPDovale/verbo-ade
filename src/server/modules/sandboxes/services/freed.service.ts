@@ -9,7 +9,8 @@ const FREED: readonly SandboxStatus[] = ['stopped', 'failed'];
 
 /**
  * Uma troca de estado de um sandbox: se ele saiu do ar (parou ou caiu), a vaga dele abre, e os que
- * esperam na fila do projeto dele sobem. Devolve os que saíram da fila.
+ * esperam na fila do projeto dele sobem. Uma vaga da fila de testes não ocupa o limite: não abre
+ * nada. Devolve os que saíram da fila.
  */
 export class FreedService {
   constructor(
@@ -21,6 +22,7 @@ export class FreedService {
     if (!FREED.includes(status)) return ok([]);
     const record = this.records.get(id);
     if (!record.ok) return record;
+    if (record.value.kind === 'slot') return ok([]);
     return await this.waitlist.execute(record.value.project);
   }
 }

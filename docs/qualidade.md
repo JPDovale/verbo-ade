@@ -45,7 +45,8 @@ src/
   shared/schemas/<n>.schema.ts       os schemas zod do domínio (arquivos do usuário e o que atravessa o IPC)
   shared/contracts/<m>.contract.ts   o contrato IPC de um módulo: operações com schemas zod de entrada e saída
   shared/bridge/verbo.bridge.ts      os contratos expostos em window.verbo, e o tipo da ponte
-  server/index.ts             a montagem do servidor (Node puro, sem Electron): o único lugar que faz `new` ali
+  server/index.ts             a montagem do servidor (Node puro, sem Electron): só liga as fábricas dos módulos
+  server/assembly/<m>.ts      a fábrica de um módulo: recebe as dependências tipadas e devolve { handlers, jobs, exports }
   main/index.ts               a montagem do processo principal (a janela, a lista de servidores e o repasse ao servidor)
   <p>/shared/config/env.ts    o único arquivo de cada processo de Node que lê process.env (validado com zod)
   <p>/shared/providers/<n>/<n>.provider.ts          a interface (classe abstrata) de uma integração
@@ -54,6 +55,7 @@ src/
   <p>/modules/<m>/handlers/<op>.handler.ts   atende uma operação do contrato chamando um service
   <p>/modules/<m>/services/<caso>.service.ts um caso de uso, falando com o mundo só por providers e repositórios
   <p>/modules/<m>/repositories/<n>.repository.ts  os arquivos do módulo nas pastas do usuário, já validados
+  server/modules/<m>/public.port.ts         a porta do módulo: só tipos, o que os outros módulos enxergam dele
                               (<p> é `main` ou `server`: os dois seguem as mesmas regras)
   preload/index.ts            expõe window.verbo (bridgeOf dos contratos)
   renderer/src/main.tsx       monta o React
@@ -98,6 +100,8 @@ As pastas (com o papel e uma frase) são declaradas em `.quality/quality.json`, 
 | S027   | No servidor, falha é `Result`: nos adapters, services, handlers e repositories, nada de `throw` nem de `.parse(…)` que lança fora de um `try` com `catch` (na mesma função). Promessa disparada com `void` só com `.catch`, `.then(ok, falhou)` ou os helpers `background`/`cycle` do kernel                                                                                                                                |
 | S028   | Hook do renderer não relê por relógio (`setInterval`, `setTimeout`): o estado do app chega pelos eventos do servidor, no store dos recursos (`renderer/src/shared/hooks`). Só os hooks listados em `app.timers` no manifesto (a amostragem do que vem de fora do app, como o uso da máquina) têm relógio                                                                                                                    |
 | S029   | Evento só pelo contrato: todo evento que o servidor (ou o processo principal) empurra tem schema em `<x>Events = defineEvents('<x>', …)` no contrato do módulo (e só ali), está no catálogo da ponte, e o canal dele nunca é escrito à mão; o renderer assina os eventos só pela ponte (`window.verbo.on`), nunca pelo IPC                                                                                                  |
+| S030   | Fronteira entre os módulos do servidor: os módulos e as arestas entre eles estão no grafo `app.modules` do manifesto, sem ciclo. Um módulo só importa outro pela porta dele (`src/server/modules/<módulo>/public.port.ts`, só tipos: recortes dos repositories e services do módulo) e por uma aresta declarada; uma aresta que nenhum import usa sai do grafo                                                              |
+| S031   | Repository com estado na memória (algum campo na classe: um `Map`, uma fila, um contador) nasce uma vez só na montagem do servidor: na fábrica do próprio módulo (`src/server/assembly/<módulo>.ts`), numa função com nome chamada uma vez; os outros módulos recebem a mesma instância pelas exportações da fábrica                                                                                                        |
 
 `tools/quality` segue S001, S002, S009, S010 e S012 (com as pastas declaradas em `tools.quality.folders`), além de todos os outros gates.
 

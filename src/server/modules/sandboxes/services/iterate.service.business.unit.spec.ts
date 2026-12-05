@@ -17,6 +17,23 @@ import { IterateService } from './iterate.service';
 import { OwnService } from './own.service';
 import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { RuntimeService } from '../../connections/services/runtime.service';
+import { BeginService } from '../../metrics/services/begin.service';
+import { StartService } from '../../metrics/services/start.service';
+import { IterateService as MetricsIterateService } from '../../metrics/services/iterate.service';
+import { IteratingService } from '../../metrics/services/iterating.service';
+import { AttributeService } from '../../metrics/services/attribute.service';
+import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
+
+/** O começo, a iteração e o vínculo das execuções das métricas, sobre o mesmo registro e relógio. */
+function tracking(runs: RunsRepository, clock: ClockProvider) {
+  const begin = new BeginService(runs, clock);
+  return {
+    start: new StartService(begin, runs, clock),
+    iterate: new MetricsIterateService(begin, runs, clock),
+    iterating: new IteratingService(runs),
+    attribute: new AttributeService(runs),
+  };
+}
 
 const AT = '2026-12-01T10:00:00.000Z';
 const TASK = 'a'.repeat(32);
@@ -42,18 +59,16 @@ function world() {
     new CheckoutService(git, new FsAdapter(copies), new FixedClock(AT)),
     records,
   );
-  const runs = new RunsRepository(
-    new FsAdapter(folder()),
-    new FsAdapter('/'),
-    new ScriptedMock(AT, [TASK]),
-  );
+  const runsClock = new ScriptedMock(AT, [TASK]);
+  const runs = new RunsRepository(new FsAdapter(folder()), new FsAdapter('/'), runsClock);
+  const track = tracking(runs, runsClock);
   const service = new IterateService(
     assign,
     new OwnService(records),
-    runs,
+    track.iterate,
     new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
   );
-  return { repo, copies, git, records, service, runs };
+  return { repo, copies, git, records, service, runs, track };
 }
 
 /** O chat da pessoa no projeto, fora de uma worktree. */
@@ -92,7 +107,7 @@ describe('IterateService', () => {
   });
 
   test('[SBITRS-BUS-U02] creates a worktree of the chat on a new branch, starts the iteration, and gives the same one again', async () => {
-    const { repo, copies, git, records, service, runs } = world();
+    const { repo, copies, git, records, service, runs, track } = world();
     const [tool] = service.execute(person(repo));
     const path = join(copies, 'filtro-de-datas-t1');
     expect(await tool?.start({ name: 'Filtro de datas' })).toBe(
@@ -102,7 +117,7 @@ describe('IterateService', () => {
       `Esta conversa já tem uma worktree: ${path} (branch verbo/filtro-de-datas, saída de main).\n${HINT}`,
     );
     expect(runs.taskOf('pessoa')).toBe(TASK);
-    expect(runs.iterates(person(repo))).toBe(true);
+    expect(track.iterating.execute(person(repo))).toBe(true);
     expect(git.syncs).toStrictEqual([{ folder: repo, base: 'main' }]);
     const all = records.all();
     expect(all.ok && all.value.map(({ path: at, kind, chat }) => [at, kind, chat])).toStrictEqual([
@@ -111,7 +126,7 @@ describe('IterateService', () => {
   });
 
   test('[SBITRS-BUS-U03] without a name, or when the worktree does not come out, nothing starts', async () => {
-    const { repo, service, runs } = world();
+    const { repo, service, track } = world();
     const [tool] = service.execute(person(repo));
     expect(await tool?.start({ name: 'x' })).toBe(
       'Dê em `name` o que a iteração entrega, em poucas palavras (ao menos 3 letras).',
@@ -120,6 +135,6 @@ describe('IterateService', () => {
     expect(await lost?.start({ name: 'Filtro de datas' })).toBe(
       'A worktree não foi criada: /fora não está num repositório git.',
     );
-    expect(runs.iterates(person(repo))).toBe(false);
+    expect(track.iterating.execute(person(repo))).toBe(false);
   });
 });
