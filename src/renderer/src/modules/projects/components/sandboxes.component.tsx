@@ -8,6 +8,7 @@ import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import type { Sandbox, SandboxStatus } from '../../../../../shared/schemas/sandbox.schema';
 import { useSandboxes } from '../hooks/use-sandboxes.hook';
+import { useTally } from '../hooks/use-tally.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { CountComponent } from './count.component';
 import { StatusComponent } from './status.component';
@@ -104,13 +105,12 @@ export function SandboxesComponent({
 }: SandboxesProps): ReactElement | null {
   const wording = useWording();
   const sandboxes = useSandboxes();
+  const { running: up, moving } = useTally(project);
   const live = sandboxes
     .of(project)
     .filter((sandbox) => sandbox.status === 'running' || MOVING.has(sandbox.status));
   const [only] = live;
   if (only === undefined) return null;
-  const up = live.filter((sandbox) => sandbox.status === 'running').length;
-  const moving = live.length - up;
   const visit = (port: number): void => {
     sandboxes.visit(port);
     onBrowse?.();

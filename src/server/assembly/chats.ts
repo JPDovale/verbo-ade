@@ -5,6 +5,8 @@ import { AbandonHandler } from '../modules/chats/handlers/abandon.handler';
 import { ArchiveHandler } from '../modules/chats/handlers/archive.handler';
 import { ConcludeHandler } from '../modules/chats/handlers/conclude.handler';
 import { SpecHandler } from '../modules/chats/handlers/spec.handler';
+import { StatusesHandler } from '../modules/chats/handlers/statuses.handler';
+import { StatusesService } from '../modules/chats/services/statuses.service';
 import type { SpecsRepository } from '../modules/chats/repositories/specs.repository';
 import type { TranscriptsRepository } from '../modules/chats/repositories/transcripts.repository';
 import type { TurnsRepository } from '../modules/chats/repositories/turns.repository';
@@ -62,6 +64,7 @@ export function shelfHandlers({
     new AbandonHandler(new AbandonService(transcripts, turns, clock)),
     new ConcludeHandler(new ConcludeService(transcripts, turns, runs, clock)),
     new SpecHandler(new SpecService(transcripts, specs)),
+    new StatusesHandler(new StatusesService(transcripts, turns, new PullsService(pulls, metrics))),
   ];
 }
 

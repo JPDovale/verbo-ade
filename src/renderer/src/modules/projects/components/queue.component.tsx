@@ -6,7 +6,6 @@ import { Pulsar } from '../../../design-system/primitives/pulsar.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import { useQueue, type Queue } from '../hooks/use-queue.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { CountComponent } from './count.component';
@@ -53,28 +52,29 @@ function Counts({ queue }: { readonly queue: Queue }): ReactElement {
   );
 }
 
+/** Uma execução da fila, com as baterias que falharam contadas. */
+type Run = Queue['running'][number];
+
 /** Quem pediu a execução: o título do chat, o agente, o id do chat ou a pessoa. */
-function whoOf(run: TestRun, you: string, titleOf: QueueProps['titleOf']): string {
+function whoOf(run: Run, you: string, titleOf: QueueProps['titleOf']): string {
   if (run.requester === null) return you;
   return titleOf?.(run.requester) ?? run.agent ?? run.requester;
 }
 
 /** O rosto de quem pediu: a pessoa, o chat (pelo rosto dele) ou, sem saber, um agente qualquer. */
-function faceFor(run: TestRun, faceOf: QueueProps['faceOf']): ReactNode {
+function faceFor(run: Run, faceOf: QueueProps['faceOf']): ReactNode {
   if (run.requester === null) return <Icon name="subscription" size="small" tone="faint" />;
   return faceOf?.(run.requester) ?? <Icon name="agents" size="small" tone="faint" />;
 }
 
 /** Uma execução no painel: o rosto e o nome de quem pediu e, à direita, a vez dela ou as baterias. */
-function Run({
+function RunLine({
   run,
   titleOf,
   faceOf,
-}: { readonly run: TestRun } & Pick<QueueProps, 'titleOf' | 'faceOf'>): ReactElement {
+}: { readonly run: Run } & Pick<QueueProps, 'titleOf' | 'faceOf'>): ReactElement {
   const wording = useWording();
-  const failed = run.results.filter(
-    (result) => result.status === 'failed' || result.status === 'timeout',
-  ).length;
+  const { failed } = run;
   return (
     <Stack align="center" direction="row" gap="small">
       {faceFor(run, faceOf)}
@@ -119,7 +119,7 @@ export function QueueComponent({
       content={
         <Stack align="stretch" gap="small">
           {runs.map((run) => (
-            <Run faceOf={faceOf} key={run.id} run={run} titleOf={titleOf} />
+            <RunLine faceOf={faceOf} key={run.id} run={run} titleOf={titleOf} />
           ))}
         </Stack>
       }

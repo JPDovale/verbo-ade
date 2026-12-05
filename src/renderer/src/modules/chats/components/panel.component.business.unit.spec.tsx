@@ -1,7 +1,9 @@
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { chatsEvents } from '../../../../../shared/contracts/chats.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useState } from 'react';
 import type { PullView } from '../../../../../shared/schemas/metrics.schema';
@@ -9,6 +11,9 @@ import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useLibrary } from '../hooks/use-library.hook';
 import { PanelComponent } from './panel.component';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
+
+/** Os avisos do servidor que a ponte reparte. */
+const bus = new Bus();
 
 interface Call {
   readonly channel: string;
@@ -24,6 +29,7 @@ function mainAnswering(answers: Record<string, unknown>): Call[] {
       calls.push({ channel, input });
       return Promise.resolve({ ...HARNESSES, ...answers }[channel]);
     }),
+    bus.subscribe,
   );
   return calls;
 }
@@ -50,6 +56,8 @@ const hello = {
 const at = '2026-11-26T10:00:01.000Z';
 const asked = { type: 'user', at, text: 'Oi', images: [] } as const;
 const replied = { type: 'text', at, text: 'Olá! Como posso ajudar?' } as const;
+/** O estado que o servidor dá ao chat `ola`: lido, parado e livre. */
+const status = { id: 'ola', status: 'read', busy: false, blocked: null, lastAt: at } as const;
 
 /**
  * A janela de chat como a seção a usa: a biblioteca de verdade e a janela, que passa a mostrar o chat
@@ -602,6 +610,7 @@ describe('PanelComponent (chats)', () => {
       }),
       'chats:abandon': ok({ id: 'ola', abandoned: true }),
       'chats:archive': ok({ id: 'ola', archived: true }),
+      'chats:statuses': ok({ chats: [{ ...status, blocked: 'open-pull' }] }),
       'settings:composer': ok({}),
     };
     const calls = mainAnswering(answers);
@@ -628,6 +637,9 @@ describe('PanelComponent (chats)', () => {
     });
     fireEvent.click(view.getByRole('button', { name: 'Abandon task' }));
     expect((await view.findByRole('button', { name: 'Resume task' })).tagName).toBe('BUTTON');
+    // O PR mergeou: o servidor tira o bloqueio e avisa.
+    answers['chats:statuses'] = ok({ chats: [status] });
+    act(() => bus.emit(chatsEvents.changed.channel, { id: 'ola' }));
     const closes: string[] = [];
     rerender(<Harness closes={closes} start="ola" />);
     answers['chats:list'] = ok({
@@ -635,7 +647,7 @@ describe('PanelComponent (chats)', () => {
       invalid: [],
       iterating: [],
     });
-    fireEvent.click(view.getByRole('button', { name: 'Archive' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Archive' }));
     expect((await view.findByRole('button', { name: 'Unarchive' })).tagName).toBe('BUTTON');
     // Arquivada, a aba do chat se fecha.
     expect(closes).toStrictEqual(['closeChats:ola']);

@@ -2,6 +2,7 @@ import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import type { Task } from '../hooks/use-task.hook';
+import type { Status, StatusOf } from '../hooks/use-status.hook';
 import { SidebarComponent } from './sidebar.component';
 
 const hello: Chat = {
@@ -30,7 +31,19 @@ const blank: Chat = {
   createdAt: '2026-11-26T09:00:00.000Z',
 };
 
-const IDLE = { working: [], asking: [], approving: [], unread: [] };
+/**
+ * O estado que o servidor deu a cada conversa (já com os chats que trabalham para ela); as outras,
+ * paradas e vistas, pela última mensagem delas.
+ */
+function statuses(known: Readonly<Record<string, Status>> = {}): StatusOf {
+  return (chat) => ({
+    id: chat.id,
+    status: known[chat.id] ?? 'read',
+    busy: false,
+    blocked: null,
+    lastAt: chat.lastAt ?? chat.createdAt,
+  });
+}
 const NOTHING = (): void => undefined;
 const NOBODY = { agents: [], rooms: [] };
 
@@ -83,7 +96,7 @@ describe('SidebarComponent (chats)', () => {
     document.documentElement.lang = 'en';
     const { container } = render(
       <SidebarComponent
-        activity={IDLE}
+        statusOf={statuses()}
         crew={NOBODY}
         chats={[hello, blank]}
         onOpen={() => {}}
@@ -112,7 +125,7 @@ describe('SidebarComponent (chats)', () => {
     const opened: (string | undefined)[] = [];
     const { container } = render(
       <SidebarComponent
-        activity={IDLE}
+        statusOf={statuses()}
         crew={NOBODY}
         chats={[hello, blank]}
         onOpen={(id) => opened.push(id)}
@@ -158,12 +171,13 @@ describe('SidebarComponent (chats)', () => {
     };
     const { container } = render(
       <SidebarComponent
-        activity={{
-          working: ['ola'],
-          asking: ['vazio', 'q'],
-          approving: ['vazio'],
-          unread: ['tres', 'ola'],
-        }}
+        statusOf={statuses({
+          vazio: 'approval',
+          q: 'question',
+          ola: 'working',
+          tres: 'unread',
+          velha: 'abandoned',
+        })}
         crew={NOBODY}
         chats={[unread, hello, abandoned, question, asking]}
         onOpen={() => {}}
@@ -195,7 +209,7 @@ describe('SidebarComponent (chats)', () => {
     const archived: Chat = { ...hello, id: 'guardado', title: 'Guardado', archivedAt: 'ontem' };
     const { container } = render(
       <SidebarComponent
-        activity={IDLE}
+        statusOf={statuses()}
         crew={NOBODY}
         chats={[archived, blank]}
         onOpen={() => {}}
@@ -221,7 +235,7 @@ describe('SidebarComponent (chats)', () => {
     const gone: Chat = { ...blank, id: 'g', subject: { kind: 'agent', slug: 'sumido' } };
     const { container } = render(
       <SidebarComponent
-        activity={IDLE}
+        statusOf={statuses()}
         chats={[withAgent, withRoom, gone]}
         crew={{ agents: [REVISOR], rooms: [ROOM] }}
         onOpen={() => {}}
@@ -250,7 +264,7 @@ describe('SidebarComponent (chats)', () => {
     };
     const { container } = render(
       <SidebarComponent
-        activity={IDLE}
+        statusOf={statuses()}
         chats={[task]}
         crew={{ agents: [REVISOR], rooms: [] }}
         onOpen={() => {}}
@@ -264,7 +278,7 @@ describe('SidebarComponent (chats)', () => {
   test('[CHSIDC-BUS-U06] the mascot of a chat shows what it is doing: working, asking, done when unread, else idle', () => {
     const { container } = render(
       <SidebarComponent
-        activity={{ working: ['w'], asking: ['a'], approving: ['a'], unread: ['u'] }}
+        statusOf={statuses({ w: 'working', a: 'approval', u: 'unread' })}
         chats={['w', 'a', 'u', 'i'].map(talk)}
         crew={{ agents: [REVISOR], rooms: [] }}
         onOpen={() => {}}
@@ -283,7 +297,7 @@ describe('SidebarComponent (chats)', () => {
     const opens: (string | undefined)[] = [];
     const { container } = render(
       <SidebarComponent
-        activity={{ working: [], asking: ['dele'], approving: ['dele'], unread: [] }}
+        statusOf={statuses({ lider: 'approval' })}
         crew={{ agents: [REVISOR], rooms: [ROOM] }}
         chats={[{ ...talk('dele'), parent: 'lider' }, { ...talk('lider'), parent: 'ola' }, hello]}
         onOpen={(id) => opens.push(id)}
@@ -309,7 +323,7 @@ describe('SidebarComponent (chats)', () => {
     const worktree = { path: '/p', branch: 'verbo/tarefa', from: 'main' };
     const { container } = render(
       <SidebarComponent
-        activity={IDLE}
+        statusOf={statuses()}
         crew={{ agents: [REVISOR], rooms: [] }}
         chats={[{ ...talk('dele'), parent: 'lider', worktree }, talk('lider')]}
         onOpen={() => {}}
@@ -323,7 +337,7 @@ describe('SidebarComponent (chats)', () => {
     document.documentElement.lang = 'en';
     const url = 'https://github.com/ana/loja/pull/7';
     const base = {
-      activity: IDLE,
+      statusOf: statuses(),
       crew: NOBODY,
       chats: [talk('leader'), { ...talk('delegate'), parent: 'leader' }],
       onOpen: () => {},
@@ -370,7 +384,7 @@ describe('SidebarComponent (chats)', () => {
   test('[CHSIDC-BUS-U93] with several PRs, the open one wins; without one open, the one that moved last', () => {
     document.documentElement.lang = 'en';
     const base = {
-      activity: IDLE,
+      statusOf: statuses(),
       crew: NOBODY,
       chats: [talk('leader')],
       onOpen: () => {},
@@ -395,7 +409,7 @@ describe('SidebarComponent (chats)', () => {
   test('[CHSIDC-BUS-U07] while the agents and rooms of the place have not come, each chat is a sketch of its size', () => {
     const { container } = render(
       <SidebarComponent
-        activity={{ ...IDLE, working: ['ola'] }}
+        statusOf={statuses({ ola: 'working' })}
         crew={{ ...NOBODY, loading: true }}
         chats={[hello, blank]}
         onOpen={() => {}}
@@ -413,7 +427,7 @@ describe('SidebarComponent (chats)', () => {
     const opens: (string | undefined)[] = [];
     const { container } = render(
       <SidebarComponent
-        activity={{ working: ['parte'], asking: [], approving: [], unread: [] }}
+        statusOf={statuses({ parte: 'working', ola: 'working' })}
         crew={NOBODY}
         chats={[helper, hello]}
         onOpen={(id) => opens.push(id)}
@@ -440,7 +454,7 @@ describe('SidebarComponent (chats)', () => {
     const shown = (opened: readonly string[]) =>
       render(
         <SidebarComponent
-          activity={IDLE}
+          statusOf={statuses()}
           crew={NOBODY}
           chats={[helper, hello]}
           onOpen={() => {}}
@@ -484,7 +498,7 @@ describe('SidebarComponent (chats)', () => {
     });
     const { container } = render(
       <SidebarComponent
-        activity={IDLE}
+        statusOf={statuses()}
         chats={[hello, { ...blank, title: 'Outro' }]}
         crew={NOBODY}
         onOpen={NOTHING}

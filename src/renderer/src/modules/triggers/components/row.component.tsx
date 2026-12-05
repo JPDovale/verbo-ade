@@ -8,7 +8,7 @@ import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Trigger, TriggerRun } from '../../../../../shared/schemas/trigger.schema';
-import { useFormats } from '../../projects/hooks/use-formats.hook';
+import { useFormats } from '../../language/hooks/use-formats.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
 export interface RowProps {

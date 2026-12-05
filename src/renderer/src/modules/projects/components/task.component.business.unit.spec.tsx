@@ -1,10 +1,10 @@
 import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import type { MetricsReport } from '../../../../../shared/schemas/metrics.schema';
+import type { MetricsSummary } from '../../../../../shared/schemas/metrics.schema';
 import { TaskComponent } from './task.component';
 
 const pull = 'https://github.com/ana/loja/pull/7';
-type Task = MetricsReport['tasks'][number];
+type Task = MetricsSummary['history']['tasks'][number];
 const call: Task['executions'][number]['calls'][number] = {
   id: 1,
   parentId: null,
@@ -20,6 +20,7 @@ const call: Task['executions'][number]['calls'][number] = {
   measuredTurns: 2,
   tokens: { input: { total: 1200, cacheRead: 400, cacheWrite: null }, output: 300 },
   evals: [],
+  failedRounds: 0,
 };
 const run: Task['executions'][number] = {
   version: 1,
@@ -40,6 +41,7 @@ const run: Task['executions'][number] = {
       status: 'failed',
       tokens: null,
       evals: [{ passed: 3, failed: 1 }],
+      failedRounds: 1,
     },
   ],
   pullRequests: [
@@ -63,6 +65,8 @@ const run: Task['executions'][number] = {
 
 const task: Task = {
   taskId: run.executionId,
+  agent: 'polaris',
+  calls: 2,
   mode: 'flow',
   startedAt: run.startedAt,
   finishedAt: run.finishedAt,
@@ -134,7 +138,7 @@ describe('TaskComponent', () => {
       calls: [{ ...call, startedAt: '2026-11-29T13:00:00Z', durationMs: 30_000 }],
       pullRequests: [],
     };
-    const both = { ...task, elapsedMs: 150_000, executions: [run, again] };
+    const both = { ...task, elapsedMs: 150_000, calls: 3, executions: [run, again] };
     const view = within(render(<TaskComponent longest={150_000} task={both} />).container);
     fireEvent.click(view.getByRole('button', { name: /^polaris/ }));
     expect(view.getByText('Reverted · 2 executions · 3 calls').textContent).toBe(

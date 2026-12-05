@@ -1,0 +1,38 @@
+import type { Wording } from './en.catalog';
+
+export const ptCatalog: Wording = {
+  mcps: 'Servidores MCP',
+  mcpsOf: (label) => `MCP · ${label}`,
+  check: 'Verificar',
+  checkHint: 'Sobe cada servidor na conta e lista as ferramentas dele.',
+  addServer: 'Adicionar um servidor',
+  serverName: 'Nome',
+  url: 'URL',
+  headers: 'Cabeçalhos',
+  headersHint: 'Um por linha: Authorization: Bearer …',
+  command: 'Comando',
+  env: 'Variáveis de ambiente',
+  envHint: 'Uma por linha: NOME=valor',
+  add: 'Adicionar',
+  toolCount: (count) => (count === 1 ? '1 ferramenta' : `${String(count)} ferramentas`),
+  statuses: {
+    connected: 'Conectado',
+    failed: 'Falhou',
+    'needs-auth': 'Precisa de login',
+    pending: 'Subindo',
+  },
+  connectedServers: 'Conectados',
+  connectServer: 'Conectar',
+  installed: 'Conectado',
+  addHttp: 'Adicionar via HTTP',
+  addStdio: 'Adicionar comando local',
+  cancel: 'Cancelar',
+  emptyTitle: 'Nenhum MCP conectado ainda',
+  emptyHint:
+    'Escolha um da lista abaixo, ou adicione qualquer servidor pelo endereço HTTP ou por um comando local.',
+  hostHint: 'A conta que os agentes usam para pull requests, checks e issues.',
+  connectTo: (host) => `Conectar ao ${host}`,
+  typeCode: (host) => `Digite este código na página do ${host}:`,
+  openHost: (host) => `Abrir o ${host}`,
+  waitingHost: (host) => `Esperando você entrar no ${host}…`,
+};

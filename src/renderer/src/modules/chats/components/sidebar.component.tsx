@@ -8,9 +8,8 @@ import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import type { PullView } from '../../../../../shared/schemas/metrics.schema';
 import { PullComponent } from '../../projects/components/pull.component';
 import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
-import type { Activity } from '../hooks/use-activity.hook';
 import { useFamily } from '../hooks/use-family.hook';
-import { useStatus, type Status } from '../hooks/use-status.hook';
+import type { Status, StatusOf } from '../hooks/use-status.hook';
 import type { Task } from '../hooks/use-task.hook';
 import { useWording, type Wording } from '../hooks/use-wording.hook';
 import { FaceComponent } from './face.component';
@@ -20,8 +19,8 @@ export interface SidebarProps {
   readonly chats: readonly Chat[];
   /** Os chats abertos nas janelas, marcados na barra. */
   readonly opened: readonly (string | undefined)[];
-  /** O que os chats estão fazendo: cada um mostra o próprio estado. */
-  readonly activity: Activity;
+  /** O estado de cada conversa, como o servidor o apura: cada uma mostra o próprio. */
+  readonly statusOf: StatusOf;
   /** Os agentes e as salas: uma conversa com um deles aparece com o rosto dele. */
   readonly crew: Crew;
   /** Abre um chat; sem id, começa um novo. */
@@ -53,13 +52,6 @@ const STATES = {
 
 /** Os estados que pedem a atenção da pessoa: o nome fica em destaque. */
 const CALLING: ReadonlySet<Status> = new Set(['approval', 'question', 'unread']);
-
-/** Quando a conversa teve a última mensagem: a dela ou a de quem trabalha para ela. */
-function lastOf({ chat, members }: Entry): string {
-  return [chat, ...members]
-    .map((one) => one.lastAt ?? one.createdAt)
-    .reduce((latest, at) => (at > latest ? at : latest));
-}
 
 /** A frase do estado que vai na frente da linha de baixo (os outros se veem pelo sinal). */
 function sayingOf(status: Status, wording: Wording): string | undefined {
@@ -309,14 +301,16 @@ function Tree({
 export function SidebarComponent({
   chats,
   opened,
-  activity,
+  statusOf: statuses,
   crew,
   onOpen,
   pulls,
   taskOf,
 }: SidebarProps): ReactElement {
   const family = useFamily(chats);
-  const statusOf = useStatus(activity, chats);
+  const statusOf = (chat: Chat): Status => statuses(chat).status;
+  // A conversa vai pela última mensagem dela ou de quem trabalha para ela (o servidor sabe qual).
+  const lastOf = ({ chat }: Entry): string => statuses(chat).lastAt;
   const entries = family.roots
     .map((chat) => ({ chat, members: family.membersOf(chat.id) }))
     .toSorted((one, other) => lastOf(other).localeCompare(lastOf(one)));

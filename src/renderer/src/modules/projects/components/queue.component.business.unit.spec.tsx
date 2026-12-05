@@ -50,13 +50,26 @@ const pressed: string[] = [];
 const press = (): void => {
   pressed.push('tests');
 };
-const board = (runs: readonly TestRun[]) =>
-  ok({ parallel: 1, suites: [], runs, total: runs.length });
+/** A fila como o servidor a entrega: em ordem, com as falhas e as baterias contadas. */
+const LIVE = ok({
+  running: [{ ...running, failed: 1 }],
+  queued: [
+    { ...byChat, failed: 0 },
+    { ...byYou, failed: 0 },
+  ],
+  suites: { passed: 0, failed: 1, pending: 5 },
+});
+const WAITING = ok({
+  running: [],
+  queued: [{ ...byChat, failed: 0 }],
+  suites: { passed: 0, failed: 0, pending: 2 },
+});
+const EMPTY = ok({ running: [], queued: [], suites: { passed: 0, failed: 0, pending: 0 } });
 
 describe('QueueComponent', () => {
   test('[QUEU0-BUS-U01] with something live, an item says in icons how many run, wait, how many suites went and failed; pressing it opens the tests', async () => {
     document.documentElement.lang = 'pt';
-    mainAnswering({ 'tests:list': board([byYou, byChat, running]) });
+    mainAnswering({ 'tests:queue': LIVE });
     pressed.splice(0);
     const { container, unmount } = render(<QueueComponent onOpen={press} project={shop} />);
     const line = await within(container).findByRole('button', {
@@ -74,7 +87,7 @@ describe('QueueComponent', () => {
 
   test('[QUEU0-BUS-U02] focusing the item shows each live run as wide as it: the face and name of who asked, its turn or its suites, and its failures', async () => {
     document.documentElement.lang = 'en';
-    mainAnswering({ 'tests:list': board([byYou, byChat, running]) });
+    mainAnswering({ 'tests:queue': LIVE });
     const { container, unmount } = render(
       <QueueComponent
         faceOf={(chat) => <Text inline>{`[${chat}]`}</Text>}
@@ -94,7 +107,7 @@ describe('QueueComponent', () => {
 
   test('[QUEU0-BUS-U03] only waiting runs show no working sign; a chat without a title or face shows its id', async () => {
     document.documentElement.lang = 'en';
-    mainAnswering({ 'tests:list': board([byChat]) });
+    mainAnswering({ 'tests:queue': WAITING });
     const { container, unmount } = render(<QueueComponent onOpen={press} project={shop} />);
     const line = await within(container).findByRole('button', {
       name: 'Tests 1 queued · 2 suites left',
@@ -107,11 +120,11 @@ describe('QueueComponent', () => {
   });
 
   test('[QUEU0-BUS-U04] nothing live, or a queue that does not come, shows nothing', async () => {
-    const answers: Record<string, unknown> = { 'tests:list': board([]) };
+    const answers: Record<string, unknown> = { 'tests:queue': EMPTY };
     mainAnswering(answers);
     const { container, unmount } = render(<QueueComponent onOpen={press} project={shop} />);
     await waitFor(() => expect(container.innerHTML).toBe(''));
-    answers['tests:list'] = fail({ code: 'io-failed', message: 'sem fila' });
+    answers['tests:queue'] = fail({ code: 'io-failed', message: 'sem fila' });
     const other = render(<QueueComponent onOpen={press} project="/home/ana/outra" />);
     await waitFor(() => expect(other.container.innerHTML).toBe(''));
     other.unmount();

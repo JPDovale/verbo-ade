@@ -27,7 +27,7 @@ export function TitleBarComponent(): ReactElement {
   const wording = useWording();
   return (
     <Bar orientation="horizontal">
-      <Image description="Verbo ADE" size="small" source={verboMark} />
+      <Image description={text.product} size="small" source={verboMark} />
       <Spacer />
       {update.ready !== null && (
         <IconButton

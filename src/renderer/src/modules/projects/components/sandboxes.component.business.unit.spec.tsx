@@ -12,11 +12,18 @@ interface Call {
   readonly input: unknown;
 }
 
-/** A ponte de verdade, com os sandboxes dados, anotando cada chamada. */
-function mainAnswering(sandboxes: readonly Sandbox[]): Call[] {
+/** Quantos rodam e quantos estão a caminho, como o servidor conta. */
+interface Tally {
+  readonly running: number;
+  readonly moving: number;
+}
+
+/** A ponte de verdade, com os sandboxes e as contagens dados, anotando cada chamada. */
+function mainAnswering(sandboxes: readonly Sandbox[], tally: Tally): Call[] {
   const calls: Call[] = [];
   const answers: Record<string, unknown> = {
     'sandboxes:list': ok({ sandboxes, limits: {} }),
+    'sandboxes:tally': ok({ ...tally, up: tally.running + tally.moving }),
     'browser:open': ok({ tabs: [], active: null }),
   };
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
@@ -58,7 +65,7 @@ const asked: string[] = [];
 describe('SandboxesComponent', () => {
   test('[SBXS-BUS-U01] with sandboxes up or on the way, an item says in icons how many are up and how many change; pressing it with several opens the list', async () => {
     document.documentElement.lang = 'pt';
-    mainAnswering([login, rising, stopped, elsewhere]);
+    mainAnswering([login, rising, stopped, elsewhere], { running: 1, moving: 1 });
     asked.splice(0);
     const { container, unmount } = render(
       <SandboxesComponent onOpen={(id) => asked.push(id ?? 'lista')} project={shop} />,
@@ -75,7 +82,7 @@ describe('SandboxesComponent', () => {
 
   test('[SBXS-BUS-U02] focusing the item shows each one as wide as it: its state, the face of the chat that raised it, its branch, the ports when up (opening in the app browser) and the button that opens it', async () => {
     document.documentElement.lang = 'en';
-    const calls = mainAnswering([login, rising]);
+    const calls = mainAnswering([login, rising], { running: 1, moving: 1 });
     asked.splice(0);
     const { container, unmount } = render(
       <SandboxesComponent
@@ -106,7 +113,7 @@ describe('SandboxesComponent', () => {
 
   test('[SBXS-BUS-U03] a single sandbox opens itself; with none up or on the way, nothing shows', async () => {
     document.documentElement.lang = 'en';
-    mainAnswering([login]);
+    mainAnswering([login], { running: 1, moving: 0 });
     asked.splice(0);
     const one = render(
       <SandboxesComponent onOpen={(id) => asked.push(id ?? 'lista')} project={shop} />,
@@ -114,7 +121,7 @@ describe('SandboxesComponent', () => {
     fireEvent.click(await within(one.container).findByRole('button', { name: 'Sandboxes 1 up' }));
     expect(asked).toStrictEqual(['login']);
     one.unmount();
-    mainAnswering([stopped, elsewhere]);
+    mainAnswering([stopped, elsewhere], { running: 0, moving: 0 });
     const none = render(<SandboxesComponent onOpen={() => {}} project={shop} />);
     await waitFor(() => expect(none.container.innerHTML).toBe(''));
     none.unmount();

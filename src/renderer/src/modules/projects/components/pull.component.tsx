@@ -12,7 +12,7 @@ import {
   type PullView,
 } from '../../../../../shared/schemas/metrics.schema';
 import { Fact } from '../../../design-system/patterns/fact.pattern';
-import { useFormats } from '../hooks/use-formats.hook';
+import { useFormats } from '../../language/hooks/use-formats.hook';
 import { usePullDetails, type PullDetailsState } from '../hooks/use-pull-details.hook';
 import { PullDetailsComponent } from './pull-details.component';
 import { useVerdicts } from '../hooks/use-verdicts.hook';

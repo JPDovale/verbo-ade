@@ -63,13 +63,19 @@ const up: Sandbox = {
 };
 
 /**
- * A ponte de verdade: um agente no lugar pedido, nenhuma sala, a fila de testes dada (vazia) e os
- * sandboxes dados (nenhum).
+ * A ponte de verdade: um agente no lugar pedido, nenhuma sala, a fila de testes dada (vazia, cada
+ * execução rodando com uma bateria por fazer) e os sandboxes dados (nenhum, todos no ar).
  */
 function mainAnswering(runs: readonly TestRun[] = [], sandboxes: readonly Sandbox[] = []): void {
   const answers: Record<string, unknown> = {
     'tests:list': ok({ parallel: 1, suites: [], runs, total: runs.length }),
+    'tests:queue': ok({
+      running: runs.map((run) => ({ ...run, failed: 0 })),
+      queued: [],
+      suites: { passed: 0, failed: 0, pending: runs.length },
+    }),
     'sandboxes:list': ok({ sandboxes, limits: {} }),
+    'sandboxes:tally': ok({ running: sandboxes.length, moving: 0, up: sandboxes.length }),
     'commands:state': ok({ running: [], waiting: [] }),
     'agents:list': ok({ agents: [vega], invalid: [], revisions: {} }),
     'agents:scripts': ok({ scripts: {} }),

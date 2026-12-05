@@ -2,8 +2,8 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { fail } from '../../../../../shared/kernel/result';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
-import type { PullView } from '../../../../../shared/schemas/metrics.schema';
 import type { Library } from './use-library.hook';
+import type { ChatStatus } from './use-status.hook';
 import { useTask } from './use-task.hook';
 
 const runtime = {
@@ -16,18 +16,16 @@ const runtime = {
 const lead: Chat = { id: 'lider', title: 'Líder', runtime, createdAt: '2026-11-26T10:00:00.000Z' };
 const first: Chat = { ...lead, id: 'um', parent: 'lider' };
 const second: Chat = { ...lead, id: 'dois', parent: 'lider' };
-const idle = { working: [], asking: [], approving: [], unread: [] };
+/** O estado que o servidor deu às conversas: paradas, vistas e arquiváveis. */
+const idle = (chat: Chat): ChatStatus => ({
+  id: chat.id,
+  status: 'read',
+  busy: false,
+  blocked: null,
+  lastAt: chat.createdAt,
+});
 /** Fechar abas que ninguém olha. */
 const closeChats = (): void => undefined;
-
-const PULL: PullView = {
-  chat: 'um',
-  project: '/loja',
-  url: 'https://github.com/ana/loja/pull/7',
-  openedByAgent: true,
-  verdict: 'open',
-  events: [],
-};
 
 /** Uma mudança que deu certo (nenhum erro). */
 const DONE: Promise<undefined> = Promise.resolve(void 0);
@@ -57,13 +55,23 @@ function libraryOf(calls: string[], iterating: readonly string[] = []): Library 
   };
 }
 
+/** Só o chat `lider` tem um PR aberto. */
+function pulled(chat: Chat): ChatStatus {
+  const blocked = new Map([['lider', 'open-pull' as const]]).get(chat.id) ?? null;
+  return { ...idle(chat), blocked };
+}
+
+/** Todos trabalhando. */
+function working(chat: Chat): ChatStatus {
+  return { ...idle(chat), status: 'working', busy: true, blocked: 'busy' };
+}
+
 describe('useTask', () => {
   test('[USETSK-BUS-U01] only a conversation that iterates can be concluded; concluding asks the library', () => {
     const calls: string[] = [];
     const taskOf = renderHook(() =>
       useTask({
-        activity: idle,
-        pulls: undefined,
+        statusOf: idle,
         library: libraryOf(calls, ['lider']),
         closeChats: (ids) => calls.push(`close:${ids.join(',')}`),
       }),
@@ -78,12 +86,10 @@ describe('useTask', () => {
   test('[USETSK-BUS-U02] a task working, or with an open pull request in any of its chats, says why it cannot be archived', () => {
     document.documentElement.lang = 'en';
     const library = libraryOf([]);
-    const pulls = new Map([['um', [PULL]]]);
-    const open = renderHook(() => useTask({ activity: idle, pulls, library, closeChats })).result
+    const open = renderHook(() => useTask({ statusOf: pulled, library, closeChats })).result
       .current;
-    const busy = renderHook(() =>
-      useTask({ activity: { ...idle, asking: ['dois'] }, pulls, library, closeChats }),
-    ).result.current;
+    const busy = renderHook(() => useTask({ statusOf: working, library, closeChats })).result
+      .current;
     expect([open(lead, [first]).blocked, open(lead, [first]).busy]).toStrictEqual([
       'Has an open pull request: archive it after the merge',
       false,
@@ -99,8 +105,7 @@ describe('useTask', () => {
     const calls: string[] = [];
     const taskOf = renderHook(() =>
       useTask({
-        activity: idle,
-        pulls: new Map(),
+        statusOf: idle,
         library: libraryOf(calls),
         closeChats: (ids) => calls.push(`close:${ids.join(',')}`),
       }),

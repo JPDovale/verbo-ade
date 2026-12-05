@@ -166,6 +166,8 @@ import { CancelHandler as CancelTestsHandler } from './modules/tests/handlers/ca
 import { ListHandler as ListTestsHandler } from './modules/tests/handlers/list.handler';
 import { LogHandler as TestLogHandler } from './modules/tests/handlers/log.handler';
 import { RunHandler as RunTestsHandler } from './modules/tests/handlers/run.handler';
+import { QueueHandler as QueueTestsHandler } from './modules/tests/handlers/queue.handler';
+import { QueueService as QueueTestsService } from './modules/tests/services/queue.service';
 import { QueueRepository } from './modules/tests/repositories/queue.repository';
 import { BatteryService } from './modules/tests/services/battery.service';
 import { CancelService as CancelTestsService } from './modules/tests/services/cancel.service';
@@ -201,6 +203,8 @@ import { RunsRepository as MetricsRunsRepository } from './modules/metrics/repos
 import { PullHandler } from './modules/metrics/handlers/pull.handler';
 import { PullsHandler } from './modules/metrics/handlers/pulls.handler';
 import { ReportHandler as MetricsReportHandler } from './modules/metrics/handlers/report.handler';
+import { SummaryHandler as MetricsSummaryHandler } from './modules/metrics/handlers/summary.handler';
+import { SummaryService as MetricsSummaryService } from './modules/metrics/services/summary.service';
 import { LinkService as MetricsLinkService } from './modules/metrics/services/link.service';
 import { DetailsService } from './modules/metrics/services/details.service';
 import { PullsService } from './modules/metrics/services/pulls.service';
@@ -521,6 +525,9 @@ function codeHostHandlers(base: Foundations, kit: ReturnType<typeof codeHostKit>
     new CancelCodeHostHandler(new CancelCodeHostService(flows, accounts)),
     new RemoveCodeHostHandler(new RemoveCodeHostService(accounts)),
     new MetricsReportHandler(new ReportService(base.metrics)),
+    new MetricsSummaryHandler(
+      new MetricsSummaryService(new ReportService(base.metrics), base.clock),
+    ),
     new PullsHandler(new PullsService(base.pulls, base.metrics)),
     new PullHandler(new DetailsService(host, accounts, base.clock)),
   ];
@@ -638,6 +645,7 @@ function testing(base: Foundations, kit: Kit) {
     check: new CheckService(request, new WaitService(queue)),
     handlers: [
       new ListTestsHandler(board),
+      new QueueTestsHandler(new QueueTestsService(queue)),
       new RunTestsHandler(request),
       new CancelTestsHandler(cancel),
       new TestLogHandler(new TestLogService(queue, runs, locate)),

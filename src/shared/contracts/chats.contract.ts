@@ -96,6 +96,35 @@ export const chatsContract = defineContract('chats', {
     }),
   },
   /**
+   * O estado de cada conversa, com os chats que trabalham para ela (os delegados e os subagentes),
+   * do que mais pede a pessoa ao que menos: esperando uma aprovação, uma resposta, trabalhando,
+   * abandonada, concluída, terminada sem ser vista, ou vista. Também se ela ou alguém dela trabalha ou
+   * espera a pessoa, por que não dá para arquivá-la agora (nenhum motivo: dá) e quando foi a última
+   * mensagem dela ou de quem trabalha para ela. A barra e a aba do chat só mostram.
+   */
+  statuses: {
+    input: z.strictObject({}),
+    output: z.strictObject({
+      chats: z.array(
+        z.strictObject({
+          id: chatIdSchema,
+          status: z.enum([
+            'approval',
+            'question',
+            'working',
+            'abandoned',
+            'concluded',
+            'unread',
+            'read',
+          ]),
+          busy: z.boolean(),
+          blocked: z.enum(['busy', 'open-pull']).nullable(),
+          lastAt: z.string().min(1),
+        }),
+      ),
+    }),
+  },
+  /**
    * Arquiva (ou desarquiva) o chat e os que ele delegou: some da barra, sem mexer nas métricas. Uma
    * tarefa com PR aberto (ainda sem merge) ou com um turno rodando não é arquivada.
    */

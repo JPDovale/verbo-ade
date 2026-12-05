@@ -6,7 +6,7 @@ import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { PullDetails } from '../../../../../shared/schemas/metrics.schema';
-import { useFormats } from '../hooks/use-formats.hook';
+import { useFormats } from '../../language/hooks/use-formats.hook';
 import type { PullDetailsState } from '../hooks/use-pull-details.hook';
 import { useWording } from '../hooks/use-wording.hook';
 

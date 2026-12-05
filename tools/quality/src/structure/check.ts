@@ -25,6 +25,8 @@ import { roleImportProblems } from './roles.js';
 import { shellProblems } from './shells.js';
 import { stateProblems } from './state.js';
 import { tailwindProblems } from './tailwind.js';
+import { textProblems } from './texts.js';
+import { aggregateProblems } from './aggregates.js';
 import { blockingProblems } from './blocking.js';
 import { throwingProblems } from './throwing.js';
 import { timerProblems } from './timers.js';
@@ -76,7 +78,7 @@ function throwingScope(
   };
 }
 
-/** As regras VERBO-S001…S029 sobre o `src` do app. */
+/** As regras VERBO-S001…S033 sobre o `src` do app. */
 async function appProblems(root: string, manifest: Manifest): Promise<Problem[]> {
   const project = loadApp(root, manifest);
   const sources = [...project.sources.values()];
@@ -109,6 +111,8 @@ async function appProblems(root: string, manifest: Manifest): Promise<Problem[]>
     ]),
     ...cycleProblems(project.sources, new Set(project.byPath.keys())),
     ...windowProblems(project),
+    ...aggregateProblems(project),
+    ...textProblems(project),
   ];
 }
 

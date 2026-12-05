@@ -1,51 +1,20 @@
-import { useMemo } from 'react';
-import { testsEvents } from '../../../../../shared/contracts/tests.contract';
-import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
+import { testsEvents, type testsContract } from '../../../../../shared/contracts/tests.contract';
+import type { OutputOf } from '../../../../../shared/kernel/contract';
 import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 
-/** O máximo que o contrato aceita: o que anda vem todo. */
-const ALL = 10_000;
+/**
+ * O que falta testar num projeto, como o servidor entrega: as que rodam (pela vaga), as que esperam
+ * (na ordem da fila), cada uma com as baterias que falharam contadas, e como vão as baterias delas.
+ */
+export type Queue = OutputOf<typeof testsContract.queue>;
 
-/** O que falta testar num projeto: o que roda, o que espera e como vão as baterias disso. */
-export interface Queue {
-  /** As que rodam agora, pela vaga. */
-  readonly running: readonly TestRun[];
-  /** As que esperam, na ordem da fila. */
-  readonly queued: readonly TestRun[];
-  /** As baterias das que andam: as que passaram, as que falharam e as que ainda vão rodar. */
-  readonly suites: { readonly passed: number; readonly failed: number; readonly pending: number };
-}
-
-/** As baterias das execuções: as que passaram, as que falharam (ou estouraram) e as sem resultado. */
-function suitesOf(runs: readonly TestRun[]): Queue['suites'] {
-  const results = runs.flatMap((run) => run.results);
-  return {
-    passed: results.filter((result) => result.status === 'passed').length,
-    failed: results.filter((result) => result.status === 'failed' || result.status === 'timeout')
-      .length,
-    pending: runs.reduce((sum, run) => sum + run.suites.length - run.results.length, 0),
-  };
-}
-
-function queueOf(runs: readonly TestRun[]): Queue {
-  return {
-    running: runs
-      .filter((run) => run.status === 'running')
-      .toSorted((one, other) => (one.slot ?? 0) - (other.slot ?? 0)),
-    queued: runs
-      .filter((run) => run.status === 'queued')
-      .toSorted((one, other) => one.ahead - other.ahead),
-    suites: suitesOf(runs),
-  };
-}
-
-/** O que ainda anda no projeto (`null`: não deu para ler), relido a cada `tests:changed` dele. */
-function resourceOf(project: string): Resource<readonly TestRun[] | null> {
+/** A fila do projeto (`undefined`: não deu para ler), relida a cada `tests:changed` dele. */
+function resourceOf(project: string): Resource<Queue | undefined> {
   return {
     load: () =>
       window.verbo.tests
-        .list({ project, live: true, limit: ALL })
-        .then((listed) => (listed.ok ? listed.value.runs : null)),
+        .queue({ project })
+        .then((answer) => (answer.ok ? answer.value : undefined)),
     watch: [{ channel: testsEvents.changed.channel, when: (data) => data.project === project }],
   };
 }
@@ -56,6 +25,5 @@ function resourceOf(project: string): Resource<readonly TestRun[] | null> {
  */
 export function useQueue(project: string): Queue | undefined {
   const key = `tests/queue/${project}`;
-  const runs = useResources([key], () => resourceOf(project)).values.get(key);
-  return useMemo(() => (runs ? queueOf(runs) : undefined), [runs]);
+  return useResources([key], () => resourceOf(project)).values.get(key);
 }

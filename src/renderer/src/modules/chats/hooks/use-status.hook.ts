@@ -1,32 +1,52 @@
+import { chatsEvents, type chatsContract } from '../../../../../shared/contracts/chats.contract';
+import { metricsEvents } from '../../../../../shared/contracts/metrics.contract';
+import type { OutputOf } from '../../../../../shared/kernel/contract';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
-import type { Activity } from './use-activity.hook';
-import { useFamily } from './use-family.hook';
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 
 /**
- * O que a conversa está fazendo, ela ou alguém que trabalha para ela, do que mais pede a pessoa ao
- * que menos: esperando uma aprovação, esperando uma resposta, trabalhando, abandonada, com a tarefa
- * concluída, terminada sem ser vista, ou terminada e vista.
+ * O estado de uma conversa como o servidor o apura (com os chats que trabalham para ela): o que ela
+ * faz, do que mais pede a pessoa ao que menos (esperando uma aprovação, uma resposta, trabalhando,
+ * abandonada, concluída, terminada sem ser vista, vista), se alguém dela trabalha ou espera, por que
+ * não dá para arquivá-la agora e quando foi a última mensagem.
  */
-export type Status =
-  'approval' | 'question' | 'working' | 'abandoned' | 'concluded' | 'unread' | 'read';
+export type ChatStatus = OutputOf<typeof chatsContract.statuses>['chats'][number];
 
-function statusOf(activity: Activity, chat: Chat, members: readonly Chat[]): Status {
-  const ids = [chat, ...members].map((one) => one.id);
-  const any = (list: readonly string[]): boolean => ids.some((id) => list.includes(id));
-  if (any(activity.approving)) return 'approval';
-  if (any(activity.asking)) return 'question';
-  if (any(activity.working)) return 'working';
-  if (chat.abandonedAt !== undefined) return 'abandoned';
-  if (chat.concludedAt !== undefined) return 'concluded';
-  if (any(activity.unread)) return 'unread';
-  return 'read';
-}
+export type Status = ChatStatus['status'];
+
+/** O estado de cada conversa (um chat que o servidor ainda não contou está parado e visto). */
+export type StatusOf = (chat: Chat) => ChatStatus;
+
+type Known = ReadonlyMap<string, ChatStatus>;
+
+const KEY = 'chats/statuses';
+
+const RESOURCE: Resource<Known> = {
+  load: (current) =>
+    window.verbo.chats
+      .statuses({})
+      .then((result) =>
+        result.ok
+          ? new Map(result.value.chats.map((status) => [status.id, status]))
+          : (current ?? new Map()),
+      ),
+  watch: [{ channel: chatsEvents.changed.channel }, { channel: metricsEvents.changed.channel }],
+  same: (one, other) => JSON.stringify([...one]) === JSON.stringify([...other]),
+};
 
 /**
- * O estado de cada conversa (com os chats delegados a partir dela), pelo que os chats estão fazendo:
- * o mesmo na barra lateral e na aba do chat.
+ * O estado de cada conversa, lido do servidor e relido a cada `chats:changed` (um turno começa ou
+ * acaba, um pedido chega ou é respondido) e `metrics:changed` (um PR muda): o mesmo na barra
+ * lateral e na aba do chat, e o mesmo para um cliente remoto.
  */
-export function useStatus(activity: Activity, chats: readonly Chat[]): (chat: Chat) => Status {
-  const family = useFamily(chats);
-  return (chat) => statusOf(activity, chat, family.membersOf(chat.id));
+export function useStatus(): StatusOf {
+  const known = useResources([KEY], () => RESOURCE).values.get(KEY);
+  return (chat) =>
+    known?.get(chat.id) ?? {
+      id: chat.id,
+      status: 'read',
+      busy: false,
+      blocked: null,
+      lastAt: chat.lastAt ?? chat.createdAt,
+    };
 }

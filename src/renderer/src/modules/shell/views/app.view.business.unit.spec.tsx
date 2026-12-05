@@ -88,15 +88,23 @@ describe('AppView', () => {
         projects: [{ path: project, name: 'Loja', person: 'ana' }],
         invalid: [],
       }),
-      'metrics:report': ok({ summary: {}, tasks: [] }),
+      'metrics:summary': ok({
+        overview: { total: 0, verdicts: [], acceptance: null, medianMs: null },
+        days: [],
+        weeks: { top: 0, points: [] },
+        interactions: { opened: 0, top: 0, pulls: [] },
+        agents: [],
+        history: { total: 0, longest: 1, tasks: [] },
+      }),
     });
     const view = within(render(<AppView />).container);
     fireEvent.click(await view.findByRole('button', { name: 'Metrics for Loja' }));
     expect(
       (await view.findByText('No completed tasks recorded for this project yet.')).tagName,
     ).toBe('P');
-    expect(calls.filter(({ channel }) => channel === 'metrics:report')).toStrictEqual([
-      { channel: 'metrics:report', input: { project } },
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(calls.filter(({ channel }) => channel === 'metrics:summary')).toStrictEqual([
+      { channel: 'metrics:summary', input: { project, timeZone, limit: 15 } },
     ]);
   });
   test('[SHAPPV-BUS-U01] opens on the work section, on the welcome that asks to connect an account, in the saved theme and in English', async () => {

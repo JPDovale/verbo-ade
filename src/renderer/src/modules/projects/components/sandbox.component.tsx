@@ -42,7 +42,7 @@ function Ports({ sandbox }: { readonly sandbox: Sandbox }): ReactElement {
       {ports.map(([variable, port]) => (
         <SettingRow description={variable} key={variable} title={wording.portName(variable)}>
           <Text inline size="small" tone="muted">
-            {`localhost:${String(port)}`}
+            {wording.localhost(port)}
           </Text>
         </SettingRow>
       ))}

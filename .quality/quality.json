@@ -98,6 +98,14 @@
         "role": "hook",
         "description": "Os hooks do módulo: o único lugar do renderer que chama a ponte (window.verbo)."
       },
+      "renderer/src/modules/*/catalogs": {
+        "role": "catalog",
+        "description": "Os textos da interface de um módulo, um catálogo por idioma (en, pt), com chaves: só dados e as frases que recebem o que já vem formatado."
+      },
+      "renderer/src/modules/*/reducers": {
+        "role": "reducer",
+        "description": "O estado da interface de um módulo como função pura (o layout das janelas): o hook guarda, o reducer decide, testado à parte."
+      },
       "renderer/src/shared/hooks": {
         "role": "hook",
         "description": "Os hooks que todos os módulos usam: o store dos recursos do servidor (relidos pelos eventos), a saída lida pelo cursor e a única amostragem com relógio (o que vem de fora do app)."
@@ -156,7 +164,7 @@
         "cli": "Os comandos (check, test, format, hooks, pre-commit, commit-msg) e a leitura dos argumentos.",
         "shared": "O que todo gate usa: arquivos, leitura de código, caminhos, problemas, papéis e o manifesto.",
         "shared/config": "As variáveis de ambiente da ferramenta.",
-        "structure": "As regras de estrutura VERBO-S001 a S029.",
+        "structure": "As regras de estrutura VERBO-S001 a S033.",
         "tests": "O motor de testes: definições, regras das specs (VERBO-T), execução, baselines e mutação.",
         "gates": "Cada gate do pnpm check e a ordem em que rodam.",
         "diff": "A política de diff: achados FIX e HUMAN sobre o que mudou."

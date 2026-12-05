@@ -34,6 +34,10 @@ import { LimitService } from '../modules/sandboxes/services/limit.service';
 import { WaitlistService } from '../modules/sandboxes/services/waitlist.service';
 import { FreedService } from '../modules/sandboxes/services/freed.service';
 import { UsageHandler } from '../modules/sandboxes/handlers/usage.handler';
+import { SpentHandler } from '../modules/sandboxes/handlers/spent.handler';
+import { TallyHandler } from '../modules/sandboxes/handlers/tally.handler';
+import { SpentService } from '../modules/sandboxes/services/spent.service';
+import { TallyService } from '../modules/sandboxes/services/tally.service';
 import { LimitHandler } from '../modules/sandboxes/handlers/limit.handler';
 import { ContainersHandler } from '../modules/sandboxes/handlers/containers.handler';
 import { SelectHandler } from '../modules/sandboxes/handlers/select.handler';
@@ -362,9 +366,13 @@ export function sandboxing(base: Base, kit: Kit) {
     new RiseService(create, look, health, base.clock),
     stop,
   );
+  const listed = new ListSandboxesService(records, view);
+  const usage = new UsageService(records, runs, docker, new TreeAdapter(processTree));
   const handlers: Handler[] = [
-    new ListSandboxesHandler(new ListSandboxesService(records, view)),
-    new UsageHandler(new UsageService(records, runs, docker, new TreeAdapter(processTree))),
+    new ListSandboxesHandler(listed),
+    new UsageHandler(usage),
+    new TallyHandler(new TallyService(listed)),
+    new SpentHandler(new SpentService(listed, usage)),
     new LimitHandler(new LimitService(records, waitlist)),
     new ContainersHandler(parts),
     new SelectHandler(choice),

@@ -11,11 +11,13 @@ import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
-import type { Sandbox, SandboxUsage } from '../../../../../shared/schemas/sandbox.schema';
+import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
 import { useText } from '../../language/hooks/use-text.hook';
 import { SpentComponent } from '../../projects/components/spent.component';
 import { StatusComponent } from '../../projects/components/status.component';
 import { useSandboxes } from '../../projects/hooks/use-sandboxes.hook';
+import { useSpent } from '../../projects/hooks/use-spent.hook';
+import { useTally } from '../../projects/hooks/use-tally.hook';
 import { useUsage } from '../../projects/hooks/use-usage.hook';
 import { useWording as useProjectWording } from '../../projects/hooks/use-wording.hook';
 import { MarkComponent } from '../../rooms/components/mark.component';
@@ -96,34 +98,22 @@ const UP: readonly Sandbox['status'][] = ['preparing', 'starting', 'running'];
  */
 function Limit({
   project,
-  own,
-  usage,
   sandboxes,
 }: {
   readonly project: string;
-  readonly own: readonly Sandbox[];
-  readonly usage: ReadonlyMap<string, SandboxUsage>;
   readonly sandboxes: ReturnType<typeof useSandboxes>;
 }): ReactElement {
   const wording = useProjectWording();
-  const up = own.filter((sandbox) => UP.includes(sandbox.status));
-  const readings = up.flatMap((sandbox) => usage.get(sandbox.id) ?? []);
-  const spent = {
-    cpu: Math.min(
-      100,
-      readings.reduce((sum, reading) => sum + reading.cpu, 0),
-    ),
-    memory: readings.reduce((sum, reading) => sum + reading.memory, 0),
-    total: readings[0]?.total ?? 0,
-  };
+  const { up } = useTally(project);
+  const spent = useSpent(project);
   const limit = sandboxes.limitOf(project);
   const name = (id: string): string => (id === 'none' ? wording.noLimit : id);
   return (
     <Stack align="center" direction="row" gap="small" wrap>
       <Text size="small" tone="muted">
-        {wording.upCount(up.length)}
+        {wording.upCount(up)}
       </Text>
-      {readings.length > 0 && <SpentComponent spent={spent} />}
+      {spent && <SpentComponent spent={spent} />}
       <Spacer />
       <Text size="small" tone="faint">
         {wording.limit}
@@ -189,7 +179,7 @@ function Sandboxes({
           </Card>
         ))}
       </Part>
-      <Limit own={own} project={project} sandboxes={sandboxes} usage={usage} />
+      <Limit project={project} sandboxes={sandboxes} />
     </Stack>
   );
 }

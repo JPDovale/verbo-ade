@@ -20,6 +20,8 @@ const MANIFEST: Manifest = {
       'renderer/src/modules/*/views': { role: 'view', description: 'As telas do módulo.' },
       'renderer/src/modules/*/components': { role: 'component', description: 'Os pedaços.' },
       'renderer/src/modules/*/hooks': { role: 'hook', description: 'Os hooks do módulo.' },
+      'renderer/src/modules/*/catalogs': { role: 'catalog', description: 'Os textos.' },
+      'renderer/src/modules/*/reducers': { role: 'reducer', description: 'Os estados puros.' },
       'renderer/src/design-system/primitives': {
         role: 'primitive',
         description: 'O HTML e o estilo.',
@@ -55,6 +57,8 @@ const HANDLER = 'src/main/modules/system/handlers/versions.handler.ts';
 const PROVIDER = 'src/main/shared/providers/runtime-info/runtime-info.provider.ts';
 const VIEW = 'src/renderer/src/modules/home/views/welcome.view.tsx';
 const HOOK = 'src/renderer/src/modules/system/hooks/use-versions.hook.ts';
+const CATALOG = 'src/renderer/src/modules/system/catalogs/pt.catalog.ts';
+const REDUCER = 'src/renderer/src/modules/system/reducers/tiles.reducer.ts';
 
 const EXPORT_HINT =
   'Um arquivo, uma coisa: o export tem o nome do arquivo (tipos podem acompanhar).';
@@ -181,6 +185,27 @@ describe('classProblems', () => {
         'O arquivo exporta ProcessAdapter; deve exportar só a classe ProcessAdapter.',
       ),
       wrongExport(HOOK, 'O arquivo exporta UseVersions; deve exportar só a função useVersions.'),
+    ]);
+  });
+
+  test('[CLASSE-BUS-U13] a catalog exports one constant and a reducer one function, camelCase with the suffix', () => {
+    const project = app({
+      [CATALOG]:
+        'export interface Wording { readonly a: string }\nexport const ptCatalog = { a: "a" };\n',
+      [REDUCER]: 'export const tilesReducer = () => null;\n',
+      'src/renderer/src/modules/system/catalogs/en.catalog.ts': 'export function enCatalog() {}\n',
+      'src/renderer/src/modules/system/reducers/dock.reducer.ts':
+        'export function dockReducer() {}\n',
+    });
+    expect(classProblems(project)).toStrictEqual([
+      wrongExport(
+        'src/renderer/src/modules/system/catalogs/en.catalog.ts',
+        'O arquivo exporta enCatalog; deve exportar só a constante enCatalog.',
+      ),
+      wrongExport(
+        REDUCER,
+        'O arquivo exporta tilesReducer; deve exportar só a função tilesReducer.',
+      ),
     ]);
   });
 

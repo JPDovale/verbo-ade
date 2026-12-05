@@ -9,6 +9,7 @@ import { roleSources, type AppFile, type AppProject } from './project.js';
 /** O nome que o único export do arquivo precisa ter. */
 function expectedName(file: AppFile, shape: ExportShape, suffix: string): string {
   if (shape === 'hook') return camel(stemOf(file.path));
+  if (shape === 'function' || shape === 'value') return `${camel(stemOf(file.path))}${suffix}`;
   const owner =
     file.folder?.role === 'provider'
       ? posix.basename(posix.dirname(file.inner))
@@ -20,6 +21,13 @@ const KINDS: Readonly<Record<ExportShape, string>> = {
   class: 'class',
   component: 'function',
   hook: 'function',
+  function: 'function',
+  value: 'value',
+};
+
+const ARTICLES: Readonly<Partial<Record<string, string>>> = {
+  class: 'a classe',
+  value: 'a constante',
 };
 
 function exportProblems(
@@ -36,7 +44,7 @@ function exportProblems(
     problem(
       'VERBO-S008',
       file.path,
-      `O arquivo exporta ${exported.map((item) => item.name).join(', ') || 'nada'}; deve exportar só ${KINDS[shape] === 'class' ? 'a classe' : 'a função'} ${name}.`,
+      `O arquivo exporta ${exported.map((item) => item.name).join(', ') || 'nada'}; deve exportar só ${ARTICLES[KINDS[shape]] ?? 'a função'} ${name}.`,
       'Um arquivo, uma coisa: o export tem o nome do arquivo (tipos podem acompanhar).',
     ),
   ];

@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
+import type { Queue } from './use-queue.hook';
 import { useWording } from './use-wording.hook';
 
 describe('useWording (projects)', () => {
@@ -226,7 +227,7 @@ describe('useWording (projects)', () => {
   test('[PJWRDK-BUS-U09] the queue line counts only what there is, and the person who asked is you', () => {
     document.documentElement.lang = 'en';
     const { result } = renderHook(() => useWording());
-    const run: TestRun = {
+    const run: Queue['running'][number] = {
       id: 't',
       project: '/loja',
       source: '/loja',
@@ -243,6 +244,7 @@ describe('useWording (projects)', () => {
       finished: null,
       results: [{ suite: 'unit', status: 'passed', code: 0, seconds: 1, tail: '' }],
       error: null,
+      failed: 0,
     };
     const none = { passed: 0, failed: 0, pending: 0 };
     expect([
@@ -265,7 +267,7 @@ describe('useWording (projects)', () => {
   test('[PJWRDK-BUS-U10] the queue line and the person who asked in Portuguese', () => {
     document.documentElement.lang = 'pt';
     const { result } = renderHook(() => useWording());
-    const run: TestRun = {
+    const run: Queue['running'][number] = {
       id: 't',
       project: '/loja',
       source: '/loja',
@@ -282,6 +284,7 @@ describe('useWording (projects)', () => {
       finished: null,
       results: [],
       error: null,
+      failed: 0,
     };
     expect([
       result.current.queueLine({
@@ -299,6 +302,80 @@ describe('useWording (projects)', () => {
       '2 rodando · 1 na fila · 1 bateria falta · 1 falha',
       '2 na fila · 6 baterias faltam · 3 falhas',
       'você',
+    ]);
+    document.documentElement.lang = 'en';
+  });
+
+  test('[PJWRDK-BUS-U11] writes the usage, the ports, the lines of sandboxes and the PR counts in English', () => {
+    document.documentElement.lang = 'en';
+    const { result } = renderHook(() => useWording());
+    const { metrics } = result.current;
+    expect([
+      result.current.usage(4, 1.5 * 1024 ** 3, 16 * 1024 ** 3),
+      result.current.cpuShare(37.6),
+      result.current.memoryShare(512 * 1024 ** 2, 16 * 1024 ** 3),
+      result.current.upCount(2),
+      result.current.sandboxesLine(2, 1),
+      result.current.portName('COMPOSE_MY_DB_5432'),
+      result.current.openPort(5432),
+      result.current.openServicePort(15432, '5432'),
+      result.current.localhost(5173),
+      result.current.contextUsed('12k'),
+      result.current.contextUsed('12k', '200k', 6),
+      result.current.moreRuns(10, 25),
+      result.current.waiting,
+      result.current.suiteLine({
+        suite: 'unit',
+        status: 'passed',
+        code: 0,
+        seconds: 61,
+        tail: '',
+        reused: 't-1',
+      }),
+      metrics.interactionsDetail({ messages: 1, answers: 2 }),
+      metrics.details.checksDetail({ passed: 3, failed: 0, pending: 1, skipped: 0 }),
+    ]).toStrictEqual([
+      'CPU 4.0% of the machine · memory 1.5 GB of 16.0 GB',
+      '38% of the machine',
+      '512 MB of 16.0 GB',
+      '2 running',
+      '2 up · 1 changing',
+      'my-db · 5432',
+      'Open port 5432 in the browser',
+      "Open port 15432 (the service's 5432) in the browser",
+      'localhost:5173',
+      '12k',
+      '12k / 200k · 6%',
+      'Show more (10 of 25)',
+      'waiting',
+      'unit: passed in 1min 1s · reused from t-1',
+      '3 · 1 message, 2 answers',
+      '3 passed · 1 running',
+    ]);
+  });
+
+  test('[PJWRDK-BUS-U12] writes the lines of sandboxes and the PR counts in Portuguese', () => {
+    document.documentElement.lang = 'pt';
+    const { result } = renderHook(() => useWording());
+    const { metrics } = result.current;
+    expect([
+      result.current.usage(12, 512 * 1024 ** 2, 8 * 1024 ** 3),
+      result.current.sandboxesLine(0, 3),
+      result.current.status('queued'),
+      result.current.runStatus('cancelled'),
+      result.current.waiting,
+      result.current.took({ suite: 'e2e', status: 'failed', code: 1, seconds: 0.5, tail: '' }),
+      metrics.interactionsDetail({ messages: 2, answers: 1 }),
+      metrics.details.checksDetail({ passed: 1, failed: 2, pending: 0, skipped: 0 }),
+    ]).toStrictEqual([
+      'CPU 12% da máquina · memória 512 MB de 8,0 GB',
+      '3 mudando',
+      'na fila',
+      'cancelada',
+      'esperando',
+      '<1s',
+      '3 · 2 mensagens, 1 resposta',
+      '1 passou · 2 falharam',
     ]);
     document.documentElement.lang = 'en';
   });

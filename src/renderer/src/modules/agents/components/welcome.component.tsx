@@ -29,7 +29,7 @@ export function WelcomeComponent({
   const text = useText();
   return (
     <Stack gap="medium">
-      <Image description="Verbo ADE" size="hero" source={verboMark} />
+      <Image description={text.product} size="hero" source={verboMark} />
       <Stack gap="tiny">
         <Text size="heading">{text.welcomeTitle}</Text>
         <Text size="small" tone="faint">
