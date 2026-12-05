@@ -2,10 +2,9 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { Agent } from '../../../../shared/schemas/agent.schema';
 import type { Chat, Worktree } from '../../../../shared/schemas/chat.schema';
-import type { GuardService } from '../../sandboxes/services/guard.service';
-import type { WorkplaceService } from '../../sandboxes/services/workplace.service';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { CreateService } from './create.service';
+import type { GuardPort, WorkplacePort } from '../../sandboxes/public.port';
 
 /** O chat do agente que recebe a tarefa e a cópia de trabalho dela (fora de um projeto, nenhuma). */
 export interface Child {
@@ -15,7 +14,7 @@ export interface Child {
 
 /**
  * O chat que recebe uma tarefa de um agente: um novo, com o chat que delegou anotado, ou (com
- * `conversation`) um que esse chat já abriu com ele, na cópia de trabalho que o `WorkplaceService`
+ * `conversation`) um que esse chat já abriu com ele, na cópia de trabalho que o `WorkplacePort`
  * dá: a de quem delega (a dele, ou a worktree que o chat da pessoa criou para iterar), ou uma nova só
  * da tarefa que a pessoa delega num projeto (sem o nome dela, nada é criado e a delegação volta
  * pedindo o nome). Sem a cópia, ou com ela fora da branch da tarefa, o agente não recebe a tarefa e
@@ -24,8 +23,8 @@ export interface Child {
 export class HandoffService {
   constructor(
     private readonly create: CreateService,
-    private readonly workplace: WorkplaceService,
-    private readonly guard: GuardService,
+    private readonly workplace: WorkplacePort,
+    private readonly guard: GuardPort,
     private readonly transcripts: TranscriptsRepository,
   ) {}
 

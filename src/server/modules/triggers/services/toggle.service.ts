@@ -1,9 +1,8 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
-import type { PeopleRepository } from '../../projects/repositories/people.repository';
-import type { PersonService } from '../../projects/services/person.service';
 import type { StateRepository } from '../repositories/state.repository';
+import type { PeoplePort, PersonPort } from '../../projects/public.port';
 
 /**
  * Liga (ou desliga) um slug de gatilho para a pessoa, no arquivo dela em `.verbo/people/`. Ao ligar
@@ -11,8 +10,8 @@ import type { StateRepository } from '../repositories/state.repository';
  */
 export class ToggleService {
   constructor(
-    private readonly person: PersonService,
-    private readonly people: PeopleRepository,
+    private readonly person: PersonPort,
+    private readonly people: PeoplePort,
     private readonly state: StateRepository,
     private readonly clock: ClockProvider,
   ) {}

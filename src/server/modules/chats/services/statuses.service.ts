@@ -3,14 +3,12 @@ import type { OutputOf } from '../../../../shared/kernel/contract';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Chat } from '../../../../shared/schemas/chat.schema';
-import type { PullsService } from '../../metrics/services/pulls.service';
+import type { PullsPort } from '../../metrics/public.port';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { Activity, TurnsRepository } from '../repositories/turns.repository';
 
 type Statuses = OutputOf<typeof chatsContract.statuses>;
 type Entry = Statuses['chats'][number];
-type LinkedPullsService = Pick<PullsService, 'execute'>;
-
 /** Com quem o chat fica: quem chamou o subagente, ou o agente que delegou a tarefa. */
 function upOf(
   chat: Chat,
@@ -87,7 +85,7 @@ export class StatusesService {
   constructor(
     private readonly transcripts: TranscriptsRepository,
     private readonly turns: TurnsRepository,
-    private readonly pulls: LinkedPullsService,
+    private readonly pulls: PullsPort,
   ) {}
 
   execute(): Result<Statuses, AppError> {

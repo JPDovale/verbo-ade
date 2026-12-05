@@ -301,6 +301,14 @@ export type MediaType = z.infer<typeof mediaTypeSchema>;
 export type Arriving = z.infer<typeof partialSchema>;
 export type Ask = z.infer<typeof askSchema>;
 export type Answer = z.infer<typeof answerSchema>;
+
+/** A negativa de um pedido: o que o turno recebe quando ele para antes da resposta, ou o prazo passa. */
+export function refusalOf(ask: Ask): Answer {
+  if (ask.kind === 'permission') return { kind: 'permission', decision: 'deny' };
+  return ask.kind === 'approval'
+    ? { kind: 'approval', approved: [] }
+    : { kind: 'questions', answers: {} };
+}
 export type Pending = z.infer<typeof pendingSchema>;
 export type Subject = z.infer<typeof subjectSchema>;
 export type Worktree = z.infer<typeof worktreeSchema>;

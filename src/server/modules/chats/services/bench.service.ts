@@ -1,11 +1,11 @@
 import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
-import type { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
-import type { ToolsService as GithubToolsService } from '../../code-host/services/tools.service';
-import type { ToolboxService } from '../../sandboxes/services/toolbox.service';
+import type { PullToolsService } from './pull-tools.service';
 import type { DossierService } from './dossier.service';
+import type { BrowserToolsPort } from '../../browser/public.port';
+import type { ToolboxPort } from '../../sandboxes/public.port';
 
 /** As ferramentas de sandbox (a caixa toda, ou só as `sandbox_*`). */
-type SandboxBenchService = Pick<ToolboxService, 'execute'>;
+type SandboxBenchService = Pick<ToolboxPort, 'execute'>;
 
 /**
  * A bancada de um chat: as ferramentas de outros módulos que dependem de onde ele está, o GitHub (num
@@ -16,8 +16,8 @@ type SandboxBenchService = Pick<ToolboxService, 'execute'>;
  */
 export class BenchService {
   constructor(
-    private readonly github: GithubToolsService,
-    private readonly browser: BrowserToolsService,
+    private readonly github: PullToolsService,
+    private readonly browser: BrowserToolsPort,
     private readonly sandbox: SandboxBenchService,
     private readonly dossier: DossierService,
   ) {}

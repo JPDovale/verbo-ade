@@ -6,7 +6,7 @@ import { settingsContract } from '../../../../shared/contracts/settings.contract
 import { dispatch } from '../../../../shared/kernel/dispatch';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { LayoutRepository } from '../repositories/layout.repository';
-import { IconsService } from '../services/icons.service';
+import { AppearanceService } from '../services/appearance.service';
 import { IconsHandler } from './icons.handler';
 
 const roots: string[] = [];
@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 function handler(dir: string): IconsHandler {
-  return new IconsHandler(new IconsService(new LayoutRepository(new FsAdapter(dir))));
+  return new IconsHandler(new AppearanceService(new LayoutRepository(new FsAdapter(dir))));
 }
 
 describe('IconsHandler (contract)', () => {

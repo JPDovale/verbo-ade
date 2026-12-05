@@ -2,8 +2,8 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
 import type { Turn, TurnEvent, TurnOutcome } from '../../../../shared/schemas/chat.schema';
 import type { AccountEnvironment, Provider } from '../../../../shared/schemas/connection.schema';
-import type { GateService } from '../../commands/services/gate.service';
-import type { RuntimeService } from '../../connections/services/runtime.service';
+import type { GatePort } from '../../commands/public.port';
+import type { RuntimePort } from '../../connections/public.port';
 
 /**
  * Um turno no harness da conta, com a fila de comandos do projeto do chat: cada comando de shell do
@@ -12,8 +12,8 @@ import type { RuntimeService } from '../../connections/services/runtime.service'
  */
 export class ConverseService {
   constructor(
-    private readonly runtimes: RuntimeService,
-    private readonly gates?: GateService,
+    private readonly runtimes: RuntimePort,
+    private readonly gates?: GatePort,
   ) {}
 
   async execute(run: {

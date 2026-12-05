@@ -20,6 +20,7 @@ export const ROLE_NAMES = [
   'adapter',
   'mock',
   'repository',
+  'port',
   'handler',
   'service',
   'view',
@@ -111,6 +112,17 @@ export const ROLES: Readonly<Record<Role, RoleRule>> = {
     anyPackage: false,
     exports: CLASS('Repository'),
   },
+  /**
+   * A porta de um módulo do servidor (`public.port.ts`): só tipos, o que os outros módulos enxergam
+   * dele (VERBO-S030). Recortes dos repositories e services do próprio módulo.
+   */
+  port: {
+    zone: 'server',
+    suffix: '.port.ts',
+    target: false,
+    imports: ['repository', 'service', 'provider', 'schema', 'kernel', 'contract'],
+    anyPackage: false,
+  },
   handler: {
     zone: 'main',
     suffix: '.handler.ts',
@@ -123,7 +135,7 @@ export const ROLES: Readonly<Record<Role, RoleRule>> = {
     zone: 'main',
     suffix: '.service.ts',
     target: true,
-    imports: ['provider', 'repository', 'service', 'schema', 'kernel', 'contract'],
+    imports: ['provider', 'repository', 'service', 'port', 'schema', 'kernel', 'contract'],
     anyPackage: false,
     exports: CLASS('Service'),
   },

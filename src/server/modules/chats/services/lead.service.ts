@@ -4,9 +4,9 @@ import type { Agent } from '../../../../shared/schemas/agent.schema';
 import type { Turn } from '../../../../shared/schemas/chat.schema';
 import type { McpServer } from '../../../../shared/schemas/mcp.schema';
 import type { Link, Room } from '../../../../shared/schemas/room.schema';
-import type { RuntimeService } from '../../connections/services/runtime.service';
-import type { PlansRepository } from '../../rooms/repositories/plans.repository';
 import type { MemberService } from './member.service';
+import type { RuntimePort } from '../../connections/public.port';
+import type { PlansPort } from '../../rooms/public.port';
 
 /** O que o turno do líder leva: os MCPs dele, as instruções da sala e os agentes que ele chama. */
 type Lead = Pick<Turn, 'mcp' | 'instructions' | 'crew'>;
@@ -99,9 +99,9 @@ function crewmateOf(room: Room, lead: Agent, member: Agent): NonNullable<Turn['c
  */
 export class LeadService {
   constructor(
-    private readonly plans: PlansRepository,
+    private readonly plans: PlansPort,
     private readonly members: MemberService,
-    private readonly runtimes: RuntimeService,
+    private readonly runtimes: RuntimePort,
   ) {}
 
   async execute(

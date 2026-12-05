@@ -1,14 +1,14 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Trigger } from '../../../../shared/schemas/trigger.schema';
-import type { TurnsRepository } from '../../chats/repositories/turns.repository';
 import type { StateRepository } from '../repositories/state.repository';
+import type { TurnsPort } from '../../chats/public.port';
 
 /** As execuções de um gatilho nesta máquina (a mais nova primeiro) e se o chat da última ainda roda. */
 export class RunsService {
   constructor(
     private readonly state: StateRepository,
-    private readonly turns: TurnsRepository,
+    private readonly turns: TurnsPort,
   ) {}
 
   execute(project: string, slug: string): Result<Pick<Trigger, 'running' | 'runs'>, AppError> {

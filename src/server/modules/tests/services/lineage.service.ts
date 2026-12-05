@@ -1,6 +1,6 @@
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
-import type { ManifestsRepository } from '../../projects/repositories/manifests.repository';
-import type { RecordsRepository } from '../../sandboxes/repositories/records.repository';
+import type { ManifestsPort } from '../../projects/public.port';
+import type { RecordsPort } from '../../sandboxes/public.port';
 
 /** O nome de uma branch sem o `origin/` da frente (`origin/features` → `features`). */
 function localOf(branch: string): string {
@@ -14,8 +14,8 @@ function localOf(branch: string): string {
  */
 export class LineageService {
   constructor(
-    private readonly records: RecordsRepository,
-    private readonly manifests: ManifestsRepository,
+    private readonly records: RecordsPort,
+    private readonly manifests: ManifestsPort,
     private readonly git: GitProvider,
   ) {}
 

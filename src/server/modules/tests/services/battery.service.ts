@@ -1,12 +1,11 @@
-import { ok } from '../../../../shared/kernel/result';
 import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import { COLORS } from '../../../../shared/kernel/terminal';
-import type { Suite, SuiteResult, TestRun } from '../../../../shared/schemas/sandbox.schema';
+import type { SuiteResult, TestRun } from '../../../../shared/schemas/sandbox.schema';
 import type { ContainersProvider } from '../../../shared/providers/containers/containers.provider';
-import type { ExposeService } from '../../approvals/services/expose.service';
 import type { QueueRepository } from '../repositories/queue.repository';
 import type { Ready } from './provision.service';
-import type { SuiteService } from './suite.service';
+import type { ExposePort } from '../../approvals/public.port';
+import type { StepService } from './step.service';
 
 /** Como uma execução terminou: o estado e, num erro, o motivo. */
 export interface Outcome {
@@ -25,10 +24,10 @@ export interface Outcome {
  */
 export class BatteryService {
   constructor(
-    private readonly suite: SuiteService,
+    private readonly step: StepService,
     private readonly queue: QueueRepository,
     private readonly containers: ContainersProvider,
-    private readonly approvals?: ExposeService,
+    private readonly approvals?: ExposePort,
   ) {}
 
   async execute(run: TestRun, ready: Ready): Promise<Outcome> {
@@ -48,28 +47,13 @@ export class BatteryService {
     const approved = this.approvals ? await this.approvals.execute(run.project, run.branch) : {};
     const env = { ...COLORS, ...ready.env, ...base, ...approved };
     for (const id of run.suites) {
-      const next = this.next(run, ready, id);
       // Só a bateria que roda tem espera: a pulada e a do cache entram na hora.
-      const result =
-        'status' in next ? ok(next) : await this.suite.execute(ready.slot, next, env, run.id);
+      const stepped = this.step.execute(run, ready, id, env);
+      const result = stepped instanceof Promise ? await stepped : stepped;
       if (!result.ok) return { status: 'error', error: result.error.message };
-      // Uma bateria parada por um cancelamento não diz nada sobre o código: não mexe no cache.
-      if (!this.queue.cancelled(run.id)) this.queue.remember(run, ready.recipe, result.value);
-      this.queue.record(run.id, result.value);
       results.push(result.value);
     }
     if (this.queue.cancelled(run.id)) return { status: 'cancelled' };
     return { status: results.every((result) => result.status === 'passed') ? 'passed' : 'failed' };
-  }
-
-  /**
-   * O que fazer com uma bateria: o resultado sem rodá-la (pulada, porque a execução foi cancelada ou
-   * ela saiu da receita; ou do cache, porque já passou com a mesma chave) ou a bateria a rodar.
-   */
-  private next(run: TestRun, ready: Ready, id: string): SuiteResult | Suite {
-    const suite = ready.suites.find((item) => item.id === id);
-    if (this.queue.cancelled(run.id) || suite === undefined)
-      return { suite: id, status: 'skipped', code: null, seconds: 0, tail: '' };
-    return this.queue.recall(run, ready.recipe, id) ?? suite;
   }
 }

@@ -10,6 +10,7 @@ import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { TurnsRepository } from '../repositories/turns.repository';
 import { AbandonService } from '../services/abandon.service';
 import { AbandonHandler } from './abandon.handler';
+import { StopService } from '../services/stop.service';
 
 const roots: string[] = [];
 
@@ -37,7 +38,9 @@ function world() {
 }
 
 function handler(w: ReturnType<typeof world>): AbandonHandler {
-  return new AbandonHandler(new AbandonService(w.transcripts, w.turns, new FixedMock()));
+  return new AbandonHandler(
+    new AbandonService(w.transcripts, new StopService(w.turns), new FixedMock()),
+  );
 }
 
 describe('AbandonHandler (validation)', () => {

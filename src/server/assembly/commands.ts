@@ -1,4 +1,3 @@
-import type { Handler } from '../../shared/kernel/handler';
 import { SaveHandler } from '../modules/commands/handlers/save.handler';
 import { SettingsHandler } from '../modules/commands/handlers/settings.handler';
 import { StateHandler } from '../modules/commands/handlers/state.handler';
@@ -8,28 +7,28 @@ import { GateService } from '../modules/commands/services/gate.service';
 import { SaveService } from '../modules/commands/services/save.service';
 import { SettingsService } from '../modules/commands/services/settings.service';
 import { StateService } from '../modules/commands/services/state.service';
-import type { ClockProvider } from '../shared/providers/clock/clock.provider';
-import type { DocumentsProvider } from '../shared/providers/documents/documents.provider';
-import type { TransportProvider } from '../shared/providers/transport/transport.provider';
+import type { Assembled, Base } from './base';
+
+/** O que a fila de comandos expõe: o portão que cada turno de agente recebe. */
+export interface Commands {
+  readonly gates: GateService;
+}
 
 /**
  * A fila de comandos dos agentes, por projeto (outra, separada da dos testes): o portão que cada
- * turno recebe e as rotas da configuração e do estado dela. `disk` é o disco a partir da raiz (o
- * `.verbo/commands.yaml` de cada projeto).
+ * turno recebe e as rotas da configuração (o `.verbo/commands.yaml` de cada projeto) e do estado
+ * dela.
  */
-export function commandQueue(
-  disk: DocumentsProvider,
-  clock: ClockProvider,
-  transport: TransportProvider,
-): { gates: GateService; handlers: Handler[] } {
-  const lanes = new LanesRepository(transport);
-  const settings = new SettingsRepository(disk);
+export function commands(base: Base): Assembled<Commands> {
+  const lanes = new LanesRepository(base.transport);
+  const settings = new SettingsRepository(base.disk);
   return {
-    gates: new GateService(settings, lanes, clock),
     handlers: [
       new SettingsHandler(new SettingsService(settings)),
       new SaveHandler(new SaveService(settings)),
       new StateHandler(new StateService(lanes)),
     ],
+    jobs: [],
+    exports: { gates: new GateService(settings, lanes, base.clock) },
   };
 }

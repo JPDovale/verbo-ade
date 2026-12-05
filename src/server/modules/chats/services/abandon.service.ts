@@ -2,7 +2,7 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
-import type { TurnsRepository } from '../repositories/turns.repository';
+import type { StopService } from './stop.service';
 
 /**
  * Abandona a tarefa do chat: a pessoa decidiu não seguir com ela. O chat fica marcado como
@@ -12,7 +12,7 @@ import type { TurnsRepository } from '../repositories/turns.repository';
 export class AbandonService {
   constructor(
     private readonly transcripts: TranscriptsRepository,
-    private readonly turns: TurnsRepository,
+    private readonly stop: StopService,
     private readonly clock: ClockProvider,
   ) {}
 
@@ -26,7 +26,7 @@ export class AbandonService {
       return abandoned ? { ...rest, abandonedAt: now.value } : rest;
     });
     if (!saved.ok) return saved;
-    if (abandoned) family.value.forEach((chat) => this.turns.stop(chat.id));
+    if (abandoned) family.value.forEach((chat) => this.stop.execute(chat.id));
     return ok({ id, abandoned });
   }
 }

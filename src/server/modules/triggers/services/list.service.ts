@@ -2,8 +2,8 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { BrokenTrigger, Trigger } from '../../../../shared/schemas/trigger.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
-import type { OpenedRepository } from '../../projects/repositories/opened.repository';
 import type { Listing, ScanService } from './scan.service';
+import type { OpenedPort } from '../../projects/public.port';
 
 /**
  * Os gatilhos de um projeto (sem projeto, os de todos os abertos nesta máquina), cada um com o que o
@@ -11,7 +11,7 @@ import type { Listing, ScanService } from './scan.service';
  */
 export class ListService {
   constructor(
-    private readonly opened: OpenedRepository,
+    private readonly opened: OpenedPort,
     private readonly scan: ScanService,
     private readonly clock: ClockProvider,
   ) {}

@@ -7,15 +7,29 @@
       "src/renderer/index.html": "A página que o renderer carrega.",
       "src/renderer/src/main.tsx": "A entrada do renderer: monta o React na página.",
       "src/renderer/src/env.d.ts": "Os tipos globais do renderer: os do Vite e o window.verbo.",
-      "src/server/index.ts": "A montagem do servidor: cria os adapters, os services e os handlers, e atende os clientes (a interface, local ou remota).",
-      "src/server/assembly/sandboxes.ts": "A parte da montagem do servidor dos sandboxes e dos terminais deles, chamada pelo index.ts.",
-      "src/server/assembly/chats.ts": "A parte da montagem do servidor dos chats que não depende do resto: arquivar, abandonar e a retomada dos turnos ao subir, chamada pelo index.ts.",
-      "src/server/assembly/triggers.ts": "A parte da montagem do servidor dos gatilhos: as operações e o agendador, que sobe com o servidor, chamada pelo index.ts.",
-      "src/server/assembly/commands.ts": "A parte da montagem do servidor da fila de comandos dos agentes: o portão dos turnos e as rotas da configuração e do estado, chamada pelo index.ts.",
+      "src/server/index.ts": "A montagem do servidor: liga as fábricas dos módulos, uma vez cada, na ordem do grafo, e atende os clientes (a interface, local ou remota).",
+      "src/server/assembly/sandboxes.ts": "A fábrica do módulo de sandboxes: os registros, as execuções, a subida, as cópias das tarefas e as ferramentas, e o repasse do docker de dentro de um sandbox, chamada pelo index.ts.",
+      "src/server/assembly/chats.ts": "A fábrica do módulo de chats: os históricos, os turnos, as ferramentas dos agentes e a retomada ao subir, chamada pelo index.ts.",
+      "src/server/assembly/triggers.ts": "A fábrica do módulo de gatilhos: as operações e o agendador, que sobe com o servidor, chamada pelo index.ts.",
+      "src/server/assembly/commands.ts": "A fábrica do módulo da fila de comandos dos agentes: o portão dos turnos e as rotas da configuração e do estado, chamada pelo index.ts.",
       "src/server/assembly/harnesses.ts": "A parte da montagem do servidor dos harnesses de agentes: um adapter por harness e o sistema em que o binário nativo de cada um roda, chamada pelo index.ts.",
       "src/server/assembly/survival.ts": "A parte da montagem do servidor que o mantém de pé: os prazos, o registro, os erros soltos do processo, os órfãos de uma vida anterior e a parada nos sinais, chamada pelo index.ts.",
       "src/server/assembly/system.ts": "A parte da montagem do servidor que escolhe o que depende do sistema operacional da máquina: a tabela de processos, o serviço do sistema, o shell dos terminais, o interpretador dos scripts e o socket local, chamada pelo index.ts e pelo sandboxes.ts.",
-      "src/server/assembly/places.ts": "A parte da montagem do servidor que acha as pastas de cada sistema e adota o ambiente do shell de login, chamada pelo index.ts."
+      "src/server/assembly/places.ts": "A parte da montagem do servidor que acha as pastas de cada sistema e adota o ambiente do shell de login, chamada pelo index.ts.",
+      "src/server/assembly/base.ts": "A fundação da montagem do servidor: as pastas e os adapters que os módulos dividem, e o que a fábrica de cada módulo devolve.",
+      "src/server/assembly/connections.ts": "A fábrica do módulo de conexões: as contas dos harnesses, os logins, os MCPs e os harnesses desta máquina, chamada pelo index.ts.",
+      "src/server/assembly/agents.ts": "A fábrica do módulo de agentes: as definições e a conta de cada agente, chamada pelo index.ts.",
+      "src/server/assembly/projects.ts": "A fábrica do módulo de projetos: os abertos, os manifestos, as pessoas e o elenco de cada projeto, chamada pelo index.ts.",
+      "src/server/assembly/rooms.ts": "A fábrica do módulo de salas: as plantas, chamada pelo index.ts.",
+      "src/server/assembly/approvals.ts": "A fábrica do módulo de aprovações: as que as pessoas dão por branch, chamada pelo index.ts.",
+      "src/server/assembly/browser.ts": "A fábrica do módulo do navegador embutido: o revezamento com a interface e as ferramentas dele, chamada pelo index.ts.",
+      "src/server/assembly/code-host.ts": "A fábrica do módulo da hospedagem do código: o gh, as contas e o login, chamada pelo index.ts.",
+      "src/server/assembly/metrics.ts": "A fábrica do módulo de métricas: as execuções, os pull requests ligados às tarefas e o acompanhamento deles, chamada pelo index.ts.",
+      "src/server/assembly/terminals.ts": "A fábrica do módulo de terminais: os shells dos sandboxes, chamada pelo index.ts.",
+      "src/server/assembly/settings.ts": "A fábrica do módulo de configurações: a disposição, a aparência e o compositor, chamada pelo index.ts.",
+      "src/server/assembly/tests.ts": "A fábrica do módulo de testes: a fila, as vagas, as baterias e os evals, chamada pelo index.ts.",
+      "src/server/assembly/host.ts": "A fábrica do módulo do host: a identidade do servidor, o estado, o reinício e o atendimento no socket, chamada pelo index.ts.",
+      "src/server/assembly/machine.ts": "A fábrica do módulo da máquina: o quanto ela gasta, chamada pelo index.ts."
     },
     "folders": {
       "shared/kernel": {
@@ -69,6 +83,10 @@
       "main/modules/*/handlers": {
         "role": "handler",
         "description": "A entrada de cada operação do IPC no módulo: atende o contrato chamando um service."
+      },
+      "server/modules/*": {
+        "role": "port",
+        "description": "A porta de cada módulo do servidor (public.port.ts): só tipos, o que os outros módulos enxergam dele, recortes dos repositories e services do módulo."
       },
       "server/modules/*/handlers": {
         "role": "handler",
@@ -155,7 +173,38 @@
       "src/server/shared/providers/log/adapters/rotating-file.adapter.ts": "O log do servidor: linhas acrescentadas ao fim e arquivos girados por rename, na pasta privada.",
       "src/server/shared/providers/supervisor/adapters/child-process.adapter.ts": "O livro dos grupos de processo vivos, para colher os órfãos na próxima subida, na pasta privada."
     },
-    "timers": ["src/renderer/src/shared/hooks/use-sample.hook.ts"]
+    "timers": ["src/renderer/src/shared/hooks/use-sample.hook.ts"],
+    "modules": {
+      "agents": ["connections"],
+      "approvals": ["projects"],
+      "browser": [],
+      "chats": [
+        "agents",
+        "approvals",
+        "browser",
+        "code-host",
+        "commands",
+        "connections",
+        "metrics",
+        "projects",
+        "rooms",
+        "sandboxes",
+        "tests"
+      ],
+      "code-host": [],
+      "commands": [],
+      "connections": [],
+      "host": ["chats"],
+      "machine": [],
+      "metrics": ["code-host"],
+      "projects": ["agents", "connections"],
+      "rooms": ["agents"],
+      "sandboxes": ["connections", "metrics", "projects"],
+      "settings": ["agents", "connections"],
+      "terminals": ["sandboxes"],
+      "tests": ["agents", "approvals", "projects", "sandboxes"],
+      "triggers": ["agents", "chats", "projects", "sandboxes"]
+    }
   },
   "tools": {
     "quality": {

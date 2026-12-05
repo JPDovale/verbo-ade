@@ -10,9 +10,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { CheckService } from '../../tests/services/check.service';
 import { RoundsService } from './rounds.service';
-import { EvalsService } from '../../agents/services/evals.service';
-import { GroundService } from '../../agents/services/ground.service';
-import { ToolsService as GithubToolsService } from '../../code-host/services/tools.service';
+import { EvalsService } from '../../tests/services/evals.service';
+import { GroundService } from '../../tests/services/ground.service';
+import { PullToolsService as GithubToolsService } from './pull-tools.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { DriveService } from '../../browser/services/drive.service';
 import { RecordedMock as TransportMock } from '../../../shared/providers/transport/mocks/recorded.mock';
@@ -91,7 +91,7 @@ import { ToolsService as SandboxToolsService } from '../../sandboxes/services/to
 
 import { LineageService } from '../../tests/services/lineage.service';
 import { LookService } from '../../sandboxes/services/look.service';
-import { RenameService } from '../../sandboxes/services/rename.service';
+import { RenameService } from './rename.service';
 import { ReadService } from './read.service';
 import { DossierService } from './dossier.service';
 
@@ -104,6 +104,10 @@ import { HealthService } from '../../sandboxes/services/health.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
+import { RecallService } from '../../tests/services/recall.service';
+import { RememberService } from '../../tests/services/remember.service';
+import { StepService } from '../../tests/services/step.service';
+import { AdmitService } from '../../tests/services/admit.service';
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
   return new RenameService(
@@ -161,7 +165,7 @@ function sandboxTools(): SandboxToolsService {
 }
 
 /** O revezamento do navegador sem interface nenhuma: os chats não ganham as ferramentas dele. */
-const browserRelay = new RelayRepository(new FixedMock(), new TransportMock());
+const browserRelay = new RelayRepository(new TransportMock());
 const CLAUDE = {
   provider: 'claude-code' as const,
   model: 'claude-opus-5-5',
@@ -246,11 +250,20 @@ function testTools(git: GitMock, copies: string): TestToolsService {
   const execute = new ExecuteService(
     new SlotService(git, new FsAdapter(copies), records, clock),
     provision,
-    new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker),
+    new BatteryService(
+      new StepService(
+        new SuiteService(runs, supervisor, clock),
+        queue,
+        new RecallService(queue),
+        new RememberService(queue),
+      ),
+      queue,
+      docker,
+    ),
     new FinishService(queue, git, clock, runs),
   );
   const request = new RequestService(
-    new EnqueueService(git, recipes, queue, clock),
+    new EnqueueService(git, recipes, new AdmitService(git, queue, new RecallService(queue)), clock),
     new PumpService(queue, recipes, execute, clock),
     queue,
     new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
@@ -406,11 +419,20 @@ function checks(git: GitMock, copies: string): CheckService {
   const execute = new ExecuteService(
     new SlotService(git, new FsAdapter(copies), records, clock),
     provision,
-    new BatteryService(new SuiteService(runs, supervisor, clock), queue, docker),
+    new BatteryService(
+      new StepService(
+        new SuiteService(runs, supervisor, clock),
+        queue,
+        new RecallService(queue),
+        new RememberService(queue),
+      ),
+      queue,
+      docker,
+    ),
     new FinishService(queue, git, clock, runs),
   );
   const request = new RequestService(
-    new EnqueueService(git, recipes, queue, clock),
+    new EnqueueService(git, recipes, new AdmitService(git, queue, new RecallService(queue)), clock),
     new PumpService(queue, recipes, execute, clock),
     queue,
     new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),

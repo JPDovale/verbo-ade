@@ -65,7 +65,7 @@ function world(): {
 
 function handler(w: ReturnType<typeof world>): ListHandler {
   return new ListHandler(
-    new ListService(w.transcripts, { iterates: (chat) => chat.id === CHAT.id }),
+    new ListService(w.transcripts, { execute: (chat) => chat.id === CHAT.id }),
   );
 }
 

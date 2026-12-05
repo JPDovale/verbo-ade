@@ -11,10 +11,10 @@ import {
   translate,
   type HarnessDescriptor,
 } from '../../../../shared/schemas/harness.schema';
-import type { OwnService } from '../../sandboxes/services/own.service';
 import type { LinksRepository } from '../repositories/links.repository';
 import type { CreateService } from './create.service';
-import type { RuntimeService } from '../../connections/services/runtime.service';
+import type { RuntimePort } from '../../connections/public.port';
+import type { OwnPort } from '../../sandboxes/public.port';
 
 type Part = z.infer<typeof subagentsCallSchema>['subagents'][number];
 
@@ -82,8 +82,8 @@ export class RecruitService {
   constructor(
     private readonly links: LinksRepository,
     private readonly create: CreateService,
-    private readonly own: OwnService,
-    private readonly runtimes: RuntimeService,
+    private readonly own: OwnPort,
+    private readonly runtimes: RuntimePort,
   ) {}
 
   async execute(

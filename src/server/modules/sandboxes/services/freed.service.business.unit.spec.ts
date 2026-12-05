@@ -122,6 +122,17 @@ describe('FreedService', () => {
     expect(runs.status('b')).toBe('queued');
   });
 
+  test('[FREED-BUS-U04] a test slot that stops opens nothing: it does not hold a place in the limit', async () => {
+    const { project, records, runs, start, freed } = world();
+    records.put({ ...sandboxOf(project, 'vaga', folder(), folder()), kind: 'slot' });
+    records.setLimit(project, 1);
+    await start.execute('a');
+    await start.execute('b');
+    runs.set('a', 'stopped');
+    expect(await freed.execute('vaga', 'stopped')).toStrictEqual({ ok: true, value: [] });
+    expect(runs.status('b')).toBe('queued');
+  });
+
   test('[FREED-BUS-U03] a sandbox that does not exist is refused', async () => {
     expect(await world().freed.execute('outro', 'stopped')).toStrictEqual({
       ok: false,

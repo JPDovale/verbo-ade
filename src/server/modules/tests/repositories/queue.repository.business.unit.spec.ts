@@ -2,16 +2,10 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import {
-  recipeSchema,
-  type Recipe,
-  type Suite,
-  type SuiteResult,
-  type TestRun,
-} from '../../../../shared/schemas/sandbox.schema';
+import { type TestRun } from '../../../../shared/schemas/sandbox.schema';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.mock';
-import { QueueRepository } from './queue.repository';
+import { QueueRepository } from '../repositories/queue.repository';
 
 const AT = '2026-11-26T12:00:00.000Z';
 
@@ -272,11 +266,11 @@ describe('QueueRepository', () => {
     const dir = root();
     fresh(dir).add(queued('t-1'));
     writeFileSync(join(dir, 'tests', 'cache.yaml'), 'entries: nada\n');
-    expect(fresh(dir).recall(photo('t-2'), RECIPE, 'unit')).toBeUndefined();
+    expect(fresh(dir).cache()).toStrictEqual([]);
     const [moved = ''] = readdirSync(join(dir, 'quarantine/tests'));
     expect(moved.startsWith('cache.yaml.')).toBe(true);
     const clean = root();
-    expect(fresh(clean).recall(photo('t-2'), RECIPE, 'unit')).toBeUndefined();
+    expect(fresh(clean).cache()).toStrictEqual([]);
     expect(readdirSync(clean)).toStrictEqual([]);
   });
 
@@ -390,144 +384,20 @@ describe('QueueRepository', () => {
   });
 });
 
-/** A receita do projeto: o setup e duas baterias (`unit` com limite de 60 s). */
-const RECIPE = recipeSchema.parse({
-  version: 1,
-  setup: ['pnpm install'],
-  run: 'pnpm dev',
-  ports: [{ env: 'PORT' }],
-  tests: {
-    suites: [
-      { id: 'unit', run: 'pnpm test', timeout: 60 },
-      { id: 'e2e', run: 'pnpm e2e' },
-    ],
-  },
-});
-
-/** A receita com uma mudança (numa cópia). */
-function changed(change: (recipe: Recipe) => void): Recipe {
-  const recipe = structuredClone(RECIPE);
-  change(recipe);
-  return recipe;
-}
-
-/** A receita com uma mudança numa das baterias (pela posição). */
-function changedSuite(at: number, change: (suite: Suite) => void): Recipe {
-  return changed((recipe) => {
-    recipe.tests?.suites.slice(at, at + 1).forEach(change);
-  });
-}
-
-/** Uma execução da foto com a árvore `arvore-a`, na base `main`. */
-function photo(id: string, fields: Partial<TestRun> = {}): TestRun {
-  return queued(id, { tree: 'arvore-a', base: 'main', suites: ['unit', 'e2e'], ...fields });
-}
-
-/** O resultado de uma bateria que rodou. */
-function result(suite: string, fields: Partial<SuiteResult> = {}): SuiteResult {
-  return { suite, status: 'passed', code: 0, seconds: 42, tail: 'tudo certo', ...fields };
-}
+/** Uma bateria guardada no cache. */
+const ENTRY = { key: 'k1', run: 't-1', suite: 'unit', code: 0, seconds: 42, tail: 'tudo certo' };
 
 describe('QueueRepository cache', () => {
-  test('[QUEUE-BUS-U18] a suite that passed is recalled for another run of the same tree, marked with the run it came from, also after a new reading', () => {
-    const dir = root();
-    fresh(dir).remember(photo('t-1'), RECIPE, result('unit'));
-    const queue = fresh(dir);
-    expect(queue.recall(photo('t-2', { commit: 'foto-2' }), RECIPE, 'unit')).toStrictEqual(
-      result('unit', { reused: 't-1' }),
-    );
-    expect(queue.recall(photo('t-2'), RECIPE, 'e2e')).toBeUndefined();
-  });
-
-  test('[QUEUE-BUS-U19] another tree, another base or a run without a tree recalls nothing', () => {
-    const queue = fresh();
-    queue.remember(photo('t-1'), RECIPE, result('unit'));
-    expect(queue.recall(photo('t-2', { tree: 'arvore-b' }), RECIPE, 'unit')).toBeUndefined();
-    expect(queue.recall(photo('t-2', { base: 'features' }), RECIPE, 'unit')).toBeUndefined();
-    expect(queue.recall(photo('t-2', { base: null }), RECIPE, 'unit')).toBeUndefined();
-    const { tree: _tree, ...old } = photo('t-2');
-    expect(queue.recall(old, RECIPE, 'unit')).toBeUndefined();
-    queue.remember(old, RECIPE, result('e2e'));
-    expect(queue.recall(photo('t-3'), RECIPE, 'e2e')).toBeUndefined();
-  });
-
-  test('[QUEUE-BUS-U20] changing what defines the suite in the recipe recalls nothing; changing another suite does not matter', () => {
-    const queue = fresh();
-    queue.remember(photo('t-1'), RECIPE, result('unit'));
-    const unit = (recipe: Recipe): SuiteResult | undefined =>
-      queue.recall(photo('t-2'), recipe, 'unit');
-    expect(unit(changed((one) => void (one.setup = ['pnpm ci'])))).toBeUndefined();
-    expect(unit(changed((one) => void (one.env = { NODE_ENV: 'test' })))).toBeUndefined();
-    expect(unit(changedSuite(0, (suite) => void (suite.run = 'pnpm vitest')))).toBeUndefined();
-    expect(unit(changedSuite(0, (suite) => void (suite.timeout = 90)))).toBeUndefined();
-    expect(unit(changedSuite(1, (suite) => void (suite.run = 'pnpm playwright')))?.reused).toBe(
-      't-1',
-    );
-    expect(queue.recall(photo('t-2'), RECIPE, 'lint')).toBeUndefined();
-  });
-
-  test('[QUEUE-BUS-U21] a failure or a timeout is never kept, and one with the same key takes the pass out', () => {
+  test('[QUEUE-BUS-U27] the cache written is read back as it was; a frozen queue keeps it only in memory', () => {
     const dir = root();
     const queue = fresh(dir);
-    queue.remember(photo('t-1'), RECIPE, result('unit', { status: 'failed', code: 1 }));
-    queue.remember(photo('t-1'), RECIPE, result('e2e', { status: 'timeout', code: null }));
-    expect(queue.recall(photo('t-2'), RECIPE, 'unit')).toBeUndefined();
-    expect(queue.recall(photo('t-2'), RECIPE, 'e2e')).toBeUndefined();
-    queue.remember(photo('t-1'), RECIPE, result('unit'));
-    queue.remember(photo('t-3'), RECIPE, result('unit', { status: 'failed', code: 1 }));
-    expect(queue.recall(photo('t-4'), RECIPE, 'unit')).toBeUndefined();
-    expect(fresh(dir).recall(photo('t-4'), RECIPE, 'unit')).toBeUndefined();
-  });
-
-  test('[QUEUE-BUS-U22] a fresh run recalls nothing, but what passes in it is kept for the next ones', () => {
-    const queue = fresh();
-    queue.remember(photo('t-1'), RECIPE, result('unit'));
-    const again = photo('t-2', { fresh: true });
-    expect(queue.recall(again, RECIPE, 'unit')).toBeUndefined();
-    queue.remember(again, RECIPE, result('unit', { seconds: 7 }));
-    expect(queue.recall(photo('t-3'), RECIPE, 'unit')).toStrictEqual(
-      result('unit', { seconds: 7, reused: 't-2' }),
-    );
-  });
-
-  test('[QUEUE-BUS-U23] skipped and reused results are not kept again', () => {
-    const queue = fresh();
-    queue.remember(photo('t-1'), RECIPE, result('unit', { status: 'skipped', code: null }));
-    queue.remember(photo('t-1'), RECIPE, result('e2e', { reused: 't-0' }));
-    expect(queue.recall(photo('t-2'), RECIPE, 'unit')).toBeUndefined();
-    expect(queue.recall(photo('t-2'), RECIPE, 'e2e')).toBeUndefined();
-  });
-
-  test('[QUEUE-BUS-U24] the cache keeps the last 500 suites, and only the end of a long output', () => {
-    const dir = root();
-    mkdirSync(join(dir, 'tests'), { recursive: true });
-    const entries = Array.from({ length: 500 }, (_, at) => ({
-      key: `k${String(at)}`,
-      run: 't-0',
-      suite: 'unit',
-      code: 0,
-      seconds: 1,
-      tail: '',
-    }));
-    // Um JSON também é YAML: o cache cheio, como o disco o guarda.
-    writeFileSync(join(dir, 'tests', 'cache.yaml'), JSON.stringify({ version: 1, entries }));
-    const queue = fresh(dir);
-    queue.remember(photo('t-1'), RECIPE, result('unit'));
-    queue.remember(
-      photo('t-2', { tree: 'longa' }),
-      RECIPE,
-      result('e2e', { tail: `${'x'.repeat(5000)}fim` }),
-    );
-    const keys = readFileSync(join(dir, 'tests', 'cache.yaml'), 'utf8')
-      .split('\n')
-      .filter((line) => line.startsWith('  - key: '));
-    expect(keys).toHaveLength(500);
-    expect(keys.slice(0, 1)).toStrictEqual(['  - key: k2']);
-    const again = fresh(dir);
-    expect(again.recall(photo('t-3'), RECIPE, 'unit')?.reused).toBe('t-1');
-    const tail = again.recall(photo('t-3', { tree: 'longa' }), RECIPE, 'e2e')?.tail ?? '';
-    expect(tail).toHaveLength(1000);
-    expect(tail.endsWith('fim')).toBe(true);
+    queue.store([ENTRY]);
+    expect([queue.cache(), fresh(dir).cache()]).toStrictEqual([[ENTRY], [ENTRY]]);
+    const other = root();
+    const frozen = fresh(other);
+    frozen.freeze();
+    frozen.store([ENTRY]);
+    expect([frozen.cache(), fresh(other).cache()]).toStrictEqual([[ENTRY], []]);
   });
 
   test('[QUEUE-BUS-U25] a broken cache file counts as an empty cache, and the runs beside it still load', () => {
@@ -535,18 +405,9 @@ describe('QueueRepository cache', () => {
     fresh(dir).add(queued('t-1'));
     writeFileSync(join(dir, 'tests', 'cache.yaml'), 'version: 0\nentries: nada\n');
     const queue = fresh(dir);
-    expect(queue.recall(photo('t-2'), RECIPE, 'unit')).toBeUndefined();
+    expect(queue.cache()).toStrictEqual([]);
     expect(queue.all().map((run) => run.id)).toStrictEqual(['t-1']);
-    queue.remember(photo('t-2'), RECIPE, result('unit'));
-    expect(fresh(dir).recall(photo('t-3'), RECIPE, 'unit')?.reused).toBe('t-2');
-  });
-
-  test('[QUEUE-BUS-U26] a frozen queue keeps using the cache but writes nothing more', () => {
-    const dir = root();
-    const queue = fresh(dir);
-    queue.freeze();
-    queue.remember(photo('t-1'), RECIPE, result('unit'));
-    expect(queue.recall(photo('t-2'), RECIPE, 'unit')?.reused).toBe('t-1');
-    expect(fresh(dir).recall(photo('t-2'), RECIPE, 'unit')).toBeUndefined();
+    queue.store([ENTRY]);
+    expect(fresh(dir).cache()).toStrictEqual([ENTRY]);
   });
 });

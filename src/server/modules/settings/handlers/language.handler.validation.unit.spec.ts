@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { dispatch } from '../../../../shared/kernel/dispatch';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { LayoutRepository } from '../repositories/layout.repository';
-import { LanguageService } from '../services/language.service';
+import { AppearanceService } from '../services/appearance.service';
 import { LanguageHandler } from './language.handler';
 
 const roots: string[] = [];
@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 function handler(dir: string): LanguageHandler {
-  return new LanguageHandler(new LanguageService(new LayoutRepository(new FsAdapter(dir))));
+  return new LanguageHandler(new AppearanceService(new LayoutRepository(new FsAdapter(dir))));
 }
 
 describe('LanguageHandler (validation)', () => {

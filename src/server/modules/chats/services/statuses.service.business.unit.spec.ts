@@ -72,7 +72,7 @@ describe('StatusesService', () => {
   test('[STAT4-BUS-U01] a conversation takes the most pressing state of its members', () => {
     const { turns, service } = world();
     turns.start('sub');
-    void turns.ask('sub', { kind: 'permission', tool: 'Bash', input: 'ls' });
+    turns.hold('sub', { kind: 'permission', tool: 'Bash', input: 'ls' });
     turns.start('called');
     turns.start('done');
     turns.finish('done');
@@ -107,7 +107,7 @@ describe('StatusesService', () => {
   test('[STAT4-BUS-U03] a question waits for an answer, and a finished turn not seen is unread', () => {
     const { turns, service } = world();
     turns.start('free');
-    void turns.ask('free', { kind: 'questions', questions: [] });
+    turns.hold('free', { kind: 'questions', questions: [] });
     turns.start('called');
     turns.finish('called');
     const statuses = statusesOf(service);

@@ -9,6 +9,23 @@ import { PullsRepository } from '../repositories/pulls.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
 import { LinkService } from './link.service';
+import { BeginService } from './begin.service';
+import { StartService } from './start.service';
+import { IterateService } from './iterate.service';
+import { IteratingService } from './iterating.service';
+import { AttributeService } from './attribute.service';
+import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
+
+/** O começo, a iteração e o vínculo das execuções das métricas, sobre o mesmo registro e relógio. */
+function tracking(runs: RunsRepository, clock: ClockProvider) {
+  const begin = new BeginService(runs, clock);
+  return {
+    start: new StartService(begin, runs, clock),
+    iterate: new IterateService(begin, runs, clock),
+    iterating: new IteratingService(runs),
+    attribute: new AttributeService(runs),
+  };
+}
 
 const root = mkdtempSync(join(tmpdir(), 'verbo-link-pull-'));
 afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -19,11 +36,9 @@ describe('LinkService', () => {
     const files = new FsAdapter(join(root, 'private'));
     const disk = new FsAdapter('/');
     const at = '2026-11-29T00:00:00Z';
-    const runs = new RunsRepository(
-      files,
-      disk,
-      new ScriptedMock(at, ['b'.repeat(32), 'a'.repeat(32)]),
-    );
+    const runsClock = new ScriptedMock(at, ['b'.repeat(32), 'a'.repeat(32)]);
+    const runs = new RunsRepository(files, disk, runsClock);
+    const track = tracking(runs, runsClock);
     const links = new PullsRepository(files);
     const link = {
       chat: 'task',
@@ -48,10 +63,10 @@ describe('LinkService', () => {
       },
     } as const;
     runs.humanStart({ ...task, id: 'person' });
-    runs.start(task, 'person');
+    track.start.execute(task, 'person');
     const humanInteractionsBeforeOpen = { messages: 1, answers: 0 };
     const records = new RecordsRepository(disk);
-    expect(new LinkService(links, runs, records).execute(link)).toStrictEqual({
+    expect(new LinkService(links, runs, records, track.attribute).execute(link)).toStrictEqual({
       ok: true,
       value: { ...link, humanInteractionsBeforeOpen },
     });
@@ -82,13 +97,11 @@ describe('LinkService', () => {
     const project = join(root, 'project');
     const files = new FsAdapter(join(root, 'private'));
     const disk = new FsAdapter('/');
-    const runs = new RunsRepository(
-      files,
-      disk,
-      new ScriptedMock('2026-11-29T00:00:00Z', ['c'.repeat(32)]),
-    );
+    const runsClock = new ScriptedMock('2026-11-29T00:00:00Z', ['c'.repeat(32)]);
+    const runs = new RunsRepository(files, disk, runsClock);
+    const track = tracking(runs, runsClock);
     new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
-    runs.start(
+    track.start.execute(
       {
         id: 'lead',
         project,
@@ -114,7 +127,7 @@ describe('LinkService', () => {
       url: 'https://github.com/ana/loja/pull/9',
       openedByAgent: true,
     };
-    new LinkService(new PullsRepository(files), runs, records).execute(link);
+    new LinkService(new PullsRepository(files), runs, records, track.attribute).execute(link);
     expect(records.taskPulls(project)).toStrictEqual({
       ok: true,
       value: [{ version: 1, taskId: 'c'.repeat(32), url: link.url, openedByAgent: true }],

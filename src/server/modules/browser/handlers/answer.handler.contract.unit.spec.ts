@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 import { browserContract } from '../../../../shared/contracts/browser.contract';
 import { dispatch } from '../../../../shared/kernel/dispatch';
 import type { BrowserCommand } from '../../../../shared/schemas/browser.schema';
-import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { CAPABILITIES } from '../../../../shared/schemas/wire.schema';
 import { RecordedMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 import { RelayRepository } from '../repositories/relay.repository';
@@ -17,9 +16,9 @@ const COMMAND: BrowserCommand = {
 };
 
 /** Um revezamento com uma interface piloto (`ui-1`) e o último pedido que foi a ela. */
-function piloted(clock = new FixedMock()) {
+function piloted() {
   const transport = new RecordedMock();
-  const relay = new RelayRepository(clock, transport);
+  const relay = new RelayRepository(transport);
   transport.arrive(CAPABILITIES.pilot, 'ui-1');
   const sent = () => transport.published.map((item) => item.data).at(-1);
   return { relay, sent };
@@ -33,7 +32,8 @@ describe('AnswerHandler (contract)', () => {
 
   test('[ANSWER-CTR-U02] what comes back through the IPC is the output of the contract', async () => {
     const { relay, sent } = piloted();
-    void relay.send(COMMAND, { grace: 5000, reply: 90_000 });
+    void relay.expect(COMMAND.id);
+    expect(relay.dispatch(COMMAND)).toBe(true);
     expect(sent()).toStrictEqual({ pilot: 'ui-1', command: COMMAND });
     const handler = new AnswerHandler(new AnswerService(relay));
     expect(await dispatch(handler, { id: 'loja-t1', reply: { text: 'ok' } })).toStrictEqual({

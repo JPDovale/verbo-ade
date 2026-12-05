@@ -1,10 +1,10 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Answer } from '../../../../shared/schemas/chat.schema';
-import type { RunsRepository } from '../../metrics/repositories/runs.repository';
 import type { TurnsRepository } from '../repositories/turns.repository';
+import type { RunsPort } from '../../metrics/public.port';
 
-type InteractionsRepository = Pick<RunsRepository, 'humanAnswer'>;
+type InteractionsRepository = Pick<RunsPort, 'humanAnswer'>;
 
 /** Entrega a resposta da pessoa ao pedido que o turno de um chat fez. */
 export class AnswerService {

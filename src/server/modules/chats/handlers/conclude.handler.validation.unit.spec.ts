@@ -12,7 +12,8 @@ import { ConcludeService } from '../services/conclude.service';
 import { ConcludeHandler } from './conclude.handler';
 
 /** Uma conversa que itera: a tarefa dela existe e é marcada. */
-const ITERATING = { iterates: () => true, conclude: () => ok('a'.repeat(32)) };
+const RUNS = { conclude: () => ok('a'.repeat(32)) };
+const ITERATING = { execute: () => true };
 
 const roots: string[] = [];
 
@@ -41,7 +42,12 @@ function world() {
 
 function handler(w: ReturnType<typeof world>): ConcludeHandler {
   return new ConcludeHandler(
-    new ConcludeService(w.transcripts, w.turns, ITERATING, new FixedMock()),
+    new ConcludeService(
+      w.transcripts,
+      w.turns,
+      { runs: RUNS, iterating: ITERATING },
+      new FixedMock(),
+    ),
   );
 }
 

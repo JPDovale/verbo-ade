@@ -46,7 +46,7 @@ const REPOSITORY = 'src/main/modules/system/repositories/versions.repository.ts'
 const CREATED_HINT =
   'Receba-a pelo construtor; só a montagem (src/main/index.ts, src/server/index.ts) cria adapters, services e handlers.';
 const SERVICE_HINT =
-  'Um service recebe só providers (a interface, nunca o adapter), repositories e services.';
+  'Um service recebe só providers (a interface, nunca o adapter), repositories, services e as portas de outros módulos.';
 const REPOSITORY_HINT = 'Um repository recebe só providers (a interface, nunca o adapter).';
 const HANDLER_HINT = 'Um handler recebe só services.';
 

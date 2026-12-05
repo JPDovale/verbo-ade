@@ -2,9 +2,9 @@ import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { ContainersProvider } from '../../../shared/providers/containers/containers.provider';
-import type { RecordsRepository } from '../../sandboxes/repositories/records.repository';
 import type { QueueRepository } from '../repositories/queue.repository';
 import type { PumpService } from './pump.service';
+import type { RecordsPort } from '../../sandboxes/public.port';
 
 /** O que a recuperação fez: as execuções que voltaram para a fila e as que ficaram canceladas. */
 export interface Recovered {
@@ -21,7 +21,7 @@ export interface Recovered {
 export class RecoverService {
   constructor(
     private readonly queue: QueueRepository,
-    private readonly records: RecordsRepository,
+    private readonly records: RecordsPort,
     private readonly containers: ContainersProvider,
     private readonly pump: PumpService,
   ) {}

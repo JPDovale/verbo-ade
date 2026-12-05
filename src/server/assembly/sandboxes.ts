@@ -65,9 +65,20 @@ import { SuggestService } from '../modules/sandboxes/services/suggest.service';
 import { ViewService as SandboxViewService } from '../modules/sandboxes/services/view.service';
 import { ToolsService as SandboxToolsService } from '../modules/sandboxes/services/tools.service';
 import { LookService } from '../modules/sandboxes/services/look.service';
+import { AssignService } from '../modules/sandboxes/services/assign.service';
+import { CheckoutService } from '../modules/sandboxes/services/checkout.service';
+import { GuardService } from '../modules/sandboxes/services/guard.service';
+import { IterateService } from '../modules/sandboxes/services/iterate.service';
+import { OwnService } from '../modules/sandboxes/services/own.service';
+import { PickService } from '../modules/sandboxes/services/pick.service';
+import { ToolboxService } from '../modules/sandboxes/services/toolbox.service';
+import { WorkplaceService } from '../modules/sandboxes/services/workplace.service';
+import type { Assembled, Base } from './base';
+import type { Connections } from './connections';
+import type { Metrics } from './metrics';
+import type { Projects } from './projects';
 import { inheritedEnv, type Env } from '../shared/config/env';
-import { processTree, scriptInterpreter, terminalShell } from './system';
-import type { Handler } from '../../shared/kernel/handler';
+import { processTree, scriptInterpreter } from './system';
 import { ok } from '../../shared/kernel/result';
 import { YamlAdapter } from '../shared/providers/compose/adapters/yaml.adapter';
 import {
@@ -78,47 +89,8 @@ import { FsAdapter } from '../shared/providers/documents/adapters/fs.adapter';
 import { NetAdapter } from '../shared/providers/ports/adapters/net.adapter';
 import { ChildProcessAdapter as SupervisorAdapter } from '../shared/providers/supervisor/adapters/child-process.adapter';
 import { ChildProcessAdapter } from '../shared/providers/processes/adapters/child-process.adapter';
-import { NodePtyAdapter } from '../shared/providers/terminal/adapters/node-pty.adapter';
-import { CloseHandler as CloseTerminalHandler } from '../modules/terminals/handlers/close.handler';
-import { ListHandler as ListTerminalsHandler } from '../modules/terminals/handlers/list.handler';
-import { OpenHandler as OpenTerminalHandler } from '../modules/terminals/handlers/open.handler';
-import { ReadHandler as ReadTerminalHandler } from '../modules/terminals/handlers/read.handler';
-import { ResizeHandler as ResizeTerminalHandler } from '../modules/terminals/handlers/resize.handler';
-import { WriteHandler as WriteTerminalHandler } from '../modules/terminals/handlers/write.handler';
-import { SessionsRepository } from '../modules/terminals/repositories/sessions.repository';
-import { CloseService as CloseTerminalService } from '../modules/terminals/services/close.service';
-import { EnvironService } from '../modules/terminals/services/environ.service';
-import { ListService as ListTerminalsService } from '../modules/terminals/services/list.service';
-import { OpenService as OpenTerminalService } from '../modules/terminals/services/open.service';
-import { ReadService as ReadTerminalService } from '../modules/terminals/services/read.service';
-import { ResizeService as ResizeTerminalService } from '../modules/terminals/services/resize.service';
-import { ShutdownService as ShutdownTerminalsService } from '../modules/terminals/services/shutdown.service';
-import { WriteService as WriteTerminalService } from '../modules/terminals/services/write.service';
 import { background, cycle } from '../../shared/kernel/background';
 import type { Job } from '../../shared/kernel/job';
-import type { ClockProvider } from '../shared/providers/clock/clock.provider';
-import type { TransportProvider } from '../shared/providers/transport/transport.provider';
-import type { DocumentsProvider } from '../shared/providers/documents/documents.provider';
-import type { LogProvider } from '../shared/providers/log/log.provider';
-import type { GitProvider } from '../shared/providers/git/git.provider';
-
-/**
- * A montagem dos sandboxes e dos terminais deles (parte da montagem do servidor, `index.ts`, que é
- * quem a chama).
- */
-
-/** O que da fundação do servidor esta parte usa. */
-interface Base {
-  readonly documents: DocumentsProvider;
-  readonly disk: DocumentsProvider;
-  readonly clock: ClockProvider;
-  readonly git: GitProvider;
-  readonly jobs: Job[];
-  /** Por onde o que muda nos sandboxes e terminais é avisado aos clientes. */
-  readonly transport: TransportProvider;
-  /** O registro do servidor (a limpeza, a saúde e os erros dos laços de fundo). */
-  readonly log: LogProvider;
-}
 
 /**
  * Um arquivo do app que roda fora dele (um launcher): no app instalado, o que está no asar mora ao
@@ -171,18 +143,40 @@ export async function relayContainers(args: readonly string[], own: Env): Promis
 }
 
 /**
- * O que os sandboxes e a fila de testes dividem: os registros (as portas de um não vão para o
- * outro), a reserva de portas (uma fila só no servidor), as receitas, a pasta das cópias, o compose
- * e os containers (com o launcher que a montagem escolheu).
+ * O que os sandboxes expõem: os registros (os sandboxes, as cópias das tarefas e as vagas da fila de
+ * testes, com as portas de um longe das do outro), as execuções na memória, as receitas, a pasta das
+ * cópias, os containers, o supervisor dos processos e o que sobe uma aplicação; e, para os chats, as
+ * cópias das tarefas e as ferramentas `sandbox_*`.
  */
-export function sandboxKit(base: Base, secret: string, containers: DockerCliConfig) {
-  const records = new RecordsRepository(base.documents, base.transport);
+export interface Sandboxes {
+  readonly records: RecordsRepository;
+  readonly recipes: RecipesRepository;
+  readonly runs: RunsRepository;
+  readonly docker: DockerCliAdapter;
+  readonly supervisor: SupervisorAdapter;
+  readonly copies: FsAdapter;
+  readonly plans: PlanService;
+  readonly stage: StageService;
+  readonly run: RunService;
+  readonly prepare: PrepareService;
+  readonly guard: GuardService;
+  readonly assign: AssignService;
+  readonly own: OwnService;
+  readonly pick: PickService;
+  readonly workplace: WorkplaceService;
+  readonly toolbox: ToolboxService;
+}
+
+/**
+ * As peças que não guardam nada: as receitas, a reserva de portas (uma fila só no servidor), o
+ * compose, os containers (com o launcher deste sistema) e o supervisor dos processos.
+ */
+function parts(base: Base, records: RecordsRepository) {
   const recipes = new RecipesRepository(base.disk);
   const ports = new NetAdapter();
   const compose = new YamlAdapter();
-  const docker = new DockerCliAdapter(containers);
+  const docker = new DockerCliAdapter(containersConfig());
   return {
-    records,
     recipes,
     ports,
     compose,
@@ -192,58 +186,17 @@ export function sandboxKit(base: Base, secret: string, containers: DockerCliConf
       interpreter: scriptInterpreter,
       // Os grupos abertos ficam anotados na pasta privada: os que sobrarem de uma queda são colhidos ao subir.
       ledger: {
-        file: join(secret, 'supervised.json'),
+        file: join(base.secret, 'supervised.json'),
         identity: (pid) => processTree.identity(pid),
       },
     }),
-    copies: new FsAdapter(join(secret, '..', 'sandboxes')),
+    copies: new FsAdapter(join(base.secret, '..', 'sandboxes')),
     lease: new LeaseService(records, ports, docker, base.log),
     plans: new PlanService(recipes, base.disk, compose),
   };
 }
 
-export type Kit = ReturnType<typeof sandboxKit>;
-
-/** Copiar os arquivos e isolar os composes, com a saída indo para os `runs` dados. */
-export function staging(base: Base, kit: Kit, runs: RunsRepository): StageService {
-  const isolate = new IsolateService(base.disk, kit.compose, kit.docker);
-  return new StageService(new CopyService(base.disk, runs), isolate);
-}
-
-/**
- * Os terminais dos sandboxes: um shell (PTY) na pasta de um deles, com o ambiente da aplicação. As
- * sessões ficam na memória e saem junto com o servidor.
- */
-function terminaling(base: Base, kit: Kit, runs: RunsRepository): Handler[] {
-  const sessions = new SessionsRepository(base.clock, base.transport);
-  const environ = new EnvironService(kit.plans, staging(base, kit, runs));
-  const shutdown = new ShutdownTerminalsService(sessions);
-  base.jobs.push({
-    name: 'terminals',
-    start: () => Promise.resolve(ok('prontos')),
-    stop: () => {
-      const closed = shutdown.execute();
-      return Promise.resolve(
-        closed.ok ? ok(`${String(closed.value)} terminal(is) fechado(s)`) : closed,
-      );
-    },
-  });
-  return [
-    new ListTerminalsHandler(new ListTerminalsService(kit.records, sessions)),
-    new OpenTerminalHandler(
-      new OpenTerminalService(
-        kit.records,
-        environ,
-        new NodePtyAdapter(inheritedEnv(), terminalShell(inheritedEnv())),
-        sessions,
-      ),
-    ),
-    new ReadTerminalHandler(new ReadTerminalService(sessions)),
-    new WriteTerminalHandler(new WriteTerminalService(sessions)),
-    new ResizeTerminalHandler(new ResizeTerminalService(sessions)),
-    new CloseTerminalHandler(new CloseTerminalService(sessions)),
-  ];
-}
+type Parts = ReturnType<typeof parts>;
 
 /** De quanto em quanto tempo a limpeza procura sandboxes sem uso (1 minuto). */
 const SWEEP_MS = 60_000;
@@ -308,25 +261,28 @@ function sandboxesJob(
 }
 
 /**
- * Os sandboxes: worktrees limpas dos projetos (na pasta `sandboxes`, ao lado da privada), cada uma
- * com portas só dela, onde a aplicação sobe como a receita do projeto manda. Quando o servidor sai,
- * as aplicações saem com ele. Os agentes sobem a da cópia da tarefa pelas ferramentas `sandbox_*`.
+ * A subida e a parada: preparar (as portas), copiar os arquivos, isolar os composes e rodar a
+ * aplicação; a fila do limite de cada projeto, que anda quando alguém sai do ar (saindo o servidor,
+ * ninguém mais sobe), e a limpeza e a saúde de fundo.
  */
-export function sandboxing(base: Base, kit: Kit) {
-  const { records, recipes, docker, copies } = kit;
-  const runs = new RunsRepository(base.clock, base.transport);
+function lifecycle(base: Base, records: RecordsRepository, kit: Parts, runs: RunsRepository) {
+  const { docker, copies } = kit;
   const view = new SandboxViewService(runs);
   const run = new RunService(runs, kit.supervisor, kit.ports);
-  const launch = new LaunchService(records, runs, staging(base, kit, runs), run);
+  const isolate = new IsolateService(base.disk, kit.compose, docker);
+  const stage = new StageService(new CopyService(base.disk, runs), isolate);
   const prepare = new PrepareService(records, kit.plans, kit.lease, runs);
+  const launch = new LaunchService(records, runs, stage, run);
   const start = new StartSandboxService(prepare, launch, view, base.log);
   const stop = new StopSandboxService(records, runs, view, docker);
-  const shutdown = new ShutdownService(runs, stop);
-  const discard = new DiscardService(base.git, copies, docker);
-  const remove = new RemoveSandboxService(records, runs, discard, stop);
+  const remove = new RemoveSandboxService(
+    records,
+    runs,
+    new DiscardService(base.git, copies, docker),
+    stop,
+  );
   const waitlist = new WaitlistService(records, runs, start);
   const freed = new FreedService(records, waitlist);
-  // Quem sai do ar abre a vaga do limite; saindo o servidor (parando todos), ninguém mais sobe.
   const queue = { open: true };
   runs.watch((id, status) => {
     if (!queue.open) return;
@@ -349,46 +305,108 @@ export function sandboxing(base: Base, kit: Kit) {
     new ResetService(records, stop, docker, copies),
   );
   const health = new HealthService(records, kit.plans, kit.ports, runs);
-  const pulse = new PulseService(runs, health);
-  base.jobs.push(sandboxesJob(base, { sweep, pulse }, () => (queue.open = false), shutdown));
-  const register = new RegisterService(records, base.git, copies, base.clock);
+  const pulse = new PulseService(runs, records, health);
+  const shutdown = new ShutdownService(runs, records, stop);
+  const job = sandboxesJob(base, { sweep, pulse }, () => (queue.open = false), shutdown);
+  return { view, run, stage, prepare, start, stop, remove, waitlist, health, job };
+}
+
+/**
+ * As cópias de trabalho das tarefas: a de cada tarefa que a pessoa delega num projeto (um sandbox da
+ * tarefa), a que o agente cria para iterar com a pessoa (daí em diante, uma tarefa de iteração) e a
+ * que o chat escolhe ao abrir.
+ */
+function workplaces(
+  base: Base,
+  records: RecordsRepository,
+  copies: FsAdapter,
+  { branches, runtimes, executions }: Pick<Projects, 'branches'> & Needs,
+) {
+  const assign = new AssignService(
+    base.git,
+    branches,
+    new CheckoutService(base.git, copies, base.clock),
+    records,
+  );
+  const own = new OwnService(records);
+  return {
+    assign,
+    own,
+    pick: new PickService(records, base.git, assign),
+    workplace: new WorkplaceService(assign, own),
+    iterate: new IterateService(assign, own, executions.iterate, runtimes),
+  };
+}
+
+/** O que os sandboxes usam das conexões (os harnesses) e das métricas (a tarefa de iteração). */
+type Needs = Pick<Connections, 'runtimes'> & Pick<Metrics, 'executions'>;
+
+/**
+ * Os sandboxes: worktrees limpas dos projetos (na pasta `sandboxes`, ao lado da privada), cada uma
+ * com portas só dela, onde a aplicação sobe como a receita do projeto manda. Quando o servidor sai,
+ * as aplicações saem com ele. Os agentes sobem a da cópia da tarefa pelas ferramentas `sandbox_*`.
+ */
+export function sandboxes(
+  base: Base,
+  needs: Needs,
+  { branches }: Pick<Projects, 'branches'>,
+): Assembled<Sandboxes> {
+  const records = new RecordsRepository(base.documents, base.transport);
+  const runs = new RunsRepository(base.clock, base.transport);
+  const kit = parts(base, records);
+  const { recipes, docker } = kit;
+  const live = lifecycle(base, records, kit, runs);
+  const { view, stop, start } = live;
+  const tasks = workplaces(base, records, kit.copies, { ...needs, branches });
+  const register = new RegisterService(records, base.git, kit.copies, base.clock);
   const create = new CreateSandboxService(register, start, view);
   const look = new LookService(records, runs, view, kit.plans);
   const select = new SelectService(records, kit.plans);
-  const choose = new ChooseService(register, select);
   const containers = new ContainersService(records, kit.plans, docker);
   const halt = new HaltService(records, docker);
-  const parts = new PartsService(containers, new AppsService(records, kit.plans));
+  const pieces = new PartsService(containers, new AppsService(records, kit.plans));
   const choice = new ChoiceService(select, new ChooseAppsService(records, kit.plans));
   const tools = new SandboxToolsService(
-    new GlanceService(look, health),
-    new SwitchService(choose, look, stop, base.clock),
-    new RiseService(create, look, health, base.clock),
+    new GlanceService(look, live.health),
+    new SwitchService(new ChooseService(register, select), look, stop, base.clock),
+    new RiseService(create, look, live.health, base.clock),
     stop,
   );
   const listed = new ListSandboxesService(records, view);
   const usage = new UsageService(records, runs, docker, new TreeAdapter(processTree));
-  const handlers: Handler[] = [
-    new ListSandboxesHandler(listed),
-    new UsageHandler(usage),
-    new TallyHandler(new TallyService(listed)),
-    new SpentHandler(new SpentService(listed, usage)),
-    new LimitHandler(new LimitService(records, waitlist)),
-    new ContainersHandler(parts),
-    new SelectHandler(choice),
-    new HaltHandler(halt),
-    new CreateSandboxHandler(create),
-    new StartSandboxHandler(start),
-    new StopSandboxHandler(stop),
-    new RemoveSandboxHandler(new RetireService(records, base.git, remove)),
-    new SandboxLogHandler(new SandboxLogService(records, runs)),
-    new RecipeHandler(new RecipeService(recipes, new SuggestService(base.disk))),
-    new SaveRecipeHandler(new SaveRecipeService(recipes)),
-    ...terminaling(base, kit, runs),
-  ];
   return {
-    tools,
-    containers: new ContainerToolsService(look, parts, choice, halt),
-    handlers,
+    handlers: [
+      new ListSandboxesHandler(listed),
+      new UsageHandler(usage),
+      new TallyHandler(new TallyService(listed)),
+      new SpentHandler(new SpentService(listed, usage)),
+      new LimitHandler(new LimitService(records, live.waitlist)),
+      new ContainersHandler(pieces),
+      new SelectHandler(choice),
+      new HaltHandler(halt),
+      new CreateSandboxHandler(create),
+      new StartSandboxHandler(start),
+      new StopSandboxHandler(stop),
+      new RemoveSandboxHandler(new RetireService(records, base.git, live.remove)),
+      new SandboxLogHandler(new SandboxLogService(records, runs)),
+      new RecipeHandler(new RecipeService(recipes, new SuggestService(base.disk))),
+      new SaveRecipeHandler(new SaveRecipeService(recipes)),
+    ],
+    jobs: [live.job],
+    exports: {
+      ...kit,
+      records,
+      runs,
+      stage: live.stage,
+      run: live.run,
+      prepare: live.prepare,
+      guard: new GuardService(base.git),
+      ...tasks,
+      toolbox: new ToolboxService(
+        tools,
+        new ContainerToolsService(look, pieces, choice, halt),
+        tasks.iterate,
+      ),
+    },
   };
 }

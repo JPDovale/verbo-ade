@@ -15,6 +15,7 @@ import { injectionProblems } from './injection.js';
 import { ipcProblems } from './ipc.js';
 import { layoutProblems } from './layout.js';
 import { migrationProblems } from './migrations.js';
+import { moduleProblems } from './modules.js';
 import { paletteProblems } from './palette.js';
 import { platformProblems, systemAdapterProblems } from './platform.js';
 import { loadApp, roleOf, type AppProject } from './project.js';
@@ -23,6 +24,7 @@ import { providerProblems } from './providers.js';
 import { purityProblems } from './purity.js';
 import { roleImportProblems } from './roles.js';
 import { shellProblems } from './shells.js';
+import { singletonProblems } from './singletons.js';
 import { stateProblems } from './state.js';
 import { tailwindProblems } from './tailwind.js';
 import { textProblems } from './texts.js';
@@ -99,6 +101,8 @@ async function appProblems(root: string, manifest: Manifest): Promise<Problem[]>
     ...systemAdapterProblems(project),
     ...writeProblems(project),
     ...migrationProblems(project),
+    ...moduleProblems(project),
+    ...singletonProblems(project),
     ...sources.flatMap((source) => [
       ...stateProblems(source),
       ...environmentProblems(source, envOf(project, source.path)),

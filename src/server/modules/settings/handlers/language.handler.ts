@@ -3,7 +3,7 @@ import type { InputOf, OutputOf } from '../../../../shared/kernel/contract';
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
 import type { Handler } from '../../../../shared/kernel/handler';
-import type { LanguageService } from '../services/language.service';
+import type { AppearanceService } from '../services/appearance.service';
 
 type Operation = typeof settingsContract.language;
 
@@ -11,9 +11,9 @@ type Operation = typeof settingsContract.language;
 export class LanguageHandler implements Handler {
   readonly contract = settingsContract.language;
 
-  constructor(private readonly service: LanguageService) {}
+  constructor(private readonly service: AppearanceService) {}
 
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    return Promise.resolve(this.service.execute(input.language));
+    return Promise.resolve(this.service.execute({ language: input.language }));
   }
 }

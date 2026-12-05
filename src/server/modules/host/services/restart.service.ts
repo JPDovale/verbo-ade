@@ -1,7 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { LifecycleProvider } from '../../../shared/providers/lifecycle/lifecycle.provider';
-import type { TurnsRepository } from '../../chats/repositories/turns.repository';
+import type { TurnsPort } from '../../chats/public.port';
 
 /**
  * Reinicia o servidor (para ele carregar o código de uma atualização), só quando nenhum turno está
@@ -9,7 +9,7 @@ import type { TurnsRepository } from '../../chats/repositories/turns.repository'
  */
 export class RestartService {
   constructor(
-    private readonly turns: TurnsRepository,
+    private readonly turns: TurnsPort,
     private readonly lifecycle: LifecycleProvider,
   ) {}
 
