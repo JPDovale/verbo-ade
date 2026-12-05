@@ -1,13 +1,13 @@
 import type { AppError } from '../../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../../shared/kernel/result';
-import { DockerProvider, type Route, type Spent } from '../docker.provider';
+import { ContainersProvider, type Route, type Spent } from '../containers.provider';
 
 /**
  * Um docker de mentira: anota os `docker` gravados e as pastas paradas e derrubadas; as portas
  * publicadas por pasta são as dadas (sem elas, nenhuma), o gasto dos containers por pasta, o que
  * a spec puser em `spent` (sem nada, zero), e os serviços no ar, os de `up` (parar anota e os tira).
  */
-export class RecordedMock extends DockerProvider {
+export class RecordedMock extends ContainersProvider {
   readonly shims: {
     folder: string;
     sandbox: string;

@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
-import { CliAdapter } from '../../../shared/providers/docker/adapters/cli.adapter';
-import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { DockerCliAdapter } from '../../../shared/providers/containers/adapters/docker-cli.adapter';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.mock';
 import { FixedMock } from '../../../shared/providers/git/mocks/fixed.mock';
@@ -105,7 +105,7 @@ describe('DiscardService', () => {
     mkdirSync(`${path}.docker`);
     writeFileSync(`${path}.docker/projects`, 'loja-loja-t1\n');
     expect(
-      await new DiscardService(git, new FsAdapter(copies), new CliAdapter()).execute(record),
+      await new DiscardService(git, new FsAdapter(copies), new DockerCliAdapter()).execute(record),
     ).toStrictEqual({
       ok: false,
       error: {

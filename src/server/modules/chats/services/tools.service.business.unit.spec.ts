@@ -54,7 +54,7 @@ import { LineupService } from './lineup.service';
 import { SeatService } from './seat.service';
 import { ToolsService } from './tools.service';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
 import { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';

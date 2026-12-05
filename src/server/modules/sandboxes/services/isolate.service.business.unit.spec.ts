@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { RecordedMock } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { IsolateService } from './isolate.service';
 import type { Composed } from './plan.service';

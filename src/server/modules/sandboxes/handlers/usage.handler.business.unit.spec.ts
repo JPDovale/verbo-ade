@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { dispatch } from '../../../../shared/kernel/dispatch';
-import { RecordedMock } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FixedMock as FixedMeter } from '../../../shared/providers/meter/mocks/fixed.mock';
 import { RecordsRepository } from '../repositories/records.repository';

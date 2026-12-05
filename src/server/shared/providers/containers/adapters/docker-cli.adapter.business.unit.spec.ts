@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { CliAdapter } from './cli.adapter';
+import { DockerCliAdapter } from './docker-cli.adapter';
 
 const roots: string[] = [];
 
@@ -71,7 +71,7 @@ function world(off: readonly string[] = []) {
   writeFileSync(join(repo, 'compose.yaml'), 'services: {}\n');
   writeFileSync(join(repo, 'infra/compose.yaml'), 'services: {}\n');
   fakeDocker(fake);
-  const written = new CliAdapter().shim(
+  const written = new DockerCliAdapter().shim(
     shim,
     'loja-t1',
     [
@@ -105,7 +105,7 @@ function callsOf(fake: string): string[] {
   return readFileSync(join(fake, 'calls'), 'utf8').trimEnd().split('\n').toSorted();
 }
 
-describe('CliAdapter', () => {
+describe('DockerCliAdapter', () => {
   test('[CLI-BUS-U01] writes an executable docker in the folder and answers with the folder', () => {
     const { shim, written } = world();
     expect(written).toStrictEqual({ ok: true, value: shim });
@@ -237,7 +237,7 @@ describe('CliAdapter', () => {
     const { shim, fake } = world();
     writeFileSync(join(shim, 'projects'), 'a-loja-t1\nb-loja-t1\na-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new CliAdapter().stop(shim)).toStrictEqual({
+    expect(await new DockerCliAdapter().stop(shim)).toStrictEqual({
       ok: true,
       value: ['a-loja-t1', 'b-loja-t1'],
     });
@@ -247,7 +247,7 @@ describe('CliAdapter', () => {
   test('[CLI-BUS-U12] without logged projects stop and down call nothing', async () => {
     const { repo, shim, fake } = world();
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    const adapter = new CliAdapter();
+    const adapter = new DockerCliAdapter();
     expect(await adapter.stop(shim)).toStrictEqual({ ok: true, value: [] });
     expect(await adapter.down(shim, repo)).toStrictEqual({ ok: true, value: [] });
     expect(await adapter.down(join(shim, 'nada'), repo)).toStrictEqual({ ok: true, value: [] });
@@ -258,7 +258,7 @@ describe('CliAdapter', () => {
     const { shim, fake } = world();
     writeFileSync(join(shim, 'projects'), 'broken-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new CliAdapter().stop(shim)).toStrictEqual({
+    expect(await new DockerCliAdapter().stop(shim)).toStrictEqual({
       ok: false,
       error: { code: 'docker-failed', message: 'docker compose -p broken-loja-t1 stop: boom' },
     });
@@ -268,7 +268,7 @@ describe('CliAdapter', () => {
     const { repo, shim, fake } = world();
     writeFileSync(join(shim, 'projects'), 'img-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new CliAdapter().down(shim, repo)).toStrictEqual({
+    expect(await new DockerCliAdapter().down(shim, repo)).toStrictEqual({
       ok: true,
       value: ['img-loja-t1'],
     });
@@ -286,7 +286,7 @@ describe('CliAdapter', () => {
     const { base, shim, fake } = world();
     writeFileSync(join(shim, 'projects'), 'bare-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    const adapter = new CliAdapter();
+    const adapter = new DockerCliAdapter();
     expect(await adapter.down(shim, join(base, 'loja-t1'))).toStrictEqual({
       ok: true,
       value: ['bare-loja-t1'],
@@ -308,7 +308,7 @@ describe('CliAdapter', () => {
     const { repo, shim, fake } = world();
     writeFileSync(join(shim, 'projects'), 'img-broken-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new CliAdapter().down(shim, repo)).toStrictEqual({
+    expect(await new DockerCliAdapter().down(shim, repo)).toStrictEqual({
       ok: false,
       error: {
         code: 'docker-failed',
@@ -327,7 +327,7 @@ describe('CliAdapter', () => {
     mkdirSync(copy);
     writeFileSync(join(shim, 'projects'), 'img-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new CliAdapter().down(shim, copy)).toStrictEqual({
+    expect(await new DockerCliAdapter().down(shim, copy)).toStrictEqual({
       ok: false,
       error: {
         code: 'docker-failed',
@@ -339,7 +339,7 @@ describe('CliAdapter', () => {
   test('[CLI-BUS-U18] a folder that cannot be made is told', () => {
     const { base } = world();
     writeFileSync(join(base, 'arquivo'), '');
-    expect(new CliAdapter().shim(join(base, 'arquivo/docker'), 'loja-t1', [])).toStrictEqual({
+    expect(new DockerCliAdapter().shim(join(base, 'arquivo/docker'), 'loja-t1', [])).toStrictEqual({
       ok: false,
       error: {
         code: 'shim-failed',
@@ -352,7 +352,7 @@ describe('CliAdapter', () => {
     const { shim, fake } = world();
     writeFileSync(join(shim, 'projects'), 'ps-loja-t1\narr-loja-t1\nps-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new CliAdapter().published(shim)).toStrictEqual({
+    expect(await new DockerCliAdapter().published(shim)).toStrictEqual({
       ok: true,
       value: [20003, 20005],
     });
@@ -365,7 +365,7 @@ describe('CliAdapter', () => {
   test('[CLI-BUS-U20] published without projects is empty, and a project that fails passes the error on', async () => {
     const { shim, fake } = world();
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    const adapter = new CliAdapter();
+    const adapter = new DockerCliAdapter();
     expect(await adapter.published(shim)).toStrictEqual({ ok: true, value: [] });
     writeFileSync(join(shim, 'projects'), 'broken-loja-t1\n');
     expect(await adapter.published(shim)).toStrictEqual({
@@ -382,7 +382,7 @@ describe('CliAdapter', () => {
     writeFileSync(join(shim, 'projects'), 'loja-loja-t1\ninfra-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
     const empty = join(base, 'vazio.docker');
-    expect(await new CliAdapter().usage([shim, empty])).toStrictEqual({
+    expect(await new DockerCliAdapter().usage([shim, empty])).toStrictEqual({
       ok: true,
       value: {
         [shim]: { cpu: 14, memory: 512 * 1024 ** 2 + 1.5 * 1024 ** 3 },
@@ -399,7 +399,7 @@ describe('CliAdapter', () => {
     const { shim, fake } = world();
     writeFileSync(join(shim, 'projects'), 'loja-loja-t1\ninfra-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new CliAdapter().running(shim)).toStrictEqual({
+    expect(await new DockerCliAdapter().running(shim)).toStrictEqual({
       ok: true,
       value: ['api', 'postgres', 'redis'],
     });
@@ -409,7 +409,7 @@ describe('CliAdapter', () => {
     const { shim, fake } = world();
     writeFileSync(join(shim, 'projects'), 'loja-loja-t1\ninfra-loja-t1\n');
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new CliAdapter().halt(shim, ['redis', 'api', 'kafka'])).toStrictEqual({
+    expect(await new DockerCliAdapter().halt(shim, ['redis', 'api', 'kafka'])).toStrictEqual({
       ok: true,
       value: ['api', 'redis'],
     });
@@ -423,15 +423,15 @@ describe('CliAdapter', () => {
   test('[CLI-BUS-U25] without projects, nothing runs and nothing is stopped, and docker is not asked', async () => {
     const { shim, fake } = world();
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new CliAdapter().running(shim)).toStrictEqual({ ok: true, value: [] });
-    expect(await new CliAdapter().halt(shim, ['api'])).toStrictEqual({ ok: true, value: [] });
+    expect(await new DockerCliAdapter().running(shim)).toStrictEqual({ ok: true, value: [] });
+    expect(await new DockerCliAdapter().halt(shim, ['api'])).toStrictEqual({ ok: true, value: [] });
     expect(existsSync(join(fake, 'calls'))).toBe(false);
   });
 
   test('[CLI-BUS-U22] usage without projects asks docker nothing', async () => {
     const { shim, fake } = world();
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    expect(await new CliAdapter().usage([shim])).toStrictEqual({
+    expect(await new DockerCliAdapter().usage([shim])).toStrictEqual({
       ok: true,
       value: { [shim]: { cpu: 0, memory: 0 } },
     });

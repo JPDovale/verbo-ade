@@ -2,7 +2,7 @@ import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { SandboxRecord, SandboxUsage } from '../../../../shared/schemas/sandbox.schema';
-import type { DockerProvider } from '../../../shared/providers/docker/docker.provider';
+import type { ContainersProvider } from '../../../shared/providers/containers/containers.provider';
 import type { MeterProvider, Reading } from '../../../shared/providers/meter/meter.provider';
 import type { RecordsRepository } from '../repositories/records.repository';
 import type { RunsRepository } from '../repositories/runs.repository';
@@ -20,7 +20,7 @@ export class UsageService {
   constructor(
     private readonly records: RecordsRepository,
     private readonly runs: RunsRepository,
-    private readonly docker: DockerProvider,
+    private readonly containers: ContainersProvider,
     private readonly meter: MeterProvider,
   ) {}
 
@@ -28,7 +28,7 @@ export class UsageService {
     const all = this.records.all();
     if (!all.ok) return all;
     const own = all.value.filter((record) => record.project === project && record.kind !== 'slot');
-    const containers = await this.docker.usage(own.map((record) => sidecarOf(record)));
+    const containers = await this.containers.usage(own.map((record) => sidecarOf(record)));
     if (!containers.ok) return containers;
     const machine = this.meter.machine();
     if (!machine.ok) return machine;

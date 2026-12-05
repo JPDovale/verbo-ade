@@ -5,7 +5,7 @@ import { ok, type Result } from '../../../../shared/kernel/result';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import type { ComposeProvider } from '../../../shared/providers/compose/compose.provider';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
-import type { DockerProvider, Route } from '../../../shared/providers/docker/docker.provider';
+import type { ContainersProvider, Route } from '../../../shared/providers/containers/containers.provider';
 import { PlanService, type Composed } from './plan.service';
 
 /** A pasta do docker de um sandbox: ao lado da cópia dele, ou a que o registro guarda (fora do git). */
@@ -38,7 +38,7 @@ export class IsolateService {
   constructor(
     private readonly disk: DocumentsProvider,
     private readonly compose: ComposeProvider,
-    private readonly docker: DockerProvider,
+    private readonly containers: ContainersProvider,
   ) {}
 
   execute(
@@ -71,7 +71,7 @@ export class IsolateService {
       routes.push({ file: `${record.path}/${composed.file}`, rewritten: copy, project });
     }
     // Nomeado (`docker compose up -d postgres`), o serviço passaria por cima do profile desligado.
-    const shim = this.docker.shim(folder, record.id, routes, off);
+    const shim = this.containers.shim(folder, record.id, routes, off);
     return shim.ok ? ok({ PATH: `${folder}:\${PATH}` }) : shim;
   }
 }

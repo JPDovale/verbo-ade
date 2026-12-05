@@ -22,7 +22,7 @@ export interface Route {
  * compose` à cópia reescrita do compose (com a pasta do projeto de sempre) e a um projeto só do
  * sandbox; e parar ou derrubar os containers que ele subiu.
  */
-export abstract class DockerProvider {
+export abstract class ContainersProvider {
   /**
    * Grava o `docker` do sandbox na pasta (que vai à frente no PATH); devolve a pasta. Os serviços
    * `off` (os que o sandbox não escolheu) não sobem nem nomeados: o `up`, `start`, `create` e

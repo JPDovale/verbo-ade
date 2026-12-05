@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
-import { DockerProvider, type Route, type Spent } from '../docker.provider';
+import { ContainersProvider, type Route, type Spent } from '../containers.provider';
 
 /** Onde o `docker` do sandbox anota cada projeto do compose que usou. */
 const PROJECTS = 'projects';
@@ -258,7 +258,7 @@ interface Alive {
 }
 
 /** O docker da máquina, pelo CLI: o `docker` do sandbox é um sh na pasta dele. */
-export class CliAdapter extends DockerProvider {
+export class DockerCliAdapter extends ContainersProvider {
   override shim(
     folder: string,
     sandbox: string,

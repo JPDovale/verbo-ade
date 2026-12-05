@@ -64,7 +64,7 @@ import { inheritedEnv } from '../shared/config/env';
 import type { Handler } from '../../shared/kernel/handler';
 import { ok } from '../../shared/kernel/result';
 import { YamlAdapter } from '../shared/providers/compose/adapters/yaml.adapter';
-import { CliAdapter } from '../shared/providers/docker/adapters/cli.adapter';
+import { DockerCliAdapter } from '../shared/providers/containers/adapters/docker-cli.adapter';
 import { FsAdapter } from '../shared/providers/documents/adapters/fs.adapter';
 import { NetAdapter } from '../shared/providers/ports/adapters/net.adapter';
 import { ChildProcessAdapter as SupervisorAdapter } from '../shared/providers/supervisor/adapters/child-process.adapter';
@@ -113,7 +113,7 @@ export function sandboxKit(base: Base, secret: string) {
   const recipes = new RecipesRepository(base.disk);
   const ports = new NetAdapter();
   const compose = new YamlAdapter();
-  const docker = new CliAdapter();
+  const docker = new DockerCliAdapter();
   return {
     records,
     recipes,

@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { Recipe, SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { CliAdapter } from '../../../shared/providers/docker/adapters/cli.adapter';
-import type { DockerProvider } from '../../../shared/providers/docker/docker.provider';
-import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { DockerCliAdapter } from '../../../shared/providers/containers/adapters/docker-cli.adapter';
+import type { ContainersProvider } from '../../../shared/providers/containers/containers.provider';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
@@ -65,7 +65,7 @@ const PLAN: Plan = {
 };
 
 /** Um sandbox preparado, com porta, gravado, e o que o faz subir (como em `sandboxHandlers`). */
-function world(docker: DockerProvider = new RecordedDocker()) {
+function world(docker: ContainersProvider = new RecordedDocker()) {
   const records = new RecordsRepository(new FsAdapter(folder()));
   const runs = new RunsRepository();
   const supervisor = new ScriptedMock();
@@ -186,7 +186,7 @@ describe('StopService', () => {
     writeFileSync(join(fake, 'docker'), '#!/bin/sh\nprintf boom >&2\nexit 1\n');
     chmodSync(join(fake, 'docker'), 0o755);
     process.env.PATH = `${fake}:/usr/bin:/bin`;
-    const { runs, record, stop } = world(new CliAdapter());
+    const { runs, record, stop } = world(new DockerCliAdapter());
     mkdirSync(`${record.path}.docker`);
     writeFileSync(`${record.path}.docker/projects`, 'loja-loja-t1\n');
     expect(await stop.execute('loja-t1')).toStrictEqual({
