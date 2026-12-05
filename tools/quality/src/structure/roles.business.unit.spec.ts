@@ -69,7 +69,8 @@ function refused(location: string, message: string, hint: string) {
   return { code: 'VERBO-S006', location, message, hint };
 }
 
-const SERVICE_HINT = 'service importa só: provider, repository, service, schema, kernel, contract.';
+const SERVICE_HINT =
+  'service importa só: provider, repository, service, port, schema, kernel, contract.';
 const FOREIGN_HINT = 'Um adapter (ou mock) implementa só o provider da própria pasta.';
 
 describe('roleImportProblems', () => {

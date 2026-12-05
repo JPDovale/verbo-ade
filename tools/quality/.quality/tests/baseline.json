@@ -1,6 +1,18 @@
 {
   "version": 1,
   "cases": {
+    "AGGREG-BUS-U01": {
+      "spec": "src/structure/aggregates.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "AGGREG-BUS-U02": {
+      "spec": "src/structure/aggregates.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "AGGREG-BUS-U03": {
+      "spec": "src/structure/aggregates.business.unit.spec.ts",
+      "assertions": 1
+    },
     "ARGS-BUS-U01": {
       "spec": "src/cli/args.business.unit.spec.ts",
       "assertions": 1
@@ -356,6 +368,10 @@
     "CLASSE-BUS-U12": {
       "spec": "src/structure/classes.business.unit.spec.ts",
       "assertions": 2
+    },
+    "CLASSE-BUS-U13": {
+      "spec": "src/structure/classes.business.unit.spec.ts",
+      "assertions": 1
     },
     "COMMAN-BUS-U01": {
       "spec": "src/cli/commands.business.unit.spec.ts",
@@ -1281,6 +1297,30 @@
       "spec": "src/structure/migrations.business.unit.spec.ts",
       "assertions": 1
     },
+    "MODULE-BUS-U01": {
+      "spec": "src/structure/modules.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MODULE-BUS-U02": {
+      "spec": "src/structure/modules.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MODULE-BUS-U03": {
+      "spec": "src/structure/modules.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MODULE-BUS-U04": {
+      "spec": "src/structure/modules.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MODULE-BUS-U05": {
+      "spec": "src/structure/modules.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "MODULE-BUS-U06": {
+      "spec": "src/structure/modules.business.unit.spec.ts",
+      "assertions": 1
+    },
     "OUTCOM-BUS-U01": {
       "spec": "src/gates/outcome.business.unit.spec.ts",
       "assertions": 1
@@ -2037,6 +2077,10 @@
       "spec": "src/shared/roles.business.unit.spec.ts",
       "assertions": 1
     },
+    "ROLES-BUS-U17": {
+      "spec": "src/shared/roles.business.unit.spec.ts",
+      "assertions": 1
+    },
     "ROLIMP-BUS-U01": {
       "spec": "src/structure/roles.business.unit.spec.ts",
       "assertions": 1
@@ -2199,6 +2243,26 @@
     },
     "SHELLS-BUS-U02": {
       "spec": "src/structure/shells.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SINGLE-BUS-U01": {
+      "spec": "src/structure/singletons.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SINGLE-BUS-U02": {
+      "spec": "src/structure/singletons.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SINGLE-BUS-U03": {
+      "spec": "src/structure/singletons.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SINGLE-BUS-U04": {
+      "spec": "src/structure/singletons.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SINGLE-BUS-U05": {
+      "spec": "src/structure/singletons.business.unit.spec.ts",
       "assertions": 1
     },
     "SOURCE-BUS-U01": {
@@ -2503,6 +2567,18 @@
     },
     "TESTS-BUS-U07": {
       "spec": "src/gates/tests.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TEXTS-BUS-U01": {
+      "spec": "src/structure/texts.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TEXTS-BUS-U02": {
+      "spec": "src/structure/texts.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TEXTS-BUS-U03": {
+      "spec": "src/structure/texts.business.unit.spec.ts",
       "assertions": 1
     },
     "THROWI-BUS-U01": {

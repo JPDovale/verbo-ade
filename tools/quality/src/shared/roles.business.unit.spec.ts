@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { isNodeZone, ROLE_NAMES, ROLES, zoneOf } from './roles.js';
 
 describe('ROLE_NAMES', () => {
-  test('[ROLES-BUS-U01] the roles are the twenty-one known ones, in order', () => {
+  test('[ROLES-BUS-U01] the roles are the twenty-two known ones, in order', () => {
     expect(ROLE_NAMES).toStrictEqual([
       'kernel',
       'schema',
@@ -14,6 +14,7 @@ describe('ROLE_NAMES', () => {
       'adapter',
       'mock',
       'repository',
+      'port',
       'handler',
       'service',
       'view',
@@ -104,7 +105,7 @@ describe('ROLES', () => {
         zone: 'main',
         suffix: '.service.ts',
         target: true,
-        imports: ['provider', 'repository', 'service', 'schema', 'kernel', 'contract'],
+        imports: ['provider', 'repository', 'service', 'port', 'schema', 'kernel', 'contract'],
         anyPackage: false,
         exports: { shape: 'class', suffix: 'Service' },
       },
