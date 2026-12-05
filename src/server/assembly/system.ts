@@ -1,0 +1,68 @@
+import { tmpdir, userInfo } from 'node:os';
+import { unixSocket, windowsPipe } from '../../shared/kernel/socket';
+import { LinuxProcAdapter } from '../shared/providers/process-tree/adapters/linux-proc.adapter';
+import { MacosPsAdapter } from '../shared/providers/process-tree/adapters/macos-ps.adapter';
+import { WindowsCimAdapter } from '../shared/providers/process-tree/adapters/windows-cim.adapter';
+import type { ProcessTreeProvider } from '../shared/providers/process-tree/process-tree.provider';
+import { LinuxSystemdAdapter } from '../shared/providers/services/adapters/linux-systemd.adapter';
+import { MacosLaunchdAdapter } from '../shared/providers/services/adapters/macos-launchd.adapter';
+import { WindowsTaskAdapter } from '../shared/providers/services/adapters/windows-task.adapter';
+import type { ServicesProvider } from '../shared/providers/services/services.provider';
+
+/** As contas sem shell de verdade (um usuário de serviço). */
+const NO_SHELL = /(?:nologin|false)$/;
+
+/** Os processos da máquina, pelo jeito do sistema dela (fora do macOS e do Windows, o `/proc`). */
+function chooseTree(): ProcessTreeProvider {
+  if (process.platform === 'win32') return new WindowsCimAdapter({ powershell: 'powershell.exe' });
+  if (process.platform === 'darwin') return new MacosPsAdapter();
+  return new LinuxProcAdapter();
+}
+
+/** A tabela de processos desta máquina, uma só para quem mede e quem supervisiona. */
+export const processTree = chooseTree();
+
+/**
+ * O interpretador de um script sem shebang (um eval): o `sh`, que no Windows vem com o Git. Com
+ * shebang, vale o dele.
+ */
+export const scriptInterpreter = 'sh';
+
+/** O serviço do sistema que sobe o servidor sozinho; `null` num sistema sem um. */
+export function systemService(home: string): ServicesProvider | null {
+  if (process.platform === 'linux')
+    return new LinuxSystemdAdapter({ home, user: userInfo().username });
+  if (process.platform === 'darwin') return new MacosLaunchdAdapter({ home, uid: userInfo().uid });
+  if (process.platform === 'win32') return new WindowsTaskAdapter({ interpreter: 'cmd' });
+  return null;
+}
+
+/** O shell padrão da conta (o do `passwd`); `null` onde o sistema não diz. */
+function accountShell(): string | null {
+  try {
+    return userInfo().shell;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * O shell dos terminais: no Windows o `COMSPEC` (senão o PowerShell); nos outros, o da conta (um
+ * serviço do sistema nem sempre tem `SHELL`), senão a variável, senão o `sh`.
+ */
+export function terminalShell(env: Readonly<Record<string, string | undefined>>): string {
+  if (process.platform === 'win32') return env.COMSPEC ?? 'powershell.exe';
+  const account = accountShell();
+  if (account && !NO_SHELL.test(account)) return account;
+  return env.SHELL ?? '/bin/sh';
+}
+
+/**
+ * Onde o servidor desta máquina atende a interface: um pipe com o nome do usuário no Windows; nos
+ * outros, o socket na pasta privada (a interface calcula do mesmo jeito).
+ */
+export function serverSocket(secret: string): string {
+  const { username, uid } = userInfo();
+  if (process.platform === 'win32') return windowsPipe(username);
+  return unixSocket({ secret, tmp: tmpdir(), uid });
+}

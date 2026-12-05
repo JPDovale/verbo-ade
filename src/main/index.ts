@@ -6,7 +6,7 @@ import electronUpdater from 'electron-updater';
 import icon from '../../resources/icon.png?asset';
 import { verboContracts } from '../shared/bridge/verbo.bridge';
 import type { Handler } from '../shared/kernel/handler';
-import { localSocket } from '../shared/kernel/socket';
+import { unixSocket, windowsPipe } from '../shared/kernel/socket';
 import { CloseHandler as CloseTabHandler } from './modules/browser/handlers/close.handler';
 import { GoHandler } from './modules/browser/handlers/go.handler';
 import { OpenHandler } from './modules/browser/handlers/open.handler';
@@ -42,7 +42,10 @@ import {
   WebContentsAdapter,
   type PageSource,
 } from './shared/providers/browser/adapters/web-contents.adapter';
-import { XdgAdapter } from './shared/providers/desktop/adapters/xdg.adapter';
+import { LinuxXdgAdapter } from './shared/providers/desktop/adapters/linux-xdg.adapter';
+import { MacosBundleAdapter } from './shared/providers/desktop/adapters/macos-bundle.adapter';
+import { WindowsInstallerAdapter } from './shared/providers/desktop/adapters/windows-installer.adapter';
+import type { DesktopProvider } from './shared/providers/desktop/desktop.provider';
 import { ElectronAdapter } from './shared/providers/ipc/adapters/electron.adapter';
 import { SpawnAdapter } from './shared/providers/launcher/adapters/spawn.adapter';
 import { WebsocketAdapter } from './shared/providers/link/adapters/websocket.adapter';
@@ -51,6 +54,7 @@ import { TimeoutAdapter } from './shared/providers/timer/adapters/timeout.adapte
 import {
   ElectronUpdaterAdapter,
   type Feed,
+  type Swap,
 } from './shared/providers/updates/adapters/electron-updater.adapter';
 import { BrowserAdapter } from './shared/providers/window/adapters/browser.adapter';
 
@@ -62,13 +66,10 @@ function folders(): { secret: string; socket: string } {
   const secret = join(app.getPath('userData'), 'private');
   return {
     secret,
-    socket: localSocket({
-      platform: process.platform,
-      secret,
-      tmp: tmpdir(),
-      user: userInfo().username,
-      uid: userInfo().uid,
-    }),
+    socket:
+      process.platform === 'win32'
+        ? windowsPipe(userInfo().username)
+        : unixSocket({ secret, tmp: tmpdir(), uid: userInfo().uid }),
   };
 }
 
@@ -212,6 +213,16 @@ function updateFeed(): Feed {
 }
 
 /**
+ * Como uma versão nova entra no app instalado: o AppImage do Linux a troca quando o app fecha, o
+ * instalador do Windows quando a pessoa pede; o resto (o macOS, o Linux fora de um AppImage) não se
+ * atualiza sozinho.
+ */
+function versionSwap(appImage: string | undefined): Swap {
+  if (process.platform === 'win32') return 'on-request';
+  return process.platform === 'linux' && appImage !== undefined ? 'on-quit' : null;
+}
+
+/**
  * A atualização do app: a vigia procura uma versão nova assim que o app abre e de tempos em tempos,
  * uma rodada atrás da outra, e a barra de título lê em que pé isso está.
  */
@@ -219,8 +230,7 @@ function updateHandlers(): Handler[] {
   const updater = new ElectronUpdaterAdapter(updateFeed(), {
     version: app.getVersion(),
     packaged: app.isPackaged,
-    platform: process.platform,
-    appImage: readEnv().APPIMAGE,
+    swap: versionSwap(readEnv().APPIMAGE),
   });
   const watch = new WatchService(updater, new TimeoutAdapter());
   void (async () => {
@@ -246,9 +256,15 @@ function launchCommand(appImage: string | undefined): [string, ...string[]] {
  * no AppImage e em desenvolvimento (cada um com o seu).
  */
 function registerShortcut(): void {
+  new ShortcutService(desktopPlace()).execute();
+}
+
+/** O lugar do app no sistema: o atalho do XDG no Linux; no macOS e no Windows, o do instalador. */
+function desktopPlace(): DesktopProvider {
+  if (process.platform === 'darwin') return new MacosBundleAdapter();
+  if (process.platform === 'win32') return new WindowsInstallerAdapter();
   const env = readEnv();
-  const desktop = new XdgAdapter({
-    platform: process.platform,
+  return new LinuxXdgAdapter({
     command: launchCommand(env.APPIMAGE),
     data: env.XDG_DATA_HOME ?? join(app.getPath('home'), '.local', 'share'),
     id: desktopId(),
@@ -256,7 +272,6 @@ function registerShortcut(): void {
     comment: 'ADE (Agentic Development Environment)',
     icon,
   });
-  new ShortcutService(desktop).execute();
 }
 
 /**

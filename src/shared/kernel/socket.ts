@@ -1,11 +1,9 @@
-/** A máquina, no que importa para achar o socket local: o sistema, as pastas e o usuário. */
+/** A máquina, no que importa para achar o socket local do Unix: as pastas e o usuário. */
 export interface Place {
-  readonly platform: string;
   /** A pasta privada do Verbo. */
   readonly secret: string;
   /** A pasta temporária do sistema. */
   readonly tmp: string;
-  readonly user: string;
   readonly uid: number;
 }
 
@@ -13,12 +11,16 @@ export interface Place {
 const MAX_SOCKET_PATH = 100;
 
 /**
- * Onde o servidor desta máquina atende a interface: um pipe com o nome do usuário no Windows; nos
- * outros, `server.sock` na pasta privada (que só o dono abre) ou, se o caminho for longo demais,
- * na pasta temporária com o id do usuário. O servidor e a interface calculam por aqui.
+ * Onde o servidor desta máquina atende a interface no Linux e no macOS: `server.sock` na pasta
+ * privada (que só o dono abre) ou, se o caminho for longo demais, na pasta temporária com o id do
+ * usuário. O servidor e a interface calculam por aqui (a montagem escolhe entre isto e o pipe).
  */
-export function localSocket(place: Place): string {
-  if (place.platform === 'win32') return `\\\\.\\pipe\\verbo-ade-${place.user}`;
+export function unixSocket(place: Place): string {
   const path = `${place.secret}/server.sock`;
   return path.length <= MAX_SOCKET_PATH ? path : `${place.tmp}/verbo-ade-${String(place.uid)}.sock`;
+}
+
+/** Onde o servidor desta máquina atende a interface no Windows: um pipe com o nome do usuário. */
+export function windowsPipe(user: string): string {
+  return `\\\\.\\pipe\\verbo-ade-${user}`;
 }

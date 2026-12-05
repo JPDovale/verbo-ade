@@ -1,7 +1,7 @@
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { Codex } from '@openai/codex-sdk';
 import { spawnSync } from 'node:child_process';
-import { homedir, tmpdir, userInfo } from 'node:os';
+import { homedir, userInfo } from 'node:os';
 import { join, parse, resolve as absolutePath } from 'node:path';
 import { GetHandler as GetAgentHandler } from './modules/agents/handlers/get.handler';
 import { ListHandler as ListAgentsHandler } from './modules/agents/handlers/list.handler';
@@ -126,7 +126,7 @@ import { ServeService } from './modules/host/services/serve.service';
 import { StatusService as HostStatusService } from './modules/host/services/status.service';
 import { UsageHandler as MachineUsageHandler } from './modules/machine/handlers/usage.handler';
 import { UsageService as MachineUsageService } from './modules/machine/services/usage.service';
-import { ProcAdapter } from './shared/providers/meter/adapters/proc.adapter';
+import { TreeAdapter } from './shared/providers/meter/adapters/tree.adapter';
 import { UninstallService } from './modules/host/services/uninstall.service';
 import { AddHandler as AddProjectHandler } from './modules/projects/handlers/add.handler';
 import { BaseHandler } from './modules/projects/handlers/base.handler';
@@ -240,7 +240,6 @@ import { adoptShellEnv, inheritedEnv, readEnv, shellEnvArgs, type Env } from './
 import type { Handler } from '../shared/kernel/handler';
 import { ok } from '../shared/kernel/result';
 import type { Job } from '../shared/kernel/job';
-import { localSocket } from '../shared/kernel/socket';
 import { SystemAdapter } from './shared/providers/clock/adapters/system.adapter';
 import { AgentSdkAdapter } from './shared/providers/harness/adapters/agent-sdk.adapter';
 import { OpenaiSdkAdapter } from './shared/providers/harness/adapters/openai-sdk.adapter';
@@ -250,12 +249,12 @@ import { NodeProcessAdapter } from './shared/providers/lifecycle/adapters/node-p
 import { HttpAdapter as McpHttpAdapter } from './shared/providers/mcp-host/adapters/http.adapter';
 import { ChildProcessAdapter } from './shared/providers/processes/adapters/child-process.adapter';
 import { SealedFileAdapter } from './shared/providers/secrets/adapters/sealed-file.adapter';
-import { OsServiceAdapter } from './shared/providers/services/adapters/os-service.adapter';
 import { WebsocketAdapter } from './shared/providers/transport/adapters/websocket.adapter';
 import { sandboxing, sandboxKit, staging, type Kit } from './assembly/sandboxes';
 import { dossier, recoveryJob, shelfHandlers, spotting } from './assembly/chats';
 import { commandQueue } from './assembly/commands';
 import { triggering } from './assembly/triggers';
+import { processTree, serverSocket, systemService } from './assembly/system';
 
 /** O nome do app, que o Electron usa na pasta de dados (a privada fica dentro dela). */
 const PRODUCT = 'Verbo ADE';
@@ -269,12 +268,6 @@ function userData(env: Env): string {
   return join(env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), PRODUCT);
 }
 
-/** O que identifica esta máquina e quem roda o servidor nela. */
-function machine() {
-  const { username, uid } = userInfo();
-  return { platform: process.platform, user: username, uid };
-}
-
 /**
  * As pastas do servidor: a de configuração (`~/.verbo-ade`, só o que pode ser versionado), a privada
  * (contas, credenciais, a chave do cofre) e o socket local, onde a interface desta máquina conecta.
@@ -284,7 +277,7 @@ function folders(env: Env): { config: string; secret: string; socket: string } {
   return {
     config: env.VERBO_CONFIG_DIR ?? join(homedir(), '.verbo-ade'),
     secret,
-    socket: localSocket({ ...machine(), secret, tmp: tmpdir() }),
+    socket: serverSocket(secret),
   };
 }
 
@@ -665,7 +658,7 @@ function hostHandlers(base: Foundations, info: IdentityService) {
   return [
     new HostStatusHandler(new HostStatusService(info, base.turns)),
     new RestartHandler(new RestartService(base.turns, base.lifecycle)),
-    new MachineUsageHandler(new MachineUsageService(new ProcAdapter())),
+    new MachineUsageHandler(new MachineUsageService(new TreeAdapter(processTree))),
   ];
 }
 
@@ -758,16 +751,13 @@ function fatal(message: string): never {
   process.exit(1);
 }
 
-/** O serviço do sistema desta máquina. */
-function services(): OsServiceAdapter {
-  return new OsServiceAdapter({ ...machine(), home: homedir() });
-}
-
 function manageService(env: Env, command: 'install' | 'uninstall'): void {
+  const services = systemService(homedir());
+  if (services === null) fatal(`Sem serviço do sistema para ${process.platform}.`);
   const result =
     command === 'install'
-      ? new InstallService(services(), foundations(env).lifecycle).execute()
-      : new UninstallService(services()).execute();
+      ? new InstallService(services, foundations(env).lifecycle).execute()
+      : new UninstallService(services).execute();
   if (!result.ok) fatal(result.error.message);
   say(`Serviço ${command === 'install' ? 'instalado' : 'removido'}: ${result.value}`);
 }

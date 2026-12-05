@@ -37,7 +37,7 @@ import { LimitHandler } from '../modules/sandboxes/handlers/limit.handler';
 import { ContainersHandler } from '../modules/sandboxes/handlers/containers.handler';
 import { SelectHandler } from '../modules/sandboxes/handlers/select.handler';
 import { HaltHandler } from '../modules/sandboxes/handlers/halt.handler';
-import { ProcAdapter } from '../shared/providers/meter/adapters/proc.adapter';
+import { TreeAdapter } from '../shared/providers/meter/adapters/tree.adapter';
 import { SwitchService } from '../modules/sandboxes/services/switch.service';
 import { DiscardService } from '../modules/sandboxes/services/discard.service';
 import { RetireService } from '../modules/sandboxes/services/retire.service';
@@ -61,6 +61,7 @@ import { ViewService as SandboxViewService } from '../modules/sandboxes/services
 import { ToolsService as SandboxToolsService } from '../modules/sandboxes/services/tools.service';
 import { LookService } from '../modules/sandboxes/services/look.service';
 import { inheritedEnv } from '../shared/config/env';
+import { processTree, scriptInterpreter, terminalShell } from './system';
 import type { Handler } from '../../shared/kernel/handler';
 import { ok } from '../../shared/kernel/result';
 import { YamlAdapter } from '../shared/providers/compose/adapters/yaml.adapter';
@@ -120,7 +121,10 @@ export function sandboxKit(base: Base, secret: string) {
     ports,
     compose,
     docker,
-    supervisor: new SupervisorAdapter(inheritedEnv()),
+    supervisor: new SupervisorAdapter(inheritedEnv(), {
+      tree: processTree,
+      interpreter: scriptInterpreter,
+    }),
     copies: new FsAdapter(join(secret, '..', 'sandboxes')),
     lease: new LeaseService(records, ports, docker),
     plans: new PlanService(recipes, base.disk, compose),
@@ -156,7 +160,12 @@ function terminaling(base: Base, kit: Kit, runs: RunsRepository): Handler[] {
   return [
     new ListTerminalsHandler(new ListTerminalsService(kit.records, sessions)),
     new OpenTerminalHandler(
-      new OpenTerminalService(kit.records, environ, new NodePtyAdapter(inheritedEnv()), sessions),
+      new OpenTerminalService(
+        kit.records,
+        environ,
+        new NodePtyAdapter(inheritedEnv(), terminalShell(inheritedEnv())),
+        sessions,
+      ),
     ),
     new ReadTerminalHandler(new ReadTerminalService(sessions)),
     new WriteTerminalHandler(new WriteTerminalService(sessions)),
@@ -267,7 +276,7 @@ export function sandboxing(base: Base, kit: Kit) {
   );
   const handlers: Handler[] = [
     new ListSandboxesHandler(new ListSandboxesService(records, view)),
-    new UsageHandler(new UsageService(records, runs, docker, new ProcAdapter())),
+    new UsageHandler(new UsageService(records, runs, docker, new TreeAdapter(processTree))),
     new LimitHandler(new LimitService(records, waitlist)),
     new ContainersHandler(parts),
     new SelectHandler(choice),
