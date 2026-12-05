@@ -138,4 +138,22 @@ describe('NavItem', () => {
     expect(view.queryByRole('menu')).toBe(null);
     unmount();
   });
+
+  test('[NAVITM-BUS-U10] icons with numbers can go under the name, and the item then says in words what they show', () => {
+    const { container, unmount } = render(
+      <NavItem
+        active={false}
+        facts={<span>2 · 1</span>}
+        label="Testes"
+        onPress={NOTHING}
+        spoken="Testes 2 rodando · 1 na fila"
+      />,
+    );
+    const item = within(container).getByRole('button', { name: 'Testes 2 rodando · 1 na fila' });
+    expect(item.textContent).toBe('Testes2 · 1');
+    expect(within(container).getByText('2 · 1').parentElement?.className).toBe(
+      'flex min-w-0 items-center gap-2.5 text-xs text-faint',
+    );
+    unmount();
+  });
 });

@@ -6174,6 +6174,60 @@
         "contract": false
       },
       "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/process-line.primitive.tsx": {
+      "code": "PRCLIN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/nav-tree.primitive.tsx": {
+      "code": "NAVTRE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/chats/hooks/use-helpers.hook.ts": {
+      "code": "USEHLP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/chats/components/subagents.component.tsx": {
+      "code": "SUBAGS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/count.component.tsx": {
+      "code": "COUNT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/sandboxes.component.tsx": {
+      "code": "SBXS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
     }
   }
 }

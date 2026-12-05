@@ -25,6 +25,8 @@ export interface ChatTile {
   readonly shown: boolean;
   /** Mostra a janela do navegador do app (uma porta de um sandbox aberta pelo chat). */
   readonly browse?: (() => void) | undefined;
+  /** Abre outro chat (um subagente que este chamou) numa janela ao lado, com a tela dividida. */
+  readonly openBeside?: ((id: string) => void) | undefined;
 }
 
 /** Os agentes e as salas de um lugar, que os chats mostram (com quem cada um conversa) e oferecem. */
@@ -70,6 +72,8 @@ export interface ChatsSlot {
   readonly renderMark?: ((id: string) => ReactNode) | undefined;
   /** O título de um chat (para o nome da aba dele), se ele tem um. */
   readonly titleOf?: ((id: string) => string | undefined) | undefined;
+  /** O rosto pequeno de um chat (o mascote do agente, a marca do provedor), se ele existe. */
+  readonly renderFace?: ((id: string, crew: Crew) => ReactNode) | undefined;
 }
 
 /** O chat de uma janela, se ela mostra um (ou o começo de um: `undefined`); nenhum, se não. */
@@ -120,6 +124,11 @@ export function useChatTiles(tiles: Tiles): {
           // Maximizada, uma janela esconderia o navegador.
           if (tiles.maximized !== undefined) tiles.toggleMaximize(tiles.maximized);
           tiles.open({ kind: 'browser' });
+        },
+        openBeside: (id) => {
+          // Maximizada, a janela ficaria com o chat numa aba, em vez de dividir a tela.
+          if (tiles.maximized !== undefined) tiles.toggleMaximize(tiles.maximized);
+          tiles.open({ kind: 'chat', slug: id, project: shown.project });
         },
         opened: (created) =>
           tiles.show(tab.id, { kind: 'chat', slug: created, project: shown.project }),

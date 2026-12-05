@@ -135,4 +135,29 @@ describe('useThread', () => {
     );
     unmount();
   });
+
+  test('[USETHR-BUS-U04] subagents are apart from the delegated chats: read only to know whether they work or wait, their conversations do not join', async () => {
+    const calls = mainAnswering();
+    const helper: Chat = {
+      id: 'parte',
+      title: 'testes',
+      runtime: person.runtime,
+      createdAt: '2026-11-26T10:05:00.000Z',
+      subagent: { caller: 'pessoa', label: 'testes' },
+    };
+    const { result, unmount } = renderHook(() =>
+      useThread('pessoa', [...chats, helper], activity, { poll: 60_000 }),
+    );
+    await waitFor(() =>
+      expect(calls).toStrictEqual([
+        { channel: 'chats:history', input: { id: 'autor' } },
+        { channel: 'chats:seen', input: { id: 'autor' } },
+        { channel: 'chats:history', input: { id: 'parte' } },
+      ]),
+    );
+    await waitFor(() => expect(result.current.histories).toStrictEqual([history]));
+    expect(result.current.members).toStrictEqual([maker]);
+    expect(result.current.helpers).toStrictEqual([helper]);
+    unmount();
+  });
 });

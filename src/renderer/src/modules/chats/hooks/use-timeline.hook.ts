@@ -50,9 +50,6 @@ interface Entry {
 /** As ferramentas que mandam uma mensagem a outro agente (o nome muda com o provedor). */
 const SENDS = /(?:^|\.|__)(?:delegate|continue_agent)$/;
 
-/** A ferramenta que passa partes do trabalho a subagentes. */
-const HELPS = /(?:^|\.|__)run_subagents$/;
-
 /** Um campo de texto da entrada da ferramenta, que pode vir cortada no meio. */
 function fieldOf(input: string, name: string): string | undefined {
   return new RegExp(`"${name}"\\s*:\\s*"([^"]*)"`).exec(input)?.[1];
@@ -82,30 +79,10 @@ function delivers(tool: ToolEvent, caller: Chat, received: Entry): boolean {
   return chat.parent === caller.id && chat.subject?.slug === fieldOf(tool.input, 'agent');
 }
 
-/** Quando a chamada terminou (nenhum: ela ainda espera os subagentes). */
-function endOf(tool: ToolEvent, caller: Chat, entries: readonly Entry[]): string | undefined {
-  const done = entries.find(
-    ({ chat, event }) =>
-      chat.id === caller.id && event.type === 'result' && event.call === tool.call,
-  );
-  return done?.event.at;
-}
-
-/** As mensagens que uma chamada da `run_subagents` mandou: as que os subagentes dela receberam enquanto ela esperava. */
-function helpedBy(tool: ToolEvent, caller: Chat, entries: readonly Entry[]): Entry[] {
-  const end = endOf(tool, caller, entries);
-  return entries.filter(
-    ({ chat, event, at }) =>
-      event.type === 'user' &&
-      chat.subagent?.caller === caller.id &&
-      at >= tool.at &&
-      (end === undefined || at <= end),
-  );
-}
-
 /**
  * Quem mandou cada mensagem e quais chamadas viraram mensagem (elas não aparecem como ferramenta: a
- * mensagem já está na conversa). Uma chamada recusada não tem mensagem e continua aparecendo.
+ * mensagem já está na conversa). Uma chamada recusada não tem mensagem e continua aparecendo. Os
+ * subagentes não entram na conversa: a chamada deles fica no trecho de quem chamou, como um comando.
  */
 function sendsOf(entries: readonly Entry[]): {
   readonly senders: ReadonlyMap<Entry, Chat>;
@@ -114,14 +91,7 @@ function sendsOf(entries: readonly Entry[]): {
   const senders = new Map<Entry, Chat>();
   const hidden = new Set<string>();
   for (const { event, chat } of entries) {
-    if (event.type !== 'tool') continue;
-    if (HELPS.test(event.name)) {
-      const helped = helpedBy(event, chat, entries).filter((entry) => !senders.has(entry));
-      for (const entry of helped) senders.set(entry, chat);
-      if (helped.length > 0) hidden.add(`${chat.id} ${event.call}`);
-      continue;
-    }
-    if (!SENDS.test(event.name)) continue;
+    if (event.type !== 'tool' || !SENDS.test(event.name)) continue;
     const received = entries.find(
       (entry) => entry.part > OUTSIDE && !senders.has(entry) && delivers(event, chat, entry),
     );

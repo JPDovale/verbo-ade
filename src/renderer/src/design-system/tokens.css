@@ -1493,6 +1493,11 @@
  * Um painel na camada de cima do app (um popover), preso embaixo de quem o abriu e alinhado pela
  * direita dele; sem espaço, vira para cima ou para o outro lado. Escapa de toda área que rola.
  */
+/* Da largura do que abre o painel ancorado (a linha da barra lateral que mostra os detalhes). */
+@utility anchor-width {
+  width: anchor-size(width);
+}
+
 @utility anchored {
   inset: auto;
   margin: 0.375rem 0;

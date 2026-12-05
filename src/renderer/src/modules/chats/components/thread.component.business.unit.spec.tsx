@@ -105,23 +105,11 @@ describe('ThreadComponent', () => {
     expect(speeches(container)).toStrictEqual(['Claude Code', 'Claude Code', 'Rigel verbo/tarefa']);
   });
 
-  test('[THREAD-BUS-U04] a subagent speaks by the label of its part and its provider; the caller, only waiting for it, does not show as working', () => {
+  test('[THREAD-BUS-U04] a run_subagents call shows in the turn of whoever called, as a process line; the caller, waiting for it, shows as working', () => {
     document.documentElement.lang = 'en';
-    const helper: Chat = {
-      ...person,
-      id: 'parte',
-      runtime: {
-        provider: 'codex',
-        model: 'gpt-6.2-sol',
-        reasoningEffort: 'medium',
-        approvalPolicy: 'never',
-        sandbox: 'workspace-write',
-      },
-      subagent: { caller: 'pessoa', label: 'testes da API' },
-    };
     const handed: ChatEvent = {
       type: 'tool',
-      at: '2026-11-26T10:00:01.500Z',
+      at: '2026-11-26T10:00:02.500Z',
       call: 'c1',
       name: 'mcp__verbo__run_subagents',
       input: '{"subagents":[{"label":"testes da API"',
@@ -131,15 +119,17 @@ describe('ThreadComponent', () => {
         crew={crew}
         onStop={() => {}}
         parts={[
-          { ...quiet, chat: person, events: [asked, handed], running: true },
-          { ...quiet, chat: helper, events: [task], running: true },
+          { ...quiet, chat: person, events: [asked] },
+          { ...quiet, chat: maker, events: [task, handed], running: true },
         ]}
       />,
     );
-    expect(speeches(container)).toStrictEqual(['Claude Code', 'testes da API · Codex']);
-    expect(within(container).queryByRole('button', { name: 'Stop Claude Code' })).toBe(null);
+    expect(speeches(container)).toStrictEqual(['Claude Code', 'Rigel verbo/tarefa']);
+    expect(within(container).getByRole('button', { name: 'Stop Rigel' }).tagName).toBe('BUTTON');
     expect(
-      within(container).getByRole('button', { name: 'Stop testes da API · Codex' }).tagName,
-    ).toBe('BUTTON');
+      within(container)
+        .getByRole('button', { name: 'testes da API – not started' })
+        .getAttribute('disabled'),
+    ).toBe('');
   });
 });

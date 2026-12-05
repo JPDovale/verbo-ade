@@ -23,13 +23,9 @@ export interface ThreadPart {
 
 const PROVIDERS = { 'claude-code': 'Claude Code', codex: 'Codex' } as const;
 
-/**
- * Como chamar quem fala numa conversa: o agente, a sala, o subagente (pela parte dele) ou, sem
- * nenhum deles, o provedor.
- */
+/** Como chamar quem fala numa conversa: o agente, a sala ou, sem nenhum deles, o provedor. */
 function nameOf(chat: Chat, crew: Crew): string {
-  const { subject, subagent } = chat;
-  if (subagent) return `${subagent.label} · ${PROVIDERS[chat.runtime.provider]}`;
+  const { subject } = chat;
   if (!subject) return PROVIDERS[chat.runtime.provider];
   const known = subject.kind === 'agent' ? crew.agents : crew.rooms;
   return known.find((candidate) => candidate.slug === subject.slug)?.name ?? subject.slug;
@@ -106,15 +102,13 @@ function Turn({
 /**
  * Quem aparece trabalhando na sala. Quem conduz e está só esperando um agente a quem delegou não
  * aparece (o turno dele continua rodando por baixo): fica só quem está trabalhando na vez. Um pedido
- * dele à pessoa sempre aparece.
+ * dele à pessoa sempre aparece. Quem espera os próprios subagentes aparece trabalhando: eles não estão
+ * na sala, e os processos deles andam no trecho dele.
  */
 function busyOf(parts: readonly ThreadPart[]): ReadonlySet<string> {
   const running = parts.filter((part) => part.running);
   const waiting = (part: ThreadPart): boolean =>
-    !part.asking &&
-    running.some(
-      ({ chat }) => chat.parent === part.chat.id || chat.subagent?.caller === part.chat.id,
-    );
+    !part.asking && running.some(({ chat }) => chat.parent === part.chat.id);
   return new Set(running.filter((part) => !waiting(part)).map((part) => part.chat.id));
 }
 

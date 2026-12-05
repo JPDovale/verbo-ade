@@ -4,6 +4,7 @@ import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
+import { Text } from '../../../design-system/primitives/text.primitive';
 import { QueueComponent } from './queue.component';
 
 /** A ponte de verdade, com a fila respondendo o que se der. */
@@ -53,7 +54,7 @@ const board = (runs: readonly TestRun[]) =>
   ok({ parallel: 1, suites: [], runs, total: runs.length });
 
 describe('QueueComponent', () => {
-  test('[QUEU0-BUS-U01] with something live, one line says how many run, wait, are left and failed; pressing it opens the tests', async () => {
+  test('[QUEU0-BUS-U01] with something live, an item says in icons how many run, wait, how many suites went and failed; pressing it opens the tests', async () => {
     document.documentElement.lang = 'pt';
     mainAnswering({ 'tests:list': board([byYou, byChat, running]) });
     pressed.splice(0);
@@ -61,43 +62,47 @@ describe('QueueComponent', () => {
     const line = await within(container).findByRole('button', {
       name: 'Testes 1 rodando · 2 na fila · 5 baterias faltam · 1 falha',
     });
+    expect(line.textContent).toBe('Testes121/61');
     fireEvent.click(line);
     expect(pressed).toStrictEqual(['tests']);
-    expect(within(container).getByRole('img').getAttribute('class')).toBe(
-      'size-2 shrink-0 fill-current animate-pulse text-faint',
+    expect(within(container).getByRole('status').getAttribute('aria-label')).toBe(
+      '1 rodando · 2 na fila · 5 baterias faltam · 1 falha',
     );
     unmount();
     document.documentElement.lang = 'en';
   });
 
-  test('[QUEU0-BUS-U02] focusing the line shows each live run (its dot titled by the state): who asked, its state and how many suites went', async () => {
+  test('[QUEU0-BUS-U02] focusing the item shows each live run as wide as it: the face and name of who asked, its turn or its suites, and its failures', async () => {
     document.documentElement.lang = 'en';
     mainAnswering({ 'tests:list': board([byYou, byChat, running]) });
     const { container, unmount } = render(
-      <QueueComponent onOpen={press} project={shop} titleOf={(chat) => titles.get(chat)} />,
+      <QueueComponent
+        faceOf={(chat) => <Text inline>{`[${chat}]`}</Text>}
+        onOpen={press}
+        project={shop}
+        titleOf={(chat) => titles.get(chat)}
+      />,
     );
     fireEvent.focus(await within(container).findByRole('button'));
     const card = await within(container).findByRole('tooltip');
-    expect(card.textContent).toBe(
-      'runningvega – running · slot 1 · 1/2queuedFix the login – queued (0 ahead) · 0/2queuedyou – queued (1 ahead) · 0/2',
+    expect(card.textContent).toBe('[chat-1]vega1/21[chat-2]Fix the login#1you#2');
+    expect(card.getAttribute('class')).toBe(
+      'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text anchor-width gap-2 p-2.5',
     );
     unmount();
   });
 
-  test('[QUEU0-BUS-U03] only waiting runs make a still dot; a chat without a title shows its id', async () => {
+  test('[QUEU0-BUS-U03] only waiting runs show no working sign; a chat without a title or face shows its id', async () => {
     document.documentElement.lang = 'en';
     mainAnswering({ 'tests:list': board([byChat]) });
     const { container, unmount } = render(<QueueComponent onOpen={press} project={shop} />);
     const line = await within(container).findByRole('button', {
       name: 'Tests 1 queued · 2 suites left',
     });
-    expect(within(container).getByRole('img').getAttribute('class')).toBe(
-      'size-2 shrink-0 fill-current text-faint',
-    );
+    expect(line.textContent).toBe('Tests10/2');
+    expect(within(container).queryByRole('status')).toBe(null);
     fireEvent.focus(line);
-    expect((await within(container).findByRole('tooltip')).textContent).toBe(
-      'queuedchat-2 – queued (0 ahead) · 0/2',
-    );
+    expect((await within(container).findByRole('tooltip')).textContent).toBe('chat-2#1');
     unmount();
   });
 

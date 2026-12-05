@@ -12,11 +12,15 @@ import { CopyComponent } from './copy.component';
 import { PictureComponent } from './picture.component';
 import { EvalsComponent } from './evals.component';
 import { RetargetComponent } from './retarget.component';
+import { SubagentsComponent } from './subagents.component';
 import { ToolComponent } from './tool.component';
 import { ToolsComponent } from './tools.component';
 import { useTypewriter } from '../hooks/use-typewriter.hook';
 
 type ResultEvent = Extract<ChatEvent, { type: 'result' }>;
+
+/** A ferramenta que passa partes do trabalho a subagentes: aparece como processos, fora dos grupos. */
+const HELPS = /(?:^|\.|__)run_subagents$/;
 
 interface EntryProps {
   readonly chat: string;
@@ -63,6 +67,19 @@ function LoneResult({
   );
 }
 
+/** Uma ferramenta: a chamada de subagentes como processos; as outras, como comandos. */
+function ToolEntry(props: {
+  readonly chat: string;
+  readonly tool: Extract<ChatEvent, { type: 'tool' }>;
+  readonly result: ResultEvent | undefined;
+}): ReactElement {
+  return HELPS.test(props.tool.name) ? (
+    <SubagentsComponent {...props} />
+  ) : (
+    <ToolComponent {...props} />
+  );
+}
+
 /** O turno retomado depois que o servidor parou no meio dele. */
 function Resumed(): ReactElement {
   return <Divider>{useWording().resumed}</Divider>;
@@ -100,7 +117,7 @@ function Entry({ chat, event, results, tools, final = false }: EntryProps): Reac
     case 'reasoning':
       return <Bubble variant="reasoning">{event.text}</Bubble>;
     case 'tool':
-      return <ToolComponent chat={chat} result={results.get(event.call)} tool={event} />;
+      return <ToolEntry chat={chat} result={results.get(event.call)} tool={event} />;
     case 'result':
       return <LoneResult event={event} tools={tools} />;
     case 'image':
@@ -141,13 +158,14 @@ const ASIDES: ReadonlySet<ChatEvent['type']> = new Set(['image', 'ask']);
 /**
  * Os eventos em itens: ferramentas seguidas viram um grupo só (o que não aparece, as imagens e os
  * pedidos respondidos no meio delas não o partem; esses vêm depois do grupo); o resto fica como veio.
+ * A chamada de subagentes fica sozinha, à mostra: ela é o trabalho que anda, não um comando a mais.
  */
 function blocksOf(events: readonly ChatEvent[], tools: ReadonlySet<string>): Block[] {
   const blocks: Block[] = [];
   let group: ToolEvent[] | undefined;
   events.forEach((event, index) => {
     if (silent(event, tools)) return;
-    if (event.type !== 'tool') {
+    if (event.type !== 'tool' || HELPS.test(event.name)) {
       if (!ASIDES.has(event.type)) group = undefined;
       return void blocks.push({ kind: 'event', event, index });
     }

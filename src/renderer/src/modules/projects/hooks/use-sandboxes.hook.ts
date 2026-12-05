@@ -25,6 +25,8 @@ export interface Sandboxes {
   readonly start: (id: string) => Promise<AppError | undefined>;
   readonly stop: (id: string) => Promise<AppError | undefined>;
   readonly remove: (id: string) => Promise<AppError | undefined>;
+  /** Abre uma porta (de um sandbox) no navegador do app. */
+  readonly visit: (port: number) => void;
   /** Quantos sandboxes do projeto podem estar no ar ao mesmo tempo nesta máquina (`null`: sem limite). */
   readonly limitOf: (project: string) => number | null;
   /** Grava o limite do projeto (`null` tira); os que esperavam na fila sobem se couberem. */
@@ -77,6 +79,7 @@ export function useSandboxes(poll = POLL_MS): Sandboxes {
     start: (id) => act(() => window.verbo.sandboxes.start({ id })),
     stop: (id) => act(() => window.verbo.sandboxes.stop({ id })),
     remove: (id) => act(() => window.verbo.sandboxes.remove({ id })),
+    visit: (port) => void window.verbo.browser.open({ url: `http://localhost:${String(port)}` }),
     limitOf: (project) => (state.status === 'ready' ? (state.limits[project] ?? null) : null),
     setLimit: (project, limit) => act(() => window.verbo.sandboxes.limit({ project, limit })),
   };

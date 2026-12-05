@@ -256,4 +256,26 @@ describe('ConversationComponent', () => {
     rerender(<ConversationComponent chat="ola" events={turns} running={false} />);
     expect(view.getAllByRole('button', { name: /^Cop/ })).toHaveLength(2);
   });
+
+  test('[CHCONC-BUS-U10] a subagents call stands alone, as process lines, and splits the commands around it instead of joining them', () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({});
+    const input = '{"subagents":[{"label":"um","task":"Faça um"}]}';
+    const { container } = render(
+      <ConversationComponent
+        chat="ola"
+        events={[
+          { type: 'tool', at, call: 'c1', name: 'Bash', input: 'ls' },
+          { type: 'tool', at, call: 'c2', name: 'mcp__verbo__run_subagents', input },
+          { type: 'tool', at, call: 'c3', name: 'Bash', input: 'pwd' },
+        ]}
+        running={false}
+      />,
+    );
+    expect(
+      within(container)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toStrictEqual(['Bash', 'um – not started', 'Bash']);
+  });
 });

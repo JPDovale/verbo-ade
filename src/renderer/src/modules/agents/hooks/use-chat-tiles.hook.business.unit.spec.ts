@@ -85,4 +85,16 @@ describe('useChatTiles', () => {
     act(() => firstOf(result)?.closeChats(['um', 'dois']));
     expect(result.current.tiles.tabs.map((tab) => tab.context.kind)).toStrictEqual(['browser']);
   });
+
+  test('[AGCHTH-BUS-U07] a chat opens another (its subagent) in a window beside it, splitting the screen even from a maximized one', () => {
+    const { result } = renderHook(() => useBoth());
+    act(() => result.current.chats.open('ola', '/loja'));
+    act(() => firstOf(result)?.toggleMaximize());
+    act(() => firstOf(result)?.openBeside?.('parte'));
+    expect(result.current.tiles.maximized).toBe(undefined);
+    expect(shownOf(result)).toStrictEqual([
+      [{ id: 'w0', context: { kind: 'chat', slug: 'ola', project: '/loja' } }],
+      [{ id: 'w1', context: { kind: 'chat', slug: 'parte', project: '/loja' } }],
+    ]);
+  });
 });

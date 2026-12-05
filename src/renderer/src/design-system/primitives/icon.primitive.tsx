@@ -15,6 +15,7 @@ import {
   ChartNoAxesCombined,
   GitPullRequest,
   GitMerge,
+  Hourglass,
   GitPullRequestClosed,
   Bot,
   ShieldQuestion,
@@ -25,6 +26,7 @@ import {
   SquareTerminal,
   Check,
   ChevronsUpDown,
+  Container,
   Copy,
   Download,
   KeyRound,
@@ -64,6 +66,8 @@ const ICONS = {
   gallery: LayoutGrid,
   /** Os testes de um projeto. */
   lab: FlaskConical,
+  /** Os sandboxes de um projeto: a aplicação no ar numa cópia. */
+  sandbox: Container,
   metrics: ChartNoAxesCombined,
   pull: GitPullRequest,
   /** Um PR mergeado. */
@@ -80,6 +84,8 @@ const ICONS = {
   add: Plus,
   login: LogIn,
   test: Play,
+  /** Esperando a vez numa fila. */
+  queued: Hourglass,
   remove: Trash2,
   archive: Archive,
   unarchive: ArchiveRestore,

@@ -4,7 +4,7 @@ import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
-import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
+import type { Sandbox, TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import { useRevision } from '../../projects/hooks/use-revision.hook';
 import { useChatTiles } from '../hooks/use-chat-tiles.hook';
 import { useTiles } from '../hooks/use-tiles.hook';
@@ -46,10 +46,29 @@ const running: TestRun = {
   error: null,
 };
 
-/** A ponte de verdade: um agente no lugar pedido, nenhuma sala e a fila de testes dada (vazia). */
-function mainAnswering(runs: readonly TestRun[] = []): void {
+/** Um sandbox no ar no projeto. */
+const up: Sandbox = {
+  id: 'login',
+  kind: 'sandbox',
+  project: '/loja',
+  name: 'login',
+  path: '/loja/.verbo/sandboxes/login',
+  from: 'main',
+  branch: 'verbo/login',
+  ports: { PORT: 4100 },
+  status: 'running',
+  url: 'http://localhost:4100',
+  error: null,
+};
+
+/**
+ * A ponte de verdade: um agente no lugar pedido, nenhuma sala, a fila de testes dada (vazia) e os
+ * sandboxes dados (nenhum).
+ */
+function mainAnswering(runs: readonly TestRun[] = [], sandboxes: readonly Sandbox[] = []): void {
   const answers: Record<string, unknown> = {
     'tests:list': ok({ parallel: 1, suites: [], runs, total: runs.length }),
+    'sandboxes:list': ok({ sandboxes, limits: {} }),
     'agents:list': ok({ agents: [vega], invalid: [] }),
     'agents:scripts': ok({ scripts: {} }),
     'rooms:list': ok({ rooms: [], invalid: [] }),
@@ -162,6 +181,18 @@ describe('GroupComponent', () => {
     const view = within(container);
     fireEvent.click(await view.findByRole('button', { name: 'Tests 1 running · 1 suite left' }));
     expect(container.querySelector('output')?.textContent).toBe('{"kind":"tests","slug":"/loja"}');
+    unmount();
+  });
+
+  test('[GROUP-BUS-U07] a project with a sandbox up shows it in an item above the chats, opening that sandbox', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering([], [up]);
+    const { container, unmount } = render(<Harness root="/loja" />);
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'Sandboxes 1 up' }));
+    expect(container.querySelector('output')?.textContent).toBe(
+      '{"kind":"sandbox","slug":"login"}',
+    );
     unmount();
   });
 });

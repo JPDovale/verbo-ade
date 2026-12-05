@@ -1,10 +1,11 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import {
   NavGroup,
   type NavGroupProps,
 } from '../../../design-system/primitives/nav-group.primitive';
 import type { PlaceGroup } from '../../projects/components/place.component';
 import { QueueComponent } from '../../projects/components/queue.component';
+import { SandboxesComponent } from '../../projects/components/sandboxes.component';
 import type { Revision } from '../../projects/hooks/use-revision.hook';
 import { useWording } from '../../projects/hooks/use-wording.hook';
 import type { ChatsSlot, useChatTiles } from '../hooks/use-chat-tiles.hook';
@@ -55,8 +56,8 @@ function buttonsOf(
 
 /**
  * Um grupo da barra lateral: o cabeçalho, com os botões dele e o "+" (que começa um chat ali), e
- * embaixo, num projeto, a fila de testes (enquanto algo anda) e os chats. Agentes, salas e
- * sandboxes se criam na galeria do lugar.
+ * embaixo, num projeto, a fila de testes e os sandboxes (cada um enquanto algo anda) e os chats.
+ * Agentes, salas e sandboxes se criam na galeria do lugar.
  */
 export function GroupComponent(props: GroupProps): ReactElement {
   const wording = useWording();
@@ -65,6 +66,8 @@ export function GroupComponent(props: GroupProps): ReactElement {
   const { root, header } = group;
   const crew = useCrew(root, props.revision);
   const folders = foldersOf(group);
+  const faceOf = (id: string): ReactNode =>
+    chats?.renderFace?.(id, { agents: crew.agents, rooms: crew.rooms });
   return (
     <NavGroup
       {...group.header}
@@ -77,11 +80,26 @@ export function GroupComponent(props: GroupProps): ReactElement {
       buttons={buttonsOf(props, agentWording, wording.metrics)}
     >
       {root !== undefined && (
-        <QueueComponent
-          onOpen={() => props.tiles.open({ kind: 'tests', slug: root })}
-          project={root}
-          titleOf={chats?.titleOf}
-        />
+        <>
+          <QueueComponent
+            faceOf={faceOf}
+            onOpen={() => props.tiles.open({ kind: 'tests', slug: root })}
+            project={root}
+            titleOf={chats?.titleOf}
+          />
+          <SandboxesComponent
+            faceOf={faceOf}
+            onBrowse={() => props.tiles.open({ kind: 'browser' })}
+            onOpen={(id) =>
+              props.tiles.open(
+                id === undefined
+                  ? { kind: 'gallery', project: root }
+                  : { kind: 'sandbox', slug: id },
+              )
+            }
+            project={root}
+          />
+        </>
       )}
       {chats?.renderSection({
         folders,

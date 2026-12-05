@@ -93,7 +93,7 @@ export function useDock(source: DockSource): Dock {
     stop: (id) => void all.stop(id),
     cancel: (id) => void tests.cancel(id),
     visit: (port) => {
-      void window.verbo.browser.open({ url: `http://localhost:${String(port)}` });
+      all.visit(port);
       source.onBrowse?.();
     },
   };

@@ -11,13 +11,18 @@ type History = OutputOf<typeof chatsContract.history>;
 export interface Thread {
   /** Os chats delegados a partir do aberto (vazio: ele conversa sozinho). */
   readonly members: readonly Chat[];
-  /** O histórico de cada um, na ordem deles (os que já chegaram). */
+  /**
+   * Os subagentes do aberto e dos delegados: rodam à parte, cada um no próprio chat, e não entram na
+   * conversa (ela os mostra como processos).
+   */
+  readonly helpers: readonly Chat[];
+  /** O histórico de cada delegado, na ordem deles (os que já chegaram). */
   readonly histories: readonly History[];
   /** A conversa que pediu a tarefa ao chat aberto (nenhuma: ele é da pessoa, ou ela sumiu). */
   readonly caller: History | undefined;
-  /** Algum dos delegados está respondendo. */
+  /** Algum dos delegados (ou dos subagentes) está respondendo. */
   readonly busy: boolean;
-  /** O primeiro pedido que um deles espera a pessoa responder (nenhum). */
+  /** O primeiro pedido que um deles (ou um subagente) espera a pessoa responder (nenhum). */
   readonly asking: { readonly chat: Chat; readonly pending: Pending } | null;
   /** Responde o pedido de um deles. */
   readonly answer: (chat: string, ask: string, answer: Answer) => Promise<void>;
@@ -35,7 +40,8 @@ function askingOf(histories: readonly History[]): Thread['asking'] {
 }
 
 /**
- * Os históricos das conversas delegadas a partir do chat aberto: lidos quando entram, relidos
+ * Os históricos das conversas delegadas a partir do chat aberto (e das dos subagentes, que só contam
+ * para saber se trabalham ou esperam a pessoa): lidos quando entram, relidos
  * quando a atividade dos chats muda e, enquanto um responde, a cada `poll` milissegundos. Vistos
  * aqui, eles deixam de ser não lidos.
  */
@@ -54,10 +60,12 @@ export function useThread(
   } = {},
 ): Thread {
   const family = useFamily(chats);
-  const members = opened === undefined ? [] : family.membersOf(opened);
+  const lineage = opened === undefined ? [] : family.membersOf(opened);
+  const members = lineage.filter((chat) => chat.subagent === undefined);
+  const helpers = lineage.filter((chat) => chat.subagent !== undefined);
   const parent = chats.find((chat) => chat.id === opened)?.parent;
   const asker = chats.find((chat) => chat.id === parent)?.id;
-  const key = [...members.map((chat) => chat.id), ...(asker ? [asker] : [])].join(' ');
+  const key = [...lineage.map((chat) => chat.id), ...(asker ? [asker] : [])].join(' ');
   const [loaded, setLoaded] = useState<ReadonlyMap<string, History>>(new Map());
   const load = useCallback(
     (id: string) =>
@@ -72,12 +80,15 @@ export function useThread(
       if (watching && activity.unread.includes(id)) void window.verbo.chats.seen({ id });
     }
   }, [key, activity, load, watching]);
-  const histories = members.flatMap((chat) => {
-    const history = loaded.get(chat.id);
-    return history ? [history] : [];
-  });
+  const historiesOf = (list: readonly Chat[]): History[] =>
+    list.flatMap((chat) => {
+      const history = loaded.get(chat.id);
+      return history ? [history] : [];
+    });
+  const histories = historiesOf(members);
+  const everyone = historiesOf(lineage);
   const caller = asker === undefined ? undefined : loaded.get(asker);
-  const running = [...histories, ...(caller ? [caller] : [])]
+  const running = [...everyone, ...(caller ? [caller] : [])]
     .filter((history) => history.running)
     .map((history) => history.chat.id)
     .join(' ');
@@ -90,10 +101,11 @@ export function useThread(
   }, [running, poll, load]);
   return {
     members,
+    helpers,
     histories,
     caller,
-    busy: histories.some((history) => history.running),
-    asking: askingOf(histories),
+    busy: everyone.some((history) => history.running),
+    asking: askingOf(everyone),
     answer: async (chat, ask, answer) => {
       await window.verbo.chats.answer({ id: chat, ask, answer });
       await load(chat);

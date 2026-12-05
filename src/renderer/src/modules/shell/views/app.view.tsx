@@ -8,6 +8,7 @@ import type { ChatsSlot } from '../../agents/hooks/use-chat-tiles.hook';
 import { useDesk } from '../../agents/hooks/use-desk.hook';
 import { PanelComponent as ChatPanel } from '../../chats/components/panel.component';
 import { ArchivedComponent } from '../../chats/components/archived.component';
+import { FaceComponent } from '../../chats/components/face.component';
 import { MarkComponent } from '../../chats/components/mark.component';
 import { SidebarComponent as ChatsSidebar } from '../../chats/components/sidebar.component';
 import { useActivity } from '../../chats/hooks/use-activity.hook';
@@ -21,11 +22,14 @@ import { ActivityBarComponent, type Section } from '../components/activity-bar.c
 import { BootComponent } from '../components/boot.component';
 import { TitleBarComponent } from '../components/title-bar.component';
 
-/** O que os chats dão às abas e à galeria: as arquivadas, o sinal do estado e o título de cada um. */
+/**
+ * O que os chats dão às abas, à galeria e à fila de testes: as arquivadas, o sinal do estado, o título
+ * e o rosto de cada um.
+ */
 function lookups(
   listed: readonly Chat[],
   statusOf: (chat: Chat) => Status,
-): Pick<ChatsSlot, 'renderArchived' | 'renderMark' | 'titleOf'> {
+): Pick<ChatsSlot, 'renderArchived' | 'renderMark' | 'titleOf' | 'renderFace'> {
   return {
     renderArchived: ({ folders, crew, open }) => (
       <ArchivedComponent chats={listed} crew={crew} folders={folders} onOpen={open} />
@@ -35,6 +39,10 @@ function lookups(
       return chat && <MarkComponent status={statusOf(chat)} />;
     },
     titleOf: (id) => listed.find((chat) => chat.id === id)?.title.trim() || undefined,
+    renderFace: (id, crew) => {
+      const chat = listed.find((one) => one.id === id);
+      return chat && <FaceComponent chat={chat} crew={crew} size="small" />;
+    },
   };
 }
 

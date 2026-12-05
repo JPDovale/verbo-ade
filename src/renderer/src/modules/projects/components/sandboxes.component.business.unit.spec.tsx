@@ -1,0 +1,122 @@
+import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { ok } from '../../../../../shared/kernel/result';
+import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
+import { Text } from '../../../design-system/primitives/text.primitive';
+import { SandboxesComponent } from './sandboxes.component';
+
+interface Call {
+  readonly channel: string;
+  readonly input: unknown;
+}
+
+/** A ponte de verdade, com os sandboxes dados, anotando cada chamada. */
+function mainAnswering(sandboxes: readonly Sandbox[]): Call[] {
+  const calls: Call[] = [];
+  const answers: Record<string, unknown> = {
+    'sandboxes:list': ok({ sandboxes, limits: {} }),
+    'browser:open': ok({ tabs: [], active: null }),
+  };
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
+    calls.push({ channel, input });
+    return Promise.resolve(answers[channel]);
+  });
+  return calls;
+}
+
+const shop = '/home/ana/loja';
+const login: Sandbox = {
+  id: 'login',
+  kind: 'sandbox',
+  project: shop,
+  name: 'login',
+  path: '/home/ana/.verbo-ade/sandboxes/login',
+  from: 'main',
+  branch: 'verbo/login',
+  ports: { PORT: 4100, API_PORT: 4101 },
+  status: 'running',
+  url: 'http://localhost:4100',
+  error: null,
+  chat: 'chat-1',
+};
+const rising: Sandbox = {
+  ...login,
+  id: 'carrinho',
+  name: 'carrinho',
+  branch: null,
+  status: 'starting',
+  url: null,
+  chat: undefined,
+};
+const stopped: Sandbox = { ...login, id: 'parado', status: 'stopped' };
+const elsewhere: Sandbox = { ...login, id: 'blog', project: '/home/ana/blog' };
+/** O que foi pedido ao item. */
+const asked: string[] = [];
+
+describe('SandboxesComponent', () => {
+  test('[SBXS-BUS-U01] with sandboxes up or on the way, an item says in icons how many are up and how many change; pressing it with several opens the list', async () => {
+    document.documentElement.lang = 'pt';
+    mainAnswering([login, rising, stopped, elsewhere]);
+    asked.splice(0);
+    const { container, unmount } = render(
+      <SandboxesComponent onOpen={(id) => asked.push(id ?? 'lista')} project={shop} />,
+    );
+    const item = await within(container).findByRole('button', {
+      name: 'Sandboxes 1 no ar · 1 mudando',
+    });
+    expect(item.textContent).toBe('Sandboxesno ar11');
+    fireEvent.click(item);
+    expect(asked).toStrictEqual(['lista']);
+    unmount();
+    document.documentElement.lang = 'en';
+  });
+
+  test('[SBXS-BUS-U02] focusing the item shows each one as wide as it: its state, the face of the chat that raised it, its branch, the ports when up (opening in the app browser) and the button that opens it', async () => {
+    document.documentElement.lang = 'en';
+    const calls = mainAnswering([login, rising]);
+    asked.splice(0);
+    const { container, unmount } = render(
+      <SandboxesComponent
+        faceOf={(chat) => <Text inline>{`[${chat}]`}</Text>}
+        onBrowse={() => asked.push('navegador')}
+        onOpen={(id) => asked.push(id ?? 'lista')}
+        project={shop}
+      />,
+    );
+    fireEvent.focus(await within(container).findByRole('button', { name: /^Sandboxes/ }));
+    const card = within(await within(container).findByRole('tooltip'));
+    expect(card.getAllByRole('button').map((one) => one.getAttribute('aria-label'))).toStrictEqual([
+      'Open port 4100 in the browser',
+      'Open port 4101 in the browser',
+      'Open verbo/login',
+      'Open carrinho',
+    ]);
+    expect(card.getByText('[chat-1]').tagName).toBe('SPAN');
+    fireEvent.click(card.getByRole('button', { name: 'Open port 4101 in the browser' }));
+    fireEvent.click(card.getByRole('button', { name: 'Open carrinho' }));
+    expect(asked).toStrictEqual(['navegador', 'carrinho']);
+    expect(calls.at(-1)).toStrictEqual({
+      channel: 'browser:open',
+      input: { url: 'http://localhost:4101' },
+    });
+    unmount();
+  });
+
+  test('[SBXS-BUS-U03] a single sandbox opens itself; with none up or on the way, nothing shows', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering([login]);
+    asked.splice(0);
+    const one = render(
+      <SandboxesComponent onOpen={(id) => asked.push(id ?? 'lista')} project={shop} />,
+    );
+    fireEvent.click(await within(one.container).findByRole('button', { name: 'Sandboxes 1 up' }));
+    expect(asked).toStrictEqual(['login']);
+    one.unmount();
+    mainAnswering([stopped, elsewhere]);
+    const none = render(<SandboxesComponent onOpen={() => {}} project={shop} />);
+    await waitFor(() => expect(none.container.innerHTML).toBe(''));
+    none.unmount();
+  });
+});

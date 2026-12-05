@@ -223,7 +223,7 @@ describe('useWording (projects)', () => {
     document.documentElement.lang = 'en';
   });
 
-  test('[PJWRDK-BUS-U09] the queue line counts only what there is, and each live run says who, its state and its suites', () => {
+  test('[PJWRDK-BUS-U09] the queue line counts only what there is, and the person who asked is you', () => {
     document.documentElement.lang = 'en';
     const { result } = renderHook(() => useWording());
     const run: TestRun = {
@@ -253,16 +253,16 @@ describe('useWording (projects)', () => {
       }),
       result.current.queueLine({ running: [], queued: [run], suites: { ...none, pending: 1 } }),
       result.current.queueLine({ running: [run], queued: [], suites: { ...none, failed: 1 } }),
-      result.current.queueRun(result.current.you, run),
+      result.current.you,
     ]).toStrictEqual([
       '1 running · 2 queued · 4 suites left · 2 failures',
       '1 queued · 1 suite left',
       '1 running · 1 failure',
-      'you – running · slot 2 · 1/2',
+      'you',
     ]);
   });
 
-  test('[PJWRDK-BUS-U10] the queue line and the live runs in Portuguese', () => {
+  test('[PJWRDK-BUS-U10] the queue line and the person who asked in Portuguese', () => {
     document.documentElement.lang = 'pt';
     const { result } = renderHook(() => useWording());
     const run: TestRun = {
@@ -294,12 +294,10 @@ describe('useWording (projects)', () => {
         queued: [run, run],
         suites: { passed: 0, failed: 3, pending: 6 },
       }),
-      result.current.queueRun('vega', run),
       result.current.you,
     ]).toStrictEqual([
       '2 rodando · 1 na fila · 1 bateria falta · 1 falha',
       '2 na fila · 6 baterias faltam · 3 falhas',
-      'vega – na fila (3 na frente) · 0/1',
       'você',
     ]);
     document.documentElement.lang = 'en';

@@ -1,6 +1,8 @@
-import type { ReactElement } from 'react';
+import { Fragment, type ReactElement } from 'react';
 import { NavItem, type NavItemProps } from '../../../design-system/primitives/nav-item.primitive';
 import { NavSection } from '../../../design-system/primitives/nav-section.primitive';
+import { NavTree } from '../../../design-system/primitives/nav-tree.primitive';
+import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Skeleton } from '../../../design-system/primitives/skeleton.primitive';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import type { PullView } from '../../../../../shared/schemas/metrics.schema';
@@ -193,7 +195,8 @@ function Item({
   const wording = useWording();
   const { chat, members } = entry;
   const family = [chat, ...members];
-  // Os subagentes contam no estado e na última mensagem, mas não mudam a linha de baixo.
+  // Os subagentes contam no estado e na última mensagem, mas não mudam a linha de baixo nem acendem
+  // o item: cada um tem a própria linha, na árvore embaixo dele.
   const agents = { chat, members: members.filter((one) => one.subagent === undefined) };
   const pull = shownPull(family.flatMap((one) => pulls?.get(one.id) ?? []));
   if (crew.loading === true) return <Skeleton rows={1} />;
@@ -210,7 +213,7 @@ function Item({
   return (
     <NavItem
       accessory={accessory}
-      active={family.some((one) => opened.includes(one.id))}
+      active={[agents.chat, ...agents.members].some((one) => opened.includes(one.id))}
       detail={saying === undefined ? detail : `${saying} · ${detail}`}
       emphasis={CALLING.has(status)}
       height="roomy"
@@ -236,13 +239,72 @@ function Item({
   );
 }
 
+/** Se o subagente pede um sinal: trabalha, espera a pessoa ou terminou sem ser visto. */
+function signals(status: Status): boolean {
+  return status === 'working' || CALLING.has(status);
+}
+
+/** Um subagente na árvore: a marca do provedor, a parte que ele faz e, enquanto pede, o sinal. */
+function Helper({
+  chat,
+  status,
+  opened,
+  onOpen,
+}: {
+  readonly chat: Chat;
+  readonly status: Status;
+  readonly opened: SidebarProps['opened'];
+  readonly onOpen: SidebarProps['onOpen'];
+}): ReactElement {
+  return (
+    <NavItem
+      accessory={signals(status) ? <MarkComponent status={status} /> : undefined}
+      active={opened.includes(chat.id)}
+      emphasis={CALLING.has(status)}
+      label={chat.subagent?.label ?? chat.title}
+      leading={<Brand name={chat.runtime.provider} size="mini" />}
+      onPress={() => onOpen(chat.id)}
+    />
+  );
+}
+
+/**
+ * Os subagentes da conversa (os dela e os dos agentes que trabalham para ela), numa árvore embaixo do
+ * item, do mais velho ao mais novo, como os arquivos de uma pasta. Ela se abre sozinha enquanto
+ * algum deles pede um sinal ou a conversa (ou um deles) está aberta; senão, fica fechada.
+ */
+function Tree({
+  entry,
+  opened,
+  statusOf,
+  onOpen,
+}: {
+  readonly entry: Entry;
+  readonly opened: SidebarProps['opened'];
+  readonly statusOf: (chat: Chat) => Status;
+  readonly onOpen: SidebarProps['onOpen'];
+}): ReactElement | null {
+  const helpers = entry.members.filter((one) => one.subagent !== undefined);
+  const family = [entry.chat, ...entry.members];
+  const unfolded =
+    helpers.some((one) => signals(statusOf(one))) || family.some((one) => opened.includes(one.id));
+  if (helpers.length === 0 || !unfolded) return null;
+  return (
+    <NavTree>
+      {helpers.map((one) => (
+        <Helper chat={one} key={one.id} onOpen={onOpen} opened={opened} status={statusOf(one)} />
+      ))}
+    </NavTree>
+  );
+}
+
 /**
  * Os chats de um grupo da barra lateral (a pasta pessoal ou um projeto), da última mensagem mais nova
  * para a mais velha, sem seções: o que cada um faz (espera aprovação, espera resposta, trabalha,
  * terminou sem ser visto, terminou, foi abandonado) aparece no próprio item. Os arquivados não
  * aparecem: ficam na galeria do lugar. Um chat só entra aqui depois de nascer (o que
  * ainda está sendo escrito fica só na janela dele). Os chats delegados ficam dentro do chat que os
- * abriu.
+ * abriu; os subagentes, numa árvore embaixo dele, cada um com a própria linha.
  */
 export function SidebarComponent({
   chats,
@@ -260,16 +322,18 @@ export function SidebarComponent({
     .toSorted((one, other) => lastOf(other).localeCompare(lastOf(one)));
   const live = entries.filter(({ chat }) => chat.archivedAt === undefined);
   const item = (entry: Entry): ReactElement => (
-    <Item
-      crew={crew}
-      entry={entry}
-      key={entry.chat.id}
-      onOpen={onOpen}
-      opened={opened}
-      pulls={pulls}
-      status={statusOf(entry.chat)}
-      task={taskOf?.(entry.chat, entry.members)}
-    />
+    <Fragment key={entry.chat.id}>
+      <Item
+        crew={crew}
+        entry={entry}
+        onOpen={onOpen}
+        opened={opened}
+        pulls={pulls}
+        status={statusOf(entry.chat)}
+        task={taskOf?.(entry.chat, entry.members)}
+      />
+      <Tree entry={entry} onOpen={onOpen} opened={opened} statusOf={statusOf} />
+    </Fragment>
   );
   return live.length > 0 ? <NavSection level="nested">{live.map(item)}</NavSection> : <></>;
 }

@@ -62,4 +62,20 @@ describe('HoverCard', () => {
     rerender(card(true));
     expect((await view.findByRole('tooltip')).textContent).toBe('dados do PR');
   });
+
+  test('[HOVERC-BUS-U04] wrapping an item of a list, it stretches the item to its line and opens as wide as it', () => {
+    const view = within(
+      render(
+        <HoverCard content="execuções" layout="stretch" width="anchor">
+          <button type="button">Testes</button>
+        </HoverCard>,
+      ).container,
+    );
+    const button = view.getByRole('button', { name: 'Testes' });
+    expect(button.parentElement?.className).toBe('flex w-full min-w-0 flex-col');
+    fireEvent.focus(button);
+    expect(view.getByRole('tooltip').className).toBe(
+      'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text anchor-width gap-2 p-2.5',
+    );
+  });
 });

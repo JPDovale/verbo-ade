@@ -184,51 +184,33 @@ describe('useTimeline', () => {
     ]);
   });
 
-  test('[USETIM-BUS-U04] each part a run_subagents call hands out is a message to its subagent, and the call disappears; a message after the call ended is not its own', () => {
-    const one: Chat = { ...person, id: 'parte-1', subagent: { caller: 'pessoa', label: 'um' } };
-    const two: Chat = { ...person, id: 'parte-2', subagent: { caller: 'pessoa', label: 'dois' } };
+  test('[USETIM-BUS-U04] a run_subagents call stays in the turn of whoever called it, as a command: its subagents are not in the conversation', () => {
     const parts = [
       {
         chat: person,
         events: [
           user(0, 'Divida'),
-          tool(1, 'a', 'mcp__verbo__run_subagents', '{"subagents":[{"label":"um"'),
+          tool(1, 'a', 'mcp__verbo__run_subagents', '{"subagents":[{"label":"um"}]}'),
           result(6, 'a'),
           said(7, 'Juntei'),
         ],
       },
-      { chat: one, events: [user(2, 'Faça um'), said(4, 'Um feito'), user(9, 'De novo')] },
-      { chat: two, events: [user(3, 'Faça dois'), said(5, 'Dois feito')] },
     ];
     const { result: timeline } = renderHook(() => useTimeline(parts));
     expect(timeline.current.map(line)).toStrictEqual([
       'person pessoa Divida',
-      'message pessoa parte-1 Faça um',
-      'message pessoa parte-2 Faça dois',
-      'turn parte-1 text',
-      'turn parte-2 text',
-      'turn pessoa text',
-      'person parte-1 De novo',
+      'turn pessoa tool,result,text',
     ]);
   });
 
-  test('[USETIM-BUS-U05] while run_subagents still waits, every message its subagents receive comes from the caller; a call that reached no one keeps showing', () => {
-    const one: Chat = { ...person, id: 'parte-1', subagent: { caller: 'pessoa', label: 'um' } };
+  test('[USETIM-BUS-U05] while run_subagents still waits, the call keeps showing in the turn of whoever leads', () => {
     const parts = [
       {
-        chat: person,
-        events: [
-          tool(0, 'a', 'verbo.run_subagents', '{"subagents":[]}'),
-          result(1, 'a'),
-          tool(2, 'b', 'run_subagents', '{"subagents":[{"label":"um"'),
-        ],
+        chat: lead,
+        events: [user(0, 'Faça'), tool(1, 'b', 'run_subagents', '{"subagents":[{"label":"um"')],
       },
-      { chat: one, events: [user(3, 'Faça um')] },
     ];
     const { result: timeline } = renderHook(() => useTimeline(parts));
-    expect(timeline.current.map(line)).toStrictEqual([
-      'turn pessoa tool,result',
-      'message pessoa parte-1 Faça um',
-    ]);
+    expect(timeline.current.map(line)).toStrictEqual(['person lider Faça', 'turn lider tool']);
   });
 });

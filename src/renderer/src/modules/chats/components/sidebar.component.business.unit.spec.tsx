@@ -407,22 +407,60 @@ describe('SidebarComponent (chats)', () => {
     expect(container.querySelectorAll('.h-14').length).toBe(2);
   });
 
-  test('[CHSIDC-BUS-U09] subagents live inside the chat that called them: no item of their own, their work counts for it, and the line below stays the model', () => {
+  test('[CHSIDC-BUS-U09] subagents hang in a tree under the chat that called them, each with its own line that opens it; their work counts for the chat, and the line below stays the model', () => {
     document.documentElement.lang = 'en';
     const helper: Chat = { ...hello, id: 'parte', subagent: { caller: 'ola', label: 'testes' } };
+    const opens: (string | undefined)[] = [];
     const { container } = render(
       <SidebarComponent
         activity={{ working: ['parte'], asking: [], approving: [], unread: [] }}
         crew={NOBODY}
         chats={[helper, hello]}
-        onOpen={() => {}}
+        onOpen={(id) => opens.push(id)}
         opened={['parte']}
       />,
     );
     const items = within(container).getAllByRole('button');
-    expect(items.map((button) => button.textContent)).toStrictEqual(['Oláclaude-opus-5-5']);
-    expect(items.map((button) => button.getAttribute('aria-current'))).toStrictEqual(['page']);
-    expect(within(container).getByLabelText('Working').tagName).toBe('OUTPUT');
+    expect(items.map((button) => button.textContent)).toStrictEqual([
+      'Oláclaude-opus-5-5',
+      'testes',
+    ]);
+    expect(items.map((button) => button.getAttribute('aria-current'))).toStrictEqual([
+      null,
+      'page',
+    ]);
+    expect(within(container).getAllByLabelText('Working').length).toBe(2);
+    fireEvent.click(within(container).getByRole('button', { name: 'Claude Code testes' }));
+    expect(opens).toStrictEqual(['parte']);
+  });
+
+  test('[CHSIDC-BUS-U11] the tree of subagents folds while none of them works or waits and neither the chat nor one of them is open', () => {
+    document.documentElement.lang = 'en';
+    const helper: Chat = { ...hello, id: 'parte', subagent: { caller: 'ola', label: 'testes' } };
+    const shown = (opened: readonly string[]) =>
+      render(
+        <SidebarComponent
+          activity={IDLE}
+          crew={NOBODY}
+          chats={[helper, hello]}
+          onOpen={() => {}}
+          opened={opened}
+        />,
+      );
+    const folded = shown([]);
+    expect(
+      within(folded.container)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toStrictEqual(['Oláclaude-opus-5-5']);
+    folded.unmount();
+    const unfolded = shown(['ola']);
+    expect(
+      within(unfolded.container)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toStrictEqual(['Oláclaude-opus-5-5', 'testes']);
+    unfolded.unmount();
   });
 
   test('[CHSIDC-BUS-U10] the right click on a chat opens the actions of its task: conclude, abandon, archive (faded while it cannot) and delete', () => {

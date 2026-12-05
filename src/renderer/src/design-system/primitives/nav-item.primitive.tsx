@@ -17,6 +17,10 @@ export interface NavItemProps {
   readonly accessory?: ReactNode;
   /** Uma linha discreta embaixo do nome (o codinome de um agente). */
   readonly detail?: string | undefined;
+  /** Ícones com números embaixo do nome, no lugar da linha discreta (o que anda numa fila de testes). */
+  readonly facts?: ReactNode;
+  /** O que o item diz a quem não o vê, no lugar do texto dele (quando embaixo do nome vão ícones). */
+  readonly spoken?: string | undefined;
   readonly height?: keyof typeof HEIGHTS;
   readonly label: string;
   /** O nome em destaque (peso 500, na cor do texto): algo ali pede a atenção da pessoa. */
@@ -35,6 +39,26 @@ function leadingOf(
   if (leading !== undefined && height === 'roomy')
     return <span className="flex size-10 shrink-0 items-center justify-center">{leading}</span>;
   return leading ?? (icon && <Icon name={icon} size="small" />);
+}
+
+/** O nome e, embaixo, a linha discreta ou os ícones com números. */
+function Name({
+  label,
+  emphasis,
+  detail,
+  facts,
+}: Pick<NavItemProps, 'label' | 'detail' | 'facts'> & {
+  readonly emphasis: boolean;
+}): ReactElement {
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className={emphasis ? 'truncate font-medium text-text' : 'truncate'}>{label}</span>
+      {detail && <span className="truncate text-xs text-faint">{detail}</span>}
+      {facts !== undefined && (
+        <span className="flex min-w-0 items-center gap-2.5 text-xs text-faint">{facts}</span>
+      )}
+    </span>
+  );
 }
 
 /** Com uma ação, quem acende é a linha inteira (a ação junto), para ela não ficar fora do realce. */
@@ -61,6 +85,8 @@ export function NavItem({
   leading,
   accessory,
   detail,
+  facts,
+  spoken,
   height = 'compact',
   label,
   emphasis = false,
@@ -74,6 +100,7 @@ export function NavItem({
   const item = (
     <button
       aria-current={active ? 'page' : undefined}
+      aria-label={spoken}
       className={`flex shrink-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm transition-colors ${HEIGHTS[height]} ${accessory ? 'min-w-0 flex-1' : shade}`}
       onClick={() => {
         setAsked(false);
@@ -82,10 +109,7 @@ export function NavItem({
       type="button"
     >
       {leadingOf(height, leading, icon)}
-      <span className="flex min-w-0 flex-col">
-        <span className={emphasis ? 'truncate font-medium text-text' : 'truncate'}>{label}</span>
-        {detail && <span className="truncate text-xs text-faint">{detail}</span>}
-      </span>
+      <Name detail={detail} emphasis={emphasis} facts={facts} label={label} />
     </button>
   );
   const line = withAccessory(item, accessory, shade);

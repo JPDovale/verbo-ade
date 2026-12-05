@@ -22,6 +22,8 @@ import { useConversation, type Conversation, type Message } from '../hooks/use-c
 import type { Activity } from '../hooks/use-activity.hook';
 import { usePresence } from '../hooks/use-presence.hook';
 import { useThread, type Thread } from '../hooks/use-thread.hook';
+import { useHelpers } from '../hooks/use-helpers.hook';
+import { useStatus } from '../hooks/use-status.hook';
 import { useImages } from '../hooks/use-images.hook';
 import { useViewer } from '../hooks/use-viewer.hook';
 import { useTask, type Task } from '../hooks/use-task.hook';
@@ -392,7 +394,7 @@ function Where({
   );
 }
 
-/** O pedido de um agente que trabalha para o chat aberto, dizendo de quem é. */
+/** O pedido de um agente (ou subagente) que trabalha para o chat aberto, dizendo de quem é. */
 function MemberAsk({
   thread,
   asking,
@@ -408,7 +410,7 @@ function MemberAsk({
   return (
     <>
       <Text size="small" tone="muted">
-        {wording.askedBy(agent?.name ?? chat.title)}
+        {wording.askedBy(chat.subagent?.label ?? agent?.name ?? chat.title)}
       </Text>
       <AskComponent
         onAnswer={(answer) => void thread.answer(chat.id, pending.id, answer)}
@@ -652,6 +654,7 @@ function MessageBox({
  * caixa (lembrados para o próximo), e a primeira mensagem cria o chat e a janela passa a mostrá-lo.
  * Os agentes e as salas não se escolhem aqui: o próprio chat os chama quando a tarefa pede. Cada
  * chamada abre uma conversa com eles, que aparece aqui mesmo, junto, como uma conversa entre vários.
+ * Os subagentes não entram nela: aparecem como processos, e cada um abre o próprio chat ao lado.
  * Quando o turno pede algo à pessoa (uma permissão, perguntas), o pedido toma o lugar da caixa. Num
  * projeto, quando um sandbox sobe ou um teste é pedido, uma seção presa à direita os mostra.
  */
@@ -700,7 +703,9 @@ export function PanelComponent({
   const invitation = useInvitation(current, thread, crew);
   const listed = list.find((one) => one.id === opened);
   const taskOf = useTask({ activity, pulls, library, closeChats: tile.closeChats });
-  const task = listed && taskOf(listed, thread.members);
+  const task = listed && taskOf(listed, [...thread.members, ...thread.helpers]);
+  const statusOf = useStatus(activity, list);
+  const { Provider: Helping } = useHelpers();
   const composer = boxed(shown) ? (
     <MessageBox
       change={change}
@@ -726,13 +731,15 @@ export function PanelComponent({
       moves={tile.moves}
     >
       {library.state.status === 'failed' && <Text tone="danger">{wording.chatsFailed}</Text>}
-      <Body
-        conversation={conversation}
-        crew={crew}
-        onConnect={onConnect}
-        shown={shown}
-        thread={thread}
-      />
+      <Helping value={{ chats: list, statusOf, open: (id) => tile.openBeside?.(id) }}>
+        <Body
+          conversation={conversation}
+          crew={crew}
+          onConnect={onConnect}
+          shown={shown}
+          thread={thread}
+        />
+      </Helping>
     </Window>
   );
 }

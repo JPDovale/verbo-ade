@@ -97,6 +97,10 @@ export interface Wording {
   readonly stopAgent: (name: string) => string;
   /** Quem é que pede, quando o pedido é de um agente que trabalha para o chat aberto. */
   readonly askedBy: (name: string) => string;
+  /** Uma linha de subagente na conversa: a parte dele e o modelo, e que pressioná-la o abre ao lado. */
+  readonly openHelper: (label: string, model: string) => string;
+  /** Uma parte passada a um subagente que ainda não começou (ou não começou nunca). */
+  readonly helperWaiting: (label: string) => string;
   /** Onde o chat de um projeto trabalha: o nome da escolha, a dica dela e as opções fixas. */
   readonly workspace: string;
   readonly workspaceHint: string;
@@ -202,6 +206,8 @@ const EN: Wording = {
   room: (name) => `Room ${name}`,
   stopAgent: (name) => `Stop ${name}`,
   askedBy: (name) => `${name} is waiting for you`,
+  openHelper: (label, model) => `${label} · ${model} – open beside`,
+  helperWaiting: (label) => `${label} – not started`,
   viewImage: (name) => `View ${name}`,
   imagePosition: (position, total) => `Image ${String(position)} of ${String(total)}`,
   previousImage: 'Previous image',
@@ -294,6 +300,8 @@ const PT: Wording = {
   room: (name) => `Sala ${name}`,
   stopAgent: (name) => `Parar ${name}`,
   askedBy: (name) => `${name} está esperando você`,
+  openHelper: (label, model) => `${label} · ${model} – abrir ao lado`,
+  helperWaiting: (label) => `${label} – não começou`,
   viewImage: (name) => `Ver ${name}`,
   imagePosition: (position, total) => `Imagem ${String(position)} de ${String(total)}`,
   previousImage: 'Imagem anterior',

@@ -1,0 +1,148 @@
+import { fireEvent, render, renderHook, within } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
+import { describe, expect, test } from 'vitest';
+import type { Chat, ChatEvent } from '../../../../../shared/schemas/chat.schema';
+import { useHelpers, type Helpers } from '../hooks/use-helpers.hook';
+import type { Status } from '../hooks/use-status.hook';
+import { SubagentsComponent } from './subagents.component';
+
+type ToolEvent = Extract<ChatEvent, { type: 'tool' }>;
+type ResultEvent = Extract<ChatEvent, { type: 'result' }>;
+
+const runtime: Chat['runtime'] = {
+  provider: 'claude-code',
+  model: 'claude-opus-5-5',
+  effort: 'high',
+  permissionMode: 'default',
+  allowedTools: [],
+  disallowedTools: [],
+};
+
+/** Um subagente que o chat `caller` abriu no segundo dado. */
+function helper(id: string, label: string, second: number, caller = 'ola'): Chat {
+  return {
+    id,
+    title: label,
+    runtime,
+    createdAt: `2026-11-26T10:00:${String(second).padStart(2, '0')}.000Z`,
+    subagent: { caller, label },
+  };
+}
+
+const call: ToolEvent = {
+  type: 'tool',
+  at: '2026-11-26T10:00:10.000Z',
+  call: 'c1',
+  name: 'mcp__verbo__run_subagents',
+  input: JSON.stringify({
+    subagents: [
+      { label: 'um', task: 'Faça um' },
+      { label: 'dois', task: 'Faça dois', provider: 'codex' },
+    ],
+  }),
+};
+const done: ResultEvent = {
+  type: 'result',
+  at: '2026-11-26T10:00:40.000Z',
+  call: 'c1',
+  ok: true,
+  summary: 'ok',
+};
+
+/** A conversa que diz como achar e abrir os subagentes, com o estado de cada um. */
+function inside(
+  chats: readonly Chat[],
+  statuses: Readonly<Record<string, Status>>,
+  opened: string[],
+): (props: { readonly children: ReactNode }) => ReactElement {
+  const given: Helpers = {
+    chats,
+    statusOf: (chat) => statuses[chat.id] ?? 'read',
+    open: (id) => void opened.push(id),
+  };
+  const Helping = renderHook(() => useHelpers()).result.current.Provider;
+  return function Wrapper({ children }) {
+    return <Helping value={given}>{children}</Helping>;
+  };
+}
+
+/** O nome e o ícone de estado de cada linha. */
+function lines(container: HTMLElement): string[] {
+  return within(container)
+    .getAllByRole('button')
+    .map(
+      (line) =>
+        `${line.getAttribute('aria-label') ?? ''} [${line.querySelector('[data-icon]')?.getAttribute('data-icon') ?? ''}]`,
+    );
+}
+
+describe('SubagentsComponent', () => {
+  test('[SUBAGS-BUS-U01] each part is a process line, live: the one already working opens its chat beside; the one not started yet only shows', () => {
+    document.documentElement.lang = 'en';
+    const opened: string[] = [];
+    const one = helper('parte-1', 'um', 12);
+    const { container } = render(<SubagentsComponent chat="ola" result={undefined} tool={call} />, {
+      wrapper: inside([one], { 'parte-1': 'working' }, opened),
+    });
+    expect(lines(container)).toStrictEqual([
+      'um · claude-opus-5-5 – open beside [loading]',
+      'dois – not started [loading]',
+    ]);
+    fireEvent.click(within(container).getByRole('button', { name: /^um/ }));
+    expect(opened).toStrictEqual(['parte-1']);
+    expect(
+      within(container)
+        .getByRole('button', { name: 'dois – not started' })
+        .getAttribute('disabled'),
+    ).toBe('');
+  });
+
+  test('[SUBAGS-BUS-U02] a part goes to the subagent with its name opened during the call (not one from before, nor from another caller), or to the conversation it continues', () => {
+    document.documentElement.lang = 'pt';
+    const continued: ToolEvent = {
+      ...call,
+      input: JSON.stringify({
+        subagents: [
+          { label: 'um', task: 'Faça um' },
+          { label: 'de novo', task: 'Mais', conversation: 'antigo' },
+        ],
+      }),
+    };
+    const chats = [
+      helper('antes', 'um', 5),
+      helper('outro', 'um', 11, 'outra'),
+      helper('parte-1', 'um', 12),
+      helper('antigo', 'velho', 1),
+    ];
+    const { container } = render(<SubagentsComponent chat="ola" result={done} tool={continued} />, {
+      wrapper: inside(chats, { antigo: 'question' }, []),
+    });
+    expect(lines(container)).toStrictEqual([
+      'um · claude-opus-5-5 – abrir ao lado [ok]',
+      'de novo · claude-opus-5-5 – abrir ao lado [unfold]',
+    ]);
+    expect(within(container).getByLabelText('Espera sua resposta').tagName).toBe('svg');
+    document.documentElement.lang = 'en';
+  });
+
+  test('[SUBAGS-BUS-U03] outside a conversation that says how, the parts only show (finished by the result); without a readable part yet, the call is a plain command', () => {
+    document.documentElement.lang = 'en';
+    const shown = render(<SubagentsComponent chat="ola" result={done} tool={call} />);
+    expect(lines(shown.container)).toStrictEqual([
+      'um – not started [ok]',
+      'dois – not started [ok]',
+    ]);
+    shown.unmount();
+    const early = render(
+      <SubagentsComponent
+        chat="ola"
+        result={undefined}
+        tool={{ ...call, input: '{"subagents":[{"lab' }}
+      />,
+    );
+    expect(within(early.container).getByRole('button').textContent).toBe(
+      'mcp__verbo__run_subagents{"subagents":[{"lab',
+    );
+    early.unmount();
+  });
+});

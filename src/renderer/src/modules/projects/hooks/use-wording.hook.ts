@@ -161,6 +161,8 @@ export interface Wording {
   /** Uma frase sobre o limite: os de fora esperam na fila e sobem sozinhos. */
   readonly limitHint: string;
   readonly openSandbox: (name: string) => string;
+  /** Os sandboxes de um projeto numa linha: quantos estão no ar e quantos sobem, esperam ou param. */
+  readonly sandboxesLine: (up: number, moving: number) => string;
   readonly status: (status: SandboxStatus) => string;
   readonly runFolder: string;
   readonly runHint: string;
@@ -236,8 +238,6 @@ export interface Wording {
   readonly byYou: string;
   /** A fila de testes de um projeto numa linha: quantas rodam, quantas esperam, as baterias que faltam e as falhas. */
   readonly queueLine: (queue: Queue) => string;
-  /** Uma execução que anda, no painel da fila: quem pediu, o estado (e a vaga) e quantas baterias já foram. */
-  readonly queueRun: (who: string, run: TestRun) => string;
   /** Quem pediu quando foi a pessoa. */
   readonly you: string;
 }
@@ -314,9 +314,11 @@ function counted({ running, queued, suites }: Queue, words: string): string {
     .join(' · ');
 }
 
-/** Quantas baterias da execução já foram, de quantas. */
-function progress(run: TestRun): string {
-  return `${String(run.results.length)}/${String(run.suites.length)}`;
+/** Os números com o nome de cada um, só os que não são zero (`2 no ar · 1 mudando`). */
+function counts(values: readonly number[], names: readonly string[]): string {
+  return values
+    .flatMap((value, at) => (value === 0 ? [] : [`${String(value)} ${names[at] ?? ''}`]))
+    .join(' · ');
 }
 
 /** Um tempo como se lê: segundos até um minuto, depois minutos, depois horas. */
@@ -421,6 +423,7 @@ const EN: Wording = {
   noLimit: 'No limit',
   limitHint: 'On this machine. The ones past the limit wait in line and start on their own.',
   openSandbox: (name) => `Open ${name}`,
+  sandboxesLine: (up, moving) => counts([up, moving], ['up', 'changing']),
   status: (status) => STATUS_EN[status],
   runFolder: 'Folder',
   runHint:
@@ -591,7 +594,6 @@ const EN: Wording = {
   byYou: 'asked by you',
   queueLine: (queue) =>
     counted(queue, 'running|running|queued|queued|suite left|suites left|failure|failures'),
-  queueRun: (who, run) => `${who} – ${stateEn(run)} · ${progress(run)}`,
   you: 'you',
 };
 
@@ -654,6 +656,7 @@ const PT: Wording = {
   noLimit: 'Sem limite',
   limitHint: 'Nesta máquina. Os que passarem do limite esperam na fila e sobem sozinhos.',
   openSandbox: (name) => `Abrir ${name}`,
+  sandboxesLine: (up, moving) => counts([up, moving], ['no ar', 'mudando']),
   status: (status) => STATUS_PT[status],
   runFolder: 'Pasta',
   runHint:
@@ -823,7 +826,6 @@ const PT: Wording = {
   byYou: 'pedida por você',
   queueLine: (queue) =>
     counted(queue, 'rodando|rodando|na fila|na fila|bateria falta|baterias faltam|falha|falhas'),
-  queueRun: (who, run) => `${who} – ${statePt(run)} · ${progress(run)}`,
   you: 'você',
 };
 

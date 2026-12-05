@@ -12,6 +12,8 @@ const WIDTHS = {
   auto: 'w-max max-w-64 gap-1 px-2.5 py-2',
   /** Um cartão de detalhes (um pull request). */
   wide: 'w-80 gap-3 p-3',
+  /** Da largura do que o abre (uma linha da barra lateral), alinhado com ela. */
+  anchor: 'anchor-width gap-2 p-2.5',
 } as const;
 
 const LAYOUTS = {
@@ -19,6 +21,8 @@ const LAYOUTS = {
   inline: 'inline-flex min-w-0',
   /** Ocupa a linha (uma linha de lista). */
   row: 'flex w-full min-w-0',
+  /** Ocupa a linha e estica o que envolve até a largura dela, sem passar (um item da barra lateral). */
+  stretch: 'flex w-full min-w-0 flex-col',
   /** Ocupa a altura e divide a largura com os irmãos (uma coluna de gráfico). */
   column: 'flex h-full min-w-0 flex-1',
 } as const;

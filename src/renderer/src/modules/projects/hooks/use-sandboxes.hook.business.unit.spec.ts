@@ -184,4 +184,19 @@ describe('useSandboxes', () => {
       { channel: 'sandboxes:list', input: {} },
     ]);
   });
+
+  test('[USESAN-BUS-U07] a port opens in the app browser, on localhost', async () => {
+    const calls = mainAnswering({
+      'sandboxes:list': ok({ sandboxes: [login], limits: {} }),
+      'browser:open': ok({ opened: true }),
+    });
+    const { result, unmount } = renderHook(() => useSandboxes(60_000));
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    result.current.visit(4100);
+    expect(calls).toStrictEqual([
+      { channel: 'sandboxes:list', input: {} },
+      { channel: 'browser:open', input: { url: 'http://localhost:4100' } },
+    ]);
+    unmount();
+  });
 });
