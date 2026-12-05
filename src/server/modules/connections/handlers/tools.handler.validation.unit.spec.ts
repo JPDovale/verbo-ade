@@ -42,7 +42,10 @@ function handler(): ToolsHandler {
   registry.add({ id: 'claude-casa', provider: 'claude-code', label: 'Casa', auth: 'subscription' });
   const secrets = new MemoryMock({ 'mcp-claude-casa': JSON.stringify([GITHUB]) });
   const accounts = new AccountService(registry, secrets, documents, new McpsRepository(secrets));
-  const runtimes = new RuntimeService(new HarnessMock({ tools: ok(SEEN) }), new HarnessMock());
+  const runtimes = new RuntimeService(
+    new HarnessMock({ tools: ok(SEEN) }),
+    new HarnessMock({ harness: 'codex' }),
+  );
   return new ToolsHandler(new ToolsService(accounts, runtimes));
 }
 

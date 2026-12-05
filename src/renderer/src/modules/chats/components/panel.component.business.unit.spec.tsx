@@ -8,6 +8,7 @@ import type { PullView } from '../../../../../shared/schemas/metrics.schema';
 import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useLibrary } from '../hooks/use-library.hook';
 import { PanelComponent } from './panel.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 interface Call {
   readonly channel: string;
@@ -18,8 +19,8 @@ interface Call {
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
+    if (channel !== 'connections:harnesses') calls.push({ channel, input });
+    return Promise.resolve({ ...HARNESSES, ...answers }[channel]);
   });
   return calls;
 }
@@ -88,6 +89,11 @@ function Harness({
     />
   );
 }
+
+/** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
+const HARNESSES: Record<string, unknown> = {
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
 
 describe('PanelComponent (chats)', () => {
   test('[CHPANC-BUS-U01] opens on a new chat in the first model and account, chosen inside the box; the first message creates the chat, sends it and opens it', async () => {
@@ -294,8 +300,10 @@ describe('PanelComponent (chats)', () => {
     };
     const calls: Call[] = [];
     window.verbo = bridgeOf(verboContracts, (channel, input) => {
-      calls.push({ channel, input });
-      return Promise.resolve(histories[`${channel} ${JSON.stringify(input)}`] ?? answers[channel]);
+      if (channel !== 'connections:harnesses') calls.push({ channel, input });
+      return Promise.resolve(
+        histories[`${channel} ${JSON.stringify(input)}`] ?? { ...HARNESSES, ...answers }[channel],
+      );
     });
     const { container } = render(<Harness start="ola" />);
     await waitFor(() =>

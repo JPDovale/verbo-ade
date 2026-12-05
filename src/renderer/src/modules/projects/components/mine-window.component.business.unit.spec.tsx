@@ -7,6 +7,7 @@ import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import { useConnections } from '../../settings/hooks/use-connections.hook';
 import { useSeats } from '../hooks/use-seats.hook';
 import { MineWindowComponent } from './mine-window.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 interface Call {
   readonly channel: string;
@@ -16,8 +17,8 @@ interface Call {
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve({ ...BRANCHES, ...answers }[channel]);
+    if (channel !== 'connections:harnesses') calls.push({ channel, input });
+    return Promise.resolve({ ...HARNESSES, ...BRANCHES, ...answers }[channel]);
   });
   return calls;
 }
@@ -80,6 +81,11 @@ function Host({
     />
   );
 }
+
+/** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
+const HARNESSES: Record<string, unknown> = {
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
 
 describe('MineWindowComponent', () => {
   test('[PJMWNC-BUS-U01] an agent with more than one account of its provider is pending until the person picks one', async () => {

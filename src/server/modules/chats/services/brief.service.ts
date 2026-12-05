@@ -3,13 +3,12 @@ import { ok, type Result } from '../../../../shared/kernel/result';
 import { DEFAULT_ATTEMPTS, type Agent } from '../../../../shared/schemas/agent.schema';
 import type { Chat, Turn, Worktree } from '../../../../shared/schemas/chat.schema';
 import type { McpServer } from '../../../../shared/schemas/mcp.schema';
-import type { Link, Room } from '../../../../shared/schemas/room.schema';
-import type { PlansRepository } from '../../rooms/repositories/plans.repository';
 import type { Launch } from '../../../../shared/schemas/chat.schema';
 import type { MemberService } from './member.service';
 import type { ToolsService } from './tools.service';
 import type { ResolveService, Target } from './resolve.service';
 import type { Retarget } from './retarget.service';
+import type { LeadService } from './lead.service';
 
 /**
  * O que um turno leva além da mensagem: os MCPs que ele pode usar, as instruções (o prompt do
@@ -28,79 +27,6 @@ function accessible(agent: Agent, mcp: readonly McpServer[]): McpServer[] {
   const granted = new Set((agent.mcp ?? []).map((access) => access.server));
   return mcp.filter((server) => granted.has(server.name));
 }
-
-/** O nome de um agente da sala pelo slug (o slug, se ele não estiver entre os lidos). */
-function nameOf(agents: readonly Agent[], slug: string): string {
-  return agents.find((agent) => agent.slug === slug)?.name ?? slug;
-}
-
-/** Uma ligação do fluxo, em palavras. */
-function describeLink(agents: readonly Agent[], link: Link): string {
-  const from = nameOf(agents, link.from);
-  const to = nameOf(agents, link.to);
-  return link.kind === 'call'
-    ? `- ${from} chama ${to} para fazer uma parte do trabalho.`
-    : `- ${from} manda relatos do que fez a ${to}.`;
-}
-
-/** Um agente da sala, numa linha: o nome, o slug e o que ele faz. */
-function describeMember(agent: Agent): string {
-  const what = agent.description.trim() || 'sem descrição';
-  return `- ${agent.name} (\`${agent.slug}\`): ${what}`;
-}
-
-/** Como o líder conduz: delegando pelo provedor ou, sem quem chamar, fazendo as partes ele mesmo. */
-function conduct(callable: readonly Agent[], others: readonly Agent[]): string[] {
-  const delegate = [
-    'Quem conversa com a pessoa é você. Divida o trabalho como o fluxo prevê: para cada parte, chame o agente responsável com a ferramenta de agentes, pelo slug dele, passando o contexto de que ele precisa.',
-    'Quando o fluxo diz que um agente chama outro, você faz a ponte: chame o segundo com o que o primeiro produziu. Os relatos voltam para você; junte-os e responda à pessoa.',
-  ];
-  const alone = others.map((agent) => agent.name).join(', ');
-  const lone =
-    others.length === 0
-      ? []
-      : [
-          `${alone} não pode${others.length === 1 ? '' : 'm'} ser chamado${others.length === 1 ? '' : 's'} daqui: faça essa parte você mesmo, seguindo o papel descrito acima.`,
-        ];
-  return [...(callable.length === 0 ? [] : delegate), ...lone];
-}
-
-/** As instruções do líder: o prompt dele, a missão, os agentes, o fluxo e como conduzir. */
-function roomInstructions(room: Room, lead: Agent, members: readonly Agent[]): string {
-  const everyone = [lead, ...members];
-  const callable = lead.runtime.provider === DELEGATES ? crewOf(members) : [];
-  const others = members.filter((member) => !callable.includes(member));
-  return [
-    lead.systemPrompt.trim(),
-    `# A sala ${room.name}`,
-    `Você é ${lead.name} e lidera a sala ${room.name}. ${room.description}`.trim(),
-    `## Missão\n${room.brief.trim() || 'Sem missão escrita: siga o que a pessoa pedir.'}`,
-    `## Os agentes da sala\n${members.map(describeMember).join('\n') || '- Só você.'}`,
-    `## O fluxo\n${room.links.map((link) => describeLink(everyone, link)).join('\n') || '- Sem ligações: você decide quem chamar.'}`,
-    `## Como conduzir\n${conduct(callable, others).join('\n\n') || 'Faça o trabalho você mesmo.'}`,
-  ]
-    .filter((part) => part !== '')
-    .join('\n\n');
-}
-
-/** Os agentes que o líder pode chamar: os que rodam no provedor que delega. */
-function crewOf(members: readonly Agent[]): Agent[] {
-  return members.filter((member) => member.runtime.provider === DELEGATES);
-}
-
-/** Um agente da sala como o provedor o chama: o prompt dele, com o lugar dele na sala. */
-function crewmateOf(room: Room, lead: Agent, member: Agent): NonNullable<Turn['crew']>[number] {
-  const place = `Você faz parte da sala ${room.name}, liderada por ${lead.name}, que te chama para uma parte do trabalho. Responda com o que fez, como um relato.`;
-  return {
-    name: member.slug,
-    description: member.description.trim() || `${member.name}, da sala ${room.name}.`,
-    prompt: [member.systemPrompt.trim(), place].filter((part) => part !== '').join('\n\n'),
-    model: member.runtime.model,
-  };
-}
-
-/** O provedor que chama subagentes (os agentes da sala, pelo líder): o Claude Code. */
-const DELEGATES = 'claude-code';
 
 /** Onde a tarefa trabalha: a cópia só dela, a branch e como trabalhar nela. */
 function worktreeInstructions(worktree: Worktree): string {
@@ -179,7 +105,7 @@ function delegatedInstructions(agent: Agent, worktree: Worktree | undefined): st
 export class BriefService {
   constructor(
     private readonly resolve: ResolveService,
-    private readonly plans: PlansRepository,
+    private readonly lead: LeadService,
     private readonly tools: ToolsService,
     private readonly members: MemberService,
   ) {}
@@ -217,7 +143,7 @@ export class BriefService {
       return ok(parts.length === 0 ? { mcp } : { mcp, instructions: parts.join('\n\n') });
     }
     if (subject.kind === 'agent') return this.agent(chat, subject.slug, mcp);
-    return this.room(subject.slug, chat.project, mcp);
+    return this.lead.execute(subject.slug, chat.project, mcp);
   }
 
   private agent(chat: Chat, slug: string, mcp: readonly McpServer[]): Result<Brief, AppError> {
@@ -230,36 +156,5 @@ export class BriefService {
       .join('\n\n');
     const granted = accessible(agent.value, mcp);
     return ok(instructions === '' ? { mcp: granted } : { mcp: granted, instructions });
-  }
-
-  /** Um agente do lugar do chat, como ele roda para a pessoa. */
-  private member(slug: string, project: string | undefined): Result<Agent, AppError> {
-    return this.members.execute(slug, project);
-  }
-
-  private room(
-    slug: string,
-    project: string | undefined,
-    mcp: readonly McpServer[],
-  ): Result<Brief, AppError> {
-    const room = this.plans.read(slug, project);
-    if (!room.ok) return room;
-    const lead = this.member(room.value.lead, project);
-    if (!lead.ok) return lead;
-    const members: Agent[] = [];
-    for (const member of room.value.members.filter((name) => name !== room.value.lead)) {
-      const agent = this.member(member, project);
-      if (!agent.ok) return agent;
-      members.push(agent.value);
-    }
-    const crew =
-      lead.value.runtime.provider === DELEGATES
-        ? crewOf(members).map((member) => crewmateOf(room.value, lead.value, member))
-        : [];
-    return ok({
-      mcp: accessible(lead.value, mcp),
-      instructions: roomInstructions(room.value, lead.value, members),
-      ...(crew.length === 0 ? {} : { crew }),
-    });
   }
 }

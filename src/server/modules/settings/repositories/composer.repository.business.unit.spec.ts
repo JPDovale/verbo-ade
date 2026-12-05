@@ -69,12 +69,11 @@ describe('ComposerRepository', () => {
   });
 
   test('[STCMPR-BUS-U03] an invalid file fails, naming it', () => {
-    expect(repository(folders('version: 1\neffort: turbo\n')).composer()).toStrictEqual({
+    expect(repository(folders('version: 1\neffort: 3\n')).composer()).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-settings',
-        message:
-          'config/composer.yaml: effort: Invalid option: expected one of "minimal"|"low"|"medium"|"high"|"xhigh"|"max"',
+        message: 'config/composer.yaml: effort: Invalid input: expected string, received number',
       },
     });
     expect(
@@ -95,7 +94,7 @@ describe('ComposerRepository', () => {
       ok: false,
       error: {
         code: 'invalid-settings',
-        message: 'config/composer.yaml: (raiz): Unrecognized key: "account"',
+        message: 'config/composer.yaml: account: A conta fica na pasta privada, não em config.',
       },
     });
   });

@@ -8,6 +8,8 @@ import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapt
 import { ComposerRepository } from '../repositories/composer.repository';
 import { RememberService } from '../services/remember.service';
 import { RememberHandler } from './remember.handler';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
 
 const roots: string[] = [];
 
@@ -34,7 +36,12 @@ function repository(config: string): ComposerRepository {
 }
 
 function handler(config: string): RememberHandler {
-  return new RememberHandler(new RememberService(repository(config)));
+  return new RememberHandler(
+    new RememberService(
+      repository(config),
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+    ),
+  );
 }
 
 describe('RememberHandler (contract)', () => {

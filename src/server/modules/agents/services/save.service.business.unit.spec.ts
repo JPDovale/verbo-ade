@@ -6,6 +6,8 @@ import type { Agent } from '../../../../shared/schemas/agent.schema';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { DefinitionsRepository } from '../repositories/definitions.repository';
 import { SaveService } from './save.service';
+import { ScriptedMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
 
 const roots: string[] = [];
 
@@ -38,6 +40,7 @@ describe('SaveService', () => {
     const dir = root();
     const service = new SaveService(
       new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')),
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
     );
     expect(service.execute(writer)).toStrictEqual({ ok: true, value: writer });
     expect(readFileSync(join(dir, 'agents/writer/agent.md'), 'utf8')).toBe(
@@ -48,7 +51,10 @@ describe('SaveService', () => {
   test('[AGSAVS-BUS-U02] saving again replaces the file', () => {
     const dir = root();
     const repository = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'));
-    const service = new SaveService(repository);
+    const service = new SaveService(
+      repository,
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+    );
     service.execute(writer);
     expect(service.execute({ ...writer, systemPrompt: 'Escreva menos.' })).toStrictEqual({
       ok: true,
@@ -63,7 +69,10 @@ describe('SaveService', () => {
   test('[AGSAVS-BUS-U03] with scripts, the evals folder gets exactly them; an eval with a script that does not exist is refused', () => {
     const dir = root();
     const definitions = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'));
-    const service = new SaveService(definitions);
+    const service = new SaveService(
+      definitions,
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+    );
     const judged: Agent = {
       ...writer,
       evals: [

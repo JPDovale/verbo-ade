@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { slugSchema } from './agent.schema';
+import { harnessIdSchema } from './harness.schema';
 import { projectPathSchema } from './project.schema';
 
 const at = z.iso.datetime();
@@ -22,7 +23,7 @@ const call = z.strictObject({
   id: z.number().int().positive(),
   parentId: z.number().int().positive().nullable(),
   agent: slugSchema,
-  provider: z.enum(['codex', 'claude-code']),
+  provider: harnessIdSchema,
   model: z.string().nullable(),
   effort: z.string().nullable(),
   startedAt: at,

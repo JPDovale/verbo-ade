@@ -1,10 +1,14 @@
-import { fireEvent, render, renderHook, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, within } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import type { Chat, ChatEvent } from '../../../../../shared/schemas/chat.schema';
 import { useHelpers, type Helpers } from '../hooks/use-helpers.hook';
 import type { Status } from '../hooks/use-status.hook';
 import { SubagentsComponent } from './subagents.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { ok } from '../../../../../shared/kernel/result';
 
 type ToolEvent = Extract<ChatEvent, { type: 'tool' }>;
 type ResultEvent = Extract<ChatEvent, { type: 'result' }>;
@@ -76,6 +80,25 @@ function lines(container: HTMLElement): string[] {
     );
 }
 
+/** O servidor responde os harnesses como os adapters se declaram. */
+beforeEach(() => {
+  window.verbo = bridgeOf(verboContracts, (channel) =>
+    Promise.resolve(
+      channel === 'connections:harnesses' ? ok({ harnesses: ScriptedMock.harnesses }) : undefined,
+    ),
+  );
+});
+
+/** Os harnesses chegam do servidor (uma volta da fila de tarefas). */
+async function settled(): Promise<void> {
+  await act(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      }),
+  );
+}
+
 describe('SubagentsComponent', () => {
   test('[SUBAGS-BUS-U01] each part is a process line, live: the one already working opens its chat beside; the one not started yet only shows', () => {
     document.documentElement.lang = 'en';
@@ -97,7 +120,7 @@ describe('SubagentsComponent', () => {
     ).toBe('');
   });
 
-  test('[SUBAGS-BUS-U02] a part goes to the subagent with its name opened during the call (not one from before, nor from another caller), or to the conversation it continues', () => {
+  test('[SUBAGS-BUS-U02] a part goes to the subagent with its name opened during the call (not one from before, nor from another caller), or to the conversation it continues', async () => {
     document.documentElement.lang = 'pt';
     const continued: ToolEvent = {
       ...call,
@@ -117,6 +140,7 @@ describe('SubagentsComponent', () => {
     const { container } = render(<SubagentsComponent chat="ola" result={done} tool={continued} />, {
       wrapper: inside(chats, { antigo: 'question' }, []),
     });
+    await settled();
     expect(lines(container)).toStrictEqual([
       'um · claude-opus-5-5 – abrir ao lado [ok]',
       'de novo · claude-opus-5-5 – abrir ao lado [unfold]',

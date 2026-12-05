@@ -1,8 +1,12 @@
-import { fireEvent, render, within } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, fireEvent, render, within } from '@testing-library/react';
+import { beforeEach, describe, expect, test } from 'vitest';
 import type { Connection } from '../../../../../shared/schemas/connection.schema';
 import { useDraft } from '../../agents/hooks/use-draft.hook';
 import { SetupComponent } from './setup.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { ok } from '../../../../../shared/kernel/result';
 
 const personal: Connection = {
   id: 'claude-code-pessoal',
@@ -54,12 +58,32 @@ function Harness({
   );
 }
 
+/** O servidor responde os harnesses como os adapters se declaram. */
+beforeEach(() => {
+  window.verbo = bridgeOf(verboContracts, (channel) =>
+    Promise.resolve(
+      channel === 'connections:harnesses' ? ok({ harnesses: ScriptedMock.harnesses }) : undefined,
+    ),
+  );
+});
+
+/** Os harnesses chegam do servidor (uma volta da fila de tarefas). */
+async function settled(): Promise<void> {
+  await act(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      }),
+  );
+}
+
 describe('SetupComponent', () => {
-  test('[CHSETC-BUS-U01] shows the model, the effort and the permission mode as chips that open above; one account, no account chip', () => {
+  test('[CHSETC-BUS-U01] shows the model, the effort and the permission mode as chips that open above; one account, no account chip', async () => {
     document.documentElement.lang = 'en';
     const { container } = render(
       <Harness account="claude-code-pessoal" connections={[personal]} usable={[personal]} />,
     );
+    await settled();
     const view = within(container);
     const model = view.getByRole('button', { name: 'Model' });
     expect(model.textContent).toBe('Opus 5.5');
@@ -72,7 +96,7 @@ describe('SetupComponent', () => {
     expect(view.queryByRole('button', { name: 'Account' })).toBe(null);
   });
 
-  test('[CHSETC-BUS-U02] a Codex model swaps the permission mode for its approvals and sandbox', () => {
+  test('[CHSETC-BUS-U02] a Codex model swaps the permission mode for its approvals and sandbox', async () => {
     const seen: unknown[] = [];
     const { container } = render(
       <Harness
@@ -82,6 +106,7 @@ describe('SetupComponent', () => {
         usable={[personal]}
       />,
     );
+    await settled();
     const view = within(container);
     fireEvent.click(view.getByRole('button', { name: 'Model' }));
     fireEvent.click(view.getByRole('button', { name: 'Codex · Trabalho' }));
@@ -102,11 +127,12 @@ describe('SetupComponent', () => {
     });
   });
 
-  test('[CHSETC-BUS-U03] choosing the effort and the permission mode changes how the chat runs', () => {
+  test('[CHSETC-BUS-U03] choosing the effort and the permission mode changes how the chat runs', async () => {
     const seen: unknown[] = [];
     const { container } = render(
       <Harness account={undefined} connections={[personal]} seen={seen} usable={[personal]} />,
     );
+    await settled();
     const view = within(container);
     fireEvent.click(view.getByRole('button', { name: 'Effort' }));
     fireEvent.click(view.getByRole('button', { name: 'Max' }));
@@ -123,7 +149,7 @@ describe('SetupComponent', () => {
     });
   });
 
-  test('[CHSETC-BUS-U04] each account is an entry of the model picker, numbered within its provider; a model there picks the account too', () => {
+  test('[CHSETC-BUS-U04] each account is an entry of the model picker, numbered within its provider; a model there picks the account too', async () => {
     document.documentElement.lang = 'en';
     const chosen: string[] = [];
     const { container } = render(
@@ -134,6 +160,7 @@ describe('SetupComponent', () => {
         usable={[personal, home]}
       />,
     );
+    await settled();
     const view = within(container);
     const model = view.getByRole('button', { name: 'Model' });
     expect(model.textContent).toBe('1Opus 5.5');

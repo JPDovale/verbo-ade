@@ -57,9 +57,10 @@ import type {
   Quota,
   SignInStatus,
 } from '../../../../../shared/schemas/connection.schema';
+import type { HarnessDescriptor } from '../../../../../shared/schemas/harness.schema';
 import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
 import type { Tokens } from '../../../../../shared/schemas/metrics.schema';
-import { HarnessProvider } from '../harness.provider';
+import { HarnessProvider, type HostSystem } from '../harness.provider';
 
 /** Quanto esperar cada resposta do app-server ao ler o uso e os MCPs, em milissegundos. */
 const TIMEOUT = 20_000;
@@ -189,7 +190,87 @@ function completedEvents(item: CodexItem, streamed: string): TurnEvent[] {
   }
 }
 
-type CodexRuntime = Extract<Turn['runtime'], { provider: 'codex' }>;
+const EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+const APPROVALS = ['untrusted', 'on-failure', 'on-request', 'never'] as const;
+const SANDBOXES = ['read-only', 'workspace-write', 'danger-full-access'] as const;
+const SEARCHES = ['disabled', 'cached', 'live'] as const;
+
+/** Uma escolha do Codex entre opções: a chave no runtime, o padrão e se o composer a oferece. */
+function choice(
+  key: string,
+  options: readonly string[],
+  fallback: string,
+  composer = true,
+): HarnessDescriptor['settings'][number] {
+  return { key, kind: 'choice', options: [...options], default: fallback, composer };
+}
+
+/** O que o Codex declara ao app: os modelos, o esforço de raciocínio, as aprovações e a sandbox. */
+const DESCRIPTOR: HarnessDescriptor = {
+  id: 'codex',
+  label: 'Codex',
+  models: [
+    { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol' },
+    { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra' },
+    { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra' },
+    { id: 'gpt-6-luna', name: 'GPT-6 Luna' },
+  ],
+  defaultModel: 'gpt-6.2-sol',
+  effort: { key: 'reasoningEffort', options: [...EFFORTS], default: 'medium' },
+  settings: [
+    choice('approvalPolicy', APPROVALS, 'on-request'),
+    choice('sandbox', SANDBOXES, 'workspace-write'),
+    {
+      key: 'networkAccess',
+      kind: 'switch',
+      options: ['off', 'on'],
+      default: 'off',
+      composer: false,
+    },
+    choice('webSearch', SEARCHES, 'disabled', false),
+  ],
+  shell: ['command'],
+  crew: false,
+  // Só leitura é planejar; aprovar antes é perguntar; sem aprovação, a sandbox diz o resto.
+  autonomy: [
+    {
+      level: 'plan',
+      settings: { approvalPolicy: 'never', sandbox: 'read-only' },
+      match: { sandbox: ['read-only'] },
+    },
+    {
+      level: 'ask',
+      settings: { approvalPolicy: 'untrusted', sandbox: 'workspace-write' },
+      match: { approvalPolicy: ['untrusted', 'on-failure', 'on-request'] },
+    },
+    {
+      level: 'full',
+      settings: { approvalPolicy: 'never', sandbox: 'danger-full-access' },
+      match: { sandbox: ['danger-full-access'] },
+    },
+    {
+      level: 'edits',
+      settings: { approvalPolicy: 'on-request', sandbox: 'workspace-write' },
+      match: {},
+    },
+    { level: 'auto', settings: { approvalPolicy: 'never', sandbox: 'workspace-write' } },
+  ],
+};
+
+/** Como um chat roda no Codex: modelo, esforço de raciocínio, aprovações, sandbox, rede e busca na web. */
+const codexRuntimeSchema = z.strictObject({
+  provider: z.literal(DESCRIPTOR.id),
+  model: z.string().min(1),
+  reasoningEffort: z.enum(EFFORTS),
+  approvalPolicy: z.enum(APPROVALS),
+  sandbox: z.enum(SANDBOXES),
+  /** Se os comandos da sandbox podem usar a rede (o `networkAccessEnabled`). */
+  networkAccess: z.boolean().optional(),
+  /** A busca na web: desligada, do cache ou ao vivo (o `webSearchMode`). */
+  webSearch: z.enum(SEARCHES).optional(),
+});
+
+type CodexRuntime = z.infer<typeof codexRuntimeSchema>;
 
 /**
  * As pastas do git que um commit escreve, quando a pasta é uma worktree ligada (o `.git` dela é um
@@ -606,20 +687,24 @@ class Conversation {
   };
 }
 
-export interface OpenaiSdkOptions {
+/**
+ * O binário do Codex: o dado, ou o que vem com o `@openai/codex` do SDK para o sistema em que o
+ * servidor roda (que a montagem lê).
+ */
+type Executable = { readonly binary: string } | { readonly system: HostSystem };
+
+export type OpenaiSdkOptions = Executable & {
   /** O ambiente do app: dele só passam as variáveis que não são do Codex (nem da OpenAI). */
   readonly baseEnv: Readonly<Record<string, string | undefined>>;
   readonly runner: CommandRunner;
   /** O SDK do Codex, para a pergunta do teste da conta. */
   readonly codex: CodexFactory;
-  /** O binário do Codex; por padrão, o que vem com o `@openai/codex` do SDK. */
-  readonly binary?: string;
   /**
    * Expõe as ferramentas do app de um turno num servidor MCP do Verbo (o endereço dele e como
    * tirá-las): é por ele que o Codex as recebe, numa thread nova ou retomada.
    */
   readonly expose?: Expose;
-}
+};
 
 const ACCOUNT_VARIABLES = /^(?:OPENAI_|CODEX_)/;
 
@@ -634,15 +719,14 @@ const TARGETS: Readonly<Record<string, string>> = {
 };
 
 /** O binário nativo que o SDK usa (`vendor/<alvo>/bin/codex` do pacote de plataforma). */
-function bundledBinary(): string {
-  const platform = `${process.platform}-${process.arch}`;
+function bundledBinary(system: HostSystem): string {
+  const platform = `${system.platform}-${system.arch}`;
   const target = TARGETS[platform];
   if (!target) throw new Error(`O Codex não tem binário para ${platform}.`);
   const sdk = fileURLToPath(import.meta.resolve('@openai/codex-sdk'));
   const codex = createRequire(sdk).resolve('@openai/codex/package.json');
   const manifest = createRequire(codex).resolve(`@openai/codex-${platform}/package.json`);
-  const name = process.platform === 'win32' ? 'codex.exe' : 'codex';
-  return join(dirname(manifest), 'vendor', target, 'bin', name);
+  return join(dirname(manifest), 'vendor', target, 'bin', `codex${system.executable}`);
 }
 
 /**
@@ -650,11 +734,13 @@ function bundledBinary(): string {
  * o login e o estado pelo CLI, e a pergunta do teste pelo SDK oficial.
  */
 export class OpenaiSdkAdapter extends HarnessProvider {
+  readonly descriptor = DESCRIPTOR;
+
   private readonly binary: string;
 
   constructor(private readonly options: OpenaiSdkOptions) {
     super();
-    this.binary = options.binary ?? bundledBinary();
+    this.binary = 'binary' in options ? options.binary : bundledBinary(options.system);
   }
 
   private environment(account: AccountEnvironment, key = false): Record<string, string> {
@@ -752,9 +838,16 @@ export class OpenaiSdkAdapter extends HarnessProvider {
     turn: Turn,
     emit: (event: TurnEvent) => void,
   ): Promise<Result<TurnOutcome, AppError>> {
-    const { runtime } = turn;
-    const elsewhere = `Este chat roda no ${runtime.provider}, não no Codex.`;
-    if (runtime.provider !== 'codex') return fail({ code: 'wrong-provider', message: elsewhere });
+    const elsewhere = `Este chat roda no ${turn.runtime.provider}, não no Codex.`;
+    if (turn.runtime.provider !== DESCRIPTOR.id)
+      return fail({ code: 'wrong-provider', message: elsewhere });
+    const parsed = codexRuntimeSchema.safeParse(turn.runtime);
+    if (!parsed.success)
+      return fail({
+        code: 'runtime-invalid',
+        message: `O runtime deste chat não serve ao Codex: ${z.prettifyError(parsed.error)}`,
+      });
+    const runtime = parsed.data;
     const hooksFile = join(account.home, 'hooks.json');
     const installed = turn.commands ? installHooks(hooksFile) : ok(hooksFile);
     if (!installed.ok) return installed;

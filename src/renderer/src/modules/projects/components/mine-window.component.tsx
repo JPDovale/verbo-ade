@@ -1,4 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
+import { useRuntimeLabel } from '../../agents/hooks/use-runtime-label.hook';
 import { Window, type WindowMoves } from '../../../design-system/patterns/window.pattern';
 import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
@@ -26,11 +27,12 @@ function Picker({
   readonly onPick: (connection: string) => void;
 }): ReactElement {
   const wording = useWording();
+  const { nameOf } = useRuntimeLabel();
   const chosen = entry.seat.status === 'ready' ? entry.seat.connection : '';
   const label = accounts.find((account) => account.id === chosen)?.label ?? '—';
   return (
     <Dropdown
-      heading={{ title: wording.account, hint: wording.pendingHint(entry.provider) }}
+      heading={{ title: wording.account, hint: wording.pendingHint(nameOf(entry.provider)) }}
       items={accounts.map((account) => ({ id: account.id, content: account.label }))}
       label={wording.account}
       onChoose={onPick}
@@ -51,6 +53,7 @@ function Note({
   readonly onConnect: () => void;
 }): ReactElement | null {
   const wording = useWording();
+  const { nameOf } = useRuntimeLabel();
   const [only] = accounts;
   if (entry.seat.status === 'pending')
     return (
@@ -67,7 +70,7 @@ function Note({
   return (
     <Stack direction="row" gap="small">
       <Text size="small" tone="danger">
-        {wording.noAccount(entry.provider)}
+        {wording.noAccount(nameOf(entry.provider))}
       </Text>
       <Button onPress={() => onConnect()} variant="secondary">
         {wording.connect}

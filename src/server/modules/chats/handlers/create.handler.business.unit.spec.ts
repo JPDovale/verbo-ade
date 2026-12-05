@@ -27,6 +27,8 @@ import { PeopleRepository } from '../../projects/repositories/people.repository'
 import { CastService } from '../../projects/services/cast.service';
 import { MineService } from '../../projects/services/mine.service';
 import { PersonService } from '../../projects/services/person.service';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
 
 const CODEX = {
   provider: 'codex' as const,
@@ -98,7 +100,14 @@ function handler(w: ReturnType<typeof world>): CreateHandler {
     records,
   );
   const create = new CreateService(w.transcripts, w.links, clock, lineup);
-  return new CreateHandler(new OpenService(lineup, new PickService(records, git, assign), create));
+  return new CreateHandler(
+    new OpenService(
+      lineup,
+      new PickService(records, git, assign),
+      create,
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+    ),
+  );
 }
 
 describe('CreateHandler', () => {

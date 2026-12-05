@@ -46,7 +46,7 @@ describe('TestService', () => {
   test('[CNTESS-BUS-U01] without a prompt, asks the probe question in the workspace of the account', async () => {
     const { dir, service: accountService } = accounts();
     const claude = new HarnessMock({ ask: ok('ok') });
-    const codex = new HarnessMock();
+    const codex = new HarnessMock({ harness: 'codex' });
     const service = new TestService(accountService, new RuntimeService(claude, codex));
     expect(await service.execute({ id: 'claude-code-pessoal' })).toStrictEqual({
       ok: true,
@@ -71,7 +71,7 @@ describe('TestService', () => {
   test('[CNTESS-BUS-U02] asks the given prompt, on the codex for a codex account', async () => {
     const { dir, service: accountService } = accounts();
     const claude = new HarnessMock();
-    const codex = new HarnessMock({ ask: ok('4') });
+    const codex = new HarnessMock({ harness: 'codex', ask: ok('4') });
     const service = new TestService(accountService, new RuntimeService(claude, codex));
     expect(
       await service.execute({ id: 'codex-trabalho', prompt: 'Quanto é 2 + 2?' }),
@@ -97,7 +97,10 @@ describe('TestService', () => {
     const unauthorized = { code: 'unauthorized', message: 'API key inválida.' };
     const service = new TestService(
       accountService,
-      new RuntimeService(new HarnessMock(), new HarnessMock({ ask: fail(unauthorized) })),
+      new RuntimeService(
+        new HarnessMock(),
+        new HarnessMock({ harness: 'codex', ask: fail(unauthorized) }),
+      ),
     );
     expect(await service.execute({ id: 'codex-trabalho' })).toStrictEqual({
       ok: false,
@@ -108,7 +111,7 @@ describe('TestService', () => {
   test('[CNTESS-BUS-U04] an unknown account fails without calling any provider', async () => {
     const { service: accountService } = accounts();
     const claude = new HarnessMock();
-    const codex = new HarnessMock();
+    const codex = new HarnessMock({ harness: 'codex' });
     const service = new TestService(accountService, new RuntimeService(claude, codex));
     expect(await service.execute({ id: 'codex-fantasma' })).toStrictEqual({
       ok: false,

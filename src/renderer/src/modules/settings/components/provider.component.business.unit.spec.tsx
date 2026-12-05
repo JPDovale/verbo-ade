@@ -17,6 +17,7 @@ function providerOf(provider: Provider, connections: readonly Connection[]) {
   const { container } = render(
     <ProviderComponent
       connections={connections}
+      label={provider === 'codex' ? 'Codex' : 'Claude Code'}
       onConnect={() => actions.push('connect')}
       onReconnect={(connection) => actions.push(['reconnect', connection.id])}
       onRemove={(id) => actions.push(['remove', id])}

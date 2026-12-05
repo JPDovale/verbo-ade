@@ -7,14 +7,6 @@ import type { Connection } from '../../../../../shared/schemas/connection.schema
 import { useText } from '../../language/hooks/use-text.hook';
 import type { DraftEditor } from '../hooks/use-draft.hook';
 
-/** Os provedores, na ordem da barra do seletor: a marca e o nome de cada um. */
-const PROVIDERS = [
-  { id: 'claude-code', name: 'Claude Code' },
-  { id: 'codex', name: 'Codex' },
-] as const;
-
-const NAMES = { 'claude-code': 'Claude Code', codex: 'Codex' } as const;
-
 /** As contas para escolher junto com o modelo (num chat): todas, a escolhida e como escolher. */
 export interface Accounts {
   readonly all: readonly Connection[];
@@ -23,6 +15,7 @@ export interface Accounts {
 }
 
 type Models = DraftEditor['models'];
+type Harnesses = DraftEditor['harnesses'];
 type DropdownGroup = NonNullable<DropdownProps['groups']>[number];
 
 /** O número da conta entre as do mesmo provedor, quando ele tem mais de uma (nenhum, com uma só). */
@@ -36,27 +29,29 @@ function idOf(account: string, model: string): string {
   return `${account}/${model}`;
 }
 
-/** Um grupo por provedor com conta conectada: a marca e os modelos dele. */
-function providerGroups(models: Models): DropdownGroup[] {
-  return PROVIDERS.filter((provider) => models.some((model) => model.provider === provider.id)).map(
-    (provider) => ({
-      id: provider.id,
-      label: provider.name,
-      content: <Brand name={provider.id} />,
+/** Um grupo por harness com conta conectada, na ordem do servidor: a marca, o nome e os modelos dele. */
+function providerGroups(models: Models, harnesses: Harnesses): DropdownGroup[] {
+  return harnesses
+    .filter((harness) => models.some((model) => model.provider === harness.id))
+    .map((harness) => ({
+      id: harness.id,
+      label: harness.label,
+      content: <Brand name={harness.id} />,
       items: models
-        .filter((model) => model.provider === provider.id)
+        .filter((model) => model.provider === harness.id)
         .map((model) => ({ id: model.id, content: <Text inline>{model.name}</Text> })),
-    }),
-  );
+    }));
 }
 
 /** Um grupo por conta: a marca (com o número, entre várias do provedor), o nome dela e os modelos. */
-function accountGroups(models: Models, accounts: Accounts): DropdownGroup[] {
+function accountGroups(models: Models, harnesses: Harnesses, accounts: Accounts): DropdownGroup[] {
+  const nameOf = (provider: string): string =>
+    harnesses.find((harness) => harness.id === provider)?.label ?? provider;
   return accounts.all
     .filter((connection) => models.some((model) => model.provider === connection.provider))
     .map((connection) => ({
       id: connection.id,
-      label: `${NAMES[connection.provider]} · ${connection.label}`,
+      label: `${nameOf(connection.provider)} · ${connection.label}`,
       content: <Brand badge={badgeOf(connection, accounts.all)} name={connection.provider} />,
       items: models
         .filter((model) => model.provider === connection.provider)
@@ -111,13 +106,15 @@ export function PickerComponent({
   readonly variant?: 'field' | 'chip';
 }): ReactElement {
   const text = useText();
-  const { draft, models } = editor;
+  const { draft, models, harnesses } = editor;
   const chosen = models.find((model) => model.id === draft.model);
   const account = accounts?.all.find((connection) => connection.id === accounts.account);
   const chip = variant === 'chip';
   return (
     <Dropdown
-      groups={accounts ? accountGroups(models, accounts) : providerGroups(models)}
+      groups={
+        accounts ? accountGroups(models, harnesses, accounts) : providerGroups(models, harnesses)
+      }
       label={text.model}
       onChoose={(id) => choose(editor, accounts, id)}
       selected={account ? idOf(account.id, draft.model) : draft.model}

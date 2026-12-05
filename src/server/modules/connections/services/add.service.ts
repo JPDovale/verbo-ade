@@ -5,6 +5,7 @@ import type { Connection, Provider } from '../../../../shared/schemas/connection
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 import type { SecretsProvider } from '../../../shared/providers/secrets/secrets.provider';
 import type { RegistryRepository } from '../repositories/registry.repository';
+import type { RuntimeService } from './runtime.service';
 
 export type NewConnection =
   | { readonly provider: Provider; readonly label: string; readonly auth: 'subscription' }
@@ -24,9 +25,15 @@ export class AddService {
     private readonly registry: RegistryRepository,
     private readonly secrets: SecretsProvider,
     private readonly folders: DocumentsProvider,
+    private readonly runtimes: RuntimeService,
   ) {}
 
   execute(input: NewConnection): Result<Connection, AppError> {
+    if (!this.runtimes.execute(input.provider))
+      return fail({
+        code: 'unknown-harness',
+        message: `Nenhum harness registrado tem o id ${input.provider}.`,
+      });
     const name = slugify(input.label);
     if (name === '')
       return fail({ code: 'invalid-label', message: 'O rótulo precisa ter letras ou dígitos.' });

@@ -23,6 +23,8 @@ import { CreateService } from './create.service';
 import { LineupService } from './lineup.service';
 import { RecruitService } from './recruit.service';
 import { SeatService } from './seat.service';
+import { ScriptedMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
 
 const roots: string[] = [];
 
@@ -36,23 +38,23 @@ function root(): string {
 
 const AT = '2026-12-01T22:00:00.000Z';
 
-const CLAUDE: Extract<Runtime, { provider: 'claude-code' }> = {
+const CLAUDE = {
   provider: 'claude-code',
   model: 'claude-opus-5-5',
   effort: 'high',
   permissionMode: 'default',
   allowedTools: ['Bash'],
   disallowedTools: ['WebFetch'],
-};
+} satisfies Runtime;
 
-const CODEX: Extract<Runtime, { provider: 'codex' }> = {
+const CODEX = {
   provider: 'codex',
   model: 'gpt-6.2-sol',
   reasoningEffort: 'minimal',
   approvalPolicy: 'never',
   sandbox: 'workspace-write',
   networkAccess: true,
-};
+} satisfies Runtime;
 
 const ACCOUNTS = [
   { id: 'claude-pessoal', provider: 'claude-code', label: 'Pessoal', auth: 'subscription' },
@@ -87,6 +89,7 @@ function world() {
     links,
     new CreateService(transcripts, links, new FixedMock(AT), lineup),
     new OwnService(records),
+    new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
   );
   return { recruit, links, transcripts, records };
 }

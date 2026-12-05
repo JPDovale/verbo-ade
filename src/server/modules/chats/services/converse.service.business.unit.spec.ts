@@ -61,7 +61,7 @@ function world() {
   const harness = new HarnessMock({
     commands: [{ id: 'c1', command: 'npx vitest run', cwd: repo }],
   });
-  const runtimes = new RuntimeService(harness, new HarnessMock());
+  const runtimes = new RuntimeService(harness, new HarnessMock({ harness: 'codex' }));
   return { repo, lanes, harness, converse: new ConverseService(runtimes, gates), runtimes };
 }
 

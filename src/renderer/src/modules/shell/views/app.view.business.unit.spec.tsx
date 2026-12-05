@@ -4,6 +4,7 @@ import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { AppView } from './app.view';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 interface Call {
   readonly channel: string;
@@ -31,8 +32,8 @@ function mainAnswering(answers: Record<string, unknown>): Call[] {
   localStorage.clear();
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve({ ...QUIET, ...answers }[channel]);
+    if (channel !== 'connections:harnesses') calls.push({ channel, input });
+    return Promise.resolve({ ...HARNESSES, ...QUIET, ...answers }[channel]);
   });
   return calls;
 }
@@ -68,6 +69,11 @@ const CHAT_RUNTIME = {
 } as const;
 
 const STAGE = 'flex mr-2 mb-2 min-w-0 flex-1 flex-row';
+
+/** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
+const HARNESSES: Record<string, unknown> = {
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
 
 describe('AppView', () => {
   test('[SHAPPV-BUS-U10] the project metrics button opens that project’s report beside the chat tools', async () => {

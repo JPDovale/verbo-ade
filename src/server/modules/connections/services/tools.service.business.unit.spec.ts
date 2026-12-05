@@ -54,7 +54,7 @@ function world(codex: HarnessMock): { dir: string; service: ToolsService } {
 
 describe('ToolsService', () => {
   test('[CNTOLS-BUS-U01] asks the provider of the account about its MCP servers', async () => {
-    const codex = new HarnessMock({ tools: ok(SEEN) });
+    const codex = new HarnessMock({ harness: 'codex', tools: ok(SEEN) });
     const { dir, service } = world(codex);
     expect(await service.execute('codex-trabalho')).toStrictEqual({
       ok: true,
@@ -72,9 +72,13 @@ describe('ToolsService', () => {
   test('[CNTOLS-BUS-U02] a provider that cannot list, or an unknown account, fail', async () => {
     const broken = { code: 'tools-unavailable', message: 'O Codex não listou os MCPs.' };
     expect(
-      await world(new HarnessMock({ tools: fail(broken) })).service.execute('codex-trabalho'),
+      await world(new HarnessMock({ harness: 'codex', tools: fail(broken) })).service.execute(
+        'codex-trabalho',
+      ),
     ).toStrictEqual({ ok: false, error: broken });
-    expect(await world(new HarnessMock()).service.execute('codex-fantasma')).toStrictEqual({
+    expect(
+      await world(new HarnessMock({ harness: 'codex' })).service.execute('codex-fantasma'),
+    ).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'Não há conta "codex-fantasma".' },
     });

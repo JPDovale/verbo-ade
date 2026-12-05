@@ -115,6 +115,8 @@ import { GlanceService } from '../../sandboxes/services/glance.service';
 import { HealthService } from '../../sandboxes/services/health.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
+import { LeadService } from './lead.service';
+
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
   return new RenameService(
@@ -238,7 +240,7 @@ function world(
     links.link(chat.id, link);
     events.forEach((event) => transcripts.append(chat.id, event));
   });
-  const codex = new HarnessMock(script);
+  const codex = new HarnessMock({ harness: 'codex', ...script });
   const turns = new TurnsRepository();
   const accounts = new AccountService(
     registry,
@@ -261,7 +263,19 @@ function world(
         accounts,
         new RetargetService(transcripts, links, registry, new FixedMock(AT)),
       ),
-      new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
+      new LeadService(
+        new PlansRepository(new FsAdapter(config), new FsAdapter('/')),
+        new MemberService(
+          new CastService(
+            new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')),
+            new MineService(
+              new PersonService(new GitMock([])),
+              new PeopleRepository(new FsAdapter('/')),
+            ),
+          ),
+        ),
+        new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+      ),
       new ToolsService(
         new DelegateService(
           new ReachService(

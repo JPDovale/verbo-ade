@@ -7,6 +7,8 @@ import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock'
 import { RegistryRepository } from '../repositories/registry.repository';
 import { AddService } from '../services/add.service';
 import { AddHandler } from './add.handler';
+import { ScriptedMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../services/runtime.service';
 
 const dirs: string[] = [];
 
@@ -25,7 +27,12 @@ describe('AddHandler', () => {
     const dir = tempDir();
     const secrets = new MemoryMock();
     const handler = new AddHandler(
-      new AddService(new RegistryRepository(new FsAdapter(dir)), secrets, new FsAdapter(dir)),
+      new AddService(
+        new RegistryRepository(new FsAdapter(dir)),
+        secrets,
+        new FsAdapter(dir),
+        new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+      ),
     );
     expect(
       await handler.handle({
@@ -48,6 +55,7 @@ describe('AddHandler', () => {
         new RegistryRepository(new FsAdapter(dir)),
         new MemoryMock(),
         new FsAdapter(dir),
+        new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
       ),
     );
     expect(

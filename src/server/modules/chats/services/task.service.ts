@@ -1,6 +1,8 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
+import type { Chat, Launch, Reply } from '../../../../shared/schemas/chat.schema';
+import { registeredEffortOf } from '../../../../shared/schemas/harness.schema';
+import type { RuntimeService } from '../../connections/services/runtime.service';
 import type { RunsRepository } from '../../metrics/repositories/runs.repository';
 import type { RoundsService } from './rounds.service';
 
@@ -21,6 +23,7 @@ export class TaskService {
   constructor(
     private readonly runs: RunsRepository,
     private readonly rounds: EvaluationService,
+    private readonly runtimes: RuntimeService,
   ) {}
 
   execute(id: string, first: Start, launch: Launch, entry: Entry): Begun {
@@ -28,8 +31,15 @@ export class TaskService {
     if (this.runs.has(id))
       return fail({ code: 'busy', message: 'A tarefa ainda está em andamento.' });
     if (entry === 'send') return this.send(id, first);
-    const started = first((chat) => this.runs.start(chat, entry.caller, entry.inherits));
+    const started = first((chat) =>
+      this.runs.start(chat, entry.caller, entry.inherits, this.effortOf(chat)),
+    );
     return this.evaluate(id, started, launch);
+  }
+
+  /** O esforço do chat na chave do harness dele, para a chamada que começa. */
+  private effortOf(chat: Chat): string | null {
+    return registeredEffortOf(this.runtimes.descriptors, chat.runtime);
   }
 
   private recover(id: string, first: Start, launch: Launch): Begun {
@@ -54,9 +64,9 @@ export class TaskService {
     const started = first((chat) => {
       this.runs.humanStart(chat);
       // Uma mensagem a um agente delegado é mais uma execução da tarefa dele.
-      if (chat.parent !== undefined) this.runs.start(chat, chat.id);
+      if (chat.parent !== undefined) this.runs.start(chat, chat.id, true, this.effortOf(chat));
       // A da pessoa numa worktree, mais uma da iteração.
-      if (this.runs.iterates(chat)) this.runs.iterate(chat);
+      if (this.runs.iterates(chat)) this.runs.iterate(chat, this.effortOf(chat));
     });
     return started.ok ? ok(this.finishHumanTurn(id, started.value)) : started;
   }

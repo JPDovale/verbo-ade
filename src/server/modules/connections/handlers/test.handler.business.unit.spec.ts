@@ -45,7 +45,7 @@ function account(): { dir: string; accounts: AccountService } {
 describe('TestHandler', () => {
   test('[CNTESH-BUS-U01] passes the prompt to the service and answers the reply', async () => {
     const { dir, accounts } = account();
-    const codex = new HarnessMock({ ask: ok('4') });
+    const codex = new HarnessMock({ harness: 'codex', ask: ok('4') });
     const handler = new TestHandler(
       new TestService(accounts, new RuntimeService(new HarnessMock(), codex)),
     );
@@ -69,7 +69,7 @@ describe('TestHandler', () => {
 
   test('[CNTESH-BUS-U02] without a prompt, the service asks its probe question', async () => {
     const { dir, accounts } = account();
-    const codex = new HarnessMock();
+    const codex = new HarnessMock({ harness: 'codex' });
     const handler = new TestHandler(
       new TestService(accounts, new RuntimeService(new HarnessMock(), codex)),
     );
@@ -94,7 +94,10 @@ describe('TestHandler', () => {
     const handler = new TestHandler(
       new TestService(
         account().accounts,
-        new RuntimeService(new HarnessMock(), new HarnessMock({ ask: fail(unauthorized) })),
+        new RuntimeService(
+          new HarnessMock(),
+          new HarnessMock({ harness: 'codex', ask: fail(unauthorized) }),
+        ),
       ),
     );
     expect(await handler.handle({ id: 'codex-trabalho' })).toStrictEqual({

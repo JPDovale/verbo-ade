@@ -55,8 +55,6 @@ describe('ListHandler', () => {
               model: 'sonnet',
               effort: 'low',
               permissionMode: 'plan',
-              allowedTools: [],
-              disallowedTools: [],
             },
             slug: 'reviewer',
             systemPrompt: 'Revise.',

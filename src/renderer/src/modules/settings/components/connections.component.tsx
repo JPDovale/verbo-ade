@@ -2,11 +2,10 @@ import type { ReactElement } from 'react';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Connection } from '../../../../../shared/schemas/connection.schema';
+import { useHarnesses } from '../hooks/use-harnesses.hook';
 import type { Connect } from '../hooks/use-connect.hook';
 import type { Connections } from '../hooks/use-connections.hook';
 import { ProviderComponent } from './provider.component';
-
-const PROVIDERS = ['claude-code', 'codex'] as const;
 
 export interface ConnectionsProps {
   readonly connections: Connections;
@@ -16,13 +15,14 @@ export interface ConnectionsProps {
   readonly onMcps: (connection: Connection) => void;
 }
 
-/** As conexões: cada harness (Claude Code, Codex) com as contas dele. */
+/** As conexões: cada harness que o servidor tem, na ordem dele, com as contas dele. */
 export function ConnectionsComponent({
   connections,
   connect,
   onMcps,
 }: ConnectionsProps): ReactElement {
   const { state } = connections;
+  const harnesses = useHarnesses();
   const all = state.status === 'ready' ? state.connections : [];
   return (
     <Stack align="stretch" gap="small">
@@ -32,16 +32,17 @@ export function ConnectionsComponent({
         </Text>
       )}
       {state.status === 'ready' &&
-        PROVIDERS.map((provider) => (
+        harnesses.map((harness) => (
           <ProviderComponent
-            connections={all.filter((connection) => connection.provider === provider)}
-            key={provider}
+            connections={all.filter((connection) => connection.provider === harness.id)}
+            key={harness.id}
+            label={harness.label}
             onChecked={() => void connections.reload()}
-            onConnect={() => connect.open(provider)}
+            onConnect={() => connect.open(harness.id)}
             onMcps={onMcps}
             onReconnect={connect.reconnect}
             onRemove={(id) => void connections.remove(id)}
-            provider={provider}
+            provider={harness.id}
           />
         ))}
     </Stack>

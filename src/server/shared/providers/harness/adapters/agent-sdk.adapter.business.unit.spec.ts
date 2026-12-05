@@ -458,10 +458,11 @@ describe('AgentSdkAdapter.ask', () => {
 });
 
 describe('AgentSdkAdapter binary', () => {
-  test('[CLAUDE-BUS-U16] by default runs the native binary that comes with the Agent SDK', async () => {
+  test('[CLAUDE-BUS-U16] without a binary, runs the native binary that comes with the Agent SDK for the system the assembly reads', async () => {
     const { runner, calls } = scripted(printing(0, '{"loggedIn":false}'));
     const { query, params } = querying(success('ok'));
-    const claude = new AgentSdkAdapter({ baseEnv: {}, runner, query });
+    const system = { platform: 'linux', arch: 'x64', executable: '' };
+    const claude = new AgentSdkAdapter({ baseEnv: {}, runner, query, system });
     await claude.status(SUBSCRIPTION);
     await claude.ask(SUBSCRIPTION, QUESTION);
     const binary = calls[0]?.command ?? '';

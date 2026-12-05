@@ -58,14 +58,14 @@ describe('GetHandler', () => {
     mkdirSync(join(dir, 'agents/writer'), { recursive: true });
     writeFileSync(
       join(dir, 'agents/writer/agent.md'),
-      '---\nname: Escritor\nruntime:\n  provider: codex\n  model: gpt-5\n  effort: low\n---\nEscreva.',
+      '---\nname: Escritor\nruntime:\n  provider: Codex\n  effort: low\n---\nEscreva.',
     );
     expect(await handler(dir).handle({ slug: 'writer' })).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-agent',
         message:
-          'agents/writer/agent.md: runtime.reasoningEffort: Invalid option: expected one of "minimal"|"low"|"medium"|"high"|"xhigh"|"max"; runtime.approvalPolicy: Invalid option: expected one of "untrusted"|"on-failure"|"on-request"|"never"; runtime.sandbox: Invalid option: expected one of "read-only"|"workspace-write"|"danger-full-access"; runtime: Unrecognized key: "effort"',
+          'agents/writer/agent.md: runtime.provider: Use o id de um harness, em kebab-case.; runtime.model: Invalid input: expected string, received undefined',
       },
     });
   });

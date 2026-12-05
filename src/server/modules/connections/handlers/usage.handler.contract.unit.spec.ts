@@ -52,7 +52,10 @@ function world(): { dir: string; handler: UsageHandler } {
   );
   const runtimes = new RuntimeService(
     new HarnessMock({ usage: ok(weekly) }),
-    new HarnessMock({ usage: fail({ code: 'usage-unavailable', message: 'sem rede' }) }),
+    new HarnessMock({
+      harness: 'codex',
+      usage: fail({ code: 'usage-unavailable', message: 'sem rede' }),
+    }),
   );
   return { dir, handler: new UsageHandler(new UsageService(registry, accounts, runtimes)) };
 }

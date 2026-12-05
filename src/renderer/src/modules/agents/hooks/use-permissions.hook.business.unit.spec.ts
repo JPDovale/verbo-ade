@@ -1,16 +1,28 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
+import type { HarnessDescriptor } from '../../../../../shared/schemas/harness.schema';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 import { usePermissions } from './use-permissions.hook';
 
+/** Os dois harnesses como os adapters se declaram: um com regras por ferramenta, outro sem. */
+const [CLAUDE, CODEX] = ScriptedMock.harnesses as [HarnessDescriptor, HarnessDescriptor];
+
+/** Uma escolha do harness pela chave dela no runtime. */
+function settingOf(harness: HarnessDescriptor, key: string): HarnessDescriptor['settings'][number] {
+  const setting = harness.settings.find((one) => one.key === key);
+  if (!setting) throw new Error(`${harness.id} não declara ${key}`);
+  return setting;
+}
+
 describe('usePermissions', () => {
-  test('[AGPRMK-BUS-U01] starts at the most careful default of each provider', () => {
+  test('[AGPRMK-BUS-U01] starts at the default of each choice the harness declares', () => {
     const { result } = renderHook(() => usePermissions());
-    expect(result.current.claude).toStrictEqual({
+    expect(result.current.grantedBy(CLAUDE)).toStrictEqual({
       permissionMode: 'default',
       allowedTools: [],
       disallowedTools: [],
     });
-    expect(result.current.codex).toStrictEqual({
+    expect(result.current.grantedBy(CODEX)).toStrictEqual({
       approvalPolicy: 'on-request',
       sandbox: 'workspace-write',
       networkAccess: false,
@@ -18,39 +30,23 @@ describe('usePermissions', () => {
     });
   });
 
-  test('[AGPRMK-BUS-U02] offers the options exactly as each provider takes them', () => {
+  test('[AGPRMK-BUS-U02] reads each choice by its setting, and the rules it offers for each tool', () => {
     const { result } = renderHook(() => usePermissions());
-    expect(result.current.options).toStrictEqual({
-      permissionMode: ['default', 'acceptEdits', 'plan', 'dontAsk', 'auto', 'bypassPermissions'],
-      approvalPolicy: ['untrusted', 'on-failure', 'on-request', 'never'],
-      sandbox: ['read-only', 'workspace-write', 'danger-full-access'],
-      network: ['off', 'on'],
-      webSearch: ['disabled', 'cached', 'live'],
-    });
-    expect(result.current.tools).toStrictEqual([
-      'Read',
-      'Glob',
-      'Grep',
-      'Edit',
-      'Write',
-      'NotebookEdit',
-      'Bash',
-      'WebFetch',
-      'WebSearch',
-      'Agent',
-      'TodoWrite',
-    ]);
+    expect(result.current.valueOf(settingOf(CODEX, 'sandbox'))).toBe('workspace-write');
+    expect(result.current.valueOf(settingOf(CODEX, 'networkAccess'))).toBe('off');
+    expect(result.current.rules).toStrictEqual(['ask', 'allow', 'deny']);
+    expect(result.current.ruleOf('Read')).toBe('ask');
   });
 
-  test('[AGPRMK-BUS-U03] a choice takes only one of its options', () => {
+  test('[AGPRMK-BUS-U03] a choice takes only one of its options, and a switch is stored as a boolean', () => {
     const { result } = renderHook(() => usePermissions());
-    act(() => result.current.choose('permissionMode', 'plan'));
-    act(() => result.current.choose('sandbox', 'read-only'));
-    act(() => result.current.choose('network', 'on'));
-    act(() => result.current.choose('webSearch', 'live'));
-    act(() => result.current.choose('approvalPolicy', 'always'));
-    expect(result.current.claude.permissionMode).toBe('plan');
-    expect(result.current.codex).toStrictEqual({
+    act(() => result.current.choose(settingOf(CLAUDE, 'permissionMode'), 'plan'));
+    act(() => result.current.choose(settingOf(CODEX, 'sandbox'), 'read-only'));
+    act(() => result.current.choose(settingOf(CODEX, 'networkAccess'), 'on'));
+    act(() => result.current.choose(settingOf(CODEX, 'webSearch'), 'live'));
+    act(() => result.current.choose(settingOf(CODEX, 'approvalPolicy'), 'always'));
+    expect(result.current.grantedBy(CLAUDE).permissionMode).toBe('plan');
+    expect(result.current.grantedBy(CODEX)).toStrictEqual({
       approvalPolicy: 'on-request',
       sandbox: 'read-only',
       networkAccess: true,
@@ -58,7 +54,7 @@ describe('usePermissions', () => {
     });
   });
 
-  test('[AGPRMK-BUS-U04] each tool follows the mode, or is allowed, or is blocked', () => {
+  test('[AGPRMK-BUS-U04] each tool follows the mode, or is allowed, or is blocked, in the keys of the harness', () => {
     const { result } = renderHook(() => usePermissions());
     act(() => result.current.chooseRule('Read', 'allow'));
     act(() => result.current.chooseRule('Grep', 'allow'));
@@ -66,21 +62,22 @@ describe('usePermissions', () => {
     act(() => result.current.chooseRule('Edit', 'maybe'));
     expect(result.current.ruleOf('Bash')).toBe('deny');
     expect(result.current.ruleOf('Edit')).toBe('ask');
-    expect(result.current.claude).toStrictEqual({
+    expect(result.current.grantedBy(CLAUDE)).toStrictEqual({
       permissionMode: 'default',
       allowedTools: ['Read', 'Grep'],
       disallowedTools: ['Bash'],
     });
+    expect(result.current.grantedBy(CODEX)).not.toHaveProperty('allowedTools');
     act(() => result.current.chooseRule('Read', 'ask'));
-    expect(result.current.claude.allowedTools).toStrictEqual(['Grep']);
+    expect(result.current.grantedBy(CLAUDE).allowedTools).toStrictEqual(['Grep']);
   });
 
   test('[AGPRMK-BUS-U05] reset brings everything back to the default', () => {
     const { result } = renderHook(() => usePermissions());
-    act(() => result.current.choose('permissionMode', 'auto'));
+    act(() => result.current.choose(settingOf(CLAUDE, 'permissionMode'), 'auto'));
     act(() => result.current.chooseRule('Bash', 'deny'));
     act(() => result.current.reset());
-    expect(result.current.claude).toStrictEqual({
+    expect(result.current.grantedBy(CLAUDE)).toStrictEqual({
       permissionMode: 'default',
       allowedTools: [],
       disallowedTools: [],

@@ -1,10 +1,11 @@
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { ChatEvent } from '../../../../../shared/schemas/chat.schema';
 import { ConversationComponent } from './conversation.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 interface Call {
   readonly channel: string;
@@ -15,8 +16,8 @@ interface Call {
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
+    if (channel !== 'connections:harnesses') calls.push({ channel, input });
+    return Promise.resolve({ ...HARNESSES, ...answers }[channel]);
   });
   return calls;
 }
@@ -31,6 +32,21 @@ const events: ChatEvent[] = [
   { type: 'error', at, message: 'A conta saiu.' },
   { type: 'end', at, ok: false },
 ];
+
+/** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
+const HARNESSES: Record<string, unknown> = {
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
+
+/** Os harnesses chegam do servidor (uma volta da fila de tarefas). */
+async function settled(): Promise<void> {
+  await act(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      }),
+  );
+}
 
 describe('ConversationComponent', () => {
   test('[CHCONC-BUS-U01] shows the history in order (the answer in Markdown, a tool closed in one line), and not the end of a turn', () => {
@@ -153,7 +169,7 @@ describe('ConversationComponent', () => {
     ]);
   });
 
-  test('[CHCONC-BUS-U07] a change of how the chat runs is a line that divides the conversation', () => {
+  test('[CHCONC-BUS-U07] a change of how the chat runs is a line that divides the conversation', async () => {
     mainAnswering({});
     const runtime = {
       provider: 'codex' as const,
@@ -172,6 +188,7 @@ describe('ConversationComponent', () => {
         running={false}
       />,
     );
+    await settled();
     expect(within(container).getAllByRole('separator')[0]?.parentElement?.textContent).toBe(
       'Sandbox: Read only → Write in the folder',
     );

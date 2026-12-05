@@ -5,6 +5,7 @@ import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import { useDraft } from '../hooks/use-draft.hook';
 import { AccessComponent } from './access.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 const GITHUB = {
   name: 'github',
@@ -45,8 +46,15 @@ function mainWith(servers: readonly unknown[]): void {
       ],
     }),
   };
-  window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+  window.verbo = bridgeOf(verboContracts, (channel) =>
+    Promise.resolve({ ...HARNESSES, ...answers }[channel]),
+  );
 }
+
+/** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
+const HARNESSES: Record<string, unknown> = {
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
 
 describe('AccessComponent', () => {
   test('[AGACCC-BUS-U01] without servers in the accounts of the provider, says where to add them', async () => {

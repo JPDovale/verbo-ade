@@ -50,7 +50,6 @@ describe('GetHandler (contract)', () => {
           model: 'opus',
           effort: 'xhigh',
           permissionMode: 'acceptEdits',
-          allowedTools: [],
           disallowedTools: ['Bash'],
         },
         slug: 'reviewer',

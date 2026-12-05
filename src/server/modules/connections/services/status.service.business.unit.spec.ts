@@ -50,7 +50,7 @@ describe('StatusService', () => {
   test('[CNSTAS-BUS-U01] answers what the claude code says about the account', async () => {
     const { dir, service: accountService } = accounts();
     const claude = new HarnessMock({ status: ok({ signedIn: false, detail: 'Sem login.' }) });
-    const codex = new HarnessMock();
+    const codex = new HarnessMock({ harness: 'codex' });
     const service = new StatusService(accountService, new RuntimeService(claude, codex), NAMES);
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: true,
@@ -72,7 +72,7 @@ describe('StatusService', () => {
     const { dir, service: accountService } = accounts();
     const broken = { code: 'cli-missing', message: 'O codex não está instalado.' };
     const claude = new HarnessMock();
-    const codex = new HarnessMock({ status: fail(broken) });
+    const codex = new HarnessMock({ harness: 'codex', status: fail(broken) });
     const service = new StatusService(accountService, new RuntimeService(claude, codex), NAMES);
     expect(await service.execute('codex-trabalho')).toStrictEqual({ ok: false, error: broken });
     expect(codex.calls).toStrictEqual([
@@ -87,7 +87,7 @@ describe('StatusService', () => {
   test('[CNSTAS-BUS-U03] an unknown account fails without calling any provider', async () => {
     const { service: accountService } = accounts();
     const claude = new HarnessMock();
-    const codex = new HarnessMock();
+    const codex = new HarnessMock({ harness: 'codex' });
     const service = new StatusService(accountService, new RuntimeService(claude, codex), NAMES);
     expect(await service.execute('codex-fantasma')).toStrictEqual({
       ok: false,
@@ -103,7 +103,7 @@ describe('StatusService', () => {
     });
     const service = new StatusService(
       accountService,
-      new RuntimeService(claude, new HarnessMock()),
+      new RuntimeService(claude, new HarnessMock({ harness: 'codex' })),
       registry,
     );
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({

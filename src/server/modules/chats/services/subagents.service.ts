@@ -1,53 +1,20 @@
 import { z } from 'zod';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import { MODELS } from '../../../../shared/schemas/agent.schema';
 import {
-  MAX_SUBAGENTS,
   subagentsCallSchema,
   type AppTool,
   type Chat,
   type Launch,
   type Reply,
 } from '../../../../shared/schemas/chat.schema';
-import type { Connection, Provider } from '../../../../shared/schemas/connection.schema';
-import type { RegistryRepository } from '../../connections/repositories/registry.repository';
+import type { Connection } from '../../../../shared/schemas/connection.schema';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { TurnsRepository } from '../repositories/turns.repository';
 import type { Helper, RecruitService } from './recruit.service';
+import type { OfferService } from './offer.service';
 
 type Part = z.infer<typeof subagentsCallSchema>['subagents'][number];
-
-const PROVIDERS: Readonly<Record<Provider, string>> = {
-  'claude-code': 'Claude Code',
-  codex: 'Codex',
-};
-
-/** Um provedor com conta, numa linha: as contas e os modelos. */
-function describeProvider(provider: Provider, accounts: readonly Connection[]): string {
-  const own = accounts
-    .filter((account) => account.provider === provider)
-    .map((account) => `\`${account.id}\` (${account.label})`);
-  const models = MODELS.filter((model) => model.provider === provider)
-    .map((model) => `\`${model.id}\` (${model.name})`)
-    .join(', ');
-  return `- \`${provider}\` (${PROVIDERS[provider]}): contas ${own.join(', ')}; modelos ${models}.`;
-}
-
-/** O que a ferramenta diz ao modelo: o que ela faz, quando usar e com que provedores e modelos. */
-function describe(chat: Chat, accounts: readonly Connection[]): string {
-  const providers = (['claude-code', 'codex'] as const).filter((provider) =>
-    accounts.some((account) => account.provider === provider),
-  );
-  return [
-    'Passa partes do seu trabalho a subagentes e espera todos terminarem: cada um trabalha numa conversa própria, com o contexto limpo, na mesma pasta que você, e o que ele responde volta aqui para você continuar. Use para dividir um trabalho grande em partes independentes, para investigar várias frentes ao mesmo tempo ou para ter a opinião de outro modelo.',
-    `Até ${String(MAX_SUBAGENTS)} por chamada, rodando ao mesmo tempo: não dê os mesmos arquivos a dois deles, e não deixe vários rodarem comandos pesados ao mesmo tempo (suítes inteiras de testes, containers, builds), porque a máquina é dividida. Um subagente não chama outros nem delega.`,
-    'Eles não veem esta conversa: escreva cada tarefa completa, com os caminhos, o que já foi decidido e o que ele deve devolver. Para mandar mais uma mensagem a um subagente, passe em `conversation` o id que a chamada devolveu.',
-    'Esta é a forma de usar subagentes no Verbo ADE: os subagentes próprios do provedor (como a ferramenta Agent do Claude Code) ficam desligados fora das salas, porque somem quando o seu turno termina.',
-    `Provedores com conta conectada:\n${providers.map((provider) => describeProvider(provider, accounts)).join('\n')}`,
-    `Esta conversa roda no \`${chat.runtime.provider}\`, com \`${chat.runtime.model}\`: sem \`provider\`, o subagente usa o mesmo provedor, modelo, esforço e conta.`,
-  ].join('\n\n');
-}
 
 /** O que volta ao modelo de um subagente: a resposta dele ou o que deu errado. */
 function told(part: Part, helper: Helper, reply: Result<Reply, AppError>): string {
@@ -70,7 +37,7 @@ function told(part: Part, helper: Helper, reply: Result<Reply, AppError>): strin
  */
 export class SubagentsService {
   constructor(
-    private readonly registry: RegistryRepository,
+    private readonly offer: OfferService,
     private readonly recruit: RecruitService,
     private readonly transcripts: TranscriptsRepository,
     private readonly turns: TurnsRepository,
@@ -78,17 +45,18 @@ export class SubagentsService {
 
   execute(chat: Chat, launch: Launch): Result<AppTool | null, AppError> {
     if (chat.subagent !== undefined) return ok(null);
-    const accounts = this.registry.list();
-    if (!accounts.ok) return accounts;
-    if (accounts.value.length === 0) return ok(null);
+    const offer = this.offer.execute(chat);
+    if (!offer.ok) return offer;
+    if (offer.value === null) return ok(null);
+    const { accounts, description } = offer.value;
     return ok({
       name: 'run_subagents',
-      description: describe(chat, accounts.value),
+      description,
       input: subagentsCallSchema,
       start: async (given) => {
         const parsed = subagentsCallSchema.safeParse(given);
         if (!parsed.success) return `Entrada recusada: ${z.prettifyError(parsed.error)}`;
-        const run = (part: Part) => this.run(chat, part, accounts.value, launch);
+        const run = (part: Part) => this.run(chat, part, accounts, launch);
         const replies = await Promise.all(parsed.data.subagents.map(run));
         return replies.join('\n\n');
       },

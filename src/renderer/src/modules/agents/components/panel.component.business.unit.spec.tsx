@@ -8,6 +8,7 @@ import type { Room } from '../../../../../shared/schemas/room.schema';
 import type { ChatsSlot } from '../hooks/use-chat-tiles.hook';
 import { useDesk } from '../hooks/use-desk.hook';
 import { PanelComponent, type PanelProps } from './panel.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 interface Call {
   readonly channel: string;
@@ -25,8 +26,8 @@ const QUIET: Record<string, unknown> = {
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve({ ...QUIET, ...answers }[channel]);
+    if (channel !== 'connections:harnesses') calls.push({ channel, input });
+    return Promise.resolve({ ...HARNESSES, ...QUIET, ...answers }[channel]);
   });
   return calls;
 }
@@ -97,6 +98,11 @@ async function gallery(view: ReturnType<typeof within>): Promise<void> {
   fireEvent.click(await view.findByRole('button', { name: 'Agents and rooms of Personal' }));
   await view.findByRole('button', { name: 'Revisora Opus 5.5 · Vega' });
 }
+
+/** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
+const HARNESSES: Record<string, unknown> = {
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
 
 describe('PanelComponent', () => {
   test('[PANE0-BUS-U01] opens on the welcome; the sidebar has the actions and the spaces, with no agents nor rooms', async () => {

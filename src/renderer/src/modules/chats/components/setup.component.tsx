@@ -5,14 +5,6 @@ import type { DraftEditor } from '../../agents/hooks/use-draft.hook';
 import { useText } from '../../language/hooks/use-text.hook';
 import type { Choices } from '../hooks/use-choices.hook';
 
-type Approval = keyof DraftEditor['permissions']['options'];
-
-/** As aprovações de cada provedor que a caixa mostra. */
-const APPROVALS: Readonly<Record<'claude-code' | 'codex', readonly Approval[]>> = {
-  'claude-code': ['permissionMode'],
-  codex: ['approvalPolicy', 'sandbox'],
-};
-
 export interface SetupProps {
   /** Como o chat novo vai rodar: o modelo (e com ele o provedor), o esforço e as aprovações. */
   readonly editor: DraftEditor;
@@ -22,13 +14,13 @@ export interface SetupProps {
 
 /**
  * Os seletores de um chat, na linha de baixo da caixa de mensagem: o modelo com a conta (cada conta
- * numa entrada do seletor, as do mesmo provedor numeradas), o esforço e as aprovações na forma do
- * provedor.
+ * numa entrada do seletor, as do mesmo provedor numeradas), o esforço e as aprovações que o harness
+ * do modelo mostra na caixa.
  */
 export function SetupComponent({ editor, choices }: SetupProps): ReactElement {
   const text = useText();
-  const provider = editor.runtime?.provider ?? 'claude-code';
-  const { permissions } = editor;
+  const { permissions, harness } = editor;
+  const approvals = (harness?.settings ?? []).filter((setting) => setting.composer);
   return (
     <>
       <PickerComponent accounts={choices} editor={editor} variant="chip" />
@@ -41,18 +33,21 @@ export function SetupComponent({ editor, choices }: SetupProps): ReactElement {
         selected={editor.draft.effort}
         variant="chip"
       />
-      {APPROVALS[provider].map((approval) => (
-        <OptionsComponent
-          heading={text.permission[approval]}
-          key={approval}
-          label={text.permission[approval].title}
-          names={text.permissionOptions}
-          onChoose={(id) => permissions.choose(approval, id)}
-          options={permissions.options[approval]}
-          selected={permissions.choices[approval]}
-          variant="chip"
-        />
-      ))}
+      {approvals.map((approval) => {
+        const named = text.permission[approval.key] ?? { title: approval.key, hint: '' };
+        return (
+          <OptionsComponent
+            heading={named}
+            key={approval.key}
+            label={named.title}
+            names={text.permissionOptions}
+            onChoose={(id) => permissions.choose(approval, id)}
+            options={approval.options}
+            selected={permissions.valueOf(approval)}
+            variant="chip"
+          />
+        );
+      })}
     </>
   );
 }

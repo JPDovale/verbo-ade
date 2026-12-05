@@ -8,6 +8,8 @@ import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock'
 import { RegistryRepository } from '../repositories/registry.repository';
 import { AddService } from '../services/add.service';
 import { AddHandler } from './add.handler';
+import { ScriptedMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../services/runtime.service';
 
 const dirs: string[] = [];
 
@@ -28,6 +30,7 @@ function handler(): AddHandler {
       new RegistryRepository(new FsAdapter(dir)),
       new MemoryMock(),
       new FsAdapter(dir),
+      new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
     ),
   );
 }
@@ -45,15 +48,18 @@ describe('AddHandler (validation)', () => {
     });
   });
 
-  test('[CNADDH-VAL-U02] refuses a provider the Verbo ADE does not connect', async () => {
+  test('[CNADDH-VAL-U02] refuses a provider no registered harness declares', async () => {
     expect(
       await dispatch(handler(), { provider: 'gemini', label: 'Casa', auth: 'subscription' }),
     ).toStrictEqual({
       ok: false,
-      error: {
-        code: 'invalid-input',
-        message: 'provider: Invalid option: expected one of "claude-code"|"codex"',
-      },
+      error: { code: 'unknown-harness', message: 'Nenhum harness registrado tem o id gemini.' },
+    });
+    expect(
+      await dispatch(handler(), { provider: 'Gemini!', label: 'Casa', auth: 'subscription' }),
+    ).toStrictEqual({
+      ok: false,
+      error: { code: 'invalid-input', message: 'provider: Use o id de um harness, em kebab-case.' },
     });
   });
 

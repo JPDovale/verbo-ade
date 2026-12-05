@@ -7,6 +7,7 @@ import { useConnect } from '../hooks/use-connect.hook';
 import { useConnections } from '../hooks/use-connections.hook';
 import { ConnectStepComponent } from './connect-step.component';
 import { ConnectionsComponent } from './connections.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 /** As conexões com os hooks de verdade e, ao lado, o corpo da janela de conexão. */
 function Harness() {
@@ -30,8 +31,8 @@ interface Call {
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
+    if (channel !== 'connections:harnesses') calls.push({ channel, input });
+    return Promise.resolve({ ...HARNESSES, ...answers }[channel]);
   });
   return calls;
 }
@@ -65,6 +66,11 @@ const personal = {
 const work = { id: 'work', provider: 'codex', label: 'Trabalho', auth: 'api-key' } as const;
 const signedOut = ok({ id: 'personal', signedIn: false, detail: 'Fora.' });
 const list = { channel: 'connections:list', input: {} } as const;
+
+/** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
+const HARNESSES: Record<string, unknown> = {
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
 
 describe('ConnectionsComponent', () => {
   test('[STCNSC-BUS-U01] shows nothing while the accounts have not come', () => {

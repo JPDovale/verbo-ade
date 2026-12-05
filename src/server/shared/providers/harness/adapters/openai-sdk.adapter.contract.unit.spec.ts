@@ -14,6 +14,11 @@ import type { Answer, Ask, Turn, TurnEvent } from '../../../../../shared/schemas
 import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
 import type { Tokens } from '../../../../../shared/schemas/metrics.schema';
 import { OpenaiSdkAdapter, type OpenaiSdkOptions } from './openai-sdk.adapter';
+import {
+  harnessDescriptorSchema,
+  misfit,
+  translate,
+} from '../../../../../shared/schemas/harness.schema';
 
 /** O que o app-server de mentira lê de cada mensagem escrita: o método, ou o id da resposta. */
 const keySchema = z.object({ id: z.unknown().optional(), method: z.string().optional() });
@@ -641,5 +646,33 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       mcp_servers: {},
     });
     rmSync(root, { recursive: true, force: true });
+  });
+
+  test('[CODEX-CTR-U18] declares itself as codex, in the shape of the harness schema, and its own default runtime fits it', () => {
+    const { descriptor } = adapter(appServer({}).runner);
+    expect(harnessDescriptorSchema.parse(descriptor)).toStrictEqual(descriptor);
+    expect([descriptor.id, descriptor.label, descriptor.defaultModel]).toStrictEqual([
+      'codex',
+      'Codex',
+      'gpt-6.2-sol',
+    ]);
+    expect([descriptor.shell, descriptor.crew, descriptor.rules]).toStrictEqual([
+      ['command'],
+      false,
+      undefined,
+    ]);
+    const runtime = translate(descriptor, {
+      model: 'gpt-6.2-sol',
+      effort: 'low',
+      autonomy: 'plan',
+    });
+    expect(misfit(descriptor, runtime)).toBe(undefined);
+    expect(runtime).toStrictEqual({
+      provider: 'codex',
+      model: 'gpt-6.2-sol',
+      reasoningEffort: 'low',
+      approvalPolicy: 'never',
+      sandbox: 'read-only',
+    });
   });
 });

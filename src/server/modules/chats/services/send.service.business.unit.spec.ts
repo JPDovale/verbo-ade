@@ -112,6 +112,8 @@ import { GlanceService } from '../../sandboxes/services/glance.service';
 import { HealthService } from '../../sandboxes/services/health.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
+import { LeadService } from './lead.service';
+
 /** Uma pasta sem conversa nenhuma. */
 const NO_CHATS = join(tmpdir(), 'verbo-sem-chats');
 
@@ -227,7 +229,7 @@ function world(
   transcripts.save({ id: 'c1', title: '', runtime: CODEX, createdAt: AT });
   const links = new LinksRepository(new FsAdapter(secret));
   links.link('c1', 'codex-trabalho');
-  const codex = new HarnessMock(script);
+  const codex = new HarnessMock({ harness: 'codex', ...script });
   const claude = new HarnessMock(claudeScript);
   const turns = new TurnsRepository();
   const accounts = new AccountService(
@@ -252,7 +254,7 @@ function world(
         accounts,
         new RetargetService(transcripts, links, registry, new FixedMock(AT)),
       ),
-      plans,
+      new LeadService(plans, new MemberService(cast), new RuntimeService(claude, codex)),
       new ToolsService(
         new DelegateService(
           new ReachService(definitions, plans, transcripts),

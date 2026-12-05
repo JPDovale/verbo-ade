@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { slugSchema } from './agent.schema';
+import { harnessIdSchema } from './harness.schema';
 
-/** Os provedores de agentes que o Verbo ADE conecta. */
-export const providerSchema = z.enum(['claude-code', 'codex']);
+/** O harness de agentes de uma conta: o id de um dos adapters que a montagem registra. */
+export const providerSchema = harnessIdSchema;
 
 /**
  * Uma conta conectada. Nunca guarda a credencial: o login por assinatura fica na pasta isolada da

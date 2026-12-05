@@ -3,6 +3,7 @@ import type { AppError } from '../kernel/error';
 import type { Result } from '../kernel/result';
 import { runtimeSchema, slugSchema, type Runtime } from './agent.schema';
 import { approvalItemSchema } from './approval.schema';
+import { effortSchema, harnessIdSchema } from './harness.schema';
 import type { CommandGate } from './command.schema';
 import type { McpServer } from './mcp.schema';
 import type { Tokens } from './metrics.schema';
@@ -346,17 +347,17 @@ const subagentTaskSchema = z.object({
     .describe(
       'A tarefa, com todo o contexto (arquivos, decisões, o que devolver): o subagente não vê esta conversa.',
     ),
-  provider: z
-    .enum(['claude-code', 'codex'])
+  provider: harnessIdSchema
     .optional()
-    .describe('O provedor que roda o subagente; sem ele, o desta conversa.'),
+    .describe(
+      'O id do provedor que roda o subagente, um dos da descrição; sem ele, o desta conversa.',
+    ),
   model: z
     .string()
     .min(1)
     .optional()
     .describe('O id do modelo, um dos da lista do provedor; sem ele, o padrão do provedor.'),
-  effort: z
-    .enum(['low', 'medium', 'high', 'xhigh', 'max'])
+  effort: effortSchema
     .optional()
     .describe('Quanto o modelo raciocina; sem ele, o desta conversa (ou medium, noutro provedor).'),
   account: z

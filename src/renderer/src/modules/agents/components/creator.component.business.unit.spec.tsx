@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
@@ -7,6 +7,7 @@ import type { AppError } from '../../../../../shared/kernel/error';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import { useDraft } from '../hooks/use-draft.hook';
 import { CreatorComponent } from './creator.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 interface HarnessProps {
   readonly first: boolean;
@@ -19,7 +20,9 @@ interface HarnessProps {
 const answers: Record<string, unknown> = { 'connections:list': ok({ connections: [] }) };
 
 beforeEach(() => {
-  window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+  window.verbo = bridgeOf(verboContracts, (channel) =>
+    Promise.resolve({ ...HARNESSES, ...answers }[channel]),
+  );
 });
 
 /** A criação com um rascunho de verdade; gravar anota o agente e responde com o erro dado. */
@@ -36,6 +39,21 @@ function Harness({ first, failure, saved, cancelled }: HarnessProps) {
         return Promise.resolve(failure);
       }}
     />
+  );
+}
+
+/** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
+const HARNESSES: Record<string, unknown> = {
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
+
+/** Os harnesses chegam do servidor (uma volta da fila de tarefas). */
+async function settled(): Promise<void> {
+  await act(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      }),
   );
 }
 
@@ -57,6 +75,7 @@ describe('CreatorComponent', () => {
   test('[CREATO-BUS-U02] creating hands over the agent as filled in', async () => {
     const saved: Agent[] = [];
     const { container } = render(<Harness cancelled={[]} first saved={saved} />);
+    await settled();
     const view = within(container);
     fireEvent.change(view.getByLabelText('Agent name'), { target: { value: 'Revisora' } });
     fireEvent.change(view.getByLabelText('What this agent does'), {
@@ -96,6 +115,7 @@ describe('CreatorComponent', () => {
         saved={[]}
       />,
     );
+    await settled();
     const view = within(container);
     fireEvent.change(view.getByLabelText('Agent name'), { target: { value: 'Revisora' } });
     fireEvent.click(view.getByRole('button', { name: 'Create agent' }));

@@ -7,6 +7,8 @@ import { fail, type Result } from '../../../../shared/kernel/result';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { ComposerRepository } from '../repositories/composer.repository';
 import { RememberService } from './remember.service';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
 
 const roots: string[] = [];
 
@@ -39,6 +41,7 @@ describe('RememberService', () => {
     );
     const remember = new RememberService(
       new ComposerRepository(new FsAdapter(config), new FsAdapter(root())),
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
     );
     expect(remember.execute({ model: 'gpt-6-luna', effort: 'xhigh' })).toStrictEqual({
       ok: true,
@@ -52,7 +55,28 @@ describe('RememberService', () => {
   test('[STREMS-BUS-U02] a folder that cannot be written is the failure', () => {
     const remember = new RememberService(
       new ComposerRepository(new ReadOnlyAdapter(root()), new FsAdapter(root())),
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
     );
     expect(remember.execute({ effort: 'low' })).toStrictEqual({ ok: false, error: locked });
+  });
+
+  test('[STREMS-BUS-U03] an effort or an approval no registered harness has is refused, and nothing is written', () => {
+    const config = root();
+    const remember = new RememberService(
+      new ComposerRepository(new FsAdapter(config), new FsAdapter(root())),
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+    );
+    expect(remember.execute({ sandbox: 'everything' })).toStrictEqual({
+      ok: false,
+      error: { code: 'invalid-composer', message: 'everything não é uma opção de sandbox.' },
+    });
+    expect(remember.execute({ networkAccess: 'on' })).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-composer',
+        message: 'networkAccess não é uma escolha de nenhum harness registrado.',
+      },
+    });
+    expect(() => readFileSync(join(config, 'config/composer.yaml'), 'utf8')).toThrow();
   });
 });

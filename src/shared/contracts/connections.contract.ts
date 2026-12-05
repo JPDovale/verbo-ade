@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { slugSchema } from '../schemas/agent.schema';
 import { accountUsageSchema, connectionSchema, providerSchema } from '../schemas/connection.schema';
+import { harnessDescriptorSchema } from '../schemas/harness.schema';
 import { mcpInventorySchema, mcpServersSchema } from '../schemas/mcp.schema';
 import { defineContract } from '../kernel/contract';
 
@@ -28,6 +29,14 @@ export const connectionsContract = defineContract('connections', {
   list: {
     input: z.strictObject({}),
     output: z.strictObject({ connections: z.array(connectionSchema) }),
+  },
+  /**
+   * Os harnesses de agentes que o servidor tem, na ordem dele (o primeiro é o padrão): o que cada
+   * adapter declara (o id, o nome, os modelos, o esforço, as permissões e as ferramentas).
+   */
+  harnesses: {
+    input: z.strictObject({}),
+    output: z.strictObject({ harnesses: z.array(harnessDescriptorSchema) }),
   },
   /** O uso do plano de cada conta agora (as janelas de 5 horas, semanal…), perguntado ao provedor. */
   usage: {

@@ -118,6 +118,8 @@ import { FireService } from '../services/fire.service';
 import { LaunchService } from '../services/launch.service';
 import { RunsService } from '../services/runs.service';
 import { FireHandler } from './fire.handler';
+import { LeadService } from '../../chats/services/lead.service';
+import { OfferService } from '../../chats/services/offer.service';
 
 const roots: string[] = [];
 
@@ -332,8 +334,16 @@ function toolbox(place: Place, turns: TurnsRepository): ToolsService {
     new DispatchService(guard, rounds),
   );
   const subagents = new SubagentsService(
-    new RegistryRepository(new FsAdapter(place.secret)),
-    new RecruitService(new LinksRepository(new FsAdapter(place.secret)), create, own),
+    new OfferService(
+      new RegistryRepository(new FsAdapter(place.secret)),
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+    ),
+    new RecruitService(
+      new LinksRepository(new FsAdapter(place.secret)),
+      create,
+      own,
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+    ),
     transcripts,
     turns,
   );
@@ -358,7 +368,11 @@ function sending(place: Place, turns: TurnsRepository, claude: HarnessMock): Sen
   const retarget = new RetargetService(transcripts, links, registry, new FixedMock(NOW));
   const brief = new BriefService(
     new ResolveService(transcripts, links, accounts, retarget),
-    new PlansRepository(new FsAdapter(place.config), disk),
+    new LeadService(
+      new PlansRepository(new FsAdapter(place.config), disk),
+      new MemberService(new CastService(definitions, mine)),
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+    ),
     toolbox(place, turns),
     new MemberService(new CastService(definitions, mine)),
   );
@@ -372,7 +386,7 @@ function sending(place: Place, turns: TurnsRepository, claude: HarnessMock): Sen
   return new SendService(
     brief,
     record,
-    new ConverseService(new RuntimeService(claude, new HarnessMock())),
+    new ConverseService(new RuntimeService(claude, new HarnessMock({ harness: 'codex' }))),
     turns,
   );
 }

@@ -15,6 +15,8 @@ import { AssignService } from './assign.service';
 import { CheckoutService } from './checkout.service';
 import { IterateService } from './iterate.service';
 import { OwnService } from './own.service';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
 
 const AT = '2026-12-01T10:00:00.000Z';
 const TASK = 'a'.repeat(32);
@@ -45,7 +47,12 @@ function world() {
     new FsAdapter('/'),
     new ScriptedMock(AT, [TASK]),
   );
-  const service = new IterateService(assign, new OwnService(records), runs);
+  const service = new IterateService(
+    assign,
+    new OwnService(records),
+    runs,
+    new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+  );
   return { repo, copies, git, records, service, runs };
 }
 

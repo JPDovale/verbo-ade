@@ -9,7 +9,7 @@ describe('useWording (projects)', () => {
     const { result } = renderHook(() => useWording());
     expect(result.current.personal).toBe('Personal');
     expect(result.current.closeProject('Loja')).toBe('Close Loja');
-    expect(result.current.noAccountFor('codex')).toBe(
+    expect(result.current.noAccountFor('Codex')).toBe(
       'No Codex account is connected here: pick another provider below or connect one.',
     );
     expect(result.current.whoYouAre('ana')).toBe(
@@ -22,7 +22,7 @@ describe('useWording (projects)', () => {
     const { result } = renderHook(() => useWording());
     expect(result.current.personal).toBe('Pessoal');
     expect(result.current.howYouRun).toBe('Como você roda');
-    expect(result.current.noAccountFor('claude-code')).toBe(
+    expect(result.current.noAccountFor('Claude Code')).toBe(
       'Nenhuma conta do Claude Code conectada aqui: escolha outro provedor abaixo ou conecte uma.',
     );
     document.documentElement.lang = 'en';
@@ -153,8 +153,8 @@ describe('useWording (projects)', () => {
     expect(result.current.pendingWhere).toBe(
       'Choose it in Project settings: right-click the project in the sidebar.',
     );
-    expect(result.current.noAccount('codex')).toBe('No Codex account is connected here.');
-    expect(result.current.pendingHint('codex')).toBe(
+    expect(result.current.noAccount('Codex')).toBe('No Codex account is connected here.');
+    expect(result.current.pendingHint('Codex')).toBe(
       'You have more than one Codex account: the agent only runs once you choose one.',
     );
     expect(result.current.onlyAccount('Casa')).toBe('Casa, the only account of this provider');
@@ -168,7 +168,7 @@ describe('useWording (projects)', () => {
     expect(result.current.pendingWhere).toBe(
       'Escolha em Configurações do projeto: clique com o botão direito no projeto, na barra.',
     );
-    expect(result.current.noAccount('claude-code')).toBe(
+    expect(result.current.noAccount('Claude Code')).toBe(
       'Nenhuma conta do Claude Code conectada aqui.',
     );
     document.documentElement.lang = 'en';

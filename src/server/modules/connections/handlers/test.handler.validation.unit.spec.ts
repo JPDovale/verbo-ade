@@ -44,7 +44,10 @@ function account(): { dir: string; accounts: AccountService } {
 
 function handler(): TestHandler {
   return new TestHandler(
-    new TestService(account().accounts, new RuntimeService(new HarnessMock(), new HarnessMock())),
+    new TestService(
+      account().accounts,
+      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+    ),
   );
 }
 

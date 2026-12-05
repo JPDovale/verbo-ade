@@ -56,7 +56,7 @@ describe('LoginService', () => {
   test('[CNLOGS-BUS-U01] starts the login of a claude-code account inside its own home, and keeps it', async () => {
     const { dir, service: accountService } = accounts();
     const claude = new HarnessMock({ login: ok(FLOW) });
-    const codex = new HarnessMock();
+    const codex = new HarnessMock({ harness: 'codex' });
     const logins = new LoginsRepository();
     const service = new LoginService(accountService, new RuntimeService(claude, codex), logins);
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
@@ -87,7 +87,7 @@ describe('LoginService', () => {
       message: 'Esta conta usa uma API key: não há login.',
     };
     const claude = new HarnessMock();
-    const codex = new HarnessMock({ login: fail(refused) });
+    const codex = new HarnessMock({ harness: 'codex', login: fail(refused) });
     const logins = new LoginsRepository();
     const service = new LoginService(accountService, new RuntimeService(claude, codex), logins);
     expect(await service.execute('codex-trabalho')).toStrictEqual({ ok: false, error: refused });
@@ -104,7 +104,7 @@ describe('LoginService', () => {
   test('[CNLOGS-BUS-U03] an unknown account fails without calling any provider', async () => {
     const { service: accountService } = accounts();
     const claude = new HarnessMock();
-    const codex = new HarnessMock();
+    const codex = new HarnessMock({ harness: 'codex' });
     const logins = new LoginsRepository();
     const service = new LoginService(accountService, new RuntimeService(claude, codex), logins);
     expect(await service.execute('codex-fantasma')).toStrictEqual({

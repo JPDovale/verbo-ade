@@ -25,6 +25,8 @@ import { CreateService } from './create.service';
 import { LineupService } from './lineup.service';
 import { OpenService } from './open.service';
 import { SeatService } from './seat.service';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
 
 const CODEX = {
   provider: 'codex' as const,
@@ -76,7 +78,12 @@ function world() {
     clock,
     lineup,
   );
-  const open = new OpenService(lineup, new PickService(records, git, assign), create);
+  const open = new OpenService(
+    lineup,
+    new PickService(records, git, assign),
+    create,
+    new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+  );
   return { repo, config, copies, git, open };
 }
 

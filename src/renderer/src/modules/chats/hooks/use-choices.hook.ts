@@ -3,8 +3,13 @@ import type { Connection } from '../../../../../shared/schemas/connection.schema
 import type { Composer } from '../../../../../shared/schemas/settings.schema';
 import type { DraftEditor } from '../../agents/hooks/use-draft.hook';
 
-/** As aprovações que a caixa de mensagem guarda, de cada provedor. */
-const APPROVALS = ['permissionMode', 'approvalPolicy', 'sandbox'] as const;
+/**
+ * As aprovações que a caixa de mensagem guarda: as que cada harness do servidor mostra nela (com
+ * conta ou sem, para a escolha de um não se perder enquanto só o outro está conectado).
+ */
+function approvalsOf(editor: DraftEditor) {
+  return editor.known.flatMap((harness) => harness.settings.filter((setting) => setting.composer));
+}
 
 export interface Choices {
   /** Todas as contas desta máquina, de todo provedor (o seletor de modelo mostra cada uma). */
@@ -19,14 +24,14 @@ export interface Choices {
 /** As escolhas de agora, no formato em que são guardadas (nenhuma sem um modelo conectado). */
 function snapshotOf(editor: DraftEditor, account: string | undefined): Composer | undefined {
   if (!editor.runtime) return undefined;
-  const { choices } = editor.permissions;
+  const approvals = Object.fromEntries(
+    approvalsOf(editor).map((setting) => [setting.key, editor.permissions.valueOf(setting)]),
+  );
   return {
     model: editor.draft.model,
     effort: editor.draft.effort,
     ...(account === undefined ? {} : { account }),
-    permissionMode: choices.permissionMode,
-    approvalPolicy: choices.approvalPolicy,
-    sandbox: choices.sandbox,
+    ...approvals,
   };
 }
 
@@ -41,10 +46,20 @@ function apply(editor: DraftEditor, saved: Composer): void {
     if (saved.effort !== undefined) editor.change({ effort: saved.effort });
     editor.chooseModel(saved.model);
   }
-  APPROVALS.forEach((choice) => {
-    const value = saved[choice];
-    if (value !== undefined) editor.permissions.choose(choice, value);
+  approvalsOf(editor).forEach((setting) => {
+    const value = saved[setting.key];
+    if (value !== undefined) editor.permissions.choose(setting, value);
   });
+}
+
+/** As contas do provedor do rascunho e a escolhida: a pedida, se ainda serve, senão a primeira. */
+function accountOf(
+  accounts: readonly Connection[],
+  provider: string | undefined,
+  wanted: string | undefined,
+): { readonly usable: Connection[]; readonly account: string | undefined } {
+  const usable = accounts.filter((connection) => connection.provider === provider);
+  return { usable, account: usable.find((one) => one.id === wanted)?.id ?? usable[0]?.id };
 }
 
 /**
@@ -63,7 +78,8 @@ export function useChoices(
   const [saved, setSaved] = useState<Composer>();
   const [choice, setChoice] = useState<string>();
   const last = useRef<string>(undefined);
-  const ready = accounts !== undefined;
+  // As escolhas guardadas só voltam quando as contas e os harnesses (com as escolhas deles) chegam.
+  const ready = accounts !== undefined && editor.known.length > 0;
   const restore = useEffectEvent((value: Composer) => {
     apply(editor, value);
     setSaved(value);
@@ -77,11 +93,11 @@ export function useChoices(
       .composer({})
       .then((result) => restore(result.ok ? result.value : {}));
   }, [ready, fresh]);
-  const usable = (accounts ?? []).filter(
-    (connection) => connection.provider === editor.runtime?.provider,
+  const { usable, account } = accountOf(
+    accounts ?? [],
+    editor.runtime?.provider,
+    choice ?? saved?.account,
   );
-  const wanted = choice ?? saved?.account;
-  const account = usable.find((connection) => connection.id === wanted)?.id ?? usable[0]?.id;
   const snapshot = saved === undefined ? undefined : snapshotOf(editor, account);
   useEffect(() => {
     if (!snapshot) return;

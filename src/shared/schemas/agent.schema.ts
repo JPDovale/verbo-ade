@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { runtimeSchema } from './harness.schema';
 import { mcpAccessSchema } from './mcp.schema';
 import { avatarSchema, codenameSchema } from './star.schema';
 
@@ -6,68 +7,6 @@ import { avatarSchema, codenameSchema } from './star.schema';
 export const slugSchema = z
   .string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use kebab-case: letras minúsculas, dígitos e hífens.');
-
-/** Como o agente roda no Claude Code: modelo, esforço e o que ele pode fazer sem perguntar. */
-const claudeCodeRuntimeSchema = z.strictObject({
-  provider: z.literal('claude-code'),
-  model: z.string().min(1),
-  effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
-  permissionMode: z.enum([
-    'default',
-    'acceptEdits',
-    'plan',
-    'dontAsk',
-    'auto',
-    'bypassPermissions',
-  ]),
-  allowedTools: z.array(z.string().min(1)).default([]),
-  disallowedTools: z.array(z.string().min(1)).default([]),
-});
-
-/** Como o agente roda no Codex: modelo, esforço de raciocínio, aprovações, sandbox, rede e busca na web. */
-const codexRuntimeSchema = z.strictObject({
-  provider: z.literal('codex'),
-  model: z.string().min(1),
-  reasoningEffort: z.enum(['minimal', 'low', 'medium', 'high', 'xhigh', 'max']),
-  approvalPolicy: z.enum(['untrusted', 'on-failure', 'on-request', 'never']),
-  sandbox: z.enum(['read-only', 'workspace-write', 'danger-full-access']),
-  /** Se os comandos da sandbox podem usar a rede (o `networkAccessEnabled` do Codex). */
-  networkAccess: z.boolean().optional(),
-  /** A busca na web do Codex: desligada, do cache ou ao vivo (o `webSearchMode`). */
-  webSearch: z.enum(['disabled', 'cached', 'live']).optional(),
-});
-
-/** Como algo roda num provedor (um agente, um chat): o modelo, o esforço e as permissões. */
-export const runtimeSchema = z.discriminatedUnion('provider', [
-  claudeCodeRuntimeSchema,
-  codexRuntimeSchema,
-]);
-
-/** Um modelo que o Verbo ADE oferece, e o provedor que o roda. */
-export interface ModelChoice {
-  readonly id: string;
-  readonly name: string;
-  readonly provider: Runtime['provider'];
-}
-
-/** O modelo padrão de quem não escolhe outro. */
-export const DEFAULT_MODEL: ModelChoice = {
-  id: 'claude-opus-5-5',
-  name: 'Opus 5.5',
-  provider: 'claude-code',
-};
-
-/** Os modelos oferecidos (ao criar um agente, a um subagente): os do Claude Code e os do Codex. */
-export const MODELS: readonly ModelChoice[] = [
-  { id: 'claude-fable-5-2', name: 'Fable 5.2', provider: 'claude-code' },
-  DEFAULT_MODEL,
-  { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5', provider: 'claude-code' },
-  { id: 'claude-haiku-5-5', name: 'Haiku 5.5', provider: 'claude-code' },
-  { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', provider: 'codex' },
-  { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', provider: 'codex' },
-  { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', provider: 'codex' },
-  { id: 'gpt-6-luna', name: 'GPT-6 Luna', provider: 'codex' },
-];
 
 /** O nome de um script de eval, direto na pasta `evals/` do agente (letras, dígitos, `.`, `-` e `_`). */
 export const scriptFileSchema = z
@@ -138,5 +77,5 @@ export const agentSchema = agentFrontmatterSchema.extend({
 });
 
 export type Agent = z.infer<typeof agentSchema>;
-export type Runtime = z.infer<typeof runtimeSchema>;
+export { runtimeSchema, type Runtime } from './harness.schema';
 export type AgentEval = z.infer<typeof agentEvalSchema>;

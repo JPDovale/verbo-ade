@@ -17,6 +17,7 @@ import { IconsComponent } from '../../appearance/components/icons.component';
 import { ThemesComponent } from '../../appearance/components/themes.component';
 import type { PreferencesState } from '../../appearance/hooks/use-preferences.hook';
 import { SelectComponent as LanguageSelect } from '../../language/components/select.component';
+import { useRuntimeLabel } from '../../agents/hooks/use-runtime-label.hook';
 import { useText } from '../../language/hooks/use-text.hook';
 import { useConnect } from '../hooks/use-connect.hook';
 import { useConnections } from '../hooks/use-connections.hook';
@@ -42,8 +43,6 @@ export interface PanelProps {
   readonly collapsed: boolean;
 }
 
-const NAMES = { 'claude-code': 'Claude Code', codex: 'Codex' } as const;
-
 /** O cabeçalho da janela de conexão: a marca do harness, o título e o botão de fechar. */
 function ConnectHeading({
   provider,
@@ -53,10 +52,11 @@ function ConnectHeading({
   readonly onClose: () => void;
 }): ReactElement {
   const text = useText();
+  const { nameOf } = useRuntimeLabel();
   return (
     <>
       <Brand name={provider} size="small" />
-      <Text inline>{text.connectTo(NAMES[provider])}</Text>
+      <Text inline>{text.connectTo(nameOf(provider))}</Text>
       <Spacer />
       <IconButton icon="close" label={text.close} onPress={onClose} shape="tiny" />
     </>

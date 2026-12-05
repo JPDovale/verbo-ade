@@ -15,6 +15,11 @@ import { fail, type Result } from '../../../../../shared/kernel/result';
 import type { Turn, TurnEvent } from '../../../../../shared/schemas/chat.schema';
 import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { AgentSdkAdapter, type AgentSdkOptions } from './agent-sdk.adapter';
+import {
+  harnessDescriptorSchema,
+  misfit,
+  translate,
+} from '../../../../../shared/schemas/harness.schema';
 
 interface Call {
   readonly command: string;
@@ -672,5 +677,30 @@ describe('AgentSdkAdapter.converse (contract)', () => {
       { type: 'usage', used: 3101, live: true },
       { type: 'usage', used: 3501 },
     ]);
+  });
+
+  test('[CLAUDE-CTR-U16] declares itself as claude-code, in the shape of the harness schema, and its own default runtime fits it', () => {
+    const { descriptor } = adapter(scripted().runner);
+    expect(harnessDescriptorSchema.parse(descriptor)).toStrictEqual(descriptor);
+    expect([descriptor.id, descriptor.label, descriptor.defaultModel]).toStrictEqual([
+      'claude-code',
+      'Claude Code',
+      'claude-opus-5-5',
+    ]);
+    expect(descriptor.shell).toStrictEqual(['Bash']);
+    const runtime = translate(descriptor, {
+      model: 'claude-opus-5-5',
+      effort: 'high',
+      autonomy: 'ask',
+    });
+    expect(misfit(descriptor, runtime)).toBe(undefined);
+    expect(runtime).toStrictEqual({
+      provider: 'claude-code',
+      model: 'claude-opus-5-5',
+      effort: 'high',
+      permissionMode: 'default',
+      allowedTools: [],
+      disallowedTools: [],
+    });
   });
 });

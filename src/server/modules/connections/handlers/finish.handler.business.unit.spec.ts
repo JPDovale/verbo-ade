@@ -76,7 +76,11 @@ describe('FinishHandler', () => {
     const handler = new FinishHandler(
       new FinishService(
         logins,
-        new StatusService(accounts, new RuntimeService(claude, new HarnessMock()), NAMES),
+        new StatusService(
+          accounts,
+          new RuntimeService(claude, new HarnessMock({ harness: 'codex' })),
+          NAMES,
+        ),
       ),
     );
     expect(await handler.handle({ id: 'claude-code-pessoal' })).toStrictEqual({
@@ -103,7 +107,7 @@ describe('FinishHandler', () => {
         logins,
         new StatusService(
           account().accounts,
-          new RuntimeService(new HarnessMock(), new HarnessMock()),
+          new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
           NAMES,
         ),
       ),
@@ -120,7 +124,7 @@ describe('FinishHandler', () => {
         new LoginsRepository(),
         new StatusService(
           account().accounts,
-          new RuntimeService(new HarnessMock(), new HarnessMock()),
+          new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
           NAMES,
         ),
       ),

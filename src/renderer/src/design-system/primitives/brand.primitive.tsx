@@ -22,11 +22,25 @@ const MARKS = {
 } as const;
 
 /* A cor de cada uma: o pacote pinta com currentColor. */
-const COLORS = {
+const COLORS: Readonly<Record<string, string>> = {
   'claude-code': 'text-mascot-coral',
   codex: 'text-mascot-indigo',
   github: 'text-mascot-glint',
-} as const;
+};
+
+/** A marca de um harness que não tem desenho aqui: um círculo, com o id como nome. */
+const UNKNOWN_MARK = 'M12 2a10 10 0 100 20 10 10 0 000-20z';
+
+type Known = keyof typeof MARKS;
+
+function isKnown(name: string): name is Known {
+  return name in MARKS;
+}
+
+/** O desenho e o nome de uma marca: o da marca conhecida, ou o círculo com o id. */
+function markOf(name: string): { readonly title: string; readonly path: string } {
+  return isKnown(name) ? MARKS[name] : { title: name, path: UNKNOWN_MARK };
+}
 
 const SIZES = {
   small: 'size-5',
@@ -38,7 +52,8 @@ const SIZES = {
 } as const;
 
 export interface BrandProps {
-  readonly name: keyof typeof MARKS;
+  /** O id do harness (ou `github`); um que não tem desenho aqui ganha um círculo. */
+  readonly name: string;
   readonly size?: keyof typeof SIZES;
   /** Um número no canto, separando contas do mesmo provedor (a segunda assinatura do Codex). */
   readonly badge?: string | undefined;
@@ -62,11 +77,11 @@ export function Brand({
   badge,
   badgeAt = 'corner',
 }: BrandProps): ReactElement {
-  const mark = MARKS[name];
+  const mark = markOf(name);
   const drawing = (
     <svg
       aria-label={mark.title}
-      className={`shrink-0 overflow-visible ${COLORS[name]} ${SIZES[size]}`}
+      className={`shrink-0 overflow-visible ${COLORS[name] ?? 'text-mascot-glint'} ${SIZES[size]}`}
       role="img"
       viewBox="0 0 64 64"
     >

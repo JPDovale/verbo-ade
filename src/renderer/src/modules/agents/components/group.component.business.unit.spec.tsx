@@ -9,6 +9,7 @@ import { useRevision } from '../../projects/hooks/use-revision.hook';
 import { useChatTiles } from '../hooks/use-chat-tiles.hook';
 import { useTiles } from '../hooks/use-tiles.hook';
 import { GroupComponent } from './group.component';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 const vega: Agent = {
   slug: 'vega',
@@ -76,7 +77,9 @@ function mainAnswering(runs: readonly TestRun[] = [], sandboxes: readonly Sandbo
     'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
     'projects:branches': ok({ branches: ['main'], current: 'main', base: null }),
   };
-  window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+  window.verbo = bridgeOf(verboContracts, (channel) =>
+    Promise.resolve({ ...HARNESSES, ...answers }[channel]),
+  );
 }
 
 /** O grupo de um projeto, com as janelas de verdade embaixo do que elas mostram. */
@@ -108,6 +111,11 @@ function Harness({
     </>
   );
 }
+
+/** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
+const HARNESSES: Record<string, unknown> = {
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
 
 describe('GroupComponent', () => {
   test('[GROUP-BUS-U01] a project group has its chats; its buttons open the tests and the agents and rooms of that project', async () => {

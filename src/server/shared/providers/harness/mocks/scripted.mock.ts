@@ -15,6 +15,7 @@ import type {
   Quota,
   SignInStatus,
 } from '../../../../../shared/schemas/connection.schema';
+import type { HarnessDescriptor } from '../../../../../shared/schemas/harness.schema';
 import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { HarnessProvider } from '../harness.provider';
 
@@ -27,8 +28,147 @@ const FLOW: SignInFlow = {
   done: Promise.resolve({ ok: true, value: undefined }),
 };
 
-/** Responde o roteiro recebido e anota cada chamada (o método, a conta e a pergunta). */
+/** Um harness como o Claude Code se declara: o padrão dos dublês. */
+const CLAUDE_LIKE: HarnessDescriptor = {
+  id: 'claude-code',
+  label: 'Claude Code',
+  models: [
+    { id: 'claude-fable-5-2', name: 'Fable 5.2' },
+    { id: 'claude-opus-5-5', name: 'Opus 5.5' },
+    { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5' },
+    { id: 'claude-haiku-5-5', name: 'Haiku 5.5' },
+  ],
+  defaultModel: 'claude-opus-5-5',
+  effort: { key: 'effort', options: ['low', 'medium', 'high', 'xhigh', 'max'], default: 'medium' },
+  settings: [
+    {
+      key: 'permissionMode',
+      kind: 'choice',
+      options: ['default', 'acceptEdits', 'plan', 'dontAsk', 'auto', 'bypassPermissions'],
+      default: 'default',
+      composer: true,
+    },
+  ],
+  rules: {
+    allow: 'allowedTools',
+    deny: 'disallowedTools',
+    tools: [
+      'Read',
+      'Glob',
+      'Grep',
+      'Edit',
+      'Write',
+      'NotebookEdit',
+      'Bash',
+      'WebFetch',
+      'WebSearch',
+      'Agent',
+      'TodoWrite',
+    ],
+  },
+  shell: ['Bash'],
+  crew: true,
+  autonomy: [
+    { level: 'full', settings: { permissionMode: 'bypassPermissions' } },
+    { level: 'plan', settings: { permissionMode: 'plan' } },
+    { level: 'auto', settings: { permissionMode: 'auto' } },
+    { level: 'auto', settings: { permissionMode: 'dontAsk' } },
+    { level: 'edits', settings: { permissionMode: 'acceptEdits' } },
+    { level: 'ask', settings: { permissionMode: 'default' } },
+  ],
+};
+
+/** Um harness como o Codex se declara. */
+const CODEX_LIKE: HarnessDescriptor = {
+  id: 'codex',
+  label: 'Codex',
+  models: [
+    { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol' },
+    { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra' },
+    { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra' },
+    { id: 'gpt-6-luna', name: 'GPT-6 Luna' },
+  ],
+  defaultModel: 'gpt-6.2-sol',
+  effort: {
+    key: 'reasoningEffort',
+    options: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+    default: 'medium',
+  },
+  settings: [
+    {
+      key: 'approvalPolicy',
+      kind: 'choice',
+      options: ['untrusted', 'on-failure', 'on-request', 'never'],
+      default: 'on-request',
+      composer: true,
+    },
+    {
+      key: 'sandbox',
+      kind: 'choice',
+      options: ['read-only', 'workspace-write', 'danger-full-access'],
+      default: 'workspace-write',
+      composer: true,
+    },
+    {
+      key: 'networkAccess',
+      kind: 'switch',
+      options: ['off', 'on'],
+      default: 'off',
+      composer: false,
+    },
+    {
+      key: 'webSearch',
+      kind: 'choice',
+      options: ['disabled', 'cached', 'live'],
+      default: 'disabled',
+      composer: false,
+    },
+  ],
+  shell: ['command'],
+  crew: false,
+  autonomy: [
+    {
+      level: 'plan',
+      settings: { approvalPolicy: 'never', sandbox: 'read-only' },
+      match: { sandbox: ['read-only'] },
+    },
+    {
+      level: 'ask',
+      settings: { approvalPolicy: 'untrusted', sandbox: 'workspace-write' },
+      match: { approvalPolicy: ['untrusted', 'on-failure', 'on-request'] },
+    },
+    {
+      level: 'full',
+      settings: { approvalPolicy: 'never', sandbox: 'danger-full-access' },
+      match: { sandbox: ['danger-full-access'] },
+    },
+    {
+      level: 'edits',
+      settings: { approvalPolicy: 'on-request', sandbox: 'workspace-write' },
+      match: {},
+    },
+    { level: 'auto', settings: { approvalPolicy: 'never', sandbox: 'workspace-write' } },
+  ],
+};
+
+/** O descritor de um dublê: o de um dos harnesses de verdade, ou um mínimo com o id dado. */
+function describedAs(id: string): HarnessDescriptor {
+  if (id === CLAUDE_LIKE.id) return CLAUDE_LIKE;
+  if (id === CODEX_LIKE.id) return CODEX_LIKE;
+  return { ...CLAUDE_LIKE, id, label: id, rules: undefined, crew: false };
+}
+
+/**
+ * Responde o roteiro recebido e anota cada chamada (o método, a conta e a pergunta). Declara-se como
+ * o harness do roteiro (`harness`, o id; sem ele, como o Claude Code), e `ScriptedMock.harnesses` são
+ * os descritores que as specs da interface usam.
+ */
 export class ScriptedMock extends HarnessProvider {
+  /** Os dois harnesses como os adapters se declaram, para as specs que montam a interface. */
+  static readonly harnesses: readonly HarnessDescriptor[] = [CLAUDE_LIKE, CODEX_LIKE];
+
+  readonly descriptor: HarnessDescriptor;
+
   readonly calls: {
     readonly method: 'status' | 'login' | 'ask' | 'converse' | 'usage' | 'tools';
     readonly account: AccountEnvironment;
@@ -45,6 +185,8 @@ export class ScriptedMock extends HarnessProvider {
 
   constructor(
     private readonly script: {
+      /** O id do harness que o dublê finge ser (sem ele, o Claude Code). */
+      readonly harness?: string;
       readonly status?: Result<SignInStatus, AppError>;
       readonly login?: Result<SignInFlow, AppError>;
       readonly ask?: Result<string, AppError>;
@@ -68,6 +210,7 @@ export class ScriptedMock extends HarnessProvider {
     } = {},
   ) {
     super();
+    this.descriptor = describedAs(script.harness ?? CLAUDE_LIKE.id);
   }
 
   override status(account: AccountEnvironment): Promise<Result<SignInStatus, AppError>> {

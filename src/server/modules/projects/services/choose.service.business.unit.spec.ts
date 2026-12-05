@@ -9,6 +9,8 @@ import { DefinitionsRepository } from '../../agents/repositories/definitions.rep
 import { PeopleRepository } from '../repositories/people.repository';
 import { ChooseService } from './choose.service';
 import { PersonService } from './person.service';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { RuntimeService } from '../../connections/services/runtime.service';
 
 const roots: string[] = [];
 
@@ -47,6 +49,7 @@ function service(name: string | null): ChooseService {
     new PersonService(new FixedMock([], name)),
     new PeopleRepository(disk),
     new DefinitionsRepository(new FsAdapter(folder()), disk),
+    new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
   );
 }
 

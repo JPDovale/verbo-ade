@@ -39,6 +39,7 @@ import { ThreadComponent, type ThreadPart } from './thread.component';
 import { ViewerComponent } from './viewer.component';
 import { WelcomeComponent } from './welcome.component';
 import type { ChatTile, Crew } from '../../agents/hooks/use-chat-tiles.hook';
+import { useRuntimeLabel } from '../../agents/hooks/use-runtime-label.hook';
 import { useDraft, type DraftEditor } from '../../agents/hooks/use-draft.hook';
 import { useText } from '../../language/hooks/use-text.hook';
 import type { AgentContext } from '../../projects/components/context.component';
@@ -475,14 +476,18 @@ function lineageOf(chat: Chat, list: readonly Chat[]): Chat[] {
 }
 
 /**
- * Como chamar com quem um chat conversa: o agente ou a sala, pelo nome; num chat livre, o provedor.
+ * Como chamar com quem um chat conversa: o agente ou a sala, pelo nome; num chat livre, o harness.
  */
-function nameOf(chat: Chat | undefined, crew: Crew): string | undefined {
+function nameOf(
+  chat: Chat | undefined,
+  crew: Crew,
+  harnessName: (provider: string) => string,
+): string | undefined {
   if (!chat) return undefined;
   const { subject } = chat;
   const known = subject?.kind === 'room' ? crew.rooms : crew.agents;
   const named = known.find((one) => one.slug === subject?.slug)?.name ?? subject?.slug;
-  return named ?? (chat.runtime.provider === 'codex' ? 'Codex' : 'Claude Code');
+  return named ?? harnessName(chat.runtime.provider);
 }
 
 /**
@@ -545,6 +550,7 @@ function Bench({
   readonly pulls: ReadonlyMap<string, readonly PullView[]> | undefined;
 }): ReactElement | null {
   const { state } = conversation;
+  const { nameOf: harnessName } = useRuntimeLabel();
   if (state.status !== 'ready') return null;
   const { chat } = state.history;
   const { project } = chat;
@@ -554,6 +560,7 @@ function Bench({
       nameOf(
         list.find((one) => one.id === id),
         crew,
+        harnessName,
       ),
     renderFace: (id: string) => {
       const asker = list.find((one) => one.id === id);
