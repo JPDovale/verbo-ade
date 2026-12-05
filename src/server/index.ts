@@ -1,5 +1,4 @@
-import { spawnSync } from 'node:child_process';
-import { homedir, userInfo } from 'node:os';
+import { homedir } from 'node:os';
 import { join, parse, resolve as absolutePath } from 'node:path';
 import { GetHandler as GetAgentHandler } from './modules/agents/handlers/get.handler';
 import { ListHandler as ListAgentsHandler } from './modules/agents/handlers/list.handler';
@@ -238,7 +237,7 @@ import { LanguageService } from './modules/settings/services/language.service';
 import { RememberService } from './modules/settings/services/remember.service';
 import { ThemeService } from './modules/settings/services/theme.service';
 import { ValidateService } from './modules/settings/services/validate.service';
-import { adoptShellEnv, inheritedEnv, readEnv, shellEnvArgs, type Env } from './shared/config/env';
+import { inheritedEnv, readEnv, type Env } from './shared/config/env';
 import type { Handler } from '../shared/kernel/handler';
 import { ok } from '../shared/kernel/result';
 import type { Job } from '../shared/kernel/job';
@@ -250,6 +249,8 @@ import { ChildProcessAdapter } from './shared/providers/processes/adapters/child
 import { PidFileAdapter } from './shared/providers/lock/adapters/pid-file.adapter';
 import { SealedFileAdapter } from './shared/providers/secrets/adapters/sealed-file.adapter';
 import { WebsocketAdapter } from './shared/providers/transport/adapters/websocket.adapter';
+import { thrown } from '../shared/kernel/log';
+import { cycle } from '../shared/kernel/background';
 import {
   containersConfig,
   relayContainers,
@@ -264,32 +265,9 @@ import { triggering } from './assembly/triggers';
 import { harnesses } from './assembly/harnesses';
 import { LeadService } from './modules/chats/services/lead.service';
 import { OfferService } from './modules/chats/services/offer.service';
-import { processTree, serverSocket, systemService } from './assembly/system';
-
-/** O nome do app, que o Electron usa na pasta de dados (a privada fica dentro dela). */
-const PRODUCT = 'Verbo ADE';
-
-/** A pasta de dados do Electron (`app.getPath('userData')`) para este sistema, sem o Electron. */
-function userData(env: Env): string {
-  if (process.platform === 'darwin')
-    return join(homedir(), 'Library', 'Application Support', PRODUCT);
-  if (process.platform === 'win32')
-    return join(env.APPDATA ?? join(homedir(), 'AppData', 'Roaming'), PRODUCT);
-  return join(env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), PRODUCT);
-}
-
-/**
- * As pastas do servidor: a de configuração (`~/.verbo-ade`, só o que pode ser versionado), a privada
- * (contas, credenciais, a chave do cofre) e o socket local, onde a interface desta máquina conecta.
- */
-function folders(env: Env): { config: string; secret: string; socket: string } {
-  const secret = env.VERBO_PRIVATE_DIR ?? join(userData(env), 'private');
-  return {
-    config: env.VERBO_CONFIG_DIR ?? join(homedir(), '.verbo-ade'),
-    secret,
-    socket: serverSocket(secret),
-  };
-}
+import { processTree, systemService } from './assembly/system';
+import * as survival from './assembly/survival';
+import { adoptLoginShell, folders } from './assembly/places';
 
 /**
  * Toma o lock da pasta de configuração (`server.lock`, com o PID do dono) antes de mexer em qualquer
@@ -307,6 +285,8 @@ function holdLock(env: Env, needed: boolean): boolean {
 /** O que mais de um grupo de handlers usa: os repositórios das pastas e o cofre. */
 function foundations(env: Env) {
   const { config, secret } = folders(env);
+  const log = survival.serverLog(secret, say);
+  const limits = survival.limitsOf(env);
   const documents = new FsAdapter(secret);
   const secrets = new SealedFileAdapter(join(secret, 'secrets'), join(secret, 'vault.key'));
   const lifecycle = new NodeProcessAdapter({
@@ -320,16 +300,17 @@ function foundations(env: Env) {
   const clock = new SystemAdapter();
   /** O disco inteiro, a partir da raiz: as `.verbo` dos projetos (e as imagens que o chat lê). */
   const disk = new FsAdapter(parse(homedir()).root);
-  const git = new ExecFileAdapter(inheritedEnv());
+  const git = new ExecFileAdapter(inheritedEnv(), limits.git);
   const people = new PeopleRepository(disk);
   const person = new PersonService(git);
   const mine = new MineService(person, people);
   const definitions = new DefinitionsRepository(new FsAdapter(config), disk);
-  const turns = new TurnsRepository();
+  const turns = new TurnsRepository(clock, limits.deadlines);
   const grants = new GrantsRepository(documents);
-  const [first, second] = harnesses();
+  const [first, second] = harnesses(limits.longWait);
   const runtimes = new RuntimeService(first, second);
   return {
+    log,
     config,
     documents,
     secrets,
@@ -496,7 +477,7 @@ function chatHandlers(
   const send = new SendChatService(brief, spotting(record, transcripts, base), converse, turns);
   base.jobs.push(recoveryJob(new RecoverService(transcripts, turns, record, send), tasks, runs));
   return [
-    ...triggering({ ...base, assign: workbench.assign, create, send, tasks, say }),
+    ...triggering({ ...base, assign: workbench.assign, create, send, tasks }),
     new ListChatsHandler(new ListChatsService(transcripts, runs)),
     new CreateChatHandler(new OpenChatService(lineup, workbench.pick, create, runtimes)),
     new CallChatHandler(create),
@@ -543,6 +524,9 @@ function codeHostHandlers(base: Foundations, kit: ReturnType<typeof codeHostKit>
   ];
 }
 
+/** De quanto em quanto tempo os pull requests dos projetos abertos são conferidos (5 minutos). */
+const METRICS_MS = 5 * 60_000;
+
 function metricsJob(base: Foundations, gh: ReturnType<typeof codeHostKit>): Job {
   const projects = new OpenedRepository(base.documents);
   const sync = new SyncService(base.metrics, gh.host, gh.accounts, base.clock);
@@ -552,20 +536,24 @@ function metricsJob(base: Foundations, gh: ReturnType<typeof codeHostKit>): Job 
     if (stop.signal.aborted) return;
     // As execuções terminadas vão para o projeto; os PRs vinculados entram nas tarefas deles.
     for (const done of [base.runs.flush(), settle.execute()])
-      if (!done.ok) say(`metrics: ${done.error.message}`);
+      if (!done.ok) survival.note(base.log, 'metrics', done.error.message, 'warn');
     const opened = projects.all();
     for (const project of opened.ok ? opened.value : []) {
       if (stop.signal.aborted) return;
       const refreshed = await sync.execute(project, false, base.pulls.forProject(project));
-      if (!refreshed.ok) say(`metrics: ${refreshed.error.message}`);
+      if (!refreshed.ok) survival.note(base.log, 'metrics', refreshed.error.message, 'warn');
     }
-    await base.clock.sleep(5 * 60_000);
-    void watch();
+    await base.clock.sleep(METRICS_MS);
   }
   return {
     name: 'metrics',
     start: () => {
-      void watch();
+      cycle({
+        step: watch,
+        rest: () => base.clock.sleep(METRICS_MS),
+        stop: stop.signal,
+        failed: survival.crashed(base.log, 'metrics'),
+      });
       return Promise.resolve(ok('acompanhando os pull requests dos projetos abertos'));
     },
     stop: () => {
@@ -683,11 +671,13 @@ function hostHandlers(base: Foundations, info: IdentityService) {
 async function serve(env: Env): Promise<void> {
   holdLock(env, true);
   const base = foundations(env);
+  survival.survive(process, base.log);
   // A impressão do código fica a de agora: depois de uma atualização, a interface vê a diferença.
   base.lifecycle.identity();
-  const transport = new WebsocketAdapter();
+  const transport = new WebsocketAdapter(base.log);
   const info = new IdentityService(base.identity, base.lifecycle);
   const kit = sandboxKit(base, folders(env).secret, containersConfig());
+  await survival.reapOrphans(kit.supervisor, base.log);
   const tests = testing(base, kit);
   const gh = codeHostKit(base);
   const browser = browsing(base);
@@ -746,23 +736,23 @@ async function serve(env: Env): Promise<void> {
     folders(env).socket,
   );
   if (!served.ok) fatal(served.error.message);
-  say(`Verbo ADE server: ${served.value}`);
+  survival.note(base.log, 'server', `Verbo ADE server: ${served.value}`);
   const started = await Promise.all(base.jobs.map((job) => job.start()));
-  started.forEach((result, index) =>
-    say(`${base.jobs[index]?.name ?? 'job'}: ${result.ok ? result.value : result.error.message}`),
-  );
+  survival.reportJobs(base.jobs, started, base.log);
   const stop = async (): Promise<void> => {
     await Promise.all(base.jobs.map((job) => job.stop()));
     await transport.close();
     process.exit(0);
   };
-  process.once('SIGTERM', () => void stop());
-  process.once('SIGINT', () => void stop());
+  survival.leaveOnSignals(process, stop, base.log);
 }
 
 function say(line: string): void {
   process.stdout.write(`${line}\n`);
 }
+
+/** O comando caiu com uma exceção: ela sai no stderr e o processo termina com erro. */
+const died = (error: unknown): never => fatal(thrown(error));
 
 function fatal(message: string): never {
   process.stderr.write(`${message}\n`);
@@ -808,41 +798,18 @@ async function refreshMetrics(base: Foundations, project: string): Promise<void>
     process.stderr.write(`Sem observação nova para: ${refreshed.value.unavailable.join(', ')}\n`);
 }
 
-/** Um shell da conta que não é shell de verdade: sem ele, o ambiente fica o herdado. */
-const NO_SHELL = /(?:nologin|false)$/;
-
-/**
- * O ambiente do shell da pessoa, antes de montar o servidor: aberto pelo atalho da área de trabalho
- * ou como serviço do sistema, ele não herda o PATH que os arquivos do shell montam, e um `pnpm` do
- * asdf num setup de sandbox saía com 127. Um shell que demora ou falha deixa o ambiente herdado.
- */
-function adoptLoginShell(): void {
-  if (process.platform === 'win32') return;
-  const { shell } = userInfo();
-  if (!shell || NO_SHELL.test(shell)) return;
-  // Um arquivo do shell que falha depois de o ambiente sair não o perde: vale o que foi impresso.
-  const run = spawnSync(shell, shellEnvArgs(process.execPath), {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-    timeout: 10_000,
-  });
-  const changed = adoptShellEnv(run.stdout ?? '');
-  if (changed.length > 0) return say(`Ambiente do shell (${shell}): ${changed.join(', ')}`);
-  if (run.error) process.stderr.write(`Sem o ambiente do shell (${shell}): ${run.error.message}\n`);
-}
-
 /** A linha de comando: `serve` (o padrão), `install`, `uninstall`, `metrics` e `containers`. */
 function main(): void {
   // O launcher dos sandboxes: os argumentos vão inteiros ao docker (até os que terminam em .js).
   if (process.argv[2] === 'containers')
-    return void relayContainers(process.argv.slice(3), readEnv());
+    return void relayContainers(process.argv.slice(3), readEnv()).catch(died);
   const env = readEnv();
   const args = process.argv.slice(1).filter((arg) => !arg.endsWith('.js'));
   const [command = 'serve', ...rest] = args;
-  if (command === 'serve' || command === 'metrics') adoptLoginShell();
-  if (command === 'serve') return void serve(env);
+  if (command === 'serve' || command === 'metrics') adoptLoginShell(say);
+  if (command === 'serve') return void serve(env).catch(died);
   if (command === 'install' || command === 'uninstall') return manageService(env, command);
-  if (command === 'metrics') return void metrics(env, rest);
+  if (command === 'metrics') return void metrics(env, rest).catch(died);
   fatal(`Comando desconhecido: ${command}. Use serve, install, uninstall ou metrics.`);
 }
 

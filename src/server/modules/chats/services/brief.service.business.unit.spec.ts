@@ -1,5 +1,5 @@
 import { AidesService } from './aides.service';
-import { ok } from '../../../../shared/kernel/result';
+import { fail, ok } from '../../../../shared/kernel/result';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { FollowService } from '../../tests/services/follow.service';
 import { CancelService } from '../../tests/services/cancel.service';
@@ -108,6 +108,7 @@ import { SwitchService } from '../../sandboxes/services/switch.service';
 import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { RuntimeService } from '../../connections/services/runtime.service';
 import { LeadService } from './lead.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
@@ -136,7 +137,7 @@ function sandboxTools(): SandboxToolsService {
   const ports = new TableMock();
   const docker = new RecordedDocker();
   const plans = new PlanService(new RecipesRepository(disk), disk, compose);
-  const lease = new LeaseService(records, ports, docker);
+  const lease = new LeaseService(records, ports, docker, new MemoryLog());
   const prepare = new PrepareService(records, plans, lease, runs);
   const isolate = new IsolateService(disk, compose, docker);
   const stage = new StageService(new CopyService(disk, runs), isolate);
@@ -146,7 +147,7 @@ function sandboxTools(): SandboxToolsService {
   const stop = new SandboxStopService(records, runs, view, docker);
   const clock = new FixedMock();
   const register = new RegisterService(records, new GitMock([]), empty, clock);
-  const start = new SandboxStartService(prepare, launch, view);
+  const start = new SandboxStartService(prepare, launch, view, new MemoryLog());
   const choose = new ChooseService(register, new SelectService(records, plans));
   const change = new SwitchService(choose, look, stop, clock);
   const health = new HealthService(records, plans, ports, runs);
@@ -227,10 +228,8 @@ afterEach(() => {
 });
 
 /** Um chat que não começa o turno (já está respondendo). */
-const refusing: Launch = () => ({
-  ok: false,
-  error: { code: 'busy', message: 'Este chat já está respondendo.' },
-});
+const refusing: Launch = () =>
+  Promise.resolve(fail({ code: 'busy', message: 'Este chat já está respondendo.' }));
 
 /**
  * Uma conta do Claude Code com dois MCPs; o `revisor` (só com o github), o `escritor` (Claude Code)
@@ -368,15 +367,15 @@ function world() {
   const replies: Result<Reply, AppError>[] = [];
   const launch: Launch = (id, text) => {
     launched.push([id, text]);
-    return {
+    return Promise.resolve({
       ok: true,
       value: Promise.resolve(replies.shift() ?? { ok: true, value: { ok: true, text: 'Feito.' } }),
-    };
+    });
   };
   /** Um turno que nunca termina: quem delega sem esperar responde mesmo assim. */
   const hanging: Launch = (id, text) => {
     launched.push([id, text]);
-    return { ok: true, value: new Promise(() => {}) };
+    return Promise.resolve({ ok: true, value: new Promise(() => {}) });
   };
   return { brief, launch, hanging, launched, replies, transcripts, registry, links, definitions };
 }
@@ -413,7 +412,7 @@ function testTools(git: GitMock, copies: string): TestToolsService {
   const runs = new RunsRepository();
   const queue = new QueueRepository(new FsAdapter(root()));
   const plan = new PlanService(recipes, disk, compose);
-  const lease = new LeaseService(records, ports, new RecordedDocker());
+  const lease = new LeaseService(records, ports, new RecordedDocker(), new MemoryLog());
   const prepare = new PrepareService(records, plan, lease, runs);
   const isolate = new IsolateService(disk, compose, docker);
   const stage = new StageService(new CopyService(disk, runs), isolate);
@@ -493,7 +492,7 @@ function checks(git: GitMock, copies: string): CheckService {
   const runs = new RunsRepository();
   const queue = new QueueRepository(new FsAdapter(root()));
   const plan = new PlanService(recipes, disk, compose);
-  const lease = new LeaseService(records, ports, new RecordedDocker());
+  const lease = new LeaseService(records, ports, new RecordedDocker(), new MemoryLog());
   const prepare = new PrepareService(records, plan, lease, runs);
   const isolate = new IsolateService(disk, compose, docker);
   const stage = new StageService(new CopyService(disk, runs), isolate);
@@ -511,9 +510,9 @@ function checks(git: GitMock, copies: string): CheckService {
 }
 
 describe('BriefService', () => {
-  test('[BRIEF-BUS-U01] a free chat of Claude Code uses every MCP of the account and delegates to any agent, without waiting', () => {
+  test('[BRIEF-BUS-U01] a free chat of Claude Code uses every MCP of the account and delegates to any agent, without waiting', async () => {
     const { brief, launch } = world();
-    const briefed = brief.execute('livre', undefined, launch);
+    const briefed = await brief.execute('livre', undefined, launch);
     const turn = briefed.ok && briefed.value.brief;
     expect(turn && turn.mcp).toStrictEqual([GITHUB, FIGMA]);
     expect(turn && turn.instructions).toBe(undefined);
@@ -534,7 +533,7 @@ describe('BriefService', () => {
 
   test('[BRIEF-BUS-U02] delegating from the person opens a chat of the agent, sends the task and answers without waiting', async () => {
     const { brief, hanging, launched, transcripts } = world();
-    const briefed = brief.execute('livre', undefined, hanging);
+    const briefed = await brief.execute('livre', undefined, hanging);
     const calls = briefed.ok && briefed.value.brief.calls;
     expect(await (calls && calls.start({ agent: 'revisor', task: 'Revise o PR 12' }))).toBe(
       'Tarefa passada a Revisor (conversation: 2026-11-27-t1). Ele trabalha num chat próprio, na barra lateral, onde a pessoa acompanha. Não espere por ele: termine o seu turno contando à pessoa o que delegou.',
@@ -556,7 +555,7 @@ describe('BriefService', () => {
   test('[BRIEF-BUS-U03] delegating to someone unknown, that cannot run or that refuses the turn says why', async () => {
     const { brief, launch, launched, registry } = world();
     registry.remove('codex-casa');
-    const briefed = brief.execute('livre', undefined, launch);
+    const briefed = await brief.execute('livre', undefined, launch);
     const calls = briefed.ok && briefed.value.brief.calls;
     expect(await (calls && calls.start({ agent: 'sumido', task: 'Oi' }))).toBe(
       'Nenhum agente sumido: veja os agentes na descrição.',
@@ -564,7 +563,7 @@ describe('BriefService', () => {
     expect(await (calls && calls.start({ agent: 'tradutor', task: 'Oi' }))).toBe(
       'Tradutor não recebeu a tarefa: Nenhuma conta do codex para conversar com Tradutor: conecte uma nas configurações.',
     );
-    const refused = brief.execute('livre', undefined, refusing);
+    const refused = await brief.execute('livre', undefined, refusing);
     const busy = refused.ok && refused.value.brief.calls;
     expect(await (busy && busy.start({ agent: 'revisor', task: 'Oi' }))).toBe(
       'Revisor não recebeu a tarefa: Este chat já está respondendo.',
@@ -574,7 +573,7 @@ describe('BriefService', () => {
 
   test('[BRIEF-BUS-U08] a task continues only a conversation this chat opened with that agent', async () => {
     const { brief, launch, launched } = world();
-    const briefed = brief.execute('livre', undefined, launch);
+    const briefed = await brief.execute('livre', undefined, launch);
     const calls = briefed.ok && briefed.value.brief.calls;
     const task = { agent: 'revisor', task: 'E agora?' };
     expect(await (calls && calls.start({ ...task, conversation: 'revisao' }))).toBe(
@@ -591,7 +590,7 @@ describe('BriefService', () => {
 
   test('[BRIEF-BUS-U09] an agent with a delegated task knows who called, delegates by the rooms and waits for each reply', async () => {
     const { brief, launch, replies } = world();
-    const briefed = brief.execute('revisao', undefined, launch);
+    const briefed = await brief.execute('revisao', undefined, launch);
     const turn = briefed.ok && briefed.value.brief;
     expect(turn && turn.instructions).toBe(
       `Revise com cuidado.\n\n# Uma tarefa delegada\n\nVocê é Revisor, chamado por outra conversa do Verbo ADE para fazer uma tarefa do seu papel. Ela não vê esta conversa: quando terminar, responda com um resumo do que fez e do resultado, que é o que volta para quem chamou.`,
@@ -627,20 +626,20 @@ describe('BriefService', () => {
     );
   });
 
-  test('[BRIEF-BUS-U10] an agent never delegates to one above it in the chain, nor to agents the rooms do not link it to', () => {
+  test('[BRIEF-BUS-U10] an agent never delegates to one above it in the chain, nor to agents the rooms do not link it to', async () => {
     const { brief, launch } = world();
-    const above = brief.execute('escrita', undefined, launch);
+    const above = await brief.execute('escrita', undefined, launch);
     expect(above.ok && above.value.brief.calls).toBe(undefined);
-    const free = brief.execute('rascunho', undefined, launch);
+    const free = await brief.execute('rascunho', undefined, launch);
     expect(
       free.ok &&
         free.value.brief.calls?.description.endsWith('- `revisor`: Revisor — Revisa o código.'),
     ).toBe(true);
   });
 
-  test('[BRIEF-BUS-U04] a free chat of Codex uses every MCP of its account and delegates too', () => {
+  test('[BRIEF-BUS-U04] a free chat of Codex uses every MCP of its account and delegates too', async () => {
     const { brief, launch } = world();
-    const briefed = brief.execute('solto', undefined, launch);
+    const briefed = await brief.execute('solto', undefined, launch);
     const turn = briefed.ok && briefed.value.brief;
     expect(turn && turn.mcp).toStrictEqual([]);
     expect(turn && turn.calls?.description.split('Agentes (agent):\n')[1]).toBe(
@@ -648,9 +647,9 @@ describe('BriefService', () => {
     );
   });
 
-  test('[BRIEF-BUS-U05] a chat of the person with an agent carries its prompt, only the MCPs it was given, and delegates to the others', () => {
+  test('[BRIEF-BUS-U05] a chat of the person with an agent carries its prompt, only the MCPs it was given, and delegates to the others', async () => {
     const { brief, launch } = world();
-    const briefed = brief.execute('agente', undefined, launch);
+    const briefed = await brief.execute('agente', undefined, launch);
     const turn = briefed.ok && briefed.value.brief;
     expect(turn && turn.mcp).toStrictEqual([GITHUB]);
     expect(turn && turn.instructions).toBe('Revise com cuidado.');
@@ -659,9 +658,9 @@ describe('BriefService', () => {
     );
   });
 
-  test('[BRIEF-BUS-U06] a chat with a room carries the lead with the mission, the agents, the flow and who it calls', () => {
+  test('[BRIEF-BUS-U06] a chat with a room carries the lead with the mission, the agents, the flow and who it calls', async () => {
     const { brief, launch } = world();
-    const briefed = brief.execute('sala', undefined, launch);
+    const briefed = await brief.execute('sala', undefined, launch);
     expect(briefed.ok && briefed.value.brief).toStrictEqual({
       mcp: [GITHUB],
       instructions: [
@@ -685,9 +684,9 @@ describe('BriefService', () => {
     });
   });
 
-  test('[BRIEF-BUS-U07] a chat that does not resolve, or whose agent is gone, comes back as the error', () => {
+  test('[BRIEF-BUS-U07] a chat that does not resolve, or whose agent is gone, comes back as the error', async () => {
     const { brief, launch, transcripts, links } = world();
-    expect(brief.execute('sumido', undefined, launch).ok).toBe(false);
+    expect((await brief.execute('sumido', undefined, launch)).ok).toBe(false);
     transcripts.save({
       id: 'orfao',
       title: '',
@@ -696,15 +695,15 @@ describe('BriefService', () => {
       subject: { kind: 'agent', slug: 'sumido' },
     });
     links.link('orfao', 'claude-casa');
-    expect(brief.execute('orfao', undefined, launch)).toStrictEqual({
+    expect(await brief.execute('orfao', undefined, launch)).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'agents/sumido/agent.md não existe.' },
     });
   });
 
-  test('[BRIEF-BUS-U11] a chat in a project with tests carries run_tests and test_run, which know its suites', () => {
+  test('[BRIEF-BUS-U11] a chat in a project with tests carries run_tests and test_run, which know its suites', async () => {
     const { brief, launch } = world();
-    const briefed = brief.execute('testado', undefined, launch);
+    const briefed = await brief.execute('testado', undefined, launch);
     const tools = briefed.ok && briefed.value.brief.tools;
     expect(tools && tools.map((tool) => tool.name)).toStrictEqual([
       'run_tests',
@@ -722,10 +721,10 @@ describe('BriefService', () => {
     );
   });
 
-  test('[BRIEF-BUS-U12] a chat outside a project, or in one without tests, carries no test tool; continue_agent only where there are conversations of agents', () => {
+  test('[BRIEF-BUS-U12] a chat outside a project, or in one without tests, carries no test tool; continue_agent only where there are conversations of agents', async () => {
     const { brief, launch } = world();
-    const free = brief.execute('livre', undefined, launch);
-    const untested = brief.execute('cru', undefined, launch);
+    const free = await brief.execute('livre', undefined, launch);
+    const untested = await brief.execute('cru', undefined, launch);
     expect(free.ok && free.value.brief.tools?.map((tool) => tool.name)).toStrictEqual([
       'continue_agent',
     ]);
@@ -739,7 +738,7 @@ describe('BriefService', () => {
     ]);
     expect(untested.ok).toBe(true);
   });
-  test('[BRIEF-BUS-U13] an agent with a task in a worktree knows where it works, on which branch, and that the copy is clean', () => {
+  test('[BRIEF-BUS-U13] an agent with a task in a worktree knows where it works, on which branch, and that the copy is clean', async () => {
     const { brief, launch, transcripts, links } = world();
     transcripts.save({
       id: 'tarefa',
@@ -751,7 +750,7 @@ describe('BriefService', () => {
       worktree: { path: '/sandboxes/busca-t2', branch: 'verbo/busca-t1', from: 'develop' },
     });
     links.link('tarefa', 'claude-casa');
-    const briefed = brief.execute('tarefa', undefined, launch);
+    const briefed = await brief.execute('tarefa', undefined, launch);
     const turn = briefed.ok && briefed.value.brief;
     expect(turn && turn.instructions).toBe(
       [
@@ -765,7 +764,7 @@ describe('BriefService', () => {
     );
   });
 
-  test('[BRIEF-BUS-U14] an agent with evals knows them, how they run and how many rounds it has', () => {
+  test('[BRIEF-BUS-U14] an agent with evals knows them, how they run and how many rounds it has', async () => {
     const { brief, launch, transcripts, links, definitions } = world();
     definitions.write({
       slug: 'testador',
@@ -788,7 +787,7 @@ describe('BriefService', () => {
       parent: 'livre',
     });
     links.link('avaliada', 'claude-casa');
-    const briefed = brief.execute('avaliada', undefined, launch);
+    const briefed = await brief.execute('avaliada', undefined, launch);
     const turn = briefed.ok && briefed.value.brief;
     expect(turn && turn.instructions?.split('\n\n').slice(2)).toStrictEqual([
       [
@@ -801,9 +800,9 @@ describe('BriefService', () => {
     ]);
   });
 
-  test('[BRIEF-BUS-U15] a subagent knows who called it and what to give back, delegates to no one and nobody watches it', () => {
+  test('[BRIEF-BUS-U15] a subagent knows who called it and what to give back, delegates to no one and nobody watches it', async () => {
     const { brief, launch } = world();
-    const briefed = brief.execute('ajudante', undefined, launch);
+    const briefed = await brief.execute('ajudante', undefined, launch);
     const turn = briefed.ok && briefed.value.brief;
     expect(turn && turn.instructions?.split('\n\n').slice(0, 2)).toStrictEqual([
       '# Um subagente',

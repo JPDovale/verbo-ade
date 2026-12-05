@@ -39,7 +39,7 @@ export class TickService {
   ) {}
 
   async execute(): Promise<Result<Tick, AppError>> {
-    const listed = this.list.execute();
+    const listed = await this.list.execute();
     if (!listed.ok) return listed;
     const now = this.clock.now();
     if (!now.ok) return now;

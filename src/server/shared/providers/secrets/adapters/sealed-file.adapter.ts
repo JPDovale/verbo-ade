@@ -46,14 +46,14 @@ function replace(file: string, data: Buffer): void {
  * Cria o arquivo só se ele não existe, já inteiro (o temporário ligado com o nome final). Quem
  * perde a corrida para outro processo fica com `false`, e o arquivo é o do outro.
  */
-function create(file: string, data: Buffer): boolean {
+function create(file: string, data: Buffer): Result<boolean, AppError> {
   const temporary = staged(file, data);
   try {
     linkSync(temporary, file);
-    return true;
+    return ok(true);
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') return false;
-    throw error;
+    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') return ok(false);
+    return fail({ code: 'vault-failed', message: `${file}: ${reason(error)}` });
   } finally {
     rmSync(temporary, { force: true });
   }
@@ -91,7 +91,9 @@ export class SealedFileAdapter extends SecretsProvider {
       if (!existsSync(this.keyFile)) {
         mkdirSync(dirname(this.keyFile), { recursive: true, mode: 0o700 });
         const key = randomBytes(KEY_BYTES);
-        if (create(this.keyFile, key)) return ok(key);
+        const created = create(this.keyFile, key);
+        if (!created.ok) return created;
+        if (created.value) return ok(key);
       }
       const key = readFileSync(this.keyFile);
       return key.length === KEY_BYTES

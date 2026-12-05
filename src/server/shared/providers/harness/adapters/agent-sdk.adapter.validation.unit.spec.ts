@@ -112,6 +112,7 @@ async function permitOf(ask: Turn['ask'], extra: Partial<Turn> = {}) {
   };
   const adapter = new AgentSdkAdapter({
     baseEnv: {},
+    longWait: 86_400_000,
     runner: RUNNER,
     query,
     binary: '/bin/claude',

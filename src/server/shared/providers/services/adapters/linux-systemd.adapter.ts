@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { AppError } from '../../../../../shared/kernel/error';
@@ -32,7 +31,8 @@ export interface SystemdHost {
   readonly home: string;
   readonly user: string;
   /** Roda o programa e devolve a saída (lança quando ele falha). */
-  readonly run?: (file: string, args: readonly string[]) => string;
+  /** Roda o programa até o fim e devolve a saída (lança quando ele falha); a montagem dá um com prazo. */
+  readonly run: (file: string, args: readonly string[]) => string;
 }
 
 function quoted(value: string): string {
@@ -67,7 +67,7 @@ export class LinuxSystemdAdapter extends ServicesProvider {
 
   constructor(private readonly host: SystemdHost) {
     super();
-    this.run = host.run ?? ((file, args) => execFileSync(file, args, { encoding: 'utf8' }));
+    this.run = host.run;
   }
 
   private unitFile(): string {

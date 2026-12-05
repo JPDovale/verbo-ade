@@ -23,6 +23,7 @@ import { StageService } from './stage.service';
 import { StartService } from './start.service';
 import { ViewService } from './view.service';
 import { WaitlistService } from './waitlist.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 
 const roots: string[] = [];
 
@@ -86,10 +87,10 @@ function world() {
   const prepare = new PrepareService(
     records,
     plans,
-    new LeaseService(records, table, docker),
+    new LeaseService(records, table, docker, new MemoryLog()),
     runs,
   );
-  const start = new StartService(prepare, launch, view);
+  const start = new StartService(prepare, launch, view, new MemoryLog());
   const waitlist = new WaitlistService(records, runs, start);
   return {
     project,

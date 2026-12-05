@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, assert, describe, expect, test, vi } from 'vitest';
 import type { Connection } from '../../../../shared/schemas/connection.schema';
 import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
@@ -117,6 +117,10 @@ import { StateRepository } from '../repositories/state.repository';
 import { CallService } from './call.service';
 import { LeadService } from '../../chats/services/lead.service';
 import { OfferService } from '../../chats/services/offer.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
+import { FixedMock as FixedDeadlines } from '../../../shared/providers/deadlines/mocks/fixed.mock';
+import type { Limits } from '../../../shared/providers/deadlines/deadlines.provider';
+import type { Ask, ChatEvent } from '../../../../shared/schemas/chat.schema';
 
 const roots: string[] = [];
 
@@ -155,6 +159,9 @@ const CASA: Connection = {
 /** O chat da execução, o primeiro que a montagem cria. */
 const CHAT = '2026-12-01-t1';
 
+/** O pedido de permissão que o turno faz. */
+const CLEAN: Ask = { kind: 'permission', tool: 'Bash', input: 'rm -rf build', reason: 'Limpar' };
+
 /** A execução do gatilho `revisao` que abriu o chat. */
 const RUN = { scheduled: NOW, at: NOW, late: false, manual: true, chat: CHAT };
 
@@ -181,7 +188,7 @@ function sandboxTools(): SandboxToolsService {
   const ports = new TableMock();
   const docker = new RecordedDocker();
   const plans = new PlanService(new RecipesRepository(disk), disk, compose);
-  const lease = new LeaseService(records, ports, docker);
+  const lease = new LeaseService(records, ports, docker, new MemoryLog());
   const prepare = new PrepareService(records, plans, lease, runs);
   const stage = new StageService(
     new CopyService(disk, runs),
@@ -196,7 +203,7 @@ function sandboxTools(): SandboxToolsService {
     new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes')),
     clock,
   );
-  const start = new SandboxStartService(prepare, launch, view);
+  const start = new SandboxStartService(prepare, launch, view, new MemoryLog());
   const look = new LookService(records, runs, view, plans);
   const stop = new SandboxStopService(records, runs, view, docker);
   const choose = new ChooseService(register, new SelectService(records, plans));
@@ -240,7 +247,12 @@ function queueing(copies: string) {
   const runs = new RunsRepository();
   const queue = new QueueRepository(new FsAdapter(copies));
   const plan = new PlanService(recipes, disk, compose);
-  const prepare = new PrepareService(records, plan, new LeaseService(records, ports, docker), runs);
+  const prepare = new PrepareService(
+    records,
+    plan,
+    new LeaseService(records, ports, docker, new MemoryLog()),
+    runs,
+  );
   const stage = new StageService(
     new CopyService(disk, runs),
     new IsolateService(disk, compose, docker),
@@ -402,18 +414,20 @@ type ClaudeScript = ConstructorParameters<typeof HarnessMock>[0];
  * Um projeto com o agente vega, a conta do Claude Code, o chat do vega aberto para a execução
  * `revisao` e o Claude Code roteirizado; `call` manda sem métricas, `flow` conta a tarefa.
  */
-function world(script: ClaudeScript = {}) {
+async function world(script: ClaudeScript = {}, limits?: Limits) {
   const repo = folder();
   const place = { config: folder(), secret: folder() };
   new RegistryRepository(new FsAdapter(place.secret)).add(CASA);
   new DefinitionsRepository(new FsAdapter(place.config), new FsAdapter('/')).write(VEGA, repo);
-  creating(place, new FixedMock(NOW)).execute({
+  await creating(place, new FixedMock(NOW)).execute({
     subject: { kind: 'agent', slug: 'vega' },
     project: repo,
   });
   const state = new StateRepository(new FsAdapter(place.secret));
   state.record(repo, 'revisao', RUN);
-  const turns = new TurnsRepository();
+  // O relógio dos prazos: as esperas só acabam quando a spec manda.
+  const deadlines = new FixedMock(NOW);
+  const turns = new TurnsRepository(deadlines, new FixedDeadlines(limits));
   const claude = new HarnessMock(script);
   const send = sending(place, turns, claude);
   const metrics = new MetricsRepository(
@@ -428,6 +442,8 @@ function world(script: ClaudeScript = {}) {
   );
   return {
     repo,
+    place,
+    deadlines,
     state,
     turns,
     claude,
@@ -439,7 +455,7 @@ function world(script: ClaudeScript = {}) {
 
 describe('CallService', () => {
   test('[TGCALS-BUS-U01] sends the call to the chat of the run and waits for the turn', async () => {
-    const w = world({ events: [{ type: 'text', text: 'Feito.' }] });
+    const w = await world({ events: [{ type: 'text', text: 'Feito.' }] });
     expect(await w.call.execute(w.repo, 'revisao', CHAT, 'Revise')).toStrictEqual({
       ok: true,
       value: { id: CHAT, ok: true },
@@ -453,7 +469,7 @@ describe('CallService', () => {
   });
 
   test('[TGCALS-BUS-U02] a message that fails to start is written on the run of its chat', async () => {
-    const w = world();
+    const w = await world();
     w.turns.start(CHAT);
     const busy = 'Este chat já está respondendo: espere ou interrompa.';
     expect(await w.call.execute(w.repo, 'revisao', CHAT, 'Revise')).toStrictEqual({
@@ -469,12 +485,52 @@ describe('CallService', () => {
 
   test('[TGCALS-BUS-U03] with the tasks, the turn runs as a flow task of the agent', async () => {
     const hold = Promise.withResolvers<void>();
-    const w = world({ hold: hold.promise });
+    const w = await world({ hold: hold.promise });
     const sent = w.flow.execute(w.repo, 'revisao', CHAT, 'Revise');
-    await vi.waitFor(() => expect(w.turns.isRunning(CHAT)).toBe(true));
-    expect(w.metrics.has(CHAT)).toBe(true);
+    await vi.waitFor(() => expect(w.metrics.has(CHAT)).toBe(true));
+    expect(w.turns.isRunning(CHAT)).toBe(true);
     hold.resolve();
     expect(await sent).toStrictEqual({ ok: true, value: { id: CHAT, ok: true } });
     expect(w.metrics.has(CHAT)).toBe(false);
   });
+
+  test('[TGCALS-BUS-U04] a request of the turn of a trigger is refused when its deadline passes', async () => {
+    const w = await world({ asks: [CLEAN] }, { turn: null, unattendedAsk: 600_000 });
+    const sent = w.call.execute(w.repo, 'revisao', CHAT, 'Revise');
+    await vi.waitFor(() =>
+      expect(w.turns.pending(CHAT)).toStrictEqual({ id: 'ask-1', ask: CLEAN }),
+    );
+    expect(w.deadlines.sleeps).toStrictEqual([600_000]);
+    await w.deadlines.elapse();
+    expect(await sent).toStrictEqual({ ok: true, value: { id: CHAT, ok: true } });
+    expect(w.claude.answers).toStrictEqual([{ kind: 'permission', decision: 'deny' }]);
+  });
+
+  test('[TGCALS-BUS-U05] a turn past its deadline is stopped and the history says why', async () => {
+    const hold = Promise.withResolvers<void>();
+    const w = await world({ hold: hold.promise }, { turn: 3_600_000, unattendedAsk: null });
+    const sent = w.call.execute(w.repo, 'revisao', CHAT, 'Revise');
+    await vi.waitFor(() =>
+      expect(w.claude.calls.some((call) => call.method === 'converse')).toBe(true),
+    );
+    await w.deadlines.elapse();
+    expect(w.claude.stops).toBe(1);
+    hold.resolve();
+    expect(await sent).toStrictEqual({ ok: true, value: { id: CHAT, ok: true } });
+    expect(errorsOf(w.place)).toStrictEqual([
+      'O turno passou do prazo de 60 min e foi interrompido.',
+    ]);
+  });
 });
+
+/** As mensagens de erro gravadas no histórico do chat da execução. */
+function errorsOf(place: Place): string[] {
+  const transcripts = new TranscriptsRepository(new FsAdapter(place.config));
+  const chat = transcripts.read(CHAT);
+  assert(chat.ok);
+  const events = transcripts.events(chat.value);
+  assert(events.ok);
+  return events.value
+    .filter((event): event is Extract<ChatEvent, { type: 'error' }> => event.type === 'error')
+    .map((event) => event.message);
+}

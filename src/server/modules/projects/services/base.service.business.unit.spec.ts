@@ -40,9 +40,9 @@ function repoWith(manifest: string): string {
 }
 
 describe('BaseService', () => {
-  test('[BASE1-BUS-U01] writes the base into verbo.yaml, keeping the name', () => {
+  test('[BASE1-BUS-U01] writes the base into verbo.yaml, keeping the name', async () => {
     const repo = repoWith('version: 1\nname: Loja\n');
-    expect(serviceFor([repo]).execute(repo, 'develop')).toStrictEqual({
+    expect(await serviceFor([repo]).execute(repo, 'develop')).toStrictEqual({
       ok: true,
       value: 'develop',
     });
@@ -51,23 +51,26 @@ describe('BaseService', () => {
     );
   });
 
-  test('[BASE1-BUS-U02] choosing another base replaces the old one', () => {
+  test('[BASE1-BUS-U02] choosing another base replaces the old one', async () => {
     const repo = repoWith('version: 1\nname: Loja\nbase: develop\n');
-    expect(serviceFor([repo]).execute(repo, 'main')).toStrictEqual({ ok: true, value: 'main' });
+    expect(await serviceFor([repo]).execute(repo, 'main')).toStrictEqual({
+      ok: true,
+      value: 'main',
+    });
     expect(readFileSync(join(repo, '.verbo/verbo.yaml'), 'utf8')).toBe(
       'version: 1\nname: Loja\nbase: main\n',
     );
   });
 
-  test('[BASE1-BUS-U03] null removes the base', () => {
+  test('[BASE1-BUS-U03] null removes the base', async () => {
     const repo = repoWith('version: 1\nname: Loja\nbase: develop\n');
-    expect(serviceFor([repo]).execute(repo, null)).toStrictEqual({ ok: true, value: null });
+    expect(await serviceFor([repo]).execute(repo, null)).toStrictEqual({ ok: true, value: null });
     expect(readFileSync(join(repo, '.verbo/verbo.yaml'), 'utf8')).toBe('version: 1\nname: Loja\n');
   });
 
-  test('[BASE1-BUS-U04] a branch the repository does not have is refused, and nothing changes', () => {
+  test('[BASE1-BUS-U04] a branch the repository does not have is refused, and nothing changes', async () => {
     const repo = repoWith('version: 1\nname: Loja\n');
-    expect(serviceFor([repo]).execute(repo, 'feature/nova')).toStrictEqual({
+    expect(await serviceFor([repo]).execute(repo, 'feature/nova')).toStrictEqual({
       ok: false,
       error: {
         code: 'unknown-branch',
@@ -77,26 +80,29 @@ describe('BaseService', () => {
     expect(readFileSync(join(repo, '.verbo/verbo.yaml'), 'utf8')).toBe('version: 1\nname: Loja\n');
   });
 
-  test('[BASE1-BUS-U05] a project without verbo.yaml gets one with the folder name', () => {
+  test('[BASE1-BUS-U05] a project without verbo.yaml gets one with the folder name', async () => {
     const repo = folder();
-    expect(serviceFor([repo]).execute(repo, 'main')).toStrictEqual({ ok: true, value: 'main' });
+    expect(await serviceFor([repo]).execute(repo, 'main')).toStrictEqual({
+      ok: true,
+      value: 'main',
+    });
     expect(readFileSync(join(repo, '.verbo/verbo.yaml'), 'utf8')).toBe(
       `version: 1\nname: ${basename(repo)}\nbase: main\n`,
     );
   });
 
-  test('[BASE1-BUS-U06] a folder outside a repository is refused, and no verbo.yaml is born', () => {
+  test('[BASE1-BUS-U06] a folder outside a repository is refused, and no verbo.yaml is born', async () => {
     const loose = folder();
-    expect(serviceFor([]).execute(loose, 'main')).toStrictEqual({
+    expect(await serviceFor([]).execute(loose, 'main')).toStrictEqual({
       ok: false,
       error: { code: 'not-a-repository', message: `${loose} não está num repositório git.` },
     });
     expect(existsSync(join(loose, '.verbo'))).toBe(false);
   });
 
-  test('[BASE1-BUS-U07] an invalid verbo.yaml is refused, and stays as it was', () => {
+  test('[BASE1-BUS-U07] an invalid verbo.yaml is refused, and stays as it was', async () => {
     const repo = repoWith('version: 0\n');
-    expect(serviceFor([repo]).execute(repo, 'main')).toStrictEqual({
+    expect(await serviceFor([repo]).execute(repo, 'main')).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-manifest',

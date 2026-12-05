@@ -54,9 +54,9 @@ function service(name: string | null): ChooseService {
 }
 
 describe('ChooseService', () => {
-  test('[PJCHOS-BUS-U01] writes the runtime in the file of the person, leaving agent.md as it is', () => {
+  test('[PJCHOS-BUS-U01] writes the runtime in the file of the person, leaving agent.md as it is', async () => {
     const dir = project();
-    expect(service('Ana Souza').execute(dir, 'vega', CODEX)).toStrictEqual({
+    expect(await service('Ana Souza').execute(dir, 'vega', CODEX)).toStrictEqual({
       ok: true,
       value: { vega: CODEX },
     });
@@ -64,9 +64,9 @@ describe('ChooseService', () => {
     expect(readFileSync(join(dir, '.verbo/agents/vega/agent.md'), 'utf8')).toBe(VEGA);
   });
 
-  test('[PJCHOS-BUS-U02] without a git user.name, it says how to configure it, and writes nothing', () => {
+  test('[PJCHOS-BUS-U02] without a git user.name, it says how to configure it, and writes nothing', async () => {
     const dir = project();
-    expect(service(null).execute(dir, 'vega', CODEX)).toStrictEqual({
+    expect(await service(null).execute(dir, 'vega', CODEX)).toStrictEqual({
       ok: false,
       error: {
         code: 'no-person',
@@ -77,9 +77,9 @@ describe('ChooseService', () => {
     expect(existsSync(join(dir, '.verbo/people'))).toBe(false);
   });
 
-  test('[PJCHOS-BUS-U03] an agent that the project does not have is refused', () => {
+  test('[PJCHOS-BUS-U03] an agent that the project does not have is refused', async () => {
     const dir = project();
-    expect(service('Ana').execute(dir, 'sirius', CODEX)).toStrictEqual({
+    expect(await service('Ana').execute(dir, 'sirius', CODEX)).toStrictEqual({
       ok: false,
       error: {
         code: 'not-found',

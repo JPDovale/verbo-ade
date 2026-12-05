@@ -160,12 +160,19 @@ export class FsAdapter extends DocumentsProvider {
     });
   }
 
+  /**
+   * Publica sem trocar o que já está lá: um arquivo com o mesmo conteúdo já no lugar conta como
+   * publicado; com outro, o próprio link diz por que não deu (e a `attempt` de quem chamou o pega).
+   */
   private link(temporary: string, absolute: string, text: string): void {
     try {
       linkSync(temporary, absolute);
-    } catch (error) {
-      if (!existsSync(absolute) || readFileSync(absolute, 'utf8') !== text) throw error;
+      return;
+    } catch {
+      // Outro chegou antes: abaixo se vê se foi com o mesmo conteúdo.
     }
+    if (!existsSync(absolute) || readFileSync(absolute, 'utf8') !== text)
+      linkSync(temporary, absolute);
   }
 
   override appendText(path: string, text: string): Result<string, AppError> {

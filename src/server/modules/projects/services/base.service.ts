@@ -16,9 +16,9 @@ export class BaseService {
     private readonly describe: DescribeService,
   ) {}
 
-  execute(project: string, branch: string | null): Result<string | null, AppError> {
+  async execute(project: string, branch: string | null): Promise<Result<string | null, AppError>> {
     if (branch !== null) {
-      const branches = this.git.branches(project);
+      const branches = await this.git.branches(project);
       if (!branches.ok) return branches;
       if (!branches.value.includes(branch))
         return fail({
@@ -28,7 +28,7 @@ export class BaseService {
     }
     const manifest = this.manifests.read(project);
     if (!manifest.ok) return manifest;
-    const described = this.describe.execute(project);
+    const described = await this.describe.execute(project);
     if (!described.ok) return described;
     const kept = { version: 1, name: manifest.value?.name ?? described.value.name } as const;
     const written = this.manifests.write(

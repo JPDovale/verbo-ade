@@ -97,7 +97,7 @@ export class ApprovalToolsService {
     const branch = request.branch ?? chat.worktree?.branch;
     if (branch === undefined)
       return 'Esta conversa não tem uma cópia de trabalho: diga a branch (branch) em que os itens valem.';
-    const scope = this.scope.execute(folder, branch);
+    const scope = await this.scope.execute(folder, branch);
     if (!scope.ok) return scope.error.message;
     const { project, by } = scope.value;
     const items = [...new Set(request.items.map((item) => item.trim()))];

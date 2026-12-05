@@ -107,11 +107,14 @@ const SUBSCRIPTION = { home: '/accounts/main', apiKey: undefined };
 const WITH_KEY = { home: '/accounts/key', apiKey: 'sk-own' };
 const QUESTION = { prompt: 'Quem é você?', cwd: '/work' };
 
+/** O que todo adapter das specs leva: o ambiente, a espera longa (um dia) e o binário. */
+const FIXED = { baseEnv: BASE_ENV, longWait: 86_400_000, binary: '/bin/codex' };
+
 function adapter(
   runner: CommandRunner,
   codex: OpenaiSdkOptions['codex'] = answering(replying('')).codex,
 ): OpenaiSdkAdapter {
-  return new OpenaiSdkAdapter({ baseEnv: BASE_ENV, runner, codex, binary: '/bin/codex' });
+  return new OpenaiSdkAdapter({ ...FIXED, runner, codex });
 }
 
 const unavailable = (why: string) => ({
@@ -279,7 +282,7 @@ describe('OpenaiSdkAdapter binary', () => {
     const server = appServer(accountScript([result(2, { account: null })]));
     const { codex, seen } = answering(replying('ok'));
     const system = { platform: 'linux', arch: 'x64', executable: '' };
-    const options = { baseEnv: {}, runner: server.runner, codex, system };
+    const options = { baseEnv: {}, longWait: 86_400_000, runner: server.runner, codex, system };
     const adapterWithDefault = new OpenaiSdkAdapter(options);
     await adapterWithDefault.status(SUBSCRIPTION);
     await adapterWithDefault.ask(SUBSCRIPTION, QUESTION);
@@ -592,7 +595,7 @@ function exposingAdapter(
   expose?: OpenaiSdkOptions['expose'],
 ): OpenaiSdkAdapter {
   const codex = answering(replying('')).codex;
-  const base = { baseEnv: BASE_ENV, runner, codex, binary: '/bin/codex' };
+  const base = { ...FIXED, runner, codex };
   return new OpenaiSdkAdapter({ ...base, ...(expose && { expose }) });
 }
 

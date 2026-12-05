@@ -11,6 +11,7 @@ import { RecordsRepository } from '../repositories/records.repository';
 import { LeaseService, type Ports } from './lease.service';
 
 import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 
 function folder(): string {
@@ -47,7 +48,7 @@ function world(
 ) {
   const records = new RecordsRepository(new FsAdapter(folder()));
   const table = new TableMock(busy);
-  const lease = new LeaseService(records, table, new RecordedDocker(published));
+  const lease = new LeaseService(records, table, new RecordedDocker(published), new MemoryLog());
   /** Reserva as portas de um sandbox novo, gravando-as no registro dele (como o PrepareService). */
   const reserve = (id: string, names: readonly string[], kept: Ports = {}) =>
     lease.execute(id, names, kept, (ports) => records.put(sandbox(id, ports)));
@@ -146,7 +147,7 @@ describe('LeaseService', () => {
       new FaultyMock(new FsAdapter(folder()), { 'sandboxes.yaml': error }),
     );
     const table = new TableMock();
-    const lease = new LeaseService(records, table, new RecordedDocker());
+    const lease = new LeaseService(records, table, new RecordedDocker(), new MemoryLog());
     expect(await lease.execute('a', ['PORT'], {}, (ports) => ok(ports))).toStrictEqual({
       ok: false,
       error,

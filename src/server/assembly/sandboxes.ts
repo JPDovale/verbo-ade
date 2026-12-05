@@ -90,9 +90,11 @@ import { ReadService as ReadTerminalService } from '../modules/terminals/service
 import { ResizeService as ResizeTerminalService } from '../modules/terminals/services/resize.service';
 import { ShutdownService as ShutdownTerminalsService } from '../modules/terminals/services/shutdown.service';
 import { WriteService as WriteTerminalService } from '../modules/terminals/services/write.service';
+import { background, cycle } from '../../shared/kernel/background';
 import type { Job } from '../../shared/kernel/job';
 import type { ClockProvider } from '../shared/providers/clock/clock.provider';
 import type { DocumentsProvider } from '../shared/providers/documents/documents.provider';
+import type { LogProvider } from '../shared/providers/log/log.provider';
 import type { GitProvider } from '../shared/providers/git/git.provider';
 
 /**
@@ -107,6 +109,8 @@ interface Base {
   readonly clock: ClockProvider;
   readonly git: GitProvider;
   readonly jobs: Job[];
+  /** O registro do servidor (a limpeza, a saúde e os erros dos laços de fundo). */
+  readonly log: LogProvider;
 }
 
 /**
@@ -179,9 +183,14 @@ export function sandboxKit(base: Base, secret: string, containers: DockerCliConf
     supervisor: new SupervisorAdapter(inheritedEnv(), {
       tree: processTree,
       interpreter: scriptInterpreter,
+      // Os grupos abertos ficam anotados na pasta privada: os que sobrarem de uma queda são colhidos ao subir.
+      ledger: {
+        file: join(secret, 'supervised.json'),
+        identity: (pid) => processTree.identity(pid),
+      },
     }),
     copies: new FsAdapter(join(secret, '..', 'sandboxes')),
-    lease: new LeaseService(records, ports, docker),
+    lease: new LeaseService(records, ports, docker, base.log),
     plans: new PlanService(recipes, base.disk, compose),
   };
 }
@@ -246,30 +255,40 @@ function sandboxesJob(
   shutdown: ShutdownService,
 ): Job {
   const halt = new AbortController();
+  const failed = (error: unknown): void => {
+    base.log.write({
+      level: 'error',
+      scope: 'sandboxes',
+      message: 'Um laço de fundo lançou.',
+      error,
+    });
+  };
   async function pulsing(): Promise<void> {
     await base.clock.sleep(PULSE_MS);
     if (halt.signal.aborted) return;
     await pulse.execute();
-    void pulsing();
   }
   async function sweeping(): Promise<void> {
     await base.clock.sleep(SWEEP_MS);
     if (halt.signal.aborted) return;
     const swept = await sweep.execute();
     const removed = swept.ok ? swept.value.removed : [];
-    const failed = swept.ok
+    const problems = swept.ok
       ? swept.value.failed.map((error) => error.message)
       : [swept.error.message];
-    if (removed.length > 0)
-      process.stdout.write(`sandboxes: apagados por falta de uso: ${removed.join(', ')}\n`);
-    for (const message of failed) process.stdout.write(`sandboxes: limpeza: ${message}\n`);
-    void sweeping();
+    const say = (message: string, level: 'info' | 'warn'): void => {
+      base.log.write({ level, scope: 'sandboxes', message });
+    };
+    if (removed.length > 0) say(`apagados por falta de uso: ${removed.join(', ')}`, 'info');
+    for (const message of problems) say(`limpeza: ${message}`, 'warn');
   }
+  const loop = (step: () => Promise<void>, ms: number): void =>
+    cycle({ step, rest: () => base.clock.sleep(ms), stop: halt.signal, failed });
   return {
     name: 'sandboxes',
     start: () => {
-      void sweeping();
-      void pulsing();
+      loop(sweeping, SWEEP_MS);
+      loop(pulsing, PULSE_MS);
       return Promise.resolve(ok('prontos; os sem uso há 1 hora são apagados'));
     },
     stop: async () => {
@@ -293,7 +312,7 @@ export function sandboxing(base: Base, kit: Kit) {
   const run = new RunService(runs, kit.supervisor, kit.ports);
   const launch = new LaunchService(records, runs, staging(base, kit, runs), run);
   const prepare = new PrepareService(records, kit.plans, kit.lease, runs);
-  const start = new StartSandboxService(prepare, launch, view);
+  const start = new StartSandboxService(prepare, launch, view, base.log);
   const stop = new StopSandboxService(records, runs, view, docker);
   const shutdown = new ShutdownService(runs, stop);
   const discard = new DiscardService(base.git, copies, docker);
@@ -303,7 +322,18 @@ export function sandboxing(base: Base, kit: Kit) {
   // Quem sai do ar abre a vaga do limite; saindo o servidor (parando todos), ninguém mais sobe.
   const queue = { open: true };
   runs.watch((id, status) => {
-    if (queue.open) void freed.execute(id, status);
+    if (!queue.open) return;
+    background(
+      () => freed.execute(id, status),
+      (error) => {
+        base.log.write({
+          level: 'error',
+          scope: 'sandboxes',
+          message: 'A vaga liberada lançou.',
+          error,
+        });
+      },
+    );
   });
   const sweep = new SweepService(
     records,

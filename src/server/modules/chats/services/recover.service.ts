@@ -1,3 +1,5 @@
+import { background } from '../../../../shared/kernel/background';
+import { thrown } from '../../../../shared/kernel/log';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Chat, ChatEvent } from '../../../../shared/schemas/chat.schema';
@@ -64,7 +66,11 @@ export class RecoverService {
         abandoned.push(chat.id);
         continue;
       }
-      void this.resume(chat, pending, tasks);
+      // Uma retomada que lança encerra o turno com o motivo, como uma que nem começa.
+      background(
+        () => this.resume(chat, pending, tasks),
+        (error) => this.close(chat, `Não deu para retomar o turno: ${thrown(error)}`),
+      );
       resumed.push(chat.id);
     }
     return ok({ resumed, abandoned });

@@ -19,8 +19,8 @@ export class MineService {
     private readonly people: PeopleRepository,
   ) {}
 
-  execute(project: string): Result<Mine, AppError> {
-    const person = this.person.execute(project);
+  async execute(project: string): Promise<Result<Mine, AppError>> {
+    const person = await this.person.execute(project);
     if (!person.ok) return person;
     if (person.value === null) return ok({ person: null, runtimes: {}, accounts: {} });
     const runtimes = this.people.read(project, person.value);

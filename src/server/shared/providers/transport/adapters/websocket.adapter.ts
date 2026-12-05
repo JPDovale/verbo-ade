@@ -5,6 +5,7 @@ import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import { dispatch } from '../../../../../shared/kernel/dispatch';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Handler } from '../../../../../shared/kernel/handler';
+import type { Log } from '../../../../../shared/kernel/log';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import {
   clientFrameSchema,
@@ -55,11 +56,6 @@ function closing(server: Server | undefined): Promise<void> {
   });
 }
 
-/** Os erros do servidor HTTP (escutar, por exemplo) chegam pelo `listening`: aqui só não derrubam. */
-function ignore(): void {
-  // Nada a fazer.
-}
-
 function parse(raw: RawData): ClientFrame | undefined {
   try {
     const parsed = clientFrameSchema.safeParse(JSON.parse(raw.toString()));
@@ -86,6 +82,11 @@ function mismatch(frame: ClientFrame): AppError | undefined {
  * abre para o dono.
  */
 export class WebsocketAdapter extends TransportProvider {
+  /** O registro, onde vão os erros do socket e os handlers que lançam. */
+  constructor(private readonly log: Log) {
+    super();
+  }
+
   private readonly clients = new Set<WebSocket>();
   private readonly handlers = new Map<string, Handler>();
   private gate: Gate | undefined;
@@ -131,7 +132,10 @@ export class WebsocketAdapter extends TransportProvider {
 
   private attach(server: Server): void {
     const sockets = new WebSocketServer({ server, maxPayload: MAX_PAYLOAD });
-    sockets.on('error', ignore);
+    // Os erros de escutar chegam pelo `listening`; os outros só vão para o registro, sem derrubar.
+    sockets.on('error', (error) => {
+      this.log.write({ level: 'error', scope: 'transport', message: 'Erro no socket.', error });
+    });
     sockets.on('connection', (socket) => this.greet(socket));
   }
 
@@ -158,7 +162,10 @@ export class WebsocketAdapter extends TransportProvider {
       const frame = parse(raw);
       if (!frame)
         return this.refuse(socket, { code: 'invalid-frame', message: 'Quadro fora do protocolo.' });
-      if (this.clients.has(socket)) return void this.call(socket, frame);
+      if (this.clients.has(socket))
+        return void this.call(socket, frame).catch((error: unknown) => {
+          this.log.write({ level: 'error', scope: 'transport', message: 'A chamada caiu.', error });
+        });
       clearTimeout(timer);
       this.admit(socket, frame);
     });
@@ -188,7 +195,7 @@ export class WebsocketAdapter extends TransportProvider {
       });
     const handler = this.handlers.get(frame.channel);
     const result = handler
-      ? await dispatch(handler, frame.input)
+      ? await dispatch(handler, frame.input, this.log)
       : fail({ code: 'unknown-channel', message: `O servidor não atende ${frame.channel}.` });
     if (socket.readyState === socket.OPEN)
       this.send(socket, { type: 'reply', id: frame.id, result });

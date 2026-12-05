@@ -33,10 +33,10 @@ export class ScanService {
     private readonly runs: RunsService,
   ) {}
 
-  execute(project: string, now: number): Result<Listing, AppError> {
+  async execute(project: string, now: number): Promise<Result<Listing, AppError>> {
     const folder = this.files.list(project);
     if (!folder.ok) return folder;
-    const armed = this.armed(project);
+    const armed = await this.armed(project);
     if (!armed.ok) return armed;
     const triggers: Trigger[] = [];
     for (const found of folder.value.triggers) {
@@ -55,8 +55,8 @@ export class ScanService {
   }
 
   /** Os gatilhos que a pessoa ligou no projeto (sem `user.name` no git, nenhum). */
-  private armed(project: string): Result<readonly string[], AppError> {
-    const person = this.person.execute(project);
+  private async armed(project: string): Promise<Result<readonly string[], AppError>> {
+    const person = await this.person.execute(project);
     if (!person.ok) return person;
     return person.value === null ? ok([]) : this.people.armed(project, person.value);
   }

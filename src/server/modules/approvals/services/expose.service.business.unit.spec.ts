@@ -17,11 +17,11 @@ const LOJA = '/projetos/loja';
 const SPEC = 'apps/api/src/old.spec.ts [testes-preservacao] spec apagado';
 
 /** O serviço com uma pasta privada nova, onde a branch do banco já tem uma aprovação. */
-function setup() {
+async function setup() {
   const dir = mkdtempSync(join(tmpdir(), 'verbo-expose-'));
   roots.push(dir);
   const git = new FixedGit([LOJA], 'Ana Souza', { all: ['feat/banco'], current: 'feat/banco' });
-  git.addWorktree(LOJA, `${LOJA}-banco`, { branch: 'feat/banco', from: 'feat/banco' });
+  await git.addWorktree(LOJA, `${LOJA}-banco`, { branch: 'feat/banco', from: 'feat/banco' });
   const approvals = new GrantsRepository(new FsAdapter(dir));
   approvals.add(LOJA, 'feat/banco', {
     by: 'ana-souza',
@@ -33,11 +33,13 @@ function setup() {
 }
 
 describe('ExposeService', () => {
-  test('[APEXPO-BUS-U01] a branch with approvals gets VERBO_APPROVALS, from the project or from a worktree of it', () => {
-    const { dir, expose } = setup();
+  test('[APEXPO-BUS-U01] a branch with approvals gets VERBO_APPROVALS, from the project or from a worktree of it', async () => {
+    const { dir, expose } = await setup();
     const file = join(dir, 'approvals', 'projetos-loja-feat-banco.json');
-    expect(expose.execute(LOJA, 'feat/banco')).toStrictEqual({ VERBO_APPROVALS: file });
-    expect(expose.execute(`${LOJA}-banco`, 'feat/banco')).toStrictEqual({ VERBO_APPROVALS: file });
+    expect(await expose.execute(LOJA, 'feat/banco')).toStrictEqual({ VERBO_APPROVALS: file });
+    expect(await expose.execute(`${LOJA}-banco`, 'feat/banco')).toStrictEqual({
+      VERBO_APPROVALS: file,
+    });
     expect(JSON.parse(readFileSync(file, 'utf8'))).toStrictEqual({
       version: 1,
       project: LOJA,
@@ -49,11 +51,11 @@ describe('ExposeService', () => {
     });
   });
 
-  test('[APEXPO-BUS-U02] without approvals, a branch, a project or a repository, the variable does not go', () => {
-    const { expose } = setup();
-    expect(expose.execute(LOJA, 'feat/conquistas')).toStrictEqual({});
-    expect(expose.execute(LOJA, null)).toStrictEqual({});
-    expect(expose.execute(undefined, 'feat/banco')).toStrictEqual({});
-    expect(expose.execute('/fora', 'feat/banco')).toStrictEqual({});
+  test('[APEXPO-BUS-U02] without approvals, a branch, a project or a repository, the variable does not go', async () => {
+    const { expose } = await setup();
+    expect(await expose.execute(LOJA, 'feat/conquistas')).toStrictEqual({});
+    expect(await expose.execute(LOJA, null)).toStrictEqual({});
+    expect(await expose.execute(undefined, 'feat/banco')).toStrictEqual({});
+    expect(await expose.execute('/fora', 'feat/banco')).toStrictEqual({});
   });
 });

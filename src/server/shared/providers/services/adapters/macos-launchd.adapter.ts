@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { AppError } from '../../../../../shared/kernel/error';
@@ -32,7 +31,8 @@ export interface LaunchdHost {
   readonly home: string;
   readonly uid: number;
   /** Roda o programa e devolve a saída (lança quando ele falha). */
-  readonly run?: (file: string, args: readonly string[]) => string;
+  /** Roda o programa até o fim e devolve a saída (lança quando ele falha); a montagem dá um com prazo. */
+  readonly run: (file: string, args: readonly string[]) => string;
 }
 
 function escapeXml(value: string): string {
@@ -79,7 +79,7 @@ export class MacosLaunchdAdapter extends ServicesProvider {
 
   constructor(private readonly host: LaunchdHost) {
     super();
-    this.run = host.run ?? ((file, args) => execFileSync(file, args, { encoding: 'utf8' }));
+    this.run = host.run;
   }
 
   private agentFile(): string {

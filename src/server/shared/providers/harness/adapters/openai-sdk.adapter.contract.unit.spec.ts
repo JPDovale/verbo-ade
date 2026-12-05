@@ -123,6 +123,7 @@ const unusedSdk: OpenaiSdkOptions['codex'] = () => ({
 function adapter(runner: CommandRunner): OpenaiSdkAdapter {
   return new OpenaiSdkAdapter({
     baseEnv: BASE_ENV,
+    longWait: 86_400_000,
     runner,
     codex: unusedSdk,
     binary: '/bin/codex',
@@ -373,6 +374,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
     const calls = { description: 'Passa tarefas.', start: () => Promise.resolve('Passada') };
     const outcome = await new OpenaiSdkAdapter({
       baseEnv: BASE_ENV,
+      longWait: 86_400_000,
       runner: server.runner,
       codex: unusedSdk,
       binary: '/bin/codex',

@@ -137,7 +137,10 @@ export class HttpAdapter extends McpHostProvider {
   /** O servidor, subindo na primeira vez. */
   private started(): Promise<Server> {
     this.server ??= new Promise((done, reject) => {
-      const server = createServer((request, response) => void this.handle(request, response));
+      const server = createServer((request, response) => {
+        // Um pedido que falha no meio ainda recebe resposta (e não derruba o servidor).
+        void this.handle(request, response).catch(() => reply(response, 500));
+      });
       server.once('error', reject);
       // Uma chamada de testes pode levar horas: nada de tempo limite na conexão.
       server.requestTimeout = 0;

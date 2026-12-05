@@ -24,7 +24,7 @@ export class PrimeService {
     setup: readonly string[],
     env: Readonly<Record<string, string>>,
   ): Promise<Result<SandboxRecord, AppError>> {
-    const tree = this.git.tree(slot.path);
+    const tree = await this.git.tree(slot.path);
     if (!tree.ok) return tree;
     const fingerprint = `${setup.join(' && ')} | ${tree.value}`;
     if (slot.fingerprint === fingerprint) return ok(slot);

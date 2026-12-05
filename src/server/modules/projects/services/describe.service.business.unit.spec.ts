@@ -28,29 +28,29 @@ function service(): DescribeService {
 }
 
 describe('DescribeService', () => {
-  test('[PJDSCS-BUS-U01] the name comes from .verbo/verbo.yaml, with the person of the project', () => {
+  test('[PJDSCS-BUS-U01] the name comes from .verbo/verbo.yaml, with the person of the project', async () => {
     const dir = project();
     mkdirSync(join(dir, '.verbo'));
     writeFileSync(join(dir, '.verbo/verbo.yaml'), 'version: 1\nname: Loja\n');
-    expect(service().execute(dir)).toStrictEqual({
+    expect(await service().execute(dir)).toStrictEqual({
       ok: true,
       value: { path: dir, name: 'Loja', person: 'ana-souza' },
     });
   });
 
-  test('[PJDSCS-BUS-U02] without a manifest, the name is the one of the folder', () => {
+  test('[PJDSCS-BUS-U02] without a manifest, the name is the one of the folder', async () => {
     const dir = project();
-    expect(service().execute(dir)).toStrictEqual({
+    expect(await service().execute(dir)).toStrictEqual({
       ok: true,
       value: { path: dir, name: basename(dir), person: 'ana-souza' },
     });
   });
 
-  test('[PJDSCS-BUS-U03] a manifest out of the format is the error', () => {
+  test('[PJDSCS-BUS-U03] a manifest out of the format is the error', async () => {
     const dir = project();
     mkdirSync(join(dir, '.verbo'));
     writeFileSync(join(dir, '.verbo/verbo.yaml'), 'name: Loja\n');
-    expect(service().execute(dir)).toStrictEqual({
+    expect(await service().execute(dir)).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-manifest',

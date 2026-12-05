@@ -4,6 +4,9 @@ import { WindowsCimAdapter } from './windows-cim.adapter';
 /** O que a consulta do CIM responde: o processo, o pai, as CPUs (em 100 ns) e a memória. */
 const CIM = ['4 0 50000 0 4096', '900 4 10000000 20000000 1048576', 'torta', ''].join('\r\n');
 
+/** Um taskkill que não roda: estes casos só consultam. */
+const NO_KILL = (): void => {};
+
 /** Deixa as promessas pendentes andarem. */
 async function settle(): Promise<void> {
   await new Promise((done) => {
@@ -16,6 +19,7 @@ describe('WindowsCimAdapter', () => {
     const calls: string[] = [];
     const adapter = new WindowsCimAdapter({
       powershell: 'ps.exe',
+      run: NO_KILL,
       query: (file, args) => {
         calls.push([file, ...args.slice(0, 3)].join(' '));
         return Promise.resolve(CIM);
@@ -41,6 +45,7 @@ describe('WindowsCimAdapter', () => {
     const calls: string[] = [];
     const adapter = new WindowsCimAdapter({
       powershell: 'ps.exe',
+      run: NO_KILL,
       query: (file) => {
         calls.push(file);
         return (answers.shift() ?? (() => Promise.resolve('')))();
@@ -72,5 +77,33 @@ describe('WindowsCimAdapter', () => {
     expect(adapter.stop(900, false)).toStrictEqual({ ok: true, value: true });
     expect(adapter.stop(900, true)).toStrictEqual({ ok: true, value: false });
     expect(calls).toStrictEqual(['taskkill /pid 900 /T', 'taskkill /pid 900 /T /F']);
+  });
+
+  test('[WINCIM-BUS-U04] the identity is the creation date from the CIM, and nothing means the process is gone', async () => {
+    const commands: string[] = [];
+    const answers = [
+      () => Promise.resolve('2026-12-05T10:00:00.0000000-03:00\r\n'),
+      () => Promise.resolve(''),
+    ];
+    const adapter = new WindowsCimAdapter({
+      powershell: 'ps.exe',
+      run: NO_KILL,
+      query: (_file, args) => {
+        commands.push(args.at(-1) ?? '');
+        return (answers.shift() ?? (() => Promise.reject(new Error('sem CIM'))))();
+      },
+    });
+    expect([
+      await adapter.identity(900),
+      await adapter.identity(901),
+      await adapter.identity(902),
+    ]).toStrictEqual([
+      { ok: true, value: '2026-12-05T10:00:00.0000000-03:00' },
+      { ok: true, value: null },
+      { ok: true, value: null },
+    ]);
+    expect(commands[0]).toBe(
+      `(Get-CimInstance Win32_Process -Filter "ProcessId=900").CreationDate.ToString('o')`,
+    );
   });
 });

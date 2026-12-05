@@ -114,11 +114,11 @@ export class TestToolsService {
     private readonly git: GitProvider,
   ) {}
 
-  execute(chat: Chat): AppTool[] {
+  async execute(chat: Chat): Promise<AppTool[]> {
     // A tarefa com uma cópia de trabalho testa o código dela, não o da raiz do projeto.
     const source = chat.worktree?.path ?? chat.project;
     if (source === undefined) return [];
-    const project = this.git.main(source);
+    const project = await this.git.main(source);
     if (!project.ok) return [];
     const board = this.board.execute(project.value);
     if (!board.ok || board.value.suites.length === 0) return [];
@@ -135,10 +135,10 @@ export class TestToolsService {
           const parsed = runInput.safeParse(input);
           const wanted = parsed.success ? parsed.data : {};
           const target = wanted.path ?? source;
-          const owner = this.git.main(target);
+          const owner = await this.git.main(target);
           if (!owner.ok || owner.value !== project.value)
             return `${target} não é uma pasta do projeto ${project.value}.`;
-          const queued = this.request.execute({
+          const queued = await this.request.execute({
             source: target,
             suites: wanted.suites ?? [],
             requester: chat.id,

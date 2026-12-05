@@ -16,12 +16,12 @@ export class ArmService {
     private readonly list: ListService,
   ) {}
 
-  execute(project: string, slug: string, on: boolean): Result<Trigger, AppError> {
+  async execute(project: string, slug: string, on: boolean): Promise<Result<Trigger, AppError>> {
     const file = this.files.read(project, slug);
     if (!file.ok) return file;
-    const toggled = this.toggle.execute(project, slug, on);
+    const toggled = await this.toggle.execute(project, slug, on);
     if (!toggled.ok) return toggled;
-    const listed = this.list.execute(project);
+    const listed = await this.list.execute(project);
     if (!listed.ok) return listed;
     const trigger = listed.value.triggers.find((found) => found.slug === slug);
     return trigger ? ok(trigger) : fail({ code: 'not-found', message: `Nenhum gatilho ${slug}.` });

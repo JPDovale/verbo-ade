@@ -71,11 +71,11 @@ function world(
 }
 
 describe('ListService', () => {
-  test('[TGLSTS-BUS-U01] lists the triggers of the project with the next slot in their timezone', () => {
+  test('[TGLSTS-BUS-U01] lists the triggers of the project with the next slot in their timezone', async () => {
     const w = world();
     w.files.write(w.loja, 'revisao', DAILY);
     w.files.write(w.loja, 'bom-dia', PAULISTA);
-    expect(w.list.execute(w.loja)).toStrictEqual({
+    expect(await w.list.execute(w.loja)).toStrictEqual({
       ok: true,
       value: {
         triggers: [
@@ -103,13 +103,13 @@ describe('ListService', () => {
     });
   });
 
-  test('[TGLSTS-BUS-U02] a trigger is armed for the person named by the git author', () => {
+  test('[TGLSTS-BUS-U02] a trigger is armed for the person named by the git author', async () => {
     const w = world();
     w.files.write(w.loja, 'revisao', DAILY);
     w.files.write(w.loja, 'bom-dia', PAULISTA);
     w.people.arm(w.loja, 'ana-souza', 'revisao', true);
     w.people.arm(w.loja, 'bruno', 'bom-dia', true);
-    const listed = w.list.execute(w.loja);
+    const listed = await w.list.execute(w.loja);
     expect(
       listed.ok && listed.value.triggers.map((trigger) => [trigger.slug, trigger.armed]),
     ).toStrictEqual([
@@ -118,17 +118,17 @@ describe('ListService', () => {
     ]);
   });
 
-  test('[TGLSTS-BUS-U03] without a git user.name nothing is armed', () => {
+  test('[TGLSTS-BUS-U03] without a git user.name nothing is armed', async () => {
     const w = world(null);
     w.files.write(w.loja, 'revisao', DAILY);
     w.people.arm(w.loja, 'ana-souza', 'revisao', true);
-    const listed = w.list.execute(w.loja);
+    const listed = await w.list.execute(w.loja);
     expect(listed.ok && listed.value.triggers.map((trigger) => trigger.armed)).toStrictEqual([
       false,
     ]);
   });
 
-  test('[TGLSTS-BUS-U04] the runs come from this machine, and the trigger runs while the chat of the last one does', () => {
+  test('[TGLSTS-BUS-U04] the runs come from this machine, and the trigger runs while the chat of the last one does', async () => {
     const w = world();
     w.files.write(w.loja, 'revisao', DAILY);
     const run = {
@@ -140,23 +140,23 @@ describe('ListService', () => {
     };
     w.state.record(w.loja, 'revisao', run);
     w.turns.start('2026-11-30-t1');
-    const listed = w.list.execute(w.loja);
+    const listed = await w.list.execute(w.loja);
     expect(
       listed.ok && listed.value.triggers.map((trigger) => [trigger.running, trigger.runs]),
     ).toStrictEqual([[true, [run]]]);
     w.turns.finish('2026-11-30-t1');
-    const after = w.list.execute(w.loja);
+    const after = await w.list.execute(w.loja);
     expect(after.ok && after.value.triggers.map((trigger) => trigger.running)).toStrictEqual([
       false,
     ]);
   });
 
-  test('[TGLSTS-BUS-U05] without a project, it lists the triggers of every opened project, with their findings', () => {
+  test('[TGLSTS-BUS-U05] without a project, it lists the triggers of every opened project, with their findings', async () => {
     const w = world();
     w.files.write(w.loja, 'revisao', DAILY);
     w.files.write(w.blog, 'bom-dia', PAULISTA);
     w.files.write(w.blog, 'quebrado', { ...DAILY, timezone: 'Lua/Base' });
-    const listed = w.list.execute();
+    const listed = await w.list.execute();
     expect(
       listed.ok && listed.value.triggers.map((trigger) => [trigger.project, trigger.slug]),
     ).toStrictEqual([
@@ -173,13 +173,13 @@ describe('ListService', () => {
     ]);
   });
 
-  test('[TGLSTS-BUS-U06] a project that cannot be read becomes a finding and does not hide the others', () => {
+  test('[TGLSTS-BUS-U06] a project that cannot be read becomes a finding and does not hide the others', async () => {
     const w = world('Ana Souza', (loja) => ({
       [`${loja.slice(1)}/.verbo/triggers`]: { code: 'io-failed', message: 'sem acesso' },
     }));
     w.files.write(w.loja, 'revisao', DAILY);
     w.files.write(w.blog, 'bom-dia', PAULISTA);
-    const listed = w.list.execute();
+    const listed = await w.list.execute();
     expect(listed.ok && listed.value.triggers.map((trigger) => trigger.slug)).toStrictEqual([
       'bom-dia',
     ]);

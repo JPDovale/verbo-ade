@@ -13,9 +13,12 @@ export class ExposeService {
     private readonly grants: GrantsRepository,
   ) {}
 
-  execute(project: string | undefined, branch: string | null | undefined): Record<string, string> {
+  async execute(
+    project: string | undefined,
+    branch: string | null | undefined,
+  ): Promise<Record<string, string>> {
     if (project === undefined || branch === null || branch === undefined) return {};
-    const main = this.git.main(project);
+    const main = await this.git.main(project);
     if (!main.ok) return {};
     const file = this.grants.publish(main.value, branch);
     return file.ok && file.value !== null ? { VERBO_APPROVALS: file.value } : {};

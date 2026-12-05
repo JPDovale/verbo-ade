@@ -28,7 +28,7 @@ function manifest(dir: string, text: string): void {
 }
 
 describe('ListService', () => {
-  test('[PJLSTS-BUS-U01] lists the open projects in order, and the ones that do not read apart', () => {
+  test('[PJLSTS-BUS-U01] lists the open projects in order, and the ones that do not read apart', async () => {
     const secret = folder();
     const shop = folder();
     const broken = folder();
@@ -37,7 +37,7 @@ describe('ListService', () => {
     const opened = new OpenedRepository(new FsAdapter(secret));
     opened.add(shop);
     opened.add(broken);
-    const listed = new ListService(
+    const listed = await new ListService(
       opened,
       new DescribeService(
         new ManifestsRepository(new FsAdapter('/')),
@@ -59,10 +59,10 @@ describe('ListService', () => {
     });
   });
 
-  test('[PJLSTS-BUS-U02] a projects.yaml out of the format is the error', () => {
+  test('[PJLSTS-BUS-U02] a projects.yaml out of the format is the error', async () => {
     const secret = folder();
     writeFileSync(join(secret, 'projects.yaml'), 'version: 1\nprojects: nada\n');
-    const listed = new ListService(
+    const listed = await new ListService(
       new OpenedRepository(new FsAdapter(secret)),
       new DescribeService(
         new ManifestsRepository(new FsAdapter('/')),

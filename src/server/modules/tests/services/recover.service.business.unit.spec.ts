@@ -38,6 +38,7 @@ import { SuiteService } from './suite.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 const queues: QueueRepository[] = [];
@@ -112,7 +113,7 @@ function world(at: Place = place(), records = new RecordsRepository(new FsAdapte
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -181,11 +182,11 @@ function spawned(w: World): string[][] {
 describe('RecoverService', () => {
   test('[RECO0-BUS-U01] the runs that were running go back to the line, their slot comes down first, and the line moves again', async () => {
     const before = world();
-    before.request.execute({ source: before.project, suites: [], requester: null });
-    before.request.execute({ source: before.project, suites: ['unit'], requester: 'chat-1' });
-    before.request.execute({ source: before.project, suites: [], requester: null });
+    await before.request.execute({ source: before.project, suites: [], requester: null });
+    await before.request.execute({ source: before.project, suites: ['unit'], requester: 'chat-1' });
+    await before.request.execute({ source: before.project, suites: [], requester: null });
     await settle();
-    before.supervisor.spawned[2]?.finish(0);
+    before.supervisor.spawned[1]?.finish(0);
     await settle();
     expect(before.queue.get('t-t1')?.results).toStrictEqual([
       { suite: 'unit', status: 'passed', code: 0, seconds: 0, tail: '' },
@@ -240,7 +241,7 @@ describe('RecoverService', () => {
 
   test('[RECO0-BUS-U02] a running run that was asked to cancel stays cancelled, and its slot still comes down', async () => {
     const before = world();
-    before.request.execute({ source: before.project, suites: [], requester: null });
+    await before.request.execute({ source: before.project, suites: [], requester: null });
     await settle();
     before.queue.cancel('t-t1');
     before.queue.freeze();
@@ -260,7 +261,7 @@ describe('RecoverService', () => {
   test('[RECO0-BUS-U03] a run without a slot record goes back to the line without downing anything', async () => {
     const at = place();
     const before = world(at);
-    before.request.execute({ source: before.project, suites: [], requester: null });
+    await before.request.execute({ source: before.project, suites: [], requester: null });
     before.queue.freeze();
     const after = world(at, new RecordsRepository(new FsAdapter(folder())));
     expect(await after.recover.execute()).toStrictEqual({
@@ -274,11 +275,11 @@ describe('RecoverService', () => {
   test('[RECO0-BUS-U04] the line of each project waiting moves, even with nothing interrupted', async () => {
     const at = place();
     const before = world(at);
-    before.request.execute({ source: before.project, suites: [], requester: null });
-    before.request.execute({ source: before.project, suites: [], requester: null });
-    before.request.execute({ source: before.project, suites: [], requester: null });
+    await before.request.execute({ source: before.project, suites: [], requester: null });
+    await before.request.execute({ source: before.project, suites: [], requester: null });
+    await before.request.execute({ source: before.project, suites: [], requester: null });
     await settle();
-    before.supervisor.spawned[2]?.finish(0);
+    before.supervisor.spawned[1]?.finish(0);
     before.supervisor.spawned[3]?.finish(0);
     await settle();
     before.supervisor.spawned.slice(4).forEach((command) => command.finish(0));
@@ -303,7 +304,7 @@ describe('RecoverService', () => {
   test('[RECO0-BUS-U05] records that cannot be read are the error, and nothing changes', async () => {
     const at = place();
     const before = world(at);
-    before.request.execute({ source: before.project, suites: [], requester: null });
+    await before.request.execute({ source: before.project, suites: [], requester: null });
     before.queue.freeze();
     const broken = { code: 'io-failed', message: 'sem permissão' };
     const records = new RecordsRepository(

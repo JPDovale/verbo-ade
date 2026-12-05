@@ -18,8 +18,12 @@ export class PickService {
     private readonly registry: RegistryRepository,
   ) {}
 
-  execute(project: string, agent: string, connection: string | null): Result<Accounts, AppError> {
-    const person = this.person.execute(project);
+  async execute(
+    project: string,
+    agent: string,
+    connection: string | null,
+  ): Promise<Result<Accounts, AppError>> {
+    const person = await this.person.execute(project);
     if (!person.ok) return person;
     if (person.value === null)
       return fail({
@@ -27,13 +31,17 @@ export class PickService {
         message:
           'O git não diz quem você é neste projeto: configure o user.name (git config user.name "Seu Nome").',
       });
-    const fits = this.fits(project, agent, connection);
+    const fits = await this.fits(project, agent, connection);
     return fits.ok ? this.people.pick(project, person.value, agent, connection) : fits;
   }
 
   /** O agente existe e a conta (se há uma) é do provedor com que ele roda para a pessoa. */
-  private fits(project: string, agent: string, connection: string | null): Result<true, AppError> {
-    const cast = this.cast.execute(agent, project);
+  private async fits(
+    project: string,
+    agent: string,
+    connection: string | null,
+  ): Promise<Result<true, AppError>> {
+    const cast = await this.cast.execute(agent, project);
     if (!cast.ok) return cast;
     if (connection === null) return ok(true);
     const account = this.registry.find(connection);

@@ -41,6 +41,7 @@ import { WaitService } from './wait.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -103,7 +104,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -187,10 +188,10 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
 }
 
 describe('EnqueueService', () => {
-  test('[ENQUEU-BUS-U01] queues a snapshot of the folder with every suite, without starting it', () => {
+  test('[ENQUEU-BUS-U01] queues a snapshot of the folder with every suite, without starting it', async () => {
     const w = world();
     expect(
-      w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null }),
+      await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null }),
     ).toStrictEqual({
       ok: true,
       value: testRun(w, { status: 'queued', slot: null, started: null }),
@@ -199,12 +200,12 @@ describe('EnqueueService', () => {
     expect(w.supervisor.spawned).toStrictEqual([]);
   });
 
-  test('[ENQUEU-BUS-U02] a folder inside the project tests the project, with the suites asked and who asked', () => {
+  test('[ENQUEU-BUS-U02] a folder inside the project tests the project, with the suites asked and who asked', async () => {
     const w = world();
     const source = join(w.project, 'apps/web');
-    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+    await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
     expect(
-      w.enqueue.execute({ source, suites: ['e2e'], requester: 'chat-7', base: null }),
+      await w.enqueue.execute({ source, suites: ['e2e'], requester: 'chat-7', base: null }),
     ).toStrictEqual({
       ok: true,
       value: testRun(w, {
@@ -223,10 +224,10 @@ describe('EnqueueService', () => {
     expect(w.git.refs).toStrictEqual(['tests/t-t1', 'tests/t-t2']);
   });
 
-  test('[ENQUEU-BUS-U03] a project without tests in the recipe queues nothing', () => {
+  test('[ENQUEU-BUS-U03] a project without tests in the recipe queues nothing', async () => {
     const w = world(UNTESTED);
     expect(
-      w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null }),
+      await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null }),
     ).toStrictEqual({
       ok: false,
       error: {
@@ -239,10 +240,10 @@ describe('EnqueueService', () => {
     expect(w.queue.all()).toStrictEqual([]);
   });
 
-  test('[ENQUEU-BUS-U04] suites the recipe does not have are refused, naming the ones it has', () => {
+  test('[ENQUEU-BUS-U04] suites the recipe does not have are refused, naming the ones it has', async () => {
     const w = world();
     expect(
-      w.enqueue.execute({
+      await w.enqueue.execute({
         source: w.project,
         suites: ['unit', 'lint', 'smoke'],
         requester: null,
@@ -258,21 +259,21 @@ describe('EnqueueService', () => {
     expect(w.queue.all()).toStrictEqual([]);
   });
 
-  test('[ENQUEU-BUS-U05] a folder outside a repository is refused', () => {
+  test('[ENQUEU-BUS-U05] a folder outside a repository is refused', async () => {
     const w = world();
     const outside = folder();
     expect(
-      w.enqueue.execute({ source: outside, suites: [], requester: null, base: null }),
+      await w.enqueue.execute({ source: outside, suites: [], requester: null, base: null }),
     ).toStrictEqual({
       ok: false,
       error: { code: 'not-a-repository', message: `${outside} não está num repositório git.` },
     });
   });
 
-  test('[ENQUEU-BUS-U06] a broken recipe is refused with what is wrong in it', () => {
+  test('[ENQUEU-BUS-U06] a broken recipe is refused with what is wrong in it', async () => {
     const w = world('version: 1\nrun: pnpm dev\nports: []\n');
     expect(
-      w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null }),
+      await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null }),
     ).toStrictEqual({
       ok: false,
       error: {
@@ -282,10 +283,15 @@ describe('EnqueueService', () => {
     });
   });
 
-  test('[ENQUEU-BUS-U07] the base the request brings goes into the run', () => {
+  test('[ENQUEU-BUS-U07] the base the request brings goes into the run', async () => {
     const w = world();
     expect(
-      w.enqueue.execute({ source: w.project, suites: ['unit'], requester: null, base: 'features' }),
+      await w.enqueue.execute({
+        source: w.project,
+        suites: ['unit'],
+        requester: null,
+        base: 'features',
+      }),
     ).toStrictEqual({
       ok: true,
       value: testRun(w, {
@@ -298,11 +304,16 @@ describe('EnqueueService', () => {
     });
   });
 
-  test('[ENQUEU-BUS-U08] the run keeps the tree of the snapshot, and fresh only when it is asked', () => {
+  test('[ENQUEU-BUS-U08] the run keeps the tree of the snapshot, and fresh only when it is asked', async () => {
     const w = world();
     w.git.contents.set(w.project, 'arvore-loja');
-    const plain = w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
-    const fresh = w.enqueue.execute({
+    const plain = await w.enqueue.execute({
+      source: w.project,
+      suites: [],
+      requester: null,
+      base: null,
+    });
+    const fresh = await w.enqueue.execute({
       source: w.project,
       suites: [],
       requester: null,

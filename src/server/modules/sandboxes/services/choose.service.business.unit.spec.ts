@@ -72,9 +72,9 @@ function world(recipe = RECIPE) {
 }
 
 describe('ChooseService', () => {
-  test('[CHOOS-BUS-U01] the chosen services are saved in the sandbox, once each, and the choice counts as changed', () => {
+  test('[CHOOS-BUS-U01] the chosen services are saved in the sandbox, once each, and the choice counts as changed', async () => {
     const { path, record, records, choose } = world();
-    expect(choose.execute(path, ['worker', 'worker'])).toStrictEqual({
+    expect(await choose.execute(path, ['worker', 'worker'])).toStrictEqual({
       ok: true,
       value: { record: { ...record, services: ['worker'] }, changed: true },
     });
@@ -84,31 +84,31 @@ describe('ChooseService', () => {
     });
   });
 
-  test('[CHOOS-BUS-U02] the same services in another order change nothing', () => {
+  test('[CHOOS-BUS-U02] the same services in another order change nothing', async () => {
     const { path, record, records, choose } = world();
     records.put({ ...record, services: ['db', 'worker'] });
-    expect(choose.execute(path, ['worker', 'db'])).toStrictEqual({
+    expect(await choose.execute(path, ['worker', 'db'])).toStrictEqual({
       ok: true,
       value: { record: { ...record, services: ['db', 'worker'] }, changed: false },
     });
   });
 
-  test('[CHOOS-BUS-U03] with null the choice goes back to every service', () => {
+  test('[CHOOS-BUS-U03] with null the choice goes back to every service', async () => {
     const { path, record, records, choose } = world();
     records.put({ ...record, services: ['db'] });
-    expect(choose.execute(path, null)).toStrictEqual({
+    expect(await choose.execute(path, null)).toStrictEqual({
       ok: true,
       value: { record, changed: true },
     });
-    expect(choose.execute(path, null)).toStrictEqual({
+    expect(await choose.execute(path, null)).toStrictEqual({
       ok: true,
       value: { record, changed: false },
     });
   });
 
-  test('[CHOOS-BUS-U04] a service no compose of the recipe has is refused, with the ones that exist', () => {
+  test('[CHOOS-BUS-U04] a service no compose of the recipe has is refused, with the ones that exist', async () => {
     const { path, record, records, choose } = world();
-    expect(choose.execute(path, ['db', 'redis'])).toStrictEqual({
+    expect(await choose.execute(path, ['db', 'redis'])).toStrictEqual({
       ok: false,
       error: {
         code: 'unknown-service',
@@ -118,9 +118,9 @@ describe('ChooseService', () => {
     expect(records.get('busca-t1')).toStrictEqual({ ok: true, value: record });
   });
 
-  test('[CHOOS-BUS-U05] a recipe without composes has no services to choose', () => {
+  test('[CHOOS-BUS-U05] a recipe without composes has no services to choose', async () => {
     const { path, choose } = world(BARE);
-    expect(choose.execute(path, ['db'])).toStrictEqual({
+    expect(await choose.execute(path, ['db'])).toStrictEqual({
       ok: false,
       error: {
         code: 'unknown-service',

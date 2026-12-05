@@ -30,8 +30,8 @@ export class ToolsService {
     private readonly bench: BenchService,
   ) {}
 
-  execute(chat: Chat, launch: Launch): Result<Toolbox, AppError> {
-    const shared = [...this.tests.execute(chat), ...this.bench.execute(chat)];
+  async execute(chat: Chat, launch: Launch): Promise<Result<Toolbox, AppError>> {
+    const shared = [...(await this.tests.execute(chat)), ...this.bench.execute(chat)];
     if (chat.subagent !== undefined) return ok({ calls: null, tools: shared });
     const calls = this.delegate.execute(chat, launch);
     if (!calls.ok) return calls;

@@ -1,3 +1,4 @@
+import { background } from '../../../../shared/kernel/background';
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
 import type { TriggerFile, TriggerRun } from '../../../../shared/schemas/trigger.schema';
@@ -53,7 +54,13 @@ export class FireService {
     const started = await this.launch.execute({ project, slug, file: file.value, run });
     if (!started.ok) return started;
     const text = messageOf(file.value, firing, now.value);
-    void this.call.execute(project, slug, started.value.chat, text);
+    const chat = started.value.chat;
+    background(
+      () => this.call.execute(project, slug, chat, text),
+      () => {
+        // O CallService não rejeita: uma exceção vira o erro da chamada, no estado do gatilho.
+      },
+    );
     return started;
   }
 }

@@ -32,7 +32,7 @@ function world(current: string | null = 'verbo/busca-t9') {
 }
 
 describe('RegisterService', () => {
-  test('[REGIST-BUS-U01] a folder gets a sandbox on the branch it is on, with the docker folder among the sandboxes', () => {
+  test('[REGIST-BUS-U01] a folder gets a sandbox on the branch it is on, with the docker folder among the sandboxes', async () => {
     const { copies, records, register } = world();
     const record = {
       id: 'verbo-busca-t9-t1',
@@ -48,14 +48,17 @@ describe('RegisterService', () => {
       kind: 'sandbox',
       sidecar: join(copies, 'verbo-busca-t9-t1.docker'),
     };
-    expect(register.execute('/repos/loja/copias/busca')).toStrictEqual({ ok: true, value: record });
+    expect(await register.execute('/repos/loja/copias/busca')).toStrictEqual({
+      ok: true,
+      value: record,
+    });
     expect(records.all()).toStrictEqual({ ok: true, value: [record] });
   });
 
-  test('[REGIST-BUS-U02] a folder that already has its sandbox gets the same one; a test slot does not count', () => {
+  test('[REGIST-BUS-U02] a folder that already has its sandbox gets the same one; a test slot does not count', async () => {
     const { records, register } = world();
-    const first = register.execute('/repos/loja');
-    expect(register.execute('/repos/loja')).toStrictEqual(first);
+    const first = await register.execute('/repos/loja');
+    expect(await register.execute('/repos/loja')).toStrictEqual(first);
     records.put({
       id: 'tests-loja-1-abc',
       project: '/repos/loja',
@@ -69,13 +72,13 @@ describe('RegisterService', () => {
       created: AT,
       kind: 'slot',
     });
-    const slot = register.execute('/repos/loja/vaga');
+    const slot = await register.execute('/repos/loja/vaga');
     expect(slot.ok && slot.value.kind).toBe('sandbox');
   });
 
-  test('[REGIST-BUS-U03] a folder with a detached HEAD is named by the folder, from HEAD', () => {
+  test('[REGIST-BUS-U03] a folder with a detached HEAD is named by the folder, from HEAD', async () => {
     const { copies, register } = world(null);
-    expect(register.execute('/repos/loja')).toStrictEqual({
+    expect(await register.execute('/repos/loja')).toStrictEqual({
       ok: true,
       value: {
         id: 'loja-t1',
@@ -94,9 +97,9 @@ describe('RegisterService', () => {
     });
   });
 
-  test('[REGIST-BUS-U04] a folder outside a repository registers nothing', () => {
+  test('[REGIST-BUS-U04] a folder outside a repository registers nothing', async () => {
     const { records, register } = world();
-    expect(register.execute('/fora')).toStrictEqual({
+    expect(await register.execute('/fora')).toStrictEqual({
       ok: false,
       error: { code: 'not-a-repository', message: '/fora não está num repositório git.' },
     });

@@ -1,7 +1,8 @@
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, assert, describe, expect, test } from 'vitest';
+import { afterEach, assert, describe, expect, test, vi } from 'vitest';
 import type { ProcessTree } from '../../../../../shared/kernel/process-tree';
 import { LinuxProcAdapter } from '../../process-tree/adapters/linux-proc.adapter';
 import { ChildProcessAdapter, type Machine } from './child-process.adapter';
@@ -31,9 +32,28 @@ function folder(): string {
   return dir;
 }
 
+const strangers: ChildProcess[] = [];
+
 afterEach(() => {
   roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+  strangers.splice(0).forEach((child) => child.kill('SIGKILL'));
 });
+
+/** Um processo que o supervisor não abriu, num grupo só dele. */
+function stranger(): number {
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+    detached: true,
+    stdio: 'ignore',
+  });
+  strangers.push(child);
+  return child.pid ?? 0;
+}
+
+/** O livro dos grupos num arquivo da pasta dada, com a identidade do `/proc`. */
+function ledgerIn(dir: string) {
+  const linux = new LinuxProcAdapter();
+  return { file: join(dir, 'supervised.json'), identity: (pid: number) => linux.identity(pid) };
+}
 
 describe('ChildProcessAdapter', () => {
   test('[CHILDP-BUS-U01] runs the shell line in the folder, with the given environment, and ends with its exit code', async () => {
@@ -206,6 +226,48 @@ describe('ChildProcessAdapter', () => {
     expect(new ChildProcessAdapter({ PATH }, MACHINE).script(file, dir, {})).toStrictEqual({
       ok: false,
       error: { code: 'spawn-failed', message: `Não deu para rodar: /nao/existe ${file}` },
+    });
+  });
+
+  test('[CHILDP-BUS-U14] the groups left by a previous life are reaped on start, but a reused pid is spared', async () => {
+    const dir = folder();
+    const ledger = ledgerIn(dir);
+    const previous = new ChildProcessAdapter({ PATH }, { ...MACHINE, ledger }).spawn(
+      'sleep 30',
+      dir,
+      {},
+    );
+    assert(previous.ok);
+    const orphan = previous.value.pid;
+    await vi.waitFor(() =>
+      expect(
+        JSON.parse(readFileSync(ledger.file, 'utf8')).map((entry: { pid: number }) => entry.pid),
+      ).toStrictEqual([orphan]),
+    );
+    const reused = stranger();
+    const written: unknown = JSON.parse(readFileSync(ledger.file, 'utf8'));
+    writeFileSync(
+      ledger.file,
+      JSON.stringify([...[written].flat(), { pid: reused, identity: 'outra-vida/1' }]),
+    );
+    const stops: string[] = [];
+    const next = new ChildProcessAdapter(
+      { PATH },
+      { tree: posixTree(stops), interpreter: 'sh', ledger },
+    );
+    expect(await next.reap()).toStrictEqual({ ok: true, value: 1 });
+    expect(stops).toStrictEqual([`${String(orphan)}:true`]);
+    expect(await previous.value.exit).toBe(null);
+    const spared = await ledger.identity(reused);
+    assert(spared.ok);
+    expect(spared.value === null).toBe(false);
+    expect(readFileSync(ledger.file, 'utf8')).toBe('[]\n');
+  });
+
+  test('[CHILDP-BUS-U15] without a ledger nothing is written and nothing is reaped', async () => {
+    expect(await new ChildProcessAdapter({ PATH }, MACHINE).reap()).toStrictEqual({
+      ok: true,
+      value: 0,
     });
   });
 });

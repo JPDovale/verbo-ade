@@ -42,6 +42,7 @@ import { WaitService } from './wait.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -114,7 +115,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -225,9 +226,9 @@ function chatIn(project?: string): Chat {
 }
 
 describe('TestToolsService', () => {
-  test('[TESTTO-BUS-U01] a chat in a project with tests gets run_tests, test_run and cancel_tests, describing the slots and suites', () => {
+  test('[TESTTO-BUS-U01] a chat in a project with tests gets run_tests, test_run and cancel_tests, describing the slots and suites', async () => {
     const w = world();
-    const tools = w.tools.execute(chatIn(join(w.project, 'apps')));
+    const tools = await w.tools.execute(chatIn(join(w.project, 'apps')));
     expect(
       tools.map((tool) => [tool.name, tool.description, Object.keys(tool.input.shape)]),
     ).toStrictEqual([
@@ -249,17 +250,17 @@ describe('TestToolsService', () => {
     ]);
   });
 
-  test('[TESTTO-BUS-U02] no tools without a project, outside a repository or without tests', () => {
+  test('[TESTTO-BUS-U02] no tools without a project, outside a repository or without tests', async () => {
     const w = world();
     const untested = world(UNTESTED);
-    expect(w.tools.execute(chatIn())).toStrictEqual([]);
-    expect(w.tools.execute(chatIn(folder()))).toStrictEqual([]);
-    expect(untested.tools.execute(chatIn(untested.project))).toStrictEqual([]);
+    expect(await w.tools.execute(chatIn())).toStrictEqual([]);
+    expect(await w.tools.execute(chatIn(folder()))).toStrictEqual([]);
+    expect(await untested.tools.execute(chatIn(untested.project))).toStrictEqual([]);
   });
 
   test('[TESTTO-BUS-U03] run_tests waits and reports each suite, with the end of the output of the ones that failed', async () => {
     const w = world();
-    const [run] = w.tools.execute(chatIn(w.project));
+    const [run] = await w.tools.execute(chatIn(w.project));
     const report = run?.start({});
     await settle();
     w.supervisor.spawned[1]?.say('12 passed\n');
@@ -274,7 +275,7 @@ describe('TestToolsService', () => {
 
   test('[TESTTO-BUS-U04] with wait false, run_tests only queues and says where the run is', async () => {
     const w = world(RECIPE.replace('  parallel: 2\n', ''));
-    const [run] = w.tools.execute(chatIn(w.project));
+    const [run] = await w.tools.execute(chatIn(w.project));
     expect(await run?.start({ suites: ['unit'], wait: false })).toBe(
       `Execução t-t1: running\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nAinda vão rodar: unit`,
     );
@@ -285,7 +286,7 @@ describe('TestToolsService', () => {
 
   test('[TESTTO-BUS-U05] a refused run_tests answers why', async () => {
     const w = world();
-    const [run] = w.tools.execute(chatIn(w.project));
+    const [run] = await w.tools.execute(chatIn(w.project));
     expect(await run?.start({ suites: ['lint'], wait: false })).toBe(
       'Baterias que o projeto não tem: lint. As que tem: unit, e2e.',
     );
@@ -293,7 +294,7 @@ describe('TestToolsService', () => {
 
   test('[TESTTO-BUS-U06] run_tests with an input it does not understand runs every suite', async () => {
     const w = world();
-    const [run] = w.tools.execute(chatIn(w.project));
+    const [run] = await w.tools.execute(chatIn(w.project));
     const report = run?.start({ suites: 'unit' });
     await settle();
     await end(w, 1, 0);
@@ -305,7 +306,7 @@ describe('TestToolsService', () => {
 
   test('[TESTTO-BUS-U07] a suite past its limit shows the end of its output', async () => {
     const w = world();
-    const [run] = w.tools.execute(chatIn(w.project));
+    const [run] = await w.tools.execute(chatIn(w.project));
     const report = run?.start({ suites: ['unit'] });
     await settle();
     w.supervisor.spawned[1]?.say('travou\n');
@@ -318,7 +319,7 @@ describe('TestToolsService', () => {
 
   test('[TESTTO-BUS-U08] test_run looks at a run, or waits for it with wait', async () => {
     const w = world();
-    const [run, look] = w.tools.execute(chatIn(w.project));
+    const [run, look] = await w.tools.execute(chatIn(w.project));
     await run?.start({ suites: ['unit'], wait: false });
     expect(await look?.start({ id: 't-t1' })).toBe(
       `Execução t-t1: running\nCódigo: main (foto foto-1), em ${w.project}\nVaga: 1\nAinda vão rodar: unit`,
@@ -333,7 +334,7 @@ describe('TestToolsService', () => {
 
   test('[TESTTO-BUS-U09] test_run of a detached, failed or cancelled run says so, without what was left to run', async () => {
     const w = world();
-    const [, look] = w.tools.execute(chatIn(w.project));
+    const [, look] = await w.tools.execute(chatIn(w.project));
     w.queue.add(
       testRun(w, { id: 't-x1', branch: null, status: 'error', slot: null, error: 'Sem vaga.' }),
     );
@@ -348,7 +349,7 @@ describe('TestToolsService', () => {
 
   test('[TESTTO-BUS-U10] test_run without the id, or of a run that does not exist, says so', async () => {
     const w = world();
-    const [, look] = w.tools.execute(chatIn(w.project));
+    const [, look] = await w.tools.execute(chatIn(w.project));
     expect(await look?.start({})).toBe('Diga o id da execução.');
     expect(await look?.start({ id: 't-nada', wait: true })).toBe('A execução t-nada não existe.');
   });
@@ -359,7 +360,7 @@ describe('TestToolsService', () => {
       ...chatIn(w.project),
       worktree: { path: copy, branch: 'verbo/busca-t1', from: 'main' },
     };
-    const [run] = w.tools.execute(task);
+    const [run] = await w.tools.execute(task);
     expect(await run?.start({ suites: ['unit'], wait: false })).toBe(
       `Execução t-t1: running\nCódigo: main (foto foto-1), em ${copy}\nVaga: 1\nAinda vão rodar: unit`,
     );
@@ -368,7 +369,7 @@ describe('TestToolsService', () => {
 
   test('[TESTTO-BUS-U12] cancel_tests cancels the run the chat asked for, and the queued one leaves at once', async () => {
     const w = world(RECIPE.replace('  parallel: 2\n', ''));
-    const [run, , cancel] = w.tools.execute(chatIn(w.project));
+    const [run, , cancel] = await w.tools.execute(chatIn(w.project));
     await run?.start({ suites: ['unit'], wait: false });
     await run?.start({ suites: ['unit'], wait: false });
     expect(await cancel?.start({ id: 't-t3' })).toBe(
@@ -380,7 +381,7 @@ describe('TestToolsService', () => {
 
   test('[TESTTO-BUS-U13] cancel_tests refuses a run another one asked for, or that does not exist, and needs the id', async () => {
     const w = world();
-    const [, , cancel] = w.tools.execute(chatIn(w.project));
+    const [, , cancel] = await w.tools.execute(chatIn(w.project));
     w.queue.add(testRun(w, { id: 't-x1', status: 'queued' }));
     expect(await cancel?.start({ id: 't-x1' })).toBe(
       'A execução t-x1 não foi pedida por esta conversa: só quem pediu pode cancelar.',
@@ -393,7 +394,7 @@ describe('TestToolsService', () => {
   test('[TESTTO-BUS-U14] the run of the chat of an agent keeps which agent asked', async () => {
     const w = world();
     const chat: Chat = { ...chatIn(w.project), subject: { kind: 'agent', slug: 'rigel' } };
-    const [run] = w.tools.execute(chat);
+    const [run] = await w.tools.execute(chat);
     await run?.start({ suites: ['unit'], wait: false });
     expect(w.queue.get('t-t1')?.agent).toBe('rigel');
   });
@@ -401,7 +402,7 @@ describe('TestToolsService', () => {
   test('[TESTTO-BUS-U15] run_tests of the same code again reuses the suites that passed, says so, and fresh runs them again', async () => {
     const w = world();
     w.git.contents.set(w.project, 'arvore-loja');
-    const [run] = w.tools.execute(chatIn(w.project));
+    const [run] = await w.tools.execute(chatIn(w.project));
     const first = run?.start({});
     await settle();
     await end(w, 1, 0);

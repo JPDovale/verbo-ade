@@ -21,17 +21,17 @@ export class ScopeService {
     private readonly person: PersonService,
   ) {}
 
-  execute(folder: string, branch: string): Result<Scope, AppError> {
-    const project = this.git.main(folder);
+  async execute(folder: string, branch: string): Promise<Result<Scope, AppError>> {
+    const project = await this.git.main(folder);
     if (!project.ok) return project;
-    const known = this.git.branches(project.value);
+    const known = await this.git.branches(project.value);
     if (!known.ok) return known;
     if (!known.value.includes(branch))
       return fail({
         code: 'unknown-branch',
         message: `A branch ${branch} não existe em ${project.value}.`,
       });
-    const who = this.person.execute(project.value);
+    const who = await this.person.execute(project.value);
     if (!who.ok) return who;
     if (who.value === null)
       return fail({

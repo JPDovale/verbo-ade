@@ -40,4 +40,12 @@ export abstract class SupervisorProvider {
     env: Readonly<Record<string, string>>,
     limit?: number,
   ): Result<Supervised, AppError>;
+
+  /**
+   * Colhe os órfãos de uma vida anterior do servidor: os grupos que ele abriu e que seguiram rodando
+   * depois de ele cair (sem o SIGTERM que os pararia) são parados à força. Só os que ainda são os
+   * mesmos processos (não um pid reaproveitado); devolve quantos foram parados. Roda ao subir, antes
+   * de qualquer comando novo.
+   */
+  abstract reap(): Promise<Result<number, AppError>>;
 }

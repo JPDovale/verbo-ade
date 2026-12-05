@@ -37,10 +37,10 @@ function grants(): GrantsRepository {
 }
 
 describe('GroundService', () => {
-  test('[AGGRND-BUS-U01] the scripts get the base in VERBO_BASE and, on a branch with approvals, VERBO_APPROVALS', () => {
+  test('[AGGRND-BUS-U01] the scripts get the base in VERBO_BASE and, on a branch with approvals, VERBO_APPROVALS', async () => {
     const ground = new GroundService(new GuardService(GIT), new ExposeService(GIT, grants()));
     const place = { cwd: LOJA, project: LOJA, base: 'features', branch: 'verbo/banco' };
-    expect(ground.execute(place)).toStrictEqual({
+    expect(await ground.execute(place)).toStrictEqual({
       ok: true,
       value: {
         VERBO_BASE: 'features',
@@ -49,14 +49,14 @@ describe('GroundService', () => {
     });
   });
 
-  test('[AGGRND-BUS-U02] without a branch, a base or approvals, only what there is goes', () => {
+  test('[AGGRND-BUS-U02] without a branch, a base or approvals, only what there is goes', async () => {
     const ground = new GroundService(new GuardService(GIT), new ExposeService(GIT, grants()));
-    expect(ground.execute({ cwd: LOJA, project: LOJA, base: null })).toStrictEqual({
+    expect(await ground.execute({ cwd: LOJA, project: LOJA, base: null })).toStrictEqual({
       ok: true,
       value: {},
     });
     expect(
-      new GroundService(new GuardService(GIT)).execute({
+      await new GroundService(new GuardService(GIT)).execute({
         cwd: LOJA,
         project: LOJA,
         base: 'features',
@@ -65,10 +65,10 @@ describe('GroundService', () => {
     ).toStrictEqual({ ok: true, value: { VERBO_BASE: 'features' } });
   });
 
-  test('[AGGRND-BUS-U03] a copy off the branch of the task is the error of the guard', () => {
+  test('[AGGRND-BUS-U03] a copy off the branch of the task is the error of the guard', async () => {
     const ground = new GroundService(new GuardService(GIT), new ExposeService(GIT, grants()));
     expect(
-      ground.execute({ cwd: LOJA, project: LOJA, base: 'features', branch: 'verbo/outra' }),
+      await ground.execute({ cwd: LOJA, project: LOJA, base: 'features', branch: 'verbo/outra' }),
     ).toStrictEqual({
       ok: false,
       error: {

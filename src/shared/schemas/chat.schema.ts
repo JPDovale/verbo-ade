@@ -518,14 +518,14 @@ export interface Reply {
 }
 
 /**
- * Manda a mensagem a um chat: o que impede o turno de começar volta logo; o turno é a promessa,
- * com a resposta.
+ * Manda a mensagem a um chat: o que impede o turno de começar volta assim que conferido (o git do
+ * projeto também é lido); o turno é a promessa de dentro, com a resposta.
  */
 export type Launch = (
   id: string,
   text: string,
   before?: (chat: Chat) => void,
-) => Result<Promise<Result<Reply, AppError>>, AppError>;
+) => Promise<Result<Promise<Result<Reply, AppError>>, AppError>>;
 
 /** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
 export const chatLinksFileStored = storedFile(chatLinksFileSchema, 1, {});

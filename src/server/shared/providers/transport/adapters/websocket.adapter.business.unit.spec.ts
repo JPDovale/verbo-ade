@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { defineContract } from '../../../../../shared/kernel/contract';
 import type { Handler } from '../../../../../shared/kernel/handler';
 import { ok } from '../../../../../shared/kernel/result';
+import { MemoryMock } from '../../log/mocks/memory.mock';
 import type { Gate } from '../transport.provider';
 import { WebsocketAdapter } from './websocket.adapter';
 
@@ -15,7 +16,17 @@ const contract = defineContract('notes', {
     input: z.strictObject({ id: z.string() }),
     output: z.strictObject({ title: z.string() }),
   },
+  erase: {
+    input: z.strictObject({ id: z.string() }),
+    output: z.strictObject({ erased: z.boolean() }),
+  },
 });
+
+/** Um handler com defeito: lança em vez de devolver um `Result`. */
+const broken: Handler = {
+  contract: contract.erase,
+  handle: () => Promise.reject(new Error('quebrou')),
+};
 
 const reader: Handler = {
   contract: contract.read,
@@ -29,6 +40,7 @@ const gate: Gate = { info: () => ok(server) };
 
 const roots: string[] = [];
 const adapters: WebsocketAdapter[] = [];
+const logs: MemoryMock[] = [];
 
 function tempSocket(): string {
   const root = mkdtempSync(join(tmpdir(), 'verbo-ws-'));
@@ -37,14 +49,17 @@ function tempSocket(): string {
 }
 
 function adapter(): WebsocketAdapter {
-  const created = new WebsocketAdapter();
+  const log = new MemoryMock();
+  const created = new WebsocketAdapter(log);
   adapters.push(created);
+  logs.push(log);
   return created;
 }
 
 afterEach(async () => {
   await Promise.all(adapters.splice(0).map((item) => item.close()));
   roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true }));
+  logs.splice(0);
 });
 
 /** Um cliente `ws`: os quadros chegam numa fila, lida em ordem com `next()`. */
@@ -248,5 +263,33 @@ describe('WebsocketAdapter', () => {
     const peer = await welcomed(path);
     expect(await transport.close()).toStrictEqual({ ok: true, value: true });
     expect(await peer.closed).toStrictEqual({ code: 1001, reason: 'O servidor está parando.' });
+  });
+
+  test('[WEBS0-BUS-U13] a handler that throws answers internal, keeps serving and is logged', async () => {
+    const path = tempSocket();
+    await adapter().listen([reader, broken], gate, path);
+    const peer = await welcomed(path);
+    peer.send({ type: 'call', id: 3, channel: 'notes:erase', input: { id: 'n1' } });
+    expect(await peer.next()).toStrictEqual({
+      type: 'reply',
+      id: 3,
+      result: {
+        ok: false,
+        error: { code: 'internal', message: 'Erro interno ao atender notes:erase (registro l1).' },
+      },
+    });
+    peer.send({ type: 'call', id: 4, channel: 'notes:read', input: { id: 'n2' } });
+    expect(await peer.next()).toStrictEqual({
+      type: 'reply',
+      id: 4,
+      result: { ok: true, value: { title: 'nota {"id":"n2"}' } },
+    });
+    const [entry] = logs[0]?.entries ?? [];
+    expect([entry?.id, entry?.level, entry?.scope, entry?.message]).toStrictEqual([
+      'l1',
+      'error',
+      'notes:erase',
+      'O handler lançou uma exceção.',
+    ]);
   });
 });

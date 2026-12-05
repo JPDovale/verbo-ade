@@ -85,11 +85,12 @@ export class SessionsRepository {
       session.dropped += extra;
       wake(session);
     });
-    void shell.exit.then((code) => {
+    const exited = (code: typeof session.code): void => {
       session.exited = true;
       session.code = code;
       wake(session);
-    });
+    };
+    void shell.exit.then(exited, () => exited(null));
     return ok(viewOf(session));
   }
 

@@ -41,6 +41,7 @@ import { WaitService } from './wait.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -109,7 +110,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -201,7 +202,7 @@ describe('RequestService', () => {
   test('[REQUES-BUS-U01] the run goes in line and starts right away on a free slot', async () => {
     const w = world();
     expect(
-      w.request.execute({ source: w.project, suites: ['unit'], requester: null }),
+      await w.request.execute({ source: w.project, suites: ['unit'], requester: null }),
     ).toStrictEqual({
       ok: true,
       value: testRun(w, { suites: ['unit'] }),
@@ -210,11 +211,13 @@ describe('RequestService', () => {
     expect(scripts(w)).toStrictEqual(['pnpm install', 'pnpm test']);
   });
 
-  test('[REQUES-BUS-U02] with every slot taken, it answers with its place in line', () => {
+  test('[REQUES-BUS-U02] with every slot taken, it answers with its place in line', async () => {
     const w = world(RECIPE.replace('  parallel: 2\n', ''));
-    w.request.execute({ source: w.project, suites: [], requester: null });
-    w.request.execute({ source: w.project, suites: [], requester: null });
-    expect(w.request.execute({ source: w.project, suites: [], requester: null })).toStrictEqual({
+    await w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
+    expect(
+      await w.request.execute({ source: w.project, suites: [], requester: null }),
+    ).toStrictEqual({
       ok: true,
       value: testRun(w, {
         id: 't-t4',
@@ -228,10 +231,10 @@ describe('RequestService', () => {
     });
   });
 
-  test('[REQUES-BUS-U03] a refused request goes nowhere', () => {
+  test('[REQUES-BUS-U03] a refused request goes nowhere', async () => {
     const w = world();
     expect(
-      w.request.execute({ source: w.project, suites: ['lint'], requester: null }),
+      await w.request.execute({ source: w.project, suites: ['lint'], requester: null }),
     ).toStrictEqual({
       ok: false,
       error: {

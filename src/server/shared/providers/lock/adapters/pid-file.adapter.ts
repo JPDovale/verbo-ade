@@ -94,7 +94,9 @@ export class PidFileAdapter extends LockProvider {
     try {
       mkdirSync(dirname(this.file), { recursive: true });
       for (let attempt = 0; attempt < 3; attempt += 1) {
-        if (this.create()) return ok(this.system.pid);
+        const created = this.create();
+        if (!created.ok) return created;
+        if (created.value) return ok(this.system.pid);
         const owner = ownerIn(this.file);
         if (owner?.pid === this.system.pid && this.live(owner)) return ok(this.system.pid);
         if (this.live(owner))
@@ -102,7 +104,8 @@ export class PidFileAdapter extends LockProvider {
             code: 'locked',
             message: `Outro processo do Verbo (PID ${String(owner.pid)}) já está usando ${dirname(this.file)}.`,
           });
-        this.setAside(owner);
+        const aside = this.setAside(owner);
+        if (!aside.ok) return aside;
       }
       return fail({
         code: 'locked',
@@ -114,7 +117,7 @@ export class PidFileAdapter extends LockProvider {
   }
 
   /** Cria o arquivo já com este processo como dono; `false` quando ele já existe. */
-  private create(): boolean {
+  private create(): Result<boolean, AppError> {
     const temporary = `${this.file}.${randomUUID()}.tmp`;
     const owner: Owner = { pid: this.system.pid, boot: this.system.boot() };
     try {
@@ -124,10 +127,10 @@ export class PidFileAdapter extends LockProvider {
         flush: true,
       });
       linkSync(temporary, this.file);
-      return true;
+      return ok(true);
     } catch (error) {
-      if (codeOf(error) === 'EEXIST') return false;
-      throw error;
+      if (codeOf(error) === 'EEXIST') return ok(false);
+      return fail({ code: 'lock-failed', message: `${this.file}: ${reason(error)}` });
     } finally {
       rmSync(temporary, { force: true });
     }
@@ -137,26 +140,29 @@ export class PidFileAdapter extends LockProvider {
    * Tira do caminho o arquivo de um dono que não vale. Ele é renomeado (não apagado): se outro
    * processo já o tinha trocado por um lock novo, o novo volta para o lugar.
    */
-  private setAside(stale: Owner | undefined): void {
+  private setAside(stale: Owner | undefined): Result<true, AppError> {
     const aside = `${this.file}.${randomUUID()}.stale`;
     try {
       renameSync(this.file, aside);
     } catch (error) {
-      if (codeOf(error) === 'ENOENT') return;
-      throw error;
+      if (codeOf(error) === 'ENOENT') return ok(true);
+      return fail({ code: 'lock-failed', message: `${this.file}: ${reason(error)}` });
     }
     const moved = ownerIn(aside);
     const same = moved?.pid === stale?.pid && moved?.boot === stale?.boot;
-    if (!same && this.live(moved)) this.putBack(aside);
+    const back: Result<true, AppError> = !same && this.live(moved) ? this.putBack(aside) : ok(true);
     rmSync(aside, { force: true });
+    return back;
   }
 
   /** Devolve ao lugar o lock vivo que foi tirado por engano (se ninguém tomou o lugar no meio). */
-  private putBack(aside: string): void {
+  private putBack(aside: string): Result<true, AppError> {
     try {
       linkSync(aside, this.file);
+      return ok(true);
     } catch (error) {
-      if (codeOf(error) !== 'EEXIST') throw error;
+      if (codeOf(error) === 'EEXIST') return ok(true);
+      return fail({ code: 'lock-failed', message: `${this.file}: ${reason(error)}` });
     }
   }
 

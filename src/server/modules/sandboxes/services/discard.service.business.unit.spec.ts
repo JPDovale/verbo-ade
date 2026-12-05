@@ -27,13 +27,13 @@ afterEach(() => {
 });
 
 /** Um repositório com a worktree de um sandbox já feita, na pasta dos sandboxes. */
-function world() {
+async function world() {
   const repo = folder();
   const copies = folder();
   const path = join(copies, 'loja-t1');
   mkdirSync(path);
   const git = new FixedMock([repo], 'Ana Souza', { all: ['main'], current: 'main' });
-  git.addWorktree(repo, path, { from: 'main', branch: null });
+  await git.addWorktree(repo, path, { from: 'main', branch: null });
   const record: SandboxRecord = {
     id: 'loja-t1',
     project: repo,
@@ -51,7 +51,7 @@ function world() {
 
 describe('DiscardService', () => {
   test('[DISCAR-BUS-U01] the worktree leaves the repository and the folder is gone', async () => {
-    const { git, copies, path, record } = world();
+    const { git, copies, path, record } = await world();
     const docker = new RecordedDocker();
     expect(
       await new DiscardService(git, new FsAdapter(copies), docker).execute(record),
@@ -65,7 +65,7 @@ describe('DiscardService', () => {
   });
 
   test('[DISCAR-BUS-U02] a folder that cannot be removed passes the error on', async () => {
-    const { git, copies, path, record } = world();
+    const { git, copies, path, record } = await world();
     const error = { code: 'io-failed', message: 'loja-t1: ocupado' };
     const folders = new FaultyMock(new FsAdapter(copies), { 'loja-t1': error });
     expect(
@@ -75,7 +75,7 @@ describe('DiscardService', () => {
   });
 
   test('[DISCAR-BUS-U03] the docker folder of the sandbox, beside the copy, is gone too', async () => {
-    const { git, copies, path, record } = world();
+    const { git, copies, path, record } = await world();
     mkdirSync(`${path}.docker`);
     writeFileSync(`${path}.docker/projects`, 'loja-loja-t1\n');
     expect(
@@ -85,7 +85,7 @@ describe('DiscardService', () => {
   });
 
   test('[DISCAR-BUS-U04] a docker folder that cannot be removed passes the error on, after the copy is gone', async () => {
-    const { git, copies, path, record } = world();
+    const { git, copies, path, record } = await world();
     mkdirSync(`${path}.docker`);
     const error = { code: 'io-failed', message: 'loja-t1.docker: ocupado' };
     const folders = new FaultyMock(new FsAdapter(copies), { 'loja-t1.docker': error });
@@ -97,7 +97,7 @@ describe('DiscardService', () => {
   });
 
   test('[DISCAR-BUS-U05] containers that cannot be brought down keep the copy, the worktree and the docker folder', async () => {
-    const { git, copies, path, record } = world();
+    const { git, copies, path, record } = await world();
     const fake = folder();
     writeFileSync(join(fake, 'docker'), '#!/bin/sh\nprintf boom >&2\nexit 1\n');
     chmodSync(join(fake, 'docker'), 0o755);
@@ -123,7 +123,7 @@ describe('DiscardService', () => {
   });
 
   test('[DISCAR-BUS-U06] a sandbox in the folder of who called keeps the folder and the worktree; only the docker folder goes', async () => {
-    const { git, copies, record } = world();
+    const { git, copies, record } = await world();
     const project = folder();
     const sidecar = join(copies, 'main-t2.docker');
     mkdirSync(sidecar);

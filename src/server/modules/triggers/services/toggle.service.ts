@@ -17,8 +17,8 @@ export class ToggleService {
     private readonly clock: ClockProvider,
   ) {}
 
-  execute(project: string, slug: string, on: boolean): Result<string, AppError> {
-    const person = this.person.execute(project);
+  async execute(project: string, slug: string, on: boolean): Promise<Result<string, AppError>> {
+    const person = await this.person.execute(project);
     if (!person.ok) return person;
     if (person.value === null)
       return fail({

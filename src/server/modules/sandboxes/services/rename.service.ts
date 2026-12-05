@@ -22,7 +22,7 @@ export class RenameService {
     private readonly transcripts: TranscriptsRepository,
   ) {}
 
-  execute(path: string, name: string): Result<SandboxRecord, AppError> {
+  async execute(path: string, name: string): Promise<Result<SandboxRecord, AppError>> {
     const all = this.records.all();
     if (!all.ok) return all;
     const record = all.value.find((candidate) => candidate.path === path);
@@ -38,7 +38,7 @@ export class RenameService {
         code: 'invalid-branch',
         message: `${name} não serve de nome: use uma branch válida que não seja a base (${base}), main nem master.`,
       });
-    const renamed = this.git.rename(path, name);
+    const renamed = await this.git.rename(path, name);
     if (!renamed.ok) return renamed;
     const saved = this.records.put({ ...record, branch: name });
     if (!saved.ok) return saved;

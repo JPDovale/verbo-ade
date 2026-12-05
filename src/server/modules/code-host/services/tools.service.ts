@@ -189,7 +189,7 @@ export class ToolsService {
     const remote = await this.host.hasBranch(home, repository, name);
     if (!remote.ok) return remote.error.message;
     if (remote.value) return `A branch ${name} já existe em ${repository}: escolha outro nome.`;
-    const renamed = this.rename.execute(folder, name);
+    const renamed = await this.rename.execute(folder, name);
     if (!renamed.ok) return renamed.error.message;
     return `Branch ${checkout.branch ?? '(solta)'} renomeada para ${name}.`;
   }

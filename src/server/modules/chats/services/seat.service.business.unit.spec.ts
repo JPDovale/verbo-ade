@@ -55,17 +55,17 @@ function world(failures: Readonly<Record<string, typeof BROKEN>> = {}) {
 }
 
 describe('SeatService', () => {
-  test('[SEATSV-BUS-U01] outside a project, the account bound on this machine, else the first of the provider', () => {
+  test('[SEATSV-BUS-U01] outside a project, the account bound on this machine, else the first of the provider', async () => {
     const { bindings, seats } = world();
-    expect(seats.execute(DEV)).toStrictEqual({ ok: true, value: 'claude-casa' });
+    expect(await seats.execute(DEV)).toStrictEqual({ ok: true, value: 'claude-casa' });
     bindings.bind('dev', 'claude-obra');
-    expect(seats.execute(DEV)).toStrictEqual({ ok: true, value: 'claude-obra' });
+    expect(await seats.execute(DEV)).toStrictEqual({ ok: true, value: 'claude-obra' });
   });
 
-  test('[SEATSV-BUS-U02] in a project, the account the person picked, else pending', () => {
+  test('[SEATSV-BUS-U02] in a project, the account the person picked, else pending', async () => {
     const { people, seats } = world();
     const project = root();
-    expect(seats.execute(DEV, project)).toStrictEqual({
+    expect(await seats.execute(DEV, project)).toStrictEqual({
       ok: false,
       error: {
         code: 'account-pending',
@@ -74,10 +74,10 @@ describe('SeatService', () => {
       },
     });
     people.pick(project, 'ana-souza', 'dev', 'claude-obra');
-    expect(seats.execute(DEV, project)).toStrictEqual({ ok: true, value: 'claude-obra' });
+    expect(await seats.execute(DEV, project)).toStrictEqual({ ok: true, value: 'claude-obra' });
   });
 
-  test('[SEATSV-BUS-U03] without an account of the provider, nothing runs', () => {
+  test('[SEATSV-BUS-U03] without an account of the provider, nothing runs', async () => {
     const { seats } = world();
     const codex: Agent = {
       ...DEV,
@@ -89,7 +89,7 @@ describe('SeatService', () => {
         sandbox: 'workspace-write',
       },
     };
-    expect(seats.execute(codex)).toStrictEqual({
+    expect(await seats.execute(codex)).toStrictEqual({
       ok: false,
       error: {
         code: 'no-account',
@@ -98,8 +98,8 @@ describe('SeatService', () => {
     });
   });
 
-  test('[SEATSV-BUS-U04] a failure reading the bindings comes back as it is', () => {
+  test('[SEATSV-BUS-U04] a failure reading the bindings comes back as it is', async () => {
     const { seats } = world({ 'bindings.yaml': BROKEN });
-    expect(seats.execute(DEV)).toStrictEqual({ ok: false, error: BROKEN });
+    expect(await seats.execute(DEV)).toStrictEqual({ ok: false, error: BROKEN });
   });
 });

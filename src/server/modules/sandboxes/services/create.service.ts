@@ -19,7 +19,7 @@ export class CreateService {
   ) {}
 
   async execute(folder: string, owner?: Owner): Promise<Result<Sandbox, AppError>> {
-    const record = this.register.execute(folder, owner);
+    const record = await this.register.execute(folder, owner);
     if (!record.ok) return record;
     const started = await this.start.execute(record.value.id);
     return started.ok ? started : ok(this.view.execute(record.value));

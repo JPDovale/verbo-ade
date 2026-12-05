@@ -136,7 +136,7 @@ export class RoundsService {
       observer?.evaluated(results);
       const verdict = verdictOf(reply.text, results, round, of);
       if (verdict !== null) return ok(verdict);
-      const begun = launch(judged.chat.id, retryMessage(results, round, of));
+      const begun = await launch(judged.chat.id, retryMessage(results, round, of));
       if (!begun.ok) return fail(begun.error);
       const next = await begun.value;
       if (!next.ok || !next.value.ok) return next;

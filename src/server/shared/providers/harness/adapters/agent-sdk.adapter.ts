@@ -470,8 +470,6 @@ async function settled(read: () => Promise<McpServerStatus[]>): Promise<McpServe
 /** O servidor do app no turno e a ferramenta dele, que delega tarefas aos agentes. */
 const APP_SERVER = 'verbo';
 const DELEGATE = 'delegate';
-/** Uma ferramenta do app pode segurar a resposta por horas (esperar os testes): 24 horas. */
-const APP_TOOL_TIMEOUT = 86_400_000;
 
 /** A resposta de uma ferramenta do app no formato do MCP: o texto e, se veio, a imagem. */
 function contentOf(answer: ToolAnswer) {
@@ -490,7 +488,7 @@ function contentOf(answer: ToolAnswer) {
  * que o líder de uma sala chama, os MCPs, a ferramenta `delegate` (sem pedir), que passa tarefas
  * aos agentes, e as outras ferramentas do app (os testes), também sem pedir.
  */
-function turnOptions(turn: Turn, allowed: readonly string[]): Options {
+function turnOptions(turn: Turn, allowed: readonly string[], longWait: number): Options {
   const { instructions, crew, calls } = turn;
   const call =
     calls &&
@@ -509,7 +507,7 @@ function turnOptions(turn: Turn, allowed: readonly string[]): Options {
       tools,
       // Sempre à vista (nunca atrás da busca de ferramentas) e sem cortar uma espera longa (os testes).
       alwaysLoad: true,
-      timeout: APP_TOOL_TIMEOUT,
+      timeout: longWait,
     }),
   };
   const servers = { ...mcpOptions(turn.mcp).mcpServers, ...app };
@@ -527,26 +525,24 @@ function turnOptions(turn: Turn, allowed: readonly string[]): Options {
   };
 }
 
-/** Quanto um comando pode esperar a vez na fila de comandos (os testes de outro podem levar horas). */
-const QUEUE_WAIT = 86_400;
-
 /** O texto do comando de uma chamada da ferramenta Bash. */
 const bashInputSchema = z.object({ command: z.string() });
 
 /** O que o hook diz ao SDK: siga (a fila só atrasa o comando, não o recusa). */
 const GO_ON = { continue: true } as const;
 
-/** Um hook só para o Bash, com tempo para esperar a vez na fila. */
-function onBash(hook: HookCallback): HookCallbackMatcher[] {
-  return [{ matcher: 'Bash', hooks: [hook], timeout: QUEUE_WAIT }];
+/** Um hook só para o Bash, com tempo (em segundos) para esperar a vez na fila. */
+function onBash(hook: HookCallback, seconds: number): HookCallbackMatcher[] {
+  return [{ matcher: 'Bash', hooks: [hook], timeout: seconds }];
 }
 
 /**
  * A fila de comandos do turno nos hooks do SDK: o Bash espera a vez antes de rodar (o hook segura
  * a chamada) e sai da fila quando termina, bem ou mal. Vale também para os subagentes do turno.
  */
-function commandHooks(gate: CommandGate | undefined): Pick<Options, 'hooks'> {
+function commandHooks(gate: CommandGate | undefined, longWait: number): Pick<Options, 'hooks'> {
   if (gate === undefined) return {};
+  const seconds = Math.ceil(longWait / 1000);
   const before: HookCallback = async (input, id) => {
     const bash = bashInputSchema.safeParse('tool_input' in input ? input.tool_input : undefined);
     if (bash.success && id !== undefined)
@@ -559,9 +555,9 @@ function commandHooks(gate: CommandGate | undefined): Pick<Options, 'hooks'> {
   };
   return {
     hooks: {
-      PreToolUse: onBash(before),
-      PostToolUse: onBash(after),
-      PostToolUseFailure: onBash(after),
+      PreToolUse: onBash(before, seconds),
+      PostToolUse: onBash(after, seconds),
+      PostToolUseFailure: onBash(after, seconds),
     },
   };
 }
@@ -647,6 +643,8 @@ export type AgentSdkOptions = Executable & {
   readonly baseEnv: Readonly<Record<string, string | undefined>>;
   readonly runner: CommandRunner;
   readonly query: ClaudeQuery;
+  /** Quanto uma ferramenta do app ou a vez na fila de comandos pode segurar o turno (em ms). */
+  readonly longWait: number;
 };
 
 /** As variáveis que mudam de conta (credencial, pasta, endpoint): nunca vazam do app para a conta. */
@@ -834,10 +832,10 @@ export class AgentSdkAdapter extends HarnessProvider {
     turn.onStop(() => controller.abort());
     const options: Options = {
       ...chatOptions(runtime, turn.session),
-      ...turnOptions(turn, runtime.allowedTools),
+      ...turnOptions(turn, runtime.allowedTools, this.options.longWait),
       disallowedTools: refused(runtime, turn),
       canUseTool: permitting(turn.ask, turn.delegated === true, turn.commands),
-      ...commandHooks(turn.commands),
+      ...commandHooks(turn.commands, this.options.longWait),
       cwd: turn.cwd,
       env: this.environment(account),
       pathToClaudeCodeExecutable: this.binary,

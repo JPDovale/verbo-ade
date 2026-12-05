@@ -1,5 +1,7 @@
 import type { Handler } from '../../shared/kernel/handler';
+import { cycle } from '../../shared/kernel/background';
 import type { Job } from '../../shared/kernel/job';
+import type { LogProvider } from '../shared/providers/log/log.provider';
 import { ok } from '../../shared/kernel/result';
 import type { DefinitionsRepository } from '../modules/agents/repositories/definitions.repository';
 import type { TurnsRepository } from '../modules/chats/repositories/turns.repository';
@@ -56,7 +58,8 @@ export interface Triggering {
   readonly send: SendService;
   readonly tasks: TaskService;
   readonly jobs: Job[];
-  readonly say: (line: string) => void;
+  /** O registro do servidor (os disparos, os problemas e os erros do agendador). */
+  readonly log: LogProvider;
 }
 
 /**
@@ -75,8 +78,9 @@ export function triggering(kit: Triggering): Handler[] {
   const arm = new ArmService(files, toggle, list);
   const write = new WriteService(files, kit.definitions, state, clock);
   const launch = new LaunchService(runs, kit.assign, kit.create, state);
-  const fire = new FireService(files, clock, launch, new CallService(kit.send, state, kit.tasks));
-  kit.jobs.push(scheduler(new TickService(list, state, fire, clock), clock, kit.say));
+  const call = new CallService(kit.send, state, kit.tasks);
+  const fire = new FireService(files, clock, launch, call);
+  kit.jobs.push(scheduler(new TickService(list, state, fire, clock), clock, kit.log));
   return [
     new ListHandler(list),
     new SaveHandler(new SaveService(write, toggle, list)),
@@ -87,25 +91,38 @@ export function triggering(kit: Triggering): Handler[] {
   ];
 }
 
-function scheduler(tick: TickService, clock: ClockProvider, say: (line: string) => void): Job {
+function scheduler(tick: TickService, clock: ClockProvider, log: LogProvider): Job {
   const stop = new AbortController();
+  const say = (message: string, level: 'info' | 'warn' = 'info'): void => {
+    log.write({ level, scope: 'triggers', message });
+  };
   async function watch(): Promise<void> {
-    if (stop.signal.aborted) return;
     const ticked = await tick.execute();
-    if (!ticked.ok) say(`triggers: ${ticked.error.message}`);
+    if (!ticked.ok) say(ticked.error.message, 'warn');
     const { fired = [], problems = [], next = null } = ticked.ok ? ticked.value : {};
-    if (fired.length > 0) say(`triggers: disparado(s) ${fired.join(', ')}`);
-    problems.forEach((problem) => say(`triggers: ${problem}`));
+    if (fired.length > 0) say(`disparado(s) ${fired.join(', ')}`);
+    problems.forEach((problem) => say(problem, 'warn'));
     const now = clock.now();
     const until =
       next === null || !now.ok ? LONGEST_WAIT : Date.parse(next) - Date.parse(now.value);
     await clock.sleep(Math.min(LONGEST_WAIT, Math.max(SHORTEST_WAIT, until + MARGIN)));
-    void watch();
   }
   return {
     name: 'triggers',
     start: () => {
-      void watch();
+      cycle({
+        step: watch,
+        rest: () => clock.sleep(LONGEST_WAIT),
+        stop: stop.signal,
+        failed: (error) => {
+          log.write({
+            level: 'error',
+            scope: 'triggers',
+            message: 'O agendador lançou uma exceção.',
+            error,
+          });
+        },
+      });
       return Promise.resolve(ok('conferindo os gatilhos dos projetos abertos'));
     },
     stop: () => {

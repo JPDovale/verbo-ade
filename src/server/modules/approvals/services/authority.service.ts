@@ -22,9 +22,9 @@ export class AuthorityService {
     private readonly grants: GrantsRepository,
   ) {}
 
-  execute(project: string | undefined, branch: string | undefined): string | null {
+  async execute(project: string | undefined, branch: string | undefined): Promise<string | null> {
     if (project === undefined || branch === undefined) return null;
-    const main = this.git.main(project);
+    const main = await this.git.main(project);
     if (!main.ok) return null;
     const approvals = this.grants.list(main.value, branch);
     if (!approvals.ok || approvals.value.length === 0) return null;

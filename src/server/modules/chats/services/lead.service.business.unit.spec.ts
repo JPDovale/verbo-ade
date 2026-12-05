@@ -97,8 +97,8 @@ const DELEGATE = [
 ];
 
 describe('LeadService', () => {
-  test('[CHLEAD-BUS-U01] a lead whose harness calls subagents gets the members on the same harness as its crew', () => {
-    expect(setup(CREW, ALONE).execute('sala', undefined, [])).toStrictEqual({
+  test('[CHLEAD-BUS-U01] a lead whose harness calls subagents gets the members on the same harness as its crew', async () => {
+    expect(await setup(CREW, ALONE).execute('sala', undefined, [])).toStrictEqual({
       ok: true,
       value: {
         mcp: [],
@@ -119,8 +119,8 @@ describe('LeadService', () => {
     });
   });
 
-  test('[CHLEAD-BUS-U02] a lead whose harness does not call subagents does every part itself', () => {
-    expect(setup(ALONE, CREW).execute('sala', undefined, [])).toStrictEqual({
+  test('[CHLEAD-BUS-U02] a lead whose harness does not call subagents does every part itself', async () => {
+    expect(await setup(ALONE, CREW).execute('sala', undefined, [])).toStrictEqual({
       ok: true,
       value: {
         mcp: [],
@@ -132,8 +132,8 @@ describe('LeadService', () => {
     });
   });
 
-  test('[CHLEAD-BUS-U03] a room that does not exist is the error', () => {
-    expect(setup(CREW, ALONE).execute('sumida', undefined, [])).toStrictEqual({
+  test('[CHLEAD-BUS-U03] a room that does not exist is the error', async () => {
+    expect(await setup(CREW, ALONE).execute('sumida', undefined, [])).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'rooms/sumida/room.md não existe.' },
     });

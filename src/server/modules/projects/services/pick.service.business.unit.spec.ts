@@ -52,39 +52,39 @@ function service(name: string | null): PickService {
 }
 
 describe('PickService', () => {
-  test('[PJPICS-BUS-U01] writes the account of the agent in the file of the person, and undoes it', () => {
+  test('[PJPICS-BUS-U01] writes the account of the agent in the file of the person, and undoes it', async () => {
     const dir = project();
-    expect(service('Ana Souza').execute(dir, 'vega', 'claude-obra')).toStrictEqual({
+    expect(await service('Ana Souza').execute(dir, 'vega', 'claude-obra')).toStrictEqual({
       ok: true,
       value: { vega: 'claude-obra' },
     });
     expect(readFileSync(join(dir, '.verbo/people/ana-souza.yaml'), 'utf8')).toBe(
       'version: 1\nruntimes: {}\naccounts:\n  vega: claude-obra\n',
     );
-    expect(service('Ana Souza').execute(dir, 'vega', null)).toStrictEqual({
+    expect(await service('Ana Souza').execute(dir, 'vega', null)).toStrictEqual({
       ok: true,
       value: {},
     });
   });
 
-  test('[PJPICS-BUS-U02] an account of another provider, or that does not exist, is refused', () => {
+  test('[PJPICS-BUS-U02] an account of another provider, or that does not exist, is refused', async () => {
     const dir = project();
-    expect(service('Ana Souza').execute(dir, 'vega', 'codex')).toStrictEqual({
+    expect(await service('Ana Souza').execute(dir, 'vega', 'codex')).toStrictEqual({
       ok: false,
       error: {
         code: 'provider-mismatch',
         message: 'Vega roda no claude-code, e a conta codex é do codex.',
       },
     });
-    expect(service('Ana Souza').execute(dir, 'vega', 'sumida')).toStrictEqual({
+    expect(await service('Ana Souza').execute(dir, 'vega', 'sumida')).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'Não há conta "sumida".' },
     });
   });
 
-  test('[PJPICS-BUS-U03] without a git user.name, or for an agent that is not in the project, nothing is written', () => {
+  test('[PJPICS-BUS-U03] without a git user.name, or for an agent that is not in the project, nothing is written', async () => {
     const dir = project();
-    expect(service(null).execute(dir, 'vega', 'claude-obra')).toStrictEqual({
+    expect(await service(null).execute(dir, 'vega', 'claude-obra')).toStrictEqual({
       ok: false,
       error: {
         code: 'no-person',
@@ -92,6 +92,6 @@ describe('PickService', () => {
           'O git não diz quem você é neste projeto: configure o user.name (git config user.name "Seu Nome").',
       },
     });
-    expect(service('Ana Souza').execute(dir, 'sumido', 'claude-obra').ok).toBe(false);
+    expect((await service('Ana Souza').execute(dir, 'sumido', 'claude-obra')).ok).toBe(false);
   });
 });

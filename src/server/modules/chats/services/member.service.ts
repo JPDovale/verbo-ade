@@ -15,10 +15,10 @@ export class MemberService {
     private readonly authority?: AuthorityService,
   ) {}
 
-  execute(slug: string, project?: string, branch?: string): Result<Agent, AppError> {
-    const agent = this.cast.execute(slug, project);
+  async execute(slug: string, project?: string, branch?: string): Promise<Result<Agent, AppError>> {
+    const agent = await this.cast.execute(slug, project);
     if (!agent.ok) return agent;
-    const granted = this.authority?.execute(project, branch) ?? null;
+    const granted = (await this.authority?.execute(project, branch)) ?? null;
     if (granted === null) return agent;
     const own = agent.value.systemPrompt.trim();
     return ok({ ...agent.value, systemPrompt: own === '' ? granted : `${own}\n\n${granted}` });

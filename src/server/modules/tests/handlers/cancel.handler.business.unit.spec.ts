@@ -46,6 +46,7 @@ import { RunHandler } from './run.handler';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from '../services/lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -114,7 +115,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -204,7 +205,7 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
 describe('CancelHandler', () => {
   test('[CANCEL-BUS-U01] a run in line is cancelled at once', async () => {
     const w = world();
-    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+    await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
     expect(await dispatch(w.cancelHandler, { id: 't-t1' })).toStrictEqual({
       ok: true,
       value: testRun(w, { status: 'cancelled', slot: null, started: null, finished: AT }),

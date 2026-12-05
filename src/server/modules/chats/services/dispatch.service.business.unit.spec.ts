@@ -45,6 +45,7 @@ import { DefinitionsRepository } from '../../agents/repositories/definitions.rep
 import { EvalsService } from '../../agents/services/evals.service';
 import { GroundService } from '../../agents/services/ground.service';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 
 const roots: string[] = [];
 
@@ -97,7 +98,7 @@ function world(current: string | null) {
   const launched: (readonly [string, string])[] = [];
   const launch: Launch = (id, text) => {
     launched.push([id, text]);
-    return ok(Promise.resolve(ok({ ok: true, text: 'Feito.' })));
+    return Promise.resolve(ok(Promise.resolve(ok({ ok: true, text: 'Feito.' }))));
   };
   return { dispatch, launch, launched };
 }
@@ -105,24 +106,29 @@ function world(current: string | null) {
 describe('DispatchService', () => {
   test('[DISPAT-BUS-U01] on the branch of the task, the turn starts and its reply comes back', async () => {
     const { dispatch, launch, launched } = world('verbo/busca');
-    const sent = dispatch.execute(TASK, 'Siga.', launch, PERSON);
+    const sent = await dispatch.execute(TASK, 'Siga.', launch, PERSON);
     expect(launched).toStrictEqual([['tarefa', 'Siga.']]);
     expect(sent.ok && (await sent.value.finished)).toStrictEqual(ok({ ok: true, text: 'Feito.' }));
   });
 
-  test('[DISPAT-BUS-U02] off the branch of the task, nothing starts', () => {
+  test('[DISPAT-BUS-U02] off the branch of the task, nothing starts', async () => {
     const { dispatch, launch, launched } = world(null);
-    const sent = dispatch.execute(TASK, 'Siga.', launch, PERSON);
+    const sent = await dispatch.execute(TASK, 'Siga.', launch, PERSON);
     expect(!sent.ok && sent.error.code).toBe('off-branch');
     expect(launched).toStrictEqual([]);
   });
 
-  test('[DISPAT-BUS-U03] a turn that does not start comes back with why, and a chat without a copy is not checked', () => {
+  test('[DISPAT-BUS-U03] a turn that does not start comes back with why, and a chat without a copy is not checked', async () => {
     const { dispatch } = world(null);
     const busy = { code: 'busy', message: 'Ocupado.' };
     const { worktree: _worktree, ...plain } = TASK;
     expect(
-      dispatch.execute(plain, 'Siga.', () => ({ ok: false, error: busy }), PERSON),
+      await dispatch.execute(
+        plain,
+        'Siga.',
+        () => Promise.resolve({ ok: false, error: busy }),
+        PERSON,
+      ),
     ).toStrictEqual({
       ok: false,
       error: busy,
@@ -145,7 +151,7 @@ function checks(git: GitMock, copies: string): CheckService {
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const provision = new ProvisionService(

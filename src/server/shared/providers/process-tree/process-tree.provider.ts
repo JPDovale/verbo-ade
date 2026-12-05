@@ -12,4 +12,10 @@ export abstract class ProcessTreeProvider implements ProcessTree {
 
   /** Para o líder e o que ele abriu: com educação, ou à força (`force`); `false` se já tinham saído. */
   abstract stop(leader: number, force: boolean): Result<boolean, AppError>;
+
+  /**
+   * O que identifica o processo enquanto ele vive (o boot e a hora em que nasceu): outro processo que
+   * depois ganhe o mesmo pid tem outra identidade. `null` quando ele não existe mais.
+   */
+  abstract identity(pid: number): Promise<Result<string | null, AppError>>;
 }

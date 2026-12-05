@@ -18,16 +18,16 @@ export class ExecuteService {
   ) {}
 
   async execute(run: TestRun): Promise<void> {
-    const slot = this.slots.execute(run.project, run.slot ?? 1, run.commit);
+    const slot = await this.slots.execute(run.project, run.slot ?? 1, run.commit);
     if (!slot.ok)
-      return this.finish.execute(run, null, { status: 'error', error: slot.error.message });
+      return await this.finish.execute(run, null, { status: 'error', error: slot.error.message });
     const ready = await this.provision.execute(slot.value);
     if (!ready.ok)
-      return this.finish.execute(run, slot.value.id, {
+      return await this.finish.execute(run, slot.value.id, {
         status: 'error',
         error: ready.error.message,
       });
     const outcome = await this.battery.execute(run, ready.value);
-    this.finish.execute(run, slot.value.id, outcome);
+    await this.finish.execute(run, slot.value.id, outcome);
   }
 }

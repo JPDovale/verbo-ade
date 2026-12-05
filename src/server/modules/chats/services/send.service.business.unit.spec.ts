@@ -113,6 +113,7 @@ import { HealthService } from '../../sandboxes/services/health.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
 import { LeadService } from './lead.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 
 /** Uma pasta sem conversa nenhuma. */
 const NO_CHATS = join(tmpdir(), 'verbo-sem-chats');
@@ -141,7 +142,7 @@ function sandboxTools(): SandboxToolsService {
   const ports = new TableMock();
   const docker = new RecordedDocker();
   const plans = new PlanService(new RecipesRepository(disk), disk, new YamlAdapter());
-  const lease = new LeaseService(records, ports, docker);
+  const lease = new LeaseService(records, ports, docker, new MemoryLog());
   const prepare = new PrepareService(records, plans, lease, runs);
   const isolate = new IsolateService(disk, new YamlAdapter(), docker);
   const stage = new StageService(new CopyService(disk, runs), isolate);
@@ -149,7 +150,7 @@ function sandboxTools(): SandboxToolsService {
   const launch = new LaunchService(records, runs, stage, run);
   const clock = new FixedMock();
   const register = new RegisterService(records, new GitMock([]), sandboxes, clock);
-  const start = new SandboxStartService(prepare, launch, view);
+  const start = new SandboxStartService(prepare, launch, view, new MemoryLog());
   const look = new LookService(records, runs, view, plans);
   const stop = new SandboxStopService(records, runs, view, docker);
   const choose = new ChooseService(register, new SelectService(records, plans));
@@ -326,7 +327,7 @@ function testTools(git: GitMock, copies: string): TestToolsService {
   const runs = new RunsRepository();
   const queue = new QueueRepository(new FsAdapter(root()));
   const plan = new PlanService(recipes, disk, compose);
-  const lease = new LeaseService(records, ports, new RecordedDocker());
+  const lease = new LeaseService(records, ports, new RecordedDocker(), new MemoryLog());
   const prepare = new PrepareService(records, plan, lease, runs);
   const isolate = new IsolateService(disk, compose, docker);
   const stage = new StageService(new CopyService(disk, runs), isolate);
@@ -393,7 +394,7 @@ function checks(git: GitMock, copies: string): CheckService {
   const runs = new RunsRepository();
   const queue = new QueueRepository(new FsAdapter(root()));
   const plan = new PlanService(recipes, disk, compose);
-  const lease = new LeaseService(records, ports, new RecordedDocker());
+  const lease = new LeaseService(records, ports, new RecordedDocker(), new MemoryLog());
   const prepare = new PrepareService(records, plan, lease, runs);
   const isolate = new IsolateService(disk, compose, docker);
   const stage = new StageService(new CopyService(disk, runs), isolate);
@@ -481,6 +482,7 @@ describe('SendService', () => {
       ok: false,
       error: { code: 'busy', message: 'Este chat já está respondendo: espere ou interrompa.' },
     });
+    await vi.waitFor(() => expect(codex.calls.length).toBe(1)); // depois de o brief ler o git
     expect(turns.stop('c1')).toBe(true);
     expect(codex.stops).toBe(1);
     release.resolve();
@@ -551,7 +553,7 @@ describe('SendService', () => {
       hold: release.promise,
     });
     const running = send.execute({ id: 'c1', text: 'Liste', images: [] });
-    expect(turns.arriving('c1')).toStrictEqual({ kind: 'text', text: 'Um arq' });
+    await vi.waitFor(() => expect(turns.arriving('c1')?.text).toBe('Um arq'));
     release.resolve();
     await running;
     expect(lines(config)).toStrictEqual([

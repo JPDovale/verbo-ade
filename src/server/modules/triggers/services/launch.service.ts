@@ -38,7 +38,7 @@ export class LaunchService {
     if (previous.value.running) return refuse('A execução anterior ainda está rodando.');
     const copy = await this.assign.execute(project, file.name, 'synchronized');
     if (!copy.ok) return refuse(`A cópia de trabalho não foi criada: ${copy.error.message}`);
-    const chat = this.create.execute({
+    const chat = await this.create.execute({
       subject: { kind: 'agent', slug: file.agent },
       project,
       worktree: copy.value,

@@ -37,11 +37,11 @@ function world(repositories: readonly string[]) {
 }
 
 describe('AddService', () => {
-  test('[PJADDS-BUS-U01] opens the root of the repository, creating .verbo with the folder name', () => {
+  test('[PJADDS-BUS-U01] opens the root of the repository, creating .verbo with the folder name', async () => {
     const repo = folder();
     mkdirSync(join(repo, 'src'));
     const { service, opened } = world([repo]);
-    expect(service.execute(join(repo, 'src'))).toStrictEqual({
+    expect(await service.execute(join(repo, 'src'))).toStrictEqual({
       ok: true,
       value: { path: repo, name: basename(repo), person: 'ana-souza' },
     });
@@ -51,12 +51,12 @@ describe('AddService', () => {
     expect(opened.all()).toStrictEqual({ ok: true, value: [repo] });
   });
 
-  test('[PJADDS-BUS-U02] a project that already has .verbo is read as it is', () => {
+  test('[PJADDS-BUS-U02] a project that already has .verbo is read as it is', async () => {
     const repo = folder();
     mkdirSync(join(repo, '.verbo'));
     writeFileSync(join(repo, '.verbo/verbo.yaml'), 'version: 1\nname: Loja\n# do time\n');
     const { service } = world([repo]);
-    expect(service.execute(repo)).toStrictEqual({
+    expect(await service.execute(repo)).toStrictEqual({
       ok: true,
       value: { path: repo, name: 'Loja', person: 'ana-souza' },
     });
@@ -65,10 +65,10 @@ describe('AddService', () => {
     );
   });
 
-  test('[PJADDS-BUS-U03] a folder outside a git repository is refused, and nothing is opened', () => {
+  test('[PJADDS-BUS-U03] a folder outside a git repository is refused, and nothing is opened', async () => {
     const loose = folder();
     const { service, opened } = world([]);
-    expect(service.execute(loose)).toStrictEqual({
+    expect(await service.execute(loose)).toStrictEqual({
       ok: false,
       error: { code: 'not-a-repository', message: `${loose} não está num repositório git.` },
     });

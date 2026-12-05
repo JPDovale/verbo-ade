@@ -40,6 +40,7 @@ import { WaitService } from './wait.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -108,7 +109,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -176,7 +177,7 @@ async function end(w: World, at: number, code: number | null): Promise<void> {
 describe('LogService', () => {
   test('[LOG2-BUS-U01] a running run shows the live output of its slot', async () => {
     const w = world();
-    w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
     await settle();
     w.supervisor.spawned[1]?.say('3 passed\n');
     expect(w.log.execute('t-t1')).toStrictEqual({
@@ -187,7 +188,7 @@ describe('LogService', () => {
 
   test('[LOG2-BUS-U02] a run that is over shows the output it kept', async () => {
     const w = world();
-    w.request.execute({ source: w.project, suites: ['unit'], requester: null });
+    await w.request.execute({ source: w.project, suites: ['unit'], requester: null });
     await settle();
     await end(w, 1, 0);
     expect(w.log.execute('t-t1')).toStrictEqual({
@@ -196,15 +197,15 @@ describe('LogService', () => {
     });
   });
 
-  test('[LOG2-BUS-U03] a run in line has no output yet', () => {
+  test('[LOG2-BUS-U03] a run in line has no output yet', async () => {
     const w = world();
-    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+    await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
     expect(w.log.execute('t-t1')).toStrictEqual({ ok: true, value: '' });
   });
 
-  test('[LOG2-BUS-U04] a running run whose slot is not recorded shows nothing', () => {
+  test('[LOG2-BUS-U04] a running run whose slot is not recorded shows nothing', async () => {
     const w = world();
-    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+    await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
     w.queue.update('t-t1', { status: 'running', slot: 2 });
     expect(w.log.execute('t-t1')).toStrictEqual({ ok: true, value: '' });
   });
@@ -219,7 +220,7 @@ describe('LogService', () => {
 
   test('[LOG2-BUS-U06] colored, a running run shows the output as a terminal does', async () => {
     const w = world();
-    w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
     await settle();
     const green = `${String.fromCharCode(27)}[32mok${String.fromCharCode(27)}[0m\n`;
     w.supervisor.spawned[1]?.say(green);

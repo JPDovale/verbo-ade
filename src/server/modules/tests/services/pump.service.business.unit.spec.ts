@@ -41,6 +41,7 @@ import { WaitService } from './wait.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -109,7 +110,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -211,10 +212,14 @@ async function end(w: World, at: number, code: number | null): Promise<void> {
 describe('PumpService', () => {
   test('[PUMP-BUS-U01] two runs take the two slots, the third and fourth wait in line, and the freed slot goes to the oldest', async () => {
     const w = world();
-    const first = w.request.execute({ source: w.project, suites: [], requester: null });
-    const second = w.request.execute({ source: w.project, suites: ['unit'], requester: 'chat-1' });
-    const third = w.request.execute({ source: w.project, suites: [], requester: null });
-    const fourth = w.request.execute({ source: w.project, suites: [], requester: null });
+    const first = await w.request.execute({ source: w.project, suites: [], requester: null });
+    const second = await w.request.execute({
+      source: w.project,
+      suites: ['unit'],
+      requester: 'chat-1',
+    });
+    const third = await w.request.execute({ source: w.project, suites: [], requester: null });
+    const fourth = await w.request.execute({ source: w.project, suites: [], requester: null });
     expect([first, second, third, fourth]).toStrictEqual([
       { ok: true, value: testRun(w) },
       {
@@ -255,15 +260,15 @@ describe('PumpService', () => {
     await settle();
     expect(w.supervisor.spawned.map((spawned) => [spawned.script, spawned.cwd])).toStrictEqual([
       ['pnpm install', slotPath(w, 'tests-loja-1-t2')],
-      ['pnpm install', slotPath(w, 'tests-loja-2-t4')],
       ['pnpm test', slotPath(w, 'tests-loja-1-t2')],
+      ['pnpm install', slotPath(w, 'tests-loja-2-t4')],
       ['pnpm test', slotPath(w, 'tests-loja-2-t4')],
     ]);
-    await end(w, 2, 0);
+    await end(w, 1, 0);
     expect(scripts(w)).toStrictEqual([
       'pnpm install',
-      'pnpm install',
       'pnpm test',
+      'pnpm install',
       'pnpm test',
       'pnpm e2e',
     ]);
@@ -281,11 +286,11 @@ describe('PumpService', () => {
     ]);
   });
 
-  test('[PUMP-BUS-U02] two pumps in the same turn never give one slot to two runs', () => {
+  test('[PUMP-BUS-U02] two pumps in the same turn never give one slot to two runs', async () => {
     const w = world();
-    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
-    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
-    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+    await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+    await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+    await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
     w.pump.execute(w.project);
     w.pump.execute(w.project);
     expect(w.queue.busy(w.project)).toStrictEqual([1, 2]);
@@ -296,10 +301,10 @@ describe('PumpService', () => {
     ]);
   });
 
-  test('[PUMP-BUS-U03] without parallel in the recipe, one run at a time', () => {
+  test('[PUMP-BUS-U03] without parallel in the recipe, one run at a time', async () => {
     const w = world(RECIPE.replace('  parallel: 2\n', ''));
-    w.request.execute({ source: w.project, suites: [], requester: null });
-    w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
     expect(w.queue.all(w.project).map((run) => [run.id, run.status, run.slot])).toStrictEqual([
       ['t-t3', 'queued', null],
       ['t-t1', 'running', 1],
@@ -316,12 +321,12 @@ describe('PumpService', () => {
   test('[PUMP-BUS-U05] a second request of the same code runs only the suite that failed, and a third, where all passed, ends without a slot', async () => {
     const w = world(RECIPE.replace('  parallel: 2\n', ''));
     w.git.contents.set(w.project, 'arvore-loja');
-    w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
     await settle();
     await end(w, scripts(w).lastIndexOf('pnpm test'), 0);
     await end(w, scripts(w).lastIndexOf('pnpm e2e'), 1);
     expect(w.queue.get('t-t1')?.status).toBe('failed');
-    w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
     await settle();
     expect(scripts(w).filter((script) => script !== 'pnpm install')).toStrictEqual([
       'pnpm test',
@@ -337,7 +342,7 @@ describe('PumpService', () => {
       ['e2e', 'passed', undefined],
     ]);
     const spawned = w.supervisor.spawned.length;
-    const third = w.request.execute({ source: w.project, suites: [], requester: null });
+    const third = await w.request.execute({ source: w.project, suites: [], requester: null });
     expect(third.ok && third.value.status).toBe('passed');
     expect(third.ok && third.value.slot).toBeNull();
     expect(third.ok && third.value.results.map((one) => [one.suite, one.reused])).toStrictEqual([
@@ -351,10 +356,10 @@ describe('PumpService', () => {
   test('[PUMP-BUS-U06] a run waiting in line whose suites passed meanwhile runs none of them when its turn comes', async () => {
     const w = world(RECIPE.replace('  parallel: 2\n', ''));
     w.git.contents.set(w.project, 'arvore-loja');
-    w.request.execute({ source: w.project, suites: [], requester: null });
-    w.request.execute({ source: w.project, suites: ['unit'], requester: 'chat-1' });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: ['unit'], requester: 'chat-1' });
     w.git.contents.set(w.project, 'arvore-outra');
-    w.request.execute({ source: w.project, suites: ['unit'], requester: 'chat-2' });
+    await w.request.execute({ source: w.project, suites: ['unit'], requester: 'chat-2' });
     await settle();
     await end(w, scripts(w).lastIndexOf('pnpm test'), 0);
     await end(w, scripts(w).lastIndexOf('pnpm e2e'), 0);

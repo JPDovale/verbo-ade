@@ -21,10 +21,10 @@ export class DescribeService {
     private readonly people: PersonService,
   ) {}
 
-  execute(path: string): Result<Project, AppError> {
+  async execute(path: string): Promise<Result<Project, AppError>> {
     const manifest = this.manifests.read(path);
     if (!manifest.ok) return manifest;
-    const person = this.people.execute(path);
+    const person = await this.people.execute(path);
     if (!person.ok) return person;
     return ok({ path, name: manifest.value?.name ?? folderName(path), person: person.value });
   }
