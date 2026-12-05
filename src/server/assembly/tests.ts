@@ -3,6 +3,8 @@ import { ok } from '../../shared/kernel/result';
 import { CancelHandler } from '../modules/tests/handlers/cancel.handler';
 import { ListHandler } from '../modules/tests/handlers/list.handler';
 import { LogHandler } from '../modules/tests/handlers/log.handler';
+import { QueueHandler } from '../modules/tests/handlers/queue.handler';
+import { QueueService } from '../modules/tests/services/queue.service';
 import { RunHandler } from '../modules/tests/handlers/run.handler';
 import { QueueRepository } from '../modules/tests/repositories/queue.repository';
 import { AdmitService } from '../modules/tests/services/admit.service';
@@ -117,6 +119,7 @@ export function tests(base: Base, sandboxes: Sandboxes, needs: Needs): Assembled
       new RunHandler(request),
       new CancelHandler(cancel),
       new LogHandler(new LogService(queue, runs, locate)),
+      new QueueHandler(new QueueService(queue)),
     ],
     jobs: [testsJob(recover, new HaltService(queue, runs, locate))],
     exports: {

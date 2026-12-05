@@ -244,6 +244,15 @@
       },
       "level": "e2e"
     },
+    "src/structure/aggregates.ts": {
+      "code": "AGGREG",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/structure/blocking.ts": {
       "code": "BLOCKI",
       "categories": {
@@ -471,6 +480,15 @@
     },
     "src/structure/tailwind.ts": {
       "code": "TAILW",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/structure/texts.ts": {
+      "code": "TEXTS",
       "categories": {
         "business": true,
         "validation": false,

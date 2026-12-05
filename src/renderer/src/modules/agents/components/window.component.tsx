@@ -131,11 +131,11 @@ function NeedsAgent({ onCreate }: { readonly onCreate: () => void }): ReactEleme
   );
 }
 
-function welcome(props: WindowComponentProps): Shown {
+function welcome(props: WindowComponentProps, text: ReturnType<typeof useText>): Shown {
   return {
     header: (
       <>
-        <Text inline>Verbo ADE</Text>
+        <Text inline>{text.product}</Text>
         <Spacer />
         <Close actions={props.actions} maximized={props.maximized ?? false} />
       </>
@@ -297,7 +297,7 @@ function shownOf(props: WindowComponentProps, text: ReturnType<typeof useText>):
   if (context.kind === 'room') return roomShown(props, context.slug, text);
   if (context.kind === 'new-agent') return newAgentShown(props, text);
   if (context.kind === 'new-room') return newRoomShown(props, text);
-  return welcome(props);
+  return welcome(props, text);
 }
 
 /**

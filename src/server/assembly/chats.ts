@@ -12,6 +12,7 @@ import { HistoryHandler } from '../modules/chats/handlers/history.handler';
 import { ListHandler } from '../modules/chats/handlers/list.handler';
 import { RemoveHandler } from '../modules/chats/handlers/remove.handler';
 import { SeenHandler } from '../modules/chats/handlers/seen.handler';
+import { StatusesHandler } from '../modules/chats/handlers/statuses.handler';
 import { SendHandler } from '../modules/chats/handlers/send.handler';
 import { SpecHandler } from '../modules/chats/handlers/spec.handler';
 import { StopHandler } from '../modules/chats/handlers/stop.handler';
@@ -62,6 +63,7 @@ import { RetargetService } from '../modules/chats/services/retarget.service';
 import { RoundsService } from '../modules/chats/services/rounds.service';
 import { SeatService } from '../modules/chats/services/seat.service';
 import { SeenService } from '../modules/chats/services/seen.service';
+import { StatusesService } from '../modules/chats/services/statuses.service';
 import { SendService } from '../modules/chats/services/send.service';
 import { SpecService } from '../modules/chats/services/spec.service';
 import { SpecifyService } from '../modules/chats/services/specify.service';
@@ -290,6 +292,7 @@ export function chats(base: Base, needs: ChatsNeeds): Assembled<Chats> {
       new AnswerHandler(new AnswerService(turns, metrics.runs)),
       new ActivityHandler(new ActivityService(turns)),
       new SeenHandler(new SeenService(turns)),
+      new StatusesHandler(new StatusesService(transcripts, turns, metrics.linked)),
       new ArchiveHandler(new ArchiveService(transcripts, turns, metrics.linked, clock)),
       new AbandonHandler(new AbandonService(transcripts, turn.stop, clock)),
       new ConcludeHandler(new ConcludeService(transcripts, turns, iterations, clock)),

@@ -1,7 +1,6 @@
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
-import type { PullView } from '../../../../../shared/schemas/metrics.schema';
-import type { Activity } from './use-activity.hook';
 import type { Library } from './use-library.hook';
+import type { StatusOf } from './use-status.hook';
 import { useWording } from './use-wording.hook';
 
 /**
@@ -24,10 +23,9 @@ export interface Task {
   readonly onRemove: () => void;
 }
 
-/** De onde vem a tarefa: a atividade, os PRs, os chats e como fechar as abas deles. */
+/** De onde vem a tarefa: o estado das conversas, os chats e como fechar as abas deles. */
 interface TaskSource {
-  readonly activity: Activity;
-  readonly pulls: ReadonlyMap<string, readonly PullView[]> | undefined;
+  readonly statusOf: StatusOf;
   readonly library: Library;
   /** Fecha as abas destes chats (arquivada ou apagada, a tarefa sai da tela). */
   readonly closeChats: (ids: readonly string[]) => void;
@@ -41,25 +39,23 @@ async function removeAll(library: Library, chat: Chat, members: readonly Chat[])
 
 /**
  * A tarefa de cada conversa (com os chats que ela delegou), lida da lista, que relê depois de cada
- * mudança: não se arquiva enquanto ela ou alguém dela trabalha ou espera a pessoa, nem com um PR
- * aberto, ainda sem merge. Arquivada ou apagada, as abas dela (a do chat e as dos delegados) se
- * fecham. A mesma no cabeçalho da janela e no menu da barra.
+ * mudança. O servidor diz se ela pode ser arquivada (não enquanto ela ou alguém dela trabalha ou
+ * espera a pessoa, nem com um PR aberto, ainda sem merge); aqui só se diz o motivo. Arquivada ou
+ * apagada, as abas dela (a do chat e as dos delegados) se fecham. A mesma no cabeçalho da janela e
+ * no menu da barra.
  */
 export function useTask({
-  activity,
-  pulls,
+  statusOf,
   library,
   closeChats,
 }: TaskSource): (chat: Chat, members: readonly Chat[]) => Task {
   const wording = useWording();
   const iterating = library.state.status === 'ready' ? library.state.iterating : [];
+  const reasons = { busy: wording.archiveBusy, 'open-pull': wording.archiveOpenPull } as const;
   return (chat, members) => {
     const ids = [chat.id, ...members.map((member) => member.id)];
-    const busy = ids.some((id) => [...activity.working, ...activity.asking].includes(id));
-    const open = ids.some((id) => (pulls?.get(id) ?? []).some((pull) => pull.verdict === 'open'));
-    let blocked: string | undefined;
-    if (open) blocked = wording.archiveOpenPull;
-    if (busy) blocked = wording.archiveBusy;
+    const { busy, blocked: why } = statusOf(chat);
+    const blocked = why === null ? undefined : reasons[why];
     return {
       abandoned: chat.abandonedAt !== undefined,
       archived: chat.archivedAt !== undefined,

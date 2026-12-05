@@ -6,6 +6,9 @@ import { defineEvents } from '../kernel/events';
 
 const byId = z.strictObject({ id: testRunSchema.shape.id });
 
+/** Uma execução da fila, com as baterias que falharam (ou estouraram o prazo) já contadas. */
+const queuedRunSchema = testRunSchema.extend({ failed: z.number().int().min(0) });
+
 /**
  * A fila de testes: cada pedido testa a foto do código de uma pasta do projeto (a dele, a de um
  * sandbox, a worktree de um agente) numa vaga só dele, com portas e containers só dela; o
@@ -38,6 +41,23 @@ export const testsContract = defineContract('tests', {
       suites: z.array(suiteSchema),
       runs: z.array(testRunSchema),
       total: z.number().int().min(0),
+    }),
+  },
+  /**
+   * O que falta testar no projeto, pronto para mostrar: as que rodam (pela vaga), as que esperam (na
+   * ordem da fila) e como vão as baterias delas (as que passaram, as que falharam ou estouraram o
+   * prazo, e as que ainda vão rodar).
+   */
+  queue: {
+    input: z.strictObject({ project: projectPathSchema }),
+    output: z.strictObject({
+      running: z.array(queuedRunSchema),
+      queued: z.array(queuedRunSchema),
+      suites: z.strictObject({
+        passed: z.number().int().min(0),
+        failed: z.number().int().min(0),
+        pending: z.number().int().min(0),
+      }),
     }),
   },
   /** Pede testes do código da pasta como está agora (sem baterias, todas). */

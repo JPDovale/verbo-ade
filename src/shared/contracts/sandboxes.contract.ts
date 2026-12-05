@@ -84,6 +84,34 @@ export const sandboxesContract = defineContract('sandboxes', {
     output: z.strictObject({ usage: z.array(sandboxUsageSchema) }),
   },
   /**
+   * Quantos sandboxes do projeto rodam (`running`), estão a caminho (na fila, preparando, subindo ou
+   * parando: `moving`) e ocupam uma vaga do limite (os sandboxes, sem as worktrees, no ar: `up`).
+   */
+  tally: {
+    input: byProject,
+    output: z.strictObject({
+      running: z.number().int().min(0),
+      moving: z.number().int().min(0),
+      up: z.number().int().min(0),
+    }),
+  },
+  /**
+   * O consumo somado dos sandboxes do projeto no ar (sem as worktrees), lido na hora: a CPU em
+   * porcentagem da máquina, a memória e a total dela. `null`: nenhum no ar, ou nada lido.
+   */
+  spent: {
+    input: byProject,
+    output: z.strictObject({
+      spent: z
+        .strictObject({
+          cpu: z.number().min(0).max(100),
+          memory: z.number().int().min(0),
+          total: z.number().int().min(0),
+        })
+        .nullable(),
+    }),
+  },
+  /**
    * Grava quantos sandboxes do projeto podem estar no ar ao mesmo tempo nesta máquina (`null`: sem
    * limite). Os que passam do limite esperam na fila e sobem sozinhos quando uma vaga abre.
    */

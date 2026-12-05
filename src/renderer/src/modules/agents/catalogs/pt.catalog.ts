@@ -1,0 +1,45 @@
+import type { Wording } from './en.catalog';
+
+export const ptCatalog: Wording = {
+  gallery: 'Agentes e salas',
+  galleryOf: (name) => `Agentes e salas de ${name}`,
+  testsOf: (name) => `Testes de ${name}`,
+  noAgentsYet: 'Nenhum agente ainda.',
+  noRoomsYet: 'Nenhuma sala ainda.',
+  mcp: 'Servidores MCP',
+  mcpHint:
+    'Quais servidores MCP da conta o agente pode usar, e quais ferramentas de cada um. Os chats da conta usam todos.',
+  noMcp: 'As contas deste provedor não têm servidor MCP. Adicione em Configurações → Conexões.',
+  allTools: 'Todas as ferramentas',
+  someTools: (count) => (count === 1 ? '1 ferramenta' : `${String(count)} ferramentas`),
+  loadingTools: 'Listando as ferramentas…',
+  toolsFailed: 'Não deu para listar as ferramentas deste servidor.',
+  evals: 'Evals',
+  evalsHint:
+    'Verificações determinísticas que rodam quando o agente termina o turno de uma tarefa, na pasta em que ele trabalha. Cada uma só passa com código 0; se alguma falhar, o agente recebe a saída para corrigir.',
+  noEvals: 'Nenhum eval ainda: o trabalho do agente é aceito como ele terminar.',
+  attempts: (count) =>
+    count === 1 ? '1 rodada de trabalho' : `${String(count)} rodadas de trabalho`,
+  fewerAttempts: 'Menos rodadas',
+  moreAttempts: 'Mais rodadas',
+  evalName: 'Nome',
+  script: 'Script',
+  suite: 'Bateria de testes',
+  suiteId: 'Id da bateria (do .verbo/sandbox.yaml)',
+  scriptText: 'Script (roda pelo shebang, ou pelo sh)',
+  addEval: 'Adicionar eval',
+  removeEval: (name) => `Tirar ${name}`,
+  saveEvals: 'Salvar evals',
+  tabNames: {
+    chat: 'Chat',
+    sandbox: 'Sandbox',
+    'new-sandbox': 'Novo sandbox',
+    tests: 'Testes',
+    metrics: 'Métricas',
+    commands: 'Fila de comandos',
+    mine: 'Minhas configurações',
+    browser: 'Navegador',
+    automations: 'Automações',
+  },
+  savedEvals: 'Salvo na pasta do agente.',
+};

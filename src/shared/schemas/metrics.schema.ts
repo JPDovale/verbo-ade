@@ -177,6 +177,104 @@ export const metricsReportSchema = z.strictObject({
   tasks: z.array(taskSchema),
 });
 
+/** Quantas tarefas há de um desfecho. */
+const verdictCountSchema = z.strictObject({ verdict: pullVerdictSchema, count });
+
+/** Uma chamada do histórico, com as rodadas de avaliação que falharam já contadas. */
+const summaryCallSchema = call.extend({ failedRounds: count });
+
+const summaryExecutionSchema = reportedExecutionSchema.extend({
+  calls: z.array(summaryCallSchema).min(1),
+});
+
+/** Uma tarefa do histórico: a do relatório, com quem a começou e quantas chamadas teve. */
+const summaryTaskSchema = taskSchema.extend({
+  /** O agente da primeira chamada (sem chamada, nenhum). */
+  agent: slugSchema.nullable(),
+  calls: count,
+  executions: z.array(summaryExecutionSchema).min(1),
+});
+
+/**
+ * As métricas de um projeto já apuradas, como a janela as mostra: o resumo dos desfechos, o
+ * calendário das tarefas por dia (no fuso de quem pede), os PRs por semana, as interações humanas
+ * por PR, os tokens por agente e uma página do histórico. O cliente só desenha.
+ */
+export const metricsSummarySchema = z.strictObject({
+  overview: z.strictObject({
+    total: count,
+    /** Quantas de cada desfecho, na ordem da legenda (só os que aparecem). */
+    verdicts: z.array(verdictCountSchema),
+    /** As aceitas entre as que já têm desfecho verificado (aceitas, corrigidas e revertidas). */
+    acceptance: z.number().min(0).max(1).nullable(),
+    /** A mediana do tempo que os agentes trabalharam por tarefa. */
+    medianMs: z.number().nonnegative().nullable(),
+  }),
+  /** Os dias do calendário, do mais velho a hoje: as últimas semanas inteiras, começando no domingo. */
+  days: z.array(
+    z.strictObject({
+      day: z.iso.date(),
+      /** Um instante dentro do dia (para escrever a data no idioma de quem lê). */
+      at: z.number().int(),
+      total: count,
+      /** O tom do dia pela fração do dia mais cheio: 0 sem nada, de 1 a 4 com alguma coisa. */
+      level: z.literal([0, 1, 2, 3, 4]),
+      verdicts: z.array(verdictCountSchema),
+    }),
+  ),
+  /** As últimas semanas, da mais velha à desta: os PRs abertos, mergeados e fechados sem merge. */
+  weeks: z.strictObject({
+    top: count,
+    points: z.array(
+      z.strictObject({ at: z.number().int(), opened: count, merged: count, closed: count }),
+    ),
+  }),
+  /** As interações da pessoa até cada PR aberto por um agente nos fluxos (os mais recentes). */
+  interactions: z.strictObject({
+    /** Quantos PRs os agentes abriram nos fluxos (com ou sem a medição). */
+    opened: count,
+    top: count,
+    pulls: z.array(
+      z.strictObject({
+        url: pullUrlSchema,
+        number: z.number().int().positive(),
+        agent: slugSchema.nullable(),
+        taskId: id,
+        messages: count,
+        answers: count,
+        verdict: pullVerdictSchema,
+      }),
+    ),
+  }),
+  /** Os tokens de cada agente e runtime, do que mais gastou ao que menos. */
+  agents: z.array(
+    z.strictObject({
+      id: z.string().min(1),
+      agent: slugSchema,
+      runtime: z.string(),
+      /** O mesmo agente aparece com outro runtime: o nome sozinho não o distingue. */
+      repeated: z.boolean(),
+      calls: count,
+      failed: count,
+      turns: count,
+      measured: count,
+      input: count,
+      output: count,
+      cacheRead: count,
+      cacheWrite: count,
+    }),
+  ),
+  /** Uma página do histórico, da tarefa mais nova à mais velha. */
+  history: z.strictObject({
+    total: count,
+    /** A duração da tarefa mais longa de todas: a barra de cada uma se mede por ela. */
+    longest: count,
+    tasks: z.array(summaryTaskSchema),
+  }),
+});
+
+export type MetricsSummary = z.infer<typeof metricsSummarySchema>;
+
 /** Os checks do último commit de um PR, contados pelo jeito que terminaram (ou não). */
 const checksSchema = z.strictObject({
   passed: count,

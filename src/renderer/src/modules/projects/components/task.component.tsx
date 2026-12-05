@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from 'react';
-import type { MetricsReport } from '../../../../../shared/schemas/metrics.schema';
+import type { MetricsSummary } from '../../../../../shared/schemas/metrics.schema';
 import { Fact } from '../../../design-system/patterns/fact.pattern';
 import { Disclosure } from '../../../design-system/primitives/disclosure.primitive';
 import { Dot } from '../../../design-system/primitives/dot.primitive';
@@ -11,12 +11,12 @@ import { Slot } from '../../../design-system/primitives/slot.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import { useFormats } from '../hooks/use-formats.hook';
+import { useFormats } from '../../language/hooks/use-formats.hook';
 import { useVerdicts } from '../hooks/use-verdicts.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { PullComponent } from './pull.component';
 
-type Task = MetricsReport['tasks'][number];
+type Task = MetricsSummary['history']['tasks'][number];
 type Execution = Task['executions'][number];
 type Call = Execution['calls'][number];
 
@@ -61,7 +61,6 @@ function CallDetails({
   const { metrics } = useWording();
   const formats = useFormats();
   const tokens = call.tokens;
-  const failedRounds = call.evals.filter((round) => round.failed > 0).length;
   return (
     <>
       <Text size="small">{route}</Text>
@@ -86,7 +85,7 @@ function CallDetails({
       </Text>
       {call.evals.length > 0 && (
         <Text size="small" tone="faint">
-          {metrics.evalRounds(formats.number(call.evals.length), formats.number(failedRounds))}
+          {metrics.evalRounds(formats.number(call.evals.length), formats.number(call.failedRounds))}
         </Text>
       )}
     </>
@@ -175,7 +174,7 @@ function Who({ task }: { readonly task: Task }): ReactElement {
 
 /** O agente que começou a tarefa (sem chamada, o começo do id). */
 function agentOf(task: Task): string {
-  return task.executions[0]?.calls[0]?.agent ?? task.taskId.slice(0, 8);
+  return task.agent ?? task.taskId.slice(0, 8);
 }
 
 /**
@@ -197,7 +196,7 @@ export function TaskComponent({
   const [open, setOpen] = useState(false);
   const when = formats.date(Date.parse(task.startedAt));
   const took = formats.duration(task.elapsedMs);
-  const calls = task.executions.reduce((total, run) => total + run.calls.length, 0);
+  const { calls } = task;
   const rounds = task.executions.length;
   const who = task.mode === 'iteration' ? [agentOf(task), metrics.iteration] : [agentOf(task)];
   return (

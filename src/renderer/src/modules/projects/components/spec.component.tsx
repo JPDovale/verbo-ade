@@ -8,7 +8,7 @@ import type { SpecVersion } from '../../../../../shared/schemas/spec.schema';
 import { useSpec, type SpecState } from '../../chats/hooks/use-spec.hook';
 import { useWording } from '../../chats/hooks/use-wording.hook';
 import { FrameComponent } from '../../terminal/components/frame.component';
-import { useFormats } from '../hooks/use-formats.hook';
+import { useFormats } from '../../language/hooks/use-formats.hook';
 
 /** Quem gravou a versão e o que mudou nela, depois da versão e da hora. */
 function detailsOf(entry: SpecVersion): string {

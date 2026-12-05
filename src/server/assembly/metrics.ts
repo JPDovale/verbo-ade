@@ -5,6 +5,7 @@ import { ok } from '../../shared/kernel/result';
 import { PullHandler } from '../modules/metrics/handlers/pull.handler';
 import { PullsHandler } from '../modules/metrics/handlers/pulls.handler';
 import { ReportHandler } from '../modules/metrics/handlers/report.handler';
+import { SummaryHandler } from '../modules/metrics/handlers/summary.handler';
 import type { ExecutionsPort } from '../modules/metrics/public.port';
 import { PullsRepository } from '../modules/metrics/repositories/pulls.repository';
 import { RecordsRepository } from '../modules/metrics/repositories/records.repository';
@@ -18,6 +19,7 @@ import { LinkService } from '../modules/metrics/services/link.service';
 import { PullsService } from '../modules/metrics/services/pulls.service';
 import { ReportService } from '../modules/metrics/services/report.service';
 import { SettleService } from '../modules/metrics/services/settle.service';
+import { SummaryService } from '../modules/metrics/services/summary.service';
 import { StartService } from '../modules/metrics/services/start.service';
 import { SyncService } from '../modules/metrics/services/sync.service';
 import { SystemAdapter } from '../shared/providers/clock/adapters/system.adapter';
@@ -114,6 +116,7 @@ export function metrics(
   return {
     handlers: [
       new ReportHandler(exported.report),
+      new SummaryHandler(new SummaryService(exported.report, clock)),
       new PullsHandler(exported.linked),
       new PullHandler(new DetailsService(host, accounts, clock)),
     ],

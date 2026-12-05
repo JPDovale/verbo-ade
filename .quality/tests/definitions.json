@@ -379,6 +379,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/patterns/chart.pattern.tsx": {
+      "code": "CHART",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/patterns/fact.pattern.tsx": {
       "code": "FACT",
       "categories": {
@@ -1405,6 +1414,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/agents/reducers/tiles.reducer.ts": {
+      "code": "TILES",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/appearance/components/fonts.component.tsx": {
       "code": "APFONC",
       "categories": {
@@ -1531,8 +1549,26 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/components/bench.component.tsx": {
+      "code": "BENC0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/components/composer.component.tsx": {
       "code": "CHCMPC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/chats/components/controls.component.tsx": {
+      "code": "CONTRO",
       "categories": {
         "business": true,
         "validation": false,
@@ -1576,8 +1612,44 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/components/heading.component.tsx": {
+      "code": "HEADIN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/components/mark.component.tsx": {
       "code": "MARK0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/chats/components/member-ask.component.tsx": {
+      "code": "MEMBER",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/chats/components/message-box.component.tsx": {
+      "code": "MESSAG",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/chats/components/opened.component.tsx": {
+      "code": "OPEN1",
       "categories": {
         "business": true,
         "validation": false,
@@ -1792,6 +1864,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/hooks/use-lineage.hook.ts": {
+      "code": "USELIN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/hooks/use-presence.hook.ts": {
       "code": "USEPRE",
       "categories": {
@@ -1963,6 +2044,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/language/hooks/use-formats.hook.ts": {
+      "code": "USEFOR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/language/hooks/use-text.hook.ts": {
       "code": "LATEXK",
       "categories": {
@@ -2028,6 +2118,51 @@
     },
     "src/renderer/src/modules/projects/components/docked.component.tsx": {
       "code": "DOCKE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/metrics-activity.component.tsx": {
+      "code": "METR1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/metrics-agents.component.tsx": {
+      "code": "METR2",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/metrics-history.component.tsx": {
+      "code": "METR3",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/metrics-interactions.component.tsx": {
+      "code": "METR4",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/metrics-pulls.component.tsx": {
+      "code": "METR5",
       "categories": {
         "business": true,
         "validation": false,
@@ -2251,15 +2386,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/projects/hooks/use-formats.hook.ts": {
-      "code": "USEFOR",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/projects/hooks/use-health-wording.hook.ts": {
       "code": "USEHEA",
       "categories": {
@@ -2368,6 +2494,24 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/projects/hooks/use-spent.hook.ts": {
+      "code": "USES0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-tally.hook.ts": {
+      "code": "USETAL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/projects/hooks/use-test-log.hook.ts": {
       "code": "USETES",
       "categories": {
@@ -2379,15 +2523,6 @@
     },
     "src/renderer/src/modules/projects/hooks/use-tests.hook.ts": {
       "code": "USET0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/hooks/use-today.hook.ts": {
-      "code": "USETOD",
       "categories": {
         "business": true,
         "validation": false,
@@ -3286,6 +3421,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/handlers/statuses.handler.ts": {
+      "code": "STAT3",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/handlers/stop.handler.ts": {
       "code": "CHSTPH",
       "categories": {
@@ -3747,6 +3891,15 @@
     },
     "src/server/modules/chats/services/spot.service.ts": {
       "code": "CHSPOT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/statuses.service.ts": {
+      "code": "STAT4",
       "categories": {
         "business": true,
         "validation": false,
@@ -4447,6 +4600,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/metrics/handlers/summary.handler.ts": {
+      "code": "SUMMAR",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/metrics/repositories/pulls.repository.ts": {
       "code": "PULL0",
       "categories": {
@@ -4557,6 +4719,15 @@
     },
     "src/server/modules/metrics/services/start.service.ts": {
       "code": "STAR1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/metrics/services/summary.service.ts": {
+      "code": "SUMM0",
       "categories": {
         "business": true,
         "validation": false,
@@ -4924,6 +5095,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/handlers/spent.handler.ts": {
+      "code": "SPENT",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/handlers/start.handler.ts": {
       "code": "START",
       "categories": {
@@ -4935,6 +5115,15 @@
     },
     "src/server/modules/sandboxes/handlers/stop.handler.ts": {
       "code": "STOP",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/handlers/tally.handler.ts": {
+      "code": "TALLY",
       "categories": {
         "business": true,
         "validation": true,
@@ -5347,6 +5536,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/services/spent.service.ts": {
+      "code": "SPEN0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/services/stage.service.ts": {
       "code": "STAGE",
       "categories": {
@@ -5394,6 +5592,15 @@
     },
     "src/server/modules/sandboxes/services/switch.service.ts": {
       "code": "SWTCH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/tally.service.ts": {
+      "code": "TALL0",
       "categories": {
         "business": true,
         "validation": false,
@@ -5761,6 +5968,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/tests/handlers/queue.handler.ts": {
+      "code": "QUEU1",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/tests/handlers/run.handler.ts": {
       "code": "RUN1",
       "categories": {
@@ -5934,6 +6150,15 @@
     },
     "src/server/modules/tests/services/pump.service.ts": {
       "code": "PUMP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/tests/services/queue.service.ts": {
+      "code": "QUEU2",
       "categories": {
         "business": true,
         "validation": false,

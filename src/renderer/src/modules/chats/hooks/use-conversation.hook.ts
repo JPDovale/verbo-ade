@@ -43,14 +43,17 @@ function stateOf(id: string | undefined, loaded: Loaded | undefined): Conversati
   return loaded ?? { status: 'loading' };
 }
 
-/** Quantos turnos o histórico já terminou. */
-function endsOf(history: History): number {
-  return history.events.filter((event) => event.type === 'end').length;
+/**
+ * Onde está o último fim de turno do histórico (-1: nenhum). Os eventos só crescem no fim, então um
+ * turno novo terminado leva o último fim para depois.
+ */
+function lastEndOf(history: History): number {
+  return history.events.findLastIndex((event) => event.type === 'end');
 }
 
 /**
  * Se a mensagem mandada daqui ainda segura o chat: até a resposta do `send` chegar, a não ser que o
- * histórico já mostre o turno dela terminado (mais um fim, nada rodando). Assim, uma resposta que
+ * histórico já mostre o turno dela terminado (um fim depois do último, nada rodando). Assim, uma resposta que
  * se perde no caminho não deixa o chat preso em "trabalhando".
  */
 function holding(
@@ -62,7 +65,7 @@ function holding(
   const before = sending.get(id);
   if (before === undefined || state.status !== 'ready') return true;
   const { history } = state;
-  return history.running || endsOf(history) <= before;
+  return history.running || lastEndOf(history) <= before;
 }
 
 /**
@@ -98,7 +101,7 @@ export function useConversation(
     send: async (message, target = id, change) => {
       if (target === undefined) return { code: 'no-chat', message: 'Nenhum chat aberto.' };
       const known = loaded.get(target);
-      const ends = known?.status === 'ready' ? endsOf(known.history) : undefined;
+      const ends = known?.status === 'ready' ? lastEndOf(known.history) : undefined;
       setSending((current) => new Map(current).set(target, ends));
       try {
         const sent = await window.verbo.chats.send({

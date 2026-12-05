@@ -10,7 +10,7 @@ import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { ChatContext, ContextPart } from '../../../../../shared/schemas/chat.schema';
-import { useFormats } from '../hooks/use-formats.hook';
+import { useFormats } from '../../language/hooks/use-formats.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
 /**

@@ -10,7 +10,7 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import { TextField } from '../../../design-system/primitives/text-field.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Trigger, TriggerFile } from '../../../../../shared/schemas/trigger.schema';
-import { useFormats } from '../../projects/hooks/use-formats.hook';
+import { useFormats } from '../../language/hooks/use-formats.hook';
 import { useDraft, type Mode, type TriggerDraft } from '../hooks/use-draft.hook';
 import { useWording } from '../hooks/use-wording.hook';
 

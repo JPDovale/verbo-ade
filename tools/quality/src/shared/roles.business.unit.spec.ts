@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { isNodeZone, ROLE_NAMES, ROLES, zoneOf } from './roles.js';
 
 describe('ROLE_NAMES', () => {
-  test('[ROLES-BUS-U01] the roles are the nineteen known ones, in order', () => {
+  test('[ROLES-BUS-U01] the roles are the twenty-one known ones, in order', () => {
     expect(ROLE_NAMES).toStrictEqual([
       'kernel',
       'schema',
@@ -23,6 +23,8 @@ describe('ROLE_NAMES', () => {
       'pattern',
       'tokens',
       'asset',
+      'catalog',
+      'reducer',
     ]);
   });
 
@@ -149,7 +151,7 @@ describe('ROLES', () => {
         zone: 'renderer',
         suffix: '.hook.ts',
         target: true,
-        imports: ['hook', 'kernel', 'schema', 'contract', 'bridge'],
+        imports: ['hook', 'kernel', 'schema', 'contract', 'bridge', 'catalog', 'reducer'],
         anyPackage: false,
         exports: { shape: 'hook', suffix: '' },
       },
@@ -227,6 +229,29 @@ describe('zoneOf', () => {
 
   test('[ROLES-BUS-U10] a file at the root of a process folder name is that process', () => {
     expect(zoneOf('main')).toBe('main');
+  });
+});
+
+describe('renderer data roles', () => {
+  test('[ROLES-BUS-U17] the catalog is renderer data named after the language, the reducer a tested function', () => {
+    expect([ROLES.catalog, ROLES.reducer]).toStrictEqual([
+      {
+        zone: 'renderer',
+        suffix: '.catalog.ts',
+        target: false,
+        imports: ['catalog', 'kernel', 'schema'],
+        anyPackage: false,
+        exports: { shape: 'value', suffix: 'Catalog' },
+      },
+      {
+        zone: 'renderer',
+        suffix: '.reducer.ts',
+        target: true,
+        imports: ['reducer', 'kernel', 'schema'],
+        anyPackage: false,
+        exports: { shape: 'function', suffix: 'Reducer' },
+      },
+    ]);
   });
 });
 

@@ -84,19 +84,20 @@ export function AppView(): ReactElement {
     desk.tiles.open({ kind });
   };
   const listed = library.state.status === 'ready' ? library.state.chats : [];
-  const statusOf = useStatus(activity, listed);
+  const statuses = useStatus();
+  const statusOf = (chat: Chat): Status => statuses(chat).status;
   // O clique direito num chat da barra: as mesmas ações do cabeçalho da janela dele.
-  const taskOf = useTask({ activity, pulls, library, closeChats: closerOf(desk) });
+  const taskOf = useTask({ statusOf: statuses, library, closeChats: closerOf(desk) });
   const chats: ChatsSlot = {
     loading: library.state.status === 'loading',
     renderSection: ({ folders, opened, open, crew }) => (
       <ChatsSidebar
-        activity={activity}
         chats={listed.filter((chat) => folders.includes(chat.project))}
         crew={crew}
         onOpen={open}
         opened={opened}
         pulls={pulls}
+        statusOf={statuses}
         taskOf={taskOf}
       />
     ),

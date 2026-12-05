@@ -30,12 +30,14 @@ export const ROLE_NAMES = [
   'pattern',
   'tokens',
   'asset',
+  'catalog',
+  'reducer',
 ] as const;
 
 export type Role = (typeof ROLE_NAMES)[number];
 
 /** O nome exportado que um papel exige do arquivo. */
-export type ExportShape = 'class' | 'component' | 'hook';
+export type ExportShape = 'class' | 'component' | 'hook' | 'function' | 'value';
 
 export interface RoleRule {
   readonly zone: Zone;
@@ -157,7 +159,7 @@ export const ROLES: Readonly<Record<Role, RoleRule>> = {
     zone: 'renderer',
     suffix: '.hook.ts',
     target: true,
-    imports: ['hook', 'kernel', 'schema', 'contract', 'bridge'],
+    imports: ['hook', 'kernel', 'schema', 'contract', 'bridge', 'catalog', 'reducer'],
     anyPackage: false,
     exports: { shape: 'hook', suffix: '' },
   },
@@ -180,6 +182,27 @@ export const ROLES: Readonly<Record<Role, RoleRule>> = {
   /** `tokens.css`: os tokens do Tailwind (`@theme`) e os estilos de base; nenhum código. */
   tokens: { zone: 'renderer', target: false, imports: [], anyPackage: false },
   asset: { zone: 'renderer', target: false, imports: [], anyPackage: false },
+  /**
+   * Os textos de um idioma (`pt.catalog.ts`): só dados, com chaves, e as frases que recebem o que já
+   * vem formatado. O hook de texto do módulo escolhe o catálogo do idioma.
+   */
+  catalog: {
+    zone: 'renderer',
+    suffix: '.catalog.ts',
+    target: false,
+    imports: ['catalog', 'kernel', 'schema'],
+    anyPackage: false,
+    exports: { shape: 'value', suffix: 'Catalog' },
+  },
+  /** Um estado da interface como função pura (`tiles.reducer.ts`): o hook guarda, o reducer decide. */
+  reducer: {
+    zone: 'renderer',
+    suffix: '.reducer.ts',
+    target: true,
+    imports: ['reducer', 'kernel', 'schema'],
+    anyPackage: false,
+    exports: { shape: 'function', suffix: 'Reducer' },
+  },
 };
 
 /** O processo de um caminho de `src` (`main/x.ts` → `main`). */

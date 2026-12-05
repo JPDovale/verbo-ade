@@ -189,6 +189,8 @@ describe('GalleryComponent', () => {
     const answers: Record<string, unknown> = {
       'sandboxes:list': ok({ sandboxes, limits: {} }),
       'sandboxes:usage': ok({ usage: [] }),
+      'sandboxes:tally': ok({ running: 0, moving: 0, up: 0 }),
+      'sandboxes:spent': ok({ spent: null }),
     };
     window.verbo = bridgeOf(verboContracts, (channel) =>
       Promise.resolve({ ...HARNESSES, ...answers }[channel]),
@@ -254,6 +256,8 @@ describe('GalleryComponent', () => {
       'sandboxes:usage': ok({
         usage: [{ id: 'login', cpu: 12, memory: 1024 ** 3, total: 8 * 1024 ** 3 }],
       }),
+      'sandboxes:tally': ok({ running: 1, moving: 0, up: 1 }),
+      'sandboxes:spent': ok({ spent: { cpu: 12, memory: 1024 ** 3, total: 8 * 1024 ** 3 } }),
       'sandboxes:limit': ok({ project: '/loja', limit: 2 }),
     };
     window.verbo = bridgeOf(

@@ -9,7 +9,7 @@ import type { PullView } from '../../../../../shared/schemas/metrics.schema';
 import { useSpec, type SpecState } from '../../chats/hooks/use-spec.hook';
 import { useWording as useChatWording } from '../../chats/hooks/use-wording.hook';
 import { useDock, type Dock, type DockSource } from '../hooks/use-dock.hook';
-import { useFormats } from '../hooks/use-formats.hook';
+import { useFormats } from '../../language/hooks/use-formats.hook';
 import { useUsage } from '../hooks/use-usage.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { ReportComponent } from '../../terminal/components/report.component';
