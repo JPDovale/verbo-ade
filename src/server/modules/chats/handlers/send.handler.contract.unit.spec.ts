@@ -22,13 +22,13 @@ import { CheckService } from '../../tests/services/check.service';
 import { RoundsService } from '../services/rounds.service';
 import { EvalsService } from '../../agents/services/evals.service';
 import { GroundService } from '../../agents/services/ground.service';
-import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
+import { ToolsService as GithubToolsService } from '../../code-host/services/tools.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { DriveService } from '../../browser/services/drive.service';
 import { RelayRepository } from '../../browser/repositories/relay.repository';
 import { BenchService } from '../services/bench.service';
-import { AccountsRepository as GithubAccountsRepository } from '../../github/repositories/accounts.repository';
-import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
+import { AccountsRepository as GithubAccountsRepository } from '../../code-host/repositories/accounts.repository';
+import { ScriptedMock as GithubMock } from '../../../shared/providers/code-host/mocks/scripted.mock';
 import { ReachService } from '../services/reach.service';
 import { ContinueService } from '../services/continue.service';
 import { HandoffService } from '../services/handoff.service';
@@ -318,7 +318,10 @@ function handler(w: ReturnType<typeof world>): SendHandler {
           ),
           new BenchService(
             new GithubToolsService(
-              new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
+              new GithubAccountsRepository(
+                new FsAdapter(join(tmpdir(), 'verbo-sem-github')),
+                new GithubMock(),
+              ),
               new GithubMock(),
               renames(),
             ),

@@ -50,20 +50,22 @@ import { AnswerService as AnswerChatService } from './modules/chats/services/ans
 import { ActivityService } from './modules/chats/services/activity.service';
 import { BriefService } from './modules/chats/services/brief.service';
 import { MemberService } from './modules/chats/services/member.service';
-import { CancelHandler as CancelGithubHandler } from './modules/github/handlers/cancel.handler';
-import { FinishHandler as FinishGithubHandler } from './modules/github/handlers/finish.handler';
-import { ListHandler as ListGithubHandler } from './modules/github/handlers/list.handler';
-import { LoginHandler as LoginGithubHandler } from './modules/github/handlers/login.handler';
-import { RemoveHandler as RemoveGithubHandler } from './modules/github/handlers/remove.handler';
-import { AccountsRepository as GithubAccountsRepository } from './modules/github/repositories/accounts.repository';
-import { FlowsRepository } from './modules/github/repositories/flows.repository';
-import { CancelService as CancelGithubService } from './modules/github/services/cancel.service';
-import { FinishService as FinishGithubService } from './modules/github/services/finish.service';
-import { ListService as ListGithubService } from './modules/github/services/list.service';
-import { LoginService as LoginGithubService } from './modules/github/services/login.service';
-import { RemoveService as RemoveGithubService } from './modules/github/services/remove.service';
-import { ToolsService as GithubToolsService } from './modules/github/services/tools.service';
-import { CliAdapter as GhAdapter } from './shared/providers/github/adapters/cli.adapter';
+import { CancelHandler as CancelCodeHostHandler } from './modules/code-host/handlers/cancel.handler';
+import { DescribeHandler as DescribeCodeHostHandler } from './modules/code-host/handlers/describe.handler';
+import { FinishHandler as FinishCodeHostHandler } from './modules/code-host/handlers/finish.handler';
+import { ListHandler as ListCodeHostHandler } from './modules/code-host/handlers/list.handler';
+import { LoginHandler as LoginCodeHostHandler } from './modules/code-host/handlers/login.handler';
+import { RemoveHandler as RemoveCodeHostHandler } from './modules/code-host/handlers/remove.handler';
+import { AccountsRepository as CodeHostAccountsRepository } from './modules/code-host/repositories/accounts.repository';
+import { FlowsRepository } from './modules/code-host/repositories/flows.repository';
+import { CancelService as CancelCodeHostService } from './modules/code-host/services/cancel.service';
+import { DescribeService as DescribeCodeHostService } from './modules/code-host/services/describe.service';
+import { FinishService as FinishCodeHostService } from './modules/code-host/services/finish.service';
+import { ListService as ListCodeHostService } from './modules/code-host/services/list.service';
+import { LoginService as LoginCodeHostService } from './modules/code-host/services/login.service';
+import { RemoveService as RemoveCodeHostService } from './modules/code-host/services/remove.service';
+import { ToolsService as CodeHostToolsService } from './modules/code-host/services/tools.service';
+import { GithubCliAdapter } from './shared/providers/code-host/adapters/github-cli.adapter';
 import { ContinueService } from './modules/chats/services/continue.service';
 import { DelegateService } from './modules/chats/services/delegate.service';
 import { SubagentsService } from './modules/chats/services/subagents.service';
@@ -500,35 +502,38 @@ function chatHandlers(
 }
 
 /**
- * As contas do GitHub desta máquina: cada uma numa pasta da pasta privada (`github/<id>`), que o
- * `gh` usa como `GH_CONFIG_DIR`; o login é o fluxo de dispositivo, pelo navegador da pessoa.
+ * A hospedagem do código desta máquina, o GitHub pelo `gh`: as contas, cada uma numa pasta da pasta
+ * privada (`github/<id>`), que o `gh` usa como `GH_CONFIG_DIR`; o login é o fluxo de dispositivo,
+ * pelo navegador da pessoa.
  */
-function githubKit(base: Foundations) {
+function codeHostKit(base: Foundations) {
+  const host = new GithubCliAdapter({ runner: new ChildProcessAdapter(), baseEnv: inheritedEnv() });
   return {
-    accounts: new GithubAccountsRepository(base.documents),
-    github: new GhAdapter({ runner: new ChildProcessAdapter(), baseEnv: inheritedEnv() }),
+    accounts: new CodeHostAccountsRepository(base.documents, host),
+    host,
     link: new MetricsLinkService(base.pulls, base.runs, base.metrics),
   };
 }
 
-function githubHandlers(base: Foundations, kit: ReturnType<typeof githubKit>): Handler[] {
-  const { accounts, github } = kit;
+function codeHostHandlers(base: Foundations, kit: ReturnType<typeof codeHostKit>): Handler[] {
+  const { accounts, host } = kit;
   const flows = new FlowsRepository();
   return [
-    new ListGithubHandler(new ListGithubService(accounts)),
-    new LoginGithubHandler(new LoginGithubService(accounts, github, flows, base.clock)),
-    new FinishGithubHandler(new FinishGithubService(flows, github, accounts)),
-    new CancelGithubHandler(new CancelGithubService(flows, accounts)),
-    new RemoveGithubHandler(new RemoveGithubService(accounts)),
+    new DescribeCodeHostHandler(new DescribeCodeHostService(host)),
+    new ListCodeHostHandler(new ListCodeHostService(accounts)),
+    new LoginCodeHostHandler(new LoginCodeHostService(accounts, host, flows, base.clock)),
+    new FinishCodeHostHandler(new FinishCodeHostService(flows, host, accounts)),
+    new CancelCodeHostHandler(new CancelCodeHostService(flows, accounts)),
+    new RemoveCodeHostHandler(new RemoveCodeHostService(accounts)),
     new MetricsReportHandler(new ReportService(base.metrics)),
     new PullsHandler(new PullsService(base.pulls, base.metrics)),
-    new PullHandler(new DetailsService(github, accounts, base.clock)),
+    new PullHandler(new DetailsService(host, accounts, base.clock)),
   ];
 }
 
-function metricsJob(base: Foundations, gh: ReturnType<typeof githubKit>): Job {
+function metricsJob(base: Foundations, gh: ReturnType<typeof codeHostKit>): Job {
   const projects = new OpenedRepository(base.documents);
-  const sync = new SyncService(base.metrics, gh.github, gh.accounts, base.clock);
+  const sync = new SyncService(base.metrics, gh.host, gh.accounts, base.clock);
   const settle = new SettleService(base.pulls, base.runs, base.metrics);
   const stop = new AbortController();
   async function watch(): Promise<void> {
@@ -671,7 +676,7 @@ async function serve(env: Env): Promise<void> {
   const info = new IdentityService(base.identity, base.lifecycle);
   const kit = sandboxKit(base, folders(env).secret);
   const tests = testing(base, kit);
-  const gh = githubKit(base);
+  const gh = codeHostKit(base);
   const browser = browsing(base);
   const sandboxes = sandboxing(base, kit);
   const history = new TranscriptsRepository(new FsAdapter(base.config));
@@ -696,7 +701,7 @@ async function serve(env: Env): Promise<void> {
     new SaveRoomHandler(new SaveRoomService(base.plans, base.definitions)),
     new RemoveRoomHandler(new RemoveRoomService(base.plans)),
     ...projectHandlers(base),
-    ...githubHandlers(base, gh),
+    ...codeHostHandlers(base, gh),
     ...sandboxes.handlers,
     ...tests.handlers,
     ...browser.handlers,
@@ -707,7 +712,7 @@ async function serve(env: Env): Promise<void> {
       own,
       assign,
       bench: new BenchService(
-        new GithubToolsService(gh.accounts, gh.github, rename, gh.link),
+        new CodeHostToolsService(gh.accounts, gh.host, rename, gh.link),
         browser.tools,
         new ToolboxService(sandboxes.tools, sandboxes.containers, iterate),
         dossier(history, new SpecsRepository(new FsAdapter(base.config)), base.clock),
@@ -768,8 +773,8 @@ async function metrics(env: Env, args: readonly string[]): Promise<void> {
   if (paths.length > 1) fatal('Use metrics [pasta-do-projeto] [--refresh].');
   const project = absolutePath(paths[0] ?? '.');
   if (args.includes('--refresh')) {
-    const gh = githubKit(base);
-    const sync = new SyncService(base.metrics, gh.github, gh.accounts, base.clock);
+    const gh = codeHostKit(base);
+    const sync = new SyncService(base.metrics, gh.host, gh.accounts, base.clock);
     const refreshed = await sync.execute(project, true, base.pulls.forProject(project));
     if (!refreshed.ok) fatal(refreshed.error.message);
     if (refreshed.value.unavailable.length > 0)

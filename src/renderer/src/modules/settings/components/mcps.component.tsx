@@ -9,6 +9,7 @@ import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
+import type { CodeHost } from '../../../../../shared/schemas/code-host.schema';
 import { useCatalog } from '../hooks/use-catalog.hook';
 import { useMcps, type Mcps } from '../hooks/use-mcps.hook';
 import { useWording } from '../hooks/use-wording.hook';
@@ -64,10 +65,17 @@ function Connected({ mcps }: { readonly mcps: Mcps }): ReactElement {
  * duas colunas, como nos próprios Claude Code e Codex. Um servidor fora do catálogo entra pelo
  * endereço HTTP ou por um comando local, nos botões discretos do canto.
  */
-export function McpsComponent({ id }: { readonly id: string }): ReactElement {
+export function McpsComponent({
+  id,
+  host = null,
+}: {
+  readonly id: string;
+  /** A hospedagem do código, como o adapter a declara: o servidor MCP dela entra no catálogo. */
+  readonly host?: CodeHost | null;
+}): ReactElement {
   const wording = useWording();
   const mcps = useMcps(id);
-  const catalog = useCatalog();
+  const catalog = useCatalog(host);
   const [adding, setAdding] = useState<McpServer['transport'] | undefined>();
   const { state, inventory } = mcps;
   const names = new Set(state.status === 'ready' ? state.servers.map((server) => server.name) : []);

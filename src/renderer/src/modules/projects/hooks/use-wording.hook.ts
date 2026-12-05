@@ -58,8 +58,9 @@ interface MetricsWording {
   readonly unmeasured: string;
   readonly events: Readonly<Record<PullEvent['kind'], string>>;
   readonly observingUntil: (date: string) => string;
-  readonly openOnGithub: string;
-  readonly github: {
+  readonly openHint: string;
+  /** O PR como a hospedagem do código o vê agora, no cartão dele. */
+  readonly details: {
     readonly loading: string;
     readonly draft: string;
     readonly by: (author: string) => string;
@@ -520,7 +521,7 @@ const EN: Wording = {
       fixed: 'Fixed after merge',
     },
     pullRequests: 'Pull requests',
-    openPull: (number) => `Open pull request #${number} on GitHub`,
+    openPull: (number) => `Open pull request #${number}`,
     openedByAgent: 'Opened by the agent',
     existingPull: 'PR that already existed',
     interactions: 'Human interactions before opening',
@@ -537,9 +538,9 @@ const EN: Wording = {
       observed: 'Checked',
     },
     observingUntil: (date) => `Observing until ${date}`,
-    openOnGithub: 'Click to open on GitHub',
-    github: {
-      loading: 'Reading GitHub…',
+    openHint: 'Click to open',
+    details: {
+      loading: 'Reading the pull request…',
       draft: 'Draft',
       by: (author) => `by ${author}`,
       files: (count, formatted) => `${formatted} ${count === 1 ? 'file' : 'files'}`,
@@ -751,7 +752,7 @@ const PT: Wording = {
       fixed: 'Corrigido após merge',
     },
     pullRequests: 'Pull requests',
-    openPull: (number) => `Abrir pull request #${number} no GitHub`,
+    openPull: (number) => `Abrir pull request #${number}`,
     openedByAgent: 'Aberto pelo agente',
     existingPull: 'PR que já existia',
     interactions: 'Interações humanas até abrir',
@@ -768,9 +769,9 @@ const PT: Wording = {
       observed: 'Conferido',
     },
     observingUntil: (date) => `Em observação até ${date}`,
-    openOnGithub: 'Clique para abrir no GitHub',
-    github: {
-      loading: 'Lendo o GitHub…',
+    openHint: 'Clique para abrir',
+    details: {
+      loading: 'Lendo o pull request…',
       draft: 'Rascunho',
       by: (author) => `por ${author}`,
       files: (count, formatted) => `${formatted} ${count === 1 ? 'arquivo' : 'arquivos'}`,

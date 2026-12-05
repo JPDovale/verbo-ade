@@ -1,3 +1,4 @@
+import type { CodeHost } from '../../../../../shared/schemas/code-host.schema';
 import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { useText } from '../../language/hooks/use-text.hook';
 
@@ -97,18 +98,6 @@ const PRESETS: readonly PresetSpec[] = [
       http('context7', 'https://mcp.context7.com/mcp', {
         CONTEXT7_API_KEY: valueOf(values, 'key'),
       }),
-  },
-  {
-    id: 'github',
-    section: 'dev',
-    name: 'GitHub',
-    description: {
-      en: 'Repositories, issues and pull requests.',
-      pt: 'Repositórios, issues e pull requests.',
-    },
-    fields: [{ ...TOKEN, label: { en: 'Personal access token', pt: 'Token de acesso pessoal' } }],
-    build: (values) =>
-      http('github', 'https://api.githubcopilot.com/mcp/', bearer(valueOf(values, 'token'))),
   },
   {
     id: 'playwright',
@@ -225,6 +214,27 @@ const PRESETS: readonly PresetSpec[] = [
   },
 ];
 
+/**
+ * O servidor MCP da hospedagem do código, quando o adapter dela declara um: com o id e o nome dela,
+ * logo depois do primeiro da seção de desenvolvimento.
+ */
+function withHost(host: CodeHost | null): readonly PresetSpec[] {
+  const url = host?.mcp ?? null;
+  if (host === null || url === null) return PRESETS;
+  const preset: PresetSpec = {
+    id: host.id,
+    section: 'dev',
+    name: host.label,
+    description: {
+      en: 'Repositories, issues and pull requests.',
+      pt: 'Repositórios, issues e pull requests.',
+    },
+    fields: [{ ...TOKEN, label: { en: 'Personal access token', pt: 'Token de acesso pessoal' } }],
+    build: (values) => http(host.id, url, bearer(valueOf(values, 'token'))),
+  };
+  return [...PRESETS.slice(0, 1), preset, ...PRESETS.slice(1)];
+}
+
 /** Uma seção do catálogo: o nome e os servidores dela. */
 export interface Section {
   readonly id: SectionId;
@@ -235,20 +245,24 @@ export interface Section {
 /**
  * O catálogo de servidores MCP prontos para conectar (como os dos próprios Claude Code e Codex), em
  * seções (desenvolvimento, design…) e no idioma da interface: cada um com o que faz, os campos que
- * pede (um token, uma pasta) e a configuração que nasce deles.
+ * pede (um token, uma pasta) e a configuração que nasce deles. O da hospedagem do código entra
+ * quando ela (`host`, como o adapter a declara) oferece um.
  */
-export function useCatalog(): readonly Section[] {
+export function useCatalog(host: CodeHost | null = null): readonly Section[] {
   const { locale } = useText();
+  const presets = withHost(host);
   const ids = Object.keys(SECTIONS).filter((id): id is SectionId => id in SECTIONS);
   return ids.map((id) => ({
     id,
     title: SECTIONS[id][locale],
-    presets: PRESETS.filter((preset) => preset.section === id).map((preset) => ({
-      id: preset.id,
-      name: preset.name,
-      description: preset.description[locale],
-      fields: preset.fields.map((field) => ({ ...field, label: field.label[locale] })),
-      build: preset.build,
-    })),
+    presets: presets
+      .filter((preset) => preset.section === id)
+      .map((preset) => ({
+        id: preset.id,
+        name: preset.name,
+        description: preset.description[locale],
+        fields: preset.fields.map((field) => ({ ...field, label: field.label[locale] })),
+        build: preset.build,
+      })),
   }));
 }

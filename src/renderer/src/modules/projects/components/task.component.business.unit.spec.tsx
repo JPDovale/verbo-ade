@@ -81,7 +81,7 @@ describe('TaskComponent', () => {
     expect(view.getByRole('img', { name: '2 min 0 s' }).getAttribute('class')).toBe(
       'shrink-0 overflow-hidden rounded-full h-1 w-16',
     );
-    expect(view.getByRole('link', { name: 'Open pull request #7 on GitHub' }).textContent).toBe('');
+    expect(view.getByRole('link', { name: 'Open pull request #7' }).textContent).toBe('');
   });
 
   test('[TASK0-BUS-U05] a task that only iterated with the person says so next to the agent', () => {

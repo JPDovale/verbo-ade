@@ -1,11 +1,24 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
+import type { CodeHost } from '../../../../../shared/schemas/code-host.schema';
 import { useCatalog } from './use-catalog.hook';
+
+/** A hospedagem do código como o adapter do GitHub a declara, com o servidor MCP dela. */
+const GITHUB: CodeHost = {
+  id: 'github',
+  label: 'GitHub',
+  mcp: 'https://api.githubcopilot.com/mcp/',
+};
+
+/** Os ids da seção de desenvolvimento, com a hospedagem dada. */
+function devIds(host: CodeHost | null): string[] | undefined {
+  return renderHook(() => useCatalog(host)).result.current[0]?.presets.map((preset) => preset.id);
+}
 
 describe('useCatalog', () => {
   test('[STCATK-BUS-U01] the servers ready to connect, in sections and in order, described in the language of the interface', () => {
     document.documentElement.lang = 'pt';
-    const { result } = renderHook(() => useCatalog());
+    const { result } = renderHook(() => useCatalog(GITHUB));
     expect(
       result.current.map((section) => [section.title, section.presets.map((preset) => preset.id)]),
     ).toStrictEqual([
@@ -23,9 +36,15 @@ describe('useCatalog', () => {
     document.documentElement.lang = 'en';
   });
 
+  test('[STCATK-BUS-U03] the server of the code host enters only when its adapter declares one', () => {
+    expect(devIds(null)).toStrictEqual(['context7', 'supabase', 'filesystem']);
+    expect(devIds({ ...GITHUB, mcp: null })).toStrictEqual(['context7', 'supabase', 'filesystem']);
+    expect(devIds(GITHUB)).toStrictEqual(['context7', 'github', 'supabase', 'filesystem']);
+  });
+
   test('[STCATK-BUS-U02] each one builds its server from the fields: tokens in headers or variables, a folder as argument', () => {
     document.documentElement.lang = 'en';
-    const { result } = renderHook(() => useCatalog());
+    const { result } = renderHook(() => useCatalog(GITHUB));
     const [context7, github, , filesystem, playwright, , figma, notion] = result.current.flatMap(
       (section) => section.presets,
     );

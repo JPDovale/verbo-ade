@@ -5,8 +5,8 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { ok } from '../../../../shared/kernel/result';
 import { ScriptedMock } from '../../../shared/providers/clock/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
-import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
-import { AccountsRepository } from '../../github/repositories/accounts.repository';
+import { ScriptedMock as GithubMock } from '../../../shared/providers/code-host/mocks/scripted.mock';
+import { AccountsRepository } from '../../code-host/repositories/accounts.repository';
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
@@ -51,7 +51,7 @@ describe('SyncService', () => {
     runs.pull('child', URL, true);
     runs.finish('child', 'succeeded');
 
-    const accounts = new AccountsRepository(privateFiles);
+    const accounts = new AccountsRepository(privateFiles, new GithubMock());
     accounts.put({ id: 'github', login: 'ana' });
     const original = {
       state: 'closed',

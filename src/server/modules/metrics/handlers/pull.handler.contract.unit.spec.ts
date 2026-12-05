@@ -7,8 +7,8 @@ import { dispatch } from '../../../../shared/kernel/dispatch';
 import { ok } from '../../../../shared/kernel/result';
 import { ScriptedMock as ClockMock } from '../../../shared/providers/clock/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
-import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
-import { AccountsRepository } from '../../github/repositories/accounts.repository';
+import { ScriptedMock as GithubMock } from '../../../shared/providers/code-host/mocks/scripted.mock';
+import { AccountsRepository } from '../../code-host/repositories/accounts.repository';
 import { DetailsService } from '../services/details.service';
 import { PullHandler } from './pull.handler';
 
@@ -17,7 +17,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('PullHandler', () => {
   test('[PULL2-CTR-U01] maps the pull operation and answers in its shape', async () => {
-    const accounts = new AccountsRepository(new FsAdapter(join(root, 'private')));
+    const accounts = new AccountsRepository(new FsAdapter(join(root, 'private')), new GithubMock());
     accounts.put({ id: 'github', login: 'ana' });
     const pull = {
       title: 'Login',
