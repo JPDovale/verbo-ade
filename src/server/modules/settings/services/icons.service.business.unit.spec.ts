@@ -41,7 +41,7 @@ describe('IconsService', () => {
 
   test('[ICON1-BUS-U02] a broken appearance file is the answer', () => {
     expect(
-      service(folder({ 'config/appearance.yaml': 'version: 2\n' })).execute('pixel'),
+      service(folder({ 'config/appearance.yaml': 'version: 0\n' })).execute('pixel'),
     ).toStrictEqual({
       ok: false,
       error: {

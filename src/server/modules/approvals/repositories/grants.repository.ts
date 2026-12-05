@@ -3,9 +3,9 @@ import { describeIssues } from '../../../../shared/kernel/issues';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { slugify } from '../../../../shared/kernel/slug';
 import {
-  approvalsFileSchema,
   type Approval,
   type ApprovalsFile,
+  approvalsFileStored,
   type ApprovalsView,
 } from '../../../../shared/schemas/approval.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
@@ -79,7 +79,7 @@ export class GrantsRepository {
   private load(): Result<Branches, AppError> {
     const data = this.documents.readData(FILE);
     if (!data.ok) return data.error.code === 'not-found' ? ok({}) : data;
-    const file = approvalsFileSchema.safeParse(data.value);
+    const file = approvalsFileStored.safeParse(data.value);
     if (!file.success)
       return fail({ code: 'invalid-approvals', message: `${FILE}: ${describeIssues(file.error)}` });
     return ok(file.data.branches);

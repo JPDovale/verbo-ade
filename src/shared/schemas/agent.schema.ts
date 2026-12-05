@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storedFile } from '../kernel/stored';
 import { runtimeSchema } from './harness.schema';
 import { mcpAccessSchema } from './mcp.schema';
 import { avatarSchema, codenameSchema } from './star.schema';
@@ -70,12 +71,28 @@ export const agentFrontmatterSchema = z.strictObject({
   attempts: z.number().int().min(1).max(10).optional(),
 });
 
+/**
+ * O frontmatter como fica no `agent.md`: com a versão do arquivo. Um agente de antes dela (versão 0,
+ * ou escrito à mão sem ela) não muda nada além de ganhar o campo.
+ */
+export const agentFileSchema = agentFrontmatterSchema.extend({ version: z.literal(1) });
+
 /** Um agente: o arquivo inteiro, com o nome dele (`slug`) e o prompt de sistema. */
 export const agentSchema = agentFrontmatterSchema.extend({
   slug: slugSchema,
   systemPrompt: z.string(),
 });
 
+/**
+ * A revisão do arquivo de cada agente (ou sala) quando a lista foi lida: salvar com ela recusa
+ * gravar por cima de uma mudança feita depois por outro (outra janela, outro processo, o git).
+ */
+export const revisionSchema = z.string().min(1);
+export const revisionsSchema = z.record(slugSchema, revisionSchema);
+
 export type Agent = z.infer<typeof agentSchema>;
 export { runtimeSchema, type Runtime } from './harness.schema';
 export type AgentEval = z.infer<typeof agentEvalSchema>;
+
+/** O `agent.md`, com a migração dos de antes da versão. */
+export const agentFileStored = storedFile(agentFileSchema, 1, { 0: (data) => ({ ...data }) });

@@ -41,7 +41,7 @@ describe('ComposerService', () => {
   });
 
   test('[STCMPS-BUS-U02] an invalid file is the failure', () => {
-    expect(service('version: 2\n').execute()).toStrictEqual({
+    expect(service('version: 0\n').execute()).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-settings',

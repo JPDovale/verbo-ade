@@ -7,7 +7,7 @@ import type { ListService } from '../services/list.service';
 
 type Operation = typeof roomsContract.list;
 
-/** `rooms:list`: as salas da pasta de configuração, e as entradas inválidas dela. */
+/** `rooms:list`: as salas da pasta de configuração, as entradas inválidas dela e as revisões. */
 export class ListHandler implements Handler {
   readonly contract = roomsContract.list;
 
@@ -16,7 +16,13 @@ export class ListHandler implements Handler {
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
     const plans = this.service.execute(input.project);
     return Promise.resolve(
-      plans.ok ? ok({ rooms: [...plans.value.rooms], invalid: [...plans.value.invalid] }) : plans,
+      plans.ok
+        ? ok({
+            rooms: [...plans.value.rooms],
+            invalid: [...plans.value.invalid],
+            revisions: plans.value.revisions,
+          })
+        : plans,
     );
   }
 }

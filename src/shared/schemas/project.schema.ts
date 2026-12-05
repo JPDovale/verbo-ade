@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storedFile } from '../kernel/stored';
 import { runtimeSchema, slugSchema } from './agent.schema';
 
 /**
@@ -60,3 +61,8 @@ export const projectSchema = z.strictObject({
 
 export type Manifest = z.infer<typeof manifestSchema>;
 export type Project = z.infer<typeof projectSchema>;
+
+/** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
+export const manifestStored = storedFile(manifestSchema, 1, {});
+export const personFileStored = storedFile(personFileSchema, 1, {});
+export const openedFileStored = storedFile(openedFileSchema, 1, {});

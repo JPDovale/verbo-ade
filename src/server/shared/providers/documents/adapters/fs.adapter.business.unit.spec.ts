@@ -3,8 +3,10 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -332,5 +334,82 @@ describe('FsAdapter', () => {
     expect(documents.appendText('../x.txt', 'x').ok).toBe(false);
     expect(documents.writeBytes('../x.png', 'AA==').ok).toBe(false);
     expect(documents.readBytes('../x.png').ok).toBe(false);
+  });
+
+  test('[FSADP-BUS-U25] a whole write replaces the file at once: no temporary is left, and the permissions stay', () => {
+    const root = rootWith({ 'run.sh': 'echo 1\n' });
+    chmodSync(join(root, 'run.sh'), 0o755);
+    const documents = new FsAdapter(root);
+    expect(documents.writeText('run.sh', 'echo 2\n')).toStrictEqual({ ok: true, value: 'run.sh' });
+    expect(documents.writeBytes('img.png', Buffer.from('png').toString('base64')).ok).toBe(true);
+    expect(documents.writeData('a.yaml', { a: 1 }).ok).toBe(true);
+    expect(readFileSync(join(root, 'run.sh'), 'utf8')).toBe('echo 2\n');
+    expect(statSync(join(root, 'run.sh')).mode & 0o777).toBe(0o755);
+    expect(readdirSync(root).toSorted()).toStrictEqual(['a.yaml', 'img.png', 'run.sh']);
+  });
+
+  test('[FSADP-BUS-U26] with a backup, the same write goes to <file>.bak; without it, no copy', () => {
+    const root = rootWith();
+    const documents = new FsAdapter(root);
+    expect(documents.writeData('chats.yaml', { version: 1 }, true)).toStrictEqual({
+      ok: true,
+      value: 'chats.yaml',
+    });
+    expect(documents.writeMarkdown('c/chat.md', { data: { a: 1 }, body: 'x' }, true).ok).toBe(true);
+    documents.writeData('plain.yaml', { a: 1 });
+    expect(readFileSync(join(root, 'chats.yaml.bak'), 'utf8')).toBe('version: 1\n');
+    expect(readFileSync(join(root, 'c/chat.md.bak'), 'utf8')).toBe('---\na: 1\n---\n\nx');
+    expect(existsSync(join(root, 'plain.yaml.bak'))).toBe(false);
+  });
+
+  test('[FSADP-BUS-U27] a line appended after a cut last line starts on a line of its own', () => {
+    const root = rootWith({ 'log.jsonl': '{"a":1}\n{"b":' });
+    const documents = new FsAdapter(root);
+    expect(documents.appendLine('log.jsonl', '{"c":3}')).toStrictEqual({
+      ok: true,
+      value: 'log.jsonl',
+    });
+    documents.appendLine('log.jsonl', '{"d":4}');
+    documents.appendLine('new/log.jsonl', '{"e":5}');
+    expect(readFileSync(join(root, 'log.jsonl'), 'utf8')).toBe(
+      '{"a":1}\n{"b":\n{"c":3}\n{"d":4}\n',
+    );
+    expect(readFileSync(join(root, 'new/log.jsonl'), 'utf8')).toBe('{"e":5}\n');
+  });
+
+  test('[FSADP-BUS-U28] the tail is the whole lines of the last bytes, and says when it is the whole file', () => {
+    const root = rootWith({ 'log.jsonl': 'um\ndois\ntrês\n' });
+    const documents = new FsAdapter(root);
+    expect(documents.readTail('log.jsonl', 8)).toStrictEqual({
+      ok: true,
+      value: { text: 'três\n', whole: false },
+    });
+    expect(documents.readTail('log.jsonl', 100)).toStrictEqual({
+      ok: true,
+      value: { text: 'um\ndois\ntrês\n', whole: true },
+    });
+    expect(documents.readTail('none.jsonl', 8)).toStrictEqual(missing('none.jsonl'));
+  });
+
+  test('[FSADP-BUS-U29] quarantine moves a file or a folder aside, with the time in its name', () => {
+    const root = rootWith({ 'tests/t1/run.yaml': 'x', 'pending/a.json': '{' });
+    const documents = new FsAdapter(root);
+    const file = documents.quarantine('pending/a.json');
+    const folder = documents.quarantine('tests/t1');
+    expect(file.ok && file.value.startsWith('quarantine/pending/a.json.')).toBe(true);
+    expect(folder.ok && folder.value.startsWith('quarantine/tests/t1.')).toBe(true);
+    expect(existsSync(join(root, 'pending/a.json'))).toBe(false);
+    expect(readdirSync(join(root, 'quarantine/tests')).length).toBe(1);
+    expect(documents.quarantine('none.json')).toStrictEqual(missing('none.json'));
+  });
+
+  test('[FSADP-BUS-U30] the revision changes with the content, and there is none without the file', () => {
+    const root = rootWith({ 'a.md': 'um' });
+    const documents = new FsAdapter(root);
+    const first = documents.revision('a.md');
+    expect(documents.revision('a.md')).toStrictEqual(first);
+    documents.writeText('a.md', 'dois');
+    expect(documents.revision('a.md')).not.toStrictEqual(first);
+    expect(documents.revision('b.md')).toStrictEqual({ ok: true, value: null });
   });
 });

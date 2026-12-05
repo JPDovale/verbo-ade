@@ -50,6 +50,7 @@ describe('TranscriptsRepository', () => {
     expect(readFileSync(join(dir, 'chats/2026-11-26-t1/chat.md'), 'utf8')).toBe(
       [
         '---',
+        'version: 1',
         'title: Arquivos',
         'runtime:',
         '  provider: claude-code',
@@ -92,7 +93,7 @@ describe('TranscriptsRepository', () => {
       error: {
         code: 'invalid-chat',
         message:
-          'chats/x/chat.md: runtime: Invalid input: expected object, received undefined; createdAt: Invalid input: expected string, received undefined; (raiz): Unrecognized key: "provider"',
+          'chats/x/chat.md: runtime: Invalid input: expected object, received undefined; createdAt: Invalid input: expected string, received undefined',
       },
     });
   });
@@ -272,5 +273,95 @@ describe('TranscriptsRepository', () => {
       value: { ...CHAT, id: 'pedido' },
     });
     expect(transcripts.root('nenhum')).toStrictEqual(transcripts.read('nenhum'));
+  });
+
+  test('[CHTRAN-BUS-U14] a last line cut in the middle is a cut: an end becomes a failed end, another event an error that names it', () => {
+    const dir = root();
+    const transcripts = new TranscriptsRepository(new FsAdapter(dir));
+    transcripts.save(CHAT);
+    const file = join(dir, 'chats/2026-11-26-t1/messages.jsonl');
+    writeFileSync(
+      file,
+      '{"type":"user","at":"a","text":"oi","images":[]}\n{"type":"end","at":"b","ok":tr',
+    );
+    expect(transcripts.events(CHAT)).toStrictEqual({
+      ok: true,
+      value: [
+        { type: 'user', at: 'a', text: 'oi', images: [] },
+        { type: 'end', at: 'b', ok: false },
+      ],
+    });
+    writeFileSync(file, '{"type":"text","at":"c","text":"me');
+    transcripts.append(CHAT.id, { type: 'end', at: 'd', ok: true });
+    expect(readFileSync(file, 'utf8')).toBe(
+      '{"type":"text","at":"c","text":"me\n{"type":"end","at":"d","ok":true}\n',
+    );
+    expect(transcripts.events(CHAT)).toStrictEqual({
+      ok: true,
+      value: [
+        {
+          type: 'error',
+          at: 'c',
+          message: 'messages.jsonl, linha 1: não é JSON (um evento text cortado).',
+        },
+        { type: 'end', at: 'd', ok: true },
+      ],
+    });
+  });
+
+  test('[CHTRAN-BUS-U15] the last turn comes from the end of the history, however long it is', () => {
+    const dir = root();
+    const transcripts = new TranscriptsRepository(new FsAdapter(dir));
+    transcripts.save(CHAT);
+    expect(transcripts.lastTurn(CHAT)).toStrictEqual({ ok: true, value: [] });
+    const old = { type: 'text' as const, at: 'a', text: 'x'.repeat(1000) };
+    const user = { type: 'user' as const, at: 'b', text: 'de novo', images: [] };
+    const long = { type: 'text' as const, at: 'c', text: 'y'.repeat(300_000) };
+    Array.from({ length: 200 }, () => transcripts.append(CHAT.id, old));
+    transcripts.append(CHAT.id, user);
+    transcripts.append(CHAT.id, long);
+    expect(transcripts.lastTurn(CHAT)).toStrictEqual({ ok: true, value: [user, long] });
+  });
+
+  test('[CHTRAN-BUS-U16] a history without a user message is the whole turn', () => {
+    const dir = root();
+    const transcripts = new TranscriptsRepository(new FsAdapter(dir));
+    transcripts.save(CHAT);
+    const text = { type: 'text' as const, at: 'a', text: 'oi' };
+    transcripts.append(CHAT.id, text);
+    expect(transcripts.lastTurn(CHAT)).toStrictEqual({ ok: true, value: [text] });
+  });
+
+  test('[CHTRAN-BUS-U17] the context lives in context.json, never in the chat.md, and reads back with the chat', () => {
+    const dir = root();
+    const transcripts = new TranscriptsRepository(new FsAdapter(dir));
+    transcripts.save(CHAT);
+    const chatFile = join(dir, 'chats/2026-11-26-t1/chat.md');
+    const before = readFileSync(chatFile, 'utf8');
+    const context = { at: 'x', used: 1200, live: true as const };
+    expect(transcripts.saveContext(CHAT.id, context)).toStrictEqual({ ok: true, value: context });
+    expect(readFileSync(chatFile, 'utf8')).toBe(before);
+    expect(
+      JSON.parse(readFileSync(join(dir, 'chats/2026-11-26-t1/context.json'), 'utf8')),
+    ).toStrictEqual({
+      version: 1,
+      context,
+    });
+    expect(transcripts.read(CHAT.id)).toStrictEqual({ ok: true, value: { ...CHAT, context } });
+    transcripts.save({ ...CHAT, title: 'Outro', context: { at: 'y', used: 5 } });
+    expect(readFileSync(chatFile, 'utf8').includes('used')).toBe(false);
+    expect(transcripts.read(CHAT.id)).toStrictEqual({
+      ok: true,
+      value: { ...CHAT, title: 'Outro', context: { at: 'y', used: 5 } },
+    });
+  });
+
+  test('[CHTRAN-BUS-U18] a broken chat.md is read from its last good copy, so the chat stays in the list', () => {
+    const dir = root();
+    const transcripts = new TranscriptsRepository(new FsAdapter(dir));
+    transcripts.save(CHAT);
+    writeFileSync(join(dir, 'chats/2026-11-26-t1/chat.md'), '---\ntitle: [cortado');
+    expect(transcripts.read(CHAT.id)).toStrictEqual({ ok: true, value: CHAT });
+    expect(transcripts.list()).toStrictEqual({ ok: true, value: { chats: [CHAT], invalid: [] } });
   });
 });

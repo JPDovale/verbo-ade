@@ -61,7 +61,7 @@ describe('RemoveService', () => {
   });
 
   test('[AGREMS-BUS-U03] an invalid bindings.yaml fails the removal after the file is gone', () => {
-    const { config, service } = folders('version: 2\nagents: {}\n');
+    const { config, service } = folders('version: 0\nagents: {}\n');
     expect(service.execute('writer')).toStrictEqual({
       ok: false,
       error: {

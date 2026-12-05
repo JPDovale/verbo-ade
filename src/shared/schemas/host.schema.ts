@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storedFile } from '../kernel/stored';
 import { serverInfoSchema } from './wire.schema';
 
 /**
@@ -34,3 +35,6 @@ export type HostFile = z.infer<typeof hostFileSchema>;
 export type HostStatus = z.infer<typeof hostStatusSchema>;
 export type LinkState = z.infer<typeof linkStateSchema>;
 export type Command = z.infer<typeof commandSchema>;
+
+/** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
+export const hostFileStored = storedFile(hostFileSchema, 1, {});

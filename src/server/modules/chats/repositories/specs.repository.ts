@@ -80,7 +80,7 @@ export class SpecsRepository {
     const steps = [
       () => this.documents.writeText(`${folder}/${VERSIONS}/${String(entry.version)}.md`, text),
       () => this.documents.writeText(`${folder}/${CURRENT}`, text),
-      () => this.documents.appendText(`${folder}/${LOG}`, `${JSON.stringify(entry)}\n`),
+      () => this.documents.appendLine(`${folder}/${LOG}`, JSON.stringify(entry)),
     ];
     for (const step of steps) {
       const done = step();

@@ -343,6 +343,15 @@
       },
       "level": "unit"
     },
+    "src/structure/migrations.ts": {
+      "code": "MIGRAT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/structure/palette.ts": {
       "code": "PALETT",
       "categories": {
@@ -444,6 +453,15 @@
     },
     "src/structure/window.ts": {
       "code": "WINDOW",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/structure/writes.ts": {
+      "code": "WRITES",
       "categories": {
         "business": true,
         "validation": false,

@@ -87,7 +87,15 @@ describe('RecordService', () => {
       value: { ...CHAT, title: 'Liste os arquivos', lastAt: AT },
     });
     expect(readFileSync(join(dir, '.gitignore'), 'utf8')).toBe(
-      '# Verbo ADE: a saída dos comandos dos chats fica só nesta máquina\nchats/*/outputs/\n\n# Verbo ADE: a saída das execuções de testes fica só nesta máquina\ntests/*/output.log\n\n# Verbo ADE: a mesma saída com as cores, também só nesta máquina\ntests/*/output.ansi\n',
+      [
+        '# Verbo ADE: a saída dos comandos dos chats fica só nesta máquina\nchats/*/outputs/\n',
+        '# Verbo ADE: a saída das execuções de testes fica só nesta máquina\ntests/*/output.log\n',
+        '# Verbo ADE: a mesma saída com as cores, também só nesta máquina\ntests/*/output.ansi\n',
+        '# Verbo ADE: as cópias de segurança dos arquivos (a última gravação boa) ficam só aqui\n*.bak\n',
+        '# Verbo ADE: o uso da janela de contexto ao vivo de cada chat fica só aqui\ncontext.json\n',
+        '# Verbo ADE: o lock do processo que usa a pasta (com o PID dele)\nserver.lock\n',
+        '# Verbo ADE: os arquivos que não valiam, postos de lado, ficam só aqui\nquarantine/\n',
+      ].join('\n'),
     );
   });
 

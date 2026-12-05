@@ -3,7 +3,7 @@ import { parseEnv } from '../../../../shared/kernel/dotenv';
 import { describeIssues } from '../../../../shared/kernel/issues';
 import { diskPathIn, verboFolderOf } from '../../../../shared/kernel/place';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import { recipeSchema, type Recipe } from '../../../../shared/schemas/sandbox.schema';
+import { type Recipe, recipeStored } from '../../../../shared/schemas/sandbox.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 
 /** Na `.verbo` de um projeto: como a aplicação sobe num sandbox. */
@@ -26,7 +26,7 @@ export class RecipesRepository {
     if (!data.ok) return data.error.code === 'not-found' ? ok(null) : data;
     if (data.value === null)
       return fail({ code: 'invalid-recipe', message: `.verbo/${FILE}: a receita está vazia.` });
-    const recipe = recipeSchema.safeParse(data.value);
+    const recipe = recipeStored.safeParse(data.value);
     if (!recipe.success)
       return fail({
         code: 'invalid-recipe',

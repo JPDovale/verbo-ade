@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storedFile } from '../kernel/stored';
 import type { AppError } from '../kernel/error';
 import type { Result } from '../kernel/result';
 import { runtimeSchema, slugSchema, type Runtime } from './agent.schema';
@@ -133,6 +134,12 @@ export const chatFrontmatterSchema = z.strictObject({
   /** O uso da janela de contexto no fim do último turno (a seção lateral mostra). */
   context: contextSchema.optional(),
 });
+
+/**
+ * O frontmatter como fica no `chat.md`: com a versão do arquivo. Um chat de antes dela (versão 0)
+ * não muda nada além de ganhar o campo.
+ */
+export const chatFileSchema = chatFrontmatterSchema.extend({ version: z.literal(1) });
 
 /** Um chat: o frontmatter e o id (a pasta). */
 export const chatSchema = chatFrontmatterSchema.extend({ id: chatIdSchema });
@@ -519,3 +526,10 @@ export type Launch = (
   text: string,
   before?: (chat: Chat) => void,
 ) => Result<Promise<Result<Reply, AppError>>, AppError>;
+
+/** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
+export const chatLinksFileStored = storedFile(chatLinksFileSchema, 1, {});
+export const chatFileStored = storedFile(chatFileSchema, 1, { 0: (data) => ({ ...data }) });
+/** O uso da janela de contexto ao vivo, ao lado do `chat.md` (`context.json`), regravado a cada leitura. */
+export const contextFileSchema = z.strictObject({ version: z.literal(1), context: contextSchema });
+export const contextFileStored = storedFile(contextFileSchema, 1, {});

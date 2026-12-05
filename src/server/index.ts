@@ -247,6 +247,7 @@ import { FsAdapter } from './shared/providers/documents/adapters/fs.adapter';
 import { ExecFileAdapter } from './shared/providers/git/adapters/exec-file.adapter';
 import { NodeProcessAdapter } from './shared/providers/lifecycle/adapters/node-process.adapter';
 import { ChildProcessAdapter } from './shared/providers/processes/adapters/child-process.adapter';
+import { PidFileAdapter } from './shared/providers/lock/adapters/pid-file.adapter';
 import { SealedFileAdapter } from './shared/providers/secrets/adapters/sealed-file.adapter';
 import { WebsocketAdapter } from './shared/providers/transport/adapters/websocket.adapter';
 import {
@@ -288,6 +289,19 @@ function folders(env: Env): { config: string; secret: string; socket: string } {
     secret,
     socket: serverSocket(secret),
   };
+}
+
+/**
+ * Toma o lock da pasta de configuração (`server.lock`, com o PID do dono) antes de mexer em qualquer
+ * arquivo dela: um segundo processo não grava por cima. Sem ele, `needed` encerra; senão só avisa.
+ */
+function holdLock(env: Env, needed: boolean): boolean {
+  const lock = new PidFileAdapter(join(folders(env).config, 'server.lock'));
+  const held = lock.acquire();
+  if (!held.ok && needed) fatal(held.error.message);
+  if (!held.ok) process.stderr.write(`${held.error.message} Só leitura: nada é gravado.\n`);
+  if (held.ok) process.once('exit', () => lock.release());
+  return held.ok;
 }
 
 /** O que mais de um grupo de handlers usa: os repositórios das pastas e o cofre. */
@@ -667,6 +681,7 @@ function hostHandlers(base: Foundations, info: IdentityService) {
 
 /** A montagem do servidor: o único lugar que cria adapters, repositórios, services e handlers. */
 async function serve(env: Env): Promise<void> {
+  holdLock(env, true);
   const base = foundations(env);
   // A impressão do código fica a de agora: depois de uma atualização, a interface vê a diferença.
   base.lifecycle.identity();
@@ -765,24 +780,32 @@ function manageService(env: Env, command: 'install' | 'uninstall'): void {
   say(`Serviço ${command === 'install' ? 'instalado' : 'removido'}: ${result.value}`);
 }
 
+/**
+ * O relatório de métricas de um projeto. Com o servidor rodando (ele tem o lock), o CLI só lê: a
+ * observação nova (`--refresh`) e o acerto das execuções gravam, e ficam com o servidor.
+ */
 async function metrics(env: Env, args: readonly string[]): Promise<void> {
-  const base = foundations(env);
   const paths = args.filter((arg) => arg !== '--refresh');
   if (paths.length > 1) fatal('Use metrics [pasta-do-projeto] [--refresh].');
   const project = absolutePath(paths[0] ?? '.');
-  if (args.includes('--refresh')) {
-    const gh = codeHostKit(base);
-    const sync = new SyncService(base.metrics, gh.host, gh.accounts, base.clock);
-    const refreshed = await sync.execute(project, true, base.pulls.forProject(project));
-    if (!refreshed.ok) fatal(refreshed.error.message);
-    if (refreshed.value.unavailable.length > 0)
-      process.stderr.write(`Sem observação nova para: ${refreshed.value.unavailable.join(', ')}\n`);
-  }
-  const settled = new SettleService(base.pulls, base.runs, base.metrics).execute();
+  const held = holdLock(env, args.includes('--refresh'));
+  const base = foundations(env);
+  if (args.includes('--refresh')) await refreshMetrics(base, project);
+  const settled = held ? new SettleService(base.pulls, base.runs, base.metrics).execute() : ok(0);
   if (!settled.ok) fatal(settled.error.message);
   const report = new ReportService(base.metrics).execute(project);
   if (!report.ok) fatal(report.error.message);
   say(JSON.stringify(report.value, null, 2));
+}
+
+/** A observação nova dos PRs do projeto, pelo code-host. */
+async function refreshMetrics(base: Foundations, project: string): Promise<void> {
+  const gh = codeHostKit(base);
+  const sync = new SyncService(base.metrics, gh.host, gh.accounts, base.clock);
+  const refreshed = await sync.execute(project, true, base.pulls.forProject(project));
+  if (!refreshed.ok) fatal(refreshed.error.message);
+  if (refreshed.value.unavailable.length > 0)
+    process.stderr.write(`Sem observação nova para: ${refreshed.value.unavailable.join(', ')}\n`);
 }
 
 /** Um shell da conta que não é shell de verdade: sem ele, o ambiente fica o herdado. */

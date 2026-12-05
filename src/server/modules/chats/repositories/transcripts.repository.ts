@@ -3,9 +3,11 @@ import { describeIssues } from '../../../../shared/kernel/issues';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import {
   chatEventSchema,
-  chatFrontmatterSchema,
+  chatFileStored,
   chatIdSchema,
+  contextFileStored,
   type Chat,
+  type ChatContext,
   type ChatEvent,
 } from '../../../../shared/schemas/chat.schema';
 import type { Finding } from '../../../../shared/schemas/settings.schema';
@@ -17,6 +19,16 @@ const FOLDER = 'chats';
 const FILE = 'chat.md';
 /** Na pasta de um chat: o histórico, um evento por linha, só de acréscimo. */
 const MESSAGES = 'messages.jsonl';
+/**
+ * Na pasta de um chat: o uso da janela de contexto ao vivo, regravado a cada leitura do provedor
+ * (fora do `chat.md`, que só muda quando o chat muda).
+ */
+const CONTEXT = 'context.json';
+/** Quanto do fim do histórico se lê de cada vez atrás do último turno (cresce até achá-lo). */
+const TAIL_BYTES = 64 * 1024;
+/** O começo de uma linha cortada (o processo caiu no meio dela): o tipo do evento e a hora. */
+const CUT_TYPE = /^\{"type":"([a-z-]+)"/;
+const CUT_AT = /"at":"([^"]+)"/;
 /** As imagens do chat (versionadas com ele). */
 const ATTACHMENTS = 'attachments';
 /** A saída inteira de cada comando (só local: o `.gitignore` da raiz ignora). */
@@ -39,19 +51,39 @@ function checkId(id: string): Result<string, AppError> {
     : fail({ code: 'invalid-chat-id', message: describeIssues(name.error) });
 }
 
+/**
+ * Uma linha cortada no meio (o processo caiu enquanto a gravava). O fim de turno cortado ainda é o
+ * fim do turno (sem sucesso): senão o turno, que acabou, seria retomado de novo a cada subida. Outro
+ * evento cortado vira um erro no lugar dele.
+ */
+function cutLine(line: string, where: string, at: string): ChatEvent {
+  const type = CUT_TYPE.exec(line)?.[1];
+  const when = CUT_AT.exec(line)?.[1] ?? at;
+  if (type === 'end') return { type: 'end', at: when, ok: false };
+  const what = type === undefined ? '' : ` (um evento ${type} cortado)`;
+  return { type: 'error', at: when, message: `${MESSAGES}, ${where}: não é JSON${what}.` };
+}
+
 /** Uma linha do histórico, validada; a que não vale vira um erro no lugar dela (nada some calado). */
-function parseLine(line: string, index: number, at: string): ChatEvent {
+function parseLine(line: string, where: string, at: string): ChatEvent {
   try {
     const event = chatEventSchema.safeParse(JSON.parse(line));
     if (event.success) return event.data;
-    return {
-      type: 'error',
-      at,
-      message: `${MESSAGES}, linha ${index + 1}: ${describeIssues(event.error)}`,
-    };
+    return { type: 'error', at, message: `${MESSAGES}, ${where}: ${describeIssues(event.error)}` };
   } catch {
-    return { type: 'error', at, message: `${MESSAGES}, linha ${index + 1}: não é JSON.` };
+    return cutLine(line, where, at);
   }
+}
+
+/** Os eventos de um pedaço do histórico (`whole`: desde a primeira linha, com o número de cada uma). */
+function parseText(text: string, whole: boolean, at: string): ChatEvent[] {
+  return text
+    .split('\n')
+    .flatMap((line, index) =>
+      line.trim() === ''
+        ? []
+        : [parseLine(line, whole ? `linha ${String(index + 1)}` : 'perto do fim', at)],
+    );
 }
 
 /** Quando o chat teve a última mensagem (um chat de antes, sem ela, quando nasceu). */
@@ -71,19 +103,44 @@ function callerOf(chat: Chat): string | undefined {
 export class TranscriptsRepository {
   constructor(private readonly documents: DocumentsProvider) {}
 
+  /**
+   * O chat: o `chat.md` (migrado; quando ele não vale, a cópia `chat.md.bak`) e o contexto ao vivo do
+   * `context.json` (o de um chat de antes dele fica no `chat.md`).
+   */
   read(id: string): Result<Chat, AppError> {
     const name = checkId(id);
     if (!name.ok) return name;
-    const path = `${folderOf(id)}/${FILE}`;
-    const document = this.documents.readMarkdown(path);
-    if (!document.ok) return document;
-    const frontmatter = chatFrontmatterSchema.safeParse(document.value.data);
-    if (!frontmatter.success)
-      return fail({
-        code: 'invalid-chat',
-        message: `${path}: ${describeIssues(frontmatter.error)}`,
-      });
-    return ok({ ...frontmatter.data, id });
+    const file = chatFileStored.load(
+      (path) => {
+        const document = this.documents.readMarkdown(path);
+        return document.ok ? ok(document.value.data) : document;
+      },
+      `${folderOf(id)}/${FILE}`,
+      'invalid-chat',
+      true,
+    );
+    if (!file.ok) return file;
+    const { version: _version, ...frontmatter } = file.value;
+    const context = this.context(id) ?? frontmatter.context;
+    return ok({ ...frontmatter, ...(context === undefined ? {} : { context }), id });
+  }
+
+  /** O contexto ao vivo do chat (nenhum sem o `context.json`, ou com um que não vale: é só a vista). */
+  private context(id: string): ChatContext | undefined {
+    const data = this.documents.readData(`${folderOf(id)}/${CONTEXT}`);
+    const file = data.ok ? contextFileStored.safeParse(data.value) : undefined;
+    return file?.success === true ? file.data.context : undefined;
+  }
+
+  /** Grava o contexto ao vivo no `context.json`, sem tocar no `chat.md`. */
+  saveContext(id: string, context: ChatContext): Result<ChatContext, AppError> {
+    const name = checkId(id);
+    if (!name.ok) return name;
+    const written = this.documents.writeData(`${folderOf(id)}/${CONTEXT}`, {
+      version: contextFileStored.version,
+      context,
+    });
+    return written.ok ? ok(context) : written;
   }
 
   /** Os chats, da última mensagem mais nova para a mais antiga. */
@@ -109,16 +166,22 @@ export class TranscriptsRepository {
     });
   }
 
-  /** Grava o `chat.md` (criando o chat, com as pastas de imagens e de saídas). */
+  /**
+   * Grava o `chat.md` (e a cópia `chat.md.bak`), criando o chat, com as pastas de imagens e de saídas.
+   * O contexto vai para o `context.json`.
+   */
   save(chat: Chat): Result<Chat, AppError> {
-    const { id, ...frontmatter } = chat;
+    const { id, context, ...frontmatter } = chat;
     const name = checkId(id);
     if (!name.ok) return name;
-    const written = this.documents.writeMarkdown(`${folderOf(id)}/${FILE}`, {
-      data: frontmatter,
-      body: '',
-    });
+    const written = this.documents.writeMarkdown(
+      `${folderOf(id)}/${FILE}`,
+      { data: { version: chatFileStored.version, ...frontmatter }, body: '' },
+      true,
+    );
     if (!written.ok) return written;
+    const live = context === undefined ? undefined : this.saveContext(id, context);
+    if (live?.ok === false) return live;
     const prepared = [ATTACHMENTS, OUTPUTS]
       .map((folder) => this.documents.prepare(`${folderOf(id)}/${folder}`))
       .find((result) => !result.ok);
@@ -171,12 +234,9 @@ export class TranscriptsRepository {
     return ok(current);
   }
 
-  /** Acrescenta um evento ao fim do histórico. */
+  /** Acrescenta um evento ao fim do histórico (uma última linha cortada é fechada antes). */
   append(id: string, event: ChatEvent): Result<ChatEvent, AppError> {
-    const written = this.documents.appendText(
-      `${folderOf(id)}/${MESSAGES}`,
-      `${JSON.stringify(event)}\n`,
-    );
+    const written = this.documents.appendLine(`${folderOf(id)}/${MESSAGES}`, JSON.stringify(event));
     return written.ok ? ok(event) : written;
   }
 
@@ -184,12 +244,24 @@ export class TranscriptsRepository {
   events(chat: Chat): Result<ChatEvent[], AppError> {
     const text = this.documents.readText(`${folderOf(chat.id)}/${MESSAGES}`);
     if (!text.ok) return text.error.code === 'not-found' ? ok([]) : text;
-    const lines = text.value.split('\n');
-    return ok(
-      lines.flatMap((line, index) =>
-        line.trim() === '' ? [] : [parseLine(line, index, chat.createdAt)],
-      ),
-    );
+    return ok(parseText(text.value, true, chat.createdAt));
+  }
+
+  /**
+   * O último turno: os eventos da última mensagem da pessoa em diante (sem ela, o histórico todo).
+   * Lido só do fim do arquivo, num pedaço que cresce até achar a mensagem: o histórico cresce sem
+   * limite, e a retomada e a varredura só precisam do último turno.
+   */
+  lastTurn(chat: Chat): Result<ChatEvent[], AppError> {
+    const path = `${folderOf(chat.id)}/${MESSAGES}`;
+    for (let bytes = TAIL_BYTES; ; bytes *= 4) {
+      const tail = this.documents.readTail(path, bytes);
+      if (!tail.ok) return tail.error.code === 'not-found' ? ok([]) : tail;
+      const events = parseText(tail.value.text, tail.value.whole, chat.createdAt);
+      const start = events.findLastIndex((event) => event.type === 'user');
+      if (start >= 0) return ok(events.slice(start));
+      if (tail.value.whole) return ok(events);
+    }
   }
 
   /** Grava uma imagem em `attachments/`: o caminho no chat e o absoluto (o Codex lê do disco). */

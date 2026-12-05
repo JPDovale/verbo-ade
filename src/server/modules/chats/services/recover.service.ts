@@ -56,7 +56,7 @@ export class RecoverService {
     const abandoned: string[] = [];
     for (const chat of archive.value.chats) {
       if (this.turns.isRunning(chat.id)) continue;
-      const events = this.transcripts.events(chat);
+      const events = this.transcripts.lastTurn(chat);
       const pending = events.ok ? pendingOf(events.value) : undefined;
       if (!pending) continue;
       if (pending.resumes >= MAX_RESUMES) {
@@ -89,7 +89,7 @@ export class RecoverService {
       tasks,
     );
     if (sent.ok || sent.error.code === 'busy') return;
-    const events = this.transcripts.events(chat);
+    const events = this.transcripts.lastTurn(chat);
     const now = events.ok ? pendingOf(events.value) : undefined;
     if (now?.resumes === pending.resumes)
       this.close(chat, `Não deu para retomar o turno: ${sent.error.message}`);

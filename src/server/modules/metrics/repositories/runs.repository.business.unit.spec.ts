@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, assert, describe, expect, test } from 'vitest';
@@ -406,5 +406,24 @@ describe('RunsRepository', () => {
     };
     expect(runs.iterates(helper)).toBe(false);
     expect(runs.iterates({ ...helper, subagent: undefined })).toBe(true);
+  });
+
+  test('[RUNS0-BUS-U11] a pending execution that does not read is put in quarantine, and the others still come back', () => {
+    const project = folder();
+    const secret = folder();
+    const privateFiles = new FsAdapter(secret);
+    const disk = new FsAdapter('/');
+    new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
+    new RunsRepository(privateFiles, disk, new ScriptedMock(AT, [ID])).start(
+      chatFor(project, 'parent', 'polaris'),
+      'chat',
+    );
+    writeFileSync(join(secret, `metrics/pending/${ONE}.json`), '{"execution":');
+    writeFileSync(join(secret, `metrics/pending/${TWO}.json`), '{"version":1}');
+    const restored = new RunsRepository(privateFiles, disk, new ScriptedMock(AT, []));
+    expect(restored.restore()).toStrictEqual({ ok: true, value: 1 });
+    expect(restored.has('parent')).toBe(true);
+    expect(readdirSync(join(secret, 'metrics/pending'))).toStrictEqual([`${ID}.json`]);
+    expect(readdirSync(join(secret, 'quarantine/metrics/pending')).length).toBe(2);
   });
 });

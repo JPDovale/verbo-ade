@@ -52,8 +52,7 @@ describe('ListService', () => {
           {
             scope: 'project',
             path: broken,
-            message:
-              '.verbo/verbo.yaml: version: Invalid input: expected 1; name: Invalid input: expected string, received undefined',
+            message: '.verbo/verbo.yaml: name: Invalid input: expected string, received undefined',
           },
         ],
       },

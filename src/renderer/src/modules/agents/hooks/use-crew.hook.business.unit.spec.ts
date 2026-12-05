@@ -11,8 +11,8 @@ describe('useCrew', () => {
   test('[USECRE-BUS-U01] reads the agents and the rooms of the place, and reads them again when the revision changes', async () => {
     const calls: unknown[] = [];
     const answers: Record<string, unknown> = {
-      'agents:list': ok({ agents: [], invalid: [] }),
-      'rooms:list': ok({ rooms: [], invalid: [] }),
+      'agents:list': ok({ agents: [], invalid: [], revisions: {} }),
+      'rooms:list': ok({ rooms: [], invalid: [], revisions: {} }),
     };
     window.verbo = bridgeOf(verboContracts, (channel, input) => {
       calls.push([channel, input]);

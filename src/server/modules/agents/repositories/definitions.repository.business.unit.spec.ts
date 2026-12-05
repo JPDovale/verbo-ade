@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, assert, describe, expect, test } from 'vitest';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
 import type { Agent } from '../../../../shared/schemas/agent.schema';
@@ -167,7 +167,7 @@ describe('DefinitionsRepository', () => {
     });
   });
 
-  test('[AGDEFR-BUS-U05] a frontmatter outside the schema names the file and every problem', () => {
+  test('[AGDEFR-BUS-U05] a frontmatter outside the schema names the file and the problem, ignoring an unknown field', () => {
     const dir = root();
     put(
       dir,
@@ -176,6 +176,7 @@ describe('DefinitionsRepository', () => {
         '---',
         'name: Misto',
         'color: red',
+        'attempts: 20',
         'runtime:',
         '  provider: codex',
         '  model: gpt-5',
@@ -193,7 +194,7 @@ describe('DefinitionsRepository', () => {
       ok: false,
       error: {
         code: 'invalid-agent',
-        message: 'agents/mixed/agent.md: (raiz): Unrecognized key: "color"',
+        message: 'agents/mixed/agent.md: attempts: Too big: expected number to be <=10',
       },
     });
   });
@@ -262,6 +263,7 @@ describe('DefinitionsRepository', () => {
     expect(readFileSync(join(dir, 'agents/reviewer/agent.md'), 'utf8')).toBe(
       [
         '---',
+        'version: 1',
         'name: Revisor',
         'description: Revisa os PRs.',
         'runtime:',
@@ -443,5 +445,31 @@ describe('DefinitionsRepository', () => {
     expect(definitions.script('revisor', 'sumido.sh').ok).toBe(false);
     expect(definitions.scripts('../fora').ok).toBe(false);
     expect(existsSync(join(dir, 'agents/fuga.sh'))).toBe(false);
+  });
+
+  test('[AGDEFR-BUS-U21] saving with the revision it was opened at refuses to overwrite a later change', () => {
+    const dir = root();
+    const definitions = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'));
+    definitions.write(reviewer);
+    const opened = definitions.revisions();
+    assert(opened.ok);
+    const revision = opened.value['reviewer'];
+    expect(definitions.write({ ...reviewer, description: 'Outra.' }, undefined, revision).ok).toBe(
+      true,
+    );
+    expect(definitions.write(reviewer, undefined, revision)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'stale-agent',
+        message: 'agents/reviewer/agent.md mudou depois de aberto: abra de novo antes de salvar.',
+      },
+    });
+    const now = definitions.revisions();
+    assert(now.ok);
+    expect(Object.keys(now.value)).toStrictEqual(['reviewer']);
+    expect(definitions.write(reviewer, undefined, now.value['reviewer'])).toStrictEqual({
+      ok: true,
+      value: reviewer,
+    });
   });
 });

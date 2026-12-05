@@ -1,8 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
-import { describeIssues } from '../../../../shared/kernel/issues';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import {
-  connectionsFileSchema,
+  connectionsFileStored,
   type Connection,
 } from '../../../../shared/schemas/connection.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
@@ -10,20 +9,22 @@ import type { DocumentsProvider } from '../../../shared/providers/documents/docu
 /** As contas desta máquina, na pasta privada. */
 const FILE = 'connections.yaml';
 
-/** `connections.yaml`: a lista de contas, validada (sem arquivo, nenhuma conta). */
+/**
+ * `connections.yaml`: a lista de contas, validada (sem arquivo, nenhuma conta). Cada gravação deixa
+ * a mesma cópia em `connections.yaml.bak`, lida quando o principal não vale.
+ */
 export class RegistryRepository {
   constructor(private readonly documents: DocumentsProvider) {}
 
   list(): Result<readonly Connection[], AppError> {
-    const data = this.documents.readData(FILE);
-    if (!data.ok) return data.error.code === 'not-found' ? ok([]) : data;
-    const file = connectionsFileSchema.safeParse(data.value);
-    if (!file.success)
-      return fail({
-        code: 'invalid-connections',
-        message: `${FILE}: ${describeIssues(file.error)}`,
-      });
-    return ok(file.data.connections);
+    const file = connectionsFileStored.load(
+      (path) => this.documents.readData(path),
+      FILE,
+      'invalid-connections',
+      true,
+    );
+    if (!file.ok) return file.error.code === 'not-found' ? ok([]) : file;
+    return ok(file.value.connections);
   }
 
   find(id: string): Result<Connection, AppError> {
@@ -69,7 +70,7 @@ export class RegistryRepository {
     connections: readonly Connection[],
     changed: Connection,
   ): Result<Connection, AppError> {
-    const written = this.documents.writeData(FILE, { version: 1, connections });
+    const written = this.documents.writeData(FILE, { version: 1, connections }, true);
     return written.ok ? ok(changed) : written;
   }
 }

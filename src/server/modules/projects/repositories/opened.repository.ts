@@ -1,7 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { describeIssues } from '../../../../shared/kernel/issues';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import { openedFileSchema } from '../../../../shared/schemas/project.schema';
+import { openedFileStored } from '../../../../shared/schemas/project.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 
 /** Os projetos abertos nesta máquina, na pasta privada: os caminhos são desta máquina. */
@@ -14,7 +14,7 @@ export class OpenedRepository {
   all(): Result<readonly string[], AppError> {
     const data = this.documents.readData(FILE);
     if (!data.ok) return data.error.code === 'not-found' ? ok([]) : data;
-    const file = openedFileSchema.safeParse(data.value);
+    const file = openedFileStored.safeParse(data.value);
     if (!file.success)
       return fail({ code: 'invalid-projects', message: `${FILE}: ${describeIssues(file.error)}` });
     return ok(file.data.projects);

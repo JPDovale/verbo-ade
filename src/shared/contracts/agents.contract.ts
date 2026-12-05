@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { agentSchema, scriptFileSchema, slugSchema } from '../schemas/agent.schema';
+import {
+  agentSchema,
+  revisionSchema,
+  revisionsSchema,
+  scriptFileSchema,
+  slugSchema,
+} from '../schemas/agent.schema';
 import { projectPathSchema } from '../schemas/project.schema';
 import { findingSchema } from '../schemas/settings.schema';
 import { defineContract } from '../kernel/contract';
@@ -16,7 +22,11 @@ const scriptsSchema = z.record(scriptFileSchema, z.string());
 export const agentsContract = defineContract('agents', {
   list: {
     input: z.strictObject({ project }),
-    output: z.strictObject({ agents: z.array(agentSchema), invalid: z.array(findingSchema) }),
+    output: z.strictObject({
+      agents: z.array(agentSchema),
+      invalid: z.array(findingSchema),
+      revisions: revisionsSchema,
+    }),
   },
   get: { input: bySlug, output: agentSchema },
   /**
@@ -24,7 +34,11 @@ export const agentsContract = defineContract('agents', {
    * arquivos. Um eval que aponta para um script que não existe é recusado.
    */
   save: {
-    input: agentSchema.extend({ project, scripts: scriptsSchema.optional() }),
+    input: agentSchema.extend({
+      project,
+      scripts: scriptsSchema.optional(),
+      revision: revisionSchema.optional(),
+    }),
     output: agentSchema,
   },
   /** Os scripts dos evals de um agente (a pasta `evals/` dele). */

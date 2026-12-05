@@ -42,11 +42,17 @@ const list = { channel: 'agents:list', input: {} } as const;
 
 describe('useLibrary', () => {
   test('[USELIB-BUS-U01] starts loading, then lists the agents once', async () => {
-    const calls = mainAnswering({ 'agents:list': ok({ agents: [vega], invalid: [] }) });
+    const calls = mainAnswering({
+      'agents:list': ok({ agents: [vega], invalid: [], revisions: {} }),
+    });
     const { result } = renderHook(() => useLibrary());
     expect(result.current.state).toStrictEqual({ status: 'loading' });
     await waitFor(() =>
-      expect(result.current.state).toStrictEqual({ status: 'ready', agents: [vega] }),
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        agents: [vega],
+        revisions: {},
+      }),
     );
     expect(calls).toStrictEqual([list]);
   });
@@ -61,22 +67,22 @@ describe('useLibrary', () => {
 
   test('[USELIB-BUS-U03] create saves the agent and lists the agents again', async () => {
     const answers: Record<string, unknown> = {
-      'agents:list': ok({ agents: [], invalid: [] }),
+      'agents:list': ok({ agents: [], invalid: [], revisions: {} }),
       'agents:save': ok(vega),
     };
     const calls = mainAnswering(answers);
     const { result } = renderHook(() => useLibrary());
     await waitFor(() => expect(calls).toHaveLength(1));
-    answers['agents:list'] = ok({ agents: [vega], invalid: [] });
+    answers['agents:list'] = ok({ agents: [vega], invalid: [], revisions: {} });
     const failure = await act(() => result.current.create(vega));
     expect(failure).toBe(undefined);
-    expect(result.current.state).toStrictEqual({ status: 'ready', agents: [vega] });
+    expect(result.current.state).toStrictEqual({ status: 'ready', agents: [vega], revisions: {} });
     expect(calls).toStrictEqual([list, { channel: 'agents:save', input: vega }, list]);
   });
 
   test('[USELIB-BUS-U04] a refused create hands back the error and does not list again', async () => {
     const calls = mainAnswering({
-      'agents:list': ok({ agents: [], invalid: [] }),
+      'agents:list': ok({ agents: [], invalid: [], revisions: {} }),
       'agents:save': fail(refused),
     });
     const { result } = renderHook(() => useLibrary());
@@ -88,7 +94,7 @@ describe('useLibrary', () => {
 
   test('[USELIB-BUS-U05] with a project, lists and saves the agents of its .verbo', async () => {
     const answers: Record<string, unknown> = {
-      'agents:list': ok({ agents: [vega], invalid: [] }),
+      'agents:list': ok({ agents: [vega], invalid: [], revisions: {} }),
       'agents:save': ok(vega),
     };
     const calls = mainAnswering(answers);
@@ -102,9 +108,9 @@ describe('useLibrary', () => {
     ]);
   });
 
-  test('[USELIB-BUS-U06] save writes an agent with the scripts of its evals and lists again; a refusal is the error', async () => {
+  test('[USELIB-BUS-U06] save writes an agent with the scripts of its evals and the revision of the list, and lists again; a refusal is the error', async () => {
     const answers: Record<string, unknown> = {
-      'agents:list': ok({ agents: [vega], invalid: [] }),
+      'agents:list': ok({ agents: [vega], invalid: [], revisions: { vega: 'r1' } }),
       'agents:save': ok(vega),
     };
     const calls = mainAnswering(answers);
@@ -117,9 +123,9 @@ describe('useLibrary', () => {
     expect(await act(() => result.current.save(vega, {}))).toStrictEqual(refused);
     expect(calls.map((call) => call.input)).toStrictEqual([
       { project: '/home/ana/loja' },
-      { ...vega, project: '/home/ana/loja', scripts: { 'lint.sh': 'pnpm lint\n' } },
+      { ...vega, project: '/home/ana/loja', scripts: { 'lint.sh': 'pnpm lint\n' }, revision: 'r1' },
       { project: '/home/ana/loja' },
-      { ...vega, project: '/home/ana/loja', scripts: {} },
+      { ...vega, project: '/home/ana/loja', scripts: {}, revision: 'r1' },
     ]);
   });
 });

@@ -1,7 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { describeIssues } from '../../../../shared/kernel/issues';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import { hostFileSchema, type HostFile } from '../../../../shared/schemas/host.schema';
+import { type HostFile, hostFileStored } from '../../../../shared/schemas/host.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 import type { LifecycleProvider } from '../../../shared/providers/lifecycle/lifecycle.provider';
@@ -20,7 +20,7 @@ export class IdentityRepository {
   current(): Result<HostFile, AppError> {
     const data = this.documents.readData(FILE);
     if (!data.ok) return data.error.code === 'not-found' ? this.create() : data;
-    const file = hostFileSchema.safeParse(data.value);
+    const file = hostFileStored.safeParse(data.value);
     if (!file.success)
       return fail({ code: 'invalid-server', message: `${FILE}: ${describeIssues(file.error)}` });
     return ok(file.data);

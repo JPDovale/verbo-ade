@@ -2,12 +2,12 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { verboFolderOf } from '../../../../shared/kernel/place';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import {
-  executionSchema,
-  pullEventSchema,
-  taskPullSchema,
   type Execution,
+  executionStored,
   type PullEvent,
+  pullEventStored,
   type TaskPull,
+  taskPullStored,
 } from '../../../../shared/schemas/metrics.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 
@@ -39,7 +39,7 @@ export class RecordsRepository {
     for (const path of files.value) {
       const data = this.disk.readData(path);
       if (!data.ok) return data;
-      const parsed = executionSchema.safeParse(data.value);
+      const parsed = executionStored.safeParse(data.value);
       if (!parsed.success) return this.invalid(path);
       executions.push(parsed.data);
     }
@@ -55,7 +55,7 @@ export class RecordsRepository {
     for (const path of files.value) {
       const data = this.disk.readData(path);
       if (!data.ok) return data;
-      const event = pullEventSchema.safeParse(data.value);
+      const event = pullEventStored.safeParse(data.value);
       if (!event.success || event.data.pullRequest.toLowerCase() !== url.toLowerCase())
         return this.invalid(path);
       events.push(event.data);
@@ -65,7 +65,7 @@ export class RecordsRepository {
 
   append(project: string, entry: PullEvent): Result<string, AppError> {
     const folder = eventFolder(project, entry.pullRequest);
-    const parsed = pullEventSchema.safeParse(entry);
+    const parsed = pullEventStored.safeParse(entry);
     if (folder === undefined || !parsed.success) return this.invalid(entry.pullRequest);
     const event = {
       ...parsed.data,
@@ -94,7 +94,7 @@ export class RecordsRepository {
       for (const path of files.value) {
         const data = this.disk.readData(path);
         if (!data.ok) return data;
-        const parsed = taskPullSchema.safeParse(data.value);
+        const parsed = taskPullStored.safeParse(data.value);
         if (!parsed.success || parsed.data.taskId !== task.name) return this.invalid(path);
         pulls.push(parsed.data);
       }
@@ -108,7 +108,7 @@ export class RecordsRepository {
    * interações medidas vence sem elas.
    */
   linkTask(project: string, pull: TaskPull): Result<TaskPull, AppError> {
-    const parsed = taskPullSchema.safeParse({ ...pull, url: pull.url.toLowerCase() });
+    const parsed = taskPullStored.safeParse({ ...pull, url: pull.url.toLowerCase() });
     const match = PULL.exec(pull.url);
     if (!parsed.success || !match) return this.invalid(pull.url);
     const next = parsed.data;
@@ -118,7 +118,7 @@ export class RecordsRepository {
     const other = this.otherPull(folder, name);
     if (other !== undefined) return other;
     const stored = this.disk.readData(path);
-    const before = stored.ok ? taskPullSchema.safeParse(stored.value).data : undefined;
+    const before = stored.ok ? taskPullStored.safeParse(stored.value).data : undefined;
     if (before !== undefined && !better(next, before)) return ok(before);
     const written = this.disk.publish(path, `${JSON.stringify(next, null, 2)}\n`, true);
     return written.ok ? ok(next) : written;
@@ -134,7 +134,7 @@ export class RecordsRepository {
     const path = `${folder}/${other.name}`;
     const data = this.disk.readData(path);
     if (!data.ok) return data;
-    const kept = taskPullSchema.safeParse(data.value);
+    const kept = taskPullStored.safeParse(data.value);
     return kept.success ? ok(kept.data) : this.invalid(path);
   }
 

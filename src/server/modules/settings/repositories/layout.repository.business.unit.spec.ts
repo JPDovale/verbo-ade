@@ -67,13 +67,12 @@ describe('LayoutRepository', () => {
     });
   });
 
-  test('[STLAYR-BUS-U04] a config/appearance.yaml outside the schema names every problem', () => {
+  test('[STLAYR-BUS-U04] a config/appearance.yaml outside the schema names the problems, ignoring what a newer version adds', () => {
     expect(configured('version: 2\nlanguage: es\ncolor: red\n').appearance()).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-settings',
-        message:
-          'config/appearance.yaml: language: Invalid option: expected one of "en"|"pt"; version: Invalid input: expected 1; (raiz): Unrecognized key: "color"',
+        message: 'config/appearance.yaml: language: Invalid option: expected one of "en"|"pt"',
       },
     });
   });
