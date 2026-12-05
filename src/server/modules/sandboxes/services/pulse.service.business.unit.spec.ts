@@ -52,7 +52,7 @@ function world() {
   records.put(record('subindo', 20001));
   const plans = new PlanService(new RecipesRepository(disk), disk, new YamlAdapter());
   const health = new HealthService(records, plans, table, runs);
-  return { runs, table, pulse: new PulseService(runs, health) };
+  return { runs, table, records, record, pulse: new PulseService(runs, records, health) };
 }
 
 describe('PulseService', () => {
@@ -71,6 +71,14 @@ describe('PulseService', () => {
 
   test('[PULSE-BUS-U02] with nothing up, nothing is checked', async () => {
     const { table, pulse } = world();
+    expect(await pulse.execute()).toStrictEqual({ ok: true, value: [] });
+    expect(table.probed).toStrictEqual([]);
+  });
+
+  test('a test slot that is up is left to its batteries', async () => {
+    const { runs, records, record, table, pulse } = world();
+    records.put({ ...record('vaga', 20002), kind: 'slot' });
+    runs.set('vaga', 'running');
     expect(await pulse.execute()).toStrictEqual({ ok: true, value: [] });
     expect(table.probed).toStrictEqual([]);
   });

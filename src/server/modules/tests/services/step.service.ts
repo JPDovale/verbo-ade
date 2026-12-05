@@ -35,7 +35,8 @@ export class StepService {
     const running = this.suite.execute(ready.slot, next, env, run.id);
     void running.then(
       (result) => this.keep(run, ready, result),
-      () => undefined,
+      // A falha da bateria chega a quem esperou por ela (a promessa devolvida); aqui, nada a guardar.
+      () => null,
     );
     return running;
   }

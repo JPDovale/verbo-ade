@@ -73,6 +73,7 @@ function world() {
   const launch = new LaunchService(records, runs, stage, run);
   const shutdown = new ShutdownService(
     runs,
+    records,
     new StopService(records, runs, new ViewService(runs), docker),
   );
   /** Um sandbox preparado e gravado, com a porta dada. */
@@ -92,7 +93,7 @@ function world() {
     records.put(record);
     return record;
   };
-  return { runs, supervisor, docker, launch, shutdown, sandbox };
+  return { records, runs, supervisor, docker, launch, shutdown, sandbox };
 }
 
 describe('ShutdownService', () => {
@@ -118,5 +119,13 @@ describe('ShutdownService', () => {
   test('[SHUTDO-BUS-U02] with nothing running there is nothing to stop', async () => {
     const { shutdown } = world();
     expect(await shutdown.execute()).toStrictEqual({ ok: true, value: [] });
+  });
+
+  test('a test slot with something running is left to the test queue', async () => {
+    const { records, runs, shutdown, sandbox } = world();
+    records.put({ ...sandbox('vaga', 20003), kind: 'slot' });
+    runs.set('vaga', 'running');
+    expect(await shutdown.execute()).toStrictEqual({ ok: true, value: [] });
+    expect(runs.status('vaga')).toBe('running');
   });
 });
