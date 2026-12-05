@@ -370,6 +370,15 @@
       },
       "level": "unit"
     },
+    "src/structure/modules.ts": {
+      "code": "MODULE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/structure/palette.ts": {
       "code": "PALETT",
       "categories": {
@@ -435,6 +444,15 @@
     },
     "src/structure/shells.ts": {
       "code": "SHELLS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/structure/singletons.ts": {
+      "code": "SINGLE",
       "categories": {
         "business": true,
         "validation": false,

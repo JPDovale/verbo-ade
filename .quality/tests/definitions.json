@@ -5572,33 +5572,6 @@
       },
       "level": "unit"
     },
-    "src/server/modules/settings/services/font.service.ts": {
-      "code": "SEFONS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/settings/services/icons.service.ts": {
-      "code": "ICON1",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/settings/services/language.service.ts": {
-      "code": "SELANS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/server/modules/settings/services/packs.service.ts": {
       "code": "PACK0",
       "categories": {
@@ -5610,15 +5583,6 @@
     },
     "src/server/modules/settings/services/remember.service.ts": {
       "code": "STREMS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/settings/services/theme.service.ts": {
-      "code": "SETHMS",
       "categories": {
         "business": true,
         "validation": false,

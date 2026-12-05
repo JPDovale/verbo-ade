@@ -75,7 +75,7 @@ describe('PulseService', () => {
     expect(table.probed).toStrictEqual([]);
   });
 
-  test('a test slot that is up is left to its batteries', async () => {
+  test('[PULSE-BUS-U03] a test slot that is up is left to its batteries', async () => {
     const { runs, records, record, table, pulse } = world();
     records.put({ ...record('vaga', 20002), kind: 'slot' });
     runs.set('vaga', 'running');

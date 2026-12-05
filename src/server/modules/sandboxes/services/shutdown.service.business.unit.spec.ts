@@ -121,7 +121,7 @@ describe('ShutdownService', () => {
     expect(await shutdown.execute()).toStrictEqual({ ok: true, value: [] });
   });
 
-  test('a test slot with something running is left to the test queue', async () => {
+  test('[SHUTDO-BUS-U03] a test slot with something running is left to the test queue', async () => {
     const { records, runs, shutdown, sandbox } = world();
     records.put({ ...sandbox('vaga', 20003), kind: 'slot' });
     runs.set('vaga', 'running');

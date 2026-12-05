@@ -83,7 +83,7 @@ describe('AppearanceService', () => {
     });
   });
 
-  test('changes the theme in config/appearance.yaml and answers the new appearance', () => {
+  test('[SEAPPS-BUS-U04] changes the theme in config/appearance.yaml and answers the new appearance', () => {
     const dir = configured('version: 1\ntheme: claro\n');
     expect(service(dir).execute({ theme: 'escuro' })).toStrictEqual({
       ok: true,
@@ -92,7 +92,7 @@ describe('AppearanceService', () => {
     expect(saved(dir)).toBe('version: 1\ntheme: escuro\n');
   });
 
-  test('without config/appearance.yaml, a change creates it with the default settings and the change', () => {
+  test('[SEAPPS-BUS-U05] without config/appearance.yaml, a change creates it with the default settings and the change', () => {
     const dir = root();
     expect(service(dir).execute({ theme: 'sepia' })).toStrictEqual({
       ok: true,
@@ -101,7 +101,7 @@ describe('AppearanceService', () => {
     expect(saved(dir)).toBe('version: 1\ntheme: sepia\n');
   });
 
-  test('changes the icon pack keeping the rest of the appearance, and null goes back to the default', () => {
+  test('[SEAPPS-BUS-U06] changes the icon pack keeping the rest of the appearance, and null goes back to the default', () => {
     const dir = configured('version: 1\ntheme: nord\n');
     expect(service(dir).execute({ icons: 'pixel' })).toStrictEqual({
       ok: true,
@@ -114,7 +114,7 @@ describe('AppearanceService', () => {
     expect(saved(dir)).toBe('version: 1\ntheme: nord\n');
   });
 
-  test('changes the font keeping the theme, and null takes it out of config/appearance.yaml', () => {
+  test('[SEAPPS-BUS-U07] changes the font keeping the theme, and null takes it out of config/appearance.yaml', () => {
     const dir = configured('version: 1\ntheme: claro\nfont: Inter\n');
     expect(service(dir).execute({ font: 'Fira Sans' })).toStrictEqual({
       ok: true,
@@ -128,7 +128,7 @@ describe('AppearanceService', () => {
     expect(saved(dir)).toBe('version: 1\ntheme: claro\n');
   });
 
-  test('changes the language keeping the theme, and answers the new appearance', () => {
+  test('[SEAPPS-BUS-U08] changes the language keeping the theme, and answers the new appearance', () => {
     const dir = configured('version: 1\ntheme: claro\nlanguage: en\n');
     expect(service(dir).execute({ language: 'pt' })).toStrictEqual({
       ok: true,
@@ -137,7 +137,7 @@ describe('AppearanceService', () => {
     expect(saved(dir)).toBe('version: 1\ntheme: claro\nlanguage: pt\n');
   });
 
-  test('a change over an invalid config/appearance.yaml is the failure, and the file stays as it was', () => {
+  test('[SEAPPS-BUS-U09] a change over an invalid config/appearance.yaml is the failure, and the file stays as it was', () => {
     const dir = configured('version: 0\n');
     expect(service(dir).execute({ theme: 'escuro' })).toStrictEqual(broken);
     expect(service(dir).execute({ icons: 'pixel' })).toStrictEqual(broken);
@@ -146,7 +146,7 @@ describe('AppearanceService', () => {
     expect(saved(dir)).toBe('version: 0\n');
   });
 
-  test('a change in a folder that cannot be written is the failure', () => {
+  test('[SEAPPS-BUS-U10] a change in a folder that cannot be written is the failure', () => {
     const dir = configured('version: 1\n');
     expect(readOnly(dir).execute({ theme: 'escuro' })).toStrictEqual({ ok: false, error: locked });
     expect(readOnly(dir).execute({ font: 'Fira Sans' })).toStrictEqual({

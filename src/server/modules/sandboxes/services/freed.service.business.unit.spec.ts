@@ -122,7 +122,7 @@ describe('FreedService', () => {
     expect(runs.status('b')).toBe('queued');
   });
 
-  test('a test slot that stops opens nothing: it does not hold a place in the limit', async () => {
+  test('[FREED-BUS-U04] a test slot that stops opens nothing: it does not hold a place in the limit', async () => {
     const { project, records, runs, start, freed } = world();
     records.put({ ...sandboxOf(project, 'vaga', folder(), folder()), kind: 'slot' });
     records.setLimit(project, 1);
