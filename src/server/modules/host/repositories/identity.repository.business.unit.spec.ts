@@ -85,9 +85,9 @@ describe('IdentityRepository', () => {
     expect(identity.current()).toStrictEqual({ ok: true, value: created });
   });
 
-  test('[IDENTI-BUS-U05] a file out of the schema is invalid-server', () => {
+  test('[IDENTI-BUS-U05] a file of a version with no migration is invalid-server', () => {
     const documents = new FsAdapter(tempDir());
-    documents.writeData('server.json', { ...created, version: 2 });
+    documents.writeData('server.json', { ...created, version: 0 });
     const identity = new IdentityRepository(
       documents,
       new ScriptedMock(INSTANT, ['s1']),

@@ -69,8 +69,8 @@ describe('WindowComponent (triggers)', () => {
         triggers: [REVIEW],
         invalid: [{ project: SITE.path, path: '.verbo/triggers/ruim.yaml', message: 'cron: ruim' }],
       }),
-      'agents:list': ok({ agents: [VEGA], invalid: [] }),
-      'rooms:list': ok({ rooms: [], invalid: [] }),
+      'agents:list': ok({ agents: [VEGA], invalid: [], revisions: {} }),
+      'rooms:list': ok({ rooms: [], invalid: [], revisions: {} }),
     });
     const { view, opened } = page();
     expect(view.getByText('Automations').tagName).toBe('SPAN');

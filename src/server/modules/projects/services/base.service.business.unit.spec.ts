@@ -95,7 +95,7 @@ describe('BaseService', () => {
   });
 
   test('[BASE1-BUS-U07] an invalid verbo.yaml is refused, and stays as it was', () => {
-    const repo = repoWith('version: 2\n');
+    const repo = repoWith('version: 0\n');
     expect(serviceFor([repo]).execute(repo, 'main')).toStrictEqual({
       ok: false,
       error: {
@@ -104,6 +104,6 @@ describe('BaseService', () => {
           '.verbo/verbo.yaml: version: Invalid input: expected 1; name: Invalid input: expected string, received undefined',
       },
     });
-    expect(readFileSync(join(repo, '.verbo/verbo.yaml'), 'utf8')).toBe('version: 2\n');
+    expect(readFileSync(join(repo, '.verbo/verbo.yaml'), 'utf8')).toBe('version: 0\n');
   });
 });

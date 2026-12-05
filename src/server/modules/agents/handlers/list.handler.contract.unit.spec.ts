@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -25,6 +26,14 @@ function handler(dir: string): ListHandler {
   return new ListHandler(
     new ListService(new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'))),
   );
+}
+
+/** A revisão que o disco dá ao arquivo: os 16 primeiros dígitos do sha256 do conteúdo. */
+function revisionAt(dir: string, path: string): string {
+  return createHash('sha256')
+    .update(readFileSync(join(dir, path)))
+    .digest('hex')
+    .slice(0, 16);
 }
 
 describe('ListHandler (contract)', () => {
@@ -66,6 +75,7 @@ describe('ListHandler (contract)', () => {
             message: 'agents/README: a pasta agents só guarda uma pasta por agente.',
           },
         ],
+        revisions: { writer: revisionAt(dir, 'agents/writer/agent.md') },
       },
     });
   });
@@ -73,7 +83,7 @@ describe('ListHandler (contract)', () => {
   test('[AGLISH-CTR-U03] an empty folder answers empty lists', async () => {
     expect(await dispatch(handler(root()), {})).toStrictEqual({
       ok: true,
-      value: { agents: [], invalid: [] },
+      value: { agents: [], invalid: [], revisions: {} },
     });
   });
 });

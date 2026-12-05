@@ -88,7 +88,7 @@ describe('ValidateService', () => {
     expect(
       service(
         {
-          'config/appearance.yaml': 'version: 2\n',
+          'config/appearance.yaml': 'version: 0\n',
           'notes.md': '',
           'agents/broken/agent.md': '---\nname: Quebrado\n---\n',
           'agents/writer/agent.md': WRITER,

@@ -1,5 +1,13 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
@@ -12,6 +20,44 @@ const IV_BYTES = 12;
 const TAG_BYTES = 16;
 /** O cabeçalho de um arquivo selado: o formato muda, o cabeçalho também. */
 const MAGIC = Buffer.from('VRB1');
+
+function reason(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Grava os bytes num temporário novo ao lado do arquivo, só do dono e forçado ao disco. */
+function staged(file: string, data: Buffer): string {
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  writeFileSync(temporary, data, { flag: 'wx', mode: 0o600, flush: true });
+  return temporary;
+}
+
+/** Troca o arquivo inteiro de uma vez (renomeando o temporário por cima): nunca fica a metade. */
+function replace(file: string, data: Buffer): void {
+  const temporary = staged(file, data);
+  try {
+    renameSync(temporary, file);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
+/**
+ * Cria o arquivo só se ele não existe, já inteiro (o temporário ligado com o nome final). Quem
+ * perde a corrida para outro processo fica com `false`, e o arquivo é o do outro.
+ */
+function create(file: string, data: Buffer): boolean {
+  const temporary = staged(file, data);
+  try {
+    linkSync(temporary, file);
+    return true;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') return false;
+    throw error;
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
 
 /**
  * Cada segredo num arquivo `<nome>.sec` da pasta, selado com AES-256-GCM. A chave fica num arquivo
@@ -36,18 +82,24 @@ export class SealedFileAdapter extends SecretsProvider {
     return ok(join(this.folder, `${name}.sec`));
   }
 
-  /** A chave do cofre: a do arquivo, ou uma nova (gravada só para o dono) na primeira vez. */
+  /**
+   * A chave do cofre: a do arquivo, ou uma nova (gravada só para o dono) na primeira vez. Dois
+   * processos criando ao mesmo tempo ficam com a mesma: o que perde a corrida lê a do outro.
+   */
   private key(): Result<Buffer, AppError> {
-    if (existsSync(this.keyFile)) {
+    try {
+      if (!existsSync(this.keyFile)) {
+        mkdirSync(dirname(this.keyFile), { recursive: true, mode: 0o700 });
+        const key = randomBytes(KEY_BYTES);
+        if (create(this.keyFile, key)) return ok(key);
+      }
       const key = readFileSync(this.keyFile);
       return key.length === KEY_BYTES
         ? ok(key)
         : fail({ code: 'invalid-key', message: `A chave do cofre (${this.keyFile}) não serve.` });
+    } catch (error) {
+      return fail({ code: 'vault-failed', message: `${this.keyFile}: ${reason(error)}` });
     }
-    const key = randomBytes(KEY_BYTES);
-    mkdirSync(dirname(this.keyFile), { recursive: true, mode: 0o700 });
-    writeFileSync(this.keyFile, key, { mode: 0o600, flag: 'wx' });
-    return ok(key);
   }
 
   override save(name: string, value: string): Result<string, AppError> {
@@ -58,11 +110,13 @@ export class SealedFileAdapter extends SecretsProvider {
     const iv = randomBytes(IV_BYTES);
     const cipher = createCipheriv(ALGORITHM, key.value, iv);
     const sealed = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
-    mkdirSync(this.folder, { recursive: true, mode: 0o700 });
-    writeFileSync(file.value, Buffer.concat([MAGIC, iv, cipher.getAuthTag(), sealed]), {
-      mode: 0o600,
-    });
-    return ok(name);
+    try {
+      mkdirSync(this.folder, { recursive: true, mode: 0o700 });
+      replace(file.value, Buffer.concat([MAGIC, iv, cipher.getAuthTag(), sealed]));
+      return ok(name);
+    } catch (error) {
+      return fail({ code: 'vault-failed', message: `${file.value}: ${reason(error)}` });
+    }
   }
 
   override read(name: string): Result<string, AppError> {

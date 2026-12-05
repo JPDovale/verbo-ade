@@ -3,7 +3,7 @@ import { describeIssues } from '../../../../shared/kernel/issues';
 import { verboFolderOf } from '../../../../shared/kernel/place';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { slugSchema, type Runtime } from '../../../../shared/schemas/agent.schema';
-import { personFileSchema } from '../../../../shared/schemas/project.schema';
+import { personFileStored } from '../../../../shared/schemas/project.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 
 /** Na `.verbo` de um projeto: um arquivo por pessoa, versionado com o projeto. */
@@ -107,7 +107,7 @@ export class PeopleRepository {
       return data.error.code === 'not-found'
         ? ok({ runtimes: {}, accounts: {}, triggers: [] })
         : data;
-    const file = personFileSchema.safeParse(data.value);
+    const file = personFileStored.safeParse(data.value);
     if (!file.success)
       return fail({
         code: 'invalid-person',

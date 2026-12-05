@@ -35,7 +35,7 @@ describe('ManifestsRepository', () => {
   test('[PJMANR-BUS-U03] a manifest out of the format is an error that points the file', () => {
     const dir = project();
     mkdirSync(join(dir, '.verbo'));
-    writeFileSync(join(dir, '.verbo/verbo.yaml'), 'version: 2\nname: Loja\n');
+    writeFileSync(join(dir, '.verbo/verbo.yaml'), 'version: 0\nname: Loja\n');
     expect(new ManifestsRepository(disk).read(dir)).toStrictEqual({
       ok: false,
       error: {

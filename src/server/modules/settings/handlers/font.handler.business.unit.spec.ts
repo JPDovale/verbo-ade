@@ -56,7 +56,7 @@ describe('FontHandler', () => {
   });
 
   test('[SEFONH-BUS-U02] a failure of the service is the answer', async () => {
-    expect(await handler(configured('version: 2\n')).handle({ font: 'Fira Sans' })).toStrictEqual({
+    expect(await handler(configured('version: 0\n')).handle({ font: 'Fira Sans' })).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-settings',

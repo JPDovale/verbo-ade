@@ -56,7 +56,7 @@ describe('AccountsRepository (github)', () => {
 
   test('[GHACC-BUS-U03] a file that is not the one of the accounts is told', () => {
     const dir = folder();
-    writeFileSync(join(dir, 'github.yaml'), 'version: 2\naccounts: []\n');
+    writeFileSync(join(dir, 'github.yaml'), 'version: 0\naccounts: []\n');
     const accounts = new AccountsRepository(new FsAdapter(dir), new CodeHostMock());
     expect(accounts.all().ok).toBe(false);
     expect(accounts.put({ id: 'github-t1', login: 'ana' }).ok).toBe(false);

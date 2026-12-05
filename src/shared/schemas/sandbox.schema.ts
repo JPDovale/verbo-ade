@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storedFile } from '../kernel/stored';
 import { branchSchema, projectPathSchema } from './project.schema';
 
 /** O nome de uma variável de ambiente: letras, dígitos e `_`, sem começar por dígito. */
@@ -356,3 +357,9 @@ export type Suite = z.infer<typeof suiteSchema>;
 export type SuiteResult = z.infer<typeof suiteResultSchema>;
 export type TestRun = z.infer<typeof testRunSchema>;
 export type TestCacheEntry = z.infer<typeof testCacheEntrySchema>;
+
+/** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
+export const recipeStored = storedFile(recipeSchema, 1, {});
+export const sandboxesFileStored = storedFile(sandboxesFileSchema, 1, {});
+export const testRunFileStored = storedFile(testRunFileSchema, 1, {});
+export const testCacheFileStored = storedFile(testCacheFileSchema, 1, {});

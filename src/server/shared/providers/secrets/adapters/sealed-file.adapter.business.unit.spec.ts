@@ -1,4 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -141,5 +149,32 @@ describe('SealedFileAdapter', () => {
       ['a--b', '-a', '', 'a_b'].map(refusal),
     );
     expect(existsSync(keyFile)).toBe(false);
+  });
+
+  test('[SEALED-BUS-U10] two adapters that both find no key end up on the same one', () => {
+    const { folder, keyFile } = vault();
+    const first = new SealedFileAdapter(folder, keyFile);
+    const second = new SealedFileAdapter(folder, keyFile);
+    expect(first.save('a', 'x')).toStrictEqual({ ok: true, value: 'a' });
+    expect(second.save('b', 'y')).toStrictEqual({ ok: true, value: 'b' });
+    expect(first.read('b')).toStrictEqual({ ok: true, value: 'y' });
+    expect(second.read('a')).toStrictEqual({ ok: true, value: 'x' });
+  });
+
+  test('[SEALED-BUS-U11] a key that cannot be created is vault-failed, never a thrown error', () => {
+    const root = tempFolder();
+    writeFileSync(join(root, 'keys'), 'um arquivo no lugar da pasta');
+    const keyFile = join(root, 'keys', 'vault.key');
+    const saved = new SealedFileAdapter(join(root, 'vault'), keyFile).save('a', 'x');
+    expect(saved.ok).toBe(false);
+    expect(!saved.ok && saved.error.code).toBe('vault-failed');
+  });
+
+  test('[SEALED-BUS-U12] saving again replaces the whole file, with nothing left beside it', () => {
+    const { secrets, folder } = vault();
+    secrets.save('claude-main', 'sk-1');
+    secrets.save('claude-main', 'sk-2');
+    expect(readdirSync(folder)).toStrictEqual(['claude-main.sec']);
+    expect(secrets.read('claude-main')).toStrictEqual({ ok: true, value: 'sk-2' });
   });
 });

@@ -1,6 +1,6 @@
 import type { CodexOptions, ThreadOptions } from '@openai/codex-sdk';
 import { createRequire } from 'node:module';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -436,10 +436,15 @@ function appToolsOf({
 /** Escreve os hooks da fila de comandos no `hooks.json` da conta, quando ele não é o de agora. */
 function installHooks(file: string): Result<string, AppError> {
   const text = `${JSON.stringify(COMMAND_HOOKS, null, 2)}\n`;
+  // Gravado num temporário novo e renomeado por cima: quem lê nunca vê a metade.
+  const temporary = `${file}.${String(process.pid)}.tmp`;
   try {
-    if (!existsSync(file) || readFileSync(file, 'utf8') !== text) writeFileSync(file, text);
+    if (!existsSync(file) || readFileSync(file, 'utf8') !== text)
+      writeFileSync(temporary, text, { flag: 'wx', flush: true });
+    if (existsSync(temporary)) renameSync(temporary, file);
     return ok(file);
   } catch (error) {
+    rmSync(temporary, { force: true });
     const why = error instanceof Error ? error.message : String(error);
     return fail({
       code: 'converse-failed',

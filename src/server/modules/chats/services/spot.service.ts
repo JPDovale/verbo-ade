@@ -39,7 +39,7 @@ export class SpotService {
     const { project } = chat;
     const output = `${done.summary}\n${done.output}`;
     if (project === undefined || !done.ok || !showsPull(output)) return;
-    const events = this.transcripts.events(chat);
+    const events = this.transcripts.lastTurn(chat);
     const asked = events.ok
       ? events.value.findLast((event) => event.type === 'tool' && event.call === done.call)
       : undefined;

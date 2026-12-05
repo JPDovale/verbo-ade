@@ -24,8 +24,17 @@ const LOGS =
   '# Verbo ADE: a saída das execuções de testes fica só nesta máquina\ntests/*/output.log\n';
 const SCREENS =
   '# Verbo ADE: a mesma saída com as cores, também só nesta máquina\ntests/*/output.ansi\n';
+const BACKUPS =
+  '# Verbo ADE: as cópias de segurança dos arquivos (a última gravação boa) ficam só aqui\n*.bak\n';
+const CONTEXT =
+  '# Verbo ADE: o uso da janela de contexto ao vivo de cada chat fica só aqui\ncontext.json\n';
+const LOCK = '# Verbo ADE: o lock do processo que usa a pasta (com o PID dele)\nserver.lock\n';
+const QUARANTINE =
+  '# Verbo ADE: os arquivos que não valiam, postos de lado, ficam só aqui\nquarantine/\n';
+/** Os padrões de fora das saídas: as cópias, o contexto ao vivo, o lock e a quarentena. */
+const REST = `${BACKUPS}\n${CONTEXT}\n${LOCK}\n${QUARANTINE}`;
 /** Os padrões, cada um com a linha que o explica, separados por uma linha em branco. */
-const BLOCK = `${OUTPUTS}\n${LOGS}\n${SCREENS}`;
+const BLOCK = `${OUTPUTS}\n${LOGS}\n${SCREENS}\n${REST}`;
 
 function gitignore(dir: string): string {
   return readFileSync(join(dir, '.gitignore'), 'utf8');
@@ -50,7 +59,8 @@ describe('IgnoreRepository', () => {
 
   test('[CHIGNR-BUS-U03] a .gitignore that already has the patterns is left untouched', () => {
     const dir = root();
-    const text = 'node_modules/\n  chats/*/outputs/  \ntests/*/output.log\r\ntests/*/output.ansi\n';
+    const text =
+      'node_modules/\n  chats/*/outputs/  \ntests/*/output.log\r\ntests/*/output.ansi\n*.bak\ncontext.json\nserver.lock\nquarantine/\n';
     writeFileSync(join(dir, '.gitignore'), text);
     const ignore = new IgnoreRepository(new FsAdapter(dir));
     expect(ignore.ensure()).toStrictEqual({ ok: true, value: false });
@@ -81,13 +91,13 @@ describe('IgnoreRepository', () => {
       ok: true,
       value: true,
     });
-    expect(gitignore(outputs)).toBe(`chats/*/outputs/\n\n${LOGS}\n${SCREENS}`);
+    expect(gitignore(outputs)).toBe(`chats/*/outputs/\n\n${LOGS}\n${SCREENS}\n${REST}`);
     const logs = root();
     writeFileSync(join(logs, '.gitignore'), 'tests/*/output.log');
     expect(new IgnoreRepository(new FsAdapter(logs)).ensure()).toStrictEqual({
       ok: true,
       value: true,
     });
-    expect(gitignore(logs)).toBe(`tests/*/output.log\n\n${OUTPUTS}\n${SCREENS}`);
+    expect(gitignore(logs)).toBe(`tests/*/output.log\n\n${OUTPUTS}\n${SCREENS}\n${REST}`);
   });
 });

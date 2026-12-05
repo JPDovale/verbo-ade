@@ -45,7 +45,7 @@ describe('ThemeHandler', () => {
   });
 
   test('[SETHMH-BUS-U02] a failure of the service is the answer', async () => {
-    expect(await handler(configured('version: 2\n')).handle({ theme: 'escuro' })).toStrictEqual({
+    expect(await handler(configured('version: 0\n')).handle({ theme: 'escuro' })).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-settings',

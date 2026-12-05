@@ -2,10 +2,10 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { describeIssues } from '../../../../shared/kernel/issues';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import {
-  appearanceFileSchema,
-  iconPackSchema,
   type Appearance,
+  appearanceFileStored,
   type IconPackFile,
+  iconPackSchema,
 } from '../../../../shared/schemas/settings.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 
@@ -37,7 +37,7 @@ export class LayoutRepository {
   appearance(): Result<Appearance, AppError> {
     const data = this.documents.readData(APPEARANCE);
     if (!data.ok) return data.error.code === 'not-found' ? ok({}) : data;
-    const file = appearanceFileSchema.safeParse(data.value);
+    const file = appearanceFileStored.safeParse(data.value);
     if (!file.success)
       return fail({
         code: 'invalid-settings',

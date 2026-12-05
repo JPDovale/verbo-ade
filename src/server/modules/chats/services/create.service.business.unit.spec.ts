@@ -87,6 +87,7 @@ describe('CreateService', () => {
     expect(readFileSync(join(config, 'chats/2026-11-26-t1/chat.md'), 'utf8')).toBe(
       [
         '---',
+        'version: 1',
         'title: ""',
         'runtime:',
         '  provider: claude-code',

@@ -82,7 +82,7 @@ describe('PeopleRepository', () => {
       error: {
         code: 'invalid-person',
         message:
-          '.verbo/people/ana-souza.yaml: runtimes: Invalid input: expected record, received undefined; (raiz): Unrecognized key: "runt"',
+          '.verbo/people/ana-souza.yaml: runtimes: Invalid input: expected record, received undefined',
       },
     });
   });

@@ -71,9 +71,9 @@ function mainAnswering(runs: readonly TestRun[] = [], sandboxes: readonly Sandbo
     'tests:list': ok({ parallel: 1, suites: [], runs, total: runs.length }),
     'sandboxes:list': ok({ sandboxes, limits: {} }),
     'commands:state': ok({ running: [], waiting: [] }),
-    'agents:list': ok({ agents: [vega], invalid: [] }),
+    'agents:list': ok({ agents: [vega], invalid: [], revisions: {} }),
     'agents:scripts': ok({ scripts: {} }),
-    'rooms:list': ok({ rooms: [], invalid: [] }),
+    'rooms:list': ok({ rooms: [], invalid: [], revisions: {} }),
     'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
     'projects:branches': ok({ branches: ['main'], current: 'main', base: null }),
   };

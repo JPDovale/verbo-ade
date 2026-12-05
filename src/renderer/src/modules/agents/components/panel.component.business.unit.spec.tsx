@@ -72,9 +72,9 @@ const review: Room = {
 };
 
 const listed = {
-  'agents:list': ok({ agents: [vega, sirius], invalid: [] }),
+  'agents:list': ok({ agents: [vega, sirius], invalid: [], revisions: {} }),
   'agents:scripts': ok({ scripts: {} }),
-  'rooms:list': ok({ rooms: [review], invalid: [] }),
+  'rooms:list': ok({ rooms: [review], invalid: [], revisions: {} }),
   'connections:list': ok({
     connections: [
       { id: 'personal', provider: 'claude-code', label: 'Pessoal', auth: 'subscription' },
@@ -175,7 +175,7 @@ describe('PanelComponent', () => {
     await view.findByRole('button', { name: 'Agents and rooms of Personal' });
     fireEvent.click(view.getByRole('button', { name: 'Create a new agent' }));
     const acamar: Agent = { ...vega, slug: 'acamar', name: 'Acamar', codename: 'Acamar' };
-    answers['agents:list'] = ok({ agents: [acamar, vega, sirius], invalid: [] });
+    answers['agents:list'] = ok({ agents: [acamar, vega, sirius], invalid: [], revisions: {} });
     fireEvent.change(view.getByLabelText('Agent name'), { target: { value: 'Acamar' } });
     fireEvent.click(view.getByRole('button', { name: 'Create agent' }));
     await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Acamar']));
@@ -189,7 +189,7 @@ describe('PanelComponent', () => {
   test('[PANE0-BUS-U05] a new room starts with the first agent; created, it opens; deleted, its window closes', async () => {
     const answers: Record<string, unknown> = {
       ...listed,
-      'rooms:list': ok({ rooms: [], invalid: [] }),
+      'rooms:list': ok({ rooms: [], invalid: [], revisions: {} }),
       'rooms:save': ok(review),
       'rooms:remove': ok({ slug: 'review' }),
     };
@@ -201,7 +201,7 @@ describe('PanelComponent', () => {
     fireEvent.change(await view.findByLabelText('Room name'), { target: { value: 'Review' } });
     expect(windowsOf(container)).toStrictEqual(['ReviewPersonal']);
     expect(view.getAllByRole('button', { name: 'Take out' })).toHaveLength(1);
-    answers['rooms:list'] = ok({ rooms: [review], invalid: [] });
+    answers['rooms:list'] = ok({ rooms: [review], invalid: [], revisions: {} });
     fireEvent.click(view.getByRole('button', { name: 'Create room' }));
     await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Revisão']));
     fireEvent.click(view.getByRole('button', { name: 'Delete room' }));

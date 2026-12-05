@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storedFile } from '../kernel/stored';
 import { parseCron, validTimezone } from '../kernel/cron';
 import { slugSchema } from './agent.schema';
 import { projectPathSchema } from './project.schema';
@@ -86,3 +87,6 @@ export type TriggerRun = z.infer<typeof triggerRunSchema>;
 export type Trigger = z.infer<typeof triggerSchema>;
 export type BrokenTrigger = z.infer<typeof brokenTriggerSchema>;
 export type TriggerStateFile = z.infer<typeof triggerStateFileSchema>;
+
+/** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
+export const triggerStateFileStored = storedFile(triggerStateFileSchema, 1, {});

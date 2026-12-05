@@ -30,6 +30,11 @@ const manifestSchema = z.strictObject({
      * no adapter dele, nos mocks, na montagem e na marca (VERBO-S021).
      */
     vendors: z.array(z.string().min(1)).optional(),
+    /**
+     * Os arquivos que gravam no disco, cada um com o motivo (VERBO-S024): o adapter de documentos, o
+     * de segredos e os que gravam fora de uma raiz. Neles, o arquivo inteiro vai num temporário novo.
+     */
+    writers: z.record(z.string(), sentence).optional(),
   }),
   tools: z.record(z.string(), z.strictObject({ folders: z.record(z.string(), sentence) })),
 });

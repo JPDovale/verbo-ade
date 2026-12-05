@@ -46,7 +46,7 @@ describe('ListService', () => {
 
   test('[CNLISS-BUS-U03] an unreadable registry fails the same way', () => {
     const dir = tempDir();
-    writeFileSync(join(dir, 'connections.yaml'), 'version: 2\nconnections: []\n');
+    writeFileSync(join(dir, 'connections.yaml'), 'version: 0\nconnections: []\n');
     const service = new ListService(new RegistryRepository(new FsAdapter(dir)));
     expect(service.execute()).toStrictEqual({
       ok: false,

@@ -2,7 +2,7 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { describeIssues } from '../../../../shared/kernel/issues';
 import { verboFolderOf } from '../../../../shared/kernel/place';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import { manifestSchema, type Manifest } from '../../../../shared/schemas/project.schema';
+import { type Manifest, manifestStored } from '../../../../shared/schemas/project.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 
 /** Na `.verbo` de um projeto: o que marca a pasta como um projeto do Verbo ADE. */
@@ -16,7 +16,7 @@ export class ManifestsRepository {
   read(project: string): Result<Manifest | null, AppError> {
     const data = this.disk.readData(`${verboFolderOf(project)}/${FILE}`);
     if (!data.ok) return data.error.code === 'not-found' ? ok(null) : data;
-    const manifest = manifestSchema.safeParse(data.value);
+    const manifest = manifestStored.safeParse(data.value);
     if (!manifest.success)
       return fail({
         code: 'invalid-manifest',

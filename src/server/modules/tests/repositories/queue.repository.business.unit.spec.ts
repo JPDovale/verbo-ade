@@ -160,25 +160,28 @@ describe('QueueRepository', () => {
     expect(queue.log('t-nada')).toBe('nada');
   });
 
-  test('[QUEUE-BUS-U08] every run stays, however many, and the ones in line or running keep their place', () => {
-    const queue = fresh();
+  test('[QUEUE-BUS-U08] only the newest finished runs stay (the older ones leave the disk), and the ones in line or running keep their place', () => {
+    const dir = root();
+    const queue = fresh(dir);
     queue.add(queued('t-fila'));
     queue.add(queued('t-roda', { status: 'running', slot: 1 }));
     Array.from({ length: 201 }, (_, at) => `t-${String(at)}`).forEach((id) =>
       queue.add(queued(id, { status: 'passed' })),
     );
-    expect(queue.all().length).toBe(203);
+    expect(queue.all().length).toBe(202);
     expect(
       queue
         .all()
         .map((run) => run.id)
         .slice(-3),
-    ).toStrictEqual(['t-0', 't-roda', 't-fila']);
+    ).toStrictEqual(['t-1', 't-roda', 't-fila']);
+    expect(readdirSync(join(dir, 'tests')).includes('t-0')).toBe(false);
     queue.add(queued('t-201', { status: 'failed' }));
     const ids = queue.all().map((run) => run.id);
-    expect(ids.length).toBe(204);
+    expect(ids.length).toBe(202);
     expect(ids.slice(0, 2)).toStrictEqual(['t-201', 't-200']);
-    expect(ids.slice(-3)).toStrictEqual(['t-0', 't-roda', 't-fila']);
+    expect(ids.slice(-3)).toStrictEqual(['t-2', 't-roda', 't-fila']);
+    expect(fresh(dir).all().length).toBe(202);
   });
 
   test('[QUEUE-BUS-U09] each run is written to tests/<id>/run.yaml, with the cancel request, and its output next to it', () => {
@@ -245,11 +248,36 @@ describe('QueueRepository', () => {
     const dir = root();
     fresh(dir).add(queued('t-a'));
     mkdirSync(join(dir, 'tests/t-ruim'), { recursive: true });
-    writeFileSync(join(dir, 'tests/t-ruim/run.yaml'), 'version: 2\n');
+    writeFileSync(join(dir, 'tests/t-ruim/run.yaml'), 'version: 0\n');
     mkdirSync(join(dir, 'tests/t-vazia'), { recursive: true });
     writeFileSync(join(dir, 'tests/solto.yaml'), 'version: 1\n');
     expect(fresh(dir).all()).toStrictEqual([queued('t-a')]);
     expect(fresh().all()).toStrictEqual([]);
+  });
+
+  test('[QUEUE-BUS-U93] a run that does not read is moved to the quarantine, not dropped in silence', () => {
+    const dir = root();
+    mkdirSync(join(dir, 'tests/t-ruim'), { recursive: true });
+    writeFileSync(join(dir, 'tests/t-ruim/run.yaml'), 'version: 1\nrun: nada\n');
+    expect(fresh(dir).all()).toStrictEqual([]);
+    expect(readdirSync(join(dir, 'tests'))).toStrictEqual([]);
+    const [moved = ''] = readdirSync(join(dir, 'quarantine/tests'));
+    expect(moved.startsWith('t-ruim.')).toBe(true);
+    expect(readFileSync(join(dir, 'quarantine/tests', moved, 'run.yaml'), 'utf8')).toBe(
+      'version: 1\nrun: nada\n',
+    );
+  });
+
+  test('[QUEUE-BUS-U94] a broken cache file is moved to the quarantine, and a missing one is not', () => {
+    const dir = root();
+    fresh(dir).add(queued('t-1'));
+    writeFileSync(join(dir, 'tests', 'cache.yaml'), 'entries: nada\n');
+    expect(fresh(dir).recall(photo('t-2'), RECIPE, 'unit')).toBeUndefined();
+    const [moved = ''] = readdirSync(join(dir, 'quarantine/tests'));
+    expect(moved.startsWith('cache.yaml.')).toBe(true);
+    const clean = root();
+    expect(fresh(clean).recall(photo('t-2'), RECIPE, 'unit')).toBeUndefined();
+    expect(readdirSync(clean)).toStrictEqual([]);
   });
 
   test('[QUEUE-BUS-U12] the first add on a folder that already has runs does not enter twice', () => {
@@ -505,7 +533,7 @@ describe('QueueRepository cache', () => {
   test('[QUEUE-BUS-U25] a broken cache file counts as an empty cache, and the runs beside it still load', () => {
     const dir = root();
     fresh(dir).add(queued('t-1'));
-    writeFileSync(join(dir, 'tests', 'cache.yaml'), 'version: 2\nentries: nada\n');
+    writeFileSync(join(dir, 'tests', 'cache.yaml'), 'version: 0\nentries: nada\n');
     const queue = fresh(dir);
     expect(queue.recall(photo('t-2'), RECIPE, 'unit')).toBeUndefined();
     expect(queue.all().map((run) => run.id)).toStrictEqual(['t-1']);

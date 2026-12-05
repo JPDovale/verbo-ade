@@ -35,11 +35,17 @@ const list = { channel: 'rooms:list', input: {} } as const;
 
 describe('useLibrary (rooms)', () => {
   test('[RMLIBK-BUS-U01] starts loading, then lists the rooms', async () => {
-    const calls = mainAnswering({ 'rooms:list': ok({ rooms: [review], invalid: [] }) });
+    const calls = mainAnswering({
+      'rooms:list': ok({ rooms: [review], invalid: [], revisions: {} }),
+    });
     const { result } = renderHook(() => useLibrary());
     expect(result.current.state).toStrictEqual({ status: 'loading' });
     await waitFor(() =>
-      expect(result.current.state).toStrictEqual({ status: 'ready', rooms: [review] }),
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        rooms: [review],
+        revisions: {},
+      }),
     );
     expect(calls).toStrictEqual([list]);
   });
@@ -54,15 +60,15 @@ describe('useLibrary (rooms)', () => {
 
   test('[RMLIBK-BUS-U03] create saves and lists again; a refusal hands back the error', async () => {
     const answers: Record<string, unknown> = {
-      'rooms:list': ok({ rooms: [], invalid: [] }),
+      'rooms:list': ok({ rooms: [], invalid: [], revisions: {} }),
       'rooms:save': ok(review),
     };
     const calls = mainAnswering(answers);
     const { result } = renderHook(() => useLibrary());
     await waitFor(() => expect(calls).toHaveLength(1));
-    answers['rooms:list'] = ok({ rooms: [review], invalid: [] });
+    answers['rooms:list'] = ok({ rooms: [review], invalid: [], revisions: {} });
     expect(await act(() => result.current.create(review))).toBe(undefined);
-    expect(result.current.state).toStrictEqual({ status: 'ready', rooms: [review] });
+    expect(result.current.state).toStrictEqual({ status: 'ready', rooms: [review], revisions: {} });
     answers['rooms:save'] = fail(refused);
     expect(await act(() => result.current.create(review))).toStrictEqual(refused);
     expect(calls.map((call) => call.channel)).toStrictEqual([
@@ -75,15 +81,15 @@ describe('useLibrary (rooms)', () => {
 
   test('[RMLIBK-BUS-U04] remove deletes by slug and lists again', async () => {
     const answers: Record<string, unknown> = {
-      'rooms:list': ok({ rooms: [review], invalid: [] }),
+      'rooms:list': ok({ rooms: [review], invalid: [], revisions: {} }),
       'rooms:remove': ok({ slug: 'review' }),
     };
     const calls = mainAnswering(answers);
     const { result } = renderHook(() => useLibrary());
     await waitFor(() => expect(calls).toHaveLength(1));
-    answers['rooms:list'] = ok({ rooms: [], invalid: [] });
+    answers['rooms:list'] = ok({ rooms: [], invalid: [], revisions: {} });
     await act(() => result.current.remove('review'));
-    expect(result.current.state).toStrictEqual({ status: 'ready', rooms: [] });
+    expect(result.current.state).toStrictEqual({ status: 'ready', rooms: [], revisions: {} });
     expect(calls).toStrictEqual([
       list,
       { channel: 'rooms:remove', input: { slug: 'review' } },
@@ -93,7 +99,7 @@ describe('useLibrary (rooms)', () => {
 
   test('[RMLIBK-BUS-U05] with a project, lists, saves and removes the rooms of its .verbo', async () => {
     const calls = mainAnswering({
-      'rooms:list': ok({ rooms: [review], invalid: [] }),
+      'rooms:list': ok({ rooms: [review], invalid: [], revisions: {} }),
       'rooms:save': ok(review),
       'rooms:remove': ok({ slug: 'review' }),
     });

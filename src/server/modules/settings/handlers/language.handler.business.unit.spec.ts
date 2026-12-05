@@ -45,7 +45,7 @@ describe('LanguageHandler', () => {
   });
 
   test('[SELANH-BUS-U02] a failure of the service is the answer', async () => {
-    expect(await handler(configured('version: 2\n')).handle({ language: 'pt' })).toStrictEqual({
+    expect(await handler(configured('version: 0\n')).handle({ language: 'pt' })).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-settings',

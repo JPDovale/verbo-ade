@@ -1,10 +1,29 @@
+import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type { Command } from '../../../../../shared/schemas/host.schema';
 import { ServicesProvider } from '../services.provider';
+
+/**
+ * Troca o arquivo inteiro de uma vez: grava um temporário novo ao lado (`wx`), forçado ao disco, e
+ * renomeia por cima. Quem lê vê o antigo ou o novo, nunca a metade.
+ */
+function replaceFile(file: string, text: string, mode?: number): void {
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temporary, text, {
+      flag: 'wx',
+      flush: true,
+      ...(mode === undefined ? {} : { mode }),
+    });
+    renameSync(temporary, file);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
 
 const UNIT = 'verbo-ade.service';
 
@@ -59,7 +78,7 @@ export class LinuxSystemdAdapter extends ServicesProvider {
     return this.attempt(() => {
       const file = this.unitFile();
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, systemdUnit(command));
+      replaceFile(file, systemdUnit(command));
       this.run('systemctl', ['--user', 'daemon-reload']);
       this.run('systemctl', ['--user', 'enable', UNIT]);
       this.run('systemctl', ['--user', 'restart', UNIT]);

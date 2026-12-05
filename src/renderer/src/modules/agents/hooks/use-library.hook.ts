@@ -5,7 +5,12 @@ import type { Revision } from '../../projects/hooks/use-revision.hook';
 
 type AgentsState =
   | { readonly status: 'loading' }
-  | { readonly status: 'ready'; readonly agents: readonly Agent[] }
+  | {
+      readonly status: 'ready';
+      readonly agents: readonly Agent[];
+      /** A revisão do arquivo de cada agente na lista: o salvar a devolve. */
+      readonly revisions: Readonly<Record<string, string>>;
+    }
   | { readonly status: 'failed'; readonly error: AppError };
 
 export interface Library {
@@ -30,7 +35,7 @@ export function useLibrary(project?: string, revision?: Revision): Library {
         .then((result) =>
           setState(
             result.ok
-              ? { status: 'ready', agents: result.value.agents }
+              ? { status: 'ready', agents: result.value.agents, revisions: result.value.revisions }
               : { status: 'failed', error: result.error },
           ),
         ),
@@ -47,7 +52,13 @@ export function useLibrary(project?: string, revision?: Revision): Library {
     agent: Agent,
     scripts?: Record<string, string>,
   ): Promise<AppError | undefined> => {
-    const extra = { ...(project === undefined ? {} : { project }), ...(scripts && { scripts }) };
+    // A revisão da lista: se outro mudou o arquivo depois dela, o salvar recusa em vez de apagar.
+    const known = state.status === 'ready' ? state.revisions[agent.slug] : undefined;
+    const extra = {
+      ...(project === undefined ? {} : { project }),
+      ...(scripts && { scripts }),
+      ...(known === undefined ? {} : { revision: known }),
+    };
     const saved = await window.verbo.agents.save({ ...agent, ...extra });
     if (saved.ok) {
       await reload();

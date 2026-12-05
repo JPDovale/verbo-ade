@@ -13,6 +13,7 @@ import { environmentProblems } from './environment.js';
 import { injectionProblems } from './injection.js';
 import { ipcProblems } from './ipc.js';
 import { layoutProblems } from './layout.js';
+import { migrationProblems } from './migrations.js';
 import { paletteProblems } from './palette.js';
 import { platformProblems, systemAdapterProblems } from './platform.js';
 import { loadApp, roleOf, type AppProject } from './project.js';
@@ -25,6 +26,7 @@ import { stateProblems } from './state.js';
 import { tailwindProblems } from './tailwind.js';
 import { vendorProblems } from './vendors.js';
 import { windowProblems } from './window.js';
+import { writeProblems } from './writes.js';
 
 /** O arquivo de configuração de cada processo de Node: o único que lê process.env. */
 const APP_ENVS: Readonly<Record<string, string>> = {
@@ -53,7 +55,7 @@ function outsideAssembly(project: AppProject, path: string): boolean {
   return file !== undefined && !file.entry && file.zone !== 'renderer';
 }
 
-/** As regras VERBO-S001…S023 sobre o `src` do app. */
+/** As regras VERBO-S001…S025 sobre o `src` do app. */
 async function appProblems(root: string, manifest: Manifest): Promise<Problem[]> {
   const project = loadApp(root, manifest);
   const sources = [...project.sources.values()];
@@ -70,6 +72,8 @@ async function appProblems(root: string, manifest: Manifest): Promise<Problem[]>
     ...classProblems(project),
     ...vendorProblems(project),
     ...systemAdapterProblems(project),
+    ...writeProblems(project),
+    ...migrationProblems(project),
     ...sources.flatMap((source) => [
       ...stateProblems(source),
       ...environmentProblems(source, envOf(project, source.path)),

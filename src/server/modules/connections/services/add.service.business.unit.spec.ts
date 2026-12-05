@@ -168,7 +168,7 @@ describe('AddService', () => {
 
   test('[CNADDS-BUS-U07] an unreadable registry fails the same way and keeps no key', () => {
     const dir = tempDir();
-    writeFileSync(join(dir, 'connections.yaml'), 'version: 2\nconnections: []\n');
+    writeFileSync(join(dir, 'connections.yaml'), 'version: 0\nconnections: []\n');
     const secrets = new MemoryMock();
     const service = new AddService(
       new RegistryRepository(new FsAdapter(dir)),

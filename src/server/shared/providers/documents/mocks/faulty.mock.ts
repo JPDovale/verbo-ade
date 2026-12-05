@@ -1,6 +1,11 @@
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../../shared/kernel/result';
-import { DocumentsProvider, type Entry, type MarkdownDocument } from '../documents.provider';
+import {
+  DocumentsProvider,
+  type Entry,
+  type MarkdownDocument,
+  type Tail,
+} from '../documents.provider';
 
 /** Repassa tudo a outro provider, menos os caminhos roteirizados, que falham com o erro dado. */
 export class FaultyMock extends DocumentsProvider {
@@ -24,16 +29,20 @@ export class FaultyMock extends DocumentsProvider {
     return this.failureOf(path) ?? this.inner.readData(path);
   }
 
-  override writeData(path: string, data: unknown): Result<string, AppError> {
-    return this.failureOf(path) ?? this.inner.writeData(path, data);
+  override writeData(path: string, data: unknown, backup?: boolean): Result<string, AppError> {
+    return this.failureOf(path) ?? this.inner.writeData(path, data, backup);
   }
 
   override readMarkdown(path: string): Result<MarkdownDocument, AppError> {
     return this.failureOf(path) ?? this.inner.readMarkdown(path);
   }
 
-  override writeMarkdown(path: string, document: MarkdownDocument): Result<string, AppError> {
-    return this.failureOf(path) ?? this.inner.writeMarkdown(path, document);
+  override writeMarkdown(
+    path: string,
+    document: MarkdownDocument,
+    backup?: boolean,
+  ): Result<string, AppError> {
+    return this.failureOf(path) ?? this.inner.writeMarkdown(path, document, backup);
   }
 
   override readText(path: string): Result<string, AppError> {
@@ -58,6 +67,22 @@ export class FaultyMock extends DocumentsProvider {
 
   override writeBytes(path: string, data: string): Result<string, AppError> {
     return this.failureOf(path) ?? this.inner.writeBytes(path, data);
+  }
+
+  override appendLine(path: string, line: string): Result<string, AppError> {
+    return this.failureOf(path) ?? this.inner.appendLine(path, line);
+  }
+
+  override readTail(path: string, bytes: number): Result<Tail, AppError> {
+    return this.failureOf(path) ?? this.inner.readTail(path, bytes);
+  }
+
+  override quarantine(path: string): Result<string, AppError> {
+    return this.failureOf(path) ?? this.inner.quarantine(path);
+  }
+
+  override revision(path: string): Result<string | null, AppError> {
+    return this.failureOf(path) ?? this.inner.revision(path);
   }
 
   override remove(path: string): Result<string, AppError> {

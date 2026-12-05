@@ -6193,6 +6193,15 @@
       },
       "level": "unit"
     },
+    "src/server/shared/providers/lock/adapters/pid-file.adapter.ts": {
+      "code": "PIDFIL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/shared/providers/mcp-host/adapters/http.adapter.ts": {
       "code": "HTTP",
       "categories": {
@@ -6501,6 +6510,15 @@
     },
     "src/shared/kernel/socket.ts": {
       "code": "SOCKET",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/stored.ts": {
+      "code": "STORED",
       "categories": {
         "business": true,
         "validation": false,

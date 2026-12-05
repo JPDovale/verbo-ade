@@ -14,7 +14,7 @@ export class SaveHandler implements Handler {
   constructor(private readonly service: SaveService) {}
 
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    const { project, scripts, ...agent } = input;
-    return Promise.resolve(this.service.execute(agent, project, scripts));
+    const { project, scripts, revision, ...agent } = input;
+    return Promise.resolve(this.service.execute(agent, project, scripts, revision));
   }
 }

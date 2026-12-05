@@ -81,7 +81,7 @@ describe('RecordsRepository', () => {
 
   test('[RECORD-BUS-U05] a sandboxes.yaml out of the schema is refused with the problems', () => {
     const secret = folder();
-    writeFileSync(join(secret, 'sandboxes.yaml'), 'version: 2\nsandboxes: []\n');
+    writeFileSync(join(secret, 'sandboxes.yaml'), 'version: 0\nsandboxes: []\n');
     const records = new RecordsRepository(new FsAdapter(secret));
     const all = {
       ok: false,
@@ -95,7 +95,7 @@ describe('RecordsRepository', () => {
     expect(records.put(sandbox('a', 20000))).toStrictEqual(all);
     expect(records.remove('a')).toStrictEqual(all);
     expect(readFileSync(join(secret, 'sandboxes.yaml'), 'utf8')).toBe(
-      'version: 2\nsandboxes: []\n',
+      'version: 0\nsandboxes: []\n',
     );
   });
 

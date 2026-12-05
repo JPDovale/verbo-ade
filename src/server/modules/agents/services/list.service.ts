@@ -7,15 +7,23 @@ import type { DefinitionsRepository } from '../repositories/definitions.reposito
 export interface Catalog {
   readonly agents: Agent[];
   readonly invalid: Finding[];
+  /** A revisão do arquivo de cada agente: salvar com ela recusa gravar por cima de outro. */
+  readonly revisions: Record<string, string>;
 }
 
-/** Os agentes válidos da pasta de configuração, e os arquivos que não são um agente. */
+/** Os agentes válidos da pasta de configuração, os arquivos que não são um agente e as revisões. */
 export class ListService {
   constructor(private readonly definitions: DefinitionsRepository) {}
 
   execute(project?: string): Result<Catalog, AppError> {
     const library = this.definitions.list(project);
     if (!library.ok) return library;
-    return ok({ agents: [...library.value.agents], invalid: [...library.value.invalid] });
+    const revisions = this.definitions.revisions(project);
+    if (!revisions.ok) return revisions;
+    return ok({
+      agents: [...library.value.agents],
+      invalid: [...library.value.invalid],
+      revisions: revisions.value,
+    });
   }
 }

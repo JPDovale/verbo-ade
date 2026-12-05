@@ -1,10 +1,10 @@
-import type { z } from 'zod';
 import type { AppError } from '../../../../shared/kernel/error';
 import { describeIssues } from '../../../../shared/kernel/issues';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
+import type { StoredFile } from '../../../../shared/kernel/stored';
 import {
-  accountFileSchema,
-  composerFileSchema,
+  accountFileStored,
+  composerFileStored,
   type Composer,
 } from '../../../../shared/schemas/settings.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
@@ -15,15 +15,15 @@ const CHOICES = 'config/composer.yaml';
 /** A conta escolhida, na pasta privada (cada máquina tem as suas contas). */
 const ACCOUNT = 'composer.yaml';
 
-/** Os dados de um arquivo, validados pelo schema dado (sem arquivo, um vazio, só com a versão). */
-function readFile<S extends z.ZodType>(
+/** Os dados de um arquivo, migrados e validados (sem arquivo, um vazio, só com a versão). */
+function readFile<T>(
   documents: DocumentsProvider,
   path: string,
-  schema: S,
-): Result<z.output<S>, AppError> {
+  stored: StoredFile<T>,
+): Result<T, AppError> {
   const data = documents.readData(path);
   if (!data.ok && data.error.code !== 'not-found') return data;
-  const file = schema.safeParse(data.ok ? data.value : { version: 1 });
+  const file = stored.safeParse(data.ok ? data.value : { version: stored.version });
   if (!file.success)
     return fail({ code: 'invalid-settings', message: `${path}: ${describeIssues(file.error)}` });
   return ok(file.data);
@@ -41,9 +41,9 @@ export class ComposerRepository {
 
   /** As escolhas guardadas (sem nenhum arquivo, nenhuma). */
   composer(): Result<Composer, AppError> {
-    const choices = readFile(this.config, CHOICES, composerFileSchema);
+    const choices = readFile(this.config, CHOICES, composerFileStored);
     if (!choices.ok) return choices;
-    const account = readFile(this.secret, ACCOUNT, accountFileSchema);
+    const account = readFile(this.secret, ACCOUNT, accountFileStored);
     if (!account.ok) return account;
     const { version: _choices, ...chosen } = choices.value;
     const { version: _account, ...linked } = account.value;

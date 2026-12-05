@@ -57,7 +57,7 @@ function fileNameOf(call: string): string {
  * imagens em `attachments/`, a saída inteira dos comandos em `outputs/` (fora do git, garantido pelo
  * `.gitignore`), as imagens do disco que uma resposta mostra em `attachments/`, o título na primeira
  * mensagem, a sessão do provedor (no `chat.md`, assim que o provedor a conhece, e no fim do turno) e o
- * uso da janela de contexto (no `chat.md`, a cada vez que o provedor o diz). A
+ * uso da janela de contexto (no `context.json`, a cada vez que o provedor o diz). A
  * hora da mensagem da pessoa e a do fim do turno ficam no `lastAt`, que ordena a barra.
  */
 export class RecordService {
@@ -87,18 +87,20 @@ export class RecordService {
   }
 
   /**
-   * O uso da janela de contexto vai também para o `chat.md`: a seção lateral lê de lá. Uma leitura do
-   * meio do turno, que só tem o total, fica com o tamanho da janela da leitura anterior.
+   * O uso da janela de contexto vai também para o `context.json` do chat (a seção lateral lê o chat
+   * com ele), sem regravar o `chat.md` a cada leitura. Uma leitura do meio do turno, que só tem o
+   * total, fica com o tamanho da janela da leitura anterior.
    */
   private context(
     chat: Chat,
     { type: _type, ...context }: Extract<ChatEvent, { type: 'usage' }>,
   ): Result<Recorded, AppError> {
-    const saved = this.transcripts.patch(chat.id, (current) => {
-      const limit = context.limit ?? (context.live ? current.context?.limit : undefined);
-      return { ...current, context: limit === undefined ? context : { ...context, limit } };
-    });
-    return saved.ok ? ok({ chat: saved.value, images: [] }) : saved;
+    const current = this.transcripts.read(chat.id);
+    if (!current.ok) return current;
+    const limit = context.limit ?? (context.live ? current.value.context?.limit : undefined);
+    const next = limit === undefined ? context : { ...context, limit };
+    const saved = this.transcripts.saveContext(chat.id, next);
+    return saved.ok ? ok({ chat: { ...current.value, context: next }, images: [] }) : saved;
   }
 
   private user(

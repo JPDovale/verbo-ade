@@ -128,7 +128,7 @@ describe('StateRepository', () => {
 
   test('[TGSTAR-BUS-U08] a file out of the format is an error that names it', () => {
     const dir = folder();
-    writeFileSync(join(dir, 'triggers.json'), '{"version":2,"triggers":{}}');
+    writeFileSync(join(dir, 'triggers.json'), '{"version":0,"triggers":{}}');
     expect(new StateRepository(new FsAdapter(dir)).read(LOJA, 'revisao')).toStrictEqual({
       ok: false,
       error: {

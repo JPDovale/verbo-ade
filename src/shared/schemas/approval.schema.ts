@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storedFile } from '../kernel/stored';
 import { slugSchema } from './agent.schema';
 import { branchSchema, projectPathSchema } from './project.schema';
 
@@ -47,3 +48,7 @@ const approvalsViewSchema = z.strictObject({
 export type Approval = z.infer<typeof approvalSchema>;
 export type ApprovalsFile = z.infer<typeof approvalsFileSchema>;
 export type ApprovalsView = z.infer<typeof approvalsViewSchema>;
+
+/** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
+export const approvalsFileStored = storedFile(approvalsFileSchema, 1, {});
+export const approvalsViewStored = storedFile(approvalsViewSchema, 1, {});

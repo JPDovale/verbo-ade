@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, assert, describe, expect, test } from 'vitest';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
 import type { Room } from '../../../../shared/schemas/room.schema';
@@ -207,5 +207,28 @@ describe('PlansRepository', () => {
     });
     expect(plans.remove('review', project)).toStrictEqual({ ok: true, value: 'review' });
     expect(existsSync(join(project, '.verbo/rooms/review'))).toBe(false);
+  });
+
+  test('[RMPLNR-BUS-U10] saving with the revision it was opened at refuses to overwrite a later change', () => {
+    const dir = root();
+    const plans = new PlansRepository(new FsAdapter(dir), new FsAdapter('/'));
+    plans.write(saved);
+    const opened = plans.revisions();
+    assert(opened.ok);
+    const revision = opened.value['review'];
+    put(dir, 'rooms/review/room.md', `${ROOM_FILE}\nE os testes.`);
+    expect(plans.write(saved, undefined, revision)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'stale-room',
+        message: 'rooms/review/room.md mudou depois de aberta: abra de novo antes de salvar.',
+      },
+    });
+    const now = plans.revisions();
+    assert(now.ok);
+    expect(plans.write(saved, undefined, now.value['review'])).toStrictEqual({
+      ok: true,
+      value: saved,
+    });
   });
 });

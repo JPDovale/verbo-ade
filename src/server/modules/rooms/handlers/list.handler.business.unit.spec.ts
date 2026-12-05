@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -64,6 +65,14 @@ const room = {
   brief: 'Revisar.',
 };
 
+/** A revisão que o disco dá ao arquivo: os 16 primeiros dígitos do sha256 do conteúdo. */
+function revisionAt(dir: string, path: string): string {
+  return createHash('sha256')
+    .update(readFileSync(join(dir, path)))
+    .digest('hex')
+    .slice(0, 16);
+}
+
 describe('ListHandler', () => {
   test('[RMLISH-BUS-U01] answers the rooms of the folder and the entries that are not one', async () => {
     const dir = configWithRoom();
@@ -79,6 +88,7 @@ describe('ListHandler', () => {
             message: 'rooms/notes.txt: a pasta rooms só guarda uma pasta por sala.',
           },
         ],
+        revisions: { review: revisionAt(dir, 'rooms/review/room.md') },
       },
     });
   });
@@ -86,7 +96,7 @@ describe('ListHandler', () => {
   test('[RMLISH-BUS-U02] with no rooms there is nothing to answer', async () => {
     expect(await handler(config()).handle({})).toStrictEqual({
       ok: true,
-      value: { rooms: [], invalid: [] },
+      value: { rooms: [], invalid: [], revisions: {} },
     });
   });
 });
