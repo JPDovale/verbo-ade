@@ -1,7 +1,7 @@
 import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
-import type { DockerProvider } from '../../../shared/providers/docker/docker.provider';
+import type { ContainersProvider } from '../../../shared/providers/containers/containers.provider';
 import type { RecordsRepository } from '../../sandboxes/repositories/records.repository';
 import type { QueueRepository } from '../repositories/queue.repository';
 import type { PumpService } from './pump.service';
@@ -22,7 +22,7 @@ export class RecoverService {
   constructor(
     private readonly queue: QueueRepository,
     private readonly records: RecordsRepository,
-    private readonly docker: DockerProvider,
+    private readonly containers: ContainersProvider,
     private readonly pump: PumpService,
   ) {}
 
@@ -38,7 +38,7 @@ export class RecoverService {
         (record) =>
           record.kind === 'slot' && record.project === run.project && record.name === name,
       );
-      if (slot) await this.docker.down(sidecarOf(slot), slot.path);
+      if (slot) await this.containers.down(sidecarOf(slot), slot.path);
       if (this.queue.cancelled(run.id)) {
         this.queue.update(run.id, { status: 'cancelled' });
         cancelled.push(run.id);

@@ -11,6 +11,8 @@ const schema = z.object({
   APPDATA: z.string().min(1).optional(),
   /** O AppImage de onde o app roda (o próprio AppImage define). */
   APPIMAGE: z.string().min(1).optional(),
+  /** A pasta dos containers do sandbox de onde o launcher `docker` repassou um comando. */
+  VERBO_CONTAINERS: z.string().min(1).optional(),
   /** O servidor está rodando no binário do Electron, em modo Node. */
   ELECTRON_RUN_AS_NODE: z.string().optional(),
 });

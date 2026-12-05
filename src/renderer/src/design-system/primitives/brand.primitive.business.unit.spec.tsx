@@ -89,6 +89,10 @@ describe('Brand', () => {
     });
   });
 
+  test('[BRAND-BUS-U10] an id with no mark (one an adapter declares) draws nothing', () => {
+    expect(render(<Brand name="gitea" />).container.innerHTML).toBe('');
+  });
+
   test('[BRAND-BUS-U07] the pack draws around the logo: by default a halo, a dark disc and the light', () => {
     const { container } = render(<Brand name="codex" />);
     expect(container.querySelector('circle[r="40"]')?.getAttribute('opacity')).toBe('0.5');
@@ -103,16 +107,5 @@ describe('Brand', () => {
     const { container } = render(<Brand name="codex" size="mini" />);
     expect(container.querySelector('circle[r="40"]')).toBe(null);
     expect(container.querySelector('circle.text-mascot-ink')?.getAttribute('r')).toBe('21');
-  });
-
-  test('[BRAND-BUS-U10] a harness without a drawing here gets a circle, named by its id', () => {
-    expect(markOf(<Brand name="gemini-cli" />)).toStrictEqual({
-      label: 'gemini-cli',
-      role: 'img',
-      viewBox: '0 0 64 64',
-      className: 'shrink-0 overflow-visible text-mascot-glint size-6',
-      fillRule: 'evenodd',
-      path: 'M12 2a10 10 0 100 20 10 ',
-    });
   });
 });

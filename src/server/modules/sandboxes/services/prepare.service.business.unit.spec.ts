@@ -13,7 +13,7 @@ import { LeaseService } from './lease.service';
 import { PlanService } from './plan.service';
 import { PrepareService } from './prepare.service';
 
-import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 const roots: string[] = [];
 
 function folder(): string {

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { homedir, tmpdir, userInfo } from 'node:os';
+import { homedir, userInfo } from 'node:os';
 import { join, parse, resolve as absolutePath } from 'node:path';
 import { GetHandler as GetAgentHandler } from './modules/agents/handlers/get.handler';
 import { ListHandler as ListAgentsHandler } from './modules/agents/handlers/list.handler';
@@ -48,20 +48,22 @@ import { AnswerService as AnswerChatService } from './modules/chats/services/ans
 import { ActivityService } from './modules/chats/services/activity.service';
 import { BriefService } from './modules/chats/services/brief.service';
 import { MemberService } from './modules/chats/services/member.service';
-import { CancelHandler as CancelGithubHandler } from './modules/github/handlers/cancel.handler';
-import { FinishHandler as FinishGithubHandler } from './modules/github/handlers/finish.handler';
-import { ListHandler as ListGithubHandler } from './modules/github/handlers/list.handler';
-import { LoginHandler as LoginGithubHandler } from './modules/github/handlers/login.handler';
-import { RemoveHandler as RemoveGithubHandler } from './modules/github/handlers/remove.handler';
-import { AccountsRepository as GithubAccountsRepository } from './modules/github/repositories/accounts.repository';
-import { FlowsRepository } from './modules/github/repositories/flows.repository';
-import { CancelService as CancelGithubService } from './modules/github/services/cancel.service';
-import { FinishService as FinishGithubService } from './modules/github/services/finish.service';
-import { ListService as ListGithubService } from './modules/github/services/list.service';
-import { LoginService as LoginGithubService } from './modules/github/services/login.service';
-import { RemoveService as RemoveGithubService } from './modules/github/services/remove.service';
-import { ToolsService as GithubToolsService } from './modules/github/services/tools.service';
-import { CliAdapter as GhAdapter } from './shared/providers/github/adapters/cli.adapter';
+import { CancelHandler as CancelCodeHostHandler } from './modules/code-host/handlers/cancel.handler';
+import { DescribeHandler as DescribeCodeHostHandler } from './modules/code-host/handlers/describe.handler';
+import { FinishHandler as FinishCodeHostHandler } from './modules/code-host/handlers/finish.handler';
+import { ListHandler as ListCodeHostHandler } from './modules/code-host/handlers/list.handler';
+import { LoginHandler as LoginCodeHostHandler } from './modules/code-host/handlers/login.handler';
+import { RemoveHandler as RemoveCodeHostHandler } from './modules/code-host/handlers/remove.handler';
+import { AccountsRepository as CodeHostAccountsRepository } from './modules/code-host/repositories/accounts.repository';
+import { FlowsRepository } from './modules/code-host/repositories/flows.repository';
+import { CancelService as CancelCodeHostService } from './modules/code-host/services/cancel.service';
+import { DescribeService as DescribeCodeHostService } from './modules/code-host/services/describe.service';
+import { FinishService as FinishCodeHostService } from './modules/code-host/services/finish.service';
+import { ListService as ListCodeHostService } from './modules/code-host/services/list.service';
+import { LoginService as LoginCodeHostService } from './modules/code-host/services/login.service';
+import { RemoveService as RemoveCodeHostService } from './modules/code-host/services/remove.service';
+import { ToolsService as CodeHostToolsService } from './modules/code-host/services/tools.service';
+import { GithubCliAdapter } from './shared/providers/code-host/adapters/github-cli.adapter';
 import { ContinueService } from './modules/chats/services/continue.service';
 import { DelegateService } from './modules/chats/services/delegate.service';
 import { SubagentsService } from './modules/chats/services/subagents.service';
@@ -126,7 +128,7 @@ import { ServeService } from './modules/host/services/serve.service';
 import { StatusService as HostStatusService } from './modules/host/services/status.service';
 import { UsageHandler as MachineUsageHandler } from './modules/machine/handlers/usage.handler';
 import { UsageService as MachineUsageService } from './modules/machine/services/usage.service';
-import { ProcAdapter } from './shared/providers/meter/adapters/proc.adapter';
+import { TreeAdapter } from './shared/providers/meter/adapters/tree.adapter';
 import { UninstallService } from './modules/host/services/uninstall.service';
 import { AddHandler as AddProjectHandler } from './modules/projects/handlers/add.handler';
 import { BaseHandler } from './modules/projects/handlers/base.handler';
@@ -240,22 +242,28 @@ import { adoptShellEnv, inheritedEnv, readEnv, shellEnvArgs, type Env } from './
 import type { Handler } from '../shared/kernel/handler';
 import { ok } from '../shared/kernel/result';
 import type { Job } from '../shared/kernel/job';
-import { localSocket } from '../shared/kernel/socket';
 import { SystemAdapter } from './shared/providers/clock/adapters/system.adapter';
 import { FsAdapter } from './shared/providers/documents/adapters/fs.adapter';
 import { ExecFileAdapter } from './shared/providers/git/adapters/exec-file.adapter';
 import { NodeProcessAdapter } from './shared/providers/lifecycle/adapters/node-process.adapter';
 import { ChildProcessAdapter } from './shared/providers/processes/adapters/child-process.adapter';
 import { SealedFileAdapter } from './shared/providers/secrets/adapters/sealed-file.adapter';
-import { OsServiceAdapter } from './shared/providers/services/adapters/os-service.adapter';
 import { WebsocketAdapter } from './shared/providers/transport/adapters/websocket.adapter';
-import { sandboxing, sandboxKit, staging, type Kit } from './assembly/sandboxes';
+import {
+  containersConfig,
+  relayContainers,
+  sandboxing,
+  sandboxKit,
+  staging,
+  type Kit,
+} from './assembly/sandboxes';
 import { dossier, recoveryJob, shelfHandlers, spotting } from './assembly/chats';
 import { commandQueue } from './assembly/commands';
 import { triggering } from './assembly/triggers';
 import { harnesses } from './assembly/harnesses';
 import { LeadService } from './modules/chats/services/lead.service';
 import { OfferService } from './modules/chats/services/offer.service';
+import { processTree, serverSocket, systemService } from './assembly/system';
 
 /** O nome do app, que o Electron usa na pasta de dados (a privada fica dentro dela). */
 const PRODUCT = 'Verbo ADE';
@@ -269,12 +277,6 @@ function userData(env: Env): string {
   return join(env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), PRODUCT);
 }
 
-/** O que identifica esta máquina e quem roda o servidor nela. */
-function machine() {
-  const { username, uid } = userInfo();
-  return { platform: process.platform, user: username, uid };
-}
-
 /**
  * As pastas do servidor: a de configuração (`~/.verbo-ade`, só o que pode ser versionado), a privada
  * (contas, credenciais, a chave do cofre) e o socket local, onde a interface desta máquina conecta.
@@ -284,7 +286,7 @@ function folders(env: Env): { config: string; secret: string; socket: string } {
   return {
     config: env.VERBO_CONFIG_DIR ?? join(homedir(), '.verbo-ade'),
     secret,
-    socket: localSocket({ ...machine(), secret, tmp: tmpdir() }),
+    socket: serverSocket(secret),
   };
 }
 
@@ -498,35 +500,38 @@ function chatHandlers(
 }
 
 /**
- * As contas do GitHub desta máquina: cada uma numa pasta da pasta privada (`github/<id>`), que o
- * `gh` usa como `GH_CONFIG_DIR`; o login é o fluxo de dispositivo, pelo navegador da pessoa.
+ * A hospedagem do código desta máquina, o GitHub pelo `gh`: as contas, cada uma numa pasta da pasta
+ * privada (`github/<id>`), que o `gh` usa como `GH_CONFIG_DIR`; o login é o fluxo de dispositivo,
+ * pelo navegador da pessoa.
  */
-function githubKit(base: Foundations) {
+function codeHostKit(base: Foundations) {
+  const host = new GithubCliAdapter({ runner: new ChildProcessAdapter(), baseEnv: inheritedEnv() });
   return {
-    accounts: new GithubAccountsRepository(base.documents),
-    github: new GhAdapter({ runner: new ChildProcessAdapter(), baseEnv: inheritedEnv() }),
+    accounts: new CodeHostAccountsRepository(base.documents, host),
+    host,
     link: new MetricsLinkService(base.pulls, base.runs, base.metrics),
   };
 }
 
-function githubHandlers(base: Foundations, kit: ReturnType<typeof githubKit>): Handler[] {
-  const { accounts, github } = kit;
+function codeHostHandlers(base: Foundations, kit: ReturnType<typeof codeHostKit>): Handler[] {
+  const { accounts, host } = kit;
   const flows = new FlowsRepository();
   return [
-    new ListGithubHandler(new ListGithubService(accounts)),
-    new LoginGithubHandler(new LoginGithubService(accounts, github, flows, base.clock)),
-    new FinishGithubHandler(new FinishGithubService(flows, github, accounts)),
-    new CancelGithubHandler(new CancelGithubService(flows, accounts)),
-    new RemoveGithubHandler(new RemoveGithubService(accounts)),
+    new DescribeCodeHostHandler(new DescribeCodeHostService(host)),
+    new ListCodeHostHandler(new ListCodeHostService(accounts)),
+    new LoginCodeHostHandler(new LoginCodeHostService(accounts, host, flows, base.clock)),
+    new FinishCodeHostHandler(new FinishCodeHostService(flows, host, accounts)),
+    new CancelCodeHostHandler(new CancelCodeHostService(flows, accounts)),
+    new RemoveCodeHostHandler(new RemoveCodeHostService(accounts)),
     new MetricsReportHandler(new ReportService(base.metrics)),
     new PullsHandler(new PullsService(base.pulls, base.metrics)),
-    new PullHandler(new DetailsService(github, accounts, base.clock)),
+    new PullHandler(new DetailsService(host, accounts, base.clock)),
   ];
 }
 
-function metricsJob(base: Foundations, gh: ReturnType<typeof githubKit>): Job {
+function metricsJob(base: Foundations, gh: ReturnType<typeof codeHostKit>): Job {
   const projects = new OpenedRepository(base.documents);
-  const sync = new SyncService(base.metrics, gh.github, gh.accounts, base.clock);
+  const sync = new SyncService(base.metrics, gh.host, gh.accounts, base.clock);
   const settle = new SettleService(base.pulls, base.runs, base.metrics);
   const stop = new AbortController();
   async function watch(): Promise<void> {
@@ -656,7 +661,7 @@ function hostHandlers(base: Foundations, info: IdentityService) {
   return [
     new HostStatusHandler(new HostStatusService(info, base.turns)),
     new RestartHandler(new RestartService(base.turns, base.lifecycle)),
-    new MachineUsageHandler(new MachineUsageService(new ProcAdapter())),
+    new MachineUsageHandler(new MachineUsageService(new TreeAdapter(processTree))),
   ];
 }
 
@@ -667,9 +672,9 @@ async function serve(env: Env): Promise<void> {
   base.lifecycle.identity();
   const transport = new WebsocketAdapter();
   const info = new IdentityService(base.identity, base.lifecycle);
-  const kit = sandboxKit(base, folders(env).secret);
+  const kit = sandboxKit(base, folders(env).secret, containersConfig());
   const tests = testing(base, kit);
-  const gh = githubKit(base);
+  const gh = codeHostKit(base);
   const browser = browsing(base);
   const sandboxes = sandboxing(base, kit);
   const history = new TranscriptsRepository(new FsAdapter(base.config));
@@ -694,7 +699,7 @@ async function serve(env: Env): Promise<void> {
     new SaveRoomHandler(new SaveRoomService(base.plans, base.definitions)),
     new RemoveRoomHandler(new RemoveRoomService(base.plans)),
     ...projectHandlers(base),
-    ...githubHandlers(base, gh),
+    ...codeHostHandlers(base, gh),
     ...sandboxes.handlers,
     ...tests.handlers,
     ...browser.handlers,
@@ -705,7 +710,7 @@ async function serve(env: Env): Promise<void> {
       own,
       assign,
       bench: new BenchService(
-        new GithubToolsService(gh.accounts, gh.github, rename, gh.link),
+        new CodeHostToolsService(gh.accounts, gh.host, rename, gh.link),
         browser.tools,
         new ToolboxService(sandboxes.tools, sandboxes.containers, iterate),
         dossier(history, new SpecsRepository(new FsAdapter(base.config)), base.clock),
@@ -749,16 +754,13 @@ function fatal(message: string): never {
   process.exit(1);
 }
 
-/** O serviço do sistema desta máquina. */
-function services(): OsServiceAdapter {
-  return new OsServiceAdapter({ ...machine(), home: homedir() });
-}
-
 function manageService(env: Env, command: 'install' | 'uninstall'): void {
+  const services = systemService(homedir());
+  if (services === null) fatal(`Sem serviço do sistema para ${process.platform}.`);
   const result =
     command === 'install'
-      ? new InstallService(services(), foundations(env).lifecycle).execute()
-      : new UninstallService(services()).execute();
+      ? new InstallService(services, foundations(env).lifecycle).execute()
+      : new UninstallService(services).execute();
   if (!result.ok) fatal(result.error.message);
   say(`Serviço ${command === 'install' ? 'instalado' : 'removido'}: ${result.value}`);
 }
@@ -769,8 +771,8 @@ async function metrics(env: Env, args: readonly string[]): Promise<void> {
   if (paths.length > 1) fatal('Use metrics [pasta-do-projeto] [--refresh].');
   const project = absolutePath(paths[0] ?? '.');
   if (args.includes('--refresh')) {
-    const gh = githubKit(base);
-    const sync = new SyncService(base.metrics, gh.github, gh.accounts, base.clock);
+    const gh = codeHostKit(base);
+    const sync = new SyncService(base.metrics, gh.host, gh.accounts, base.clock);
     const refreshed = await sync.execute(project, true, base.pulls.forProject(project));
     if (!refreshed.ok) fatal(refreshed.error.message);
     if (refreshed.value.unavailable.length > 0)
@@ -806,8 +808,11 @@ function adoptLoginShell(): void {
   if (run.error) process.stderr.write(`Sem o ambiente do shell (${shell}): ${run.error.message}\n`);
 }
 
-/** A linha de comando: `serve` (o padrão), `install`, `uninstall` e `metrics`. */
+/** A linha de comando: `serve` (o padrão), `install`, `uninstall`, `metrics` e `containers`. */
 function main(): void {
+  // O launcher dos sandboxes: os argumentos vão inteiros ao docker (até os que terminam em .js).
+  if (process.argv[2] === 'containers')
+    return void relayContainers(process.argv.slice(3), readEnv());
   const env = readEnv();
   const args = process.argv.slice(1).filter((arg) => !arg.endsWith('.js'));
   const [command = 'serve', ...rest] = args;

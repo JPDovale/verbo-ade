@@ -2,7 +2,7 @@ import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { SandboxContainer } from '../../../../shared/schemas/sandbox.schema';
-import type { DockerProvider } from '../../../shared/providers/docker/docker.provider';
+import type { ContainersProvider } from '../../../shared/providers/containers/containers.provider';
 import type { RecordsRepository } from '../repositories/records.repository';
 import { PlanService } from './plan.service';
 
@@ -15,7 +15,7 @@ export class ContainersService {
   constructor(
     private readonly records: RecordsRepository,
     private readonly plans: PlanService,
-    private readonly docker: DockerProvider,
+    private readonly containers: ContainersProvider,
   ) {}
 
   async execute(id: string): Promise<Result<SandboxContainer[], AppError>> {
@@ -27,7 +27,7 @@ export class ContainersService {
     if (composes.length === 0) return ok([]);
     const chosen = record.value.services;
     const rising = PlanService.containersOf(composes, chosen).on;
-    const running = await this.docker.running(sidecarOf(record.value));
+    const running = await this.containers.running(sidecarOf(record.value));
     if (!running.ok) return running;
     return ok(
       PlanService.containersOf(composes).on.map((name) => {

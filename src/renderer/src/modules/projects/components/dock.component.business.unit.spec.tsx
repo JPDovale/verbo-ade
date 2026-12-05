@@ -235,9 +235,7 @@ describe('DockComponent', () => {
     );
     const view = within(container);
     expect(view.getByText('Pull requests').textContent).toBe('Pull requests');
-    expect(
-      view.getByRole('link', { name: 'Open pull request #7 on GitHub' }).getAttribute('href'),
-    ).toBe(url);
+    expect(view.getByRole('link', { name: 'Open pull request #7' }).getAttribute('href')).toBe(url);
     expect((await view.findByText('Merged · observing', { selector: 'span' })).textContent).toBe(
       'Merged · observing',
     );

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import type { TestRun } from '../../../../shared/schemas/sandbox.schema';
 import { FixedMock as FixedClock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.mock';
 import { FixedMock as FixedGit } from '../../../shared/providers/git/mocks/fixed.mock';

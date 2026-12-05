@@ -9,7 +9,8 @@ import { ScriptedMock } from '../../../../../server/shared/providers/harness/moc
 
 /** O que o processo principal responde quando a spec não diz outra coisa: nenhuma conta do GitHub. */
 const QUIET: Record<string, unknown> = {
-  'github:list': ok({ accounts: [] }),
+  'code-host:describe': ok({ id: 'github', label: 'GitHub', mcp: null }),
+  'code-host:list': ok({ accounts: [] }),
   'settings:packs': ok({ packs: [] }),
 };
 
@@ -175,13 +176,13 @@ describe('PanelComponent', () => {
   test('[STPANC-BUS-U08] connecting GitHub opens a window beside with the code to type on its page; closing gives up the login', async () => {
     const channels = mainAnswering({
       ...answers,
-      'github:login': ok({
+      'code-host:login': ok({
         id: 'github-t1',
         url: 'https://github.com/login/device',
         code: 'ABCD-1234',
       }),
-      'github:finish': new Promise(() => {}),
-      'github:cancel': ok({ id: 'github-t1' }),
+      'code-host:finish': new Promise(() => {}),
+      'code-host:cancel': ok({ id: 'github-t1' }),
     });
     const { container } = render(<PanelComponent appearance={appearance([])} collapsed={false} />);
     const view = within(container);
@@ -198,11 +199,12 @@ describe('PanelComponent', () => {
     );
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
     expect(view.queryByText('ABCD-1234')).toBeNull();
-    expect(channels.filter((channel) => channel.startsWith('github:'))).toStrictEqual([
-      'github:list',
-      'github:login',
-      'github:finish',
-      'github:cancel',
+    expect(channels.filter((channel) => channel.startsWith('code-host:'))).toStrictEqual([
+      'code-host:describe',
+      'code-host:list',
+      'code-host:login',
+      'code-host:finish',
+      'code-host:cancel',
     ]);
   });
 });

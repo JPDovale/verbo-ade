@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs';
-import { userInfo } from 'node:os';
 import { spawn } from 'node-pty';
 import { isolatedEnv, SANDBOX_BLOCKED } from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
@@ -8,39 +7,15 @@ import { fill } from '../../../../../shared/kernel/template';
 import type { TerminalSize } from '../../../../../shared/schemas/terminal.schema';
 import { TerminalProvider, type Shell } from '../terminal.provider';
 
-/** As contas sem shell de verdade (um usuário de serviço). */
-const NO_SHELL = /(?:nologin|false)$/;
-
-/** O shell padrão da conta (o do `passwd`); `null` onde o sistema não diz. */
-function accountShell(): string | null {
-  try {
-    return userInfo().shell;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * O shell padrão da pessoa: o da conta (um serviço do sistema nem sempre tem `SHELL`), senão a
- * variável, senão o de sempre do sistema.
- */
-function shellOf(
-  env: Readonly<Record<string, string | undefined>>,
-  account: string | null,
-): string {
-  if (process.platform === 'win32') return env.COMSPEC ?? 'powershell.exe';
-  if (account && !NO_SHELL.test(account)) return account;
-  return env.SHELL ?? '/bin/sh';
-}
-
 /**
  * Cada shell num pseudo-terminal do node-pty, com o ambiente do servidor (sem o que é dele, como o
- * da aplicação de um sandbox) mais o que recebe, onde `${NOME}` vira o valor do servidor.
+ * da aplicação de um sandbox) mais o que recebe, onde `${NOME}` vira o valor do servidor. O shell é o
+ * padrão da pessoa, que a montagem acha do jeito do sistema.
  */
 export class NodePtyAdapter extends TerminalProvider {
   constructor(
     private readonly baseEnv: Readonly<Record<string, string | undefined>>,
-    private readonly account: string | null = accountShell(),
+    private readonly shell: string,
   ) {
     super();
   }
@@ -56,7 +31,7 @@ export class NodePtyAdapter extends TerminalProvider {
     const base = isolatedEnv(this.baseEnv, SANDBOX_BLOCKED, {});
     const own = Object.entries(env).map(([name, value]) => [name, fill(value, base)]);
     try {
-      const shell = shellOf(this.baseEnv, this.account);
+      const shell = this.shell;
       const child = spawn(shell, [], {
         cwd,
         env: {

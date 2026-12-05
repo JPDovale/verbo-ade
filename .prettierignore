@@ -7,3 +7,4 @@ pnpm-lock.yaml
 **/.quality/fixture-*
 **/.quality/cache
 **/.quality/tests
+.claude/worktrees

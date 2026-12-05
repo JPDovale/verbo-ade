@@ -4,6 +4,7 @@ import { SupervisorProvider, type Supervised } from '../supervisor.provider';
 
 /** Um comando que o dublê rodou: o que, onde, com que ambiente, e como terminá-lo de fora. */
 export interface Spawned {
+  /** A linha do shell ou, pelo `script`, o arquivo. */
   readonly script: string;
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
@@ -21,7 +22,7 @@ export interface Spawned {
 }
 
 /**
- * Comandos de mentira: cada um fica anotado em `spawned`. Os de `setup` (os que estão em `quick`)
+ * Comandos de mentira (linhas e arquivos de script do mesmo jeito): cada um fica anotado em `spawned`. Os de `setup` (os que estão em `quick`)
  * terminam sozinhos com o código dado; os outros rodam até alguém os parar ou terminar
  * (`finish`). Um comando em `broken` nem começa.
  */
@@ -40,6 +41,24 @@ export class ScriptedMock extends SupervisorProvider {
     cwd: string,
     env: Readonly<Record<string, string>>,
     limit?: number,
+  ): Result<Supervised, AppError> {
+    return this.record(script, cwd, env, limit);
+  }
+
+  override script(
+    file: string,
+    cwd: string,
+    env: Readonly<Record<string, string>>,
+    limit?: number,
+  ): Result<Supervised, AppError> {
+    return this.record(file, cwd, env, limit);
+  }
+
+  private record(
+    script: string,
+    cwd: string,
+    env: Readonly<Record<string, string>>,
+    limit: number | undefined,
   ): Result<Supervised, AppError> {
     if (this.broken.includes(script))
       return fail({ code: 'spawn-failed', message: `Não deu para rodar: ${script}` });

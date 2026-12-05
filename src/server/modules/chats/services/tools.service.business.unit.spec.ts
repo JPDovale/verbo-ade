@@ -12,13 +12,13 @@ import { CheckService } from '../../tests/services/check.service';
 import { RoundsService } from './rounds.service';
 import { EvalsService } from '../../agents/services/evals.service';
 import { GroundService } from '../../agents/services/ground.service';
-import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
+import { ToolsService as GithubToolsService } from '../../code-host/services/tools.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { DriveService } from '../../browser/services/drive.service';
 import { RelayRepository } from '../../browser/repositories/relay.repository';
 import { BenchService } from './bench.service';
-import { AccountsRepository as GithubAccountsRepository } from '../../github/repositories/accounts.repository';
-import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
+import { AccountsRepository as GithubAccountsRepository } from '../../code-host/repositories/accounts.repository';
+import { ScriptedMock as GithubMock } from '../../../shared/providers/code-host/mocks/scripted.mock';
 import { ReachService } from './reach.service';
 import { ContinueService } from './continue.service';
 import { TurnsRepository } from '../repositories/turns.repository';
@@ -54,7 +54,7 @@ import { LineupService } from './lineup.service';
 import { SeatService } from './seat.service';
 import { ToolsService } from './tools.service';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
 import { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
@@ -350,7 +350,10 @@ function world(failing = 'nada', helper: AppTool | null = null) {
     ),
     new BenchService(
       new GithubToolsService(
-        new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
+        new GithubAccountsRepository(
+          new FsAdapter(join(tmpdir(), 'verbo-sem-github')),
+          new GithubMock(),
+        ),
         new GithubMock(),
         renames(),
       ),

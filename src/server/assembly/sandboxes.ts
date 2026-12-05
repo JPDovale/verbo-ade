@@ -14,6 +14,7 @@ import { ChooseService } from '../modules/sandboxes/services/choose.service';
 import { ContainerToolsService } from '../modules/sandboxes/services/container-tools.service';
 import { ContainersService } from '../modules/sandboxes/services/containers.service';
 import { HaltService } from '../modules/sandboxes/services/halt.service';
+import { RelayService } from '../modules/sandboxes/services/relay.service';
 import { GlanceService } from '../modules/sandboxes/services/glance.service';
 import { HealthService } from '../modules/sandboxes/services/health.service';
 import { PulseService } from '../modules/sandboxes/services/pulse.service';
@@ -37,7 +38,7 @@ import { LimitHandler } from '../modules/sandboxes/handlers/limit.handler';
 import { ContainersHandler } from '../modules/sandboxes/handlers/containers.handler';
 import { SelectHandler } from '../modules/sandboxes/handlers/select.handler';
 import { HaltHandler } from '../modules/sandboxes/handlers/halt.handler';
-import { ProcAdapter } from '../shared/providers/meter/adapters/proc.adapter';
+import { TreeAdapter } from '../shared/providers/meter/adapters/tree.adapter';
 import { SwitchService } from '../modules/sandboxes/services/switch.service';
 import { DiscardService } from '../modules/sandboxes/services/discard.service';
 import { RetireService } from '../modules/sandboxes/services/retire.service';
@@ -60,14 +61,19 @@ import { SuggestService } from '../modules/sandboxes/services/suggest.service';
 import { ViewService as SandboxViewService } from '../modules/sandboxes/services/view.service';
 import { ToolsService as SandboxToolsService } from '../modules/sandboxes/services/tools.service';
 import { LookService } from '../modules/sandboxes/services/look.service';
-import { inheritedEnv } from '../shared/config/env';
+import { inheritedEnv, type Env } from '../shared/config/env';
+import { processTree, scriptInterpreter, terminalShell } from './system';
 import type { Handler } from '../../shared/kernel/handler';
 import { ok } from '../../shared/kernel/result';
 import { YamlAdapter } from '../shared/providers/compose/adapters/yaml.adapter';
-import { CliAdapter } from '../shared/providers/docker/adapters/cli.adapter';
+import {
+  DockerCliAdapter,
+  type DockerCliConfig,
+} from '../shared/providers/containers/adapters/docker-cli.adapter';
 import { FsAdapter } from '../shared/providers/documents/adapters/fs.adapter';
 import { NetAdapter } from '../shared/providers/ports/adapters/net.adapter';
 import { ChildProcessAdapter as SupervisorAdapter } from '../shared/providers/supervisor/adapters/child-process.adapter';
+import { ChildProcessAdapter } from '../shared/providers/processes/adapters/child-process.adapter';
 import { NodePtyAdapter } from '../shared/providers/terminal/adapters/node-pty.adapter';
 import { CloseHandler as CloseTerminalHandler } from '../modules/terminals/handlers/close.handler';
 import { ListHandler as ListTerminalsHandler } from '../modules/terminals/handlers/list.handler';
@@ -104,23 +110,76 @@ interface Base {
 }
 
 /**
+ * Um arquivo do app que roda fora dele (um launcher): no app instalado, o que está no asar mora ao
+ * lado, desempacotado (`asarUnpack` no electron-builder).
+ */
+function unpacked(path: string): string {
+  return path.replace(/([\\/])app\.asar([\\/])/, '$1app.asar.unpacked$2');
+}
+
+/**
+ * Os containers dos sandboxes: o launcher `docker` deste sistema (estático, em resources/bin), que vai
+ * à frente no PATH do sandbox e repassa cada comando a este servidor (`containers`), rodado pelo
+ * mesmo binário. O servidor sai num arquivo só (out/main/server.js), dois níveis abaixo da raiz.
+ */
+export function containersConfig(): DockerCliConfig {
+  const system = process.platform === 'win32' ? 'windows' : 'posix';
+  return {
+    launchers: unpacked(join(import.meta.dirname, '..', '..', 'resources', 'bin', system)),
+    runtime: process.execPath,
+    entry: process.argv[1] ?? join(import.meta.dirname, 'server.js'),
+  };
+}
+
+/** Um aviso do docker do sandbox, para quem o chamou. */
+function warn(text: string): void {
+  process.stderr.write(`${text}\n`);
+}
+
+/**
+ * Um comando de container pedido dentro de um sandbox, que o launcher repassou: vai às cópias do
+ * sandbox (a pasta dele vem em VERBO_CONTAINERS) e roda com a entrada e as saídas de quem pediu. O
+ * modo Node do binário, que o launcher ligou, não passa ao docker.
+ */
+export async function relayContainers(args: readonly string[], own: Env): Promise<void> {
+  const folder = own.VERBO_CONTAINERS;
+  const { VERBO_CONTAINERS: _folder, ELECTRON_RUN_AS_NODE: _node, ...rest } = inheritedEnv();
+  const env = Object.fromEntries(
+    Object.entries(rest).filter((entry): entry is [string, string] => entry[1] !== undefined),
+  );
+  if (folder === undefined) {
+    warn('Sem VERBO_CONTAINERS: o docker do Verbo só roda dentro de um sandbox.');
+    process.exitCode = 2;
+    return;
+  }
+  const relay = new RelayService(
+    new DockerCliAdapter(containersConfig()),
+    new ChildProcessAdapter(),
+  );
+  process.exitCode = await relay.execute({ folder, args, cwd: process.cwd(), env }, warn);
+}
+
+/**
  * O que os sandboxes e a fila de testes dividem: os registros (as portas de um não vão para o
  * outro), a reserva de portas (uma fila só no servidor), as receitas, a pasta das cópias, o compose
- * e o docker.
+ * e os containers (com o launcher que a montagem escolheu).
  */
-export function sandboxKit(base: Base, secret: string) {
+export function sandboxKit(base: Base, secret: string, containers: DockerCliConfig) {
   const records = new RecordsRepository(base.documents);
   const recipes = new RecipesRepository(base.disk);
   const ports = new NetAdapter();
   const compose = new YamlAdapter();
-  const docker = new CliAdapter();
+  const docker = new DockerCliAdapter(containers);
   return {
     records,
     recipes,
     ports,
     compose,
     docker,
-    supervisor: new SupervisorAdapter(inheritedEnv()),
+    supervisor: new SupervisorAdapter(inheritedEnv(), {
+      tree: processTree,
+      interpreter: scriptInterpreter,
+    }),
     copies: new FsAdapter(join(secret, '..', 'sandboxes')),
     lease: new LeaseService(records, ports, docker),
     plans: new PlanService(recipes, base.disk, compose),
@@ -156,7 +215,12 @@ function terminaling(base: Base, kit: Kit, runs: RunsRepository): Handler[] {
   return [
     new ListTerminalsHandler(new ListTerminalsService(kit.records, sessions)),
     new OpenTerminalHandler(
-      new OpenTerminalService(kit.records, environ, new NodePtyAdapter(inheritedEnv()), sessions),
+      new OpenTerminalService(
+        kit.records,
+        environ,
+        new NodePtyAdapter(inheritedEnv(), terminalShell(inheritedEnv())),
+        sessions,
+      ),
     ),
     new ReadTerminalHandler(new ReadTerminalService(sessions)),
     new WriteTerminalHandler(new WriteTerminalService(sessions)),
@@ -267,7 +331,7 @@ export function sandboxing(base: Base, kit: Kit) {
   );
   const handlers: Handler[] = [
     new ListSandboxesHandler(new ListSandboxesService(records, view)),
-    new UsageHandler(new UsageService(records, runs, docker, new ProcAdapter())),
+    new UsageHandler(new UsageService(records, runs, docker, new TreeAdapter(processTree))),
     new LimitHandler(new LimitService(records, waitlist)),
     new ContainersHandler(parts),
     new SelectHandler(choice),

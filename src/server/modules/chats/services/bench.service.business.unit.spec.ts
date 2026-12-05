@@ -4,16 +4,16 @@ import { describe, expect, test } from 'vitest';
 import type { Chat } from '../../../../shared/schemas/chat.schema';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
-import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
+import { ScriptedMock as GithubMock } from '../../../shared/providers/code-host/mocks/scripted.mock';
 import { RelayRepository } from '../../browser/repositories/relay.repository';
 import { DriveService } from '../../browser/services/drive.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
-import { AccountsRepository } from '../../github/repositories/accounts.repository';
-import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
+import { AccountsRepository } from '../../code-host/repositories/accounts.repository';
+import { ToolsService as GithubToolsService } from '../../code-host/services/tools.service';
 import { BenchService } from './bench.service';
 
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
 import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
@@ -120,7 +120,7 @@ const CHAT: Chat = {
 function bench(relay: RelayRepository): BenchService {
   return new BenchService(
     new GithubToolsService(
-      new AccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
+      new AccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github')), new GithubMock()),
       new GithubMock(),
       renames(),
     ),

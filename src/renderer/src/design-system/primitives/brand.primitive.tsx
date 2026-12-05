@@ -22,25 +22,11 @@ const MARKS = {
 } as const;
 
 /* A cor de cada uma: o pacote pinta com currentColor. */
-const COLORS: Readonly<Record<string, string>> = {
+const COLORS = {
   'claude-code': 'text-mascot-coral',
   codex: 'text-mascot-indigo',
   github: 'text-mascot-glint',
-};
-
-/** A marca de um harness que não tem desenho aqui: um círculo, com o id como nome. */
-const UNKNOWN_MARK = 'M12 2a10 10 0 100 20 10 10 0 000-20z';
-
-type Known = keyof typeof MARKS;
-
-function isKnown(name: string): name is Known {
-  return name in MARKS;
-}
-
-/** O desenho e o nome de uma marca: o da marca conhecida, ou o círculo com o id. */
-function markOf(name: string): { readonly title: string; readonly path: string } {
-  return isKnown(name) ? MARKS[name] : { title: name, path: UNKNOWN_MARK };
-}
+} as const;
 
 const SIZES = {
   small: 'size-5',
@@ -51,8 +37,13 @@ const SIZES = {
   large: 'size-10',
 } as const;
 
+/** As marcas e as cores por um id qualquer: o que um adapter declara pode não ter marca aqui. */
+const MARKS_BY_ID: Readonly<Record<string, { readonly title: string; readonly path: string }>> =
+  MARKS;
+const COLORS_BY_ID: Readonly<Record<string, string>> = COLORS;
+
 export interface BrandProps {
-  /** O id do harness (ou `github`); um que não tem desenho aqui ganha um círculo. */
+  /** O id do fornecedor (o de um harness, o da hospedagem do código): sem marca, nada é desenhado. */
   readonly name: string;
   readonly size?: keyof typeof SIZES;
   /** Um número no canto, separando contas do mesmo provedor (a segunda assinatura do Codex). */
@@ -68,20 +59,22 @@ const BADGE =
   'flex size-3.5 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-micro font-medium text-chrome tabular-nums';
 
 /**
- * A marca de um harness (Claude Code, Codex) ou do GitHub, desenhada pelo pacote de ícones em uso na
- * cor dela e, com várias contas dele, o número da conta no canto.
+ * A marca de um fornecedor (um harness, a hospedagem do código), desenhada pelo pacote de ícones em
+ * uso na cor dela e, com várias contas dele, o número da conta no canto. Um id sem marca não desenha
+ * nada.
  */
 export function Brand({
   name,
   size = 'medium',
   badge,
   badgeAt = 'corner',
-}: BrandProps): ReactElement {
-  const mark = markOf(name);
+}: BrandProps): ReactElement | null {
+  const mark = MARKS_BY_ID[name];
+  if (mark === undefined) return null;
   const drawing = (
     <svg
       aria-label={mark.title}
-      className={`shrink-0 overflow-visible ${COLORS[name] ?? 'text-mascot-glint'} ${SIZES[size]}`}
+      className={`shrink-0 overflow-visible ${COLORS_BY_ID[name] ?? ''} ${SIZES[size]}`}
       role="img"
       viewBox="0 0 64 64"
     >

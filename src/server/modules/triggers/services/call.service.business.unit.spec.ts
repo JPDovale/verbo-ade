@@ -7,10 +7,10 @@ import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/m
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { ScriptedMock as ClockMock } from '../../../shared/providers/clock/mocks/scripted.mock';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
-import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
+import { ScriptedMock as GithubMock } from '../../../shared/providers/code-host/mocks/scripted.mock';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
 import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
@@ -54,8 +54,8 @@ import { McpsRepository } from '../../connections/repositories/mcps.repository';
 import { RegistryRepository } from '../../connections/repositories/registry.repository';
 import { AccountService } from '../../connections/services/account.service';
 import { RuntimeService } from '../../connections/services/runtime.service';
-import { AccountsRepository as GithubAccountsRepository } from '../../github/repositories/accounts.repository';
-import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
+import { AccountsRepository as GithubAccountsRepository } from '../../code-host/repositories/accounts.repository';
+import { ToolsService as GithubToolsService } from '../../code-host/services/tools.service';
 import { RunsRepository as MetricsRepository } from '../../metrics/repositories/runs.repository';
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { PeopleRepository } from '../../projects/repositories/people.repository';
@@ -213,7 +213,10 @@ function bench(): BenchService {
   const relay = new RelayRepository(new FixedMock());
   return new BenchService(
     new GithubToolsService(
-      new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
+      new GithubAccountsRepository(
+        new FsAdapter(join(tmpdir(), 'verbo-sem-github')),
+        new GithubMock(),
+      ),
       new GithubMock(),
       new RenameService(nowhere().records, new GitMock([]), chats),
     ),

@@ -13,7 +13,7 @@ const adapter = new NodePtyAdapter(env, '/bin/sh');
 /** Um shell de mentira, que só diz quem é (sem depender da configuração de ninguém). */
 function fake(name: string): string {
   const path = join(folder, name);
-  writeFileSync(path, `#!/bin/sh\necho "sou ${name}"\n`, { mode: 0o755 });
+  writeFileSync(path, `#!/bin/sh\necho "sou ${name} $SHELL"\n`, { mode: 0o755 });
   return path;
 }
 
@@ -53,23 +53,12 @@ describe('NodePtyAdapter', () => {
     });
   });
 
-  test('[NODPTY-BUS-E04] the shell of the account comes first; without a real one, SHELL', async () => {
-    const ofAccount = fake('conta');
-    const ofVariable = fake('variavel');
-    const opened = async (account: string | null) => {
-      const shell = new NodePtyAdapter({ ...env, SHELL: ofVariable }, account).open(
-        folder,
-        {},
-        { cols: 80, rows: 24 },
-      );
-      const seen = { output: '' };
-      const running = (shell.ok && shell.value) || undefined;
-      running?.onData((data) => (seen.output += data));
-      await running?.exit;
-      return seen.output;
-    };
-    expect(await opened(ofAccount)).toBe('sou conta\r\n');
-    expect(await opened('/usr/sbin/nologin')).toBe('sou variavel\r\n');
-    expect(await opened(null)).toBe('sou variavel\r\n');
+  test('[NODPTY-BUS-E04] opens the shell the assembly gives, telling it in SHELL', async () => {
+    const shell = new NodePtyAdapter(env, fake('conta')).open(folder, {}, { cols: 80, rows: 24 });
+    const seen = { output: '' };
+    const running = (shell.ok && shell.value) || undefined;
+    running?.onData((data) => (seen.output += data));
+    await running?.exit;
+    expect(seen.output).toBe(`sou conta ${join(folder, 'conta')}\r\n`);
   });
 });

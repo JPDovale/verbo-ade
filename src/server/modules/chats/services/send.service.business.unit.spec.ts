@@ -21,13 +21,13 @@ import { CheckService } from '../../tests/services/check.service';
 import { RoundsService } from './rounds.service';
 import { EvalsService } from '../../agents/services/evals.service';
 import { GroundService } from '../../agents/services/ground.service';
-import { ToolsService as GithubToolsService } from '../../github/services/tools.service';
+import { ToolsService as GithubToolsService } from '../../code-host/services/tools.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { DriveService } from '../../browser/services/drive.service';
 import { RelayRepository } from '../../browser/repositories/relay.repository';
 import { BenchService } from './bench.service';
-import { AccountsRepository as GithubAccountsRepository } from '../../github/repositories/accounts.repository';
-import { ScriptedMock as GithubMock } from '../../../shared/providers/github/mocks/scripted.mock';
+import { AccountsRepository as GithubAccountsRepository } from '../../code-host/repositories/accounts.repository';
+import { ScriptedMock as GithubMock } from '../../../shared/providers/code-host/mocks/scripted.mock';
 import { ReachService } from './reach.service';
 import { ContinueService } from './continue.service';
 import { HandoffService } from './handoff.service';
@@ -66,7 +66,7 @@ import { CastService } from '../../projects/services/cast.service';
 import { MineService } from '../../projects/services/mine.service';
 import { PersonService } from '../../projects/services/person.service';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
-import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
 import { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
@@ -212,6 +212,9 @@ interface Script {
 }
 
 /** Um chat do Codex (`c1`) ligado à conta `codex-trabalho`, com o Codex roteirizado. */
+/** A hospedagem do código sem conta nenhuma: as ferramentas dela não aparecem. */
+const HOST = new GithubMock();
+
 /** O roteiro do Claude Code: as conversas que o turno abre. */
 type ClaudeScript = ConstructorParameters<typeof HarnessMock>[0];
 
@@ -246,14 +249,10 @@ function world(
   const cast = new CastService(definitions, mine);
   const seats = new SeatService(new BindingsRepository(new FsAdapter(secret)), registry, mine);
   const lineup = new LineupService(plans, registry, cast, seats);
+  const retarget = new RetargetService(transcripts, links, registry, new FixedMock(AT));
   const send = new SendService(
     new BriefService(
-      new ResolveService(
-        transcripts,
-        links,
-        accounts,
-        new RetargetService(transcripts, links, registry, new FixedMock(AT)),
-      ),
+      new ResolveService(transcripts, links, accounts, retarget),
       new LeadService(plans, new MemberService(cast), new RuntimeService(claude, codex)),
       new ToolsService(
         new DelegateService(
@@ -270,8 +269,8 @@ function world(
         new AidesService(idleResume(definitions, plans, transcripts), { execute: () => ok(null) }),
         new BenchService(
           new GithubToolsService(
-            new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github'))),
-            new GithubMock(),
+            new GithubAccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem')), HOST),
+            HOST,
             renames(),
           ),
           new BrowserToolsService(browserRelay, new DriveService(browserRelay, new FixedMock())),

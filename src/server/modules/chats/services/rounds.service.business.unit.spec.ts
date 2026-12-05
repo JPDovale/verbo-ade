@@ -19,7 +19,7 @@ import { ProvisionService } from '../../tests/services/provision.service';
 import { PumpService } from '../../tests/services/pump.service';
 import { QueueRepository } from '../../tests/repositories/queue.repository';
 import { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
-import { RecordedMock as RecordedDocker } from '../../../shared/providers/docker/mocks/recorded.mock';
+import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
 import { RequestService } from '../../tests/services/request.service';
 import { RunService } from '../../sandboxes/services/run.service';
@@ -191,7 +191,7 @@ describe('RoundsService', () => {
       value: { ok: true, text: 'Feito.\n\nOs evals passaram.' },
     });
     expect(supervisor.spawned.map((spawned) => [spawned.script, spawned.cwd])).toStrictEqual([
-      [`sh '${join(project, '.verbo/agents/dev/evals/lint.sh')}'`, '/copias/busca'],
+      [join(project, '.verbo/agents/dev/evals/lint.sh'), '/copias/busca'],
     ]);
     const chat = transcripts.read('tarefa');
     expect(chat.ok && transcripts.events(chat.value)).toStrictEqual({

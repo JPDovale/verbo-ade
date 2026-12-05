@@ -1,11 +1,27 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, assert, describe, expect, test } from 'vitest';
-import { ChildProcessAdapter } from './child-process.adapter';
+import type { ProcessTree } from '../../../../../shared/kernel/process-tree';
+import { LinuxProcAdapter } from '../../process-tree/adapters/linux-proc.adapter';
+import { ChildProcessAdapter, type Machine } from './child-process.adapter';
 
 /** O ambiente mínimo para o shell achar os programas. */
 const PATH = '/usr/bin:/bin';
+
+/** A árvore de processos do Linux, que anota cada parada (o líder e se foi à força). */
+function posixTree(stops: string[] = []): ProcessTree {
+  const linux = new LinuxProcAdapter();
+  return {
+    list: () => linux.list(),
+    stop: (leader, force) => {
+      stops.push(`${String(leader)}:${String(force)}`);
+      return linux.stop(leader, force);
+    },
+  };
+}
+
+const MACHINE: Machine = { tree: posixTree(), interpreter: 'sh' };
 
 const roots: string[] = [];
 
@@ -22,7 +38,7 @@ afterEach(() => {
 describe('ChildProcessAdapter', () => {
   test('[CHILDP-BUS-U01] runs the shell line in the folder, with the given environment, and ends with its exit code', async () => {
     const dir = folder();
-    const spawned = new ChildProcessAdapter({ PATH }).spawn(
+    const spawned = new ChildProcessAdapter({ PATH }, MACHINE).spawn(
       'printf "%s|%s" "$(pwd)" "$PORTA"; exit 3',
       dir,
       { PORTA: '5173' },
@@ -46,7 +62,7 @@ describe('ChildProcessAdapter', () => {
       KEEP: 'fica',
       GONE: undefined,
     };
-    const spawned = new ChildProcessAdapter(base).spawn(
+    const spawned = new ChildProcessAdapter(base, MACHINE).spawn(
       'printf "%s," "${VERBO_X-x}" "${ANTHROPIC_API_KEY-x}" "${GITHUB_TOKEN-x}" "${CLAUDE_CONFIG_DIR-x}" "${GIT_DIR-x}" "${OPENAI_API_KEY-x}" "${GONE-x}" "${KEEP-x}" "${VERBO_PROPRIA-x}"',
       folder(),
       { VERBO_PROPRIA: 'própria' },
@@ -59,7 +75,7 @@ describe('ChildProcessAdapter', () => {
   });
 
   test('[CHILDP-BUS-U03] the own environment wins over the base environment', async () => {
-    const spawned = new ChildProcessAdapter({ PATH, PORTA: '3000' }).spawn(
+    const spawned = new ChildProcessAdapter({ PATH, PORTA: '3000' }, MACHINE).spawn(
       'printf "%s" "$PORTA"',
       folder(),
       { PORTA: '4000' },
@@ -72,7 +88,7 @@ describe('ChildProcessAdapter', () => {
   });
 
   test('[CHILDP-BUS-U04] the stderr reaches every listener too', async () => {
-    const spawned = new ChildProcessAdapter({ PATH }).spawn(
+    const spawned = new ChildProcessAdapter({ PATH }, MACHINE).spawn(
       'printf erro >&2; exit 1',
       folder(),
       {},
@@ -87,7 +103,7 @@ describe('ChildProcessAdapter', () => {
   });
 
   test('[CHILDP-BUS-U05] stop ends a long command and the children it opened (they hold the output open, so the exit only comes once all of them are gone), and the exit is null', async () => {
-    const spawned = new ChildProcessAdapter({ PATH }).spawn(
+    const spawned = new ChildProcessAdapter({ PATH }, MACHINE).spawn(
       'sleep 30 & printf pronto; sleep 30',
       folder(),
       {},
@@ -101,7 +117,7 @@ describe('ChildProcessAdapter', () => {
   });
 
   test('[CHILDP-BUS-U06] stopping a command that already ended does nothing', async () => {
-    const spawned = new ChildProcessAdapter({ PATH }).spawn('exit 0', folder(), {});
+    const spawned = new ChildProcessAdapter({ PATH }, MACHINE).spawn('exit 0', folder(), {});
     assert(spawned.ok);
     expect(await spawned.value.exit).toBe(0);
     expect(await spawned.value.stop()).toBe(undefined);
@@ -109,11 +125,14 @@ describe('ChildProcessAdapter', () => {
   });
 
   test('[CHILDP-BUS-U07] ${NAME} in its own environment is filled from the base environment, without what is not passed', async () => {
-    const spawned = new ChildProcessAdapter({ PATH, VERBO_X: 'verbo', KEEP: 'fica' }).spawn(
-      'printf "%s|%s|%s" "$PATH" "$EXTRA" "$OTHER"',
-      folder(),
-      { PATH: '/sandbox.docker:${PATH}', EXTRA: '${KEEP}-${VERBO_X}', OTHER: '${UNKNOWN}' },
-    );
+    const spawned = new ChildProcessAdapter(
+      { PATH, VERBO_X: 'verbo', KEEP: 'fica' },
+      MACHINE,
+    ).spawn('printf "%s|%s|%s" "$PATH" "$EXTRA" "$OTHER"', folder(), {
+      PATH: '/sandbox.docker:${PATH}',
+      EXTRA: '${KEEP}-${VERBO_X}',
+      OTHER: '${UNKNOWN}',
+    });
     assert(spawned.ok);
     const pieces: string[] = [];
     spawned.value.onOutput((text) => pieces.push(text));
@@ -122,7 +141,7 @@ describe('ChildProcessAdapter', () => {
   });
 
   test('[CHILDP-BUS-U08] with a limit, a command that runs past it is stopped and counts as expired', async () => {
-    const spawned = new ChildProcessAdapter({ PATH }).spawn('sleep 30', folder(), {}, 1);
+    const spawned = new ChildProcessAdapter({ PATH }, MACHINE).spawn('sleep 30', folder(), {}, 1);
     assert(spawned.ok);
     expect(spawned.value.expired()).toBe(false);
     expect(await spawned.value.exit).toBe(null);
@@ -130,9 +149,63 @@ describe('ChildProcessAdapter', () => {
   });
 
   test('[CHILDP-BUS-U09] a command that ends within its limit keeps its exit code and never expires', async () => {
-    const spawned = new ChildProcessAdapter({ PATH }).spawn('exit 4', folder(), {}, 1);
+    const spawned = new ChildProcessAdapter({ PATH }, MACHINE).spawn('exit 4', folder(), {}, 1);
     assert(spawned.ok);
     expect(await spawned.value.exit).toBe(4);
     expect(spawned.value.expired()).toBe(false);
+  });
+
+  test('[CHILDP-BUS-U10] stopping asks the tree of the system to stop the group, then forces what is left', async () => {
+    const stops: string[] = [];
+    const spawned = new ChildProcessAdapter(
+      { PATH },
+      { tree: posixTree(stops), interpreter: 'sh' },
+    ).spawn('sleep 30', folder(), {});
+    assert(spawned.ok);
+    await spawned.value.stop();
+    const { pid } = spawned.value;
+    expect(stops).toStrictEqual([`${String(pid)}:false`, `${String(pid)}:true`]);
+  });
+
+  test('[CHILDP-BUS-U11] a script runs by the program of its shebang, with the file as the last argument, in the folder and with the environment', async () => {
+    const dir = folder();
+    const file = join(dir, 'lint.sh');
+    writeFileSync(file, '#!/usr/bin/env node\nconsole.log(process.cwd(), process.env.PORTA)\n');
+    const spawned = new ChildProcessAdapter({ PATH: process.env.PATH }, MACHINE).script(file, dir, {
+      PORTA: '5173',
+    });
+    assert(spawned.ok);
+    const pieces: string[] = [];
+    spawned.value.onOutput((text) => pieces.push(text));
+    expect(await spawned.value.exit).toBe(0);
+    expect(pieces.join('')).toBe(`${dir} 5173\n`);
+  });
+
+  test('[CHILDP-BUS-U12] a script without a shebang runs by the interpreter the assembly gives, with its time', async () => {
+    const dir = folder();
+    const file = join(dir, "tipo's.sh");
+    writeFileSync(file, 'printf "%s" "$0"; exit 2\n');
+    const spawned = new ChildProcessAdapter({ PATH }, MACHINE).script(file, dir, {}, 5);
+    assert(spawned.ok);
+    const pieces: string[] = [];
+    spawned.value.onOutput((text) => pieces.push(text));
+    expect(await spawned.value.exit).toBe(2);
+    expect(pieces.join('')).toBe(file);
+    expect(spawned.value.expired()).toBe(false);
+  });
+
+  test('[CHILDP-BUS-U13] a script that cannot be read, or whose interpreter does not exist, does not run', () => {
+    const dir = folder();
+    const missing = join(dir, 'sumido.sh');
+    expect(new ChildProcessAdapter({ PATH }, MACHINE).script(missing, dir, {})).toStrictEqual({
+      ok: false,
+      error: { code: 'spawn-failed', message: `Não deu para ler: ${missing}` },
+    });
+    const file = join(dir, 'estranho.sh');
+    writeFileSync(file, '#!/nao/existe\n');
+    expect(new ChildProcessAdapter({ PATH }, MACHINE).script(file, dir, {})).toStrictEqual({
+      ok: false,
+      error: { code: 'spawn-failed', message: `Não deu para rodar: /nao/existe ${file}` },
+    });
   });
 });

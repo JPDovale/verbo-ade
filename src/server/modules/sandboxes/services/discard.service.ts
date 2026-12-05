@@ -2,7 +2,7 @@ import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
-import type { DockerProvider } from '../../../shared/providers/docker/docker.provider';
+import type { ContainersProvider } from '../../../shared/providers/containers/containers.provider';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
 
@@ -16,13 +16,13 @@ export class DiscardService {
   constructor(
     private readonly git: GitProvider,
     private readonly folders: DocumentsProvider,
-    private readonly docker: DockerProvider,
+    private readonly containers: ContainersProvider,
   ) {}
 
   async execute(record: SandboxRecord): Promise<Result<string, AppError>> {
     // Só uma cópia tem o que devolver à pessoa (o que os containers criaram nela como root).
     const copy = record.sidecar === undefined;
-    const downed = await this.docker.down(sidecarOf(record), copy ? record.path : '');
+    const downed = await this.containers.down(sidecarOf(record), copy ? record.path : '');
     if (!downed.ok) return downed;
     if (copy) {
       const removed = this.git.removeWorktree(record.project, record.path);

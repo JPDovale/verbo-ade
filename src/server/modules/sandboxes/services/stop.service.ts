@@ -2,7 +2,7 @@ import { sidecarOf } from '../../../../shared/kernel/sidecar';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Sandbox } from '../../../../shared/schemas/sandbox.schema';
-import type { DockerProvider } from '../../../shared/providers/docker/docker.provider';
+import type { ContainersProvider } from '../../../shared/providers/containers/containers.provider';
 import type { RecordsRepository } from '../repositories/records.repository';
 import type { RunsRepository } from '../repositories/runs.repository';
 import type { ViewService } from './view.service';
@@ -17,7 +17,7 @@ export class StopService {
     private readonly records: RecordsRepository,
     private readonly runs: RunsRepository,
     private readonly view: ViewService,
-    private readonly docker: DockerProvider,
+    private readonly containers: ContainersProvider,
   ) {}
 
   async execute(id: string): Promise<Result<Sandbox, AppError>> {
@@ -32,7 +32,7 @@ export class StopService {
       this.runs.set(id, 'stopping');
       await this.runs.current(id)?.stop();
     }
-    const containers = await this.docker.stop(sidecarOf(record.value));
+    const containers = await this.containers.stop(sidecarOf(record.value));
     if (!containers.ok) this.runs.append(id, `▸ ${containers.error.message}\n`);
     return ok(this.view.execute(record.value));
   }

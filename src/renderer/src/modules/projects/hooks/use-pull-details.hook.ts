@@ -7,7 +7,7 @@ export type PullDetailsState =
   | { readonly status: 'failed'; readonly message: string };
 
 /**
- * O PR como o GitHub o vê agora (título, tamanho da mudança, checks, revisão). Cada `ask` novo (a
+ * O PR como a hospedagem do código o vê agora (título, tamanho da mudança, checks, revisão). Cada `ask` novo (a
  * pessoa quis ver o cartão) lê de novo; em 0, nada é lido. Até a resposta deste pedido chegar, é
  * `loading`: o cartão espera por ela em vez de mostrar a anterior e trocar. O servidor guarda a
  * resposta por um minuto, então pedir de novo logo depois volta na hora.

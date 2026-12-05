@@ -161,10 +161,7 @@ describe('MetricsComponent', () => {
     const [details] = view.getAllByRole('button', { name: /^polaris · .* · Accepted$/ });
     fireEvent.click(details ?? document.body);
     expect(
-      view
-        .getAllByRole('link', { name: 'Open pull request #7 on GitHub' })
-        .at(-1)
-        ?.getAttribute('href'),
+      view.getAllByRole('link', { name: 'Open pull request #7' }).at(-1)?.getAttribute('href'),
     ).toBe(pull);
   });
 

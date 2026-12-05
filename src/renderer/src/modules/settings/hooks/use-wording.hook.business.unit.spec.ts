@@ -23,17 +23,25 @@ describe('useWording (settings)', () => {
     document.documentElement.lang = 'en';
   });
 
-  test('[STWRDH-BUS-U03] says how to connect GitHub, in both languages', () => {
+  test('[STWRDH-BUS-U03] says how to connect the code host, by its name, in both languages', () => {
     document.documentElement.lang = 'en';
     const english = renderHook(() => useWording()).result.current;
-    expect([english.connectGithub, english.typeCode, english.waitingGithub]).toStrictEqual([
+    expect([
+      english.connectTo('GitHub'),
+      english.typeCode('GitHub'),
+      english.waitingHost('GitHub'),
+    ]).toStrictEqual([
       'Connect to GitHub',
       'Type this code on the GitHub page:',
       'Waiting for you to sign in on GitHub…',
     ]);
     document.documentElement.lang = 'pt';
     const portuguese = renderHook(() => useWording()).result.current;
-    expect([portuguese.connectGithub, portuguese.openGithub, portuguese.githubHint]).toStrictEqual([
+    expect([
+      portuguese.connectTo('GitHub'),
+      portuguese.openHost('GitHub'),
+      portuguese.hostHint,
+    ]).toStrictEqual([
       'Conectar ao GitHub',
       'Abrir o GitHub',
       'A conta que os agentes usam para pull requests, checks e issues.',

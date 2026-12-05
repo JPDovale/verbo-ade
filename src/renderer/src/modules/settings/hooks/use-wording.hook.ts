@@ -1,7 +1,7 @@
 import type { Language } from '../../../../../shared/schemas/settings.schema';
 import { useText } from '../../language/hooks/use-text.hook';
 
-/** Os textos das conexões: os servidores MCP de uma conta e a conta do GitHub. */
+/** Os textos das conexões: os servidores MCP de uma conta e a conta da hospedagem do código. */
 export interface Wording {
   /** O botão de uma conta que abre os MCPs dela. */
   readonly mcps: string;
@@ -31,13 +31,12 @@ export interface Wording {
   /** O que a janela diz quando a conta ainda não tem servidor nenhum. */
   readonly emptyTitle: string;
   readonly emptyHint: string;
-  /** O cartão do GitHub e a janela de conectar uma conta dele. */
-  readonly github: string;
-  readonly githubHint: string;
-  readonly connectGithub: string;
-  readonly typeCode: string;
-  readonly openGithub: string;
-  readonly waitingGithub: string;
+  /** O cartão da hospedagem do código e a janela de conectar uma conta dela, pelo nome dela. */
+  readonly hostHint: string;
+  readonly connectTo: (host: string) => string;
+  readonly typeCode: (host: string) => string;
+  readonly openHost: (host: string) => string;
+  readonly waitingHost: (host: string) => string;
 }
 
 const EN: Wording = {
@@ -70,12 +69,11 @@ const EN: Wording = {
   emptyTitle: 'No MCP server connected yet',
   emptyHint:
     'Pick one from the list below, or add any server by its HTTP address or a local command.',
-  github: 'GitHub',
-  githubHint: 'The account the agents use for pull requests, checks and issues.',
-  connectGithub: 'Connect to GitHub',
-  typeCode: 'Type this code on the GitHub page:',
-  openGithub: 'Open GitHub',
-  waitingGithub: 'Waiting for you to sign in on GitHub…',
+  hostHint: 'The account the agents use for pull requests, checks and issues.',
+  connectTo: (host) => `Connect to ${host}`,
+  typeCode: (host) => `Type this code on the ${host} page:`,
+  openHost: (host) => `Open ${host}`,
+  waitingHost: (host) => `Waiting for you to sign in on ${host}…`,
 };
 
 const PT: Wording = {
@@ -108,17 +106,16 @@ const PT: Wording = {
   emptyTitle: 'Nenhum MCP conectado ainda',
   emptyHint:
     'Escolha um da lista abaixo, ou adicione qualquer servidor pelo endereço HTTP ou por um comando local.',
-  github: 'GitHub',
-  githubHint: 'A conta que os agentes usam para pull requests, checks e issues.',
-  connectGithub: 'Conectar ao GitHub',
-  typeCode: 'Digite este código na página do GitHub:',
-  openGithub: 'Abrir o GitHub',
-  waitingGithub: 'Esperando você entrar no GitHub…',
+  hostHint: 'A conta que os agentes usam para pull requests, checks e issues.',
+  connectTo: (host) => `Conectar ao ${host}`,
+  typeCode: (host) => `Digite este código na página do ${host}:`,
+  openHost: (host) => `Abrir o ${host}`,
+  waitingHost: (host) => `Esperando você entrar no ${host}…`,
 };
 
 const WORDINGS: Readonly<Record<Language, Wording>> = { en: EN, pt: PT };
 
-/** Os textos das conexões (os MCPs e o GitHub), no idioma da interface (o mesmo do useText). */
+/** Os textos das conexões (os MCPs e a hospedagem do código), no idioma da interface (o mesmo do useText). */
 export function useWording(): Wording {
   return WORDINGS[useText().locale];
 }

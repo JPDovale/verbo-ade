@@ -38,7 +38,7 @@ describe('PullComponent', () => {
       render(<PullComponent pull={{ url, verdict: 'reverted', openedByAgent: true, events: [] }} />)
         .container,
     );
-    const link = view.getByRole('link', { name: 'Open pull request #7 on GitHub' });
+    const link = view.getByRole('link', { name: 'Open pull request #7' });
     expect(link.getAttribute('href')).toBe(url);
     expect(link.getAttribute('title')).toBe(null);
     expect(view.getByText('#7').textContent).toBe('#7');
@@ -63,7 +63,7 @@ describe('PullComponent', () => {
         />,
       ).container,
     );
-    fireEvent.focus(view.getByRole('link', { name: 'Abrir pull request #7 no GitHub' }));
+    fireEvent.focus(view.getByRole('link', { name: 'Abrir pull request #7' }));
     expect(view.queryByRole('tooltip')).toBe(null);
     const card = within(await view.findByRole('tooltip'));
     expect(card.getByText('ana/loja #7').textContent).toBe('ana/loja #7');
@@ -71,9 +71,7 @@ describe('PullComponent', () => {
     expect(card.getByText('3 · 1 mensagem, 2 respostas').textContent).toBe(
       '3 · 1 mensagem, 2 respostas',
     );
-    expect(card.getByText('Clique para abrir no GitHub').textContent).toBe(
-      'Clique para abrir no GitHub',
-    );
+    expect(card.getByText('Clique para abrir').textContent).toBe('Clique para abrir');
     expect(card.getByText('Corrige o login').textContent).toBe('Corrige o login');
     expect(card.getByText('+120').textContent).toBe('+120');
   });
@@ -116,7 +114,7 @@ describe('PullComponent', () => {
         <PullComponent compact pull={{ url, verdict: 'open', openedByAgent: true, events: [] }} />,
       ).container,
     );
-    const link = view.getByRole('link', { name: 'Open pull request #7 on GitHub' });
+    const link = view.getByRole('link', { name: 'Open pull request #7' });
     expect(link.textContent).toBe('');
     expect(link.getAttribute('href')).toBe(url);
   });

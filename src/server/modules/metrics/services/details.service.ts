@@ -3,8 +3,8 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { PullDetails } from '../../../../shared/schemas/metrics.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
-import type { GithubProvider } from '../../../shared/providers/github/github.provider';
-import type { AccountsRepository } from '../../github/repositories/accounts.repository';
+import type { CodeHostProvider } from '../../../shared/providers/code-host/code-host.provider';
+import type { AccountsRepository } from '../../code-host/repositories/accounts.repository';
 
 /** Por quanto tempo o que o GitHub disse de um PR vale (passar o mouse de novo não pergunta outra vez). */
 const FRESH_MS = 60_000;
@@ -69,7 +69,7 @@ export class DetailsService {
   private readonly seen = new Map<string, { readonly at: number; readonly details: PullDetails }>();
 
   constructor(
-    private readonly github: GithubProvider,
+    private readonly github: CodeHostProvider,
     private readonly accounts: AccountsRepository,
     private readonly clock: ClockProvider,
   ) {}
