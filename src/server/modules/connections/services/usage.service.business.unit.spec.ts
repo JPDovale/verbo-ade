@@ -96,7 +96,7 @@ describe('UsageService', () => {
     );
     expect(await empty.execute()).toStrictEqual({ ok: true, value: { accounts: [] } });
     const broken = new FsAdapter(dir);
-    broken.writeData('connections.yaml', { version: 2 });
+    broken.writeData('connections.yaml', { version: 0 });
     expect((await empty.execute()).ok).toBe(false);
   });
 });

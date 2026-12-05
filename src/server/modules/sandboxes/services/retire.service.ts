@@ -26,14 +26,14 @@ export class RetireService {
   async execute(id: string): Promise<Result<string, AppError>> {
     const record = this.records.get(id);
     if (!record.ok) return record;
-    const safe = this.safe(record.value);
+    const safe = await this.safe(record.value);
     return safe.ok ? await this.remove.execute(id) : safe;
   }
 
   /** A pasta que sairia não tem nada que só exista nela. */
-  private safe(record: SandboxRecord): Result<true, AppError> {
+  private async safe(record: SandboxRecord): Promise<Result<true, AppError>> {
     if (record.sidecar !== undefined) return ok(true);
-    const unsaved = this.git.unsaved(record.path, baseOf(record));
+    const unsaved = await this.git.unsaved(record.path, baseOf(record));
     if (!unsaved.ok) return unsaved;
     const { changed, unpushed } = unsaved.value;
     if (changed > 0)

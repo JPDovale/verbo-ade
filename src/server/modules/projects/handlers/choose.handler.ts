@@ -13,8 +13,8 @@ export class ChooseHandler implements Handler {
 
   constructor(private readonly service: ChooseService) {}
 
-  handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    const chosen = this.service.execute(input.path, input.agent, input.runtime);
-    return Promise.resolve(chosen.ok ? ok({ runtimes: { ...chosen.value } }) : chosen);
+  async handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
+    const chosen = await this.service.execute(input.path, input.agent, input.runtime);
+    return chosen.ok ? ok({ runtimes: { ...chosen.value } }) : chosen;
   }
 }

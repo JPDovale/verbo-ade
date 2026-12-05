@@ -44,8 +44,10 @@ export class EnqueueService {
   ) {}
 
   /** Põe o pedido na fila, com a branch base do código (sem o `origin/`; `null` sem uma). */
-  execute(request: Request & { readonly base: string | null }): Result<TestRun, AppError> {
-    const project = this.git.main(request.source);
+  async execute(
+    request: Request & { readonly base: string | null },
+  ): Promise<Result<TestRun, AppError>> {
+    const project = await this.git.main(request.source);
     if (!project.ok) return project;
     const recipe = this.recipes.read(project.value);
     if (!recipe.ok) return recipe;
@@ -68,7 +70,7 @@ export class EnqueueService {
     const created = this.clock.now();
     if (!created.ok) return created;
     const id = `t-${token.value.slice(0, 8)}`;
-    const snapshot = this.git.snapshot(request.source, `tests/${id}`);
+    const snapshot = await this.git.snapshot(request.source, `tests/${id}`);
     if (!snapshot.ok) return snapshot;
     const run: TestRun = {
       id,
@@ -91,19 +93,19 @@ export class EnqueueService {
       results: [],
       error: null,
     };
-    return this.queue.add(this.settled(run, recipe.value));
+    return this.queue.add(await this.settled(run, recipe.value));
   }
 
   /**
    * A execução cujas baterias todas já passaram neste código (a mesma foto, base e receita) nasce
    * terminada, sem esperar a vez nem ocupar uma vaga: os resultados vêm do cache e a foto se solta.
    */
-  private settled(run: TestRun, recipe: Recipe | null): TestRun {
+  private async settled(run: TestRun, recipe: Recipe | null): Promise<TestRun> {
     if (recipe === null) return run;
     const found = run.suites.map((suite) => this.queue.recall(run, recipe, suite));
     const reused = found.filter((result) => result !== undefined);
     if (reused.length < run.suites.length) return run;
-    this.git.release(run.project, `tests/${run.id}`);
+    await this.git.release(run.project, `tests/${run.id}`);
     return { ...run, status: 'passed', results: reused, finished: run.created };
   }
 }

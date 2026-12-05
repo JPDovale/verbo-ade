@@ -6166,6 +6166,15 @@
       },
       "level": "unit"
     },
+    "src/server/shared/providers/deadlines/adapters/configured.adapter.ts": {
+      "code": "CONFIG",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/shared/providers/documents/adapters/fs.adapter.ts": {
       "code": "FSADP",
       "categories": {
@@ -6204,6 +6213,24 @@
     },
     "src/server/shared/providers/lifecycle/adapters/node-process.adapter.ts": {
       "code": "NODEPR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/lock/adapters/pid-file.adapter.ts": {
+      "code": "PIDFIL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/log/adapters/rotating-file.adapter.ts": {
+      "code": "ROTATI",
       "categories": {
         "business": true,
         "validation": false,
@@ -6330,6 +6357,15 @@
     },
     "src/server/shared/providers/transport/adapters/websocket.adapter.ts": {
       "code": "WEBS0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/background.ts": {
+      "code": "BACKGR",
       "categories": {
         "business": true,
         "validation": false,
@@ -6481,6 +6517,15 @@
       },
       "level": "unit"
     },
+    "src/shared/kernel/log.ts": {
+      "code": "LOG3",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/shared/kernel/opened.ts": {
       "code": "OPENED",
       "categories": {
@@ -6555,6 +6600,15 @@
     },
     "src/shared/kernel/socket.ts": {
       "code": "SOCKET",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/stored.ts": {
+      "code": "STORED",
       "categories": {
         "business": true,
         "validation": false,

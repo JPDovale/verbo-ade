@@ -244,6 +244,15 @@
       },
       "level": "e2e"
     },
+    "src/structure/blocking.ts": {
+      "code": "BLOCKI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/structure/boundaries.ts": {
       "code": "BOUNDA",
       "categories": {
@@ -352,6 +361,15 @@
       },
       "level": "unit"
     },
+    "src/structure/migrations.ts": {
+      "code": "MIGRAT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/structure/palette.ts": {
       "code": "PALETT",
       "categories": {
@@ -442,6 +460,15 @@
       },
       "level": "unit"
     },
+    "src/structure/throwing.ts": {
+      "code": "THROWI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/structure/timers.ts": {
       "code": "TIMERS",
       "categories": {
@@ -462,6 +489,15 @@
     },
     "src/structure/window.ts": {
       "code": "WINDOW",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/structure/writes.ts": {
+      "code": "WRITES",
       "categories": {
         "business": true,
         "validation": false,

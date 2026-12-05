@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { ProcessRow } from '../../../../../shared/kernel/process-tree';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
@@ -7,8 +7,23 @@ import { ProcessTreeProvider } from '../process-tree.provider';
 /** As colunas do `ps`, sem cabeçalho: o processo, o pai, o grupo, a CPU gasta e a memória (em KB). */
 const COLUMNS = ['-A', '-o', 'pid=,ppid=,pgid=,time=,rss='];
 
-/** Roda o programa e devolve a saída (lança quando ele falha). */
+/** Roda o programa e devolve a saída (lança quando ele falha); a montagem dá um com prazo. */
 export type Run = (file: string, args: readonly string[]) => string;
+
+/** Roda o programa sem segurar o servidor e devolve a saída (rejeita quando ele falha). */
+export type Query = (file: string, args: readonly string[]) => Promise<string>;
+
+/** Quanto o `ps` da identidade pode levar. */
+const QUERY_TIMEOUT_MS = 5000;
+
+function queried(file: string, args: readonly string[]): Promise<string> {
+  return new Promise((done, failed) => {
+    execFile(file, [...args], { encoding: 'utf8', timeout: QUERY_TIMEOUT_MS }, (error, stdout) => {
+      if (error) failed(error);
+      else done(stdout);
+    });
+  });
+}
 
 /** A CPU do `ps` (`[dias-][horas:]minutos:segundos[.centésimos]`) em ms. */
 function msOf(time: string): number {
@@ -36,11 +51,22 @@ function rowOf(line: string): ProcessRow[] {
  * sistema), a memória o RSS. Parar manda o sinal ao grupo inteiro do líder, como no Linux.
  */
 export class MacosPsAdapter extends ProcessTreeProvider {
-  private readonly run: Run;
-
-  constructor(run?: Run) {
+  constructor(
+    private readonly run: Run,
+    private readonly query: Query = queried,
+  ) {
     super();
-    this.run = run ?? ((file, args) => execFileSync(file, args, { encoding: 'utf8' }));
+  }
+
+  /** A hora em que o processo nasceu (`lstart` do `ps`); um `ps` vazio é um processo que saiu. */
+  override async identity(pid: number): Promise<Result<string | null, AppError>> {
+    try {
+      const started = (await this.query('ps', ['-o', 'lstart=', '-p', String(pid)])).trim();
+      return ok(started === '' ? null : started);
+    } catch {
+      // O `ps` sai com erro quando o processo não existe.
+      return ok(null);
+    }
   }
 
   override list(): Result<readonly ProcessRow[], AppError> {

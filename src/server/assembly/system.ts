@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { tmpdir, userInfo } from 'node:os';
 import { unixSocket, windowsPipe } from '../../shared/kernel/socket';
 import { LinuxProcAdapter } from '../shared/providers/process-tree/adapters/linux-proc.adapter';
@@ -12,10 +13,31 @@ import type { ServicesProvider } from '../shared/providers/services/services.pro
 /** As contas sem shell de verdade (um usuário de serviço). */
 const NO_SHELL = /(?:nologin|false)$/;
 
+/** Quanto um comando curto do sistema (`ps`, `taskkill`, `systemctl`…) pode segurar o servidor. */
+const SYSTEM_COMMAND_MS = 10_000;
+
+/**
+ * Roda um comando curto do sistema até o fim, com prazo (lança quando ele falha ou passa do prazo).
+ * É a única chamada síncrona de processo do servidor (VERBO-S026): fica na montagem, sempre com prazo.
+ */
+function runBriefly(file: string, args: readonly string[]): string {
+  return execFileSync(file, args, {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: SYSTEM_COMMAND_MS,
+  });
+}
+
 /** Os processos da máquina, pelo jeito do sistema dela (fora do macOS e do Windows, o `/proc`). */
 function chooseTree(): ProcessTreeProvider {
-  if (process.platform === 'win32') return new WindowsCimAdapter({ powershell: 'powershell.exe' });
-  if (process.platform === 'darwin') return new MacosPsAdapter();
+  if (process.platform === 'win32')
+    return new WindowsCimAdapter({
+      powershell: 'powershell.exe',
+      run: (file, args) => {
+        runBriefly(file, args);
+      },
+    });
+  if (process.platform === 'darwin') return new MacosPsAdapter(runBriefly);
   return new LinuxProcAdapter();
 }
 
@@ -31,9 +53,11 @@ export const scriptInterpreter = 'sh';
 /** O serviço do sistema que sobe o servidor sozinho; `null` num sistema sem um. */
 export function systemService(home: string): ServicesProvider | null {
   if (process.platform === 'linux')
-    return new LinuxSystemdAdapter({ home, user: userInfo().username });
-  if (process.platform === 'darwin') return new MacosLaunchdAdapter({ home, uid: userInfo().uid });
-  if (process.platform === 'win32') return new WindowsTaskAdapter({ interpreter: 'cmd' });
+    return new LinuxSystemdAdapter({ home, user: userInfo().username, run: runBriefly });
+  if (process.platform === 'darwin')
+    return new MacosLaunchdAdapter({ home, uid: userInfo().uid, run: runBriefly });
+  if (process.platform === 'win32')
+    return new WindowsTaskAdapter({ interpreter: 'cmd', run: runBriefly });
   return null;
 }
 

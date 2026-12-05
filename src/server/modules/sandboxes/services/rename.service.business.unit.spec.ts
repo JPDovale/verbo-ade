@@ -98,9 +98,9 @@ function refused(name: string) {
 }
 
 describe('RenameService', () => {
-  test('[RENAME-BUS-U01] renames the branch in git, in the record and in every chat of the copy', () => {
+  test('[RENAME-BUS-U01] renames the branch in git, in the record and in every chat of the copy', async () => {
     const { record, records, transcripts, git, rename } = world();
-    expect(rename.execute('/copias/busca', 'hunter/delete-vehicle')).toStrictEqual({
+    expect(await rename.execute('/copias/busca', 'hunter/delete-vehicle')).toStrictEqual({
       ok: true,
       value: { ...record, branch: 'hunter/delete-vehicle' },
     });
@@ -114,12 +114,14 @@ describe('RenameService', () => {
     expect(branchOf(transcripts, 'outra')).toBe('verbo/busca-t1');
   });
 
-  test('[RENAME-BUS-U02] the base, main, master or a name git refuses are not taken, and nothing changes', () => {
+  test('[RENAME-BUS-U02] the base, main, master or a name git refuses are not taken, and nothing changes', async () => {
     const { record, records, git, rename } = world();
-    expect(rename.execute('/copias/busca', 'develop')).toStrictEqual(refused('develop'));
-    expect(rename.execute('/copias/busca', 'master')).toStrictEqual(refused('master'));
-    expect(rename.execute('/copias/busca', 'com espaço')).toStrictEqual(refused('com espaço'));
-    expect(rename.execute('/copias/busca', 'taken')).toStrictEqual({
+    expect(await rename.execute('/copias/busca', 'develop')).toStrictEqual(refused('develop'));
+    expect(await rename.execute('/copias/busca', 'master')).toStrictEqual(refused('master'));
+    expect(await rename.execute('/copias/busca', 'com espaço')).toStrictEqual(
+      refused('com espaço'),
+    );
+    expect(await rename.execute('/copias/busca', 'taken')).toStrictEqual({
       ok: false,
       error: { code: 'git-failed', message: "fatal: a branch named 'taken' already exists" },
     });
@@ -127,16 +129,16 @@ describe('RenameService', () => {
     expect(records.get('busca-t1')).toStrictEqual({ ok: true, value: record });
   });
 
-  test('[RENAME-BUS-U03] a folder that is no copy, or a test slot, is refused', () => {
+  test('[RENAME-BUS-U03] a folder that is no copy, or a test slot, is refused', async () => {
     const { rename } = world();
-    expect(rename.execute('/copias/outra', 'edit-pack')).toStrictEqual({
+    expect(await rename.execute('/copias/outra', 'edit-pack')).toStrictEqual({
       ok: false,
       error: {
         code: 'not-a-copy',
         message: '/copias/outra não é a cópia de trabalho de um sandbox.',
       },
     });
-    expect(world('slot').rename.execute('/copias/busca', 'edit-pack')).toStrictEqual({
+    expect(await world('slot').rename.execute('/copias/busca', 'edit-pack')).toStrictEqual({
       ok: false,
       error: {
         code: 'not-a-copy',

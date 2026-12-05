@@ -111,16 +111,16 @@ export class BriefService {
   ) {}
 
   /** O chat (com a troca de runtime, se houver), a conta e o que o turno leva; delega pelo `launch`. */
-  execute(
+  async execute(
     id: string,
     change: Omit<Retarget, 'id'> | undefined,
     launch: Launch,
-  ): Result<Briefed, AppError> {
+  ): Promise<Result<Briefed, AppError>> {
     const target = this.resolve.execute(id, change);
     if (!target.ok) return target;
-    const brief = this.briefOf(target.value.chat, target.value.account.mcp);
+    const brief = await this.briefOf(target.value.chat, target.value.account.mcp);
     if (!brief.ok) return brief;
-    const toolbox = this.tools.execute(target.value.chat, launch);
+    const toolbox = await this.tools.execute(target.value.chat, launch);
     if (!toolbox.ok) return toolbox;
     const { calls, tools } = toolbox.value;
     const briefed = {
@@ -132,7 +132,7 @@ export class BriefService {
     return ok({ ...target.value, brief: briefed });
   }
 
-  private briefOf(chat: Chat, mcp: readonly McpServer[]): Result<Brief, AppError> {
+  private async briefOf(chat: Chat, mcp: readonly McpServer[]): Promise<Result<Brief, AppError>> {
     const { subject } = chat;
     if (subject === undefined) {
       const { worktree, subagent } = chat;
@@ -142,12 +142,16 @@ export class BriefService {
       ];
       return ok(parts.length === 0 ? { mcp } : { mcp, instructions: parts.join('\n\n') });
     }
-    if (subject.kind === 'agent') return this.agent(chat, subject.slug, mcp);
-    return this.lead.execute(subject.slug, chat.project, mcp);
+    if (subject.kind === 'agent') return await this.agent(chat, subject.slug, mcp);
+    return await this.lead.execute(subject.slug, chat.project, mcp);
   }
 
-  private agent(chat: Chat, slug: string, mcp: readonly McpServer[]): Result<Brief, AppError> {
-    const agent = this.members.execute(slug, chat.project, chat.worktree?.branch);
+  private async agent(
+    chat: Chat,
+    slug: string,
+    mcp: readonly McpServer[],
+  ): Promise<Result<Brief, AppError>> {
+    const agent = await this.members.execute(slug, chat.project, chat.worktree?.branch);
     if (!agent.ok) return agent;
     const delegated =
       chat.parent === undefined ? '' : delegatedInstructions(agent.value, chat.worktree);

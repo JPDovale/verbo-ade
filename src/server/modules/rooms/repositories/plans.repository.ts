@@ -40,12 +40,26 @@ export class PlansRepository {
     const document = shelf.documents.readMarkdown(`${shelf.base}${plan.value}`);
     if (!document.ok) return document;
     const parsed = roomFrontmatterSchema.safeParse(document.value.data);
-    return parsed.success
-      ? ok({ ...parsed.data, slug, brief: document.value.body })
-      : fail({
-          code: 'invalid-room',
-          message: `${shelf.shown}${plan.value}: ${describeIssues(parsed.error)}`,
-        });
+    if (!parsed.success)
+      return fail({
+        code: 'invalid-room',
+        message: `${shelf.shown}${plan.value}: ${describeIssues(parsed.error)}`,
+      });
+    return ok({ ...parsed.data, slug, brief: document.value.body });
+  }
+
+  /** A revisão do `room.md` de cada sala da pasta (o que muda quando o arquivo muda). */
+  revisions(project?: string): Result<Record<string, string>, AppError> {
+    const shelf = this.shelfOf(project);
+    const entries = shelf.documents.list(`${shelf.base}${ROOT}`);
+    if (!entries.ok) return entries;
+    const revisions: Record<string, string> = {};
+    for (const entry of entries.value.filter((one) => one.kind === 'folder')) {
+      const revision = shelf.documents.revision(`${shelf.base}${ROOT}/${entry.name}/${PLAN}`);
+      if (!revision.ok) return revision;
+      if (revision.value !== null) revisions[entry.name] = revision.value;
+    }
+    return ok(revisions);
   }
 
   list(project?: string): Result<Plans, AppError> {
@@ -72,15 +86,24 @@ export class PlansRepository {
     return ok({ rooms, invalid });
   }
 
-  write(room: Room, project?: string): Result<Room, AppError> {
+  /**
+   * Grava o `room.md`. Com a `revision` de quando a sala foi lida, recusa (`stale-room`) gravar por
+   * cima de uma mudança feita depois por outro.
+   */
+  write(room: Room, project?: string, revision?: string): Result<Room, AppError> {
     const { slug, brief, ...frontmatter } = room;
     const plan = this.planOf(slug);
     if (!plan.ok) return plan;
     const shelf = this.shelfOf(project);
-    const written = shelf.documents.writeMarkdown(`${shelf.base}${plan.value}`, {
-      data: frontmatter,
-      body: brief,
-    });
+    const path = `${shelf.base}${plan.value}`;
+    const current = shelf.documents.revision(path);
+    if (!current.ok) return current;
+    if (revision !== undefined && current.value !== revision)
+      return fail({
+        code: 'stale-room',
+        message: `${shelf.shown}${plan.value} mudou depois de aberta: abra de novo antes de salvar.`,
+      });
+    const written = shelf.documents.writeMarkdown(path, { data: frontmatter, body: brief });
     return written.ok ? ok(room) : written;
   }
 

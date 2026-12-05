@@ -41,6 +41,7 @@ import { WaitService } from './wait.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -100,7 +101,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -219,7 +220,7 @@ describe('PrimeService', () => {
   test('[PRIME-BUS-U03] code that changed runs the setup again, even with the same lockfiles', async () => {
     const w = world();
     const slot = slotOf(w, { prepared: true, fingerprint: `pnpm install | ${UNTOUCHED}` });
-    w.git.checkout(slot.path, 'foto-2');
+    await w.git.checkout(slot.path, 'foto-2');
     expect(await w.prime.execute(slot, ['pnpm install'], {})).toStrictEqual({
       ok: true,
       value: { ...slot, fingerprint: `pnpm install | ${MOVED}` },

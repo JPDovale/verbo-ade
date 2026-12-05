@@ -41,6 +41,7 @@ import { WaitService } from './wait.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -109,7 +110,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -211,8 +212,8 @@ async function end(w: World, at: number, code: number | null): Promise<void> {
 describe('CancelService', () => {
   test('[CANC0-BUS-U01] a run in line leaves it at once, and never runs', async () => {
     const w = world(RECIPE.replace('  parallel: 2\n', ''));
-    w.request.execute({ source: w.project, suites: [], requester: null });
-    w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
     const cancelled = testRun(w, {
       id: 't-t3',
       commit: 'foto-2',
@@ -233,7 +234,7 @@ describe('CancelService', () => {
 
   test('[CANC0-BUS-U02] a running run has its suite stopped and the rest skipped', async () => {
     const w = world();
-    w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
     await settle();
     w.supervisor.spawned[1]?.say('rodando\n');
     const results = [
@@ -259,7 +260,7 @@ describe('CancelService', () => {
 
   test('[CANC0-BUS-U03] a run that is over stays as it was', async () => {
     const w = world();
-    w.request.execute({ source: w.project, suites: ['unit'], requester: null });
+    await w.request.execute({ source: w.project, suites: ['unit'], requester: null });
     await settle();
     await end(w, 1, 0);
     const passed = w.queue.get('t-t1');

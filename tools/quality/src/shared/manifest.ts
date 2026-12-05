@@ -31,6 +31,11 @@ const manifestSchema = z.strictObject({
      */
     vendors: z.array(z.string().min(1)).optional(),
     /**
+     * Os arquivos que gravam no disco, cada um com o motivo (VERBO-S024): o adapter de documentos, o
+     * de segredos e os que gravam fora de uma raiz. Neles, o arquivo inteiro vai num temporário novo.
+     */
+    writers: z.record(z.string(), sentence).optional(),
+    /**
      * Os hooks que podem ter relógio (`setInterval`, `setTimeout`): a amostragem do que vem de fora
      * do app. O resto do renderer lê pelos eventos do servidor (VERBO-S028).
      */

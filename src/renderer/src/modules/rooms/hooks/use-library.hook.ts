@@ -5,7 +5,12 @@ import type { Revision } from '../../projects/hooks/use-revision.hook';
 
 type RoomsState =
   | { readonly status: 'loading' }
-  | { readonly status: 'ready'; readonly rooms: readonly Room[] }
+  | {
+      readonly status: 'ready';
+      readonly rooms: readonly Room[];
+      /** A revisão do arquivo de cada sala na lista: o salvar a devolve. */
+      readonly revisions: Readonly<Record<string, string>>;
+    }
   | { readonly status: 'failed'; readonly error: AppError };
 
 export interface Library {
@@ -30,7 +35,7 @@ export function useLibrary(project?: string, revision?: Revision): Library {
         .then((listed) =>
           setState(
             listed.ok
-              ? { status: 'ready', rooms: listed.value.rooms }
+              ? { status: 'ready', rooms: listed.value.rooms, revisions: listed.value.revisions }
               : { status: 'failed', error: listed.error },
           ),
         ),
@@ -46,9 +51,13 @@ export function useLibrary(project?: string, revision?: Revision): Library {
   return {
     state,
     create: async (room) => {
-      const saved = await window.verbo.rooms.save(
-        project === undefined ? room : { ...room, project },
-      );
+      // A revisão da lista: se outro mudou o arquivo depois dela, o salvar recusa em vez de apagar.
+      const known = state.status === 'ready' ? state.revisions[room.slug] : undefined;
+      const saved = await window.verbo.rooms.save({
+        ...room,
+        ...(project === undefined ? {} : { project }),
+        ...(known === undefined ? {} : { revision: known }),
+      });
       if (saved.ok) {
         await reload();
         revision?.changed();

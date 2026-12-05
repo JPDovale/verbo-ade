@@ -2,8 +2,8 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { describeIssues } from '../../../../shared/kernel/issues';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import {
-  codeHostFileSchema,
   type CodeHostAccount,
+  codeHostFileStored,
 } from '../../../../shared/schemas/code-host.schema';
 import type { CodeHostProvider } from '../../../shared/providers/code-host/code-host.provider';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
@@ -30,7 +30,7 @@ export class AccountsRepository {
   all(): Result<readonly CodeHostAccount[], AppError> {
     const data = this.documents.readData(this.file);
     if (!data.ok) return data.error.code === 'not-found' ? ok([]) : data;
-    const file = codeHostFileSchema.safeParse(data.value);
+    const file = codeHostFileStored.safeParse(data.value);
     if (!file.success)
       return fail({
         code: 'invalid-code-host',

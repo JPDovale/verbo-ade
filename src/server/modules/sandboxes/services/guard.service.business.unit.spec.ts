@@ -12,22 +12,22 @@ const HINT =
   'Volte com `git checkout verbo/busca` antes de seguir. Para comparar com outro commit, não mude o HEAD da cópia: use `git worktree add --detach` noutra pasta.';
 
 describe('GuardService', () => {
-  test('[SBGRDS-BUS-U01] a copy on the branch of the task goes on', () => {
-    expect(guard('verbo/busca').execute(COPY, 'verbo/busca')).toStrictEqual({
+  test('[SBGRDS-BUS-U01] a copy on the branch of the task goes on', async () => {
+    expect(await guard('verbo/busca').execute(COPY, 'verbo/busca')).toStrictEqual({
       ok: true,
       value: true,
     });
   });
 
-  test('[SBGRDS-BUS-U02] a detached HEAD or another branch stops the task, saying how to go back', () => {
-    expect(guard(null).execute(COPY, 'verbo/busca')).toStrictEqual({
+  test('[SBGRDS-BUS-U02] a detached HEAD or another branch stops the task, saying how to go back', async () => {
+    expect(await guard(null).execute(COPY, 'verbo/busca')).toStrictEqual({
       ok: false,
       error: {
         code: 'off-branch',
         message: `A cópia de trabalho ${COPY} está com o HEAD solto, e a tarefa é na branch verbo/busca. ${HINT}`,
       },
     });
-    expect(guard('main').execute(COPY, 'verbo/busca')).toStrictEqual({
+    expect(await guard('main').execute(COPY, 'verbo/busca')).toStrictEqual({
       ok: false,
       error: {
         code: 'off-branch',
@@ -36,8 +36,8 @@ describe('GuardService', () => {
     });
   });
 
-  test('[SBGRDS-BUS-U03] a folder git does not know is the error of git', () => {
-    expect(guard('main').execute('/fora', 'verbo/busca')).toStrictEqual({
+  test('[SBGRDS-BUS-U03] a folder git does not know is the error of git', async () => {
+    expect(await guard('main').execute('/fora', 'verbo/busca')).toStrictEqual({
       ok: false,
       error: { code: 'not-a-repository', message: '/fora não está num repositório git.' },
     });

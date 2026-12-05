@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -56,6 +57,14 @@ const room = {
   brief: 'Revisar os PRs.',
 } as const;
 
+/** A revisão que o disco dá ao arquivo: os 16 primeiros dígitos do sha256 do conteúdo. */
+function revisionAt(dir: string, path: string): string {
+  return createHash('sha256')
+    .update(readFileSync(join(dir, path)))
+    .digest('hex')
+    .slice(0, 16);
+}
+
 describe('ListService', () => {
   test('[RMLISS-BUS-U01] answers the valid rooms and the entries that are not one', () => {
     const dir = root();
@@ -74,6 +83,7 @@ describe('ListService', () => {
             message: 'rooms/notes.txt: a pasta rooms só guarda uma pasta por sala.',
           },
         ],
+        revisions: { review: revisionAt(dir, 'rooms/review/room.md') },
       },
     });
   });
@@ -83,7 +93,7 @@ describe('ListService', () => {
       new ListService(new PlansRepository(new FsAdapter(root()), new FsAdapter('/'))).execute(),
     ).toStrictEqual({
       ok: true,
-      value: { rooms: [], invalid: [] },
+      value: { rooms: [], invalid: [], revisions: {} },
     });
   });
 });

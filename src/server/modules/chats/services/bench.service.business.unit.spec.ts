@@ -49,6 +49,7 @@ import { GlanceService } from '../../sandboxes/services/glance.service';
 import { HealthService } from '../../sandboxes/services/health.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
   return new RenameService(
@@ -75,7 +76,7 @@ function sandboxTools(): SandboxToolsService {
   const ports = new TableMock();
   const docker = new RecordedDocker();
   const plans = new PlanService(new RecipesRepository(disk), disk, compose);
-  const lease = new LeaseService(records, ports, docker);
+  const lease = new LeaseService(records, ports, docker, new MemoryLog());
   const prepare = new PrepareService(records, plans, lease, runs);
   const stage = new StageService(
     new CopyService(disk, runs),
@@ -91,7 +92,7 @@ function sandboxTools(): SandboxToolsService {
     new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes')),
     new FixedMock(),
   );
-  const start = new SandboxStartService(prepare, launch, view);
+  const start = new SandboxStartService(prepare, launch, view, new MemoryLog());
   const clock = new FixedMock();
   const change = new SwitchService(
     new ChooseService(register, new SelectService(records, plans)),

@@ -64,6 +64,7 @@ import { BranchesService } from '../../projects/services/branches.service';
 import { HandoffService } from './handoff.service';
 
 import { LineageService } from '../../tests/services/lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const CLAUDE = {
   provider: 'claude-code' as const,
   model: 'claude-opus-5-5',
@@ -196,7 +197,10 @@ function world() {
   const launched: (readonly [string, string])[] = [];
   const launch: Launch = (id, text) => {
     launched.push([id, text]);
-    return { ok: true, value: Promise.resolve({ ok: true, value: { ok: true, text: 'Pronto.' } }) };
+    return Promise.resolve({
+      ok: true,
+      value: Promise.resolve({ ok: true, value: { ok: true, text: 'Pronto.' } }),
+    });
   };
   return { delegate, launch, launched, transcripts, project, copies, git, records };
 }
@@ -221,7 +225,7 @@ function checks(git: GitMock, copies: string): CheckService {
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const provision = new ProvisionService(
@@ -318,7 +322,11 @@ describe('DelegateService', () => {
       'Tarefa passada a Dev (conversation: 2026-11-27-t1). Ele trabalha numa cópia de trabalho só desta tarefa, na branch verbo/rode-os-testes (saída de main), e num chat próprio, na barra lateral, onde a pessoa acompanha. Não espere por ele: termine o seu turno contando à pessoa o que delegou.';
     expect(
       await (started &&
-        started.start({ agent: 'dev', task: 'Rode a bateria toda.', name: 'Rode os testes' })),
+        (await started.start({
+          agent: 'dev',
+          task: 'Rode a bateria toda.',
+          name: 'Rode os testes',
+        }))),
     ).toBe(told);
     expect(transcripts.read('2026-11-27-t1')).toStrictEqual({
       ok: true,
@@ -348,7 +356,7 @@ describe('DelegateService', () => {
     // Mais uma mensagem à mesma tarefa continua na mesma cópia, sem criar outra.
     expect(
       await (started &&
-        started.start({ agent: 'dev', task: 'E o lint?', conversation: '2026-11-27-t1' })),
+        (await started.start({ agent: 'dev', task: 'E o lint?', conversation: '2026-11-27-t1' }))),
     ).toBe(told);
     expect(git.worktrees.length).toBe(1);
   });
@@ -367,11 +375,11 @@ describe('DelegateService', () => {
     const calls = delegate.execute({ ...FREE, id: 'projeto', project }, launch);
     const started = calls.ok && calls.value;
     await (started &&
-      started.start({
+      (await started.start({
         agent: 'dev',
         task: '\n## Corrija o login quando a senha expira e a sessão cai no meio do pagamento\nDetalhes: …',
         name: 'Login com senha expirada',
-      }));
+      })));
     const worktree = {
       path: join(copies, 'login-com-senha-expirada-t1'),
       branch: 'verbo/login-com-senha-expirada',
@@ -401,7 +409,8 @@ describe('DelegateService', () => {
     const calls = delegate.execute({ ...FREE, id: 'fora', project: stranger }, launch);
     const started = calls.ok && calls.value;
     expect(
-      await (started && started.start({ agent: 'dev', task: 'Rode', name: 'Rode os testes' })),
+      await (started &&
+        (await started.start({ agent: 'dev', task: 'Rode', name: 'Rode os testes' }))),
     ).toBe(
       `Dev não recebeu a tarefa: a cópia de trabalho dela não foi criada (${stranger} não está num repositório git.).`,
     );

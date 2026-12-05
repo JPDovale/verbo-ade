@@ -10,8 +10,8 @@ import type { GitProvider } from '../../../shared/providers/git/git.provider';
 export class GuardService {
   constructor(private readonly git: GitProvider) {}
 
-  execute(path: string, branch: string): Result<true, AppError> {
-    const current = this.git.current(path);
+  async execute(path: string, branch: string): Promise<Result<true, AppError>> {
+    const current = await this.git.current(path);
     if (!current.ok) return current;
     if (current.value === branch) return ok(true);
     const where = current.value === null ? 'com o HEAD solto' : `na branch ${current.value}`;

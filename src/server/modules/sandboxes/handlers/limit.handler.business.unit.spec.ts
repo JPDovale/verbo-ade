@@ -24,6 +24,7 @@ import { StartService } from '../services/start.service';
 import { ViewService } from '../services/view.service';
 import { WaitlistService } from '../services/waitlist.service';
 import { LimitHandler } from './limit.handler';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 
 const roots: string[] = [];
 
@@ -55,10 +56,15 @@ function world() {
   const prepare = new PrepareService(
     records,
     plans,
-    new LeaseService(records, table, docker),
+    new LeaseService(records, table, docker, new MemoryLog()),
     runs,
   );
-  const start = new StartService(prepare, new LaunchService(records, runs, stage, run), view);
+  const start = new StartService(
+    prepare,
+    new LaunchService(records, runs, stage, run),
+    view,
+    new MemoryLog(),
+  );
   const limit = new LimitHandler(
     new LimitService(records, new WaitlistService(records, runs, start)),
   );

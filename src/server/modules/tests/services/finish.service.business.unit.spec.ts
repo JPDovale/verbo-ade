@@ -41,6 +41,7 @@ import { WaitService } from './wait.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -100,7 +101,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -186,7 +187,7 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
 describe('FinishService', () => {
   test('[FINISH-BUS-U01] keeps the slot output in the run, frees the slot, releases the snapshot and wakes who waits', async () => {
     const w = world();
-    const queued = w.enqueue.execute({
+    const queued = await w.enqueue.execute({
       source: w.project,
       suites: [],
       requester: null,
@@ -197,7 +198,7 @@ describe('FinishService', () => {
     w.runs.append('tests-loja-1-t1', '▸ unit: pnpm test\nok\n');
     w.runs.set('tests-loja-1-t1', 'preparing');
     const waited = w.queue.wait('t-t1');
-    w.finish.execute(run, 'tests-loja-1-t1', { status: 'passed' });
+    await w.finish.execute(run, 'tests-loja-1-t1', { status: 'passed' });
     const done = testRun(w, { status: 'passed', finished: AT });
     expect(queued.ok).toBe(true);
     expect(await waited).toStrictEqual(done);
@@ -208,10 +209,10 @@ describe('FinishService', () => {
     expect(w.git.refs).toStrictEqual([]);
   });
 
-  test('[FINISH-BUS-U02] without a slot, only the outcome and the error change', () => {
+  test('[FINISH-BUS-U02] without a slot, only the outcome and the error change', async () => {
     const w = world();
-    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
-    w.finish.execute(testRun(w), null, { status: 'error', error: 'A worktree não nasceu.' });
+    await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+    await w.finish.execute(testRun(w), null, { status: 'error', error: 'A worktree não nasceu.' });
     expect(w.queue.get('t-t1')).toStrictEqual(
       testRun(w, {
         status: 'error',
@@ -225,13 +226,13 @@ describe('FinishService', () => {
     expect(w.git.refs).toStrictEqual([]);
   });
 
-  test('[FINISH-BUS-U03] a run cancelled while its slot was being prepared ends cancelled, not in error', () => {
+  test('[FINISH-BUS-U03] a run cancelled while its slot was being prepared ends cancelled, not in error', async () => {
     const w = world();
-    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+    await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
     const run = testRun(w);
     w.queue.update('t-t1', { status: 'running', slot: 1, started: AT });
     w.queue.cancel('t-t1');
-    w.finish.execute(run, 'tests-loja-1-t1', {
+    await w.finish.execute(run, 'tests-loja-1-t1', {
       status: 'error',
       error: 'O passo "pnpm install" do setup saiu com o código null.',
     });

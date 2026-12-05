@@ -81,9 +81,9 @@ function world(author: string | null = 'Ana Souza') {
 }
 
 describe('SaveService', () => {
-  test('[TGSAVS-BUS-U01] a new trigger takes its slug from the name and comes out armed for its creator', () => {
+  test('[TGSAVS-BUS-U01] a new trigger takes its slug from the name and comes out armed for its creator', async () => {
     const w = world();
-    expect(w.save.execute({ project: w.repo, ...DAILY })).toStrictEqual({
+    expect(await w.save.execute({ project: w.repo, ...DAILY })).toStrictEqual({
       ok: true,
       value: {
         project: w.repo,
@@ -108,23 +108,23 @@ describe('SaveService', () => {
     });
   });
 
-  test('[TGSAVS-BUS-U02] a new trigger with a name already taken gets a number at the end', () => {
+  test('[TGSAVS-BUS-U02] a new trigger with a name already taken gets a number at the end', async () => {
     const w = world();
-    w.save.execute({ project: w.repo, ...DAILY });
-    const second = w.save.execute({ project: w.repo, ...DAILY, cron: '0 18 * * *' });
+    await w.save.execute({ project: w.repo, ...DAILY });
+    const second = await w.save.execute({ project: w.repo, ...DAILY, cron: '0 18 * * *' });
     expect(second.ok && second.value.slug).toBe('revisao-diaria-2');
     expect(w.files.read(w.repo, 'revisao-diaria')).toStrictEqual({ ok: true, value: DAILY });
   });
 
-  test('[TGSAVS-BUS-U03] a name with no letter nor digit becomes the slug gatilho', () => {
+  test('[TGSAVS-BUS-U03] a name with no letter nor digit becomes the slug gatilho', async () => {
     const w = world();
-    const saved = w.save.execute({ project: w.repo, ...DAILY, name: '!!!' });
+    const saved = await w.save.execute({ project: w.repo, ...DAILY, name: '!!!' });
     expect(saved.ok && saved.value.slug).toBe('gatilho');
   });
 
-  test('[TGSAVS-BUS-U04] without a git user.name the new trigger is saved, armed for nobody', () => {
+  test('[TGSAVS-BUS-U04] without a git user.name the new trigger is saved, armed for nobody', async () => {
     const w = world(null);
-    const saved = w.save.execute({ project: w.repo, ...DAILY });
+    const saved = await w.save.execute({ project: w.repo, ...DAILY });
     expect(saved.ok && [saved.value.slug, saved.value.armed]).toStrictEqual([
       'revisao-diaria',
       false,
@@ -132,9 +132,9 @@ describe('SaveService', () => {
     expect(existsSync(join(w.repo, '.verbo/people'))).toBe(false);
   });
 
-  test('[TGSAVS-BUS-U05] the agent must be one of the project, not only of the configuration folder', () => {
+  test('[TGSAVS-BUS-U05] the agent must be one of the project, not only of the configuration folder', async () => {
     const w = world();
-    expect(w.save.execute({ project: w.repo, ...DAILY, agent: 'sirius' })).toStrictEqual({
+    expect(await w.save.execute({ project: w.repo, ...DAILY, agent: 'sirius' })).toStrictEqual({
       ok: false,
       error: {
         code: 'not-found',
@@ -144,12 +144,14 @@ describe('SaveService', () => {
     expect(existsSync(join(w.repo, '.verbo/triggers'))).toBe(false);
   });
 
-  test('[TGSAVS-BUS-U06] editing rewrites the file and counts the slots again from now, keeping who armed it', () => {
+  test('[TGSAVS-BUS-U06] editing rewrites the file and counts the slots again from now, keeping who armed it', async () => {
     const w = world();
-    w.save.execute({ project: w.repo, ...DAILY });
+    await w.save.execute({ project: w.repo, ...DAILY });
     w.clock.set(LATER);
     const edited = { ...DAILY, name: 'Revisão da tarde', cron: '0 15 * * *' };
-    expect(w.save.execute({ project: w.repo, slug: 'revisao-diaria', ...edited })).toStrictEqual({
+    expect(
+      await w.save.execute({ project: w.repo, slug: 'revisao-diaria', ...edited }),
+    ).toStrictEqual({
       ok: true,
       value: {
         project: w.repo,
@@ -167,9 +169,9 @@ describe('SaveService', () => {
     });
   });
 
-  test('[TGSAVS-BUS-U07] editing a slug that does not exist writes nothing', () => {
+  test('[TGSAVS-BUS-U07] editing a slug that does not exist writes nothing', async () => {
     const w = world();
-    expect(w.save.execute({ project: w.repo, slug: 'nada', ...DAILY })).toStrictEqual({
+    expect(await w.save.execute({ project: w.repo, slug: 'nada', ...DAILY })).toStrictEqual({
       ok: false,
       error: {
         code: 'not-found',
@@ -179,11 +181,11 @@ describe('SaveService', () => {
     expect(existsSync(join(w.repo, '.verbo/triggers'))).toBe(false);
   });
 
-  test('[TGSAVS-BUS-U08] a file that does not read is repaired by editing it', () => {
+  test('[TGSAVS-BUS-U08] a file that does not read is repaired by editing it', async () => {
     const w = world();
     mkdirSync(join(w.repo, '.verbo/triggers'), { recursive: true });
     writeFileSync(join(w.repo, '.verbo/triggers/quebrado.yaml'), 'name: [');
-    expect(w.save.execute({ project: w.repo, slug: 'quebrado', ...DAILY })).toStrictEqual({
+    expect(await w.save.execute({ project: w.repo, slug: 'quebrado', ...DAILY })).toStrictEqual({
       ok: true,
       value: {
         project: w.repo,

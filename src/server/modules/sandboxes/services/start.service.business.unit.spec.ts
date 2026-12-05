@@ -21,6 +21,7 @@ import { RunService } from './run.service';
 import { StageService } from './stage.service';
 import { StartService } from './start.service';
 import { ViewService } from './view.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 
 const roots: string[] = [];
 
@@ -63,7 +64,7 @@ function world() {
   const prepare = new PrepareService(
     records,
     new PlanService(new RecipesRepository(disk), disk, compose),
-    new LeaseService(records, table, new RecordedDocker()),
+    new LeaseService(records, table, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const record: SandboxRecord = {
@@ -86,7 +87,7 @@ function world() {
     supervisor,
     record,
     recipe,
-    start: new StartService(prepare, launch, view),
+    start: new StartService(prepare, launch, view, new MemoryLog()),
   };
 }
 

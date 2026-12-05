@@ -17,10 +17,10 @@ export class RemoveService {
     private readonly state: StateRepository,
   ) {}
 
-  execute(project: string, slug: string): Result<string, AppError> {
+  async execute(project: string, slug: string): Promise<Result<string, AppError>> {
     const removed = this.files.remove(project, slug);
     if (!removed.ok) return removed;
-    const person = this.person.execute(project);
+    const person = await this.person.execute(project);
     if (!person.ok) return person;
     const armed = person.value === null ? ok([]) : this.people.armed(project, person.value);
     if (!armed.ok) return armed;

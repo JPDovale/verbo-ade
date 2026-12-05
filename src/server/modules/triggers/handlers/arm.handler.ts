@@ -14,6 +14,6 @@ export class ArmHandler implements Handler {
   constructor(private readonly service: ArmService) {}
 
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    return Promise.resolve(this.service.execute(input.project, input.slug, input.on));
+    return this.service.execute(input.project, input.slug, input.on);
   }
 }

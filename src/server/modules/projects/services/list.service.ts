@@ -18,13 +18,13 @@ export class ListService {
     private readonly describe: DescribeService,
   ) {}
 
-  execute(): Result<Projects, AppError> {
+  async execute(): Promise<Result<Projects, AppError>> {
     const paths = this.opened.all();
     if (!paths.ok) return paths;
     const projects: Project[] = [];
     const invalid: Finding[] = [];
     for (const path of paths.value) {
-      const project = this.describe.execute(path);
+      const project = await this.describe.execute(path);
       if (project.ok) projects.push(project.value);
       else invalid.push({ scope: 'project', path, message: project.error.message });
     }

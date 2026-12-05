@@ -103,6 +103,7 @@ import { GlanceService } from '../../sandboxes/services/glance.service';
 import { HealthService } from '../../sandboxes/services/health.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
   return new RenameService(
@@ -129,7 +130,7 @@ function sandboxTools(): SandboxToolsService {
   const ports = new TableMock();
   const docker = new RecordedDocker();
   const plans = new PlanService(new RecipesRepository(disk), disk, compose);
-  const lease = new LeaseService(records, ports, docker);
+  const lease = new LeaseService(records, ports, docker, new MemoryLog());
   const prepare = new PrepareService(records, plans, lease, runs);
   const stage = new StageService(
     new CopyService(disk, runs),
@@ -145,7 +146,7 @@ function sandboxTools(): SandboxToolsService {
     new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes')),
     new FixedMock(),
   );
-  const start = new SandboxStartService(prepare, launch, view);
+  const start = new SandboxStartService(prepare, launch, view, new MemoryLog());
   const clock = new FixedMock();
   const change = new SwitchService(
     new ChooseService(register, new SelectService(records, plans)),
@@ -198,10 +199,11 @@ afterEach(() => {
 });
 
 /** Um chat que nunca começa o turno (ninguém chega a delegar nestes casos). */
-const refusing: Launch = () => ({
-  ok: false,
-  error: { code: 'busy', message: 'Este chat já está respondendo.' },
-});
+const refusing: Launch = () =>
+  Promise.resolve({
+    ok: false,
+    error: { code: 'busy', message: 'Este chat já está respondendo.' },
+  });
 
 /**
  * As ferramentas de testes montadas como no servidor (`testing`): o git dado diz os projetos, e as
@@ -232,7 +234,7 @@ function testTools(git: GitMock, copies: string): TestToolsService {
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const provision = new ProvisionService(
@@ -392,7 +394,7 @@ function checks(git: GitMock, copies: string): CheckService {
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const provision = new ProvisionService(
@@ -417,9 +419,9 @@ function checks(git: GitMock, copies: string): CheckService {
 }
 
 describe('ToolsService', () => {
-  test('[TOOLS-BUS-U01] a chat in a project with tests takes delegate and the test tools', () => {
+  test('[TOOLS-BUS-U01] a chat in a project with tests takes delegate and the test tools', async () => {
     const { tools, tested } = world();
-    const toolbox = tools.execute({ ...FREE, project: tested }, refusing);
+    const toolbox = await tools.execute({ ...FREE, project: tested }, refusing);
     expect(toolbox.ok && toolbox.value.calls?.description.endsWith('- `revisor`: Revisor')).toBe(
       true,
     );
@@ -433,9 +435,9 @@ describe('ToolsService', () => {
     ]);
   });
 
-  test('[TOOLS-BUS-U02] a chat outside a project takes no test tool, and no delegate without agents in the configuration folder', () => {
+  test('[TOOLS-BUS-U02] a chat outside a project takes no test tool, and no delegate without agents in the configuration folder', async () => {
     const { tools } = world();
-    expect(tools.execute(FREE, refusing)).toStrictEqual({
+    expect(await tools.execute(FREE, refusing)).toStrictEqual({
       ok: true,
       value: { calls: null, tools: [] },
     });
@@ -443,21 +445,22 @@ describe('ToolsService', () => {
 
   test('[TOOLS-BUS-U03] the test tools it hands out reach the queue of the project', async () => {
     const { tools, tested } = world();
-    const toolbox = tools.execute({ ...FREE, project: tested }, refusing);
+    const toolbox = await tools.execute({ ...FREE, project: tested }, refusing);
     const run = toolbox.ok && toolbox.value.tools[0];
+    // Sem esperar, a resposta é a da execução que acabou de pegar a vaga (o git ainda trabalha).
     expect(await (run && run.start({ wait: false }))).toBe(
       [
-        'Execução t-t1: error',
+        'Execução t-t1: running',
         `Código: main (foto foto-1), em ${tested}`,
         'Vaga: 1',
-        'Erro: A worktree não nasceu: foto-1?',
+        'Ainda vão rodar: unit',
       ].join('\n'),
     );
   });
 
-  test('[TOOLS-BUS-U05] a chat takes the run_subagents tool the subagents service gives, before the shared tools', () => {
+  test('[TOOLS-BUS-U05] a chat takes the run_subagents tool the subagents service gives, before the shared tools', async () => {
     const { tools, tested } = world('nada', HELPER);
-    const toolbox = tools.execute({ ...FREE, project: tested }, refusing);
+    const toolbox = await tools.execute({ ...FREE, project: tested }, refusing);
     expect(toolbox.ok && toolbox.value.tools.map((tool) => tool.name)).toStrictEqual([
       'run_subagents',
       'run_tests',
@@ -469,10 +472,10 @@ describe('ToolsService', () => {
     ]);
   });
 
-  test('[TOOLS-BUS-U06] a subagent takes only the shared tools: no delegate, no continue_agent and no run_subagents', () => {
+  test('[TOOLS-BUS-U06] a subagent takes only the shared tools: no delegate, no continue_agent and no run_subagents', async () => {
     const { tools, tested } = world('nada', HELPER);
     const helper = { ...FREE, project: tested, subagent: { caller: 'livre', label: 'testes' } };
-    const toolbox = tools.execute(helper, refusing);
+    const toolbox = await tools.execute(helper, refusing);
     expect(toolbox.ok && toolbox.value.calls).toBe(null);
     expect(toolbox.ok && toolbox.value.tools.map((tool) => tool.name)).toStrictEqual([
       'run_tests',
@@ -484,9 +487,9 @@ describe('ToolsService', () => {
     ]);
   });
 
-  test('[TOOLS-BUS-U04] when the agents to delegate to cannot be read, that is the error', () => {
+  test('[TOOLS-BUS-U04] when the agents to delegate to cannot be read, that is the error', async () => {
     const { tools, tested } = world('.verbo/agents');
-    expect(tools.execute({ ...FREE, project: tested }, refusing)).toStrictEqual({
+    expect(await tools.execute({ ...FREE, project: tested }, refusing)).toStrictEqual({
       ok: false,
       error: { code: 'io', message: 'Disco ilegível.' },
     });

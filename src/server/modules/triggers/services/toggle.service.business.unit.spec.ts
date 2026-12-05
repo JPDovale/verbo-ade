@@ -40,9 +40,12 @@ function world(author: string | null = 'Ana Souza') {
 }
 
 describe('ToggleService', () => {
-  test('[TGTOGS-BUS-U01] turning on writes the slug in the file of the person and counts slots from now', () => {
+  test('[TGTOGS-BUS-U01] turning on writes the slug in the file of the person and counts slots from now', async () => {
     const w = world();
-    expect(w.toggle.execute(w.repo, 'revisao', true)).toStrictEqual({ ok: true, value: 'revisao' });
+    expect(await w.toggle.execute(w.repo, 'revisao', true)).toStrictEqual({
+      ok: true,
+      value: 'revisao',
+    });
     expect(readFileSync(w.personFile, 'utf8')).toBe(
       'version: 1\nruntimes: {}\ntriggers:\n  - revisao\n',
     );
@@ -52,22 +55,22 @@ describe('ToggleService', () => {
     });
   });
 
-  test('[TGTOGS-BUS-U02] turning on a slug already on keeps the slot it counts from', () => {
+  test('[TGTOGS-BUS-U02] turning on a slug already on keeps the slot it counts from', async () => {
     const w = world();
-    w.toggle.execute(w.repo, 'revisao', true);
+    await w.toggle.execute(w.repo, 'revisao', true);
     w.clock.set(LATER);
-    w.toggle.execute(w.repo, 'revisao', true);
+    await w.toggle.execute(w.repo, 'revisao', true);
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
       value: { handled: NOW, runs: [] },
     });
   });
 
-  test('[TGTOGS-BUS-U03] turning off takes the slug out and keeps the count, turning on again restarts it', () => {
+  test('[TGTOGS-BUS-U03] turning off takes the slug out and keeps the count, turning on again restarts it', async () => {
     const w = world();
-    w.toggle.execute(w.repo, 'revisao', true);
+    await w.toggle.execute(w.repo, 'revisao', true);
     w.clock.set(LATER);
-    expect(w.toggle.execute(w.repo, 'revisao', false)).toStrictEqual({
+    expect(await w.toggle.execute(w.repo, 'revisao', false)).toStrictEqual({
       ok: true,
       value: 'revisao',
     });
@@ -76,16 +79,16 @@ describe('ToggleService', () => {
       ok: true,
       value: { handled: NOW, runs: [] },
     });
-    w.toggle.execute(w.repo, 'revisao', true);
+    await w.toggle.execute(w.repo, 'revisao', true);
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
       value: { handled: LATER, runs: [] },
     });
   });
 
-  test('[TGTOGS-BUS-U04] without a git user.name nothing changes', () => {
+  test('[TGTOGS-BUS-U04] without a git user.name nothing changes', async () => {
     const w = world(null);
-    expect(w.toggle.execute(w.repo, 'revisao', true)).toStrictEqual({
+    expect(await w.toggle.execute(w.repo, 'revisao', true)).toStrictEqual({
       ok: false,
       error: {
         code: 'no-person',

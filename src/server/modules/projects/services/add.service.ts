@@ -18,12 +18,12 @@ export class AddService {
     private readonly describe: DescribeService,
   ) {}
 
-  execute(folder: string): Result<Project, AppError> {
-    const root = this.git.root(folder);
+  async execute(folder: string): Promise<Result<Project, AppError>> {
+    const root = await this.git.root(folder);
     if (!root.ok) return root;
     const manifest = this.manifests.read(root.value);
     if (!manifest.ok) return manifest;
-    const project = this.describe.execute(root.value);
+    const project = await this.describe.execute(root.value);
     if (!project.ok) return project;
     if (manifest.value === null) {
       const created = this.manifests.write(root.value, { version: 1, name: project.value.name });

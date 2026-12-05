@@ -3,7 +3,7 @@ import { describeIssues } from '../../../../shared/kernel/issues';
 import { placeOf, type Place } from '../../../../shared/kernel/place';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import {
-  agentFrontmatterSchema,
+  agentFileStored,
   scriptFileSchema,
   slugSchema,
   type Agent,
@@ -89,13 +89,28 @@ export class DefinitionsRepository {
     const shelf = this.shelfOf(project);
     const document = shelf.documents.readMarkdown(pathOf(shelf, slug));
     if (!document.ok) return document;
-    const frontmatter = agentFrontmatterSchema.safeParse(document.value.data);
+    const frontmatter = agentFileStored.safeParse(document.value.data);
     if (!frontmatter.success)
       return fail({
         code: 'invalid-agent',
         message: `${shelf.shown}${FOLDER}/${slug}/${FILE}: ${describeIssues(frontmatter.error)}`,
       });
-    return ok({ ...frontmatter.data, slug, systemPrompt: document.value.body });
+    const { version: _version, ...data } = frontmatter.data;
+    return ok({ ...data, slug, systemPrompt: document.value.body });
+  }
+
+  /** A revisão do `agent.md` de cada agente da pasta (o que muda quando o arquivo muda). */
+  revisions(project?: string): Result<Record<string, string>, AppError> {
+    const shelf = this.shelfOf(project);
+    const entries = shelf.documents.list(`${shelf.base}${FOLDER}`);
+    if (!entries.ok) return entries;
+    const revisions: Record<string, string> = {};
+    for (const entry of entries.value.filter((one) => one.kind === 'folder')) {
+      const revision = shelf.documents.revision(pathOf(shelf, entry.name));
+      if (!revision.ok) return revision;
+      if (revision.value !== null) revisions[entry.name] = revision.value;
+    }
+    return ok(revisions);
   }
 
   list(project?: string): Result<Library, AppError> {
@@ -126,13 +141,26 @@ export class DefinitionsRepository {
     });
   }
 
-  write(agent: Agent, project?: string): Result<Agent, AppError> {
+  /**
+   * Grava o `agent.md`. Com a `revision` de quando o agente foi lido, recusa (`stale-agent`) gravar
+   * por cima de uma mudança feita depois por outro (outra janela, outro processo, o git): a última
+   * escrita não apaga a outra calada.
+   */
+  write(agent: Agent, project?: string, revision?: string): Result<Agent, AppError> {
     const { slug, systemPrompt, ...frontmatter } = agent;
     const name = checkSlug(slug);
     if (!name.ok) return name;
     const shelf = this.shelfOf(project);
-    const written = shelf.documents.writeMarkdown(pathOf(shelf, slug), {
-      data: frontmatter,
+    const path = pathOf(shelf, slug);
+    const current = shelf.documents.revision(path);
+    if (!current.ok) return current;
+    if (revision !== undefined && current.value !== revision)
+      return fail({
+        code: 'stale-agent',
+        message: `${shelf.shown}${FOLDER}/${slug}/${FILE} mudou depois de aberto: abra de novo antes de salvar.`,
+      });
+    const written = shelf.documents.writeMarkdown(path, {
+      data: { version: agentFileStored.version, ...frontmatter },
       body: systemPrompt,
     });
     if (!written.ok) return written;

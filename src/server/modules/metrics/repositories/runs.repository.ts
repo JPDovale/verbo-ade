@@ -88,19 +88,22 @@ export class RunsRepository {
     private readonly clock: ClockProvider,
   ) {}
 
+  /**
+   * Volta com as execuções pendentes gravadas. Um registro que não vale (cortado, de outra versão)
+   * não impede os outros: ele vai para a quarentena da pasta privada, e o resto volta.
+   */
   restore(): Result<number, AppError> {
     const entries = this.privateFiles.list(PENDING);
     if (!entries.ok) return entries;
     for (const entry of entries.value) {
       if (entry.kind !== 'file' || !/^[a-f0-9]{32}\.json$/.test(entry.name)) continue;
-      const data = this.privateFiles.readData(`${PENDING}/${entry.name}`);
-      if (!data.ok) return data;
-      const parsed = pendingExecutionSchema.safeParse(data.value);
-      if (!parsed.success)
-        return {
-          ok: false,
-          error: { code: 'invalid-metrics', message: `Registro pendente inválido: ${entry.name}` },
-        };
+      const path = `${PENDING}/${entry.name}`;
+      const data = this.privateFiles.readData(path);
+      const parsed = data.ok ? pendingExecutionSchema.safeParse(data.value) : undefined;
+      if (parsed?.success !== true) {
+        this.privateFiles.quarantine(path);
+        continue;
+      }
       const saved = parsed.data;
       this.pending.set(saved.execution.executionId, saved);
       for (const chat of Object.keys(saved.active)) this.active.set(chat, saved);

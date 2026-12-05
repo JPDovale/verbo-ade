@@ -39,7 +39,7 @@ export class PickService {
         code: 'unknown-worktree',
         message: 'Essa worktree não existe mais no projeto.',
       });
-    const branch = this.git.current(record.path);
+    const branch = await this.git.current(record.path);
     if (!branch.ok) return branch;
     if (branch.value === null)
       return fail({

@@ -46,7 +46,7 @@ describe('LinksRepository', () => {
 
   test('[CHLINK-BUS-U03] a chats.yaml outside the schema is invalid', () => {
     const dir = root();
-    writeFileSync(join(dir, 'chats.yaml'), 'version: 2\nchats: {}\n');
+    writeFileSync(join(dir, 'chats.yaml'), 'version: 0\nchats: {}\n');
     const links = new LinksRepository(new FsAdapter(dir));
     const invalid = {
       ok: false,
@@ -64,5 +64,23 @@ describe('LinksRepository', () => {
     );
     expect(unreadable.all()).toStrictEqual({ ok: false, error: broken });
     expect(unreadable.link('a', 'x')).toStrictEqual({ ok: false, error: broken });
+  });
+
+  test('[CHLINK-BUS-U05] each write keeps chats.yaml.bak, which is read when chats.yaml breaks', () => {
+    const dir = root();
+    const links = new LinksRepository(new FsAdapter(dir));
+    links.link('a', 'claude-pessoal');
+    expect(readFileSync(join(dir, 'chats.yaml.bak'), 'utf8')).toBe(
+      'version: 1\nchats:\n  a: claude-pessoal\n',
+    );
+    writeFileSync(join(dir, 'chats.yaml'), 'version: 1\nchats: [cortad');
+    expect(links.all()).toStrictEqual({ ok: true, value: { a: 'claude-pessoal' } });
+    expect(links.link('b', 'codex')).toStrictEqual({
+      ok: true,
+      value: { a: 'claude-pessoal', b: 'codex' },
+    });
+    expect(readFileSync(join(dir, 'chats.yaml'), 'utf8')).toBe(
+      'version: 1\nchats:\n  a: claude-pessoal\n  b: codex\n',
+    );
   });
 });

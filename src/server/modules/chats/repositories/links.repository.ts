@@ -1,7 +1,6 @@
 import type { AppError } from '../../../../shared/kernel/error';
-import { describeIssues } from '../../../../shared/kernel/issues';
-import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import { chatLinksFileSchema } from '../../../../shared/schemas/chat.schema';
+import { ok, type Result } from '../../../../shared/kernel/result';
+import { chatLinksFileStored } from '../../../../shared/schemas/chat.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 
 /** Qual conta cada chat usa nesta máquina, na pasta privada. */
@@ -9,17 +8,22 @@ const FILE = 'chats.yaml';
 
 export type Links = Readonly<Record<string, string>>;
 
-/** `chats.yaml`: chat → conta (sem arquivo, nenhuma ligação). */
+/**
+ * `chats.yaml`: chat → conta (sem arquivo, nenhuma ligação). Cada gravação deixa a mesma cópia em
+ * `chats.yaml.bak`, lida quando o principal não vale.
+ */
 export class LinksRepository {
   constructor(private readonly documents: DocumentsProvider) {}
 
   all(): Result<Links, AppError> {
-    const data = this.documents.readData(FILE);
-    if (!data.ok) return data.error.code === 'not-found' ? ok({}) : data;
-    const file = chatLinksFileSchema.safeParse(data.value);
-    if (!file.success)
-      return fail({ code: 'invalid-links', message: `${FILE}: ${describeIssues(file.error)}` });
-    return ok(file.data.chats);
+    const file = chatLinksFileStored.load(
+      (path) => this.documents.readData(path),
+      FILE,
+      'invalid-links',
+      true,
+    );
+    if (!file.ok) return file.error.code === 'not-found' ? ok({}) : file;
+    return ok(file.value.chats);
   }
 
   /** A conta do chat, ou nenhuma. */
@@ -36,7 +40,7 @@ export class LinksRepository {
     const chats = Object.fromEntries(
       connection === null ? others : [...others, [chat, connection]],
     );
-    const written = this.documents.writeData(FILE, { version: 1, chats });
+    const written = this.documents.writeData(FILE, { version: 1, chats }, true);
     return written.ok ? ok(chats) : written;
   }
 }

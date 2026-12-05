@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -29,6 +30,14 @@ class UnlistableAdapter extends FsAdapter {
   override list(_folder: string): Result<readonly Entry[], AppError> {
     return fail(unreadable);
   }
+}
+
+/** A revisão que o disco dá ao arquivo: os 16 primeiros dígitos do sha256 do conteúdo. */
+function revisionAt(dir: string, path: string): string {
+  return createHash('sha256')
+    .update(readFileSync(join(dir, path)))
+    .digest('hex')
+    .slice(0, 16);
 }
 
 describe('ListHandler', () => {
@@ -67,6 +76,7 @@ describe('ListHandler', () => {
             message: 'agents/drafts/agent.md não existe.',
           },
         ],
+        revisions: { reviewer: revisionAt(dir, 'agents/reviewer/agent.md') },
       },
     });
   });

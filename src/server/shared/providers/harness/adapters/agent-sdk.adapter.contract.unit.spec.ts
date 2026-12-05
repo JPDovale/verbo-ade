@@ -135,7 +135,13 @@ function adapter(
   runner: CommandRunner,
   query: AgentSdkOptions['query'] = querying().query,
 ): AgentSdkAdapter {
-  return new AgentSdkAdapter({ baseEnv: BASE_ENV, runner, query, binary: '/bin/claude' });
+  return new AgentSdkAdapter({
+    baseEnv: BASE_ENV,
+    longWait: 86_400_000,
+    runner,
+    query,
+    binary: '/bin/claude',
+  });
 }
 
 type AssistantContent = SDKAssistantMessage['message']['content'];

@@ -14,6 +14,9 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { inheritedEnv } from '../../../config/env';
 import { ExecFileAdapter } from './exec-file.adapter';
 
+/** Um prazo folgado: nos casos de sempre, o git responde bem antes. */
+const OPTIONS = { timeoutMs: 60_000 };
+
 const roots: string[] = [];
 
 function folder(): string {
@@ -92,7 +95,7 @@ function clones() {
   run(teammate, 'config', 'user.name', 'Maria');
   run(teammate, 'config', 'user.email', 'maria@example.com');
   run(teammate, 'config', 'commit.gpgsign', 'false');
-  return { origin, local, teammate, adapter: new ExecFileAdapter(inheritedEnv()) };
+  return { origin, local, teammate, adapter: new ExecFileAdapter(inheritedEnv(), OPTIONS) };
 }
 
 function commitTracked(dir: string, contents: string): string {
@@ -183,58 +186,66 @@ describe('ExecFileAdapter', () => {
     expect(readFileSync(join(local, 'tracked.txt'), 'utf8')).toBe('unsaved change');
   });
 
-  test('[GITEFA-BUS-U01] the root of a repository is its top folder, even from a subfolder', () => {
+  test('[GITEFA-BUS-U01] the root of a repository is its top folder, even from a subfolder', async () => {
     const dir = repository('Ana');
     mkdirSync(join(dir, 'src', 'app'), { recursive: true });
-    expect(new ExecFileAdapter(inheritedEnv()).root(join(dir, 'src', 'app'))).toStrictEqual({
+    expect(
+      await new ExecFileAdapter(inheritedEnv(), OPTIONS).root(join(dir, 'src', 'app')),
+    ).toStrictEqual({
       ok: true,
       value: dir,
     });
   });
 
-  test('[GITEFA-BUS-U02] a folder outside any repository is refused', () => {
+  test('[GITEFA-BUS-U02] a folder outside any repository is refused', async () => {
     const dir = folder();
-    expect(new ExecFileAdapter(inheritedEnv()).root(dir)).toStrictEqual({
+    expect(await new ExecFileAdapter(inheritedEnv(), OPTIONS).root(dir)).toStrictEqual({
       ok: false,
       error: { code: 'not-a-repository', message: `${dir} não está num repositório git.` },
     });
   });
 
-  test('[GITEFA-BUS-U03] the author is the user.name of the repository', () => {
-    expect(new ExecFileAdapter(inheritedEnv()).author(repository('Ana Souza'))).toStrictEqual({
+  test('[GITEFA-BUS-U03] the author is the user.name of the repository', async () => {
+    expect(
+      await new ExecFileAdapter(inheritedEnv(), OPTIONS).author(repository('Ana Souza')),
+    ).toStrictEqual({
       ok: true,
       value: 'Ana Souza',
     });
   });
 
-  test('[GITEFA-BUS-U04] an empty user.name means no author', () => {
-    expect(new ExecFileAdapter(inheritedEnv()).author(repository(''))).toStrictEqual({
-      ok: true,
-      value: null,
-    });
+  test('[GITEFA-BUS-U04] an empty user.name means no author', async () => {
+    expect(await new ExecFileAdapter(inheritedEnv(), OPTIONS).author(repository(''))).toStrictEqual(
+      {
+        ok: true,
+        value: null,
+      },
+    );
   });
 
-  test('[GITEFA-BUS-U05] the branches are the local and the remote-tracking ones, sorted, without origin/HEAD', () => {
+  test('[GITEFA-BUS-U05] the branches are the local and the remote-tracking ones, sorted, without origin/HEAD', async () => {
     const dir = committed();
     run(dir, 'branch', 'feature/x');
     run(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
     run(dir, 'update-ref', 'refs/remotes/origin/zeta', 'HEAD');
     run(dir, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
-    expect(new ExecFileAdapter(inheritedEnv()).branches(dir)).toStrictEqual({
+    expect(await new ExecFileAdapter(inheritedEnv(), OPTIONS).branches(dir)).toStrictEqual({
       ok: true,
       value: ['feature/x', 'main', 'origin/main', 'origin/zeta'],
     });
   });
 
-  test('[GITEFA-BUS-U06] a repository without commits has no branches', () => {
-    expect(new ExecFileAdapter(inheritedEnv()).branches(repository('Ana'))).toStrictEqual({
+  test('[GITEFA-BUS-U06] a repository without commits has no branches', async () => {
+    expect(
+      await new ExecFileAdapter(inheritedEnv(), OPTIONS).branches(repository('Ana')),
+    ).toStrictEqual({
       ok: true,
       value: [],
     });
   });
 
-  test('[GITEFA-BUS-U07] the branches of a folder outside any repository fail with what git said last', () => {
-    expect(new ExecFileAdapter(inheritedEnv()).branches(folder())).toStrictEqual({
+  test('[GITEFA-BUS-U07] the branches of a folder outside any repository fail with what git said last', async () => {
+    expect(await new ExecFileAdapter(inheritedEnv(), OPTIONS).branches(folder())).toStrictEqual({
       ok: false,
       error: {
         code: 'git-failed',
@@ -243,33 +254,35 @@ describe('ExecFileAdapter', () => {
     });
   });
 
-  test('[GITEFA-BUS-U08] the current branch is the one checked out', () => {
+  test('[GITEFA-BUS-U08] the current branch is the one checked out', async () => {
     const dir = committed();
     run(dir, 'switch', '-q', '-c', 'feature/x');
-    expect(new ExecFileAdapter(inheritedEnv()).current(dir)).toStrictEqual({
+    expect(await new ExecFileAdapter(inheritedEnv(), OPTIONS).current(dir)).toStrictEqual({
       ok: true,
       value: 'feature/x',
     });
   });
 
-  test('[GITEFA-BUS-U09] a repository without commits has no current branch', () => {
-    expect(new ExecFileAdapter(inheritedEnv()).current(repository('Ana'))).toStrictEqual({
+  test('[GITEFA-BUS-U09] a repository without commits has no current branch', async () => {
+    expect(
+      await new ExecFileAdapter(inheritedEnv(), OPTIONS).current(repository('Ana')),
+    ).toStrictEqual({
       ok: true,
       value: null,
     });
   });
 
-  test('[GITEFA-BUS-U10] a detached HEAD has no current branch', () => {
+  test('[GITEFA-BUS-U10] a detached HEAD has no current branch', async () => {
     const dir = committed();
     run(dir, 'switch', '-q', '--detach');
-    expect(new ExecFileAdapter(inheritedEnv()).current(dir)).toStrictEqual({
+    expect(await new ExecFileAdapter(inheritedEnv(), OPTIONS).current(dir)).toStrictEqual({
       ok: true,
       value: null,
     });
   });
 
-  test('[GITEFA-BUS-U11] the current branch of a folder outside any repository fails', () => {
-    expect(new ExecFileAdapter(inheritedEnv()).current(folder())).toStrictEqual({
+  test('[GITEFA-BUS-U11] the current branch of a folder outside any repository fails', async () => {
+    expect(await new ExecFileAdapter(inheritedEnv(), OPTIONS).current(folder())).toStrictEqual({
       ok: false,
       error: {
         code: 'git-failed',
@@ -278,49 +291,54 @@ describe('ExecFileAdapter', () => {
     });
   });
 
-  test('[GITEFA-BUS-U12] a worktree without a branch is born with a detached HEAD at the reference', () => {
+  test('[GITEFA-BUS-U12] a worktree without a branch is born with a detached HEAD at the reference', async () => {
     const dir = committed();
     const path = join(folder(), 'sandbox');
-    const adapter = new ExecFileAdapter(inheritedEnv());
-    expect(adapter.addWorktree(dir, path, { from: 'main', branch: null })).toStrictEqual({
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
+    expect(await adapter.addWorktree(dir, path, { from: 'main', branch: null })).toStrictEqual({
       ok: true,
       value: path,
     });
-    expect(adapter.current(path)).toStrictEqual({ ok: true, value: null });
+    expect(await adapter.current(path)).toStrictEqual({ ok: true, value: null });
     expect(run(path, 'rev-parse', 'HEAD')).toBe(run(dir, 'rev-parse', 'main'));
-    expect(adapter.branches(dir)).toStrictEqual({ ok: true, value: ['main'] });
+    expect(await adapter.branches(dir)).toStrictEqual({ ok: true, value: ['main'] });
   });
 
-  test('[GITEFA-BUS-U13] a worktree whose branch is the reference checks out that local branch', () => {
+  test('[GITEFA-BUS-U13] a worktree whose branch is the reference checks out that local branch', async () => {
     const dir = committed();
     run(dir, 'branch', 'feature/x');
     const path = join(folder(), 'sandbox');
-    const adapter = new ExecFileAdapter(inheritedEnv());
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
     expect(
-      adapter.addWorktree(dir, path, { from: 'feature/x', branch: 'feature/x' }),
+      await adapter.addWorktree(dir, path, { from: 'feature/x', branch: 'feature/x' }),
     ).toStrictEqual({ ok: true, value: path });
-    expect(adapter.current(path)).toStrictEqual({ ok: true, value: 'feature/x' });
-    expect(adapter.branches(dir)).toStrictEqual({ ok: true, value: ['feature/x', 'main'] });
+    expect(await adapter.current(path)).toStrictEqual({ ok: true, value: 'feature/x' });
+    expect(await adapter.branches(dir)).toStrictEqual({ ok: true, value: ['feature/x', 'main'] });
   });
 
-  test('[GITEFA-BUS-U14] a worktree with another branch creates that branch at the reference', () => {
+  test('[GITEFA-BUS-U14] a worktree with another branch creates that branch at the reference', async () => {
     const dir = committed();
     const path = join(folder(), 'sandbox');
-    const adapter = new ExecFileAdapter(inheritedEnv());
-    expect(adapter.addWorktree(dir, path, { from: 'main', branch: 'sandbox/um' })).toStrictEqual({
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
+    expect(
+      await adapter.addWorktree(dir, path, { from: 'main', branch: 'sandbox/um' }),
+    ).toStrictEqual({
       ok: true,
       value: path,
     });
-    expect(adapter.current(path)).toStrictEqual({ ok: true, value: 'sandbox/um' });
+    expect(await adapter.current(path)).toStrictEqual({ ok: true, value: 'sandbox/um' });
     expect(run(dir, 'rev-parse', 'sandbox/um')).toBe(run(dir, 'rev-parse', 'main'));
-    expect(adapter.branches(dir)).toStrictEqual({ ok: true, value: ['main', 'sandbox/um'] });
+    expect(await adapter.branches(dir)).toStrictEqual({ ok: true, value: ['main', 'sandbox/um'] });
   });
 
-  test('[GITEFA-BUS-U15] a worktree from a reference that does not exist is not born', () => {
+  test('[GITEFA-BUS-U15] a worktree from a reference that does not exist is not born', async () => {
     const dir = committed();
     const path = join(folder(), 'sandbox');
     expect(
-      new ExecFileAdapter(inheritedEnv()).addWorktree(dir, path, { from: 'nada', branch: null }),
+      await new ExecFileAdapter(inheritedEnv(), OPTIONS).addWorktree(dir, path, {
+        from: 'nada',
+        branch: null,
+      }),
     ).toStrictEqual({
       ok: false,
       error: {
@@ -331,32 +349,34 @@ describe('ExecFileAdapter', () => {
     expect(existsSync(path)).toBe(false);
   });
 
-  test('[GITEFA-BUS-U16] removing a worktree takes its folder, even with changes, and keeps its branch', () => {
+  test('[GITEFA-BUS-U16] removing a worktree takes its folder, even with changes, and keeps its branch', async () => {
     const dir = committed();
     const path = join(folder(), 'sandbox');
-    const adapter = new ExecFileAdapter(inheritedEnv());
-    adapter.addWorktree(dir, path, { from: 'main', branch: 'sandbox/um' });
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
+    await adapter.addWorktree(dir, path, { from: 'main', branch: 'sandbox/um' });
     writeFileSync(join(path, 'rascunho.md'), 'mudança');
-    expect(adapter.removeWorktree(dir, path)).toStrictEqual({ ok: true, value: path });
+    expect(await adapter.removeWorktree(dir, path)).toStrictEqual({ ok: true, value: path });
     expect(existsSync(path)).toBe(false);
     expect(worktrees(dir)).toStrictEqual([`worktree ${dir}`]);
-    expect(adapter.branches(dir)).toStrictEqual({ ok: true, value: ['main', 'sandbox/um'] });
+    expect(await adapter.branches(dir)).toStrictEqual({ ok: true, value: ['main', 'sandbox/um'] });
   });
 
-  test('[GITEFA-BUS-U17] removing a worktree whose folder was already deleted makes git forget it', () => {
+  test('[GITEFA-BUS-U17] removing a worktree whose folder was already deleted makes git forget it', async () => {
     const dir = committed();
     const path = join(folder(), 'sandbox');
-    const adapter = new ExecFileAdapter(inheritedEnv());
-    adapter.addWorktree(dir, path, { from: 'main', branch: null });
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
+    await adapter.addWorktree(dir, path, { from: 'main', branch: null });
     rmSync(path, { recursive: true, force: true });
-    expect(adapter.removeWorktree(dir, path)).toStrictEqual({ ok: true, value: path });
+    expect(await adapter.removeWorktree(dir, path)).toStrictEqual({ ok: true, value: path });
     expect(worktrees(dir)).toStrictEqual([`worktree ${dir}`]);
   });
 
-  test('[GITEFA-BUS-U18] removing a worktree from a folder outside any repository fails with what git said', () => {
+  test('[GITEFA-BUS-U18] removing a worktree from a folder outside any repository fails with what git said', async () => {
     const dir = folder();
     const path = join(dir, 'sandbox');
-    expect(new ExecFileAdapter(inheritedEnv()).removeWorktree(dir, path)).toStrictEqual({
+    expect(
+      await new ExecFileAdapter(inheritedEnv(), OPTIONS).removeWorktree(dir, path),
+    ).toStrictEqual({
       ok: false,
       error: {
         code: 'worktree-failed',
@@ -366,12 +386,12 @@ describe('ExecFileAdapter', () => {
     });
   });
 
-  test('[GITEFA-BUS-U19] with the environment of the server, git runs in it (and answers in English)', () => {
+  test('[GITEFA-BUS-U19] with the environment of the server, git runs in it (and answers in English)', async () => {
     const dir = repository('Ana Souza');
-    const adapter = new ExecFileAdapter(inheritedEnv());
-    expect(adapter.author(dir)).toStrictEqual({ ok: true, value: 'Ana Souza' });
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
+    expect(await adapter.author(dir)).toStrictEqual({ ok: true, value: 'Ana Souza' });
     expect(
-      adapter.addWorktree(dir, join(dir, 'copia'), { from: 'nada', branch: null }),
+      await adapter.addWorktree(dir, join(dir, 'copia'), { from: 'nada', branch: null }),
     ).toStrictEqual({
       ok: false,
       error: {
@@ -381,19 +401,19 @@ describe('ExecFileAdapter', () => {
     });
   });
 
-  test('[GITEFA-BUS-U20] the main root of a linked worktree is the folder of its repository', () => {
+  test('[GITEFA-BUS-U20] the main root of a linked worktree is the folder of its repository', async () => {
     const dir = committed();
     const path = join(folder(), 'agente');
-    const adapter = new ExecFileAdapter(inheritedEnv());
-    adapter.addWorktree(dir, path, { from: 'main', branch: null });
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
+    await adapter.addWorktree(dir, path, { from: 'main', branch: null });
     mkdirSync(join(path, 'src'));
-    expect(adapter.main(join(path, 'src'))).toStrictEqual({ ok: true, value: dir });
-    expect(adapter.main(dir)).toStrictEqual({ ok: true, value: dir });
-    expect(adapter.root(path)).toStrictEqual({ ok: true, value: path });
+    expect(await adapter.main(join(path, 'src'))).toStrictEqual({ ok: true, value: dir });
+    expect(await adapter.main(dir)).toStrictEqual({ ok: true, value: dir });
+    expect(await adapter.root(path)).toStrictEqual({ ok: true, value: path });
   });
 
-  test('[GITEFA-BUS-U21] the main root of a folder outside any repository fails', () => {
-    expect(new ExecFileAdapter(inheritedEnv()).main(folder())).toStrictEqual({
+  test('[GITEFA-BUS-U21] the main root of a folder outside any repository fails', async () => {
+    expect(await new ExecFileAdapter(inheritedEnv(), OPTIONS).main(folder())).toStrictEqual({
       ok: false,
       error: {
         code: 'git-failed',
@@ -402,7 +422,7 @@ describe('ExecFileAdapter', () => {
     });
   });
 
-  test('[GITEFA-BUS-U22] a snapshot holds the staged, unstaged and untracked files, not the ignored ones, pinned by its ref', () => {
+  test('[GITEFA-BUS-U22] a snapshot holds the staged, unstaged and untracked files, not the ignored ones, pinned by its ref', async () => {
     const dir = project();
     writeFileSync(join(dir, 'tracked.txt'), 'v2');
     writeFileSync(join(dir, 'staged.txt'), 'no stage');
@@ -410,7 +430,7 @@ describe('ExecFileAdapter', () => {
     writeFileSync(join(dir, 'new.txt'), 'novo');
     mkdirSync(join(dir, 'node_modules'));
     writeFileSync(join(dir, 'node_modules', 'dep.js'), 'dependência');
-    const snapshot = new ExecFileAdapter(inheritedEnv()).snapshot(dir, 'tests/t-1');
+    const snapshot = await new ExecFileAdapter(inheritedEnv(), OPTIONS).snapshot(dir, 'tests/t-1');
     const commit = run(dir, 'rev-parse', 'refs/verbo/tests/t-1');
     const tree = run(dir, 'rev-parse', `${commit}^{tree}`);
     expect(snapshot).toStrictEqual({ ok: true, value: { commit, tree, branch: 'main' } });
@@ -428,7 +448,7 @@ describe('ExecFileAdapter', () => {
     expect(run(dir, 'rev-parse', `${commit}^`)).toBe(run(dir, 'rev-parse', 'HEAD'));
   });
 
-  test('[GITEFA-BUS-U23] taking a snapshot leaves the index, the status and the branch of the folder as they were', () => {
+  test('[GITEFA-BUS-U23] taking a snapshot leaves the index, the status and the branch of the folder as they were', async () => {
     const dir = project();
     writeFileSync(join(dir, 'tracked.txt'), 'v2');
     writeFileSync(join(dir, 'staged.txt'), 'no stage');
@@ -437,7 +457,7 @@ describe('ExecFileAdapter', () => {
     const index = run(dir, 'ls-files', '--stage');
     const status = run(dir, 'status', '--porcelain');
     const head = run(dir, 'rev-parse', 'HEAD');
-    new ExecFileAdapter(inheritedEnv()).snapshot(dir, 'tests/t-1');
+    await new ExecFileAdapter(inheritedEnv(), OPTIONS).snapshot(dir, 'tests/t-1');
     expect(run(dir, 'ls-files', '--stage')).toBe(index);
     expect(run(dir, 'status', '--porcelain')).toBe(status);
     expect(status).toBe('M  staged.txt\n M tracked.txt\n?? new.txt');
@@ -445,11 +465,11 @@ describe('ExecFileAdapter', () => {
     expect(run(dir, 'branch', '--show-current')).toBe('main');
   });
 
-  test('[GITEFA-BUS-U24] a snapshot of a detached HEAD has no branch, and one of a repository without commits fails', () => {
+  test('[GITEFA-BUS-U24] a snapshot of a detached HEAD has no branch, and one of a repository without commits fails', async () => {
     const dir = project();
     run(dir, 'switch', '-q', '--detach');
-    const adapter = new ExecFileAdapter(inheritedEnv());
-    const snapshot = adapter.snapshot(dir, 'tests/t-2');
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
+    const snapshot = await adapter.snapshot(dir, 'tests/t-2');
     expect(snapshot).toStrictEqual({
       ok: true,
       value: {
@@ -458,31 +478,31 @@ describe('ExecFileAdapter', () => {
         branch: null,
       },
     });
-    expect(adapter.snapshot(repository('Ana'), 'tests/t-3')).toStrictEqual({
+    expect(await adapter.snapshot(repository('Ana'), 'tests/t-3')).toStrictEqual({
       ok: false,
       error: { code: 'git-failed', message: 'fatal: Needed a single revision' },
     });
   });
 
-  test('[GITEFA-BUS-U25] releasing a snapshot deletes its ref and keeps the others', () => {
+  test('[GITEFA-BUS-U25] releasing a snapshot deletes its ref and keeps the others', async () => {
     const dir = project();
-    const adapter = new ExecFileAdapter(inheritedEnv());
-    adapter.snapshot(dir, 'tests/t-1');
-    adapter.snapshot(dir, 'tests/t-2');
-    expect(adapter.release(dir, 'tests/t-1')).toStrictEqual({ ok: true, value: 'tests/t-1' });
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
+    await adapter.snapshot(dir, 'tests/t-1');
+    await adapter.snapshot(dir, 'tests/t-2');
+    expect(await adapter.release(dir, 'tests/t-1')).toStrictEqual({ ok: true, value: 'tests/t-1' });
     expect(run(dir, 'for-each-ref', '--format=%(refname)', 'refs/verbo')).toBe(
       'refs/verbo/tests/t-2',
     );
   });
 
-  test('[GITEFA-BUS-U39] two snapshots of the same code share the tree, and an uncommitted change gives another', () => {
+  test('[GITEFA-BUS-U39] two snapshots of the same code share the tree, and an uncommitted change gives another', async () => {
     const dir = project();
-    const adapter = new ExecFileAdapter(inheritedEnv());
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
     writeFileSync(join(dir, 'new.txt'), 'novo');
-    const first = adapter.snapshot(dir, 'tests/t-1');
-    const second = adapter.snapshot(dir, 'tests/t-2');
+    const first = await adapter.snapshot(dir, 'tests/t-1');
+    const second = await adapter.snapshot(dir, 'tests/t-2');
     writeFileSync(join(dir, 'new.txt'), 'outro');
-    const third = adapter.snapshot(dir, 'tests/t-3');
+    const third = await adapter.snapshot(dir, 'tests/t-3');
     const taken = (ref: string) => ({
       ok: true,
       value: {
@@ -496,50 +516,50 @@ describe('ExecFileAdapter', () => {
     expect(taken('t-3').value.tree).not.toBe(taken('t-1').value.tree);
   });
 
-  test('[GITEFA-BUS-U26] the tree is the hash of the code in the commit: it changes with any file and not with the commit alone', () => {
+  test('[GITEFA-BUS-U26] the tree is the hash of the code in the commit: it changes with any file and not with the commit alone', async () => {
     const dir = project();
     writeFileSync(join(dir, 'pnpm-lock.yaml'), 'lock: 1');
     run(dir, 'add', '-A');
     run(dir, 'commit', '-q', '-m', 'lock');
-    const adapter = new ExecFileAdapter(inheritedEnv());
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
     const before = run(dir, 'rev-parse', 'HEAD^{tree}');
-    expect(adapter.tree(dir)).toStrictEqual({ ok: true, value: before });
+    expect(await adapter.tree(dir)).toStrictEqual({ ok: true, value: before });
     run(dir, 'commit', '-q', '--allow-empty', '-m', 'mesmo código');
-    expect(adapter.tree(dir)).toStrictEqual({ ok: true, value: before });
+    expect(await adapter.tree(dir)).toStrictEqual({ ok: true, value: before });
     mkdirSync(join(dir, 'schema'));
     writeFileSync(join(dir, 'schema', 'model.prisma'), 'model A {}');
     run(dir, 'add', '-A');
     run(dir, 'commit', '-q', '-m', 'schema');
     const after = run(dir, 'rev-parse', 'HEAD^{tree}');
-    expect(adapter.tree(dir)).toStrictEqual({ ok: true, value: after });
+    expect(await adapter.tree(dir)).toStrictEqual({ ok: true, value: after });
     expect(after === before).toBe(false);
   });
 
-  test('[GITEFA-BUS-U27] checkout moves a detached worktree to the commit and cleans the untracked files, keeping the ignored ones', () => {
+  test('[GITEFA-BUS-U27] checkout moves a detached worktree to the commit and cleans the untracked files, keeping the ignored ones', async () => {
     const dir = project();
-    const adapter = new ExecFileAdapter(inheritedEnv());
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
     const path = join(folder(), 'vaga');
-    adapter.addWorktree(dir, path, { from: 'main', branch: null });
+    await adapter.addWorktree(dir, path, { from: 'main', branch: null });
     writeFileSync(join(dir, 'tracked.txt'), 'v2');
-    const snapshot = adapter.snapshot(dir, 'tests/t-1');
+    const snapshot = await adapter.snapshot(dir, 'tests/t-1');
     const commit = run(dir, 'rev-parse', 'refs/verbo/tests/t-1');
     writeFileSync(join(path, 'staged.txt'), 'sujo');
     writeFileSync(join(path, 'lixo.txt'), 'de antes');
     mkdirSync(join(path, 'node_modules'));
     writeFileSync(join(path, 'node_modules', 'dep.js'), 'dependência');
     expect(snapshot.ok).toBe(true);
-    expect(adapter.checkout(path, commit)).toStrictEqual({ ok: true, value: commit });
+    expect(await adapter.checkout(path, commit)).toStrictEqual({ ok: true, value: commit });
     expect(run(path, 'rev-parse', 'HEAD')).toBe(commit);
-    expect(adapter.current(path)).toStrictEqual({ ok: true, value: null });
+    expect(await adapter.current(path)).toStrictEqual({ ok: true, value: null });
     expect(run(path, 'status', '--porcelain')).toBe('');
     expect(existsSync(join(path, 'lixo.txt'))).toBe(false);
     expect(existsSync(join(path, 'node_modules', 'dep.js'))).toBe(true);
     expect(run(path, 'show', 'HEAD:tracked.txt')).toBe('v2');
   });
 
-  test('[GITEFA-BUS-U28] checkout to a commit that does not exist fails with what git said', () => {
+  test('[GITEFA-BUS-U28] checkout to a commit that does not exist fails with what git said', async () => {
     const dir = project();
-    expect(new ExecFileAdapter(inheritedEnv()).checkout(dir, 'nada')).toStrictEqual({
+    expect(await new ExecFileAdapter(inheritedEnv(), OPTIONS).checkout(dir, 'nada')).toStrictEqual({
       ok: false,
       error: {
         code: 'git-failed',
@@ -548,7 +568,7 @@ describe('ExecFileAdapter', () => {
     });
   });
 
-  test('[GITEFA-BUS-U29] a snapshot needs no git identity on the machine and never signs', () => {
+  test('[GITEFA-BUS-U29] a snapshot needs no git identity on the machine and never signs', async () => {
     const dir = committed();
     const home = folder();
     writeFileSync(
@@ -557,7 +577,7 @@ describe('ExecFileAdapter', () => {
     );
     writeFileSync(join(dir, 'novo.txt'), 'novo');
     const env = { ...inheritedEnv(), HOME: home, XDG_CONFIG_HOME: home, GIT_CONFIG_NOSYSTEM: '1' };
-    const snapshot = new ExecFileAdapter(env).snapshot(dir, 'tests/t-9');
+    const snapshot = await new ExecFileAdapter(env, OPTIONS).snapshot(dir, 'tests/t-9');
     const commit = run(dir, 'rev-parse', 'refs/verbo/tests/t-9');
     const tree = run(dir, 'rev-parse', `${commit}^{tree}`);
     expect(snapshot).toStrictEqual({ ok: true, value: { commit, tree, branch: 'main' } });
@@ -566,37 +586,37 @@ describe('ExecFileAdapter', () => {
     );
   });
 
-  test('[GITEFA-BUS-U30] rename renames the branch the worktree is on, without leaving it', () => {
+  test('[GITEFA-BUS-U30] rename renames the branch the worktree is on, without leaving it', async () => {
     const dir = project();
-    const adapter = new ExecFileAdapter(inheritedEnv());
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
     const path = join(folder(), 'tarefa');
-    adapter.addWorktree(dir, path, { from: 'main', branch: 'verbo/busca-t1' });
-    expect(adapter.rename(path, 'search-by-zip-code')).toStrictEqual({
+    await adapter.addWorktree(dir, path, { from: 'main', branch: 'verbo/busca-t1' });
+    expect(await adapter.rename(path, 'search-by-zip-code')).toStrictEqual({
       ok: true,
       value: 'search-by-zip-code',
     });
-    expect(adapter.current(path)).toStrictEqual({ ok: true, value: 'search-by-zip-code' });
+    expect(await adapter.current(path)).toStrictEqual({ ok: true, value: 'search-by-zip-code' });
     expect(run(dir, 'branch', '--list', 'verbo/busca-t1')).toBe('');
   });
 
-  test('[GITEFA-BUS-U31] rename to a branch that already exists fails with what git said', () => {
+  test('[GITEFA-BUS-U31] rename to a branch that already exists fails with what git said', async () => {
     const dir = project();
-    const adapter = new ExecFileAdapter(inheritedEnv());
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
     const path = join(folder(), 'tarefa');
-    adapter.addWorktree(dir, path, { from: 'main', branch: 'verbo/busca-t1' });
-    expect(adapter.rename(path, 'main')).toStrictEqual({
+    await adapter.addWorktree(dir, path, { from: 'main', branch: 'verbo/busca-t1' });
+    expect(await adapter.rename(path, 'main')).toStrictEqual({
       ok: false,
       error: { code: 'git-failed', message: "fatal: a branch named 'main' already exists" },
     });
-    expect(adapter.current(path)).toStrictEqual({ ok: true, value: 'verbo/busca-t1' });
+    expect(await adapter.current(path)).toStrictEqual({ ok: true, value: 'verbo/busca-t1' });
   });
 
-  test('[GITEFA-BUS-U32] unsaved counts the files without commit and the commits no remote has, not those of the base', () => {
+  test('[GITEFA-BUS-U32] unsaved counts the files without commit and the commits no remote has, not those of the base', async () => {
     const repo = project();
-    const adapter = new ExecFileAdapter(inheritedEnv());
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
     const path = join(folder(), 'busca');
     run(repo, 'worktree', 'add', '-q', '-b', 'busca', path, 'main');
-    expect(adapter.unsaved(path, 'main')).toStrictEqual({
+    expect(await adapter.unsaved(path, 'main')).toStrictEqual({
       ok: true,
       value: { changed: 0, unpushed: 0 },
     });
@@ -604,32 +624,49 @@ describe('ExecFileAdapter', () => {
     writeFileSync(join(path, 'novo.txt'), 'v1');
     mkdirSync(join(path, 'node_modules'));
     writeFileSync(join(path, 'node_modules/dep.js'), '');
-    expect(adapter.unsaved(path, 'main')).toStrictEqual({
+    expect(await adapter.unsaved(path, 'main')).toStrictEqual({
       ok: true,
       value: { changed: 2, unpushed: 0 },
     });
     run(path, 'add', '-A');
     run(path, 'commit', '-q', '-m', 'busca');
-    expect(adapter.unsaved(path, 'main')).toStrictEqual({
+    expect(await adapter.unsaved(path, 'main')).toStrictEqual({
       ok: true,
       value: { changed: 0, unpushed: 1 },
     });
     run(repo, 'update-ref', 'refs/remotes/origin/busca', 'busca');
-    expect(adapter.unsaved(path, 'main')).toStrictEqual({
+    expect(await adapter.unsaved(path, 'main')).toStrictEqual({
       ok: true,
       value: { changed: 0, unpushed: 0 },
     });
   });
 
-  test('[GITEFA-BUS-U33] without a base (or with one gone) every commit no remote has counts; a folder already gone has nothing', () => {
+  test('[GITEFA-BUS-U33] without a base (or with one gone) every commit no remote has counts; a folder already gone has nothing', async () => {
     const repo = project();
-    const adapter = new ExecFileAdapter(inheritedEnv());
+    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
     const all = { ok: true, value: { changed: 0, unpushed: 1 } } as const;
-    expect(adapter.unsaved(repo, null)).toStrictEqual(all);
-    expect(adapter.unsaved(repo, 'sumiu')).toStrictEqual(all);
-    expect(adapter.unsaved(join(repo, 'nada'), 'main')).toStrictEqual({
+    expect(await adapter.unsaved(repo, null)).toStrictEqual(all);
+    expect(await adapter.unsaved(repo, 'sumiu')).toStrictEqual(all);
+    expect(await adapter.unsaved(join(repo, 'nada'), 'main')).toStrictEqual({
       ok: true,
       value: { changed: 0, unpushed: 0 },
+    });
+  });
+
+  test('[GITEFA-BUS-U40] a git that does not answer is stopped at the deadline and fails with git-timeout', async () => {
+    const dir = project();
+    // O fsmonitor dado faz o `git status` esperar 5 s (sem segurar a saída do git): sem o prazo, ele
+    // responderia depois disso, com sucesso.
+    const env = {
+      ...inheritedEnv(),
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: 'core.fsmonitor',
+      GIT_CONFIG_VALUE_0: 'sleep 5 >/dev/null 2>&1; :',
+    };
+    const unsaved = await new ExecFileAdapter(env, { timeoutMs: 300 }).unsaved(dir, null);
+    expect(unsaved).toStrictEqual({
+      ok: false,
+      error: { code: 'git-timeout', message: 'O git não respondeu em 0.3 s: git status' },
     });
   });
 });

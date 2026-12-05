@@ -18,7 +18,7 @@ const CHAT: Chat = {
   createdAt: '2026-12-01T22:00:00.000Z',
 };
 
-const refusing: Launch = () => fail({ code: 'busy', message: 'Ocupado.' });
+const refusing: Launch = () => Promise.resolve(fail({ code: 'busy', message: 'Ocupado.' }));
 
 /** Uma ferramenta do app, pelo nome. */
 function tool(name: string): AppTool {

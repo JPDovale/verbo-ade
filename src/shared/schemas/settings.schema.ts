@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storedFile } from '../kernel/stored';
 import { slugSchema } from './agent.schema';
 
 /** Os idiomas da interface: inglês (o padrão) e português. */
@@ -70,3 +71,8 @@ export type Appearance = z.infer<typeof appearanceSchema>;
 export type Language = z.infer<typeof languageSchema>;
 export type Finding = z.infer<typeof findingSchema>;
 export type IconPackFile = z.infer<typeof iconPackSchema>;
+
+/** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
+export const appearanceFileStored = storedFile(appearanceFileSchema, 1, {});
+export const composerFileStored = storedFile(composerFileSchema, 1, {});
+export const accountFileStored = storedFile(accountFileSchema, 1, {});

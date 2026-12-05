@@ -22,12 +22,12 @@ export class GroundService {
     private readonly approvals?: ExposeService,
   ) {}
 
-  execute(place: Ground): Result<Record<string, string>, AppError> {
+  async execute(place: Ground): Promise<Result<Record<string, string>, AppError>> {
     if (place.branch !== undefined) {
-      const guarded = this.guard.execute(place.cwd, place.branch);
+      const guarded = await this.guard.execute(place.cwd, place.branch);
       if (!guarded.ok) return guarded;
     }
     const base = place.base === null ? {} : { VERBO_BASE: place.base };
-    return ok({ ...base, ...this.approvals?.execute(place.project, place.branch) });
+    return ok({ ...base, ...(await this.approvals?.execute(place.project, place.branch)) });
   }
 }

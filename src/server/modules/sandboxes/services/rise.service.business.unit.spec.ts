@@ -27,6 +27,7 @@ import { RunService } from './run.service';
 import { StageService } from './stage.service';
 import { StartService } from './start.service';
 import { ViewService } from './view.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 
 const roots: string[] = [];
 
@@ -95,14 +96,14 @@ function world(setup = 0, answering = true, recipe = PLAIN) {
   const prepare = new PrepareService(
     records,
     plans,
-    new LeaseService(records, table, new RecordedMock()),
+    new LeaseService(records, table, new RecordedMock(), new MemoryLog()),
     runs,
   );
   const git = new FixedGit([project], 'Ana', { all: ['main'], current: 'main' });
   const clock = new FixedMock();
   const create = new CreateService(
     new RegisterService(records, git, new FsAdapter(folder()), clock),
-    new StartService(prepare, new LaunchService(records, runs, stage, run), view),
+    new StartService(prepare, new LaunchService(records, runs, stage, run), view, new MemoryLog()),
     view,
   );
   const look = new LookService(records, runs, view, plans);

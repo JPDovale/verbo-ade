@@ -36,7 +36,7 @@ describe('ListHandler', () => {
 
   test('[CNLISH-BUS-U02] a failure of the service is the answer', async () => {
     const dir = tempDir();
-    writeFileSync(join(dir, 'connections.yaml'), 'version: 2\nconnections: []\n');
+    writeFileSync(join(dir, 'connections.yaml'), 'version: 0\nconnections: []\n');
     const handler = new ListHandler(new ListService(new RegistryRepository(new FsAdapter(dir))));
     expect(await handler.handle({})).toStrictEqual({
       ok: false,

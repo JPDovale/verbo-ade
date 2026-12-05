@@ -63,7 +63,7 @@ describe('LanguageService', () => {
   });
 
   test('[SELANS-BUS-U03] an invalid config/appearance.yaml is the failure, and stays as it was', () => {
-    const dir = configured('version: 2\n');
+    const dir = configured('version: 0\n');
     expect(service(dir).execute('pt')).toStrictEqual({
       ok: false,
       error: {
@@ -71,7 +71,7 @@ describe('LanguageService', () => {
         message: 'config/appearance.yaml: version: Invalid input: expected 1',
       },
     });
-    expect(saved(dir)).toBe('version: 2\n');
+    expect(saved(dir)).toBe('version: 0\n');
   });
 
   test('[SELANS-BUS-U04] a folder that cannot be written is the failure', () => {

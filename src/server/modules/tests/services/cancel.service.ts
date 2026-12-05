@@ -24,7 +24,7 @@ export class CancelService {
       return fail({ code: 'not-found', message: `A execução ${id} não existe.` });
     if (run.status === 'queued') {
       this.queue.cancel(id);
-      this.finish.execute(run, null, { status: 'cancelled' });
+      await this.finish.execute(run, null, { status: 'cancelled' });
     }
     if (run.status === 'running') {
       this.queue.cancel(id);

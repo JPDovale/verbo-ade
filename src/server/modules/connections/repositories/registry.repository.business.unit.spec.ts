@@ -104,7 +104,7 @@ describe('RegistryRepository', () => {
 
   test('[CNREGR-BUS-U04] a file outside the schema names every problem', () => {
     expect(
-      registry('version: 2\nconnections:\n  - id: Work\n    provider: gemini\n').repository.list(),
+      registry('version: 0\nconnections:\n  - id: Work\n    provider: gemini\n').repository.list(),
     ).toStrictEqual({
       ok: false,
       error: {

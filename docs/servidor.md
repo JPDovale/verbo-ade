@@ -63,6 +63,20 @@ Um turno não se perde quando o servidor para no meio dele (a máquina reinicia,
 
 O que se perde: um pedido de permissão que esperava a pessoa (o provedor pede de novo ao continuar) e o texto que ainda estava chegando, que não era gravado.
 
+## Erros, prazos e órfãos
+
+O servidor não cai por um erro de uma parte, nem espera para sempre:
+
+- **Registro:** `<pasta privada>/logs/server.log`, uma linha JSON por entrada (`at`, `id`, `level`, `scope`, `message`, `error` com a pilha). Passou de 5 MB, ele vira `server.1.log` (até `server.5.log`; o mais velho sai). Cada linha também sai no stdout, que o serviço do sistema guarda. Uma chamada da interface cujo handler lança recebe `internal` com o id da linha (`registro <id>`), para achar o erro no arquivo.
+- **Exceções:** um handler que lança vira `internal` (o socket segue atendendo); uma promessa rejeitada sem tratamento ou uma exceção sem `catch` vão para o registro e o servidor segue. Os laços de fundo (métricas, gatilhos, limpeza e saúde dos sandboxes) registram o erro do passo, descansam e seguem.
+- **Git:** todo comando local do git é assíncrono, com prazo de 2 minutos (`VERBO_GIT_TIMEOUT_MS`); passou, ele é parado e a operação falha com `git-timeout`. O `fetch`/`push` da base têm o prazo de rede deles (30 s).
+- **Comandos do sistema:** as consultas curtas ao sistema (o serviço do sistema, a tabela de processos no macOS e no Windows) param em 10 s, sem travar o servidor esperando.
+- **Turno:** prazo máximo de 6 horas (`VERBO_TURN_TIMEOUT_MS`); passou, o turno é interrompido (como pelo botão de parar) e o histórico diz por quê. Quem vigia os prazos é o `TurnsRepository`, que já guarda os turnos em andamento.
+- **Pedido sem pessoa:** num turno de gatilho (ninguém acompanha), um pedido de permissão ou perguntas é recusado depois de 10 minutos sem resposta (`VERBO_UNATTENDED_ASK_MS`), e o turno segue com a negativa. Assim o gatilho termina e os próximos disparos não são pulados.
+- **Esperas longas:** uma ferramenta do app (esperar os testes) e a vez na fila de comandos seguram o turno por até 2 horas (`VERBO_LONG_WAIT_MS`), no Claude Code e no Codex.
+- **Órfãos:** cada comando supervisionado (a aplicação de um sandbox, os passos da cópia, os scripts dos evals) roda no próprio grupo de processos, anotado em `<pasta privada>/supervised.json` com a identidade do líder (o boot e a hora em que nasceu). Ao subir, antes de qualquer comando novo, o servidor para à força os grupos de uma vida anterior que ainda são os mesmos processos (um pid reaproveitado tem outra identidade). Assim uma queda sem SIGTERM não deixa a aplicação de um sandbox rodando.
+- **Sandboxes sem limite de tempo:** a aplicação de um sandbox não tem prazo, de propósito: ela é um servidor que fica no ar até a pessoa (ou o agente) parar, e a limpeza apaga o sandbox depois de 1 hora sem uso. Os passos de `setup` e `seed` também não têm prazo (uma instalação pode levar muito); eles rodam sem entrada (`stdin` fechado), então não ficam presos esperando alguém digitar, e um passo travado aparece no log do sandbox e para pelo botão de parar.
+
 ## Janela de contexto
 
 No fim de cada turno, o histórico ganha um evento `usage`: os tokens em uso e o tamanho da janela. No Claude Code, o servidor lê o `/context` da sessão (o `getContextUsage` do SDK, no modo `summary`, sem contar tokens de novo) e o uso vem dividido em partes: sistema, MCP, agentes, memória, skills, mensagens e a reserva de compactação. As ferramentas adiadas não entram, e o livre é o que sobra. Se o Claude Code não responde em 10 segundos, fica o total que a última resposta contou. O Codex só diz o total. O último uso também vai para o `chat.md` (`context`), e é de lá que a seção lateral do chat lê a janela de cada agente da conversa, um depois do outro.

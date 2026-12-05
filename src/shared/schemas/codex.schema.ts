@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isoOf } from '../kernel/calendar';
-import type { Answer, Ask } from './chat.schema';
+import { delegateCallSchema, type Answer, type AppTool, type Ask, type Turn } from './chat.schema';
+import type { CommandGate } from './command.schema';
 import type { Quota, QuotaWindow, SignInStatus } from './connection.schema';
 import { mcpServerSchema, type McpInventory } from './mcp.schema';
 
@@ -365,3 +366,123 @@ export const codexInputAskSchema = z
 export type CodexItem = z.infer<typeof codexItemSchema>;
 export type CodexCommand = z.infer<typeof codexCommandSchema>;
 export type CodexMcpCall = z.infer<typeof codexMcpCallSchema>;
+
+// As ferramentas do app num turno do Codex: a `delegate`, as da fila de comandos (que os hooks do
+// Codex chamam) e os hooks que as ligam ao Bash.
+
+/** A ferramenta do app que passa tarefas aos agentes (o Codex a chama por `item/tool/call`). */
+const DELEGATE = 'delegate';
+
+/** O nome do servidor MCP do Verbo na thread (as ferramentas aparecem como `verbo.<nome>`). */
+export const APP_SERVER = 'verbo';
+
+/** As ferramentas escondidas que os hooks do Codex chamam no servidor MCP do Verbo (o modelo não as vê). */
+const COMMAND_BEFORE = 'command_before';
+const COMMAND_AFTER = 'command_after';
+
+const beforeSchema = z.strictObject({ id: z.string(), command: z.string(), cwd: z.string() });
+const afterSchema = z.strictObject({ id: z.string() });
+
+/** Um campo do evento do hook, que o Codex põe no lugar na entrada da ferramenta. */
+const field = (name: string): string => `\${${name}}`;
+
+/**
+ * Os hooks do Codex que passam o Bash pela fila de comandos do turno: antes de rodar, a ferramenta
+ * escondida segura o comando até a vez dele; no fim (o do processo, mesmo quando o Codex devolve o
+ * controle ao modelo antes), ele sai da fila. Ficam no `hooks.json` da pasta da conta.
+ */
+export const commandHooksOf = (longWait: number) => ({
+  hooks: {
+    PreToolUse: [
+      {
+        matcher: '^Bash$',
+        hooks: [
+          {
+            type: 'mcp_tool',
+            server: APP_SERVER,
+            tool: COMMAND_BEFORE,
+            input: {
+              id: field('tool_use_id'),
+              command: field('tool_input.command'),
+              cwd: field('cwd'),
+            },
+            timeout: longWait,
+          },
+        ],
+      },
+    ],
+    PostToolUse: [
+      {
+        matcher: '^Bash$',
+        hooks: [
+          {
+            type: 'mcp_tool',
+            server: APP_SERVER,
+            tool: COMMAND_AFTER,
+            input: { id: field('tool_use_id') },
+          },
+        ],
+      },
+    ],
+  },
+});
+
+/** A resposta a uma ferramenta chamada com a entrada fora do schema: o motivo, sem rodar nada. */
+function refusedEntry(error: z.ZodError): string {
+  return `Entrada inválida: ${z.prettifyError(error)}`;
+}
+
+/** As ferramentas da fila de comandos, para os hooks: entrar na fila e sair dela. */
+function commandTools(gate: CommandGate | undefined): AppTool[] {
+  if (gate === undefined) return [];
+  return [
+    {
+      name: COMMAND_BEFORE,
+      description: 'Espera a vez do comando na fila de comandos do projeto.',
+      input: beforeSchema,
+      hidden: true,
+      start: async (entry) => {
+        const parsed = beforeSchema.safeParse(entry);
+        if (!parsed.success) return refusedEntry(parsed.error);
+        await gate.before(parsed.data);
+        return '{}';
+      },
+    },
+    {
+      name: COMMAND_AFTER,
+      description: 'Tira o comando da fila de comandos do projeto.',
+      input: afterSchema,
+      hidden: true,
+      start: (entry) => {
+        const parsed = afterSchema.safeParse(entry);
+        if (!parsed.success) return Promise.resolve(refusedEntry(parsed.error));
+        gate.after(parsed.data.id);
+        return Promise.resolve('{}');
+      },
+    },
+  ];
+}
+
+/** As ferramentas do app no turno: a `delegate` (se o chat delega), como as outras, e as outras. */
+export function appToolsOf({
+  calls,
+  tools = [],
+  commands,
+}: Pick<Turn, 'calls' | 'tools' | 'commands'>): AppTool[] {
+  const delegate: AppTool[] = calls
+    ? [
+        {
+          name: DELEGATE,
+          description: calls.description,
+          input: delegateCallSchema,
+          start: (entry) => {
+            const parsed = delegateCallSchema.safeParse(entry);
+            return parsed.success
+              ? calls.start(parsed.data)
+              : Promise.resolve(refusedEntry(parsed.error));
+          },
+        },
+      ]
+    : [];
+  return [...delegate, ...tools, ...commandTools(commands)];
+}

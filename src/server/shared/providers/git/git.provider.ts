@@ -28,44 +28,51 @@ export interface Unsaved {
   readonly unpushed: number;
 }
 
-/** O git de um projeto: onde o repositório começa, quem é a pessoa nele, as branches e as worktrees. */
+/**
+ * O git de um projeto: onde o repositório começa, quem é a pessoa nele, as branches e as worktrees.
+ * Toda resposta é assíncrona: o servidor segue atendendo enquanto o git trabalha.
+ */
 export abstract class GitProvider {
   /** A raiz do repositório que contém a pasta (`not-a-repository` quando ela não está num). */
-  abstract root(folder: string): Result<string, AppError>;
+  abstract root(folder: string): Promise<Result<string, AppError>>;
   /** O `user.name` que o git usa na pasta (o do repositório, senão o global); `null` sem ele. */
-  abstract author(folder: string): Result<string | null, AppError>;
+  abstract author(folder: string): Promise<Result<string | null, AppError>>;
   /** As branches locais e as remotas (`origin/…`), sem os `HEAD` simbólicos, em ordem alfabética. */
-  abstract branches(folder: string): Result<readonly string[], AppError>;
+  abstract branches(folder: string): Promise<Result<readonly string[], AppError>>;
   /** A branch em que a pasta está; `null` com o HEAD solto (ou num repositório sem commit). */
-  abstract current(folder: string): Result<string | null, AppError>;
+  abstract current(folder: string): Promise<Result<string | null, AppError>>;
   /** Iguala a base local à do origin e devolve o commit confirmado; `null` num projeto só local. */
   abstract syncBase(folder: string, base: string): Promise<Result<string | null, AppError>>;
   /** Cria uma worktree limpa em `path` (uma pasta que ainda não existe), a partir do `checkout`. */
-  abstract addWorktree(folder: string, path: string, checkout: Checkout): Result<string, AppError>;
+  abstract addWorktree(
+    folder: string,
+    path: string,
+    checkout: Checkout,
+  ): Promise<Result<string, AppError>>;
   /** Tira a worktree (e a pasta dela, mesmo com mudanças), sem apagar a branch. */
-  abstract removeWorktree(folder: string, path: string): Result<string, AppError>;
+  abstract removeWorktree(folder: string, path: string): Promise<Result<string, AppError>>;
   /** A raiz do repositório principal de uma pasta (a de uma worktree é a do repositório dela). */
-  abstract main(folder: string): Result<string, AppError>;
+  abstract main(folder: string): Promise<Result<string, AppError>>;
   /**
    * A foto do código da pasta como está agora (o commitado, o que está no stage, o que não está e
    * os arquivos novos, menos os ignorados), num commit preso pela referência `refs/verbo/<ref>`,
    * sem mexer no índice nem nos arquivos da pasta.
    */
-  abstract snapshot(folder: string, ref: string): Result<Snapshot, AppError>;
+  abstract snapshot(folder: string, ref: string): Promise<Result<Snapshot, AppError>>;
   /** Solta a referência de uma foto (o commit pode ir embora quando o git limpar). */
-  abstract release(folder: string, ref: string): Result<string, AppError>;
+  abstract release(folder: string, ref: string): Promise<Result<string, AppError>>;
   /**
    * A árvore do código no commit da pasta (o hash dela): muda quando qualquer arquivo do commit
    * muda, e é a mesma em dois commits com o mesmo código.
    */
-  abstract tree(path: string): Result<string, AppError>;
+  abstract tree(path: string): Promise<Result<string, AppError>>;
   /** Põe a worktree no commit, solta, sem nada a mais (os arquivos ignorados, como dependências, ficam). */
-  abstract checkout(path: string, commit: string): Result<string, AppError>;
+  abstract checkout(path: string, commit: string): Promise<Result<string, AppError>>;
   /**
    * O que a pasta tem sem commit e sem envio; `base` (a referência de onde ela saiu, ou `null`) não
    * conta como trabalho dela. Uma pasta que já sumiu não tem nada.
    */
-  abstract unsaved(path: string, base: string | null): Result<Unsaved, AppError>;
+  abstract unsaved(path: string, base: string | null): Promise<Result<Unsaved, AppError>>;
   /** Renomeia a branch em que a pasta está (sem trocar de branch); um nome que já existe é recusado. */
-  abstract rename(path: string, name: string): Result<string, AppError>;
+  abstract rename(path: string, name: string): Promise<Result<string, AppError>>;
 }

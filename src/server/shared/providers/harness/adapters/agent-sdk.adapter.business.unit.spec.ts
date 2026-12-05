@@ -212,7 +212,13 @@ function adapter(
   runner: CommandRunner,
   query: AgentSdkOptions['query'] = querying().query,
 ): AgentSdkAdapter {
-  return new AgentSdkAdapter({ baseEnv: BASE_ENV, runner, query, binary: '/bin/claude' });
+  return new AgentSdkAdapter({
+    baseEnv: BASE_ENV,
+    longWait: 86_400_000,
+    runner,
+    query,
+    binary: '/bin/claude',
+  });
 }
 
 describe('AgentSdkAdapter.status', () => {
@@ -462,7 +468,13 @@ describe('AgentSdkAdapter binary', () => {
     const { runner, calls } = scripted(printing(0, '{"loggedIn":false}'));
     const { query, params } = querying(success('ok'));
     const system = { platform: 'linux', arch: 'x64', executable: '' };
-    const claude = new AgentSdkAdapter({ baseEnv: {}, runner, query, system });
+    const claude = new AgentSdkAdapter({
+      baseEnv: {},
+      longWait: 86_400_000,
+      runner,
+      query,
+      system,
+    });
     await claude.status(SUBSCRIPTION);
     await claude.ask(SUBSCRIPTION, QUESTION);
     const binary = calls[0]?.command ?? '';

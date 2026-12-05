@@ -13,16 +13,14 @@ export class MineHandler implements Handler {
 
   constructor(private readonly service: MineService) {}
 
-  handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    const mine = this.service.execute(input.path);
-    return Promise.resolve(
-      mine.ok
-        ? ok({
-            person: mine.value.person,
-            runtimes: { ...mine.value.runtimes },
-            accounts: { ...mine.value.accounts },
-          })
-        : mine,
-    );
+  async handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
+    const mine = await this.service.execute(input.path);
+    return mine.ok
+      ? ok({
+          person: mine.value.person,
+          runtimes: { ...mine.value.runtimes },
+          accounts: { ...mine.value.accounts },
+        })
+      : mine;
   }
 }

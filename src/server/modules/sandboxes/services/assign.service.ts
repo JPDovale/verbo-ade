@@ -61,22 +61,22 @@ export class AssignService {
     mode: 'local' | 'synchronized' = 'local',
     chat?: string,
   ): Promise<Result<Worktree, AppError>> {
-    const target = this.target(place);
+    const target = await this.target(place);
     if (!target.ok) return target;
-    if (mode === 'local') return this.create(target.value, name, undefined, chat);
+    if (mode === 'local') return await this.create(target.value, name, undefined, chat);
     const { project, from } = target.value;
     const ready = await this.git.syncBase(project, from);
     if (!ready.ok) return ready;
-    const branches = this.git.branches(project);
+    const branches = await this.git.branches(project);
     if (!branches.ok) return branches;
     const assignment = { project, from, branches: branches.value };
-    return this.create(assignment, name, ready.value ?? undefined, chat);
+    return await this.create(assignment, name, ready.value ?? undefined, chat);
   }
 
-  private target(place: string): Result<Assignment, AppError> {
-    const project = this.git.main(place);
+  private async target(place: string): Promise<Result<Assignment, AppError>> {
+    const project = await this.git.main(place);
     if (!project.ok) return project;
-    const known = this.branches.execute(project.value);
+    const known = await this.branches.execute(project.value);
     if (!known.ok) return known;
     const from = baseOf(known.value);
     return from.ok
@@ -84,14 +84,14 @@ export class AssignService {
       : from;
   }
 
-  private create(
+  private async create(
     { project, from, branches }: Assignment,
     name: string,
     commit?: string,
     chat?: string,
-  ): Result<Worktree, AppError> {
+  ): Promise<Result<Worktree, AppError>> {
     const branch = branchOf(name, branches);
-    const copy = this.checkout.execute({ project, name, from, branch, commit });
+    const copy = await this.checkout.execute({ project, name, from, branch, commit });
     if (!copy.ok) return copy;
     const owner = chat === undefined ? {} : { chat };
     const record = this.records.put({ ...copy.value, kind: 'task', ...owner });

@@ -28,10 +28,10 @@ export class CheckoutService {
     private readonly clock: ClockProvider,
   ) {}
 
-  execute(creation: Creation): Result<SandboxRecord, AppError> {
-    const root = this.git.root(creation.project);
+  async execute(creation: Creation): Promise<Result<SandboxRecord, AppError>> {
+    const root = await this.git.root(creation.project);
     if (!root.ok) return root;
-    const branches = this.git.branches(root.value);
+    const branches = await this.git.branches(root.value);
     if (!branches.ok) return branches;
     if (!branches.value.includes(creation.from))
       return fail({
@@ -46,7 +46,7 @@ export class CheckoutService {
     const folder = this.folders.prepare(id);
     if (!folder.ok) return folder;
     const { from, branch } = creation;
-    const added = this.git.addWorktree(root.value, folder.value, {
+    const added = await this.git.addWorktree(root.value, folder.value, {
       from: creation.commit ?? from,
       branch,
     });

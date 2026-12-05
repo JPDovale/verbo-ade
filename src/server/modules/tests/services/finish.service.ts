@@ -17,12 +17,12 @@ export class FinishService {
     private readonly runs: RunsRepository,
   ) {}
 
-  execute(run: TestRun, slot: string | null, outcome: Outcome): void {
+  async execute(run: TestRun, slot: string | null, outcome: Outcome): Promise<void> {
     if (slot !== null) {
       this.queue.keep(run.id, this.runs.log(slot), this.runs.screen(slot));
       this.runs.forget(slot);
     }
-    this.git.release(run.project, `tests/${run.id}`);
+    await this.git.release(run.project, `tests/${run.id}`);
     const now = this.clock.now();
     // Cancelada no meio do preparo, a execução cai num erro (o setup foi parado): conta como cancelada.
     const cancelled = outcome.status === 'error' && this.queue.cancelled(run.id);

@@ -86,7 +86,11 @@ export class RecruitService {
     private readonly runtimes: RuntimeService,
   ) {}
 
-  execute(chat: Chat, part: Part, accounts: readonly Connection[]): Result<Helper, AppError> {
+  async execute(
+    chat: Chat,
+    part: Part,
+    accounts: readonly Connection[],
+  ): Promise<Result<Helper, AppError>> {
     const harness = harnessOf(this.runtimes.descriptors, part.provider ?? chat.runtime.provider);
     if (!harness.ok) return harness;
     const own = harnessOf(this.runtimes.descriptors, chat.runtime.provider);
@@ -98,7 +102,7 @@ export class RecruitService {
     if (!runtime.ok) return runtime;
     const worktree = this.worktreeOf(chat);
     if (!worktree.ok) return worktree;
-    const created = this.create.execute({
+    const created = await this.create.execute({
       runtime: runtime.value,
       connection: connection.value,
       project: chat.project,

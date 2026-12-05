@@ -1,6 +1,7 @@
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -20,6 +21,13 @@ function saidBy(error: unknown): string {
 type Env = Readonly<Record<string, string | undefined>>;
 const exec = promisify(execFile);
 const REMOTE_TIMEOUT_MS = 30_000;
+/** O tanto de saída que um comando pode escrever (a lista de um repositório grande cabe folgada). */
+const MAX_BUFFER = 64 * 1024 * 1024;
+/**
+ * Quanto se espera, depois do prazo, o git parado fechar a saída: um processo que ele abriu (um
+ * hook, um fsmonitor) pode segurá-la aberta, e a resposta não espera por ele.
+ */
+const CLOSE_GRACE_MS = 1_000;
 const FETCH = [
   'fetch',
   '--no-tags',
@@ -39,22 +47,62 @@ interface BaseCommits {
   readonly origin: string;
 }
 
-/** O que o git escreveu, sem a quebra de linha do fim; o erro quando ele sai com falha. */
-function git(folder: string, args: readonly string[], env: Env): Result<string, AppError> {
+/** Como um git local roda: o ambiente e o prazo dele. */
+interface Run {
+  readonly env: Env;
+  readonly timeoutMs: number;
+}
+
+/** O git que passou do prazo (parado por ele). */
+function expired(args: readonly string[], timeoutMs: number): Result<never, AppError> {
+  return fail({
+    code: 'git-timeout',
+    message: `O git não respondeu em ${String(timeoutMs / 1000)} s: git ${args[0] ?? ''}`,
+  });
+}
+
+/** O erro de um git que saiu com falha, que foi parado no prazo ou que nem começou. */
+function failed(
+  error: unknown,
+  args: readonly string[],
+  timeoutMs: number,
+): Result<never, AppError> {
+  const { code, killed } = error as { code?: unknown; killed?: unknown };
+  if (typeof code === 'number' || code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER')
+    return fail({ code: 'git-failed', message: saidBy(error) });
+  if (killed === true) return expired(args, timeoutMs);
+  return fail({ code: 'git-missing', message: saidBy(error) });
+}
+
+/**
+ * O que o git escreveu, sem a quebra de linha do fim; o erro quando ele sai com falha ou passa do
+ * prazo (aí ele é parado).
+ */
+async function git(
+  folder: string,
+  args: readonly string[],
+  { env, timeoutMs }: Run,
+): Promise<Result<string, AppError>> {
+  const run = exec('git', ['-C', folder, ...args], {
+    encoding: 'utf8',
+    timeout: timeoutMs,
+    maxBuffer: MAX_BUFFER,
+    // As mensagens do git em inglês, em qualquer máquina: o adapter lê algumas delas.
+    env: { ...env, LC_ALL: 'C', LANGUAGE: '' },
+  }).then(
+    ({ stdout }) => ok(stdout.trim()),
+    (error: unknown) => failed(error, args, timeoutMs),
+  );
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<Result<string, AppError>>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(expired(args, timeoutMs));
+    }, timeoutMs + CLOSE_GRACE_MS);
+  });
   try {
-    const out = execFileSync('git', ['-C', folder, ...args], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      // As mensagens do git em inglês, em qualquer máquina: o adapter lê algumas delas.
-      env: { ...env, LC_ALL: 'C', LANGUAGE: '' },
-    });
-    return ok(out.trim());
-  } catch (error) {
-    const status = (error as { status?: unknown }).status;
-    return fail({
-      code: typeof status === 'number' ? 'git-failed' : 'git-missing',
-      message: saidBy(error),
-    });
+    return await Promise.race([run, late]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -83,16 +131,25 @@ async function remoteGit(
 }
 
 /**
- * O git da máquina, chamado pelo `execFileSync` (sem shell), com o ambiente dado (o do servidor) em
- * inglês.
+ * O git da máquina, chamado pelo `execFile` assíncrono (sem shell, sem parar o servidor), com o
+ * ambiente dado (o do servidor) em inglês. Um comando local que passa de `timeoutMs` é parado e vira
+ * `git-timeout`; os que falam com o origin têm o próprio prazo, o da rede.
  */
 export class ExecFileAdapter extends GitProvider {
-  constructor(private readonly env: Env) {
+  constructor(
+    private readonly env: Env,
+    private readonly options: { readonly timeoutMs: number },
+  ) {
     super();
   }
 
-  override root(folder: string): Result<string, AppError> {
-    const top = git(folder, ['rev-parse', '--show-toplevel'], this.env);
+  /** O git local na pasta, com o ambiente do adapter (ou o dado) e o prazo dele. */
+  private run(folder: string, args: readonly string[], env: Env = this.env) {
+    return git(folder, args, { env, timeoutMs: this.options.timeoutMs });
+  }
+
+  override async root(folder: string): Promise<Result<string, AppError>> {
+    const top = await this.run(folder, ['rev-parse', '--show-toplevel']);
     if (top.ok && top.value !== '') return top;
     if (!top.ok && top.error.code === 'git-missing')
       return fail({
@@ -105,18 +162,19 @@ export class ExecFileAdapter extends GitProvider {
     });
   }
 
-  override author(folder: string): Result<string | null, AppError> {
-    const name = git(folder, ['config', 'user.name'], this.env);
+  override async author(folder: string): Promise<Result<string | null, AppError>> {
+    const name = await this.run(folder, ['config', 'user.name']);
     if (name.ok) return ok(name.value === '' ? null : name.value);
     return name.error.code === 'git-failed' ? ok(null) : name;
   }
 
-  override branches(folder: string): Result<readonly string[], AppError> {
-    const refs = git(
-      folder,
-      ['for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/remotes'],
-      this.env,
-    );
+  override async branches(folder: string): Promise<Result<readonly string[], AppError>> {
+    const refs = await this.run(folder, [
+      'for-each-ref',
+      '--format=%(refname)',
+      'refs/heads',
+      'refs/remotes',
+    ]);
     if (!refs.ok) return refs;
     const names = refs.value
       .split('\n')
@@ -125,16 +183,16 @@ export class ExecFileAdapter extends GitProvider {
     return ok([...new Set(names)].toSorted());
   }
 
-  override current(folder: string): Result<string | null, AppError> {
-    const branch = git(folder, ['branch', '--show-current'], this.env);
+  override async current(folder: string): Promise<Result<string | null, AppError>> {
+    const branch = await this.run(folder, ['branch', '--show-current']);
     if (!branch.ok) return branch;
     if (branch.value === '') return ok(null);
-    const born = git(folder, ['rev-parse', '--verify', '--quiet', 'HEAD'], this.env);
+    const born = await this.run(folder, ['rev-parse', '--verify', '--quiet', 'HEAD']);
     return ok(born.ok ? branch.value : null);
   }
 
   override async syncBase(folder: string, base: string): Promise<Result<string | null, AppError>> {
-    const configured = git(folder, ['remote'], this.env);
+    const configured = await this.run(folder, ['remote']);
     if (!configured.ok) return configured;
     if (configured.value === '') return ok(null);
     if (!configured.value.split('\n').includes('origin'))
@@ -148,11 +206,11 @@ export class ExecFileAdapter extends GitProvider {
       local: `refs/heads/${branch}`,
       tracking: `refs/remotes/origin/${branch}`,
     };
-    const valid = git(folder, ['check-ref-format', refs.local], this.env);
+    const valid = await this.run(folder, ['check-ref-format', refs.local]);
     if (!valid.ok) return valid;
     const upstream = await this.fetchBase(folder, refs);
     if (!upstream.ok) return upstream;
-    const local = git(folder, ['rev-parse', '--verify', '--quiet', refs.local], this.env);
+    const local = await this.run(folder, ['rev-parse', '--verify', '--quiet', refs.local]);
     if (!local.ok) return base.startsWith('origin/') ? upstream : local;
     return this.alignBase(folder, refs, { local: local.value, origin: upstream.value });
   }
@@ -163,7 +221,7 @@ export class ExecFileAdapter extends GitProvider {
       [...FETCH, 'origin', `+${refs.local}:${refs.tracking}`],
       this.env,
     );
-    return fetched.ok ? git(folder, ['rev-parse', '--verify', refs.tracking], this.env) : fetched;
+    return fetched.ok ? await this.run(folder, ['rev-parse', '--verify', refs.tracking]) : fetched;
   }
 
   private async alignBase(
@@ -171,11 +229,12 @@ export class ExecFileAdapter extends GitProvider {
     refs: BaseRefs,
     commits: BaseCommits,
   ): Promise<Result<string, AppError>> {
-    const compared = git(
-      folder,
-      ['rev-list', '--left-right', '--count', `${commits.local}...${commits.origin}`],
-      this.env,
-    );
+    const compared = await this.run(folder, [
+      'rev-list',
+      '--left-right',
+      '--count',
+      `${commits.local}...${commits.origin}`,
+    ]);
     if (!compared.ok) return compared;
     const [ahead = 0, behind = 0] = compared.value.split(/\s+/).map(Number);
     if (ahead > 0 && behind > 0)
@@ -185,7 +244,7 @@ export class ExecFileAdapter extends GitProvider {
       });
     if (ahead > 0) return await this.pushBase(folder, refs, commits.local);
     if (behind === 0) return ok(commits.origin);
-    const updated = this.fastForward(folder, refs, commits.origin);
+    const updated = await this.fastForward(folder, refs, commits.origin);
     return updated.ok ? ok(commits.origin) : updated;
   }
 
@@ -215,8 +274,12 @@ export class ExecFileAdapter extends GitProvider {
     });
   }
 
-  private fastForward(folder: string, refs: BaseRefs, commit: string): Result<string, AppError> {
-    const listed = git(folder, ['worktree', 'list', '--porcelain', '-z'], this.env);
+  private async fastForward(
+    folder: string,
+    refs: BaseRefs,
+    commit: string,
+  ): Promise<Result<string, AppError>> {
+    const listed = await this.run(folder, ['worktree', 'list', '--porcelain', '-z']);
     if (!listed.ok) return listed;
     const worktree = listed.value
       .split('\0\0')
@@ -225,12 +288,14 @@ export class ExecFileAdapter extends GitProvider {
     const path = worktree?.[0]?.slice('worktree '.length);
     const updated =
       path === undefined
-        ? git(folder, [...FETCH, '.', `${commit}:${refs.local}`], this.env)
-        : git(
-            path,
-            ['merge', '--ff-only', '--no-autostash', '--no-overwrite-ignore', commit],
-            this.env,
-          );
+        ? await this.run(folder, [...FETCH, '.', `${commit}:${refs.local}`])
+        : await this.run(path, [
+            'merge',
+            '--ff-only',
+            '--no-autostash',
+            '--no-overwrite-ignore',
+            commit,
+          ]);
     return updated.ok
       ? updated
       : fail({
@@ -239,36 +304,40 @@ export class ExecFileAdapter extends GitProvider {
         });
   }
 
-  override addWorktree(folder: string, path: string, checkout: Checkout): Result<string, AppError> {
+  override async addWorktree(
+    folder: string,
+    path: string,
+    checkout: Checkout,
+  ): Promise<Result<string, AppError>> {
     const args = worktreeArgs(path, checkout);
-    const added = git(folder, args, this.env);
+    const added = await this.run(folder, args);
     return added.ok
       ? ok(path)
       : fail({ code: 'worktree-failed', message: `A worktree não nasceu: ${added.error.message}` });
   }
 
-  override removeWorktree(folder: string, path: string): Result<string, AppError> {
-    const removed = git(folder, ['worktree', 'remove', '--force', path], this.env);
+  override async removeWorktree(folder: string, path: string): Promise<Result<string, AppError>> {
+    const removed = await this.run(folder, ['worktree', 'remove', '--force', path]);
     if (removed.ok) return ok(path);
     // A pasta já tinha sumido: basta o git esquecer a worktree.
-    git(folder, ['worktree', 'prune'], this.env);
-    const listed = git(folder, ['worktree', 'list', '--porcelain'], this.env);
+    await this.run(folder, ['worktree', 'prune']);
+    const listed = await this.run(folder, ['worktree', 'list', '--porcelain']);
     return listed.ok && !listed.value.split('\n').includes(`worktree ${path}`)
       ? ok(path)
       : fail({ code: 'worktree-failed', message: `A worktree não saiu: ${removed.error.message}` });
   }
 
-  override main(folder: string): Result<string, AppError> {
-    const common = git(
-      folder,
-      ['rev-parse', '--path-format=absolute', '--git-common-dir'],
-      this.env,
-    );
+  override async main(folder: string): Promise<Result<string, AppError>> {
+    const common = await this.run(folder, [
+      'rev-parse',
+      '--path-format=absolute',
+      '--git-common-dir',
+    ]);
     if (!common.ok) return common;
     return ok(common.value.replace(/[\\/]\.git$/, ''));
   }
 
-  override snapshot(folder: string, ref: string): Result<Snapshot, AppError> {
+  override async snapshot(folder: string, ref: string): Promise<Result<Snapshot, AppError>> {
     // Um índice só da foto: o da pasta fica como está.
     const index = join(tmpdir(), `verbo-snapshot-${randomUUID()}`);
     // A foto é do app: não depende de quem é a pessoa no git nem de assinar commits.
@@ -281,15 +350,15 @@ export class ExecFileAdapter extends GitProvider {
       GIT_COMMITTER_EMAIL: 'verbo-ade@localhost',
     };
     try {
-      const head = git(folder, ['rev-parse', '--verify', 'HEAD'], env);
+      const head = await this.run(folder, ['rev-parse', '--verify', 'HEAD'], env);
       if (!head.ok) return head;
-      const steps = [git(folder, ['read-tree', 'HEAD'], env), git(folder, ['add', '-A'], env)].find(
-        (step) => !step.ok,
-      );
-      if (steps && !steps.ok) return steps;
-      const tree = git(folder, ['write-tree'], env);
+      const read = await this.run(folder, ['read-tree', 'HEAD'], env);
+      if (!read.ok) return read;
+      const added = await this.run(folder, ['add', '-A'], env);
+      if (!added.ok) return added;
+      const tree = await this.run(folder, ['write-tree'], env);
       if (!tree.ok) return tree;
-      const commit = git(
+      const commit = await this.run(
         folder,
         [
           'commit-tree',
@@ -303,55 +372,58 @@ export class ExecFileAdapter extends GitProvider {
         env,
       );
       if (!commit.ok) return commit;
-      const pinned = git(folder, ['update-ref', `refs/verbo/${ref}`, commit.value], this.env);
+      const pinned = await this.run(folder, ['update-ref', `refs/verbo/${ref}`, commit.value]);
       if (!pinned.ok) return pinned;
-      const branch = this.current(folder);
+      const branch = await this.current(folder);
       return ok({
         commit: commit.value,
         tree: tree.value,
         branch: branch.ok ? branch.value : null,
       });
     } finally {
-      rmSync(index, { force: true });
+      await rm(index, { force: true });
     }
   }
 
-  override release(folder: string, ref: string): Result<string, AppError> {
-    const deleted = git(folder, ['update-ref', '-d', `refs/verbo/${ref}`], this.env);
+  override async release(folder: string, ref: string): Promise<Result<string, AppError>> {
+    const deleted = await this.run(folder, ['update-ref', '-d', `refs/verbo/${ref}`]);
     return deleted.ok ? ok(ref) : deleted;
   }
 
-  override tree(path: string): Result<string, AppError> {
-    return git(path, ['rev-parse', '--verify', 'HEAD^{tree}'], this.env);
+  override async tree(path: string): Promise<Result<string, AppError>> {
+    return await this.run(path, ['rev-parse', '--verify', 'HEAD^{tree}']);
   }
 
-  override checkout(path: string, commit: string): Result<string, AppError> {
-    const moved = git(path, ['checkout', '--detach', '--force', commit], this.env);
+  override async checkout(path: string, commit: string): Promise<Result<string, AppError>> {
+    const moved = await this.run(path, ['checkout', '--detach', '--force', commit]);
     if (!moved.ok) return moved;
-    const cleaned = git(path, ['clean', '-fdq'], this.env);
+    const cleaned = await this.run(path, ['clean', '-fdq']);
     return cleaned.ok ? ok(commit) : cleaned;
   }
 
-  override unsaved(path: string, base: string | null): Result<Unsaved, AppError> {
+  override async unsaved(path: string, base: string | null): Promise<Result<Unsaved, AppError>> {
     if (!existsSync(path)) return ok({ changed: 0, unpushed: 0 });
-    const status = git(path, ['status', '--porcelain', '--untracked-files=all'], this.env);
+    const status = await this.run(path, ['status', '--porcelain', '--untracked-files=all']);
     if (!status.ok) return status;
     // Uma base que já não existe não desconta nada.
     const known =
-      base !== null && git(path, ['rev-parse', '--verify', '--quiet', base], this.env).ok;
+      base !== null && (await this.run(path, ['rev-parse', '--verify', '--quiet', base])).ok;
     const merged = known ? [base] : [];
-    const count = git(
-      path,
-      ['rev-list', '--count', 'HEAD', '--not', '--remotes', ...merged],
-      this.env,
-    );
+    const count = await this.run(path, [
+      'rev-list',
+      '--count',
+      'HEAD',
+      '--not',
+      '--remotes',
+      ...merged,
+    ]);
     if (!count.ok) return count;
     const changed = status.value === '' ? 0 : status.value.split('\n').length;
     return ok({ changed, unpushed: Number(count.value) });
   }
 
-  override rename(path: string, name: string): Result<string, AppError> {
-    const renamed = git(path, ['branch', '-m', name], this.env);
+  override async rename(path: string, name: string): Promise<Result<string, AppError>> {
+    const renamed = await this.run(path, ['branch', '-m', name]);
     return renamed.ok ? ok(name) : renamed;
   }
 }

@@ -41,6 +41,7 @@ import { WaitService } from './wait.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -109,7 +110,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -209,15 +210,15 @@ async function end(w: World, at: number, code: number | null): Promise<void> {
 }
 
 /** Põe uma execução na fila e a marca rodando na vaga 1, como a bomba faz. */
-function started(w: World) {
-  w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+async function started(w: World) {
+  await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
   return w.queue.update('t-t1', { status: 'running', slot: 1, started: AT }) ?? testRun(w);
 }
 
 describe('ExecuteService', () => {
   test('[EXECUT-BUS-U01] runs the snapshot in its slot from the copy to the end, and keeps the output', async () => {
     const w = world();
-    const done = w.execute.execute(started(w));
+    const done = w.execute.execute(await started(w));
     await settle();
     w.supervisor.spawned[1]?.say('unit ok\n');
     await end(w, 1, 0);
@@ -247,7 +248,7 @@ describe('ExecuteService', () => {
 
   test('[EXECUT-BUS-U02] a slot that does not come up is an error, with nothing run', async () => {
     const w = world();
-    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+    await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
     const run = w.queue.update('t-t1', { commit: 'foto-9', status: 'running', slot: 1 });
     await w.execute.execute(run ?? testRun(w));
     expect(w.queue.get('t-t1')).toStrictEqual(
@@ -267,7 +268,7 @@ describe('ExecuteService', () => {
 
   test('[EXECUT-BUS-U03] a copy that does not get ready is an error, with the setup output kept', async () => {
     const w = world(RECIPE, { 'pnpm install': 1 });
-    await w.execute.execute(started(w));
+    await w.execute.execute(await started(w));
     expect(w.queue.get('t-t1')).toStrictEqual(
       testRun(w, {
         status: 'error',
@@ -281,7 +282,7 @@ describe('ExecuteService', () => {
 
   test('[EXECUT-BUS-U04] a run without a slot runs in slot 1', async () => {
     const w = world();
-    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+    await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
     const run = w.queue.update('t-t1', { status: 'running' });
     const done = w.execute.execute(run ?? testRun(w));
     await settle();

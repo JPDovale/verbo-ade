@@ -42,20 +42,24 @@ export class RegisterService {
     private readonly clock: ClockProvider,
   ) {}
 
-  execute(given: string, owner?: Owner): Result<SandboxRecord, AppError> {
-    const placed = owner === undefined ? ok<Placed>({ folder: given }) : this.placed(given, owner);
+  async execute(given: string, owner?: Owner): Promise<Result<SandboxRecord, AppError>> {
+    const placed =
+      owner === undefined ? ok<Placed>({ folder: given }) : await this.placed(given, owner);
     if (!placed.ok) return placed;
     const { folder, chat } = placed.value;
     const known = this.known(folder);
     if (!known.ok) return known;
-    return known.value === undefined ? this.fresh(folder, chat) : ok(known.value);
+    return known.value === undefined ? await this.fresh(folder, chat) : ok(known.value);
   }
 
   /** O sandbox novo da pasta, na branch em que ela está, ainda sem portas. */
-  private fresh(folder: string, chat: string | undefined): Result<SandboxRecord, AppError> {
-    const project = this.git.main(folder);
+  private async fresh(
+    folder: string,
+    chat: string | undefined,
+  ): Promise<Result<SandboxRecord, AppError>> {
+    const project = await this.git.main(folder);
     if (!project.ok) return project;
-    const branch = this.git.current(folder);
+    const branch = await this.git.current(folder);
     if (!branch.ok) return branch;
     const name = branch.value ?? baseName(folder);
     const stamp = this.stamp(name);
@@ -83,15 +87,15 @@ export class RegisterService {
   }
 
   /** A raiz da worktree do caminho dado, se é do projeto do chat. */
-  private placed(given: string, { chat, home }: Owner): Result<Placed, AppError> {
-    const root = this.git.root(given);
+  private async placed(given: string, { chat, home }: Owner): Promise<Result<Placed, AppError>> {
+    const root = await this.git.root(given);
     if (!root.ok)
       return fail({
         code: 'unknown-folder',
         message: `${given} não é a pasta de um repositório git: ${root.error.message}`,
       });
     if (root.value === home) return ok({ folder: home });
-    const [own, theirs] = [this.git.main(home), this.git.main(root.value)];
+    const [own, theirs] = [await this.git.main(home), await this.git.main(root.value)];
     if (!own.ok) return own;
     if (!theirs.ok) return theirs;
     if (own.value !== theirs.value)

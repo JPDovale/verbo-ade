@@ -44,4 +44,34 @@ describe('MacosPsAdapter', () => {
       value: false,
     });
   });
+
+  test('[MACOSP-BUS-U04] the identity is the start time from ps, and an empty or failing ps means the process is gone', async () => {
+    const asked: string[] = [];
+    const answers = [
+      () => Promise.resolve('Thu Dec  5 10:00:00 2026\n'),
+      () => Promise.resolve(''),
+      () => Promise.reject(new Error('ps saiu com 1')),
+    ];
+    const adapter = new MacosPsAdapter(
+      () => '',
+      (file, args) => {
+        asked.push([file, ...args].join(' '));
+        return (answers.shift() ?? (() => Promise.resolve('')))();
+      },
+    );
+    expect([
+      await adapter.identity(900),
+      await adapter.identity(901),
+      await adapter.identity(902),
+    ]).toStrictEqual([
+      { ok: true, value: 'Thu Dec  5 10:00:00 2026' },
+      { ok: true, value: null },
+      { ok: true, value: null },
+    ]);
+    expect(asked).toStrictEqual([
+      'ps -o lstart= -p 900',
+      'ps -o lstart= -p 901',
+      'ps -o lstart= -p 902',
+    ]);
+  });
 });

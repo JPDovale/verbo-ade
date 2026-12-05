@@ -29,10 +29,10 @@ function world(clock: ClockProvider = new FixedClock()) {
 }
 
 describe('CheckoutService', () => {
-  test('[CHECKO-BUS-U01] a clean worktree in a folder of its own, with a new branch, still without ports', () => {
+  test('[CHECKO-BUS-U01] a clean worktree in a folder of its own, with a new branch, still without ports', async () => {
     const { repo, copies, git, checkout } = world();
     expect(
-      checkout.execute({
+      await checkout.execute({
         project: repo,
         name: 'Tela de Login',
         from: 'main',
@@ -59,9 +59,9 @@ describe('CheckoutService', () => {
     expect(existsSync(join(copies, 'tela-de-login-t1'))).toBe(true);
   });
 
-  test('[CHECKO-BUS-U02] a folder inside the project uses the root, and a detached HEAD has no branch', () => {
+  test('[CHECKO-BUS-U02] a folder inside the project uses the root, and a detached HEAD has no branch', async () => {
     const { repo, copies, checkout } = world();
-    const copy = checkout.execute({
+    const copy = await checkout.execute({
       project: join(repo, 'src'),
       name: 'Revisão',
       from: 'feat/login',
@@ -84,11 +84,11 @@ describe('CheckoutService', () => {
     });
   });
 
-  test('[CHECKO-BUS-U03] a name without letters or digits becomes sandbox, and the token is cut to 6', () => {
+  test('[CHECKO-BUS-U03] a name without letters or digits becomes sandbox, and the token is cut to 6', async () => {
     const clock = new ScriptedClock('2026-11-27T08:00:00.000Z', ['abcdef123456']);
     const { repo, copies, checkout } = world(clock);
     expect(
-      checkout.execute({ project: repo, name: '!!!', from: 'main', branch: null }),
+      await checkout.execute({ project: repo, name: '!!!', from: 'main', branch: null }),
     ).toStrictEqual({
       ok: true,
       value: {
@@ -107,9 +107,11 @@ describe('CheckoutService', () => {
     expect(readdirSync(copies)).toStrictEqual(['sandbox-abcdef']);
   });
 
-  test('[CHECKO-BUS-U04] a branch the repository does not have is refused, and no folder is made', () => {
+  test('[CHECKO-BUS-U04] a branch the repository does not have is refused, and no folder is made', async () => {
     const { repo, copies, git, checkout } = world();
-    expect(checkout.execute({ project: repo, name: 'X', from: 'dev', branch: 'x' })).toStrictEqual({
+    expect(
+      await checkout.execute({ project: repo, name: 'X', from: 'dev', branch: 'x' }),
+    ).toStrictEqual({
       ok: false,
       error: { code: 'unknown-branch', message: 'A branch dev não existe no repositório.' },
     });
@@ -117,10 +119,10 @@ describe('CheckoutService', () => {
     expect(readdirSync(copies)).toStrictEqual([]);
   });
 
-  test('[CHECKO-BUS-U05] a worktree that does not come out takes its folder away', () => {
+  test('[CHECKO-BUS-U05] a worktree that does not come out takes its folder away', async () => {
     const { repo, copies, checkout } = world();
     expect(
-      checkout.execute({ project: repo, name: 'Login', from: 'main', branch: 'feat/login' }),
+      await checkout.execute({ project: repo, name: 'Login', from: 'main', branch: 'feat/login' }),
     ).toStrictEqual({
       ok: false,
       error: {
@@ -131,23 +133,23 @@ describe('CheckoutService', () => {
     expect(readdirSync(copies)).toStrictEqual([]);
   });
 
-  test('[CHECKO-BUS-U06] a folder outside any repository is refused', () => {
+  test('[CHECKO-BUS-U06] a folder outside any repository is refused', async () => {
     const { checkout } = world();
     expect(
-      checkout.execute({ project: '/fora/de/tudo', name: 'X', from: 'main', branch: null }),
+      await checkout.execute({ project: '/fora/de/tudo', name: 'X', from: 'main', branch: null }),
     ).toStrictEqual({
       ok: false,
       error: { code: 'not-a-repository', message: '/fora/de/tudo não está num repositório git.' },
     });
   });
 
-  test('[CHECKO-BUS-U07] a clock that fails stops the checkout before any folder', () => {
+  test('[CHECKO-BUS-U07] a clock that fails stops the checkout before any folder', async () => {
     const error = { code: 'clock-failed', message: 'sem relógio' };
     const { repo, copies, checkout } = world(
       new ScriptedClock('2026-11-27T08:00:00.000Z', ['abc'], { now: error }),
     );
     expect(
-      checkout.execute({ project: repo, name: 'X', from: 'main', branch: null }),
+      await checkout.execute({ project: repo, name: 'X', from: 'main', branch: null }),
     ).toStrictEqual({ ok: false, error });
     expect(readdirSync(copies)).toStrictEqual([]);
   });

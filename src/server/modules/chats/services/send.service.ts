@@ -7,6 +7,7 @@ import type {
   Turn,
   TurnEvent,
   TurnImage,
+  TurnOutcome,
 } from '../../../../shared/schemas/chat.schema';
 import type { Tokens } from '../../../../shared/schemas/metrics.schema';
 import type { TurnsRepository } from '../repositories/turns.repository';
@@ -44,6 +45,11 @@ export interface Message {
 function entryOf(message: Message): Parameters<TaskService['execute']>[3] {
   if (message.resume) return 'recover';
   return message.flow ? { caller: message.id, inherits: false } : 'send';
+}
+
+/** O aviso de um turno interrompido pelo prazo, em minutos. */
+function overdue(limit: number): string {
+  return `O turno passou do prazo de ${String(Math.round(limit / 60_000))} min e foi interrompido.`;
 }
 
 const BUSY = { code: 'busy', message: 'Este chat já está respondendo: espere ou interrompa.' };
@@ -85,7 +91,7 @@ export class SendService {
   ): Promise<Result<{ id: string; ok: boolean }, AppError>> {
     const launch: Launch = (id, text, before) => this.begin({ id, text, images: [] }, before);
     const start = (before?: Parameters<Launch>[2]) => this.begin(message, before);
-    const begun = tasks?.execute(message.id, start, launch, entryOf(message)) ?? start();
+    const begun = await (tasks?.execute(message.id, start, launch, entryOf(message)) ?? start());
     if (!begun.ok) return begun;
     const sent = await begun.value;
     return sent.ok ? ok({ id: message.id, ok: sent.value.ok }) : sent;
@@ -95,21 +101,24 @@ export class SendService {
    * Confere a mensagem e começa o turno: o que impede de começar volta logo; o turno é a promessa,
    * com o que ele respondeu por último (ou o erro).
    */
-  private begin(
+  private async begin(
     message: Message,
     before?: Parameters<Launch>[2],
-  ): Result<Promise<Result<Reply, AppError>>, AppError> {
+  ): Promise<Result<Promise<Result<Reply, AppError>>, AppError>> {
     if (!message.resume && message.text.trim() === '' && message.images.length === 0)
       return fail({ code: 'empty-message', message: 'Escreva uma mensagem ou anexe uma imagem.' });
-    if (this.turns.isRunning(message.id)) return fail(BUSY);
+    // O chat fica ocupado já, antes de o brief ler o git: outra mensagem no meio recebe `busy`.
+    if (!this.turns.start(message.id)) return fail(BUSY);
     const change =
       message.runtime === undefined
         ? undefined
         : { runtime: message.runtime, connection: message.connection };
     const launch: Launch = (id, text, prepare) => this.begin({ id, text, images: [] }, prepare);
-    const target = this.brief.execute(message.id, change, launch);
-    if (!target.ok) return target;
-    if (!this.turns.start(message.id)) return fail(BUSY);
+    const target = await this.brief.execute(message.id, change, launch);
+    if (!target.ok) {
+      this.turns.release(message.id);
+      return target;
+    }
     return ok(this.run(target.value, message, before).finally(() => this.turns.finish(message.id)));
   }
 
@@ -132,6 +141,17 @@ export class SendService {
     before?.(chat);
     const prompt = message.resume && chat.session !== undefined ? CONTINUE : message.text;
     return ok({ current: opened.value.chat, images: opened.value.images, prompt });
+  }
+
+  /** Os erros do fim do turno: o prazo que o interrompeu e o motivo de o provedor ter parado. */
+  private warn(
+    chat: string,
+    outcome: Result<TurnOutcome, AppError>,
+    emit: (event: TurnEvent) => void,
+  ): void {
+    const late = this.turns.overdue(chat);
+    if (late !== null) emit({ type: 'error', message: overdue(late) });
+    if (!outcome.ok) emit({ type: 'error', message: outcome.error.message });
   }
 
   private async run(
@@ -177,7 +197,7 @@ export class SendService {
         tokens = value;
       },
       ask: async (request) => {
-        const answer = await this.turns.ask(chat.id, request);
+        const answer = await this.turns.ask(chat.id, request, message.flow === true);
         emit({ type: 'ask', ask: request, answer });
         return answer;
       },
@@ -189,7 +209,7 @@ export class SendService {
       turn,
       emit,
     });
-    if (!outcome.ok) emit({ type: 'error', message: outcome.error.message });
+    this.warn(chat.id, outcome, emit);
     const succeeded = outcome.ok && outcome.value.ok && broken === undefined;
     const session = outcome.ok ? outcome.value.session : undefined;
     const ended = this.record.execute(current, { kind: 'end', ok: succeeded, session });

@@ -212,7 +212,8 @@ export class GithubCliAdapter extends CodeHostProvider {
         const found = deviceOf(seen);
         if (found) resolve(found);
       });
-      void running.exit.then(() => resolve(deviceOf(`${seen}\n`)));
+      const ended = (): void => resolve(deviceOf(`${seen}\n`));
+      void running.exit.then(ended, ended);
     });
     if (shown === undefined) {
       const ended = await done;

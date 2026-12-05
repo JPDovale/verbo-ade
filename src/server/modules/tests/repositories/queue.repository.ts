@@ -3,12 +3,12 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fingerprint } from '../../../../shared/kernel/fingerprint';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import {
-  testCacheFileSchema,
-  testRunFileSchema,
   type Recipe,
   type SuiteResult,
   type TestCacheEntry,
+  testCacheFileStored,
   type TestRun,
+  testRunFileStored,
 } from '../../../../shared/schemas/sandbox.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
@@ -61,12 +61,16 @@ interface Entry {
   waiting: ((run: TestRun) => void)[];
 }
 
+/** Quantas execuções terminadas ficam no disco: passou disso, as mais antigas saem (a pasta inteira). */
+const KEPT = 200;
+
 /** Os estados de quem já terminou. */
 const OVER: readonly TestRun['status'][] = ['passed', 'failed', 'cancelled', 'error'];
 
 /**
  * A fila de testes desta máquina, gravada na pasta de configuração (`tests/<id>/run.yaml`, e a saída
- * em `output.log`): todas as execuções, sem limite, e o pedido de cancelar de cada uma. Ela é lida
+ * em `output.log`): as execuções (das terminadas, só as `KEPT` mais novas) e o pedido de cancelar de
+ * cada uma. Uma execução ou um cache que não valem vão para a quarentena, nunca somem calados. Ela é lida
  * uma vez (na primeira consulta) e cada mudança vai para o disco na hora, para a fila se recuperar
  * quando o servidor subir de novo. Quem espera uma execução acabar só fica na memória. Ao lado, o
  * cache das baterias que passaram (`tests/cache.yaml`, até `CACHED`), que outra execução com a
@@ -92,7 +96,19 @@ export class QueueRepository {
     const written = this.persist(entry);
     if (!written.ok) return written;
     entries.push(entry);
+    this.prune();
     return ok(this.view(entry));
+  }
+
+  /** Tira do disco e da fila as execuções terminadas mais antigas, além das `KEPT` mais novas. */
+  private prune(): void {
+    if (this.frozen) return;
+    const entries = this.entries();
+    const over = entries.filter((entry) => OVER.includes(entry.run.status));
+    const gone = new Set(over.slice(0, Math.max(0, over.length - KEPT)));
+    if (gone.size === 0) return;
+    gone.forEach((entry) => this.documents.remove(`${FOLDER}/${entry.run.id}`));
+    this.loaded = entries.filter((entry) => !gone.has(entry));
   }
 
   /** A execução, com quantas estão na frente dela na fila do projeto. */
@@ -231,12 +247,17 @@ export class QueueRepository {
     });
   }
 
-  /** As baterias no cache, lidas do disco na primeira vez (um arquivo estragado vale um cache vazio). */
+  /**
+   * As baterias no cache, lidas do disco na primeira vez. Um arquivo estragado vai para a quarentena
+   * e vale um cache vazio.
+   */
   private cache(): TestCacheEntry[] {
     if (this.cached === undefined) {
       const data = this.documents.readData(CACHE);
-      const file = data.ok ? testCacheFileSchema.safeParse(data.value) : undefined;
-      this.cached = file?.success ? file.data.entries : [];
+      const file = data.ok ? testCacheFileStored.safeParse(data.value) : undefined;
+      const absent = !data.ok && data.error.code === 'not-found';
+      if (!absent && file?.success !== true && !this.frozen) this.documents.quarantine(CACHE);
+      this.cached = file?.success === true ? file.data.entries : [];
     }
     return this.cached;
   }
@@ -252,12 +273,15 @@ export class QueueRepository {
     if (!folders.ok) return [];
     return folders.value
       .filter((entry) => entry.kind === 'folder')
-      .flatMap((folder) => {
+      .flatMap((folder): Entry[] => {
         const data = this.documents.readData(`${FOLDER}/${folder.name}/run.yaml`);
-        const file = data.ok ? testRunFileSchema.safeParse(data.value) : undefined;
-        return file?.success
-          ? [{ run: file.data.run, cancelled: file.data.cancelled, waiting: [] }]
-          : [];
+        if (!data.ok && data.error.code === 'not-found') return [];
+        const file = data.ok ? testRunFileStored.safeParse(data.value) : undefined;
+        if (file?.success === true)
+          return [{ run: file.data.run, cancelled: file.data.cancelled, waiting: [] }];
+        // Uma execução que não vale não some calada: a pasta inteira vai para a quarentena.
+        if (!this.frozen) this.documents.quarantine(`${FOLDER}/${folder.name}`);
+        return [];
       })
       .toSorted((one, other) => one.run.created.localeCompare(other.run.created));
   }

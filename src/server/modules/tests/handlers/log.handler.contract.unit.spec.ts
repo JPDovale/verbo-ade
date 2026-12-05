@@ -46,6 +46,7 @@ import { RunHandler } from './run.handler';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from '../services/lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -105,7 +106,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -173,7 +174,7 @@ describe('LogHandler (contract)', () => {
 
   test('[LOG1-CTR-U02] what comes back through the IPC is the output of the contract', async () => {
     const w = world();
-    w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
+    await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null });
     expect(await dispatch(w.logHandler, { id: 't-t1' })).toStrictEqual({
       ok: true,
       value: testsContract.log.output.parse({ text: '', start: 0, next: 0 }),

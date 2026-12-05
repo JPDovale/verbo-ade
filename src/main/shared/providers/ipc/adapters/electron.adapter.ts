@@ -62,7 +62,7 @@ export class ElectronAdapter extends IpcProvider {
       });
     handlers.forEach((handler) =>
       this.registrar.handle(handler.contract.channel, (_event, raw) =>
-        dispatch(handler, raw, remote.has(handler)),
+        dispatch(handler, raw, { reading: remote.has(handler) }),
       ),
     );
     return ok({ channels });

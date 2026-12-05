@@ -72,10 +72,10 @@ export class SubagentsService {
   ): Promise<string> {
     const helper =
       part.conversation === undefined
-        ? this.recruit.execute(chat, part, accounts)
+        ? await this.recruit.execute(chat, part, accounts)
         : this.continued(chat, part.conversation);
     if (!helper.ok) return `## ${part.label}\nNão começou: ${helper.error.message}`;
-    const begun = launch(helper.value.id, part.task);
+    const begun = await launch(helper.value.id, part.task);
     if (!begun.ok) return `## ${part.label}\nNão começou: ${begun.error.message}`;
     this.turns.follow(chat.id, helper.value.id);
     return told(part, helper.value, await begun.value);

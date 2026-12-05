@@ -10,8 +10,8 @@ import type { GitProvider } from '../../../shared/providers/git/git.provider';
 export class PersonService {
   constructor(private readonly git: GitProvider) {}
 
-  execute(project: string): Result<string | null, AppError> {
-    const author = this.git.author(project);
+  async execute(project: string): Promise<Result<string | null, AppError>> {
+    const author = await this.git.author(project);
     if (!author.ok) return author;
     const person = author.value === null ? '' : slugify(author.value);
     return ok(person === '' ? null : person);

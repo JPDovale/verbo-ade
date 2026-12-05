@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storedFile } from '../kernel/stored';
 import { slugSchema } from './agent.schema';
 import { harnessIdSchema } from './harness.schema';
 import { projectPathSchema } from './project.schema';
@@ -233,3 +234,8 @@ export function pullVerdict(events: readonly PullEvent[]): PullVerdict {
   const state = events.findLast(({ kind }) => kind === 'closed' || kind === 'reopened');
   return state?.kind === 'closed' ? 'closed' : 'open';
 }
+
+/** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
+export const executionStored = storedFile(executionSchema, 1, {});
+export const taskPullStored = storedFile(taskPullSchema, 1, {});
+export const pullEventStored = storedFile(pullEventSchema, 1, {});

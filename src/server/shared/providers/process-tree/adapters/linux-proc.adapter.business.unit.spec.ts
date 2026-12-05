@@ -51,4 +51,14 @@ describe('LinuxProcAdapter', () => {
     expect(await exited).toBe('SIGTERM');
     expect(new LinuxProcAdapter().stop(pid, true)).toStrictEqual({ ok: true, value: false });
   });
+
+  test('[LINUXP-BUS-U04] the identity of a process is the boot and the tick it was born, and a process that is gone has none', async () => {
+    const pid = busy().pid ?? 0;
+    const linux = new LinuxProcAdapter();
+    const first = await linux.identity(pid);
+    assert(first.ok);
+    expect(await linux.identity(pid)).toStrictEqual(first);
+    expect(/^[0-9a-f-]{36}\/\d+$/.test(String(first.value))).toBe(true);
+    expect(await linux.identity(2 ** 30)).toStrictEqual({ ok: true, value: null });
+  });
 });

@@ -27,7 +27,8 @@ function problemsOf(room: Room, agents: ReadonlySet<string>): string[] {
 /**
  * Cria ou atualiza uma sala, se ela fecha: os agentes existem e não se repetem, o líder está na sala,
  * e cada ligação (chamar ou reportar) vai de um agente da sala para outro, sem repetir. A sala de um
- * projeto só junta agentes do projeto: ela funciona igual para quem clonar o repositório.
+ * projeto só junta agentes do projeto: ela funciona igual para quem clonar o repositório. Com a
+ * `revision` da lista, uma sala mudada por outro depois dela é recusada (`stale-room`).
  */
 export class SaveService {
   constructor(
@@ -35,12 +36,12 @@ export class SaveService {
     private readonly agents: DefinitionsRepository,
   ) {}
 
-  execute(room: Room, project?: string): Result<Room, AppError> {
+  execute(room: Room, project?: string, revision?: string): Result<Room, AppError> {
     const library = this.agents.list(project);
     if (!library.ok) return library;
     const problems = problemsOf(room, new Set(library.value.agents.map((agent) => agent.slug)));
     if (problems.length > 0)
       return fail({ code: 'invalid-room', message: `${problems.join('; ')}.` });
-    return this.plans.write(room, project);
+    return this.plans.write(room, project, revision);
   }
 }

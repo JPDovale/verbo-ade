@@ -56,7 +56,7 @@ function world(
 }
 
 describe('ScanService', () => {
-  test('[TGSCNS-BUS-U01] each trigger of the project comes with whether it is armed, the next slot and the runs', () => {
+  test('[TGSCNS-BUS-U01] each trigger of the project comes with whether it is armed, the next slot and the runs', async () => {
     const w = world();
     w.files.write(w.repo, 'revisao', DAILY);
     w.people.arm(w.repo, 'ana-souza', 'revisao', true);
@@ -69,7 +69,7 @@ describe('ScanService', () => {
     };
     w.state.record(w.repo, 'revisao', run);
     w.turns.start('c1');
-    expect(w.scan.execute(w.repo, NOW)).toStrictEqual({
+    expect(await w.scan.execute(w.repo, NOW)).toStrictEqual({
       ok: true,
       value: {
         triggers: [
@@ -88,30 +88,30 @@ describe('ScanService', () => {
     });
   });
 
-  test('[TGSCNS-BUS-U02] a cron that never comes again has no next slot', () => {
+  test('[TGSCNS-BUS-U02] a cron that never comes again has no next slot', async () => {
     const w = world();
     w.files.write(w.repo, 'aniversario', YEARLY);
-    const scanned = w.scan.execute(w.repo, NOW);
+    const scanned = await w.scan.execute(w.repo, NOW);
     expect(scanned.ok && scanned.value.triggers.map((trigger) => trigger.next)).toStrictEqual([
       null,
     ]);
   });
 
-  test('[TGSCNS-BUS-U03] without a git user.name nothing is armed', () => {
+  test('[TGSCNS-BUS-U03] without a git user.name nothing is armed', async () => {
     const w = world(null);
     w.files.write(w.repo, 'revisao', DAILY);
     w.people.arm(w.repo, 'ana-souza', 'revisao', true);
-    const scanned = w.scan.execute(w.repo, NOW);
+    const scanned = await w.scan.execute(w.repo, NOW);
     expect(scanned.ok && scanned.value.triggers.map((trigger) => trigger.armed)).toStrictEqual([
       false,
     ]);
   });
 
-  test('[TGSCNS-BUS-U04] a folder of triggers that cannot be read comes back', () => {
+  test('[TGSCNS-BUS-U04] a folder of triggers that cannot be read comes back', async () => {
     const w = world('Ana Souza', (repo) => ({
       [`${repo.slice(1)}/.verbo/triggers`]: { code: 'io-failed', message: 'sem acesso' },
     }));
-    expect(w.scan.execute(w.repo, NOW)).toStrictEqual({
+    expect(await w.scan.execute(w.repo, NOW)).toStrictEqual({
       ok: false,
       error: { code: 'io-failed', message: 'sem acesso' },
     });

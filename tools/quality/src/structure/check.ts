@@ -14,6 +14,7 @@ import { eventProblems } from './events.js';
 import { injectionProblems } from './injection.js';
 import { ipcProblems } from './ipc.js';
 import { layoutProblems } from './layout.js';
+import { migrationProblems } from './migrations.js';
 import { paletteProblems } from './palette.js';
 import { platformProblems, systemAdapterProblems } from './platform.js';
 import { loadApp, roleOf, type AppProject } from './project.js';
@@ -24,9 +25,12 @@ import { roleImportProblems } from './roles.js';
 import { shellProblems } from './shells.js';
 import { stateProblems } from './state.js';
 import { tailwindProblems } from './tailwind.js';
+import { blockingProblems } from './blocking.js';
+import { throwingProblems } from './throwing.js';
 import { timerProblems } from './timers.js';
 import { vendorProblems } from './vendors.js';
 import { windowProblems } from './window.js';
+import { writeProblems } from './writes.js';
 
 /** O arquivo de configuração de cada processo de Node: o único que lê process.env. */
 const APP_ENVS: Readonly<Record<string, string>> = {
@@ -55,7 +59,24 @@ function outsideAssembly(project: AppProject, path: string): boolean {
   return file !== undefined && !file.entry && file.zone !== 'renderer';
 }
 
-/** As regras VERBO-S001…S023, S028 e S029 sobre o `src` do app. */
+/** Os papéis em que falha é `Result`, nunca exceção (VERBO-S027). */
+const RESULT_ROLES = new Set(['adapter', 'service', 'handler', 'repository']);
+
+/** O que a VERBO-S027 cobra no arquivo: só no servidor, as exceções nos papéis e as promessas soltas fora dos mocks. */
+function throwingScope(
+  project: AppProject,
+  path: string,
+): { exceptions: boolean; floating: boolean } {
+  const file = project.byPath.get(path);
+  if (file?.zone !== 'server') return { exceptions: false, floating: false };
+  const role = roleOf(file);
+  return {
+    exceptions: !file.entry && role !== undefined && RESULT_ROLES.has(role),
+    floating: role !== 'mock',
+  };
+}
+
+/** As regras VERBO-S001…S029 sobre o `src` do app. */
 async function appProblems(root: string, manifest: Manifest): Promise<Problem[]> {
   const project = loadApp(root, manifest);
   const sources = [...project.sources.values()];
@@ -74,14 +95,17 @@ async function appProblems(root: string, manifest: Manifest): Promise<Problem[]>
     ...classProblems(project),
     ...vendorProblems(project),
     ...systemAdapterProblems(project),
+    ...writeProblems(project),
+    ...migrationProblems(project),
     ...sources.flatMap((source) => [
       ...stateProblems(source),
       ...environmentProblems(source, envOf(project, source.path)),
       ...elseIfProblems(source),
       ...(mustBePure(project, source.path) ? purityProblems(source) : []),
       ...(outsideAssembly(project, source.path)
-        ? [...platformProblems(source), ...shellProblems(source)]
+        ? [...platformProblems(source), ...shellProblems(source), ...blockingProblems(source)]
         : []),
+      ...throwingProblems(source, throwingScope(project, source.path)),
     ]),
     ...cycleProblems(project.sources, new Set(project.byPath.keys())),
     ...windowProblems(project),

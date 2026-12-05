@@ -14,19 +14,19 @@ export class CheckService {
     private readonly wait: WaitService,
   ) {}
 
-  execute(check: {
+  async execute(check: {
     readonly source: string;
     readonly suites: readonly string[];
     readonly requester: string;
     readonly agent?: string;
   }): Promise<Result<TestRun, AppError>> {
-    const queued = this.request.execute({
+    const queued = await this.request.execute({
       source: check.source,
       suites: [...check.suites],
       requester: check.requester,
       agent: check.agent,
     });
-    if (!queued.ok) return Promise.resolve(queued);
-    return this.wait.execute(queued.value.id, true);
+    if (!queued.ok) return queued;
+    return await this.wait.execute(queued.value.id, true);
   }
 }

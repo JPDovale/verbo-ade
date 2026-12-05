@@ -44,7 +44,8 @@ export class BatteryService {
     // A base do código vai às baterias, para as que comparam a branch com ela. A saída é vista num
     // terminal: as ferramentas a colorem (as variáveis da receita e dos testes valem por cima).
     const base = run.base === null ? {} : { VERBO_BASE: run.base };
-    const approved = this.approvals?.execute(run.project, run.branch) ?? {};
+    // Sem aprovações, a primeira bateria sobe na hora (sem esperar o git).
+    const approved = this.approvals ? await this.approvals.execute(run.project, run.branch) : {};
     const env = { ...COLORS, ...ready.env, ...base, ...approved };
     for (const id of run.suites) {
       const next = this.next(run, ready, id);

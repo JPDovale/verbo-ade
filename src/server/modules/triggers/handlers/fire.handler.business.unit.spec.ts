@@ -121,6 +121,7 @@ import { RunsService } from '../services/runs.service';
 import { FireHandler } from './fire.handler';
 import { LeadService } from '../../chats/services/lead.service';
 import { OfferService } from '../../chats/services/offer.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 
 const roots: string[] = [];
 
@@ -187,7 +188,7 @@ function sandboxTools(): SandboxToolsService {
   const ports = new TableMock();
   const docker = new RecordedDocker();
   const plans = new PlanService(new RecipesRepository(disk), disk, compose);
-  const lease = new LeaseService(records, ports, docker);
+  const lease = new LeaseService(records, ports, docker, new MemoryLog());
   const prepare = new PrepareService(records, plans, lease, runs);
   const stage = new StageService(
     new CopyService(disk, runs),
@@ -202,7 +203,7 @@ function sandboxTools(): SandboxToolsService {
     new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes')),
     clock,
   );
-  const start = new SandboxStartService(prepare, launch, view);
+  const start = new SandboxStartService(prepare, launch, view, new MemoryLog());
   const look = new LookService(records, runs, view, plans);
   const stop = new SandboxStopService(records, runs, view, docker);
   const choose = new ChooseService(register, new SelectService(records, plans));
@@ -246,7 +247,12 @@ function queueing(copies: string) {
   const runs = new RunsRepository();
   const queue = new QueueRepository(new FsAdapter(copies));
   const plan = new PlanService(recipes, disk, compose);
-  const prepare = new PrepareService(records, plan, new LeaseService(records, ports, docker), runs);
+  const prepare = new PrepareService(
+    records,
+    plan,
+    new LeaseService(records, ports, docker, new MemoryLog()),
+    runs,
+  );
   const stage = new StageService(
     new CopyService(disk, runs),
     new IsolateService(disk, compose, docker),

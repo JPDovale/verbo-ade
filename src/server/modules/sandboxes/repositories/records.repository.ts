@@ -1,8 +1,11 @@
 import { sandboxesEvents } from '../../../../shared/contracts/sandboxes.contract';
 import type { AppError } from '../../../../shared/kernel/error';
-import { describeIssues } from '../../../../shared/kernel/issues';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import { sandboxesFileSchema, type SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
+import {
+  sandboxesFileStored,
+  type sandboxesFileSchema,
+  type SandboxRecord,
+} from '../../../../shared/schemas/sandbox.schema';
 import type { z } from 'zod';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
@@ -13,7 +16,10 @@ const FILE = 'sandboxes.yaml';
 /** O arquivo inteiro: os sandboxes e os limites por projeto. */
 type SandboxesFile = z.infer<typeof sandboxesFileSchema>;
 
-/** O `sandboxes.yaml` da pasta privada, já validado. */
+/**
+ * O `sandboxes.yaml` da pasta privada, já validado. Cada gravação deixa a mesma cópia em
+ * `sandboxes.yaml.bak`, lida quando o principal não vale.
+ */
 export class RecordsRepository {
   /** Com o transporte, cada gravação é avisada aos clientes (`sandboxes:changed`). */
   constructor(
@@ -80,18 +86,20 @@ export class RecordsRepository {
 
   /** O arquivo lido e validado (sem ele, nenhum sandbox e nenhum limite). */
   private file(): Result<SandboxesFile, AppError> {
-    const data = this.documents.readData(FILE);
-    if (!data.ok) return data.error.code === 'not-found' ? ok({ version: 1, sandboxes: [] }) : data;
-    const file = sandboxesFileSchema.safeParse(data.value);
-    if (!file.success)
-      return fail({ code: 'invalid-sandboxes', message: `${FILE}: ${describeIssues(file.error)}` });
-    return ok(file.data);
+    const file = sandboxesFileStored.load(
+      (path) => this.documents.readData(path),
+      FILE,
+      'invalid-sandboxes',
+      true,
+    );
+    if (!file.ok) return file.error.code === 'not-found' ? ok({ version: 1, sandboxes: [] }) : file;
+    return file;
   }
 
   /** Grava o arquivo, sem a chave dos limites quando não há nenhum, e avisa do sandbox que mudou. */
   private write({ limits, ...rest }: SandboxesFile, id: string | null): Result<true, AppError> {
     const kept = limits === undefined || Object.keys(limits).length === 0 ? {} : { limits };
-    const written = this.documents.writeData(FILE, { ...rest, ...kept });
+    const written = this.documents.writeData(FILE, { ...rest, ...kept }, true);
     if (!written.ok) return written;
     this.transport?.publish(sandboxesEvents.changed, { id }, id ?? '');
     return ok(true);

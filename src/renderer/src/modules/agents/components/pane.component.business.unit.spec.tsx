@@ -29,9 +29,9 @@ const vega: Agent = {
 /** A ponte de verdade: um agente no lugar pedido, nenhuma sala. */
 function mainAnswering(): void {
   const answers: Record<string, unknown> = {
-    'agents:list': ok({ agents: [vega], invalid: [] }),
+    'agents:list': ok({ agents: [vega], invalid: [], revisions: {} }),
     'agents:scripts': ok({ scripts: {} }),
-    'rooms:list': ok({ rooms: [], invalid: [] }),
+    'rooms:list': ok({ rooms: [], invalid: [], revisions: {} }),
     'connections:list': ok({ connections: [] }),
     'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
     'projects:branches': ok({ branches: ['main'], current: 'main', base: null }),

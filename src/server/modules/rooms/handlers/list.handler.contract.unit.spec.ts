@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -66,15 +67,28 @@ const room = {
   brief: 'Revisar.',
 };
 
+/** A revisão que o disco dá ao arquivo: os 16 primeiros dígitos do sha256 do conteúdo. */
+function revisionAt(dir: string, path: string): string {
+  return createHash('sha256')
+    .update(readFileSync(join(dir, path)))
+    .digest('hex')
+    .slice(0, 16);
+}
+
 describe('ListHandler (contract)', () => {
   test('[RMLISH-CTR-U01] serves the list operation of the rooms contract', () => {
     expect(handler(root()).contract).toBe(roomsContract.list);
   });
 
   test('[RMLISH-CTR-U02] what comes back through the IPC is the output of the contract', async () => {
-    expect(await dispatch(handler(configWithRoom()), {})).toStrictEqual({
+    const dir = configWithRoom();
+    expect(await dispatch(handler(dir), {})).toStrictEqual({
       ok: true,
-      value: { rooms: [room], invalid: [] },
+      value: {
+        rooms: [room],
+        invalid: [],
+        revisions: { review: revisionAt(dir, 'rooms/review/room.md') },
+      },
     });
   });
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storedFile } from '../kernel/stored';
 import { slugSchema } from './agent.schema';
 
 /**
@@ -39,3 +40,6 @@ export const codeHostStatusSchema = z.strictObject({
 export type CodeHost = z.infer<typeof codeHostSchema>;
 export type CodeHostAccount = z.infer<typeof codeHostAccountSchema>;
 export type CodeHostStatus = z.infer<typeof codeHostStatusSchema>;
+
+/** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
+export const codeHostFileStored = storedFile(codeHostFileSchema, 1, {});

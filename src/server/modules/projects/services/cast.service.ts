@@ -15,10 +15,10 @@ export class CastService {
     private readonly mine: MineService,
   ) {}
 
-  execute(slug: string, project?: string): Result<Agent, AppError> {
+  async execute(slug: string, project?: string): Promise<Result<Agent, AppError>> {
     const agent = this.definitions.read(slug, project);
     if (!agent.ok || project === undefined) return agent;
-    const mine = this.mine.execute(project);
+    const mine = await this.mine.execute(project);
     if (!mine.ok) return mine;
     const runtime = mine.value.runtimes[slug];
     return ok(runtime === undefined ? agent.value : { ...agent.value, runtime });

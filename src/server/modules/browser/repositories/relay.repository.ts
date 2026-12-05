@@ -53,14 +53,18 @@ export class RelayRepository {
     if (pilot !== undefined) this.deliver(pilot, command);
     else {
       this.queue.push(command);
-      void this.clock.sleep(limits.grace).then(() => {
+      const unclaimed = (): void => {
         const at = this.queue.indexOf(command);
         if (at === -1) return;
         this.queue.splice(at, 1);
         this.settle(command.id, NOBODY);
-      });
+      };
+      void this.clock.sleep(limits.grace).then(unclaimed, unclaimed);
     }
-    void this.clock.sleep(limits.reply).then(() => this.settle(command.id, SILENT));
+    const silent = (): void => {
+      this.settle(command.id, SILENT);
+    };
+    void this.clock.sleep(limits.reply).then(silent, silent);
     return replied;
   }
 

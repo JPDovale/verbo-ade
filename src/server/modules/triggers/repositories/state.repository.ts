@@ -2,9 +2,9 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { describeIssues } from '../../../../shared/kernel/issues';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import {
-  triggerStateFileSchema,
   type TriggerRun,
   type TriggerStateFile,
+  triggerStateFileStored,
 } from '../../../../shared/schemas/trigger.schema';
 import { triggersEvents } from '../../../../shared/contracts/triggers.contract';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
@@ -108,7 +108,7 @@ export class StateRepository {
   private load(): Result<Entries, AppError> {
     const data = this.documents.readData(FILE);
     if (!data.ok) return data.error.code === 'not-found' ? ok({}) : data;
-    const file = triggerStateFileSchema.safeParse(data.value);
+    const file = triggerStateFileStored.safeParse(data.value);
     if (!file.success)
       return fail({
         code: 'invalid-trigger-state',

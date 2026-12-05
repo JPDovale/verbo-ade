@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storedFile } from '../kernel/stored';
 import { slugSchema } from './agent.schema';
 import { harnessIdSchema } from './harness.schema';
 
@@ -80,3 +81,7 @@ export interface Question {
   readonly prompt: string;
   readonly cwd: string;
 }
+
+/** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
+export const connectionsFileStored = storedFile(connectionsFileSchema, 1, {});
+export const bindingsFileStored = storedFile(bindingsFileSchema, 1, {});

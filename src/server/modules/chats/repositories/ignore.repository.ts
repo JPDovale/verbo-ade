@@ -6,12 +6,20 @@ import type { DocumentsProvider } from '../../../shared/providers/documents/docu
 const FILE = '.gitignore';
 /**
  * Os padrões que deixam fora do git o que cresce rápido e só vale nesta máquina: a saída dos
- * comandos dos chats e a das execuções de testes. Cada um com a linha que o explica.
+ * comandos dos chats e a das execuções de testes, as cópias `.bak`, o contexto ao vivo, o lock e a
+ * quarentena. Cada um com a linha que o explica.
  */
 const PATTERNS: readonly (readonly [string, string])[] = [
   ['chats/*/outputs/', '# Verbo ADE: a saída dos comandos dos chats fica só nesta máquina'],
   ['tests/*/output.log', '# Verbo ADE: a saída das execuções de testes fica só nesta máquina'],
   ['tests/*/output.ansi', '# Verbo ADE: a mesma saída com as cores, também só nesta máquina'],
+  [
+    '*.bak',
+    '# Verbo ADE: as cópias de segurança dos arquivos (a última gravação boa) ficam só aqui',
+  ],
+  ['context.json', '# Verbo ADE: o uso da janela de contexto ao vivo de cada chat fica só aqui'],
+  ['server.lock', '# Verbo ADE: o lock do processo que usa a pasta (com o PID dele)'],
+  ['quarantine/', '# Verbo ADE: os arquivos que não valiam, postos de lado, ficam só aqui'],
 ];
 
 /**

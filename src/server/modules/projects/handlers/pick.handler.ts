@@ -13,8 +13,8 @@ export class PickHandler implements Handler {
 
   constructor(private readonly service: PickService) {}
 
-  handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    const picked = this.service.execute(input.path, input.agent, input.connection);
-    return Promise.resolve(picked.ok ? ok({ accounts: { ...picked.value } }) : picked);
+  async handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
+    const picked = await this.service.execute(input.path, input.agent, input.connection);
+    return picked.ok ? ok({ accounts: { ...picked.value } }) : picked;
   }
 }

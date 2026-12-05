@@ -1,5 +1,6 @@
+import { thrown } from '../../../../shared/kernel/log';
 import type { AppError } from '../../../../shared/kernel/error';
-import type { Result } from '../../../../shared/kernel/result';
+import { fail, type Result } from '../../../../shared/kernel/result';
 import type { SendService } from '../../chats/services/send.service';
 import type { TaskService } from '../../chats/services/task.service';
 import type { StateRepository } from '../repositories/state.repository';
@@ -21,8 +22,20 @@ export class CallService {
     chat: string,
     text: string,
   ): Promise<Result<{ id: string; ok: boolean }, AppError>> {
-    const sent = await this.send.execute({ id: chat, text, images: [], flow: true }, this.tasks);
+    const sent = await this.sent(chat, text);
     if (!sent.ok) this.state.fault(project, slug, chat, sent.error.message);
     return sent;
+  }
+
+  /** A mensagem ao chat; uma exceção no caminho vira o erro da chamada (que o estado do gatilho guarda). */
+  private async sent(
+    chat: string,
+    text: string,
+  ): Promise<Result<{ id: string; ok: boolean }, AppError>> {
+    try {
+      return await this.send.execute({ id: chat, text, images: [], flow: true }, this.tasks);
+    } catch (error) {
+      return fail({ code: 'internal', message: `A chamada lançou: ${thrown(error)}` });
+    }
   }
 }

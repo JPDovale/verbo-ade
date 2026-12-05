@@ -64,21 +64,23 @@ function setup() {
 }
 
 describe('MemberService', () => {
-  test('[CHMEMB-BUS-U01] an agent on a branch the person approved items on carries them after its own instructions', () => {
+  test('[CHMEMB-BUS-U01] an agent on a branch the person approved items on carries them after its own instructions', async () => {
     const { project, authority, members } = setup();
-    const approved = authority.execute(project, 'verbo/banco');
-    expect(members.execute('rigel', project, 'verbo/banco')).toStrictEqual({
+    const approved = await authority.execute(project, 'verbo/banco');
+    expect(await members.execute('rigel', project, 'verbo/banco')).toStrictEqual({
       ok: true,
       value: { ...RIGEL, systemPrompt: `Implemente a tarefa.\n\n${approved}` },
     });
   });
 
-  test('[CHMEMB-BUS-U02] on another branch, without a branch or without authority, the agent is the one of the cast', () => {
+  test('[CHMEMB-BUS-U02] on another branch, without a branch or without authority, the agent is the one of the cast', async () => {
     const { project, cast, members } = setup();
-    const plain = cast.execute('rigel', project);
-    expect(members.execute('rigel', project, 'verbo/outra')).toStrictEqual(plain);
-    expect(members.execute('rigel', project)).toStrictEqual(plain);
-    expect(new MemberService(cast).execute('rigel', project, 'verbo/banco')).toStrictEqual(plain);
-    expect(members.execute('nada', project, 'verbo/banco').ok).toBe(false);
+    const plain = await cast.execute('rigel', project);
+    expect(await members.execute('rigel', project, 'verbo/outra')).toStrictEqual(plain);
+    expect(await members.execute('rigel', project)).toStrictEqual(plain);
+    expect(await new MemberService(cast).execute('rigel', project, 'verbo/banco')).toStrictEqual(
+      plain,
+    );
+    expect((await members.execute('nada', project, 'verbo/banco')).ok).toBe(false);
   });
 });

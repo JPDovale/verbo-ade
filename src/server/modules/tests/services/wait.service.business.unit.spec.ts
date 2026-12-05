@@ -41,6 +41,7 @@ import { WaitService } from './wait.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -109,7 +110,7 @@ function world(
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const stage = new StageService(
@@ -201,13 +202,13 @@ async function end(w: World, at: number, code: number | null): Promise<void> {
 describe('WaitService', () => {
   test('[WAIT-BUS-U01] without wait, the run as it is now', async () => {
     const w = world();
-    w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
     expect(await w.wait.execute('t-t1', false)).toStrictEqual({ ok: true, value: testRun(w) });
   });
 
   test('[WAIT-BUS-U02] with wait, the run when it is over', async () => {
     const w = world();
-    w.request.execute({ source: w.project, suites: ['unit'], requester: null });
+    await w.request.execute({ source: w.project, suites: ['unit'], requester: null });
     const waited = w.wait.execute('t-t1', true);
     await settle();
     await end(w, 1, 4);
@@ -224,7 +225,7 @@ describe('WaitService', () => {
 
   test('[WAIT-BUS-U03] waiting for a run that is already over answers at once', async () => {
     const w = world();
-    w.request.execute({ source: w.project, suites: [], requester: null });
+    await w.request.execute({ source: w.project, suites: [], requester: null });
     await w.cancel.execute('t-t1');
     await settle();
     expect((await w.wait.execute('t-t1', true)).ok).toBe(true);

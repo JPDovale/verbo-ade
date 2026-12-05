@@ -14,8 +14,6 @@ export class RunHandler implements Handler {
   constructor(private readonly service: RequestService) {}
 
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    return Promise.resolve(
-      this.service.execute({ source: input.source, suites: input.suites, requester: null }),
-    );
+    return this.service.execute({ source: input.source, suites: input.suites, requester: null });
   }
 }

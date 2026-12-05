@@ -50,6 +50,7 @@ import { ReachService } from './reach.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from '../../tests/services/lineage.service';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 const CLAUDE = {
   provider: 'claude-code' as const,
   model: 'claude-opus-5-5',
@@ -151,7 +152,7 @@ function world(
   const launched: (readonly [string, string])[] = [];
   const launch: Launch = (id, text) => {
     launched.push([id, text]);
-    return { ok: true, value: Promise.resolve(reply) };
+    return Promise.resolve({ ok: true, value: Promise.resolve(reply) });
   };
   const resume = new ContinueService(
     new ReachService(definitions, plans, transcripts),
@@ -178,7 +179,8 @@ function world(
 }
 
 /** Um turno que nem começa: o chat está ocupado. */
-const refusing: Launch = () => ({ ok: false, error: { code: 'busy', message: 'Ocupado.' } });
+const refusing: Launch = () =>
+  Promise.resolve({ ok: false, error: { code: 'busy', message: 'Ocupado.' } });
 
 /** A ferramenta, quando há. */
 function toolOf(result: Result<AppTool | null, AppError>): AppTool | undefined {
@@ -200,7 +202,7 @@ function checks(git: GitMock, copies: string): CheckService {
   const prepare = new PrepareService(
     records,
     new PlanService(recipes, disk, compose),
-    new LeaseService(records, ports, new RecordedDocker()),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
     runs,
   );
   const provision = new ProvisionService(

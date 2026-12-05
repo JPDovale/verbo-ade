@@ -26,7 +26,11 @@ export class SlotService {
     private readonly clock: ClockProvider,
   ) {}
 
-  execute(project: string, slot: number, commit: string): Result<SandboxRecord, AppError> {
+  async execute(
+    project: string,
+    slot: number,
+    commit: string,
+  ): Promise<Result<SandboxRecord, AppError>> {
     const all = this.records.all();
     if (!all.ok) return all;
     const found = all.value.find(
@@ -34,7 +38,7 @@ export class SlotService {
         record.kind === 'slot' && record.project === project && record.name === nameOf(slot),
     );
     if (found) {
-      const moved = this.git.checkout(found.path, commit);
+      const moved = await this.git.checkout(found.path, commit);
       return moved.ok ? ok(found) : moved;
     }
     const token = this.clock.token();
@@ -45,7 +49,7 @@ export class SlotService {
     const id = `tests-${base}-${String(slot)}-${token.value.slice(0, 6)}`;
     const folder = this.folders.prepare(id);
     if (!folder.ok) return folder;
-    const added = this.git.addWorktree(project, folder.value, { from: commit, branch: null });
+    const added = await this.git.addWorktree(project, folder.value, { from: commit, branch: null });
     if (!added.ok) {
       this.folders.remove(id);
       return added;
