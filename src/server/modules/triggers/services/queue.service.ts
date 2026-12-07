@@ -76,11 +76,18 @@ export class QueueService {
     return pulls.ok ? ok({ repository: repository.value, pulls: pulls.value }) : pulls;
   }
 
-  /** Os commits já revisados de cada pull request: o da execução e o que a conversa dela tem agora. */
+  /**
+   * Os commits já revisados de cada pull request: o da execução e o que a conversa dela tem agora. Uma
+   * execução que nem começou (a cópia ou o chat falharam) conta só até outra do gatilho começar depois
+   * dela: enquanto o problema dura, ela não se repete a cada olhada; resolvido, o pull request volta à fila.
+   */
   private reviewed(runs: readonly TriggerRun[]): Set<string> {
+    const started = runs.filter((run) => run.chat !== null).map((run) => run.at);
+    const latest = started.reduce((newest, at) => (at > newest ? at : newest), '');
     return new Set(
       runs.flatMap((run) => {
         if (run.pull === undefined) return [];
+        if (run.chat === null && run.at < latest) return [];
         const recorded = `${String(run.pull.number)}@${run.pull.commit}`;
         const chat = run.chat === null ? null : this.chats.read(run.chat);
         const now = chat?.ok === true ? chat.value.review?.commit : undefined;

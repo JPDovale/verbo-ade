@@ -206,4 +206,26 @@ describe('QueueService', () => {
     });
     expect(await w.queue.execute(only, true)).toStrictEqual({ ok: true, value: null });
   });
+
+  test('[TGQUEU-BUS-U11] a run that did not start holds its pull request only until a later run of the trigger starts', async () => {
+    const pulls = { ok: true as const, value: [OLDEST, NEWER] };
+    const w = world({ pulls: [pulls, pulls] });
+    const failed = {
+      ...runOf('abc123', 'c1'),
+      at: '2026-12-01T09:00:00.000Z',
+      chat: null,
+      error: 'A cópia de trabalho não foi criada.',
+    };
+    w.state.record('/repo/loja', 'prs', failed);
+    expect(await w.queue.execute(QUEUED)).toStrictEqual({
+      ok: true,
+      value: { pull: NEWER, repository: 'ana/loja', login: 'Ana' },
+    });
+    const later = { ...runOf('def456', 'c2'), at: '2026-12-01T09:10:00.000Z' };
+    w.state.record('/repo/loja', 'prs', { ...later, pull: { ...later.pull, number: 13 } });
+    expect(await w.queue.execute(QUEUED)).toStrictEqual({
+      ok: true,
+      value: { pull: OLDEST, repository: 'ana/loja', login: 'Ana' },
+    });
+  });
 });
