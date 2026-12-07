@@ -26,7 +26,7 @@ import type { ClockProvider } from '../../../shared/providers/clock/clock.provid
 
 /** O começo, a iteração e o vínculo das execuções das métricas, sobre o mesmo registro e relógio. */
 function tracking(runs: RunsRepository, clock: ClockProvider) {
-  const begin = new BeginService(runs, clock);
+  const begin = new BeginService(runs);
   return {
     start: new StartService(begin, runs, clock),
     iterate: new MetricsIterateService(begin, runs, clock),

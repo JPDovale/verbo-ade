@@ -6,7 +6,12 @@ import { projectPathSchema } from './project.schema';
 
 const at = z.iso.datetime();
 const count = z.number().int().nonnegative();
-const id = z.string().regex(/^[a-f0-9]{32}$/);
+/**
+ * Um id das métricas: 32 caracteres hexadecimais. Os de 8 são os gravados de 5 a 7 de dezembro de
+ * 2026, quando a execução nascia com o id curto do relógio do servidor: lidos, para não perder esses
+ * registros; nenhum novo nasce assim.
+ */
+const id = z.string().regex(/^(?:[a-f0-9]{32}|[a-f0-9]{8})$/);
 export const PULL_OBSERVATION_MS = 7 * 86_400_000;
 export const pullUrlSchema = z
   .string()

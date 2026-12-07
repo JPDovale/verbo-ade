@@ -62,11 +62,20 @@ export class RunsRepository {
   private readonly activeByChat = new Map<string, PendingExecution>();
   private readonly dirty = new Set<string>();
 
+  /**
+   * O relógio dá a hora e os ids das métricas (das execuções, das tarefas e das interações): um só
+   * lugar para eles, com o tamanho que os registros pedem (16 bytes, 32 caracteres hexadecimais).
+   */
   constructor(
     private readonly privateFiles: DocumentsProvider,
     private readonly disk: DocumentsProvider,
     private readonly clock: ClockProvider,
   ) {}
+
+  /** Um id novo das métricas: de uma execução (e da tarefa que ela começa) ou de uma interação. */
+  newId(): Result<string, AppError> {
+    return this.clock.token();
+  }
 
   /**
    * Volta com as execuções pendentes gravadas. Um registro que não vale (cortado, de outra versão)
@@ -103,7 +112,7 @@ export class RunsRepository {
 
   humanStart(chat: Chat): void {
     if (chat.project === undefined) return;
-    const id = this.clock.token();
+    const id = this.newId();
     if (!id.ok) return;
     this.saveHumanTurn(chat.id, {
       interactions: { messages: [id.value], answers: [] },
@@ -123,7 +132,7 @@ export class RunsRepository {
     const turn = this.humanTurn(chat);
     const own = this.activeByChat.get(chat);
     if (turn === undefined && own?.interactionIds === undefined) return;
-    const answer = this.clock.token();
+    const answer = this.newId();
     if (!answer.ok) return;
     if (turn !== undefined) {
       turn.interactions.answers.push(answer.value);

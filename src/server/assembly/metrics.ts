@@ -97,7 +97,7 @@ export function metrics(
   const runs = new RunsRepository(base.documents, base.disk, new SystemAdapter(16));
   const records = new RecordsRepository(base.disk);
   const pulls = new PullsRepository(base.documents);
-  const begin = new BeginService(runs, clock);
+  const begin = new BeginService(runs);
   const exported: Metrics = {
     executions: {
       runs,

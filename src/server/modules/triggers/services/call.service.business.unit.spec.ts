@@ -141,7 +141,7 @@ import { AdmitService } from '../../tests/services/admit.service';
 
 /** O começo, a iteração e o vínculo das execuções das métricas, sobre o mesmo registro e relógio. */
 function tracking(runs: MetricsRepository, clock: ClockProvider) {
-  const begin = new BeginService(runs, clock);
+  const begin = new BeginService(runs);
   return {
     start: new StartService(begin, runs, clock),
     iterate: new IterateService(begin, runs, clock),

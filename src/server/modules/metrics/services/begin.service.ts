@@ -4,7 +4,6 @@ import type {
   PendingExecution,
   TaskMode,
 } from '../../../../shared/schemas/metrics.schema';
-import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { RunsRepository } from '../repositories/runs.repository';
 
 /** Onde a execução começa: o projeto, a conversa e a hora. */
@@ -39,13 +38,11 @@ function combineInteractions(
  * (só dentro da mesma tarefa, numa iteração) e as interações da pessoa que ela carrega.
  */
 export class BeginService {
-  constructor(
-    private readonly runs: RunsRepository,
-    private readonly clock: ClockProvider,
-  ) {}
+  /** O id da execução vem do registro (`runs.newId`), o mesmo dos ids que os registros validam. */
+  constructor(private readonly runs: RunsRepository) {}
 
   execute(start: Start, entry: Entry): PendingExecution | undefined {
-    const id = this.clock.token();
+    const id = this.runs.newId();
     if (!id.ok || this.runs.pending(id.value)) return undefined;
     const { caller, inherits, mode = 'flow' } = entry;
     const taskId = this.taskFor(
