@@ -41,7 +41,10 @@ export abstract class GitProvider {
   abstract branches(folder: string): Promise<Result<readonly string[], AppError>>;
   /** A branch em que a pasta está; `null` com o HEAD solto (ou num repositório sem commit). */
   abstract current(folder: string): Promise<Result<string | null, AppError>>;
-  /** Iguala a base local à do origin e devolve o commit confirmado; `null` num projeto só local. */
+  /**
+   * Iguala a base local à do origin (envia, avança ou, divergidas, faz o merge das duas como um pull)
+   * e devolve o commit confirmado; `null` num projeto só local.
+   */
   abstract syncBase(folder: string, base: string): Promise<Result<string | null, AppError>>;
   /**
    * Busca no origin a referência dada (a de um pull request, como `refs/pull/12/head`) e a guarda

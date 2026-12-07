@@ -157,7 +157,28 @@ describe('ExecFileAdapter', () => {
     expect(readFileSync(join(local, 'tracked.txt'), 'utf8')).toBe('v1');
   });
 
-  test('[GITEFA-BUS-U37] synchronization refuses divergence and keeps both sets of commits', async () => {
+  test('[GITEFA-BUS-U37] synchronization merges a base that diverged, like a pull, and publishes the merge', async () => {
+    const { origin, local, teammate, adapter } = clones();
+    const outgoing = commitTracked(local, 'local change');
+    writeFileSync(join(teammate, 'staged.txt'), 'remote change');
+    run(teammate, 'commit', '-qam', 'remote change');
+    const incoming = run(teammate, 'rev-parse', 'HEAD');
+    run(teammate, 'push', '-q', 'origin', 'main');
+    writeFileSync(join(local, 'unsaved.txt'), 'unsaved');
+    const synced = await adapter.syncBase(local, 'main');
+    const merge = run(local, 'rev-parse', 'main');
+    expect(synced).toStrictEqual({ ok: true, value: merge });
+    expect(run(local, 'rev-parse', 'main^1', 'main^2')).toBe(`${outgoing}\n${incoming}`);
+    expect(run(local, 'log', '-1', '--format=%s', 'main')).toBe(
+      "Merge remote-tracking branch 'origin/main' into main",
+    );
+    expect(run(origin, 'rev-parse', 'main')).toBe(merge);
+    expect(readFileSync(join(local, 'tracked.txt'), 'utf8')).toBe('local change');
+    expect(readFileSync(join(local, 'staged.txt'), 'utf8')).toBe('remote change');
+    expect(readFileSync(join(local, 'unsaved.txt'), 'utf8')).toBe('unsaved');
+  });
+
+  test('[GITEFA-BUS-U43] a diverged base whose merge conflicts is refused and keeps both sets of commits', async () => {
     const { origin, local, teammate, adapter } = clones();
     const outgoing = commitTracked(local, 'local change');
     const incoming = commitTracked(teammate, 'remote change');
@@ -167,7 +188,7 @@ describe('ExecFileAdapter', () => {
       error: {
         code: 'git-base-diverged',
         message:
-          'main e origin/main divergiram (1 à frente, 1 atrás). Concilie os históricos antes de iniciar a tarefa.',
+          'main e origin/main divergiram (1 à frente, 1 atrás) e o merge delas tem conflito. Concilie os históricos antes de iniciar a tarefa.',
       },
     });
     expect(run(local, 'rev-parse', 'main')).toBe(outgoing);

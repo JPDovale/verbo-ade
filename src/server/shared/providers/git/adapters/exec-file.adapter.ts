@@ -246,14 +246,53 @@ export class ExecFileAdapter extends GitProvider {
     if (!compared.ok) return compared;
     const [ahead = 0, behind = 0] = compared.value.split(/\s+/).map(Number);
     if (ahead > 0 && behind > 0)
-      return fail({
-        code: 'git-base-diverged',
-        message: `${refs.branch} e origin/${refs.branch} divergiram (${String(ahead)} à frente, ${String(behind)} atrás). Concilie os históricos antes de iniciar a tarefa.`,
-      });
+      return await this.reconcile(
+        folder,
+        refs,
+        commits,
+        `${String(ahead)} à frente, ${String(behind)} atrás`,
+      );
     if (ahead > 0) return await this.pushBase(folder, refs, commits.local);
     if (behind === 0) return ok(commits.origin);
     const updated = await this.fastForward(folder, refs, commits.origin);
     return updated.ok ? ok(commits.origin) : updated;
+  }
+
+  /**
+   * A base local e a do origin divergiram: como um `git pull`, um commit de merge das duas pontas,
+   * montado sem tocar em nenhuma pasta (`merge-tree`); a base avança até ele como num fast-forward (a
+   * pasta que a tem não perde o que não foi commitado) e vai para o origin. Com conflito, nada muda.
+   */
+  private async reconcile(
+    folder: string,
+    refs: BaseRefs,
+    commits: BaseCommits,
+    counts: string,
+  ): Promise<Result<string, AppError>> {
+    const tree = await this.run(folder, [
+      'merge-tree',
+      '--write-tree',
+      commits.local,
+      commits.origin,
+    ]);
+    if (!tree.ok)
+      return fail({
+        code: 'git-base-diverged',
+        message: `${refs.branch} e origin/${refs.branch} divergiram (${counts}) e o merge delas tem conflito. Concilie os históricos antes de iniciar a tarefa.`,
+      });
+    const merged = await this.run(folder, [
+      'commit-tree',
+      tree.value.split('\n')[0] ?? '',
+      '-p',
+      commits.local,
+      '-p',
+      commits.origin,
+      '-m',
+      `Merge remote-tracking branch 'origin/${refs.branch}' into ${refs.branch}`,
+    ]);
+    if (!merged.ok) return merged;
+    const moved = await this.fastForward(folder, refs, merged.value);
+    return moved.ok ? await this.pushBase(folder, refs, merged.value) : moved;
   }
 
   private async pushBase(
