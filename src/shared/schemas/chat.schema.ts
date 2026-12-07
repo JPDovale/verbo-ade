@@ -50,6 +50,8 @@ const reviewSchema = z.strictObject({
   number: z.number().int().positive(),
   commit: z.string().min(1),
   login: z.string().min(1),
+  /** A branch do pull request, quando ela mora no mesmo repositório (não num fork). */
+  branch: z.string().min(1).optional(),
 });
 
 /**

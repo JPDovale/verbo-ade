@@ -75,6 +75,8 @@ export interface OpenPull {
   readonly commit: string;
   /** A referência do remoto que guarda o código dele (mesmo vindo de um fork), para o git buscar. */
   readonly ref: string;
+  /** A branch dele mora noutro repositório (um fork): ninguém daqui manda commits para ela. */
+  readonly fork: boolean;
 }
 
 /** Um comentário numa linha do pull request: o arquivo, a linha (do arquivo novo) e o texto. */

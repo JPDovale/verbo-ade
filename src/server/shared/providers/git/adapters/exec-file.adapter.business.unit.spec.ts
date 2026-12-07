@@ -205,6 +205,14 @@ describe('ExecFileAdapter', () => {
     });
   });
 
+  test('[GITEFA-BUS-U42] head is the commit the folder is at, and a folder outside a repository fails', async () => {
+    const { local, adapter } = clones();
+    const made = commitTracked(local, 'local change');
+    expect(await adapter.head(local)).toStrictEqual({ ok: true, value: made });
+    const loose = await adapter.head(folder());
+    expect(loose.ok).toBe(false);
+  });
+
   test('[GITEFA-BUS-U01] the root of a repository is its top folder, even from a subfolder', async () => {
     const dir = repository('Ana');
     mkdirSync(join(dir, 'src', 'app'), { recursive: true });

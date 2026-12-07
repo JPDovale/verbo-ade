@@ -33,6 +33,8 @@ export class FixedMock extends GitProvider {
   readonly pending = new Map<string, Unsaved>();
   /** A árvore da foto de cada pasta (sem anotação, uma nova a cada foto, como se o código mudasse). */
   readonly contents = new Map<string, string>();
+  /** O commit do HEAD de cada pasta (sem anotação, `head:<pasta>`). */
+  readonly heads = new Map<string, string>();
   /** A base dada em cada pergunta pelo que há sem salvar. */
   readonly bases: (string | null)[] = [];
   private taken = 0;
@@ -155,6 +157,10 @@ export class FixedMock extends GitProvider {
   override tree(path: string): Promise<Result<string, AppError>> {
     const last = this.checkouts.filter((checkout) => checkout.path === path).at(-1);
     return Promise.resolve(ok(`tree:${last?.commit ?? '-'}`));
+  }
+
+  override head(path: string): Promise<Result<string, AppError>> {
+    return Promise.resolve(ok(this.heads.get(path) ?? `head:${path}`));
   }
 
   override checkout(path: string, commit: string): Promise<Result<string, AppError>> {

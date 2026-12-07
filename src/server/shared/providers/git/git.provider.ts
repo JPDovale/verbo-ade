@@ -71,6 +71,8 @@ export abstract class GitProvider {
    * muda, e é a mesma em dois commits com o mesmo código.
    */
   abstract tree(path: string): Promise<Result<string, AppError>>;
+  /** O commit em que a pasta está (o do HEAD). */
+  abstract head(path: string): Promise<Result<string, AppError>>;
   /** Põe a worktree no commit, solta, sem nada a mais (os arquivos ignorados, como dependências, ficam). */
   abstract checkout(path: string, commit: string): Promise<Result<string, AppError>>;
   /**

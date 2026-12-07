@@ -186,6 +186,7 @@ const OLDEST = {
   base: 'main',
   commit: 'abc123',
   ref: 'refs/pull/12/head',
+  fork: false,
 };
 const NEWER = {
   ...OLDEST,
@@ -674,8 +675,8 @@ describe('FireService', () => {
       [
         `Disparo manual do gatilho "Revisão de PRs": o pull request da vez é o #12 "Busca por placa" (${OLDEST.url}), o mais antigo aberto no repositório.`,
         'Ele leva a branch ana/busca para main. Esta cópia de trabalho está no commit abc123 dele, numa branch nova só desta execução.',
-        'Os pull requests são tratados um de cada vez, na ordem em que foram abertos: o seguinte só é chamado depois que este sair (merge ou fechado), e um commit novo nele chama de novo.',
-        'A revisão (review_pull_request) e o merge (merge_pull_request) saem com a conta ana.',
+        'Os pull requests são tratados um de cada vez, na ordem em que foram abertos. Se este ficar esperando uma pessoa, a fila segue para o seguinte, e esta conversa continua aberta: quando a pessoa escrever aqui, siga com ela. Um commit novo de outra pessoa chama uma revisão nova.',
+        'A revisão (review_pull_request), o envio de commits para a branch dele (push_pull_request_branch) e o merge (merge_pull_request) saem com a conta ana.',
       ].join('\n') + TAIL,
     ]);
     const chat = w.transcripts.read(CHAT);
@@ -684,6 +685,7 @@ describe('FireService', () => {
       number: 12,
       commit: 'abc123',
       login: 'ana',
+      branch: 'ana/busca',
     });
     expect(w.state.read(w.repo, 'prs')).toStrictEqual({
       ok: true,

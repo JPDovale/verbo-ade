@@ -7,6 +7,7 @@ import type {
   Merge,
   Review,
 } from '../../../shared/providers/code-host/code-host.provider';
+import type { AdvanceService } from './advance.service';
 import type { PullToolsService } from './pull-tools.service';
 import type { AccountsPort } from '../../code-host/public.port';
 
@@ -29,6 +30,8 @@ const reviewInput = z.object({
     .describe('Comentários em linhas do diff (opcional).'),
 });
 
+const pushInput = z.object({});
+
 const mergeInput = z.object({
   method: z
     .enum(['merge', 'squash', 'rebase'])
@@ -39,17 +42,32 @@ const mergeInput = z.object({
 type Reviewing = NonNullable<Chat['review']>;
 
 /**
+ * O que as ferramentas de uma revisão dividem: o chat, a conta e o commit revisado, que anda quando o
+ * agente manda commits seus para a branch do pull request.
+ */
+interface Session {
+  readonly chat: string;
+  readonly account: string;
+  readonly review: Reviewing;
+  commit: string;
+}
+
+/**
  * As ferramentas da hospedagem de um chat (as do `PullToolsService`) e, no chat que revisa um pull
  * request (aberto pelo gatilho da fila dos pull requests), as da revisão, com a conta que revisa
  * (o login que o gatilho escolheu entre os que revisam): `review_pull_request` publica a revisão do
- * commit revisado (o veredito, o texto e os comentários de linha) e `merge_pull_request` faz o merge,
- * só se a ponta do pull request ainda é esse commit. Sem a conta nesta máquina, nenhuma das duas.
+ * commit revisado (o veredito, o texto e os comentários de linha), `merge_pull_request` faz o merge,
+ * só se a ponta do pull request ainda é esse commit, e `push_pull_request_branch` (com a branch do
+ * pull request no mesmo repositório) manda os commits da cópia para ela, sem forçar (depois de
+ * resolver um conflito com a base ou de corrigir um check): a ponta nova passa a ser o commit
+ * revisado (o `AdvanceService`), e o merge vale para ela. Sem a conta nesta máquina, nenhuma delas.
  */
 export class ReviewToolsService {
   constructor(
     private readonly pulls: PullToolsService,
     private readonly accounts: AccountsPort,
     private readonly host: CodeHostProvider,
+    private readonly advance: AdvanceService,
   ) {}
 
   execute(chat: Chat): AppTool[] {
@@ -60,46 +78,85 @@ export class ReviewToolsService {
     const { login } = chat.review;
     const account = all.value.find((one) => one.login.toLowerCase() === login.toLowerCase());
     if (account === undefined) return tools;
-    return [...tools, ...this.reviewing(chat.review, account.id)];
+    const session = {
+      chat: chat.id,
+      account: account.id,
+      review: chat.review,
+      commit: chat.review.commit,
+    };
+    const folder = chat.worktree?.path ?? chat.project;
+    const pushing = folder === undefined ? [] : this.pushing(session, folder);
+    return [...tools, ...this.reviewing(session), ...pushing];
   }
 
-  private reviewing(review: Reviewing, account: string): AppTool[] {
+  /** A ferramenta que manda os commits da cópia para a branch do pull request (fora de um fork). */
+  private pushing(session: Session, folder: string): AppTool[] {
+    const { review } = session;
+    const { branch } = review;
+    if (branch === undefined) return [];
+    const { label } = this.host.descriptor;
+    const which = `do pull request #${String(review.number)} de ${review.repository}`;
+    return [
+      {
+        name: 'push_pull_request_branch',
+        description: `Manda os commits desta cópia (o HEAD) para a branch ${branch} ${which}, com a conta ${review.login} do ${label}, sem forçar: só vai se o HEAD contém a ponta dela, como depois de trazer a base com merge e resolver os conflitos, ou de corrigir um check. O commit novo passa a ser o revisado: o merge_pull_request vale para ele (espere os checks dele antes).`,
+        input: pushInput,
+        start: () => this.pushed(session, folder, branch),
+      },
+    ];
+  }
+
+  private reviewing(session: Session): AppTool[] {
+    const { review } = session;
     const { label } = this.host.descriptor;
     const which = `do pull request #${String(review.number)} de ${review.repository}`;
     const as = `com a conta ${review.login} do ${label}`;
     return [
       {
         name: 'review_pull_request',
-        description: `Publica a sua revisão ${which}, ${as}, no commit ${review.commit} que você revisou: o veredito (approve, request-changes ou comment), o texto e, se quiser, comentários em linhas do diff.`,
+        description: `Publica a sua revisão ${which}, ${as}, no commit revisado (a ponta dele que você leu, ou a que você mesmo mandou): o veredito (approve, request-changes ou comment), o texto e, se quiser, comentários em linhas do diff.`,
         input: reviewInput,
         start: (given) => {
           const parsed = reviewInput.safeParse(given);
           if (!parsed.success)
             return Promise.resolve('Diga o veredito (event) e o texto (body) da revisão.');
           const { event, body, comments = [] } = parsed.data;
-          return this.published(review, account, { event, body, commit: review.commit, comments });
+          return this.published(session, { event, body, commit: session.commit, comments });
         },
       },
       {
         name: 'merge_pull_request',
-        description: `Faz o merge ${which}, ${as}, só se a ponta dele ainda é o commit ${review.commit} que você revisou (um commit novo chega a você numa revisão nova). As regras do repositório (checks, aprovações) valem: se ele recusar, a resposta diz por quê.`,
+        description: `Faz o merge ${which}, ${as}, só se a ponta dele ainda é o commit revisado (a que você leu, ou a que você mesmo mandou com push_pull_request_branch); um commit de outra pessoa barra o merge. As regras do repositório (checks, aprovações) valem: se ele recusar, a resposta diz por quê.`,
         input: mergeInput,
         start: (given) => {
           const parsed = mergeInput.safeParse(given);
           if (!parsed.success)
             return Promise.resolve('Diga como o merge entra (method: merge, squash ou rebase).');
-          return this.merged(review, account, {
-            method: parsed.data.method,
-            commit: review.commit,
-          });
+          return this.merged(session, { method: parsed.data.method, commit: session.commit });
         },
       },
     ];
   }
 
+  /** Manda os commits e anda o commit revisado: o que a hospedagem disse, ou por que não foi. */
+  private async pushed(session: Session, folder: string, branch: string): Promise<string> {
+    const { review } = session;
+    const done = await this.done(session.account, (home) =>
+      this.host.push(home, folder, { repository: review.repository, branch }),
+    );
+    if (!done.ok) return done.error.message;
+    const advanced = await this.advance.execute(session.chat, folder);
+    if (!advanced.ok)
+      return `${done.value}\nO commit revisado não andou: ${advanced.error.message}`;
+    session.commit = advanced.value;
+    const number = String(review.number);
+    return `Commits mandados para ${branch} (#${number}) como ${review.login}: a ponta agora é ${advanced.value}. ${done.value}`.trim();
+  }
+
   /** Publica a revisão: o link dela, ou por que não saiu. */
-  private async published(review: Reviewing, account: string, content: Review): Promise<string> {
-    const done = await this.done(account, (home) =>
+  private async published(session: Session, content: Review): Promise<string> {
+    const { review } = session;
+    const done = await this.done(session.account, (home) =>
       this.host.review(home, review.repository, review.number, content),
     );
     return done.ok
@@ -108,8 +165,9 @@ export class ReviewToolsService {
   }
 
   /** Faz o merge: o que a hospedagem disse, ou por que não entrou. */
-  private async merged(review: Reviewing, account: string, merge: Merge): Promise<string> {
-    const done = await this.done(account, (home) =>
+  private async merged(session: Session, merge: Merge): Promise<string> {
+    const { review } = session;
+    const done = await this.done(session.account, (home) =>
       this.host.merge(home, review.repository, review.number, merge),
     );
     return done.ok

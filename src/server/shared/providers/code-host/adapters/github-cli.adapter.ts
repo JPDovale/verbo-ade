@@ -121,7 +121,8 @@ function checksOf(stdout: string): Check[] | undefined {
 }
 
 /** Os campos dos pull requests abertos que o adapter pede ao `gh`. */
-const PULL_FIELDS = 'number,title,url,isDraft,createdAt,headRefName,baseRefName,headRefOid';
+const PULL_FIELDS =
+  'number,title,url,isDraft,createdAt,headRefName,baseRefName,headRefOid,isCrossRepository';
 /** Quantos pull requests abertos o adapter lê (a fila nunca chega perto disso). */
 const PULL_LIMIT = '200';
 
@@ -141,6 +142,7 @@ function pullOf(item: Record<string, unknown>): OpenPull[] {
       base: typeof baseRefName === 'string' ? baseRefName : '',
       commit: headRefOid,
       ref: `refs/pull/${String(number)}/head`,
+      fork: item['isCrossRepository'] === true,
     },
   ];
 }

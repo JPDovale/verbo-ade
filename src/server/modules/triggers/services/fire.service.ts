@@ -50,8 +50,8 @@ function pullOrigin(file: TriggerFile, firing: Firing, turn: Turn): string {
   return [
     `${how} gatilho "${file.name}": o pull request da vez é o #${String(pull.number)} "${pull.title}" (${pull.url}), o mais antigo aberto no repositório.`,
     `Ele leva a branch ${pull.branch} para ${pull.base}. Esta cópia de trabalho está no commit ${pull.commit} dele, numa branch nova só desta execução.`,
-    'Os pull requests são tratados um de cada vez, na ordem em que foram abertos: o seguinte só é chamado depois que este sair (merge ou fechado), e um commit novo nele chama de novo.',
-    `A revisão (review_pull_request) e o merge (merge_pull_request) saem com a conta ${login}.`,
+    'Os pull requests são tratados um de cada vez, na ordem em que foram abertos. Se este ficar esperando uma pessoa, a fila segue para o seguinte, e esta conversa continua aberta: quando a pessoa escrever aqui, siga com ela. Um commit novo de outra pessoa chama uma revisão nova.',
+    `A revisão (review_pull_request), o envio de commits para a branch dele (push_pull_request_branch) e o merge (merge_pull_request) saem com a conta ${login}.`,
   ].join('\n');
 }
 
@@ -71,11 +71,15 @@ function pullOf(turn: Turn | undefined): Pick<TriggerRun, 'pull'> {
   return { pull: { number, title, url, commit } };
 }
 
-/** O que o chat da execução sabe da revisão: o repositório, o número, o commit e a conta. */
+/**
+ * O que o chat da execução sabe da revisão: o repositório, o número, o commit, a conta e a branch do
+ * pull request (só fora de um fork, onde dá para mandar commits a ela).
+ */
 function reviewOf(turn: Turn | undefined): Chat['review'] {
   if (turn === undefined) return undefined;
   const { repository, login, pull } = turn;
-  return { repository, number: pull.number, commit: pull.commit, login };
+  const branch = pull.fork ? {} : { branch: pull.branch };
+  return { repository, number: pull.number, commit: pull.commit, login, ...branch };
 }
 
 /**

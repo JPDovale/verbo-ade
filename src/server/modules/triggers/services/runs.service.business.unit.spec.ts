@@ -50,7 +50,7 @@ describe('RunsService', () => {
     });
   });
 
-  test('[TGRUNS-BUS-U02] the trigger runs while the chat of its last run does', () => {
+  test('[TGRUNS-BUS-U02] the trigger runs while the chat of any of its runs does (an older conversation too)', () => {
     const w = world();
     w.state.record('/loja', 'revisao', run('c1'));
     w.state.record('/loja', 'revisao', run('c2'));
@@ -61,6 +61,9 @@ describe('RunsService', () => {
     });
     w.turns.finish('c2');
     w.turns.start('c1');
+    const older = w.runs.execute('/loja', 'revisao');
+    expect(older.ok && older.value.running).toBe(true);
+    w.turns.finish('c1');
     const after = w.runs.execute('/loja', 'revisao');
     expect(after.ok && after.value.running).toBe(false);
   });

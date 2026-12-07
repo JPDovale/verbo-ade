@@ -52,6 +52,7 @@ import { OpenService } from '../modules/chats/services/open.service';
 import { PicturesService } from '../modules/chats/services/pictures.service';
 import { PullToolsService } from '../modules/chats/services/pull-tools.service';
 import { ReviewToolsService } from '../modules/chats/services/review-tools.service';
+import { AdvanceService } from '../modules/chats/services/advance.service';
 import { ReachService } from '../modules/chats/services/reach.service';
 import { ReadService } from '../modules/chats/services/read.service';
 import { RecordService } from '../modules/chats/services/record.service';
@@ -88,12 +89,16 @@ import type { Rooms } from './rooms';
 import type { Sandboxes } from './sandboxes';
 import type { Tests } from './tests';
 
-/** O que os chats expõem: criar e mandar mensagens, as tarefas e os turnos (aos gatilhos e ao host). */
+/**
+ * O que os chats expõem: criar e mandar mensagens, as tarefas, os turnos e a leitura dos chats (aos
+ * gatilhos e ao host).
+ */
 export interface Chats {
   readonly create: CreateService;
   readonly send: SendService;
   readonly tasks: TaskService;
   readonly turns: TurnsRepository;
+  readonly transcripts: TranscriptsRepository;
 }
 
 /** Os módulos de que os chats dependem, pelo que cada um expõe. */
@@ -173,6 +178,7 @@ function benchOf(base: Base, stores: Stores, spec: SpecService, needs: ChatsNeed
       new PullToolsService(codeHost.accounts, codeHost.host, rename, needs.metrics.link),
       codeHost.accounts,
       codeHost.host,
+      new AdvanceService(base.git, transcripts),
     ),
     needs.browser.tools,
     sandboxes.toolbox,
@@ -306,6 +312,6 @@ export function chats(base: Base, needs: ChatsNeeds): Assembled<Chats> {
       new FileHandler(new FileService(transcripts)),
     ],
     jobs: chatsJobs(new SweepService(transcripts, metrics.link), recover, chat.tasks, metrics.runs),
-    exports: { create: chat.create, send, tasks: chat.tasks, turns },
+    exports: { create: chat.create, send, tasks: chat.tasks, turns, transcripts },
   };
 }

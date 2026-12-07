@@ -502,6 +502,7 @@ describe('GithubCliAdapter (github)', () => {
         headRefName: 'ana/filtro',
         baseRefName: 'main',
         headRefOid: 'def456',
+        isCrossRepository: true,
       },
       {
         number: 12,
@@ -530,6 +531,7 @@ describe('GithubCliAdapter (github)', () => {
           base: 'main',
           commit: 'abc123',
           ref: 'refs/pull/12/head',
+          fork: false,
         },
         {
           number: 13,
@@ -541,6 +543,7 @@ describe('GithubCliAdapter (github)', () => {
           base: 'main',
           commit: 'def456',
           ref: 'refs/pull/13/head',
+          fork: true,
         },
       ],
     });
@@ -561,7 +564,7 @@ describe('GithubCliAdapter (github)', () => {
       '--limit',
       '200',
       '--json',
-      'number,title,url,isDraft,createdAt,headRefName,baseRefName,headRefOid',
+      'number,title,url,isDraft,createdAt,headRefName,baseRefName,headRefOid,isCrossRepository',
     ]);
     expect(calls[0]?.env).toStrictEqual(ACCOUNT_ENV);
   });

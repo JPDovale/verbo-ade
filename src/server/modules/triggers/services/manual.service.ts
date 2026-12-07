@@ -8,8 +8,8 @@ import type { QueueService } from './queue.service';
 
 /**
  * O disparo à mão, pela pessoa, fora do horário: um gatilho de horário dispara agora; um dos pull
- * requests revisa o da vez (o mais antigo aberto), mesmo que o commit dele já tenha sido revisado. A
- * execução que ainda roda segue sem outra por cima (o `FireService`).
+ * requests revisa o da vez (o mais antigo pronto ainda não revisado; sem nenhum, o mais antigo
+ * aberto, de novo). A execução que ainda roda segue sem outra por cima (o `FireService`).
  */
 export class ManualService {
   constructor(
@@ -23,7 +23,7 @@ export class ManualService {
     const file = this.files.read(project, slug);
     if (!file.ok) return file;
     if (isScheduled(file.value)) return await this.fire.execute(project, slug);
-    const head = await this.queue.execute(project, file.value.reviewers);
+    const head = await this.queue.execute({ project, slug, reviewers: file.value.reviewers }, true);
     if (!head.ok) return head;
     if (head.value === null)
       return fail({ code: 'no-pull', message: 'Nenhum pull request aberto no repositório.' });

@@ -486,6 +486,7 @@ const OLDEST = {
   base: 'main',
   commit: 'abc123',
   ref: 'refs/pull/12/head',
+  fork: false,
 };
 const NEWER = {
   ...OLDEST,
@@ -520,7 +521,7 @@ function world(looks: readonly Pulls[], script: ClaudeScript = {}, login = 'ana'
   const github = new GithubMock({ pulls: looks.map((pulls) => ({ ok: true, value: pulls })) });
   const accounts = new GithubAccountsRepository(new FsAdapter(w.place.secret), github);
   accounts.put({ id: 'conta', login });
-  const queue = new QueueService(accounts, github);
+  const queue = new QueueService(accounts, github, runs, w.transcripts);
   const fire = new FireService(w.files, clock, w.launch, w.call);
   const arm = (slug: string) => people.arm(w.repo, 'ana-souza', slug, true);
   return { ...w, arm, github, watch: new WatchService(list, queue, fire, clock) };
@@ -560,13 +561,21 @@ describe('WatchService', () => {
     await vi.waitFor(() => expect(w.turns.isRunning(CHAT)).toBe(false));
   });
 
-  test('[TGWTCH-BUS-U04] the same commit is not reviewed twice, and the next one waits for the oldest to leave', async () => {
+  test('[TGWTCH-BUS-U04] the same commit is not reviewed twice: the one waiting for a person does not hold the next', async () => {
     const w = world([[OLDEST, NEWER]]);
     w.arm('prs');
     await w.watch.execute();
     await vi.waitFor(() => expect(w.turns.isRunning(CHAT)).toBe(false));
+    expect(await w.watch.execute()).toStrictEqual({
+      ok: true,
+      value: { fired: ['prs'], problems: [] },
+    });
+    expect(w.git.fetches).toStrictEqual([
+      { folder: w.repo, ref: 'refs/pull/12/head' },
+      { folder: w.repo, ref: 'refs/pull/13/head' },
+    ]);
+    await vi.waitFor(() => expect(w.turns.isRunning('2026-12-01-t2')).toBe(false));
     expect(await w.watch.execute()).toStrictEqual({ ok: true, value: { fired: [], problems: [] } });
-    expect(w.git.fetches).toStrictEqual([{ folder: w.repo, ref: 'refs/pull/12/head' }]);
   });
 
   test('[TGWTCH-BUS-U05] a new commit on the oldest calls the review again', async () => {
@@ -599,11 +608,15 @@ describe('WatchService', () => {
     await vi.waitFor(() => expect(w.turns.isRunning('2026-12-01-t2')).toBe(false));
   });
 
-  test('[TGWTCH-BUS-U07] a draft at the front holds the queue', async () => {
+  test('[TGWTCH-BUS-U07] a draft is passed over: the next ready one is reviewed', async () => {
     const w = world([[{ ...OLDEST, draft: true }, NEWER]]);
     w.arm('prs');
-    expect(await w.watch.execute()).toStrictEqual({ ok: true, value: { fired: [], problems: [] } });
-    expect(w.git.fetches).toStrictEqual([]);
+    expect(await w.watch.execute()).toStrictEqual({
+      ok: true,
+      value: { fired: ['prs'], problems: [] },
+    });
+    expect(w.git.fetches).toStrictEqual([{ folder: w.repo, ref: 'refs/pull/13/head' }]);
+    await vi.waitFor(() => expect(w.turns.isRunning(CHAT)).toBe(false));
   });
 
   test('[TGWTCH-BUS-U08] a queue that cannot be read is a problem of the trigger, and nothing fires', async () => {
@@ -629,5 +642,33 @@ describe('WatchService', () => {
       },
     });
     expect(w.github.calls).toStrictEqual([]);
+  });
+
+  test('[TGWTCH-BUS-U10] while the person talks to an older review, the queue waits for it', async () => {
+    const w = world([[OLDEST, NEWER]]);
+    w.arm('prs');
+    await w.watch.execute();
+    await vi.waitFor(() => expect(w.turns.isRunning(CHAT)).toBe(false));
+    w.turns.start(CHAT);
+    expect(await w.watch.execute()).toStrictEqual({ ok: true, value: { fired: [], problems: [] } });
+    w.turns.finish(CHAT);
+    expect(await w.watch.execute()).toStrictEqual({
+      ok: true,
+      value: { fired: ['prs'], problems: [] },
+    });
+    await vi.waitFor(() => expect(w.turns.isRunning('2026-12-01-t2')).toBe(false));
+  });
+
+  test('[TGWTCH-BUS-U11] a commit the agent pushed in the conversation does not call a new review', async () => {
+    const w = world([[OLDEST], [{ ...OLDEST, commit: 'fff999' }]]);
+    w.arm('prs');
+    await w.watch.execute();
+    await vi.waitFor(() => expect(w.turns.isRunning(CHAT)).toBe(false));
+    w.transcripts.patch(CHAT, (chat) => ({
+      ...chat,
+      review: { repository: 'ana/loja', number: 12, commit: 'fff999', login: 'ana' },
+    }));
+    expect(await w.watch.execute()).toStrictEqual({ ok: true, value: { fired: [], problems: [] } });
+    expect(w.git.fetches).toStrictEqual([{ folder: w.repo, ref: 'refs/pull/12/head' }]);
   });
 });

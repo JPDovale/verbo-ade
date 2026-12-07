@@ -14,6 +14,7 @@ import { AccountsRepository } from '../../code-host/repositories/accounts.reposi
 import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { PullToolsService } from './pull-tools.service';
+import { AdvanceService } from './advance.service';
 import { RenameService } from './rename.service';
 import { ReviewToolsService } from './review-tools.service';
 
@@ -51,6 +52,18 @@ const TASK: Chat = {
 /** O chat que revisa o pull request 12 de ana/loja, no commit abc123, com a conta ana. */
 const REVIEWING: Chat = {
   ...TASK,
+  review: {
+    repository: 'ana/loja',
+    number: 12,
+    commit: 'abc123',
+    login: 'ana',
+    branch: 'ana/busca',
+  },
+};
+
+/** O mesmo pull request vindo de um fork: sem a branch dele. */
+const FORKED: Chat = {
+  ...TASK,
   review: { repository: 'ana/loja', number: 12, commit: 'abc123', login: 'ana' },
 };
 
@@ -78,16 +91,21 @@ function world(
   const github = new ScriptedMock(script);
   const accounts = new AccountsRepository(new FsAdapter(dir), github);
   signed.forEach((account) => accounts.put(account));
+  const git = new GitMock([]);
+  git.heads.set('/copias/revisao', 'fff999');
+  const transcripts = new TranscriptsRepository(new FsAdapter(folder()));
+  transcripts.save(REVIEWING);
   const rename = new RenameService(
     new RecordsRepository(new FsAdapter(folder())),
-    new GitMock([]),
-    new TranscriptsRepository(new FsAdapter(folder())),
+    git,
+    transcripts,
   );
   const pulls = new PullToolsService(accounts, github, rename);
   return {
     home: join(dir, 'github', 'ana-github'),
     github,
-    tools: new ReviewToolsService(pulls, accounts, github),
+    transcripts,
+    tools: new ReviewToolsService(pulls, accounts, github, new AdvanceService(git, transcripts)),
   };
 }
 
@@ -108,6 +126,7 @@ describe('ReviewToolsService', () => {
       ...PULL_TOOLS,
       'review_pull_request',
       'merge_pull_request',
+      'push_pull_request_branch',
     ]);
   });
 
@@ -175,5 +194,59 @@ describe('ReviewToolsService', () => {
   test('[CHRVWT-BUS-U07] without the account of the reviewer on this machine, there is no review nor merge', () => {
     const { tools } = world({}, [{ id: 'maria', login: 'maria' }]);
     expect(tools.execute(REVIEWING).map((one) => one.name)).toStrictEqual(PULL_TOOLS);
+  });
+
+  test('[CHRVWT-BUS-U08] push_pull_request_branch sends the copy to the branch of the pull request, as the reviewer, and its tip becomes the reviewed commit', async () => {
+    const { tools, github, home, transcripts } = world();
+    const all = tools.execute(REVIEWING);
+    expect(await tool(all, 'push_pull_request_branch')?.start({})).toBe(
+      'Commits mandados para ana/busca (#12) como ana: a ponta agora é fff999. To https://github.com/ana/loja.git',
+    );
+    await tool(all, 'merge_pull_request')?.start({ method: 'merge' });
+    await tool(all, 'review_pull_request')?.start({ event: 'comment', body: 'Corrigido.' });
+    expect(github.calls).toStrictEqual([
+      {
+        method: 'push',
+        home,
+        folder: '/copias/revisao',
+        repository: 'ana/loja',
+        branch: 'ana/busca',
+      },
+      {
+        method: 'merge',
+        home,
+        repository: 'ana/loja',
+        number: 12,
+        merge: { method: 'merge', commit: 'fff999' },
+      },
+      {
+        method: 'review',
+        home,
+        repository: 'ana/loja',
+        number: 12,
+        review: { event: 'comment', body: 'Corrigido.', commit: 'fff999', comments: [] },
+      },
+    ]);
+    const saved = transcripts.read('busca');
+    expect(saved.ok && saved.value.review?.commit).toBe('fff999');
+  });
+
+  test('[CHRVWT-BUS-U10] from a fork there is no push_pull_request_branch', () => {
+    const { tools } = world();
+    expect(tools.execute(FORKED).map((one) => one.name)).toStrictEqual([
+      ...PULL_TOOLS,
+      'review_pull_request',
+      'merge_pull_request',
+    ]);
+  });
+
+  test('[CHRVWT-BUS-U09] a push the code host refuses comes back to the agent, and the reviewed commit stays', async () => {
+    const { tools, transcripts } = world({
+      push: fail({ code: 'push-failed', message: 'O push não foi: rejected (non-fast-forward)' }),
+    });
+    const push = tool(tools.execute(REVIEWING), 'push_pull_request_branch');
+    expect(await push?.start({})).toBe('O push não foi: rejected (non-fast-forward)');
+    const saved = transcripts.read('busca');
+    expect(saved.ok && saved.value.review?.commit).toBe('abc123');
   });
 });

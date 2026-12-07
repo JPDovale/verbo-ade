@@ -4,7 +4,10 @@ import type { Trigger } from '../../../../shared/schemas/trigger.schema';
 import type { StateRepository } from '../repositories/state.repository';
 import type { TurnsPort } from '../../chats/public.port';
 
-/** As execuções de um gatilho nesta máquina (a mais nova primeiro) e se o chat da última ainda roda. */
+/**
+ * As execuções de um gatilho nesta máquina (a mais nova primeiro) e se o chat de alguma delas roda:
+ * a conversa de uma execução antiga, em que a pessoa escreveu, também ocupa o gatilho.
+ */
 export class RunsService {
   constructor(
     private readonly state: StateRepository,
@@ -15,7 +18,7 @@ export class RunsService {
     const state = this.state.read(project, slug);
     if (!state.ok) return state;
     const runs = state.value?.runs ?? [];
-    const last = runs[0]?.chat ?? null;
-    return ok({ running: last !== null && this.turns.isRunning(last), runs: [...runs] });
+    const running = runs.some((run) => run.chat !== null && this.turns.isRunning(run.chat));
+    return ok({ running, runs: [...runs] });
   }
 }

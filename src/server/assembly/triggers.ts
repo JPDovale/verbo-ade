@@ -61,7 +61,7 @@ export interface TriggersNeeds {
 export function triggers(base: Base, needs: TriggersNeeds): Assembled<null> {
   const { clock, transport } = base;
   const { people, person, opened } = needs.projects;
-  const { create, send, tasks, turns } = needs.chats;
+  const { create, send, tasks, turns, transcripts } = needs.chats;
   const files = new FilesRepository(base.disk, transport);
   const state = new StateRepository(base.documents, transport);
   const runs = new RunsService(state, turns);
@@ -70,7 +70,7 @@ export function triggers(base: Base, needs: TriggersNeeds): Assembled<null> {
   const toggle = new ToggleService(person, people, state, clock);
   const write = new WriteService(files, needs.agents.definitions, state, clock);
   const launch = new LaunchService(runs, needs.sandboxes.assign, create, state);
-  const queue = new QueueService(needs.codeHost.accounts, needs.codeHost.host);
+  const queue = new QueueService(needs.codeHost.accounts, needs.codeHost.host, runs, transcripts);
   const call = new CallService(send, state, tasks);
   const fire = new FireService(files, clock, launch, call);
   return {

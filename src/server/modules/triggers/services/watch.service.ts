@@ -4,7 +4,7 @@ import { isScheduled, type Trigger } from '../../../../shared/schemas/trigger.sc
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { FireService } from './fire.service';
 import type { ListService } from './list.service';
-import type { QueueService, Turn } from './queue.service';
+import type { QueueService } from './queue.service';
 
 /** O que uma olhada fez: os gatilhos disparados e os problemas. */
 export interface Watch {
@@ -12,19 +12,12 @@ export interface Watch {
   readonly problems: readonly string[];
 }
 
-/** O commit do pull request já foi revisado por uma execução do gatilho (começada ou não). */
-function reviewed(trigger: Trigger, { pull }: Turn): boolean {
-  return trigger.runs.some(
-    (run) => run.pull?.number === pull.number && run.pull.commit === pull.commit,
-  );
-}
-
 /**
  * A olhada nos gatilhos dos pull requests ligados para a pessoa nos projetos abertos: o agente revisa
- * o pull request da vez (o mais antigo aberto), um de cada vez. Enquanto a revisão anterior roda,
- * nada sai; um rascunho na frente da fila segura a fila até ficar pronto; um commit já revisado não
- * dispara de novo, mas um commit novo no mesmo pull request, sim. O seguinte só entra quando o da
- * frente sai (merge ou fechado).
+ * o pull request da vez (o `QueueService`: o mais antigo aberto, pronto, num commit que ainda não foi
+ * revisado), um de cada vez. Enquanto alguma conversa do gatilho roda (a revisão nova, ou uma antiga
+ * em que a pessoa escreveu), nada sai. Um commit já revisado não dispara de novo; um commit novo, de
+ * outra pessoa, sim. Um pull request que ficou esperando uma pessoa não segura os seguintes.
  */
 export class WatchService {
   constructor(
@@ -54,10 +47,10 @@ export class WatchService {
   /** Revisa o pull request da vez, se ele está pronto e ainda não foi revisado; `true` se disparou. */
   private async handle(trigger: Trigger): Promise<Result<boolean, AppError>> {
     if (isScheduled(trigger)) return ok(false);
-    const head = await this.queue.execute(trigger.project, trigger.reviewers);
+    const head = await this.queue.execute(trigger);
     if (!head.ok) return head;
     const turn = head.value;
-    if (turn === null || turn.pull.draft || reviewed(trigger, turn)) return ok(false);
+    if (turn === null) return ok(false);
     const now = this.clock.now();
     if (!now.ok) return now;
     const firing = { scheduled: now.value, late: false, manual: false, turn };

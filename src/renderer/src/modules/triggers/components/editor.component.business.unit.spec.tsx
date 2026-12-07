@@ -150,7 +150,7 @@ describe('EditorComponent (triggers)', () => {
     );
     expect(
       view.getByText(
-        'The agent reviews the open pull requests of the repository one at a time, oldest first. The next one only gets its turn after the current one leaves (merged or closed), and a new commit on it calls the agent again. A draft at the front holds the queue. Only the accounts listed review, approve and merge: the queue moves on a machine with one of them connected.',
+        'The agent reviews the open pull requests of the repository one at a time, oldest first, skipping drafts. One left waiting for a person does not hold the queue: answer in its conversation, in the sidebar, and the agent carries on from there. A new commit from someone else calls the agent again. Only the accounts listed review, approve and merge: the queue moves on a machine with one of them connected.',
       ).tagName,
     ).toBe('P');
     fireEvent.click(view.getByRole('button', { name: 'Save' }));

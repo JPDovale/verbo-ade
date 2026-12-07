@@ -466,11 +466,10 @@ function firing(accounts: readonly Connection[] = [CASA], script: ClaudeScript =
 /** A fila dos pull requests sem conta da hospedagem (os gatilhos daqui são de horário). */
 function noQueue(): QueueService {
   const github = new GithubMock();
-  const accounts = new GithubAccountsRepository(
-    new FsAdapter(join(tmpdir(), 'verbo-sem-github')),
-    github,
-  );
-  return new QueueService(accounts, github);
+  const empty = new FsAdapter(join(tmpdir(), 'verbo-sem-github'));
+  const accounts = new GithubAccountsRepository(empty, github);
+  const ledger = new RunsService(new StateRepository(empty), new TurnsRepository());
+  return new QueueService(accounts, github, ledger, new TranscriptsRepository(empty));
 }
 
 /** O handler sobre o disparo como no servidor, com o relógio parado agora. */

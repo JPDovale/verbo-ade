@@ -402,6 +402,10 @@ export class ExecFileAdapter extends GitProvider {
     return await this.run(path, ['rev-parse', '--verify', 'HEAD^{tree}']);
   }
 
+  override async head(path: string): Promise<Result<string, AppError>> {
+    return await this.run(path, ['rev-parse', '--verify', 'HEAD']);
+  }
+
   override async checkout(path: string, commit: string): Promise<Result<string, AppError>> {
     const moved = await this.run(path, ['checkout', '--detach', '--force', commit]);
     if (!moved.ok) return moved;

@@ -4,8 +4,13 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { ScriptedMock as GithubMock } from '../../../shared/providers/code-host/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import type { Chat } from '../../../../shared/schemas/chat.schema';
+import { TranscriptsRepository } from '../../chats/repositories/transcripts.repository';
+import { TurnsRepository } from '../../chats/repositories/turns.repository';
 import { AccountsRepository } from '../../code-host/repositories/accounts.repository';
+import { StateRepository } from '../repositories/state.repository';
 import { QueueService } from './queue.service';
+import { RunsService } from './runs.service';
 
 const roots: string[] = [];
 
@@ -30,6 +35,7 @@ const OLDEST = {
   base: 'main',
   commit: 'abc123',
   ref: 'refs/pull/12/head',
+  fork: false,
 };
 const NEWER = { ...OLDEST, number: 13, commit: 'def456', ref: 'refs/pull/13/head' };
 
@@ -39,19 +45,58 @@ type Script = ConstructorParameters<typeof GithubMock>[0];
 const MARIA = { id: 'maria', login: 'maria' };
 const ANA = { id: 'ana-github', login: 'Ana' };
 
-/** A fila com o roteiro dado da hospedagem e as contas dela nesta máquina. */
+/** O gatilho da fila de /repo/loja, revisado pela `ana` ou pelo `bot`. */
+const QUEUED = { project: '/repo/loja', slug: 'prs', reviewers: ['ana', 'bot'] };
+
+/** Uma execução que revisou o pull request 12 no commit dado, com o chat dado. */
+function runOf(commit: string, chat: string) {
+  const pull = { number: 12, title: OLDEST.title, url: OLDEST.url, commit };
+  return {
+    scheduled: '2026-12-01T09:00:00.000Z',
+    at: '2026-12-01T09:00:00.000Z',
+    late: false,
+    manual: false,
+    pull,
+    chat,
+  };
+}
+
+/** O chat de uma revisão do pull request 12, com o commit que a conversa tem agora. */
+function chatOf(id: string, commit: string): Chat {
+  return {
+    id,
+    title: '',
+    runtime: {
+      provider: 'claude-code',
+      model: 'claude-opus-5-5',
+      effort: 'high',
+      permissionMode: 'acceptEdits',
+      allowedTools: [],
+      disallowedTools: [],
+    },
+    createdAt: '2026-12-01T09:00:00.000Z',
+    project: '/repo/loja',
+    review: { repository: 'ana/loja', number: 12, commit, login: 'Ana' },
+  };
+}
+
+/** A fila com o roteiro dado da hospedagem, as contas dela nesta máquina, as execuções e os chats. */
 function world(script: Script, signed: readonly (typeof ANA)[] = [MARIA, ANA]) {
   const secret = folder();
   const github = new GithubMock(script);
   const accounts = new AccountsRepository(new FsAdapter(secret), github);
   signed.forEach((account) => accounts.put(account));
-  return { secret, github, queue: new QueueService(accounts, github) };
+  const state = new StateRepository(new FsAdapter(secret));
+  const transcripts = new TranscriptsRepository(new FsAdapter(folder()));
+  const runs = new RunsService(state, new TurnsRepository());
+  const queue = new QueueService(accounts, github, runs, transcripts);
+  return { secret, github, state, transcripts, queue };
 }
 
 describe('QueueService', () => {
   test('[TGQUEU-BUS-U01] the turn is the oldest open pull request of the origin repository, seen by the account that reviews', async () => {
     const w = world({ pulls: [{ ok: true, value: [OLDEST, NEWER] }] });
-    expect(await w.queue.execute('/repo/loja', ['ana', 'bot'])).toStrictEqual({
+    expect(await w.queue.execute(QUEUED)).toStrictEqual({
       ok: true,
       value: { pull: OLDEST, repository: 'ana/loja', login: 'Ana' },
     });
@@ -63,7 +108,7 @@ describe('QueueService', () => {
 
   test('[TGQUEU-BUS-U02] with no open pull request there is no turn', async () => {
     const w = world({ pulls: [{ ok: true, value: [] }] });
-    expect(await w.queue.execute('/repo/loja', ['ana', 'bot'])).toStrictEqual({
+    expect(await w.queue.execute(QUEUED)).toStrictEqual({
       ok: true,
       value: null,
     });
@@ -71,7 +116,7 @@ describe('QueueService', () => {
 
   test('[TGQUEU-BUS-U03] without an account among the reviewers on this machine the queue does not move here', async () => {
     const w = world({}, [MARIA]);
-    expect(await w.queue.execute('/repo/loja', ['ana', 'bot'])).toStrictEqual({
+    expect(await w.queue.execute(QUEUED)).toStrictEqual({
       ok: false,
       error: {
         code: 'no-reviewer',
@@ -85,7 +130,7 @@ describe('QueueService', () => {
   test('[TGQUEU-BUS-U04] an origin outside the code host is refused before reading anything', async () => {
     const checkout = { branch: 'main', origin: 'https://gitlab.com/ana/loja.git', dirty: [] };
     const w = world({ checkout: { ok: true, value: checkout } });
-    expect(await w.queue.execute('/repo/loja', ['ana', 'bot'])).toStrictEqual({
+    expect(await w.queue.execute(QUEUED)).toStrictEqual({
       ok: false,
       error: {
         code: 'not-code-host',
@@ -99,9 +144,56 @@ describe('QueueService', () => {
   test('[TGQUEU-BUS-U05] a failed reading of the pull requests is the error of the queue', async () => {
     const failure = { code: 'pulls-failed', message: 'sem rede' };
     const w = world({ pulls: [{ ok: false, error: failure }] });
-    expect(await w.queue.execute('/repo/loja', ['ana', 'bot'])).toStrictEqual({
+    expect(await w.queue.execute(QUEUED)).toStrictEqual({
       ok: false,
       error: failure,
+    });
+  });
+
+  test('[TGQUEU-BUS-U06] a draft and a commit already reviewed are passed over: the next ready one is the turn', async () => {
+    const draft = {
+      ...OLDEST,
+      number: 11,
+      commit: 'aaa111',
+      ref: 'refs/pull/11/head',
+      draft: true,
+    };
+    const w = world({ pulls: [{ ok: true, value: [draft, OLDEST, NEWER] }] });
+    w.state.record('/repo/loja', 'prs', runOf('abc123', 'c1'));
+    expect(await w.queue.execute(QUEUED)).toStrictEqual({
+      ok: true,
+      value: { pull: NEWER, repository: 'ana/loja', login: 'Ana' },
+    });
+  });
+
+  test('[TGQUEU-BUS-U07] the commit the conversation of a review already has (one the agent pushed) counts as reviewed', async () => {
+    const w = world({ pulls: [{ ok: true, value: [OLDEST, NEWER] }] });
+    w.state.record('/repo/loja', 'prs', runOf('abc000', 'c1'));
+    w.transcripts.save(chatOf('c1', 'abc123'));
+    expect(await w.queue.execute(QUEUED)).toStrictEqual({
+      ok: true,
+      value: { pull: NEWER, repository: 'ana/loja', login: 'Ana' },
+    });
+  });
+
+  test('[TGQUEU-BUS-U08] a new commit on a reviewed pull request is its turn again, before the newer ones', async () => {
+    const w = world({ pulls: [{ ok: true, value: [OLDEST, NEWER] }] });
+    w.state.record('/repo/loja', 'prs', runOf('abc000', 'c1'));
+    w.transcripts.save(chatOf('c1', 'abc000'));
+    expect(await w.queue.execute(QUEUED)).toStrictEqual({
+      ok: true,
+      value: { pull: OLDEST, repository: 'ana/loja', login: 'Ana' },
+    });
+  });
+
+  test('[TGQUEU-BUS-U09] with every open one reviewed or a draft there is no turn; by hand, the oldest open one again', async () => {
+    const draft = { ...NEWER, draft: true };
+    const w = world({ pulls: [{ ok: true, value: [OLDEST, draft] }] });
+    w.state.record('/repo/loja', 'prs', runOf('abc123', 'c1'));
+    expect(await w.queue.execute(QUEUED)).toStrictEqual({ ok: true, value: null });
+    expect(await w.queue.execute(QUEUED, true)).toStrictEqual({
+      ok: true,
+      value: { pull: OLDEST, repository: 'ana/loja', login: 'Ana' },
     });
   });
 });

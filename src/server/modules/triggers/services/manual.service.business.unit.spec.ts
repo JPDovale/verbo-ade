@@ -483,6 +483,7 @@ const OLDEST = {
   base: 'main',
   commit: 'abc123',
   ref: 'refs/pull/12/head',
+  fork: false,
 };
 const NEWER = {
   ...OLDEST,
@@ -506,13 +507,17 @@ function world(pulls: Pulls) {
   const accounts = new GithubAccountsRepository(new FsAdapter(w.place.secret), github);
   accounts.put({ id: 'ana', login: 'ana' });
   const fire = new FireService(w.files, clock, w.launch, w.call);
-  const queue = new QueueService(accounts, github);
+  const runs = new RunsService(w.state, w.turns);
+  const queue = new QueueService(accounts, github, runs, w.transcripts);
   return { ...w, github, manual: new ManualService(w.files, queue, fire, clock) };
 }
 
 describe('ManualService', () => {
-  test('[TGMANU-BUS-U01] by hand, a pull request trigger reviews the oldest open one, even a draft', async () => {
-    const w = world([{ ...OLDEST, draft: true }, NEWER]);
+  test('[TGMANU-BUS-U01] by hand, with no ready one left to review, a pull request trigger reviews the oldest open one, even a draft', async () => {
+    const w = world([
+      { ...OLDEST, draft: true },
+      { ...NEWER, draft: true },
+    ]);
     const pull = { number: 12, title: 'Busca por placa', url: OLDEST.url, commit: 'abc123' };
     expect(await w.manual.execute(w.repo, 'prs')).toStrictEqual({
       ok: true,
@@ -546,5 +551,13 @@ describe('ManualService', () => {
     const fired = await w.manual.execute(w.repo, 'nada');
     expect(fired.ok).toBe(false);
     expect(w.github.calls).toStrictEqual([]);
+  });
+
+  test('[TGMANU-BUS-U05] by hand, the turn is the oldest ready one not reviewed yet', async () => {
+    const w = world([{ ...OLDEST, draft: true }, NEWER]);
+    const fired = await w.manual.execute(w.repo, 'prs');
+    expect(fired.ok && fired.value.pull?.number).toBe(13);
+    expect(w.git.fetches).toStrictEqual([{ folder: w.repo, ref: 'refs/pull/13/head' }]);
+    await vi.waitFor(() => expect(w.turns.isRunning(CHAT)).toBe(false));
   });
 });

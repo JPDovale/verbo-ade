@@ -56,20 +56,22 @@ Cada execução cria uma worktree nova a partir da branch base do projeto (veja 
 
 ## A fila dos pull requests
 
-Um gatilho com `on: pull-requests` chama o agente para revisar os pull requests abertos no repositório do `origin` do projeto, **um de cada vez, do mais antigo para o mais novo**, porque um depende do merge do outro:
+Um gatilho com `on: pull-requests` chama o agente para revisar os pull requests abertos no repositório do `origin` do projeto, **um de cada vez, do mais antigo para o mais novo**:
 
-- **O da vez** é o pull request aberto mais antigo (pela data em que foi aberto). Só ele é revisado; o seguinte espera.
-- **O seguinte só entra quando o da vez sai**: merge ou fechado. Um rascunho na frente segura a fila até ficar pronto.
-- **Commit novo, revisão nova**: cada execução guarda o número e o commit revisado. O mesmo commit não chama o agente de novo; um commit novo no da vez, sim. Uma execução que não começou (a cópia ou o chat falharam) também conta: ela não se repete sozinha a cada olhada; "Disparar agora" tenta de novo.
-- **Sem sobreposição**: enquanto a revisão anterior roda, nada sai.
-- **À mão**: "Disparar agora" revisa o da vez, mesmo que o commit já tenha sido revisado (ou que seja rascunho).
+- **O da vez** é o pull request aberto mais antigo (pela data em que foi aberto), pronto (rascunho não entra), cujo commit da ponta ainda não foi revisado.
+- **Quem espera uma pessoa não segura a fila**: um pull request que o agente revisou e deixou sem merge (pedindo uma pessoa) sai da vez, e o seguinte entra. A conversa daquela revisão fica na barra lateral do projeto: a pessoa responde nela, e o agente segue dali (muda o código, manda para a branch, faz o merge).
+- **Commit novo, revisão nova**: cada execução guarda o número e o commit revisado. O mesmo commit não chama o agente de novo; um commit novo de outra pessoa, sim, antes dos mais novos. O commit que o próprio agente manda (`push_pull_request_branch`) passa a ser o revisado da conversa e não chama outra revisão. Uma execução que não começou (a cópia ou o chat falharam) também conta: ela não se repete sozinha a cada olhada; "Disparar agora" tenta de novo.
+- **Sem sobreposição**: enquanto alguma conversa do gatilho roda (a revisão nova, ou uma antiga em que a pessoa escreveu), nada sai.
+- **À mão**: "Disparar agora" revisa o da vez; sem nenhum pendente, o mais antigo aberto, de novo (mesmo rascunho).
 
 A rotina olha a fila a cada dois minutos, nos projetos abertos em que a pessoa ligou o gatilho, pela conta da hospedagem desta máquina que está em `reviewers` (o login, sem diferença de maiúsculas; a primeira conectada que bate). Sem nenhuma delas conectada, a fila não anda nesta máquina e o problema fica no log do servidor; ligado em várias máquinas, só anda onde uma dessas contas está. A cópia de trabalho da execução sai do commit do pull request (buscado do `origin` pela referência que a hospedagem dá, como `refs/pull/12/head` no GitHub, guardada em `refs/verbo/remote/…`), numa branch nova; a base dela segue a do projeto. A mensagem diz ao agente o número, o título, o link, as branches, o commit e a conta. O que fazer com a revisão está nas instruções do agente.
 
-O chat da execução ganha, além das leituras de sempre da hospedagem, duas ferramentas presas àquele pull request e àquela conta:
+O chat da execução ganha, além das leituras de sempre da hospedagem, três ferramentas presas àquele pull request e àquela conta:
 
 - `review_pull_request`: publica a revisão com o veredito (`event`: `approve`, `request-changes` ou `comment`), o texto (`body`) e, se quiser, comentários em linhas (`comments`: `path`, `line`, `body`). A revisão fica no commit revisado.
-- `merge_pull_request`: faz o merge (`method`: `merge`, `squash` ou `rebase`), só se a ponta do pull request ainda for o commit revisado (`--match-head-commit` no GitHub): um push depois da revisão barra o merge.
+- `merge_pull_request`: faz o merge (`method`: `merge`, `squash` ou `rebase`), só se a ponta do pull request ainda for o commit revisado (`--match-head-commit` no GitHub): um push de outra pessoa depois da revisão barra o merge.
+
+- `push_pull_request_branch`: manda os commits da cópia (o `HEAD`) para a branch do pull request, sem forçar, como depois de trazer a base com merge e resolver um conflito, ou de corrigir um check. Só vale com a branch no mesmo repositório (de um fork, não aparece). O commit mandado passa a ser o revisado (gravado no chat): o merge vale para ele, na mesma conversa.
 
 Um chat sem revisão (ou numa máquina sem a conta) não tem essas ferramentas.
 
