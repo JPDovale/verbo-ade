@@ -12,15 +12,28 @@ export interface Opened {
   readonly connection: string | null;
 }
 
-/** Leva o runtime do chat ao rascunho: o modelo e o esforço, e as escolhas que o harness declara. */
+/** As ferramentas que o runtime lista na chave dada (nenhuma, se ela não é uma lista). */
+function toolsOf(runtime: Runtime, key: string): readonly string[] {
+  const listed = runtime[key];
+  return Array.isArray(listed) ? listed : [];
+}
+
+/**
+ * Leva o runtime do chat ao rascunho: o modelo e o esforço, as escolhas que o harness declara e as
+ * ferramentas liberadas ou bloqueadas (as de um MCP também: sem elas, a próxima mensagem as tiraria).
+ */
 function load(editor: DraftEditor, runtime: Runtime): void {
   const harness = editor.harnesses.find((one) => one.id === runtime.provider);
   if (!harness) return;
   editor.change({ effort: harnessEffortOf(harness, runtime) });
   editor.chooseModel(runtime.model);
-  harness.settings.forEach((setting) =>
-    editor.permissions.choose(setting, settingOf(runtime, setting)),
-  );
+  const { permissions } = editor;
+  permissions.reset();
+  harness.settings.forEach((setting) => permissions.choose(setting, settingOf(runtime, setting)));
+  const ruled = harness.rules;
+  if (!ruled) return;
+  toolsOf(runtime, ruled.allow).forEach((tool) => permissions.chooseRule(tool, 'allow'));
+  toolsOf(runtime, ruled.deny).forEach((tool) => permissions.chooseRule(tool, 'deny'));
 }
 
 /**

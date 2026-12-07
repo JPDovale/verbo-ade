@@ -608,14 +608,14 @@ describe('WatchService', () => {
     await vi.waitFor(() => expect(w.turns.isRunning('2026-12-01-t2')).toBe(false));
   });
 
-  test('[TGWTCH-BUS-U07] a draft is passed over: the next ready one is reviewed', async () => {
+  test('[TGWTCH-BUS-U07] a draft is reviewed like the others: the oldest one is the turn', async () => {
     const w = world([[{ ...OLDEST, draft: true }, NEWER]]);
     w.arm('prs');
     expect(await w.watch.execute()).toStrictEqual({
       ok: true,
       value: { fired: ['prs'], problems: [] },
     });
-    expect(w.git.fetches).toStrictEqual([{ folder: w.repo, ref: 'refs/pull/13/head' }]);
+    expect(w.git.fetches).toStrictEqual([{ folder: w.repo, ref: 'refs/pull/12/head' }]);
     await vi.waitFor(() => expect(w.turns.isRunning(CHAT)).toBe(false));
   });
 

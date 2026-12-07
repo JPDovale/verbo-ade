@@ -21,7 +21,10 @@ export interface PermissionsEditor {
   readonly ruleOf: (tool: string) => Rule;
   /** Troca uma escolha, se o valor é uma das opções dela. */
   readonly choose: (setting: HarnessSetting, id: string) => void;
-  /** Troca a regra de uma ferramenta, se o valor é uma das regras. */
+  /**
+   * Troca a regra de uma ferramenta, se o valor é uma das regras. Uma ferramenta fora da lista do
+   * harness (a de um MCP) também vale: ela vai no runtime depois das dele.
+   */
   readonly chooseRule: (tool: string, id: string) => void;
   /** Volta tudo ao padrão (outro agente). */
   readonly reset: () => void;
@@ -65,8 +68,12 @@ export function usePermissions(): PermissionsEditor {
       );
       const ruled = harness.rules;
       if (!ruled) return settings;
-      const toolsWith = (rule: Rule): string[] =>
-        ruled.tools.filter((tool) => ruleOf(tool) === rule);
+      // As do harness e, depois delas, as que só têm regra (as de um MCP, vindas de um chat aberto).
+      const known = [
+        ...ruled.tools,
+        ...Object.keys(rules).filter((tool) => !ruled.tools.includes(tool)),
+      ];
+      const toolsWith = (rule: Rule): string[] => known.filter((tool) => ruleOf(tool) === rule);
       return { ...settings, [ruled.allow]: toolsWith('allow'), [ruled.deny]: toolsWith('deny') };
     },
   };

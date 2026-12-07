@@ -27,7 +27,7 @@ export interface Queued {
 /**
  * O pull request da vez num projeto, visto pela conta da hospedagem desta máquina que está entre as
  * que revisam (o login, sem diferença de maiúsculas): o mais antigo aberto no repositório do
- * `origin`, pronto (não rascunho), cujo commit da ponta nenhuma execução do gatilho revisou ainda. Um
+ * `origin` (rascunho também: os da fábrica abrem assim) cujo commit da ponta nenhuma execução do gatilho revisou ainda. Um
  * que ficou esperando uma pessoa não segura a fila: a conversa dele segue aberta, e o seguinte é a
  * vez. Revisado conta o commit que a execução guardou e o que a conversa dela tem agora (o que o
  * próprio agente mandou para a branch). À mão (`manual`), sem nenhum pendente, a vez é a do mais
@@ -50,7 +50,7 @@ export class QueueService {
     if (!open.ok) return open;
     const { repository, pulls } = open.value;
     const commits = this.reviewed(done.value.runs);
-    const pending = pulls.find((pull) => !pull.draft && !commits.has(keyOf(pull)));
+    const pending = pulls.find((pull) => !commits.has(keyOf(pull)));
     const pull = pending ?? (manual ? pulls[0] : undefined);
     if (pull === undefined) return ok(null);
     return ok({ pull, repository, login: account.value.login });

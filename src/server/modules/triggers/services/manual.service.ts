@@ -8,8 +8,8 @@ import type { QueueService } from './queue.service';
 
 /**
  * O disparo à mão, pela pessoa, fora do horário: um gatilho de horário dispara agora; um dos pull
- * requests revisa o da vez (o mais antigo pronto ainda não revisado; sem nenhum, o mais antigo
- * aberto, de novo). A execução que ainda roda segue sem outra por cima (o `FireService`).
+ * requests revisa o da vez (o mais antigo ainda não revisado; sem nenhum, o mais antigo aberto, de
+ * novo). A execução que ainda roda segue sem outra por cima (o `FireService`).
  */
 export class ManualService {
   constructor(

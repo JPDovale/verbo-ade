@@ -99,7 +99,7 @@ export class ReviewToolsService {
     return [
       {
         name: 'push_pull_request_branch',
-        description: `Manda os commits desta cópia (o HEAD) para a branch ${branch} ${which}, com a conta ${review.login} do ${label}, sem forçar: só vai se o HEAD contém a ponta dela, como depois de trazer a base com merge e resolver os conflitos, ou de corrigir um check. O commit novo passa a ser o revisado: o merge_pull_request vale para ele (espere os checks dele antes).`,
+        description: `Manda os commits desta cópia (o HEAD) para a branch ${branch} ${which}, com a conta ${review.login} do ${label}, sem forçar: só vai se o HEAD contém a ponta dela, como depois de trazer a base com merge e resolver os conflitos, ou de corrigir um check. O commit novo passa a ser o revisado: o merge_pull_request vale para ele.`,
         input: pushInput,
         start: () => this.pushed(session, folder, branch),
       },
@@ -126,7 +126,7 @@ export class ReviewToolsService {
       },
       {
         name: 'merge_pull_request',
-        description: `Faz o merge ${which}, ${as}, só se a ponta dele ainda é o commit revisado (a que você leu, ou a que você mesmo mandou com push_pull_request_branch); um commit de outra pessoa barra o merge. As regras do repositório (checks, aprovações) valem: se ele recusar, a resposta diz por quê.`,
+        description: `Faz o merge ${which}, ${as}, só se a ponta dele ainda é o commit revisado (a que você leu, ou a que você mesmo mandou com push_pull_request_branch); um commit de outra pessoa barra o merge. Um rascunho sai do rascunho antes. As regras do repositório (checks, aprovações) valem: se ele recusar, a resposta diz por quê.`,
         input: mergeInput,
         start: (given) => {
           const parsed = mergeInput.safeParse(given);

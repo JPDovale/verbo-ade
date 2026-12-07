@@ -150,19 +150,13 @@ describe('QueueService', () => {
     });
   });
 
-  test('[TGQUEU-BUS-U06] a draft and a commit already reviewed are passed over: the next ready one is the turn', async () => {
-    const draft = {
-      ...OLDEST,
-      number: 11,
-      commit: 'aaa111',
-      ref: 'refs/pull/11/head',
-      draft: true,
-    };
-    const w = world({ pulls: [{ ok: true, value: [draft, OLDEST, NEWER] }] });
+  test('[TGQUEU-BUS-U06] a commit already reviewed is passed over, and a draft is a turn like the others', async () => {
+    const draft = { ...NEWER, draft: true };
+    const w = world({ pulls: [{ ok: true, value: [OLDEST, draft] }] });
     w.state.record('/repo/loja', 'prs', runOf('abc123', 'c1'));
     expect(await w.queue.execute(QUEUED)).toStrictEqual({
       ok: true,
-      value: { pull: NEWER, repository: 'ana/loja', login: 'Ana' },
+      value: { pull: draft, repository: 'ana/loja', login: 'Ana' },
     });
   });
 
@@ -186,9 +180,8 @@ describe('QueueService', () => {
     });
   });
 
-  test('[TGQUEU-BUS-U09] with every open one reviewed or a draft there is no turn; by hand, the oldest open one again', async () => {
-    const draft = { ...NEWER, draft: true };
-    const w = world({ pulls: [{ ok: true, value: [OLDEST, draft] }] });
+  test('[TGQUEU-BUS-U09] with every open one reviewed there is no turn; by hand, the oldest open one again', async () => {
+    const w = world({ pulls: [{ ok: true, value: [OLDEST] }] });
     w.state.record('/repo/loja', 'prs', runOf('abc123', 'c1'));
     expect(await w.queue.execute(QUEUED)).toStrictEqual({ ok: true, value: null });
     expect(await w.queue.execute(QUEUED, true)).toStrictEqual({

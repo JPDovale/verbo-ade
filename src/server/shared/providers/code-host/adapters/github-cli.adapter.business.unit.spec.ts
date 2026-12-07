@@ -620,7 +620,9 @@ describe('GithubCliAdapter (github)', () => {
 
   test('[GHCLI-BUS-U15] merge merges the pull request by the method given, only at the reviewed commit', async () => {
     const { runner, calls } = scripted(
+      printing(0, 'false\n'),
       printing(0, '', '✓ Squashed and merged pull request #12\n'),
+      printing(0, 'false\n'),
       printing(1, '', 'GraphQL: Head branch was modified. Review and try the merge again.\n'),
     );
     const github = new GithubCliAdapter({ runner, baseEnv: BASE });
@@ -639,6 +641,17 @@ describe('GithubCliAdapter (github)', () => {
     });
     expect(calls[0]?.args).toStrictEqual([
       'pr',
+      'view',
+      '12',
+      '--repo',
+      'ana/loja',
+      '--json',
+      'isDraft',
+      '--jq',
+      '.isDraft',
+    ]);
+    expect(calls[1]?.args).toStrictEqual([
+      'pr',
       'merge',
       '12',
       '--repo',
@@ -647,6 +660,37 @@ describe('GithubCliAdapter (github)', () => {
       '--match-head-commit',
       'abc123',
     ]);
-    expect(calls[0]?.env).toStrictEqual(ACCOUNT_ENV);
+    expect(calls[1]?.env).toStrictEqual(ACCOUNT_ENV);
+  });
+
+  test('[GHCLI-BUS-U16] a draft leaves the draft before the merge; if it cannot, there is no merge', async () => {
+    const { runner, calls } = scripted(
+      printing(0, 'true\n'),
+      printing(0, '', '✓ Pull request #12 is marked as "ready for review"\n'),
+      printing(0, '', '✓ Merged pull request #12\n'),
+      printing(0, 'true\n'),
+      printing(1, '', 'GraphQL: Resource not accessible by integration\n'),
+    );
+    const github = new GithubCliAdapter({ runner, baseEnv: BASE });
+    const merge = { method: 'merge' as const, commit: 'abc123' };
+    expect(await github.merge('/privada/github/conta', 'ana/loja', 12, merge)).toStrictEqual({
+      ok: true,
+      value: '✓ Merged pull request #12',
+    });
+    expect(calls.map((call) => call.args.slice(0, 2))).toStrictEqual([
+      ['pr', 'view'],
+      ['pr', 'ready'],
+      ['pr', 'merge'],
+    ]);
+    expect(calls[1]?.args).toStrictEqual(['pr', 'ready', '12', '--repo', 'ana/loja']);
+    expect(await github.merge('/privada/github/conta', 'ana/loja', 12, merge)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'merge-failed',
+        message:
+          'O pull request não saiu do rascunho: GraphQL: Resource not accessible by integration',
+      },
+    });
+    expect(calls.length).toBe(5);
   });
 });

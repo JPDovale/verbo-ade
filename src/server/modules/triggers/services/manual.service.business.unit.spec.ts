@@ -513,7 +513,7 @@ function world(pulls: Pulls) {
 }
 
 describe('ManualService', () => {
-  test('[TGMANU-BUS-U01] by hand, with no ready one left to review, a pull request trigger reviews the oldest open one, even a draft', async () => {
+  test('[TGMANU-BUS-U01] by hand, a pull request trigger reviews the oldest open one not reviewed yet, a draft too', async () => {
     const w = world([
       { ...OLDEST, draft: true },
       { ...NEWER, draft: true },
@@ -553,8 +553,16 @@ describe('ManualService', () => {
     expect(w.github.calls).toStrictEqual([]);
   });
 
-  test('[TGMANU-BUS-U05] by hand, the turn is the oldest ready one not reviewed yet', async () => {
-    const w = world([{ ...OLDEST, draft: true }, NEWER]);
+  test('[TGMANU-BUS-U05] by hand, the turn is the oldest one not reviewed yet', async () => {
+    const w = world([OLDEST, NEWER]);
+    w.state.record(w.repo, 'prs', {
+      scheduled: NOW,
+      at: NOW,
+      late: false,
+      manual: false,
+      pull: { number: 12, title: OLDEST.title, url: OLDEST.url, commit: OLDEST.commit },
+      chat: 'antes',
+    });
     const fired = await w.manual.execute(w.repo, 'prs');
     expect(fired.ok && fired.value.pull?.number).toBe(13);
     expect(w.git.fetches).toStrictEqual([{ folder: w.repo, ref: 'refs/pull/13/head' }]);

@@ -473,6 +473,9 @@ export class GithubCliAdapter extends CodeHostProvider {
     number: number,
     merge: Merge,
   ): Promise<Result<string, AppError>> {
+    // Um rascunho não entra: ele sai do rascunho antes (os pull requests da fábrica abrem assim).
+    const ready = await this.ready(home, repository, number);
+    if (!ready.ok) return ready;
     const output = await this.options.runner.run(
       this.binary,
       [
@@ -492,6 +495,35 @@ export class GithubCliAdapter extends CodeHostProvider {
     return fail({
       code: 'merge-failed',
       message: `O merge não foi feito: ${lastLine(output.value)}`,
+    });
+  }
+
+  /** Tira o pull request do rascunho, se ele está nele: `true` quando tirou. */
+  private async ready(
+    home: string,
+    repository: string,
+    number: number,
+  ): Promise<Result<boolean, AppError>> {
+    const env = this.environment(home);
+    const which = [String(number), '--repo', repository];
+    const viewed = await this.options.runner.run(
+      this.binary,
+      ['pr', 'view', ...which, '--json', 'isDraft', '--jq', '.isDraft'],
+      env,
+    );
+    if (!viewed.ok) return viewed;
+    if (viewed.value.code !== 0)
+      return fail({
+        code: 'merge-failed',
+        message: `O merge não foi feito: ${lastLine(viewed.value)}`,
+      });
+    if (viewed.value.stdout.trim() !== 'true') return ok(false);
+    const marked = await this.options.runner.run(this.binary, ['pr', 'ready', ...which], env);
+    if (!marked.ok) return marked;
+    if (marked.value.code === 0) return ok(true);
+    return fail({
+      code: 'merge-failed',
+      message: `O pull request não saiu do rascunho: ${lastLine(marked.value)}`,
     });
   }
 

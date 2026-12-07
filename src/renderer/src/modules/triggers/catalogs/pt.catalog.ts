@@ -36,7 +36,7 @@ export const ptCatalog: Wording = {
   timezone: 'Fuso',
   upcoming: 'Próximos horários',
   pullsHint:
-    'O agente revisa os pull requests abertos no repositório um de cada vez, do mais antigo para o mais novo, pulando os rascunhos. Um que fica esperando uma pessoa não segura a fila: responda na conversa dele, na barra lateral, e o agente segue dali. Um commit novo de outra pessoa chama o agente de novo. Só as contas da lista revisam, aprovam e fazem o merge: a fila anda numa máquina com uma delas conectada.',
+    'O agente revisa os pull requests abertos no repositório um de cada vez, do mais antigo para o mais novo, rascunhos também. Um que fica esperando uma pessoa não segura a fila: responda na conversa dele, na barra lateral, e o agente segue dali. Um commit novo de outra pessoa chama o agente de novo. Só as contas da lista revisam, aprovam e fazem o merge: a fila anda numa máquina com uma delas conectada.',
   pullsSummary: 'Pull requests abertos, um de cada vez',
   reviewers: 'Contas que revisam e fazem o merge (logins, separados por vírgula)',
   pullsTitle: 'Revisão de pull requests',

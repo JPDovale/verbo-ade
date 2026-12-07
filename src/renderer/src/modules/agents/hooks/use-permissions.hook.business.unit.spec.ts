@@ -81,4 +81,16 @@ describe('usePermissions', () => {
       disallowedTools: [],
     });
   });
+
+  test('[AGPRMK-BUS-U06] a tool outside the list of the harness keeps its rule, after the ones of the harness', () => {
+    const { result } = renderHook(() => usePermissions());
+    act(() => result.current.chooseRule('mcp__loja__list_tasks', 'allow'));
+    act(() => result.current.chooseRule('Read', 'allow'));
+    act(() => result.current.chooseRule('mcp__loja__delete_task', 'deny'));
+    expect(result.current.grantedBy(CLAUDE)).toStrictEqual({
+      permissionMode: 'default',
+      allowedTools: ['Read', 'mcp__loja__list_tasks'],
+      disallowedTools: ['mcp__loja__delete_task'],
+    });
+  });
 });

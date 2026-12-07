@@ -14,7 +14,7 @@ export interface Watch {
 
 /**
  * A olhada nos gatilhos dos pull requests ligados para a pessoa nos projetos abertos: o agente revisa
- * o pull request da vez (o `QueueService`: o mais antigo aberto, pronto, num commit que ainda não foi
+ * o pull request da vez (o `QueueService`: o mais antigo aberto, rascunho ou não, num commit que ainda não foi
  * revisado), um de cada vez. Enquanto alguma conversa do gatilho roda (a revisão nova, ou uma antiga
  * em que a pessoa escreveu), nada sai. Um commit já revisado não dispara de novo; um commit novo, de
  * outra pessoa, sim. Um pull request que ficou esperando uma pessoa não segura os seguintes.
