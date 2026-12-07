@@ -7,6 +7,7 @@ import {
   chatFileStored,
   chatIdSchema,
   contextFileStored,
+  opensTurn,
   type Chat,
   type ChatContext,
   type ChatEvent,
@@ -270,7 +271,7 @@ export class TranscriptsRepository {
       const tail = this.documents.readTail(path, bytes);
       if (!tail.ok) return tail.error.code === 'not-found' ? ok([]) : tail;
       const events = parseText(tail.value.text, tail.value.whole, chat.createdAt);
-      const start = events.findLastIndex((event) => event.type === 'user');
+      const start = events.findLastIndex(opensTurn);
       if (start >= 0) return ok(events.slice(start));
       if (tail.value.whole) return ok(events);
     }

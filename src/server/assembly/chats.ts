@@ -15,6 +15,7 @@ import { SeenHandler } from '../modules/chats/handlers/seen.handler';
 import { StatusesHandler } from '../modules/chats/handlers/statuses.handler';
 import { SendHandler } from '../modules/chats/handlers/send.handler';
 import { SpecHandler } from '../modules/chats/handlers/spec.handler';
+import { SteerHandler } from '../modules/chats/handlers/steer.handler';
 import { StopHandler } from '../modules/chats/handlers/stop.handler';
 import { IgnoreRepository } from '../modules/chats/repositories/ignore.repository';
 import { LinksRepository } from '../modules/chats/repositories/links.repository';
@@ -70,6 +71,7 @@ import { SendService } from '../modules/chats/services/send.service';
 import { SpecService } from '../modules/chats/services/spec.service';
 import { SpecifyService } from '../modules/chats/services/specify.service';
 import { SpotService } from '../modules/chats/services/spot.service';
+import { SteerService } from '../modules/chats/services/steer.service';
 import { StopService } from '../modules/chats/services/stop.service';
 import { SubagentsService } from '../modules/chats/services/subagents.service';
 import { SweepService } from '../modules/chats/services/sweep.service';
@@ -299,6 +301,7 @@ export function chats(base: Base, needs: ChatsNeeds): Assembled<Chats> {
       new CallHandler(chat.create),
       new HistoryHandler(new HistoryService(transcripts, links, turns)),
       new SendHandler(send, chat.tasks),
+      new SteerHandler(new SteerService(turns, transcripts, spot)),
       new StopHandler(turn.stop),
       new AnswerHandler(new AnswerService(turns, metrics.runs)),
       new ActivityHandler(new ActivityService(turns)),

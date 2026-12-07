@@ -1,5 +1,5 @@
 import { chatsEvents } from '../../../../shared/contracts/chats.contract';
-import type { Answer, Arriving, Ask, Pending } from '../../../../shared/schemas/chat.schema';
+import type { Answer, Arriving, Ask, Pending, Steer } from '../../../../shared/schemas/chat.schema';
 import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
 
 /** Um pedido esperando a pessoa: o id, o pedido e como entregar a resposta ao turno. */
@@ -15,6 +15,8 @@ interface Running {
   readonly id: string;
   stop: (() => void) | undefined;
   stopped: boolean;
+  /** Como levar uma mensagem da pessoa ao turno (nenhum: o provedor não aceita, ou ainda não disse). */
+  steer: Steer | undefined;
   /** Os turnos que param junto com este (os dos subagentes que ele chamou). */
   readonly followers: Set<string>;
   arriving: Arriving | null;
@@ -61,6 +63,7 @@ export class TurnsRepository {
       id,
       stop: undefined,
       stopped: false,
+      steer: undefined,
       followers: new Set(),
       arriving: null,
       waiting: null,
@@ -92,6 +95,18 @@ export class TurnsRepository {
     if (!turn) return;
     turn.stop = stop;
     if (turn.stopped) stop();
+  }
+
+  /** Guarda como levar uma mensagem da pessoa ao turno do chat. */
+  bindSteer(chat: string, steer: Steer): void {
+    const turn = this.running.get(chat);
+    if (turn) turn.steer = steer;
+  }
+
+  /** Como levar uma mensagem ao turno do chat (nenhum sem turno, parado, ou de um provedor que não aceita). */
+  steerOf(chat: string): Steer | undefined {
+    const turn = this.running.get(chat);
+    return turn?.stopped === false ? turn.steer : undefined;
   }
 
   /** Marca o turno como parado e o interrompe (se o provedor já entregou como); `false` sem turno. */

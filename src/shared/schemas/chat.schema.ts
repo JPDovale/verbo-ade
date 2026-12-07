@@ -229,6 +229,8 @@ export const chatEventSchema = z.discriminatedUnion('type', [
     at,
     text: z.string(),
     images: z.array(chatPathSchema),
+    /** Mandada no meio de um turno que já rodava: ela não abre um turno, entra nele. */
+    steered: z.literal(true).optional(),
   }),
   /** Um trecho de texto do assistente. */
   z.strictObject({ type: z.literal('text'), at, text: z.string() }),
@@ -317,6 +319,11 @@ export type MediaType = z.infer<typeof mediaTypeSchema>;
 export type Arriving = z.infer<typeof partialSchema>;
 export type Ask = z.infer<typeof askSchema>;
 export type Answer = z.infer<typeof answerSchema>;
+
+/** Se o evento abre um turno: a mensagem da pessoa, menos a mandada no meio de um que já rodava. */
+export function opensTurn(event: ChatEvent): boolean {
+  return event.type === 'user' && event.steered !== true;
+}
 
 /** A negativa de um pedido: o que o turno recebe quando ele para antes da resposta, ou o prazo passa. */
 export function refusalOf(ask: Ask): Answer {
@@ -458,6 +465,15 @@ export interface TurnImage {
   readonly data: string;
 }
 
+/** O que a pessoa manda a um turno que está rodando: o texto e as imagens (já gravadas). */
+export interface SteerMessage {
+  readonly text: string;
+  readonly images: readonly TurnImage[];
+}
+
+/** Leva a mensagem ao turno que está rodando: o erro quando ele não a aceita (já terminando, por exemplo). */
+export type Steer = (message: SteerMessage) => Promise<Result<true, AppError>>;
+
 /** Um turno para o provedor: o que a pessoa mandou, onde ele trabalha e de que conversa continua. */
 export interface Turn {
   readonly prompt: string;
@@ -488,6 +504,11 @@ export interface Turn {
   readonly onSession?: (session: string) => void;
   /** Recebe como interromper o turno (o provedor chama logo ao começar). */
   readonly onStop: (stop: () => void) => void;
+  /**
+   * Recebe como levar ao turno uma mensagem da pessoa sem esperar que ele termine (o provedor que
+   * sabe fazer isso chama logo ao começar): ela entra no meio, entre um passo e outro do agente.
+   */
+  readonly onSteer?: (steer: Steer) => void;
   /** Consumo próprio deste turno, quando o provedor informa. */
   readonly onTokens?: (tokens: Tokens) => void;
   /**

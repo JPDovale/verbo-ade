@@ -18,7 +18,13 @@ import type { PicturesService } from './pictures.service';
  * do provedor, a sessão do provedor (assim que ele a conhece) ou o fim do turno.
  */
 export type Entry =
-  | { readonly kind: 'user'; readonly text: string; readonly images: readonly ImageInput[] }
+  | {
+      readonly kind: 'user';
+      readonly text: string;
+      readonly images: readonly ImageInput[];
+      /** Mandada no meio do turno que já roda (não abre um turno). */
+      readonly steered?: boolean;
+    }
   | { readonly kind: 'resume' }
   | { readonly kind: 'session'; readonly session: string }
   | { readonly kind: 'event'; readonly event: TurnEvent }
@@ -125,6 +131,7 @@ export class RecordService {
       at,
       text: entry.text,
       images: paths,
+      ...(entry.steered === true ? { steered: true as const } : {}),
     });
     if (!appended.ok) return appended;
     // Uma mensagem nova retoma a tarefa abandonada (ou começa outra depois da concluída) e leva o

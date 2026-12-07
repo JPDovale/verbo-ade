@@ -6,13 +6,15 @@ import type {
   SDKMessage,
   SDKResultError,
   SDKResultSuccess,
+  SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 import { existsSync } from 'node:fs';
 import { assert, describe, expect, test } from 'vitest';
 import type { CommandOutput, CommandRunner } from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
-import type { Turn } from '../../../../../shared/schemas/chat.schema';
+import type { Steer, Turn } from '../../../../../shared/schemas/chat.schema';
+import type { Tokens } from '../../../../../shared/schemas/metrics.schema';
 import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { AgentSdkAdapter, type AgentSdkOptions } from './agent-sdk.adapter';
 
@@ -614,5 +616,99 @@ describe('AgentSdkAdapter.converse (session)', () => {
       ['WebFetch', 'Agent', 'Task'],
       ['WebFetch'],
     ]);
+  });
+});
+
+/** O texto de uma mensagem da entrada do turno e a prioridade dela (a primeira não tem). */
+function said(message: SDKUserMessage): [string, string | undefined] {
+  const { content } = message.message;
+  if (typeof content === 'string') return [content, message.priority];
+  const last = content.at(-1);
+  return [last?.type === 'text' ? last.text : '', message.priority];
+}
+
+/** O `steer` antes de o turno dar o dele: aceita sem fazer nada. */
+const UNSTEERED: Steer = () => Promise.resolve(ok(true));
+
+/**
+ * Um turno do Claude Code que lê a primeira mensagem, recebe uma no meio (pelo `steer` que o turno
+ * deu) e a lê; `stamped` diz se a resposta seguinte conta que a consumiu.
+ */
+function steered(stamped: boolean): {
+  turn: Turn;
+  query: AgentSdkOptions['query'];
+  inbox: SDKUserMessage[];
+  late: () => ReturnType<Steer>;
+  spent: Tokens[];
+} {
+  const inbox: SDKUserMessage[] = [];
+  const spent: Tokens[] = [];
+  let steer = UNSTEERED;
+  const turn: Turn = {
+    prompt: 'Faça o login',
+    images: [],
+    cwd: '/work',
+    runtime: {
+      provider: 'claude-code',
+      model: 'claude-opus-5-5',
+      effort: 'high',
+      permissionMode: 'default',
+      allowedTools: [],
+      disallowedTools: [],
+    },
+    session: undefined,
+    mcp: [],
+    onStop: () => {},
+    onSteer: (given) => {
+      steer = given;
+    },
+    onTokens: (tokens) => spent.push(tokens),
+    ask: () => Promise.resolve({ kind: 'permission', decision: 'deny' }),
+  };
+  const query: AgentSdkOptions['query'] = ({ prompt }) =>
+    (async function* () {
+      assert(typeof prompt !== 'string', 'a entrada é uma fila');
+      const reading = prompt[Symbol.asyncIterator]();
+      const first = await reading.next();
+      if (first.done !== true) inbox.push(first.value);
+      yield STATUS;
+      await steer({ text: 'use o banco de testes', images: [] });
+      const second = await reading.next();
+      if (second.done === true) return;
+      inbox.push(second.value);
+      const uuids = stamped ? [second.value.uuid ?? ''] : [];
+      yield Object.assign({}, STATUS, { user_message_uuids: uuids });
+      yield success('primeiro');
+      yield success('segundo');
+    })();
+  return { turn, query, inbox, late: () => steer({ text: 'tarde', images: [] }), spent };
+}
+
+describe('AgentSdkAdapter.converse (steer)', () => {
+  test('[CLAUDE-BUS-U22] a message sent in the middle enters the input at the next step and the turn ends at the result that read it', async () => {
+    const { turn, query, inbox, spent } = steered(true);
+    const ended = await adapter(scripted().runner, query).converse(SUBSCRIPTION, turn, () => {});
+    expect(ended).toStrictEqual({ ok: true, value: { session: 's1', ok: true } });
+    expect(spent.map((one) => one.output)).toStrictEqual([1]);
+    expect(inbox.map(said)).toStrictEqual([
+      ['Faça o login', undefined],
+      ['use o banco de testes', 'next'],
+    ]);
+  });
+
+  test('[CLAUDE-BUS-U23] a message the result did not read keeps the turn until the next result, with the spend of both', async () => {
+    const { turn, query, spent } = steered(false);
+    await adapter(scripted().runner, query).converse(SUBSCRIPTION, turn, () => {});
+    expect(spent.at(-1)).toStrictEqual({
+      input: { total: 2, cacheRead: 0, cacheWrite: 0 },
+      output: 2,
+    });
+  });
+
+  test('[CLAUDE-BUS-U24] after the turn ends a message is refused', async () => {
+    const { turn, query, late } = steered(true);
+    await adapter(scripted().runner, query).converse(SUBSCRIPTION, turn, () => {});
+    const refused = await late();
+    expect(refused.ok ? '' : refused.error.code).toBe('turn-ending');
   });
 });

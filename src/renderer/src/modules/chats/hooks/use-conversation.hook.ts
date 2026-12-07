@@ -31,6 +31,11 @@ export interface Conversation {
     target?: string,
     change?: Change,
   ) => Promise<AppError | undefined>;
+  /**
+   * Leva a mensagem ao turno que está rodando no chat aberto, sem esperar ele terminar: o erro, se
+   * ela não entrou.
+   */
+  readonly steer: (message: Message) => Promise<AppError | undefined>;
   /** Interrompe o turno do chat aberto. */
   readonly stop: () => Promise<void>;
   /** Responde o pedido que o turno do chat aberto fez (uma permissão, perguntas). */
@@ -115,6 +120,16 @@ export function useConversation(
         release(target);
         await load(target);
       }
+    },
+    steer: async (message) => {
+      if (id === undefined) return { code: 'no-chat', message: 'Nenhum chat aberto.' };
+      const steered = await window.verbo.chats.steer({
+        id,
+        text: message.text,
+        images: [...message.images],
+      });
+      await load(id);
+      return steered.ok ? undefined : steered.error;
     },
     stop: async () => {
       if (id !== undefined) await window.verbo.chats.stop({ id });

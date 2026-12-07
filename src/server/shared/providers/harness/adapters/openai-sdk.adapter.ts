@@ -22,8 +22,10 @@ import {
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import {
   type AppTool,
+  type SteerMessage,
   type Turn,
   type TurnEvent,
+  type TurnImage,
   type TurnOutcome,
 } from '../../../../../shared/schemas/chat.schema';
 import {
@@ -377,6 +379,17 @@ const PROMPTS: Readonly<Record<string, ZodType<CodexPrompt, unknown>>> = {
   'item/tool/requestUserInput': codexInputAskSchema,
 };
 
+/** Quanto a mensagem do meio do turno espera o Codex dizer que a recebeu (em ms). */
+const STEER_WAIT = 30_000;
+
+/** O que a pessoa manda ao Codex: o texto e as imagens (pelo caminho delas). */
+function inputOf(text: string, images: readonly TurnImage[]): Record<string, unknown>[] {
+  return [
+    { type: 'text', text },
+    ...images.map((image) => ({ type: 'localImage', path: image.path })),
+  ];
+}
+
 /**
  * Um turno do chat no app-server: abre (ou retoma) a thread, manda a mensagem e traduz o que chega
  * em eventos do chat; os pedidos de aprovação viram perguntas à pessoa, e o turno espera a resposta.
@@ -421,6 +434,7 @@ class Conversation {
   /** O turno inteiro: como ele terminou, ou por que o Codex parou. */
   async execute(runtime: CodexRuntime): Promise<Result<TurnOutcome, AppError>> {
     this.turn.onStop(() => this.stop());
+    this.turn.onSteer?.((message) => this.steer(message));
     const tools = appToolsOf(this.turn);
     const exposed =
       tools.length > 0 && this.setup.expose ? await this.setup.expose(tools) : undefined;
@@ -462,10 +476,7 @@ class Conversation {
     if (!built.ok) return built.error.message;
     const problem = await this.thread(built.value);
     if (problem !== undefined) return problem;
-    const input = [
-      { type: 'text', text: this.turn.prompt },
-      ...this.turn.images.map((image) => ({ type: 'localImage', path: image.path })),
-    ];
+    const input = inputOf(this.turn.prompt, this.turn.images);
     const effort = runtime.reasoningEffort;
     const started = await this.rpc.request('turn/start', { threadId: this.session, input, effort });
     const begun = codexTurnSchema.safeParse(started.result);
@@ -504,6 +515,30 @@ class Conversation {
         value: hook.currentHash,
         mergeStrategy: 'upsert',
       });
+  }
+
+  /**
+   * Leva ao turno do Codex a mensagem que a pessoa mandou no meio dele (`turn/steer`): só depois que
+   * ele começou e antes de terminar.
+   */
+  private async steer(message: SteerMessage): Promise<Result<true, AppError>> {
+    if (this.session === undefined || this.turnId === undefined || this.ended || this.stopped)
+      return fail({
+        code: 'not-steerable',
+        message: 'O turno do Codex ainda não começou ou já terminou.',
+      });
+    const steered = await this.rpc.request(
+      'turn/steer',
+      {
+        threadId: this.session,
+        input: inputOf(message.text, message.images),
+        expectedTurnId: this.turnId,
+      },
+      STEER_WAIT,
+    );
+    if (steered.error)
+      return fail({ code: 'not-steerable', message: `O Codex recusou: ${steered.error.message}` });
+    return ok(true);
   }
 
   /** Interrompe o turno: pede ao Codex para parar e não espera mais nada. */

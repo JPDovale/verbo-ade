@@ -201,7 +201,10 @@ export class ScriptedMock extends HarnessProvider {
     readonly method: 'status' | 'login' | 'ask' | 'converse' | 'usage' | 'tools';
     readonly account: AccountEnvironment;
     readonly question?: Question;
-    readonly turn?: Omit<Turn, 'onStop' | 'ask' | 'calls' | 'onSession' | 'onTokens' | 'commands'>;
+    readonly turn?: Omit<
+      Turn,
+      'onStop' | 'ask' | 'calls' | 'onSession' | 'onTokens' | 'onSteer' | 'commands'
+    >;
     readonly servers?: readonly McpServer[];
   }[] = [];
 
@@ -274,7 +277,16 @@ export class ScriptedMock extends HarnessProvider {
     turn: Turn,
     emit: (event: TurnEvent) => void,
   ): Promise<Result<TurnOutcome, AppError>> {
-    const { onStop, ask, calls, onSession, onTokens: _tokens, commands, ...rest } = turn;
+    const {
+      onStop,
+      ask,
+      calls,
+      onSession,
+      onTokens: _tokens,
+      onSteer: _steer,
+      commands,
+      ...rest
+    } = turn;
     this.calls.push({ method: 'converse', account, turn: rest });
     onStop(() => {
       this.stops += 1;

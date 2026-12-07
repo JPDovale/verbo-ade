@@ -2,7 +2,7 @@ import { background } from '../../../../shared/kernel/background';
 import { thrown } from '../../../../shared/kernel/log';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
-import type { Chat, ChatEvent } from '../../../../shared/schemas/chat.schema';
+import { opensTurn, type Chat, type ChatEvent } from '../../../../shared/schemas/chat.schema';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { TurnsRepository } from '../repositories/turns.repository';
 import type { RecordService } from './record.service';
@@ -23,7 +23,7 @@ interface Pending {
 
 /** O último turno, se ele ficou sem o `end` (o servidor parou no meio dele). */
 function pendingOf(events: readonly ChatEvent[]): Pending | undefined {
-  const start = events.findLastIndex((event) => event.type === 'user');
+  const start = events.findLastIndex(opensTurn);
   const end = events.findLastIndex((event) => event.type === 'end');
   const user = events[start];
   if (user?.type !== 'user' || end > start) return undefined;

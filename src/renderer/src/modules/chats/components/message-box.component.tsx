@@ -120,6 +120,7 @@ export function MessageBoxComponent({
       controls={<ControlsComponent fresh={fresh} live={live} shown={shown} workspace={workspace} />}
       disabled={opened === undefined ? account === undefined : change === undefined}
       onSend={send}
+      onSteer={conversation.steer}
       onStop={() => void conversation.stop()}
       placeholder={invitation}
       running={conversation.running}

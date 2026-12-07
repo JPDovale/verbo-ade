@@ -54,12 +54,47 @@ function Attachments({
   );
 }
 
+/**
+ * Os botões do fim da caixa: o de parar enquanto o turno roda e o de enviar (no meio do turno, o que
+ * manda sem esperar ele terminar), quando há como enviar.
+ */
+function Actions({
+  running,
+  blocked,
+  onSubmit,
+  onStop,
+}: {
+  readonly running: boolean;
+  readonly blocked: boolean;
+  readonly onSubmit: (() => void) | undefined;
+  readonly onStop: () => void;
+}): ReactElement {
+  const wording = useWording();
+  return (
+    <>
+      {running && <IconButton icon="stop" label={wording.stop} onPress={onStop} shape="small" />}
+      {onSubmit && (
+        <IconButton
+          disabled={blocked}
+          icon="send"
+          label={running ? wording.steer : wording.send}
+          onPress={onSubmit}
+          shape="small"
+          tone="accent"
+        />
+      )}
+    </>
+  );
+}
+
 export interface ComposerProps {
   /** Há um turno rodando: no lugar de enviar, o botão de parar. */
   readonly running: boolean;
   /** Sem como mandar (nenhuma conta): nada é enviado. */
   readonly disabled: boolean;
   readonly onSend: (message: Message) => Promise<AppError | undefined>;
+  /** Manda a mensagem ao turno que está rodando, sem esperar ele terminar (sem: só depois dele). */
+  readonly onSteer?: ((message: Message) => Promise<AppError | undefined>) | undefined;
   readonly onStop: () => void;
   /** Os seletores de como o chat roda, na linha de baixo da caixa (num chat aberto, nenhum). */
   readonly controls?: ReactNode;
@@ -69,13 +104,15 @@ export interface ComposerProps {
 
 /**
  * A caixa de mensagem, presa embaixo da janela, com tudo dentro: as imagens anexadas, o texto
- * (Enter envia; Ctrl+Enter quebra a linha) e, embaixo, o + de anexar, os seletores de como o chat roda e o botão de enviar,
- * que vira o de parar enquanto o turno roda.
+ * (Enter envia; Ctrl+Enter quebra a linha) e, embaixo, o + de anexar, os seletores de como o chat roda e o botão de enviar.
+ * Enquanto o turno roda, o de parar fica ao lado; com `onSteer`, o de enviar continua ali e a mensagem
+ * entra no meio do turno, sem esperar ele terminar.
  */
 export function ComposerComponent({
   running,
   disabled,
   onSend,
+  onSteer,
   onStop,
   controls,
   placeholder,
@@ -85,13 +122,19 @@ export function ComposerComponent({
   const [images, setImages] = useState<readonly ImageInput[]>([]);
   const [failure, setFailure] = useState<string>();
   const empty = text.trim() === '' && images.length === 0;
+  const deliver = running ? onSteer : onSend;
+  const hint = running && onSteer ? wording.steerHint : (placeholder ?? wording.messageHint);
   const submit = async (): Promise<void> => {
-    if (empty || disabled || running) return;
+    if (empty || disabled || deliver === undefined) return;
     setText('');
     setImages([]);
     setFailure(undefined);
-    const error = await onSend({ text, images });
-    if (error) setFailure(error.message);
+    const error = await deliver({ text, images });
+    if (!error) return;
+    setFailure(error.message);
+    // O que não entrou volta à caixa, para não se perder.
+    setText((current) => (current === '' ? text : current));
+    setImages((current) => (current.length === 0 ? images : current));
   };
   return (
     <>
@@ -106,7 +149,7 @@ export function ComposerComponent({
           label={wording.message}
           onChange={setText}
           onSubmit={() => void submit()}
-          placeholder={placeholder ?? wording.messageHint}
+          placeholder={hint}
           value={text}
           variant="bare"
         />
@@ -120,18 +163,12 @@ export function ComposerComponent({
           />
           {controls}
           <Spacer />
-          {running ? (
-            <IconButton icon="stop" label={wording.stop} onPress={onStop} shape="small" />
-          ) : (
-            <IconButton
-              disabled={disabled || empty}
-              icon="send"
-              label={wording.send}
-              onPress={() => void submit()}
-              shape="small"
-              tone="accent"
-            />
-          )}
+          <Actions
+            blocked={disabled || empty}
+            onStop={onStop}
+            onSubmit={deliver && (() => void submit())}
+            running={running}
+          />
         </Stack>
       </InputBox>
       {failure && (

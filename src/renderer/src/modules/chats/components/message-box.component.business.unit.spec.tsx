@@ -70,6 +70,7 @@ function conversationOf(asked: Asked): Conversation {
       asked.sent.push(`${message.text}→${target ?? ''}:${change?.connection ?? ''}`);
       return DONE;
     },
+    steer: () => DONE,
     stop: () => Promise.resolve(),
     answer: () => Promise.resolve(),
   };

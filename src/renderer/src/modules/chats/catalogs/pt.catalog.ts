@@ -28,6 +28,8 @@ export const ptCatalog: Wording = {
   evalUnfinished: 'não terminou',
   evalExit: (code) => `código ${code}`,
   send: 'Enviar',
+  steer: 'Enviar agora, sem esperar o turno terminar',
+  steerHint: 'Acrescente algo enquanto o agente trabalha… (Enter envia agora)',
   stop: 'Parar',
   attach: 'Anexar imagens',
   removeImage: (name) => `Tirar ${name}`,

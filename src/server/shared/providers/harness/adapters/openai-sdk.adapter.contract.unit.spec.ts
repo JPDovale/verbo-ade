@@ -10,7 +10,13 @@ import type {
 } from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
-import type { Answer, Ask, Turn, TurnEvent } from '../../../../../shared/schemas/chat.schema';
+import type {
+  Answer,
+  Ask,
+  Steer,
+  Turn,
+  TurnEvent,
+} from '../../../../../shared/schemas/chat.schema';
 import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
 import type { Tokens } from '../../../../../shared/schemas/metrics.schema';
 import { OpenaiSdkAdapter, type OpenaiSdkOptions } from './openai-sdk.adapter';
@@ -675,6 +681,59 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       reasoningEffort: 'low',
       approvalPolicy: 'never',
       sandbox: 'read-only',
+    });
+  });
+});
+
+/** O `steer` antes de o turno dar o dele: aceita sem fazer nada. */
+const UNSTEERED: Steer = () => Promise.resolve(ok(true));
+
+/** Um turno em que a pessoa manda uma mensagem logo que a thread é conhecida, e de novo no fim. */
+function steering(): { turn: Turn; sent: () => ReturnType<Steer>; again: () => ReturnType<Steer> } {
+  let steer = UNSTEERED;
+  let sent = UNSTEERED({ text: '', images: [] });
+  const image = { path: '/c1/attachments/tela.png', mediaType: 'image/png' as const, data: 'x' };
+  const turn = turnOf({
+    onSteer: (given) => {
+      steer = given;
+    },
+    onSession: () => {
+      sent = steer({ text: 'e os testes', images: [image] });
+    },
+  });
+  return { turn, sent: () => sent, again: () => steer({ text: 'tarde', images: [] }) };
+}
+
+describe('OpenaiSdkAdapter.converse (steer)', () => {
+  test('[CODEX-CTR-U19] a message sent in the middle goes to the running turn by turn/steer, with the images by their path; after the end it is refused', async () => {
+    const { turn, sent, again } = steering();
+    const steered = [result(4, { turnId: 'tu-1' }), ended('completed')];
+    const { server } = await converse(turnScript([], { 'turn/steer': steered }), turn);
+    expect(await sent()).toStrictEqual({ ok: true, value: true });
+    expect(server.written).toContainEqual(
+      expect.objectContaining({
+        method: 'turn/steer',
+        params: {
+          threadId: 'th-1',
+          input: [
+            { type: 'text', text: 'e os testes' },
+            { type: 'localImage', path: '/c1/attachments/tela.png' },
+          ],
+          expectedTurnId: 'tu-1',
+        },
+      }),
+    );
+    const late = await again();
+    expect(late.ok ? '' : late.error.code).toBe('not-steerable');
+  });
+
+  test('[CODEX-CTR-U20] a message the Codex refuses comes back with its reason', async () => {
+    const { turn, sent } = steering();
+    const refused = [refusal(4, 'no active turn'), ended('completed')];
+    await converse(turnScript([], { 'turn/steer': refused }), turn);
+    expect(await sent()).toStrictEqual({
+      ok: false,
+      error: { code: 'not-steerable', message: 'O Codex recusou: no active turn' },
     });
   });
 });

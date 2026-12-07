@@ -67,6 +67,7 @@ function conversationOf(state: Conversation['state']): Conversation {
     state,
     running: false,
     send: () => DONE,
+    steer: () => DONE,
     stop: () => Promise.resolve(),
     answer: () => Promise.resolve(),
   };

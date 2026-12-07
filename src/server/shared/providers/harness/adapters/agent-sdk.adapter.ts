@@ -11,6 +11,7 @@ import {
   type SDKMessage,
   type SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -23,14 +24,17 @@ import {
   type SignInFlow,
 } from '../../../../../shared/kernel/command';
 import type { AppError } from '../../../../../shared/kernel/error';
+import { Inbox } from '../../../../../shared/kernel/inbox';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import {
   delegateCallSchema,
   type Answer,
   type Ask,
   type MediaType,
+  type SteerMessage,
   type ToolAnswer,
   type Turn,
+  type TurnImage,
   type TurnEvent,
   type TurnOutcome,
 } from '../../../../../shared/schemas/chat.schema';
@@ -48,6 +52,7 @@ import {
 } from '../../../../../shared/schemas/claude.schema';
 import type { HarnessDescriptor } from '../../../../../shared/schemas/harness.schema';
 import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
+import type { Tokens } from '../../../../../shared/schemas/metrics.schema';
 import { HarnessProvider, type HostSystem } from '../harness.provider';
 
 /** O método do `Query` que lê o uso do plano (experimental no SDK: pode faltar). */
@@ -125,20 +130,91 @@ function describeInput(input: unknown): string {
 }
 
 /**
- * A mensagem do usuário de um turno: as imagens e o texto. A entrada fica aberta até `held` ser
- * solto: o Claude Code ainda responde ao pedido do uso da janela depois do resultado.
+ * O fim do turno do chat no último resultado: o uso da janela e o erro dele, se houve. Se deu certo.
  */
-async function* promptOf(turn: Turn, held: AbortSignal): AsyncIterable<SDKUserMessage> {
-  const images = turn.images.map((image) => ({
+async function closing(
+  session: ReturnType<ClaudeQuery>,
+  arrival: Arrival,
+  message: Extract<SDKMessage, { type: 'result' }>,
+  emit: (event: TurnEvent) => void,
+): Promise<boolean> {
+  const usage = await windowOf(session, arrival.usage(message));
+  if (usage) emit(usage);
+  const failure = ending(message);
+  if (failure) emit(failure);
+  return failure === undefined;
+}
+
+/** O runtime do turno, se é do Claude Code e serve a ele. */
+function runtimeOf(turn: Turn): Result<ClaudeRuntime, AppError> {
+  if (turn.runtime.provider !== DESCRIPTOR.id)
+    return fail({
+      code: 'wrong-provider',
+      message: `Este chat roda no ${turn.runtime.provider}, não no Claude Code.`,
+    });
+  const parsed = claudeRuntimeSchema.safeParse(turn.runtime);
+  if (parsed.success) return ok(parsed.data);
+  return fail({
+    code: 'runtime-invalid',
+    message: `O runtime deste chat não serve ao Claude Code: ${z.prettifyError(parsed.error)}`,
+  });
+}
+
+/** Uma mensagem da pessoa ao Claude Code: as imagens e o texto. */
+function userMessage(text: string, images: readonly TurnImage[]): SDKUserMessage {
+  const pictures = images.map((image) => ({
     type: 'image' as const,
     source: { type: 'base64' as const, media_type: image.mediaType, data: image.data },
   }));
-  yield {
+  return {
     type: 'user',
-    message: { role: 'user', content: [...images, { type: 'text', text: turn.prompt }] },
+    message: { role: 'user', content: [...pictures, { type: 'text', text }] },
     parent_tool_use_id: null,
   };
-  yield* idle(held);
+}
+
+/** Por que o Claude Code não recebe mais mensagens neste turno: ele já está terminando. */
+const ENDING = { code: 'turn-ending', message: 'O turno já estava terminando.' };
+
+/**
+ * As mensagens que a pessoa manda no meio do turno: entram na entrada com a prioridade `next` (o
+ * Claude Code as encaixa entre um passo e outro, sem interromper) e contam como lidas quando uma
+ * resposta diz que as consumiu (`user_message_uuids`). Uma que chegou tarde demais para o turno em
+ * que foi mandada vira um turno seguinte do Claude Code, que o turno do chat também espera.
+ */
+class Steering {
+  /** As não lidas, pelo uuid: em que resultado do Claude Code (quantos já tinham saído) elas entraram. */
+  private readonly unread = new Map<string, number>();
+  private results = 0;
+  private closing = false;
+
+  constructor(private readonly inbox: Inbox<SDKUserMessage>) {}
+
+  steer({ text, images }: SteerMessage): Result<true, AppError> {
+    if (this.closing) return fail(ENDING);
+    const uuid = randomUUID();
+    const message = { ...userMessage(text, images), uuid, priority: 'next' as const };
+    if (!this.inbox.push(message)) return fail(ENDING);
+    this.unread.set(uuid, this.results);
+    return ok(true);
+  }
+
+  /** Anota as mensagens que a resposta diz ter consumido. */
+  observe(message: SDKMessage): void {
+    const consumed = 'user_message_uuids' in message ? message.user_message_uuids : undefined;
+    consumed?.forEach((uuid) => this.unread.delete(uuid));
+  }
+
+  /**
+   * Um resultado do Claude Code: se o turno do chat termina nele. Não termina quando uma mensagem
+   * mandada desde o resultado anterior ainda não foi lida (ela vira o turno seguinte).
+   */
+  ended(): boolean {
+    const waiting = [...this.unread.values()].some((at) => at === this.results);
+    this.results += 1;
+    this.closing = !waiting;
+    return this.closing;
+  }
 }
 
 /**
@@ -372,15 +448,37 @@ const claudeRuntimeSchema = z.strictObject({
 
 type ClaudeRuntime = z.infer<typeof claudeRuntimeSchema>;
 
-function recordSpend(turn: Turn, message: Extract<SDKMessage, { type: 'result' }>): void {
-  if (!message.usage) return;
+/** O consumo somado de dois trechos do turno (sem o anterior, só o novo). */
+function added(before: Tokens | undefined, spent: Tokens): Tokens {
+  if (before === undefined) return spent;
+  const { input } = before;
+  return {
+    input: {
+      total: input.total + spent.input.total,
+      cacheRead: input.cacheRead + spent.input.cacheRead,
+      cacheWrite: (input.cacheWrite ?? 0) + (spent.input.cacheWrite ?? 0),
+    },
+    output: before.output + spent.output,
+  };
+}
+
+/**
+ * O consumo do turno do chat até este resultado (somado ao dos resultados anteriores, quando uma
+ * mensagem do meio virou um turno seguinte do Claude Code), avisado ao turno.
+ */
+function recordSpend(
+  turn: Turn,
+  message: Extract<SDKMessage, { type: 'result' }>,
+  before: Tokens | undefined,
+): Tokens | undefined {
+  if (!message.usage) return before;
   const { input_tokens, output_tokens } = message.usage;
   const cacheRead = message.usage.cache_read_input_tokens ?? 0;
   const cacheWrite = message.usage.cache_creation_input_tokens ?? 0;
-  turn.onTokens?.({
-    input: { total: input_tokens + cacheRead + cacheWrite, cacheRead, cacheWrite },
-    output: output_tokens,
-  });
+  const total = input_tokens + cacheRead + cacheWrite;
+  const spent = added(before, { input: { total, cacheRead, cacheWrite }, output: output_tokens });
+  turn.onTokens?.(spent);
+  return spent;
 }
 
 /** A sessão depois de uma mensagem do SDK: a nova é avisada ao turno assim que aparece. */
@@ -816,18 +914,9 @@ export class AgentSdkAdapter extends HarnessProvider {
     turn: Turn,
     emit: (event: TurnEvent) => void,
   ): Promise<Result<TurnOutcome, AppError>> {
-    if (turn.runtime.provider !== DESCRIPTOR.id)
-      return fail({
-        code: 'wrong-provider',
-        message: `Este chat roda no ${turn.runtime.provider}, não no Claude Code.`,
-      });
-    const parsed = claudeRuntimeSchema.safeParse(turn.runtime);
-    if (!parsed.success)
-      return fail({
-        code: 'runtime-invalid',
-        message: `O runtime deste chat não serve ao Claude Code: ${z.prettifyError(parsed.error)}`,
-      });
-    const runtime = parsed.data;
+    const chosen = runtimeOf(turn);
+    if (!chosen.ok) return chosen;
+    const runtime = chosen.value;
     const controller = new AbortController();
     turn.onStop(() => controller.abort());
     const options: Options = {
@@ -844,20 +933,23 @@ export class AgentSdkAdapter extends HarnessProvider {
       includePartialMessages: true,
     };
     let session = turn.session;
+    let spent: Tokens | undefined;
     const arrival = new Arrival();
-    const held = new AbortController();
+    const inbox = new Inbox(userMessage(turn.prompt, turn.images));
+    const steering = new Steering(inbox);
+    turn.onSteer?.((message) => Promise.resolve(steering.steer(message)));
     try {
-      const messages = this.options.query({ prompt: promptOf(turn, held.signal), options });
+      const messages = this.options.query({ prompt: inbox.items(), options });
       for await (const message of messages) {
         session = follow(turn, session, message.session_id);
+        steering.observe(message);
         [...arrival.observe(message), ...eventsOf(message)].forEach(emit);
         if (message.type !== 'result') continue;
-        const usage = await windowOf(messages, arrival.usage(message));
-        if (usage) emit(usage);
-        recordSpend(turn, message);
+        spent = recordSpend(turn, message, spent);
         const failure = ending(message);
+        if (steering.ended())
+          return ok({ session, ok: await closing(messages, arrival, message, emit) });
         if (failure) emit(failure);
-        return ok({ session, ok: failure === undefined });
       }
       return ok({ session, ok: false });
     } catch (error) {
@@ -867,7 +959,7 @@ export class AgentSdkAdapter extends HarnessProvider {
         message: `O Claude Code parou: ${error instanceof Error ? error.message : String(error)}`,
       });
     } finally {
-      held.abort();
+      inbox.close();
     }
   }
 }

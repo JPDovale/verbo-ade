@@ -41,6 +41,7 @@ function ready(
     },
     running: false,
     send: () => Promise.resolve({ code: 'not-here', message: 'Só a sessão é testada.' }),
+    steer: () => Promise.resolve({ code: 'not-here', message: 'Só a sessão é testada.' }),
     stop: () => Promise.resolve(),
     answer: () => Promise.resolve(),
   };

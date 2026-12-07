@@ -138,4 +138,35 @@ describe('ComposerComponent', () => {
       'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-8 rounded-md bg-accent text-chrome hover:brightness-110',
     );
   });
+
+  test('[CHCMPC-BUS-U06] while running, a message goes into the turn beside Stop; Enter sends it there, and one refused comes back to the field', async () => {
+    document.documentElement.lang = 'en';
+    const sending = receiver();
+    const steering = receiver({ code: 'turn-ending', message: 'The turn was already ending.' });
+    const { container } = render(
+      <ComposerComponent
+        disabled={false}
+        onSend={sending.onSend}
+        onSteer={steering.onSend}
+        onStop={() => {}}
+        running
+      />,
+    );
+    const view = within(container);
+    const steer = view.getByRole('button', {
+      name: 'Send now, without waiting for the turn to end',
+    });
+    expect(steer.hasAttribute('disabled')).toBe(true);
+    expect(view.getByRole('button', { name: 'Stop' })).toBeTruthy();
+    const field = view.getByLabelText('Message');
+    expect(field.getAttribute('placeholder')).toBe(
+      'Add something while the agent works… (Enter sends now)',
+    );
+    fireEvent.change(field, { target: { value: 'Use o banco de testes' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await view.findByText('The turn was already ending.');
+    expect(steering.sent).toStrictEqual([{ text: 'Use o banco de testes', images: [] }]);
+    expect(sending.sent).toStrictEqual([]);
+    expect(view.getByDisplayValue('Use o banco de testes')).toBeTruthy();
+  });
 });

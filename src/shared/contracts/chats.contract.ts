@@ -165,6 +165,18 @@ export const chatsContract = defineContract('chats', {
     }),
     output: z.strictObject({ id: chatIdSchema, ok: z.boolean() }),
   },
+  /**
+   * Leva uma mensagem ao turno que está rodando, sem esperar ele terminar: ela entra no histórico e o
+   * agente a recebe entre um passo e outro. Sem turno rodando (ou num que já termina), o erro.
+   */
+  steer: {
+    input: z.strictObject({
+      id: chatIdSchema,
+      text: z.string(),
+      images: z.array(imageInputSchema).max(8),
+    }),
+    output: byId,
+  },
   /** Interrompe o turno que está rodando (nada a fazer quando nenhum está). */
   stop: { input: byId, output: z.strictObject({ id: chatIdSchema, stopped: z.boolean() }) },
   remove: { input: byId, output: byId },

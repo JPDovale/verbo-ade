@@ -139,6 +139,7 @@ export class TurnService {
         const recorded = this.record.execute(current, { kind: 'session', session });
         if (!recorded.ok) broken ??= recorded.error;
       },
+      onSteer: (steer) => this.turns.bindSteer(chat.id, steer),
       onStop: (stop) =>
         this.turns.bind(chat.id, () => {
           interrupted = true;

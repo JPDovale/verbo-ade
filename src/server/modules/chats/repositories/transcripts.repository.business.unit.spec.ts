@@ -333,6 +333,17 @@ describe('TranscriptsRepository', () => {
     expect(transcripts.lastTurn(CHAT)).toStrictEqual({ ok: true, value: [text] });
   });
 
+  test('[CHTRAN-BUS-U20] a message sent in the middle of the turn does not open the last turn: it starts at the one that did', () => {
+    const dir = root();
+    const transcripts = new TranscriptsRepository(new FsAdapter(dir));
+    transcripts.save(CHAT);
+    const user = { type: 'user' as const, at: 'a', text: 'faça o login', images: [] };
+    const tool = { type: 'tool' as const, at: 'b', call: 'c1', name: 'Bash', input: 'ls' };
+    const steered = { ...user, at: 'c', text: 'use o banco de testes', steered: true as const };
+    [user, tool, steered].forEach((event) => transcripts.append(CHAT.id, event));
+    expect(transcripts.lastTurn(CHAT)).toStrictEqual({ ok: true, value: [user, tool, steered] });
+  });
+
   test('[CHTRAN-BUS-U17] the context lives in context.json, never in the chat.md, and reads back with the chat', () => {
     const dir = root();
     const transcripts = new TranscriptsRepository(new FsAdapter(dir));

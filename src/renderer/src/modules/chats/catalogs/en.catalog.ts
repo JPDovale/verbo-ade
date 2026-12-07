@@ -25,6 +25,10 @@ export interface Wording {
   readonly evalUnfinished: string;
   readonly evalExit: (code: string) => string;
   readonly send: string;
+  /** O botão de enviar enquanto o turno roda: a mensagem entra no meio dele. */
+  readonly steer: string;
+  /** O convite da caixa enquanto o turno roda. */
+  readonly steerHint: string;
   readonly stop: string;
   readonly attach: string;
   readonly removeImage: (name: string) => string;
@@ -142,6 +146,8 @@ export const enCatalog: Wording = {
   evalUnfinished: 'did not finish',
   evalExit: (code) => `exit code ${code}`,
   send: 'Send',
+  steer: 'Send now, without waiting for the turn to end',
+  steerHint: 'Add something while the agent works… (Enter sends now)',
   stop: 'Stop',
   attach: 'Attach images',
   removeImage: (name) => `Remove ${name}`,
