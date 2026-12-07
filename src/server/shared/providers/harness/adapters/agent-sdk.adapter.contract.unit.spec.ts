@@ -17,8 +17,8 @@ import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { AgentSdkAdapter, type AgentSdkOptions } from './agent-sdk.adapter';
 import {
   harnessDescriptorSchema,
-  misfit,
   translate,
+  unfit,
 } from '../../../../../shared/schemas/harness.schema';
 
 interface Call {
@@ -699,7 +699,7 @@ describe('AgentSdkAdapter.converse (contract)', () => {
       effort: 'high',
       autonomy: 'ask',
     });
-    expect(misfit(descriptor, runtime)).toBe(undefined);
+    expect(unfit([descriptor], runtime)).toBe(undefined);
     expect(runtime).toStrictEqual({
       provider: 'claude-code',
       model: 'claude-opus-5-5',

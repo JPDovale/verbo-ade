@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { DockerCliAdapter } from '../../../shared/providers/containers/adapters/docker-cli.adapter';
 import { RecordedMock as RecordedProcesses } from '../../../shared/providers/processes/mocks/recorded.mock';
 import { RelayService } from './relay.service';
@@ -31,6 +32,7 @@ function world(code = 0, missing = false) {
     launchers,
     runtime: '/app/verbo-ade',
     entry: '/app/server.js',
+    files: (root) => new FsAdapter(root),
   });
   containers.isolate(
     sidecar,

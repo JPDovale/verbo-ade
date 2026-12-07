@@ -108,7 +108,12 @@ describe('DiscardService', () => {
       await new DiscardService(
         git,
         new FsAdapter(copies),
-        new DockerCliAdapter({ launchers: '/verbo/bin', runtime: 'node', entry: 'server.js' }),
+        new DockerCliAdapter({
+          launchers: '/verbo/bin',
+          runtime: 'node',
+          entry: 'server.js',
+          files: (root) => new FsAdapter(root),
+        }),
       ).execute(record),
     ).toStrictEqual({
       ok: false,

@@ -98,7 +98,7 @@ const testsSchema = z.strictObject({
  * Em `env` e em `copy`, `${SANDBOX_ID}` e `${SANDBOX_NAME}` dizem qual é o sandbox; e as portas de
  * sempre (`default`, as publicadas nos composes) viram as do sandbox (`localhost:5432`, `PORT=3333`).
  */
-export const recipeSchema = z
+const recipeSchema = z
   .strictObject({
     version: z.literal(1),
     setup: z.array(z.string().min(1)).default([]),
@@ -329,7 +329,7 @@ export const testRunSchema = z.strictObject({
  * O `tests/<id>/run.yaml` da pasta de configuração: uma execução gravada (a saída fica no
  * `output.log` ao lado), com o pedido de cancelar. A fila se recupera disso quando o servidor sobe.
  */
-export const testRunFileSchema = z.strictObject({
+const testRunFileSchema = z.strictObject({
   version: z.literal(1),
   run: testRunSchema.omit({ ahead: true }),
   cancelled: z.boolean(),
@@ -349,7 +349,7 @@ const testCacheEntrySchema = z.strictObject({
 });
 
 /** O `tests/cache.yaml` da pasta de configuração: as baterias que passaram, das mais antigas às mais novas. */
-export const testCacheFileSchema = z.strictObject({
+const testCacheFileSchema = z.strictObject({
   version: z.literal(1),
   entries: z.array(testCacheEntrySchema),
 });

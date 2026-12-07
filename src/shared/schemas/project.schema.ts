@@ -23,7 +23,7 @@ export const branchSchema = z
  * sandboxes saem, quando não se diz outra). É o que marca a pasta como um projeto do Verbo ADE (sem
  * ele, o nome é o da pasta).
  */
-export const manifestSchema = z.strictObject({
+const manifestSchema = z.strictObject({
   version: z.literal(1),
   name: z.string().min(1),
   base: branchSchema.optional(),
@@ -36,7 +36,7 @@ export const manifestSchema = z.strictObject({
  * projeto que disparam na máquina dela (os slugs de `.verbo/triggers/`). Cada pessoa só mexe no
  * próprio arquivo; o agente sem runtime roda com o padrão do `agent.md`.
  */
-export const personFileSchema = z.strictObject({
+const personFileSchema = z.strictObject({
   version: z.literal(1),
   runtimes: z.record(slugSchema, runtimeSchema),
   accounts: z.record(slugSchema, slugSchema).optional(),
@@ -44,7 +44,7 @@ export const personFileSchema = z.strictObject({
 });
 
 /** O `projects.yaml` da pasta privada: os projetos abertos nesta máquina (os caminhos, que são dela). */
-export const openedFileSchema = z.strictObject({
+const openedFileSchema = z.strictObject({
   version: z.literal(1),
   projects: z.array(projectPathSchema),
 });

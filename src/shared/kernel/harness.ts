@@ -18,7 +18,7 @@ export type Effort = (typeof EFFORTS)[number];
 export type Autonomy = (typeof AUTONOMIES)[number];
 
 /** Um valor de uma escolha do runtime: uma das opções, ligado ou desligado, ou uma lista de ferramentas. */
-export type RuntimeValue = string | boolean | string[];
+type RuntimeValue = string | boolean | string[];
 
 /** Como algo roda num harness: o harness, o modelo e as escolhas dele, nas chaves do descritor. */
 export type Runtime = { provider: string; model: string } & { [key: string]: RuntimeValue };
@@ -33,7 +33,7 @@ export interface HarnessSetting {
 }
 
 /** Um nível de autonomia num harness: as escolhas que ele dá e as que o reconhecem num runtime. */
-export interface AutonomyLevel {
+interface AutonomyLevel {
   level: Autonomy;
   settings: Record<string, string>;
   match?: Record<string, string[]> | undefined;
@@ -156,8 +156,7 @@ export function retune(
 }
 
 /** O que um runtime tem de errado para o harness dele (nada: undefined). */
-export function misfit(descriptor: HarnessDescriptor, runtime: Runtime): string | undefined {
-  if (runtime.provider !== descriptor.id) return `O runtime é do ${runtime.provider}.`;
+function misfit(descriptor: HarnessDescriptor, runtime: Runtime): string | undefined {
   const known = new Set([
     'provider',
     'model',

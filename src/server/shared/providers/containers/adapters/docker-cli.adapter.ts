@@ -1,15 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
@@ -17,29 +7,16 @@ import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import { ContainersProvider, type Relayed, type Route, type Spent } from '../containers.provider';
 
-/**
- * Troca o arquivo inteiro de uma vez: grava um temporário novo ao lado (`wx`), forçado ao disco, e
- * renomeia por cima. Quem lê vê o antigo ou o novo, nunca a metade.
- */
-function replaceFile(file: string, text: string, mode?: number): void {
-  const temporary = `${file}.${randomUUID()}.tmp`;
-  try {
-    writeFileSync(temporary, text, {
-      flag: 'wx',
-      flush: true,
-      ...(mode === undefined ? {} : { mode }),
-    });
-    renameSync(temporary, file);
-  } finally {
-    rmSync(temporary, { force: true });
-  }
-}
-
 /** Onde o adapter anota cada projeto do compose que um comando do sandbox usou. */
 const PROJECTS = 'projects';
 
 /** Onde ficam as rotas do sandbox: os composes dele, as cópias e os serviços desligados. */
 const ROUTES = 'routes.json';
+
+/** Onde o arquivo é gravado: o caminho (relativo à pasta deles) e o texto, trocado inteiro de uma vez. */
+interface TextFiles {
+  writeText(path: string, text: string): Result<string, AppError>;
+}
 
 /** O que o adapter precisa da montagem para os comandos do sandbox chegarem ao servidor. */
 export interface DockerCliConfig {
@@ -49,6 +26,8 @@ export interface DockerCliConfig {
   readonly runtime: string;
   /** O script do servidor, que atende o `relay` do launcher. */
   readonly entry: string;
+  /** Os arquivos de uma pasta (a do sandbox): as rotas são gravadas por eles, trocadas inteiras de uma vez. */
+  readonly files: (folder: string) => TextFiles;
 }
 
 /** As rotas gravadas na pasta do sandbox (o arquivo do projeto já sem links). */
@@ -411,16 +390,14 @@ export class DockerCliAdapter extends ContainersProvider {
       routes: routes.map((route) => ({ ...route, file: real(route.file) })),
       off: [...off],
     };
-    try {
-      mkdirSync(folder, { recursive: true });
-      replaceFile(join(folder, ROUTES), `${JSON.stringify(stored, null, 2)}\n`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+    const written = this.config
+      .files(folder)
+      .writeText(ROUTES, `${JSON.stringify(stored, null, 2)}\n`);
+    if (!written.ok)
       return fail({
         code: 'isolate-failed',
-        message: `As rotas do docker do sandbox não foram gravadas: ${message}`,
+        message: `As rotas do docker do sandbox não foram gravadas: ${written.error.message}`,
       });
-    }
     return ok({
       PATH: `${this.config.launchers}${delimiter}\${PATH}`,
       VERBO_CONTAINERS: folder,

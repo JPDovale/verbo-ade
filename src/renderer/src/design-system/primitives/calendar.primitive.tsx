@@ -11,9 +11,9 @@ const LEVELS = [
   'size-2.5 bg-accent',
 ] as const;
 
-export type CalendarLevel = 0 | 1 | 2 | 3 | 4;
+type CalendarLevel = 0 | 1 | 2 | 3 | 4;
 
-export interface CalendarDay {
+interface CalendarDay {
   readonly key: string;
   readonly level: CalendarLevel;
   /** O dia e o que houve nele, para quem não o vê. */

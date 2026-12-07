@@ -21,7 +21,7 @@ export type RunsPort = Pick<
 >;
 
 /** A chamada de um agente começando, na tarefa que ela herda (ou numa nova). */
-export type StartPort = Pick<StartService, 'execute'>;
+type StartPort = Pick<StartService, 'execute'>;
 
 /** A execução de iteração da conversa da pessoa começando. */
 export type IteratePort = Pick<IterateService, 'execute'>;

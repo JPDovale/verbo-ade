@@ -105,12 +105,13 @@ function unpacked(path: string): string {
  * à frente no PATH do sandbox e repassa cada comando a este servidor (`containers`), rodado pelo
  * mesmo binário. O servidor sai num arquivo só (out/main/server.js), dois níveis abaixo da raiz.
  */
-export function containersConfig(): DockerCliConfig {
+function containersConfig(): DockerCliConfig {
   const system = process.platform === 'win32' ? 'windows' : 'posix';
   return {
     launchers: unpacked(join(import.meta.dirname, '..', '..', 'resources', 'bin', system)),
     runtime: process.execPath,
     entry: process.argv[1] ?? join(import.meta.dirname, 'server.js'),
+    files: (folder) => new FsAdapter(folder),
   };
 }
 

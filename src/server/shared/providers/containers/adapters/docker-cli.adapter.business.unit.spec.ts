@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { FsAdapter } from '../../documents/adapters/fs.adapter';
 import { DockerCliAdapter } from './docker-cli.adapter';
 
 const roots: string[] = [];
@@ -58,7 +59,12 @@ function fakeDocker(dir: string): void {
 
 /** O adapter com o launcher numa pasta dada (o runtime e o script do servidor não rodam aqui). */
 function adapterOf(launchers: string): DockerCliAdapter {
-  return new DockerCliAdapter({ launchers, runtime: '/app/verbo-ade', entry: '/app/server.js' });
+  return new DockerCliAdapter({
+    launchers,
+    runtime: '/app/verbo-ade',
+    entry: '/app/server.js',
+    files: (root) => new FsAdapter(root),
+  });
 }
 
 /**
@@ -379,7 +385,7 @@ describe('DockerCliAdapter', () => {
       ok: false,
       error: {
         code: 'isolate-failed',
-        message: `As rotas do docker do sandbox não foram gravadas: ENOTDIR: not a directory, mkdir '${base}/arquivo/docker'`,
+        message: `As rotas do docker do sandbox não foram gravadas: routes.json: ENOTDIR: not a directory, mkdir '${base}/arquivo/docker'`,
       },
     });
     expect(adapter.relay(join(base, 'nada'), ['compose', 'up'], repo, {})).toStrictEqual({

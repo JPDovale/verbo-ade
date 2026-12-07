@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { familyOf } from '../../../../../shared/kernel/family';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 
 /**
@@ -18,39 +19,12 @@ function byBirth(one: Chat, other: Chat): number {
   return one.createdAt.localeCompare(other.createdAt);
 }
 
-/** As salas dos chats dados. */
+/** As salas dos chats dados, com os membros de cada uma do mais antigo para o mais novo. */
 function familiesOf(chats: readonly Chat[]): Families {
-  const leaders = new Set(chats.flatMap((chat) => (chat.subject ? [chat.id] : [])));
-  const present = new Set(chats.map((chat) => chat.id));
-  /** Com quem o chat fica: quem chamou o subagente, ou o agente que delegou a tarefa. */
-  const upOf = (chat: Chat): string | undefined => {
-    const caller = chat.subagent?.caller;
-    if (caller !== undefined) return present.has(caller) ? caller : undefined;
-    return chat.parent !== undefined && leaders.has(chat.parent) ? chat.parent : undefined;
-  };
-  const joins = (chat: Chat): boolean => upOf(chat) !== undefined;
-  const children = new Map<string, Chat[]>();
-  for (const chat of chats) {
-    const up = upOf(chat);
-    if (up === undefined) continue;
-    children.set(up, [...(children.get(up) ?? []), chat]);
-  }
+  const family = familyOf(chats);
   return {
-    roots: chats.filter((chat) => !joins(chat)),
-    membersOf: (id) => {
-      const seen = new Set([id]);
-      const members: Chat[] = [];
-      const queue = [id];
-      for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-        for (const child of children.get(next) ?? []) {
-          if (seen.has(child.id)) continue;
-          seen.add(child.id);
-          members.push(child);
-          queue.push(child.id);
-        }
-      }
-      return members.toSorted(byBirth);
-    },
+    roots: family.roots,
+    membersOf: (id) => family.membersOf(id).toSorted(byBirth),
   };
 }
 

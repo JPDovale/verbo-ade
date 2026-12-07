@@ -28,7 +28,7 @@ const approvalSchema = z.strictObject({
  * (`<branch>@<pasta do projeto>`), a mais antiga primeiro. Fica fora do git: o código da branch não
  * consegue se aprovar.
  */
-export const approvalsFileSchema = z.strictObject({
+const approvalsFileSchema = z.strictObject({
   version: z.literal(1),
   branches: z.record(z.string(), z.array(approvalSchema)),
 });
@@ -47,7 +47,6 @@ const approvalsViewSchema = z.strictObject({
 
 export type Approval = z.infer<typeof approvalSchema>;
 export type ApprovalsFile = z.infer<typeof approvalsFileSchema>;
-export type ApprovalsView = z.infer<typeof approvalsViewSchema>;
 
 /** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
 export const approvalsFileStored = storedFile(approvalsFileSchema, 1, {});

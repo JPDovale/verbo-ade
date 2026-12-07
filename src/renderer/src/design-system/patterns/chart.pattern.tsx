@@ -4,7 +4,7 @@ import { Stack } from '../primitives/stack.primitive';
 import { Text } from '../primitives/text.primitive';
 
 /** Uma série na legenda: o nome e a cor do ponto. */
-export interface ChartSeries {
+interface ChartSeries {
   readonly label: string;
   readonly tone: ComponentProps<typeof Dot>['tone'];
 }

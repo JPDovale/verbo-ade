@@ -3,7 +3,7 @@ import type { Chat, ChatContext, ChatEvent } from '../../../../../shared/schemas
 type Usage = Extract<ChatEvent, { type: 'usage' }>;
 
 /** A janela de contexto de um chat, como a seção lateral a mostra (sem leitura, nenhuma). */
-export interface Reading {
+interface Reading {
   readonly chat: string;
   readonly context?: ChatContext | undefined;
 }

@@ -43,7 +43,7 @@ const agentEvalSchema = z
   );
 
 /** O frontmatter de `~/.verbo-ade/agents/<slug>.md`: o corpo do arquivo é o prompt de sistema. */
-export const agentFrontmatterSchema = z.strictObject({
+const agentFrontmatterSchema = z.strictObject({
   name: z.string().min(1),
   description: z.string().default(''),
   /** O codinome, um nome de estrela do catálogo (o `name` é o que o usuário escolheu). */
@@ -75,7 +75,7 @@ export const agentFrontmatterSchema = z.strictObject({
  * O frontmatter como fica no `agent.md`: com a versão do arquivo. Um agente de antes dela (versão 0,
  * ou escrito à mão sem ela) não muda nada além de ganhar o campo.
  */
-export const agentFileSchema = agentFrontmatterSchema.extend({ version: z.literal(1) });
+const agentFileSchema = agentFrontmatterSchema.extend({ version: z.literal(1) });
 
 /** Um agente: o arquivo inteiro, com o nome dele (`slug`) e o prompt de sistema. */
 export const agentSchema = agentFrontmatterSchema.extend({

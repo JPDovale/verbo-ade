@@ -10,7 +10,7 @@ import { useResources, type Resource } from '../../../shared/hooks/use-resources
  * abandonada, concluída, terminada sem ser vista, vista), se alguém dela trabalha ou espera, por que
  * não dá para arquivá-la agora e quando foi a última mensagem.
  */
-export type ChatStatus = OutputOf<typeof chatsContract.statuses>['chats'][number];
+type ChatStatus = OutputOf<typeof chatsContract.statuses>['chats'][number];
 
 export type Status = ChatStatus['status'];
 

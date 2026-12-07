@@ -3,8 +3,12 @@ import { describe, expect, test } from 'vitest';
 import { fail } from '../../../../../shared/kernel/result';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import type { Library } from './use-library.hook';
-import type { ChatStatus } from './use-status.hook';
+import type { chatsContract } from '../../../../../shared/contracts/chats.contract';
+import type { OutputOf } from '../../../../../shared/kernel/contract';
 import { useTask } from './use-task.hook';
+
+/** A situação de um chat, como o servidor a dá. */
+type ChatStatus = OutputOf<typeof chatsContract.statuses>['chats'][number];
 
 const runtime = {
   provider: 'codex',

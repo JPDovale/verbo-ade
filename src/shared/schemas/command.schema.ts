@@ -16,7 +16,7 @@ export const commandQueueSchema = z.strictObject({
 export type CommandQueue = z.infer<typeof commandQueueSchema>;
 
 /** Um comando da fila: a chamada do agente, o texto, a pasta e desde quando ele roda (ou espera). */
-export const queuedCommandSchema = z.strictObject({
+const queuedCommandSchema = z.strictObject({
   id: z.string(),
   command: z.string(),
   cwd: z.string(),
@@ -34,7 +34,7 @@ export const commandLaneSchema = z.strictObject({
 export type CommandLane = z.infer<typeof commandLaneSchema>;
 
 /** Um comando de shell que o agente vai rodar: o id da chamada (o que o harness dá), o texto e a pasta. */
-export interface ShellCommand {
+interface ShellCommand {
   readonly id: string;
   readonly command: string;
   readonly cwd: string;

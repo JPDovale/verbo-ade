@@ -21,7 +21,7 @@ export const appearanceSchema = z.strictObject({
 });
 
 /** `~/.verbo-ade/config/appearance.yaml`: a aparência, com a versão do formato do arquivo. */
-export const appearanceFileSchema = appearanceSchema.extend({ version: z.literal(1) });
+const appearanceFileSchema = appearanceSchema.extend({ version: z.literal(1) });
 
 /**
  * Um pacote de ícones da pasta do usuário (`~/.verbo-ade/icons/<id>.svg`): o id é o nome do arquivo e
@@ -48,13 +48,13 @@ export const composerSchema = z
  * `~/.verbo-ade/config/composer.yaml`: as escolhas da caixa de mensagem, menos a conta (que é de cada
  * máquina e mora na pasta privada), com a versão do formato do arquivo.
  */
-export const composerFileSchema = composerSchema.omit({ account: true }).extend({
+const composerFileSchema = composerSchema.omit({ account: true }).extend({
   version: z.literal(1),
   account: z.never('A conta fica na pasta privada, não em config.').optional(),
 });
 
 /** `composer.yaml`, na pasta privada: a conta escolhida na caixa de mensagem, nesta máquina. */
-export const accountFileSchema = z.strictObject({
+const accountFileSchema = z.strictObject({
   version: z.literal(1),
   account: slugSchema.optional(),
 });

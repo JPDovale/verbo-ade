@@ -1,6 +1,7 @@
 import type { chatsContract } from '../../../../shared/contracts/chats.contract';
 import type { OutputOf } from '../../../../shared/kernel/contract';
 import type { AppError } from '../../../../shared/kernel/error';
+import { familyOf } from '../../../../shared/kernel/family';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Chat } from '../../../../shared/schemas/chat.schema';
 import type { PullsPort } from '../../metrics/public.port';
@@ -9,45 +10,6 @@ import type { Activity, TurnsRepository } from '../repositories/turns.repository
 
 type Statuses = OutputOf<typeof chatsContract.statuses>;
 type Entry = Statuses['chats'][number];
-/** Com quem o chat fica: quem chamou o subagente, ou o agente que delegou a tarefa. */
-function upOf(
-  chat: Chat,
-  leaders: ReadonlySet<string>,
-  present: ReadonlySet<string>,
-): string | undefined {
-  const caller = chat.subagent?.caller;
-  if (caller !== undefined) return present.has(caller) ? caller : undefined;
-  return chat.parent !== undefined && leaders.has(chat.parent) ? chat.parent : undefined;
-}
-
-/**
- * Os chats que trabalham para cada um, em qualquer nível: os subagentes ficam com quem os chamou, e
- * os delegados com o agente que delegou (o chat livre, sem agente, não junta os agentes que chama).
- */
-function membersOf(chats: readonly Chat[]): (id: string) => Chat[] {
-  const leaders = new Set(chats.flatMap((chat) => (chat.subject ? [chat.id] : [])));
-  const present = new Set(chats.map((chat) => chat.id));
-  const children = new Map<string, Chat[]>();
-  for (const chat of chats) {
-    const up = upOf(chat, leaders, present);
-    if (up !== undefined) children.set(up, [...(children.get(up) ?? []), chat]);
-  }
-  return (id) => {
-    const seen = new Set([id]);
-    const members: Chat[] = [];
-    const queue = [id];
-    for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-      for (const child of children.get(next) ?? []) {
-        if (seen.has(child.id)) continue;
-        seen.add(child.id);
-        members.push(child);
-        queue.push(child.id);
-      }
-    }
-    return members;
-  };
-}
-
 /** O estado da conversa, do que mais pede a pessoa ao que menos. */
 function statusOf(chat: Chat, ids: readonly string[], activity: Activity): Entry['status'] {
   const any = (list: readonly string[]): boolean => ids.some((id) => list.includes(id));
@@ -98,7 +60,7 @@ export class StatusesService {
     );
     const activity = this.turns.activity();
     const chats = listed.value.chats;
-    const members = membersOf(chats);
+    const { membersOf: members } = familyOf(chats);
     return ok({
       chats: chats.map((chat) => {
         const family = [chat, ...members(chat.id)];

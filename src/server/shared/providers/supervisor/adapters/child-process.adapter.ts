@@ -20,7 +20,7 @@ const SHEBANG = /^#!\s*(.*)$/;
  * Onde o supervisor anota os grupos que abriu (um arquivo da pasta privada) e como reconhecer um
  * processo: a identidade dele (o boot e a hora em que nasceu), que um pid reaproveitado não tem.
  */
-export interface Ledger {
+interface Ledger {
   readonly file: string;
   readonly identity: (pid: number) => Promise<Result<string | null, AppError>>;
 }

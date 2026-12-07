@@ -10,7 +10,7 @@ import type {
   TurnEvent,
   TurnOutcome,
 } from '../../../../../shared/schemas/chat.schema';
-import type { ShellCommand } from '../../../../../shared/schemas/command.schema';
+import type { CommandGate } from '../../../../../shared/schemas/command.schema';
 import type {
   AccountEnvironment,
   Question,
@@ -223,7 +223,7 @@ export class ScriptedMock extends HarnessProvider {
       /** O que o turno pede à pessoa antes de emitir os eventos, um pedido por vez. */
       readonly asks?: readonly Ask[];
       /** Os comandos de shell que o turno roda, cada um pela fila de comandos do turno. */
-      readonly commands?: readonly ShellCommand[];
+      readonly commands?: readonly Parameters<CommandGate['before']>[0][];
       /** As tarefas que o turno delega (pela ferramenta de delegar); a resposta vira texto. */
       readonly opens?: readonly { agent: string; task: string; conversation?: string }[];
       /** O uso do plano (sem roteiro, tudo bem e sem janelas). */

@@ -1,36 +1,23 @@
-import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type { Command } from '../../../../../shared/schemas/host.schema';
 import { ServicesProvider } from '../services.provider';
 
-/**
- * Troca o arquivo inteiro de uma vez: grava um temporário novo ao lado (`wx`), forçado ao disco, e
- * renomeia por cima. Quem lê vê o antigo ou o novo, nunca a metade.
- */
-function replaceFile(file: string, text: string, mode?: number): void {
-  const temporary = `${file}.${randomUUID()}.tmp`;
-  try {
-    writeFileSync(temporary, text, {
-      flag: 'wx',
-      flush: true,
-      ...(mode === undefined ? {} : { mode }),
-    });
-    renameSync(temporary, file);
-  } finally {
-    rmSync(temporary, { force: true });
-  }
-}
-
 const UNIT = 'verbo-ade.service';
+
+/** Onde o arquivo é gravado: o caminho (relativo à pasta deles) e o texto, trocado inteiro de uma vez. */
+interface TextFiles {
+  writeText(path: string, text: string): Result<string, AppError>;
+}
 
 /** A máquina: a pasta do usuário, o nome dele e como rodar um comando. */
 export interface SystemdHost {
   readonly home: string;
   readonly user: string;
-  /** Roda o programa e devolve a saída (lança quando ele falha). */
+  /** Os arquivos da pasta do usuário: a unidade é gravada por eles, trocada inteira de uma vez. */
+  readonly files: TextFiles;
   /** Roda o programa até o fim e devolve a saída (lança quando ele falha); a montagem dá um com prazo. */
   readonly run: (file: string, args: readonly string[]) => string;
 }
@@ -75,10 +62,13 @@ export class LinuxSystemdAdapter extends ServicesProvider {
   }
 
   override install(command: Command): Result<string, AppError> {
+    const written = this.host.files.writeText(
+      join('.config', 'systemd', 'user', UNIT),
+      systemdUnit(command),
+    );
+    if (!written.ok) return fail({ code: 'service-failed', message: written.error.message });
     return this.attempt(() => {
       const file = this.unitFile();
-      mkdirSync(dirname(file), { recursive: true });
-      replaceFile(file, systemdUnit(command));
       this.run('systemctl', ['--user', 'daemon-reload']);
       this.run('systemctl', ['--user', 'enable', UNIT]);
       this.run('systemctl', ['--user', 'restart', UNIT]);

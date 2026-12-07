@@ -111,7 +111,7 @@ export const brokenTriggerSchema = z.strictObject({
  * projeto e o slug), o último horário já tratado (disparado, pulado ou o de quando ele foi ligado) e
  * as últimas execuções.
  */
-export const triggerStateFileSchema = z.strictObject({
+const triggerStateFileSchema = z.strictObject({
   version: z.literal(1),
   triggers: z.record(
     z.string(),

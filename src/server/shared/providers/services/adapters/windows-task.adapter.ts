@@ -12,7 +12,6 @@ export interface TaskHost {
    * agendada não tem ambiente próprio); a montagem diz qual.
    */
   readonly interpreter: string;
-  /** Roda o programa e devolve a saída (lança quando ele falha). */
   /** Roda o programa até o fim e devolve a saída (lança quando ele falha); a montagem dá um com prazo. */
   readonly run: (file: string, args: readonly string[]) => string;
 }

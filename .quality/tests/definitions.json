@@ -6830,6 +6830,15 @@
       },
       "level": "unit"
     },
+    "src/shared/kernel/family.ts": {
+      "code": "FAMILY",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/shared/kernel/fingerprint.ts": {
       "code": "FINGER",
       "categories": {

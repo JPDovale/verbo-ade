@@ -1,36 +1,23 @@
-import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type { Command } from '../../../../../shared/schemas/host.schema';
 import { ServicesProvider } from '../services.provider';
 
-/**
- * Troca o arquivo inteiro de uma vez: grava um temporário novo ao lado (`wx`), forçado ao disco, e
- * renomeia por cima. Quem lê vê o antigo ou o novo, nunca a metade.
- */
-function replaceFile(file: string, text: string, mode?: number): void {
-  const temporary = `${file}.${randomUUID()}.tmp`;
-  try {
-    writeFileSync(temporary, text, {
-      flag: 'wx',
-      flush: true,
-      ...(mode === undefined ? {} : { mode }),
-    });
-    renameSync(temporary, file);
-  } finally {
-    rmSync(temporary, { force: true });
-  }
-}
-
 const AGENT = 'com.jpdovale.verbo.server';
+
+/** Onde o arquivo é gravado: o caminho (relativo à pasta deles) e o texto, trocado inteiro de uma vez. */
+interface TextFiles {
+  writeText(path: string, text: string): Result<string, AppError>;
+}
 
 /** A máquina: a pasta do usuário, o id dele e como rodar um comando. */
 export interface LaunchdHost {
   readonly home: string;
   readonly uid: number;
-  /** Roda o programa e devolve a saída (lança quando ele falha). */
+  /** Os arquivos da pasta do usuário: o LaunchAgent é gravado por eles, trocado inteiro de uma vez. */
+  readonly files: TextFiles;
   /** Roda o programa até o fim e devolve a saída (lança quando ele falha); a montagem dá um com prazo. */
   readonly run: (file: string, args: readonly string[]) => string;
 }
@@ -91,10 +78,13 @@ export class MacosLaunchdAdapter extends ServicesProvider {
   }
 
   override install(command: Command): Result<string, AppError> {
+    const written = this.host.files.writeText(
+      join('Library', 'LaunchAgents', `${AGENT}.plist`),
+      launchAgent(command),
+    );
+    if (!written.ok) return fail({ code: 'service-failed', message: written.error.message });
     return this.attempt(() => {
       const file = this.agentFile();
-      mkdirSync(dirname(file), { recursive: true });
-      replaceFile(file, launchAgent(command));
       try {
         this.run('launchctl', ['bootout', `${this.domain()}/${AGENT}`]);
       } catch {

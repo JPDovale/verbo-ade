@@ -5,7 +5,6 @@ import {
   composerMisfit,
   effortOf,
   harnessEffortOf,
-  misfit,
   retune,
   settingOf,
   stored,
@@ -97,20 +96,19 @@ describe('harness', () => {
     );
   });
 
-  test('[HRNSCH-BUS-U06] misfit says what a runtime has wrong for its harness, and nothing when it fits', () => {
-    expect(misfit(CLAUDE, claude)).toBe(undefined);
-    expect(misfit(CODEX, codex)).toBe(undefined);
-    expect(misfit(CLAUDE, codex)).toBe('O runtime é do codex.');
-    expect(misfit(CODEX, { ...codex, permissionMode: 'plan' })).toBe(
+  test('[HRNSCH-BUS-U06] unfit says what a runtime has wrong for its harness, and nothing when it fits', () => {
+    expect(unfit([CLAUDE], claude)).toBe(undefined);
+    expect(unfit([CODEX], codex)).toBe(undefined);
+    expect(unfit([CODEX], { ...codex, permissionMode: 'plan' })).toBe(
       'permissionMode não é uma escolha do Codex.',
     );
-    expect(misfit(CLAUDE, { ...claude, effort: 'minimal' })).toBe(
+    expect(unfit([CLAUDE], { ...claude, effort: 'minimal' })).toBe(
       'O esforço (effort) do Claude Code é um de: low, medium, high, xhigh, max.',
     );
-    expect(misfit(CODEX, { ...codex, networkAccess: 'yes' })).toBe(
+    expect(unfit([CODEX], { ...codex, networkAccess: 'yes' })).toBe(
       'networkAccess no Codex é true ou false.',
     );
-    expect(misfit(CODEX, { ...codex, sandbox: 'nowhere' })).toBe(
+    expect(unfit([CODEX], { ...codex, sandbox: 'nowhere' })).toBe(
       'sandbox no Codex é um de: read-only, workspace-write, danger-full-access.',
     );
   });

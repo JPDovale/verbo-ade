@@ -48,7 +48,7 @@ function versionOf(data: Readonly<Record<string, unknown>>): number {
  * Leva os dados até a versão `current`, uma migração por vez. Sem a migração de uma versão, eles
  * ficam como estão (e o schema diz o que falta); um arquivo de versão mais nova é lido como da atual.
  */
-export function migrate(
+function migrate(
   raw: unknown,
   current: number,
   migrations: Readonly<Record<number, Migration>>,
@@ -78,7 +78,7 @@ function without(data: unknown, path: readonly PropertyKey[], keys: readonly str
 }
 
 /** Valida com o schema estrito, tirando antes os campos que ele não conhece. */
-export function tolerant<T>(schema: z.ZodType<T>, raw: unknown): z.ZodSafeParseResult<T> {
+function tolerant<T>(schema: z.ZodType<T>, raw: unknown): z.ZodSafeParseResult<T> {
   let data = raw;
   let parsed = schema.safeParse(data);
   for (let pass = 0; pass < PASSES && !parsed.success; pass += 1) {

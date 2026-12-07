@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { Command } from '../../../../../shared/schemas/host.schema';
+import { FsAdapter } from '../../documents/adapters/fs.adapter';
 import { MacosLaunchdAdapter, type LaunchdHost } from './macos-launchd.adapter';
 
 const roots: string[] = [];
@@ -36,7 +37,8 @@ function machine(failing: readonly string[] = []): { host: LaunchdHost; calls: s
       });
     return '';
   };
-  return { host: { home: tempFolder(), uid: 501, run }, calls };
+  const home = tempFolder();
+  return { host: { home, uid: 501, files: new FsAdapter(home), run }, calls };
 }
 
 describe('MacosLaunchdAdapter', () => {

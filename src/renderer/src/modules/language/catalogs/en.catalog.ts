@@ -8,7 +8,7 @@ type ToolRule = 'ask' | 'allow' | 'deny';
  * Os estados de uma execução (um teste, um comando da fila, um gatilho), como aparecem no meio de
  * uma linha: os módulos usam estes em vez de repetir os seus.
  */
-export type State = 'queued' | 'running' | 'waiting' | 'passed' | 'failed' | 'cancelled' | 'error';
+type State = 'queued' | 'running' | 'waiting' | 'passed' | 'failed' | 'cancelled' | 'error';
 
 /** Os textos da interface, um por lugar onde aparecem. */
 export interface Texts {

@@ -18,13 +18,13 @@ export const connectionSchema = z.strictObject({
 });
 
 /** `connections.yaml`, na pasta privada: as contas desta máquina. */
-export const connectionsFileSchema = z.strictObject({
+const connectionsFileSchema = z.strictObject({
   version: z.literal(1),
   connections: z.array(connectionSchema),
 });
 
 /** `bindings.yaml`, na pasta privada: qual conta cada agente usa nesta máquina. */
-export const bindingsFileSchema = z.strictObject({
+const bindingsFileSchema = z.strictObject({
   version: z.literal(1),
   agents: z.record(slugSchema, slugSchema),
 });

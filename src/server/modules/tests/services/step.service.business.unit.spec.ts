@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import {
-  recipeSchema,
+  recipeStored,
   type Recipe,
   type SuiteResult,
   type TestRun,
@@ -62,7 +62,7 @@ function queued(id: string, fields: Partial<TestRun> = {}): TestRun {
 }
 
 /** A receita do projeto: o setup e duas baterias (`unit` com limite de 60 s). */
-const RECIPE = recipeSchema.parse({
+const RECIPE = recipeStored.schema.parse({
   version: 1,
   setup: ['pnpm install'],
   run: 'pnpm dev',

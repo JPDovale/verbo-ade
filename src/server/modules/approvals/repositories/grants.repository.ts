@@ -6,7 +6,7 @@ import {
   type Approval,
   type ApprovalsFile,
   approvalsFileStored,
-  type ApprovalsView,
+  approvalsViewStored,
 } from '../../../../shared/schemas/approval.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 
@@ -62,17 +62,23 @@ export class GrantsRepository {
     const approvals = this.list(project, branch);
     if (!approvals.ok) return approvals;
     if (approvals.value.length === 0) return ok(null);
-    const view: ApprovalsView = {
-      version: 1,
+    // A cópia segue o schema da versão que os evals leem: uma que não valesse nem é gravada.
+    const view = approvalsViewStored.schema.safeParse({
+      version: approvalsViewStored.version,
       project,
       branch,
       items: itemsOf(approvals.value),
       approvals: [...approvals.value],
-    };
+    });
+    if (!view.success)
+      return fail({
+        code: 'invalid-approvals',
+        message: `${VIEWS}: ${describeIssues(view.error)}`,
+      });
     const name = slugify(`${project}-${branch}`) || 'branch';
     const folder = this.documents.prepare(VIEWS);
     if (!folder.ok) return folder;
-    const written = this.documents.writeData(`${VIEWS}/${name}.json`, view);
+    const written = this.documents.writeData(`${VIEWS}/${name}.json`, view.data);
     return written.ok ? ok(`${folder.value}/${name}.json`) : written;
   }
 

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
-import { recipeSchema } from '../../../../shared/schemas/sandbox.schema';
+import { recipeStored } from '../../../../shared/schemas/sandbox.schema';
 import type { Recipe, SandboxRecord, TestRun } from '../../../../shared/schemas/sandbox.schema';
 import { FixedMock as FixedClock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
@@ -244,7 +244,7 @@ function slotOf(w: World, fields: Partial<SandboxRecord> = {}): SandboxRecord {
 }
 
 /** A receita do projeto, como a vaga pronta a tem (a mesma que o `world` grava). */
-const READY_RECIPE: Recipe = recipeSchema.parse(parse(RECIPE));
+const READY_RECIPE: Recipe = recipeStored.schema.parse(parse(RECIPE));
 
 /** As baterias da receita, como a vaga pronta as tem. */
 const SUITES = [

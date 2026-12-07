@@ -5,6 +5,7 @@ import { LinuxProcAdapter } from '../shared/providers/process-tree/adapters/linu
 import { MacosPsAdapter } from '../shared/providers/process-tree/adapters/macos-ps.adapter';
 import { WindowsCimAdapter } from '../shared/providers/process-tree/adapters/windows-cim.adapter';
 import type { ProcessTreeProvider } from '../shared/providers/process-tree/process-tree.provider';
+import { FsAdapter } from '../shared/providers/documents/adapters/fs.adapter';
 import { LinuxSystemdAdapter } from '../shared/providers/services/adapters/linux-systemd.adapter';
 import { MacosLaunchdAdapter } from '../shared/providers/services/adapters/macos-launchd.adapter';
 import { WindowsTaskAdapter } from '../shared/providers/services/adapters/windows-task.adapter';
@@ -53,9 +54,19 @@ export const scriptInterpreter = 'sh';
 /** O serviço do sistema que sobe o servidor sozinho; `null` num sistema sem um. */
 export function systemService(home: string): ServicesProvider | null {
   if (process.platform === 'linux')
-    return new LinuxSystemdAdapter({ home, user: userInfo().username, run: runBriefly });
+    return new LinuxSystemdAdapter({
+      home,
+      user: userInfo().username,
+      files: new FsAdapter(home),
+      run: runBriefly,
+    });
   if (process.platform === 'darwin')
-    return new MacosLaunchdAdapter({ home, uid: userInfo().uid, run: runBriefly });
+    return new MacosLaunchdAdapter({
+      home,
+      uid: userInfo().uid,
+      files: new FsAdapter(home),
+      run: runBriefly,
+    });
   if (process.platform === 'win32')
     return new WindowsTaskAdapter({ interpreter: 'cmd', run: runBriefly });
   return null;

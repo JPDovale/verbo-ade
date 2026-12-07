@@ -1,12 +1,16 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
-import { chatsEvents } from '../../../../../shared/contracts/chats.contract';
+import { chatsEvents, type chatsContract } from '../../../../../shared/contracts/chats.contract';
 import { metricsEvents } from '../../../../../shared/contracts/metrics.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { Bus } from '../../../../../shared/kernel/bus';
 import { ok } from '../../../../../shared/kernel/result';
-import { useStatus, type ChatStatus } from './use-status.hook';
+import type { OutputOf } from '../../../../../shared/kernel/contract';
+import { useStatus } from './use-status.hook';
+
+/** A situação de um chat, como o servidor a dá. */
+type ChatStatus = OutputOf<typeof chatsContract.statuses>['chats'][number];
 
 afterEach(cleanup);
 

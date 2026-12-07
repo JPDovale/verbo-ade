@@ -6,7 +6,7 @@ import { serverInfoSchema } from './wire.schema';
  * `server.json` da pasta privada: o id e o nome do servidor. Os campos de antes (o acesso pela rede
  * e o TLS, que saíram) são ignorados na leitura, para um arquivo antigo continuar valendo.
  */
-export const hostFileSchema = z.object({
+const hostFileSchema = z.object({
   version: z.literal(1),
   id: z.string().min(1),
   name: z.string().trim().min(1).max(80),

@@ -29,7 +29,7 @@ export const effortSchema = z.enum(EFFORTS);
  * pergunta antes de agir, aceita edições, age sem perguntar, ou sem limite nenhum. É a tradução das
  * permissões de um harness para outro (a de um subagente noutro harness).
  */
-export const autonomySchema = z.enum(AUTONOMIES);
+const autonomySchema = z.enum(AUTONOMIES);
 
 const keySchema = z.string().min(1);
 
@@ -82,19 +82,12 @@ export const harnessDescriptorSchema = z.strictObject({
   autonomy: z.array(autonomyLevelSchema).min(1),
 });
 
-export type {
-  Autonomy,
-  Effort,
-  HarnessDescriptor,
-  HarnessSetting,
-  Runtime,
-} from '../kernel/harness';
+export type { HarnessDescriptor, HarnessSetting, Runtime } from '../kernel/harness';
 export {
   autonomyOf,
   composerMisfit,
   effortOf,
   harnessEffortOf,
-  misfit,
   registeredEffortOf,
   retune,
   settingOf,

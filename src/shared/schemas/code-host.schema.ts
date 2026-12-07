@@ -24,7 +24,7 @@ export const codeHostAccountSchema = z.strictObject({
 });
 
 /** `<id da hospedagem>.yaml`, na pasta privada: as contas dela desta máquina. */
-export const codeHostFileSchema = z.strictObject({
+const codeHostFileSchema = z.strictObject({
   version: z.literal(1),
   accounts: z.array(codeHostAccountSchema),
 });

@@ -187,7 +187,12 @@ describe('StopService', () => {
     chmodSync(join(fake, 'docker'), 0o755);
     process.env.PATH = `${fake}:/usr/bin:/bin`;
     const { runs, record, stop } = world(
-      new DockerCliAdapter({ launchers: '/verbo/bin', runtime: 'node', entry: 'server.js' }),
+      new DockerCliAdapter({
+        launchers: '/verbo/bin',
+        runtime: 'node',
+        entry: 'server.js',
+        files: (root) => new FsAdapter(root),
+      }),
     );
     mkdirSync(`${record.path}.docker`);
     writeFileSync(`${record.path}.docker/projects`, 'loja-loja-t1\n');

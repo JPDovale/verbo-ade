@@ -50,7 +50,7 @@ const pull = z.strictObject({
   humanInteractionsBeforeOpen: humanInteractionsSchema.optional(),
 });
 
-export const executionSchema = z.strictObject({
+const executionSchema = z.strictObject({
   version: z.literal(1),
   executionId: id,
   previousExecutionId: id.optional(),
@@ -76,7 +76,7 @@ export const executionSchema = z.strictObject({
  * Um PR de uma tarefa, gravado no projeto assim que é aberto (um arquivo por PR, em
  * `metrics/tasks/<tarefa>/`): o PR conta para a tarefa mesmo aberto num turno que não virou execução.
  */
-export const taskPullSchema = z.strictObject({
+const taskPullSchema = z.strictObject({
   version: z.literal(1),
   taskId: id,
   url: pullUrlSchema,
@@ -98,7 +98,7 @@ export const humanTurnSchema = z.strictObject({
 });
 export type HumanTurn = z.infer<typeof humanTurnSchema>;
 
-export const pullEventSchema = z.strictObject({
+const pullEventSchema = z.strictObject({
   version: z.literal(1),
   pullRequest: pullUrlSchema,
   at,

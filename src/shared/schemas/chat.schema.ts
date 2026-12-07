@@ -103,7 +103,7 @@ export type ChatContext = z.infer<typeof contextSchema>;
  * provedor, modelo, esforço e permissões), nunca a conta: a conta é uma escolha de cada máquina
  * (`chats.yaml`, na pasta privada), e o arquivo continua portátil.
  */
-export const chatFrontmatterSchema = z.strictObject({
+const chatFrontmatterSchema = z.strictObject({
   title: z.string(),
   runtime: runtimeSchema,
   /** Quando o chat nasceu (ISO 8601). */
@@ -155,7 +155,7 @@ export const chatFrontmatterSchema = z.strictObject({
  * O frontmatter como fica no `chat.md`: com a versão do arquivo. Um chat de antes dela (versão 0)
  * não muda nada além de ganhar o campo.
  */
-export const chatFileSchema = chatFrontmatterSchema.extend({ version: z.literal(1) });
+const chatFileSchema = chatFrontmatterSchema.extend({ version: z.literal(1) });
 
 /** Um chat: o frontmatter e o id (a pasta). */
 export const chatSchema = chatFrontmatterSchema.extend({ id: chatIdSchema });
@@ -305,7 +305,7 @@ export const partialSchema = z.strictObject({
 });
 
 /** `chats.yaml`, na pasta privada: qual conta cada chat usa nesta máquina. */
-export const chatLinksFileSchema = z.strictObject({
+const chatLinksFileSchema = z.strictObject({
   version: z.literal(1),
   chats: z.record(chatIdSchema, slugSchema),
 });
@@ -555,5 +555,5 @@ export type Launch = (
 export const chatLinksFileStored = storedFile(chatLinksFileSchema, 1, {});
 export const chatFileStored = storedFile(chatFileSchema, 1, { 0: (data) => ({ ...data }) });
 /** O uso da janela de contexto ao vivo, ao lado do `chat.md` (`context.json`), regravado a cada leitura. */
-export const contextFileSchema = z.strictObject({ version: z.literal(1), context: contextSchema });
+const contextFileSchema = z.strictObject({ version: z.literal(1), context: contextSchema });
 export const contextFileStored = storedFile(contextFileSchema, 1, {});

@@ -16,8 +16,8 @@ import type { Tokens } from '../../../../../shared/schemas/metrics.schema';
 import { OpenaiSdkAdapter, type OpenaiSdkOptions } from './openai-sdk.adapter';
 import {
   harnessDescriptorSchema,
-  misfit,
   translate,
+  unfit,
 } from '../../../../../shared/schemas/harness.schema';
 
 /** O que o app-server de mentira lê de cada mensagem escrita: o método, ou o id da resposta. */
@@ -668,7 +668,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       effort: 'low',
       autonomy: 'plan',
     });
-    expect(misfit(descriptor, runtime)).toBe(undefined);
+    expect(unfit([descriptor], runtime)).toBe(undefined);
     expect(runtime).toStrictEqual({
       provider: 'codex',
       model: 'gpt-6.2-sol',

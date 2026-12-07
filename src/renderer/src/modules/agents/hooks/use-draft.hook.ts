@@ -16,7 +16,7 @@ import { usePermissions, type PermissionsEditor } from './use-permissions.hook';
 type Runtime = Agent['runtime'];
 
 /** Um modelo oferecido, com o harness que o roda. */
-export interface Model {
+interface Model {
   readonly id: string;
   readonly name: string;
   readonly provider: string;

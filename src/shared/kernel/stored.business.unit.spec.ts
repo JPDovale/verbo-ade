@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import { fail, ok, type Result } from './result';
 import type { AppError } from './error';
-import { migrate, storedFile, tolerant } from './stored';
+import { storedFile } from './stored';
 
 const NOTES_V2 = z.strictObject({
   version: z.literal(2),
@@ -83,11 +83,16 @@ describe('storedFile', () => {
 
   test('[STORED-BUS-U05] a version without a migration stays as it is, and the schema says so', () => {
     const only = storedFile(NOTES_V2, 2, { 1: (data) => ({ ...data }) });
-    expect(migrate({ title: 'x' }, 2, {})).toStrictEqual({ title: 'x' });
+    expect(
+      storedFile(z.strictObject({ title: z.string() }), 2, {}).safeParse({ title: 'x' }),
+    ).toStrictEqual({
+      success: true,
+      data: { title: 'x' },
+    });
     expect(only.safeParse({ version: 0, title: 'x', tags: [], owner: { name: 'A' } }).success).toBe(
       false,
     );
-    expect(migrate('texto', 2, {})).toBe('texto');
+    expect(only.safeParse('texto').success).toBe(false);
   });
 
   test('[STORED-BUS-U06] loading reads the file through the given reader and names the file in the error', () => {
@@ -145,11 +150,13 @@ describe('storedFile', () => {
   });
 
   test('[STORED-BUS-U09] tolerant parsing returns the strict result when nothing is unknown', () => {
-    expect(tolerant(z.strictObject({ a: z.number() }), { a: 1 })).toStrictEqual({
+    expect(storedFile(z.strictObject({ a: z.number() }), 0, {}).safeParse({ a: 1 })).toStrictEqual({
       success: true,
       data: { a: 1 },
     });
-    expect(tolerant(z.array(z.strictObject({ a: z.number() })), [{ a: 1, b: 2 }])).toStrictEqual({
+    expect(
+      storedFile(z.array(z.strictObject({ a: z.number() })), 0, {}).safeParse([{ a: 1, b: 2 }]),
+    ).toStrictEqual({
       success: true,
       data: [{ a: 1 }],
     });
