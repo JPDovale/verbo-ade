@@ -25,6 +25,8 @@ interface Draft {
   readonly timezone: string;
   /** As contas que revisam a fila dos pull requests (os logins, separados por vírgula). */
   readonly reviewers: string;
+  /** As branches de destino que a fila revisa (separadas por vírgula; vazio: todas). */
+  readonly bases: string;
 }
 
 /** A prévia dos próximos horários: os instantes (ISO 8601) ou o problema da expressão. */
@@ -66,20 +68,26 @@ function localZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
+/** O rascunho de um gatilho da fila dos pull requests: as contas e as branches, sem horário. */
+function fromPulls(trigger: Extract<Trigger, { on: 'pull-requests' }>): Draft {
+  return {
+    name: trigger.name,
+    agent: trigger.agent,
+    mode: 'pulls',
+    time: '09:00',
+    weekday: 1,
+    custom: '0 9 * * *',
+    timezone: localZone(),
+    reviewers: trigger.reviewers.join(', '),
+    bases: trigger.bases?.join(', ') ?? '',
+  };
+}
+
 /** O rascunho de um gatilho que já existe: o modo pelo jeito da expressão (senão, à mão). */
 function fromTrigger(trigger: Trigger): Draft {
+  if (!isScheduled(trigger)) return fromPulls(trigger);
   const named = { name: trigger.name, agent: trigger.agent };
-  if (!isScheduled(trigger))
-    return {
-      ...named,
-      mode: 'pulls',
-      time: '09:00',
-      weekday: 1,
-      custom: '0 9 * * *',
-      timezone: localZone(),
-      reviewers: trigger.reviewers.join(', '),
-    };
-  const base = { ...named, timezone: trigger.timezone, reviewers: '' };
+  const base = { ...named, timezone: trigger.timezone, reviewers: '', bases: '' };
   const fallback = { time: '09:00', weekday: 1, custom: trigger.cron };
   if (trigger.cron === '0 * * * *') return { ...base, ...fallback, mode: 'hourly' };
   const timed = /^(\d{1,2}) (\d{1,2}) \* \* (\*|1-5|[0-6])$/.exec(trigger.cron);
@@ -92,14 +100,14 @@ function fromTrigger(trigger: Trigger): Draft {
   return { ...shaped, mode: 'weekly', weekday: Number(days) };
 }
 
-/** As contas de um texto separado por vírgulas (ou espaços), sem as vazias. */
-function loginsOf(text: string): string[] {
+/** Os nomes (contas ou branches) de um texto separado por vírgulas (ou espaços), sem os vazios. */
+function namesOf(text: string): string[] {
   return text.split(/[\s,]+/).filter((login) => login !== '');
 }
 
 /**
- * O arquivo do rascunho que fecha: a fila dos pull requests (com ao menos uma conta que revisa), ou
- * o horário cuja prévia se lê.
+ * O arquivo do rascunho que fecha: a fila dos pull requests (com ao menos uma conta que revisa e, se
+ * o rascunho diz, as branches de destino), ou o horário cuja prévia se lê.
  */
 function fileOf(
   draft: Draft,
@@ -110,9 +118,15 @@ function fileOf(
   if (name === '' || draft.agent === '') return null;
   const named = { name, agent: draft.agent };
   if (draft.mode !== 'pulls') return preview.status === 'ready' ? { ...named, ...schedule } : null;
-  const [first, ...others] = loginsOf(draft.reviewers);
+  const [first, ...others] = namesOf(draft.reviewers);
   if (first === undefined) return null;
-  return { ...named, on: 'pull-requests', reviewers: [first, ...others] };
+  const bases = namesOf(draft.bases);
+  return {
+    ...named,
+    on: 'pull-requests',
+    reviewers: [first, ...others],
+    ...(bases.length > 0 ? { bases } : {}),
+  };
 }
 
 /**
@@ -137,6 +151,7 @@ export function useDraft(
           custom: '0 9 * * *',
           timezone: localZone(),
           reviewers: '',
+          bases: '',
         },
   );
   const cron = cronOf(draft);

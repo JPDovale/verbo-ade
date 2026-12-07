@@ -37,12 +37,18 @@ export const scheduleFileSchema = z.strictObject({
  * do mais antigo para o mais novo. O da vez é o mais antigo aberto; o seguinte só entra depois que
  * ele sai (merge ou fechado), porque um depende do merge do outro. Só as contas da hospedagem de
  * `reviewers` (os logins) revisam, aprovam e fazem o merge: a fila só anda numa máquina com uma delas
- * conectada, e é com ela que o agente publica a revisão.
+ * conectada, e é com ela que o agente publica a revisão. Com `bases`, só entram os que vão para uma
+ * dessas branches (`features`); um que vai para outra (`dev`) fica para uma pessoa revisar.
  */
 export const pullsFileSchema = z.strictObject({
   ...triggerCommon,
   on: z.literal('pull-requests'),
   reviewers: z.array(z.string().trim().min(1)).min(1, 'Diga ao menos uma conta que revisa.'),
+  /** As branches de destino que o agente revisa, pelo nome exato (sem o campo: todas). */
+  bases: z
+    .array(z.string().trim().min(1))
+    .min(1, 'Diga ao menos uma branch, ou tire o campo.')
+    .optional(),
 });
 
 /**

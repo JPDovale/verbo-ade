@@ -94,6 +94,11 @@ function When({ form }: { readonly form: TriggerDraft }): ReactElement {
             onChange={(reviewers) => change({ reviewers })}
             value={draft.reviewers}
           />
+          <TextField
+            label={wording.bases}
+            onChange={(bases) => change({ bases })}
+            value={draft.bases}
+          />
         </>
       )}
       {draft.mode === 'weekly' && (

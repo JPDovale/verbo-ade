@@ -536,6 +536,16 @@ describe('ManualService', () => {
     expect(w.state.read(w.repo, 'prs')).toStrictEqual({ ok: true, value: null });
   });
 
+  test('[TGMANU-BUS-U06] by hand, with bases and no open pull request into them, nothing fires and it says which', async () => {
+    const w = world([OLDEST]);
+    w.files.write(w.repo, 'prs', { ...PULLS, bases: ['features', 'release'] });
+    expect(await w.manual.execute(w.repo, 'prs')).toStrictEqual({
+      ok: false,
+      error: { code: 'no-pull', message: 'Nenhum pull request aberto para features, release.' },
+    });
+    expect(w.state.read(w.repo, 'prs')).toStrictEqual({ ok: true, value: null });
+  });
+
   test('[TGMANU-BUS-U03] by hand, a schedule trigger fires now without looking at the pull requests', async () => {
     const w = world([OLDEST]);
     expect(await w.manual.execute(w.repo, 'revisao')).toStrictEqual({

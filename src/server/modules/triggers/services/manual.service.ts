@@ -23,10 +23,17 @@ export class ManualService {
     const file = this.files.read(project, slug);
     if (!file.ok) return file;
     if (isScheduled(file.value)) return await this.fire.execute(project, slug);
-    const head = await this.queue.execute({ project, slug, reviewers: file.value.reviewers }, true);
+    const { reviewers, bases } = file.value;
+    const head = await this.queue.execute({ project, slug, reviewers, bases }, true);
     if (!head.ok) return head;
     if (head.value === null)
-      return fail({ code: 'no-pull', message: 'Nenhum pull request aberto no repositório.' });
+      return fail({
+        code: 'no-pull',
+        message:
+          bases === undefined
+            ? 'Nenhum pull request aberto no repositório.'
+            : `Nenhum pull request aberto para ${bases.join(', ')}.`,
+      });
     const now = this.clock.now();
     if (!now.ok) return now;
     const firing = { scheduled: now.value, late: false, manual: true, turn: head.value };

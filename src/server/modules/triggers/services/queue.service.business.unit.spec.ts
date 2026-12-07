@@ -189,4 +189,21 @@ describe('QueueService', () => {
       value: { pull: OLDEST, repository: 'ana/loja', login: 'Ana' },
     });
   });
+
+  test('[TGQUEU-BUS-U10] with bases, a pull request into another branch is not a turn, not even by hand', async () => {
+    const dev = { ...OLDEST, base: 'dev' };
+    const features = { ...NEWER, base: 'features' };
+    const w = world({
+      pulls: [
+        { ok: true, value: [dev, features] },
+        { ok: true, value: [dev] },
+      ],
+    });
+    const only = { ...QUEUED, bases: ['features'] };
+    expect(await w.queue.execute(only)).toStrictEqual({
+      ok: true,
+      value: { pull: features, repository: 'ana/loja', login: 'Ana' },
+    });
+    expect(await w.queue.execute(only, true)).toStrictEqual({ ok: true, value: null });
+  });
 });

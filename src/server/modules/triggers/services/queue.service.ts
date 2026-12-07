@@ -17,11 +17,12 @@ export interface Turn {
   readonly login: string;
 }
 
-/** O gatilho da fila: o projeto, o slug e as contas que revisam. */
+/** O gatilho da fila: o projeto, o slug, as contas que revisam e as branches de destino (sem: todas). */
 export interface Queued {
   readonly project: string;
   readonly slug: string;
   readonly reviewers: readonly string[];
+  readonly bases?: readonly string[] | undefined;
 }
 
 /**
@@ -31,7 +32,8 @@ export interface Queued {
  * que ficou esperando uma pessoa não segura a fila: a conversa dele segue aberta, e o seguinte é a
  * vez. Revisado conta o commit que a execução guardou e o que a conversa dela tem agora (o que o
  * próprio agente mandou para a branch). À mão (`manual`), sem nenhum pendente, a vez é a do mais
- * antigo aberto, para revisar de novo. `null` sem nenhum.
+ * antigo aberto, para revisar de novo. Com `bases`, os que vão para outra branch nem entram na fila.
+ * `null` sem nenhum.
  */
 export class QueueService {
   constructor(
@@ -48,7 +50,10 @@ export class QueueService {
     if (!done.ok) return done;
     const open = await this.open(queued.project, account.value.id);
     if (!open.ok) return open;
-    const { repository, pulls } = open.value;
+    const { repository } = open.value;
+    const pulls = open.value.pulls.filter(
+      (pull) => queued.bases === undefined || queued.bases.includes(pull.base),
+    );
     const commits = this.reviewed(done.value.runs);
     const pending = pulls.find((pull) => !commits.has(keyOf(pull)));
     const pull = pending ?? (manual ? pulls[0] : undefined);

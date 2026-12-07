@@ -136,7 +136,7 @@ describe('EditorComponent (triggers)', () => {
     expect(cancelled).toStrictEqual(['cancel']);
   });
 
-  test('[TGEDIT-BUS-U05] the pull requests mode has no time nor zone, and saving hands the queue file', async () => {
+  test('[TGEDIT-BUS-U05] the pull requests mode has no time nor zone, and saving hands the queue file with its bases', async () => {
     const { view, saved } = editor([VEGA]);
     fireEvent.change(view.getByLabelText('Name'), { target: { value: 'PR review' } });
     fireEvent.click(view.getByRole('button', { name: 'Pull requests' }));
@@ -148,6 +148,10 @@ describe('EditorComponent (triggers)', () => {
         target: { value: 'ana, bot' },
       },
     );
+    fireEvent.change(
+      view.getByLabelText('Only pull requests into these branches (comma separated; empty: all)'),
+      { target: { value: 'features, release' } },
+    );
     expect(
       view.getByText(
         'The agent reviews the open pull requests of the repository one at a time, oldest first, drafts too. One left waiting for a person does not hold the queue: answer in its conversation, in the sidebar, and the agent carries on from there. A new commit from someone else calls the agent again. Only the accounts listed review, approve and merge: the queue moves on a machine with one of them connected.',
@@ -156,7 +160,13 @@ describe('EditorComponent (triggers)', () => {
     fireEvent.click(view.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(saved).toStrictEqual([
-        { name: 'PR review', agent: 'vega', on: 'pull-requests', reviewers: ['ana', 'bot'] },
+        {
+          name: 'PR review',
+          agent: 'vega',
+          on: 'pull-requests',
+          reviewers: ['ana', 'bot'],
+          bases: ['features', 'release'],
+        },
       ]),
     );
   });

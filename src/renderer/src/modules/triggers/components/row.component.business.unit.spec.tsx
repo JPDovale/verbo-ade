@@ -117,7 +117,7 @@ describe('RowComponent (triggers)', () => {
     expect(view.queryByRole('button', { name: 'Open the chat' })).toBe(null);
   });
 
-  test('[TGROW-BUS-U06] a pull requests trigger says it watches the queue, and its last run names the pull request', () => {
+  test('[TGROW-BUS-U06] a pull requests trigger says it watches the queue (and into which bases), and its last run names the pull request', () => {
     const pulls: Trigger = {
       project: '/home/ana/loja',
       slug: 'prs',
@@ -148,5 +148,9 @@ describe('RowComponent (triggers)', () => {
     expect(view.getByText('Open pull requests, one at a time · ana, bot').tagName).toBe('SPAN');
     expect(view.getByText('Watching the pull requests').tagName).toBe('SPAN');
     expect(view.getByText('#12 Busca').tagName).toBe('SPAN');
+    const into = row({ ...pulls, bases: ['features'] });
+    expect(
+      into.view.getByText('Open pull requests into features, one at a time · ana, bot').tagName,
+    ).toBe('SPAN');
   });
 });

@@ -80,7 +80,12 @@ function stateOf(
 function whenOf(trigger: Trigger, wording: ReturnType<typeof useWording>): string {
   return isScheduled(trigger)
     ? `${wording.schedule(trigger.cron)} · ${trigger.timezone}`
-    : `${wording.pullsSummary} · ${trigger.reviewers.join(', ')}`;
+    : [
+        trigger.bases === undefined
+          ? wording.pullsSummary
+          : wording.pullsInto(trigger.bases.join(', ')),
+        trigger.reviewers.join(', '),
+      ].join(' · ');
 }
 
 /** O mascote do agente que roda o gatilho, trabalhando enquanto ele roda. */

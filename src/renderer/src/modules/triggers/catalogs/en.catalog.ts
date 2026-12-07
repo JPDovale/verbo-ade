@@ -35,6 +35,9 @@ export interface Wording {
   readonly pullsTitle: string;
   /** As contas da hospedagem que revisam a fila, aprovam e fazem o merge. */
   readonly reviewers: string;
+  /** As branches de destino que a fila revisa; na linha, a fila só delas. */
+  readonly bases: string;
+  readonly pullsInto: (bases: string) => string;
   readonly pullsName: string;
   readonly pullsSummary: string;
   readonly watching: string;
@@ -90,6 +93,8 @@ export const enCatalog: Wording = {
     'The agent reviews the open pull requests of the repository one at a time, oldest first, drafts too. One left waiting for a person does not hold the queue: answer in its conversation, in the sidebar, and the agent carries on from there. A new commit from someone else calls the agent again. Only the accounts listed review, approve and merge: the queue moves on a machine with one of them connected.',
   pullsSummary: 'Open pull requests, one at a time',
   reviewers: 'Accounts that review and merge (logins, comma separated)',
+  bases: 'Only pull requests into these branches (comma separated; empty: all)',
+  pullsInto: (bases) => `Open pull requests into ${bases}, one at a time`,
   pullsTitle: 'Pull request review',
   pullsName: 'Pull request review',
   watching: 'Watching the pull requests',

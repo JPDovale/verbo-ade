@@ -50,6 +50,7 @@ describe('useDraft (triggers)', () => {
       custom: '0 9 * * *',
       timezone: zone,
       reviewers: '',
+      bases: '',
     });
     expect(result.current.cron).toBe('0 9 * * *');
     await waitFor(() =>
@@ -102,6 +103,7 @@ describe('useDraft (triggers)', () => {
       weekday: 1,
       custom: '30 8 * * 1-5',
       reviewers: '',
+      bases: '',
     });
     const weekly = renderHook(() => useDraft({ ...TRIGGER, cron: '0 18 * * 6' }, 'vega'));
     expect(weekly.result.current.draft.mode).toBe('weekly');

@@ -22,7 +22,11 @@ on: pull-requests
 reviewers:
   - ana
   - verbo-bot
+bases:
+  - features
 ```
+
+`bases` é opcional: as branches de destino que o agente revisa, pelo nome exato. Um pull request para outra branch (`dev`, por exemplo) nem entra na fila, nem à mão: fica para uma pessoa revisar. Sem o campo, entram todos.
 
 O cron tem os 5 campos de sempre: `*`, listas (`1,15`), faixas (`1-5`), passos (`*/15`, `10-50/10`), os nomes dos meses e dos dias em inglês (`jan`, `mon`) e o 7 como domingo. Valem também `@hourly`, `@daily` (`@midnight`), `@weekly`, `@monthly` e `@yearly` (`@annually`). Com o dia do mês e o dia da semana restritos, basta um dos dois bater, como no cron do Unix. Os horários são os do fuso do arquivo: um horário que a mudança de horário de verão pula roda logo depois do salto, e um que se repete roda na primeira vez.
 
@@ -58,7 +62,7 @@ Cada execução cria uma worktree nova a partir da branch base do projeto (veja 
 
 Um gatilho com `on: pull-requests` chama o agente para revisar os pull requests abertos no repositório do `origin` do projeto, **um de cada vez, do mais antigo para o mais novo**:
 
-- **O da vez** é o pull request aberto mais antigo (pela data em que foi aberto), rascunho ou não, cujo commit da ponta ainda não foi revisado.
+- **O da vez** é o pull request aberto mais antigo (pela data em que foi aberto), rascunho ou não, para uma das `bases` (se o gatilho as diz), cujo commit da ponta ainda não foi revisado.
 - **Quem espera uma pessoa não segura a fila**: um pull request que o agente revisou e deixou sem merge (pedindo uma pessoa) sai da vez, e o seguinte entra. A conversa daquela revisão fica na barra lateral do projeto: a pessoa responde nela, e o agente segue dali (muda o código, manda para a branch, faz o merge).
 - **Commit novo, revisão nova**: cada execução guarda o número e o commit revisado. O mesmo commit não chama o agente de novo; um commit novo de outra pessoa, sim, antes dos mais novos. O commit que o próprio agente manda (`push_pull_request_branch`) passa a ser o revisado da conversa e não chama outra revisão. Uma execução que não começou (a cópia ou o chat falharam) também conta: ela não se repete sozinha a cada olhada; "Disparar agora" tenta de novo.
 - **Sem sobreposição**: enquanto alguma conversa do gatilho roda (a revisão nova, ou uma antiga em que a pessoa escreveu), nada sai.
@@ -85,4 +89,4 @@ O formulário fica no lugar da linha, sem modal: o nome, o agente, o horário (d
 
 ## Pela ponte
 
-`triggers:list` (`project?`), `triggers:save` (sem `slug`, cria; com `cron` e `timezone`, ou com `on: pull-requests` e `reviewers`), `triggers:remove`, `triggers:arm` (`on`), `triggers:fire` e `triggers:preview` (`cron`, `timezone`: os próximos 5 horários). Apagar um gatilho tira o arquivo, desliga para a pessoa e esquece o estado dele nesta máquina.
+`triggers:list` (`project?`), `triggers:save` (sem `slug`, cria; com `cron` e `timezone`, ou com `on: pull-requests`, `reviewers` e, se quiser, `bases`), `triggers:remove`, `triggers:arm` (`on`), `triggers:fire` e `triggers:preview` (`cron`, `timezone`: os próximos 5 horários). Apagar um gatilho tira o arquivo, desliga para a pessoa e esquece o estado dele nesta máquina.
