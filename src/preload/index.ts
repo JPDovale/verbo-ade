@@ -20,7 +20,8 @@ ipcRenderer.on(
   (_event, frame: { readonly channel?: unknown; readonly data?: unknown }) => {
     const channel = typeof frame.channel === 'string' ? frame.channel : '';
     const event = events.get(channel);
-    const parsed = event ? tolerate(event.data, frame.data) : undefined;
+    // Sem gerar código: a janela proíbe `new Function`, e o zod tentaria (o teste dele passa aqui).
+    const parsed = event ? tolerate(event.data, frame.data, { jitless: true }) : undefined;
     if (parsed?.success) bus.emit(channel, parsed.data);
   },
 );

@@ -31,4 +31,12 @@ describe('tolerate', () => {
       'unrecognized_keys',
     ]);
   });
+
+  test('[TOLERA-BUS-U04] a reading without generated code (jitless, as in the window) reads the same', () => {
+    const newer = { id: 'a', color: 'red', tags: [{ name: 'y', weight: 2 }] };
+    expect(tolerate(note, newer, { jitless: true })).toStrictEqual({
+      success: true,
+      data: { id: 'a', tags: [{ name: 'y' }] },
+    });
+  });
 });

@@ -16,6 +16,11 @@ function without(value: unknown, path: readonly Key[], keys: readonly string[]):
   );
 }
 
+/** Como ler: `jitless` lê sem gerar código (onde `new Function` é proibido, como na janela). */
+interface Reading {
+  readonly jitless?: boolean;
+}
+
 /**
  * Lê `value` com o schema tolerando campos que ele não conhece: quem lê (o cliente, ou o servidor
  * lendo o cliente) pode ser mais velho que quem escreveu, e um campo novo não quebra a conversa.
@@ -24,8 +29,9 @@ function without(value: unknown, path: readonly Key[], keys: readonly string[]):
 export function tolerate<S extends z.ZodType>(
   schema: S,
   value: unknown,
+  reading: Reading = {},
 ): z.ZodSafeParseResult<z.output<S>> {
-  const first = schema.safeParse(value);
+  const first = schema.safeParse(value, reading);
   if (first.success) return first;
   const issues = first.error.issues;
   const unknown = issues.flatMap((issue) => (issue.code === 'unrecognized_keys' ? [issue] : []));
@@ -34,5 +40,5 @@ export function tolerate<S extends z.ZodType>(
     (current, issue) => without(current, issue.path, issue.keys),
     value,
   );
-  return schema.safeParse(stripped);
+  return schema.safeParse(stripped, reading);
 }
