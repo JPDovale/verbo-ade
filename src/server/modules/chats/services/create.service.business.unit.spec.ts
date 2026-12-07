@@ -238,4 +238,18 @@ describe('CreateService', () => {
       },
     });
   });
+
+  test('[CHCRES-BUS-U09] the chat that reviews a pull request keeps it, with the account that reviews', async () => {
+    const { config, create } = world();
+    new DefinitionsRepository(new FsAdapter(config), new FsAdapter('/')).write({
+      slug: 'revisor',
+      name: 'Revisor',
+      description: '',
+      runtime: CLAUDE,
+      systemPrompt: '',
+    });
+    const review = { repository: 'ana/loja', number: 12, commit: 'abc123', login: 'ana' };
+    const created = await create.execute({ subject: { kind: 'agent', slug: 'revisor' }, review });
+    expect(created.ok && created.value.review).toStrictEqual(review);
+  });
 });

@@ -7,7 +7,11 @@ import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
-import type { Trigger, TriggerRun } from '../../../../../shared/schemas/trigger.schema';
+import {
+  isScheduled,
+  type Trigger,
+  type TriggerRun,
+} from '../../../../../shared/schemas/trigger.schema';
 import { useFormats } from '../../language/hooks/use-formats.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
@@ -35,12 +39,17 @@ function Last({
   const formats = useFormats();
   const marks = [run.late && wording.late, run.manual && wording.manual].filter(Boolean);
   const when = `${formats.date(Date.parse(run.at))}${marks.length > 0 ? ` (${marks.join(', ')})` : ''}`;
-  const { chat } = run;
+  const { chat, pull } = run;
   return (
     <Stack direction="row" gap="small" wrap>
       <Text inline numeric size="small" tone="faint">
         {wording.last(when)}
       </Text>
+      {pull !== undefined && (
+        <Text inline numeric size="small" tone="muted">
+          {wording.pullRun(pull.number, pull.title)}
+        </Text>
+      )}
       {run.error !== undefined && (
         <Text inline size="small" tone="danger">
           {run.error}
@@ -55,7 +64,7 @@ function Last({
   );
 }
 
-/** O pé do gatilho: rodando, o próximo horário (ou nenhum) quando ligado, ou desligado. */
+/** O pé do gatilho: rodando, o próximo horário (ou nenhum, ou a fila) quando ligado, ou desligado. */
 function stateOf(
   trigger: Trigger,
   wording: ReturnType<typeof useWording>,
@@ -63,7 +72,15 @@ function stateOf(
 ): string {
   if (trigger.running) return wording.running;
   if (!trigger.armed) return wording.disarmed;
+  if (!isScheduled(trigger)) return wording.watching;
   return trigger.next === null ? wording.noNext : wording.next(date(Date.parse(trigger.next)));
+}
+
+/** Quando o gatilho dispara, por extenso: o horário e o fuso, ou a fila dos pull requests. */
+function whenOf(trigger: Trigger, wording: ReturnType<typeof useWording>): string {
+  return isScheduled(trigger)
+    ? `${wording.schedule(trigger.cron)} · ${trigger.timezone}`
+    : `${wording.pullsSummary} · ${trigger.reviewers.join(', ')}`;
 }
 
 /** O mascote do agente que roda o gatilho, trabalhando enquanto ele roda. */
@@ -86,9 +103,9 @@ function Face({
 }
 
 /**
- * Um gatilho numa lista: ligado ou não para a pessoa, o nome, o horário por extenso e o fuso, o
- * próximo horário (ou que ele está rodando), a última execução e as ações: disparar agora, editar e
- * apagar.
+ * Um gatilho numa lista: ligado ou não para a pessoa, o nome, o horário por extenso e o fuso (ou a
+ * fila dos pull requests), o próximo horário (ou que ele está rodando), a última execução (com o pull
+ * request dela) e as ações: disparar agora, editar e apagar.
  */
 export function RowComponent({
   trigger,
@@ -115,7 +132,7 @@ export function RowComponent({
         <Stack align="start" fill gap="none">
           <Text inline>{trigger.name}</Text>
           <Text inline size="small" tone="muted">
-            {`${wording.schedule(trigger.cron)} · ${trigger.timezone}`}
+            {whenOf(trigger, wording)}
           </Text>
         </Stack>
         <Spacer />

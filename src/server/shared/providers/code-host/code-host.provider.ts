@@ -59,6 +59,48 @@ export interface Check {
   readonly link: string;
 }
 
+/** Um pull request aberto no repositório: o que diz quem ele é e onde está o código dele. */
+export interface OpenPull {
+  readonly number: number;
+  readonly title: string;
+  readonly url: string;
+  /** Rascunho: ainda não está pronto para revisão. */
+  readonly draft: boolean;
+  /** Quando ele foi aberto, em ISO 8601. */
+  readonly created: string;
+  /** A branch dele e a branch em que ele entra. */
+  readonly branch: string;
+  readonly base: string;
+  /** O commit da ponta dele agora. */
+  readonly commit: string;
+  /** A referência do remoto que guarda o código dele (mesmo vindo de um fork), para o git buscar. */
+  readonly ref: string;
+}
+
+/** Um comentário numa linha do pull request: o arquivo, a linha (do arquivo novo) e o texto. */
+interface LineComment {
+  readonly path: string;
+  readonly line: number;
+  readonly body: string;
+}
+
+/**
+ * A revisão de um pull request: o veredito (aprovar, pedir mudanças ou só comentar), o texto, o
+ * commit revisado e os comentários de linha.
+ */
+export interface Review {
+  readonly event: 'approve' | 'request-changes' | 'comment';
+  readonly body: string;
+  readonly commit: string;
+  readonly comments: readonly LineComment[];
+}
+
+/** O merge de um pull request: como (commit de merge, squash ou rebase) e o commit que tem de estar na ponta. */
+export interface Merge {
+  readonly method: 'merge' | 'squash' | 'rebase';
+  readonly commit: string;
+}
+
 /**
  * A hospedagem do código de uma conta, pela pasta dela (onde a ferramenta da hospedagem guarda o
  * login). O adapter declara quem ela é (`descriptor`) e a ferramenta de leitura dos agentes
@@ -102,6 +144,22 @@ export abstract class CodeHostProvider {
   ): Promise<Result<boolean, AppError>>;
   /** Abre o pull request ou acha o que já existe para a branch. */
   abstract open(home: string, pull: PullRequest): Promise<Result<OpenedPullRequest, AppError>>;
+  /** Os pull requests abertos no repositório (`dono/nome`), do mais antigo para o mais novo. */
+  abstract pulls(home: string, repository: string): Promise<Result<readonly OpenPull[], AppError>>;
+  /** Publica a revisão no pull request (`number`) do repositório: o link dela. */
+  abstract review(
+    home: string,
+    repository: string,
+    number: number,
+    review: Review,
+  ): Promise<Result<string, AppError>>;
+  /** Faz o merge do pull request, só se a ponta dele ainda é o commit dado: o que a ferramenta disse. */
+  abstract merge(
+    home: string,
+    repository: string,
+    number: number,
+    merge: Merge,
+  ): Promise<Result<string, AppError>>;
   /** Os checks do pull request da branch agora (nenhum, enquanto o CI não começou). */
   abstract checks(
     home: string,

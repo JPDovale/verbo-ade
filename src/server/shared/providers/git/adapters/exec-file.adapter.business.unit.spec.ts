@@ -186,6 +186,25 @@ describe('ExecFileAdapter', () => {
     expect(readFileSync(join(local, 'tracked.txt'), 'utf8')).toBe('unsaved change');
   });
 
+  test('[GITEFA-BUS-U41] fetchRef brings the code of a pull request ref of the origin and keeps it under refs/verbo/remote', async () => {
+    const { local, teammate, adapter } = clones();
+    run(teammate, 'checkout', '-qb', 'ana/busca');
+    const head = commitTracked(teammate, 'pull request change');
+    run(teammate, 'push', '-q', 'origin', 'HEAD:refs/pull/7/head');
+    expect(await adapter.fetchRef(local, 'refs/pull/7/head')).toStrictEqual({
+      ok: true,
+      value: head,
+    });
+    expect(run(local, 'rev-parse', 'refs/verbo/remote/pull/7/head')).toBe(head);
+    expect(run(local, 'rev-parse', 'main')).not.toBe(head);
+    const missing = await adapter.fetchRef(local, 'refs/pull/9/head');
+    expect(missing.ok).toBe(false);
+    expect(await adapter.fetchRef(local, 'refs/pull/../head')).toStrictEqual({
+      ok: false,
+      error: { code: 'invalid-ref', message: 'Referência inválida: refs/pull/../head.' },
+    });
+  });
+
   test('[GITEFA-BUS-U01] the root of a repository is its top folder, even from a subfolder', async () => {
     const dir = repository('Ana');
     mkdirSync(join(dir, 'src', 'app'), { recursive: true });

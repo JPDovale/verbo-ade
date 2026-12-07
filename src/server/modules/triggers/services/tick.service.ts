@@ -2,7 +2,7 @@ import { isoOf } from '../../../../shared/kernel/calendar';
 import { lastRun, nextRun, parseCron } from '../../../../shared/kernel/cron';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
-import type { Trigger } from '../../../../shared/schemas/trigger.schema';
+import { isScheduled, type Trigger } from '../../../../shared/schemas/trigger.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { StateRepository } from '../repositories/state.repository';
 import type { FireService } from './fire.service';
@@ -25,7 +25,7 @@ type Due =
   | { readonly kind: 'fire'; readonly at: number };
 
 /**
- * A conferência dos gatilhos ligados para a pessoa nos projetos abertos: o último horário do cron até
+ * A conferência dos gatilhos de horário ligados para a pessoa nos projetos abertos: o último horário do cron até
  * agora que ainda não foi tratado dispara uma vez, mesmo que tenha passado com a máquina desligada
  * (vários horários perdidos viram um disparo só). O horário é marcado como tratado antes do disparo,
  * para nunca disparar duas vezes. Um gatilho que esta máquina nunca viu ligado só começa a contar.
@@ -48,7 +48,9 @@ export class TickService {
     // Os arquivos que não se leem a interface mostra; aqui ficam os problemas dos disparos.
     const problems: string[] = [];
     const upcoming: number[] = [];
-    for (const trigger of listed.value.triggers.filter((candidate) => candidate.armed)) {
+    // Os da fila dos pull requests têm a rotina deles (o `WatchService`).
+    const scheduled = listed.value.triggers.filter(isScheduled);
+    for (const trigger of scheduled.filter((candidate) => candidate.armed)) {
       const cron = parseCron(trigger.cron);
       if (!cron.ok) continue;
       const next = nextRun(cron.value, instant, trigger.timezone);

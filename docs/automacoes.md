@@ -1,6 +1,6 @@
 # Automações: gatilhos de agentes
 
-Um **gatilho** é um cron ligado a um agente do projeto. O cron só diz quando. Quem faz o trabalho é o agente, com as instruções dele: o gatilho não tem tarefa própria. A cada horário, o agente ganha um chat novo no projeto, com o contexto limpo, numa cópia de trabalho só daquela execução.
+Um **gatilho** liga um agente do projeto a um momento: um horário do cron, ou a vez de um pull request aberto no repositório (veja [A fila dos pull requests](#a-fila-dos-pull-requests)). O gatilho só diz quando. Quem faz o trabalho é o agente, com as instruções dele: o gatilho não tem tarefa própria. A cada horário, o agente ganha um chat novo no projeto, com o contexto limpo, numa cópia de trabalho só daquela execução.
 
 ## O arquivo: `.verbo/triggers/<slug>.yaml`
 
@@ -11,6 +11,17 @@ name: Revisão diária
 agent: vega # o slug de um agente do projeto (.verbo/agents/vega)
 cron: 0 9 * * 1-5 # minuto, hora, dia do mês, mês, dia da semana
 timezone: America/Sao_Paulo # um fuso IANA
+```
+
+Um gatilho da fila dos pull requests não tem cron nem fuso; no lugar, diz as contas da hospedagem que revisam, aprovam e fazem o merge (ao menos uma):
+
+```yaml
+name: Revisão de pull requests
+agent: revisor
+on: pull-requests
+reviewers:
+  - ana
+  - verbo-bot
 ```
 
 O cron tem os 5 campos de sempre: `*`, listas (`1,15`), faixas (`1-5`), passos (`*/15`, `10-50/10`), os nomes dos meses e dos dias em inglês (`jan`, `mon`) e o 7 como domingo. Valem também `@hourly`, `@daily` (`@midnight`), `@weekly`, `@monthly` e `@yearly` (`@annually`). Com o dia do mês e o dia da semana restritos, basta um dos dois bater, como no cron do Unix. Os horários são os do fuso do arquivo: um horário que a mudança de horário de verão pula roda logo depois do salto, e um que se repete roda na primeira vez.
@@ -43,13 +54,33 @@ O agendador é uma rotina do servidor (veja [servidor.md](servidor.md#rotinas)):
 
 Cada execução cria uma worktree nova a partir da branch base do projeto (veja [sandboxes.md](sandboxes.md#a-cópia-de-trabalho-de-uma-tarefa)), abre um chat do agente nela e manda a mensagem do disparo: de onde veio a chamada e que ninguém acompanha. A execução é uma tarefa de fluxo das métricas, com os evals dela. O chat aparece na barra, no projeto, como os outros.
 
+## A fila dos pull requests
+
+Um gatilho com `on: pull-requests` chama o agente para revisar os pull requests abertos no repositório do `origin` do projeto, **um de cada vez, do mais antigo para o mais novo**, porque um depende do merge do outro:
+
+- **O da vez** é o pull request aberto mais antigo (pela data em que foi aberto). Só ele é revisado; o seguinte espera.
+- **O seguinte só entra quando o da vez sai**: merge ou fechado. Um rascunho na frente segura a fila até ficar pronto.
+- **Commit novo, revisão nova**: cada execução guarda o número e o commit revisado. O mesmo commit não chama o agente de novo; um commit novo no da vez, sim. Uma execução que não começou (a cópia ou o chat falharam) também conta: ela não se repete sozinha a cada olhada; "Disparar agora" tenta de novo.
+- **Sem sobreposição**: enquanto a revisão anterior roda, nada sai.
+- **À mão**: "Disparar agora" revisa o da vez, mesmo que o commit já tenha sido revisado (ou que seja rascunho).
+
+A rotina olha a fila a cada dois minutos, nos projetos abertos em que a pessoa ligou o gatilho, pela conta da hospedagem desta máquina que está em `reviewers` (o login, sem diferença de maiúsculas; a primeira conectada que bate). Sem nenhuma delas conectada, a fila não anda nesta máquina e o problema fica no log do servidor; ligado em várias máquinas, só anda onde uma dessas contas está. A cópia de trabalho da execução sai do commit do pull request (buscado do `origin` pela referência que a hospedagem dá, como `refs/pull/12/head` no GitHub, guardada em `refs/verbo/remote/…`), numa branch nova; a base dela segue a do projeto. A mensagem diz ao agente o número, o título, o link, as branches, o commit e a conta. O que fazer com a revisão está nas instruções do agente.
+
+O chat da execução ganha, além das leituras de sempre da hospedagem, duas ferramentas presas àquele pull request e àquela conta:
+
+- `review_pull_request`: publica a revisão com o veredito (`event`: `approve`, `request-changes` ou `comment`), o texto (`body`) e, se quiser, comentários em linhas (`comments`: `path`, `line`, `body`). A revisão fica no commit revisado.
+- `merge_pull_request`: faz o merge (`method`: `merge`, `squash` ou `rebase`), só se a ponta do pull request ainda for o commit revisado (`--match-head-commit` no GitHub): um push depois da revisão barra o merge.
+
+Um chat sem revisão (ou numa máquina sem a conta) não tem essas ferramentas.
+
 ## Onde fica na interface
 
 - **Janela do agente** (pela galeria do projeto): a seção **Gatilhos** lista os que chamam o agente e cria um novo para ele.
+- **Configurações do projeto**: a seção **Revisão de pull requests** lista os gatilhos da fila e cria um novo, já nela.
 - **Automações** (o ícone de calendário na barra de atividades): todos os gatilhos, agrupados por projeto aberto, cada um com o liga/desliga da pessoa, o horário por extenso, o próximo horário, a última execução (com o atalho para o chat dela), disparar agora, editar e apagar.
 
-O formulário fica no lugar da linha, sem modal: o nome, o agente, o horário (de hora em hora, todo dia, dias úteis, toda semana ou a expressão do cron), o fuso e os próximos 5 horários.
+O formulário fica no lugar da linha, sem modal: o nome, o agente, o horário (de hora em hora, todo dia, dias úteis, toda semana, a expressão do cron ou os pull requests), o fuso e os próximos 5 horários (a fila dos pull requests não tem nenhum dos dois: pede as contas que revisam).
 
 ## Pela ponte
 
-`triggers:list` (`project?`), `triggers:save` (sem `slug`, cria), `triggers:remove`, `triggers:arm` (`on`), `triggers:fire` e `triggers:preview` (`cron`, `timezone`: os próximos 5 horários). Apagar um gatilho tira o arquivo, desliga para a pessoa e esquece o estado dele nesta máquina.
+`triggers:list` (`project?`), `triggers:save` (sem `slug`, cria; com `cron` e `timezone`, ou com `on: pull-requests` e `reviewers`), `triggers:remove`, `triggers:arm` (`on`), `triggers:fire` e `triggers:preview` (`cron`, `timezone`: os próximos 5 horários). Apagar um gatilho tira o arquivo, desliga para a pessoa e esquece o estado dele nesta máquina.

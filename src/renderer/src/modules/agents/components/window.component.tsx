@@ -382,6 +382,9 @@ function projectWindowOf(props: WindowComponentProps): ReactElement | undefined 
       close={close}
       moves={props.moves}
       onConnect={props.actions.connect}
+      onOpen={(chat, project) =>
+        (props.actions.open ?? props.actions.show)({ kind: 'chat', slug: chat, project })
+      }
       project={context.slug}
       seats={props.seats}
     />

@@ -203,7 +203,7 @@
       "settings": ["agents", "connections"],
       "terminals": ["sandboxes"],
       "tests": ["agents", "approvals", "projects", "sandboxes"],
-      "triggers": ["agents", "chats", "projects", "sandboxes"]
+      "triggers": ["agents", "chats", "code-host", "projects", "sandboxes"]
     }
   },
   "tools": {

@@ -30,7 +30,12 @@ function agentOf(slug: string, name: string): Agent {
 const VEGA = agentOf('vega', 'Vega');
 
 /** O formulário, com a prévia respondida, anotando o que vai ser gravado e o cancelar. */
-function editor(agents: readonly Agent[], trigger?: Trigger, failure: string | null = null) {
+function editor(
+  agents: readonly Agent[],
+  trigger?: Trigger,
+  failure: string | null = null,
+  pulls = false,
+) {
   document.documentElement.lang = 'en';
   window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok({ next: NEXT })));
   const saved: TriggerFile[] = [];
@@ -43,6 +48,7 @@ function editor(agents: readonly Agent[], trigger?: Trigger, failure: string | n
         saved.push(file);
         return Promise.resolve(failure);
       }}
+      pulls={pulls}
       trigger={trigger}
     />,
   );
@@ -72,6 +78,7 @@ describe('EditorComponent (triggers)', () => {
   test('[TGEDIT-BUS-U02] the cron mode takes the expression as written, and the weekly one the day', async () => {
     const { view, saved } = editor([VEGA]);
     fireEvent.change(view.getByLabelText('Name'), { target: { value: 'Cleanup' } });
+    fireEvent.change(view.getByLabelText('Time zone'), { target: { value: 'UTC' } });
     fireEvent.click(view.getByRole('button', { name: 'Every week' }));
     fireEvent.click(view.getByRole('button', { name: 'Fri' }));
     await waitFor(() => expect(view.getByText('Next times · 0 9 * * 5').tagName).toBe('P'));
@@ -81,7 +88,11 @@ describe('EditorComponent (triggers)', () => {
     });
     await waitFor(() => expect(view.getByText('Next times · */30 * * * *').tagName).toBe('P'));
     fireEvent.click(view.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(saved.map((file) => file.cron)).toStrictEqual(['*/30 * * * *']));
+    await waitFor(() =>
+      expect(saved).toStrictEqual([
+        { name: 'Cleanup', agent: 'vega', cron: '*/30 * * * *', timezone: 'UTC' },
+      ]),
+    );
   });
 
   test('[TGEDIT-BUS-U03] with more than one agent, the agent is a choice; editing starts from the trigger', async () => {
@@ -123,5 +134,52 @@ describe('EditorComponent (triggers)', () => {
     );
     fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
     expect(cancelled).toStrictEqual(['cancel']);
+  });
+
+  test('[TGEDIT-BUS-U05] the pull requests mode has no time nor zone, and saving hands the queue file', async () => {
+    const { view, saved } = editor([VEGA]);
+    fireEvent.change(view.getByLabelText('Name'), { target: { value: 'PR review' } });
+    fireEvent.click(view.getByRole('button', { name: 'Pull requests' }));
+    expect(view.queryByLabelText('Time zone')).toBe(null);
+    expect(view.queryByLabelText('Time (HH:MM)')).toBe(null);
+    fireEvent.change(
+      view.getByLabelText('Accounts that review and merge (logins, comma separated)'),
+      {
+        target: { value: 'ana, bot' },
+      },
+    );
+    expect(
+      view.getByText(
+        'The agent reviews the open pull requests of the repository one at a time, oldest first. The next one only gets its turn after the current one leaves (merged or closed), and a new commit on it calls the agent again. A draft at the front holds the queue. Only the accounts listed review, approve and merge: the queue moves on a machine with one of them connected.',
+      ).tagName,
+    ).toBe('P');
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(saved).toStrictEqual([
+        { name: 'PR review', agent: 'vega', on: 'pull-requests', reviewers: ['ana', 'bot'] },
+      ]),
+    );
+  });
+
+  test('[TGEDIT-BUS-U06] a new one for the pull requests starts in that mode, with its usual name', async () => {
+    const { view, saved } = editor([VEGA], undefined, null, true);
+    expect(view.getByLabelText('Name').getAttribute('value')).toBe('Pull request review');
+    expect(view.getByRole('button', { name: 'Pull requests' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    const save = view.getByRole('button', { name: 'Save' });
+    expect(save.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(
+      view.getByLabelText('Accounts that review and merge (logins, comma separated)'),
+      {
+        target: { value: 'ana' },
+      },
+    );
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(saved).toStrictEqual([
+        { name: 'Pull request review', agent: 'vega', on: 'pull-requests', reviewers: ['ana'] },
+      ]),
+    );
   });
 });

@@ -17,9 +17,7 @@ const FOLDER = 'triggers';
 const EXTENSION = '.yaml';
 
 /** Um gatilho lido da pasta: o slug (o nome do arquivo) e o que o arquivo diz. */
-export interface Found extends TriggerFile {
-  readonly slug: string;
-}
+export type Found = TriggerFile & { readonly slug: string };
 
 /** Os gatilhos de um projeto que se leem e os arquivos com problema. */
 export interface Folder {

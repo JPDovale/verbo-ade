@@ -51,6 +51,7 @@ import { OfferService } from '../modules/chats/services/offer.service';
 import { OpenService } from '../modules/chats/services/open.service';
 import { PicturesService } from '../modules/chats/services/pictures.service';
 import { PullToolsService } from '../modules/chats/services/pull-tools.service';
+import { ReviewToolsService } from '../modules/chats/services/review-tools.service';
 import { ReachService } from '../modules/chats/services/reach.service';
 import { ReadService } from '../modules/chats/services/read.service';
 import { RecordService } from '../modules/chats/services/record.service';
@@ -168,7 +169,11 @@ function benchOf(base: Base, stores: Stores, spec: SpecService, needs: ChatsNeed
     spec,
   );
   return new BenchService(
-    new PullToolsService(codeHost.accounts, codeHost.host, rename, needs.metrics.link),
+    new ReviewToolsService(
+      new PullToolsService(codeHost.accounts, codeHost.host, rename, needs.metrics.link),
+      codeHost.accounts,
+      codeHost.host,
+    ),
     needs.browser.tools,
     sandboxes.toolbox,
     dossier,

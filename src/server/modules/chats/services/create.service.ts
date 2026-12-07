@@ -6,13 +6,19 @@ import type { LinksRepository } from '../repositories/links.repository';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { LineupService, Opening } from './lineup.service';
 
-/** Com quem o chat conversa, quem delegou (numa tarefa) ou chamou (um subagente) e a cópia em que ele trabalha. */
-function talkOf(opening: Opening): Pick<Chat, 'subject' | 'parent' | 'subagent' | 'worktree'> {
+/**
+ * Com quem o chat conversa, quem delegou (numa tarefa) ou chamou (um subagente), a cópia em que ele
+ * trabalha e o pull request que ele revisa.
+ */
+function talkOf(
+  opening: Opening,
+): Pick<Chat, 'subject' | 'parent' | 'subagent' | 'worktree' | 'review'> {
   const copy = opening.worktree === undefined ? {} : { worktree: opening.worktree };
   if (!('subject' in opening))
     return opening.subagent === undefined ? copy : { subagent: opening.subagent, ...copy };
-  const { subject, parent } = opening;
-  return { subject, ...(parent === undefined ? {} : { parent }), ...copy };
+  const { subject, parent, review } = opening;
+  const reviewing = review === undefined ? {} : { review };
+  return { subject, ...(parent === undefined ? {} : { parent }), ...copy, ...reviewing };
 }
 
 /**

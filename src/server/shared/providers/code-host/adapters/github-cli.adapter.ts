@@ -13,6 +13,9 @@ import {
   type DeviceLogin,
   type PullRequest,
   type OpenedPullRequest,
+  type OpenPull,
+  type Merge,
+  type Review,
   type Reader,
 } from '../code-host.provider';
 
@@ -115,6 +118,74 @@ function checksOf(stdout: string): Check[] | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Os campos dos pull requests abertos que o adapter pede ao `gh`. */
+const PULL_FIELDS = 'number,title,url,isDraft,createdAt,headRefName,baseRefName,headRefOid';
+/** Quantos pull requests abertos o adapter lê (a fila nunca chega perto disso). */
+const PULL_LIMIT = '200';
+
+/** Um item da lista do `gh` com a forma esperada (os outros ficam de fora). */
+function pullOf(item: Record<string, unknown>): OpenPull[] {
+  const { number, title, url, isDraft, createdAt, headRefName, baseRefName, headRefOid } = item;
+  if (typeof number !== 'number' || typeof headRefOid !== 'string') return [];
+  if (typeof createdAt !== 'string' || typeof headRefName !== 'string') return [];
+  return [
+    {
+      number,
+      title: typeof title === 'string' ? title : '',
+      url: typeof url === 'string' ? url : '',
+      draft: isDraft === true,
+      created: createdAt,
+      branch: headRefName,
+      base: typeof baseRefName === 'string' ? baseRefName : '',
+      commit: headRefOid,
+      ref: `refs/pull/${String(number)}/head`,
+    },
+  ];
+}
+
+/** Os pull requests que o `gh` escreveu em JSON, do mais antigo para o mais novo. */
+function pullsOf(stdout: string): OpenPull[] | undefined {
+  try {
+    const parsed: unknown = JSON.parse(stdout);
+    if (!Array.isArray(parsed)) return undefined;
+    const pulls = parsed.flatMap((item: Record<string, unknown>) => pullOf(item));
+    return pulls.toSorted((a, b) => a.created.localeCompare(b.created) || a.number - b.number);
+  } catch {
+    return undefined;
+  }
+}
+
+/** O veredito da revisão como a api do GitHub o escreve. */
+const EVENTS: Readonly<Record<Review['event'], string>> = {
+  approve: 'APPROVE',
+  'request-changes': 'REQUEST_CHANGES',
+  comment: 'COMMENT',
+};
+
+/**
+ * Os campos da revisão para a api do `gh`: os textos crus (`-f`, nada de ler arquivo com `@`) e, de
+ * cada comentário de linha, um objeto da lista `comments` (o número da linha tipado, com `-F`).
+ */
+function reviewFields(review: Review): string[] {
+  const comments = review.comments.flatMap((comment) => [
+    '-f',
+    `comments[][path]=${comment.path}`,
+    '-F',
+    `comments[][line]=${String(comment.line)}`,
+    '-f',
+    `comments[][body]=${comment.body}`,
+  ]);
+  return [
+    '-f',
+    `event=${EVENTS[review.event]}`,
+    '-f',
+    `body=${review.body}`,
+    '-f',
+    `commit_id=${review.commit}`,
+    ...comments,
+  ];
 }
 
 /**
@@ -342,6 +413,83 @@ export class GithubCliAdapter extends CodeHostProvider {
     return fail({
       code: 'pull-request-failed',
       message: `O pull request não abriu: ${lastLine(output.value)}`,
+    });
+  }
+
+  override async pulls(
+    home: string,
+    repository: string,
+  ): Promise<Result<readonly OpenPull[], AppError>> {
+    const output = await this.options.runner.run(
+      this.binary,
+      [
+        'pr',
+        'list',
+        '--repo',
+        repository,
+        '--state',
+        'open',
+        '--limit',
+        PULL_LIMIT,
+        '--json',
+        PULL_FIELDS,
+      ],
+      this.environment(home),
+    );
+    if (!output.ok) return output;
+    const pulls = output.value.code === 0 ? pullsOf(output.value.stdout) : undefined;
+    if (pulls !== undefined) return ok(pulls);
+    return fail({
+      code: 'pulls-failed',
+      message: `O gh não disse os pull requests abertos: ${lastLine(output.value)}`,
+    });
+  }
+
+  override async review(
+    home: string,
+    repository: string,
+    number: number,
+    review: Review,
+  ): Promise<Result<string, AppError>> {
+    const path = `repos/${repository}/pulls/${String(number)}/reviews`;
+    const output = await this.options.runner.run(
+      this.binary,
+      ['api', '--method', 'POST', path, ...reviewFields(review), '--jq', '.html_url'],
+      this.environment(home),
+    );
+    if (!output.ok) return output;
+    if (output.value.code === 0) return ok(output.value.stdout.trim());
+    return fail({
+      code: 'review-failed',
+      message: `A revisão não foi publicada: ${lastLine(output.value)}`,
+    });
+  }
+
+  override async merge(
+    home: string,
+    repository: string,
+    number: number,
+    merge: Merge,
+  ): Promise<Result<string, AppError>> {
+    const output = await this.options.runner.run(
+      this.binary,
+      [
+        'pr',
+        'merge',
+        String(number),
+        '--repo',
+        repository,
+        `--${merge.method}`,
+        '--match-head-commit',
+        merge.commit,
+      ],
+      this.environment(home),
+    );
+    if (!output.ok) return output;
+    if (output.value.code === 0) return ok((output.value.stdout || output.value.stderr).trim());
+    return fail({
+      code: 'merge-failed',
+      message: `O merge não foi feito: ${lastLine(output.value)}`,
     });
   }
 

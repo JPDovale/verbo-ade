@@ -117,6 +117,8 @@ import { FilesRepository } from '../repositories/files.repository';
 import { StateRepository } from '../repositories/state.repository';
 import { CallService } from '../services/call.service';
 import { FireService } from '../services/fire.service';
+import { ManualService } from '../services/manual.service';
+import { QueueService } from '../services/queue.service';
 import { LaunchService } from '../services/launch.service';
 import { RunsService } from '../services/runs.service';
 import { FireHandler } from './fire.handler';
@@ -468,11 +470,22 @@ function firing(accounts: readonly Connection[] = [CASA], script: ClaudeScript =
   return { repo, copies, place, files, git, state, turns, claude, transcripts, launch, call };
 }
 
+/** A fila dos pull requests sem conta da hospedagem (os gatilhos daqui são de horário). */
+function noQueue(): QueueService {
+  const github = new GithubMock();
+  const accounts = new GithubAccountsRepository(
+    new FsAdapter(join(tmpdir(), 'verbo-sem-github')),
+    github,
+  );
+  return new QueueService(accounts, github);
+}
+
 /** O handler sobre o disparo como no servidor, com o relógio parado agora. */
 function world() {
   const w = firing();
   const fire = new FireService(w.files, new FixedMock(NOW), w.launch, w.call);
-  return { ...w, fire: new FireHandler(fire) };
+  const manual = new ManualService(w.files, noQueue(), fire, new FixedMock(NOW));
+  return { ...w, fire: new FireHandler(manual) };
 }
 
 describe('FireHandler (contract)', () => {

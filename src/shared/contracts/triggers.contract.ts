@@ -4,8 +4,9 @@ import { projectPathSchema } from '../schemas/project.schema';
 import {
   brokenTriggerSchema,
   cronSchema,
+  pullsFileSchema,
+  scheduleFileSchema,
   timezoneSchema,
-  triggerFileSchema,
   triggerRunSchema,
   triggerSchema,
 } from '../schemas/trigger.schema';
@@ -14,9 +15,12 @@ import { defineEvents } from '../kernel/events';
 
 const byTrigger = z.strictObject({ project: projectPathSchema, slug: slugSchema });
 
+/** Onde gravar: o projeto e o gatilho (sem `slug`, um novo). */
+const saving = { project: projectPathSchema, slug: slugSchema.optional() };
+
 /**
- * Os gatilhos: em `.verbo/triggers/` de cada projeto, versionados com ele, cada um liga um cron a um
- * agente do projeto. Quem liga um gatilho na própria máquina é cada pessoa (no arquivo dela em
+ * Os gatilhos: em `.verbo/triggers/` de cada projeto, versionados com ele, cada um liga um cron (ou a
+ * fila dos pull requests abertos) a um agente do projeto. Quem liga um gatilho na própria máquina é cada pessoa (no arquivo dela em
  * `.verbo/people/`); o servidor dispara os ligados, inclusive os horários que passaram com a máquina
  * desligada, assim que ele sobe.
  */
@@ -31,11 +35,11 @@ export const triggersContract = defineContract('triggers', {
   },
   /** Grava um gatilho (sem `slug`, cria um, já ligado para quem criou). */
   save: {
-    input: z.strictObject({
-      project: projectPathSchema,
-      slug: slugSchema.optional(),
-      ...triggerFileSchema.shape,
-    }),
+    // Pelo `on` (o de horário não tem), para o erro ser o do jeito pedido, não o da união.
+    input: z.discriminatedUnion('on', [
+      z.strictObject({ ...saving, ...scheduleFileSchema.shape, on: z.undefined().optional() }),
+      z.strictObject({ ...saving, ...pullsFileSchema.shape }),
+    ]),
     output: triggerSchema,
   },
   /** Apaga o gatilho do projeto (os chats das execuções ficam). */

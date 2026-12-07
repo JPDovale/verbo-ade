@@ -43,6 +43,11 @@ export abstract class GitProvider {
   abstract current(folder: string): Promise<Result<string | null, AppError>>;
   /** Iguala a base local à do origin e devolve o commit confirmado; `null` num projeto só local. */
   abstract syncBase(folder: string, base: string): Promise<Result<string | null, AppError>>;
+  /**
+   * Busca no origin a referência dada (a de um pull request, como `refs/pull/12/head`) e a guarda
+   * em `refs/verbo/remote/…`, para o commit dela ficar no repositório: devolve o commit.
+   */
+  abstract fetchRef(folder: string, ref: string): Promise<Result<string, AppError>>;
   /** Cria uma worktree limpa em `path` (uma pasta que ainda não existe), a partir do `checkout`. */
   abstract addWorktree(
     folder: string,

@@ -622,4 +622,21 @@ describe('TickService', () => {
       },
     });
   });
+
+  test('[TGTICK-BUS-U08] a pull request trigger is left to its own watch: no slot, no next time, no state', async () => {
+    const w = world('2026-12-01T09:30:00.000Z');
+    w.files.write(w.repo, 'prs', {
+      name: 'PRs',
+      agent: 'vega',
+      on: 'pull-requests',
+      reviewers: ['ana'],
+    });
+    w.arm('prs');
+    expect(await w.tick.execute()).toStrictEqual({
+      ok: true,
+      value: { fired: [], next: null, problems: [] },
+    });
+    expect(w.state.read(w.repo, 'prs')).toStrictEqual({ ok: true, value: null });
+    expect(w.git.syncs).toStrictEqual([]);
+  });
 });

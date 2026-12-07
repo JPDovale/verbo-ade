@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react';
-import type { Trigger, TriggerFile } from '../../../../../shared/schemas/trigger.schema';
+import {
+  isScheduled,
+  type Trigger,
+  type TriggerFile,
+} from '../../../../../shared/schemas/trigger.schema';
 
-/** Como o horário é escolhido: um dos de sempre, ou a expressão escrita à mão. */
-export type Mode = 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'custom';
+/**
+ * Quando o gatilho dispara: um dos horários de sempre, a expressão escrita à mão, ou a fila dos pull
+ * requests abertos (sem horário).
+ */
+export type Mode = 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'custom' | 'pulls';
 
 /** O rascunho de um gatilho no formulário. */
 interface Draft {
@@ -16,6 +23,8 @@ interface Draft {
   /** A expressão escrita à mão. */
   readonly custom: string;
   readonly timezone: string;
+  /** As contas que revisam a fila dos pull requests (os logins, separados por vírgula). */
+  readonly reviewers: string;
 }
 
 /** A prévia dos próximos horários: os instantes (ISO 8601) ou o problema da expressão. */
@@ -27,10 +36,10 @@ type Preview =
 export interface TriggerDraft {
   readonly draft: Draft;
   readonly change: (patch: Partial<Draft>) => void;
-  /** A expressão cron do rascunho (vazia com uma hora que não se lê). */
+  /** A expressão cron do rascunho (vazia com uma hora que não se lê, ou na fila dos pull requests). */
   readonly cron: string;
   readonly preview: Preview;
-  /** O arquivo do gatilho, quando o rascunho fecha (nome, agente e horário que se lê). */
+  /** O arquivo do gatilho, quando o rascunho fecha (nome, agente e horário que se lê, ou a fila). */
   readonly file: TriggerFile | null;
 }
 
@@ -38,6 +47,7 @@ const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
 /** A expressão do rascunho, pelo modo. */
 function cronOf(draft: Draft): string {
+  if (draft.mode === 'pulls') return '';
   if (draft.mode === 'custom') return draft.custom.trim();
   if (draft.mode === 'hourly') return '0 * * * *';
   const time = TIME.exec(draft.time.trim());
@@ -51,9 +61,25 @@ function cronOf(draft: Draft): string {
   return `${at} * * ${days[draft.mode]}`;
 }
 
+/** O fuso desta máquina, o padrão de um horário novo. */
+function localZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
 /** O rascunho de um gatilho que já existe: o modo pelo jeito da expressão (senão, à mão). */
 function fromTrigger(trigger: Trigger): Draft {
-  const base = { name: trigger.name, agent: trigger.agent, timezone: trigger.timezone };
+  const named = { name: trigger.name, agent: trigger.agent };
+  if (!isScheduled(trigger))
+    return {
+      ...named,
+      mode: 'pulls',
+      time: '09:00',
+      weekday: 1,
+      custom: '0 9 * * *',
+      timezone: localZone(),
+      reviewers: trigger.reviewers.join(', '),
+    };
+  const base = { ...named, timezone: trigger.timezone, reviewers: '' };
   const fallback = { time: '09:00', weekday: 1, custom: trigger.cron };
   if (trigger.cron === '0 * * * *') return { ...base, ...fallback, mode: 'hourly' };
   const timed = /^(\d{1,2}) (\d{1,2}) \* \* (\*|1-5|[0-6])$/.exec(trigger.cron);
@@ -66,33 +92,64 @@ function fromTrigger(trigger: Trigger): Draft {
   return { ...shaped, mode: 'weekly', weekday: Number(days) };
 }
 
+/** As contas de um texto separado por vírgulas (ou espaços), sem as vazias. */
+function loginsOf(text: string): string[] {
+  return text.split(/[\s,]+/).filter((login) => login !== '');
+}
+
+/**
+ * O arquivo do rascunho que fecha: a fila dos pull requests (com ao menos uma conta que revisa), ou
+ * o horário cuja prévia se lê.
+ */
+function fileOf(
+  draft: Draft,
+  preview: Preview,
+  schedule: { readonly cron: string; readonly timezone: string },
+): TriggerFile | null {
+  const name = draft.name.trim();
+  if (name === '' || draft.agent === '') return null;
+  const named = { name, agent: draft.agent };
+  if (draft.mode !== 'pulls') return preview.status === 'ready' ? { ...named, ...schedule } : null;
+  const [first, ...others] = loginsOf(draft.reviewers);
+  if (first === undefined) return null;
+  return { ...named, on: 'pull-requests', reviewers: [first, ...others] };
+}
+
 /**
  * O rascunho do formulário de um gatilho: o de um que já existe, ou um novo do agente dado, todo dia
- * às 9h no fuso desta máquina. A prévia dos próximos horários é pedida ao servidor a cada mudança
- * da expressão ou do fuso.
+ * às 9h no fuso desta máquina (ou no modo e com o nome de `fresh`). A prévia dos próximos horários
+ * é pedida ao servidor a cada mudança da expressão ou do fuso.
  */
-export function useDraft(trigger: Trigger | undefined, agent: string): TriggerDraft {
+export function useDraft(
+  trigger: Trigger | undefined,
+  agent: string,
+  fresh: { readonly mode: Mode; readonly name: string } = { mode: 'daily', name: '' },
+): TriggerDraft {
   const [draft, setDraft] = useState<Draft>(() =>
     trigger
       ? fromTrigger(trigger)
       : {
-          name: '',
+          name: fresh.name,
           agent,
-          mode: 'daily',
+          mode: fresh.mode,
           time: '09:00',
           weekday: 1,
           custom: '0 9 * * *',
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          timezone: localZone(),
+          reviewers: '',
         },
   );
   const cron = cronOf(draft);
   const { timezone } = draft;
+  const watching = draft.mode === 'pulls';
   // A resposta vale para a expressão e o fuso que a pediram; mudou um deles, a prévia carrega de novo.
   const asked = `${timezone} ${cron}`;
   const [answered, setAnswered] = useState<{ readonly asked: string; readonly preview: Preview }>();
   useEffect(() => {
     let current = true;
-    void window.verbo.triggers.preview({ cron, timezone }).then((previewed) => {
+    // A fila dos pull requests não tem horário para mostrar.
+    const asking = watching ? undefined : window.verbo.triggers.preview({ cron, timezone });
+    void asking?.then((previewed) => {
       if (!current) return;
       setAnswered({
         asked: `${timezone} ${cron}`,
@@ -104,15 +161,13 @@ export function useDraft(trigger: Trigger | undefined, agent: string): TriggerDr
     return () => {
       current = false;
     };
-  }, [cron, timezone]);
+  }, [cron, timezone, watching]);
   const preview: Preview = answered?.asked === asked ? answered.preview : { status: 'loading' };
-  const name = draft.name.trim();
-  const complete = name !== '' && draft.agent !== '' && preview.status === 'ready';
   return {
     draft,
     change: (patch) => setDraft((before) => ({ ...before, ...patch })),
     cron,
     preview,
-    file: complete ? { name, agent: draft.agent, cron, timezone } : null,
+    file: fileOf(draft, preview, { cron, timezone }),
   };
 }

@@ -490,4 +490,160 @@ describe('GithubCliAdapter (github)', () => {
     expect(await github.hasBranch('/c', 'ana/loja', 'nova')).toStrictEqual(ok(false));
     expect(calls[0]?.args).toStrictEqual(['api', 'repos/ana/loja/branches/hunter%2Fbusca']);
   });
+
+  test('[GHCLI-BUS-U13] pulls lists the open pull requests of the repository, oldest first, with the ref of their code', async () => {
+    const json = JSON.stringify([
+      {
+        number: 13,
+        title: 'Filtro',
+        url: 'https://github.com/ana/loja/pull/13',
+        isDraft: true,
+        createdAt: '2026-11-29T10:00:00Z',
+        headRefName: 'ana/filtro',
+        baseRefName: 'main',
+        headRefOid: 'def456',
+      },
+      {
+        number: 12,
+        title: 'Busca',
+        url: 'https://github.com/ana/loja/pull/12',
+        isDraft: false,
+        createdAt: '2026-11-28T10:00:00Z',
+        headRefName: 'ana/busca',
+        baseRefName: 'main',
+        headRefOid: 'abc123',
+      },
+      { number: 14, title: 'Sem commit' },
+    ]);
+    const { runner, calls } = scripted(printing(0, json), printing(1, '', 'HTTP 404: Not Found\n'));
+    const github = new GithubCliAdapter({ runner, baseEnv: BASE });
+    expect(await github.pulls('/privada/github/conta', 'ana/loja')).toStrictEqual({
+      ok: true,
+      value: [
+        {
+          number: 12,
+          title: 'Busca',
+          url: 'https://github.com/ana/loja/pull/12',
+          draft: false,
+          created: '2026-11-28T10:00:00Z',
+          branch: 'ana/busca',
+          base: 'main',
+          commit: 'abc123',
+          ref: 'refs/pull/12/head',
+        },
+        {
+          number: 13,
+          title: 'Filtro',
+          url: 'https://github.com/ana/loja/pull/13',
+          draft: true,
+          created: '2026-11-29T10:00:00Z',
+          branch: 'ana/filtro',
+          base: 'main',
+          commit: 'def456',
+          ref: 'refs/pull/13/head',
+        },
+      ],
+    });
+    expect(await github.pulls('/privada/github/conta', 'ana/loja')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'pulls-failed',
+        message: 'O gh não disse os pull requests abertos: HTTP 404: Not Found',
+      },
+    });
+    expect(calls[0]?.args).toStrictEqual([
+      'pr',
+      'list',
+      '--repo',
+      'ana/loja',
+      '--state',
+      'open',
+      '--limit',
+      '200',
+      '--json',
+      'number,title,url,isDraft,createdAt,headRefName,baseRefName,headRefOid',
+    ]);
+    expect(calls[0]?.env).toStrictEqual(ACCOUNT_ENV);
+  });
+
+  test('[GHCLI-BUS-U14] review posts the verdict, the text, the commit and each line comment by the api, as the account', async () => {
+    const { runner, calls } = scripted(
+      printing(0, 'https://github.com/ana/loja/pull/12#pullrequestreview-9\n'),
+      printing(1, '', 'HTTP 422: Can not approve your own pull request\n'),
+    );
+    const github = new GithubCliAdapter({ runner, baseEnv: BASE });
+    const review = {
+      event: 'request-changes' as const,
+      body: '@todo: rever',
+      commit: 'abc123',
+      comments: [{ path: 'src/busca.ts', line: 7, body: 'Placa vazia.' }],
+    };
+    expect(await github.review('/privada/github/conta', 'ana/loja', 12, review)).toStrictEqual({
+      ok: true,
+      value: 'https://github.com/ana/loja/pull/12#pullrequestreview-9',
+    });
+    expect(
+      await github.review('/privada/github/conta', 'ana/loja', 12, { ...review, event: 'approve' }),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'review-failed',
+        message: 'A revisão não foi publicada: HTTP 422: Can not approve your own pull request',
+      },
+    });
+    expect(calls[0]?.args).toStrictEqual([
+      'api',
+      '--method',
+      'POST',
+      'repos/ana/loja/pulls/12/reviews',
+      '-f',
+      'event=REQUEST_CHANGES',
+      '-f',
+      'body=@todo: rever',
+      '-f',
+      'commit_id=abc123',
+      '-f',
+      'comments[][path]=src/busca.ts',
+      '-F',
+      'comments[][line]=7',
+      '-f',
+      'comments[][body]=Placa vazia.',
+      '--jq',
+      '.html_url',
+    ]);
+    expect(calls[1]?.args[5]).toBe('event=APPROVE');
+    expect(calls[0]?.env).toStrictEqual(ACCOUNT_ENV);
+  });
+
+  test('[GHCLI-BUS-U15] merge merges the pull request by the method given, only at the reviewed commit', async () => {
+    const { runner, calls } = scripted(
+      printing(0, '', '✓ Squashed and merged pull request #12\n'),
+      printing(1, '', 'GraphQL: Head branch was modified. Review and try the merge again.\n'),
+    );
+    const github = new GithubCliAdapter({ runner, baseEnv: BASE });
+    const merge = { method: 'squash' as const, commit: 'abc123' };
+    expect(await github.merge('/privada/github/conta', 'ana/loja', 12, merge)).toStrictEqual({
+      ok: true,
+      value: '✓ Squashed and merged pull request #12',
+    });
+    expect(await github.merge('/privada/github/conta', 'ana/loja', 12, merge)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'merge-failed',
+        message:
+          'O merge não foi feito: GraphQL: Head branch was modified. Review and try the merge again.',
+      },
+    });
+    expect(calls[0]?.args).toStrictEqual([
+      'pr',
+      'merge',
+      '12',
+      '--repo',
+      'ana/loja',
+      '--squash',
+      '--match-head-commit',
+      'abc123',
+    ]);
+    expect(calls[0]?.env).toStrictEqual(ACCOUNT_ENV);
+  });
 });

@@ -215,6 +215,14 @@ export class ExecFileAdapter extends GitProvider {
     return this.alignBase(folder, refs, { local: local.value, origin: upstream.value });
   }
 
+  override async fetchRef(folder: string, ref: string): Promise<Result<string, AppError>> {
+    const local = `refs/verbo/remote/${ref.replace(/^refs\//, '')}`;
+    const valid = await this.run(folder, ['check-ref-format', local]);
+    if (!valid.ok) return fail({ code: 'invalid-ref', message: `Referência inválida: ${ref}.` });
+    const fetched = await remoteGit(folder, [...FETCH, 'origin', `+${ref}:${local}`], this.env);
+    return fetched.ok ? await this.run(folder, ['rev-parse', '--verify', local]) : fetched;
+  }
+
   private async fetchBase(folder: string, refs: BaseRefs): Promise<Result<string, AppError>> {
     const fetched = await remoteGit(
       folder,

@@ -1,5 +1,6 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { useRuntimeLabel } from '../../agents/hooks/use-runtime-label.hook';
+import { PullsComponent } from '../../triggers/components/pulls.component';
 import { Window, type WindowMoves } from '../../../design-system/patterns/window.pattern';
 import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
@@ -128,11 +129,14 @@ export interface MineWindowProps {
   readonly moves?: WindowMoves | undefined;
   /** Leva às conexões das configurações. */
   readonly onConnect: () => void;
+  /** Abre o chat de uma execução da revisão dos pull requests. */
+  readonly onOpen: (chat: string, project: string) => void;
 }
 
 /**
- * As configurações do projeto, numa janela: a branch base (do time todo) e, para a pessoa, cada
- * agente com o provedor com que roda para ela e a conta. Com mais de uma conta do provedor, um seletor escolhe qual (gravada em
+ * As configurações do projeto, numa janela: a branch base (do time todo), para a pessoa, cada
+ * agente com o provedor com que roda para ela e a conta, e a revisão dos pull requests (o agente que
+ * revisa a fila deles, um de cada vez). Com mais de uma conta do provedor, um seletor escolhe qual (gravada em
  * `.verbo/people/<pessoa>.yaml`); enquanto ninguém escolhe, o agente fica pendente e não roda.
  */
 export function MineWindowComponent({
@@ -142,6 +146,7 @@ export function MineWindowComponent({
   close,
   moves,
   onConnect,
+  onOpen,
 }: MineWindowProps): ReactElement {
   const wording = useWording();
   const branches = useBranches(project);
@@ -190,6 +195,7 @@ export function MineWindowComponent({
             person={Boolean(person)}
           />
         ))}
+        <PullsComponent agents={agents} onOpen={onOpen} project={project} />
       </Stack>
     </Window>
   );

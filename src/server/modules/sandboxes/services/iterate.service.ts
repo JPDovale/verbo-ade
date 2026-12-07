@@ -58,12 +58,9 @@ export class IterateService {
           const parsed = input.safeParse(given);
           if (!parsed.success)
             return 'Dê em `name` o que a iteração entrega, em poucas palavras (ao menos 3 letras).';
-          const created = await this.assign.execute(
-            project,
-            parsed.data.name,
-            'synchronized',
-            chat.id,
-          );
+          const created = await this.assign.execute(project, parsed.data.name, 'synchronized', {
+            chat: chat.id,
+          });
           if (!created.ok) return `A worktree não foi criada: ${created.error.message}`;
           this.runs.execute(chat, registeredEffortOf(this.runtimes.descriptors, chat.runtime));
           return told(created.value, true);

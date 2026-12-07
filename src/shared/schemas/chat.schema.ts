@@ -41,6 +41,18 @@ const worktreeSchema = z.strictObject({
 });
 
 /**
+ * A revisão de um pull request que o chat faz (aberto pelo gatilho da fila dos pull requests): o
+ * repositório (`dono/nome`), o número, o commit revisado e o login da conta da hospedagem com que ele
+ * publica a revisão e faz o merge.
+ */
+const reviewSchema = z.strictObject({
+  repository: z.string().min(1),
+  number: z.number().int().positive(),
+  commit: z.string().min(1),
+  login: z.string().min(1),
+});
+
+/**
  * Onde um chat novo da pessoa trabalha, num projeto, quando não é na pasta dele: uma worktree que já
  * existe ou uma nova (numa branch nova, com o nome tirado da primeira mensagem).
  */
@@ -117,6 +129,8 @@ export const chatFrontmatterSchema = z.strictObject({
    * agentes e as salas continuam os da `.verbo` do projeto.
    */
   worktree: worktreeSchema.optional(),
+  /** O pull request que o chat revisa (o gatilho da fila dos pull requests o abriu para isso). */
+  review: reviewSchema.optional(),
   /**
    * Quando a última mensagem foi mandada ou respondida (ISO 8601): a barra ordena os chats por ela.
    * Sem ela (um chat de antes), vale o `createdAt`.

@@ -10,6 +10,12 @@ import type { Branches, BranchesPort } from '../../projects/public.port';
 /** O tanto do nome da tarefa que vai para o nome da branch. */
 const BRANCH_WORDS = 40;
 
+/** O que mais uma cópia pode levar: o chat que a criou e a referência do origin de onde ela sai. */
+interface Extra {
+  readonly chat?: string | undefined;
+  readonly ref?: string | undefined;
+}
+
 interface Assignment {
   readonly project: string;
   readonly from: string;
@@ -45,7 +51,9 @@ function baseOf(known: Branches): Result<string, AppError> {
  * (sem base escolhida, da branch em que a raiz está). Fica registrada como um sandbox (da tarefa),
  * parada: aparece na lista, pode subir a aplicação como os outros e sai quando a pessoa a apaga (a
  * branch fica). Nada roda nela ao nascer: nem o `setup` da receita. Com `chat`, o registro guarda o
- * chat que a criou para iterar nela (a seção lateral dele a mostra).
+ * chat que a criou para iterar nela (a seção lateral dele a mostra). Com `ref` (uma referência do
+ * origin, como a de um pull request), a branch nova sai do commit dela, buscado na hora; a base
+ * segue sendo a de onde ela sai (é contra ela que o trabalho se compara).
  */
 export class AssignService {
   constructor(
@@ -59,18 +67,34 @@ export class AssignService {
     place: string,
     name: string,
     mode: 'local' | 'synchronized' = 'local',
-    chat?: string,
+    { chat, ref }: Extra = {},
   ): Promise<Result<Worktree, AppError>> {
     const target = await this.target(place);
     if (!target.ok) return target;
-    if (mode === 'local') return await this.create(target.value, name, undefined, chat);
+    if (mode === 'local' && ref === undefined)
+      return await this.create(target.value, name, undefined, chat);
     const { project, from } = target.value;
-    const ready = await this.git.syncBase(project, from);
-    if (!ready.ok) return ready;
+    const start = await this.start(project, from, mode, ref);
+    if (!start.ok) return start;
     const branches = await this.git.branches(project);
     if (!branches.ok) return branches;
     const assignment = { project, from, branches: branches.value };
-    return await this.create(assignment, name, ready.value ?? undefined, chat);
+    return await this.create(assignment, name, start.value ?? undefined, chat);
+  }
+
+  /**
+   * O commit de onde a branch nova sai: o da referência dada (buscada agora), senão o da base
+   * sincronizada com o origin (`null`: a própria base, num projeto só local ou sem sincronizar).
+   */
+  private async start(
+    project: string,
+    from: string,
+    mode: 'local' | 'synchronized',
+    ref: string | undefined,
+  ): Promise<Result<string | null, AppError>> {
+    const ready = mode === 'synchronized' ? await this.git.syncBase(project, from) : ok(null);
+    if (!ready.ok || ref === undefined) return ready;
+    return await this.git.fetchRef(project, ref);
   }
 
   private async target(place: string): Promise<Result<Assignment, AppError>> {

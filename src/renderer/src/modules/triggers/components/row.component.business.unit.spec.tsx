@@ -116,4 +116,37 @@ describe('RowComponent (triggers)', () => {
     expect(view.getByText('A execução anterior ainda está rodando.').tagName).toBe('SPAN');
     expect(view.queryByRole('button', { name: 'Open the chat' })).toBe(null);
   });
+
+  test('[TGROW-BUS-U06] a pull requests trigger says it watches the queue, and its last run names the pull request', () => {
+    const pulls: Trigger = {
+      project: '/home/ana/loja',
+      slug: 'prs',
+      name: 'PRs',
+      agent: 'vega',
+      on: 'pull-requests',
+      reviewers: ['ana', 'bot'],
+      armed: true,
+      next: null,
+      running: false,
+      runs: [
+        {
+          scheduled: '2026-12-03T09:00:00.000Z',
+          at: '2026-12-03T09:00:00.000Z',
+          late: false,
+          manual: false,
+          chat: 'prs-chat',
+          pull: {
+            number: 12,
+            title: 'Busca',
+            url: 'https://github.com/ana/loja/pull/12',
+            commit: 'abc',
+          },
+        },
+      ],
+    };
+    const { view } = row(pulls);
+    expect(view.getByText('Open pull requests, one at a time · ana, bot').tagName).toBe('SPAN');
+    expect(view.getByText('Watching the pull requests').tagName).toBe('SPAN');
+    expect(view.getByText('#12 Busca').tagName).toBe('SPAN');
+  });
 });

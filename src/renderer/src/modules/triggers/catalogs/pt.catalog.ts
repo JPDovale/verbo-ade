@@ -3,7 +3,7 @@ import type { Wording } from './en.catalog';
 export const ptCatalog: Wording = {
   automations: 'Automações',
   automationsHint:
-    'Os gatilhos de cada projeto: um horário que chama um agente. Eles ficam em .verbo/triggers, versionados com o projeto; cada pessoa liga os que disparam na máquina dela. Um horário perdido com a máquina desligada roda assim que ela volta.',
+    'Os gatilhos de cada projeto: um horário, ou os pull requests abertos, que chamam um agente. Eles ficam em .verbo/triggers, versionados com o projeto; cada pessoa liga os que disparam na máquina dela. Um horário perdido com a máquina desligada roda assim que ela volta.',
   triggers: 'Gatilhos',
   triggersHint:
     'Um horário que chama este agente com as instruções dele, num chat novo e numa cópia de trabalho só dele. Fica em .verbo/triggers, com o projeto; dispara nesta máquina só enquanto estiver ligado para você.',
@@ -29,11 +29,20 @@ export const ptCatalog: Wording = {
     weekdays: 'Dias úteis',
     weekly: 'Toda semana',
     custom: 'Cron',
+    pulls: 'Pull requests',
   },
   time: 'Hora (HH:MM)',
   cron: 'Expressão cron (minuto hora dia mês dia-da-semana)',
   timezone: 'Fuso',
   upcoming: 'Próximos horários',
+  pullsHint:
+    'O agente revisa os pull requests abertos no repositório um de cada vez, do mais antigo para o mais novo. O seguinte só entra depois que o da vez sai (merge ou fechado), e um commit novo nele chama o agente de novo. Um rascunho na frente segura a fila. Só as contas da lista revisam, aprovam e fazem o merge: a fila anda numa máquina com uma delas conectada.',
+  pullsSummary: 'Pull requests abertos, um de cada vez',
+  reviewers: 'Contas que revisam e fazem o merge (logins, separados por vírgula)',
+  pullsTitle: 'Revisão de pull requests',
+  pullsName: 'Revisão de pull requests',
+  watching: 'Olhando os pull requests',
+  pullRun: (number, title) => `#${String(number)} ${title}`,
   save: 'Salvar',
   cancel: 'Cancelar',
   weekdays: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],

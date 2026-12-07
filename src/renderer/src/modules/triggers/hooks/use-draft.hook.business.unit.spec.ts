@@ -49,6 +49,7 @@ describe('useDraft (triggers)', () => {
       weekday: 1,
       custom: '0 9 * * *',
       timezone: zone,
+      reviewers: '',
     });
     expect(result.current.cron).toBe('0 9 * * *');
     await waitFor(() =>
@@ -100,6 +101,7 @@ describe('useDraft (triggers)', () => {
       time: '08:30',
       weekday: 1,
       custom: '30 8 * * 1-5',
+      reviewers: '',
     });
     const weekly = renderHook(() => useDraft({ ...TRIGGER, cron: '0 18 * * 6' }, 'vega'));
     expect(weekly.result.current.draft.mode).toBe('weekly');
@@ -123,5 +125,48 @@ describe('useDraft (triggers)', () => {
       expect(result.current.preview).toStrictEqual({ status: 'failed', message: refused.message }),
     );
     expect(result.current.file).toBe(null);
+  });
+
+  test('[TGDRFT-BUS-U06] the pull requests mode asks no preview and needs a name and at least one account that reviews', () => {
+    const calls = previewing(ok({ next: NEXT }));
+    const fresh = { mode: 'pulls' as const, name: 'Revisão de PRs' };
+    const { result } = renderHook(() => useDraft(undefined, 'vega', fresh));
+    expect(result.current.cron).toBe('');
+    expect(result.current.file).toBe(null);
+    act(() => result.current.change({ reviewers: ' ana,  bot ,' }));
+    expect(result.current.file).toStrictEqual({
+      name: 'Revisão de PRs',
+      agent: 'vega',
+      on: 'pull-requests',
+      reviewers: ['ana', 'bot'],
+    });
+    act(() => result.current.change({ name: ' ' }));
+    expect(result.current.file).toBe(null);
+    expect(calls).toStrictEqual([]);
+  });
+
+  test('[TGDRFT-BUS-U07] a pull requests trigger that exists comes back in that mode', () => {
+    previewing(ok({ next: NEXT }));
+    const pulls: Trigger = {
+      project: '/home/ana/loja',
+      slug: 'prs',
+      name: 'PRs',
+      agent: 'vega',
+      on: 'pull-requests',
+      reviewers: ['ana', 'bot'],
+      armed: true,
+      next: null,
+      running: false,
+      runs: [],
+    };
+    const { result } = renderHook(() => useDraft(pulls, 'vega'));
+    expect(result.current.draft.mode).toBe('pulls');
+    expect(result.current.draft.reviewers).toBe('ana, bot');
+    expect(result.current.file).toStrictEqual({
+      name: 'PRs',
+      agent: 'vega',
+      on: 'pull-requests',
+      reviewers: ['ana', 'bot'],
+    });
   });
 });

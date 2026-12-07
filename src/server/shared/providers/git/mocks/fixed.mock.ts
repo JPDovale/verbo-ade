@@ -22,6 +22,12 @@ export class FixedMock extends GitProvider {
   readonly checkouts: { path: string; commit: string }[] = [];
   readonly renames: { path: string; name: string }[] = [];
   readonly syncs: { folder: string; base: string }[] = [];
+  /** As referências buscadas no origin e o commit que cada uma deu (o da anotação, senão `<ref>@origin`). */
+  readonly fetches: { folder: string; ref: string }[] = [];
+  readonly remote = new Map<string, string>();
+  fetchError: AppError | undefined;
+  /** Os commits que as buscas trouxeram (uma worktree pode nascer de um deles). */
+  private readonly fetched = new Set<string>();
   syncError: AppError | undefined;
   /** O que cada pasta tem sem commit e sem envio (sem anotação, nada). */
   readonly pending = new Map<string, Unsaved>();
@@ -81,6 +87,14 @@ export class FixedMock extends GitProvider {
     return Promise.resolve(this.syncError === undefined ? ok(null) : fail(this.syncError));
   }
 
+  override fetchRef(folder: string, ref: string): Promise<Result<string, AppError>> {
+    this.fetches.push({ folder, ref });
+    if (this.fetchError !== undefined) return Promise.resolve(fail(this.fetchError));
+    const commit = this.remote.get(ref) ?? `${ref}@origin`;
+    this.fetched.add(commit);
+    return Promise.resolve(ok(commit));
+  }
+
   override addWorktree(
     folder: string,
     path: string,
@@ -88,7 +102,7 @@ export class FixedMock extends GitProvider {
   ): Promise<Result<string, AppError>> {
     const root = this.rootOf(folder);
     if (!root.ok) return Promise.resolve(root);
-    if (!this.known.all.includes(checkout.from))
+    if (!this.known.all.includes(checkout.from) && !this.fetched.has(checkout.from))
       return Promise.resolve(
         fail({ code: 'worktree-failed', message: `A worktree não nasceu: ${checkout.from}?` }),
       );

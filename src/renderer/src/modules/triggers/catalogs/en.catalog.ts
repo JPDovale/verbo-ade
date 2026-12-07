@@ -1,5 +1,5 @@
 /** Os jeitos de dizer quando um gatilho dispara (os do editor). */
-type Mode = 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'custom';
+type Mode = 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'custom' | 'pulls';
 
 /** Os textos dos gatilhos e da página das automações. */
 export interface Wording {
@@ -29,6 +29,17 @@ export interface Wording {
   readonly cron: string;
   readonly timezone: string;
   readonly upcoming: string;
+  /** A fila dos pull requests: como ela anda (no editor), em poucas palavras (na linha) e ligada. */
+  readonly pullsHint: string;
+  /** A seção da fila dos pull requests nas configurações do projeto, e o nome de um gatilho novo dela. */
+  readonly pullsTitle: string;
+  /** As contas da hospedagem que revisam a fila, aprovam e fazem o merge. */
+  readonly reviewers: string;
+  readonly pullsName: string;
+  readonly pullsSummary: string;
+  readonly watching: string;
+  /** O pull request de uma execução. */
+  readonly pullRun: (number: number, title: string) => string;
   readonly save: string;
   readonly cancel: string;
   readonly weekdays: readonly string[];
@@ -43,7 +54,7 @@ export interface Wording {
 export const enCatalog: Wording = {
   automations: 'Automations',
   automationsHint:
-    'Triggers of each project: a schedule that calls an agent. They live in .verbo/triggers and are versioned with the project; each person turns on the ones that run on their machine. A time missed while the machine was off runs as soon as it is back.',
+    'Triggers of each project: a schedule, or the open pull requests, calling an agent. They live in .verbo/triggers and are versioned with the project; each person turns on the ones that run on their machine. A time missed while the machine was off runs as soon as it is back.',
   triggers: 'Triggers',
   triggersHint:
     'A schedule that calls this agent with its own instructions, in a new chat and a working copy of its own. Saved in .verbo/triggers, with the project; it runs on this machine only while it is on for you.',
@@ -69,11 +80,20 @@ export const enCatalog: Wording = {
     weekdays: 'Weekdays',
     weekly: 'Every week',
     custom: 'Cron',
+    pulls: 'Pull requests',
   },
   time: 'Time (HH:MM)',
   cron: 'Cron expression (minute hour day month weekday)',
   timezone: 'Time zone',
   upcoming: 'Next times',
+  pullsHint:
+    'The agent reviews the open pull requests of the repository one at a time, oldest first. The next one only gets its turn after the current one leaves (merged or closed), and a new commit on it calls the agent again. A draft at the front holds the queue. Only the accounts listed review, approve and merge: the queue moves on a machine with one of them connected.',
+  pullsSummary: 'Open pull requests, one at a time',
+  reviewers: 'Accounts that review and merge (logins, comma separated)',
+  pullsTitle: 'Pull request review',
+  pullsName: 'Pull request review',
+  watching: 'Watching the pull requests',
+  pullRun: (number, title) => `#${String(number)} ${title}`,
   save: 'Save',
   cancel: 'Cancel',
   weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],

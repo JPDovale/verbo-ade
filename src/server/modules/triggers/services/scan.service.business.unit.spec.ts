@@ -116,4 +116,27 @@ describe('ScanService', () => {
       error: { code: 'io-failed', message: 'sem acesso' },
     });
   });
+
+  test('[TGSCNS-BUS-U05] a pull request trigger is read with its file and has no next slot', async () => {
+    const w = world();
+    const pulls = { name: 'PRs', agent: 'vega', on: 'pull-requests' as const, reviewers: ['ana'] };
+    w.files.write(w.repo, 'prs', pulls);
+    expect(await w.scan.execute(w.repo, NOW)).toStrictEqual({
+      ok: true,
+      value: {
+        triggers: [
+          {
+            project: w.repo,
+            slug: 'prs',
+            ...pulls,
+            armed: false,
+            next: null,
+            running: false,
+            runs: [],
+          },
+        ],
+        invalid: [],
+      },
+    });
+  });
 });

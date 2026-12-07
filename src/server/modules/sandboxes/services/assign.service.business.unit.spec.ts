@@ -116,4 +116,35 @@ describe('AssignService', () => {
     expect(readdirSync(detached.copies)).toStrictEqual([]);
     expect(detached.records.all()).toStrictEqual({ ok: true, value: [] });
   });
+
+  test('[ASSIGN-BUS-U05] with a ref of the origin, the new branch starts at its fetched commit and keeps the base it compares to', async () => {
+    const { repo, copies, git, assign } = world();
+    git.remote.set('refs/pull/12/head', 'abc123');
+    const path = join(copies, 'revisao-12-t1');
+    const made = await assign.execute(repo, 'Revisão 12', 'synchronized', {
+      ref: 'refs/pull/12/head',
+    });
+    expect(made).toStrictEqual({
+      ok: true,
+      value: { path, branch: 'verbo/revisao-12', from: 'main' },
+    });
+    expect(git.syncs).toStrictEqual([{ folder: repo, base: 'main' }]);
+    expect(git.fetches).toStrictEqual([{ folder: repo, ref: 'refs/pull/12/head' }]);
+    expect(git.worktrees).toStrictEqual([
+      { path, checkout: { from: 'abc123', branch: 'verbo/revisao-12' } },
+    ]);
+  });
+
+  test('[ASSIGN-BUS-U06] a ref that cannot be fetched makes no copy', async () => {
+    const { repo, git, assign } = world();
+    git.fetchError = { code: 'git-base-sync-failed', message: 'sem rede' };
+    expect(
+      await assign.execute(repo, 'Revisão', 'local', { ref: 'refs/pull/1/head' }),
+    ).toStrictEqual({
+      ok: false,
+      error: { code: 'git-base-sync-failed', message: 'sem rede' },
+    });
+    expect(git.syncs).toStrictEqual([]);
+    expect(git.worktrees).toStrictEqual([]);
+  });
 });

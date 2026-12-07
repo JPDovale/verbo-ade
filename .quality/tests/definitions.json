@@ -3016,6 +3016,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/triggers/components/pulls.component.tsx": {
+      "code": "TGPULL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/triggers/components/row.component.tsx": {
       "code": "TGROW",
       "categories": {
@@ -3828,6 +3837,15 @@
     },
     "src/server/modules/chats/services/retarget.service.ts": {
       "code": "CHRETS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/review-tools.service.ts": {
+      "code": "CHRVWT",
       "categories": {
         "business": true,
         "validation": false,
@@ -6364,8 +6382,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/triggers/services/manual.service.ts": {
+      "code": "TGMANU",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/triggers/services/preview.service.ts": {
       "code": "TGPRVS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/queue.service.ts": {
+      "code": "TGQUEU",
       "categories": {
         "business": true,
         "validation": false,
@@ -6420,6 +6456,15 @@
     },
     "src/server/modules/triggers/services/toggle.service.ts": {
       "code": "TGTOGS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/triggers/services/watch.service.ts": {
+      "code": "TGWTCH",
       "categories": {
         "business": true,
         "validation": false,

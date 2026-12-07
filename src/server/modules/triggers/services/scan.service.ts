@@ -2,7 +2,11 @@ import { isoOf } from '../../../../shared/kernel/calendar';
 import { nextRun, parseCron } from '../../../../shared/kernel/cron';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
-import type { BrokenTrigger, Trigger } from '../../../../shared/schemas/trigger.schema';
+import {
+  isScheduled,
+  type BrokenTrigger,
+  type Trigger,
+} from '../../../../shared/schemas/trigger.schema';
 import type { Found, FilesRepository } from '../repositories/files.repository';
 import type { RunsService } from './runs.service';
 import type { PeoplePort, PersonPort } from '../../projects/public.port';
@@ -13,8 +17,9 @@ export interface Listing {
   readonly invalid: readonly BrokenTrigger[];
 }
 
-/** O próximo horário do cron depois de agora, em ISO 8601 (`null` se não há outro). */
+/** O próximo horário do cron depois de agora, em ISO 8601 (`null` se não há outro, ou sem cron). */
 function nextOf(found: Found, now: number): string | null {
+  if (!isScheduled(found)) return null;
   const cron = parseCron(found.cron);
   const next = cron.ok ? nextRun(cron.value, now, found.timezone) : null;
   return next === null ? null : isoOf(next);

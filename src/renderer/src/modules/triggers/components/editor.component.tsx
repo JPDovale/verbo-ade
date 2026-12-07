@@ -14,7 +14,7 @@ import { useFormats } from '../../language/hooks/use-formats.hook';
 import { useDraft, type Mode, type TriggerDraft } from '../hooks/use-draft.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
-const MODES: readonly Mode[] = ['hourly', 'daily', 'weekdays', 'weekly', 'custom'];
+const MODES: readonly Mode[] = ['hourly', 'daily', 'weekdays', 'weekly', 'custom', 'pulls'];
 
 export interface EditorProps {
   /** O gatilho a editar; sem ele, um novo. */
@@ -24,6 +24,8 @@ export interface EditorProps {
   /** Grava: o erro, se não deu (`null`, se deu). */
   readonly onSave: (file: TriggerFile) => Promise<string | null>;
   readonly onCancel: () => void;
+  /** Um novo já começa na fila dos pull requests, com o nome de sempre dela. */
+  readonly pulls?: boolean;
 }
 
 /** Um agente na escolha: o mascote e o nome. */
@@ -82,6 +84,18 @@ function When({ form }: { readonly form: TriggerDraft }): ReactElement {
           </Choice>
         ))}
       </Stack>
+      {draft.mode === 'pulls' && (
+        <>
+          <Text size="small" tone="muted">
+            {wording.pullsHint}
+          </Text>
+          <TextField
+            label={wording.reviewers}
+            onChange={(reviewers) => change({ reviewers })}
+            value={draft.reviewers}
+          />
+        </>
+      )}
       {draft.mode === 'weekly' && (
         <Stack direction="row" gap="tiny" wrap>
           {wording.weekdays.map((day, weekday) => (
@@ -96,6 +110,17 @@ function When({ form }: { readonly form: TriggerDraft }): ReactElement {
           ))}
         </Stack>
       )}
+      {draft.mode !== 'pulls' && <Clock form={form} />}
+    </Stack>
+  );
+}
+
+/** A hora (ou a expressão, à mão) e o fuso de um gatilho de horário. */
+function Clock({ form }: { readonly form: TriggerDraft }): ReactElement {
+  const wording = useWording();
+  const { draft, change } = form;
+  return (
+    <>
       {draft.mode === 'custom' ? (
         <TextField
           label={wording.cron}
@@ -116,7 +141,7 @@ function When({ form }: { readonly form: TriggerDraft }): ReactElement {
         onChange={(timezone) => change({ timezone })}
         value={draft.timezone}
       />
-    </Stack>
+    </>
   );
 }
 
@@ -125,7 +150,7 @@ function Upcoming({ form }: { readonly form: TriggerDraft }): ReactElement | nul
   const wording = useWording();
   const formats = useFormats();
   const { preview } = form;
-  if (preview.status === 'loading') return null;
+  if (form.draft.mode === 'pulls' || preview.status === 'loading') return null;
   if (preview.status === 'failed')
     return (
       <Text size="small" tone="danger">
@@ -148,11 +173,18 @@ function Upcoming({ form }: { readonly form: TriggerDraft }): ReactElement | nul
 
 /**
  * O formulário de um gatilho, no lugar dele (nada de modal): o nome, o agente (quando há escolha), o
- * horário com a prévia dos próximos e o fuso. Gravar escreve `.verbo/triggers/<slug>.yaml`.
+ * horário com a prévia dos próximos e o fuso, ou a fila dos pull requests abertos. Gravar escreve `.verbo/triggers/<slug>.yaml`.
  */
-export function EditorComponent({ trigger, agents, onSave, onCancel }: EditorProps): ReactElement {
+export function EditorComponent({
+  trigger,
+  agents,
+  onSave,
+  onCancel,
+  pulls = false,
+}: EditorProps): ReactElement {
   const wording = useWording();
-  const form = useDraft(trigger, trigger?.agent ?? agents[0]?.slug ?? '');
+  const fresh = pulls ? { mode: 'pulls' as const, name: wording.pullsName } : undefined;
+  const form = useDraft(trigger, trigger?.agent ?? agents[0]?.slug ?? '', fresh);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async (): Promise<void> => {

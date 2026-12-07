@@ -167,6 +167,34 @@ const CASA: Connection = {
 
 const DAILY = { name: 'Revisão diária', agent: 'vega', cron: '0 9 * * *', timezone: 'UTC' };
 
+/** O gatilho da fila dos pull requests, com o mesmo agente. */
+const PULLS = {
+  name: 'Revisão de PRs',
+  agent: 'vega',
+  on: 'pull-requests' as const,
+  reviewers: ['ana'],
+};
+
+/** O pull request mais antigo aberto em ana/loja (o da vez) e um mais novo. */
+const OLDEST = {
+  number: 12,
+  title: 'Busca por placa',
+  url: 'https://github.com/ana/loja/pull/12',
+  draft: false,
+  created: '2026-11-28T10:00:00Z',
+  branch: 'ana/busca',
+  base: 'main',
+  commit: 'abc123',
+  ref: 'refs/pull/12/head',
+};
+const NEWER = {
+  ...OLDEST,
+  number: 13,
+  title: 'Filtro',
+  commit: 'def456',
+  ref: 'refs/pull/13/head',
+};
+
 /** O chat da primeira execução. */
 const CHAT = '2026-12-01-t1';
 
@@ -465,13 +493,11 @@ function firing(accounts: readonly Connection[] = [CASA], script: ClaudeScript =
   return { repo, copies, place, files, git, state, turns, claude, transcripts, launch, call };
 }
 
-/** O disparo como no servidor, com o relógio parado agora. */
+/** O disparo como no servidor, com o relógio parado agora (e o gatilho `prs` da fila). */
 function world(accounts: readonly Connection[] = [CASA], script: ClaudeScript = {}) {
   const w = firing(accounts, script);
-  return {
-    ...w,
-    fire: new FireService(w.files, new FixedMock(NOW), w.launch, w.call),
-  };
+  w.files.write(w.repo, 'prs', PULLS);
+  return { ...w, fire: new FireService(w.files, new FixedMock(NOW), w.launch, w.call) };
 }
 
 describe('FireService', () => {
@@ -630,5 +656,60 @@ describe('FireService', () => {
     });
     expect(w.state.read(w.repo, 'nada')).toStrictEqual({ ok: true, value: null });
     expect(w.git.syncs).toStrictEqual([]);
+  });
+
+  test('[TGFIRS-BUS-U09] a pull request trigger reviews the pull request given, in a copy at its commit, with the account of the turn', async () => {
+    const w = world();
+    const turn = { pull: OLDEST, repository: 'ana/loja', login: 'ana' };
+    const given = { scheduled: NOW, late: false, manual: true, turn };
+    const pull = { number: 12, title: 'Busca por placa', url: OLDEST.url, commit: 'abc123' };
+    const run = { scheduled: NOW, late: false, manual: true, at: NOW, pull, chat: CHAT };
+    expect(await w.fire.execute(w.repo, 'prs', given)).toStrictEqual({ ok: true, value: run });
+    await vi.waitFor(() => expect(w.turns.isRunning(CHAT)).toBe(false));
+    expect(w.git.fetches).toStrictEqual([{ folder: w.repo, ref: 'refs/pull/12/head' }]);
+    expect(w.git.worktrees.map((tree) => tree.checkout)).toStrictEqual([
+      { from: 'refs/pull/12/head@origin', branch: 'verbo/revisao-de-prs-12' },
+    ]);
+    expect(w.claude.calls.map((call) => call.turn?.prompt)).toStrictEqual([
+      [
+        `Disparo manual do gatilho "Revisão de PRs": o pull request da vez é o #12 "Busca por placa" (${OLDEST.url}), o mais antigo aberto no repositório.`,
+        'Ele leva a branch ana/busca para main. Esta cópia de trabalho está no commit abc123 dele, numa branch nova só desta execução.',
+        'Os pull requests são tratados um de cada vez, na ordem em que foram abertos: o seguinte só é chamado depois que este sair (merge ou fechado), e um commit novo nele chama de novo.',
+        'A revisão (review_pull_request) e o merge (merge_pull_request) saem com a conta ana.',
+      ].join('\n') + TAIL,
+    ]);
+    const chat = w.transcripts.read(CHAT);
+    expect(chat.ok && chat.value.review).toStrictEqual({
+      repository: 'ana/loja',
+      number: 12,
+      commit: 'abc123',
+      login: 'ana',
+    });
+    expect(w.state.read(w.repo, 'prs')).toStrictEqual({
+      ok: true,
+      value: { handled: NOW, runs: [run] },
+    });
+  });
+
+  test('[TGFIRS-BUS-U10] a pull request trigger without a pull request does not fire nor record anything', async () => {
+    const w = world();
+    expect(await w.fire.execute(w.repo, 'prs')).toStrictEqual({
+      ok: false,
+      error: { code: 'no-pull', message: 'Nenhum pull request aberto no repositório.' },
+    });
+    expect(w.state.read(w.repo, 'prs')).toStrictEqual({ ok: true, value: null });
+    expect(w.git.fetches).toStrictEqual([]);
+  });
+
+  test('[TGFIRS-BUS-U11] the call of the watch is not a manual one', async () => {
+    const w = world();
+    const turn = { pull: NEWER, repository: 'ana/loja', login: 'ana' };
+    const given = { scheduled: NOW, late: false, manual: false, turn };
+    const fired = await w.fire.execute(w.repo, 'prs', given);
+    expect(fired.ok && fired.value.pull?.number).toBe(13);
+    await vi.waitFor(() => expect(w.turns.isRunning(CHAT)).toBe(false));
+    expect(w.claude.calls.map((call) => call.turn?.prompt?.split('\n')[0])).toStrictEqual([
+      `Chamada do gatilho "Revisão de PRs": o pull request da vez é o #13 "Filtro" (${OLDEST.url}), o mais antigo aberto no repositório.`,
+    ]);
   });
 });

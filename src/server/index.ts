@@ -90,6 +90,7 @@ function assemble(base: Base) {
     projects: owned.exports,
     sandboxes: boxes.exports,
     chats: talk.exports,
+    codeHost: hosted.exports,
   });
   const server = host(base, talk.exports);
   const modules = [

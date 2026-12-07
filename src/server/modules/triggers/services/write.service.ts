@@ -8,10 +8,10 @@ import type { StateRepository } from '../repositories/state.repository';
 import type { DefinitionsPort } from '../../agents/public.port';
 
 /** O que gravar: o projeto, o gatilho (sem slug, um novo) e o arquivo. */
-export interface Saving extends TriggerFile {
+export type Saving = TriggerFile & {
   readonly project: string;
   readonly slug?: string | undefined;
-}
+};
 
 /**
  * Grava o arquivo de um gatilho em `.verbo/triggers/<slug>.yaml`, com um agente que existe no

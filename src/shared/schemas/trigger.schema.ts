@@ -19,16 +19,46 @@ export const timezoneSchema = z
   .min(1)
   .refine(validTimezone, 'Use um fuso da IANA, como America/Sao_Paulo.');
 
-/**
- * Um gatilho do projeto, em `.verbo/triggers/<slug>.yaml`, versionado com ele: quando ele dispara (o
- * cron, na hora de parede do fuso) e o agente do projeto que roda a cada disparo, com as instruções
- * dele. Se ele dispara nesta máquina é escolha de cada pessoa (`triggers` em `.verbo/people/`).
- */
-export const triggerFileSchema = z.strictObject({
+/** O que todo gatilho tem: o nome e o agente do projeto que roda a cada disparo. */
+const triggerCommon = {
   name: z.string().trim().min(1),
   agent: slugSchema,
+};
+
+/** Um gatilho de horário: o cron, na hora de parede do fuso. */
+export const scheduleFileSchema = z.strictObject({
+  ...triggerCommon,
   cron: cronSchema,
   timezone: timezoneSchema,
+});
+
+/**
+ * Um gatilho dos pull requests abertos no repositório do projeto: o agente revisa um de cada vez,
+ * do mais antigo para o mais novo. O da vez é o mais antigo aberto; o seguinte só entra depois que
+ * ele sai (merge ou fechado), porque um depende do merge do outro. Só as contas da hospedagem de
+ * `reviewers` (os logins) revisam, aprovam e fazem o merge: a fila só anda numa máquina com uma delas
+ * conectada, e é com ela que o agente publica a revisão.
+ */
+export const pullsFileSchema = z.strictObject({
+  ...triggerCommon,
+  on: z.literal('pull-requests'),
+  reviewers: z.array(z.string().trim().min(1)).min(1, 'Diga ao menos uma conta que revisa.'),
+});
+
+/**
+ * Um gatilho do projeto, em `.verbo/triggers/<slug>.yaml`, versionado com ele: quando ele dispara (um
+ * horário do cron ou a fila dos pull requests) e o agente do projeto que roda a cada disparo, com as
+ * instruções dele. Se ele dispara nesta máquina é escolha de cada pessoa (`triggers` em
+ * `.verbo/people/`).
+ */
+export const triggerFileSchema = z.union([scheduleFileSchema, pullsFileSchema]);
+
+/** Um pull request que uma execução revisa: o número, o título, o link e o commit revisado. */
+const triggerPullSchema = z.strictObject({
+  number: z.number().int().positive(),
+  title: z.string(),
+  url: z.string(),
+  commit: z.string(),
 });
 
 /** Uma execução de um gatilho nesta máquina. */
@@ -45,22 +75,29 @@ export const triggerRunSchema = z.strictObject({
   chat: z.string().nullable(),
   /** Por que ela não começou (ou falhou ao começar). */
   error: z.string().optional(),
+  /** O pull request da execução (num gatilho dos pull requests). */
+  pull: triggerPullSchema.optional(),
 });
 
-/** Um gatilho do projeto como a interface o mostra: o arquivo, se ele dispara para a pessoa e as execuções. */
-export const triggerSchema = z.strictObject({
+/** O que a interface mostra de um gatilho, além do arquivo: se ele dispara para a pessoa e as execuções. */
+const triggerShown = {
   project: projectPathSchema,
   slug: slugSchema,
-  ...triggerFileSchema.shape,
   /** Ligado para a pessoa: dispara nesta máquina. */
   armed: z.boolean(),
-  /** O próximo horário do cron (ligado ou não), em ISO 8601; `null` se não há outro. */
+  /** O próximo horário do cron (ligado ou não), em ISO 8601; `null` se não há outro (ou não é de horário). */
   next: z.string().nullable(),
-  /** A última execução ainda está rodando: o próximo horário só dispara depois que ela acaba. */
+  /** A última execução ainda está rodando: o próximo disparo só sai depois que ela acaba. */
   running: z.boolean(),
   /** As últimas execuções nesta máquina, da mais nova para a mais antiga. */
   runs: z.array(triggerRunSchema),
-});
+};
+
+/** Um gatilho do projeto como a interface o mostra: o arquivo, se ele dispara para a pessoa e as execuções. */
+export const triggerSchema = z.union([
+  scheduleFileSchema.extend(triggerShown),
+  pullsFileSchema.extend(triggerShown),
+]);
 
 /** Um arquivo de gatilho que não se lê: o projeto, o caminho na raiz dele e o problema. */
 export const brokenTriggerSchema = z.strictObject({
@@ -83,10 +120,16 @@ export const triggerStateFileSchema = z.strictObject({
 });
 
 export type TriggerFile = z.infer<typeof triggerFileSchema>;
+export type ScheduleFile = z.infer<typeof scheduleFileSchema>;
 export type TriggerRun = z.infer<typeof triggerRunSchema>;
 export type Trigger = z.infer<typeof triggerSchema>;
 export type BrokenTrigger = z.infer<typeof brokenTriggerSchema>;
 export type TriggerStateFile = z.infer<typeof triggerStateFileSchema>;
+
+/** Se o gatilho é de horário (um cron), e não da fila dos pull requests. */
+export function isScheduled<T extends TriggerFile>(file: T): file is Extract<T, ScheduleFile> {
+  return !('on' in file);
+}
 
 /** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
 export const triggerStateFileStored = storedFile(triggerStateFileSchema, 1, {});

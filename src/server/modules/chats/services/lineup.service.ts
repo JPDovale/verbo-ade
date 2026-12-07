@@ -33,6 +33,8 @@ export type Opening =
   | ({
       readonly subject: Subject;
       readonly parent?: string | undefined;
+      /** O pull request que o chat revisa (o de uma execução do gatilho dos pull requests). */
+      readonly review?: Chat['review'];
     } & Placed);
 
 /**

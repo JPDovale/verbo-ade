@@ -7,6 +7,9 @@ import {
   type Checkout,
   type DeviceLogin,
   type OpenedPullRequest,
+  type OpenPull,
+  type Merge,
+  type Review,
   type PullRequest,
   type Reader,
 } from '../code-host.provider';
@@ -19,6 +22,10 @@ export interface CodeHostScript {
   readonly checkout?: Result<Checkout, AppError>;
   readonly push?: Result<string, AppError>;
   readonly open?: Result<OpenedPullRequest, AppError>;
+  /** Os pull requests abertos de cada olhada, na ordem (a última se repete). */
+  readonly pulls?: readonly Result<readonly OpenPull[], AppError>[];
+  readonly review?: Result<string, AppError>;
+  readonly merge?: Result<string, AppError>;
   /** Os checks de cada olhada, na ordem (a última se repete). */
   readonly checks?: readonly Result<readonly Check[], AppError>[];
   readonly failedLog?: Result<string, AppError>;
@@ -40,6 +47,21 @@ export type CodeHostCall =
       readonly branch: string;
     }
   | { readonly method: 'open'; readonly home: string; readonly pull: PullRequest }
+  | { readonly method: 'pulls'; readonly home: string; readonly repository: string }
+  | {
+      readonly method: 'review';
+      readonly home: string;
+      readonly repository: string;
+      readonly number: number;
+      readonly review: Review;
+    }
+  | {
+      readonly method: 'merge';
+      readonly home: string;
+      readonly repository: string;
+      readonly number: number;
+      readonly merge: Merge;
+    }
   | { readonly method: 'checks'; readonly repository: string; readonly branch: string }
   | { readonly method: 'failedLog'; readonly repository: string; readonly run: string }
   | { readonly method: 'read'; readonly args: readonly string[] }
@@ -60,6 +82,7 @@ const READER: Reader = { tool: 'github', program: 'gh', accepts: 'gh pr view e g
 export class ScriptedMock extends CodeHostProvider {
   readonly calls: CodeHostCall[] = [];
   private looked = 0;
+  private listed = 0;
   private readCount = 0;
   cancelled = 0;
 
@@ -143,6 +166,35 @@ export class ScriptedMock extends CodeHostProvider {
     return Promise.resolve(
       this.script.open ?? ok({ url: 'https://github.com/ana/loja/pull/7', created: true }),
     );
+  }
+
+  override pulls(home: string, repository: string): Promise<Result<readonly OpenPull[], AppError>> {
+    this.calls.push({ method: 'pulls', home, repository });
+    const all = this.script.pulls ?? [];
+    const look = all[Math.min(this.listed, all.length - 1)] ?? fail(UNSCRIPTED);
+    this.listed += 1;
+    return Promise.resolve(look);
+  }
+
+  override review(
+    home: string,
+    repository: string,
+    number: number,
+    review: Review,
+  ): Promise<Result<string, AppError>> {
+    this.calls.push({ method: 'review', home, repository, number, review });
+    const url = `https://github.com/${repository}/pull/${String(number)}#pullrequestreview-1`;
+    return Promise.resolve(this.script.review ?? ok(url));
+  }
+
+  override merge(
+    home: string,
+    repository: string,
+    number: number,
+    merge: Merge,
+  ): Promise<Result<string, AppError>> {
+    this.calls.push({ method: 'merge', home, repository, number, merge });
+    return Promise.resolve(this.script.merge ?? ok(`Merged pull request #${String(number)}`));
   }
 
   override checks(

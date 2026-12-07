@@ -29,6 +29,7 @@ function mainAnswering(answers: Record<string, unknown>): Call[] {
 const PROJECT = '/home/ana/loja';
 const BRANCHES: Record<string, unknown> = {
   'projects:branches': ok({ branches: ['main', 'dev'], current: 'dev', base: 'main' }),
+  'triggers:list': ok({ triggers: [], invalid: [] }),
 };
 const vega: Agent = {
   slug: 'vega',
@@ -79,6 +80,7 @@ function Host({
       agents={agents}
       close={null}
       onConnect={onConnect}
+      onOpen={vi.fn()}
       project={PROJECT}
       seats={seats}
     />

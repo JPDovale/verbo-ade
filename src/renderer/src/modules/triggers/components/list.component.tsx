@@ -20,6 +20,8 @@ export interface ListProps {
   readonly onOpen: (chat: string, project: string) => void;
   /** Mostra o mascote do agente de cada gatilho. */
   readonly faces?: boolean;
+  /** Um novo já começa na fila dos pull requests. */
+  readonly pulls?: boolean;
 }
 
 /** O erro de uma ação numa frase, ou nada. */
@@ -36,6 +38,7 @@ export function ListComponent({
   library,
   onOpen,
   faces = false,
+  pulls = false,
 }: ListProps): ReactElement {
   const wording = useWording();
   /** O gatilho em edição (`new`, um novo; `null`, nenhum). */
@@ -83,6 +86,7 @@ export function ListComponent({
           agents={agents}
           onCancel={() => setEditing(null)}
           onSave={(file) => save(file)}
+          pulls={pulls}
         />
       ) : (
         agents.length > 0 && (
