@@ -117,4 +117,33 @@ describe('StructureRepository', () => {
       ['agents', 'rooms', 'people'].map((name) => existsSync(join(w.shop, '.verbo', name))),
     ).toStrictEqual([false, false, true]);
   });
+
+  test('[PJSTRR-BUS-U07] tells what the .verbo has besides the manifest, skipping empty folders', () => {
+    const w = world();
+    writeFileSync(join(w.shop, '.verbo/verbo.yaml'), 'version: 1\nname: Loja\n');
+    mkdirSync(join(w.shop, '.verbo/triggers'));
+    expect(w.structure.configured(w.shop)).toStrictEqual({
+      ok: true,
+      value: ['agents', 'people', 'rooms', 'sandbox.yaml'],
+    });
+    rmSync(join(w.api, '.verbo/sandbox.yaml'));
+    writeFileSync(join(w.api, '.verbo/verbo.yaml'), 'version: 1\nname: api\n');
+    expect(w.structure.configured(w.api)).toStrictEqual({ ok: true, value: [] });
+  });
+
+  test('[PJSTRR-BUS-U08] disarming takes the triggers out of every person file and keeps the rest', () => {
+    const w = world();
+    writeFileSync(join(w.shop, '.verbo/people/ana.yaml'), 'version: 1\nruntimes: {}\n');
+    writeFileSync(
+      join(w.shop, '.verbo/people/bia.yaml'),
+      'version: 1\nruntimes: {}\ntriggers:\n  - revisao\n  - varredura\n',
+    );
+    expect(w.structure.disarm(w.shop)).toStrictEqual({ ok: true, value: ['bia.yaml'] });
+    expect(readFileSync(join(w.shop, '.verbo/people/bia.yaml'), 'utf8')).toBe(
+      'version: 1\nruntimes: {}\n',
+    );
+    expect(readFileSync(join(w.shop, '.verbo/people/ana.yaml'), 'utf8')).toBe(
+      'version: 1\nruntimes: {}\n',
+    );
+  });
 });

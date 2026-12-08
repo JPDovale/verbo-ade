@@ -83,7 +83,7 @@ describe('FoldersComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'Tornar principal' }));
     expect(
       view.getByText(
-        'Os agentes, as salas, os gatilhos e as pessoas vão para api, que passa a ser o repositório principal do contexto. Os dois repositórios ficam com mudanças para commitar.',
+        'Os agentes, as salas, os gatilhos e as pessoas vão para api, que passa a ser o repositório principal do contexto. Os gatilhos chegam desligados para todos: cada pessoa liga de novo os que quiser. Os dois repositórios ficam com mudanças para commitar.',
       ).className,
     ).toBe('text-xs text-muted');
     fireEvent.click(view.getByRole('button', { name: 'Cancelar' }));

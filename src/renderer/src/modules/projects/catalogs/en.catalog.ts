@@ -387,7 +387,7 @@ export const enCatalog: Wording = {
   detachFolder: (name) => `Remove ${name} from the context`,
   promoteFolder: 'Make primary',
   promoteHint: (name) =>
-    `The agents, rooms, triggers and people move to ${name}, which becomes the primary repository of the context. Both repositories are left with changes to commit.`,
+    `The agents, rooms, triggers and people move to ${name}, which becomes the primary repository of the context. The triggers arrive turned off for everyone: each person turns back on the ones they want. Both repositories are left with changes to commit.`,
   cancel: 'Cancel',
   detachHint: (name) =>
     `${name} leaves the folder list of the context (for everyone, once committed). Its files and chats stay where they are.`,

@@ -21,6 +21,10 @@ interface Target {
  * novo (`context`). Nada é commitado: os dois repositórios ficam com as mudanças para a pessoa
  * commitar. Nesta máquina, o projeto aberto passa a ser o novo principal.
  *
+ * O novo principal precisa estar limpo (nada do Verbo além de um `verbo.yaml` só com o nome), e os
+ * gatilhos chegam desligados para todas as pessoas: nenhuma automação dispara sozinha num repositório
+ * diferente do que foi pensado para ela.
+ *
  * Nada se perde no meio do caminho: a estrutura é copiada para o novo principal e só sai do antigo
  * depois que os dois manifestos foram gravados. Se a cópia ou um manifesto falha, o novo volta a
  * ser como era (sem a cópia, com o manifesto de antes) e o antigo fica intacto.
@@ -42,7 +46,7 @@ export class PromoteService {
     if (!own.ok) return own;
     const ready = this.ready(target.value.root);
     if (!ready.ok) return ready;
-    const copied = this.structure.copy(project, target.value.root);
+    const copied = this.land(project, target.value.root);
     if (!copied.ok) return copied;
     const written = this.rewrite(project, target.value, own.value, ready.value);
     if (!written.ok) {
@@ -97,8 +101,10 @@ export class PromoteService {
   }
 
   /**
-   * O novo principal não pode já ter uma estrutura (nem ser o principal de outro contexto). Devolve
-   * o manifesto dele de agora, para voltar a ele se a troca falhar.
+   * O novo principal não pode ter nada do Verbo além de um `verbo.yaml` só com o nome: nem agentes,
+   * nem salas, gatilhos ou pessoas, nem a receita do sandbox, a fila de comandos, as métricas ou a
+   * branch base. Assim a troca não esconde nem mistura nada. Devolve o manifesto dele de agora, para
+   * voltar a ele se a troca falhar.
    */
   private ready(root: string): Result<Manifest | null, AppError> {
     const manifest = this.manifests.read(root);
@@ -108,14 +114,31 @@ export class PromoteService {
         code: 'already-primary',
         message: `O repositório em ${root} já é o principal de outro contexto.`,
       });
-    const occupied = this.structure.occupied(root);
-    if (!occupied.ok) return occupied;
-    if (occupied.value.length > 0)
+    const configured = this.structure.configured(root);
+    if (!configured.ok) return configured;
+    const settings = Object.keys(manifest.value ?? {}).filter(
+      (key) => key !== 'version' && key !== 'name',
+    );
+    const found = [...configured.value, ...settings.map((key) => `${key} no verbo.yaml`)];
+    if (found.length > 0)
       return fail({
-        code: 'structure-exists',
-        message: `A .verbo de ${root} já tem ${occupied.value.join(', ')} próprios: o principal só passa para um repositório que ainda não tem estrutura, para que nada dela se perca.`,
+        code: 'verbo-configured',
+        message: `A .verbo de ${root} já tem configuração do Verbo (${found.join(', ')}): o principal só passa para um repositório sem agentes nem configuração própria.`,
       });
     return manifest;
+  }
+
+  /**
+   * A estrutura copiada para o novo principal, com os gatilhos de todas as pessoas desligados (cada
+   * uma liga de novo os que quiser lá). Se desligar falha, a cópia sai. Devolve as pastas copiadas.
+   */
+  private land(project: string, root: string): Result<readonly string[], AppError> {
+    const copied = this.structure.copy(project, root);
+    if (!copied.ok) return copied;
+    const disarmed = this.structure.disarm(root);
+    if (disarmed.ok) return copied;
+    this.structure.discard(root, copied.value);
+    return disarmed;
   }
 
   /**

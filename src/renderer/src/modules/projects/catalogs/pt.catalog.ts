@@ -50,7 +50,7 @@ export const ptCatalog: Wording = {
   detachFolder: (name) => `Tirar ${name} do contexto`,
   promoteFolder: 'Tornar principal',
   promoteHint: (name) =>
-    `Os agentes, as salas, os gatilhos e as pessoas vão para ${name}, que passa a ser o repositório principal do contexto. Os dois repositórios ficam com mudanças para commitar.`,
+    `Os agentes, as salas, os gatilhos e as pessoas vão para ${name}, que passa a ser o repositório principal do contexto. Os gatilhos chegam desligados para todos: cada pessoa liga de novo os que quiser. Os dois repositórios ficam com mudanças para commitar.`,
   cancel: 'Cancelar',
   detachHint: (name) =>
     `${name} sai da lista de pastas do contexto (para todos, depois do commit). Os arquivos e as conversas dela ficam onde estão.`,
