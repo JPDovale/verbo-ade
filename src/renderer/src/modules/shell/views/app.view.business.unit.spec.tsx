@@ -45,7 +45,6 @@ const answers = {
   'window:state': ok({ maximized: false }),
   'settings:appearance': ok({ theme: 'nord' }),
   'settings:theme': ok({ theme: 'dracula' }),
-  'settings:packs': ok({ packs: [] }),
   'code-host:describe': ok({ id: 'github', label: 'GitHub', mcp: null }),
   'code-host:list': ok({ accounts: [] }),
   'settings:language': ok({ theme: 'nord', language: 'pt' }),
@@ -156,8 +155,6 @@ describe('AppView', () => {
     expect(view.getByRole('button', { name: 'Dracula' }).getAttribute('aria-pressed')).toBe('true');
     expect(calls.filter((call) => call.channel.startsWith('settings:'))).toStrictEqual([
       { channel: 'settings:appearance', input: {} },
-      { channel: 'settings:packs', input: {} },
-      { channel: 'settings:packs', input: {} },
       { channel: 'settings:theme', input: { theme: 'dracula' } },
     ]);
   });

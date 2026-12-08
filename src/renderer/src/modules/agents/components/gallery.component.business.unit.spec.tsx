@@ -21,7 +21,7 @@ const vega: Agent = {
   name: 'Revisora',
   description: '',
   codename: 'Vega',
-  avatar: { shape: 'hexa', color: 'cyan' },
+  avatar: { icon: 'hexagon', color: 'cyan' },
   runtime,
   systemPrompt: '',
 };
@@ -30,7 +30,7 @@ const sirius: Agent = {
   name: 'Sirius',
   description: '',
   codename: 'Sirius',
-  avatar: { shape: 'sun', color: 'amber' },
+  avatar: { icon: 'sun-medium', color: 'amber' },
   runtime,
   systemPrompt: '',
 };
@@ -80,7 +80,7 @@ beforeEach(() => {
 });
 
 describe('GalleryComponent', () => {
-  test('[GALLER-BUS-U01] the agents and the rooms, each part with its title; a room shows the mascots of its agents', async () => {
+  test('[GALLER-BUS-U01] the agents and the rooms, each part with its title; a room shows the faces of its agents', async () => {
     const { container } = galleryOf([]);
     await settled();
     const view = within(container);
@@ -89,9 +89,9 @@ describe('GalleryComponent', () => {
     );
     expect(
       Array.from(
-        view.getByRole('button', { name: 'Revisão' }).querySelectorAll('[data-mascot]'),
-      ).map((mascot) => mascot.getAttribute('data-mascot')),
-    ).toStrictEqual(['hexa', 'sun']);
+        view.getByRole('button', { name: 'Revisão' }).querySelectorAll('[data-avatar]'),
+      ).map((avatar) => avatar.getAttribute('data-avatar')),
+    ).toStrictEqual(['hexagon', 'sun-medium']);
   });
 
   test('[GALLER-BUS-U02] opens an agent or a room on press, and each part asks for a new one', async () => {
@@ -124,7 +124,7 @@ describe('GalleryComponent', () => {
     );
     expect(
       Array.from(container.querySelectorAll('section'), (card) =>
-        card.querySelector('[data-mascot]')?.getAttribute('data-state'),
+        card.querySelector('[data-avatar]')?.getAttribute('data-state'),
       ).slice(0, 2),
     ).toStrictEqual(['sleeping', 'idle']);
   });
@@ -149,7 +149,7 @@ describe('GalleryComponent', () => {
     ).toStrictEqual(['RevisoraOpus 5.5 · Vega', 'Siriusgpt-7-futuro · Sirius']);
     expect(
       Array.from(container.querySelectorAll('section'), (card) =>
-        card.querySelector('svg[role="img"]:not([data-mascot] svg)')?.getAttribute('aria-label'),
+        card.querySelector('svg[role="img"]:not([data-avatar] svg)')?.getAttribute('aria-label'),
       ),
     ).toStrictEqual(['Claude Code', 'Codex']);
   });

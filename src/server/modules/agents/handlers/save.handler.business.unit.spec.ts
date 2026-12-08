@@ -59,7 +59,7 @@ describe('SaveHandler', () => {
     );
     expect(await handler.handle(reviewer)).toStrictEqual({ ok: true, value: reviewer });
     expect(readFileSync(join(dir, 'agents/reviewer/agent.md'), 'utf8')).toBe(
-      '---\nversion: 1\nname: Revisor\ndescription: ""\nruntime:\n  provider: claude-code\n  model: sonnet\n  effort: medium\n  permissionMode: dontAsk\n  allowedTools:\n    - Read\n    - Grep\n  disallowedTools: []\n---\n\nRevise com cuidado.\n',
+      '---\nversion: 2\nname: Revisor\ndescription: ""\nruntime:\n  provider: claude-code\n  model: sonnet\n  effort: medium\n  permissionMode: dontAsk\n  allowedTools:\n    - Read\n    - Grep\n  disallowedTools: []\n---\n\nRevise com cuidado.\n',
     );
   });
 
@@ -95,11 +95,11 @@ describe('SaveHandler', () => {
       ...reviewer,
       slug: 'vega',
       codename: 'Vega',
-      avatar: { shape: 'hexa', color: 'cyan' },
+      avatar: { icon: 'hexagon', color: 'cyan' },
     };
     expect(await handler.handle(vega)).toStrictEqual({ ok: true, value: vega });
     expect(readFileSync(join(dir, 'agents/vega/agent.md'), 'utf8')).toBe(
-      '---\nversion: 1\nname: Revisor\ndescription: ""\nruntime:\n  provider: claude-code\n  model: sonnet\n  effort: medium\n  permissionMode: dontAsk\n  allowedTools:\n    - Read\n    - Grep\n  disallowedTools: []\ncodename: Vega\navatar:\n  shape: hexa\n  color: cyan\n---\n\nRevise com cuidado.\n',
+      '---\nversion: 2\nname: Revisor\ndescription: ""\nruntime:\n  provider: claude-code\n  model: sonnet\n  effort: medium\n  permissionMode: dontAsk\n  allowedTools:\n    - Read\n    - Grep\n  disallowedTools: []\ncodename: Vega\navatar:\n  icon: hexagon\n  color: cyan\n---\n\nRevise com cuidado.\n',
     );
   });
 });

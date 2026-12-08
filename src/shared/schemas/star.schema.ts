@@ -51,21 +51,100 @@ export const codenameSchema = z
   .string()
   .refine((name) => STAR_NAMES.includes(name), 'Use um nome do catálogo de estrelas.');
 
-/** Os corpos de estrela do mascote de um agente. */
-export const starShapeSchema = z.enum([
-  'classic',
-  'chubby',
-  'pointy',
-  'sparkle',
-  'twinkle',
-  'hexa',
-  'hepta',
-  'burst',
-  'sun',
-  'flower',
-]);
+/**
+ * O ícone de um agente: o nome de um ícone do Lucide em kebab-case (`git-pull-request`). Parado, o
+ * agente aparece com ele; trabalhando ou perguntando, com os olhos.
+ */
+const agentIconSchema = z
+  .string()
+  .max(64)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Use o nome de um ícone do Lucide (kebab-case).');
 
-/** As cores do mascote. */
+/** Os ícones oferecidos antes de qualquer busca: papéis comuns de um agente, um de cada contexto. */
+export const SUGGESTED_AGENT_ICONS: readonly string[] = [
+  'bot',
+  'code',
+  'terminal',
+  'git-pull-request',
+  'git-branch',
+  'git-merge',
+  'bug',
+  'flask-conical',
+  'test-tube',
+  'search',
+  'scan-search',
+  'eye',
+  'shield',
+  'shield-check',
+  'lock',
+  'key-round',
+  'database',
+  'server',
+  'cloud',
+  'container',
+  'cpu',
+  'network',
+  'workflow',
+  'layout-dashboard',
+  'palette',
+  'pen-tool',
+  'paintbrush',
+  'image',
+  'file-text',
+  'book-open',
+  'notebook-pen',
+  'languages',
+  'message-square',
+  'megaphone',
+  'mail',
+  'calendar',
+  'chart-line',
+  'calculator',
+  'brain',
+  'lightbulb',
+  'sparkles',
+  'rocket',
+  'wrench',
+  'hammer',
+  'package',
+  'truck',
+  'compass',
+  'map',
+  'globe',
+  'graduation-cap',
+  'scale',
+  'gavel',
+  'heart-pulse',
+  'headphones',
+  'camera',
+  'gamepad-2',
+  'users',
+  'briefcase',
+  'target',
+  'zap',
+];
+
+/** O ícone de quem não escolheu um. */
+const DEFAULT_AGENT_ICON = 'bot';
+
+/**
+ * Os corpos de estrela dos mascotes de antes: um agente salvo com um deles ganha o ícone que mais se
+ * parece com ele, e continua diferente dos outros.
+ */
+const LEGACY_ICONS: Readonly<Record<string, string>> = {
+  classic: 'star',
+  chubby: 'circle',
+  pointy: 'triangle',
+  sparkle: 'sparkles',
+  twinkle: 'sparkle',
+  hexa: 'hexagon',
+  hepta: 'octagon',
+  burst: 'sun',
+  sun: 'sun-medium',
+  flower: 'flower',
+};
+
+/** As cores de um agente. */
 export const starColorSchema = z.enum([
   'red',
   'coral',
@@ -85,8 +164,16 @@ export const starColorSchema = z.enum([
   'rose',
 ]);
 
-/** O avatar de um agente: o corpo e a cor do mascote. */
-export const avatarSchema = z.strictObject({ shape: starShapeSchema, color: starColorSchema });
+/** Um avatar salvo antes dos ícones (`{ shape, color }`) como um de agora (`{ icon, color }`). */
+export function avatarFromShape(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || !('shape' in value) || 'icon' in value)
+    return value;
+  const { shape, ...rest } = value;
+  const icon = (typeof shape === 'string' ? LEGACY_ICONS[shape] : undefined) ?? DEFAULT_AGENT_ICON;
+  return { ...rest, icon };
+}
 
-export type StarShape = z.infer<typeof starShapeSchema>;
+/** O avatar de um agente: o ícone e a cor dele. */
+export const avatarSchema = z.strictObject({ icon: agentIconSchema, color: starColorSchema });
+
 export type StarColor = z.infer<typeof starColorSchema>;

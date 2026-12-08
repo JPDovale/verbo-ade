@@ -20,7 +20,7 @@ export interface ClusterProps {
 }
 
 /**
- * Desenhos agrupados num quadradinho, sobrepostos sem se espalharem para os lados (os mascotes dos
+ * Desenhos agrupados num quadradinho, sobrepostos sem se espalharem para os lados (os rostos dos
  * agentes de uma sala): um, dois, três em triângulo, quatro nos cantos, ou três e o número dos outros.
  */
 export function Cluster({ items, more = 0 }: ClusterProps): ReactElement {

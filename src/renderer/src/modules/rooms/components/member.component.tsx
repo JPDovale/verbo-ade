@@ -1,17 +1,17 @@
 import type { ReactElement } from 'react';
-import { Mascot } from '../../../design-system/primitives/mascot.primitive';
+import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 
-/** Um agente numa linha de sala: o mascote, o nome e, se o nome não for ele, o codinome. */
+/** Um agente numa linha de sala: o rosto, o nome e, se o nome não for ele, o codinome. */
 export function MemberComponent({ agent }: { readonly agent: Agent }): ReactElement {
   return (
     <Stack direction="row" gap="small">
-      <Mascot
+      <Avatar
         color={agent.avatar?.color ?? 'yellow'}
         seed={agent.slug}
-        shape={agent.avatar?.shape ?? 'classic'}
+        icon={agent.avatar?.icon}
         size="small"
       />
       <Text inline>{agent.name}</Text>

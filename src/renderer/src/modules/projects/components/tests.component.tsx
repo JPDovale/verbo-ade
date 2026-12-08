@@ -8,7 +8,7 @@ import {
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
-import { Mascot } from '../../../design-system/primitives/mascot.primitive';
+import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Pill } from '../../../design-system/primitives/pill.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -68,7 +68,7 @@ export interface WhoSources {
 }
 
 /**
- * Quem pediu: o rosto e o nome. A pessoa; o agente do chat (pelo mascote dele); ou o chat, pelo rosto
+ * Quem pediu: o rosto e o nome. A pessoa; o agente do chat (pelo rosto dele); ou o chat, pelo rosto
  * dele, quando não é de um agente que se conhece.
  */
 export function whoOf(
@@ -85,10 +85,10 @@ export function whoOf(
     };
   return {
     face: (
-      <Mascot
+      <Avatar
         color={agent.avatar?.color ?? 'yellow'}
         seed={agent.slug}
-        shape={agent.avatar?.shape ?? 'classic'}
+        icon={agent.avatar?.icon}
         size="small"
       />
     ),

@@ -9,7 +9,7 @@ export interface ChoiceProps {
   readonly onPress: () => void;
 }
 
-/** Uma opção desenhada de um grupo em que só uma vale (o formato do mascote): um quadrado com o desenho dentro. */
+/** Uma opção desenhada de um grupo em que só uma vale (o ícone de um agente): um quadrado com o desenho dentro. */
 export function Choice({ children, label, pressed, onPress }: ChoiceProps): ReactElement {
   return (
     <button

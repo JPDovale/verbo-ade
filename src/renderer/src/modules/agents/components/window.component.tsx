@@ -3,7 +3,7 @@ import { Window, type WindowMoves } from '../../../design-system/patterns/window
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
-import { Mascot } from '../../../design-system/primitives/mascot.primitive';
+import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
@@ -84,7 +84,7 @@ export interface WindowComponentProps {
   readonly seats?: Seats | undefined;
   /** Na galeria, as conversas arquivadas do lugar (das pastas dadas). */
   readonly archived?: ((folders: readonly (string | undefined)[]) => ReactNode) | undefined;
-  /** O rosto de um chat (o mascote do agente, a marca do provedor): quem pediu uma execução. */
+  /** O rosto de um chat (o rosto do agente, a marca do provedor): quem pediu uma execução. */
   readonly faceOf?: ((chat: string) => ReactNode) | undefined;
 }
 
@@ -232,7 +232,7 @@ function newAgentShown(props: WindowComponentProps, text: ReturnType<typeof useT
   return {
     header: (
       <>
-        <Mascot color={draft.color} shape={draft.shape} size="small" />
+        <Avatar color={draft.color} icon={draft.icon} size="small" />
         <Text inline>{draft.name.trim() || text.newAgent}</Text>
         <Text inline size="small" tone="faint">
           {draft.codename}

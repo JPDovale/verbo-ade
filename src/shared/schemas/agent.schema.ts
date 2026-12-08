@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { storedFile } from '../kernel/stored';
 import { runtimeSchema } from './harness.schema';
 import { mcpAccessSchema } from './mcp.schema';
-import { avatarSchema, codenameSchema } from './star.schema';
+import { avatarFromShape, avatarSchema, codenameSchema } from './star.schema';
 
 /** Um identificador legível e estável: o nome do arquivo de um agente, o id de uma conta. */
 export const slugSchema = z
@@ -48,7 +48,7 @@ const agentFrontmatterSchema = z.strictObject({
   description: z.string().default(''),
   /** O codinome, um nome de estrela do catálogo (o `name` é o que o usuário escolheu). */
   codename: codenameSchema.optional(),
-  /** O corpo e a cor do mascote (uma estrelinha) que representa o agente. */
+  /** O ícone e a cor que representam o agente. */
   avatar: avatarSchema.optional(),
   runtime: runtimeSchema,
   /**
@@ -73,9 +73,10 @@ const agentFrontmatterSchema = z.strictObject({
 
 /**
  * O frontmatter como fica no `agent.md`: com a versão do arquivo. Um agente de antes dela (versão 0,
- * ou escrito à mão sem ela) não muda nada além de ganhar o campo.
+ * ou escrito à mão sem ela) não muda nada além de ganhar o campo; um da versão 1 tinha o corpo do
+ * mascote (`avatar.shape`), que vira um ícone (`avatar.icon`).
  */
-const agentFileSchema = agentFrontmatterSchema.extend({ version: z.literal(1) });
+const agentFileSchema = agentFrontmatterSchema.extend({ version: z.literal(2) });
 
 /** Um agente: o arquivo inteiro, com o nome dele (`slug`) e o prompt de sistema. */
 export const agentSchema = agentFrontmatterSchema.extend({
@@ -94,5 +95,11 @@ export type Agent = z.infer<typeof agentSchema>;
 export { runtimeSchema, type Runtime } from './harness.schema';
 export type AgentEval = z.infer<typeof agentEvalSchema>;
 
-/** O `agent.md`, com a migração dos de antes da versão. */
-export const agentFileStored = storedFile(agentFileSchema, 1, { 0: (data) => ({ ...data }) });
+/** O `agent.md`, com a migração dos de antes da versão e a do mascote para o ícone. */
+export const agentFileStored = storedFile(agentFileSchema, 2, {
+  0: (data) => ({ ...data }),
+  1: (data) =>
+    data['avatar'] === undefined
+      ? { ...data }
+      : { ...data, avatar: avatarFromShape(data['avatar']) },
+});

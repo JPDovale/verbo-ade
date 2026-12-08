@@ -28,7 +28,7 @@ const vega: Agent = {
   name: 'Revisora',
   description: '',
   codename: 'Vega',
-  avatar: { shape: 'hexa', color: 'cyan' },
+  avatar: { icon: 'hexagon', color: 'cyan' },
   runtime,
   systemPrompt: '',
 };
@@ -37,7 +37,7 @@ const sirius: Agent = {
   name: 'Sirius',
   description: '',
   codename: 'Sirius',
-  avatar: { shape: 'sun', color: 'amber' },
+  avatar: { icon: 'sun-medium', color: 'amber' },
   runtime,
   systemPrompt: '',
 };
@@ -164,13 +164,13 @@ describe('WindowComponent', () => {
     expect(asked).toStrictEqual(['maximize', 'close']);
   });
 
-  test('[WIND0-BUS-U03] a room shows the mascots of its agents and its name, and can be deleted', () => {
+  test('[WIND0-BUS-U03] a room shows the faces of its agents and its name, and can be deleted', () => {
     const asked: string[] = [];
     const { container } = render(
       <Harness agents={[vega, sirius]} asked={asked} context={{ kind: 'room', slug: 'review' }} />,
     );
     const view = within(container);
-    expect(view.getByRole('banner').querySelectorAll('[data-mascot]')).toHaveLength(2);
+    expect(view.getByRole('banner').querySelectorAll('[data-avatar]')).toHaveLength(2);
     expect(view.getByRole('banner').textContent).toBe('Revisão');
     fireEvent.click(view.getByRole('button', { name: 'Delete room' }));
     expect(asked).toStrictEqual(['remove:review']);

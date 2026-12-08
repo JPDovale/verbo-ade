@@ -14,7 +14,7 @@ export interface RoomProps {
   readonly agents: readonly Agent[];
 }
 
-/** Uma sala: a missão, os agentes com o líder marcado, e cada ligação do fluxo, de mascote a mascote. */
+/** Uma sala: a missão, os agentes com o líder marcado, e cada ligação do fluxo, de rosto a rosto. */
 export function RoomComponent({ room, agents }: RoomProps): ReactElement {
   const text = useText();
   const agentOf = (slug: string): Agent[] => agents.filter((agent) => agent.slug === slug);

@@ -451,6 +451,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/avatar.primitive.tsx": {
+      "code": "AVATAR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/bar.primitive.tsx": {
       "code": "BAR",
       "categories": {
@@ -649,6 +658,24 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/glyph-grid.primitive.tsx": {
+      "code": "GLYPHG",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/glyph.primitive.tsx": {
+      "code": "GLYPH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/grid.primitive.tsx": {
       "code": "GRID",
       "categories": {
@@ -793,15 +820,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/mascot.primitive.tsx": {
-      "code": "MASCOT",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/design-system/primitives/matrix.primitive.tsx": {
       "code": "MATRIX",
       "categories": {
@@ -885,15 +903,6 @@
     },
     "src/renderer/src/design-system/primitives/output.primitive.tsx": {
       "code": "OUTPUT",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/design-system/primitives/pack-art.primitive.tsx": {
-      "code": "PACKAR",
       "categories": {
         "business": true,
         "validation": false,
@@ -1468,15 +1477,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/appearance/components/icons.component.tsx": {
-      "code": "ICONS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/appearance/components/themes.component.tsx": {
       "code": "APTHMC",
       "categories": {
@@ -1488,15 +1488,6 @@
     },
     "src/renderer/src/modules/appearance/hooks/use-fonts.hook.ts": {
       "code": "APFONK",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/appearance/hooks/use-icon-packs.hook.ts": {
-      "code": "USEICO",
       "categories": {
         "business": true,
         "validation": false,
@@ -5815,26 +5806,8 @@
       },
       "level": "unit"
     },
-    "src/server/modules/settings/handlers/icons.handler.ts": {
-      "code": "ICON0",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
     "src/server/modules/settings/handlers/language.handler.ts": {
       "code": "SELANH",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/settings/handlers/packs.handler.ts": {
-      "code": "PACKS",
       "categories": {
         "business": true,
         "validation": true,
@@ -5898,15 +5871,6 @@
     },
     "src/server/modules/settings/services/composer.service.ts": {
       "code": "STCMPS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/settings/services/packs.service.ts": {
-      "code": "PACK0",
       "categories": {
         "business": true,
         "validation": false,

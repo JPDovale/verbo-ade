@@ -16,7 +16,7 @@ const vega: Agent = {
   name: 'Revisora',
   description: '',
   codename: 'Vega',
-  avatar: { shape: 'hexa', color: 'cyan' },
+  avatar: { icon: 'hexagon', color: 'cyan' },
   runtime,
   systemPrompt: '',
 };
@@ -25,7 +25,7 @@ const sirius: Agent = {
   name: 'Sirius',
   description: '',
   codename: 'Sirius',
-  avatar: { shape: 'sun', color: 'amber' },
+  avatar: { icon: 'sun-medium', color: 'amber' },
   runtime,
   systemPrompt: '',
 };
@@ -34,27 +34,27 @@ const altair: Agent = {
   name: 'Escritor',
   description: '',
   codename: 'Altair',
-  avatar: { shape: 'flower', color: 'pink' },
+  avatar: { icon: 'flower', color: 'pink' },
   runtime,
   systemPrompt: '',
 };
 
 describe('MarkComponent', () => {
-  test('[MARK-BUS-U01] gathers the mini mascots of the agents of the room in a small square, in their order', () => {
+  test('[MARK-BUS-U01] gathers the mini faces of the agents of the room in a small square, in their order', () => {
     const { container } = render(<MarkComponent agents={[vega, sirius]} />);
     expect(container.firstElementChild?.className).toBe('relative size-9 shrink-0');
     expect(
-      Array.from(container.querySelectorAll('[data-mascot]')).map((mascot) =>
-        mascot.getAttribute('data-mascot'),
+      Array.from(container.querySelectorAll('[data-avatar]')).map((avatar) =>
+        avatar.getAttribute('data-avatar'),
       ),
-    ).toStrictEqual(['hexa', 'sun']);
+    ).toStrictEqual(['hexagon', 'sun-medium']);
   });
 
   test('[MARK-BUS-U02] four fit; with more, three show and the corner counts the rest', () => {
     const four = render(
       <MarkComponent agents={[vega, sirius, altair, { ...vega, slug: 'rigel' }]} />,
     );
-    expect(four.container.querySelectorAll('[data-mascot]')).toHaveLength(4);
+    expect(four.container.querySelectorAll('[data-avatar]')).toHaveLength(4);
     const six = render(
       <MarkComponent
         agents={[
@@ -67,7 +67,7 @@ describe('MarkComponent', () => {
         ]}
       />,
     );
-    expect(six.container.querySelectorAll('[data-mascot]')).toHaveLength(3);
+    expect(six.container.querySelectorAll('[data-avatar]')).toHaveLength(3);
     expect(six.container.textContent).toBe('+3');
   });
 

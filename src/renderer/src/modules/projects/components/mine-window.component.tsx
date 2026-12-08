@@ -6,7 +6,7 @@ import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
-import { Mascot } from '../../../design-system/primitives/mascot.primitive';
+import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
@@ -80,7 +80,7 @@ function Note({
   );
 }
 
-/** Um agente: o mascote, o nome, o provedor com que roda para a pessoa e a conta dele. */
+/** Um agente: o rosto, o nome, o provedor com que roda para a pessoa e a conta dele. */
 function SeatRow({
   entry,
   connections,
@@ -99,10 +99,10 @@ function SeatRow({
   return (
     <Stack align="stretch" gap="tiny">
       <Stack direction="row" gap="small">
-        <Mascot
+        <Avatar
           color={agent.avatar?.color ?? 'yellow'}
           seed={agent.slug}
-          shape={agent.avatar?.shape ?? 'classic'}
+          icon={agent.avatar?.icon}
           size="small"
         />
         <Text inline>{agent.name}</Text>

@@ -1,5 +1,5 @@
 import type { Language } from '../../../../../shared/schemas/settings.schema';
-import type { StarColor, StarShape } from '../../../../../shared/schemas/star.schema';
+import type { StarColor } from '../../../../../shared/schemas/star.schema';
 
 /** O que vale para uma ferramenta do Claude Code. */
 type ToolRule = 'ask' | 'allow' | 'deny';
@@ -30,8 +30,6 @@ export interface Texts {
   /** A página dos servidores (o desta máquina e os remotos) e das máquinas pareadas. */
   readonly theme: string;
   readonly themeHint: string;
-  readonly icons: string;
-  readonly iconsHint: string;
   readonly font: string;
   readonly fontHint: string;
   readonly fontDefault: string;
@@ -61,7 +59,9 @@ export interface Texts {
   readonly anotherCodename: string;
   readonly noCodename: string;
   readonly agentName: string;
-  readonly shape: string;
+  readonly icon: string;
+  readonly iconSearch: string;
+  readonly noIcons: string;
   readonly color: string;
   readonly model: string;
   readonly connectProvider: string;
@@ -119,7 +119,6 @@ export interface Texts {
   readonly roomTaken: string;
   readonly roomNeedsAgent: string;
   readonly roomsFailed: string;
-  readonly shapes: Readonly<Record<StarShape, string>>;
   readonly colors: Readonly<Record<StarColor, string>>;
   /** O nome de cada esforço que algum harness aceita (um que não está aqui mostra o id). */
   readonly efforts: Readonly<Record<string, string>>;
@@ -148,8 +147,6 @@ export const enCatalog: Texts = {
   appearance: 'Appearance',
   theme: 'Theme',
   themeHint: 'The colours of the whole app.',
-  icons: 'Icons',
-  iconsHint: 'How agents and providers are drawn. Add your own in ~/.verbo-ade/icons.',
   font: 'Font',
   fontHint: 'The typeface of the whole app, from the ones installed.',
   fontDefault: 'Geist (default)',
@@ -179,7 +176,9 @@ export const enCatalog: Texts = {
   anotherCodename: 'Draw another codename',
   noCodename: 'Every star in the catalogue already has an agent.',
   agentName: 'Agent name',
-  shape: 'Shape',
+  icon: 'Icon',
+  iconSearch: 'Search an icon by its name in English: bug, rocket, book…',
+  noIcons: 'No icon with that name.',
   color: 'Colour',
   model: 'Model',
   connectProvider: 'Connect a provider',
@@ -271,18 +270,6 @@ export const enCatalog: Texts = {
   roomTaken: 'There is already a room with this name.',
   roomNeedsAgent: 'A room needs at least one agent. Create one first.',
   roomsFailed: 'Could not read the rooms.',
-  shapes: {
-    classic: 'Classic',
-    chubby: 'Chubby',
-    pointy: 'Pointy',
-    sparkle: 'Sparkle',
-    twinkle: 'Twinkle',
-    hexa: 'Hexagram',
-    hepta: 'Heptagram',
-    burst: 'Burst',
-    sun: 'Sun',
-    flower: 'Flower',
-  },
   colors: {
     red: 'Red',
     coral: 'Coral',

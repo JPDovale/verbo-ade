@@ -33,7 +33,7 @@
   --color-syntax-number: #ffb454;
   --color-syntax-property: #7cc7ff;
   --color-syntax-function: #ffd580;
-  /* Os mascotes dos agentes (as cores da luz, a do disco escuro e a do brilho): os mesmos em todo tema. */
+  /* As cores dos agentes e das marcas (e a do disco escuro e a do brilho do eclipse): as mesmas em todo tema. */
   --color-mascot-red: #ff6b6b;
   --color-mascot-coral: #ff8a65;
   --color-mascot-orange: #ffa94d;
@@ -66,35 +66,25 @@
   --text-tiny--line-height: 1.4;
 
   /*
-   * Os mascotes. Quatro jeitos de piscar e quatro de olhar (cada um com o próprio tempo e atraso),
-   * para os agentes não se mexerem juntos; a luz da borda (lean) acompanha o olhar (glance).
+   * Os olhos dos agentes. Quatro jeitos de piscar (cada um com o próprio tempo e atraso), para os
+   * agentes não piscarem juntos; o rosto em destaque flutua.
    */
   --animate-float: float 3.2s ease-in-out infinite;
   --animate-blink-a: blink 4.6s ease-in-out -0.4s infinite;
   --animate-blink-b: blink-twice 5.8s ease-in-out -2.1s infinite;
   --animate-blink-c: blink 3.4s ease-in-out -1.3s infinite;
   --animate-blink-d: blink-twice 7.1s ease-in-out -3.7s infinite;
-  --animate-glance-a: glance 8s ease-in-out -1s infinite;
-  --animate-glance-b: glance-wide 9.5s ease-in-out -4.2s infinite;
-  --animate-glance-c: glance 11s ease-in-out -6.5s infinite;
-  --animate-glance-d: glance-wide 7s ease-in-out -2.8s infinite;
-  --animate-lean-a: lean 8s ease-in-out -1s infinite;
-  --animate-lean-b: lean-wide 9.5s ease-in-out -4.2s infinite;
-  --animate-lean-c: lean 11s ease-in-out -6.5s infinite;
-  --animate-lean-d: lean-wide 7s ease-in-out -2.8s infinite;
-  /* A luz em cada estado: respirando, trabalhando, chamando, comemorando e dormindo. */
-  --animate-mascot-halo: mascot-halo 4.8s ease-in-out infinite;
-  --animate-mascot-flare: mascot-halo 1.2s ease-in-out infinite;
-  --animate-mascot-breathe: mascot-breathe 3.6s ease-in-out infinite;
-  --animate-mascot-doze: mascot-breathe 7s ease-in-out infinite;
-  --animate-mascot-drift: pulsar-beam 90s linear infinite;
-  --animate-mascot-whirl: pulsar-beam 14s linear infinite;
-  --animate-mascot-spin: pulsar-beam 1.2s linear infinite;
-  --animate-mascot-scan: mascot-scan 1.8s ease-in-out infinite;
-  --animate-mascot-ping: mascot-ping 1.25s ease-out infinite;
-  --animate-mascot-burst: mascot-ping 0.9s ease-out both;
-  --animate-mascot-cheer: mascot-cheer 0.8s ease-out;
-  --animate-mascot-orbit: mascot-orbit 6s linear infinite;
+  /* Os olhos de um agente trabalhando: estreitos, indo e vindo. */
+  --animate-eyes-scan: eyes-scan 1.8s ease-in-out infinite;
+  @keyframes eyes-scan {
+    0%,
+    100% {
+      transform: translate(-1.6px, 0);
+    }
+    50% {
+      transform: translate(1.6px, 0);
+    }
+  }
 
   /*
    * Trabalhando: uma estrela pulsar. Os feixes e o campo dão uma volta a cada 2s; o clarão vem a cada
@@ -142,31 +132,6 @@
     }
   }
 
-  @keyframes glance {
-    0%,
-    16%,
-    92%,
-    100% {
-      transform: translate(0, 0);
-    }
-    22%,
-    38% {
-      transform: translate(-3px, 0);
-    }
-    44%,
-    58% {
-      transform: translate(3px, -2px);
-    }
-    64%,
-    74% {
-      transform: translate(1px, 2.5px);
-    }
-    80%,
-    86% {
-      transform: translate(-2px, -1.5px);
-    }
-  }
-
   @keyframes float {
     0%,
     100% {
@@ -201,162 +166,7 @@
     }
   }
 
-  @keyframes glance-wide {
-    0%,
-    10%,
-    100% {
-      transform: translate(0, 0);
-    }
-    14%,
-    30% {
-      transform: translate(3.5px, 0);
-    }
-    36%,
-    48% {
-      transform: translate(-3.5px, 1px);
-    }
-    56%,
-    70% {
-      transform: translate(0, -2.5px);
-    }
-    76%,
-    90% {
-      transform: translate(2px, 2.5px);
-    }
-  }
-
-  @keyframes lean {
-    0%,
-    16%,
-    92%,
-    100% {
-      transform: rotate(-30deg);
-    }
-    22%,
-    38% {
-      transform: rotate(-90deg);
-    }
-    44%,
-    58% {
-      transform: rotate(56deg);
-    }
-    64%,
-    74% {
-      transform: rotate(158deg);
-    }
-    80%,
-    86% {
-      transform: rotate(-53deg);
-    }
-  }
-
-  @keyframes lean-wide {
-    0%,
-    10%,
-    100% {
-      transform: rotate(-30deg);
-    }
-    14%,
-    30% {
-      transform: rotate(90deg);
-    }
-    36%,
-    48% {
-      transform: rotate(-105deg);
-    }
-    56%,
-    70% {
-      transform: rotate(0deg);
-    }
-    76%,
-    90% {
-      transform: rotate(140deg);
-    }
-  }
-
-  @keyframes mascot-halo {
-    0%,
-    100% {
-      opacity: 0.65;
-      transform: scale(0.95);
-    }
-    50% {
-      opacity: 1;
-      transform: scale(1.05);
-    }
-  }
-
-  @keyframes mascot-breathe {
-    0%,
-    100% {
-      transform: scale(0.985);
-    }
-    50% {
-      transform: scale(1.02);
-    }
-  }
-
-  @keyframes mascot-scan {
-    0%,
-    100% {
-      transform: translate(-3.6px, 1.6px);
-    }
-    50% {
-      transform: translate(3.6px, 1.6px);
-    }
-  }
-
-  @keyframes mascot-ping {
-    0% {
-      opacity: 0.8;
-      transform: scale(1);
-    }
-    100% {
-      opacity: 0;
-      transform: scale(1.85);
-    }
-  }
-
-  @keyframes mascot-cheer {
-    25% {
-      transform: scale(1.09);
-    }
-    55% {
-      transform: scale(0.97);
-    }
-  }
-
   /* A lua da órbita (31 × 10), a partir da ponta direita; no alto do meio ela está atrás do disco. */
-  @keyframes mascot-orbit {
-    0%,
-    100% {
-      transform: translate(0, 0);
-    }
-    12.5% {
-      transform: translate(-9.1px, 7.1px);
-    }
-    25% {
-      transform: translate(-31px, 10px);
-    }
-    37.5% {
-      transform: translate(-52.9px, 7.1px);
-    }
-    50% {
-      transform: translate(-62px, 0);
-    }
-    62.5% {
-      opacity: 1;
-      transform: translate(-52.9px, -7.1px);
-    }
-    75% {
-      opacity: 0;
-      transform: translate(-31px, -10px);
-    }
-    87.5% {
-      opacity: 1;
-      transform: translate(-9.1px, -7.1px);
-    }
-  }
 
   --font-sans:
     'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu,

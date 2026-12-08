@@ -24,7 +24,7 @@ Só o que pode ir para um repositório git (o `git init` fica a cargo do usuári
   .git/ .gitignore     permitidos, para quem versionar a pasta
 ```
 
-Sem `config/appearance.yaml`, vale a aparência padrão: tema Verbo Dark, fonte Geist (embutida no app) e interface em inglês. O pacote de ícones (`icons:`, padrão `eclipse`) também mora ali; os seus pacotes são arquivos em `icons/<id>.svg` ([o formato](icones.md)). Cada troca feita em Configurações → Aparência grava o arquivo inteiro:
+Sem `config/appearance.yaml`, vale a aparência padrão: tema Verbo Dark, fonte Geist (embutida no app) e interface em inglês. Cada troca feita em Configurações → Aparência grava o arquivo inteiro:
 
 ```yaml
 version: 1
@@ -33,9 +33,9 @@ font: Fira Sans # uma família instalada no sistema; sem ela, a Geist
 language: pt # en | pt
 ```
 
-Um agente é uma pasta. O `agent.md` dela é um Markdown com frontmatter: o frontmatter diz quem ele é (o nome, o codinome, o mascote) e como ele roda, o corpo é o prompt de sistema. A pasta `memories/` nasce junto com o agente, vazia, e apagar o agente apaga a pasta inteira.
+Um agente é uma pasta. O `agent.md` dela é um Markdown com frontmatter: o frontmatter diz quem ele é (o nome, o codinome, o ícone) e como ele roda, o corpo é o prompt de sistema. A pasta `memories/` nasce junto com o agente, vazia, e apagar o agente apaga a pasta inteira.
 
-O codinome é um nome de estrela do catálogo da IAU (`src/shared/schemas/star.schema.ts`), sorteado entre os que nenhum agente usa; sem nome, o agente usa o codinome. O mascote é o corpo da estrela e a cor.
+O codinome é um nome de estrela do catálogo da IAU (`src/shared/schemas/star.schema.ts`), sorteado entre os que nenhum agente usa; sem nome, o agente usa o codinome. O ícone é um dos do [Lucide](https://lucide.dev/icons), pelo nome em kebab-case, e vai com a cor: parado, o agente mostra o ícone; trabalhando ou esperando a pessoa, os olhos. Um agente antigo, com `shape:` no lugar de `icon:`, é lido com o ícone mais parecido com a forma da estrela dele.
 
 ```markdown
 ---
@@ -43,7 +43,7 @@ name: Revisor
 description: Revisa pull requests
 codename: Vega
 avatar:
-  shape: hexa # classic | chubby | pointy | sparkle | twinkle | hexa | hepta | burst | sun | flower
+  icon: git-pull-request # um nome do Lucide (bot, bug, rocket, book-open…)
   color: cyan # red | coral | orange | amber | yellow | lime | green | mint | teal | cyan | sky | blue | indigo | violet | pink | rose
 runtime:
   provider: claude-code

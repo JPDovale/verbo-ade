@@ -4,7 +4,7 @@ import { Button } from '../../../design-system/primitives/button.primitive';
 import { Card } from '../../../design-system/primitives/card.primitive';
 import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
 import { Grid } from '../../../design-system/primitives/grid.primitive';
-import { Mascot } from '../../../design-system/primitives/mascot.primitive';
+import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -208,9 +208,9 @@ function ProjectParts({
 }
 
 /**
- * A galeria de um lugar (a pasta pessoal ou um projeto): os agentes, cada um com o mascote, o nome,
+ * A galeria de um lugar (a pasta pessoal ou um projeto): os agentes, cada um com o rosto, o nome,
  * o modelo em que roda e o codinome (ou, pendente, o aviso de escolher a conta) e a marca do
- * provedor; as salas, cada uma com a marca dos mascotes dos agentes dela; num projeto, também os
+ * provedor; as salas, cada uma com a marca dos rostos dos agentes dela; num projeto, também os
  * sandboxes; cada parte com o botão de criar. No fim, as conversas arquivadas do lugar.
  */
 export function GalleryComponent(props: GalleryProps): ReactElement {
@@ -240,10 +240,10 @@ export function GalleryComponent(props: GalleryProps): ReactElement {
                 height="roomy"
                 label={agent.name}
                 leading={
-                  <Mascot
+                  <Avatar
                     color={agent.avatar?.color ?? 'yellow'}
                     seed={agent.slug}
-                    shape={agent.avatar?.shape ?? 'classic'}
+                    icon={agent.avatar?.icon}
                     state={pending ? 'sleeping' : 'idle'}
                   />
                 }

@@ -5,10 +5,9 @@ import type { HarnessDescriptor } from '../../../../../shared/schemas/harness.sc
 import type { McpAccess } from '../../../../../shared/schemas/mcp.schema';
 import {
   STAR_NAMES,
+  SUGGESTED_AGENT_ICONS,
   starColorSchema,
-  starShapeSchema,
   type StarColor,
-  type StarShape,
 } from '../../../../../shared/schemas/star.schema';
 import { useHarnesses } from '../../settings/hooks/use-harnesses.hook';
 import { usePermissions, type PermissionsEditor } from './use-permissions.hook';
@@ -27,7 +26,8 @@ interface Draft {
   /** Vazio quando todas as estrelas do catálogo já têm um agente. */
   readonly codename: string;
   readonly name: string;
-  readonly shape: StarShape;
+  /** O ícone do agente (um do Lucide, em kebab-case). */
+  readonly icon: string;
   readonly color: StarColor;
   readonly prompt: string;
   /** O modelo escolhido (vazio: o padrão do primeiro harness oferecido). */
@@ -37,7 +37,7 @@ interface Draft {
   readonly mcp: readonly McpAccess[];
 }
 
-type Editable = Pick<Draft, 'name' | 'shape' | 'color' | 'prompt' | 'effort' | 'mcp'>;
+type Editable = Pick<Draft, 'name' | 'icon' | 'color' | 'prompt' | 'effort' | 'mcp'>;
 
 export interface DraftEditor {
   readonly draft: Draft;
@@ -137,19 +137,19 @@ function agentOf(draft: Draft, runtime: Runtime): Agent {
     name: draft.name.trim(),
     description: '',
     codename: draft.codename,
-    avatar: { shape: draft.shape, color: draft.color },
+    avatar: { icon: draft.icon, color: draft.color },
     runtime,
     systemPrompt: draft.prompt.trim(),
     ...mcp,
   };
 }
 
-/** Um rascunho novo: codinome, corpo e cor sorteados, sem nome nem prompt, no modelo padrão. */
+/** Um rascunho novo: codinome, ícone e cor sorteados, sem nome nem prompt, no modelo padrão. */
 function fresh(free: readonly string[], random: () => number): Draft {
   return {
     codename: pick(free, random) ?? '',
     name: '',
-    shape: pick(starShapeSchema.options, random) ?? 'classic',
+    icon: pick(SUGGESTED_AGENT_ICONS, random) ?? 'bot',
     color: pick(starColorSchema.options, random) ?? 'yellow',
     prompt: '',
     model: '',
@@ -165,7 +165,7 @@ function finished(shown: Draft, runtime: Runtime | undefined): Agent | undefined
 
 /**
  * O rascunho de um agente novo: um codinome sorteado entre as estrelas que nenhum agente usa (nem
- * como codinome, nem como nome de arquivo), um corpo e uma cor sorteados, e o modelo padrão. Só os
+ * como codinome, nem como nome de arquivo), um ícone e uma cor sorteados, e o modelo padrão. Só os
  * modelos dos harnesses dados (os que têm conta conectada; sem a lista, todos) entram; sem nenhum,
  * não há agente.
  */

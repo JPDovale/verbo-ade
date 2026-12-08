@@ -8,9 +8,6 @@ import {
 /** O tema de quem nunca escolheu um (o mesmo que os tokens trazem por padrão). */
 const DEFAULT_THEME = 'verbo-dark';
 
-/** O pacote de ícones de quem nunca escolheu um. */
-const DEFAULT_ICONS = 'eclipse';
-
 /** O idioma de quem nunca escolheu um. */
 const DEFAULT_LANGUAGE: Language = 'en';
 
@@ -23,8 +20,6 @@ export interface PreferencesState {
   /** A família da fonte escolhida; sem ela, a padrão. */
   readonly font: string | undefined;
   readonly language: Language;
-  /** O id do pacote de ícones em uso. */
-  readonly icons: string;
   /**
    * A aparência já é a da pessoa: a guardada neste aparelho (desde o primeiro render) ou a que o
    * servidor mandou. Antes disso (a primeira vez neste aparelho), o app não mostra texto nem cor que
@@ -36,7 +31,6 @@ export interface PreferencesState {
   /** `null` volta à fonte padrão. */
   readonly chooseFont: (font: string | null) => void;
   readonly chooseLanguage: (language: Language) => void;
-  readonly chooseIcons: (icons: string) => void;
 }
 
 interface Held {
@@ -115,12 +109,7 @@ export function usePreferences(): PreferencesState {
     theme: appearance.theme ?? DEFAULT_THEME,
     font: appearance.font,
     language: appearance.language ?? DEFAULT_LANGUAGE,
-    icons: appearance.icons ?? DEFAULT_ICONS,
     settled: held.from !== 'nowhere',
-    chooseIcons: (next) => {
-      choose((now) => ({ ...now, icons: next }));
-      void window.verbo.settings.icons({ icons: next });
-    },
     chooseTheme: (next) => {
       choose((now) => ({ ...now, theme: next }));
       void window.verbo.settings.theme({ theme: next });

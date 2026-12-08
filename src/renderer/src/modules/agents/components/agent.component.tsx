@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
 import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
-import { Mascot } from '../../../design-system/primitives/mascot.primitive';
+import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import { useText } from '../../language/hooks/use-text.hook';
@@ -25,7 +25,7 @@ function Access({ mcp }: { readonly mcp: Agent['mcp'] }): ReactElement | null {
 }
 
 /**
- * Um agente: o mascote dele, o nome e o codinome, o modelo com o esforço, o que vier depois (num
+ * Um agente: o rosto dele, o nome e o codinome, o modelo com o esforço, o que vier depois (num
  * projeto, como ele roda para a pessoa), os MCPs e o prompt.
  */
 export function AgentComponent({
@@ -41,11 +41,11 @@ export function AgentComponent({
   return (
     <Stack align="stretch" gap="large">
       <Stack direction="row" gap="large">
-        <Mascot
+        <Avatar
           color={agent.avatar?.color ?? 'yellow'}
           floating
           seed={agent.slug}
-          shape={agent.avatar?.shape ?? 'classic'}
+          icon={agent.avatar?.icon}
           size="large"
         />
         <Stack align="start" gap="tiny">

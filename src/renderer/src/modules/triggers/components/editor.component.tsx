@@ -2,7 +2,7 @@ import { useState, type ReactElement } from 'react';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Choice } from '../../../design-system/primitives/choice.primitive';
 import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
-import { Mascot } from '../../../design-system/primitives/mascot.primitive';
+import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Row } from '../../../design-system/primitives/row.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -28,14 +28,14 @@ export interface EditorProps {
   readonly pulls?: boolean;
 }
 
-/** Um agente na escolha: o mascote e o nome. */
+/** Um agente na escolha: o rosto e o nome. */
 function face(agent: Agent): ReactElement {
   return (
     <Row>
-      <Mascot
+      <Avatar
         color={agent.avatar?.color ?? 'yellow'}
         seed={agent.slug}
-        shape={agent.avatar?.shape ?? 'classic'}
+        icon={agent.avatar?.icon}
         size="mini"
       />
       <Text inline size="small">
@@ -45,7 +45,7 @@ function face(agent: Agent): ReactElement {
   );
 }
 
-/** O agente do gatilho: a escolha entre os do projeto, com o mascote de cada um. */
+/** O agente do gatilho: a escolha entre os do projeto, com o rosto de cada um. */
 function AgentChoice({
   agents,
   form,

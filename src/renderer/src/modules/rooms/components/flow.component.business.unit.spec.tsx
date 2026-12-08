@@ -17,7 +17,7 @@ const vega: Agent = {
   name: 'Revisora',
   description: '',
   codename: 'Vega',
-  avatar: { shape: 'hexa', color: 'cyan' },
+  avatar: { icon: 'hexagon', color: 'cyan' },
   runtime,
   systemPrompt: '',
 };
@@ -26,7 +26,7 @@ const sirius: Agent = {
   name: 'Sirius',
   description: '',
   codename: 'Sirius',
-  avatar: { shape: 'sun', color: 'amber' },
+  avatar: { icon: 'sun-medium', color: 'amber' },
   runtime,
   systemPrompt: '',
 };
@@ -35,7 +35,7 @@ const altair: Agent = {
   name: 'Escritor',
   description: '',
   codename: 'Altair',
-  avatar: { shape: 'flower', color: 'pink' },
+  avatar: { icon: 'flower', color: 'pink' },
   runtime,
   systemPrompt: '',
 };
@@ -80,7 +80,7 @@ describe('FlowComponent', () => {
     ]);
   });
 
-  test('[RMFLWC-BUS-U03] a mascot press wires the link, another unwires it', () => {
+  test('[RMFLWC-BUS-U03] a face press wires the link, another unwires it', () => {
     const { container } = render(<Harness agents={[vega, sirius]} />);
     const view = within(container);
     fireEvent.click(view.getByRole('button', { name: 'entra vega' }));

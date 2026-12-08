@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Checkbox } from '../../../design-system/primitives/checkbox.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
-import { Mascot } from '../../../design-system/primitives/mascot.primitive';
+import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
@@ -88,7 +88,7 @@ function whenOf(trigger: Trigger, wording: ReturnType<typeof useWording>): strin
       ].join(' · ');
 }
 
-/** O mascote do agente que roda o gatilho, trabalhando enquanto ele roda. */
+/** O rosto do agente que roda o gatilho, trabalhando enquanto ele roda. */
 function Face({
   agent,
   running,
@@ -97,10 +97,10 @@ function Face({
   readonly running: boolean;
 }): ReactElement {
   return (
-    <Mascot
+    <Avatar
       color={agent.avatar?.color ?? 'yellow'}
       seed={agent.slug}
-      shape={agent.avatar?.shape ?? 'classic'}
+      icon={agent.avatar?.icon}
       size="mini"
       state={running ? 'working' : undefined}
     />

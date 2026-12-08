@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 
-/** As cores dos mascotes (as mesmas do schema do avatar). */
+/** As cores dos agentes (as mesmas do schema do avatar). */
 const COLORS = {
   red: 'bg-mascot-red',
   coral: 'bg-mascot-coral',
