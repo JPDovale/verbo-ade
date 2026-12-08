@@ -1,4 +1,4 @@
-import { render, within } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { ContextComponent, type AgentContext } from './context.component';
 
@@ -29,7 +29,7 @@ const NAMES = new Map([
 ]);
 
 describe('ContextComponent', () => {
-  test('[CONTEX-BUS-U01] shows the window of each agent in sequence, with the share in use and each part with its tokens', () => {
+  test('[CONTEX-BUS-U01] in a room each agent starts folded, with the share in use; opened, the bar and each part with its tokens', () => {
     document.documentElement.lang = 'en';
     const view = within(
       render(
@@ -41,6 +41,10 @@ describe('ContextComponent', () => {
       ).container,
     );
     expect(view.getByText('Context window').textContent).toBe('Context window');
+    expect(view.queryAllByRole('img')).toStrictEqual([]);
+    expect(view.getByText('12K / 400K · 3%').textContent).toBe('12K / 400K · 3%');
+    fireEvent.click(view.getByRole('button', { name: 'Líder' }));
+    fireEvent.click(view.getByRole('button', { name: 'Revisor' }));
     expect(
       view.getAllByRole('img').flatMap((bar) => bar.getAttribute('aria-label') ?? []),
     ).toStrictEqual([
@@ -79,7 +83,7 @@ describe('ContextComponent', () => {
     expect(view.getByRole('img').getAttribute('aria-label')).toBe('solto: 900');
   });
 
-  test('[CONTEX-BUS-U03] a reading from the middle of the turn says so; one with no parts says it is the total only; an agent with no reading yet says it arrives when its turn ends', () => {
+  test('[CONTEX-BUS-U03] a reading with no parts (from the middle of the turn) shows only the bar, with nothing written; an agent with no reading yet says it arrives when its turn ends', () => {
     document.documentElement.lang = 'en';
     const { container } = render(
       <ContextComponent
@@ -91,10 +95,13 @@ describe('ContextComponent', () => {
         nameOf={(chat) => NAMES.get(chat)}
       />,
     );
+    expect(container.textContent).toBe('Context windowLíder60K / 200K · 30%Revisor12Knovo');
+    const view = within(container);
+    for (const name of ['Líder', 'Revisor', 'novo'])
+      fireEvent.click(view.getByRole('button', { name }));
     expect(container.textContent).toBe(
       'Context windowLíder60K / 200K · 30%Líder: 60K / 200K · 30%' +
-        'During the turn: the total of the last answer; the parts arrive when it ends.' +
-        'Revisor12KRevisor: 12KTotal only: this reading did not come split into parts (Codex only gives the total).' +
+        'Revisor12KRevisor: 12K' +
         'novoNo reading yet: it arrives when its turn ends.',
     );
   });

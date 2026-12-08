@@ -49,6 +49,11 @@ describe('IconButton', () => {
     expect(small.querySelector('svg')?.getAttribute('class')).toBe(
       'lucide lucide-x shrink-0 size-4',
     );
+    const field = buttonOf(<IconButton icon="send" label="x" onPress={NOTHING} shape="field" />);
+    expect(field.className).toBe(`${BASE} size-7 rounded-md ${DEFAULT}`);
+    expect(field.querySelector('svg')?.getAttribute('class')).toBe(
+      'lucide lucide-arrow-up shrink-0 size-3.5',
+    );
   });
 
   test('[ICOBTN-BUS-U04] takes the default or danger tone on hover', () => {

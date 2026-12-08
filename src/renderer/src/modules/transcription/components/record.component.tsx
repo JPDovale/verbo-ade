@@ -25,7 +25,7 @@ export function RecordComponent({ disabled, onText, onFailure }: RecordProps): R
   if (state.step === 'recording')
     return (
       <Stack align="center" direction="row" gap="small">
-        <IconButton icon="stop" label={wording.stop} onPress={() => void stop()} shape="small" />
+        <IconButton icon="stop" label={wording.stop} onPress={() => void stop()} shape="field" />
         <Meter size="mini" tone="ok" used={state.level} />
         <Text inline numeric size="small" tone="faint">
           {wording.recording(state.seconds)}
@@ -35,7 +35,7 @@ export function RecordComponent({ disabled, onText, onFailure }: RecordProps): R
   if (state.step === 'transcribing')
     return (
       <Stack align="center" direction="row" gap="tiny">
-        <Icon name="loading" size="small" tone="faint" />
+        <Icon name="loading" size="tiny" tone="faint" />
         <Text inline size="small" tone="faint">
           {wording.transcribing}
         </Text>
@@ -47,7 +47,7 @@ export function RecordComponent({ disabled, onText, onFailure }: RecordProps): R
       icon="record"
       label={wording.record}
       onPress={() => void start()}
-      shape="small"
+      shape="field"
     />
   );
 }

@@ -28,7 +28,8 @@ export function ContextDockComponent({
       label={wording.dock}
       onToggle={toggle}
       open={open}
-      toggleLabel={open ? wording.hideDock : wording.showDock}
+      hideLabel={wording.hideDock}
+      showLabel={wording.showDock}
     >
       <ContextComponent contexts={contexts} face={renderFace} nameOf={nameOf} />
     </Aside>

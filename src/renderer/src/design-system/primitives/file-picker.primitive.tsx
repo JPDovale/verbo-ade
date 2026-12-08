@@ -44,10 +44,10 @@ export function FilePicker({
   return (
     <label
       aria-disabled={disabled}
-      className="no-drag flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint transition-colors hover:bg-line hover:text-text aria-disabled:pointer-events-none aria-disabled:opacity-40"
+      className="no-drag flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint transition-colors hover:bg-line hover:text-text aria-disabled:pointer-events-none aria-disabled:opacity-40"
       title={label}
     >
-      <Icon name={icon} size="small" />
+      <Icon name={icon} size="tiny" />
       <input
         accept={accept}
         aria-label={label}

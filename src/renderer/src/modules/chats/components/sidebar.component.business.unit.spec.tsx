@@ -642,4 +642,40 @@ describe('SidebarComponent (chats)', () => {
     fireEvent.click(other.getByRole('menuitem', { name: 'Delete chat' }));
     expect(asked).toStrictEqual(['conclude:ola:true', 'remove:vazio:0']);
   });
+  test('[CHSIDC-BUS-U93] an agent with many tasks in the room shows up once, with how many conversations it has; it opens the one that calls the most, and the right click lists them all', () => {
+    document.documentElement.lang = 'en';
+    const opens: (string | undefined)[] = [];
+    const task = (id: string, title: string, second: number): Chat => ({
+      ...talk(id),
+      title,
+      parent: 'lider',
+      createdAt: `2026-11-20T10:00:${String(second).padStart(2, '0')}.000Z`,
+    });
+    const { container } = render(
+      <SidebarComponent
+        statusOf={statuses({ t2: 'question' })}
+        crew={{ agents: [REVISOR], rooms: [ROOM] }}
+        chats={[task('t1', 'Um', 1), task('t2', 'Dois', 2), task('t3', 'Três', 3), talk('lider')]}
+        onOpen={(id) => opens.push(id)}
+        opened={[]}
+      />,
+    );
+    const view = within(container);
+    expect(linesOf(container).map((button) => button.textContent)).toStrictEqual([
+      'OláRoom Entrega',
+      'Revisor',
+    ]);
+    expect(view.getByText('×3').tagName).toBe('SPAN');
+    expect(within(container).getByLabelText('Waiting for your answer').tagName).toBe('svg');
+    fireEvent.click(view.getByText('Revisor'));
+    fireEvent.contextMenu(view.getByText('Revisor'));
+    const menu = within(view.getByRole('menu', { name: 'Revisor' }));
+    expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual([
+      'Três',
+      'Dois',
+      'Um',
+    ]);
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Um' }));
+    expect(opens).toStrictEqual(['t2', 't1']);
+  });
 });
