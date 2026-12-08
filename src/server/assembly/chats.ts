@@ -286,7 +286,7 @@ export function chats(base: Base, needs: ChatsNeeds): Assembled<Chats> {
   const pictures = new PicturesService(transcripts, base.disk, clock);
   const record = new RecordService(transcripts, new IgnoreRepository(configFiles), clock, pictures);
   const spot = new SpotService(record, transcripts, metrics.link);
-  const converse = new ConverseService(runtimes, needs.commands.gates, needs.projects.context);
+  const converse = new ConverseService(runtimes, needs.commands.gates, needs.sandboxes.reach);
   const send = new SendService(
     brief,
     turns,

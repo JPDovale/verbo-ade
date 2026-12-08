@@ -32,7 +32,8 @@ function movesOf(record: SandboxRecord, plan: Plan): Record<number, number> {
 /**
  * Prepara a cópia de um sandbox para subir: copia os arquivos de fora do git e isola os composes,
  * com as portas dele no lugar das de sempre. Devolve o ambiente da aplicação: as variáveis da
- * receita (com as portas do sandbox), as que dizem qual é o sandbox e o PATH com o `docker` dele; e,
+ * receita (com as portas do sandbox), as que dizem qual é o sandbox (e as portas das outras pastas
+ * do contexto, quando ele sobe com elas) e o PATH com o `docker` dele; e,
  * por cima de todas, as variáveis a mais que quem prepara der (as do arquivo dos testes).
  */
 export class StageService {
@@ -46,7 +47,8 @@ export class StageService {
     plan: Plan,
     extra: Readonly<Record<string, string>> = {},
   ): Result<Record<string, string>, AppError> {
-    const vars = varsOf(record);
+    // As portas das outras pastas do contexto entram como as do sandbox (no ambiente e nos `${…}`).
+    const vars = { ...plan.group, ...varsOf(record) };
     const moves = movesOf(record, plan);
     // Na pasta do projeto, os arquivos não são reescritos: as variáveis deles vêm no ambiente.
     const copied = this.copy.execute(record, plan.recipe.copy, vars, moves);

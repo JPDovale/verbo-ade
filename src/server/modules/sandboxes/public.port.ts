@@ -7,6 +7,7 @@ import type { OwnService } from './services/own.service';
 import type { PickService } from './services/pick.service';
 import type { PlanService } from './services/plan.service';
 import type { PrepareService } from './services/prepare.service';
+import type { ReachService } from './services/reach.service';
 import type { RunService } from './services/run.service';
 import type { StageService } from './services/stage.service';
 import type { ToolboxService } from './services/toolbox.service';
@@ -53,3 +54,6 @@ export type ToolboxPort = ToolboxService;
 
 /** A cópia de trabalho de uma tarefa delegada. */
 export type WorkplacePort = Pick<WorkplaceService, 'execute'>;
+
+/** As outras pastas do contexto que um turno alcança: as do projeto, ou as worktrees delas na cópia. */
+export type ReachPort = Pick<ReachService, 'execute'>;

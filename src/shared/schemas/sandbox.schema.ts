@@ -166,6 +166,12 @@ const sandboxRecordSchema = z.strictObject({
    */
   chat: z.string().min(1).optional(),
   /**
+   * Num projeto que é um contexto de várias pastas: o sandbox do repositório principal que este
+   * acompanha (o de uma das pastas, no mesmo lugar: a raiz dela, ou a worktree dela na mesma
+   * branch). Sobe, reserva portas e sai junto com ele.
+   */
+  context: z.string().min(1).optional(),
+  /**
    * Os serviços dos composes que sobem neste sandbox (com os de que eles dependem), escolhidos por
    * quem o subiu: os outros ficam desligados. Sem ele, todos.
    */

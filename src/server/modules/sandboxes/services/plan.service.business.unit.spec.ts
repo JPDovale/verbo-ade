@@ -6,6 +6,7 @@ import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { RecipesRepository } from '../repositories/recipes.repository';
+import { RecordsRepository } from '../repositories/records.repository';
 import { PlanService, type Composed } from './plan.service';
 
 const roots: string[] = [];
@@ -234,6 +235,31 @@ describe('PlanService', () => {
     expect(PlanService.containersOf(composes, [])).toStrictEqual({
       on: [],
       off: ['db', 'api', 'inference', 'cache', 'grafana'],
+    });
+  });
+
+  test('[PLAN-BUS-U09] in a context, the plan carries the ports of the sandboxes that go up together, each after the name of its repository; alone, none', () => {
+    const { record, recipe } = world();
+    recipe('version: 1\nrun: pnpm dev\nports:\n  - env: PORT\n');
+    const records = new RecordsRepository(new FsAdapter(folder()));
+    const disk = new FsAdapter('/');
+    const plans = new PlanService(new RecipesRepository(disk), disk, new YamlAdapter(), records);
+    const leader = { ...record, ports: { PORT: 20000 } };
+    const api = {
+      ...record,
+      id: 'api-t2',
+      project: '/repos/minha-api',
+      ports: { PORT: 20001, DB: 20002 },
+      context: 'loja-t1',
+    };
+    records.put(leader);
+    const alone = plans.execute(leader);
+    expect(alone.ok && alone.value?.group).toBe(undefined);
+    records.put(api);
+    const together = plans.execute(leader);
+    expect(together.ok && together.value?.group).toStrictEqual({
+      MINHA_API_PORT: '20001',
+      MINHA_API_DB: '20002',
     });
   });
 });

@@ -116,17 +116,21 @@ describe('ConverseService', () => {
     expect(w.harness.calls.map((call) => call.method)).toStrictEqual(['converse', 'converse']);
   });
 
-  test('[CHCVRS-BUS-U03] in the folder of a project with a context, the turn frees the other folders and tells the agent which they are; in a copy of its own, the context stays out', async () => {
+  test('[CHCVRS-BUS-U03] the turn frees the other folders of the context it reaches and tells the agent which they are: the clones in the folder of the project, their worktrees in a copy, none in a folder without context', async () => {
     const w = world();
-    const nearby = [
-      { name: 'api', path: '/repos/api' },
-      { name: 'web', path: '/repos/web' },
-    ];
+    const reached: Record<string, { name: string; path: string }[]> = {
+      [w.repo]: [
+        { name: 'api', path: '/repos/api' },
+        { name: 'web', path: '/repos/web' },
+      ],
+      '/sandboxes/loja-1': [{ name: 'api', path: '/sandboxes/api-1' }],
+    };
     const converse = new ConverseService(w.runtimes, undefined, {
-      execute: () => Promise.resolve({ ok: true, value: nearby }),
+      execute: (_project, cwd) => Promise.resolve({ ok: true, value: reached[cwd] ?? [] }),
     });
     await converse.execute({ ...run(w.repo), turn: { ...TURN, cwd: w.repo, instructions: 'Ag.' } });
     await converse.execute({ ...run(w.repo), turn: { ...TURN, cwd: '/sandboxes/loja-1' } });
+    await converse.execute({ ...run(w.repo), turn: { ...TURN, cwd: '/sandboxes/solta' } });
     expect(
       w.harness.calls.map((call) => [call.turn?.folders, call.turn?.instructions]),
     ).toStrictEqual([
@@ -136,6 +140,10 @@ describe('ConverseService', () => {
           'Ag.',
           '## As pastas do contexto\nEste projeto agrupa outros repositórios, que você também pode ler e editar (cada um com o git dele):\n- api: `/repos/api`\n- web: `/repos/web`',
         ].join('\n\n'),
+      ],
+      [
+        ['/sandboxes/api-1'],
+        '## As pastas do contexto\nEste projeto agrupa outros repositórios, que você também pode ler e editar (cada um com o git dele):\n- api: `/sandboxes/api-1`',
       ],
       [undefined, undefined],
     ]);

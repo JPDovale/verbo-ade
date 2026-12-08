@@ -25,6 +25,7 @@ import { StageService } from './stage.service';
 import { StartService } from './start.service';
 import { ViewService } from './view.service';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
+import { GatherService } from './gather.service';
 
 const roots: string[] = [];
 
@@ -74,7 +75,7 @@ function world() {
   );
   const start = new StartService(prepare, launch, view, new MemoryLog());
   const register = new RegisterService(records, git, new FsAdapter(copies), new FixedClock());
-  const create = new CreateService(register, start, view);
+  const create = new CreateService(register, new GatherService(start, view), view);
   const recipe = (text: string) => writeFileSync(join(repo, '.verbo/sandbox.yaml'), text);
   return { repo, copies, git, records, runs, supervisor, create, recipe };
 }
