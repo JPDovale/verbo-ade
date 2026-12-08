@@ -40,7 +40,6 @@ export interface Wording {
       | 'new-sandbox'
       | 'tests'
       | 'test-run'
-      | 'metrics'
       | 'commands'
       | 'mine'
       | 'browser'
@@ -85,7 +84,6 @@ export const enCatalog: Wording = {
     'new-sandbox': 'New sandbox',
     tests: 'Tests',
     'test-run': 'Test run',
-    metrics: 'Metrics',
     commands: 'Command queue',
     mine: 'My settings',
     browser: 'Browser',

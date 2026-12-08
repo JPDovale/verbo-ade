@@ -5,7 +5,7 @@ import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import type { PullView } from '../../../../../shared/schemas/metrics.schema';
+import type { ChatPull } from '../../../../../shared/schemas/pull.schema';
 import { useSpec, type SpecState } from '../../chats/hooks/use-spec.hook';
 import { useWording as useChatWording } from '../../chats/hooks/use-wording.hook';
 import { useDock, type Dock, type DockSource } from '../hooks/use-dock.hook';
@@ -25,10 +25,10 @@ import { VerdictComponent } from './verdict.component';
 /** Recolhida, um ponto por sandbox e um por execução de teste: dá para ver o estado sem abrir. */
 function Marks({
   dock,
-  hasPulls,
+  hasPull,
 }: {
   readonly dock: Dock;
-  readonly hasPulls: boolean;
+  readonly hasPull: boolean;
 }): ReactElement {
   const wording = useWording();
   return (
@@ -45,24 +45,8 @@ function Marks({
           status={run.status}
         />
       ))}
-      {hasPulls && <Icon name="pull" size="tiny" tone="faint" />}
+      {hasPull && <Icon name="pull" size="tiny" tone="faint" />}
     </>
-  );
-}
-
-function Pulls({ pulls }: { readonly pulls: readonly PullView[] }): ReactElement | null {
-  const { metrics } = useWording();
-  if (pulls.length === 0) return null;
-  const unique = new Map<string, PullView>();
-  for (const pull of pulls) {
-    if (!unique.has(pull.url) || pull.openedByAgent) unique.set(pull.url, pull);
-  }
-  return (
-    <Field title={metrics.pullRequests}>
-      {[...unique.values()].map((pull) => (
-        <PullComponent key={pull.url} pull={pull} />
-      ))}
-    </Field>
   );
 }
 
@@ -240,7 +224,8 @@ function Beside({
 
 /**
  * A seção lateral da janela de um chat: a janela de contexto de cada agente, as worktrees da conversa
- * (onde se inicia um sandbox), os sandboxes em que ela está rodando e os testes dela. Aparece sozinha
+ * (onde se inicia um sandbox), os sandboxes em que ela está rodando, os testes dela e o PR da branch
+ * do chat. Aparece sozinha
  * quando há um deles, e pode ser recolhida. Uma porta
  * pressionada abre no navegador do app (`onBrowse` mostra a janela dele). O terminal de um sandbox
  * abre numa seção à esquerda desta, que o conteúdo divide com ela, e a saída de uma execução de
@@ -249,13 +234,14 @@ function Beside({
 export function DockComponent({
   renderFace,
   nameOf,
-  pulls = [],
+  pull = null,
   contexts = [],
   ...source
 }: DockSource & {
   readonly renderFace?: Face | undefined;
   readonly nameOf?: Name | undefined;
-  readonly pulls?: readonly PullView[];
+  /** O PR da branch do chat, lido agora (nenhum: sem PR). */
+  readonly pull?: ChatPull | null | undefined;
   readonly contexts?: readonly AgentContext[];
 }): ReactElement | null {
   const wording = useWording();
@@ -265,14 +251,14 @@ export function DockComponent({
   const environment =
     dock.sandboxes.length + dock.worktrees.length + dock.runs.length > 0 ||
     dock.failed !== undefined;
-  const papers = pulls.length > 0 || spec.status === 'ready';
+  const papers = pull !== null || spec.status === 'ready';
   if (!environment && !papers && contexts.length === 0) return null;
   return (
     <>
       <Beside dock={dock} onHide={() => setSide(undefined)} side={side} />
       <Aside
         label={wording.dock}
-        marks={<Marks dock={dock} hasPulls={pulls.length > 0} />}
+        marks={<Marks dock={dock} hasPull={pull !== null} />}
         onToggle={dock.toggle}
         open={dock.open}
         toggleLabel={dock.open ? wording.hideDock : wording.showDock}
@@ -303,7 +289,7 @@ export function DockComponent({
             onOutput={(run, suite) => setSide(suite === undefined ? { run } : { run, suite })}
           />
         )}
-        <Pulls pulls={pulls} />
+        <PullComponent pull={pull} />
       </Aside>
     </>
   );

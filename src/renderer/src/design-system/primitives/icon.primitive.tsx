@@ -4,7 +4,6 @@ import {
   Pencil,
   ArchiveRestore,
   Ban,
-  CircleCheckBig,
   RotateCcw,
   ArrowLeft,
   ArrowRight,
@@ -99,7 +98,8 @@ const ICONS = {
   lab: FlaskConical,
   /** Os sandboxes de um projeto: a aplicação no ar numa cópia. */
   sandbox: Container,
-  metrics: ChartNoAxesCombined,
+  /** O uso: o plano de cada conta e os tokens gastos. */
+  usage: ChartNoAxesCombined,
   pull: GitPullRequest,
   /** Um PR mergeado. */
   merged: GitMerge,
@@ -128,8 +128,6 @@ const ICONS = {
   unarchive: ArchiveRestore,
   abandon: Ban,
   resume: RotateCcw,
-  /** Concluir a tarefa (de iteração) de um chat. */
-  conclude: CircleCheckBig,
   ok: Check,
   subscription: UserRound,
   key: KeyRound,

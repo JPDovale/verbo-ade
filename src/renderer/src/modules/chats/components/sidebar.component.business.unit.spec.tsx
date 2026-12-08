@@ -82,27 +82,6 @@ function states(button: HTMLElement | undefined): (string | null)[] {
   );
 }
 
-/** Um PR do chat `leader`, com um fechamento no dia dado. */
-function pullOf(number: number, verdict: 'open' | 'accepted' | 'closed', day: string) {
-  const url = `https://github.com/ana/loja/pull/${String(number)}`;
-  return {
-    chat: 'leader',
-    project: '/loja',
-    url,
-    openedByAgent: true,
-    verdict,
-    events: [
-      {
-        version: 1 as const,
-        pullRequest: url,
-        at: `2026-11-${day}T12:00:00Z`,
-        kind: 'closed' as const,
-        evidence: url,
-      },
-    ],
-  };
-}
-
 describe('SidebarComponent (chats)', () => {
   test('[CHSIDC-BUS-U01] each chat is a low line: the mark of the provider, the title and the model; a new chat being written is not listed yet', () => {
     document.documentElement.lang = 'en';
@@ -411,82 +390,6 @@ describe('SidebarComponent (chats)', () => {
     ]);
   });
 
-  test('[CHSIDC-BUS-U92] a delegate’s open PR appears beside the room and stays after it ends, drawn as merged or closed', () => {
-    document.documentElement.lang = 'en';
-    const url = 'https://github.com/ana/loja/pull/7';
-    const base = {
-      statusOf: statuses(),
-      crew: NOBODY,
-      chats: [talk('leader'), { ...talk('delegate'), parent: 'leader' }],
-      onOpen: () => {},
-      opened: [],
-    };
-    const pull = {
-      chat: 'delegate',
-      project: '/loja',
-      url,
-      openedByAgent: true,
-      verdict: 'open' as const,
-      events: [],
-    };
-    const { container, rerender } = render(
-      <SidebarComponent {...base} pulls={new Map([['delegate', [pull]]])} />,
-    );
-    const view = within(container);
-    const label = 'Open pull request #7';
-    expect(view.getByRole('link', { name: label }).getAttribute('href')).toBe(url);
-    expect(view.getByRole('link', { name: label }).textContent).toBe('');
-    expect(linesOf(container).map((button) => button.textContent)).toStrictEqual([
-      'Olárevisor',
-      'Olá',
-    ]);
-    const iconOf = (): string | null | undefined =>
-      view
-        .getByRole('link', { name: label })
-        .querySelector('[data-icon]')
-        ?.getAttribute('data-icon');
-    expect(iconOf()).toBe('pull');
-    rerender(
-      <SidebarComponent
-        {...base}
-        pulls={new Map([['delegate', [{ ...pull, verdict: 'observing' as const }]]])}
-      />,
-    );
-    expect(iconOf()).toBe('merged');
-    rerender(
-      <SidebarComponent
-        {...base}
-        pulls={new Map([['delegate', [{ ...pull, verdict: 'closed' as const }]]])}
-      />,
-    );
-    expect(iconOf()).toBe('closedPull');
-  });
-
-  test('[CHSIDC-BUS-U93] with several PRs, the open one wins; without one open, the one that moved last', () => {
-    document.documentElement.lang = 'en';
-    const base = {
-      statusOf: statuses(),
-      crew: NOBODY,
-      chats: [talk('leader')],
-      onOpen: () => {},
-      opened: [],
-    };
-    const merged = pullOf(1, 'accepted', '20');
-    const closed = pullOf(2, 'closed', '25');
-    const { container, rerender } = render(
-      <SidebarComponent
-        {...base}
-        pulls={new Map([['leader', [merged, pullOf(3, 'open', '10'), closed]]])}
-      />,
-    );
-    const view = within(container);
-    const shown = (): string[] =>
-      view.getAllByRole('link').map((link) => link.getAttribute('href') ?? '');
-    expect(shown()).toStrictEqual(['https://github.com/ana/loja/pull/3']);
-    rerender(<SidebarComponent {...base} pulls={new Map([['leader', [merged, closed]]])} />);
-    expect(shown()).toStrictEqual(['https://github.com/ana/loja/pull/2']);
-  });
-
   test('[CHSIDC-BUS-U94] a button beside the orchestrator folds the agents of the room and shows them again', () => {
     document.documentElement.lang = 'en';
     const { container } = render(
@@ -596,23 +499,18 @@ describe('SidebarComponent (chats)', () => {
     unfolded.unmount();
   });
 
-  test('[CHSIDC-BUS-U10] the right click on a chat opens the actions of its task: conclude, abandon, archive (faded while it cannot) and delete', () => {
+  test('[CHSIDC-BUS-U10] the right click on a chat opens the actions of its task: abandon, archive (faded while it cannot) and delete', () => {
     document.documentElement.lang = 'en';
     const asked: string[] = [];
-    // Só o Olá itera (pode ser concluído) e tem um PR aberto (não se arquiva agora).
-    const blocked = new Map([['ola', 'Has an open pull request: archive it after the merge']]);
-    const concluding = new Map([
-      ['ola', (concluded: boolean) => asked.push(`conclude:ola:${String(concluded)}`)],
-    ]);
+    // Só o Olá trabalha (não se arquiva agora).
+    const blocked = new Map([['ola', 'Still working: wait or stop it before archiving']]);
     const taskOf = (chat: Chat, members: readonly Chat[]): Task => ({
       abandoned: false,
       archived: false,
-      concluded: false,
       busy: false,
       blocked: blocked.get(chat.id),
       onAbandon: (abandoned) => asked.push(`abandon:${chat.id}:${String(abandoned)}`),
       onArchive: (archived) => asked.push(`archive:${chat.id}:${String(archived)}`),
-      onConclude: concluding.get(chat.id),
       onRemove: () => asked.push(`remove:${chat.id}:${String(members.length)}`),
     });
     const { container } = render(
@@ -629,17 +527,16 @@ describe('SidebarComponent (chats)', () => {
     fireEvent.contextMenu(view.getByText('Olá'));
     const menu = within(view.getByRole('menu', { name: 'Olá' }));
     expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual([
-      'Mark task as concluded',
       'Abandon task',
       'Archive',
       'Delete chat',
     ]);
     expect(menu.getByRole('menuitem', { name: 'Archive' }).hasAttribute('disabled')).toBe(true);
-    fireEvent.click(menu.getByRole('menuitem', { name: 'Mark task as concluded' }));
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Abandon task' }));
     fireEvent.contextMenu(view.getByText('Outro'));
     const other = within(view.getByRole('menu', { name: 'Outro' }));
-    expect(other.queryByRole('menuitem', { name: 'Mark task as concluded' })).toBe(null);
+    expect(other.getByRole('menuitem', { name: 'Archive' }).hasAttribute('disabled')).toBe(false);
     fireEvent.click(other.getByRole('menuitem', { name: 'Delete chat' }));
-    expect(asked).toStrictEqual(['conclude:ola:true', 'remove:vazio:0']);
+    expect(asked).toStrictEqual(['abandon:ola:true', 'remove:vazio:0']);
   });
 });

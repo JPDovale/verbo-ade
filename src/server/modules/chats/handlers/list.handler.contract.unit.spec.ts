@@ -65,9 +65,7 @@ function world(): {
 }
 
 function handler(w: ReturnType<typeof world>): ListHandler {
-  return new ListHandler(
-    new ListService(w.transcripts, { execute: (chat) => chat.id === CHAT.id }),
-  );
+  return new ListHandler(new ListService(w.transcripts));
 }
 
 describe('ListHandler (contract)', () => {
@@ -79,7 +77,7 @@ describe('ListHandler (contract)', () => {
     const w = world();
     expect(await dispatch(handler(w), {})).toStrictEqual({
       ok: true,
-      value: { chats: [CHAT], invalid: [], iterating: [CHAT.id] },
+      value: { chats: [CHAT], invalid: [] },
     });
   });
 });

@@ -483,38 +483,6 @@ export class ExecFileAdapter extends GitProvider {
     const renamed = await this.run(path, ['branch', '-m', name]);
     return renamed.ok ? ok(name) : renamed;
   }
-
-  override async commit(
-    folder: string,
-    paths: readonly string[],
-    message: string,
-  ): Promise<Result<string | null, AppError>> {
-    // Sem mudança nos caminhos (nem nos que ainda não existem), nada a commitar.
-    const status = await this.run(folder, [
-      'status',
-      '--porcelain',
-      '--untracked-files=all',
-      '--',
-      ...paths,
-    ]);
-    if (!status.ok) return status;
-    if (status.value === '') return ok(null);
-    const added = await this.run(folder, ['add', '--all', '--', ...paths]);
-    if (!added.ok) return added;
-    // `--only`: o commit leva só estes caminhos; o resto do que está no stage continua lá.
-    const committed = await this.run(folder, [
-      'commit',
-      '--quiet',
-      '--no-verify',
-      '--only',
-      '-m',
-      message,
-      '--',
-      ...paths,
-    ]);
-    if (!committed.ok) return committed;
-    return await this.head(folder);
-  }
 }
 
 /** O `git worktree add` de cada jeito de nascer: solta, na própria branch ou numa branch nova. */

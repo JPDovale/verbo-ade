@@ -18,7 +18,6 @@ import { MemberComponent } from '../../rooms/components/member.component';
 import { WindowComponent as BrowserWindowComponent } from '../../browser/components/window.component';
 import { MineWindowComponent } from '../../projects/components/mine-window.component';
 import { WindowComponent as CommandsWindowComponent } from '../../commands/components/window.component';
-import { MetricsWindowComponent } from '../../projects/components/metrics-window.component';
 import { SandboxWindowComponent } from '../../projects/components/sandbox-window.component';
 import { RunWindowComponent } from '../../projects/components/run-window.component';
 import type { Seats } from '../../projects/hooks/use-seats.hook';
@@ -352,21 +351,12 @@ function GalleryWindow(props: WindowComponentProps): ReactElement {
 }
 
 /**
- * As janelas de um projeto: as métricas, a fila de comandos, os sandboxes, os testes e as
- * configurações da pessoa.
+ * As janelas de um projeto: a fila de comandos, os sandboxes, os testes e as configurações da
+ * pessoa.
  */
 function projectWindowOf(props: WindowComponentProps): ReactElement | undefined {
   const { context } = props;
   const close = <Close actions={props.actions} maximized={props.maximized ?? false} />;
-  if (context.kind === 'metrics')
-    return (
-      <MetricsWindowComponent
-        agents={props.agents}
-        close={close}
-        moves={props.moves}
-        project={context.slug}
-      />
-    );
   if (context.kind === 'commands')
     return <CommandsWindowComponent close={close} moves={props.moves} project={context.slug} />;
   if (context.kind === 'test-run')

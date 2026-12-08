@@ -1,10 +1,7 @@
 import { z } from 'zod';
 import type { AppTool, Chat, Worktree } from '../../../../shared/schemas/chat.schema';
-import { registeredEffortOf } from '../../../../shared/schemas/harness.schema';
 import type { AssignService } from './assign.service';
 import type { OwnService } from './own.service';
-import type { RuntimePort } from '../../connections/public.port';
-import type { IteratePort } from '../../metrics/public.port';
 
 const input = z.object({
   name: z
@@ -29,16 +26,13 @@ function told(worktree: Worktree, fresh: boolean): string {
 /**
  * A ferramenta `create_worktree` do chat da pessoa num projeto, fora de uma worktree: cria uma cópia
  * de trabalho nova (uma worktree numa branch nova, saída da base, como a de uma tarefa delegada),
- * anotada como deste chat, para o agente iterar com a pessoa sem mexer na pasta do projeto. Daí em
- * diante a conversa conta como uma tarefa de iteração nas métricas (a execução começa já), e quem ela delegar
- * trabalha nessa mesma cópia. Uma conversa tem uma só: pedir de novo devolve a mesma.
+ * anotada como deste chat, para o agente iterar com a pessoa sem mexer na pasta do projeto. Quem a
+ * conversa delegar daí em diante trabalha nessa mesma cópia. Uma conversa tem uma só: pedir de novo devolve a mesma.
  */
 export class IterateService {
   constructor(
     private readonly assign: AssignService,
     private readonly own: OwnService,
-    private readonly runs: IteratePort,
-    private readonly runtimes: RuntimePort,
   ) {}
 
   execute(chat: Chat): AppTool[] {
@@ -49,7 +43,7 @@ export class IterateService {
       {
         name: 'create_worktree',
         description:
-          'Cria uma worktree nova do projeto (uma branch nova verbo/<nome>, saída da branch base) para você iterar nesta conversa sem mexer na pasta do projeto, que outras sessões dividem. Use esta ferramenta em vez de `git worktree add`: é ela que faz a conversa contar como uma tarefa de iteração e mostra a worktree na seção lateral da pessoa. Devolve o caminho; se a conversa já tem uma, devolve a mesma.',
+          'Cria uma worktree nova do projeto (uma branch nova verbo/<nome>, saída da branch base) para você iterar nesta conversa sem mexer na pasta do projeto, que outras sessões dividem. Use esta ferramenta em vez de `git worktree add`: é ela que mostra a worktree na seção lateral da pessoa. Devolve o caminho; se a conversa já tem uma, devolve a mesma.',
         input,
         start: async (given) => {
           const known = this.own.execute(chat.id);
@@ -62,7 +56,6 @@ export class IterateService {
             chat: chat.id,
           });
           if (!created.ok) return `A worktree não foi criada: ${created.error.message}`;
-          this.runs.execute(chat, registeredEffortOf(this.runtimes.descriptors, chat.runtime));
           return told(created.value, true);
         },
       },

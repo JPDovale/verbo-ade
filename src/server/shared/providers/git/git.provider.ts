@@ -87,14 +87,4 @@ export abstract class GitProvider {
   abstract unsaved(path: string, base: string | null): Promise<Result<Unsaved, AppError>>;
   /** Renomeia a branch em que a pasta está (sem trocar de branch); um nome que já existe é recusado. */
   abstract rename(path: string, name: string): Promise<Result<string, AppError>>;
-  /**
-   * Commita, na branch em que a pasta está, só o que mudou nos caminhos dados (relativos a ela: os
-   * arquivos novos, os mudados e os apagados), sem levar o resto do índice nem rodar os hooks.
-   * Devolve o commit; `null` quando nada mudou neles (os ignorados não contam).
-   */
-  abstract commit(
-    folder: string,
-    paths: readonly string[],
-    message: string,
-  ): Promise<Result<string | null, AppError>>;
 }

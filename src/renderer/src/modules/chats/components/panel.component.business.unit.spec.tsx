@@ -6,7 +6,6 @@ import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useState } from 'react';
-import type { PullView } from '../../../../../shared/schemas/metrics.schema';
 import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useLibrary } from '../hooks/use-library.hook';
 import { PanelComponent } from './panel.component';
@@ -69,9 +68,7 @@ function Harness({
   onConnect = () => {},
   crew = { agents: [], rooms: [] },
   project,
-  pulls,
 }: {
-  readonly pulls?: ReadonlyMap<string, readonly PullView[]>;
   readonly project?: string;
   readonly start?: string;
   readonly closes?: string[];
@@ -85,7 +82,6 @@ function Harness({
       crew={crew}
       library={library}
       onConnect={onConnect}
-      pulls={pulls}
       tile={{
         chat,
         project,
@@ -110,7 +106,7 @@ describe('PanelComponent (chats)', () => {
   test('[CHPANC-BUS-U01] opens on a new chat in the first model and account, chosen inside the box; the first message creates the chat, sends it and opens it', async () => {
     document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = {
-      'chats:list': ok({ chats: [], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [], invalid: [] }),
       'connections:list': ok({ connections: [personal] }),
       'settings:composer': ok({}),
       'chats:create': ok(hello),
@@ -129,7 +125,7 @@ describe('PanelComponent (chats)', () => {
     expect(view.getByRole('button', { name: 'Close' }).tagName).toBe('BUTTON');
     expect((await view.findByRole('button', { name: 'Model' })).textContent).toBe('Opus 5.5');
     expect(view.queryByRole('button', { name: 'Account' })).toBe(null);
-    answers['chats:list'] = ok({ chats: [hello], invalid: [], iterating: [] });
+    answers['chats:list'] = ok({ chats: [hello], invalid: [] });
     fireEvent.change(view.getByLabelText('Message'), { target: { value: 'Oi' } });
     fireEvent.click(view.getByRole('button', { name: 'Send' }));
     expect((await view.findByText('Olá! Como posso ajudar?')).tagName).toBe('P');
@@ -147,7 +143,7 @@ describe('PanelComponent (chats)', () => {
 
   test('[CHPANC-BUS-U02] a chat window shows its history; deleting the chat closes the window', async () => {
     const answers: Record<string, unknown> = {
-      'chats:list': ok({ chats: [hello], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [hello], invalid: [] }),
       'connections:list': ok({ connections: [personal] }),
       'chats:history': ok({
         chat: hello,
@@ -163,7 +159,7 @@ describe('PanelComponent (chats)', () => {
     const { container } = render(<Harness closes={closes} start="ola" />);
     const view = within(container);
     expect((await view.findByText('Olá! Como posso ajudar?')).tagName).toBe('P');
-    answers['chats:list'] = ok({ chats: [], invalid: [], iterating: [] });
+    answers['chats:list'] = ok({ chats: [], invalid: [] });
     fireEvent.click(view.getByRole('button', { name: 'Delete chat' }));
     await waitFor(() => expect(closes).toStrictEqual(['closeChats:ola']));
     expect(calls.filter((call) => call.channel === 'chats:remove')).toStrictEqual([
@@ -173,7 +169,7 @@ describe('PanelComponent (chats)', () => {
 
   test('[CHPANC-BUS-U03] with no account connected, the new chat is only a welcome that leads to the connections, with no box', async () => {
     mainAnswering({
-      'chats:list': ok({ chats: [hello], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [hello], invalid: [] }),
       'connections:list': ok({ connections: [] }),
       'settings:composer': ok({}),
       'chats:history': ok({ chat: hello, events: [asked], connection: null, running: false }),
@@ -200,7 +196,7 @@ describe('PanelComponent (chats)', () => {
       'P',
     );
     first.unmount();
-    answers['chats:list'] = ok({ chats: [hello], invalid: [], iterating: [] });
+    answers['chats:list'] = ok({ chats: [hello], invalid: [] });
     answers['chats:history'] = ok({
       chat: hello,
       events: [asked],
@@ -220,7 +216,7 @@ describe('PanelComponent (chats)', () => {
   test('[CHPANC-BUS-U05] a request of the turn takes the place of the box, and the answer goes to the main process', async () => {
     const ask = { kind: 'permission', tool: 'Bash', input: 'npm test' } as const;
     const calls = mainAnswering({
-      'chats:list': ok({ chats: [hello], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [hello], invalid: [] }),
       'connections:list': ok({ connections: [personal] }),
       'chats:history': ok({
         chat: hello,
@@ -258,7 +254,7 @@ describe('PanelComponent (chats)', () => {
       systemPrompt: '',
     };
     const calls = mainAnswering({
-      'chats:list': ok({ chats: [], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [], invalid: [] }),
       'connections:list': ok({ connections: [personal] }),
       'settings:composer': ok({}),
       'chats:create': ok(hello),
@@ -302,7 +298,7 @@ describe('PanelComponent (chats)', () => {
       }),
     };
     const answers: Record<string, unknown> = {
-      'chats:list': ok({ chats: [made, lead], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [made, lead], invalid: [] }),
       'connections:list': ok({ connections: [personal] }),
       'settings:composer': ok({}),
       'chats:seen': ok({ id: 'ola', seen: false }),
@@ -350,7 +346,7 @@ describe('PanelComponent (chats)', () => {
     document.documentElement.lang = 'en';
     const sent = { ...asked, images: ['attachments/um.png', 'attachments/dois.png'] };
     mainAnswering({
-      'chats:list': ok({ chats: [hello], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [hello], invalid: [] }),
       'connections:list': ok({ connections: [personal] }),
       'settings:composer': ok({}),
       'chats:seen': ok({ id: 'ola', seen: false }),
@@ -377,7 +373,7 @@ describe('PanelComponent (chats)', () => {
     const worktree = { path: '/copias/login', branch: 'verbo/login', from: 'main' };
     const chat = { ...hello, project: '/loja', worktree };
     mainAnswering({
-      'chats:list': ok({ chats: [chat], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [chat], invalid: [] }),
       'chats:history': ok({ chat, events: [asked], connection: personal.id, running: false }),
       'chats:seen': ok({ id: 'ola' }),
       'connections:list': ok({ connections: [personal] }),
@@ -417,7 +413,7 @@ describe('PanelComponent (chats)', () => {
     const called = { ...chat, id: 'lead', parent: 'ola', worktree };
     const deeper = { ...chat, id: 'worker', parent: 'lead', worktree };
     const calls = mainAnswering({
-      'chats:list': ok({ chats: [chat, called, deeper], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [chat, called, deeper], invalid: [] }),
       'chats:history': ok({ chat, events: [asked], connection: personal.id, running: false }),
       'chats:seen': ok({ id: 'ola' }),
       'connections:list': ok({ connections: [personal] }),
@@ -446,7 +442,7 @@ describe('PanelComponent (chats)', () => {
     const worktree = { path: '/copias/login', branch: 'verbo/login', from: 'main' };
     const called = { ...chat, id: 'lead', parent: 'ola', worktree };
     const calls = mainAnswering({
-      'chats:list': ok({ chats: [chat, called], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [chat, called], invalid: [] }),
       'chats:history': ok({ chat, events: [asked], connection: personal.id, running: false }),
       'chats:seen': ok({ id: 'ola' }),
       'connections:list': ok({ connections: [personal] }),
@@ -475,7 +471,7 @@ describe('PanelComponent (chats)', () => {
     const chat = { ...hello, context: { at, used: 20_000, limit: 200_000 } };
     const later = '2026-11-26T10:05:00.000Z';
     mainAnswering({
-      'chats:list': ok({ chats: [chat], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [chat], invalid: [] }),
       'chats:history': ok({
         chat,
         events: [asked, { type: 'usage', at: later, used: 50_000, live: true }],
@@ -504,7 +500,7 @@ describe('PanelComponent (chats)', () => {
     const subject = { kind: 'agent', slug: 'polaris' } as const;
     const called = { ...hello, id: 'lead', parent: 'ola', subject, context };
     mainAnswering({
-      'chats:list': ok({ chats: [chat, called], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [chat, called], invalid: [] }),
       'chats:history': ok({ chat, events: [asked], connection: personal.id, running: false }),
       'chats:seen': ok({ id: 'ola' }),
       'connections:list': ok({ connections: [personal] }),
@@ -539,7 +535,7 @@ describe('PanelComponent (chats)', () => {
       context: { at, used: 84_000, limit: 400_000 },
     };
     mainAnswering({
-      'chats:list': ok({ chats: [chat, worker, writer], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [chat, worker, writer], invalid: [] }),
       'chats:history': ok({ chat, events: [asked], connection: personal.id, running: true }),
       'chats:seen': ok({ id: 'lead' }),
       'connections:list': ok({ connections: [personal] }),
@@ -563,7 +559,7 @@ describe('PanelComponent (chats)', () => {
     const worktree = { path: '/copias/busca', branch: 'verbo/busca', from: 'main' };
     const chat = { ...hello, project: '/loja', worktree };
     const calls = mainAnswering({
-      'chats:list': ok({ chats: [], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [], invalid: [] }),
       'connections:list': ok({ connections: [personal] }),
       'settings:composer': ok({}),
       'sandboxes:list': ok({ sandboxes: [] }),
@@ -600,10 +596,10 @@ describe('PanelComponent (chats)', () => {
     unmount();
   });
 
-  test('[CHPANC-BUS-U96] the header abandons or resumes the task, and archives it unless it has an open pull request', async () => {
+  test('[CHPANC-BUS-U96] the header abandons or resumes the task, and archives it unless it is working', async () => {
     document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = {
-      'chats:list': ok({ chats: [hello], invalid: [], iterating: [] }),
+      'chats:list': ok({ chats: [hello], invalid: [] }),
       'connections:list': ok({ connections: [personal] }),
       'chats:history': ok({
         chat: hello,
@@ -613,34 +609,23 @@ describe('PanelComponent (chats)', () => {
       }),
       'chats:abandon': ok({ id: 'ola', abandoned: true }),
       'chats:archive': ok({ id: 'ola', archived: true }),
-      'chats:statuses': ok({ chats: [{ ...status, blocked: 'open-pull' }] }),
+      'chats:statuses': ok({ chats: [{ ...status, busy: true, blocked: 'busy' }] }),
       'settings:composer': ok({}),
     };
     const calls = mainAnswering(answers);
-    const pull = {
-      chat: 'ola',
-      project: '/loja',
-      url: 'https://github.com/ana/loja/pull/7',
-      openedByAgent: true,
-      verdict: 'open' as const,
-      events: [],
-    };
-    const { container, rerender } = render(
-      <Harness pulls={new Map([['ola', [pull]]])} start="ola" />,
-    );
+    const { container, rerender } = render(<Harness start="ola" />);
     const view = within(container);
     const blocked = await view.findByRole('button', {
-      name: 'Has an open pull request: archive it after the merge',
+      name: 'Still working: wait or stop it before archiving',
     });
     expect(blocked.hasAttribute('disabled')).toBe(true);
     answers['chats:list'] = ok({
       chats: [{ ...hello, abandonedAt: at }],
       invalid: [],
-      iterating: [],
     });
     fireEvent.click(view.getByRole('button', { name: 'Abandon task' }));
     expect((await view.findByRole('button', { name: 'Resume task' })).tagName).toBe('BUTTON');
-    // O PR mergeou: o servidor tira o bloqueio e avisa.
+    // O turno acabou: o servidor tira o bloqueio e avisa.
     answers['chats:statuses'] = ok({ chats: [status] });
     act(() => bus.emit(chatsEvents.changed.channel, { id: 'ola' }));
     const closes: string[] = [];
@@ -648,7 +633,6 @@ describe('PanelComponent (chats)', () => {
     answers['chats:list'] = ok({
       chats: [{ ...hello, archivedAt: at }],
       invalid: [],
-      iterating: [],
     });
     fireEvent.click(await view.findByRole('button', { name: 'Archive' }));
     expect((await view.findByRole('button', { name: 'Unarchive' })).tagName).toBe('BUTTON');
@@ -660,43 +644,5 @@ describe('PanelComponent (chats)', () => {
       { channel: 'chats:abandon', input: { id: 'ola', abandoned: true } },
       { channel: 'chats:archive', input: { id: 'ola', archived: true } },
     ]);
-  });
-
-  test('[CHPANC-BUS-U97] a conversation that iterates in a worktree marks its task as concluded from the header, and reopens it; any other has no such button', async () => {
-    document.documentElement.lang = 'en';
-    const answers: Record<string, unknown> = {
-      'chats:list': ok({ chats: [hello], invalid: [], iterating: ['ola'] }),
-      'connections:list': ok({ connections: [personal] }),
-      'chats:history': ok({
-        chat: hello,
-        events: [asked, replied],
-        connection: 'claude-code-pessoal',
-        running: false,
-      }),
-      'chats:conclude': ok({ id: 'ola', concluded: true }),
-      'settings:composer': ok({}),
-    };
-    const calls = mainAnswering(answers);
-    const { container, unmount } = render(<Harness start="ola" />);
-    const view = within(container);
-    const conclude = await view.findByRole('button', { name: 'Mark task as concluded' });
-    answers['chats:list'] = ok({
-      chats: [{ ...hello, concludedAt: at }],
-      invalid: [],
-      iterating: ['ola'],
-    });
-    fireEvent.click(conclude);
-    expect((await view.findByRole('button', { name: 'Reopen task' })).tagName).toBe('BUTTON');
-    answers['chats:list'] = ok({ chats: [hello], invalid: [], iterating: [] });
-    fireEvent.click(view.getByRole('button', { name: 'Reopen task' }));
-    await waitFor(() =>
-      expect(view.queryByRole('button', { name: 'Mark task as concluded' })).toBe(null),
-    );
-    expect(view.queryByRole('button', { name: 'Reopen task' })).toBe(null);
-    expect(calls.filter((call) => call.channel === 'chats:conclude')).toStrictEqual([
-      { channel: 'chats:conclude', input: { id: 'ola', concluded: true } },
-      { channel: 'chats:conclude', input: { id: 'ola', concluded: false } },
-    ]);
-    unmount();
   });
 });

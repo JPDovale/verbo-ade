@@ -17,7 +17,6 @@ interface Call {
  */
 const QUIET: Record<string, unknown> = {
   'browser:state': ok({ tabs: [], active: null, driven: 0 }),
-  'metrics:pulls': ok({ pulls: [] }),
   'updates:state': ok({
     status: 'idle',
     current: '1.0.0',
@@ -51,7 +50,7 @@ const answers = {
   'connections:list': ok({ connections: [] }),
   'agents:list': ok({ agents: [], invalid: [], revisions: {} }),
   'rooms:list': ok({ rooms: [], invalid: [], revisions: {} }),
-  'chats:list': ok({ chats: [], invalid: [], iterating: [] }),
+  'chats:list': ok({ chats: [], invalid: [] }),
   'projects:list': ok({ projects: [], invalid: [] }),
   'settings:composer': ok({}),
   'connections:usage': ok({ accounts: [] }),
@@ -80,35 +79,22 @@ const HARNESSES: Record<string, unknown> = {
 };
 
 describe('AppView', () => {
-  test('[SHAPPV-BUS-U10] with a project chosen next to the brand, its metrics button in the activity bar opens its report', async () => {
+  test('[SHAPPV-BUS-U10] with a project chosen next to the brand, the activity bar gives its windows, with no metrics', async () => {
     const project = '/home/ana/Loja';
-    const calls = mainAnswering({
+    mainAnswering({
       ...answers,
       'projects:list': ok({
         projects: [{ path: project, name: 'Loja', person: 'ana' }],
         invalid: [],
       }),
-      'metrics:summary': ok({
-        overview: { total: 0, verdicts: [], acceptance: null, medianMs: null },
-        days: [],
-        weeks: { top: 0, points: [] },
-        interactions: { opened: 0, top: 0, pulls: [] },
-        agents: [],
-        history: { total: 0, longest: 1, tasks: [] },
-      }),
     });
     const view = within(render(<AppView />).container);
-    expect(view.queryByRole('button', { name: 'Metrics for Loja' })).toBe(null);
+    expect(view.queryByRole('button', { name: 'Tests of Loja' })).toBe(null);
     fireEvent.click(await view.findByRole('button', { name: 'Context' }));
     fireEvent.click(view.getByText('ana'));
-    fireEvent.click(await view.findByRole('button', { name: 'Metrics for Loja' }));
-    expect(
-      (await view.findByText('No completed tasks recorded for this project yet.')).tagName,
-    ).toBe('P');
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    expect(calls.filter(({ channel }) => channel === 'metrics:summary')).toStrictEqual([
-      { channel: 'metrics:summary', input: { project, timeZone, limit: 15 } },
-    ]);
+    expect((await view.findByRole('button', { name: 'Tests of Loja' })).tagName).toBe('BUTTON');
+    expect(view.getByRole('button', { name: 'Command queue of Loja' }).tagName).toBe('BUTTON');
+    expect(view.queryByRole('button', { name: 'Metrics for Loja' })).toBe(null);
   });
   test('[SHAPPV-BUS-U01] opens on the work section, on the welcome that asks to connect an account, in the saved theme and in English', async () => {
     mainAnswering(answers);
@@ -246,7 +232,6 @@ describe('AppView', () => {
           { ...chat, id: 'loja', title: 'Da loja', project: shop },
         ],
         invalid: [],
-        iterating: [],
       }),
     });
     const { container, unmount } = render(<AppView />);

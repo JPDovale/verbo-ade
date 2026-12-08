@@ -1,37 +1,44 @@
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
+import { Field } from '../../../design-system/patterns/field.pattern';
 import { Dot } from '../../../design-system/primitives/dot.primitive';
-import { HoverCard } from '../../../design-system/primitives/hover-card.primitive';
-import { Icon, type IconName } from '../../../design-system/primitives/icon.primitive';
+import type { IconName } from '../../../design-system/primitives/icon.primitive';
 import { Link } from '../../../design-system/primitives/link.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import {
-  PULL_OBSERVATION_MS,
-  type PullVerdict,
-  type PullView,
-} from '../../../../../shared/schemas/metrics.schema';
-import { Fact } from '../../../design-system/patterns/fact.pattern';
+import type { ChatPull, PullDetails } from '../../../../../shared/schemas/pull.schema';
 import { useFormats } from '../../language/hooks/use-formats.hook';
-import { usePullDetails, type PullDetailsState } from '../hooks/use-pull-details.hook';
-import { PullDetailsComponent } from './pull-details.component';
-import { useVerdicts } from '../hooks/use-verdicts.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
-type Pull = Pick<
-  PullView,
-  'url' | 'verdict' | 'openedByAgent' | 'humanInteractionsBeforeOpen' | 'events'
->;
+/** O estado do PR como ele aparece: um rascunho aberto é `draft`. */
+type Shown = PullDetails['state'] | 'draft';
 
-/** O desenho do PR: aberto (ou ainda sem PR), fechado sem merge; os outros desfechos já mergearam. */
-const ICONS: Readonly<Partial<Record<PullVerdict, IconName>>> = {
-  open: 'pull',
-  'no-pr': 'pull',
-  closed: 'closedPull',
+/** O desenho e a cor de cada estado: aberto, rascunho, mergeado ou fechado sem merge. */
+const LOOKS: Readonly<
+  Record<
+    Shown,
+    { readonly icon: IconName; readonly tone: 'positive' | 'idle' | 'violet' | 'danger' }
+  >
+> = {
+  open: { icon: 'pull', tone: 'positive' },
+  draft: { icon: 'pull', tone: 'idle' },
+  merged: { icon: 'merged', tone: 'violet' },
+  closed: { icon: 'closedPull', tone: 'danger' },
 };
 
-function iconOf(verdict: PullVerdict): IconName {
-  return ICONS[verdict] ?? 'merged';
+/** A cor da revisão: aprovada, com mudanças pedidas, só comentada ou sem revisão. */
+const REVIEW_TONES = {
+  approved: 'positive',
+  'changes-requested': 'danger',
+  commented: 'info',
+  none: 'idle',
+} as const;
+
+/** A cor dos checks: algum falhou, algum roda, todos passaram ou não há nenhum. */
+function checksTone({ passed, failed, pending }: PullDetails['checks']) {
+  if (failed > 0) return 'danger';
+  if (pending > 0) return 'amber';
+  return passed > 0 ? 'positive' : 'idle';
 }
 
 /** O repositório (`dono/nome`) e o número do PR, tirados do link. */
@@ -40,117 +47,73 @@ function placeOf(url: string): { readonly repo: string; readonly number: string 
   return { repo: `${owner}/${name}`, number };
 }
 
-/**
- * Os detalhes do PR ao passar o mouse: onde ele está e o desfecho; o que a hospedagem diz dele agora
- * (título, linhas, checks, revisão); e o que o Verbo registrou: quem o abriu, quanta intervenção
- * humana precisou e o que aconteceu com ele depois.
- */
-function Details({
-  pull,
-  host,
-}: {
-  readonly pull: Pull;
-  readonly host: PullDetailsState;
-}): ReactElement {
-  const { metrics } = useWording();
-  const verdicts = useVerdicts();
-  const { date } = useFormats();
-  const { repo, number } = placeOf(pull.url);
-  const interactions = pull.humanInteractionsBeforeOpen;
-  const merged = pull.events.find(({ kind }) => kind === 'merged');
-  const history = pull.events.filter(({ kind }) => kind !== 'observed');
-  return (
-    <>
-      <Stack align="center" direction="row" gap="small">
-        <Icon name={iconOf(pull.verdict)} size="small" tone="faint" />
-        <Text inline size="small" tone="muted">{`${repo} #${number}`}</Text>
-        <Spacer />
-        <Dot label={verdicts.label(pull.verdict)} tone={verdicts.tone(pull.verdict)} />
-        <Text inline size="small">
-          {verdicts.label(pull.verdict)}
-        </Text>
-      </Stack>
-      <PullDetailsComponent state={host} />
-      <Stack align="stretch" gap="hair">
-        <Text size="small" tone="muted">
-          {pull.openedByAgent ? metrics.openedByAgent : metrics.existingPull}
-        </Text>
-        <Text size="small" tone="muted">
-          {metrics.interactions}
-        </Text>
-        <Text size="small">
-          {interactions === undefined
-            ? metrics.unmeasured
-            : metrics.interactionsDetail(interactions)}
-        </Text>
-        {pull.verdict === 'observing' && merged && (
-          <Text size="small" tone="faint">
-            {metrics.observingUntil(date(Date.parse(merged.at) + PULL_OBSERVATION_MS))}
-          </Text>
-        )}
-        {history.map((event) => (
-          <Fact key={`${event.kind}:${event.at}`} label={metrics.events[event.kind]}>
-            {date(Date.parse(event.at))}
-          </Fact>
-        ))}
-      </Stack>
-      <Text size="small" tone="faint">
-        {metrics.openHint}
-      </Text>
-    </>
-  );
+/** O cartão do PR (sem PR, nenhum). */
+export function PullComponent({ pull }: { readonly pull: ChatPull | null }): ReactElement | null {
+  return pull === null ? null : <PullCard pull={pull} />;
 }
 
 /**
- * Um pull request: na barra lateral, só o ícone (`compact`); na seção lateral, uma linha com o
- * número, o repositório e o estado. Passar o mouse mostra os detalhes (num cartão só, que abre já
- * com o que a hospedagem do código diz); pressionar abre o PR lá.
+ * O PR da branch do chat como o GitHub o vê agora, compacto na seção lateral: a linha que o abre no
+ * navegador (o número, o repositório e o estado), o título com quem abriu e as branches, as linhas
+ * adicionadas e removidas com os arquivos, os checks do último commit e a revisão.
  */
-export function PullComponent({
-  pull,
-  compact = false,
-}: {
-  readonly pull: Pull;
-  readonly compact?: boolean;
-}): ReactElement {
-  const { metrics } = useWording();
-  const verdicts = useVerdicts();
-  const [asks, setAsks] = useState(0);
-  const host = usePullDetails(pull.url, asks);
+function PullCard({ pull }: { readonly pull: ChatPull }): ReactElement {
+  const { pull: wording } = useWording();
+  const formats = useFormats();
+  const { details } = pull;
   const { repo, number } = placeOf(pull.url);
-  const label = metrics.openPull(number);
-  // O cartão abre uma vez só, já com o que a hospedagem diz: a leitura começa quando a pessoa quer vê-lo.
-  const card = {
-    content: <Details host={host} pull={pull} />,
-    ready: host.status !== 'loading',
-    onIntent: () => setAsks((before) => before + 1),
-    width: 'wide',
-  } as const;
-  if (compact)
-    return (
-      <HoverCard {...card}>
-        <Link
-          hint={false}
-          href={pull.url}
-          icon={iconOf(pull.verdict)}
-          label={label}
-          variant="icon"
-        />
-      </HoverCard>
-    );
+  const shown: Shown = details.state === 'open' && details.draft ? 'draft' : details.state;
+  const look = LOOKS[shown];
+  const { checks } = details;
+  const counted = checks.passed + checks.failed + checks.pending > 0;
+  const checksLine = counted ? wording.checksDetail(checks) : wording.noChecks;
+  const added = wording.added(formats.number(details.additions));
+  const removed = wording.removed(formats.number(details.deletions));
+  const meta = [
+    details.author === null ? '' : wording.by(details.author),
+    `${details.head} → ${details.base}`,
+  ].filter(Boolean);
   return (
-    <HoverCard {...card} layout="row">
-      <Link hint={false} href={pull.url} icon={iconOf(pull.verdict)} label={label} variant="row">
+    <Field title={wording.title}>
+      <Link hint href={pull.url} icon={look.icon} label={wording.open(number)} variant="row">
         <Text inline size="small">{`#${number}`}</Text>
         <Text inline size="small" tone="faint">
           {repo}
         </Text>
         <Spacer />
-        <Dot label={verdicts.label(pull.verdict)} tone={verdicts.tone(pull.verdict)} />
+        <Dot label={wording.states[shown]} tone={look.tone} />
         <Text inline size="small" tone="muted">
-          {verdicts.label(pull.verdict)}
+          {wording.states[shown]}
         </Text>
       </Link>
-    </HoverCard>
+      <Stack align="stretch" gap="hair">
+        <Text size="small">{details.title}</Text>
+        <Text size="small" tone="faint">
+          {meta.join(' · ')}
+        </Text>
+      </Stack>
+      <Stack align="center" direction="row" gap="small">
+        <Dot label={added} tone="positive" />
+        <Text inline size="small">{`+${formats.number(details.additions)}`}</Text>
+        <Dot label={removed} tone="danger" />
+        <Text inline size="small">{`−${formats.number(details.deletions)}`}</Text>
+        <Spacer />
+        <Text inline size="small" tone="faint">
+          {wording.files(details.changedFiles, formats.number(details.changedFiles))}
+        </Text>
+      </Stack>
+      <Stack align="center" direction="row" gap="small">
+        <Dot label={`${wording.checks}: ${checksLine}`} tone={checksTone(checks)} />
+        <Text inline size="small" tone="muted">
+          {checksLine}
+        </Text>
+      </Stack>
+      <Stack align="center" direction="row" gap="small">
+        <Dot label={wording.reviews[details.review]} tone={REVIEW_TONES[details.review]} />
+        <Text inline size="small" tone="muted">
+          {wording.reviews[details.review]}
+        </Text>
+      </Stack>
+    </Field>
   );
 }

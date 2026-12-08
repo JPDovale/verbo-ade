@@ -74,8 +74,6 @@ import { PickService } from '../modules/sandboxes/services/pick.service';
 import { ToolboxService } from '../modules/sandboxes/services/toolbox.service';
 import { WorkplaceService } from '../modules/sandboxes/services/workplace.service';
 import type { Assembled, Base } from './base';
-import type { Connections } from './connections';
-import type { Metrics } from './metrics';
 import type { Projects } from './projects';
 import { inheritedEnv, type Env } from '../shared/config/env';
 import { processTree, scriptInterpreter } from './system';
@@ -314,14 +312,13 @@ function lifecycle(base: Base, records: RecordsRepository, kit: Parts, runs: Run
 
 /**
  * As cópias de trabalho das tarefas: a de cada tarefa que a pessoa delega num projeto (um sandbox da
- * tarefa), a que o agente cria para iterar com a pessoa (daí em diante, uma tarefa de iteração) e a
- * que o chat escolhe ao abrir.
+ * tarefa), a que o agente cria para iterar com a pessoa e a que o chat escolhe ao abrir.
  */
 function workplaces(
   base: Base,
   records: RecordsRepository,
   copies: FsAdapter,
-  { branches, runtimes, executions }: Pick<Projects, 'branches'> & Needs,
+  { branches }: Pick<Projects, 'branches'>,
 ) {
   const assign = new AssignService(
     base.git,
@@ -335,12 +332,9 @@ function workplaces(
     own,
     pick: new PickService(records, base.git, assign),
     workplace: new WorkplaceService(assign, own),
-    iterate: new IterateService(assign, own, executions.iterate, runtimes),
+    iterate: new IterateService(assign, own),
   };
 }
-
-/** O que os sandboxes usam das conexões (os harnesses) e das métricas (a tarefa de iteração). */
-type Needs = Pick<Connections, 'runtimes'> & Pick<Metrics, 'executions'>;
 
 /**
  * Os sandboxes: worktrees limpas dos projetos (na pasta `sandboxes`, ao lado da privada), cada uma
@@ -349,7 +343,6 @@ type Needs = Pick<Connections, 'runtimes'> & Pick<Metrics, 'executions'>;
  */
 export function sandboxes(
   base: Base,
-  needs: Needs,
   { branches }: Pick<Projects, 'branches'>,
 ): Assembled<Sandboxes> {
   const records = new RecordsRepository(base.documents, base.transport);
@@ -358,7 +351,7 @@ export function sandboxes(
   const { recipes, docker } = kit;
   const live = lifecycle(base, records, kit, runs);
   const { view, stop, start } = live;
-  const tasks = workplaces(base, records, kit.copies, { ...needs, branches });
+  const tasks = workplaces(base, records, kit.copies, { branches });
   const register = new RegisterService(records, base.git, kit.copies, base.clock);
   const create = new CreateSandboxService(register, start, view);
   const look = new LookService(records, runs, view, kit.plans);

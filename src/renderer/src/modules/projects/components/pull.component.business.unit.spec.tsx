@@ -1,133 +1,96 @@
-import { fireEvent, render, within } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
-import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
-import { bridgeOf } from '../../../../../shared/kernel/bridge';
-import { ok } from '../../../../../shared/kernel/result';
-import type { PullView } from '../../../../../shared/schemas/metrics.schema';
+import { cleanup, render, within } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'vitest';
+import type { ChatPull } from '../../../../../shared/schemas/pull.schema';
 import { PullComponent } from './pull.component';
 
-const url = 'https://github.com/ana/loja/pull/7';
-const details = {
-  title: 'Corrige o login',
-  state: 'open',
-  draft: false,
-  author: 'ana',
-  head: 'verbo/login',
-  base: 'main',
-  additions: 120,
-  deletions: 34,
-  changedFiles: 5,
-  commits: 2,
-  comments: 3,
-  createdAt: '2026-11-29T12:00:00Z',
-  checks: { passed: 4, failed: 1, pending: 0, skipped: 0 },
-  review: 'approved',
-} as const;
+afterEach(cleanup);
 
-/** O ícone que o PR mostra, num desfecho. */
-function iconOf(verdict: PullView['verdict']): string | null | undefined {
-  return render(<PullComponent pull={{ url, verdict, openedByAgent: true, events: [] }} />)
-    .container.querySelector('a [data-icon]')
-    ?.getAttribute('data-icon');
+const PULL: ChatPull = {
+  url: 'https://github.com/ana/loja/pull/7',
+  details: {
+    title: 'Login com e-mail',
+    state: 'open',
+    draft: false,
+    author: 'ana',
+    head: 'verbo/login',
+    base: 'main',
+    additions: 1200,
+    deletions: 30,
+    changedFiles: 1,
+    commits: 3,
+    comments: 2,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    checks: { passed: 3, failed: 1, pending: 0, skipped: 0 },
+    review: 'changes-requested',
+  },
+};
+
+/** O que o cartão escreve (os textos, sem os nomes dos pontos de cor). */
+function textsOf(container: HTMLElement): string[] {
+  return [...container.querySelectorAll('span, p')]
+    .filter((node) => node.children.length === 0)
+    .map((node) => node.textContent ?? '');
+}
+
+/** O nome e a cor de cada ponto, na ordem. */
+function dotsOf(container: HTMLElement): (string | null)[] {
+  return [...container.querySelectorAll('svg[role="img"]')]
+    .filter((dot) => dot.querySelector('circle'))
+    .map((dot) => `${dot.getAttribute('aria-label') ?? ''} ${dot.getAttribute('class') ?? ''}`);
 }
 
 describe('PullComponent', () => {
-  test('[PULL-BUS-U01] is one line with the number, the repository and the outcome, linking to the real PR', () => {
+  test('[PULL-BUS-U01] the PR of the chat, compact: the link that opens it, its state, title, size, checks and review', () => {
     document.documentElement.lang = 'en';
-    const view = within(
-      render(<PullComponent pull={{ url, verdict: 'reverted', openedByAgent: true, events: [] }} />)
-        .container,
-    );
+    const { container } = render(<PullComponent pull={PULL} />);
+    const view = within(container);
     const link = view.getByRole('link', { name: 'Open pull request #7' });
-    expect(link.getAttribute('href')).toBe(url);
-    expect(link.getAttribute('title')).toBe(null);
-    expect(view.getByText('#7').textContent).toBe('#7');
-    expect(view.getByText('ana/loja').textContent).toBe('ana/loja');
-    expect(view.getByText('Reverted', { selector: 'span' }).textContent).toBe('Reverted');
-    expect(view.queryByRole('tooltip')).toBe(null);
-  });
-
-  test('[PULL-BUS-U02] hovering (or focusing) shows who opened it, the human interactions and what GitHub says', async () => {
-    document.documentElement.lang = 'pt';
-    window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok(details)));
-    const view = within(
-      render(
-        <PullComponent
-          pull={{
-            url,
-            verdict: 'open',
-            openedByAgent: true,
-            humanInteractionsBeforeOpen: { messages: 1, answers: 2 },
-            events: [],
-          }}
-        />,
-      ).container,
-    );
-    fireEvent.focus(view.getByRole('link', { name: 'Abrir pull request #7' }));
-    expect(view.queryByRole('tooltip')).toBe(null);
-    const card = within(await view.findByRole('tooltip'));
-    expect(card.getByText('ana/loja #7').textContent).toBe('ana/loja #7');
-    expect(card.getByText('Aberto pelo agente').textContent).toBe('Aberto pelo agente');
-    expect(card.getByText('3 · 1 mensagem, 2 respostas').textContent).toBe(
-      '3 · 1 mensagem, 2 respostas',
-    );
-    expect(card.getByText('Clique para abrir').textContent).toBe('Clique para abrir');
-    expect(card.getByText('Corrige o login').textContent).toBe('Corrige o login');
-    expect(card.getByText('+120').textContent).toBe('+120');
-  });
-
-  test('[PULL-BUS-U03] the details list what happened to the PR and how long it stays under observation', async () => {
-    document.documentElement.lang = 'en';
-    window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok(details)));
-    const merged = {
-      version: 1,
-      pullRequest: url,
-      at: '2026-11-29T12:00:00Z',
-      kind: 'merged',
-      evidence: url,
-    } as const;
-    const observed = { ...merged, kind: 'observed', at: '2026-11-30T12:00:00Z' } as const;
-    const view = within(
-      render(
-        <PullComponent
-          pull={{ url, verdict: 'observing', openedByAgent: false, events: [merged, observed] }}
-        />,
-      ).container,
-    );
-    fireEvent.focus(view.getByRole('link'));
-    const card = within(await view.findByRole('tooltip'));
-    expect(card.getByText('PR that already existed').textContent).toBe('PR that already existed');
-    expect(card.getByText('unmeasured').textContent).toBe('unmeasured');
-    expect(card.getByText('Merged').textContent).toBe('Merged');
-    expect(card.queryByText('Checked')).toBe(null);
-    expect(
-      card.getByText(/^Observing until /).textContent?.startsWith('Observing until 12/6/26'),
-    ).toBe(true);
-    fireEvent.blur(view.getByRole('link'));
-    expect(view.queryByRole('tooltip')).toBe(null);
-  });
-
-  test('[PULL-BUS-U04] compact, it is only the icon, named for those who cannot see it', () => {
-    document.documentElement.lang = 'en';
-    const view = within(
-      render(
-        <PullComponent compact pull={{ url, verdict: 'open', openedByAgent: true, events: [] }} />,
-      ).container,
-    );
-    const link = view.getByRole('link', { name: 'Open pull request #7' });
-    expect(link.textContent).toBe('');
-    expect(link.getAttribute('href')).toBe(url);
-  });
-
-  test('[PULL-BUS-U05] the icon tells the outcome: open, merged (also while observed, reverted or fixed) or closed unmerged', () => {
-    document.documentElement.lang = 'en';
-    const verdicts: PullView['verdict'][] = ['open', 'observing', 'accepted', 'reverted', 'closed'];
-    expect(verdicts.map(iconOf)).toStrictEqual([
-      'pull',
-      'merged',
-      'merged',
-      'merged',
-      'closedPull',
+    expect([link.getAttribute('href'), link.getAttribute('target')]).toStrictEqual([
+      PULL.url,
+      '_blank',
     ]);
+    expect(textsOf(container)).toStrictEqual([
+      'Pull request',
+      '#7',
+      'ana/loja',
+      'Open',
+      'Login com e-mail',
+      'by ana · verbo/login → main',
+      '+1,200',
+      '−30',
+      '1 file',
+      '3 passed · 1 failed',
+      'Changes requested',
+    ]);
+    expect(dotsOf(container)).toStrictEqual([
+      'Open size-2 shrink-0 fill-current text-positive',
+      '1,200 lines added size-2 shrink-0 fill-current text-positive',
+      '30 lines removed size-2 shrink-0 fill-current text-danger',
+      'Checks: 3 passed · 1 failed size-2 shrink-0 fill-current text-danger',
+      'Changes requested size-2 shrink-0 fill-current text-danger',
+    ]);
+  });
+
+  test('[PULL-BUS-U02] in Portuguese, a merged PR with no checks and no review, opened by nobody known', () => {
+    document.documentElement.lang = 'pt';
+    const merged: ChatPull = {
+      ...PULL,
+      details: {
+        ...PULL.details,
+        state: 'merged',
+        author: null,
+        checks: { passed: 0, failed: 0, pending: 0, skipped: 2 },
+        review: 'none',
+      },
+    };
+    const { container } = render(<PullComponent pull={merged} />);
+    const view = within(container);
+    expect(view.getByRole('link', { name: 'Abrir pull request #7' }).tagName).toBe('A');
+    expect(
+      ['Mergeado', 'verbo/login → main', 'Sem checks', 'Sem revisão'].map(
+        (text) => view.getByText(text, { selector: 'span, p' }).textContent,
+      ),
+    ).toStrictEqual(['Mergeado', 'verbo/login → main', 'Sem checks', 'Sem revisão']);
+    document.documentElement.lang = 'en';
   });
 });

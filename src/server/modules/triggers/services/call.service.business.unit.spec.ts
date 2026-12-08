@@ -5,7 +5,6 @@ import { afterEach, assert, describe, expect, test, vi } from 'vitest';
 import type { Connection } from '../../../../shared/schemas/connection.schema';
 import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
-import { ScriptedMock as ClockMock } from '../../../shared/providers/clock/mocks/scripted.mock';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
 import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
@@ -57,7 +56,6 @@ import { AccountService } from '../../connections/services/account.service';
 import { RuntimeService } from '../../connections/services/runtime.service';
 import { AccountsRepository as GithubAccountsRepository } from '../../code-host/repositories/accounts.repository';
 import { PullToolsService as GithubToolsService } from '../../chats/services/pull-tools.service';
-import { RunsRepository as MetricsRepository } from '../../metrics/repositories/runs.repository';
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { PeopleRepository } from '../../projects/repositories/people.repository';
 import { BranchesService } from '../../projects/services/branches.service';
@@ -127,28 +125,11 @@ import { RememberService } from '../../tests/services/remember.service';
 import { OccupyService } from '../../chats/services/occupy.service';
 import { DeadlineService } from '../../chats/services/deadline.service';
 import { AskService } from '../../chats/services/ask.service';
-import { BeginService } from '../../metrics/services/begin.service';
-import { StartService } from '../../metrics/services/start.service';
-import { IterateService } from '../../metrics/services/iterate.service';
-import { IteratingService } from '../../metrics/services/iterating.service';
-import { AttributeService } from '../../metrics/services/attribute.service';
-import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import { StopService as ChatStopService } from '../../chats/services/stop.service';
 import { FollowService as ChatFollowService } from '../../chats/services/follow.service';
 import { TurnService } from '../../chats/services/turn.service';
 import { StepService } from '../../tests/services/step.service';
 import { AdmitService } from '../../tests/services/admit.service';
-
-/** O começo, a iteração e o vínculo das execuções das métricas, sobre o mesmo registro e relógio. */
-function tracking(runs: MetricsRepository, clock: ClockProvider) {
-  const begin = new BeginService(runs);
-  return {
-    start: new StartService(begin, runs, clock),
-    iterate: new IterateService(begin, runs, clock),
-    iterating: new IteratingService(runs),
-    attribute: new AttributeService(runs),
-  };
-}
 
 const roots: string[] = [];
 
@@ -467,7 +448,7 @@ type ClaudeScript = ConstructorParameters<typeof HarnessMock>[0];
 
 /**
  * Um projeto com o agente vega, a conta do Claude Code, o chat do vega aberto para a execução
- * `revisao` e o Claude Code roteirizado; `call` manda sem métricas, `flow` conta a tarefa.
+ * `revisao` e o Claude Code roteirizado; `call` manda sem os evals, `flow` passa pelas rodadas deles.
  */
 async function world(script: ClaudeScript = {}, limits?: Limits) {
   const repo = folder();
@@ -490,13 +471,15 @@ async function world(script: ClaudeScript = {}, limits?: Limits) {
     claude,
     new DeadlineService(deadlines, new FixedDeadlines(limits)),
   );
-  const runsClock = new ClockMock(NOW, ['a'.repeat(32)]);
-  const metrics = new MetricsRepository(new FsAdapter(place.secret), new FsAdapter('/'), runsClock);
-  const track = tracking(metrics, runsClock);
+  const evaluated: string[] = [];
   const tasks = new TaskService(
-    { runs: metrics, start: track.start, iterate: track.iterate, iterating: track.iterating },
-    idleRounds(place),
-    new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+    {
+      execute: (id, first) => {
+        evaluated.push(id);
+        return first;
+      },
+    },
+    new TranscriptsRepository(new FsAdapter(place.config)),
   );
   return {
     repo,
@@ -505,7 +488,7 @@ async function world(script: ClaudeScript = {}, limits?: Limits) {
     state,
     turns,
     claude,
-    metrics,
+    evaluated,
     call: new CallService(send, state),
     flow: new CallService(send, state, tasks),
   };
@@ -541,15 +524,14 @@ describe('CallService', () => {
     });
   });
 
-  test('[TGCALS-BUS-U03] with the tasks, the turn runs as a flow task of the agent', async () => {
-    const hold = Promise.withResolvers<void>();
-    const w = await world({ hold: hold.promise });
-    const sent = w.flow.execute(w.repo, 'revisao', CHAT, 'Revise');
-    await vi.waitFor(() => expect(w.metrics.has(CHAT)).toBe(true));
-    expect(w.turns.isRunning(CHAT)).toBe(true);
-    hold.resolve();
-    expect(await sent).toStrictEqual({ ok: true, value: { id: CHAT, ok: true } });
-    expect(w.metrics.has(CHAT)).toBe(false);
+  test('[TGCALS-BUS-U03] with the tasks, the turn of a trigger goes through the eval rounds of the agent', async () => {
+    const w = await world({ events: [{ type: 'text', text: 'Feito.' }] });
+    expect(await w.flow.execute(w.repo, 'revisao', CHAT, 'Revise')).toStrictEqual({
+      ok: true,
+      value: { id: CHAT, ok: true },
+    });
+    expect(w.evaluated).toStrictEqual([CHAT]);
+    expect(w.turns.isRunning(CHAT)).toBe(false);
   });
 
   test('[TGCALS-BUS-U04] a request of the turn of a trigger is refused when its deadline passes', async () => {

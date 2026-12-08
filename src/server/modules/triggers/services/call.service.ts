@@ -6,7 +6,7 @@ import type { SendPort, TaskPort } from '../../chats/public.port';
 
 /**
  * Manda a chamada do gatilho ao chat de uma execução e espera o turno: ele roda como uma tarefa de
- * fluxo (as métricas e os evals do agente contam). Um envio que falha fica escrito na execução.
+ * fluxo (os evals do agente rodam no fim). Um envio que falha fica escrito na execução.
  */
 export class CallService {
   constructor(

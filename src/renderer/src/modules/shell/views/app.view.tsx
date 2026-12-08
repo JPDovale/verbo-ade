@@ -19,7 +19,6 @@ import { useTask } from '../../chats/hooks/use-task.hook';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import { SwitcherComponent } from '../../projects/components/switcher.component';
 import { usePlace } from '../../projects/hooks/use-place.hook';
-import { usePulls } from '../../projects/hooks/use-pulls.hook';
 import { PanelComponent as SettingsPanel } from '../../settings/components/panel.component';
 import {
   ActivityBarComponent,
@@ -85,11 +84,7 @@ function activityOf(
  * Os chats, na barra lateral e nas janelas: os do lugar na barra (com o clique direito que dá as
  * ações da tarefa) e cada um na janela dele.
  */
-function useChatsSlot(
-  desk: ReturnType<typeof useDesk>,
-  pulls: ReturnType<typeof usePulls>,
-  connect: () => void,
-): ChatsSlot {
+function useChatsSlot(desk: ReturnType<typeof useDesk>, connect: () => void): ChatsSlot {
   const activity = useActivity();
   const library = useChats();
   const listed = library.state.status === 'ready' ? library.state.chats : [];
@@ -113,7 +108,6 @@ function useChatsSlot(
         crew={crew}
         onOpen={open}
         opened={opened}
-        pulls={pulls}
         query={query}
         statusOf={statuses}
         taskOf={taskOf}
@@ -127,7 +121,6 @@ function useChatsSlot(
           crew={crew}
           library={library}
           onConnect={connect}
-          pulls={pulls}
           tile={tile}
         />
       </Opener>
@@ -148,7 +141,6 @@ export function AppView(): ReactElement {
   const [section, setSection] = useState<Section>('agents');
   const [collapsed, setCollapsed] = useState(false);
   const appearance = usePreferences();
-  const pulls = usePulls(section === 'agents');
   const desk = useDesk();
   const place = usePlace();
   // Sair da seção desfaz as criações abertas: o rascunho delas não sobrevive a ela.
@@ -167,7 +159,7 @@ export function AppView(): ReactElement {
     desk.tiles.open({ kind });
   };
   const tools = activityOf(useTools(place.group, desk.tiles), desk, section === 'agents', work);
-  const chats = useChatsSlot(desk, pulls, connect);
+  const chats = useChatsSlot(desk, connect);
   return (
     <Layout variant="window">
       <TitleBarComponent place={<SwitcherComponent place={place} />} />

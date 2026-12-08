@@ -1,6 +1,5 @@
 import { homedir } from 'node:os';
-import { join, resolve as absolutePath } from 'node:path';
-import { ok } from '../shared/kernel/result';
+import { join } from 'node:path';
 import { thrown } from '../shared/kernel/log';
 import { InstallService } from './modules/host/services/install.service';
 import { UninstallService } from './modules/host/services/uninstall.service';
@@ -16,7 +15,6 @@ import { commands } from './assembly/commands';
 import { connections } from './assembly/connections';
 import { host } from './assembly/host';
 import { machine } from './assembly/machine';
-import { metrics, type Metrics } from './assembly/metrics';
 import { adoptLoginShell, folders } from './assembly/places';
 import { projects } from './assembly/projects';
 import { rooms } from './assembly/rooms';
@@ -26,6 +24,7 @@ import * as survival from './assembly/survival';
 import { systemService } from './assembly/system';
 import { terminals } from './assembly/terminals';
 import { tests } from './assembly/tests';
+import { tokens } from './assembly/tokens';
 import { transcription } from './assembly/transcription';
 import { triggers } from './assembly/triggers';
 
@@ -43,30 +42,20 @@ function holdLock(env: Env, needed: boolean): boolean {
 }
 
 /**
- * A parte da montagem de que as métricas precisam: as conexões, os agentes, os projetos, a
- * hospedagem do código e as próprias métricas. O CLI `metrics` para aqui; o servidor segue.
- */
-function measured(base: Base) {
-  const linked = connections(base);
-  const known = agents(base, linked.exports);
-  const owned = projects(base, known.exports, linked.exports);
-  const hosted = codeHost(base);
-  const measures = metrics(base, hosted.exports, owned.exports);
-  return { linked, known, owned, hosted, measures };
-}
-
-/**
  * A montagem do servidor: a fábrica de cada módulo, chamada uma vez, na ordem do grafo dos módulos
  * (quem depende vem depois de quem ele usa), recebendo o que os outros expõem. Os módulos voltam na
  * ordem em que os trabalhos deles sobem.
  */
 function assemble(base: Base) {
-  const { linked, known, owned, hosted, measures } = measured(base);
+  const linked = connections(base);
+  const known = agents(base, linked.exports);
+  const owned = projects(base, known.exports, linked.exports);
+  const hosted = codeHost(base);
+  const usage = tokens(base);
   const approved = approvals(base, owned.exports);
   const viewer = browser(base);
   const queue = commands(base);
-  const needs = { runtimes: linked.exports.runtimes, executions: measures.exports.executions };
-  const boxes = sandboxes(base, needs, owned.exports);
+  const boxes = sandboxes(base, owned.exports);
   const checks = tests(base, boxes.exports, {
     definitions: known.exports.definitions,
     expose: approved.exports.expose,
@@ -80,7 +69,7 @@ function assemble(base: Base) {
     projects: owned.exports,
     approvals: approved.exports,
     commands: queue.exports,
-    metrics: measures.exports,
+    tokens: usage.exports,
     sandboxes: boxes.exports,
     tests: checks.exports,
     browser: viewer.exports,
@@ -100,7 +89,7 @@ function assemble(base: Base) {
     terminals(base, boxes.exports),
     talk,
     scheduled,
-    measures,
+    usage,
     linked,
     known,
     owned,
@@ -165,46 +154,18 @@ function manageService(env: Env, command: 'install' | 'uninstall'): void {
   say(`Serviço ${command === 'install' ? 'instalado' : 'removido'}: ${result.value}`);
 }
 
-/**
- * O relatório de métricas de um projeto. Com o servidor rodando (ele tem o lock), o CLI só lê: a
- * observação nova (`--refresh`) e o acerto das execuções gravam, e ficam com o servidor.
- */
-async function report(env: Env, args: readonly string[]): Promise<void> {
-  const paths = args.filter((arg) => arg !== '--refresh');
-  if (paths.length > 1) fatal('Use metrics [pasta-do-projeto] [--refresh].');
-  const project = absolutePath(paths[0] ?? '.');
-  const held = holdLock(env, args.includes('--refresh'));
-  const measures = measured(foundations(env, say)).measures.exports;
-  if (args.includes('--refresh')) await refreshMetrics(measures, project);
-  const settled = held ? measures.settle.execute() : ok(0);
-  if (!settled.ok) fatal(settled.error.message);
-  const reported = measures.report.execute(project);
-  if (!reported.ok) fatal(reported.error.message);
-  say(JSON.stringify(reported.value, null, 2));
-}
-
-/** A observação nova dos PRs do projeto, pelo code-host. */
-async function refreshMetrics(measures: Metrics, project: string): Promise<void> {
-  const known = measures.pulls.forProject(project);
-  const refreshed = await measures.sync.execute(project, true, known);
-  if (!refreshed.ok) fatal(refreshed.error.message);
-  if (refreshed.value.unavailable.length > 0)
-    process.stderr.write(`Sem observação nova para: ${refreshed.value.unavailable.join(', ')}\n`);
-}
-
-/** A linha de comando: `serve` (o padrão), `install`, `uninstall`, `metrics` e `containers`. */
+/** A linha de comando: `serve` (o padrão), `install`, `uninstall` e `containers`. */
 function main(): void {
   // O launcher dos sandboxes: os argumentos vão inteiros ao docker (até os que terminam em .js).
   if (process.argv[2] === 'containers')
     return void relayContainers(process.argv.slice(3), readEnv()).catch(died);
   const env = readEnv();
   const args = process.argv.slice(1).filter((arg) => !arg.endsWith('.js'));
-  const [command = 'serve', ...rest] = args;
-  if (command === 'serve' || command === 'metrics') adoptLoginShell(say);
+  const [command = 'serve'] = args;
+  if (command === 'serve') adoptLoginShell(say);
   if (command === 'serve') return void serve(env).catch(died);
   if (command === 'install' || command === 'uninstall') return manageService(env, command);
-  if (command === 'metrics') return void report(env, rest).catch(died);
-  fatal(`Comando desconhecido: ${command}. Use serve, install, uninstall ou metrics.`);
+  fatal(`Comando desconhecido: ${command}. Use serve, install ou uninstall.`);
 }
 
 main();

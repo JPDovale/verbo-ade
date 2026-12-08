@@ -718,44 +718,6 @@ describe('ExecFileAdapter', () => {
     });
   });
 
-  test('[GITEFA-BUS-U44] commit takes only the given paths (new, changed and gone files) and leaves the rest of the index staged', async () => {
-    const dir = project();
-    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
-    mkdirSync(join(dir, '.verbo/metrics/runs'), { recursive: true });
-    writeFileSync(join(dir, '.verbo/metrics/runs/a.json'), '{}');
-    writeFileSync(join(dir, 'staged.txt'), 'staged change');
-    run(dir, 'add', 'staged.txt');
-    writeFileSync(join(dir, 'tracked.txt'), 'unsaved change');
-    const first = await adapter.commit(dir, ['.verbo/metrics'], 'métricas');
-    expect(first).toStrictEqual({ ok: true, value: run(dir, 'rev-parse', 'HEAD') });
-    expect(run(dir, 'show', '--name-only', '--format=%s', 'HEAD')).toBe(
-      'métricas\n\n.verbo/metrics/runs/a.json',
-    );
-    expect(run(dir, 'status', '--porcelain')).toBe('M  staged.txt\n M tracked.txt');
-    rmSync(join(dir, '.verbo/metrics/runs/a.json'));
-    writeFileSync(join(dir, '.verbo/metrics/runs/b.json'), '{}');
-    expect((await adapter.commit(dir, ['.verbo/metrics'], 'métricas')).ok).toBe(true);
-    expect(run(dir, 'ls-files', '.verbo')).toBe('.verbo/metrics/runs/b.json');
-    expect(run(dir, 'status', '--porcelain')).toBe('M  staged.txt\n M tracked.txt');
-  });
-
-  test('[GITEFA-BUS-U45] commit without a change in the paths (missing or ignored ones too) makes no commit', async () => {
-    const dir = project();
-    const adapter = new ExecFileAdapter(inheritedEnv(), OPTIONS);
-    const head = run(dir, 'rev-parse', 'HEAD');
-    expect(await adapter.commit(dir, ['.verbo/metrics'], 'métricas')).toStrictEqual({
-      ok: true,
-      value: null,
-    });
-    mkdirSync(join(dir, 'node_modules/.verbo'), { recursive: true });
-    writeFileSync(join(dir, 'node_modules/.verbo/a.json'), '{}');
-    expect(await adapter.commit(dir, ['node_modules'], 'métricas')).toStrictEqual({
-      ok: true,
-      value: null,
-    });
-    expect(run(dir, 'rev-parse', 'HEAD')).toBe(head);
-  });
-
   test('[GITEFA-BUS-U46] the origin is the address of the remote origin, and a repository without one has none', async () => {
     const { local, origin, adapter } = clones();
     expect(await adapter.origin(join(local))).toStrictEqual({ ok: true, value: origin });

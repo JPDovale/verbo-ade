@@ -44,13 +44,6 @@ export function note(log: Log, scope: string, message: string, level: LogLevel =
   log.write({ level, scope, message });
 }
 
-/** Para onde vai o erro de um trabalho de fundo: o registro, com a origem. */
-export function crashed(log: Log, scope: string): (error: unknown) => void {
-  return (error) => {
-    log.write({ level: 'error', scope, message: 'O trabalho de fundo lançou uma exceção.', error });
-  };
-}
-
 /**
  * O servidor sobrevive ao erro que escapou: uma promessa rejeitada sem tratamento ou uma exceção
  * sem `catch` vão para o registro, e o resto (os outros turnos, os sandboxes, o socket) segue no ar.

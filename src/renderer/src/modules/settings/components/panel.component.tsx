@@ -27,11 +27,13 @@ import { ConnectionsComponent } from './connections.component';
 import { CodeHostStepComponent } from './code-host-step.component';
 import { CodeHostComponent } from './code-host.component';
 import { McpsComponent } from './mcps.component';
+import { UsageComponent } from './usage.component';
 import { useWording } from '../hooks/use-wording.hook';
 
 /** As páginas das configurações, na ordem da barra (o nome de cada uma vem dos textos). */
 const PAGES = [
   { id: 'connections', icon: 'connections' },
+  { id: 'usage', icon: 'usage' },
   { id: 'appearance', icon: 'appearance' },
   { id: 'transcription', icon: 'transcription' },
 ] as const;
@@ -104,7 +106,7 @@ function McpsHeading({
 }
 
 /**
- * A seção Configurações: a barra das páginas (Conexões, Aparência, Transcrição), que pode ser recolhida, a página
+ * A seção Configurações: a barra das páginas (Conexões, Uso, Aparência, Transcrição), que pode ser recolhida, a página
  * aberta numa janela e, conectando uma conta (de um harness ou da hospedagem do código), uma janela nova ao lado
  * com o login; os servidores MCP de uma conta também abrem ao lado.
  */
@@ -154,6 +156,7 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
               <LanguageSelect language={appearance.language} onChoose={appearance.chooseLanguage} />
             </Card>
           )}
+          {page.id === 'usage' && <UsageComponent />}
           {page.id === 'transcription' && <RecordingsComponent />}
         </Window>
         {connect.state.step !== 'closed' && (

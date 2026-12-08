@@ -102,7 +102,7 @@ export class PromoteService {
 
   /**
    * O novo principal não pode ter nada do Verbo além de um `verbo.yaml` só com o nome: nem agentes,
-   * nem salas, gatilhos ou pessoas, nem a receita do sandbox, a fila de comandos, as métricas ou a
+   * nem salas, gatilhos ou pessoas, nem a receita do sandbox, a fila de comandos ou a
    * branch base. Assim a troca não esconde nem mistura nada. Devolve o manifesto dele de agora, para
    * voltar a ele se a troca falhar.
    */

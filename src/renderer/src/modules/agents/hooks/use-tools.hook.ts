@@ -6,7 +6,7 @@ import { useWording } from './use-wording.hook';
 
 /** Uma janela do lugar escolhido que a barra de atividades abre. */
 export interface Tool {
-  readonly icon: 'gallery' | 'lab' | 'metrics' | 'queued' | 'projectSettings';
+  readonly icon: 'gallery' | 'lab' | 'queued' | 'projectSettings';
   readonly label: string;
   /** O que a janela mostra. */
   readonly context: Context;
@@ -23,7 +23,7 @@ function keyOf(context: Context): string {
 
 /**
  * As janelas do lugar escolhido, na barra de atividades: a galeria dos agentes e salas dele e, num
- * projeto, os testes, as métricas, a fila de comandos e as configurações da pessoa nele, cada uma
+ * projeto, os testes, a fila de comandos e as configurações da pessoa nele, cada uma
  * dizendo se já está aberta.
  */
 export function useTools({ root, header }: PlaceGroup, tiles: Tiles): readonly Tool[] {
@@ -45,7 +45,6 @@ export function useTools({ root, header }: PlaceGroup, tiles: Tiles): readonly T
   return [
     gallery,
     tool('lab', wording.testsOf(header.title), { kind: 'tests', slug: root }),
-    tool('metrics', projects.metrics.of(header.title), { kind: 'metrics', slug: root }),
     tool('queued', commands.of(header.title), { kind: 'commands', slug: root }),
     tool('projectSettings', projects.projectSettings, { kind: 'mine', slug: root }),
   ];

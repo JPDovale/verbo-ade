@@ -2,8 +2,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { ok } from '../../../../shared/kernel/result';
-import type { PullView } from '../../../../shared/schemas/metrics.schema';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
@@ -25,19 +23,8 @@ afterEach(() => {
   roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
 });
 
-function pull(chat: string, verdict: PullView['verdict']): PullView {
-  return {
-    chat,
-    project: '/p',
-    url: 'https://github.com/a/b/pull/1',
-    openedByAgent: true,
-    verdict,
-    events: [],
-  };
-}
-
 /** A tarefa `c1`, que delegou a `c2` (que delegou a `c3`), e o chat solto `c4`. */
-function world(pulls: PullView[] = []) {
+function world() {
   const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-archive-'));
   roots.push(dir);
   const transcripts = new TranscriptsRepository(new FsAdapter(dir));
@@ -47,11 +34,10 @@ function world(pulls: PullView[] = []) {
   transcripts.save({ ...base, id: 'c3', parent: 'c2' });
   transcripts.save({ ...base, id: 'c4' });
   const turns = new TurnsRepository();
-  const source = { execute: () => ok({ pulls }) };
   return {
     transcripts,
     turns,
-    archive: new ArchiveService(transcripts, turns, source, new FixedMock()),
+    archive: new ArchiveService(transcripts, turns, new FixedMock()),
   };
 }
 
@@ -62,7 +48,7 @@ function archivedAt(transcripts: TranscriptsRepository, id: string): unknown {
 
 describe('ArchiveService', () => {
   test('[CHARCS-BUS-U01] archives the chat and every chat it delegated, leaving the others; unarchiving brings them back', () => {
-    const { transcripts, archive } = world([pull('c2', 'accepted')]);
+    const { transcripts, archive } = world();
     expect(archive.execute('c1', true)).toStrictEqual({
       ok: true,
       value: { id: 'c1', archived: true },
@@ -82,19 +68,6 @@ describe('ArchiveService', () => {
       undefined,
       undefined,
     ]);
-  });
-
-  test('[CHARCS-BUS-U02] a task with an open pull request, in any of its chats, is not archived', () => {
-    const { transcripts, archive } = world([pull('c3', 'open')]);
-    expect(archive.execute('c1', true)).toStrictEqual({
-      ok: false,
-      error: {
-        code: 'open-pull',
-        message:
-          'A tarefa tem um PR aberto: ela só pode ser arquivada depois do merge (ou de fechá-lo).',
-      },
-    });
-    expect(archivedAt(transcripts, 'c1')).toBe(undefined);
   });
 
   test('[CHARCS-BUS-U03] a task still working is not archived, but unarchiving is always allowed', () => {

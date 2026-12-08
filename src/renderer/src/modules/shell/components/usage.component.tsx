@@ -2,10 +2,9 @@ import type { ReactElement } from 'react';
 import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Meter } from '../../../design-system/primitives/meter.primitive';
 import { Popover } from '../../../design-system/primitives/popover.primitive';
-import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
-import { Text } from '../../../design-system/primitives/text.primitive';
-import type { AccountUsage, QuotaWindow } from '../../../../../shared/schemas/connection.schema';
+import type { AccountUsage } from '../../../../../shared/schemas/connection.schema';
+import { AccountUsageComponent } from './account-usage.component';
 import { useWording } from '../hooks/use-wording.hook';
 
 type Tone = 'ok' | 'warning' | 'limited' | 'unknown';
@@ -14,30 +13,6 @@ type Tone = 'ok' | 'warning' | 'limited' | 'unknown';
 function toneOf(used: number): Tone {
   if (used >= 100) return 'limited';
   return used >= 85 ? 'warning' : 'ok';
-}
-
-/** Uma janela do plano no painel: o nome, a porcentagem, a barra e quando recomeça. */
-function WindowRow({ window }: { readonly window: QuotaWindow }): ReactElement {
-  const text = useWording();
-  return (
-    <Stack align="stretch" gap="tiny">
-      <Stack direction="row" gap="small">
-        <Text inline size="small">
-          {text.quotaWindows[window.kind]}
-        </Text>
-        <Spacer />
-        <Text inline size="small" tone="muted">
-          {`${Math.round(window.used)}%`}
-        </Text>
-      </Stack>
-      <Meter tone={toneOf(window.used)} used={window.used} />
-      {window.resetsAt && (
-        <Text size="small" tone="faint">
-          {text.resets(window.resetsAt)}
-        </Text>
-      )}
-    </Stack>
-  );
 }
 
 /** O número da conta entre as do mesmo provedor, quando ele tem mais de uma (nenhum, com uma só). */
@@ -52,11 +27,12 @@ function badgeOf(account: AccountUsage, all: readonly AccountUsage[]): string | 
  */
 function AccountChip({
   account,
-  badge,
+  all,
 }: {
   readonly account: AccountUsage;
-  readonly badge: string | undefined;
+  readonly all: readonly AccountUsage[];
 }): ReactElement {
+  const badge = badgeOf(account, all);
   const text = useWording();
   const unknown = account.status === 'unknown';
   return (
@@ -78,29 +54,7 @@ function AccountChip({
         </>
       }
     >
-      <Stack direction="row" gap="small">
-        <Brand badge={badge} name={account.provider} size="small" />
-        <Text inline>{account.label}</Text>
-        <Spacer />
-        {account.plan && (
-          <Text inline size="small" tone="faint">
-            {text.plan(account.plan)}
-          </Text>
-        )}
-      </Stack>
-      {account.windows.map((window) => (
-        <WindowRow key={window.kind} window={window} />
-      ))}
-      {unknown && (
-        <Text size="small" tone="danger">
-          {text.usageUnknown}
-        </Text>
-      )}
-      {account.detail && (
-        <Text size="small" tone="faint">
-          {account.detail}
-        </Text>
-      )}
+      <AccountUsageComponent account={account} all={all} />
     </Popover>
   );
 }
@@ -119,11 +73,7 @@ export function UsageComponent({
   return (
     <Stack direction="row" gap="hair">
       {accounts.map((account) => (
-        <AccountChip
-          account={account}
-          badge={badgeOf(account, accounts)}
-          key={account.connection}
-        />
+        <AccountChip account={account} all={accounts} key={account.connection} />
       ))}
     </Stack>
   );

@@ -693,4 +693,77 @@ describe('GithubCliAdapter (github)', () => {
     });
     expect(calls.length).toBe(5);
   });
+  test('[GHCLI-BUS-U17] pullOf reads the newest pull request of a branch with its checks and review; a branch without one is null', async () => {
+    const json = JSON.stringify({
+      url: 'https://github.com/ana/loja/pull/12',
+      title: 'Busca',
+      state: 'MERGED',
+      isDraft: false,
+      author: { login: 'ana' },
+      headRefName: 'ana/busca',
+      baseRefName: 'main',
+      additions: 10,
+      deletions: 2,
+      changedFiles: 3,
+      commits: [{}, {}],
+      comments: [{}],
+      createdAt: '2026-11-28T10:00:00Z',
+      statusCheckRollup: [
+        { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS' },
+        { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'FAILURE' },
+        { __typename: 'CheckRun', status: 'IN_PROGRESS', conclusion: null },
+        { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SKIPPED' },
+        { __typename: 'StatusContext', state: 'SUCCESS' },
+      ],
+      reviewDecision: '',
+      latestReviews: [{ state: 'COMMENTED' }],
+    });
+    const { runner, calls } = scripted(
+      printing(0, json),
+      printing(1, '', 'no pull requests found for branch "ana/nada"\n'),
+      printing(1, '', 'HTTP 502\n'),
+    );
+    const github = new GithubCliAdapter({ runner, baseEnv: BASE });
+    expect(await github.pullOf('/privada/github/conta', 'ana/loja', 'ana/busca')).toStrictEqual({
+      ok: true,
+      value: {
+        url: 'https://github.com/ana/loja/pull/12',
+        details: {
+          title: 'Busca',
+          state: 'merged',
+          draft: false,
+          author: 'ana',
+          head: 'ana/busca',
+          base: 'main',
+          additions: 10,
+          deletions: 2,
+          changedFiles: 3,
+          commits: 2,
+          comments: 1,
+          createdAt: '2026-11-28T10:00:00Z',
+          checks: { passed: 2, failed: 1, pending: 1, skipped: 1 },
+          review: 'commented',
+        },
+      },
+    });
+    expect(await github.pullOf('/privada/github/conta', 'ana/loja', 'ana/nada')).toStrictEqual({
+      ok: true,
+      value: null,
+    });
+    expect(await github.pullOf('/privada/github/conta', 'ana/loja', 'ana/busca')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'pull-failed',
+        message: 'O gh não disse o pull request da branch ana/busca: HTTP 502',
+      },
+    });
+    expect(calls[0]?.args.slice(0, 6)).toStrictEqual([
+      'pr',
+      'view',
+      'ana/busca',
+      '--repo',
+      'ana/loja',
+      '--json',
+    ]);
+  });
 });

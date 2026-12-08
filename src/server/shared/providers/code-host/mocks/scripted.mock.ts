@@ -13,6 +13,7 @@ import {
   type PullRequest,
   type Reader,
 } from '../code-host.provider';
+import type { ChatPull } from '../../../../../shared/schemas/pull.schema';
 
 /** O roteiro do dublê: como o login começa, como ele termina e quem está conectado depois. */
 export interface CodeHostScript {
@@ -24,6 +25,8 @@ export interface CodeHostScript {
   readonly open?: Result<OpenedPullRequest, AppError>;
   /** Os pull requests abertos de cada olhada, na ordem (a última se repete). */
   readonly pulls?: readonly Result<readonly OpenPull[], AppError>[];
+  /** O PR de uma branch (sem ele, a branch não tem PR). */
+  readonly pull?: Result<ChatPull | null, AppError>;
   readonly review?: Result<string, AppError>;
   readonly merge?: Result<string, AppError>;
   /** Os checks de cada olhada, na ordem (a última se repete). */
@@ -48,6 +51,7 @@ export type CodeHostCall =
     }
   | { readonly method: 'open'; readonly home: string; readonly pull: PullRequest }
   | { readonly method: 'pulls'; readonly home: string; readonly repository: string }
+  | { readonly method: 'pullOf'; readonly repository: string; readonly branch: string }
   | {
       readonly method: 'review';
       readonly home: string;
@@ -174,6 +178,15 @@ export class ScriptedMock extends CodeHostProvider {
     const look = all[Math.min(this.listed, all.length - 1)] ?? fail(UNSCRIPTED);
     this.listed += 1;
     return Promise.resolve(look);
+  }
+
+  override pullOf(
+    _home: string,
+    repository: string,
+    branch: string,
+  ): Promise<Result<ChatPull | null, AppError>> {
+    this.calls.push({ method: 'pullOf', repository, branch });
+    return Promise.resolve(this.script.pull ?? ok(null));
   }
 
   override review(

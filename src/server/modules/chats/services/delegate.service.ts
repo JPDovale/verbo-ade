@@ -83,11 +83,9 @@ export class DelegateService {
         const child = await this.handoff.execute(chat, known, name, conversation);
         if (!child.ok) return child.error.message;
         const { id, worktree } = child.value;
-        const start = (before?: Parameters<Launch>[2]) => launch(id, task, before);
-        const begun = await (this.tasks?.execute(id, start, launch, {
-          caller: chat.id,
-          inherits: waits,
-        }) ?? start());
+        const start = () => launch(id, task);
+        const begun = await (this.tasks?.execute(id, start, launch, { caller: chat.id }) ??
+          start());
         if (!begun.ok) return `${known.name} não recebeu a tarefa: ${begun.error.message}`;
         // As rodadas dos evals do agente seguem o turno, esperando por elas ou não.
         const finished = this.tasks ? begun.value : this.rounds.execute(id, begun.value, launch);

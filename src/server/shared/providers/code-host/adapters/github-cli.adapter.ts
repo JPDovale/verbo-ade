@@ -7,6 +7,11 @@ import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type { CodeHost } from '../../../../../shared/schemas/code-host.schema';
 import {
+  chatPullSchema,
+  type ChatPull,
+  type PullDetails,
+} from '../../../../../shared/schemas/pull.schema';
+import {
   CodeHostProvider,
   type Check,
   type Checkout,
@@ -154,6 +159,86 @@ function pullsOf(stdout: string): OpenPull[] | undefined {
     if (!Array.isArray(parsed)) return undefined;
     const pulls = parsed.flatMap((item: Record<string, unknown>) => pullOf(item));
     return pulls.toSorted((a, b) => a.created.localeCompare(b.created) || a.number - b.number);
+  } catch {
+    return undefined;
+  }
+}
+
+/** O que o adapter pede ao `gh pr view` para dizer como um PR está. */
+const VIEW_FIELDS = [
+  'url',
+  'title',
+  'state',
+  'isDraft',
+  'author',
+  'headRefName',
+  'baseRefName',
+  'additions',
+  'deletions',
+  'changedFiles',
+  'commits',
+  'comments',
+  'createdAt',
+  'statusCheckRollup',
+  'reviewDecision',
+  'latestReviews',
+].join(',');
+
+/** O que o `gh` diz quando a branch não tem PR. */
+const NO_PULL = /no pull requests found/i;
+
+type Rollup = { status?: unknown; conclusion?: unknown; state?: unknown };
+
+/** Onde um check (um CheckRun ou um status de commit) entra na conta. */
+function bucketOf({ status, conclusion, state }: Rollup): keyof PullDetails['checks'] {
+  const finished = status === 'COMPLETED' ? conclusion : 'PENDING';
+  const done = typeof state === 'string' ? state : finished;
+  if (done === 'PENDING' || done === 'EXPECTED' || done === null || done === undefined)
+    return 'pending';
+  if (done === 'SUCCESS' || done === 'NEUTRAL') return 'passed';
+  return done === 'SKIPPED' ? 'skipped' : 'failed';
+}
+
+/** A revisão: a decisão do GitHub, ou só comentários quando ninguém decidiu. */
+function reviewOf(decision: unknown, latest: unknown): PullDetails['review'] {
+  if (decision === 'APPROVED') return 'approved';
+  if (decision === 'CHANGES_REQUESTED') return 'changes-requested';
+  const reviews = Array.isArray(latest) ? (latest as Record<string, unknown>[]) : [];
+  return reviews.some((review) => review.state === 'COMMENTED') ? 'commented' : 'none';
+}
+
+const many = (value: unknown): number => (Array.isArray(value) ? value.length : 0);
+
+/** O PR que o `gh pr view` escreveu em JSON (nada, se ele não tem a forma esperada). */
+function viewedPull(stdout: string): ChatPull | undefined {
+  try {
+    const item = JSON.parse(stdout) as Record<string, unknown>;
+    const checks = { passed: 0, failed: 0, pending: 0, skipped: 0 };
+    const rollup = Array.isArray(item.statusCheckRollup)
+      ? (item.statusCheckRollup as Rollup[])
+      : [];
+    for (const check of rollup) checks[bucketOf(check)] += 1;
+    const author = item.author as { login?: unknown } | null | undefined;
+    const pull = chatPullSchema.safeParse({
+      url: item.url,
+      details: {
+        title: item.title,
+        state: typeof item.state === 'string' ? item.state.toLowerCase() : item.state,
+        draft: item.isDraft === true,
+        author: typeof author?.login === 'string' ? author.login : null,
+        head: item.headRefName,
+        base: item.baseRefName,
+        additions: item.additions,
+        deletions: item.deletions,
+        changedFiles: item.changedFiles,
+        commits: many(item.commits),
+        comments: many(item.comments),
+        createdAt: item.createdAt,
+        checks,
+        review: reviewOf(item.reviewDecision, item.latestReviews),
+      },
+    });
+    return pull.success ? pull.data : undefined;
   } catch {
     return undefined;
   }
@@ -415,6 +500,27 @@ export class GithubCliAdapter extends CodeHostProvider {
     return fail({
       code: 'pull-request-failed',
       message: `O pull request não abriu: ${lastLine(output.value)}`,
+    });
+  }
+
+  override async pullOf(
+    home: string,
+    repository: string,
+    branch: string,
+  ): Promise<Result<ChatPull | null, AppError>> {
+    const output = await this.options.runner.run(
+      this.binary,
+      ['pr', 'view', branch, '--repo', repository, '--json', VIEW_FIELDS],
+      this.environment(home),
+    );
+    if (!output.ok) return output;
+    if (output.value.code !== 0 && NO_PULL.test(`${output.value.stderr}${output.value.stdout}`))
+      return ok(null);
+    const pull = output.value.code === 0 ? viewedPull(output.value.stdout) : undefined;
+    if (pull !== undefined) return ok(pull);
+    return fail({
+      code: 'pull-failed',
+      message: `O gh não disse o pull request da branch ${branch}: ${lastLine(output.value)}`,
     });
   }
 

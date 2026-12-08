@@ -6,8 +6,6 @@ import { NavTree } from '../../../design-system/primitives/nav-tree.primitive';
 import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Skeleton } from '../../../design-system/primitives/skeleton.primitive';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
-import type { PullView } from '../../../../../shared/schemas/metrics.schema';
-import { PullComponent } from '../../projects/components/pull.component';
 import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useFamily } from '../hooks/use-family.hook';
 import type { Status, StatusOf } from '../hooks/use-status.hook';
@@ -26,7 +24,6 @@ export interface SidebarProps {
   readonly crew: Crew;
   /** Abre um chat; sem id, começa um novo. */
   readonly onOpen: (id?: string) => void;
-  readonly pulls?: ReadonlyMap<string, readonly PullView[]> | undefined;
   /**
    * A tarefa de cada conversa (com os delegados): o que o clique direito oferece. Sem ela, o clique
    * direito não faz nada.
@@ -48,7 +45,6 @@ const STATES = {
   question: 'asking',
   working: 'working',
   abandoned: 'sleeping',
-  concluded: undefined,
   unread: 'done',
   read: undefined,
 } as const;
@@ -61,7 +57,6 @@ function sayingOf(status: Status, wording: Wording): string | undefined {
   if (status === 'approval') return wording.asking;
   if (status === 'question') return wording.answering;
   if (status === 'abandoned') return wording.abandoned;
-  if (status === 'concluded') return wording.concluded;
   return undefined;
 }
 
@@ -101,27 +96,12 @@ function detailOf(entry: Entry, crew: Crew, wording: Wording): string {
 }
 
 /**
- * As ações da conversa no clique direito, as mesmas do cabeçalho da janela dela: concluir (ou reabrir)
- * a tarefa de iteração, abandonar (ou retomar), arquivar (ou desarquivar, apagada enquanto não dá) e
- * apagar (não enquanto trabalha).
+ * As ações da conversa no clique direito, as mesmas do cabeçalho da janela dela: abandonar (ou
+ * retomar), arquivar (ou desarquivar, apagada enquanto não dá) e apagar (não enquanto trabalha).
  */
 function menuOf(task: Task, wording: Wording): NonNullable<NavItemProps['menu']>['items'] {
   const archiving = !task.archived;
-  const { onConclude } = task;
-  const conclude =
-    onConclude === undefined
-      ? []
-      : [
-          {
-            id: 'conclude',
-            icon: task.concluded ? ('resume' as const) : ('conclude' as const),
-            label: task.concluded ? wording.reopenChat : wording.concludeChat,
-            disabled: task.busy,
-            onChoose: () => onConclude(!task.concluded),
-          },
-        ];
   return [
-    ...conclude,
     {
       id: 'abandon',
       icon: task.abandoned ? 'resume' : 'abandon',
@@ -147,34 +127,16 @@ function menuOf(task: Task, wording: Wording): NonNullable<NavItemProps['menu']>
   ];
 }
 
-/** Quando o PR andou por último (o último evento dele; sem nenhum, nunca). */
-function movedAt(pull: PullView): string {
-  return pull.events.at(-1)?.at ?? '';
-}
-
 /**
- * O PR que a barra mostra ao lado da tarefa: o aberto, enquanto houver um; senão, o que andou por
- * último (mergeado ou fechado), com o ícone do desfecho dele.
- */
-function shownPull(pulls: readonly PullView[]): PullView | undefined {
-  return (
-    pulls.find((one) => one.verdict === 'open') ??
-    pulls.toSorted((a, b) => movedAt(b).localeCompare(movedAt(a))).at(0)
-  );
-}
-
-/**
- * O que vai à direita de um item: o sinal do estado (enquanto trabalha ou pede a pessoa), o PR e, num
+ * O que vai à direita de um item: o sinal do estado (enquanto trabalha ou pede a pessoa) e, num
  * orquestrador, o botão que recolhe ou mostra os agentes da sala.
  */
 function Accessory({
   status,
-  pull,
   folded,
   onFold,
 }: {
   readonly status: Status;
-  readonly pull: PullView | undefined;
   readonly folded: boolean | undefined;
   readonly onFold: () => void;
 }): ReactElement {
@@ -182,7 +144,6 @@ function Accessory({
   return (
     <>
       {(status === 'working' || CALLING.has(status)) && <MarkComponent status={status} />}
-      {pull !== undefined && <PullComponent compact pull={pull} />}
       {folded !== undefined && (
         <IconButton
           icon={folded ? 'unfoldTree' : 'foldTree'}
@@ -199,8 +160,7 @@ function Accessory({
 /**
  * Um chat na barra: com quem ele conversa (o rosto do agente, a marca da sala ou a do provedor, no
  * estado dele), o título e, embaixo, o agente (com a branch da tarefa), a sala ou o modelo, com o que
- * ele espera da pessoa na frente. À direita, o sinal do estado e o PR (o aberto; senão, o mergeado ou
- * fechado). Quando ele delegou tarefas, é o orquestrador da sala: o rosto é o dele, o que os outros
+ * ele espera da pessoa na frente. À direita, o sinal do estado. Quando ele delegou tarefas, é o orquestrador da sala: o rosto é o dele, o que os outros
  * fazem conta para ele e cada um deles tem a própria linha na árvore embaixo, que um botão à direita
  * recolhe e mostra. Enquanto os agentes e as
  * salas do lugar não chegam, o esboço dele, do mesmo tamanho: o rosto e a linha de baixo não trocam na
@@ -212,7 +172,6 @@ function Item({
   status,
   opened,
   onOpen,
-  pulls,
   task,
   folded,
   onFold,
@@ -222,7 +181,6 @@ function Item({
   readonly status: Status;
   readonly opened: SidebarProps['opened'];
   readonly onOpen: SidebarProps['onOpen'];
-  readonly pulls: SidebarProps['pulls'];
   readonly task: Task | undefined;
   /** Num orquestrador, se a árvore dos agentes está recolhida; sem agentes, nada. */
   readonly folded: boolean | undefined;
@@ -230,16 +188,14 @@ function Item({
 }): ReactElement {
   const wording = useWording();
   const { chat, members } = entry;
-  const family = [chat, ...members];
   // Os subagentes contam no estado e na última mensagem, mas não mudam a linha de baixo.
   const agents = { chat, members: members.filter((one) => one.subagent === undefined) };
-  const pull = shownPull(family.flatMap((one) => pulls?.get(one.id) ?? []));
   if (crew.loading === true) return <Skeleton rows={1} />;
   const saying = sayingOf(status, wording);
   const detail = detailOf(agents, crew, wording);
-  const quiet = pull === undefined && folded === undefined && !signals(status);
+  const quiet = folded === undefined && !signals(status);
   const accessory = quiet ? undefined : (
-    <Accessory folded={folded} onFold={onFold} pull={pull} status={status} />
+    <Accessory folded={folded} onFold={onFold} status={status} />
   );
   return (
     <NavItem
@@ -400,7 +356,6 @@ const BAND_OF: Readonly<Record<Status, Band>> = {
   question: 'waiting',
   unread: 'unread',
   read: 'recent',
-  concluded: 'recent',
   abandoned: 'recent',
   working: 'running',
 };
@@ -437,7 +392,6 @@ export function SidebarComponent({
   statusOf: statuses,
   crew,
   onOpen,
-  pulls,
   taskOf,
   query = '',
 }: SidebarProps): ReactElement {
@@ -469,7 +423,6 @@ export function SidebarComponent({
         entry={entry}
         onOpen={onOpen}
         opened={opened}
-        pulls={pulls}
         folded={
           folded.has(entry.chat.id) || branched(entry, statusOf, opened)
             ? folded.has(entry.chat.id)

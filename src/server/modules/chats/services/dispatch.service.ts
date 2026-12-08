@@ -32,10 +32,9 @@ export class DispatchService {
       const guarded = await this.guard.execute(worktree.path, worktree.branch);
       if (!guarded.ok) return guarded;
     }
-    const start = (before?: Parameters<Launch>[2]) => launch(chat.id, message, before);
-    // Só quem está num fluxo de agentes passa a tarefa dele; a conversa da pessoa não passa nenhuma.
-    const entry = { caller: caller.id, inherits: caller.parent !== undefined };
-    const begun = await (this.tasks?.execute(chat.id, start, launch, entry) ?? start());
+    const start = () => launch(chat.id, message);
+    const begun = await (this.tasks?.execute(chat.id, start, launch, { caller: caller.id }) ??
+      start());
     if (!begun.ok) return begun;
     return ok({
       finished: this.tasks ? begun.value : this.rounds.execute(chat.id, begun.value, launch),

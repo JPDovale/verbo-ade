@@ -56,7 +56,7 @@ O agendador é uma rotina do servidor (veja [servidor.md](servidor.md#rotinas)):
 - **Sem sobreposição**: se a execução anterior do gatilho ainda roda, o horário é pulado e fica nas execuções com o motivo.
 - **À mão**: "Disparar agora" roda o gatilho na hora, sem mexer na contagem dos horários.
 
-Cada execução cria uma worktree nova a partir da branch base do projeto (veja [sandboxes.md](sandboxes.md#a-cópia-de-trabalho-de-uma-tarefa)), abre um chat do agente nela e manda a mensagem do disparo: de onde veio a chamada e que ninguém acompanha. A execução é uma tarefa de fluxo das métricas, com os evals dela. O chat aparece na barra, no projeto, como os outros.
+Cada execução cria uma worktree nova a partir da branch base do projeto (veja [sandboxes.md](sandboxes.md#a-cópia-de-trabalho-de-uma-tarefa)), abre um chat do agente nela e manda a mensagem do disparo: de onde veio a chamada e que ninguém acompanha. Os evals do agente rodam no fim, como numa delegação. O chat aparece na barra, no projeto, como os outros.
 
 ## A fila dos pull requests
 

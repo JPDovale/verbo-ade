@@ -15,7 +15,7 @@ function toolsOf(root: string | undefined, title: string) {
 }
 
 describe('useTools', () => {
-  test('[AGTOOH-BUS-U01] a project gives its agents and rooms, tests, metrics, command queue and its settings, each opening for its root', () => {
+  test('[AGTOOH-BUS-U01] a project gives its agents and rooms, tests, command queue and its settings, each opening for its root', () => {
     document.documentElement.lang = 'en';
     const { result } = toolsOf('/loja', 'Loja');
     expect(result.current.tools).toStrictEqual([
@@ -29,12 +29,6 @@ describe('useTools', () => {
         icon: 'lab',
         label: 'Tests of Loja',
         context: { kind: 'tests', slug: '/loja' },
-        open: false,
-      },
-      {
-        icon: 'metrics',
-        label: 'Metrics for Loja',
-        context: { kind: 'metrics', slug: '/loja' },
         open: false,
       },
       {
@@ -69,7 +63,6 @@ describe('useTools', () => {
     expect(result.current.tools.map(({ icon, open }) => `${icon}:${open}`)).toStrictEqual([
       'gallery:false',
       'lab:true',
-      'metrics:false',
       'queued:false',
       'projectSettings:false',
     ]);

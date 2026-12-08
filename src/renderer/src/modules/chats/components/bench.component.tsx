@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
-import type { PullView } from '../../../../../shared/schemas/metrics.schema';
 import type { Conversation } from '../hooks/use-conversation.hook';
 import { useLineage } from '../hooks/use-lineage.hook';
+import { usePull } from '../hooks/use-pull.hook';
 import { FaceComponent } from './face.component';
 import type { ChatTile, Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useRuntimeLabel } from '../../agents/hooks/use-runtime-label.hook';
@@ -27,24 +27,24 @@ function nameOf(
 /**
  * A seção lateral do chat aberto: a janela de contexto de cada agente da conversa e, num projeto, os
  * sandboxes e os testes de onde ele trabalha (a cópia da tarefa, ou o projeto) e, num chat de agente
- * ou de sala, os dos agentes que ele chamou.
+ * ou de sala, os dos agentes que ele chamou, e o PR da branch dele, lido agora enquanto a seção aparece.
  */
 export function BenchComponent({
   conversation,
   crew,
   list,
   tile,
-  pulls,
 }: {
   readonly conversation: Conversation;
   readonly crew: Crew;
   readonly list: readonly Chat[];
   readonly tile: ChatTile;
-  readonly pulls: ReadonlyMap<string, readonly PullView[]> | undefined;
 }): ReactElement | null {
   const { state } = conversation;
   const { nameOf: harnessName } = useRuntimeLabel();
   const { benchedWith, contextsOf } = useLineage();
+  const opened = state.status === 'ready' ? state.history.chat : undefined;
+  const pull = usePull(opened?.id ?? '', opened?.project !== undefined);
   if (state.status !== 'ready') return null;
   const { chat } = state.history;
   const { project } = chat;
@@ -74,7 +74,7 @@ export function BenchComponent({
       key={chat.id}
       onBrowse={tile.browse}
       project={project}
-      pulls={chats.flatMap((one) => pulls?.get(one.id) ?? [])}
+      pull={pull}
       since={chats.map((one) => one.createdAt).toSorted()[0]}
     />
   );

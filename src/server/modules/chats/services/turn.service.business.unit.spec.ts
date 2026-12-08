@@ -2,7 +2,9 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { ok } from '../../../../shared/kernel/result';
 import type { Ask, Chat } from '../../../../shared/schemas/chat.schema';
+import type { Tokens } from '../../../../shared/schemas/tokens.schema';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
@@ -54,6 +56,7 @@ function world(script: ConstructorParameters<typeof HarnessMock>[0] = {}) {
   const codex = new HarnessMock({ harness: 'codex', ...script });
   const turns = new TurnsRepository();
   turns.start('c1');
+  const used: { chat: string; connection: string; tokens: Tokens }[] = [];
   const record = new RecordService(
     transcripts,
     new IgnoreRepository(documents),
@@ -62,7 +65,12 @@ function world(script: ConstructorParameters<typeof HarnessMock>[0] = {}) {
   );
   const turn = new TurnService(
     record,
-    new ConverseService(new RuntimeService(new HarnessMock(), codex)),
+    new ConverseService(new RuntimeService(new HarnessMock(), codex), undefined, {
+      execute: (chat, connection, tokens) => {
+        used.push({ chat: chat.id, connection: connection.id, tokens });
+        return ok('usage/tokens/2026-11.jsonl');
+      },
+    }),
     turns,
     new AskService(turns, new DeadlineService()),
   );
@@ -77,7 +85,7 @@ function world(script: ConstructorParameters<typeof HarnessMock>[0] = {}) {
     brief: { mcp: [] },
   } as const;
   const run = (text: string) => turn.execute(briefed, { id: 'c1', text, images: [] });
-  return { config, codex, turns, run };
+  return { config, codex, turns, run, used };
 }
 
 function lines(config: string): unknown[] {
@@ -144,5 +152,16 @@ describe('TurnService', () => {
     expect(lines(config).slice(1, 2)).toStrictEqual([
       { type: 'ask', ask: RUN, answer: { kind: 'permission', decision: 'deny' }, at: AT },
     ]);
+  });
+
+  test('[TURN-BUS-U04] the tokens the provider reports go to the usage of the machine, with the chat and its account', async () => {
+    const tokens = { input: { total: 30, cacheRead: 10, cacheWrite: null }, output: 5 };
+    const measured = world({ tokens });
+    const reply = await measured.run('Oi');
+    expect(reply.ok && reply.value.tokens).toStrictEqual(tokens);
+    expect(measured.used).toStrictEqual([{ chat: 'c1', connection: 'codex-trabalho', tokens }]);
+    const silent = world();
+    await silent.run('Oi');
+    expect(silent.used).toStrictEqual([]);
   });
 });
