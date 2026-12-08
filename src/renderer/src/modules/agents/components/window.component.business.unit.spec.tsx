@@ -300,6 +300,7 @@ describe('WindowComponent', () => {
         runs: [],
       }),
       'connections:list': ok({ connections: [] }),
+      'sandboxes:list': ok({ sandboxes: [], limits: {} }),
     };
     window.verbo = bridgeOf(
       verboContracts,
@@ -318,9 +319,7 @@ describe('WindowComponent', () => {
       />,
     );
     const view = within(container);
-    expect(await view.findByText('The code of /home/ana/loja, as it is now.')).toBeInstanceOf(
-      HTMLElement,
-    );
+    expect((await view.findByRole('button', { name: 'Code of' })).textContent).toBe('the project');
     expect(view.getByRole('banner').textContent).toBe('Tests');
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
     expect(asked).toStrictEqual(['close']);

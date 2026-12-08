@@ -231,9 +231,46 @@ export interface Wording {
   readonly testsDetail: (parallel: string) => string;
   readonly noTests: string;
   readonly runTests: string;
-  readonly runFrom: (place: string) => string;
   readonly cancelRun: string;
   readonly noRuns: string;
+  /** A tela dos testes: de onde vem o código, os filtros, a lista das execuções e o detalhe de uma. */
+  readonly board: {
+    readonly codeOf: string;
+    /** O lugar de quem pede, quando é a raiz do projeto. */
+    readonly project: string;
+    readonly filters: {
+      readonly all: string;
+      readonly live: string;
+      readonly failed: string;
+      readonly mine: string;
+      readonly agents: string;
+    };
+    readonly runs: string;
+    /** Em cima do começo das linhas da lista. */
+    readonly heading: string;
+    /** Nenhuma execução no filtro escolhido. */
+    readonly none: string;
+    readonly back: string;
+    readonly you: string;
+    /** Quem pediu, quando foi um chat sem agente. */
+    readonly aChat: string;
+    readonly rerun: string;
+    readonly rerunFailed: string;
+    readonly outputOf: string;
+    readonly whole: string;
+    readonly took: (time: string) => string;
+    /** O que a barra das baterias mostra, para quem não a vê. */
+    readonly timeline: string;
+    /** O que cada cor de uma bateria quer dizer. */
+    readonly legend: {
+      readonly passed: string;
+      readonly reused: string;
+      readonly failed: string;
+      readonly running: string;
+      readonly waiting: string;
+      readonly skipped: string;
+    };
+  };
   readonly testsFailed: (why: string) => string;
   readonly moreRuns: (shown: string, total: string) => string;
   /** As partes da linha de uma execução: sem branch, quantas estão na frente e a vaga. */
@@ -479,9 +516,33 @@ export const enCatalog: Wording = {
   testsDetail: (parallel) => `Up to ${parallel} at a time, each in a copy of its own`,
   noTests: 'The project does not say what its tests are yet: write `tests` in the recipe below.',
   runTests: 'Run all',
-  runFrom: (place) => `The code of ${place}, as it is now.`,
   cancelRun: 'Cancel',
   noRuns: 'No runs yet.',
+  board: {
+    codeOf: 'Code of',
+    project: 'the project',
+    filters: { all: 'All', live: 'Going', failed: 'Failed', mine: 'Mine', agents: 'By agents' },
+    runs: 'Runs',
+    heading: 'Who asked and which code',
+    none: 'No run in this filter.',
+    back: 'All runs',
+    you: 'You',
+    aChat: 'A conversation',
+    rerun: 'Run again',
+    rerunFailed: 'Run the failed ones',
+    outputOf: 'Output of',
+    whole: 'Whole output',
+    took: (time) => `took ${time}`,
+    timeline: 'How long each suite took',
+    legend: {
+      passed: 'passed',
+      reused: 'from cache',
+      failed: 'failed',
+      running: 'running',
+      waiting: 'waiting',
+      skipped: 'did not run',
+    },
+  },
   testsFailed: (why) => `Could not read the tests (restart the app if it was just updated): ${why}`,
   moreRuns: (shown, total) => `Show more (${shown} of ${total})`,
   detachedRun: 'detached',

@@ -3,7 +3,8 @@ import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
-import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
+import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import type { Sandbox, TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import { TestsComponent } from './tests.component';
 
 interface Call {
@@ -20,9 +21,11 @@ function mainAnswering(answers: Record<string, unknown>): Call[] {
   return calls;
 }
 
-/** Os canais pedidos, fora as leituras que se repetem (a fila e a saída). */
+/** Os pedidos de fazer algo (rodar, cancelar, ler a receita), fora as leituras que se repetem. */
 function asked(calls: readonly Call[]): Call[] {
-  return calls.filter((call) => call.channel !== 'tests:list' && call.channel !== 'tests:log');
+  return calls.filter((call) =>
+    ['tests:run', 'tests:cancel', 'sandboxes:recipe'].includes(call.channel),
+  );
 }
 
 const shop = '/home/ana/loja';
@@ -45,6 +48,44 @@ const queued: TestRun = {
   results: [],
   error: null,
 };
+const failed: TestRun = {
+  ...queued,
+  id: 't-t0',
+  source: shop,
+  branch: 'main',
+  commit: 'f00dbabe99',
+  suites: ['unit', 'e2e'],
+  requester: 'chat-7',
+  agent: 'revisor',
+  status: 'failed',
+  slot: 1,
+  ahead: 0,
+  started: '2026-11-26T11:00:00.000Z',
+  finished: '2026-11-26T11:01:05.000Z',
+  results: [
+    { suite: 'unit', status: 'passed', code: 0, seconds: 0, tail: '', reused: 't-old' },
+    { suite: 'e2e', status: 'failed', code: 1, seconds: 65, tail: 'boom' },
+  ],
+};
+const login: Sandbox = {
+  id: 'login',
+  kind: 'sandbox',
+  project: shop,
+  name: 'login',
+  path: copy,
+  from: 'main',
+  branch: 'sandbox/login',
+  ports: {},
+  status: 'running',
+  url: null,
+  error: null,
+};
+const reviewer = {
+  slug: 'revisor',
+  name: 'Revisor',
+  avatar: { shape: 'classic', color: 'blue' },
+} as unknown as Agent;
+const sandboxes = ok({ sandboxes: [login], limits: {} });
 const suites = [
   { id: 'unit', run: 'pnpm test', timeout: 1800 },
   { id: 'e2e', name: 'Ponta a ponta', run: 'pnpm e2e', timeout: 600 },
@@ -82,29 +123,27 @@ describe('TestsComponent', () => {
     expect(asked(calls)).toStrictEqual([{ channel: 'sandboxes:recipe', input: { project: shop } }]);
   });
 
-  test('[TESTS-BUS-U03] with tests, it shows the slots and the suites, and runs all of them from where one works; no runs yet says so', async () => {
+  test('[TESTS-BUS-U03] with tests, it runs all of them from the code of where one works (a sandbox, by its branch); no runs yet says so', async () => {
     document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = {
       'tests:list': ok({ parallel: 2, suites, runs: [] }),
+      'sandboxes:list': sandboxes,
+      'tests:log': ok({ text: '' }),
       'tests:run': ok(queued),
     };
     const calls = mainAnswering(answers);
     const { container, unmount } = render(<TestsComponent place={copy} project={shop} />);
     const view = within(container);
     expect(await view.findByText('No runs yet.')).toBeInstanceOf(HTMLElement);
-    expect(container.textContent).toBe(
-      'Up to 2 at a time, each in a copy of its own · unit, e2e' +
-        'Run all' +
-        `The code of ${copy}, as it is now.` +
-        'Tests' +
-        'No runs yet.',
+    expect(view.getByText('Up to 2 at a time, each in a copy of its own')).toBeInstanceOf(
+      HTMLElement,
     );
+    expect(await view.findByText('sandbox/login')).toBeInstanceOf(HTMLElement);
     answers['tests:list'] = ok({ parallel: 2, suites, runs: [queued] });
     fireEvent.click(view.getByRole('button', { name: 'Run all' }));
-    expect(await view.findByRole('button', { name: 't-t1: queued' })).toBeInstanceOf(
-      HTMLButtonElement,
-    );
-    expect(view.getByText('sandbox/login · queued (1 ahead)')).toBeInstanceOf(HTMLElement);
+    expect(
+      await view.findByRole('button', { name: 'You: sandbox/login · queued (1 ahead)' }),
+    ).toBeInstanceOf(HTMLButtonElement);
     expect(view.queryByText('No runs yet.')).toBe(null);
     unmount();
     expect(asked(calls)).toStrictEqual([
@@ -116,6 +155,7 @@ describe('TestsComponent', () => {
     document.documentElement.lang = 'en';
     mainAnswering({
       'tests:list': ok({ parallel: 1, suites, runs: [] }),
+      'sandboxes:list': sandboxes,
       'tests:run': fail({ code: 'not-a-repository', message: 'Fora de um repositório.' }),
     });
     const { container, unmount } = render(<TestsComponent place={shop} project={shop} />);
@@ -125,19 +165,105 @@ describe('TestsComponent', () => {
     unmount();
   });
 
-  test('[TESTS-BUS-U05] the cancel of an open run cancels it', async () => {
+  test('[TESTS-BUS-U05] each run is a line with a cell per suite; the newest opens beside it, with who asked, and runs again all or only the failed suites', async () => {
+    document.documentElement.lang = 'en';
+    const calls = mainAnswering({
+      'tests:list': ok({ parallel: 1, suites, runs: [failed, queued] }),
+      'sandboxes:list': sandboxes,
+      'tests:log': ok({ text: '' }),
+      'tests:run': ok(queued),
+    });
+    const { container, unmount } = render(
+      <TestsComponent agents={[reviewer]} place={shop} project={shop} />,
+    );
+    const view = within(container);
+    const line = await view.findByRole('button', { name: 'Revisor: main · failed · slot 1' });
+    expect(line.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      [...line.querySelectorAll('[title]')].map((cell) => cell.getAttribute('title')),
+    ).toStrictEqual(['unit: from cache', 'e2e: failed']);
+    const waiting = view.getByRole('button', { name: 'You: sandbox/login · queued (1 ahead)' });
+    expect(
+      [...waiting.querySelectorAll('[title]')].map((cell) => cell.getAttribute('title')),
+    ).toStrictEqual(['unit: waiting', 'e2e: did not run']);
+    expect(view.getByText('main · f00dbab · the project · took 1min 5s')).toBeInstanceOf(
+      HTMLElement,
+    );
+    fireEvent.click(view.getByRole('button', { name: 'Run the failed ones' }));
+    fireEvent.click(view.getByRole('button', { name: 'Run again' }));
+    await waitFor(() =>
+      expect(asked(calls)).toStrictEqual([
+        { channel: 'tests:run', input: { source: shop, suites: ['e2e'] } },
+        { channel: 'tests:run', input: { source: shop, suites: ['unit', 'e2e'] } },
+      ]),
+    );
+    unmount();
+  });
+
+  test('[TESTS-BUS-U06] the cancel of an open run cancels it', async () => {
     document.documentElement.lang = 'en';
     const calls = mainAnswering({
       'tests:list': ok({ parallel: 1, suites, runs: [queued] }),
+      'sandboxes:list': sandboxes,
       'tests:log': ok({ text: '' }),
       'tests:cancel': ok({ ...queued, status: 'cancelled', ahead: 0 }),
     });
     const { container, unmount } = render(<TestsComponent place={shop} project={shop} />);
     const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 't-t1: queued' }));
+    fireEvent.click(
+      await view.findByRole('button', { name: 'You: sandbox/login · queued (1 ahead)' }),
+    );
     fireEvent.click(await view.findByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
       expect(asked(calls)).toStrictEqual([{ channel: 'tests:cancel', input: { id: 't-t1' } }]),
+    );
+    unmount();
+  });
+
+  test('[TESTS-BUS-U07] the filters say how many runs each shows, and an empty one says so', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({
+      'tests:list': ok({ parallel: 1, suites, runs: [failed, queued] }),
+      'sandboxes:list': sandboxes,
+      'tests:log': ok({ text: '' }),
+    });
+    const { container, unmount } = render(<TestsComponent place={shop} project={shop} />);
+    const view = within(container);
+    const going = await view.findByRole('button', { name: 'Going 1' });
+    expect(view.getByRole('button', { name: 'All 2' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(going);
+    expect(going.getAttribute('aria-pressed')).toBe('true');
+    expect(view.queryByRole('button', { name: 'revisor: main · failed · slot 1' })).toBe(null);
+    expect(
+      view.getByRole('button', { name: 'You: sandbox/login · queued (1 ahead)' }),
+    ).toBeInstanceOf(HTMLButtonElement);
+    fireEvent.click(view.getByRole('button', { name: 'Mine 1' }));
+    fireEvent.click(view.getByRole('button', { name: 'By agents 1' }));
+    expect(view.queryByRole('button', { name: 'You: sandbox/login · queued (1 ahead)' })).toBe(
+      null,
+    );
+    expect(view.getByRole('button', { name: 'revisor: main · failed · slot 1' })).toBeInstanceOf(
+      HTMLButtonElement,
+    );
+    unmount();
+  });
+
+  test('[TESTS-BUS-U08] the code to test can be the project root instead of the sandbox where one works', async () => {
+    document.documentElement.lang = 'en';
+    const calls = mainAnswering({
+      'tests:list': ok({ parallel: 1, suites, runs: [] }),
+      'sandboxes:list': sandboxes,
+      'tests:run': ok(queued),
+    });
+    const { container, unmount } = render(<TestsComponent place={copy} project={shop} />);
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'Code of' }));
+    fireEvent.click(view.getByRole('button', { name: 'the project' }));
+    fireEvent.click(view.getByRole('button', { name: 'Run all' }));
+    await waitFor(() =>
+      expect(asked(calls)).toStrictEqual([
+        { channel: 'tests:run', input: { source: shop, suites: [] } },
+      ]),
     );
     unmount();
   });

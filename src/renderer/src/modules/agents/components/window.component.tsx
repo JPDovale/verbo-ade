@@ -369,6 +369,7 @@ function projectWindowOf(props: WindowComponentProps): ReactElement | undefined 
   if (context.kind === 'sandbox' || context.kind === 'new-sandbox' || context.kind === 'tests')
     return (
       <SandboxWindowComponent
+        agents={props.agents}
         close={close}
         moves={props.moves}
         onShow={props.actions.show}

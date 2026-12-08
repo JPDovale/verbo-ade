@@ -12,7 +12,7 @@ import { useTestLog } from '../hooks/use-test-log.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { VerdictComponent } from './verdict.component';
 
-function isLive(run: TestRun): boolean {
+export function isLive(run: TestRun): boolean {
   return run.status === 'queued' || run.status === 'running';
 }
 
@@ -59,7 +59,7 @@ function Suite({
 }
 
 /** As baterias de uma execução, cada uma abrindo a saída na parte dela. */
-function Suites({
+export function Suites({
   run,
   onOutput,
 }: {

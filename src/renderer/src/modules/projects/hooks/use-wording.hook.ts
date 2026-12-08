@@ -81,6 +81,8 @@ export interface Wording extends Omit<
   readonly moreRuns: (shown: number, total: number) => string;
   readonly runStatus: (status: TestRun['status']) => string;
   readonly runLine: (run: TestRun) => string;
+  /** O código de uma execução: a branch (ou que estava solta) e o commit, curto. */
+  readonly codeLine: (run: TestRun) => string;
   /** Só o estado da execução (com quantas estão na frente, na fila), sem a vaga. */
   readonly runState: (run: TestRun) => string;
   readonly suiteLine: (result: Suite) => string;
@@ -146,6 +148,7 @@ function runsOf(catalog: Catalog, { states }: Texts, { number, elapsed }: Format
   return {
     runStatus: (status: TestRun['status']) => states[status],
     runState,
+    codeLine: (run: TestRun) => `${run.branch ?? catalog.detachedRun} · ${run.commit.slice(0, 7)}`,
     runLine: (run: TestRun) =>
       `${run.branch ?? catalog.detachedRun} · ${runState(run)}${run.slot === null ? '' : ` · ${catalog.slot(String(run.slot))}`}`,
     suiteStatus,

@@ -79,9 +79,7 @@ describe('useWording (projects)', () => {
     };
     expect(result.current.tests).toBe('Tests');
     expect(result.current.testsDetail(3)).toBe('Up to 3 at a time, each in a copy of its own');
-    expect(result.current.runFrom('/home/ana/loja')).toBe(
-      'The code of /home/ana/loja, as it is now.',
-    );
+    expect(result.current.board.took('3min')).toBe('took 3min');
     expect(result.current.runStatus('cancelled')).toBe('cancelled');
     expect(result.current.runLine(run)).toBe('main · queued (2 ahead)');
     expect(result.current.runLine({ ...run, branch: null, status: 'running', slot: 1 })).toBe(

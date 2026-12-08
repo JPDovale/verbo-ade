@@ -7,6 +7,7 @@ import { useUsage } from '../hooks/use-usage.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { NewSandboxComponent } from './new-sandbox.component';
 import { SandboxComponent, type SandboxActions } from './sandbox.component';
+import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
 import { StatusComponent } from './status.component';
 import { TestsComponent } from './tests.component';
@@ -28,6 +29,8 @@ export interface SandboxWindowProps {
   readonly moves?: WindowMoves | undefined;
   /** Troca o que a janela mostra (o sandbox recém-criado). */
   readonly onShow: (target: SandboxWindow) => void;
+  /** Os agentes, para o rosto e o nome de quem pediu cada execução de testes. */
+  readonly agents?: readonly Agent[] | undefined;
 }
 
 /** Uma janela com um título só no cabeçalho (e os botões do canto). */
@@ -79,6 +82,7 @@ export function SandboxWindowComponent({
   close,
   moves,
   onShow,
+  agents,
 }: SandboxWindowProps): ReactElement {
   const wording = useWording();
   const sandboxes = useSandboxes();
@@ -86,7 +90,7 @@ export function SandboxWindowComponent({
   if (target.kind === 'tests')
     return (
       <Titled close={close} moves={moves} title={wording.tests}>
-        <TestsComponent place={target.slug} project={target.slug} />
+        <TestsComponent agents={agents} place={target.slug} project={target.slug} />
       </Titled>
     );
   if (target.kind === 'new-sandbox')
