@@ -135,7 +135,7 @@ describe('ComposerComponent', () => {
       'add',
     );
     expect(view.getByRole('button', { name: 'Send' }).className).toBe(
-      'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-8 rounded-md bg-accent text-chrome hover:brightness-110',
+      'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-7 rounded-md bg-accent text-chrome hover:brightness-110',
     );
   });
 

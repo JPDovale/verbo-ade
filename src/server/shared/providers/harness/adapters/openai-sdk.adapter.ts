@@ -48,6 +48,7 @@ import {
   codexRateLimitsSchema,
   codexThreadSchema,
   codexTokensSchema,
+  codexPartsOf,
   codexTurnSchema,
   type CodexCommand,
   type CodexItem,
@@ -460,8 +461,18 @@ class Conversation {
     if (failure) return fail({ code: 'converse-failed', message: `O Codex parou: ${failure}` });
     if (!this.ended)
       return fail({ code: 'converse-failed', message: 'O Codex parou antes do fim do turno.' });
-    if (this.usage) this.emit(this.usage);
+    if (this.usage) this.emit(this.estimated(this.usage));
     return ok({ session: this.session, ok: !this.failed });
+  }
+
+  /**
+   * A leitura do fim do turno com as partes estimadas (o Codex só dá o total): o prompt de sistema,
+   * as ferramentas do app e as mensagens.
+   */
+  private estimated(usage: TurnEvent): TurnEvent {
+    if (usage.type !== 'usage' || usage.parts !== undefined) return usage;
+    const loaded = { instructions: this.turn.instructions, tools: appToolsOf(this.turn) };
+    return { ...usage, parts: codexPartsOf(usage.used, loaded) };
   }
 
   /** Apresenta-se, abre a thread e começa o turno: o erro, se algum passo falhou. */

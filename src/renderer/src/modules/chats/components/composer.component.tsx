@@ -73,14 +73,14 @@ function Actions({
   const wording = useWording();
   return (
     <>
-      {running && <IconButton icon="stop" label={wording.stop} onPress={onStop} shape="small" />}
+      {running && <IconButton icon="stop" label={wording.stop} onPress={onStop} shape="field" />}
       {onSubmit && (
         <IconButton
           disabled={blocked}
           icon="send"
           label={running ? wording.steer : wording.send}
           onPress={onSubmit}
-          shape="small"
+          shape="field"
           tone="accent"
         />
       )}
@@ -163,6 +163,8 @@ export function ComposerComponent({
             label={wording.attach}
             onPick={(files) => setImages([...images, ...files.flatMap(imagesOf)])}
           />
+          {controls}
+          <Spacer />
           <RecordComponent
             disabled={disabled}
             onFailure={setFailure}
@@ -173,8 +175,6 @@ export function ComposerComponent({
               );
             }}
           />
-          {controls}
-          <Spacer />
           <Actions
             blocked={disabled || empty}
             onStop={onStop}

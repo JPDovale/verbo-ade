@@ -125,8 +125,6 @@ export const ptCatalog: Wording = {
   },
   contextUsed: (used, limit, share) => `${used} / ${limit} · ${share}%`,
   contextPending: 'Sem leitura ainda: ela chega quando o turno dele terminar.',
-  contextTotalOnly: 'Só o total: esta leitura não veio dividida em partes (o Codex só dá o total).',
-  contextLive: 'Durante o turno: o total da última resposta; as partes chegam quando ele terminar.',
   address: 'Endereço',
   branch: 'Branch',
   detached: (from) => `solta em ${from}`,

@@ -486,8 +486,7 @@ describe('PanelComponent (chats)', () => {
     const dock = await within(container).findByRole('complementary', { name: 'Environment' });
     await waitFor(() =>
       expect(dock.textContent).toBe(
-        'EnvironmentContext windowClaude Code50K / 200K · 25%Claude Code: 50K / 200K · 25%' +
-          'During the turn: the total of the last answer; the parts arrive when it ends.',
+        'EnvironmentContext windowClaude Code50K / 200K · 25%Claude Code: 50K / 200K · 25%',
       ),
     );
     unmount();
@@ -510,14 +509,13 @@ describe('PanelComponent (chats)', () => {
     const dock = await within(container).findByRole('complementary', { name: 'Environment' });
     await waitFor(() =>
       expect(dock.textContent).toBe(
-        'EnvironmentContext windowClaude Code20K / 200K · 10%Claude Code: 20K / 200K · 10%' +
-          'Total only: this reading did not come split into parts (Codex only gives the total).',
+        'EnvironmentContext windowClaude Code20K / 200K · 10%Claude Code: 20K / 200K · 10%',
       ),
     );
     unmount();
   });
 
-  test('[CHPANC-BUS-U99] an agent chat shows its window and that of each agent born from it, even those still with no reading', async () => {
+  test('[CHPANC-BUS-U99] an agent chat shows its window and that of each agent born from it, folded, even those still with no reading', async () => {
     document.documentElement.lang = 'en';
     const subject = { kind: 'agent', slug: 'polaris' } as const;
     const chat = { ...hello, id: 'lead', parent: 'ola', subject };
@@ -544,12 +542,7 @@ describe('PanelComponent (chats)', () => {
     const { container, unmount } = render(<Harness start="lead" />);
     const dock = await within(container).findByRole('complementary', { name: 'Environment' });
     await waitFor(() =>
-      expect(dock.textContent).toBe(
-        'EnvironmentContext windowpolarisNo reading yet: it arrives when its turn ends.' +
-          'rigelNo reading yet: it arrives when its turn ends.' +
-          'deneb84K / 400K · 21%deneb: 84K / 400K · 21%' +
-          'Total only: this reading did not come split into parts (Codex only gives the total).',
-      ),
+      expect(dock.textContent).toBe('EnvironmentContext windowpolarisrigeldeneb84K / 400K · 21%'),
     );
     unmount();
   });

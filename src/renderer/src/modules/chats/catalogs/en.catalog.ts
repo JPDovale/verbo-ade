@@ -126,6 +126,8 @@ export interface Wording {
   /** Recolher e mostrar os agentes de uma sala, na árvore embaixo do orquestrador. */
   readonly foldRoom: string;
   readonly unfoldRoom: string;
+  /** Quantas conversas um agente da sala tem (uma por tarefa que recebeu), ao lado do nome. */
+  readonly conversations: (count: number) => string;
   readonly unarchiveChat: string;
   /** Por que a tarefa não pode ser arquivada agora. */
   readonly archiveBusy: string;
@@ -273,6 +275,7 @@ export const enCatalog: Wording = {
   archiveChat: 'Archive',
   foldRoom: 'Hide who works for it',
   unfoldRoom: 'Show who works for it',
+  conversations: (count) => `×${String(count)}`,
   unarchiveChat: 'Unarchive',
   archiveBusy: 'Still working: wait or stop it before archiving',
   abandonChat: 'Abandon task',

@@ -1,4 +1,4 @@
-import { act, render, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import type { ChatTile } from '../../agents/hooks/use-chat-tiles.hook';
@@ -111,7 +111,7 @@ describe('BenchComponent', () => {
     expect(container.textContent).toBe('');
   });
 
-  test('[BENC0-BUS-U02] out of a project, an agent chat shows its context window and that of each agent born from it, by name', async () => {
+  test('[BENC0-BUS-U02] out of a project, an agent chat shows its context window and that of each agent born from it, by name, folded until opened', async () => {
     document.documentElement.lang = 'en';
     const { container } = render(
       <BenchComponent conversation={ready} crew={crew} list={[lead, delegated]} tile={tile} />,
@@ -120,6 +120,8 @@ describe('BenchComponent', () => {
     const view = within(container);
     expect(view.getByText('Revisor').textContent).toBe('Revisor');
     expect(view.getByText('Escritor').textContent).toBe('Escritor');
+    fireEvent.click(view.getByRole('button', { name: 'Revisor' }));
+    fireEvent.click(view.getByRole('button', { name: 'Escritor' }));
     expect(view.getByText('Revisor: 100K / 200K · 50%').textContent).toBe(
       'Revisor: 100K / 200K · 50%',
     );

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { FilePicker, type PickedFile } from './file-picker.primitive';
 
 const LOOK =
-  'no-drag flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint transition-colors hover:bg-line hover:text-text aria-disabled:pointer-events-none aria-disabled:opacity-40';
+  'no-drag flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint transition-colors hover:bg-line hover:text-text aria-disabled:pointer-events-none aria-disabled:opacity-40';
 
 describe('FilePicker', () => {
   test('[FILEPK-BUS-U01] is an icon button over a hidden file field, named by the label, taking several files of the accepted types', () => {

@@ -261,7 +261,8 @@ export function DockComponent({
         marks={<Marks dock={dock} hasPull={pull !== null} />}
         onToggle={dock.toggle}
         open={dock.open}
-        toggleLabel={dock.open ? wording.hideDock : wording.showDock}
+        hideLabel={wording.hideDock}
+        showLabel={wording.showDock}
       >
         <ContextComponent contexts={contexts} face={renderFace} nameOf={nameOf} />
         <Spec
