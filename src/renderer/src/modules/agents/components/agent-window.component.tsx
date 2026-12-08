@@ -1,15 +1,11 @@
-import { useState, type ReactElement, type ReactNode } from 'react';
-import { Field } from '../../../design-system/patterns/field.pattern';
+import type { ReactElement, ReactNode } from 'react';
 import { Window, type WindowMoves } from '../../../design-system/patterns/window.pattern';
 import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
-import { Card } from '../../../design-system/primitives/card.primitive';
-import { Columns } from '../../../design-system/primitives/columns.primitive';
-import { Disclosure } from '../../../design-system/primitives/disclosure.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
+import { Workbench } from '../../../design-system/primitives/workbench.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
-import { useText } from '../../language/hooks/use-text.hook';
 import type { Seats } from '../../projects/hooks/use-seats.hook';
 import { SectionComponent as TriggersComponent } from '../../triggers/components/section.component';
 import { useEditor, type AgentEditor } from '../hooks/use-editor.hook';
@@ -17,9 +13,8 @@ import { useWording } from '../hooks/use-wording.hook';
 import { AccessComponent } from './access.component';
 import { EvalsComponent } from './evals.component';
 import { IdentityComponent } from './identity.component';
-import { ModelComponent } from './model.component';
-import { PermissionsComponent } from './permissions.component';
 import { PromptComponent } from './prompt.component';
+import { RunsComponent } from './runs.component';
 import { RuntimeComponent } from './runtime.component';
 
 export interface AgentWindowProps {
@@ -88,39 +83,12 @@ function Header({
   );
 }
 
-/** As permissões, fechadas numa linha com quantas escolhas há (são longas para a coluna do lado). */
-function Permissions({ editor }: { readonly editor: AgentEditor }): ReactElement {
-  const text = useText();
-  const wording = useWording();
-  const [open, setOpen] = useState(false);
-  const harness = editor.draft.harness;
-  const count = (harness?.settings.length ?? 0) + (harness?.rules?.tools.length ?? 0);
-  return (
-    <Disclosure
-      label={text.permissions}
-      onToggle={() => setOpen(!open)}
-      open={open}
-      summary={
-        <>
-          <Text inline size="small">
-            {text.permissions}
-          </Text>
-          <Text inline size="small" tone="faint">
-            {wording.permissionsSummary(count)}
-          </Text>
-        </>
-      }
-    >
-      <PermissionsComponent editor={editor.draft} />
-    </Disclosure>
-  );
-}
-
 /**
  * Um agente aberto, já em edição: à esquerda, quem ele é (o rosto, que troca o ícone e a cor, o
- * nome, a descrição) e o prompt, lido formatado ou editado com a prévia ao lado; à direita (embaixo,
- * numa janela estreita), como ele roda, as permissões, os servidores MCP, os evals e, num projeto,
- * como ele roda para a pessoa e os gatilhos que o chamam. Um salvar só, no cabeçalho, grava tudo.
+ * nome, a descrição) e o prompt, o campo que ocupa a altura que sobra; numa coluna larga à direita
+ * (embaixo, numa janela estreita), como ele roda (o modelo, o esforço, as permissões), as
+ * ferramentas MCP, os evals e, num projeto, como ele roda para a pessoa e os gatilhos que o chamam.
+ * Um salvar só, no cabeçalho, grava tudo.
  */
 export function AgentWindowComponent(props: AgentWindowProps): ReactElement {
   const wording = useWording();
@@ -129,13 +97,14 @@ export function AgentWindowComponent(props: AgentWindowProps): ReactElement {
   const { draft } = editor;
   return (
     <Window
+      fill
       header={<Header close={props.close} editor={editor} seed={agent.slug} />}
       moves={props.moves}
     >
-      {editor.error !== null && <Text tone="danger">{editor.error}</Text>}
-      <Columns
+      <Workbench
         main={
           <>
+            {editor.error !== null && <Text tone="danger">{editor.error}</Text>}
             <IdentityComponent editor={draft} seed={agent.slug} />
             <PromptComponent
               onChange={(prompt) => draft.change({ prompt })}
@@ -145,12 +114,7 @@ export function AgentWindowComponent(props: AgentWindowProps): ReactElement {
         }
         side={
           <>
-            <Field title={wording.howItRuns}>
-              <Card>
-                <ModelComponent editor={draft} onConnect={props.onConnect} />
-              </Card>
-              <Permissions editor={editor} />
-            </Field>
+            <RunsComponent editor={draft} onConnect={props.onConnect} />
             {project !== undefined && props.seats && (
               <RuntimeComponent agent={agent} mine={props.seats.mine} onConnect={props.onConnect} />
             )}
@@ -161,6 +125,7 @@ export function AgentWindowComponent(props: AgentWindowProps): ReactElement {
             )}
           </>
         }
+        sideLabel={wording.howItRuns}
       />
     </Window>
   );

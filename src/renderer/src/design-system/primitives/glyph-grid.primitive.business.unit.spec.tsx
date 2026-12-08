@@ -34,7 +34,7 @@ describe('GlyphGrid', () => {
       'bot',
     );
     expect(container.querySelector('[data-glyph="bug"]')?.getAttribute('class')).toContain(
-      'text-mascot-sky size-6',
+      'text-mascot-sky size-5',
     );
     expect(container.textContent).toBe('');
   });

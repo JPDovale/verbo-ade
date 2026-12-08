@@ -5,7 +5,7 @@ import { TextField } from './text-field.primitive';
 
 const NOTHING = (): void => undefined;
 const INPUT =
-  'w-full min-w-0 rounded-md border border-line bg-chrome px-2.5 text-text outline-none placeholder:text-faint focus:border-accent h-8 text-sm';
+  'w-full min-w-0 border border-line bg-chrome px-2.5 text-text outline-none placeholder:text-faint focus:border-accent h-8 rounded-md text-sm';
 
 /** O campo que o TextField produz, achado pelo nome. */
 function inputOf(field: ReactElement, label: string): HTMLInputElement {

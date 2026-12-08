@@ -10,32 +10,40 @@ function Editing({ initial }: { readonly initial: string }) {
 }
 
 describe('PromptComponent', () => {
-  test('[PROMPT-BUS-U01] opens read, with the Markdown formatted and how many lines it has', () => {
+  test('[PROMPT-BUS-U01] the title with how many lines, and the text right in the field, with nothing to switch', () => {
     document.documentElement.lang = 'en';
     const { container } = render(<Editing initial={'# Revisora\n\n- bugs primeiro'} />);
     const view = within(container);
-    expect(view.getByRole('heading', { name: 'Revisora' }).tagName).toBe('H1');
-    expect(view.getByRole('listitem').textContent).toBe('bugs primeiro');
+    expect(view.getByText('Prompt').tagName).toBe('SPAN');
     expect(view.getByText('3 lines · Markdown').tagName).toBe('SPAN');
-    expect(view.getByRole('button', { name: 'Read' }).getAttribute('aria-pressed')).toBe('true');
-    expect(view.queryByRole('textbox')).toBeNull();
+    expect(view.getByDisplayValue('# Revisora - bugs primeiro')).toBe(
+      view.getByRole('textbox', { name: 'What this agent does' }),
+    );
+    expect(view.queryByRole('heading')).toBeNull();
+    expect(view.queryByRole('button')).toBeNull();
   });
 
-  test('[PROMPT-BUS-U02] editing, the text in a field beside the preview, which follows what is typed', () => {
+  test('[PROMPT-BUS-U02] the field fills the height left, in a monospaced font, and the count follows what is typed', () => {
     document.documentElement.lang = 'en';
     const { container } = render(<Editing initial="# Revisora" />);
     const view = within(container);
-    fireEvent.click(view.getByRole('button', { name: 'Edit' }));
     const field = view.getByRole('textbox', { name: 'What this agent does' });
-    fireEvent.change(field, { target: { value: '## Outra' } });
-    expect(view.getByRole('heading', { name: 'Outra' }).tagName).toBe('H2');
-    expect(view.getByText('Preview').tagName).toBe('P');
+    expect(
+      field.className.endsWith(
+        'min-h-96 flex-1 resize-none rounded-xl border border-line bg-chrome p-4 font-mono text-sm leading-relaxed focus:border-accent',
+      ),
+    ).toBe(true);
+    fireEvent.change(field, { target: { value: '## Outra\n\nmais' } });
+    expect(view.getByText('3 lines · Markdown').tagName).toBe('SPAN');
   });
 
-  test('[PROMPT-BUS-U03] an empty prompt says so', () => {
+  test('[PROMPT-BUS-U03] an empty prompt has no lines, and the field says what to write', () => {
     document.documentElement.lang = 'en';
     const { container } = render(<Editing initial="" />);
-    expect(within(container).getByText('No prompt yet.').tagName).toBe('P');
-    expect(within(container).getByText('0 lines · Markdown').tagName).toBe('SPAN');
+    const view = within(container);
+    expect(view.getByText('0 lines · Markdown').tagName).toBe('SPAN');
+    expect(
+      view.getByPlaceholderText('Describe its role, how it works and what it should never do.'),
+    ).toBe(view.getByRole('textbox', { name: 'What this agent does' }));
   });
 });

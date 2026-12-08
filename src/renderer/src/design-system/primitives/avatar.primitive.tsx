@@ -34,7 +34,9 @@ const SIZES = {
   small: { box: 'size-7 rounded-lg', asking: 'ring-2 ring-accent', dot: 'size-2 border-2' },
   /** Numa linha (a barra lateral). */
   medium: { box: 'size-10 rounded-xl', asking: 'ring-2 ring-accent', dot: 'size-2.5 border-2' },
-  /** Em destaque (a criação, a página do agente). */
+  /** Na edição do agente, ao lado do nome. */
+  face: { box: 'size-24 rounded-3xl', asking: 'ring-2 ring-accent', dot: 'size-4 border-4' },
+  /** Em destaque (a criação). */
   large: { box: 'size-36 rounded-4xl', asking: 'ring-2 ring-accent', dot: 'size-5 border-4' },
 } as const;
 

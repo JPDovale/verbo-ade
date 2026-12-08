@@ -6,7 +6,6 @@ export interface Wording {
   readonly automations: string;
   readonly automationsHint: string;
   readonly triggers: string;
-  readonly triggersHint: string;
   readonly noTriggers: string;
   readonly noProjects: string;
   readonly newTrigger: string;
@@ -59,8 +58,6 @@ export const enCatalog: Wording = {
   automationsHint:
     'Triggers of each project: a schedule, or the open pull requests, calling an agent. They live in .verbo/triggers and are versioned with the project; each person turns on the ones that run on their machine. A time missed while the machine was off runs as soon as it is back.',
   triggers: 'Triggers',
-  triggersHint:
-    'A schedule that calls this agent with its own instructions, in a new chat and a working copy of its own. Saved in .verbo/triggers, with the project; it runs on this machine only while it is on for you.',
   noTriggers: 'No trigger yet.',
   noProjects: 'Open a project to create triggers.',
   newTrigger: 'New trigger',

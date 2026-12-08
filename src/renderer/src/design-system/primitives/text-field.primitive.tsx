@@ -1,9 +1,11 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 
 const SIZES = {
-  normal: 'h-8 text-sm',
+  normal: 'h-8 rounded-md text-sm',
   /** O nome em destaque (o de um agente novo). */
-  large: 'h-10 text-base font-medium',
+  large: 'h-10 rounded-md text-base font-medium',
+  /** O nome como título (o de um agente na edição dele). */
+  title: 'h-10 rounded-lg text-xl font-medium',
 } as const;
 
 export interface TextFieldProps {
@@ -37,7 +39,7 @@ export function TextField({
   return (
     <input
       aria-label={label}
-      className={`w-full min-w-0 rounded-md border border-line bg-chrome px-2.5 text-text outline-none placeholder:text-faint focus:border-accent ${SIZES[size]}`}
+      className={`w-full min-w-0 border border-line bg-chrome px-2.5 text-text outline-none placeholder:text-faint focus:border-accent ${SIZES[size]}`}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
         if (event.key === 'Enter') onSubmit();

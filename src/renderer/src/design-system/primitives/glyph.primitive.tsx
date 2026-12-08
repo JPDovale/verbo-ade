@@ -39,6 +39,8 @@ const SIZES = {
   medium: 'size-5',
   /** Numa escolha (um quadrado clicável). */
   option: 'size-6',
+  /** No rosto em destaque da edição de um agente. */
+  face: 'size-11',
   large: 'size-18',
 } as const;
 

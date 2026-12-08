@@ -5,8 +5,6 @@ export const ptCatalog: Wording = {
   automationsHint:
     'Os gatilhos de cada projeto: um horário, ou os pull requests abertos, que chamam um agente. Eles ficam em .verbo/triggers, versionados com o projeto; cada pessoa liga os que disparam na máquina dela. Um horário perdido com a máquina desligada roda assim que ela volta.',
   triggers: 'Gatilhos',
-  triggersHint:
-    'Um horário que chama este agente com as instruções dele, num chat novo e numa cópia de trabalho só dele. Fica em .verbo/triggers, com o projeto; dispara nesta máquina só enquanto estiver ligado para você.',
   noTriggers: 'Nenhum gatilho ainda.',
   noProjects: 'Abra um projeto para criar gatilhos.',
   newTrigger: 'Novo gatilho',

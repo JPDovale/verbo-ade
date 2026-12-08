@@ -559,15 +559,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/columns.primitive.tsx": {
-      "code": "COLUMN",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/design-system/primitives/console.primitive.tsx": {
       "code": "CONSOL",
       "categories": {
@@ -894,15 +885,6 @@
     },
     "src/renderer/src/design-system/primitives/output.primitive.tsx": {
       "code": "OUTPUT",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/design-system/primitives/pair.primitive.tsx": {
-      "code": "PAIR",
       "categories": {
         "business": true,
         "validation": false,
@@ -1252,6 +1234,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/workbench.primitive.tsx": {
+      "code": "WORKBE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/agents/components/access.component.tsx": {
       "code": "AGACCC",
       "categories": {
@@ -1389,6 +1380,15 @@
     },
     "src/renderer/src/modules/agents/components/running.component.tsx": {
       "code": "AGRUNC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/components/runs.component.tsx": {
+      "code": "AGRUNS",
       "categories": {
         "business": true,
         "validation": false,

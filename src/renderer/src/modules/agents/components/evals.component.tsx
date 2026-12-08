@@ -1,10 +1,9 @@
 import { useState, type ReactElement } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
 import { Button } from '../../../design-system/primitives/button.primitive';
-import { Choice } from '../../../design-system/primitives/choice.primitive';
 import { Disclosure } from '../../../design-system/primitives/disclosure.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
-import { Row } from '../../../design-system/primitives/row.primitive';
+import { Segmented } from '../../../design-system/primitives/segmented.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { TextArea } from '../../../design-system/primitives/text-area.primitive';
@@ -12,6 +11,7 @@ import { TextField } from '../../../design-system/primitives/text-field.primitiv
 import type { AgentEval } from '../../../../../shared/schemas/agent.schema';
 import type { Evals } from '../hooks/use-evals.hook';
 import { useWording } from '../hooks/use-wording.hook';
+import { OptionsComponent } from './options.component';
 
 /** O texto com que um script novo começa: o shell, parando no primeiro erro. */
 const STARTER = '#!/bin/sh\nset -e\n\n';
@@ -19,7 +19,7 @@ const STARTER = '#!/bin/sh\nset -e\n\n';
 /** As rodadas que dá para escolher. */
 const ROUNDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
-/** Um eval da lista: o nome, o que ele roda, o botão de tirar e, num script, o texto dele, que se abre. */
+/** Um eval da lista: o nome e o que ele roda, o botão de tirar e, num script, o texto, que se abre. */
 function Entry({
   check,
   evals,
@@ -30,50 +30,63 @@ function Entry({
   const wording = useWording();
   const [open, setOpen] = useState(false);
   const file = check.script?.slice('evals/'.length);
+  const remove = (
+    <IconButton
+      icon="remove"
+      label={wording.removeEval(check.name)}
+      onPress={() => evals.remove(check.name)}
+      shape="tiny"
+      tone="danger"
+    />
+  );
   const summary = (
-    <Row>
-      <Text inline size="small">
-        {check.name}
-      </Text>
-      <Text inline size="small" tone="faint">
+    <>
+      <Text inline>{check.name}</Text>
+      <Text inline mono size="small" tone="faint">
         {check.script ?? `${wording.suite}: ${check.suite ?? ''}`}
       </Text>
-    </Row>
+    </>
   );
+  if (file === undefined)
+    return (
+      <Disclosure
+        action={remove}
+        label={check.name}
+        onToggle={() => setOpen(!open)}
+        open={open}
+        summary={summary}
+      >
+        <Text size="small" tone="faint">
+          {wording.suiteHint(check.suite ?? '')}
+        </Text>
+      </Disclosure>
+    );
   return (
-    <Stack direction="row" gap="tiny">
-      <Stack align="stretch" fill>
-        {file === undefined ? (
-          summary
-        ) : (
-          <Disclosure
-            label={check.name}
-            onToggle={() => setOpen(!open)}
-            open={open}
-            summary={summary}
-          >
-            <TextArea
-              label={wording.scriptText}
-              onChange={(text) => evals.editScript(file, text)}
-              value={evals.draft.scripts[file] ?? ''}
-              variant="code"
-            />
-          </Disclosure>
-        )}
-      </Stack>
-      <IconButton
-        icon="remove"
-        label={wording.removeEval(check.name)}
-        onPress={() => evals.remove(check.name)}
-        shape="small"
-        tone="danger"
+    <Disclosure
+      action={remove}
+      label={check.name}
+      onToggle={() => setOpen(!open)}
+      open={open}
+      summary={summary}
+    >
+      <TextArea
+        label={wording.scriptText}
+        onChange={(text) => evals.editScript(file, text)}
+        value={evals.draft.scripts[file] ?? ''}
+        variant="code"
       />
-    </Stack>
+    </Disclosure>
   );
 }
 
 /** O formulário de um eval novo: o nome e um script (com o texto) ou uma bateria dos testes. */
-function Adder({ evals }: { readonly evals: Evals }): ReactElement {
+function Adder({
+  evals,
+  onAdded,
+}: {
+  readonly evals: Evals;
+  readonly onAdded: () => void;
+}): ReactElement {
   const wording = useWording();
   const [name, setName] = useState('');
   const [kind, setKind] = useState<'script' | 'suite'>('script');
@@ -86,21 +99,21 @@ function Adder({ evals }: { readonly evals: Evals }): ReactElement {
     setName('');
     setText(STARTER);
     setSuite('');
+    onAdded();
   };
   return (
     <Stack align="stretch" gap="small">
       <Stack direction="row" gap="small">
         <TextField label={wording.evalName} onChange={setName} value={name} />
-        <Choice
-          label={wording.script}
-          onPress={() => setKind('script')}
-          pressed={kind === 'script'}
-        >
-          {wording.script}
-        </Choice>
-        <Choice label={wording.suite} onPress={() => setKind('suite')} pressed={kind === 'suite'}>
-          {wording.suite}
-        </Choice>
+        <Segmented
+          label={wording.evalKind}
+          onChoose={(id) => setKind(id === 'suite' ? 'suite' : 'script')}
+          options={[
+            { id: 'script', name: wording.script },
+            { id: 'suite', name: wording.suite },
+          ]}
+          selected={kind}
+        />
       </Stack>
       {kind === 'script' ? (
         <TextArea label={wording.scriptText} onChange={setText} value={text} variant="code" />
@@ -116,42 +129,37 @@ function Adder({ evals }: { readonly evals: Evals }): ReactElement {
   );
 }
 
-/** As rodadas de trabalho do agente: quantas, e a escolha de 1 a 10. */
+/** Até quantas rodadas o agente tem para os evals passarem, num seletor de 1 a 10. */
 function Rounds({ evals }: { readonly evals: Evals }): ReactElement {
   const wording = useWording();
+  const counts = ROUNDS.map(String);
   return (
-    <Stack align="stretch" gap="tiny">
-      <Text size="small" tone="muted">
-        {wording.attempts(evals.draft.attempts)}
+    <Stack direction="row" gap="tiny">
+      <Text inline size="small" tone="muted">
+        {wording.rounds}
       </Text>
-      <Stack direction="row" gap="tiny" wrap>
-        {ROUNDS.map((count) => (
-          <Choice
-            key={count}
-            label={wording.attempts(count)}
-            onPress={() => evals.setAttempts(count)}
-            pressed={evals.draft.attempts === count}
-          >
-            {String(count)}
-          </Choice>
-        ))}
-      </Stack>
+      <OptionsComponent
+        label={wording.attempts(evals.draft.attempts)}
+        names={Object.fromEntries(counts.map((count) => [count, count]))}
+        onChoose={(id) => evals.setAttempts(Number(id))}
+        options={counts}
+        selected={String(evals.draft.attempts)}
+        variant="chip"
+      />
     </Stack>
   );
 }
 
 /**
- * Os evals de um agente, na edição dele: o que eles são, as rodadas de trabalho, a lista (cada script
- * se abre para editar) e o formulário de um novo. Gravam junto com o agente, no salvar da janela: o
- * `agent.md` e a pasta `evals/` dele, versionados com o agente.
+ * Os evals de um agente, na coluna do lado da edição dele: a lista (cada script se abre para
+ * editar), até quantas rodadas para passarem e o "Novo eval", que abre o formulário. Gravam junto
+ * com o agente, no salvar da janela: o `agent.md` e a pasta `evals/` dele.
  */
 export function EvalsComponent({ evals }: { readonly evals: Evals }): ReactElement {
   const wording = useWording();
+  const [adding, setAdding] = useState(false);
   return (
     <Field title={wording.evals}>
-      <Text size="small" tone="muted">
-        {wording.evalsHint}
-      </Text>
       {evals.draft.evals.length === 0 && (
         <Text size="small" tone="faint">
           {wording.noEvals}
@@ -160,8 +168,13 @@ export function EvalsComponent({ evals }: { readonly evals: Evals }): ReactEleme
       {evals.draft.evals.map((check) => (
         <Entry check={check} evals={evals} key={check.name} />
       ))}
-      <Rounds evals={evals} />
-      <Adder evals={evals} />
+      {evals.draft.evals.length > 0 && <Rounds evals={evals} />}
+      <Stack direction="row">
+        <Button icon="add" onPress={() => setAdding(!adding)} variant="quiet">
+          {wording.newEval}
+        </Button>
+      </Stack>
+      {adding && <Adder evals={evals} onAdded={() => setAdding(false)} />}
     </Field>
   );
 }

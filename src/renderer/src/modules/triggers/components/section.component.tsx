@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
-import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import { useLibrary } from '../hooks/use-library.hook';
 import { useWording } from '../hooks/use-wording.hook';
@@ -15,7 +14,7 @@ export interface SectionProps {
 }
 
 /**
- * Os gatilhos de um agente do projeto, na janela dele: o que eles são, os que chamam o agente (cada
+ * Os gatilhos de um agente do projeto, na janela dele: os que chamam o agente (cada
  * um com o liga/desliga da pessoa, disparar agora, editar e apagar) e criar um novo para ele.
  */
 export function SectionComponent({ agent, project, onOpen }: SectionProps): ReactElement {
@@ -23,9 +22,6 @@ export function SectionComponent({ agent, project, onOpen }: SectionProps): Reac
   const library = useLibrary(project);
   return (
     <Field title={wording.triggers}>
-      <Text size="small" tone="muted">
-        {wording.triggersHint}
-      </Text>
       <ListComponent
         agents={[agent]}
         library={library}

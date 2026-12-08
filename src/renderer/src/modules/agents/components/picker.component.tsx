@@ -93,8 +93,8 @@ function Chosen({
 /**
  * O seletor de modelo: a marca dos provedores com conta conectada numa barra à esquerda e os modelos
  * do aberto à direita. Com as contas (num chat), a barra tem uma entrada por conta, e escolher um
- * modelo escolhe a conta junto. Numa linha de configuração (`field`) ou dentro da caixa de mensagem
- * (`chip`), menor e abrindo para cima.
+ * modelo escolhe a conta junto. Numa linha de configuração (`field`), sozinho na largura toda de uma
+ * coluna (`wide`) ou dentro da caixa de mensagem (`chip`), menor e abrindo para cima.
  */
 export function PickerComponent({
   editor,
@@ -103,7 +103,7 @@ export function PickerComponent({
 }: {
   readonly editor: DraftEditor;
   readonly accounts?: Accounts | undefined;
-  readonly variant?: 'field' | 'chip';
+  readonly variant?: 'field' | 'chip' | 'wide';
 }): ReactElement {
   const text = useText();
   const { draft, models, harnesses } = editor;

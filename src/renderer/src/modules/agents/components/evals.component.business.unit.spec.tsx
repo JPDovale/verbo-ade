@@ -69,13 +69,15 @@ function editor(agent: Agent = DEV) {
 }
 
 describe('EvalsComponent (agents)', () => {
-  test('[AGEVLC-BUS-U01] lists the evals with what each runs, and the rounds of work', async () => {
+  test('[AGEVLC-BUS-U01] lists the evals with what each runs, and up to how many rounds they have to pass', async () => {
     document.documentElement.lang = 'en';
     const { view } = editor();
     await waitFor(() => expect(view.getByRole('button', { name: 'Lint' }).tagName).toBe('BUTTON'));
     expect(view.getByText('evals/lint.sh').tagName).toBe('SPAN');
     expect(view.getByText('Test suite: unit').tagName).toBe('SPAN');
-    expect(view.getByText('2 rounds of work').tagName).toBe('P');
+    expect(view.getByText('Rounds to pass').tagName).toBe('SPAN');
+    expect(view.getByRole('button', { name: 'Up to 2 rounds to pass' }).textContent).toBe('2');
+    expect(view.queryByLabelText('Name')).toBeNull();
     expect(view.getByRole('button', { name: 'save' }).hasAttribute('disabled')).toBe(true);
   });
 
@@ -83,12 +85,15 @@ describe('EvalsComponent (agents)', () => {
     document.documentElement.lang = 'en';
     const { view, saved } = editor();
     await waitFor(() => expect(view.getByRole('button', { name: 'Lint' }).tagName).toBe('BUTTON'));
+    fireEvent.click(view.getByRole('button', { name: 'New eval' }));
     fireEvent.change(view.getByLabelText('Name'), { target: { value: 'Tipos' } });
     fireEvent.change(view.getByLabelText('Script (runs by its shebang, or by sh)'), {
       target: { value: '#!/bin/sh\ntsc --noEmit\n' },
     });
     fireEvent.click(view.getByRole('button', { name: 'Add eval' }));
-    fireEvent.click(view.getByRole('button', { name: '1 round of work' }));
+    expect(view.queryByLabelText('Name')).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Up to 2 rounds to pass' }));
+    fireEvent.click(view.getByRole('button', { name: '1' }));
     fireEvent.click(view.getByRole('button', { name: 'save' }));
     await waitFor(() => expect(view.getByText('saved').tagName).toBe('SPAN'));
     expect(saved).toStrictEqual([
@@ -116,6 +121,7 @@ describe('EvalsComponent (agents)', () => {
       },
     );
     fireEvent.click(view.getByRole('button', { name: 'Tirar Unitários' }));
+    fireEvent.click(view.getByRole('button', { name: 'Novo eval' }));
     fireEvent.change(view.getByLabelText('Nome'), { target: { value: 'E2E' } });
     fireEvent.click(view.getByRole('button', { name: 'Bateria de testes' }));
     fireEvent.change(view.getByLabelText('Id da bateria (do .verbo/sandbox.yaml)'), {

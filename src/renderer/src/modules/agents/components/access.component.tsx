@@ -1,7 +1,10 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
-import { Card } from '../../../design-system/primitives/card.primitive';
+import { Button } from '../../../design-system/primitives/button.primitive';
+import { Disclosure } from '../../../design-system/primitives/disclosure.primitive';
+import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Option } from '../../../design-system/primitives/option.primitive';
+import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { McpAccess, McpServer } from '../../../../../shared/schemas/mcp.schema';
@@ -69,44 +72,88 @@ function ToolList({
   );
 }
 
-/** Um servidor oferecido: liberar (ou tirar) e, liberado, as ferramentas dele. */
-function ServerAccess({
-  offered,
+/** Um servidor liberado: o nome e quantas ferramentas, que se abre nelas, e o botão de tirar. */
+function Granted({
   granted,
   tools,
   onChange,
-  onInspect,
 }: {
-  readonly offered: Offered;
-  readonly granted: McpAccess | undefined;
+  readonly granted: McpAccess;
   readonly tools: Tools | undefined;
   readonly onChange: (access: McpAccess | null) => void;
-  readonly onInspect: () => void;
 }): ReactElement {
-  const { server } = offered;
   const wording = useWording();
-  const detail =
-    granted?.tools === undefined ? wording.allTools : wording.someTools(granted.tools.length);
+  const [open, setOpen] = useState(false);
+  return (
+    <Disclosure
+      action={
+        <IconButton
+          icon="remove"
+          label={wording.revokeServer(granted.server)}
+          onPress={() => onChange(null)}
+          shape="tiny"
+          tone="danger"
+        />
+      }
+      label={`${granted.server}: ${wording.chooseTools}`}
+      onToggle={() => setOpen(!open)}
+      open={open}
+      summary={
+        <>
+          <Text inline>{granted.server}</Text>
+          <Spacer />
+          <Text inline size="small" tone="faint">
+            {granted.tools === undefined
+              ? wording.allTools
+              : wording.someTools(granted.tools.length)}
+          </Text>
+        </>
+      }
+    >
+      <ToolList granted={granted} onChange={onChange} tools={tools} />
+    </Disclosure>
+  );
+}
+
+/** Os servidores ainda sem acesso, abertos pelo "Dar acesso": escolher um o libera. */
+function Offer({
+  servers,
+  onGrant,
+}: {
+  readonly servers: readonly Offered[];
+  readonly onGrant: (name: string) => void;
+}): ReactElement | null {
+  const wording = useWording();
+  const [open, setOpen] = useState(false);
+  if (servers.length === 0) return null;
   return (
     <Stack align="stretch" gap="none">
-      <Option
-        description={granted ? detail : targetOf(server)}
-        label={server.name}
-        onPress={() => {
-          if (granted) return onChange(null);
-          onChange({ server: server.name });
-          onInspect();
-        }}
-        selected={granted !== undefined}
-      />
-      {granted && <ToolList granted={granted} onChange={onChange} tools={tools} />}
+      <Stack direction="row">
+        <Button icon="add" onPress={() => setOpen(!open)} variant="quiet">
+          {wording.grantServer}
+        </Button>
+      </Stack>
+      {open &&
+        servers.map(({ server }) => (
+          <Option
+            description={targetOf(server)}
+            key={server.name}
+            label={server.name}
+            onPress={() => {
+              setOpen(false);
+              onGrant(server.name);
+            }}
+            selected={false}
+          />
+        ))}
     </Stack>
   );
 }
 
 /**
- * O acesso do agente novo aos servidores MCP: os servidores das contas do provedor do modelo
- * escolhido, cada um liberado ou não e, liberado, todas as ferramentas ou só as marcadas.
+ * O acesso do agente aos servidores MCP das contas do provedor do modelo: os liberados, cada um numa
+ * linha com quantas ferramentas ele usa (que se abre para marcar quais) e o botão de tirar; embaixo,
+ * dar acesso a um dos outros.
  */
 export function AccessComponent({ editor }: { readonly editor: DraftEditor }): ReactElement {
   const wording = useWording();
@@ -117,28 +164,31 @@ export function AccessComponent({ editor }: { readonly editor: DraftEditor }): R
     const others = mcp.filter((item) => item.server !== name);
     editor.change({ mcp: access ? [...others, access] : others });
   };
+  const offered = catalog.servers.filter(
+    ({ server }) => !mcp.some((item) => item.server === server.name),
+  );
   return (
     <Field title={wording.mcp}>
-      <Text size="small" tone="faint">
-        {wording.mcpHint}
-      </Text>
-      <Card>
-        {catalog.servers.length === 0 && (
-          <Text size="small" tone="faint">
-            {wording.noMcp}
-          </Text>
-        )}
-        {catalog.servers.map((offered) => (
-          <ServerAccess
-            granted={mcp.find((item) => item.server === offered.server.name)}
-            key={offered.server.name}
-            offered={offered}
-            onChange={(access) => change(offered.server.name, access)}
-            onInspect={() => catalog.inspect(offered.server.name)}
-            tools={catalog.tools[offered.server.name]}
-          />
-        ))}
-      </Card>
+      {catalog.servers.length === 0 && (
+        <Text size="small" tone="faint">
+          {wording.noMcp}
+        </Text>
+      )}
+      {mcp.map((granted) => (
+        <Granted
+          granted={granted}
+          key={granted.server}
+          onChange={(access) => change(granted.server, access)}
+          tools={catalog.tools[granted.server]}
+        />
+      ))}
+      <Offer
+        onGrant={(name) => {
+          change(name, { server: name });
+          catalog.inspect(name);
+        }}
+        servers={offered}
+      />
     </Field>
   );
 }

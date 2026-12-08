@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 
-/** Um bloco de leitura, destacado do fundo pela cor e com respiro (o prompt formatado de um agente). */
+/** Um painel destacado do fundo pela cor, com o que ele tem empilhado (a escolha do ícone de um agente). */
 export function Surface({ children }: { readonly children: ReactNode }): ReactElement {
-  return <div className="flex min-w-0 flex-col rounded-xl bg-surface px-5 py-4">{children}</div>;
+  return <div className="flex min-w-0 flex-col gap-3 rounded-xl bg-surface p-3.5">{children}</div>;
 }

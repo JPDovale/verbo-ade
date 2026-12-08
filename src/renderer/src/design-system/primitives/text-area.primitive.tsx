@@ -7,11 +7,11 @@ const VARIANTS = {
   /** Com borda própria e em fonte monoespaçada (um script). */
   code: 'min-h-28 resize-y rounded-md border border-line bg-chrome px-2.5 py-2 font-mono text-xs focus:border-accent',
   /**
-   * Um documento em fonte monoespaçada (o prompt de um agente em Markdown): alto, e cresce com o
-   * texto em vez de rolar por dentro.
+   * Um documento em fonte monoespaçada (o prompt de um agente em Markdown): ocupa a altura que sobra
+   * (nunca menos que 24rem) e rola por dentro.
    */
   document:
-    'field-sizing-content min-h-96 resize-none rounded-xl border border-line bg-chrome px-4 py-3 font-mono text-sm leading-relaxed focus:border-accent',
+    'min-h-96 flex-1 resize-none rounded-xl border border-line bg-chrome p-4 font-mono text-sm leading-relaxed focus:border-accent',
   /**
    * Sem borda nem fundo, para morar dentro de uma caixa (a mensagem de um chat): cresce com o texto,
    * até mais da metade da janela.

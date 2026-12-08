@@ -163,7 +163,7 @@ describe('WindowComponent', () => {
     const view = within(container);
     expect(view.getByRole('banner').textContent).toBe('RevisoraVegaSave');
     expect(view.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
-    expect(view.getByDisplayValue('Revisora')).toBe(view.getByLabelText('Agent name'));
+    expect(view.getByDisplayValue('Revisora')).toBe(view.getByLabelText('Name'));
     fireEvent.click(view.getByRole('button', { name: 'Maximize' }));
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
     expect(asked).toStrictEqual(['maximize', 'close']);

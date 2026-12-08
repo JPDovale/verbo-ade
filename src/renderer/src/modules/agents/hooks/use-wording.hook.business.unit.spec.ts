@@ -6,7 +6,7 @@ describe('useWording (agents)', () => {
   test('[AGWRDH-BUS-U01] speaks English by default, counting the tools an agent gets', () => {
     document.documentElement.lang = 'en';
     const { result } = renderHook(() => useWording());
-    expect(result.current.mcp).toBe('MCP servers');
+    expect(result.current.mcp).toBe('Tools (MCP)');
     expect(result.current.allTools).toBe('All tools');
     expect(result.current.someTools(1)).toBe('1 tool');
     expect(result.current.someTools(4)).toBe('4 tools');
@@ -25,15 +25,15 @@ describe('useWording (agents)', () => {
     document.documentElement.lang = 'en';
     const english = renderHook(() => useWording()).result.current;
     expect([english.attempts(1), english.attempts(3), english.removeEval('Lint')]).toStrictEqual([
-      '1 round of work',
-      '3 rounds of work',
+      'Up to 1 round to pass',
+      'Up to 3 rounds to pass',
       'Remove Lint',
     ]);
     document.documentElement.lang = 'pt';
     const portuguese = renderHook(() => useWording()).result.current;
     expect([portuguese.attempts(1), portuguese.attempts(2), portuguese.save]).toStrictEqual([
-      '1 rodada de trabalho',
-      '2 rodadas de trabalho',
+      'Até 1 rodada para passarem',
+      'Até 2 rodadas para passarem',
       'Salvar',
     ]);
     document.documentElement.lang = 'en';

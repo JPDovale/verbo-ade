@@ -1,6 +1,5 @@
 import { icons } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
-import { Choice } from './choice.primitive';
 import { Glyph, type GlyphProps } from './glyph.primitive';
 
 /** Quantos ícones a busca mostra de uma vez: o resto aparece ao refinar. */
@@ -46,7 +45,8 @@ export interface GlyphGridProps {
 
 /**
  * A escolha do ícone de um agente entre todos os do Lucide: os sugeridos ou os que a busca acha, cada
- * um um quadrado clicável na cor do agente; o escolhido fica destacado e à frente.
+ * um um quadrado clicável na cor do agente, numa grade densa que preenche a largura; o escolhido
+ * fica com o contorno de destaque e à frente.
  */
 export function GlyphGrid({
   query,
@@ -61,11 +61,19 @@ export function GlyphGrid({
   return (
     <div className="flex flex-col gap-2">
       {names.length === 0 && empty}
-      <div className="flex flex-wrap gap-0.5">
+      <div className="grid grid-cols-glyphs gap-1">
         {shown.map((icon) => (
-          <Choice key={icon} label={icon} onPress={() => onChoose(icon)} pressed={icon === chosen}>
-            <Glyph color={color} name={icon} size="option" />
-          </Choice>
+          <button
+            aria-label={icon}
+            aria-pressed={icon === chosen}
+            className={`flex h-10 items-center justify-center rounded-lg border transition-colors ${icon === chosen ? 'border-accent' : 'border-transparent hover:bg-line'}`}
+            key={icon}
+            onClick={() => onChoose(icon)}
+            title={icon}
+            type="button"
+          >
+            <Glyph color={color} name={icon} size="medium" />
+          </button>
         ))}
       </div>
     </div>

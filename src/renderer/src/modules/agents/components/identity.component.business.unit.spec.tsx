@@ -40,27 +40,36 @@ beforeEach(() => {
 });
 
 describe('IdentityComponent', () => {
-  test('[AGIDEN-BUS-U01] the name, the codename and the description of the agent, which change the draft', async () => {
+  test('[AGIDEN-BUS-U01] the name, large, and the description of the agent, which change the draft', async () => {
     document.documentElement.lang = 'en';
     const { container } = render(<Editing />);
     await act(() => Promise.resolve());
     const view = within(container);
-    expect(view.getByDisplayValue('Revisora')).toBe(view.getByLabelText('Agent name'));
-    expect(view.getByText('Codename: Vega').tagName).toBe('P');
-    fireEvent.change(view.getByLabelText('Description'), { target: { value: 'Outra linha' } });
-    fireEvent.change(view.getByLabelText('Agent name'), { target: { value: 'Chefe' } });
+    expect(view.getByDisplayValue('Revisora')).toBe(view.getByLabelText('Name'));
+    expect(
+      view.getByLabelText('Name').className.endsWith('h-10 rounded-lg text-xl font-medium'),
+    ).toBe(true);
+    const description = 'Description — shows on the gallery card and to whoever delegates';
+    fireEvent.change(view.getByLabelText(description), { target: { value: 'Outra linha' } });
+    fireEvent.change(view.getByLabelText('Name'), { target: { value: 'Chefe' } });
     expect(view.getByRole('status').textContent).toBe('Chefe|Outra linha');
   });
 
-  test('[AGIDEN-BUS-U02] pressing the face opens the choice of icon and colour, and Done closes it', async () => {
+  test('[AGIDEN-BUS-U02] pressing the face opens, below, the search, the icons and the colours; a choice changes the draft, and Done closes it', async () => {
     document.documentElement.lang = 'en';
     const { container } = render(<Editing />);
     await act(() => Promise.resolve());
     const view = within(container);
-    expect(view.queryByText('Icon')).toBeNull();
-    fireEvent.click(view.getByRole('button', { name: 'Change icon and colour' }));
-    expect(view.getByText('Icon').tagName).toBe('P');
+    expect(view.queryByRole('searchbox')).toBeNull();
+    const face = view.getByRole('button', { name: 'Change icon and colour' });
+    fireEvent.click(face);
+    expect(face.getAttribute('aria-expanded')).toBe('true');
+    expect(view.getByRole('searchbox', { name: 'Search the Lucide icons' }).tagName).toBe('INPUT');
+    fireEvent.click(view.getByRole('button', { name: 'rocket' }));
+    fireEvent.click(view.getByRole('button', { name: 'Pink' }));
+    expect(face.querySelector('[data-avatar]')?.getAttribute('data-avatar')).toBe('rocket');
+    expect(view.getByRole('button', { name: 'Pink' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(view.getByRole('button', { name: 'Done' }));
-    expect(view.queryByText('Icon')).toBeNull();
+    expect(view.queryByRole('searchbox')).toBeNull();
   });
 });

@@ -22,7 +22,7 @@ describe('EditPress', () => {
     );
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(button.className).toBe(
-      'relative flex shrink-0 rounded-4xl outline-2 outline-offset-4 transition outline-accent',
+      'relative flex shrink-0 rounded-3xl outline-1 transition outline-accent',
     );
   });
 });

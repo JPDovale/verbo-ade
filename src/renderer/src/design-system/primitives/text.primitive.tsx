@@ -24,6 +24,8 @@ export interface TextProps {
   readonly inline?: boolean;
   /** Algarismos da mesma largura (datas e números que se alinham entre linhas). */
   readonly numeric?: boolean;
+  /** Em fonte monoespaçada (um caminho, um comando). */
+  readonly mono?: boolean;
   /** Um parágrafo cortado nessas linhas, com reticências (o começo do prompt de um agente). */
   readonly lines?: keyof typeof CLAMPS | undefined;
 }
@@ -37,9 +39,10 @@ export function Text({
   tone = 'default',
   inline = false,
   numeric = false,
+  mono = false,
   lines,
 }: TextProps): ReactElement {
-  const className = `${SIZES[size]} ${TONES[tone]}${numeric ? ' tabular-nums' : ''}`;
+  const className = `${SIZES[size]} ${TONES[tone]}${numeric ? ' tabular-nums' : ''}${mono ? ' font-mono' : ''}`;
   if (inline) return <span className={`min-w-0 truncate ${className}`}>{children}</span>;
   return <p className={lines ? `${className} ${CLAMPS[lines]}` : className}>{children}</p>;
 }

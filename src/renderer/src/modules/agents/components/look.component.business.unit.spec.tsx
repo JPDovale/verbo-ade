@@ -49,7 +49,7 @@ describe('LookComponent', () => {
     expect(iconsOf(container).slice(0, 3)).toStrictEqual(['bot', 'code', 'terminal']);
     expect(view.getAllByRole('button')).toHaveLength(76);
     expect(pressedOf(container)).toStrictEqual(['bot', 'Red']);
-    expect(classOf(container, 'rocket').endsWith('shrink-0 text-mascot-red size-6')).toBe(true);
+    expect(classOf(container, 'rocket').endsWith('shrink-0 text-mascot-red size-5')).toBe(true);
   });
 
   test('[LOOK-BUS-U02] choosing an icon marks it', () => {
@@ -75,6 +75,6 @@ describe('LookComponent', () => {
     const { container } = render(<Harness />);
     fireEvent.click(within(container).getByRole('button', { name: 'Mint' }));
     expect(pressedOf(container)).toStrictEqual(['bot', 'Mint']);
-    expect(classOf(container, 'zap').endsWith('shrink-0 text-mascot-mint size-6')).toBe(true);
+    expect(classOf(container, 'zap').endsWith('shrink-0 text-mascot-mint size-5')).toBe(true);
   });
 });
