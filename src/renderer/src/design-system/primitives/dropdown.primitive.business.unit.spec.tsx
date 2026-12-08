@@ -211,4 +211,44 @@ describe('Dropdown', () => {
     expect(heading?.textContent).toBe('SandboxO que os comandos podem tocar.');
     expect(heading?.parentElement?.firstElementChild).toBe(heading);
   });
+
+  test('[DROPDO-BUS-U11] actions sit at the foot of the list, after a line; choosing one closes the list and does it, without choosing an option', () => {
+    const chosen: string[] = [];
+    const done: string[] = [];
+    const { container } = render(
+      <Dropdown
+        actions={[
+          { id: 'open', icon: 'add', label: 'Abrir projeto', onChoose: () => done.push('open') },
+          {
+            id: 'close',
+            icon: 'close',
+            label: 'Fechar Loja',
+            tone: 'danger',
+            onChoose: () => done.push('close'),
+          },
+        ]}
+        items={ITEMS}
+        label="Projeto"
+        onChoose={(id) => chosen.push(id)}
+        selected="dusk"
+        value="Crepúsculo"
+      />,
+    );
+    const view = within(container);
+    fireEvent.click(view.getByRole('button', { name: 'Projeto' }));
+    const open = view.getByRole('button', { name: 'Abrir projeto' });
+    expect(open.parentElement?.className).toBe(
+      'mt-0.5 flex flex-col gap-0.5 border-t border-line pt-1',
+    );
+    expect(open.className).toBe(
+      'flex h-9 shrink-0 items-center gap-2 rounded-lg px-1.5 text-left transition-colors hover:bg-line text-text',
+    );
+    expect(view.getByRole('button', { name: 'Fechar Loja' }).className).toBe(
+      'flex h-9 shrink-0 items-center gap-2 rounded-lg px-1.5 text-left transition-colors hover:bg-line text-danger',
+    );
+    fireEvent.click(open);
+    expect(view.queryByRole('button', { name: 'Abrir projeto' })).toBe(null);
+    expect(done).toStrictEqual(['open']);
+    expect(chosen).toStrictEqual([]);
+  });
 });

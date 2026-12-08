@@ -802,6 +802,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/matrix.primitive.tsx": {
+      "code": "MATRIX",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/menu.primitive.tsx": {
       "code": "MENU",
       "categories": {
@@ -831,15 +840,6 @@
     },
     "src/renderer/src/design-system/primitives/nav-action.primitive.tsx": {
       "code": "NAVACT",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/design-system/primitives/nav-group.primitive.tsx": {
-      "code": "NAVGRO",
       "categories": {
         "business": true,
         "validation": false,
@@ -903,6 +903,15 @@
     },
     "src/renderer/src/design-system/primitives/panel.primitive.tsx": {
       "code": "PANEL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/pill.primitive.tsx": {
+      "code": "PILL",
       "categories": {
         "business": true,
         "validation": false,
@@ -975,6 +984,24 @@
     },
     "src/renderer/src/design-system/primitives/row.primitive.tsx": {
       "code": "ROW",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/screen.primitive.tsx": {
+      "code": "SCREEN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/sheet.primitive.tsx": {
+      "code": "SHEET",
       "categories": {
         "business": true,
         "validation": false,
@@ -1398,6 +1425,15 @@
     },
     "src/renderer/src/modules/agents/hooks/use-tiles.hook.ts": {
       "code": "USETIL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/hooks/use-tools.hook.ts": {
+      "code": "AGTOOH",
       "categories": {
         "business": true,
         "validation": false,
@@ -2251,6 +2287,24 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/projects/components/run-detail.component.tsx": {
+      "code": "RUNDET",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/run-window.component.tsx": {
+      "code": "RUNWIN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/projects/components/run.component.tsx": {
       "code": "RUN0",
       "categories": {
@@ -2316,6 +2370,15 @@
     },
     "src/renderer/src/modules/projects/components/status.component.tsx": {
       "code": "STAT1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/switcher.component.tsx": {
+      "code": "PJSWTC",
       "categories": {
         "business": true,
         "validation": false,
@@ -2424,6 +2487,15 @@
     },
     "src/renderer/src/modules/projects/hooks/use-opened.hook.ts": {
       "code": "PJOPNK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-place.hook.ts": {
+      "code": "PJPLCH",
       "categories": {
         "business": true,
         "validation": false,
@@ -3439,6 +3511,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/handlers/steer.handler.ts": {
+      "code": "STEER",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/handlers/stop.handler.ts": {
       "code": "CHSTPH",
       "categories": {
@@ -3514,7 +3595,9 @@
     "src/server/modules/chats/services/advance.service.ts": {
       "code": "CHADVC",
       "categories": {
-        "business": true
+        "business": true,
+        "validation": false,
+        "contract": false
       },
       "level": "unit"
     },
@@ -3925,6 +4008,15 @@
     },
     "src/server/modules/chats/services/statuses.service.ts": {
       "code": "STAT4",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/steer.service.ts": {
+      "code": "STEE0",
       "categories": {
         "business": true,
         "validation": false,
@@ -4708,6 +4800,15 @@
     },
     "src/server/modules/metrics/services/link.service.ts": {
       "code": "LINK0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/metrics/services/publish.service.ts": {
+      "code": "PUBLIS",
       "categories": {
         "business": true,
         "validation": false,
@@ -6551,6 +6652,15 @@
       },
       "level": "unit"
     },
+    "src/server/shared/providers/documents/adapters/watched.adapter.ts": {
+      "code": "WATCHE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/shared/providers/git/adapters/exec-file.adapter.ts": {
       "code": "GITEFA",
       "categories": {
@@ -6859,6 +6969,15 @@
     },
     "src/shared/kernel/harness.ts": {
       "code": "HRNSCH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/inbox.ts": {
+      "code": "INBOX",
       "categories": {
         "business": true,
         "validation": false,

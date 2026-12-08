@@ -80,7 +80,7 @@ const HARNESSES: Record<string, unknown> = {
 };
 
 describe('AppView', () => {
-  test('[SHAPPV-BUS-U10] the project metrics button opens that project’s report beside the chat tools', async () => {
+  test('[SHAPPV-BUS-U10] with a project chosen next to the brand, its metrics button in the activity bar opens its report', async () => {
     const project = '/home/ana/Loja';
     const calls = mainAnswering({
       ...answers,
@@ -98,6 +98,9 @@ describe('AppView', () => {
       }),
     });
     const view = within(render(<AppView />).container);
+    expect(view.queryByRole('button', { name: 'Metrics for Loja' })).toBe(null);
+    fireEvent.click(await view.findByRole('button', { name: 'Project' }));
+    fireEvent.click(view.getByText('ana'));
     fireEvent.click(await view.findByRole('button', { name: 'Metrics for Loja' }));
     expect(
       (await view.findByText('No completed tasks recorded for this project yet.')).tagName,
@@ -204,7 +207,7 @@ describe('AppView', () => {
     expect(view.getByRole('navigation', { name: 'Agents' })).toBeInstanceOf(HTMLElement);
   });
 
-  test('[SHAPPV-BUS-U07] with a provider connected, the + of the personal space starts a chat in its window, with the box to write it; the sidebar lists it only once it is born', async () => {
+  test('[SHAPPV-BUS-U07] with a provider connected, New chat starts a chat of the personal place in its window, with the box to write it; the sidebar lists it only once it is born', async () => {
     mainAnswering({
       ...answers,
       'connections:list': ok({
@@ -217,15 +220,14 @@ describe('AppView', () => {
     const view = within(container);
     await waitFor(() => expect(document.documentElement.lang).toBe('en'));
     expect(view.getByRole('button', { name: 'Agents' }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(await view.findByRole('button', { name: 'New chat in Personal' }));
+    const sidebar = within(await view.findByRole('navigation', { name: 'Agents' }));
+    fireEvent.click(await sidebar.findByRole('button', { name: 'New chat' }));
     expect(await view.findByText('A chat of its own')).toBeInstanceOf(HTMLParagraphElement);
-    expect(view.getByRole('navigation', { name: 'Agents' }).textContent).toBe(
-      'New projectPersonal– ~/.verbo-ade',
-    );
+    expect(view.getByRole('navigation', { name: 'Agents' }).textContent).toBe('New chat');
     expect(view.getByLabelText('Message').tagName).toBe('TEXTAREA');
   });
 
-  test('[SHAPPV-BUS-U08] each project has its own group, with its agents and only its chats, beside the personal one', async () => {
+  test('[SHAPPV-BUS-U08] the sidebar shows only the place chosen next to the brand: the personal one first, then the chosen project, with its agents and only its chats, remembered on this device', async () => {
     const shop = '/home/ana/loja';
     const chat = { title: '', runtime: CHAT_RUNTIME, createdAt: '2026-11-27T09:00:00.000Z' };
     const calls = mainAnswering({
@@ -241,26 +243,32 @@ describe('AppView', () => {
         iterating: [],
       }),
     });
-    const { container } = render(<AppView />);
+    const { container, unmount } = render(<AppView />);
     const view = within(container);
-    const groupOf = (name: string) =>
-      within(view.getByText(name).closest('section') ?? document.body);
-    expect(await view.findByText('Da loja')).toBeInstanceOf(HTMLElement);
     expect(await view.findByText('Do dia a dia')).toBeInstanceOf(HTMLElement);
-    expect(groupOf('Loja').queryByText('Do dia a dia')).toBe(null);
-    expect(groupOf('Personal').queryByText('Da loja')).toBe(null);
-    expect(groupOf('Loja').getByText('Da loja')).toBeInstanceOf(HTMLElement);
-    expect(groupOf('Personal').getByText('Do dia a dia')).toBeInstanceOf(HTMLElement);
+    expect(view.queryByText('Da loja')).toBe(null);
+    const project = view.getByRole('button', { name: 'Project' });
+    expect(project.textContent).toBe('Personal');
+    fireEvent.click(project);
+    fireEvent.click(view.getByText('ana'));
+    expect(await view.findByText('Da loja')).toBeInstanceOf(HTMLElement);
+    expect(view.queryByText('Do dia a dia')).toBe(null);
+    expect(project.textContent).toBe('Loja');
     const inputsOf = (channel: string): string[] =>
       calls.filter((call) => call.channel === channel).map((call) => JSON.stringify(call.input));
+    const loja = JSON.stringify({ project: shop });
     await waitFor(() =>
-      expect(new Set(inputsOf('agents:list'))).toStrictEqual(
-        new Set(['{}', JSON.stringify({ project: shop })]),
+      expect(new Set(inputsOf('agents:list').filter((input) => input === loja))).toStrictEqual(
+        new Set([loja]),
       ),
     );
-    expect(new Set(inputsOf('rooms:list'))).toStrictEqual(
-      new Set(['{}', JSON.stringify({ project: shop })]),
+    expect(new Set(inputsOf('rooms:list').filter((input) => input === loja))).toStrictEqual(
+      new Set([loja]),
     );
+    unmount();
+    const again = within(render(<AppView />).container);
+    expect(await again.findByText('Da loja')).toBeInstanceOf(HTMLElement);
+    expect(again.getByRole('button', { name: 'Project' }).textContent).toBe('Loja');
   });
 
   test('[SHAPPV-BUS-U09] the browser button of the activity bar opens its window, which stays after a visit to the Settings', async () => {

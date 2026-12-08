@@ -89,9 +89,12 @@ export interface MetricsWording {
 export interface Wording {
   /** O nome da escolha de onde um chat, um agente ou uma sala novos vão existir. */
   readonly space: string;
-  /** O "+" de um grupo da barra. */
-  readonly newProject: string;
   readonly newChatIn: (name: string) => string;
+  /** O topo da barra lateral: começa um chat no projeto escolhido. */
+  readonly newChat: string;
+  /** O seletor da barra de título: o projeto (ou a pasta pessoal) que a barra lateral mostra. */
+  readonly place: string;
+  readonly placeHint: string;
   /** A pasta de configuração do usuário, fora de qualquer projeto. */
   readonly personal: string;
   readonly personalDetail: string;
@@ -314,8 +317,10 @@ export interface Wording {
 
 export const enCatalog: Wording = {
   space: 'Space',
-  newProject: 'New project',
   newChatIn: (name) => `New chat in ${name}`,
+  newChat: 'New chat',
+  place: 'Project',
+  placeHint: 'The sidebar and the activity bar show only what belongs to it.',
   personal: 'Personal',
   personalDetail: '~/.verbo-ade',
   openProject: 'Open project',

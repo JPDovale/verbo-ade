@@ -6,7 +6,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Icon } from './icon.primitive';
+import { Icon, type IconName } from './icon.primitive';
 
 /** O botão e onde a lista abre, em cada jeito do seletor. */
 const VARIANTS = {
@@ -35,6 +35,15 @@ interface DropdownItem {
   readonly content: ReactNode;
 }
 
+/** Uma ação no pé da lista, depois das opções (abrir outro projeto, fechar o escolhido). */
+interface DropdownAction {
+  readonly id: string;
+  readonly icon: IconName;
+  readonly label: string;
+  readonly tone?: 'default' | 'danger';
+  readonly onChoose: () => void;
+}
+
 interface DropdownGroup {
   readonly id: string;
   /** O nome do grupo, para quem não vê o ícone (e na dica ao passar o mouse). */
@@ -59,6 +68,8 @@ export interface DropdownProps {
   readonly variant?: Variant;
   /** Um título pequeno no topo da lista, dizendo do que se trata a escolha (e uma frase, se houver). */
   readonly heading?: { readonly title: string; readonly hint?: string } | undefined;
+  /** As ações no pé da lista, depois de um fio (só na lista sem grupos). */
+  readonly actions?: readonly DropdownAction[] | undefined;
 }
 
 interface OptionsProps {
@@ -97,6 +108,34 @@ function Heading({
     <div className="flex flex-col gap-0.5 border-b border-line px-1.5 pt-1 pb-2">
       <span className="text-xs font-medium text-text">{title}</span>
       {hint && <span className="text-xs text-faint">{hint}</span>}
+    </div>
+  );
+}
+
+/** As ações no pé da lista, uma por linha, depois de um fio: cada uma fecha a lista e faz a dela. */
+function Actions({
+  actions,
+  onChoose,
+  onKeyDown,
+}: {
+  readonly actions: readonly DropdownAction[];
+  readonly onChoose: (action: DropdownAction) => void;
+  readonly onKeyDown: (event: KeyboardEvent) => void;
+}): ReactElement {
+  return (
+    <div className="mt-0.5 flex flex-col gap-0.5 border-t border-line pt-1">
+      {actions.map((action) => (
+        <button
+          className={`flex h-9 shrink-0 items-center gap-2 rounded-lg px-1.5 text-left transition-colors hover:bg-line ${action.tone === 'danger' ? 'text-danger' : 'text-text'}`}
+          key={action.id}
+          onClick={() => onChoose(action)}
+          onKeyDown={onKeyDown}
+          type="button"
+        >
+          <Icon name={action.icon} size="small" />
+          <span className="min-w-0 flex-1 truncate">{action.label}</span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -147,7 +186,8 @@ function Grouped({ groups, selected, onChoose, onKeyDown, variant }: GroupedProp
 /**
  * Uma escolha entre várias opções: o botão mostra a escolhida e abre, embaixo, a lista de todas, uma
  * por linha, a escolhida marcada; com grupos, a lista ganha uma barra dos grupos à esquerda, e
- * escolher um grupo troca as opções. Escolher uma opção, clicar fora ou apertar Esc fecha.
+ * escolher um grupo troca as opções. Embaixo das opções, depois de um fio, podem vir ações (abrir
+ * outro projeto). Escolher uma opção ou uma ação, clicar fora ou apertar Esc fecha.
  */
 export function Dropdown({
   label,
@@ -158,6 +198,7 @@ export function Dropdown({
   onChoose,
   variant = 'field',
   heading,
+  actions = [],
 }: DropdownProps): ReactElement {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -197,6 +238,16 @@ export function Dropdown({
         >
           {heading && <Heading {...heading} />}
           <Options items={items} {...options} />
+          {actions.length > 0 && (
+            <Actions
+              actions={actions}
+              onChoose={(action) => {
+                setOpen(false);
+                action.onChoose();
+              }}
+              onKeyDown={closeOnEscape}
+            />
+          )}
         </div>
       )}
     </div>

@@ -1,12 +1,12 @@
 import { Fragment, useState, type ReactElement, type ReactNode } from 'react';
 import type { Provider } from '../../../../../shared/schemas/connection.schema';
-import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
 import { Area } from '../../../design-system/primitives/area.primitive';
 import { Sidebar } from '../../../design-system/primitives/sidebar.primitive';
 import { Splitter } from '../../../design-system/primitives/splitter.primitive';
 import { useDriven } from '../../browser/hooks/use-driven.hook';
 import { useText } from '../../language/hooks/use-text.hook';
 import { PlaceComponent } from '../../projects/components/place.component';
+import type { Place } from '../../projects/hooks/use-place.hook';
 import { useRevision } from '../../projects/hooks/use-revision.hook';
 import { usePlan } from '../../rooms/hooks/use-plan.hook';
 import { useConnections } from '../../settings/hooks/use-connections.hook';
@@ -17,7 +17,6 @@ import { useDraft } from '../hooks/use-draft.hook';
 import type { Label } from '../hooks/use-label.hook';
 import { useMoves, type Dragging, type Moves } from '../hooks/use-moves.hook';
 import type { Context, Tab, Tile, Tiles } from '../hooks/use-tiles.hook';
-import { ActionsComponent } from './actions.component';
 import { GroupComponent } from './group.component';
 import { PaneComponent } from './pane.component';
 import { TabsComponent } from './tabs.component';
@@ -159,19 +158,11 @@ function draftPlace(contexts: readonly Context[], kind: 'new-agent' | 'new-room'
   return draft && 'project' in draft ? draft.project : undefined;
 }
 
-/** Se a janela mostra algo do projeto fechado: as pastas dele, a raiz ou um sandbox dele. */
-function belongsTo(root: string, sandboxes: readonly Sandbox[]): (context: Context) => boolean {
-  const folders = new Set([root, ...sandboxes.map((sandbox) => sandbox.path)]);
-  const slugs = new Set([root, ...sandboxes.map((sandbox) => sandbox.id)]);
-  return (context) => {
-    if ('project' in context) return context.project !== undefined && folders.has(context.project);
-    return 'slug' in context && slugs.has(context.slug);
-  };
-}
-
 /** O que a seção recebe do app. */
 export interface PanelProps {
   readonly collapsed: boolean;
+  /** O projeto (ou a pasta pessoal) escolhido no seletor da barra de título: o que a barra mostra. */
+  readonly place: Place;
   /** As janelas (de quem monta a seção). */
   readonly desk: Desk;
   /** Leva às conexões das configurações (criar um agente pede um provedor conectado). */
@@ -183,9 +174,9 @@ export interface PanelProps {
 
 /**
  * A seção Agentes, em quadros flutuantes: a barra lateral, que pode ser recolhida, e as janelas, em
- * colunas lado a lado. No topo da barra, abrir um projeto; embaixo, os espaços: a
- * pasta pessoal e cada projeto aberto, com os chats dele e, no cabeçalho, a galeria dos agentes e
- * salas. Cada aba é do lugar de onde foi aberta. Começa numa janela só, nas boas-vindas; abrir pela
+ * colunas lado a lado. A barra mostra só o lugar escolhido no seletor da barra de título (a pasta
+ * pessoal ou um projeto): começar um chat ali, o que anda nele e os chats dele. Cada aba é do lugar
+ * de onde foi aberta, e fica aberta quando a pessoa troca de lugar. Começa numa janela só, nas boas-vindas; abrir pela
  * barra nunca tira o que está aberto: abre uma janela ao lado, se couber, ou uma aba na janela em uso.
  * Segurar o cabeçalho de uma janela (ou uma aba) e soltar sobre outra a leva para o lado que acender,
  * ou, no centro, a junta às abas dela. O navegador
@@ -194,6 +185,7 @@ export interface PanelProps {
  */
 export function PanelComponent({
   collapsed,
+  place,
   desk,
   onConnect,
   random,
@@ -224,12 +216,7 @@ export function PanelComponent({
   return (
     <>
       <Sidebar collapsed={collapsed || tiles.maximized !== undefined} label={text.agents}>
-        <PlaceComponent
-          loading={chats?.loading}
-          renderTop={(openProject) => <ActionsComponent onNewProject={openProject} />}
-          onClose={(root, sandboxes) => tiles.discard(belongsTo(root, sandboxes))}
-          onSettings={(root) => tiles.open({ kind: 'mine', slug: root })}
-        >
+        <PlaceComponent loading={chats?.loading} place={place}>
           {(group) => (
             <GroupComponent
               chats={chats}

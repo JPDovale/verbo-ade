@@ -94,12 +94,13 @@ describe('TitleBarComponent', () => {
       'flex shrink-0 items-center bg-chrome drag-region h-9 flex-row px-3',
     );
     expect(Array.from(bar?.children ?? []).map((part) => part.nodeName)).toStrictEqual([
-      'IMG',
+      'DIV',
       'DIV',
       'DIV',
       'DIV',
     ]);
     const mark = within(container).getByRole('img');
+    expect(mark.parentElement).toBe(bar?.children[0]);
     expect(mark.getAttribute('alt')).toBe('Verbo ADE');
     expect(mark.className).toBe('size-4');
     expect(bar?.children[1]?.className).toBe('flex-1');
@@ -173,7 +174,7 @@ describe('TitleBarComponent', () => {
     ]);
     expect(
       Array.from(container.firstElementChild?.children ?? []).map((part) => part.nodeName),
-    ).toStrictEqual(['IMG', 'DIV', 'BUTTON', 'DIV', 'DIV']);
+    ).toStrictEqual(['DIV', 'DIV', 'BUTTON', 'DIV', 'DIV']);
     fireEvent.click(button);
     await waitFor(() =>
       expect(calls.filter((call) => call.channel.startsWith('updates:'))).toStrictEqual([
@@ -210,7 +211,20 @@ describe('TitleBarComponent', () => {
     expect(machine.textContent).toBe('CPU40%RAM2.0/8.0 GB');
     expect(
       Array.from(container.firstElementChild?.children ?? []).map((part) => part.nodeName),
-    ).toStrictEqual(['IMG', 'DIV', 'BUTTON', 'DIV', 'DIV', 'DIV']);
+    ).toStrictEqual(['DIV', 'DIV', 'BUTTON', 'DIV', 'DIV', 'DIV']);
     expect(container.firstElementChild?.children[3]?.contains(machine)).toBe(true);
+  });
+
+  test('[SHTITC-BUS-U08] the project selector sits right after the brand, in the same group', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({ 'window:state': ok({ maximized: false }) });
+    const { container } = render(<TitleBarComponent place={<button type="button">Loja</button>} />);
+    const selector = await within(container).findByRole('button', { name: 'Loja' });
+    const brand = container.firstElementChild?.firstElementChild;
+    expect(Array.from(brand?.children ?? [], (part) => part.nodeName)).toStrictEqual([
+      'IMG',
+      'BUTTON',
+    ]);
+    expect(brand?.lastElementChild).toBe(selector);
   });
 });

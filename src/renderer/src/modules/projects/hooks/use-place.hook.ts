@@ -1,0 +1,99 @@
+import { useState } from 'react';
+import type { Project } from '../../../../../shared/schemas/project.schema';
+import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
+import { useOpened, type Opened } from './use-opened.hook';
+import { useSandboxes, type Sandboxes } from './use-sandboxes.hook';
+import { useWording } from './use-wording.hook';
+
+/** Onde o projeto escolhido fica guardado neste aparelho (a raiz dele; vazio, a pasta pessoal). */
+const KEY = 'verbo-ade.place';
+
+/** O lugar escolhido como a barra o desenha: a pasta pessoal ou o projeto. */
+export interface PlaceGroup {
+  /** A raiz do projeto; sem ela, a pasta pessoal (`~/.verbo-ade`). */
+  readonly root: string | undefined;
+  readonly sandboxes: readonly Sandbox[];
+  /** O nome do lugar (o do projeto ou o da pasta pessoal) e o detalhe dele. */
+  readonly header: { readonly title: string; readonly detail?: string | undefined };
+}
+
+export interface Place {
+  /** Os projetos abertos nesta máquina. */
+  readonly opened: Opened;
+  readonly sandboxes: Sandboxes;
+  /** Os projetos ainda não chegaram: não se sabe qual está escolhido. */
+  readonly loading: boolean;
+  /** O projeto escolhido; sem ele, a pasta pessoal. */
+  readonly current: Project | undefined;
+  /** O lugar escolhido: a raiz, os sandboxes e o nome. */
+  readonly group: PlaceGroup;
+  /** Escolhe um projeto (a raiz dele); sem raiz, a pasta pessoal. */
+  readonly choose: (root?: string) => void;
+  /** Pede uma pasta no diálogo do sistema (com o título dado), abre o projeto dela e o escolhe. */
+  readonly open: (title: string) => void;
+  /** Fecha o projeto nesta máquina; se era o escolhido, volta para a pasta pessoal. */
+  readonly close: (root: string) => void;
+  /** Por que o último projeto pedido não abriu. */
+  readonly error: string | undefined;
+}
+
+/** O lugar como a barra o desenha. */
+function groupOf(
+  current: Project | undefined,
+  sandboxes: Sandboxes,
+  wording: ReturnType<typeof useWording>,
+): PlaceGroup {
+  if (current === undefined)
+    return {
+      root: undefined,
+      sandboxes: [],
+      header: { title: wording.personal, detail: wording.personalDetail },
+    };
+  return {
+    root: current.path,
+    sandboxes: sandboxes.of(current.path),
+    header: { title: current.name, detail: current.person ?? wording.noPerson },
+  };
+}
+
+/** O projeto guardado, se ele ainda está aberto. */
+function find(projects: readonly Project[], root: string): Project | undefined {
+  return projects.find((project) => project.path === root);
+}
+
+/**
+ * O contexto do app: a pasta pessoal ou um dos projetos abertos, escolhido no seletor da barra de
+ * título e lembrado neste aparelho. A barra lateral mostra só o que é dele, e a barra de atividades,
+ * as janelas dele. Um projeto guardado que foi fechado cai na pasta pessoal.
+ */
+export function usePlace(): Place {
+  const wording = useWording();
+  const opened = useOpened();
+  const sandboxes = useSandboxes();
+  const [root, setRoot] = useState(() => localStorage.getItem(KEY) ?? '');
+  const [error, setError] = useState<string | undefined>();
+  const projects = opened.state.status === 'ready' ? opened.state.projects : [];
+  const choose = (next?: string): void => {
+    localStorage.setItem(KEY, next ?? '');
+    setRoot(next ?? '');
+  };
+  const current = root === '' ? undefined : find(projects, root);
+  return {
+    opened,
+    sandboxes,
+    loading: opened.state.status === 'loading',
+    current,
+    group: groupOf(current, sandboxes, wording),
+    choose,
+    open: (title) =>
+      void opened.open(title).then(({ project, error: failed }) => {
+        setError(failed?.message);
+        if (project) choose(project.path);
+      }),
+    close: (closed) => {
+      if (closed === root) choose();
+      void opened.remove(closed);
+    },
+    error,
+  };
+}

@@ -1,0 +1,74 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { ok } from '../../../../../shared/kernel/result';
+import type { Project } from '../../../../../shared/schemas/project.schema';
+import { usePlace } from './use-place.hook';
+
+const shop: Project = { path: '/home/ana/loja', name: 'Loja', person: 'ana' };
+const blog: Project = { path: '/home/ana/blog', name: 'Blog', person: null };
+
+/** A ponte de verdade, com os projetos dados (mudáveis) e nenhum sandbox. */
+function mainAnswering(answers: Record<string, unknown>): string[] {
+  const channels: string[] = [];
+  window.verbo = bridgeOf(verboContracts, (channel) => {
+    channels.push(channel);
+    return Promise.resolve(
+      { 'sandboxes:list': ok({ sandboxes: [] }), ...answers }[channel] ?? ok({}),
+    );
+  });
+  return channels;
+}
+
+describe('usePlace', () => {
+  test('[PJPLCH-BUS-U01] starts on the personal folder; a chosen project is remembered on this device', async () => {
+    localStorage.clear();
+    mainAnswering({ 'projects:list': ok({ projects: [shop, blog], invalid: [] }) });
+    const first = renderHook(() => usePlace());
+    expect(first.result.current.loading).toBe(true);
+    await waitFor(() => expect(first.result.current.loading).toBe(false));
+    expect(first.result.current.current).toBe(undefined);
+    act(() => first.result.current.choose(blog.path));
+    expect(first.result.current.current).toStrictEqual(blog);
+    first.unmount();
+    const next = renderHook(() => usePlace());
+    await waitFor(() => expect(next.result.current.current).toStrictEqual(blog));
+    act(() => next.result.current.choose());
+    expect(next.result.current.current).toBe(undefined);
+    expect(localStorage.getItem('verbo-ade.place')).toBe('');
+  });
+
+  test('[PJPLCH-BUS-U02] a remembered project that is no longer open falls back to the personal folder', async () => {
+    localStorage.setItem('verbo-ade.place', '/home/ana/sumiu');
+    mainAnswering({ 'projects:list': ok({ projects: [shop], invalid: [] }) });
+    const { result } = renderHook(() => usePlace());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.current).toBe(undefined);
+  });
+
+  test('[PJPLCH-BUS-U03] an opened project becomes the chosen one; closing the chosen one goes back to the personal folder', async () => {
+    localStorage.clear();
+    const answers: Record<string, unknown> = {
+      'projects:list': ok({ projects: [], invalid: [] }),
+      'window:folder': ok({ path: shop.path }),
+      'projects:add': ok(shop),
+      'projects:remove': ok({ path: shop.path }),
+    };
+    const channels = mainAnswering(answers);
+    const { result } = renderHook(() => usePlace());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    answers['projects:list'] = ok({ projects: [shop], invalid: [] });
+    act(() => result.current.open('Open project'));
+    await waitFor(() => expect(result.current.current).toStrictEqual(shop));
+    answers['projects:list'] = ok({ projects: [], invalid: [] });
+    act(() => result.current.close(shop.path));
+    expect(result.current.current).toBe(undefined);
+    await waitFor(() =>
+      expect(channels.filter((channel) => channel === 'projects:remove')).toStrictEqual([
+        'projects:remove',
+      ]),
+    );
+    expect(result.current.error).toBe(undefined);
+  });
+});

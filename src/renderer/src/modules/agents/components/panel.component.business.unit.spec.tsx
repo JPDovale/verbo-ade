@@ -5,8 +5,11 @@ import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
+import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
+import { usePlace } from '../../projects/hooks/use-place.hook';
 import type { ChatsSlot } from '../hooks/use-chat-tiles.hook';
 import { useDesk } from '../hooks/use-desk.hook';
+import { useTools } from '../hooks/use-tools.hook';
 import { PanelComponent, type PanelProps } from './panel.component';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
@@ -91,9 +94,27 @@ function windowsOf(container: HTMLElement) {
     .map((header) => header.textContent);
 }
 
-/** A seção como o app a monta: com a mesa de trabalho dele. */
-function Harness(props: Omit<PanelProps, 'desk'>) {
-  return <PanelComponent {...props} desk={useDesk()} />;
+/**
+ * A seção como o app a monta: com a mesa de trabalho e o lugar escolhido dele, e as janelas do lugar
+ * como a barra de atividades as oferece.
+ */
+function Harness(props: Omit<PanelProps, 'desk' | 'place'>) {
+  const desk = useDesk();
+  const place = usePlace();
+  const tools = useTools(place.group, desk.tiles);
+  return (
+    <>
+      {tools.map((tool) => (
+        <IconButton
+          icon={tool.icon}
+          key={tool.label}
+          label={tool.label}
+          onPress={() => desk.tiles.open(tool.context)}
+        />
+      ))}
+      <PanelComponent {...props} desk={desk} place={place} />
+    </>
+  );
 }
 
 /** Abre a galeria da pasta pessoal e espera os agentes dela. */
@@ -108,7 +129,7 @@ const HARNESSES: Record<string, unknown> = {
 };
 
 describe('PanelComponent', () => {
-  test('[PANE0-BUS-U01] opens on the welcome; the sidebar has the actions and the spaces, with no agents nor rooms', async () => {
+  test('[PANE0-BUS-U01] opens on the welcome; the sidebar shows only the chosen place (the personal folder), with no agents nor rooms', async () => {
     mainAnswering(listed);
     const { container } = render(<Harness onConnect={() => {}} collapsed={false} />);
     const view = within(container);
@@ -116,9 +137,7 @@ describe('PanelComponent', () => {
     await view.findByRole('button', { name: 'Agents and rooms of Personal' });
     expect(windowsOf(container)).toStrictEqual(['Verbo ADE']);
     expect(view.getByRole('button', { name: 'Create a new agent' }).tagName).toBe('BUTTON');
-    expect(view.getByRole('navigation', { name: 'Agents' }).textContent).toBe(
-      'New projectPersonal– ~/.verbo-ade',
-    );
+    expect(view.getByRole('navigation', { name: 'Agents' }).textContent).toBe('');
   });
 
   test('[PANE0-BUS-U10] a window with a single tab has the strip of tabs too, like the windows with many', async () => {
@@ -248,7 +267,7 @@ describe('PanelComponent', () => {
     expect(view.queryByRole('navigation')).toBe(null);
   });
 
-  test('[PANE0-BUS-U08] with chats, their part sits on top of the sidebar, the + of the personal space starts one and it opens in its window', async () => {
+  test('[PANE0-BUS-U08] with chats, the sidebar starts with New chat (in the chosen place) above the chats, and a chat opens in its window', async () => {
     mainAnswering(listed);
     const opened: (readonly (string | undefined)[])[] = [];
     const chats: ChatsSlot = {
@@ -262,11 +281,15 @@ describe('PanelComponent', () => {
     };
     const { container } = render(<Harness chats={chats} collapsed={false} onConnect={() => {}} />);
     const view = within(container);
-    const top = view.getByRole('navigation', { name: 'Agents' }).firstElementChild;
-    expect(top?.querySelector('section')?.textContent).toBe('New project');
-    const personal = await view.findByRole('button', { name: 'Personal – ~/.verbo-ade' });
-    expect(personal.closest('section')?.children[1]?.textContent).toBe('chats:0');
-    fireEvent.click(view.getByRole('button', { name: 'New chat in Personal' }));
+    const start = await view.findByRole('button', { name: 'New chat' });
+    const sections = view
+      .getByRole('navigation', { name: 'Agents' })
+      .firstElementChild?.querySelectorAll('section');
+    expect(Array.from(sections ?? [], (section) => section.textContent)).toStrictEqual([
+      'New chat',
+      'chats:0',
+    ]);
+    fireEvent.click(start);
     expect(view.getByText('janela:nova').tagName).toBe('P');
     expect(opened.at(-1)).toStrictEqual([undefined]);
     fireEvent.click(view.getByText('chats:1'));

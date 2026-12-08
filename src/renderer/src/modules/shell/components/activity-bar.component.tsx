@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { Bar } from '../../../design-system/primitives/bar.primitive';
+import type { IconName } from '../../../design-system/primitives/icon.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { EntryComponent as BrowserEntry } from '../../browser/components/entry.component';
@@ -8,6 +9,15 @@ import { EntryComponent as AutomationsEntry } from '../../triggers/components/en
 
 /** As seções do app. */
 export type Section = 'agents' | 'settings';
+
+/** Uma janela do projeto escolhido (os agentes e salas dele, os testes): abre ou mostra a aba dela. */
+export interface ActivityTool {
+  readonly icon: IconName;
+  readonly label: string;
+  /** A janela dela está aberta. */
+  readonly active: boolean;
+  readonly onPress: () => void;
+}
 
 export interface ActivityBarProps {
   readonly section: Section;
@@ -23,12 +33,15 @@ export interface ActivityBarProps {
   readonly automating: boolean;
   /** Abre a página das automações. */
   readonly onAutomate: () => void;
+  /** As janelas do projeto escolhido no seletor da barra de título (nenhuma, sem as passar). */
+  readonly tools?: readonly ActivityTool[] | undefined;
 }
 
 /**
  * A barra de atividades: em cima, o botão de recolher (ou mostrar) a barra lateral e as seções do app
- * (a de trabalho: chats, agentes e salas) com, embaixo dela, o navegador embutido e as automações;
- * no fim, as configurações.
+ * (a de trabalho: chats, agentes e salas) com, embaixo dela, as janelas do projeto escolhido (os
+ * agentes e salas dele e, num projeto, os testes, as métricas e a fila de comandos), o navegador
+ * embutido e as automações; no fim, as configurações.
  */
 export function ActivityBarComponent({
   section,
@@ -39,6 +52,7 @@ export function ActivityBarComponent({
   onBrowse,
   automating,
   onAutomate,
+  tools = [],
 }: ActivityBarProps): ReactElement {
   const text = useText();
   return (
@@ -54,6 +68,9 @@ export function ActivityBarComponent({
         label={text.agents}
         onPress={() => onSelect('agents')}
       />
+      {tools.map((tool) => (
+        <IconButton {...tool} key={tool.label} />
+      ))}
       <BrowserEntry active={browsing} onOpen={onBrowse} />
       <AutomationsEntry active={automating} onOpen={onAutomate} />
       <Spacer />

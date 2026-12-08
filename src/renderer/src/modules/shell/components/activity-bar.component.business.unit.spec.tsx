@@ -175,4 +175,45 @@ describe('ActivityBarComponent', () => {
     fireEvent.click(automations);
     expect(asked).toStrictEqual(['automate']);
   });
+
+  test('[SHACTC-BUS-U07] the windows of the chosen project sit right under the work section, each marked while open, and pressing one asks for it', () => {
+    const asked: string[] = [];
+    const { container } = render(
+      <ActivityBarComponent
+        automating={false}
+        browsing={false}
+        collapsed={false}
+        onAutomate={NOTHING}
+        onBrowse={NOTHING}
+        onSelect={NOTHING}
+        onToggle={NOTHING}
+        section="agents"
+        tools={[
+          {
+            icon: 'gallery',
+            label: 'Agents and rooms of Loja',
+            active: true,
+            onPress: () => asked.push('gallery'),
+          },
+          {
+            icon: 'lab',
+            label: 'Tests of Loja',
+            active: false,
+            onPress: () => asked.push('tests'),
+          },
+        ]}
+      />,
+    );
+    expect(buttonsOf(container).map(({ label, pressed }) => `${label}:${pressed}`)).toStrictEqual([
+      'Hide the sidebar:false',
+      'Agents:true',
+      'Agents and rooms of Loja:true',
+      'Tests of Loja:false',
+      'Browser:false',
+      'Automations:false',
+      'Settings:false',
+    ]);
+    fireEvent.click(within(container).getByRole('button', { name: 'Tests of Loja' }));
+    expect(asked).toStrictEqual(['tests']);
+  });
 });

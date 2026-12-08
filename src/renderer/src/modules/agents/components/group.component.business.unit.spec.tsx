@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
@@ -124,70 +124,52 @@ const HARNESSES: Record<string, unknown> = {
 };
 
 describe('GroupComponent', () => {
-  test('[GROUP-BUS-U01] a project group has its chats; its buttons open the tests and the agents and rooms of that project', async () => {
+  test('[GROUP-BUS-U01] the chosen project shows New chat on top and its chats, with no header nor window buttons (they live in the activity bar)', async () => {
     document.documentElement.lang = 'en';
     mainAnswering();
     const { container, unmount } = render(<Harness root="/loja" />);
     const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 'Agents and rooms of Loja' }));
-    expect(view.getByText('chats de /loja')).toBeInstanceOf(HTMLElement);
-    expect(view.getByRole('button', { name: 'Tests of Loja' })).toBeInstanceOf(HTMLButtonElement);
-    await waitFor(() =>
-      expect(container.querySelector('output[data-tile]')?.textContent).toBe(
-        '{"kind":"gallery","project":"/loja"}',
-      ),
-    );
-    expect(view.queryByRole('button', { name: 'Revisora Opus 5.5 · Vega' })).toBe(null);
+    expect(await view.findByText('chats de /loja')).toBeInstanceOf(HTMLElement);
+    expect(
+      Array.from(container.querySelectorAll('section'), (section) => section.textContent),
+    ).toStrictEqual(['New chat', 'chats de /loja']);
+    expect(view.queryByRole('button', { name: 'Tests of Loja' })).toBe(null);
+    expect(view.queryByRole('button', { name: 'Agents and rooms of Loja' })).toBe(null);
+    expect(view.queryByText('Loja')).toBe(null);
     unmount();
   });
 
-  test('[GROUP-BUS-U02] the personal group has no project items', async () => {
+  test('[GROUP-BUS-U02] the personal place has no project items', async () => {
     mainAnswering();
     const { container, unmount } = render(<Harness />);
     const view = within(container);
     expect(await view.findByText(/^chats de/)).toBeInstanceOf(HTMLElement);
-    expect(view.queryByRole('button', { name: /^Tests of/ })).toBe(null);
+    expect(view.queryByRole('button', { name: /^Tests/ })).toBe(null);
     unmount();
   });
 
-  test('[GROUP-BUS-U03] the + of a project opens a new chat there at once, with no list', async () => {
+  test('[GROUP-BUS-U03] New chat in a project opens a new chat there at once, with no list', async () => {
     document.documentElement.lang = 'en';
     mainAnswering();
     const { container, unmount } = render(<Harness root="/loja" />);
     const view = within(container);
     await view.findByText(/^chats de/);
-    expect(view.queryByRole('button', { name: 'Add to Loja' })).toBe(null);
-    fireEvent.click(view.getByRole('button', { name: 'New chat in Loja' }));
+    fireEvent.click(view.getByRole('button', { name: 'New chat' }));
     expect(view.queryByRole('menu')).toBe(null);
     expect(container.querySelector('output[data-tile]')?.textContent).toBe(
       '{"kind":"new-chat","project":"/loja"}',
     );
-    expect(view.queryByRole('menuitem')).toBe(null);
     unmount();
   });
 
-  test('[GROUP-BUS-U04] the + of the personal space opens a new chat of no project, the same way', async () => {
+  test('[GROUP-BUS-U04] New chat in the personal place opens a new chat of no project, the same way', async () => {
     document.documentElement.lang = 'en';
     mainAnswering();
     const { container, unmount } = render(<Harness header={{ title: 'Personal' }} />);
     const view = within(container);
     await view.findByText(/^chats de/);
-    fireEvent.click(view.getByRole('button', { name: 'New chat in Personal' }));
-    expect(view.queryByRole('menu')).toBe(null);
+    fireEvent.click(view.getByRole('button', { name: 'New chat' }));
     expect(container.querySelector('output[data-tile]')?.textContent).toBe('{"kind":"new-chat"}');
-    unmount();
-  });
-
-  test('[GROUP-BUS-U05] the tests button of a project opens the tests window of its root', async () => {
-    document.documentElement.lang = 'en';
-    mainAnswering();
-    const { container, unmount } = render(<Harness root="/loja" />);
-    const view = within(container);
-    await view.findByText(/^chats de/);
-    fireEvent.click(view.getByRole('button', { name: 'Tests of Loja' }));
-    expect(container.querySelector('output[data-tile]')?.textContent).toBe(
-      '{"kind":"tests","slug":"/loja"}',
-    );
     unmount();
   });
 
