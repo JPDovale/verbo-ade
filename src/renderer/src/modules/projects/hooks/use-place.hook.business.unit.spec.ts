@@ -96,7 +96,11 @@ describe('usePlace', () => {
       }),
     });
     const { result } = renderHook(() => usePlace());
-    await waitFor(() => expect(result.current.group.folders).toStrictEqual(['/home/ana/api']));
+    await waitFor(() =>
+      expect(result.current.group.folders).toStrictEqual([
+        { name: 'api', path: '/home/ana/api', sandboxes: [] },
+      ]),
+    );
   });
 
   test('[PJPLCH-BUS-U05] when the context of the chosen project moves to another repository, the list is read again and the place goes with it; a move from another project changes nothing', async () => {

@@ -148,6 +148,10 @@ export interface Wording {
   /** O que muda ao trocar o principal, na confirmação da linha da pasta. */
   readonly promoteHint: (name: string) => string;
   readonly cancel: string;
+  /** O que acontece ao tirar uma pasta do contexto, na confirmação da linha dela. */
+  readonly detachHint: (name: string) => string;
+  /** O botão que confirma tirar a pasta do contexto. */
+  readonly detach: string;
   /** Num repositório que virou pasta de outro contexto: de qual. */
   readonly memberOf: (name: string) => string;
   readonly openPrimary: string;
@@ -385,6 +389,9 @@ export const enCatalog: Wording = {
   promoteHint: (name) =>
     `The agents, rooms, triggers and people move to ${name}, which becomes the primary repository of the context. Both repositories are left with changes to commit.`,
   cancel: 'Cancel',
+  detachHint: (name) =>
+    `${name} leaves the folder list of the context (for everyone, once committed). Its files and chats stay where they are.`,
+  detach: 'Remove',
   memberOf: (name) =>
     `This repository is a folder of the ${name} context: the agents, rooms and the folder list live there.`,
   openPrimary: 'Open the primary',

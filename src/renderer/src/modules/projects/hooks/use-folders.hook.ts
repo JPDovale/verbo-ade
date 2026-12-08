@@ -17,10 +17,16 @@ type FoldersState =
     }
   | { readonly status: 'failed'; readonly error: AppError };
 
+/** Uma pasta do contexto encontrada nesta máquina. */
+export interface Located {
+  readonly name: string;
+  readonly path: string;
+}
+
 export interface Folders {
   readonly state: FoldersState;
-  /** Onde estão, nesta máquina, as pastas do contexto que se sabe onde estão. */
-  readonly here: readonly string[];
+  /** As pastas do contexto que se sabe onde estão nesta máquina: o nome e o lugar de cada uma. */
+  readonly here: readonly Located[];
   /**
    * Pede uma pasta no diálogo do sistema (com o título dado) e junta o repositório dela ao contexto
    * ou, se ele já está no contexto, diz que o clone dele aqui é este: o erro, se não deu.
@@ -80,7 +86,7 @@ export function useFolders(project?: string): Folders {
     state,
     here:
       state.status === 'ready'
-        ? state.folders.flatMap((folder) => (folder.path === null ? [] : [folder.path]))
+        ? state.folders.flatMap(({ name, path }) => (path === null ? [] : [{ name, path }]))
         : [],
     attach: async (title) => {
       if (project === undefined) return;

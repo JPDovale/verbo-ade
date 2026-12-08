@@ -30,7 +30,9 @@ describe('useFolders', () => {
     const calls = mainAnswering({ 'projects:folders': ok({ folders: [API, WEB], primary: null }) });
     const { result } = renderHook(() => useFolders(shop));
     expect(result.current.state).toStrictEqual({ status: 'loading' });
-    await waitFor(() => expect(result.current.here).toStrictEqual(['/home/ana/api']));
+    await waitFor(() =>
+      expect(result.current.here).toStrictEqual([{ name: 'api', path: '/home/ana/api' }]),
+    );
     expect(result.current.state).toStrictEqual({
       status: 'ready',
       folders: [API, WEB],
@@ -61,7 +63,9 @@ describe('useFolders', () => {
       failure = await settings.result.current.attach('Adicionar pasta');
     });
     expect(failure).toBe(undefined);
-    await waitFor(() => expect(sidebar.result.current.here).toStrictEqual(['/home/ana/api']));
+    await waitFor(() =>
+      expect(sidebar.result.current.here).toStrictEqual([{ name: 'api', path: '/home/ana/api' }]),
+    );
     expect(calls.slice(2, 4)).toStrictEqual([
       { channel: 'window:folder', input: { title: 'Adicionar pasta' } },
       { channel: 'projects:attach', input: { path: shop, folder: '/home/ana/api' } },

@@ -15,7 +15,7 @@ function foldersOf(
 ): Folders {
   return {
     state: { status: 'ready', folders: listed, primary },
-    here: ['/home/ana/api'],
+    here: [{ name: 'api', path: '/home/ana/api' }],
     attach: (title) => {
       asked.push(`attach:${title}`);
       return Promise.resolve(error);
@@ -36,7 +36,7 @@ function foldersOf(
 }
 
 describe('FoldersComponent', () => {
-  test('[PJFLDC-BUS-U01] each folder says where it is here, or that it is not found with the button to point to it; each one leaves the context by its own button', () => {
+  test('[PJFLDC-BUS-U01] each folder says where it is here, or that it is not found with the button to point to it; each one leaves the context by its own button, after the confirmation on its own line', () => {
     document.documentElement.lang = 'pt';
     const asked: string[] = [];
     const { container } = render(<FoldersComponent folders={foldersOf(asked)} />);
@@ -47,6 +47,13 @@ describe('FoldersComponent', () => {
     );
     fireEvent.click(view.getByRole('button', { name: 'Indicar onde está' }));
     fireEvent.click(view.getByRole('button', { name: 'Tirar web do contexto' }));
+    expect(asked).toStrictEqual(['attach:Indicar onde está']);
+    expect(
+      view.getByText(
+        'web sai da lista de pastas do contexto (para todos, depois do commit). Os arquivos e as conversas dela ficam onde estão.',
+      ).className,
+    ).toBe('text-xs text-muted');
+    fireEvent.click(view.getByRole('button', { name: 'Tirar' }));
     fireEvent.click(view.getByRole('button', { name: 'Adicionar pasta' }));
     expect(asked).toStrictEqual([
       'attach:Indicar onde está',

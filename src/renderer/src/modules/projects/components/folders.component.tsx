@@ -44,7 +44,39 @@ function PrimaryComponent({
   );
 }
 
-/** Uma pasta do contexto: onde está, indicar onde (sem lugar), tornar principal e tirar. */
+/** A confirmação na própria linha da pasta: o que muda, cancelar e o botão que faz. */
+function ConfirmComponent({
+  hint,
+  action,
+  onCancel,
+  onConfirm,
+}: {
+  readonly hint: string;
+  readonly action: string;
+  readonly onCancel: () => void;
+  readonly onConfirm: () => void;
+}): ReactElement {
+  const wording = useWording();
+  return (
+    <Stack direction="row" gap="small">
+      <Text size="small" tone="muted">
+        {hint}
+      </Text>
+      <Spacer />
+      <Button onPress={onCancel} variant="quiet">
+        {wording.cancel}
+      </Button>
+      <Button onPress={onConfirm} variant="primary">
+        {action}
+      </Button>
+    </Stack>
+  );
+}
+
+/**
+ * Uma pasta do contexto: onde está, indicar onde (sem lugar), tornar principal e tirar, os dois
+ * últimos com a confirmação na própria linha.
+ */
 function FolderComponent({
   folder,
   folders,
@@ -55,7 +87,7 @@ function FolderComponent({
   readonly settle: Settle;
 }): ReactElement {
   const wording = useWording();
-  const [confirming, setConfirming] = useState(false);
+  const [asking, setAsking] = useState<'promote' | 'detach' | undefined>();
   const { path } = folder;
   return (
     <Stack align="stretch" gap="tiny">
@@ -71,31 +103,35 @@ function FolderComponent({
             {wording.locate}
           </Button>
         )}
-        {path !== null && !confirming && (
-          <Button onPress={() => setConfirming(true)} variant="quiet">
+        {path !== null && asking === undefined && (
+          <Button onPress={() => setAsking('promote')} variant="quiet">
             {wording.promoteFolder}
           </Button>
         )}
-        <IconButton
-          icon="close"
-          label={wording.detachFolder(folder.name)}
-          onPress={() => settle(folders.detach(folder.remote))}
-          shape="tiny"
-        />
+        {asking === undefined && (
+          <IconButton
+            icon="close"
+            label={wording.detachFolder(folder.name)}
+            onPress={() => setAsking('detach')}
+            shape="tiny"
+          />
+        )}
       </Stack>
-      {path !== null && confirming && (
-        <Stack direction="row" gap="small">
-          <Text size="small" tone="muted">
-            {wording.promoteHint(folder.name)}
-          </Text>
-          <Spacer />
-          <Button onPress={() => setConfirming(false)} variant="quiet">
-            {wording.cancel}
-          </Button>
-          <Button onPress={() => settle(folders.promote(path))} variant="primary">
-            {wording.promoteFolder}
-          </Button>
-        </Stack>
+      {path !== null && asking === 'promote' && (
+        <ConfirmComponent
+          action={wording.promoteFolder}
+          hint={wording.promoteHint(folder.name)}
+          onCancel={() => setAsking(undefined)}
+          onConfirm={() => settle(folders.promote(path))}
+        />
+      )}
+      {asking === 'detach' && (
+        <ConfirmComponent
+          action={wording.detach}
+          hint={wording.detachHint(folder.name)}
+          onCancel={() => setAsking(undefined)}
+          onConfirm={() => settle(folders.detach(folder.remote))}
+        />
       )}
     </Stack>
   );

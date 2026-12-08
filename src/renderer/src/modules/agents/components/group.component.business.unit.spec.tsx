@@ -5,6 +5,7 @@ import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Sandbox, TestRun } from '../../../../../shared/schemas/sandbox.schema';
+import type { PlaceGroup } from '../../projects/hooks/use-place.hook';
 import { useRevision } from '../../projects/hooks/use-revision.hook';
 import { useChatTiles } from '../hooks/use-chat-tiles.hook';
 import { useTiles } from '../hooks/use-tiles.hook';
@@ -85,7 +86,7 @@ function Harness({
   /** O que os botões de fora das conversas pediram (abrir outro projeto). */
   readonly asked?: string[];
   /** As outras pastas do contexto, nesta máquina. */
-  readonly nearby?: readonly string[];
+  readonly nearby?: PlaceGroup['folders'];
 }) {
   const tiles = useTiles();
   return (
@@ -113,6 +114,21 @@ function Harness({
     </>
   );
 }
+
+/** Um sandbox da API, numa cópia ao lado. */
+const LOGIN: Sandbox = {
+  id: 'api-login',
+  kind: 'sandbox',
+  project: '/repos/api',
+  name: 'login',
+  path: '/copias/api-login',
+  from: 'main',
+  branch: 'verbo/login',
+  ports: {},
+  status: 'stopped',
+  url: null,
+  error: null,
+};
 
 /** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
 const HARNESSES: Record<string, unknown> = {
@@ -219,12 +235,45 @@ describe('GroupComponent', () => {
     unmount();
   });
 
-  test('[GROUP-BUS-U07] the chats of the other folders of the context are chats of the project too', async () => {
+  test('[GROUP-BUS-U07] a project with other folders of its context divides the chats by folder, the root first, each with its sandboxes; search goes through all of them', async () => {
     document.documentElement.lang = 'en';
     mainAnswering();
-    const { container, unmount } = render(<Harness nearby={['/repos/api']} root="/loja" />);
-    expect(await within(container).findByText('chats de /loja,/repos/api[]')).toBeInstanceOf(
-      HTMLElement,
+    const api = {
+      name: 'api',
+      path: '/repos/api',
+      sandboxes: [LOGIN],
+    };
+    const { container, unmount } = render(<Harness nearby={[api]} root="/repos/loja" />);
+    const view = within(container);
+    expect(await view.findByText('chats de /repos/loja[]')).toBeInstanceOf(HTMLElement);
+    expect(
+      Array.from(
+        container.querySelectorAll('section section > div > span'),
+        (title) => title.textContent,
+      ),
+    ).toStrictEqual(['loja', 'api']);
+    expect(view.getByText('chats de /repos/api,/copias/api-login[]').tagName).toBe('BUTTON');
+    fireEvent.click(view.getByRole('button', { name: 'Search' }));
+    expect(within(view.getByRole('dialog')).getByRole('button').textContent).toBe(
+      'chats de /repos/loja,/repos/api,/copias/api-login[]',
+    );
+    unmount();
+  });
+
+  test('[GROUP-BUS-U08] the button beside a folder starts a new conversation in that folder', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering();
+    const api = { name: 'api', path: '/repos/api', sandboxes: [] };
+    const { container, unmount } = render(<Harness nearby={[api]} root="/repos/loja" />);
+    const view = within(container);
+    await view.findByText('chats de /repos/api[]');
+    fireEvent.click(view.getByRole('button', { name: 'New chat in api' }));
+    expect(container.querySelector('output[data-tile]')?.textContent).toBe(
+      '{"kind":"new-chat","project":"/repos/api"}',
+    );
+    fireEvent.click(view.getByRole('button', { name: 'New chat in loja' }));
+    expect(container.querySelector('output[data-tile]')?.textContent).toBe(
+      '{"kind":"new-chat","project":"/repos/loja"}',
     );
     unmount();
   });

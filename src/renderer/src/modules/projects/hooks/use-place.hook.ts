@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
-import { useFolders } from './use-folders.hook';
+import { type Located, useFolders } from './use-folders.hook';
 import { type Moved, useMoved } from './use-moved.hook';
 import { useOpened, type Opened } from './use-opened.hook';
 import { useSandboxes, type Sandboxes } from './use-sandboxes.hook';
@@ -10,13 +10,21 @@ import { useWording } from './use-wording.hook';
 /** Onde o projeto escolhido fica guardado neste aparelho (a raiz dele; vazio, a pasta pessoal). */
 const KEY = 'verbo-ade.place';
 
+/** Uma das outras pastas do contexto, como a barra a desenha: o nome, o lugar e os sandboxes. */
+interface PlaceFolder extends Located {
+  readonly sandboxes: readonly Sandbox[];
+}
+
 /** O lugar escolhido como a barra o desenha: a pasta pessoal ou o projeto. */
 export interface PlaceGroup {
   /** A raiz do projeto; sem ela, a pasta pessoal (`~/.verbo-ade`). */
   readonly root: string | undefined;
   readonly sandboxes: readonly Sandbox[];
-  /** Onde estão, nesta máquina, as outras pastas do contexto do projeto (nenhuma na pasta pessoal). */
-  readonly folders: readonly string[];
+  /**
+   * As outras pastas do contexto do projeto encontradas nesta máquina, cada uma com os sandboxes
+   * dela (nenhuma na pasta pessoal).
+   */
+  readonly folders: readonly PlaceFolder[];
   /** O nome do lugar (o do projeto ou o da pasta pessoal) e o detalhe dele. */
   readonly header: { readonly title: string; readonly detail?: string | undefined };
 }
@@ -42,7 +50,7 @@ export interface Place {
 /** O lugar como a barra o desenha. */
 function groupOf(
   current: Project | undefined,
-  { sandboxes, folders }: { readonly sandboxes: Sandboxes; readonly folders: readonly string[] },
+  { sandboxes, folders }: { readonly sandboxes: Sandboxes; readonly folders: readonly Located[] },
   wording: ReturnType<typeof useWording>,
 ): PlaceGroup {
   if (current === undefined)
@@ -55,7 +63,7 @@ function groupOf(
   return {
     root: current.path,
     sandboxes: sandboxes.of(current.path),
-    folders,
+    folders: folders.map((folder) => ({ ...folder, sandboxes: sandboxes.of(folder.path) })),
     header: { title: current.name, detail: current.person ?? wording.noPerson },
   };
 }
