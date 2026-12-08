@@ -51,7 +51,7 @@ export function Popover({ trigger, label, children, onOpen }: PopoverProps): Rea
       </button>
       {open && (
         <div className="absolute right-0 bottom-full z-20 pb-1.5">
-          <div className="relative flex w-72 flex-col gap-3 rounded-xl border border-line glass p-3">
+          <div className="flex w-72 flex-col gap-3 rounded-xl border border-line bg-canvas p-3">
             {children}
           </div>
         </div>

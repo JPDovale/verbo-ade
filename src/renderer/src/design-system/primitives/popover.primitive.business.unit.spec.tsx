@@ -16,7 +16,7 @@ describe('Popover', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true');
     const panel = within(container).getByText('detalhes').parentElement;
     expect(panel?.className).toBe(
-      'relative flex w-72 flex-col gap-3 rounded-xl border border-line glass p-3',
+      'flex w-72 flex-col gap-3 rounded-xl border border-line bg-canvas p-3',
     );
     expect(panel?.parentElement?.className).toBe('absolute right-0 bottom-full z-20 pb-1.5');
     expect(opened).toStrictEqual(['open']);

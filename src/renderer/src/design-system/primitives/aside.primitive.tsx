@@ -70,7 +70,7 @@ export function Aside({
       </div>
       {shown && (
         <div className="pointer-events-none absolute inset-y-1.5 right-1.5 z-20 flex w-96 flex-col">
-          <div className="pointer-events-auto relative flex max-h-full min-h-0 flex-col rounded-xl border border-line glass">
+          <div className="pointer-events-auto flex max-h-full min-h-0 flex-col rounded-xl border border-line bg-canvas">
             <div className="flex shrink-0 items-center justify-between gap-2 py-1.5 pr-1.5 pl-3">
               <span className="min-w-0 truncate text-xs text-faint">{label}</span>
               {toggle}

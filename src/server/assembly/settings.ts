@@ -4,15 +4,19 @@ import { ComposerHandler } from '../modules/settings/handlers/composer.handler';
 import { FontHandler } from '../modules/settings/handlers/font.handler';
 import { GlassHandler } from '../modules/settings/handlers/glass.handler';
 import { LanguageHandler } from '../modules/settings/handlers/language.handler';
+import { PickWallpaperHandler } from '../modules/settings/handlers/pick-wallpaper.handler';
 import { RememberHandler } from '../modules/settings/handlers/remember.handler';
 import { ThemeHandler } from '../modules/settings/handlers/theme.handler';
 import { ValidateHandler } from '../modules/settings/handlers/validate.handler';
+import { WallpaperHandler } from '../modules/settings/handlers/wallpaper.handler';
 import { ComposerRepository } from '../modules/settings/repositories/composer.repository';
 import { LayoutRepository } from '../modules/settings/repositories/layout.repository';
 import { AppearanceService } from '../modules/settings/services/appearance.service';
 import { ComposerService } from '../modules/settings/services/composer.service';
+import { PickWallpaperService } from '../modules/settings/services/pick-wallpaper.service';
 import { RememberService } from '../modules/settings/services/remember.service';
 import { ValidateService } from '../modules/settings/services/validate.service';
+import { WallpaperService } from '../modules/settings/services/wallpaper.service';
 import type { Agents } from './agents';
 import type { Assembled, Base } from './base';
 import type { Connections } from './connections';
@@ -38,6 +42,8 @@ export function settings(
       new LanguageHandler(appearance),
       new GlassHandler(appearance),
       new BackdropHandler(appearance),
+      new WallpaperHandler(new WallpaperService(layout)),
+      new PickWallpaperHandler(new PickWallpaperService(layout, appearance)),
       new ComposerHandler(new ComposerService(composer)),
       new RememberHandler(new RememberService(composer, runtimes)),
     ],

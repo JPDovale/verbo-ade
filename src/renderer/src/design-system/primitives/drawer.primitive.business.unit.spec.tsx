@@ -26,7 +26,7 @@ describe('Drawer', () => {
       </Drawer>,
     );
     expect(within(container).getByRole('region', { name: 'Terminal' }).className).toBe(
-      'flex flex-col absolute inset-0 z-20 glass',
+      'flex flex-col absolute inset-0 z-20 bg-canvas',
     );
   });
 });

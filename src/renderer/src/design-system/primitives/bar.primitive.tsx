@@ -14,9 +14,11 @@ export interface BarProps {
   readonly orientation: keyof typeof ORIENTATIONS;
 }
 
-/** Uma barra da moldura do app: sem borda nem cor própria, direto no fundo do app (e no que ele mostra). */
+/** Uma barra da moldura do app: sem borda, no mesmo fundo da janela. */
 export function Bar({ children, orientation }: BarProps): ReactElement {
   return (
-    <div className={`flex shrink-0 items-center ${ORIENTATIONS[orientation]}`}>{children}</div>
+    <div className={`flex shrink-0 items-center bg-chrome ${ORIENTATIONS[orientation]}`}>
+      {children}
+    </div>
   );
 }

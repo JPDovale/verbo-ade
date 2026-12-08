@@ -155,7 +155,7 @@ function Grouped({ groups, selected, onChoose, onKeyDown, variant }: GroupedProp
   const items = current?.items ?? [];
   return (
     <div
-      className={`absolute z-10 flex w-72 overflow-hidden rounded-xl border border-line glass ${VARIANTS[variant].popup}`}
+      className={`absolute z-10 flex w-72 overflow-hidden rounded-xl border border-line bg-canvas ${VARIANTS[variant].popup}`}
     >
       <div className="flex shrink-0 flex-col gap-0.5 border-r border-line p-1">
         {groups.map((group) => (
@@ -234,7 +234,7 @@ export function Dropdown({
       {open && groups && <Grouped groups={groups} variant={variant} {...options} />}
       {open && !groups && (
         <div
-          className={`scrollbar-none absolute z-10 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line glass p-1 ${VARIANTS[variant].popup}`}
+          className={`scrollbar-none absolute z-10 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1 ${VARIANTS[variant].popup}`}
         >
           {heading && <Heading {...heading} />}
           {actions.length > 0 && (

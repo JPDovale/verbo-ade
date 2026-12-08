@@ -5,6 +5,7 @@ import {
   type Backdrop,
   type Glass,
   type Language,
+  type Wallpaper,
 } from '../../../../../shared/schemas/settings.schema';
 
 /** O tema de quem nunca escolheu um (o mesmo que os tokens trazem por padrão). */
@@ -35,6 +36,8 @@ export interface PreferencesState {
   readonly glass: Glass;
   /** O que fica no fundo do app, atrás das janelas. */
   readonly backdrop: Backdrop;
+  /** A imagem de fundo pronta para mostrar (um data URL), quando o fundo é a imagem e ela existe. */
+  readonly wallpaper: string | undefined;
   /**
    * A aparência já é a da pessoa: a guardada neste aparelho (desde o primeiro render) ou a que o
    * servidor mandou. Antes disso (a primeira vez neste aparelho), o app não mostra texto nem cor que
@@ -51,6 +54,8 @@ export interface PreferencesState {
   /** Mostra o vidro e o guarda. */
   readonly chooseGlass: (glass: Glass) => void;
   readonly chooseBackdrop: (backdrop: Backdrop) => void;
+  /** Guarda a imagem de fundo e a põe atrás das janelas. */
+  readonly pickWallpaper: (wallpaper: Wallpaper) => void;
 }
 
 interface Held {
@@ -136,6 +141,15 @@ function boot(): Held {
 export function usePreferences(): PreferencesState {
   const [held, setHeld] = useState<Held>(boot);
   const { appearance } = held;
+  const [wallpaper, setWallpaper] = useState<string | undefined>();
+  const showsImage = appearance.backdrop === 'image';
+  useEffect(() => {
+    if (!showsImage) return;
+    void window.verbo.settings.wallpaper({}).then((result) => {
+      const image = result.ok ? result.value : null;
+      setWallpaper(image ? `data:${image.mediaType};base64,${image.data}` : undefined);
+    });
+  }, [showsImage]);
   useEffect(() => {
     void window.verbo.settings.appearance({}).then((result) => {
       if (result.ok) setHeld({ appearance: result.value, from: 'server' });
@@ -154,6 +168,7 @@ export function usePreferences(): PreferencesState {
     language: appearance.language ?? DEFAULT_LANGUAGE,
     glass: appearance.glass ?? DEFAULT_GLASS,
     backdrop: appearance.backdrop ?? DEFAULT_BACKDROP,
+    wallpaper: showsImage ? wallpaper : undefined,
     settled: held.from !== 'nowhere',
     chooseTheme: (next) => {
       choose((now) => ({ ...now, theme: next }));
@@ -175,6 +190,14 @@ export function usePreferences(): PreferencesState {
     chooseBackdrop: (next) => {
       choose((now) => ({ ...now, backdrop: next }));
       void window.verbo.settings.backdrop({ backdrop: next });
+    },
+    pickWallpaper: (next) => {
+      void window.verbo.settings.pickWallpaper({ wallpaper: next }).then((result) => {
+        if (!result.ok) return;
+        setHeld({ appearance: result.value, from: 'server' });
+        // A imagem nova entra já, mesmo que o fundo já fosse uma imagem (e não fosse relido).
+        setWallpaper(`data:${next.mediaType};base64,${next.data}`);
+      });
     },
   };
 }

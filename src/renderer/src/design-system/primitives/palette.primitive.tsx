@@ -52,7 +52,7 @@ export function Palette({ label, query, onQuery, onLeave, children }: PalettePro
       className="no-drag fixed inset-0 m-0 flex size-full max-h-none max-w-none flex-col items-center border-0 bg-transparent px-4 pt-20 pb-20 text-text outline-none backdrop:bg-chrome backdrop:opacity-60"
       ref={area}
     >
-      <div className="relative flex max-h-full min-h-0 w-full max-w-xl flex-col gap-2 rounded-xl border border-line glass p-2">
+      <div className="flex max-h-full min-h-0 w-full max-w-xl flex-col gap-2 rounded-xl border border-line bg-canvas p-2">
         <SearchField label={label} onChange={onQuery} value={query} />
         <div className="flex min-h-0 flex-col gap-1 overflow-y-auto" ref={found}>
           {children}

@@ -114,7 +114,7 @@ export function HoverCard({
       {children}
       {open && (
         <div
-          className={`anchored flex flex-col rounded-xl border border-line glass text-left text-xs text-text ${WIDTHS[width]}`}
+          className={`anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text ${WIDTHS[width]}`}
           popover="manual"
           ref={panel}
           role="tooltip"

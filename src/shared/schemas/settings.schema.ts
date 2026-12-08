@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { storedFile } from '../kernel/stored';
 import { slugSchema } from './agent.schema';
+import { mediaTypeSchema } from './chat.schema';
 
 /** Os idiomas da interface: inglês (o padrão) e português. */
 export const languageSchema = z.enum(['en', 'pt']);
@@ -17,8 +18,17 @@ export const glassSchema = z.strictObject({
   blur: z.int().min(0).max(100),
 });
 
-/** O que fica no fundo do app, atrás das janelas: uma imagem feita de caracteres, ou a cor lisa do tema. */
-export const backdropSchema = z.enum(['ascii', 'plain']);
+/**
+ * O que fica no fundo do app, atrás das janelas: o pulsar feito de caracteres (animado), a imagem
+ * escolhida pela pessoa, ou a cor lisa do tema.
+ */
+export const backdropSchema = z.enum(['ascii', 'image', 'plain']);
+
+/** A imagem de fundo (guardada em `config/`): o tipo e os bytes em base64. */
+export const wallpaperSchema = z.strictObject({
+  mediaType: mediaTypeSchema,
+  data: z.base64().max(14_000_000),
+});
 
 /**
  * Como o app se apresenta: o tema (o id de um dos temas do renderer), a fonte (uma do sistema), o
@@ -77,6 +87,7 @@ export type Appearance = z.infer<typeof appearanceSchema>;
 export type Language = z.infer<typeof languageSchema>;
 export type Glass = z.infer<typeof glassSchema>;
 export type Backdrop = z.infer<typeof backdropSchema>;
+export type Wallpaper = z.infer<typeof wallpaperSchema>;
 export type Finding = z.infer<typeof findingSchema>;
 
 /** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */

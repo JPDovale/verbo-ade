@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { AsciiArt } from '../../../design-system/primitives/ascii-art.primitive';
 import { Layout } from '../../../design-system/primitives/layout.primitive';
+import { Wallpaper } from '../../../design-system/primitives/wallpaper.primitive';
 import { PanelComponent as AgentsPanel } from '../../agents/components/panel.component';
 import { RunningComponent } from '../../agents/components/running.component';
 import { usePreferences } from '../../appearance/hooks/use-preferences.hook';
@@ -211,6 +212,7 @@ export function AppView(): ReactElement {
         />
       </StatusBarComponent>
       {appearance.backdrop === 'ascii' && <AsciiArt />}
+      {appearance.wallpaper !== undefined && <Wallpaper source={appearance.wallpaper} />}
     </Layout>
   );
 }

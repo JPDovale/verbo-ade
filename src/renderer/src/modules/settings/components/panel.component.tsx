@@ -159,6 +159,7 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
                 onBackdrop={appearance.chooseBackdrop}
                 onChoose={appearance.chooseGlass}
                 onPreview={appearance.previewGlass}
+                onWallpaper={appearance.pickWallpaper}
               />
             </Card>
           )}

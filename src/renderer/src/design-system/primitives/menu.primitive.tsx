@@ -60,7 +60,7 @@ export function Menu({ title, hint, items, heading = true, onDismiss }: MenuProp
   return (
     <div
       aria-label={title}
-      className="absolute inset-x-0 top-full z-20 mt-1 flex flex-col gap-0.5 rounded-xl border border-line glass p-1"
+      className="absolute inset-x-0 top-full z-20 mt-1 flex flex-col gap-0.5 rounded-xl border border-line bg-canvas p-1"
       ref={root}
       role="menu"
     >

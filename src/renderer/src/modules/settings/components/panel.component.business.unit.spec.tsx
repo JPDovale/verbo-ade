@@ -42,6 +42,8 @@ function appearance(chosen: string[]): PreferencesState {
     previewGlass: (glass) => chosen.push(`preview:${String(glass.transparency)}`),
     chooseGlass: (glass) => chosen.push(`glass:${String(glass.transparency)}`),
     chooseBackdrop: (backdrop) => chosen.push(`backdrop:${backdrop}`),
+    wallpaper: undefined,
+    pickWallpaper: (wallpaper) => chosen.push(`wallpaper:${wallpaper.mediaType}`),
   };
 }
 
@@ -144,7 +146,7 @@ describe('PanelComponent', () => {
       'GlassHow the windows let the background of the app through.Liquid Glass (default)',
       'TransparencyHow much of the background shows through the windows.55%',
       'BlurHow blurred the background looks behind the windows.60%',
-      'BackgroundWhat sits behind the windows.ASCII art',
+      'BackgroundWhat sits behind the windows: the pulsar, an image of yours or the theme colour.Pulsar in ASCII art (animated)',
     ]);
     fireEvent.click(view.getByRole('button', { name: 'Font' }));
     fireEvent.click(view.getByRole('button', { name: 'Geist (default)' }));

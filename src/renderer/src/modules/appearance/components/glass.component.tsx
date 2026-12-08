@@ -1,7 +1,12 @@
 import type { ReactElement } from 'react';
-import type { Backdrop, Glass } from '../../../../../shared/schemas/settings.schema';
+import { mediaTypeSchema } from '../../../../../shared/schemas/chat.schema';
+import type { Backdrop, Glass, Wallpaper } from '../../../../../shared/schemas/settings.schema';
 import { SettingRow } from '../../../design-system/patterns/setting-row.pattern';
 import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
+import {
+  FilePicker,
+  type PickedFile,
+} from '../../../design-system/primitives/file-picker.primitive';
 import { Slider } from '../../../design-system/primitives/slider.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
@@ -16,7 +21,17 @@ const STYLES = [
 
 type Style = (typeof STYLES)[number]['id'] | 'custom';
 
-const BACKDROPS = ['ascii', 'plain'] as const;
+const BACKDROPS = ['ascii', 'image', 'plain'] as const;
+
+/** Os tipos de imagem que o fundo aceita (os mesmos das imagens de um chat). */
+const ACCEPT = mediaTypeSchema.options.join(',');
+
+/** A primeira imagem escolhida que o fundo aceita, pronta para guardar. */
+function wallpaperOf(files: readonly PickedFile[]): Wallpaper | undefined {
+  const [file] = files;
+  const mediaType = mediaTypeSchema.safeParse(file?.type);
+  return file && mediaType.success ? { mediaType: mediaType.data, data: file.data } : undefined;
+}
 
 export interface GlassProps {
   readonly glass: Glass;
@@ -25,12 +40,15 @@ export interface GlassProps {
   readonly onPreview: (glass: Glass) => void;
   readonly onChoose: (glass: Glass) => void;
   readonly onBackdrop: (backdrop: Backdrop) => void;
+  /** Uma imagem escolhida para o fundo. */
+  readonly onWallpaper: (wallpaper: Wallpaper) => void;
 }
 
 /**
  * O vidro das janelas e o fundo atrás delas, em linhas de Card: o estilo (um dos prontos, ou
  * personalizado quando os níveis não batem com nenhum), a transparência e o desfoque (cada um um
- * controle de 0 a 100, que mostra na hora e guarda ao soltar) e o fundo.
+ * controle de 0 a 100, que mostra na hora e guarda ao soltar) e o fundo, com o botão que escolhe
+ * uma imagem para ele.
  */
 export function GlassComponent({
   glass,
@@ -38,6 +56,7 @@ export function GlassComponent({
   onPreview,
   onChoose,
   onBackdrop,
+  onWallpaper,
 }: GlassProps): ReactElement {
   const text = useText();
   const names: Readonly<Record<Style, string>> = {
@@ -53,6 +72,7 @@ export function GlassComponent({
     )?.id ?? 'custom';
   const backdrops: Readonly<Record<Backdrop, string>> = {
     ascii: text.backdropAscii,
+    image: text.backdropImage,
     plain: text.backdropPlain,
   };
   return (
@@ -93,9 +113,18 @@ export function GlassComponent({
         <Dropdown
           items={BACKDROPS.map((id) => ({ id, content: <Text inline>{backdrops[id]}</Text> }))}
           label={text.backdrop}
-          onChoose={(id) => onBackdrop(id === 'plain' ? 'plain' : 'ascii')}
+          onChoose={(id) => onBackdrop(BACKDROPS.find((one) => one === id) ?? 'ascii')}
           selected={backdrop}
           value={<Text inline>{backdrops[backdrop]}</Text>}
+        />
+        <FilePicker
+          accept={ACCEPT}
+          icon="attach"
+          label={text.wallpaperPick}
+          onPick={(files) => {
+            const picked = wallpaperOf(files);
+            if (picked) onWallpaper(picked);
+          }}
         />
       </SettingRow>
     </>

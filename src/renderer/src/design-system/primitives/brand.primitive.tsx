@@ -19,11 +19,11 @@ const MARKS = {
   },
 } as const;
 
-/* A cor de cada uma: o logo pinta com currentColor. */
+/* A cor de cada uma (o logo pinta com currentColor); a do GitHub é a do texto, para valer no tema claro e no escuro. */
 const COLORS = {
   'claude-code': 'text-mascot-coral',
   codex: 'text-mascot-indigo',
-  github: 'text-mascot-glint',
+  github: 'text-text',
 } as const;
 
 /** Os tamanhos: os mesmos quadrados do rosto de um agente (Avatar), para a marca ocupar o lugar dele. */

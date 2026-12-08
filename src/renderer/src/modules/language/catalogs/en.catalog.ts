@@ -54,6 +54,8 @@ export interface Texts {
   readonly backdrop: string;
   readonly backdropHint: string;
   readonly backdropAscii: string;
+  readonly backdropImage: string;
+  readonly wallpaperPick: string;
   readonly backdropPlain: string;
   readonly connect: string;
   readonly connectAnother: string;
@@ -186,8 +188,10 @@ export const enCatalog: Texts = {
   blur: 'Blur',
   blurHint: 'How blurred the background looks behind the windows.',
   backdrop: 'Background',
-  backdropHint: 'What sits behind the windows.',
-  backdropAscii: 'ASCII art',
+  backdropHint: 'What sits behind the windows: the pulsar, an image of yours or the theme colour.',
+  backdropAscii: 'Pulsar in ASCII art (animated)',
+  backdropImage: 'Image',
+  wallpaperPick: 'Choose a background image',
   backdropPlain: 'Plain (theme colour)',
   connect: 'Connect',
   connectAnother: 'Connect another account',

@@ -15,6 +15,6 @@ describe('AsciiArt', () => {
     const { container } = render(<AsciiArt />);
     fireEvent(window, new Event('resize'));
     const sheets = Array.from(container.querySelectorAll('pre'), (sheet) => sheet.textContent);
-    expect(sheets).toStrictEqual(['', '', '']);
+    expect(sheets).toStrictEqual(['', '', '', '', '']);
   });
 });

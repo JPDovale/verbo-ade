@@ -228,4 +228,32 @@ describe('usePreferences', () => {
       { channel: 'settings:backdrop', input: { backdrop: 'plain' } },
     ]);
   });
+
+  test('[APAPPK-BUS-U14] with the image as backdrop, reads the wallpaper as a data URL; picking another saves it and shows it at once', async () => {
+    const calls = mainAnswering({
+      'settings:appearance': ok({ backdrop: 'image' }),
+      'settings:wallpaper': ok({ mediaType: 'image/png', data: 'iVBORw0KGgo=' }),
+      'settings:pickWallpaper': ok({ backdrop: 'image' }),
+    });
+    const { result } = renderHook(() => usePreferences());
+    await waitFor(() =>
+      expect(result.current.wallpaper).toBe('data:image/png;base64,iVBORw0KGgo='),
+    );
+    act(() => result.current.pickWallpaper({ mediaType: 'image/jpeg', data: '/9j/4AAQ' }));
+    await waitFor(() => expect(result.current.wallpaper).toBe('data:image/jpeg;base64,/9j/4AAQ'));
+    expect(calls.filter((call) => call.channel === 'settings:pickWallpaper')).toStrictEqual([
+      {
+        channel: 'settings:pickWallpaper',
+        input: { wallpaper: { mediaType: 'image/jpeg', data: '/9j/4AAQ' } },
+      },
+    ]);
+  });
+
+  test('[APAPPK-BUS-U15] with another backdrop, there is no wallpaper and it is not read', async () => {
+    const calls = mainAnswering({ 'settings:appearance': ok({ backdrop: 'plain' }) });
+    const { result } = renderHook(() => usePreferences());
+    await act(() => Promise.resolve());
+    expect(result.current.wallpaper).toBe(undefined);
+    expect(calls).toStrictEqual([{ channel: 'settings:appearance', input: {} }]);
+  });
 });

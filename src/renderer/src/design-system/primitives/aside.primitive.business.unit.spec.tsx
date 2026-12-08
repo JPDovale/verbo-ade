@@ -24,7 +24,7 @@ describe('Aside', () => {
     expect(section.textContent).toBe('pontoAmbientesandbox');
     const card = within(container).getByText('sandbox').parentElement?.parentElement;
     expect([card?.className, card?.parentElement?.className]).toStrictEqual([
-      'pointer-events-auto relative flex max-h-full min-h-0 flex-col rounded-xl border border-line glass',
+      'pointer-events-auto flex max-h-full min-h-0 flex-col rounded-xl border border-line bg-canvas',
       'pointer-events-none absolute inset-y-1.5 right-1.5 z-20 flex w-96 flex-col',
     ]);
     fireEvent.click(within(container).getByRole('button', { name: 'Recolher' }));

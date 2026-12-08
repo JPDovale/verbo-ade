@@ -31,7 +31,7 @@ describe('BackdropHandler (validation)', () => {
       ok: false,
       error: {
         code: 'invalid-input',
-        message: 'backdrop: Invalid option: expected one of "ascii"|"plain"',
+        message: 'backdrop: Invalid option: expected one of "ascii"|"image"|"plain"',
       },
     });
   });
@@ -41,7 +41,7 @@ describe('BackdropHandler (validation)', () => {
       ok: false,
       error: {
         code: 'invalid-input',
-        message: 'backdrop: Invalid option: expected one of "ascii"|"plain"',
+        message: 'backdrop: Invalid option: expected one of "ascii"|"image"|"plain"',
       },
     });
   });

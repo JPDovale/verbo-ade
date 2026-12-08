@@ -60,7 +60,7 @@ export function Drawer({
   maximized = false,
 }: DrawerProps): ReactElement {
   const place = maximized
-    ? 'absolute inset-0 z-20 glass'
+    ? 'absolute inset-0 z-20 bg-canvas'
     : `min-w-0 border-l border-line ${WIDTHS[Math.round(width)] ?? 'w-1/2'}`;
   return (
     <section aria-label={label} className={`flex flex-col ${place}`}>

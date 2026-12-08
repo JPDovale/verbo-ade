@@ -11,7 +11,7 @@ const ITEMS = [
 const TRIGGER =
   'flex items-center text-left transition-colors h-8 w-56 max-w-full gap-2 rounded-lg bg-line px-2 hover:bg-line-strong';
 const LIST =
-  'scrollbar-none absolute z-10 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line glass p-1 top-full right-0 mt-1.5';
+  'scrollbar-none absolute z-10 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1 top-full right-0 mt-1.5';
 const OPTION = 'flex h-9 shrink-0 items-center gap-2 rounded-lg px-1.5 text-left transition-colors';
 
 /** Monta o Dropdown com as três opções, anotando cada escolha. */
@@ -141,7 +141,7 @@ describe('Dropdown', () => {
     expect(view.getByRole('button', { name: 'Codex' }).textContent).toBe('X');
     expect(view.getByRole('button', { name: 'Codex' }).getAttribute('title')).toBe('Codex');
     expect(container.firstElementChild?.children[1]?.className).toBe(
-      'absolute z-10 flex w-72 overflow-hidden rounded-xl border border-line glass top-full right-0 mt-1.5',
+      'absolute z-10 flex w-72 overflow-hidden rounded-xl border border-line bg-canvas top-full right-0 mt-1.5',
     );
   });
 
@@ -190,7 +190,7 @@ describe('Dropdown', () => {
     );
     fireEvent.click(trigger);
     expect(container.firstElementChild?.children[1]?.className).toBe(
-      'scrollbar-none absolute z-10 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line glass p-1 bottom-full left-0 mb-1.5',
+      'scrollbar-none absolute z-10 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1 bottom-full left-0 mb-1.5',
     );
   });
 
