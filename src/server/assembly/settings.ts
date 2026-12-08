@@ -1,6 +1,8 @@
 import { AppearanceHandler } from '../modules/settings/handlers/appearance.handler';
+import { BackdropHandler } from '../modules/settings/handlers/backdrop.handler';
 import { ComposerHandler } from '../modules/settings/handlers/composer.handler';
 import { FontHandler } from '../modules/settings/handlers/font.handler';
+import { GlassHandler } from '../modules/settings/handlers/glass.handler';
 import { LanguageHandler } from '../modules/settings/handlers/language.handler';
 import { RememberHandler } from '../modules/settings/handlers/remember.handler';
 import { ThemeHandler } from '../modules/settings/handlers/theme.handler';
@@ -34,6 +36,8 @@ export function settings(
       new ThemeHandler(appearance),
       new FontHandler(appearance),
       new LanguageHandler(appearance),
+      new GlassHandler(appearance),
+      new BackdropHandler(appearance),
       new ComposerHandler(new ComposerService(composer)),
       new RememberHandler(new RememberService(composer, runtimes)),
     ],

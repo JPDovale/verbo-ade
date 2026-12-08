@@ -17,7 +17,7 @@ describe('HoverCard', () => {
     expect(card.textContent).toBe('detalhes');
     expect(card.getAttribute('popover')).toBe('manual');
     expect(card.className).toBe(
-      'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text w-80 gap-3 p-3',
+      'anchored flex flex-col rounded-xl border border-line glass text-left text-xs text-text w-80 gap-3 p-3',
     );
     fireEvent.blur(view.getByRole('button', { name: 'PR' }));
     expect(view.queryByRole('tooltip')).toBe(null);
@@ -36,7 +36,7 @@ describe('HoverCard', () => {
     fireEvent.pointerEnter(wrapper);
     expect(view.queryByRole('tooltip')).toBe(null);
     expect((await view.findByRole('tooltip')).className).toBe(
-      'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text w-max max-w-64 gap-1 px-2.5 py-2',
+      'anchored flex flex-col rounded-xl border border-line glass text-left text-xs text-text w-max max-w-64 gap-1 px-2.5 py-2',
     );
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(view.queryByRole('tooltip')).toBe(null);
@@ -75,7 +75,7 @@ describe('HoverCard', () => {
     expect(button.parentElement?.className).toBe('flex w-full min-w-0 flex-col');
     fireEvent.focus(button);
     expect(view.getByRole('tooltip').className).toBe(
-      'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text anchor-width gap-2 p-2.5',
+      'anchored flex flex-col rounded-xl border border-line glass text-left text-xs text-text anchor-width gap-2 p-2.5',
     );
   });
 });

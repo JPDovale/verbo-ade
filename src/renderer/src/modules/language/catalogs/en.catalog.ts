@@ -39,6 +39,22 @@ export interface Texts {
   readonly fontDefault: string;
   readonly language: string;
   readonly languageHint: string;
+  /** O vidro das janelas (Aparência): o estilo, a transparência, o desfoque e o fundo atrás delas. */
+  readonly glass: string;
+  readonly glassHint: string;
+  readonly glassLiquid: string;
+  readonly glassFrosted: string;
+  readonly glassClear: string;
+  readonly glassOff: string;
+  readonly glassCustom: string;
+  readonly transparency: string;
+  readonly transparencyHint: string;
+  readonly blur: string;
+  readonly blurHint: string;
+  readonly backdrop: string;
+  readonly backdropHint: string;
+  readonly backdropAscii: string;
+  readonly backdropPlain: string;
   readonly connect: string;
   readonly connectAnother: string;
   readonly connectTo: (name: string) => string;
@@ -158,6 +174,21 @@ export const enCatalog: Texts = {
   fontDefault: 'Geist (default)',
   language: 'Language',
   languageHint: 'The language of the interface.',
+  glass: 'Glass',
+  glassHint: 'How the windows let the background of the app through.',
+  glassLiquid: 'Liquid Glass (default)',
+  glassFrosted: 'Frosted',
+  glassClear: 'Clear',
+  glassOff: 'Off (solid windows)',
+  glassCustom: 'Custom',
+  transparency: 'Transparency',
+  transparencyHint: 'How much of the background shows through the windows.',
+  blur: 'Blur',
+  blurHint: 'How blurred the background looks behind the windows.',
+  backdrop: 'Background',
+  backdropHint: 'What sits behind the windows.',
+  backdropAscii: 'ASCII art',
+  backdropPlain: 'Plain (theme colour)',
   connect: 'Connect',
   connectAnother: 'Connect another account',
   connectTo: (name) => `Connect ${name}`,

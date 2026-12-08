@@ -10,7 +10,7 @@ describe('Footer', () => {
       </Footer>,
     );
     expect(container.innerHTML).toBe(
-      '<footer class="sticky bottom-0 mt-auto flex flex-col gap-2 bg-canvas pt-1 pb-4"><span>caixa</span></footer>',
+      '<footer class="sticky bottom-0 mt-auto flex flex-col gap-2 glass-veil pt-1 pb-4"><span>caixa</span></footer>',
     );
   });
 });

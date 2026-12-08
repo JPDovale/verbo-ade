@@ -37,7 +37,7 @@ describe('Palette', () => {
         .map((button) => button.textContent),
     ).toStrictEqual(['Primeira', 'Segunda']);
     expect(box.firstElementChild?.className).toBe(
-      'flex max-h-full min-h-0 w-full max-w-xl flex-col gap-2 rounded-xl border border-line bg-canvas p-2',
+      'relative flex max-h-full min-h-0 w-full max-w-xl flex-col gap-2 rounded-xl border border-line glass p-2',
     );
   });
 

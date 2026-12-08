@@ -27,7 +27,7 @@ function mainAnswering(answers: Record<string, unknown>): string[] {
   return channels;
 }
 
-/** A aparência em uso (Nord, a fonte padrão, inglês), anotando cada troca em `chosen`. */
+/** A aparência em uso (Nord, a fonte padrão, inglês, o vidro padrão sobre a ASCII art), anotando cada troca em `chosen`. */
 function appearance(chosen: string[]): PreferencesState {
   return {
     theme: 'nord',
@@ -37,6 +37,11 @@ function appearance(chosen: string[]): PreferencesState {
     chooseTheme: (theme) => chosen.push(`theme:${theme}`),
     chooseFont: (font) => chosen.push(`font:${String(font)}`),
     chooseLanguage: (language) => chosen.push(`language:${language}`),
+    glass: { transparency: 55, blur: 60 },
+    backdrop: 'ascii',
+    previewGlass: (glass) => chosen.push(`preview:${String(glass.transparency)}`),
+    chooseGlass: (glass) => chosen.push(`glass:${String(glass.transparency)}`),
+    chooseBackdrop: (backdrop) => chosen.push(`backdrop:${backdrop}`),
   };
 }
 
@@ -122,7 +127,7 @@ describe('PanelComponent', () => {
     ]);
   });
 
-  test('[STPANC-BUS-U04] Appearance is a card with the theme, the font and the language (no icon packs), each handing its choice on', () => {
+  test('[STPANC-BUS-U04] Appearance is a card with the theme, the font, the language, the glass and the backdrop (no icon packs), each handing its choice on', () => {
     mainAnswering(answers);
     const chosen: string[] = [];
     const { container } = render(
@@ -136,6 +141,10 @@ describe('PanelComponent', () => {
       'ThemeThe colours of the whole app.Nord',
       'FontThe typeface of the whole app, from the ones installed.Geist (default)',
       'LanguageThe language of the interface.English',
+      'GlassHow the windows let the background of the app through.Liquid Glass (default)',
+      'TransparencyHow much of the background shows through the windows.55%',
+      'BlurHow blurred the background looks behind the windows.60%',
+      'BackgroundWhat sits behind the windows.ASCII art',
     ]);
     fireEvent.click(view.getByRole('button', { name: 'Font' }));
     fireEvent.click(view.getByRole('button', { name: 'Geist (default)' }));

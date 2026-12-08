@@ -442,6 +442,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/ascii-art.primitive.tsx": {
+      "code": "ASCIIA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/aside.primitive.tsx": {
       "code": "ASIDE",
       "categories": {
@@ -1072,6 +1081,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/slider.primitive.tsx": {
+      "code": "SLIDER",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/slot.primitive.tsx": {
       "code": "SLOT0",
       "categories": {
@@ -1533,6 +1551,15 @@
     },
     "src/renderer/src/modules/appearance/components/fonts.component.tsx": {
       "code": "APFONC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/appearance/components/glass.component.tsx": {
+      "code": "APGLAC",
       "categories": {
         "business": true,
         "validation": false,
@@ -6067,6 +6094,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/settings/handlers/backdrop.handler.ts": {
+      "code": "SEBACH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/settings/handlers/composer.handler.ts": {
       "code": "STCMPH",
       "categories": {
@@ -6078,6 +6114,15 @@
     },
     "src/server/modules/settings/handlers/font.handler.ts": {
       "code": "SEFONH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/settings/handlers/glass.handler.ts": {
+      "code": "SEGLAH",
       "categories": {
         "business": true,
         "validation": true,

@@ -60,7 +60,7 @@ export function Tile({
 }: TileProps): ReactElement {
   return (
     <div
-      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-canvas motion-safe:not-in-data-frame:animate-enter"
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line glass motion-safe:not-in-data-frame:animate-enter"
       onPointerDownCapture={onFocus}
       onDragLeave={(event) => {
         if (

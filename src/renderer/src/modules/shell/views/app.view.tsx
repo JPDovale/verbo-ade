@@ -1,4 +1,5 @@
 import { useState, type ReactElement } from 'react';
+import { AsciiArt } from '../../../design-system/primitives/ascii-art.primitive';
 import { Layout } from '../../../design-system/primitives/layout.primitive';
 import { PanelComponent as AgentsPanel } from '../../agents/components/panel.component';
 import { RunningComponent } from '../../agents/components/running.component';
@@ -136,7 +137,7 @@ function useChatsSlot(
 }
 
 /**
- * O app: a aparência, a barra de título (com o seletor do projeto ao lado da marca) e a barra de
+ * O app: a aparência (com o fundo atrás de tudo, que o vidro das janelas deixa ver), a barra de título (com o seletor do projeto ao lado da marca) e a barra de
  * atividades direto no fundo da janela, e a seção escolhida em quadros flutuantes que ocupam o resto
  * (a barra lateral, que pode ser recolhida, e as janelas): a de trabalho (os chats, os agentes e as
  * salas, juntos) ou as Configurações. O seletor escolhe o lugar (a pasta pessoal ou um projeto
@@ -209,6 +210,7 @@ export function AppView(): ReactElement {
           }}
         />
       </StatusBarComponent>
+      {appearance.backdrop === 'ascii' && <AsciiArt />}
     </Layout>
   );
 }

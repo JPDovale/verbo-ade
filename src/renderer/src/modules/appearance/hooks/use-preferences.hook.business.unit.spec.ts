@@ -181,4 +181,51 @@ describe('usePreferences', () => {
     const garbled = renderHook(() => usePreferences());
     expect(garbled.result.current.theme).toBe('verbo-dark');
   });
+
+  test('[APAPPK-BUS-U11] with no glass chosen, the windows are Liquid Glass over the ASCII art backdrop', async () => {
+    mainAnswering({ 'settings:appearance': ok({}) });
+    const { result } = renderHook(() => usePreferences());
+    await act(() => Promise.resolve());
+    expect(result.current.glass).toStrictEqual({ transparency: 55, blur: 60 });
+    expect(result.current.backdrop).toBe('ascii');
+    const style = document.documentElement.style;
+    expect(style.getPropertyValue('--glass-opacity')).toBe('0.45');
+    expect(style.getPropertyValue('--glass-blur')).toBe('24px');
+    expect(style.getPropertyValue('--glass-solid')).toBe('0');
+  });
+
+  test('[APAPPK-BUS-U12] previewGlass shows the glass without saving it, and chooseGlass saves it', async () => {
+    const calls = mainAnswering({
+      'settings:appearance': ok({}),
+      'settings:glass': ok({ glass: { transparency: 0, blur: 30 } }),
+    });
+    const { result } = renderHook(() => usePreferences());
+    await act(() => Promise.resolve());
+    act(() => result.current.previewGlass({ transparency: 80, blur: 30 }));
+    expect(document.documentElement.style.getPropertyValue('--glass-opacity')).toBe('0.2');
+    act(() => result.current.chooseGlass({ transparency: 0, blur: 30 }));
+    const style = document.documentElement.style;
+    expect(style.getPropertyValue('--glass-opacity')).toBe('1');
+    expect(style.getPropertyValue('--glass-blur')).toBe('0px');
+    expect(style.getPropertyValue('--glass-solid')).toBe('1');
+    expect(calls).toStrictEqual([
+      { channel: 'settings:appearance', input: {} },
+      { channel: 'settings:glass', input: { glass: { transparency: 0, blur: 30 } } },
+    ]);
+  });
+
+  test('[APAPPK-BUS-U13] chooseBackdrop swaps the backdrop at once and saves it', async () => {
+    const calls = mainAnswering({
+      'settings:appearance': ok({ backdrop: 'ascii' }),
+      'settings:backdrop': ok({ backdrop: 'plain' }),
+    });
+    const { result } = renderHook(() => usePreferences());
+    await act(() => Promise.resolve());
+    act(() => result.current.chooseBackdrop('plain'));
+    expect(result.current.backdrop).toBe('plain');
+    expect(calls).toStrictEqual([
+      { channel: 'settings:appearance', input: {} },
+      { channel: 'settings:backdrop', input: { backdrop: 'plain' } },
+    ]);
+  });
 });
