@@ -7,6 +7,7 @@ import type { Arriving, Chat, ChatEvent } from '../../../../../shared/schemas/ch
 import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useRuntimeLabel } from '../../agents/hooks/use-runtime-label.hook';
 import { useTimeline, type Segment } from '../hooks/use-timeline.hook';
+import { CopyComponent } from './copy.component';
 import { useWording } from '../hooks/use-wording.hook';
 import { ConversationComponent } from './conversation.component';
 import { FaceComponent } from './face.component';
@@ -52,7 +53,12 @@ function Sent({
       name={nameOf(from, crew, harnessName)}
     >
       <Bubble variant="message">
-        <Markdown mention={nameOf(to, crew, harnessName)}>{event.text}</Markdown>
+        <Markdown
+          mention={nameOf(to, crew, harnessName)}
+          renderCopy={(text) => <CopyComponent text={text} />}
+        >
+          {event.text}
+        </Markdown>
       </Bubble>
     </Speech>
   );

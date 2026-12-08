@@ -12,13 +12,26 @@ function imageOf(src: unknown, alt: string | undefined, picture: Picture | undef
   if (picture && /^attachments\/[\w.-]+$/.test(src)) return picture(src, alt ?? '');
   if (/^(?:https?:|data:image\/)/.test(src))
     return (
-      <img alt={alt ?? ''} className="max-h-80 max-w-full rounded-lg" draggable={false} src={src} />
+      <img
+        alt={alt ?? ''}
+        className="max-h-80 max-w-full rounded-lg border border-line"
+        draggable={false}
+        src={src}
+      />
     );
   return <span className="text-faint">{alt}</span>;
 }
 
-/** Quem desenha as imagens da pasta do chat, para o elemento de imagem (que é fixo) achar. */
-const Pictures = createContext<Picture | undefined>(undefined);
+/** O botão que copia um bloco de código, de quem usa o texto (com o nome dele na língua da pessoa). */
+type Copy = (text: string) => ReactNode;
+
+/** O que vem de quem usa o texto, para os elementos (que são fixos) acharem. */
+interface Extras {
+  readonly picture: Picture | undefined;
+  readonly copy: Copy | undefined;
+}
+
+const Supplied = createContext<Extras>({ picture: undefined, copy: undefined });
 
 /** Uma imagem do texto, com quem desenha as da pasta do chat. */
 function TextImage({
@@ -28,7 +41,7 @@ function TextImage({
   readonly src: unknown;
   readonly alt?: string | undefined;
 }): ReactNode {
-  return imageOf(src, alt, useContext(Pictures));
+  return imageOf(src, alt, useContext(Supplied).picture);
 }
 
 /** O endereço de mentira que marca a menção a um agente no começo do texto. */
@@ -62,62 +75,156 @@ function TextLink({
   if (href === MENTION)
     return <span className="rounded bg-line px-1 py-0.5 font-medium text-accent">{children}</span>;
   return (
-    <a className="text-accent underline" href={href} rel="noreferrer" target="_blank">
+    <a
+      className="text-accent underline decoration-line-strong underline-offset-2 transition-colors hover:decoration-accent"
+      href={href}
+      rel="noreferrer"
+      target="_blank"
+    >
       {children}
     </a>
   );
 }
 
+/**
+ * Um bloco de código: a faixa de cima com a linguagem e o botão de copiar (de quem usa o texto) e o
+ * código colorido embaixo, que rola para o lado quando a linha é longa.
+ */
+function CodeBlock({
+  language,
+  text,
+}: {
+  readonly language: string | undefined;
+  readonly text: string;
+}): ReactElement {
+  const { copy } = useContext(Supplied);
+  return (
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-chrome">
+      <div className="flex h-8 items-center justify-between gap-2 border-b border-line bg-surface pr-1 pl-3">
+        <span className="font-mono text-xs text-faint">{language}</span>
+        {copy?.(text)}
+      </div>
+      <pre className="overflow-x-auto p-3 font-mono text-xs leading-relaxed">
+        <code>
+          <Highlight language={language} text={text} />
+        </code>
+      </pre>
+    </div>
+  );
+}
+
+/** As células do cabeçalho, no alinhamento que a tabela pede para a coluna (`:--:`, `--:`). */
+const HEADS = {
+  none: 'px-3 py-2 text-xs font-medium whitespace-nowrap text-muted',
+  left: 'px-3 py-2 text-left text-xs font-medium whitespace-nowrap text-muted',
+  center: 'px-3 py-2 text-center text-xs font-medium whitespace-nowrap text-muted',
+  right: 'px-3 py-2 text-right text-xs font-medium whitespace-nowrap text-muted',
+} as const;
+
+/** As células do corpo, no alinhamento da coluna. */
+const CELLS = {
+  none: 'px-3 py-2 align-top',
+  left: 'px-3 py-2 text-left align-top',
+  center: 'px-3 py-2 text-center align-top',
+  right: 'px-3 py-2 text-right align-top',
+} as const;
+
+/** O alinhamento de uma célula, pelo estilo que o Markdown dá a ela. */
+function alignOf(style: { readonly textAlign?: unknown } | undefined): keyof typeof CELLS {
+  const align = style?.textAlign;
+  return align === 'left' || align === 'center' || align === 'right' ? align : 'none';
+}
+
+/** Se a lista é de tarefas (`- [ ]`, `- [x]`): sem marcador, a caixa no lugar dele. */
+function tasky(className: string | undefined, kind: string): boolean {
+  return className?.split(' ').includes(kind) === true;
+}
+
 /** Cada elemento do Markdown no estilo do app (o HTML cru do texto não é renderizado, só escapado). */
 const ELEMENTS: Components = {
-  h1: ({ children }) => <h1 className="mt-2 text-lg font-medium text-text">{children}</h1>,
-  h2: ({ children }) => <h2 className="mt-2 text-base font-medium text-text">{children}</h2>,
-  h3: ({ children }) => <h3 className="mt-1 text-sm font-medium text-text">{children}</h3>,
-  h4: ({ children }) => <h4 className="text-sm font-medium text-muted">{children}</h4>,
+  h1: ({ children }) => <h1 className="mt-3 text-xl font-semibold text-text">{children}</h1>,
+  h2: ({ children }) => (
+    <h2 className="mt-3 border-b border-line pb-1.5 text-lg font-semibold text-text">{children}</h2>
+  ),
+  h3: ({ children }) => <h3 className="mt-2 text-base font-semibold text-text">{children}</h3>,
+  h4: ({ children }) => <h4 className="mt-1 text-sm font-semibold text-muted">{children}</h4>,
   p: ({ children }) => <p className="leading-relaxed">{children}</p>,
-  ul: ({ children }) => <ul className="flex list-disc flex-col gap-1 pl-5">{children}</ul>,
-  ol: ({ children }) => <ol className="flex list-decimal flex-col gap-1 pl-5">{children}</ol>,
-  li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+  ul: ({ children, className }) =>
+    tasky(className, 'contains-task-list') ? (
+      <ul className="flex list-none flex-col gap-1.5">{children}</ul>
+    ) : (
+      <ul className="flex list-disc flex-col gap-1.5 pl-5">{children}</ul>
+    ),
+  ol: ({ children }) => <ol className="flex list-decimal flex-col gap-1.5 pl-5">{children}</ol>,
+  li: ({ children, className }) =>
+    tasky(className, 'task-list-item') ? (
+      <li className="flex items-start gap-2 leading-relaxed">{children}</li>
+    ) : (
+      <li className="pl-1 leading-relaxed marker:text-faint">{children}</li>
+    ),
+  input: ({ checked }) => (
+    <input
+      checked={checked === true}
+      className="mt-1 size-3.5 shrink-0 accent-accent"
+      disabled
+      readOnly
+      type="checkbox"
+    />
+  ),
   a: ({ children, href }) => <TextLink href={href}>{children}</TextLink>,
-  strong: ({ children }) => <strong className="font-medium text-text">{children}</strong>,
+  strong: ({ children }) => <strong className="font-semibold text-text">{children}</strong>,
   em: ({ children }) => <em className="italic">{children}</em>,
+  del: ({ children }) => <del className="text-faint">{children}</del>,
   blockquote: ({ children }) => (
-    <blockquote className="border-l border-line-strong pl-3 text-muted">{children}</blockquote>
-  ),
-  hr: () => <hr className="border-line" />,
-  img: ({ src, alt }) => <TextImage alt={alt} src={src} />,
-  pre: ({ children }) => (
-    <pre className="overflow-x-auto rounded-lg border border-line bg-chrome p-3 font-mono text-xs leading-relaxed">
+    <blockquote className="flex flex-col gap-2 rounded-r-lg border-l-2 border-accent bg-surface py-2 pr-3 pl-3 text-muted">
       {children}
-    </pre>
+    </blockquote>
   ),
+  hr: () => <hr className="my-1 border-line" />,
+  img: ({ src, alt }) => <TextImage alt={alt} src={src} />,
+  pre: ({ children }) => <>{children}</>,
   code: ({ children, className, node }) =>
     className === undefined && node?.position?.start.line === node?.position?.end.line ? (
-      <code className="rounded bg-line px-1 py-0.5 font-mono text-xs">{children}</code>
-    ) : (
-      <code className="font-mono">
-        <Highlight language={className?.replace('language-', '')} text={String(children ?? '')} />
+      <code className="rounded-md border border-line bg-surface px-1 py-0.5 font-mono text-xs text-text">
+        {children}
       </code>
+    ) : (
+      <CodeBlock
+        language={className?.replace('language-', '')}
+        text={String(children ?? '').replace(/\n$/, '')}
+      />
     ),
   table: ({ children }) => (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-left text-xs">{children}</table>
+    <div className="min-w-0 overflow-x-auto rounded-xl border border-line">
+      <table className="w-full border-collapse text-left text-sm">{children}</table>
     </div>
   ),
-  th: ({ children }) => (
-    <th className="border-b border-line-strong px-2 py-1 font-medium">{children}</th>
+  thead: ({ children }) => <thead className="bg-surface">{children}</thead>,
+  tbody: ({ children }) => (
+    <tbody className="divide-y divide-line border-t border-line">{children}</tbody>
   ),
-  td: ({ children }) => <td className="border-b border-line px-2 py-1">{children}</td>,
+  tr: ({ children }) => <tr className="transition-colors hover:bg-surface">{children}</tr>,
+  th: ({ children, style }) => {
+    const align = alignOf(style);
+    return <th className={HEADS[align]}>{children}</th>;
+  },
+  td: ({ children, style }) => {
+    const align = alignOf(style);
+    return <td className={CELLS[align]}>{children}</td>;
+  },
 };
 
 /**
- * Um texto em Markdown (a resposta de um assistente), com GFM: títulos, listas, listas de tarefas,
- * tabelas, citações, blocos de código e imagens (as da pasta do chat por quem sabe lê-las, as da web
- * ou embutidas; de outro lugar, só o texto alternativo), nas cores e tamanhos do tema.
+ * Um texto em Markdown (a resposta de um assistente), com GFM, feito para ler: títulos com respiro,
+ * listas e listas de tarefas, tabelas num quadro com o cabeçalho destacado e as colunas alinhadas como
+ * o texto pede, citações, blocos de código com a linguagem e o botão de copiar (de quem usa o texto) e
+ * imagens (as da pasta do chat por quem sabe lê-las, as da web ou embutidas; de outro lugar, só o
+ * texto alternativo), nas cores e tamanhos do tema.
  */
 export function Markdown({
   children,
   renderPicture,
+  renderCopy,
   mention,
 }: {
   readonly children: string;
@@ -125,14 +232,16 @@ export function Markdown({
   readonly mention?: string | undefined;
   /** Quem desenha as imagens da pasta do chat (`attachments/…`). */
   readonly renderPicture?: Picture;
+  /** O botão que copia um bloco de código; sem ele, o bloco não tem botão. */
+  readonly renderCopy?: Copy;
 }): ReactElement {
   return (
-    <div className="flex min-w-0 flex-col gap-2 text-sm break-words text-text select-text">
-      <Pictures value={renderPicture}>
+    <div className="flex min-w-0 flex-col gap-3 text-sm leading-relaxed break-words text-text select-text">
+      <Supplied value={{ picture: renderPicture, copy: renderCopy }}>
         <ReactMarkdown components={ELEMENTS} remarkPlugins={[remarkGfm]}>
           {mentioning(structured(children), mention)}
         </ReactMarkdown>
-      </Pictures>
+      </Supplied>
     </div>
   );
 }

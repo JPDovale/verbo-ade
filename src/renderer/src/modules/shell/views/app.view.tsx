@@ -13,6 +13,7 @@ import { MarkComponent } from '../../chats/components/mark.component';
 import { SidebarComponent as ChatsSidebar } from '../../chats/components/sidebar.component';
 import { useActivity } from '../../chats/hooks/use-activity.hook';
 import { useLibrary as useChats } from '../../chats/hooks/use-library.hook';
+import { useRunOpener } from '../../chats/hooks/use-run-opener.hook';
 import { useStatus, type Status } from '../../chats/hooks/use-status.hook';
 import { useTask } from '../../chats/hooks/use-task.hook';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
@@ -96,6 +97,10 @@ function useChatsSlot(
   const statusOf = (chat: Chat): Status => statuses(chat).status;
   // O clique direito num chat da barra: as mesmas ações do cabeçalho da janela dele.
   const taskOf = useTask({ statusOf: statuses, library, closeChats: closerOf(desk) });
+  // Um eval de bateria abre, numa janela ao lado, a execução dos testes em que rodou.
+  const { Provider: RunOpener } = useRunOpener();
+  const openRun = (run: string, project: string): void =>
+    desk.tiles.open({ kind: 'test-run', slug: run, project });
   return {
     loading: library.state.status === 'loading',
     renderSection: ({ folders, opened, open, crew, query }) => (
@@ -112,14 +117,16 @@ function useChatsSlot(
     ),
     ...lookups(listed, statusOf),
     renderWindow: (tile, crew) => (
-      <ChatPanel
-        activity={activity}
-        crew={crew}
-        library={library}
-        onConnect={connect}
-        pulls={pulls}
-        tile={tile}
-      />
+      <RunOpener value={openRun}>
+        <ChatPanel
+          activity={activity}
+          crew={crew}
+          library={library}
+          onConnect={connect}
+          pulls={pulls}
+          tile={tile}
+        />
+      </RunOpener>
     ),
   };
 }

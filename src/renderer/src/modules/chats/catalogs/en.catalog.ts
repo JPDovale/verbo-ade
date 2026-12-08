@@ -31,6 +31,16 @@ export interface Wording {
   /** Um eval que não terminou, e um que saiu com um código (já escrito). */
   readonly evalUnfinished: string;
   readonly evalExit: (code: string) => string;
+  /** Como a rodada terminou: todos os evals passaram, ou algum falhou. */
+  readonly evalsAllPassed: string;
+  readonly evalsSomeFailed: string;
+  /** O que um eval é: uma bateria dos testes do projeto ou um script do agente. */
+  readonly evalSuite: string;
+  readonly evalScript: string;
+  /** O que pressionar um eval faz: abrir a execução dos testes, ver ou esconder a saída. */
+  readonly evalOpenRun: string;
+  readonly evalShowOutput: string;
+  readonly evalHideOutput: string;
   readonly send: string;
   /** O botão de enviar enquanto o turno roda: a mensagem entra no meio dele. */
   readonly steer: string;
@@ -160,6 +170,13 @@ export const enCatalog: Wording = {
   evalsRound: (round, of) => `Evals · round ${round} of ${of}`,
   evalUnfinished: 'did not finish',
   evalExit: (code) => `exit code ${code}`,
+  evalsAllPassed: 'All passed',
+  evalsSomeFailed: 'Some failed',
+  evalSuite: 'Test suite',
+  evalScript: 'Script',
+  evalOpenRun: 'Open the run',
+  evalShowOutput: 'Show output',
+  evalHideOutput: 'Hide output',
   send: 'Send',
   steer: 'Send now, without waiting for the turn to end',
   steerHint: 'Add something while the agent works… (Enter sends now)',

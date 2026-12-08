@@ -514,6 +514,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/check-line.primitive.tsx": {
+      "code": "CHECKL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/checkbox.primitive.tsx": {
       "code": "CHECKB",
       "categories": {
@@ -1929,6 +1938,15 @@
     },
     "src/renderer/src/modules/chats/hooks/use-retarget.hook.ts": {
       "code": "CHRETH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/chats/hooks/use-run-opener.hook.ts": {
+      "code": "USERUN",
       "categories": {
         "business": true,
         "validation": false,

@@ -12,6 +12,8 @@ const TONES = {
   muted: 'text-muted',
   faint: 'text-faint',
   danger: 'text-danger',
+  /** Uma boa notícia (todos os evals passaram). */
+  positive: 'text-positive',
 } as const;
 
 export interface TextProps {

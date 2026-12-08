@@ -348,6 +348,28 @@ describe('EvalsService', () => {
     expect(w.queue.get('t-t1')?.suites).toStrictEqual(['unit', 'e2e']);
   });
 
+  test('[AGEVAL-BUS-U08] each suite says the run of the queue it ran in, where its whole output is; a script says none', async () => {
+    const { w, scripted, evals } = judge();
+    const agent = dev([
+      { name: 'Unitários', suite: 'unit' },
+      { name: 'Lint', script: 'evals/lint.sh' },
+    ]);
+    const results = evals.execute(
+      agent,
+      { cwd: w.project, project: w.project, base: null },
+      'tarefa',
+    );
+    await settle();
+    scripted.spawned[0]?.finish(0);
+    await settle();
+    await settle();
+    w.supervisor.spawned[1]?.finish(0);
+    expect((await results).map((result) => result.run)).toStrictEqual([
+      { id: 't-t1', project: w.project },
+      undefined,
+    ]);
+  });
+
   test('[AGEVAL-BUS-U04] a queue that refuses fails each suite with the reason; no evals, no results', async () => {
     const { w, evals } = judge();
     const agent = dev([

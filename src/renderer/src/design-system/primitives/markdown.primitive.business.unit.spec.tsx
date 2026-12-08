@@ -11,14 +11,16 @@ describe('Markdown', () => {
     );
     const view = within(container);
     expect(view.getByRole('heading', { name: 'Título' }).className).toBe(
-      'mt-2 text-lg font-medium text-text',
+      'mt-3 text-xl font-semibold text-text',
     );
     expect(view.getByText('um').tagName).toBe('STRONG');
     expect(view.getByText('dois').tagName).toBe('EM');
     expect(view.getByText('ls', { selector: 'code' }).className).toBe(
-      'rounded bg-line px-1 py-0.5 font-mono text-xs',
+      'rounded-md border border-line bg-surface px-1 py-0.5 font-mono text-xs text-text',
     );
-    expect(container.querySelector('pre code')?.className).toBe('font-mono');
+    expect(container.querySelector('pre')?.className).toBe(
+      'overflow-x-auto p-3 font-mono text-xs leading-relaxed',
+    );
     expect(view.getByRole('link', { name: 'site' }).getAttribute('target')).toBe('_blank');
   });
 
@@ -70,5 +72,47 @@ describe('Markdown', () => {
     const json = render(<Markdown>{'{"ok": true}'}</Markdown>);
     expect(json.container.querySelector('pre code')?.textContent).toBe('{\n  "ok": true\n}');
     expect(json.container.querySelector('.text-syntax-property')?.textContent).toBe('"ok"');
+  });
+
+  test('[MRKDWN-BUS-U93] a code block has a strip on top with the language and the copy button of whoever uses the text', () => {
+    const copied: string[] = [];
+    const { container } = render(
+      <Markdown
+        renderCopy={(text) => (
+          <button onClick={() => copied.push(text)} type="button">
+            copiar
+          </button>
+        )}
+      >
+        {'```sh\nls -la\n```'}
+      </Markdown>,
+    );
+    const view = within(container);
+    const frame = container.querySelector('pre')?.parentElement;
+    expect(frame?.className).toBe(
+      'flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-chrome',
+    );
+    expect(frame?.firstElementChild?.textContent).toBe('shcopiar');
+    view.getByRole('button', { name: 'copiar' }).click();
+    expect(copied).toStrictEqual(['ls -la']);
+    const bare = render(<Markdown>{'```\nx\n```'}</Markdown>);
+    expect(bare.container.querySelector('button')).toBe(null);
+  });
+
+  test('[MRKDWN-BUS-U94] a table sits in a frame, the header stands out and each column keeps the alignment the text asks', () => {
+    const { container } = render(
+      <Markdown>{'| nome | total |\n| :- | -: |\n| a | 10 |\n| b | 200 |'}</Markdown>,
+    );
+    const view = within(container);
+    expect(container.querySelector('table')?.parentElement?.className).toBe(
+      'min-w-0 overflow-x-auto rounded-xl border border-line',
+    );
+    expect(container.querySelector('thead')?.className).toBe('bg-surface');
+    expect(view.getAllByRole('columnheader').map((cell) => cell.className)).toStrictEqual([
+      'px-3 py-2 text-left text-xs font-medium whitespace-nowrap text-muted',
+      'px-3 py-2 text-right text-xs font-medium whitespace-nowrap text-muted',
+    ]);
+    expect(view.getByText('200').className).toBe('px-3 py-2 text-right align-top');
+    expect(view.getByText('a').className).toBe('px-3 py-2 text-left align-top');
   });
 });

@@ -43,7 +43,8 @@ function unrun(check: AgentEval, error: string): EvalResult {
  * depois do outro, na pasta em que ele trabalha (pelo shebang, ou pelo interpretador padrão; sem as credenciais do
  * servidor; com a base do código em `VERBO_BASE` e, numa branch com aprovações da pessoa, o arquivo
  * delas em `VERBO_APPROVALS`; parado se passar do tempo); depois as baterias, juntas, na fila de testes do projeto,
- * com a foto da pasta como está (o que ainda não foi commitado também). Todos rodam, para uma falha
+ * com a foto da pasta como está (o que ainda não foi commitado também), cada uma com a execução em
+ * que rodou. Todos rodam, para uma falha
  * aparecer junto com as outras; nada lança: o que não roda é uma falha, com o motivo. Com a cópia da
  * tarefa fora da branch dela, nenhum roda: o agente volta à branch e termina de novo.
  */
@@ -110,19 +111,24 @@ export class EvalsService {
     const suites = checks.map((check) => check.suite ?? '');
     const run = await this.suites.execute({ source, suites, ...by });
     if (!run.ok) return checks.map((check) => unrun(check, run.error.message));
+    const where = { run: { id: run.value.id, project: run.value.project } };
     return checks.map((check) => {
       const result = run.value.results.find((candidate) => candidate.suite === check.suite);
       if (result === undefined)
-        return unrun(
-          check,
-          run.value.error ?? `A bateria ${check.suite ?? ''} não rodou (${run.value.status}).`,
-        );
+        return {
+          ...unrun(
+            check,
+            run.value.error ?? `A bateria ${check.suite ?? ''} não rodou (${run.value.status}).`,
+          ),
+          ...where,
+        };
       return {
         name: check.name,
         passed: result.status === 'passed',
         code: result.code,
         output: tailOf(result.tail),
         error: result.status === 'timeout' ? 'Passou do limite da bateria e foi parada.' : null,
+        ...where,
       };
     });
   }

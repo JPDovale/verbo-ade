@@ -208,7 +208,8 @@ export const pendingSchema = z.strictObject({ id: z.string().min(1), ask: askSch
 
 /**
  * Como um eval terminou: o nome, se passou (código 0), o código de saída (`null` quando nem rodou ou
- * foi parado), o fim da saída e por que não rodou ou não terminou.
+ * foi parado), o fim da saída e por que não rodou ou não terminou. Uma bateria dos testes do
+ * projeto diz também a execução da fila em que rodou (o id e o projeto), onde está a saída inteira.
  */
 const evalResultSchema = z.strictObject({
   name: z.string().min(1),
@@ -216,6 +217,7 @@ const evalResultSchema = z.strictObject({
   code: z.number().int().nullable(),
   output: z.string(),
   error: z.string().nullable(),
+  run: z.strictObject({ id: z.string().min(1), project: projectPathSchema }).optional(),
 });
 
 /**

@@ -104,7 +104,10 @@ function Entry({ chat, event, results, tools, final = false }: EntryProps): Reac
     case 'text':
       return (
         <Stack align="stretch" gap="tiny">
-          <Markdown renderPicture={(path) => <PictureComponent chat={chat} path={path} />}>
+          <Markdown
+            renderCopy={(text) => <CopyComponent text={text} />}
+            renderPicture={(path) => <PictureComponent chat={chat} path={path} />}
+          >
             {event.text}
           </Markdown>
           {final && (
@@ -198,7 +201,7 @@ function finalsOf(events: readonly ChatEvent[], running: boolean): ReadonlySet<n
 function ArrivingEntry({ arriving }: { readonly arriving: Arriving }): ReactElement {
   const shown = useTypewriter(arriving.text);
   return arriving.kind === 'text' ? (
-    <Markdown>{shown}</Markdown>
+    <Markdown renderCopy={(text) => <CopyComponent text={text} />}>{shown}</Markdown>
   ) : (
     <Bubble variant="reasoning">{shown}</Bubble>
   );
