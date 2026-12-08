@@ -20,6 +20,7 @@ import {
   Bot,
   ShieldQuestion,
   ChevronRight,
+  Brain,
   ChevronDown,
   CircleStop,
   ImagePlus,
@@ -128,6 +129,7 @@ const ICONS = {
   /** Dividir uma seção em duas, uma em cima da outra. */
   split: Rows2,
   more: ChevronRight,
+  thought: Brain,
   /** Uma árvore aberta embaixo do item (os agentes de uma sala): clicar recolhe. */
   foldTree: ChevronDown,
   /** Uma árvore recolhida: clicar mostra. */

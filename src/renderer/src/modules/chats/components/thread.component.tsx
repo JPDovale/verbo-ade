@@ -3,6 +3,7 @@ import { Bubble } from '../../../design-system/primitives/bubble.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Markdown } from '../../../design-system/primitives/markdown.primitive';
 import { Speech } from '../../../design-system/primitives/speech.primitive';
+import { Stack } from '../../../design-system/primitives/stack.primitive';
 import type { Arriving, Chat, ChatEvent } from '../../../../../shared/schemas/chat.schema';
 import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useRuntimeLabel } from '../../agents/hooks/use-runtime-label.hook';
@@ -35,6 +36,19 @@ function nameOf(chat: Chat, crew: Crew, harnessName: HarnessName): string {
 }
 
 type Message = Extract<Segment, { kind: 'message' }>;
+
+/** O que não aparece na conversa: o fim do turno, o uso e o resultado de uma ferramenta. */
+const QUIET: ReadonlySet<ChatEvent['type']> = new Set(['end', 'usage', 'result']);
+
+/** Se o trecho termina numa resposta escrita: o texto dela (o que o botão de copiar leva). */
+function answerOf(events: readonly ChatEvent[]): string | undefined {
+  const last = events.findLast(
+    (event) =>
+      !QUIET.has(event.type) &&
+      !((event.type === 'text' || event.type === 'reasoning') && event.text.trim() === ''),
+  );
+  return last?.type === 'text' ? last.text : undefined;
+}
 
 /** A mensagem de um agente a outro, com a menção a quem a recebe. */
 function Sent({
@@ -86,6 +100,7 @@ function Turn({
   const { chat } = part;
   const name = nameOf(chat, crew, harnessName);
   const working = part.asking ? 'asking' : 'working';
+  const answer = live ? undefined : answerOf(events);
   return (
     <Speech
       action={
@@ -109,10 +124,16 @@ function Turn({
         <ConversationComponent
           arriving={live ? part.partial : null}
           chat={chat.id}
+          copies={false}
           events={events}
           running={live}
         />
       </Bubble>
+      {answer !== undefined && (
+        <Stack direction="row">
+          <CopyComponent text={answer} />
+        </Stack>
+      )}
     </Speech>
   );
 }

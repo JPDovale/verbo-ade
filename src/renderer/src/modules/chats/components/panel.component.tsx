@@ -81,7 +81,14 @@ function Body({
   if (shown === 'welcome') return <WelcomeComponent onConnect={onConnect} />;
   if (shown === 'starter') return <StarterComponent />;
   if (shown !== 'opened') return undefined;
-  return <OpenedComponent conversation={conversation} crew={crew} thread={thread} />;
+  return (
+    <OpenedComponent
+      asking={askOf({ conversation, thread, crew })}
+      conversation={conversation}
+      crew={crew}
+      thread={thread}
+    />
+  );
 }
 
 /** O pedido que o turno do chat aberto espera a pessoa responder (nenhum). */
@@ -91,19 +98,17 @@ function pendingOf(conversation: Conversation): Pending | null {
 }
 
 /**
- * Embaixo da janela: o pedido que espera a pessoa (do chat aberto ou, depois, de um agente que
- * trabalha para ele), ou a caixa de mensagem.
+ * O pedido que espera a pessoa (do chat aberto ou, depois, de um agente que trabalha para ele): ele
+ * entra no fim da conversa, como mais uma fala do agente, e fica gravado nela depois de respondido.
  */
-function footerOf({
+function askOf({
   conversation,
   thread,
   crew,
-  composer,
 }: {
   readonly conversation: Conversation;
   readonly thread: Thread;
   readonly crew: Crew;
-  readonly composer: ReactElement | undefined;
 }): ReactElement | undefined {
   const pending = pendingOf(conversation);
   if (pending)
@@ -113,8 +118,17 @@ function footerOf({
         pending={pending}
       />
     );
-  if (!thread.asking) return composer;
+  if (!thread.asking) return undefined;
   return <MemberAskComponent asking={thread.asking} crew={crew} thread={thread} />;
+}
+
+/** Embaixo da janela, a caixa de mensagem; some enquanto um pedido espera a pessoa na conversa. */
+function footerOf(
+  conversation: Conversation,
+  thread: Thread,
+  composer: ReactElement | undefined,
+): ReactElement | undefined {
+  return pendingOf(conversation) || thread.asking ? undefined : composer;
 }
 
 /**
@@ -125,7 +139,8 @@ function footerOf({
  * Os agentes e as salas não se escolhem aqui: o próprio chat os chama quando a tarefa pede. Cada
  * chamada abre uma conversa com eles, que aparece aqui mesmo, junto, como uma conversa entre vários.
  * Os subagentes não entram nela: aparecem como processos, e cada um abre o próprio chat ao lado.
- * Quando o turno pede algo à pessoa (uma permissão, perguntas), o pedido toma o lugar da caixa. Num
+ * Quando o turno pede algo à pessoa (uma permissão, perguntas), o pedido entra no fim da conversa,
+ * como mais uma fala do agente, e a caixa some até a resposta. Num
  * projeto, quando um sandbox sobe ou um teste é pedido, uma seção presa à direita os mostra.
  */
 export function PanelComponent({
@@ -189,10 +204,11 @@ export function PanelComponent({
   ) : undefined;
   return (
     <Window
+      anchor={opened}
       aside={<BenchComponent {...{ conversation, crew, list, pulls, tile }} />}
       centered={shown !== 'opened'}
       follow={shown === 'opened'}
-      footer={footerOf({ conversation, thread, crew, composer })}
+      footer={footerOf(conversation, thread, composer)}
       reading
       header={
         <HeadingComponent chat={current} crew={crew} task={task} thread={thread} tile={tile} />

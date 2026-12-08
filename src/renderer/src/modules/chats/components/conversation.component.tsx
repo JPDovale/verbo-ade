@@ -11,6 +11,7 @@ import { AskedComponent } from './asked.component';
 import { CopyComponent } from './copy.component';
 import { PictureComponent } from './picture.component';
 import { EvalsComponent } from './evals.component';
+import { ReasoningComponent } from './reasoning.component';
 import { RetargetComponent } from './retarget.component';
 import { SubagentsComponent } from './subagents.component';
 import { ToolComponent } from './tool.component';
@@ -118,7 +119,7 @@ function Entry({ chat, event, results, tools, final = false }: EntryProps): Reac
         </Stack>
       );
     case 'reasoning':
-      return <Bubble variant="reasoning">{event.text}</Bubble>;
+      return <ReasoningComponent text={event.text} />;
     case 'tool':
       return <ToolEntry chat={chat} result={results.get(event.call)} tool={event} />;
     case 'result':
@@ -203,7 +204,7 @@ function ArrivingEntry({ arriving }: { readonly arriving: Arriving }): ReactElem
   return arriving.kind === 'text' ? (
     <Markdown renderCopy={(text) => <CopyComponent text={text} />}>{shown}</Markdown>
   ) : (
-    <Bubble variant="reasoning">{shown}</Bubble>
+    <ReasoningComponent live text={shown} />
   );
 }
 
@@ -214,6 +215,11 @@ export interface ConversationProps {
   readonly running: boolean;
   /** O texto que está chegando no turno (ainda não gravado). */
   readonly arriving?: Arriving | null;
+  /**
+   * A resposta que fecha um turno ganha, embaixo, o botão de copiar (desligado, quem mostra a
+   * conversa num quadro põe o botão fora dele).
+   */
+  readonly copies?: boolean;
 }
 
 /**
@@ -226,13 +232,14 @@ export function ConversationComponent({
   events,
   running,
   arriving = null,
+  copies = true,
 }: ConversationProps): ReactElement {
   const wording = useWording();
   const results = new Map(
     events.flatMap((event) => (event.type === 'result' ? [[event.call, event] as const] : [])),
   );
   const tools = new Set(events.flatMap((event) => (event.type === 'tool' ? [event.call] : [])));
-  const finals = finalsOf(events, running);
+  const finals = copies ? finalsOf(events, running) : new Set<number>();
   return (
     <>
       {blocksOf(events, tools).map((block) =>

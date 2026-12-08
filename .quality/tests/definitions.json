@@ -514,15 +514,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/check-line.primitive.tsx": {
-      "code": "CHECKL",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/design-system/primitives/checkbox.primitive.tsx": {
       "code": "CHECKB",
       "categories": {
@@ -1009,6 +1000,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/score-line.primitive.tsx": {
+      "code": "SCOREL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/screen.primitive.tsx": {
       "code": "SCREEN",
       "categories": {
@@ -1164,6 +1164,15 @@
     },
     "src/renderer/src/design-system/primitives/text.primitive.tsx": {
       "code": "TEXT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/thought.primitive.tsx": {
+      "code": "THOUGH",
       "categories": {
         "business": true,
         "validation": false,
@@ -1722,6 +1731,15 @@
     },
     "src/renderer/src/modules/chats/components/picture.component.tsx": {
       "code": "CHPICC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/chats/components/reasoning.component.tsx": {
+      "code": "REASON",
       "categories": {
         "business": true,
         "validation": false,

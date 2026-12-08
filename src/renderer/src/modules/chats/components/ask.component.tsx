@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
-import { InputBox } from '../../../design-system/primitives/input-box.primitive';
+import { Bubble } from '../../../design-system/primitives/bubble.primitive';
 import { Option } from '../../../design-system/primitives/option.primitive';
 import { Output } from '../../../design-system/primitives/output.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
@@ -175,7 +175,8 @@ function Request({
 }
 
 /**
- * O pedido que o turno fez e espera a pessoa, no lugar da caixa de mensagem: uma permissão (permitir
+ * O pedido que o turno fez e espera a pessoa, no fim da conversa, no quadro de uma fala do agente
+ * (a caixa de mensagem some até a resposta): uma permissão (permitir
  * uma vez, sempre neste chat, ou negar), perguntas com opções ou a aprovação de itens de uma branch.
  */
 export function AskComponent({
@@ -186,8 +187,8 @@ export function AskComponent({
   readonly onAnswer: (answer: Answer) => void;
 }): ReactElement {
   return (
-    <InputBox>
+    <Bubble variant="message">
       <Request onAnswer={onAnswer} pending={pending} />
-    </InputBox>
+    </Bubble>
   );
 }

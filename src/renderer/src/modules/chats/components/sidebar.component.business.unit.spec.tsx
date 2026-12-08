@@ -501,25 +501,31 @@ describe('SidebarComponent (chats)', () => {
     const view = within(container);
     const shown = () => linesOf(container).map((line) => line.textContent);
     expect(shown()).toStrictEqual(['OláRoom Entrega', 'Revisor']);
-    fireEvent.click(view.getByRole('button', { name: 'Hide the agents of the room' }));
+    fireEvent.click(view.getByRole('button', { name: 'Hide who works for it' }));
     expect(shown()).toStrictEqual(['OláRoom Entrega']);
-    fireEvent.click(view.getByRole('button', { name: 'Show the agents of the room' }));
+    fireEvent.click(view.getByRole('button', { name: 'Show who works for it' }));
     expect(shown()).toStrictEqual(['OláRoom Entrega', 'Revisor']);
   });
 
-  test('[CHSIDC-BUS-U95] a chat with no agents of its own (only subagents, or nobody) has no button to fold', () => {
+  test('[CHSIDC-BUS-U95] a chat with subagents in sight folds them too; one with nobody under it has no button to fold', () => {
     document.documentElement.lang = 'en';
     const helper: Chat = { ...hello, id: 'parte', subagent: { caller: 'ola', label: 'testes' } };
     const { container } = render(
       <SidebarComponent
         statusOf={statuses()}
         crew={NOBODY}
-        chats={[helper, hello]}
+        chats={[helper, hello, blank]}
         onOpen={() => {}}
         opened={['ola']}
       />,
     );
-    expect(within(container).queryByRole('button', { name: /agents of the room/ })).toBe(null);
+    const view = within(container);
+    expect(view.getAllByRole('button', { name: 'Hide who works for it' })).toHaveLength(1);
+    expect(container.textContent).toContain('testes');
+    fireEvent.click(view.getByRole('button', { name: 'Hide who works for it' }));
+    expect(container.textContent).not.toContain('testes');
+    fireEvent.click(view.getByRole('button', { name: 'Show who works for it' }));
+    expect(container.textContent).toContain('testes');
   });
 
   test('[CHSIDC-BUS-U07] while the agents and rooms of the place have not come, each chat is a sketch of its size', () => {
@@ -550,7 +556,7 @@ describe('SidebarComponent (chats)', () => {
         opened={['parte']}
       />,
     );
-    const items = within(container).getAllByRole('button');
+    const items = linesOf(container);
     expect(items.map((button) => button.textContent)).toStrictEqual([
       'Oláclaude-opus-5-5',
       'testes',
@@ -578,18 +584,15 @@ describe('SidebarComponent (chats)', () => {
         />,
       );
     const folded = shown([]);
-    expect(
-      within(folded.container)
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    ).toStrictEqual(['Oláclaude-opus-5-5']);
+    expect(linesOf(folded.container).map((button) => button.textContent)).toStrictEqual([
+      'Oláclaude-opus-5-5',
+    ]);
     folded.unmount();
     const unfolded = shown(['ola']);
-    expect(
-      within(unfolded.container)
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    ).toStrictEqual(['Oláclaude-opus-5-5', 'testes']);
+    expect(linesOf(unfolded.container).map((button) => button.textContent)).toStrictEqual([
+      'Oláclaude-opus-5-5',
+      'testes',
+    ]);
     unfolded.unmount();
   });
 

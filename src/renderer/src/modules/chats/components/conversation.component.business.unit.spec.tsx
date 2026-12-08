@@ -54,15 +54,19 @@ describe('ConversationComponent', () => {
       <ConversationComponent chat="ola" events={events} running={false} />,
     );
     expect(container.textContent).toBe(
-      'Liste a pastaVou rodar ls.BashlsA pasta está vazia.A conta saiu.',
+      'Liste a pastaThoughtVou rodar ls.BashlsA pasta está vazia.A conta saiu.',
     );
     const view = within(container);
     expect(view.getByText('A pasta está vazia.').tagName).toBe('P');
     expect(view.getByText('Liste a pasta').className).toBe(
       'text-sm break-words select-text whitespace-pre-wrap max-w-2xl self-end rounded-xl bg-surface px-3 py-2 text-text',
     );
+    // O raciocínio gravado vem fechado num quadro, só com o começo dele.
     expect(view.getByText('Vou rodar ls.').className).toBe(
-      'text-sm break-words select-text whitespace-pre-wrap border-l border-line pl-3 text-faint italic',
+      'min-w-0 flex-1 truncate text-xs text-faint',
+    );
+    expect(view.getByRole('button', { name: /Thought/ }).getAttribute('aria-expanded')).toBe(
+      'false',
     );
     expect(view.getByText('A conta saiu.').className).toBe(
       'text-sm break-words select-text whitespace-pre-wrap text-danger',

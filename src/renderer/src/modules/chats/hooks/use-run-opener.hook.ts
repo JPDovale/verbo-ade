@@ -1,14 +1,23 @@
 import { createContext, useContext, type Provider } from 'react';
 
-/** Abre a janela de uma execução da fila de testes (o id dela e a raiz do projeto). */
-type Open = (run: string, project: string) => void;
+/** Onde uma bateria rodou: a execução da fila de testes e a raiz do projeto. */
+export interface RunPlace {
+  readonly id: string;
+  readonly project: string;
+}
+
+/**
+ * Abre os testes de uma rodada de evals: com a execução, a janela dela; sem (só scripts, ou uma
+ * rodada antiga), a tela de testes do projeto do chat.
+ */
+type Open = (run?: RunPlace) => void;
 
 const Opening = createContext<Open | undefined>(undefined);
 
 /**
- * Como um eval de um chat abre a execução dos testes em que rodou: quem mostra a conversa diz como,
- * pelo `Provider` (numa janela ao lado), e cada eval lá dentro pergunta (`open`; sem ele, o eval não
- * leva a lugar nenhum).
+ * Como uma rodada de evals de um chat abre os testes em que rodou: quem mostra a conversa diz como,
+ * pelo `Provider` (numa janela ao lado), e a rodada lá dentro pergunta (`open`; sem ele, ela não leva
+ * a lugar nenhum).
  */
 export function useRunOpener(): {
   readonly open: Open | undefined;

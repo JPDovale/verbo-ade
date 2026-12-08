@@ -34,13 +34,8 @@ export interface Wording {
   /** Como a rodada terminou: todos os evals passaram, ou algum falhou. */
   readonly evalsAllPassed: string;
   readonly evalsSomeFailed: string;
-  /** O que um eval é: uma bateria dos testes do projeto ou um script do agente. */
-  readonly evalSuite: string;
-  readonly evalScript: string;
-  /** O que pressionar um eval faz: abrir a execução dos testes, ver ou esconder a saída. */
+  /** O que pressionar uma rodada de evals faz: abrir a execução dos testes. */
   readonly evalOpenRun: string;
-  readonly evalShowOutput: string;
-  readonly evalHideOutput: string;
   readonly send: string;
   /** O botão de enviar enquanto o turno roda: a mensagem entra no meio dele. */
   readonly steer: string;
@@ -51,6 +46,9 @@ export interface Wording {
   readonly removeImage: (name: string) => string;
   readonly removeChat: string;
   readonly working: string;
+  /** O raciocínio do modelo, fechado num quadro: o nome dele e, enquanto chega, que está pensando. */
+  readonly thought: string;
+  readonly thinking: string;
   /** Copiar a resposta que fecha o turno, e o aviso de que copiou. */
   readonly copy: string;
   readonly copied: string;
@@ -172,11 +170,7 @@ export const enCatalog: Wording = {
   evalExit: (code) => `exit code ${code}`,
   evalsAllPassed: 'All passed',
   evalsSomeFailed: 'Some failed',
-  evalSuite: 'Test suite',
-  evalScript: 'Script',
-  evalOpenRun: 'Open the run',
-  evalShowOutput: 'Show output',
-  evalHideOutput: 'Hide output',
+  evalOpenRun: 'See the tests',
   send: 'Send',
   steer: 'Send now, without waiting for the turn to end',
   steerHint: 'Add something while the agent works… (Enter sends now)',
@@ -185,6 +179,8 @@ export const enCatalog: Wording = {
   removeImage: (name) => `Remove ${name}`,
   removeChat: 'Delete chat',
   working: 'Working…',
+  thought: 'Thought',
+  thinking: 'Thinking…',
   copy: 'Copy the answer',
   copied: 'Copied',
   spec: 'Spec',
@@ -226,8 +222,8 @@ export const enCatalog: Wording = {
   archivedOn: (date) => `Archived on ${date}`,
   moreArchived: 'Show more',
   archiveChat: 'Archive',
-  foldRoom: 'Hide the agents of the room',
-  unfoldRoom: 'Show the agents of the room',
+  foldRoom: 'Hide who works for it',
+  unfoldRoom: 'Show who works for it',
   unarchiveChat: 'Unarchive',
   archiveOpenPull: 'Has an open pull request: archive it after the merge',
   archiveBusy: 'Still working: wait or stop it before archiving',

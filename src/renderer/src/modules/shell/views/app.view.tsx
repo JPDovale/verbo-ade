@@ -3,7 +3,7 @@ import { Layout } from '../../../design-system/primitives/layout.primitive';
 import { PanelComponent as AgentsPanel } from '../../agents/components/panel.component';
 import { RunningComponent } from '../../agents/components/running.component';
 import { usePreferences } from '../../appearance/hooks/use-preferences.hook';
-import type { ChatsSlot } from '../../agents/hooks/use-chat-tiles.hook';
+import type { ChatsSlot, ChatTile } from '../../agents/hooks/use-chat-tiles.hook';
 import { useDesk } from '../../agents/hooks/use-desk.hook';
 import { useTools, type Tool } from '../../agents/hooks/use-tools.hook';
 import { PanelComponent as ChatPanel } from '../../chats/components/panel.component';
@@ -13,7 +13,7 @@ import { MarkComponent } from '../../chats/components/mark.component';
 import { SidebarComponent as ChatsSidebar } from '../../chats/components/sidebar.component';
 import { useActivity } from '../../chats/hooks/use-activity.hook';
 import { useLibrary as useChats } from '../../chats/hooks/use-library.hook';
-import { useRunOpener } from '../../chats/hooks/use-run-opener.hook';
+import { useRunOpener, type RunPlace } from '../../chats/hooks/use-run-opener.hook';
 import { useStatus, type Status } from '../../chats/hooks/use-status.hook';
 import { useTask } from '../../chats/hooks/use-task.hook';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
@@ -97,10 +97,17 @@ function useChatsSlot(
   const statusOf = (chat: Chat): Status => statuses(chat).status;
   // O clique direito num chat da barra: as mesmas ações do cabeçalho da janela dele.
   const taskOf = useTask({ statusOf: statuses, library, closeChats: closerOf(desk) });
-  // Um eval de bateria abre, numa janela ao lado, a execução dos testes em que rodou.
+  // Uma rodada de evals abre, numa janela ao lado, a execução dos testes em que as baterias rodaram;
+  // sem ela (só scripts, ou uma rodada antiga), a tela de testes do projeto do chat.
   const { Provider: RunOpener } = useRunOpener();
-  const openRun = (run: string, project: string): void =>
-    desk.tiles.open({ kind: 'test-run', slug: run, project });
+  const openerOf = (tile: ChatTile) => (run?: RunPlace) => {
+    if (run !== undefined) {
+      desk.tiles.open({ kind: 'test-run', slug: run.id, project: run.project });
+      return;
+    }
+    const project = listed.find((chat) => chat.id === tile.chat)?.project ?? tile.project;
+    if (project !== undefined) desk.tiles.open({ kind: 'tests', slug: project });
+  };
   return {
     loading: library.state.status === 'loading',
     renderSection: ({ folders, opened, open, crew, query }) => (
@@ -117,7 +124,7 @@ function useChatsSlot(
     ),
     ...lookups(listed, statusOf),
     renderWindow: (tile, crew) => (
-      <RunOpener value={openRun}>
+      <RunOpener value={openerOf(tile)}>
         <ChatPanel
           activity={activity}
           crew={crew}

@@ -323,10 +323,35 @@ function Helper({
 }
 
 /**
+ * Quem aparece na árvore de uma conversa: os agentes que ela chamou, sempre, e os subagentes (os dela
+ * e os dos agentes) enquanto algum deles pede um sinal ou a conversa (ou alguém dela) está aberta.
+ */
+function branchesOf(
+  entry: Entry,
+  statusOf: (chat: Chat) => Status,
+  opened: SidebarProps['opened'],
+): { readonly delegates: readonly Chat[]; readonly helpers: readonly Chat[] } {
+  const delegates = entry.members.filter((one) => one.subagent === undefined);
+  const helpers = entry.members.filter((one) => one.subagent !== undefined);
+  const family = [entry.chat, ...entry.members];
+  const unfolded =
+    helpers.some((one) => signals(statusOf(one))) || family.some((one) => opened.includes(one.id));
+  return { delegates, helpers: unfolded ? helpers : [] };
+}
+
+/** Se a conversa tem uma árvore à mostra (agentes ou subagentes): ela se recolhe. */
+function branched(
+  entry: Entry,
+  statusOf: (chat: Chat) => Status,
+  opened: SidebarProps['opened'],
+): boolean {
+  const { delegates, helpers } = branchesOf(entry, statusOf, opened);
+  return delegates.length + helpers.length > 0;
+}
+
+/**
  * Quem trabalha para a conversa, numa árvore embaixo do item, do mais velho ao mais novo, como os
- * arquivos de uma pasta: primeiro os agentes da sala, à vista até a pessoa recolher a árvore; depois
- * os subagentes (os dela e os dos agentes), que aparecem enquanto algum deles pede um sinal ou a
- * conversa (ou alguém dela) está aberta.
+ * arquivos de uma pasta: primeiro os agentes da sala, depois os subagentes; a pessoa recolhe a árvore.
  */
 function Tree({
   entry,
@@ -344,13 +369,8 @@ function Tree({
   /** Recolhida pela pessoa: nada aparece embaixo do item. */
   readonly folded: boolean;
 }): ReactElement | null {
-  const delegates = entry.members.filter((one) => one.subagent === undefined);
-  const helpers = entry.members.filter((one) => one.subagent !== undefined);
-  const family = [entry.chat, ...entry.members];
-  const unfolded =
-    helpers.some((one) => signals(statusOf(one))) || family.some((one) => opened.includes(one.id));
-  const shown = unfolded ? helpers : [];
-  if (folded || crew.loading === true || delegates.length + shown.length === 0) return null;
+  const { delegates, helpers } = branchesOf(entry, statusOf, opened);
+  if (folded || crew.loading === true || delegates.length + helpers.length === 0) return null;
   return (
     <NavTree>
       {delegates.map((one) => (
@@ -363,16 +383,11 @@ function Tree({
           status={statusOf(one)}
         />
       ))}
-      {shown.map((one) => (
+      {helpers.map((one) => (
         <Helper chat={one} key={one.id} onOpen={onOpen} opened={opened} status={statusOf(one)} />
       ))}
     </NavTree>
   );
-}
-
-/** Se a conversa chamou agentes (não só subagentes): é o orquestrador de uma sala. */
-function hasAgents({ members }: Entry): boolean {
-  return members.some((one) => one.subagent === undefined);
 }
 
 /** As seções da barra, de cima para baixo: o que espera a pessoa, o que ela não leu, o resto e o que roda. */
@@ -414,7 +429,7 @@ function titleOf(band: Band, wording: Wording): string {
  * arquivados não aparecem: ficam na galeria do lugar. Um chat só entra aqui depois de nascer (o que
  * ainda está sendo escrito fica só na janela dele). Quem trabalha para um chat (os agentes que ele
  * chamou e os subagentes) fica numa árvore embaixo dele, cada um com a própria linha; a pessoa recolhe
- * e mostra a árvore de cada orquestrador.
+ * e mostra a árvore de cada um.
  */
 export function SidebarComponent({
   chats,
@@ -455,7 +470,11 @@ export function SidebarComponent({
         onOpen={onOpen}
         opened={opened}
         pulls={pulls}
-        folded={hasAgents(entry) ? folded.has(entry.chat.id) : undefined}
+        folded={
+          folded.has(entry.chat.id) || branched(entry, statusOf, opened)
+            ? folded.has(entry.chat.id)
+            : undefined
+        }
         onFold={() => fold(entry.chat.id)}
         status={statusOf(entry.chat)}
         task={taskOf?.(entry.chat, entry.members)}

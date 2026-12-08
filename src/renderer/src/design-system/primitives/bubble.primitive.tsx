@@ -5,8 +5,6 @@ const VARIANTS = {
   user: 'max-w-2xl self-end rounded-xl bg-surface px-3 py-2 text-text',
   /** O que o assistente respondeu: texto corrido. */
   assistant: 'text-text',
-  /** O raciocínio do assistente: discreto, com um fio à esquerda. */
-  reasoning: 'border-l border-line pl-3 text-faint italic',
   error: 'text-danger',
   /**
    * A fala de um agente numa conversa entre vários, num quadro só: o que ele disse (em Markdown) e,

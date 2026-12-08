@@ -20,8 +20,13 @@ export interface PanelProps {
    * coluna do conteúdo: a barra de rolagem vai até embaixo, e as larguras batem.
    */
   readonly footer?: ReactNode;
-  /** Acompanha o conteúdo que cresce (uma resposta chegando), enquanto a pessoa estiver no fim. */
+  /**
+   * Abre no fim e acompanha o conteúdo que cresce (uma resposta chegando), enquanto a pessoa estiver
+   * no fim.
+   */
   readonly follow?: boolean;
+  /** O que a janela mostra (o chat aberto): quando muda, ela volta ao fim. */
+  readonly anchor?: string | undefined;
   /** Com o fundo da janela, para quando fica numa seção lateral (que não tem um). */
   readonly canvas?: boolean;
   /**
@@ -42,28 +47,39 @@ export function Panel({
   layout = 'column',
   footer,
   follow = false,
+  anchor,
   canvas = false,
   reading = false,
 }: PanelProps): ReactElement {
   const area = useRef<HTMLElement>(null);
   const column = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
+  // O que a janela mostrava da última vez que foi ao fim: mostrar outra coisa a leva de volta.
+  const anchored = useRef(anchor);
   useEffect(() => {
     const scroller = area.current;
     const content = column.current;
     if (!follow || !scroller || !content || typeof ResizeObserver === 'undefined') return;
-    scroller.scrollTop = scroller.scrollHeight;
-    const observer = new ResizeObserver(() => {
+    // Ao abrir (ou trocar o que mostra), começa no fim; o que chega depois (o histórico, as imagens,
+    // a janela voltando a aparecer numa aba) o mantém lá enquanto a pessoa não subir.
+    if (anchored.current !== anchor) atEnd.current = true;
+    anchored.current = anchor;
+    const stick = (): void => {
       if (atEnd.current) scroller.scrollTop = scroller.scrollHeight;
-    });
+    };
+    stick();
+    const observer = new ResizeObserver(stick);
     observer.observe(content);
+    observer.observe(scroller);
     return () => observer.disconnect();
-  }, [follow]);
+  }, [follow, anchor]);
   return (
     <main
       className={`scrollbar-stable min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6${canvas ? ' bg-canvas' : ''}`}
       onScroll={(event) => {
         const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+        // Escondida (uma aba atrás de outra), a janela não tem altura: não conta como subir.
+        if (clientHeight === 0) return;
         atEnd.current = scrollHeight - scrollTop - clientHeight < NEAR_END;
       }}
       ref={area}

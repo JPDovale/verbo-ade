@@ -81,10 +81,12 @@ function Content({
   conversation,
   thread,
   crew,
+  asking,
 }: {
   readonly conversation: Conversation;
   readonly thread: Thread;
   readonly crew: Crew;
+  readonly asking: ReactNode;
 }): ReactElement {
   const wording = useWording();
   const { state, running } = conversation;
@@ -98,6 +100,7 @@ function Content({
   return (
     <>
       <Talk crew={crew} history={state.history} running={running} thread={thread} />
+      {asking}
       {state.history.connection === null && (
         <Text size="small" tone="danger">
           {wording.unlinked}
@@ -109,20 +112,24 @@ function Content({
 
 /**
  * O conteúdo do chat aberto: o histórico (ou como ele está chegando), numa sala as conversas de todos
- * juntas, e o aviso de conta faltando; as imagens dele abrem no visualizador, por cima da janela.
+ * juntas, o pedido que espera a pessoa no fim e o aviso de conta faltando; as imagens dele abrem no
+ * visualizador, por cima da janela.
  */
 export function OpenedComponent({
   conversation,
   thread,
   crew,
+  asking,
 }: {
   readonly conversation: Conversation;
   readonly thread: Thread;
   readonly crew: Crew;
+  /** O pedido que espera a pessoa, no fim da conversa (nenhum). */
+  readonly asking?: ReactNode;
 }): ReactElement {
   return (
     <Viewable conversation={conversation} thread={thread}>
-      <Content conversation={conversation} crew={crew} thread={thread} />
+      <Content asking={asking} conversation={conversation} crew={crew} thread={thread} />
     </Viewable>
   );
 }
