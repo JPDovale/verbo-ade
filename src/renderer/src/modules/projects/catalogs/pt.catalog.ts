@@ -211,13 +211,20 @@ export const ptCatalog: Wording = {
     },
   },
   loading: 'Carregando…',
-  testsDetail: (parallel) => `Até ${parallel} ao mesmo tempo, cada um numa cópia só dele`,
+  testsDetail: (parallel) => `até ${parallel} execuções ao mesmo tempo; as outras esperam na fila`,
   noTests: 'O projeto ainda não diz quais são os testes: escreva `tests` na receita abaixo.',
-  runTests: 'Rodar todas',
   cancelRun: 'Cancelar',
   noRuns: 'Nenhuma execução ainda.',
   board: {
-    codeOf: 'Código de',
+    title: 'Rodar os testes',
+    intro:
+      'Cada execução testa o código escolhido numa cópia separada, do jeito que ele está agora (com o que ainda não foi commitado). Seus arquivos não mudam.',
+    codeToTest: 'Código a testar',
+    runSuites: (count, total) => (total === 1 ? 'Rodar a bateria' : `Rodar as ${count} baterias`),
+    suites: (names) => `Baterias: ${names}`,
+    sandbox: (name) => `sandbox ${name}`,
+    now: (running, queued) => `Agora: ${running} rodando, ${queued} na fila`,
+    idle: 'Nada rodando nem na fila agora.',
     project: 'o projeto',
     filters: {
       all: 'Todas',

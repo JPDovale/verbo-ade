@@ -118,7 +118,7 @@ describe('TestsComponent', () => {
     expect(await view.findByRole('textbox', { name: 'How the app starts' })).toBeInstanceOf(
       HTMLTextAreaElement,
     );
-    expect(view.queryByRole('button', { name: 'Run all' })).toBe(null);
+    expect(view.queryByRole('button', { name: 'Run the 2 suites' })).toBe(null);
     unmount();
     expect(asked(calls)).toStrictEqual([{ channel: 'sandboxes:recipe', input: { project: shop } }]);
   });
@@ -135,16 +135,22 @@ describe('TestsComponent', () => {
     const { container, unmount } = render(<TestsComponent place={copy} project={shop} />);
     const view = within(container);
     expect(await view.findByText('No runs yet.')).toBeInstanceOf(HTMLElement);
-    expect(view.getByText('Up to 2 at a time, each in a copy of its own')).toBeInstanceOf(
-      HTMLElement,
+    expect(
+      view.getByText(
+        'Suites: unit, Ponta a ponta · up to 2 runs at a time; the others wait in line',
+      ),
+    ).toBeInstanceOf(HTMLElement);
+    expect(view.getByText('Nothing running or waiting now.')).toBeInstanceOf(HTMLElement);
+    expect((await view.findByRole('button', { name: 'Code to test' })).textContent).toBe(
+      'sandbox sandbox/login',
     );
-    expect(await view.findByText('sandbox/login')).toBeInstanceOf(HTMLElement);
     answers['tests:list'] = ok({ parallel: 2, suites, runs: [queued] });
-    fireEvent.click(view.getByRole('button', { name: 'Run all' }));
+    fireEvent.click(view.getByRole('button', { name: 'Run the 2 suites' }));
     expect(
       await view.findByRole('button', { name: 'You: sandbox/login · queued (1 ahead)' }),
     ).toBeInstanceOf(HTMLButtonElement);
     expect(view.queryByText('No runs yet.')).toBe(null);
+    expect(view.getByText('Now: 0 running, 1 waiting')).toBeInstanceOf(HTMLElement);
     unmount();
     expect(asked(calls)).toStrictEqual([
       { channel: 'tests:run', input: { source: copy, suites: [] } },
@@ -160,7 +166,7 @@ describe('TestsComponent', () => {
     });
     const { container, unmount } = render(<TestsComponent place={shop} project={shop} />);
     const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 'Run all' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Run the 2 suites' }));
     expect(await view.findByText('Fora de um repositório.')).toBeInstanceOf(HTMLElement);
     unmount();
   });
@@ -257,9 +263,9 @@ describe('TestsComponent', () => {
     });
     const { container, unmount } = render(<TestsComponent place={copy} project={shop} />);
     const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 'Code of' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Code to test' }));
     fireEvent.click(view.getByRole('button', { name: 'the project' }));
-    fireEvent.click(view.getByRole('button', { name: 'Run all' }));
+    fireEvent.click(view.getByRole('button', { name: 'Run the 2 suites' }));
     await waitFor(() =>
       expect(asked(calls)).toStrictEqual([
         { channel: 'tests:run', input: { source: shop, suites: [] } },

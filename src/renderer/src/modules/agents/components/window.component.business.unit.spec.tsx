@@ -293,7 +293,6 @@ describe('WindowComponent', () => {
     const calls: { channel: string; input: unknown }[] = [];
     const answers: Record<string, unknown> = {
       'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
-      'sandboxes:list': ok({ sandboxes: [] }),
       'tests:list': ok({
         parallel: 1,
         suites: [{ id: 'unit', run: 'pnpm test', timeout: 1800 }],
@@ -319,7 +318,9 @@ describe('WindowComponent', () => {
       />,
     );
     const view = within(container);
-    expect((await view.findByRole('button', { name: 'Code of' })).textContent).toBe('the project');
+    expect((await view.findByRole('button', { name: 'Code to test' })).textContent).toBe(
+      'the project',
+    );
     expect(view.getByRole('banner').textContent).toBe('Tests');
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
     expect(asked).toStrictEqual(['close']);

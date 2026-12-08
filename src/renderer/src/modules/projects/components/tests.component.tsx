@@ -7,10 +7,13 @@ import {
   type MatrixTone,
 } from '../../../design-system/primitives/matrix.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
+import { Card } from '../../../design-system/primitives/card.primitive';
 import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { Mascot } from '../../../design-system/primitives/mascot.primitive';
 import { Pill } from '../../../design-system/primitives/pill.primitive';
+import { Row } from '../../../design-system/primitives/row.primitive';
+import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { AppError } from '../../../../../shared/kernel/error';
@@ -151,8 +154,18 @@ function Runs(props: RunsProps): ReactElement {
   const { board } = props;
   const words = wording.board;
   const shown = board.runs.filter(FILTERS[filter]);
+  const running = board.runs.filter((run) => run.status === 'running').length;
+  const queued = board.runs.filter((run) => run.status === 'queued').length;
   return (
     <Stack align="stretch" gap="small">
+      <Stack align="center" direction="row" gap="small" wrap>
+        <Text inline size="heading">
+          {words.runs}
+        </Text>
+        <Text inline size="small" tone="muted">
+          {running + queued === 0 ? words.idle : words.now(String(running), String(queued))}
+        </Text>
+      </Stack>
       <Stack direction="row" gap="tiny" wrap>
         {(Object.keys(FILTERS) as Filter[]).map((id) => (
           <Pill
@@ -200,41 +213,57 @@ function usePlaces(project: string): {
     nameOf: (path) => {
       if (path === project) return board.project;
       const sandbox = own.find((one) => one.path === path);
-      return sandbox?.branch ?? sandbox?.name ?? path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
+      const name = sandbox?.branch ?? sandbox?.name;
+      return name === undefined
+        ? (path.split(/[\\/]/).filter(Boolean).at(-1) ?? path)
+        : board.sandbox(name);
     },
   };
 }
 
-/** Rodar todas, do código do lugar escolhido (o projeto ou um sandbox), e quantas rodam juntas. */
+/**
+ * O bloco de rodar, dito para quem chega agora: o que rodar faz, qual código vai ser testado (o do
+ * projeto ou o de um sandbox), o botão que diz quantas baterias roda, e quais são elas e quantas
+ * execuções rodam ao mesmo tempo.
+ */
 function Toolbar({
   project,
   place,
-  parallel,
+  board,
   onRun,
 }: {
   readonly project: string;
   readonly place: string;
-  readonly parallel: number;
+  readonly board: Board;
   readonly onRun: (source: string) => void;
 }): ReactElement {
   const wording = useWording();
+  const { number } = useFormats();
   const places = usePlaces(project);
   const [source, setSource] = useState(place);
+  const words = wording.board;
+  const count = board.suites.length;
+  const names = board.suites.map((suite) => suite.name ?? suite.id).join(', ');
   return (
-    <Stack align="stretch" gap="tiny">
-      <Stack align="center" direction="row" gap="small" wrap>
-        <Button icon="test" onPress={() => onRun(source)} variant="primary">
-          {wording.runTests}
-        </Button>
+    <Card>
+      <Row>
+        <Stack align="stretch" fill gap="tiny">
+          <Text size="heading">{words.title}</Text>
+          <Text size="small" tone="muted">
+            {words.intro}
+          </Text>
+        </Stack>
+      </Row>
+      <Row>
         <Text inline size="small" tone="muted">
-          {wording.board.codeOf}
+          {words.codeToTest}
         </Text>
         <Dropdown
           items={places.paths.map((path) => ({
             id: path,
             content: <Text inline>{places.nameOf(path)}</Text>,
           }))}
-          label={wording.board.codeOf}
+          label={words.codeToTest}
           onChoose={setSource}
           selected={source}
           value={
@@ -242,13 +271,19 @@ function Toolbar({
               {places.nameOf(source)}
             </Text>
           }
-          variant="header"
+          variant="field"
         />
-      </Stack>
-      <Text size="small" tone="faint">
-        {wording.testsDetail(parallel)}
-      </Text>
-    </Stack>
+        <Spacer />
+        <Button icon="test" onPress={() => onRun(source)} variant="primary">
+          {words.runSuites(number(count), count)}
+        </Button>
+      </Row>
+      <Row>
+        <Text size="small" tone="faint">
+          {`${words.suites(names)} · ${wording.testsDetail(board.parallel)}`}
+        </Text>
+      </Row>
+    </Card>
   );
 }
 
@@ -288,8 +323,8 @@ function BoardView({
   return (
     <Stack align="stretch" gap="medium">
       <Toolbar
+        board={board}
         onRun={(source) => void tests.run(source, []).then(report)}
-        parallel={board.parallel}
         place={place}
         project={project}
       />

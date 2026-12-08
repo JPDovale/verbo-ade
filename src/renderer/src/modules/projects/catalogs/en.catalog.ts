@@ -230,12 +230,24 @@ export interface Wording {
   readonly loading: string;
   readonly testsDetail: (parallel: string) => string;
   readonly noTests: string;
-  readonly runTests: string;
   readonly cancelRun: string;
   readonly noRuns: string;
   /** A tela dos testes: de onde vem o código, os filtros, a lista das execuções e o detalhe de uma. */
   readonly board: {
-    readonly codeOf: string;
+    readonly title: string;
+    /** O que rodar faz, para quem chega agora. */
+    readonly intro: string;
+    readonly codeToTest: string;
+    /** O botão de rodar: quantas baterias (já formatado) e o número, para o plural. */
+    readonly runSuites: (count: string, total: number) => string;
+    /** As baterias da receita, pelo nome. */
+    readonly suites: (names: string) => string;
+    /** Um sandbox como lugar de onde o código sai. */
+    readonly sandbox: (name: string) => string;
+    /** O que anda agora: quantas rodam e quantas esperam (já formatados). */
+    readonly now: (running: string, queued: string) => string;
+    /** Nada rodando nem esperando. */
+    readonly idle: string;
     /** O lugar de quem pede, quando é a raiz do projeto. */
     readonly project: string;
     readonly filters: {
@@ -513,13 +525,20 @@ export const enCatalog: Wording = {
     },
   },
   loading: 'Loading…',
-  testsDetail: (parallel) => `Up to ${parallel} at a time, each in a copy of its own`,
+  testsDetail: (parallel) => `up to ${parallel} runs at a time; the others wait in line`,
   noTests: 'The project does not say what its tests are yet: write `tests` in the recipe below.',
-  runTests: 'Run all',
   cancelRun: 'Cancel',
   noRuns: 'No runs yet.',
   board: {
-    codeOf: 'Code of',
+    title: 'Run the tests',
+    intro:
+      'Each run tests the chosen code in a separate copy, as it is now (uncommitted changes included). Your files do not change.',
+    codeToTest: 'Code to test',
+    runSuites: (count, total) => (total === 1 ? 'Run the suite' : `Run the ${count} suites`),
+    suites: (names) => `Suites: ${names}`,
+    sandbox: (name) => `sandbox ${name}`,
+    now: (running, queued) => `Now: ${running} running, ${queued} waiting`,
+    idle: 'Nothing running or waiting now.',
     project: 'the project',
     filters: { all: 'All', live: 'Going', failed: 'Failed', mine: 'Mine', agents: 'By agents' },
     runs: 'Runs',
