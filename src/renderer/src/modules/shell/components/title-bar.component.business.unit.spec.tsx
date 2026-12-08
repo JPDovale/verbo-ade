@@ -88,9 +88,7 @@ describe('TitleBarComponent', () => {
       ]),
     );
     const bar = container.firstElementChild;
-    expect(bar?.className).toBe(
-      'flex shrink-0 items-center bg-chrome drag-region h-9 flex-row px-3',
-    );
+    expect(bar?.className).toBe('flex shrink-0 items-center drag-region h-9 flex-row px-3');
     expect(Array.from(bar?.children ?? []).map((part) => part.nodeName)).toStrictEqual([
       'DIV',
       'DIV',

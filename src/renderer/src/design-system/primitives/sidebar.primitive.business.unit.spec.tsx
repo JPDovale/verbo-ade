@@ -14,7 +14,7 @@ describe('Sidebar', () => {
       </Sidebar>,
     );
     expect(container.innerHTML).toBe(
-      `<nav aria-label="Agentes" class="${OPEN}"><div class="flex w-80 shrink-0 flex-col overflow-y-auto bg-chrome"><span>um</span><span>dois</span></div></nav>`,
+      `<nav aria-label="Agentes" class="${OPEN}"><div class="flex w-80 shrink-0 flex-col overflow-y-auto"><span>um</span><span>dois</span></div></nav>`,
     );
   });
 

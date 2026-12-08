@@ -54,6 +54,10 @@ const RING_SPEED = 0.085;
 const RING_LIFE = 8;
 /** As faíscas que correm por cada feixe. */
 const SPARKS = 28;
+/** Onde fica a estrela, em frações da tela (x, y): à direita e um pouco abaixo, longe da barra lateral. */
+const CENTER = [0.78, 0.58] as const;
+/** Até que fração da largura, a partir da esquerda, a poeira de estrelas vai rareando. */
+const CLEAR = 0.45;
 
 type Vec = readonly [number, number, number];
 
@@ -355,11 +359,16 @@ function starAt(qx: number, qy: number, distance: number, moment: Moment): numbe
   return Math.min(1, 0.3 + 0.5 * depth + 0.7 * caps);
 }
 
-/** A poeira de estrelas de uma célula: cintila e acende quando o feixe passa por cima. */
+/**
+ * A poeira de estrelas de uma célula: cintila e acende quando o feixe passa por cima. Rareia para a
+ * esquerda, onde fica a barra lateral, e some na beirada.
+ */
 function dust(sheet: Sheet, index: number, beam: number, seconds: number): void {
   const { cols } = sheet.grid;
-  const grain = grainOf(index % cols, Math.floor(index / cols));
-  if (grain <= 0.984) return;
+  const col = index % cols;
+  const grain = grainOf(col, Math.floor(index / cols));
+  const left = Math.min(1, col / (cols * CLEAR));
+  if (grain <= 1 - 0.016 * left) return;
   const twinkle = 0.14 + 0.12 * (0.5 + 0.5 * Math.sin(seconds * 1.7 + grain * 900));
   light(sheet, index, {
     level: twinkle + beam * 0.8,
@@ -432,8 +441,8 @@ function artOf(grid: Grid, seconds: number): Readonly<Record<Layer, string>> {
   const cells = grid.cols * grid.rows;
   const sheet: Sheet = {
     grid,
-    cx: width * 0.64,
-    cy: grid.rows * 0.5,
+    cx: width * CENTER[0],
+    cy: grid.rows * CENTER[1],
     size: Math.min(width, grid.rows) * 0.95,
     level: new Float32Array(cells),
     layer: new Uint8Array(cells),
