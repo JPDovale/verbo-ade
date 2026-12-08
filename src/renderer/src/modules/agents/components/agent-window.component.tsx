@@ -1,19 +1,23 @@
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Window, type WindowMoves } from '../../../design-system/patterns/window.pattern';
 import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
+import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { Workbench } from '../../../design-system/primitives/workbench.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Seats } from '../../projects/hooks/use-seats.hook';
+import { useWording as useProjectWording } from '../../projects/hooks/use-wording.hook';
 import { SectionComponent as TriggersComponent } from '../../triggers/components/section.component';
 import { useEditor, type AgentEditor } from '../hooks/use-editor.hook';
+import { useRuntimeLabel } from '../hooks/use-runtime-label.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { AccessComponent } from './access.component';
 import { EvalsComponent } from './evals.component';
 import { IdentityComponent } from './identity.component';
 import { PromptComponent } from './prompt.component';
+import { RulesComponent } from './rules.component';
 import { RunsComponent } from './runs.component';
 import { RuntimeComponent } from './runtime.component';
 
@@ -83,17 +87,48 @@ function Header({
   );
 }
 
+/** Os avisos da conta, embaixo da caixa: nenhuma do provedor do modelo, ou várias e nenhuma escolhida. */
+function AccountNote({
+  editor,
+  onConnect,
+}: {
+  readonly editor: AgentEditor;
+  readonly onConnect: () => void;
+}): ReactElement | null {
+  const wording = useProjectWording();
+  const { nameOf } = useRuntimeLabel();
+  const provider = nameOf(editor.draft.harness?.id ?? '');
+  if (editor.account.pending)
+    return (
+      <Text size="small" tone="danger">
+        {wording.pending}
+      </Text>
+    );
+  if (!editor.account.missing) return null;
+  return (
+    <Stack direction="row" gap="small">
+      <Text inline size="small" tone="danger">
+        {wording.noAccount(provider)}
+      </Text>
+      <Button onPress={onConnect} variant="secondary">
+        {wording.connect}
+      </Button>
+    </Stack>
+  );
+}
+
 /**
- * Um agente aberto, já em edição: à esquerda, quem ele é (o rosto, que troca o ícone e a cor, o
- * nome, a descrição) e o prompt, o campo que ocupa a altura que sobra; numa coluna larga à direita
- * (embaixo, numa janela estreita), como ele roda (o modelo, o esforço, as permissões), as
- * ferramentas MCP, os evals e, num projeto, como ele roda para a pessoa e os gatilhos que o chamam.
- * Um salvar só, no cabeçalho, grava tudo.
+ * Um agente aberto, já em edição. À esquerda, quem ele é (o rosto, que troca o ícone e a cor, o nome,
+ * a descrição) e o prompt numa caixa como a de um chat, com a linha de como ele roda embaixo (o
+ * modelo com a conta, o esforço, as permissões, a regra de cada ferramenta). Numa coluna larga à
+ * direita (embaixo, numa janela estreita), os servidores MCP, os evals e, num projeto, os gatilhos.
+ * Um salvar só, no cabeçalho, grava tudo, a conta da pessoa junto.
  */
 export function AgentWindowComponent(props: AgentWindowProps): ReactElement {
   const wording = useWording();
-  const { agent, project } = props;
-  const editor = useEditor(agent, project, props.onSave);
+  const { agent, project, seats } = props;
+  const editor = useEditor(agent, project, props.onSave, seats);
+  const [rules, setRules] = useState(false);
   const { draft } = editor;
   return (
     <Window
@@ -107,6 +142,23 @@ export function AgentWindowComponent(props: AgentWindowProps): ReactElement {
             {editor.error !== null && <Text tone="danger">{editor.error}</Text>}
             <IdentityComponent editor={draft} seed={agent.slug} />
             <PromptComponent
+              above={rules && <RulesComponent editor={draft} />}
+              below={
+                <>
+                  <AccountNote editor={editor} onConnect={props.onConnect} />
+                  {project !== undefined && seats && (
+                    <RuntimeComponent agent={agent} mine={seats.mine} />
+                  )}
+                </>
+              }
+              controls={
+                <RunsComponent
+                  accounts={editor.account.accounts}
+                  editor={draft}
+                  onConnect={props.onConnect}
+                  onRules={() => setRules(!rules)}
+                />
+              }
               onChange={(prompt) => draft.change({ prompt })}
               value={draft.draft.prompt}
             />
@@ -114,10 +166,6 @@ export function AgentWindowComponent(props: AgentWindowProps): ReactElement {
         }
         side={
           <>
-            <RunsComponent editor={draft} onConnect={props.onConnect} />
-            {project !== undefined && props.seats && (
-              <RuntimeComponent agent={agent} mine={props.seats.mine} onConnect={props.onConnect} />
-            )}
             <AccessComponent editor={draft} />
             <EvalsComponent evals={editor.evals} />
             {project !== undefined && (
@@ -125,7 +173,7 @@ export function AgentWindowComponent(props: AgentWindowProps): ReactElement {
             )}
           </>
         }
-        sideLabel={wording.howItRuns}
+        sideLabel={wording.extras}
       />
     </Window>
   );

@@ -22,7 +22,7 @@ describe('useWording (projects)', () => {
     document.documentElement.lang = 'pt';
     const { result } = renderHook(() => useWording());
     expect(result.current.personal).toBe('Pessoal');
-    expect(result.current.howYouRun).toBe('Como você roda');
+    expect(result.current.yours).toBe('O seu');
     expect(result.current.noAccountFor('Claude Code')).toBe(
       'Nenhuma conta do Claude Code conectada aqui: escolha outro provedor abaixo ou conecte uma.',
     );
@@ -148,7 +148,7 @@ describe('useWording (projects)', () => {
     expect(result.current.projectSettings).toBe('Project settings');
     expect(result.current.pending).toBe('Pending: choose the account');
     expect(result.current.pendingWhere).toBe(
-      'Choose it in Project settings: right-click the project in the sidebar.',
+      'Choose it in the model picker, in the edition of the agent.',
     );
     expect(result.current.noAccount('Codex')).toBe('No Codex account is connected here.');
     expect(result.current.pendingHint('Codex')).toBe(
@@ -162,9 +162,7 @@ describe('useWording (projects)', () => {
     const { result } = renderHook(() => useWording());
     expect(result.current.pending).toBe('Pendente: escolha a conta');
     expect(result.current.projectSettings).toBe('Configurações do projeto');
-    expect(result.current.pendingWhere).toBe(
-      'Escolha em Configurações do projeto: clique com o botão direito no projeto, na barra.',
-    );
+    expect(result.current.pendingWhere).toBe('Escolha no seletor do modelo, na edição do agente.');
     expect(result.current.noAccount('Claude Code')).toBe(
       'Nenhuma conta do Claude Code conectada aqui.',
     );

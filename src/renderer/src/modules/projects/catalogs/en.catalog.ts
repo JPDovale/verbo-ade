@@ -50,11 +50,8 @@ export interface Wording {
   /** O projeto sem `user.name` no git: a pessoa não tem arquivo em `.verbo/people/`. */
   readonly noPerson: string;
   readonly projectsFailed: string;
-  readonly howYouRun: string;
-  readonly projectDefault: string;
   readonly yours: string;
   readonly change: string;
-  readonly useThis: string;
   readonly backToDefault: string;
   /** O provedor com que o agente roda para a pessoa não tem conta conectada nesta máquina. */
   readonly noAccountFor: (harness: string) => string;
@@ -62,8 +59,6 @@ export interface Wording {
   readonly noPersonHint: string;
   /** As configurações do projeto: a branch base e com que conta cada agente roda para a pessoa. */
   readonly projectSettings: string;
-  readonly yourSettingsHint: string;
-  readonly account: string;
   /** O agente roda num provedor em que a pessoa tem mais de uma conta e não escolheu nenhuma. */
   readonly pending: string;
   readonly pendingHint: (harness: string) => string;
@@ -73,7 +68,6 @@ export interface Wording {
   readonly onlyAccount: (label: string) => string;
   readonly noAccount: (harness: string) => string;
   readonly connect: string;
-  readonly noAgents: string;
   /** A branch de onde os sandboxes saem quando não se diz outra. */
   readonly base: string;
   readonly baseHint: string;
@@ -292,28 +286,21 @@ export const enCatalog: Wording = {
   closeProject: (name) => `Close ${name}`,
   noPerson: 'no git user.name',
   projectsFailed: 'Could not read the projects.',
-  howYouRun: 'How you run it',
-  projectDefault: 'Project default',
   yours: 'Yours',
   change: 'Change',
-  useThis: 'Use this runtime',
   backToDefault: 'Back to the default',
   noAccountFor: (harness) =>
     `No ${harness} account is connected here: pick another provider below or connect one.`,
   whoYouAre: (person) => `Saved in .verbo/people/${person}.yaml, versioned with the project.`,
   noPersonHint: 'Git does not say who you are here: set git config user.name to choose your own.',
   projectSettings: 'Project settings',
-  yourSettingsHint:
-    'Which account each agent of this project uses for you, when you have more than one of its provider.',
-  account: 'Account',
   pending: 'Pending: choose the account',
   pendingHint: (harness) =>
     `You have more than one ${harness} account: the agent only runs once you choose one.`,
-  pendingWhere: 'Choose it in Project settings: right-click the project in the sidebar.',
+  pendingWhere: 'Choose it in the model picker, in the edition of the agent.',
   onlyAccount: (label) => `${label}, the only account of this provider`,
   noAccount: (harness) => `No ${harness} account is connected here.`,
   connect: 'Connect an account',
-  noAgents: 'This project has no agents yet.',
   base: 'Base branch',
   baseHint: 'Where new sandboxes start from. Saved in .verbo/verbo.yaml, for the whole team.',
   contextFolders: 'Context folders',

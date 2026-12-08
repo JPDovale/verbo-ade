@@ -220,10 +220,10 @@ describe('WindowComponent', () => {
     expect(view.getByLabelText('Room name').tagName).toBe('INPUT');
   });
 
-  test('[WIND0-BUS-U07] an agent of a project shows how it runs for the person, under its runtime', async () => {
+  test('[WIND0-BUS-U07] an agent of a project says when its provider has no account here, under the prompt', async () => {
+    document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = {
       'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
-      'connections:list': ok({ connections: [] }),
     };
     window.verbo = bridgeOf(verboContracts, (channel) =>
       Promise.resolve({ ...HARNESSES, ...answers }[channel]),
@@ -232,15 +232,23 @@ describe('WindowComponent', () => {
       <Harness
         agents={[vega]}
         asked={[]}
+        connections={{
+          status: 'ready',
+          connections: [
+            { id: 'codex-casa', provider: 'codex', label: 'Casa', auth: 'subscription' },
+          ],
+        }}
         context={{ kind: 'agent', slug: 'vega' }}
         project="/home/ana/loja"
       />,
     );
-    expect(await within(container).findByText('How you run it')).toBeInstanceOf(HTMLElement);
+    expect(
+      await within(container).findByText('No Claude Code account is connected here.'),
+    ).toBeInstanceOf(HTMLElement);
     unmount();
   });
 
-  test('[WIND0-BUS-U11] the settings of the project open in a window with each agent and its account', async () => {
+  test('[WIND0-BUS-U11] the settings of the project open in a window with its base branch, and no accounts', async () => {
     document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = {
       'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
@@ -266,9 +274,8 @@ describe('WindowComponent', () => {
       />,
     );
     const view = within(container);
-    expect(await view.findByText('Casa, the only account of this provider')).toBeInstanceOf(
-      HTMLElement,
-    );
+    expect(await view.findByRole('button', { name: 'Base branch' })).toBeInstanceOf(HTMLElement);
+    expect(view.queryByText('Casa')).toBe(null);
     expect(view.getByText('Project settings')).toBeInstanceOf(HTMLElement);
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
     expect(asked).toStrictEqual(['close']);
@@ -463,6 +470,7 @@ describe('WindowComponent', () => {
   test('[WIND0-BUS-U14] an agent of a project shows the triggers that call it, and the chat of a run opens in this window', async () => {
     document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = {
+      'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
       'triggers:list': ok({
         triggers: [
           {

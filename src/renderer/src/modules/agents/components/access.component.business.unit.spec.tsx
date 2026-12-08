@@ -70,17 +70,15 @@ describe('AccessComponent', () => {
     ).toBe('P');
   });
 
-  test('[AGACCC-BUS-U02] giving access to a server grants all its tools; its line opens them, unchecking one keeps the others, all again means all; the bin takes it away', async () => {
+  test('[AGACCC-BUS-U02] checking a server grants all its tools; the count beside it opens them, unchecking one keeps the others, all again means all; unchecking the server takes it away', async () => {
     document.documentElement.lang = 'en';
     mainWith([GITHUB]);
     const { container } = render(<Harness />);
     const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 'Give access to a server' }));
-    fireEvent.click(view.getByText('github'));
+    fireEvent.click(await view.findByText('github'));
     expect(container.querySelector('output')?.textContent).toBe('[{"server":"github"}]');
-    expect(view.getByText('All tools').className).toBe('min-w-0 truncate text-xs text-faint');
-    expect(view.queryByRole('button', { name: 'Give access to a server' })).toBeNull();
-    fireEvent.click(view.getByRole('button', { name: 'github: Choose the tools' }));
+    expect(view.getByRole('button', { name: 'github' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(view.getByRole('button', { name: 'All tools' }));
     expect((await view.findByText('create_issue')).nextElementSibling?.textContent).toBe(
       'Abre uma issue',
     );
@@ -89,13 +87,13 @@ describe('AccessComponent', () => {
     expect(container.querySelector('output')?.textContent).toBe(
       '[{"server":"github","tools":["create_issue"]}]',
     );
-    expect(view.getByText('1 tool').className).toBe('min-w-0 truncate text-xs text-faint');
+    expect(view.getByRole('button', { name: '1 tool' }).tagName).toBe('BUTTON');
     fireEvent.click(view.getByText('merge'));
     expect(container.querySelector('output')?.textContent).toBe('[{"server":"github"}]');
     fireEvent.click(view.getByText('merge'));
     fireEvent.click(view.getByText('All tools', { selector: 'button span' }));
     expect(container.querySelector('output')?.textContent).toBe('[{"server":"github"}]');
-    fireEvent.click(view.getByRole('button', { name: 'Take away github' }));
+    fireEvent.click(view.getByRole('button', { name: 'github' }));
     await waitFor(() => expect(container.querySelector('output')?.textContent).toBe('[]'));
   });
 });

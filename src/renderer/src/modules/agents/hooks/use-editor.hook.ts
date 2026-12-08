@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import type { Seats } from '../../projects/hooks/use-seats.hook';
+import { useAccount, type AgentAccount } from './use-account.hook';
 import { useDraft, type DraftEditor } from './use-draft.hook';
 import { useEvals, type Evals } from './use-evals.hook';
 
@@ -8,6 +10,8 @@ export interface AgentEditor {
   readonly draft: DraftEditor;
   /** Os evals, os scripts e as rodadas. */
   readonly evals: Evals;
+  /** A conta com que ele roda para a pessoa, escolhida junto com o modelo. */
+  readonly account: AgentAccount;
   /** Algo mudou desde o que está gravado. */
   readonly dirty: boolean;
   readonly saving: boolean;
@@ -15,7 +19,7 @@ export interface AgentEditor {
   readonly error: string | null;
   /** O que foi gravado por último deu certo, e nada mudou depois. */
   readonly saved: boolean;
-  /** Grava tudo junto: o `agent.md` e a pasta `evals/`. */
+  /** Grava tudo junto: o `agent.md`, a pasta `evals/` e a conta no arquivo da pessoa. */
   readonly save: () => Promise<void>;
   /** Volta tudo ao que está gravado. */
   readonly discard: () => void;
@@ -43,11 +47,15 @@ export function useEditor(
   agent: Agent,
   project: string | undefined,
   onSave: (agent: Agent, scripts: Record<string, string>) => Promise<string | null>,
+  seats?: Seats,
 ): AgentEditor {
   const draft = useDraft([], Math.random, undefined, agent);
   const evals = useEvals(agent, project, onSave);
+  const account = useAccount(agent.slug, draft.harness?.id, project, seats);
+  const [refused, setRefused] = useState<string>();
   const changed = useChanged(draft);
-  const dirty = changed || evals.dirty;
+  const edited = changed || evals.dirty;
+  const dirty = edited || account.dirty;
   // O agente que chegou (o gravado agora, ou mudado por fora): sem mudanças aqui, ou logo depois de
   // salvar, o rascunho recomeça dele.
   const stored = JSON.stringify(agent);
@@ -61,17 +69,21 @@ export function useEditor(
   return {
     draft,
     evals,
+    account,
     dirty,
     saving: evals.saving,
-    error: evals.error,
+    error: evals.error ?? refused ?? null,
     saved: evals.saved && !dirty,
     save: async () => {
       if (!draft.agent || !dirty) return;
-      if (await evals.save(draft.agent)) setLanding(true);
+      if (edited && !(await evals.save(draft.agent))) return;
+      if (edited) setLanding(true);
+      setRefused(await account.save());
     },
     discard: () => {
       draft.restart();
       evals.discard();
+      account.discard();
     },
   };
 }

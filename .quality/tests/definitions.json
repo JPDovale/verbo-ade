@@ -1378,6 +1378,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/agents/components/rules.component.tsx": {
+      "code": "AGRULE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/agents/components/running.component.tsx": {
       "code": "AGRUNC",
       "categories": {
@@ -1425,6 +1434,15 @@
     },
     "src/renderer/src/modules/agents/components/window.component.tsx": {
       "code": "WIND0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/hooks/use-account.hook.ts": {
+      "code": "AGACNT",
       "categories": {
         "business": true,
         "validation": false,

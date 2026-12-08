@@ -51,14 +51,10 @@ export interface Wording {
   readonly saved: string;
   /** Quantas linhas o prompt tem, e que é Markdown. */
   readonly promptLines: (count: number) => string;
-  /** A coluna do lado: o modelo, o esforço e as permissões. */
-  readonly howItRuns: string;
-  /** Abre as permissões, resumidas numa frase, para escolher uma a uma. */
-  readonly adjust: string;
-  /** Mostra os servidores MCP ainda sem acesso, para liberar um. */
-  readonly grantServer: string;
-  /** Tira o acesso do agente a um servidor MCP. */
-  readonly revokeServer: (name: string) => string;
+  /** A coluna do lado: os servidores MCP, os evals e os gatilhos. */
+  readonly extras: string;
+  /** O nome curto de cada regra de uma ferramenta, lado a lado na escolha. */
+  readonly rulesShort: Readonly<Record<'ask' | 'allow' | 'deny', string>>;
   /** Abre as ferramentas de um servidor liberado, para marcar quais ele usa. */
   readonly chooseTools: string;
   /** Abre o formulário de um eval novo. */
@@ -86,7 +82,7 @@ export const enCatalog: Wording = {
   testsOf: (name) => `Tests of ${name}`,
   noAgentsYet: 'No agents yet.',
   noRoomsYet: 'No rooms yet.',
-  mcp: 'Tools (MCP)',
+  mcp: 'MCP servers',
   noMcp: 'The accounts of this provider have no MCP server. Add them in Settings → Connections.',
   allTools: 'All tools',
   someTools: (count) => (count === 1 ? '1 tool' : `${String(count)} tools`),
@@ -120,10 +116,8 @@ export const enCatalog: Wording = {
   save: 'Save',
   saved: 'Saved in the folder of the agent.',
   promptLines: (count) => `${String(count)} ${count === 1 ? 'line' : 'lines'} · Markdown`,
-  howItRuns: 'How it runs',
-  adjust: 'Adjust',
-  grantServer: 'Give access to a server',
-  revokeServer: (name) => `Take away ${name}`,
+  extras: 'Servers, evals and triggers',
+  rulesShort: { ask: 'Mode', allow: 'Allowed', deny: 'Blocked' },
   chooseTools: 'Choose the tools',
   newEval: 'New eval',
   tabNames: {

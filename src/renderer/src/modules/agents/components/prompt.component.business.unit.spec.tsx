@@ -6,11 +6,19 @@ import { PromptComponent } from './prompt.component';
 /** O prompt com o texto guardado aqui, como a edição do agente guardaria. */
 function Editing({ initial }: { readonly initial: string }) {
   const [prompt, setPrompt] = useState(initial);
-  return <PromptComponent onChange={setPrompt} value={prompt} />;
+  return (
+    <PromptComponent
+      above={<p>regras</p>}
+      below={<p>aviso</p>}
+      controls={<span>Opus 5.5</span>}
+      onChange={setPrompt}
+      value={prompt}
+    />
+  );
 }
 
 describe('PromptComponent', () => {
-  test('[PROMPT-BUS-U01] the title with how many lines, and the text right in the field, with nothing to switch', () => {
+  test('[PROMPT-BUS-U01] the title with how many lines; in a box like the one of a chat, the text right in the field and the line of how it runs below it', () => {
     document.documentElement.lang = 'en';
     const { container } = render(<Editing initial={'# Revisora\n\n- bugs primeiro'} />);
     const view = within(container);
@@ -19,18 +27,21 @@ describe('PromptComponent', () => {
     expect(view.getByDisplayValue('# Revisora - bugs primeiro')).toBe(
       view.getByRole('textbox', { name: 'What this agent does' }),
     );
-    expect(view.queryByRole('heading')).toBeNull();
+    const box = view.getByRole('textbox').parentElement;
+    expect(view.getByText('Opus 5.5').parentElement?.parentElement).toBe(box);
+    expect(view.getByText('regras').nextElementSibling).toBe(box);
+    expect(box?.nextElementSibling).toBe(view.getByText('aviso'));
     expect(view.queryByRole('button')).toBeNull();
   });
 
-  test('[PROMPT-BUS-U02] the field fills the height left, in a monospaced font, and the count follows what is typed', () => {
+  test('[PROMPT-BUS-U02] the field fills the height left of the box, in a monospaced font, without its own border, and the count follows what is typed', () => {
     document.documentElement.lang = 'en';
     const { container } = render(<Editing initial="# Revisora" />);
     const view = within(container);
     const field = view.getByRole('textbox', { name: 'What this agent does' });
     expect(
       field.className.endsWith(
-        'min-h-96 flex-1 resize-none rounded-xl border border-line bg-chrome p-4 font-mono text-sm leading-relaxed focus:border-accent',
+        'min-h-72 flex-1 resize-none bg-transparent px-2 py-1.5 font-mono leading-relaxed',
       ),
     ).toBe(true);
     fireEvent.change(field, { target: { value: '## Outra\n\nmais' } });

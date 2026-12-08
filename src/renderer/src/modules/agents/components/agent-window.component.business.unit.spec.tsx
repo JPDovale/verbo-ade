@@ -58,13 +58,14 @@ function opened(refusal: string | null = null) {
 }
 
 describe('AgentWindowComponent', () => {
-  test('[AGWIND-BUS-U01] the prompt beside a wide column of how it runs; a change says it is unsaved in the header; save writes the edited agent', async () => {
+  test('[AGWIND-BUS-U01] the prompt in a box with how it runs below it, beside a wide column of servers and evals; a change says it is unsaved in the header; save writes the edited agent', async () => {
     document.documentElement.lang = 'en';
     const { view, saved } = opened();
     expect(await view.findByText('Opus 5.5')).toBeInstanceOf(HTMLSpanElement);
-    const side = within(view.getByRole('complementary', { name: 'How it runs' }));
-    expect(side.getByRole('button', { name: 'High' }).getAttribute('aria-pressed')).toBe('true');
-    expect(view.getByRole('textbox', { name: 'What this agent does' }).tagName).toBe('TEXTAREA');
+    const side = within(view.getByRole('complementary', { name: 'Servers, evals and triggers' }));
+    expect(side.getByText('MCP servers').tagName).toBe('P');
+    const box = view.getByRole('textbox', { name: 'What this agent does' }).parentElement;
+    expect(box?.contains(view.getByRole('button', { name: 'Effort' }))).toBe(true);
     fireEvent.change(
       view.getByLabelText('Description — shows on the gallery card and to whoever delegates'),
       { target: { value: 'Revisa diffs.' } },

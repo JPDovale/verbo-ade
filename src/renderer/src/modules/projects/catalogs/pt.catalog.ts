@@ -15,11 +15,8 @@ export const ptCatalog: Wording = {
   closeProject: (name) => `Fechar ${name}`,
   noPerson: 'sem user.name no git',
   projectsFailed: 'Não deu para ler os projetos.',
-  howYouRun: 'Como você roda',
-  projectDefault: 'Padrão do projeto',
   yours: 'O seu',
   change: 'Trocar',
-  useThis: 'Usar este runtime',
   backToDefault: 'Voltar ao padrão',
   noAccountFor: (harness) =>
     `Nenhuma conta do ${harness} conectada aqui: escolha outro provedor abaixo ou conecte uma.`,
@@ -27,18 +24,13 @@ export const ptCatalog: Wording = {
   noPersonHint:
     'O git não diz quem você é aqui: configure o git config user.name para escolher o seu.',
   projectSettings: 'Configurações do projeto',
-  yourSettingsHint:
-    'Qual conta cada agente deste projeto usa para você, quando você tem mais de uma do provedor dele.',
-  account: 'Conta',
   pending: 'Pendente: escolha a conta',
   pendingHint: (harness) =>
     `Você tem mais de uma conta do ${harness}: o agente só roda depois que você escolher uma.`,
-  pendingWhere:
-    'Escolha em Configurações do projeto: clique com o botão direito no projeto, na barra.',
+  pendingWhere: 'Escolha no seletor do modelo, na edição do agente.',
   onlyAccount: (label) => `${label}, a única conta deste provedor`,
   noAccount: (harness) => `Nenhuma conta do ${harness} conectada aqui.`,
   connect: 'Conectar uma conta',
-  noAgents: 'Este projeto ainda não tem agentes.',
   base: 'Branch base',
   baseHint: 'De onde os sandboxes novos saem. Fica no .verbo/verbo.yaml, para o time todo.',
   contextFolders: 'Pastas do contexto',

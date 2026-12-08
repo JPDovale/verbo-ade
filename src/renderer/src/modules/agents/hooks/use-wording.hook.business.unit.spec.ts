@@ -6,7 +6,7 @@ describe('useWording (agents)', () => {
   test('[AGWRDH-BUS-U01] speaks English by default, counting the tools an agent gets', () => {
     document.documentElement.lang = 'en';
     const { result } = renderHook(() => useWording());
-    expect(result.current.mcp).toBe('Tools (MCP)');
+    expect(result.current.mcp).toBe('MCP servers');
     expect(result.current.allTools).toBe('All tools');
     expect(result.current.someTools(1)).toBe('1 tool');
     expect(result.current.someTools(4)).toBe('4 tools');
