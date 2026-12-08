@@ -95,12 +95,9 @@ function world(
   git.heads.set('/copias/revisao', 'fff999');
   const transcripts = new TranscriptsRepository(new FsAdapter(folder()));
   transcripts.save(REVIEWING);
-  const rename = new RenameService(
-    new RecordsRepository(new FsAdapter(folder())),
-    git,
-    transcripts,
-  );
-  const pulls = new PullToolsService(accounts, github, rename);
+  const records = new RecordsRepository(new FsAdapter(folder()));
+  const rename = new RenameService(records, git, transcripts);
+  const pulls = new PullToolsService(accounts, github, { rename, records });
   return {
     home: join(dir, 'github', 'ana-github'),
     github,

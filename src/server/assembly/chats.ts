@@ -177,7 +177,12 @@ function benchOf(base: Base, stores: Stores, spec: SpecService, needs: ChatsNeed
   );
   return new BenchService(
     new ReviewToolsService(
-      new PullToolsService(codeHost.accounts, codeHost.host, rename, needs.metrics.link),
+      new PullToolsService(
+        codeHost.accounts,
+        codeHost.host,
+        { rename, records: sandboxes.records },
+        needs.metrics.link,
+      ),
       codeHost.accounts,
       codeHost.host,
       new AdvanceService(base.git, transcripts),

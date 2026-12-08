@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { AppError } from '../../../../shared/kernel/error';
+import { folderOf } from '../../../../shared/kernel/folder';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
 import type { CodeHostAccount } from '../../../../shared/schemas/code-host.schema';
@@ -10,9 +11,19 @@ import type {
 } from '../../../shared/providers/code-host/code-host.provider';
 import type { RenameService } from './rename.service';
 import type { AccountsPort } from '../../code-host/public.port';
+import type { RecordsPort } from '../../sandboxes/public.port';
 import type { LinkPort } from '../../metrics/public.port';
 
-const pushInput = z.object({});
+const pathField = z
+  .string()
+  .trim()
+  .min(1)
+  .optional()
+  .describe(
+    'A pasta do trabalho, quando não é a deste chat: a raiz de outra worktree do mesmo projeto (o sandbox que você subiu com path, por exemplo), absoluta ou relativa à pasta do chat. Sem ele, a pasta do chat.',
+  );
+
+const pushInput = z.object({ path: pathField });
 
 const openInput = z.object({
   title: z.string().min(1).describe('O título do pull request.'),
@@ -20,6 +31,7 @@ const openInput = z.object({
     .string()
     .describe('O texto do pull request, em Markdown: o que mudou, por quê e como foi testado.'),
   draft: z.boolean().optional().describe('Abrir como rascunho (o padrão é não).'),
+  path: pathField,
 });
 
 const waitInput = z.object({
@@ -30,6 +42,7 @@ const waitInput = z.object({
     .max(120)
     .optional()
     .describe('Quanto esperar, no máximo, em minutos (o padrão é 30).'),
+  path: pathField,
 });
 
 const renameInput = z.object({
@@ -39,6 +52,7 @@ const renameInput = z.object({
     .describe(
       'O nome novo da branch, como a regra de nomes do projeto pede (ex.: hunter/delete-vehicle).',
     ),
+  path: pathField,
 });
 
 /** A entrada da ferramenta de leitura, com o programa da hospedagem (o `gh`, por exemplo). */
@@ -82,6 +96,28 @@ function describeChecks(checks: readonly Check[]): string {
     .join('\n');
 }
 
+/** A porta das cópias de trabalho: renomear a branch de uma e achar o registro dela (de onde saiu). */
+export interface CopiesPort {
+  readonly rename: RenameService;
+  readonly records: RecordsPort;
+}
+
+/** A pasta em que a ferramenta age e a base da branch dela (sem base conhecida, a padrão). */
+interface Where {
+  readonly folder: string;
+  readonly base: string | null;
+}
+
+/** Uma base sem o remoto (`origin/develop` é `develop`). */
+function bareOf(from: string): string {
+  return from.replace(/^origin\//, '');
+}
+
+/** O `path` que a ferramenta recebeu (nenhum, se a entrada não traz). */
+function pathOf(input: unknown): unknown {
+  return typeof input === 'object' && input !== null && 'path' in input ? input.path : undefined;
+}
+
 /** Onde o chat trabalha na hospedagem: a pasta da conta, o repositório e a pasta no git. */
 interface Place {
   readonly home: string;
@@ -95,16 +131,18 @@ interface Place {
  * `open_pull_request` manda e abre o pull request dela (para a base da tarefa, ou a padrão do
  * repositório); `wait_pull_request_checks` espera o CI do pull request e traz o log do que falhou;
  * a ferramenta de leitura da hospedagem (com o nome e o programa que o adapter declara) roda os
- * comandos que só leem; e, na cópia de uma tarefa, `rename_branch` dá à branch o nome definitivo
+ * comandos que só leem; e `rename_branch` dá à branch de uma cópia de trabalho o nome definitivo
  * antes do pull request (recusando um nome que já existe na hospedagem). Nada vai para a base nem
- * para `main`/`master` direto, nada é forçado, e o merge fica com a pessoa. Fora de um projeto, ou
+ * para `main`/`master` direto, nada é forçado, e o merge fica com a pessoa. Todas, menos a de
+ * leitura, aceitam `path`: a worktree em que agir quando não é a do chat (o sandbox que um chat na
+ * pasta do projeto subiu), com a base do registro dela. Fora de um projeto, ou
  * sem conta, nenhuma.
  */
 export class PullToolsService {
   constructor(
     private readonly accounts: AccountsPort,
     private readonly host: CodeHostProvider,
-    private readonly rename: RenameService,
+    private readonly copies: CopiesPort,
     private readonly links?: LinkPort,
   ) {}
 
@@ -115,7 +153,8 @@ export class PullToolsService {
     if (!all.ok) return [];
     const [account] = all.value;
     if (account === undefined) return [];
-    const base = chat.worktree === undefined ? null : chat.worktree.from.replace(/^origin\//, '');
+    const base = chat.worktree === undefined ? null : bareOf(chat.worktree.from);
+    const where = (input: unknown): Where => this.whereOf(chat, folder, input);
     const { label } = this.host.descriptor;
     const as = `com a conta ${account.login} do ${label}`;
     return [
@@ -123,7 +162,10 @@ export class PullToolsService {
         name: 'push_branch',
         description: `Manda os commits da branch em que você trabalha para o ${label} (o repositório do origin desta pasta), ${as}. Só o que está commitado vai; nada é forçado, e a base${base === null ? '' : ` (${base})`}, main e master não recebem push direto.`,
         input: pushInput,
-        start: () => this.pushed(account, folder, base),
+        start: (input) => {
+          const at = where(input);
+          return this.pushed(account, at.folder, at.base);
+        },
       },
       {
         name: 'open_pull_request',
@@ -133,7 +175,8 @@ export class PullToolsService {
           const parsed = openInput.safeParse(input);
           if (!parsed.success)
             return Promise.resolve('Diga o título (title) e o texto (body) do pull request.');
-          return this.opened(account, { chat, folder }, base, parsed.data);
+          const at = where(input);
+          return this.opened(account, { chat, folder: at.folder }, at.base, parsed.data);
         },
       },
       {
@@ -143,12 +186,25 @@ export class PullToolsService {
         start: (input) => {
           const parsed = waitInput.safeParse(input);
           const minutes = (parsed.success ? parsed.data.timeoutMinutes : undefined) ?? 30;
-          return this.waited(account, folder, base, minutes);
+          const at = where(input);
+          return this.waited(account, at.folder, at.base, minutes);
         },
       },
       this.reading(account, folder, as),
-      ...(chat.worktree === undefined ? [] : [this.renaming(account, chat.worktree.path)]),
+      this.renaming(account, where),
     ];
+  }
+
+  /**
+   * A pasta da ferramenta (a do chat, ou a worktree dada em `path`) e a base dela: a da cópia do chat,
+   * a do sandbox registrado nessa pasta ou, sem nenhum, a padrão do repositório.
+   */
+  private whereOf(chat: Chat, home: string, input: unknown): Where {
+    const folder = folderOf(home, pathOf(input));
+    if (chat.worktree?.path === folder) return { folder, base: bareOf(chat.worktree.from) };
+    const all = this.copies.records.all();
+    const record = all.ok ? all.value.find((candidate) => candidate.path === folder) : undefined;
+    return { folder, base: record === undefined ? null : bareOf(record.from) };
   }
 
   /** A ferramenta de leitura da hospedagem, com o nome e o programa que o adapter declara. */
@@ -167,16 +223,16 @@ export class PullToolsService {
     };
   }
 
-  /** A `rename_branch` da cópia de uma tarefa. */
-  private renaming(account: CodeHostAccount, folder: string): AppTool {
+  /** A `rename_branch` de uma cópia de trabalho: a do chat, ou o sandbox dado em `path`. */
+  private renaming(account: CodeHostAccount, where: (input: unknown) => Where): AppTool {
     return {
       name: 'rename_branch',
-      description: `Dá o nome definitivo à branch desta cópia de trabalho, sem trocar de branch: no git, no sandbox da cópia e para todos os agentes que trabalham nela. Use antes de mandar a branch ou abrir o pull request. Um nome que já existe no ${this.host.descriptor.label} (${account.login} confere) ou no repositório é recusado: acrescente -2, -3… e tente de novo.`,
+      description: `Dá o nome definitivo à branch de uma cópia de trabalho (a deste chat, ou o sandbox em \`path\`), sem trocar de branch: no git, no sandbox da cópia e para todos os agentes que trabalham nela. Use antes de mandar a branch ou abrir o pull request. Um nome que já existe no ${this.host.descriptor.label} (${account.login} confere) ou no repositório é recusado: acrescente -2, -3… e tente de novo.`,
       input: renameInput,
       start: (input) => {
         const parsed = renameInput.safeParse(input);
         if (!parsed.success) return Promise.resolve('Diga o nome novo da branch (name).');
-        return this.renamed(account, folder, parsed.data.name);
+        return this.renamed(account, where(input).folder, parsed.data.name);
       },
     };
   }
@@ -189,7 +245,7 @@ export class PullToolsService {
     const remote = await this.host.hasBranch(home, repository, name);
     if (!remote.ok) return remote.error.message;
     if (remote.value) return `A branch ${name} já existe em ${repository}: escolha outro nome.`;
-    const renamed = await this.rename.execute(folder, name);
+    const renamed = await this.copies.rename.execute(folder, name);
     if (!renamed.ok) return renamed.error.message;
     return `Branch ${checkout.branch ?? '(solta)'} renomeada para ${name}.`;
   }
