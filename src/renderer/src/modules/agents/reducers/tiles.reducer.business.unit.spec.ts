@@ -35,7 +35,7 @@ function layoutOf(state: TilesState): string[][] {
 
 /** Um palco onde cabem `count` janelas (de 520 pixels, com as divisas de 8), e não mais. */
 function roomFor(count: number): number {
-  return 520 * count + 8 * (count - 1);
+  return 720 * count + 8 * (count - 1);
 }
 
 const open = (context: Context): TilesAction => ({ type: 'open', context });
@@ -225,7 +225,7 @@ describe('tilesReducer', () => {
     expect(layoutOf(state)).toStrictEqual([['t0:chat:um t1:chat:dois @t1']]);
   });
 
-  test('[TILES-BUS-U16] even on a huge stage it splits into three columns at most; then, if the height allows, one below another (two per column, the emptiest column first, the rightmost on a tie); then tabs', () => {
+  test('[TILES-BUS-U16] even on a huge stage it splits into three columns at most, and never one below another on its own: then tabs of the window in use', () => {
     const five = play(
       measure(roomFor(6), 1000),
       chat('um'),
@@ -236,29 +236,14 @@ describe('tilesReducer', () => {
     );
     expect(layoutOf(five)).toStrictEqual([
       ['t0:chat:um @t0'],
-      ['t1:chat:dois @t1', 't4:chat:cinco @t4'],
-      ['t2:chat:tres @t2', 't3:chat:quatro @t3'],
-    ]);
-    expect(layoutOf([chat('seis'), chat('sete')].reduce(tilesReducer, five))).toStrictEqual([
-      ['t0:chat:um @t0', 't5:chat:seis t6:chat:sete @t6'],
-      ['t1:chat:dois @t1', 't4:chat:cinco @t4'],
-      ['t2:chat:tres @t2', 't3:chat:quatro @t3'],
+      ['t1:chat:dois @t1'],
+      ['t2:chat:tres t3:chat:quatro t4:chat:cinco @t4'],
     ]);
   });
 
-  test('[TILES-BUS-U17] a short stage does not split one window below another: it becomes a tab', () => {
-    const state = play(
-      measure(roomFor(6), 800),
-      chat('um'),
-      chat('dois'),
-      chat('tres'),
-      chat('quatro'),
-    );
-    expect(layoutOf(state)).toStrictEqual([
-      ['t0:chat:um @t0'],
-      ['t1:chat:dois @t1'],
-      ['t2:chat:tres t3:chat:quatro @t3'],
-    ]);
+  test('[TILES-BUS-U17] a window narrower than a chat reads comfortably is not split off: on a stage for one and a half, the second thing is a tab', () => {
+    const state = play(measure(1100, 1000), chat('um'), chat('dois'));
+    expect(layoutOf(state)).toStrictEqual([['t0:chat:um t1:chat:dois @t1']]);
   });
 
   test('[TILES-BUS-U18] dragging a column divider trades width with the next, never below a fifth; a new window resets the widths', () => {
@@ -271,12 +256,18 @@ describe('tilesReducer', () => {
     expect(tilesReducer(state, chat('tres')).widths).toBe(undefined);
   });
 
-  test('[TILES-BUS-U19] dragging a row divider trades height with the window below, in its column', () => {
-    const state = play(measure(roomFor(1), 1000), chat('um'), chat('dois'), {
-      type: 'resize-row',
-      id: 'w0',
-      fraction: -0.1,
-    });
+  test('[TILES-BUS-U19] dragging a row divider trades height with the window dragged below, in its column', () => {
+    const state = play(
+      measure(roomFor(2), 1000),
+      chat('um'),
+      chat('dois'),
+      move('w1', 'w0', 'bottom'),
+      {
+        type: 'resize-row',
+        id: 'w0',
+        fraction: -0.1,
+      },
+    );
     expect(state.columns).toStrictEqual([['w0', 'w1']]);
     expect(state.heights).toStrictEqual({ w0: 0.4, w1: 0.6 });
   });
