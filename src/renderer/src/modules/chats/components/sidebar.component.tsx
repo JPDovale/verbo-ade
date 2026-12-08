@@ -1,4 +1,5 @@
-import { Fragment, type ReactElement } from 'react';
+import { Fragment, useState, type ReactElement } from 'react';
+import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { NavItem, type NavItemProps } from '../../../design-system/primitives/nav-item.primitive';
 import { NavSection } from '../../../design-system/primitives/nav-section.primitive';
 import { NavTree } from '../../../design-system/primitives/nav-tree.primitive';
@@ -163,11 +164,45 @@ function shownPull(pulls: readonly PullView[]): PullView | undefined {
 }
 
 /**
+ * O que vai à direita de um item: o sinal do estado (enquanto trabalha ou pede a pessoa), o PR e, num
+ * orquestrador, o botão que recolhe ou mostra os agentes da sala.
+ */
+function Accessory({
+  status,
+  pull,
+  folded,
+  onFold,
+}: {
+  readonly status: Status;
+  readonly pull: PullView | undefined;
+  readonly folded: boolean | undefined;
+  readonly onFold: () => void;
+}): ReactElement {
+  const wording = useWording();
+  return (
+    <>
+      {(status === 'working' || CALLING.has(status)) && <MarkComponent status={status} />}
+      {pull !== undefined && <PullComponent compact pull={pull} />}
+      {folded !== undefined && (
+        <IconButton
+          icon={folded ? 'unfoldTree' : 'foldTree'}
+          label={folded ? wording.unfoldRoom : wording.foldRoom}
+          onPress={onFold}
+          shape="tiny"
+          tone="raised"
+        />
+      )}
+    </>
+  );
+}
+
+/**
  * Um chat na barra: com quem ele conversa (o rosto do agente, a marca da sala ou a do provedor, no
  * estado dele), o título e, embaixo, o agente (com a branch da tarefa), a sala ou o modelo, com o que
  * ele espera da pessoa na frente. À direita, o sinal do estado e o PR (o aberto; senão, o mergeado ou
  * fechado). Quando ele delegou tarefas, é o orquestrador da sala: o rosto é o dele, o que os outros
- * fazem conta para ele e cada um deles tem a própria linha na árvore embaixo. Enquanto os agentes e as
+ * fazem conta para ele e cada um deles tem a própria linha na árvore embaixo, que um botão à direita
+ * recolhe e mostra. Enquanto os agentes e as
  * salas do lugar não chegam, o esboço dele, do mesmo tamanho: o rosto e a linha de baixo não trocam na
  * frente da pessoa.
  */
@@ -179,6 +214,8 @@ function Item({
   onOpen,
   pulls,
   task,
+  folded,
+  onFold,
 }: {
   readonly entry: Entry;
   readonly crew: Crew;
@@ -187,6 +224,9 @@ function Item({
   readonly onOpen: SidebarProps['onOpen'];
   readonly pulls: SidebarProps['pulls'];
   readonly task: Task | undefined;
+  /** Num orquestrador, se a árvore dos agentes está recolhida; sem agentes, nada. */
+  readonly folded: boolean | undefined;
+  readonly onFold: () => void;
 }): ReactElement {
   const wording = useWording();
   const { chat, members } = entry;
@@ -197,14 +237,10 @@ function Item({
   if (crew.loading === true) return <Skeleton rows={1} />;
   const saying = sayingOf(status, wording);
   const detail = detailOf(agents, crew, wording);
-  const mark = <MarkComponent status={status} />;
-  const accessory =
-    pull === undefined && status !== 'working' && !CALLING.has(status) ? undefined : (
-      <>
-        {mark}
-        {pull !== undefined && <PullComponent compact pull={pull} />}
-      </>
-    );
+  const quiet = pull === undefined && folded === undefined && !signals(status);
+  const accessory = quiet ? undefined : (
+    <Accessory folded={folded} onFold={onFold} pull={pull} status={status} />
+  );
   return (
     <NavItem
       accessory={accessory}
@@ -288,9 +324,9 @@ function Helper({
 
 /**
  * Quem trabalha para a conversa, numa árvore embaixo do item, do mais velho ao mais novo, como os
- * arquivos de uma pasta: primeiro os agentes da sala, sempre à vista; depois os subagentes (os dela e
- * os dos agentes), que aparecem enquanto algum deles pede um sinal ou a conversa (ou alguém dela) está
- * aberta.
+ * arquivos de uma pasta: primeiro os agentes da sala, à vista até a pessoa recolher a árvore; depois
+ * os subagentes (os dela e os dos agentes), que aparecem enquanto algum deles pede um sinal ou a
+ * conversa (ou alguém dela) está aberta.
  */
 function Tree({
   entry,
@@ -298,12 +334,15 @@ function Tree({
   opened,
   statusOf,
   onOpen,
+  folded,
 }: {
   readonly entry: Entry;
   readonly crew: Crew;
   readonly opened: SidebarProps['opened'];
   readonly statusOf: (chat: Chat) => Status;
   readonly onOpen: SidebarProps['onOpen'];
+  /** Recolhida pela pessoa: nada aparece embaixo do item. */
+  readonly folded: boolean;
 }): ReactElement | null {
   const delegates = entry.members.filter((one) => one.subagent === undefined);
   const helpers = entry.members.filter((one) => one.subagent !== undefined);
@@ -311,7 +350,7 @@ function Tree({
   const unfolded =
     helpers.some((one) => signals(statusOf(one))) || family.some((one) => opened.includes(one.id));
   const shown = unfolded ? helpers : [];
-  if (crew.loading === true || delegates.length + shown.length === 0) return null;
+  if (folded || crew.loading === true || delegates.length + shown.length === 0) return null;
   return (
     <NavTree>
       {delegates.map((one) => (
@@ -329,6 +368,11 @@ function Tree({
       ))}
     </NavTree>
   );
+}
+
+/** Se a conversa chamou agentes (não só subagentes): é o orquestrador de uma sala. */
+function hasAgents({ members }: Entry): boolean {
+  return members.some((one) => one.subagent === undefined);
 }
 
 /** As seções da barra, de cima para baixo: o que espera a pessoa, o que ela não leu, o resto e o que roda. */
@@ -369,7 +413,8 @@ function titleOf(band: Band, wording: Wording): string {
  * aparece. A busca deixa só as conversas cujo título ou linha de baixo contêm o que foi escrito. Os
  * arquivados não aparecem: ficam na galeria do lugar. Um chat só entra aqui depois de nascer (o que
  * ainda está sendo escrito fica só na janela dele). Quem trabalha para um chat (os agentes que ele
- * chamou e os subagentes) fica numa árvore embaixo dele, cada um com a própria linha.
+ * chamou e os subagentes) fica numa árvore embaixo dele, cada um com a própria linha; a pessoa recolhe
+ * e mostra a árvore de cada orquestrador.
  */
 export function SidebarComponent({
   chats,
@@ -383,6 +428,14 @@ export function SidebarComponent({
 }: SidebarProps): ReactElement {
   const wording = useWording();
   const family = useFamily(chats);
+  // As salas que a pessoa recolheu, pelo id do orquestrador: vale enquanto o app está aberto.
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const fold = (id: string): void =>
+    setFolded((now) => {
+      const next = new Set(now);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const statusOf = (chat: Chat): Status => statuses(chat).status;
   // A conversa vai pela última mensagem dela ou de quem trabalha para ela (o servidor sabe qual).
   const lastOf = ({ chat }: Entry): string => statuses(chat).lastAt;
@@ -402,10 +455,19 @@ export function SidebarComponent({
         onOpen={onOpen}
         opened={opened}
         pulls={pulls}
+        folded={hasAgents(entry) ? folded.has(entry.chat.id) : undefined}
+        onFold={() => fold(entry.chat.id)}
         status={statusOf(entry.chat)}
         task={taskOf?.(entry.chat, entry.members)}
       />
-      <Tree crew={crew} entry={entry} onOpen={onOpen} opened={opened} statusOf={statusOf} />
+      <Tree
+        crew={crew}
+        entry={entry}
+        folded={folded.has(entry.chat.id)}
+        onOpen={onOpen}
+        opened={opened}
+        statusOf={statusOf}
+      />
     </Fragment>
   );
   return (

@@ -94,6 +94,9 @@ export interface Wording {
   readonly archivedOn: (date: string) => string;
   readonly moreArchived: string;
   readonly archiveChat: string;
+  /** Recolher e mostrar os agentes de uma sala, na árvore embaixo do orquestrador. */
+  readonly foldRoom: string;
+  readonly unfoldRoom: string;
   readonly unarchiveChat: string;
   /** Por que a tarefa não pode ser arquivada agora. */
   readonly archiveOpenPull: string;
@@ -206,6 +209,8 @@ export const enCatalog: Wording = {
   archivedOn: (date) => `Archived on ${date}`,
   moreArchived: 'Show more',
   archiveChat: 'Archive',
+  foldRoom: 'Hide the agents of the room',
+  unfoldRoom: 'Show the agents of the room',
   unarchiveChat: 'Unarchive',
   archiveOpenPull: 'Has an open pull request: archive it after the merge',
   archiveBusy: 'Still working: wait or stop it before archiving',

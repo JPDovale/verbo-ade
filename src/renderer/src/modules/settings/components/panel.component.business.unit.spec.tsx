@@ -69,7 +69,7 @@ describe('PanelComponent', () => {
     const view = within(container);
     await view.findByText('Codex');
     expect(container.firstElementChild?.className).toBe(
-      'flex shrink-0 overflow-hidden rounded-xl border-line bg-canvas transition-all duration-200 ease-out mr-2 w-80 border opacity-100',
+      'flex shrink-0 overflow-hidden transition-all duration-200 ease-out mr-2 w-80 opacity-100',
     );
     expect(pagesOf(container)).toStrictEqual([
       { label: 'Connections', current: 'page' },

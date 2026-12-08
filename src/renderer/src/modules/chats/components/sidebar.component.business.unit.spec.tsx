@@ -70,6 +70,11 @@ function talk(id: string): Chat {
   return { ...hello, id, subject: { kind: 'agent', slug: 'revisor' } };
 }
 
+/** As linhas da barra (as conversas e quem trabalha para elas), sem os botões com nome próprio. */
+function linesOf(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>('button:not([aria-label])'));
+}
+
 /** O que os rostos dentro de um item mostram. */
 function states(button: HTMLElement | undefined): (string | null)[] {
   return [...(button?.querySelectorAll('[data-avatar]') ?? [])].map((one) =>
@@ -368,7 +373,7 @@ describe('SidebarComponent (chats)', () => {
         opened={['dele']}
       />,
     );
-    const items = within(container).getAllByRole('button');
+    const items = linesOf(container);
     expect(items.map((button) => button.textContent)).toStrictEqual([
       'OláWaiting for your approval · Room Entrega',
       'Revisor',
@@ -400,11 +405,10 @@ describe('SidebarComponent (chats)', () => {
         opened={[]}
       />,
     );
-    expect(
-      within(container)
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    ).toStrictEqual(['OláRevisor · verbo/tarefa', 'Revisor']);
+    expect(linesOf(container).map((button) => button.textContent)).toStrictEqual([
+      'OláRevisor · verbo/tarefa',
+      'Revisor',
+    ]);
   });
 
   test('[CHSIDC-BUS-U92] a delegate’s open PR appears beside the room and stays after it ends, drawn as merged or closed', () => {
@@ -432,7 +436,7 @@ describe('SidebarComponent (chats)', () => {
     const label = 'Open pull request #7';
     expect(view.getByRole('link', { name: label }).getAttribute('href')).toBe(url);
     expect(view.getByRole('link', { name: label }).textContent).toBe('');
-    expect(view.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
+    expect(linesOf(container).map((button) => button.textContent)).toStrictEqual([
       'Olárevisor',
       'Olá',
     ]);
@@ -481,6 +485,41 @@ describe('SidebarComponent (chats)', () => {
     expect(shown()).toStrictEqual(['https://github.com/ana/loja/pull/3']);
     rerender(<SidebarComponent {...base} pulls={new Map([['leader', [merged, closed]]])} />);
     expect(shown()).toStrictEqual(['https://github.com/ana/loja/pull/2']);
+  });
+
+  test('[CHSIDC-BUS-U94] a button beside the orchestrator folds the agents of the room and shows them again', () => {
+    document.documentElement.lang = 'en';
+    const { container } = render(
+      <SidebarComponent
+        statusOf={statuses()}
+        crew={{ agents: [REVISOR], rooms: [ROOM] }}
+        chats={[{ ...talk('dele'), parent: 'lider' }, talk('lider')]}
+        onOpen={() => {}}
+        opened={[]}
+      />,
+    );
+    const view = within(container);
+    const shown = () => linesOf(container).map((line) => line.textContent);
+    expect(shown()).toStrictEqual(['OláRoom Entrega', 'Revisor']);
+    fireEvent.click(view.getByRole('button', { name: 'Hide the agents of the room' }));
+    expect(shown()).toStrictEqual(['OláRoom Entrega']);
+    fireEvent.click(view.getByRole('button', { name: 'Show the agents of the room' }));
+    expect(shown()).toStrictEqual(['OláRoom Entrega', 'Revisor']);
+  });
+
+  test('[CHSIDC-BUS-U95] a chat with no agents of its own (only subagents, or nobody) has no button to fold', () => {
+    document.documentElement.lang = 'en';
+    const helper: Chat = { ...hello, id: 'parte', subagent: { caller: 'ola', label: 'testes' } };
+    const { container } = render(
+      <SidebarComponent
+        statusOf={statuses()}
+        crew={NOBODY}
+        chats={[helper, hello]}
+        onOpen={() => {}}
+        opened={['ola']}
+      />,
+    );
+    expect(within(container).queryByRole('button', { name: /agents of the room/ })).toBe(null);
   });
 
   test('[CHSIDC-BUS-U07] while the agents and rooms of the place have not come, each chat is a sketch of its size', () => {

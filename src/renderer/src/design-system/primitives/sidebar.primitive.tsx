@@ -10,15 +10,16 @@ export interface SidebarProps {
 }
 
 /**
- * A barra lateral de uma seção do app: um quadro flutuante à esquerda das janelas, que rola sozinho.
- * Recolher e mostrar desliza a largura, com a transição do app.
+ * A barra lateral de uma seção do app: à esquerda das janelas, sem quadro, direto no fundo do app
+ * (como a barra de atividades), e rola sozinha. Recolher e mostrar desliza a largura, com a
+ * transição do app.
  */
 export function Sidebar({ children, label, collapsed = false }: SidebarProps): ReactElement {
   return (
     <nav
       aria-hidden={collapsed || undefined}
       aria-label={label}
-      className={`flex shrink-0 overflow-hidden rounded-xl border-line bg-canvas transition-all duration-200 ease-out ${collapsed ? 'w-0 border-0 opacity-0' : 'mr-2 w-80 border opacity-100'}`}
+      className={`flex shrink-0 overflow-hidden transition-all duration-200 ease-out ${collapsed ? 'w-0 opacity-0' : 'mr-2 w-80 opacity-100'}`}
       inert={collapsed}
     >
       <div className="flex w-80 shrink-0 flex-col overflow-y-auto">{children}</div>

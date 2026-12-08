@@ -3,29 +3,36 @@ import { render } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { Brand } from './brand.primitive';
 
-/** O desenho que a Brand produz: o nome, a classe e o começo do traço. */
+/** Um atributo de um elemento que pode não estar lá. */
+function attributeOf(element: Element | null | undefined, name: string): string | null | undefined {
+  return element?.getAttribute(name);
+}
+
+/** O desenho que a Brand produz: o nome, a classe, o começo do traço e o quadro. */
 function markOf(brand: ReactElement) {
   const svg = render(brand).container.querySelector('svg');
   const path = svg?.querySelector('path');
   return {
-    label: svg?.getAttribute('aria-label'),
-    role: svg?.getAttribute('role'),
-    viewBox: svg?.getAttribute('viewBox'),
-    className: svg?.getAttribute('class'),
-    fillRule: path?.getAttribute('fill-rule'),
-    path: path?.getAttribute('d')?.slice(0, 24),
+    label: attributeOf(svg, 'aria-label'),
+    role: attributeOf(svg, 'role'),
+    viewBox: attributeOf(svg, 'viewBox'),
+    className: attributeOf(svg, 'class'),
+    fillRule: attributeOf(path, 'fill-rule'),
+    path: attributeOf(path, 'd')?.slice(0, 24),
+    frame: attributeOf(svg?.querySelector('rect'), 'class'),
   };
 }
 
 describe('Brand', () => {
-  test('[BRAND-BUS-U01] draws the mark of Claude Code in the medium size by default, inside an eclipse of its colour', () => {
+  test('[BRAND-BUS-U01] draws the mark of Claude Code in the medium size by default, in its colour inside the frame of the agent faces', () => {
     expect(markOf(<Brand name="claude-code" />)).toStrictEqual({
       label: 'Claude Code',
       role: 'img',
-      viewBox: '0 0 64 64',
-      className: 'shrink-0 overflow-visible text-mascot-coral size-6',
+      viewBox: '0 0 32 32',
+      className: 'shrink-0 overflow-visible text-mascot-coral size-7',
       fillRule: 'evenodd',
       path: 'M4.709 15.955l4.72-2.647',
+      frame: 'fill-surface stroke-line-strong',
     });
   });
 
@@ -33,10 +40,11 @@ describe('Brand', () => {
     expect(markOf(<Brand name="codex" />)).toStrictEqual({
       label: 'Codex',
       role: 'img',
-      viewBox: '0 0 64 64',
-      className: 'shrink-0 overflow-visible text-mascot-indigo size-6',
+      viewBox: '0 0 32 32',
+      className: 'shrink-0 overflow-visible text-mascot-indigo size-7',
       fillRule: 'evenodd',
       path: 'M8.086.457a6.105 6.105 0',
+      frame: 'fill-surface stroke-line-strong',
     });
   });
 
@@ -45,11 +53,11 @@ describe('Brand', () => {
       'shrink-0 overflow-visible text-mascot-indigo size-5',
     );
     expect(markOf(<Brand name="codex" size="medium" />).className).toBe(
-      'shrink-0 overflow-visible text-mascot-indigo size-6',
+      'shrink-0 overflow-visible text-mascot-indigo size-7',
     );
   });
 
-  test('[BRAND-BUS-U04] the large size is the size of an agent mascot (a chat in the sidebar)', () => {
+  test('[BRAND-BUS-U04] the large size is the size of an agent face in a tall line', () => {
     const { container } = render(<Brand name="codex" size="large" />);
     expect(container.querySelector('svg')?.getAttribute('class')).toBe(
       'shrink-0 overflow-visible text-mascot-indigo size-10',
@@ -82,10 +90,11 @@ describe('Brand', () => {
     expect(markOf(<Brand name="github" size="small" />)).toStrictEqual({
       label: 'GitHub',
       role: 'img',
-      viewBox: '0 0 64 64',
+      viewBox: '0 0 32 32',
       className: 'shrink-0 overflow-visible text-mascot-glint size-5',
       fillRule: 'evenodd',
       path: 'M12 .297c-6.63 0-12 5.37',
+      frame: 'fill-surface stroke-line-strong',
     });
   });
 
@@ -93,19 +102,27 @@ describe('Brand', () => {
     expect(render(<Brand name="gitea" />).container.innerHTML).toBe('');
   });
 
-  test('[BRAND-BUS-U07] the pack draws around the logo: by default a halo, a dark disc and the light', () => {
+  test('[BRAND-BUS-U07] the frame is the square of the agent faces: rounded, with a line of one pixel, the logo once in the middle', () => {
     const { container } = render(<Brand name="codex" />);
-    expect(container.querySelector('circle[r="40"]')?.getAttribute('opacity')).toBe('0.5');
-    expect(container.querySelector('circle.text-mascot-ink')?.getAttribute('r')).toBe('21');
-    expect(container.querySelector('g[transform="rotate(-30 32 32)"]')?.tagName).toBe('g');
+    const frame = container.querySelector('rect');
     expect(
-      Array.from(container.querySelectorAll('path'), (path) => path.getAttribute('d')?.slice(0, 8)),
-    ).toStrictEqual(['M8.086.4', 'M8.086.4']);
+      ['width', 'height', 'rx', 'stroke-width', 'vector-effect'].map((name) =>
+        frame?.getAttribute(name),
+      ),
+    ).toStrictEqual(['32', '32', '9.6', '1', 'non-scaling-stroke']);
+    expect(container.querySelector('circle')).toBe(null);
+    expect(
+      Array.from(container.querySelectorAll('path'), (path) => path.getAttribute('transform')),
+    ).toStrictEqual(['translate(7.2 7.2) scale(0.733)']);
   });
 
-  test('[BRAND-BUS-U08] in the header of a chat there is no halo', () => {
+  test('[BRAND-BUS-U08] in the header of a chat the frame is the same, only smaller', () => {
     const { container } = render(<Brand name="codex" size="mini" />);
-    expect(container.querySelector('circle[r="40"]')).toBe(null);
-    expect(container.querySelector('circle.text-mascot-ink')?.getAttribute('r')).toBe('21');
+    expect(container.querySelector('svg')?.getAttribute('class')).toBe(
+      'shrink-0 overflow-visible text-mascot-indigo size-5',
+    );
+    expect(container.querySelector('rect')?.getAttribute('class')).toBe(
+      'fill-surface stroke-line-strong',
+    );
   });
 });

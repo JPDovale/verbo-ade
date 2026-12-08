@@ -1,8 +1,7 @@
-import { useId, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 
 /**
- * As marcas dos harnesses, com o desenho intacto: a moldura em volta é um eclipse (um disco escuro
- * com a coroa de luz). Os desenhos vêm do @lobehub/icons (licença MIT).
+ * As marcas dos harnesses, com o desenho intacto. Os desenhos vêm do @lobehub/icons (licença MIT).
  */
 const MARKS = {
   'claude-code': {
@@ -20,19 +19,20 @@ const MARKS = {
   },
 } as const;
 
-/* A cor de cada uma: o eclipse pinta com currentColor. */
+/* A cor de cada uma: o logo pinta com currentColor. */
 const COLORS = {
   'claude-code': 'text-mascot-coral',
   codex: 'text-mascot-indigo',
   github: 'text-mascot-glint',
 } as const;
 
+/** Os tamanhos: os mesmos quadrados do rosto de um agente (Avatar), para a marca ocupar o lugar dele. */
 const SIZES = {
   small: 'size-5',
-  medium: 'size-6',
-  /** No lugar do rosto pequeno (o cabeçalho de um chat): o mesmo quadrado, sem os detalhes. */
+  medium: 'size-7',
+  /** No lugar do rosto pequeno (o cabeçalho de um chat, um subagente na árvore). */
   mini: 'size-5',
-  /** No lugar do rosto de um agente (um chat na barra lateral). */
+  /** No lugar do rosto de um agente numa linha alta. */
   large: 'size-10',
 } as const;
 
@@ -58,58 +58,9 @@ const BADGE =
   'flex size-3.5 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-micro font-medium text-chrome tabular-nums';
 
 /**
- * O eclipse em volta do logo: a coroa (só no desenho grande), o disco escuro, a borda acesa por cima
- * e o logo na cor da marca, com um brilho. O traço do logo é de 24 × 24, no centro do quadro de 64.
- */
-function Eclipse({
-  logo,
-  detail,
-}: {
-  readonly logo: string;
-  readonly detail: boolean;
-}): ReactElement {
-  /* Ids só deste desenho (o do React, sem os sinais que o url() não aceita). */
-  const prefix = `eclipse-${useId().replace(/[^a-zA-Z0-9]/g, '')}-`;
-  return (
-    <g transform="translate(32 32) scale(1.14) translate(-32 -32)">
-      <defs>
-        <radialGradient id={`${prefix}halo`}>
-          <stop offset="0.4" stopColor="currentColor" stopOpacity="0.75" />
-          <stop offset="0.62" stopColor="currentColor" stopOpacity="0.22" />
-          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`${prefix}rim`} x1="0" x2="0" y1="0" y2="1">
-          <stop className="text-mascot-glint" offset="0" stopColor="currentColor" />
-          <stop offset="0.35" stopColor="currentColor" stopOpacity="0.9" />
-          <stop offset="0.75" stopColor="currentColor" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {detail && <circle cx="32" cy="32" fill={`url(#${prefix}halo)`} opacity="0.5" r="40" />}
-      <circle className="text-mascot-ink" cx="32" cy="32" fill="currentColor" r="21" />
-      <circle
-        cx="32"
-        cy="32"
-        fill="none"
-        opacity="0.4"
-        r="21"
-        stroke="currentColor"
-        strokeWidth="1.4"
-      />
-      <g fill="none" stroke={`url(#${prefix}rim)`} transform="rotate(-30 32 32)">
-        <circle cx="32" cy="32" opacity="0.3" r="21.6" strokeWidth="7" />
-        <circle cx="32" cy="32" r="21" strokeWidth="3" />
-      </g>
-      <g fill="currentColor" transform="translate(17.6 17.6) scale(1.2)">
-        <path d={logo} fillRule="evenodd" />
-        <path className="text-mascot-glint" d={logo} fillRule="evenodd" opacity="0.6" />
-      </g>
-    </g>
-  );
-}
-
-/**
- * A marca de um fornecedor (um harness, a hospedagem do código), num eclipse na cor dela e, com várias contas dele, o número da conta no canto. Um id sem marca não desenha
- * nada.
+ * A marca de um fornecedor (um harness, a hospedagem do código) no quadro dos rostos dos agentes: o
+ * quadrado arredondado com a borda fina e o logo na cor dela, no centro. Com várias contas dele, o número da conta no canto.
+ * Um id sem marca não desenha nada.
  */
 export function Brand({
   name,
@@ -124,9 +75,22 @@ export function Brand({
       aria-label={mark.title}
       className={`shrink-0 overflow-visible ${COLORS_BY_ID[name] ?? ''} ${SIZES[size]}`}
       role="img"
-      viewBox="0 0 64 64"
+      viewBox="0 0 32 32"
     >
-      <Eclipse detail={size !== 'mini'} logo={mark.path} />
+      <rect
+        className="fill-surface stroke-line-strong"
+        height="32"
+        rx="9.6"
+        strokeWidth="1"
+        vectorEffect="non-scaling-stroke"
+        width="32"
+      />
+      <path
+        d={mark.path}
+        fill="currentColor"
+        fillRule="evenodd"
+        transform="translate(7.2 7.2) scale(0.733)"
+      />
     </svg>
   );
   if (badge === undefined) return drawing;

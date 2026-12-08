@@ -20,6 +20,7 @@ import {
   Bot,
   ShieldQuestion,
   ChevronRight,
+  ChevronDown,
   CircleStop,
   ImagePlus,
   MessagesSquare,
@@ -127,6 +128,10 @@ const ICONS = {
   /** Dividir uma seção em duas, uma em cima da outra. */
   split: Rows2,
   more: ChevronRight,
+  /** Uma árvore aberta embaixo do item (os agentes de uma sala): clicar recolhe. */
+  foldTree: ChevronDown,
+  /** Uma árvore recolhida: clicar mostra. */
+  unfoldTree: ChevronRight,
   /** Os servidores MCP de uma conta. */
   mcp: Blocks,
   /** Um pedido do assistente esperando a pessoa (uma permissão, perguntas). */

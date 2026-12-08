@@ -81,6 +81,8 @@ export const ptCatalog: Wording = {
   archivedOn: (date) => `Arquivada em ${date}`,
   moreArchived: 'Ver mais',
   archiveChat: 'Arquivar',
+  foldRoom: 'Recolher os agentes da sala',
+  unfoldRoom: 'Mostrar os agentes da sala',
   unarchiveChat: 'Desarquivar',
   archiveOpenPull: 'Tem um PR aberto: arquive depois do merge',
   archiveBusy: 'Ainda trabalhando: espere ou interrompa antes de arquivar',

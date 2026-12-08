@@ -49,7 +49,7 @@ const CARD = 'flex w-full flex-col divide-y divide-line rounded-xl bg-surface';
 const brand = (label: string, colour: string) => ({
   tag: 'svg',
   label,
-  className: `shrink-0 overflow-visible ${colour} size-6`,
+  className: `shrink-0 overflow-visible ${colour} size-7`,
   icon: undefined,
   text: '',
 });

@@ -3,10 +3,10 @@ import { describe, expect, test } from 'vitest';
 import { Sidebar } from './sidebar.primitive';
 
 const OPEN =
-  'flex shrink-0 overflow-hidden rounded-xl border-line bg-canvas transition-all duration-200 ease-out mr-2 w-80 border opacity-100';
+  'flex shrink-0 overflow-hidden transition-all duration-200 ease-out mr-2 w-80 opacity-100';
 
 describe('Sidebar', () => {
-  test('[SIDEBR-BUS-U01] is a navigation named by the label, a floating rounded frame on the left that scrolls', () => {
+  test('[SIDEBR-BUS-U01] is a navigation named by the label, on the left with no frame, straight on the background of the app, that scrolls', () => {
     const { container } = render(
       <Sidebar label="Agentes">
         <span>um</span>
@@ -40,7 +40,7 @@ describe('Sidebar', () => {
     );
     const nav = container.querySelector('nav');
     expect(nav?.className).toBe(
-      'flex shrink-0 overflow-hidden rounded-xl border-line bg-canvas transition-all duration-200 ease-out w-0 border-0 opacity-0',
+      'flex shrink-0 overflow-hidden transition-all duration-200 ease-out w-0 opacity-0',
     );
     expect(nav?.getAttribute('aria-hidden')).toBe('true');
     expect(nav?.hasAttribute('inert')).toBe(true);

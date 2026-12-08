@@ -36,7 +36,9 @@ describe('UsageComponent', () => {
       ),
     ).toStrictEqual(['fill-positive', 'fill-accent']);
     expect(
-      view.getByRole('button', { name: 'Usage of Casa' }).querySelectorAll('rect'),
+      view
+        .getByRole('button', { name: 'Usage of Casa' })
+        .querySelectorAll('svg:not([role="img"]) rect'),
     ).toHaveLength(0);
   });
 
