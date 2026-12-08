@@ -71,20 +71,19 @@ describe('EvalsComponent (chats)', () => {
     document.documentElement.lang = 'en';
   });
 
-  test('[CHEVAL-BUS-U03] pressed, it opens the run of the tests its suites ran in', () => {
+  test('[CHEVAL-BUS-U03] pressed, it opens the run of the test queue the round ran in', () => {
     document.documentElement.lang = 'en';
     const opened: string[] = [];
     const { container } = render(<Opening event={SUITE} opened={opened} />);
     const card = within(container).getByRole('button');
-    expect(card.textContent).toBe('Evals · round 1 of 3All passedSee the testsAll passed');
+    expect(card.textContent).toBe('Evals · round 1 of 3All passedOpen the runAll passed');
     fireEvent.click(card);
     expect(opened).toStrictEqual(['/loja#t-t1']);
   });
 
-  test('[CHEVAL-BUS-U04] a round without a run (only scripts) opens the tests of the project', () => {
+  test('[CHEVAL-BUS-U04] an old round, recorded before rounds had a run, opens nothing', () => {
     const opened: string[] = [];
     const { container } = render(<Opening event={ROUND} opened={opened} />);
-    fireEvent.click(within(container).getByRole('button'));
-    expect(opened).toStrictEqual(['testes']);
+    expect(container.querySelector('button')).toBeNull();
   });
 });

@@ -12,6 +12,7 @@ import { BatteryService } from '../modules/tests/services/battery.service';
 import { CancelService } from '../modules/tests/services/cancel.service';
 import { CheckService } from '../modules/tests/services/check.service';
 import { EnqueueService } from '../modules/tests/services/enqueue.service';
+import { RoundService } from '../modules/tests/services/round.service';
 import { EvalsService } from '../modules/tests/services/evals.service';
 import { ExecuteService } from '../modules/tests/services/execute.service';
 import { FinishService } from '../modules/tests/services/finish.service';
@@ -127,7 +128,7 @@ export function tests(base: Base, sandboxes: Sandboxes, needs: Needs): Assembled
       evals: new EvalsService(
         needs.definitions,
         sandboxes.supervisor,
-        new CheckService(request, wait),
+        new CheckService(request, wait, new RoundService(queue, base.git, base.clock)),
         new GroundService(sandboxes.guard, needs.expose),
       ),
     },

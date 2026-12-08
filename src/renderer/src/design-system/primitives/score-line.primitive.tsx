@@ -1,12 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Icon } from './icon.primitive';
 
-/** O selo de como a rodada terminou: o visto no verde ou o x no vermelho. */
-const BADGES = {
-  passed: 'flex size-5 shrink-0 items-center justify-center rounded-full bg-positive text-chrome',
-  failed: 'flex size-5 shrink-0 items-center justify-center rounded-full bg-danger text-chrome',
-} as const;
-
 /** O veredito no fim da linha, na cor de como terminou. */
 const VERDICTS = {
   passed: 'shrink-0 text-xs font-medium text-positive',
@@ -39,9 +33,7 @@ function Content({
   return (
     <>
       <span className="flex w-full min-w-0 items-center gap-2">
-        <span className={BADGES[tone]}>
-          <Icon name={passed ? 'ok' : 'close'} size="tiny" />
-        </span>
+        <Icon name={passed ? 'ok' : 'close'} size="tiny" tone={passed ? 'positive' : 'danger'} />
         <span className="min-w-0 flex-1 truncate text-sm text-text">{title}</span>
         <span className={VERDICTS[tone]}>{verdict}</span>
         {hint !== undefined && (
@@ -64,13 +56,13 @@ function Content({
 export function ScoreLine({ onPress, hint, ...rest }: ScoreLineProps): ReactElement {
   if (onPress === undefined)
     return (
-      <section className="flex w-full min-w-0 flex-col gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5">
+      <section className="flex w-full min-w-0 flex-col gap-2 rounded-lg px-1 py-1.5">
         <Content {...rest} />
       </section>
     );
   return (
     <button
-      className="flex w-full min-w-0 flex-col gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 text-left transition-colors hover:bg-line"
+      className="flex w-full min-w-0 flex-col gap-2 rounded-lg px-1 py-1.5 text-left transition-colors hover:bg-line"
       onClick={onPress}
       type="button"
     >

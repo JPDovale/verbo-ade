@@ -6355,6 +6355,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/tests/services/round.service.ts": {
+      "code": "ROUND",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/tests/services/slot.service.ts": {
       "code": "SLOT",
       "categories": {

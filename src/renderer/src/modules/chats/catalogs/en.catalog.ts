@@ -77,6 +77,8 @@ export interface Wording {
   readonly decisions: Readonly<Record<'allow' | 'always' | 'deny', string>>;
   readonly askQuestions: string;
   readonly otherAnswer: string;
+  /** Embaixo da opção de escrever a resposta, e no campo vazio dela. */
+  readonly otherAnswerHint: string;
   readonly reply: string;
   /** Uma pergunta sem resposta (o turno parou antes), no histórico. */
   readonly unanswered: string;
@@ -170,7 +172,7 @@ export const enCatalog: Wording = {
   evalExit: (code) => `exit code ${code}`,
   evalsAllPassed: 'All passed',
   evalsSomeFailed: 'Some failed',
-  evalOpenRun: 'See the tests',
+  evalOpenRun: 'Open the run',
   send: 'Send',
   steer: 'Send now, without waiting for the turn to end',
   steerHint: 'Add something while the agent works… (Enter sends now)',
@@ -204,6 +206,7 @@ export const enCatalog: Wording = {
   decisions: { allow: 'Allowed', always: 'Always allowed', deny: 'Denied' },
   askQuestions: 'The assistant has a question',
   otherAnswer: 'Another answer',
+  otherAnswerHint: 'Write it in your own words',
   reply: 'Reply',
   unanswered: 'No answer',
   askApproval: (branch) => `Approve these changes on ${branch}?`,

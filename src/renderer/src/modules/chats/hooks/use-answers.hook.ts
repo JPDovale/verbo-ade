@@ -6,11 +6,14 @@ type Question = Extract<Ask, { kind: 'questions' }>['questions'][number];
 export interface Answers {
   /** As opções escolhidas em cada pergunta (pelo texto dela). */
   readonly chosen: Readonly<Record<string, readonly string[]>>;
-  /** A resposta escrita em cada pergunta, fora das opções. */
+  /**
+   * A resposta escrita em cada pergunta, fora das opções: só as perguntas em que a pessoa escolheu
+   * escrever (mesmo que ainda vazia).
+   */
   readonly other: Readonly<Record<string, string>>;
-  /** Escolhe (ou, com várias, alterna) uma opção da pergunta; escolher limpa a resposta escrita. */
+  /** Escolhe (ou, com várias, alterna) uma opção da pergunta; escolher fecha a resposta escrita. */
   readonly choose: (question: Question, label: string) => void;
-  /** Escreve a resposta fora das opções; escrever limpa as escolhidas. */
+  /** Escreve a resposta fora das opções (com o texto vazio, abre o campo); escrever limpa as escolhidas. */
   readonly write: (question: Question, text: string) => void;
   /** A resposta de cada pergunta, pelo texto dela (as opções separadas por vírgula). */
   readonly answers: Readonly<Record<string, string>>;
@@ -38,7 +41,9 @@ export function useAnswers(questions: readonly Question[]): Answers {
         ? current.filter((item) => item !== label)
         : [...current, label];
       setChosen({ ...chosen, [question.question]: question.multiSelect ? toggled : [label] });
-      setOther({ ...other, [question.question]: '' });
+      setOther(
+        Object.fromEntries(Object.entries(other).filter(([key]) => key !== question.question)),
+      );
     },
     write: (question, text) => {
       setOther({ ...other, [question.question]: text });

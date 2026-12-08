@@ -46,6 +46,7 @@ import { SuiteService } from './suite.service';
 import { TestToolsService } from './test-tools.service';
 import { WaitService } from './wait.service';
 import { CheckService } from './check.service';
+import { RoundService } from './round.service';
 
 import { ManifestsRepository } from '../../projects/repositories/manifests.repository';
 import { LineageService } from './lineage.service';
@@ -218,7 +219,7 @@ function dev(evals: Agent['evals']): Agent {
  * O projeto da fila de testes, com o agente dev e os scripts lint.sh (pelo node, no shebang) e
  * tipos.sh (sem shebang); os scripts rodam num supervisor de mentira só deles.
  */
-function judge(broken: readonly string[] = []) {
+function judge(broken: readonly string[] = [], recording = false) {
   const w = world(RECIPE, { 'pnpm install': 0 }, broken);
   const scriptsDir = join(w.project, '.verbo/agents/dev/evals');
   mkdirSync(scriptsDir, { recursive: true });
@@ -229,7 +230,9 @@ function judge(broken: readonly string[] = []) {
   const evals = new EvalsService(
     new DefinitionsRepository(new FsAdapter(scriptsDir), new FsAdapter('/')),
     scripted,
-    new CheckService(w.request, w.wait),
+    recording
+      ? new CheckService(w.request, w.wait, new RoundService(w.queue, w.git, w.clock))
+      : new CheckService(w.request, w.wait),
     new GroundService(new GuardService(new GitMock([]))),
   );
   return { w, scriptsDir, scripted, evals };
@@ -348,7 +351,7 @@ describe('EvalsService', () => {
     expect(w.queue.get('t-t1')?.suites).toStrictEqual(['unit', 'e2e']);
   });
 
-  test('[AGEVAL-BUS-U08] each suite says the run of the queue it ran in, where its whole output is; a script says none', async () => {
+  test('[AGEVAL-BUS-U08] each eval of a round with suites says the run of the queue the round ran in, where its whole output is', async () => {
     const { w, scripted, evals } = judge();
     const agent = dev([
       { name: 'Unitários', suite: 'unit' },
@@ -366,7 +369,70 @@ describe('EvalsService', () => {
     w.supervisor.spawned[1]?.finish(0);
     expect((await results).map((result) => result.run)).toStrictEqual([
       { id: 't-t1', project: w.project },
-      undefined,
+      { id: 't-t1', project: w.project },
+    ]);
+  });
+
+  test('[AGEVAL-BUS-U09] a round of scripts only is recorded as a finished run of the queue, with each script as a suite and its output in the log', async () => {
+    const { w, scripted, evals } = judge([], true);
+    const agent = dev([
+      { name: 'Lint', script: 'evals/lint.sh' },
+      { name: 'Tipos', script: 'evals/tipos.sh' },
+    ]);
+    const results = evals.execute(
+      agent,
+      { cwd: w.project, project: w.project, base: null },
+      'tarefa',
+    );
+    await settle();
+    scripted.spawned[0]?.say('tudo certo\n');
+    scripted.spawned[0]?.finish(0);
+    await settle();
+    scripted.spawned[1]?.say('a.ts(3): erro');
+    scripted.spawned[1]?.finish(2);
+    const [lint, tipos] = await results;
+    expect(lint?.run).toStrictEqual(tipos?.run);
+    const id = lint?.run?.id ?? '';
+    expect(w.queue.get(id)).toMatchObject({
+      status: 'failed',
+      suites: ['Lint', 'Tipos'],
+      requester: 'tarefa',
+      agent: 'dev',
+      slot: null,
+      results: [
+        { suite: 'Lint', status: 'passed', code: 0 },
+        { suite: 'Tipos', status: 'failed', code: 2 },
+      ],
+    });
+    expect(w.queue.log(id)).toBe(
+      '▸ Lint: evals/lint.sh\ntudo certo\n▸ Lint: código 0\n▸ Tipos: evals/tipos.sh\na.ts(3): erro\n▸ Tipos: código 2\n',
+    );
+  });
+
+  test('[AGEVAL-BUS-U10] with suites, the scripts enter the run of the suites, before them, and every eval says that run', async () => {
+    const { w, scripted, evals } = judge([], true);
+    const agent = dev([
+      { name: 'Unitários', suite: 'unit' },
+      { name: 'Lint', script: 'evals/lint.sh' },
+    ]);
+    const results = evals.execute(
+      agent,
+      { cwd: w.project, project: w.project, base: null },
+      'tarefa',
+    );
+    await settle();
+    scripted.spawned[0]?.finish(0);
+    await settle();
+    await settle();
+    w.supervisor.spawned[1]?.finish(0);
+    expect((await results).map((result) => result.run)).toStrictEqual([
+      { id: 't-t1', project: w.project },
+      { id: 't-t1', project: w.project },
+    ]);
+    expect(w.queue.get('t-t1')?.suites).toStrictEqual(['Lint', 'unit']);
+    expect(w.queue.get('t-t1')?.results.map((result) => result.suite)).toStrictEqual([
+      'Lint',
+      'unit',
     ]);
   });
 

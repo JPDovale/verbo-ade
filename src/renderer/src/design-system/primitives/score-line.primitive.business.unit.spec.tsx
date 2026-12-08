@@ -3,30 +3,31 @@ import { describe, expect, test } from 'vitest';
 import { ScoreLine } from './score-line.primitive';
 
 describe('ScoreLine', () => {
-  test('[SCOREL-BUS-U01] a round that passed: the green badge with the tick, what it is, the verdict and the score under it, not pressable', () => {
+  test('[SCOREL-BUS-U01] a round that passed: a small green tick, no frame, what it is, the verdict and the score under it, not pressable', () => {
     const { container } = render(
       <ScoreLine passed title="Evals · rodada 1 de 3" verdict="Todos passaram">
         <p>placar</p>
       </ScoreLine>,
     );
-    const badge = container.querySelector('svg')?.parentElement;
-    expect(badge?.className).toBe(
-      'flex size-5 shrink-0 items-center justify-center rounded-full bg-positive text-chrome',
-    );
-    expect(container.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('ok');
+    // Só o sinal, pequeno, na cor de como terminou; sem fio em volta.
+    const mark = container.querySelector('[data-icon]');
+    expect(mark?.getAttribute('data-icon')).toBe('ok');
+    expect(mark?.getAttribute('class')).toContain('text-positive');
+    expect(container.firstElementChild?.className).not.toContain('border');
     expect(within(container).getByText('Todos passaram').className).toContain('text-positive');
     expect(container.textContent).toBe('Evals · rodada 1 de 3Todos passaramplacar');
     expect(container.querySelector('button')).toBe(null);
   });
 
-  test('[SCOREL-BUS-U02] a round that failed: the red badge with the x and the verdict in red', () => {
+  test('[SCOREL-BUS-U02] a round that failed: a small red x and the verdict in red', () => {
     const { container } = render(
       <ScoreLine passed={false} title="Evals" verdict="Alguns falharam">
         <p>placar</p>
       </ScoreLine>,
     );
-    expect(container.querySelector('svg')?.parentElement?.className).toContain('bg-danger');
-    expect(container.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('close');
+    const mark = container.querySelector('[data-icon]');
+    expect(mark?.getAttribute('data-icon')).toBe('close');
+    expect(mark?.getAttribute('class')).toContain('text-danger');
     expect(within(container).getByText('Alguns falharam').className).toContain('text-danger');
   });
 

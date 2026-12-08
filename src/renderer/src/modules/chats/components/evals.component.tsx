@@ -10,8 +10,8 @@ type EvalsEvent = Extract<ChatEvent, { type: 'evals' }>;
 /**
  * Uma rodada dos evals do agente no meio da conversa, num quadro só: qual rodada (de quantas), se
  * todos passaram e a barra do placar, um pedaço por eval na cor de como ele terminou. Pressionado,
- * abre numa janela ao lado a execução dos testes em que as baterias rodaram (sem ela, os testes do
- * projeto), com cada eval e a saída inteira.
+ * abre numa janela ao lado a execução da fila de testes em que a rodada rodou, com cada eval e a saída
+ * inteira (uma rodada antiga, de antes de elas serem gravadas, não abre).
  */
 export function EvalsComponent({ event }: { readonly event: EvalsEvent }): ReactElement {
   const wording = useWording();
@@ -22,7 +22,7 @@ export function EvalsComponent({ event }: { readonly event: EvalsEvent }): React
   return (
     <ScoreLine
       hint={wording.evalOpenRun}
-      onPress={open === undefined ? undefined : () => open(run)}
+      onPress={open === undefined || run === undefined ? undefined : () => open(run)}
       passed={clean}
       title={wording.evalsRound(event.round, event.of)}
       verdict={verdict}

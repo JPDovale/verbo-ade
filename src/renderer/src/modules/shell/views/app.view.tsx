@@ -3,7 +3,7 @@ import { Layout } from '../../../design-system/primitives/layout.primitive';
 import { PanelComponent as AgentsPanel } from '../../agents/components/panel.component';
 import { RunningComponent } from '../../agents/components/running.component';
 import { usePreferences } from '../../appearance/hooks/use-preferences.hook';
-import type { ChatsSlot, ChatTile } from '../../agents/hooks/use-chat-tiles.hook';
+import type { ChatsSlot } from '../../agents/hooks/use-chat-tiles.hook';
 import { useDesk } from '../../agents/hooks/use-desk.hook';
 import { useTools, type Tool } from '../../agents/hooks/use-tools.hook';
 import { PanelComponent as ChatPanel } from '../../chats/components/panel.component';
@@ -97,17 +97,10 @@ function useChatsSlot(
   const statusOf = (chat: Chat): Status => statuses(chat).status;
   // O clique direito num chat da barra: as mesmas ações do cabeçalho da janela dele.
   const taskOf = useTask({ statusOf: statuses, library, closeChats: closerOf(desk) });
-  // Uma rodada de evals abre, numa janela ao lado, a execução dos testes em que as baterias rodaram;
-  // sem ela (só scripts, ou uma rodada antiga), a tela de testes do projeto do chat.
+  // Uma rodada de evals abre, numa janela ao lado, a execução da fila de testes em que rodou.
   const { Provider: RunOpener } = useRunOpener();
-  const openerOf = (tile: ChatTile) => (run?: RunPlace) => {
-    if (run !== undefined) {
-      desk.tiles.open({ kind: 'test-run', slug: run.id, project: run.project });
-      return;
-    }
-    const project = listed.find((chat) => chat.id === tile.chat)?.project ?? tile.project;
-    if (project !== undefined) desk.tiles.open({ kind: 'tests', slug: project });
-  };
+  const openRun = (run: RunPlace): void =>
+    desk.tiles.open({ kind: 'test-run', slug: run.id, project: run.project });
   return {
     loading: library.state.status === 'loading',
     renderSection: ({ folders, opened, open, crew, query }) => (
@@ -124,7 +117,7 @@ function useChatsSlot(
     ),
     ...lookups(listed, statusOf),
     renderWindow: (tile, crew) => (
-      <RunOpener value={openerOf(tile)}>
+      <RunOpener value={openRun}>
         <ChatPanel
           activity={activity}
           crew={crew}

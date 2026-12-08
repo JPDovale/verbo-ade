@@ -11,6 +11,11 @@
  */
 @theme {
   /*
+   * Até onde a caixa de mensagem de um chat cresce com o texto (`max-h-composer`): mais da metade da
+   * janela; só depois disso ela rola.
+   */
+  --spacing-composer: 60vh;
+  /*
    * Os tokens de cor (VERBO-S020): os nomes são do Verbo ADE, os valores vêm do tema escolhido. Aqui,
    * o padrão (Verbo Dark); cada tema, abaixo, redefine todos eles.
    */

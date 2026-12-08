@@ -6,11 +6,8 @@ export interface RunPlace {
   readonly project: string;
 }
 
-/**
- * Abre os testes de uma rodada de evals: com a execução, a janela dela; sem (só scripts, ou uma
- * rodada antiga), a tela de testes do projeto do chat.
- */
-type Open = (run?: RunPlace) => void;
+/** Abre, numa janela ao lado, a execução da fila de testes em que uma rodada de evals rodou. */
+type Open = (run: RunPlace) => void;
 
 const Opening = createContext<Open | undefined>(undefined);
 

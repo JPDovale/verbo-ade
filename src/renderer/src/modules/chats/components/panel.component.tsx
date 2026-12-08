@@ -22,7 +22,7 @@ import type { Shown } from './controls.component';
 import { HeadingComponent } from './heading.component';
 import { MemberAskComponent } from './member-ask.component';
 import { MessageBoxComponent } from './message-box.component';
-import { OpenedComponent } from './opened.component';
+import { OpenedComponent, type Asking } from './opened.component';
 import { StarterComponent } from './starter.component';
 import { WelcomeComponent } from './welcome.component';
 import type { ChatTile, Crew } from '../../agents/hooks/use-chat-tiles.hook';
@@ -98,8 +98,8 @@ function pendingOf(conversation: Conversation): Pending | null {
 }
 
 /**
- * O pedido que espera a pessoa (do chat aberto ou, depois, de um agente que trabalha para ele): ele
- * entra no fim da conversa, como mais uma fala do agente, e fica gravado nela depois de respondido.
+ * O pedido que espera a pessoa (do chat aberto ou, depois, de um agente que trabalha para ele): numa
+ * sala, no quadro de quem pediu; senão, no fim da conversa. Respondido, fica gravado na conversa.
  */
 function askOf({
   conversation,
@@ -109,17 +109,30 @@ function askOf({
   readonly conversation: Conversation;
   readonly thread: Thread;
   readonly crew: Crew;
-}): ReactElement | undefined {
+}): Asking | undefined {
   const pending = pendingOf(conversation);
-  if (pending)
-    return (
+  const { state } = conversation;
+  if (pending && state.status === 'ready') {
+    const ask = (
       <AskComponent
         onAnswer={(answer) => void conversation.answer(pending.id, answer)}
         pending={pending}
       />
     );
+    return { chat: state.history.chat.id, inside: ask, outside: ask };
+  }
   if (!thread.asking) return undefined;
-  return <MemberAskComponent asking={thread.asking} crew={crew} thread={thread} />;
+  const { chat, pending: asked } = thread.asking;
+  return {
+    chat: chat.id,
+    inside: (
+      <AskComponent
+        onAnswer={(answer) => void thread.answer(chat.id, asked.id, answer)}
+        pending={asked}
+      />
+    ),
+    outside: <MemberAskComponent asking={thread.asking} crew={crew} thread={thread} />,
+  };
 }
 
 /** Embaixo da janela, a caixa de mensagem; some enquanto um pedido espera a pessoa na conversa. */

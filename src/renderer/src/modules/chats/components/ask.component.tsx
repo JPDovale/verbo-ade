@@ -7,9 +7,9 @@ import { Output } from '../../../design-system/primitives/output.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import { TextField } from '../../../design-system/primitives/text-field.primitive';
+import { TextArea } from '../../../design-system/primitives/text-area.primitive';
 import type { Answer, Ask, Pending } from '../../../../../shared/schemas/chat.schema';
-import { useAnswers } from '../hooks/use-answers.hook';
+import { useAnswers, type Answers } from '../hooks/use-answers.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
 type PermissionAsk = Extract<Ask, { kind: 'permission' }>;
@@ -60,9 +60,62 @@ function Permission({
   );
 }
 
+/** Uma pergunta: o rótulo, o texto, as opções e, por último, escrever uma resposta com as próprias palavras. */
+function Question({
+  question,
+  state,
+}: {
+  readonly question: QuestionsAsk['questions'][number];
+  readonly state: Answers;
+}): ReactElement {
+  const wording = useWording();
+  const written = state.other[question.question];
+  const choice = question.multiSelect ? 'many' : 'one';
+  return (
+    <Stack align="stretch" gap="small">
+      <Stack align="start" gap="none">
+        {question.header !== '' && (
+          <Text size="small" tone="faint">
+            {question.header}
+          </Text>
+        )}
+        <Text>{question.question}</Text>
+      </Stack>
+      <Stack align="stretch" gap="tiny">
+        {question.options.map((option) => (
+          <Option
+            choice={choice}
+            description={option.description}
+            key={option.label}
+            label={option.label}
+            onPress={() => state.choose(question, option.label)}
+            selected={state.chosen[question.question]?.includes(option.label) ?? false}
+          />
+        ))}
+        <Option
+          choice="one"
+          description={wording.otherAnswerHint}
+          label={wording.otherAnswer}
+          onPress={() => state.write(question, written ?? '')}
+          selected={written !== undefined}
+        />
+      </Stack>
+      {written !== undefined && (
+        <TextArea
+          label={wording.otherAnswer}
+          onChange={(text) => state.write(question, text)}
+          placeholder={wording.otherAnswerHint}
+          value={written}
+        />
+      )}
+    </Stack>
+  );
+}
+
 /**
- * Perguntas do assistente: cada uma com o rótulo, o texto, as opções (uma, ou várias quando ela
- * deixa) e uma resposta escrita no lugar delas; responder quando todas têm resposta.
+ * Perguntas do assistente: cada uma com o rótulo, o texto e as opções (uma, ou várias quando ela
+ * deixa), e uma última opção para escrever a resposta, que abre o campo de texto; responder quando
+ * todas têm resposta.
  */
 function Questions({
   ask,
@@ -77,28 +130,7 @@ function Questions({
     <>
       <Title>{wording.askQuestions}</Title>
       {ask.questions.map((question) => (
-        <Stack align="stretch" gap="tiny" key={question.question}>
-          {question.header !== '' && (
-            <Text size="small" tone="faint">
-              {question.header}
-            </Text>
-          )}
-          <Text size="small">{question.question}</Text>
-          {question.options.map((option) => (
-            <Option
-              description={option.description}
-              key={option.label}
-              label={option.label}
-              onPress={() => state.choose(question, option.label)}
-              selected={state.chosen[question.question]?.includes(option.label) ?? false}
-            />
-          ))}
-          <TextField
-            label={wording.otherAnswer}
-            onChange={(text) => state.write(question, text)}
-            value={state.other[question.question] ?? ''}
-          />
-        </Stack>
+        <Question key={question.question} question={question} state={state} />
       ))}
       <Stack direction="row" gap="small">
         <Spacer />
@@ -136,7 +168,13 @@ function Approval({
       {ask.reason && <Text size="small">{ask.reason}</Text>}
       <Stack align="stretch" gap="tiny">
         {ask.items.map((item) => (
-          <Option key={item} label={item} onPress={toggle(item)} selected={chosen.includes(item)} />
+          <Option
+            choice="many"
+            key={item}
+            label={item}
+            onPress={toggle(item)}
+            selected={chosen.includes(item)}
+          />
         ))}
       </Stack>
       <Text size="small" tone="faint">
@@ -187,7 +225,7 @@ export function AskComponent({
   readonly onAnswer: (answer: Answer) => void;
 }): ReactElement {
   return (
-    <Bubble variant="message">
+    <Bubble variant="boxed">
       <Request onAnswer={onAnswer} pending={pending} />
     </Bubble>
   );

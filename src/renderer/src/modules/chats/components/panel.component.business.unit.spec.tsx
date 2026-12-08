@@ -285,7 +285,7 @@ describe('PanelComponent (chats)', () => {
     ]);
   });
 
-  test('[CHPANC-BUS-U90] a chat with delegated chats shows them together, puts the request of an agent in the place of the box, and deletes the whole room, agents first', async () => {
+  test('[CHPANC-BUS-U90] a chat with delegated chats shows them together, puts the request of an agent in its frame (no box meanwhile), and deletes the whole room, agents first', async () => {
     document.documentElement.lang = 'en';
     const lead = { ...hello, subject: { kind: 'agent', slug: 'chefe' } };
     const made = { ...hello, id: 'autor', parent: 'ola', title: 'Faça' };
@@ -320,12 +320,15 @@ describe('PanelComponent (chats)', () => {
       }),
     );
     const { container } = render(<Harness start="ola" />);
+    // O pedido do agente entra no quadro dele, no fim da conversa da sala (a caixa some).
     await waitFor(() =>
-      expect(within(container).getByText('Faça is waiting for you').textContent).toBe(
-        'Faça is waiting for you',
-      ),
+      expect(within(container).getByRole('button', { name: 'Allow' })).toBeTruthy(),
     );
-    expect(within(container).getByRole('article').getAttribute('aria-label')).toBe('chefe');
+    const articles = within(container).getAllByRole('article');
+    expect(articles[0]?.getAttribute('aria-label')).toBe('chefe');
+    expect(
+      within(articles.at(-1) ?? container).getByRole('button', { name: 'Allow' }),
+    ).toBeTruthy();
     expect(within(container).getByText('@Claude Code').tagName).toBe('SPAN');
     fireEvent.click(within(container).getByRole('button', { name: 'Allow' }));
     fireEvent.click(within(container).getByRole('button', { name: 'Delete chat' }));

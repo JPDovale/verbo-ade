@@ -104,7 +104,7 @@ function Answered({
 export function AskedComponent({ event }: { readonly event: Asked }): ReactElement {
   const { ask, answer } = event;
   return (
-    <Bubble variant="message">
+    <Bubble variant="boxed">
       {ask.kind === 'permission' && <Permitted answer={answer} ask={ask} />}
       {ask.kind === 'approval' && <Approved answer={answer} ask={ask} />}
       {ask.kind === 'questions' && <Answered answer={answer} ask={ask} />}

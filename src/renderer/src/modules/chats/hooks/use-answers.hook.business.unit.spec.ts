@@ -43,14 +43,23 @@ describe('useAnswers', () => {
     expect(result.current.complete).toBe(false);
   });
 
-  test('[CHANSK-BUS-U02] a written answer takes the place of the options, and choosing again clears it', () => {
+  test('[CHANSK-BUS-U02] a written answer takes the place of the options, and choosing again closes it', () => {
     const { result } = renderHook(() => useAnswers([database]));
     act(() => result.current.choose(database, 'Postgres'));
     act(() => result.current.write(database, 'MySQL'));
     expect(result.current.answers).toStrictEqual({ 'Qual banco?': 'MySQL' });
     expect(result.current.chosen).toStrictEqual({ 'Qual banco?': [] });
     act(() => result.current.choose(database, 'SQLite'));
-    expect(result.current.other).toStrictEqual({ 'Qual banco?': '' });
+    expect(result.current.other).toStrictEqual({});
     expect(result.current.answers).toStrictEqual({ 'Qual banco?': 'SQLite' });
+  });
+
+  test('[CHANSK-BUS-U03] choosing to write opens an empty answer, which does not count until written', () => {
+    const { result } = renderHook(() => useAnswers([database]));
+    act(() => result.current.choose(database, 'Postgres'));
+    act(() => result.current.write(database, ''));
+    expect(result.current.other).toStrictEqual({ 'Qual banco?': '' });
+    expect(result.current.chosen).toStrictEqual({ 'Qual banco?': [] });
+    expect(result.current.complete).toBe(false);
   });
 });

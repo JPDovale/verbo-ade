@@ -9,10 +9,9 @@ describe('useRunOpener', () => {
     expect(result.current.open).toBe(undefined);
   });
 
-  test('[USERUN-BUS-U02] inside a window that says how, the evals ask it with the run, or without one', () => {
+  test('[USERUN-BUS-U02] inside a window that says how, the evals ask it with the run and the project', () => {
     const asked: string[] = [];
-    const open = (run?: RunPlace): void =>
-      void asked.push(run === undefined ? 'testes' : `${run.project}#${run.id}`);
+    const open = (run: RunPlace): void => void asked.push(`${run.project}#${run.id}`);
     const provider = renderHook(() => useRunOpener()).result.current.Provider;
     function Wrapper({ children }: { readonly children: ReactNode }): ReactElement {
       const Opening = provider;
@@ -20,7 +19,6 @@ describe('useRunOpener', () => {
     }
     const { result } = renderHook(() => useRunOpener(), { wrapper: Wrapper });
     result.current.open?.({ id: 't-t1', project: '/loja' });
-    result.current.open?.();
-    expect(asked).toStrictEqual(['/loja#t-t1', 'testes']);
+    expect(asked).toStrictEqual(['/loja#t-t1']);
   });
 });

@@ -85,7 +85,7 @@ describe('AskComponent', () => {
     ]);
   });
 
-  test('[CHASKC-BUS-U04] a written answer takes the place of the options', () => {
+  test('[CHASKC-BUS-U04] writing an answer is the last option: chosen, it opens a text area that takes the place of the options', () => {
     const { view, answers } = asked({
       id: 'ask-4',
       ask: {
@@ -93,7 +93,11 @@ describe('AskComponent', () => {
         questions: [{ question: 'Qual nome?', header: '', options: [], multiSelect: false }],
       },
     });
-    fireEvent.change(view.getByLabelText('Another answer'), { target: { value: 'loja' } });
+    expect(view.queryByRole('textbox')).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: /Another answer/ }));
+    fireEvent.change(view.getByRole('textbox', { name: 'Another answer' }), {
+      target: { value: 'loja' },
+    });
     fireEvent.click(view.getByRole('button', { name: 'Reply' }));
     expect(answers).toStrictEqual([{ kind: 'questions', answers: { 'Qual nome?': 'loja' } }]);
   });
