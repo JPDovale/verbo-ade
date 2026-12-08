@@ -63,7 +63,7 @@ import type {
 } from '../../../../../shared/schemas/connection.schema';
 import type { HarnessDescriptor } from '../../../../../shared/schemas/harness.schema';
 import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
-import type { Tokens } from '../../../../../shared/schemas/metrics.schema';
+import type { Tokens } from '../../../../../shared/schemas/tokens.schema';
 import { HarnessProvider, type HostSystem } from '../harness.provider';
 
 /** Quanto esperar cada resposta do app-server ao ler o uso e os MCPs, em milissegundos. */

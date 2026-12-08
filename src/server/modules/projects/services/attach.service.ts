@@ -18,7 +18,7 @@ function folderName(path: string): string {
  * dele, para esta máquina. Se o repositório já está no contexto, só anota onde está o clone aqui. O
  * próprio repositório principal (ou outro clone dele), um repositório sem `origin` e uma worktree (uma
  * cópia que pode sumir) são recusados. Uma pasta sem `verbo.yaml` ganha um, só com o nome: é ele que
- * diz que o repositório é do Verbo (as métricas dos chats nela vão para lá).
+ * diz que o repositório é do Verbo.
  */
 export class AttachService {
   constructor(

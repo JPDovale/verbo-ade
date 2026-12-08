@@ -36,7 +36,7 @@ export interface PaneProps {
 
 /** De onde vem o que a janela mostra: o projeto dela. */
 function placeOf(context: Context): string | undefined {
-  if (['mine', 'metrics', 'commands', 'tests'].includes(context.kind) && 'slug' in context)
+  if (['mine', 'commands', 'tests'].includes(context.kind) && 'slug' in context)
     return context.slug;
   return 'project' in context ? context.project : undefined;
 }

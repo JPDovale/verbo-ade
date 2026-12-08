@@ -5,7 +5,6 @@ import { ActivityHandler } from '../modules/chats/handlers/activity.handler';
 import { AnswerHandler } from '../modules/chats/handlers/answer.handler';
 import { ArchiveHandler } from '../modules/chats/handlers/archive.handler';
 import { CallHandler } from '../modules/chats/handlers/call.handler';
-import { ConcludeHandler } from '../modules/chats/handlers/conclude.handler';
 import { CreateHandler } from '../modules/chats/handlers/create.handler';
 import { FileHandler } from '../modules/chats/handlers/file.handler';
 import { HistoryHandler } from '../modules/chats/handlers/history.handler';
@@ -31,7 +30,6 @@ import { ArchiveService } from '../modules/chats/services/archive.service';
 import { AskService } from '../modules/chats/services/ask.service';
 import { BenchService } from '../modules/chats/services/bench.service';
 import { BriefService } from '../modules/chats/services/brief.service';
-import { ConcludeService } from '../modules/chats/services/conclude.service';
 import { ContinueService } from '../modules/chats/services/continue.service';
 import { ConverseService } from '../modules/chats/services/converse.service';
 import { CreateService } from '../modules/chats/services/create.service';
@@ -50,6 +48,8 @@ import { MemberService } from '../modules/chats/services/member.service';
 import { OccupyService } from '../modules/chats/services/occupy.service';
 import { OfferService } from '../modules/chats/services/offer.service';
 import { OpenService } from '../modules/chats/services/open.service';
+import { PullHandler } from '../modules/chats/handlers/pull.handler';
+import { PullService } from '../modules/chats/services/pull.service';
 import { PicturesService } from '../modules/chats/services/pictures.service';
 import { PullToolsService } from '../modules/chats/services/pull-tools.service';
 import { ReviewToolsService } from '../modules/chats/services/review-tools.service';
@@ -70,11 +70,9 @@ import { StatusesService } from '../modules/chats/services/statuses.service';
 import { SendService } from '../modules/chats/services/send.service';
 import { SpecService } from '../modules/chats/services/spec.service';
 import { SpecifyService } from '../modules/chats/services/specify.service';
-import { SpotService } from '../modules/chats/services/spot.service';
 import { SteerService } from '../modules/chats/services/steer.service';
 import { StopService } from '../modules/chats/services/stop.service';
 import { SubagentsService } from '../modules/chats/services/subagents.service';
-import { SweepService } from '../modules/chats/services/sweep.service';
 import { TaskService } from '../modules/chats/services/task.service';
 import { ToolsService } from '../modules/chats/services/tools.service';
 import { TurnService } from '../modules/chats/services/turn.service';
@@ -85,7 +83,7 @@ import type { Browser } from './browser';
 import type { CodeHost } from './code-host';
 import type { Commands } from './commands';
 import type { Connections } from './connections';
-import type { Metrics } from './metrics';
+import type { Tokens } from './tokens';
 import type { Projects } from './projects';
 import type { Rooms } from './rooms';
 import type { Sandboxes } from './sandboxes';
@@ -111,7 +109,7 @@ export interface ChatsNeeds {
   readonly projects: Projects;
   readonly approvals: Approvals;
   readonly commands: Commands;
-  readonly metrics: Metrics;
+  readonly tokens: Tokens;
   readonly sandboxes: Sandboxes;
   readonly tests: Tests;
   readonly browser: Browser;
@@ -141,7 +139,7 @@ function turning(base: Base, { turns }: Stores) {
 /** A conversa e quem está nela: a conta de cada chat, o elenco, a criação e as rodadas dos evals. */
 function cast(base: Base, stores: Stores, needs: ChatsNeeds) {
   const { transcripts, links } = stores;
-  const { registry, bindings, accounts, runtimes } = needs.connections;
+  const { registry, bindings, accounts } = needs.connections;
   const { plans } = needs.rooms;
   const { definitions } = needs.agents;
   const { clock } = base;
@@ -155,7 +153,7 @@ function cast(base: Base, stores: Stores, needs: ChatsNeeds) {
     create: new CreateService(transcripts, links, clock, lineup),
     reach: new ReachService(definitions, plans, transcripts),
     rounds,
-    tasks: new TaskService(needs.metrics.executions, rounds, runtimes),
+    tasks: new TaskService(rounds, transcripts),
     member: new MemberService(needs.projects.cast, needs.approvals.authority),
   };
 }
@@ -163,7 +161,7 @@ function cast(base: Base, stores: Stores, needs: ChatsNeeds) {
 type Cast = ReturnType<typeof cast>;
 
 /**
- * A bancada: o GitHub (com o nome da branch e a ligação dos PRs às tarefas), o navegador embutido, os
+ * A bancada: o GitHub (com o nome da branch), o navegador embutido, os
  * sandboxes e o dossiê da execução (a leitura das outras conversas e a spec da tarefa).
  */
 function benchOf(base: Base, stores: Stores, spec: SpecService, needs: ChatsNeeds): BenchService {
@@ -177,12 +175,10 @@ function benchOf(base: Base, stores: Stores, spec: SpecService, needs: ChatsNeed
   );
   return new BenchService(
     new ReviewToolsService(
-      new PullToolsService(
-        codeHost.accounts,
-        codeHost.host,
-        { rename, records: sandboxes.records },
-        needs.metrics.link,
-      ),
+      new PullToolsService(codeHost.accounts, codeHost.host, {
+        rename,
+        records: sandboxes.records,
+      }),
       codeHost.accounts,
       codeHost.host,
       new AdvanceService(base.git, transcripts),
@@ -222,54 +218,32 @@ function toolsOf(
         turn.follow,
       ),
       new ApprovalToolsService(turn.asks, scope, base.clock, grants),
-      needs.metrics.runs,
     ),
     bench,
   );
 }
 
-/**
- * Ao subir (antes de as execuções interrompidas voltarem), a varredura dos históricos atrás dos PRs
- * abertos por um comando do shell que ainda não contam; depois, a retomada dos turnos que o servidor
- * deixou no meio, encerrando as execuções das métricas que não voltam.
- */
-function chatsJobs(
-  sweep: SweepService,
-  recover: RecoverService,
-  tasks: TaskService,
-  runs: Metrics['runs'],
-): Job[] {
-  const swept: Job = {
-    name: 'pull requests',
-    start: () => {
-      const found = sweep.execute();
-      if (!found.ok) return Promise.resolve(found);
-      return Promise.resolve(ok(`${String(found.value)} aberto(s) por comando nos chats`));
-    },
-    stop: () => Promise.resolve(ok('')),
-  };
+/** Ao subir, a retomada dos turnos que o servidor deixou no meio. */
+function chatsJobs(recover: RecoverService, tasks: TaskService): Job[] {
   const recovery: Job = {
     name: 'recover',
     start: () => {
-      const restored = runs.restore();
       const recovered = recover.execute(tasks);
       if (!recovered.ok) return Promise.resolve(recovered);
       const { resumed, abandoned } = recovered.value;
-      runs.interruptExcept(resumed);
-      if (!restored.ok) return Promise.resolve(restored);
       const said = `${String(resumed.length)} turno(s) retomado(s), ${String(abandoned.length)} encerrado(s)`;
       return Promise.resolve(ok(said));
     },
     stop: () => Promise.resolve(ok('')),
   };
-  return [swept, recovery];
+  return [recovery];
 }
 
 /**
  * Os chats (livres, com um agente ou com uma sala): o histórico em `~/.verbo-ade/chats` (só a saída
  * dos comandos fica fora do git) e a conta de cada chat na pasta privada. Todo provedor grava pelo
- * mesmo `RecordService`, e os PRs que os agentes abrem por um comando do shell são ligados ao chat e
- * à tarefa dele. Os turnos vivem no servidor: continuam com a interface fechada.
+ * mesmo `RecordService`, e o consumo de cada turno vai para o uso de tokens da máquina. Os turnos
+ * vivem no servidor: continuam com a interface fechada.
  */
 export function chats(base: Base, needs: ChatsNeeds): Assembled<Chats> {
   const { configFiles, transport, clock } = base;
@@ -281,7 +255,6 @@ export function chats(base: Base, needs: ChatsNeeds): Assembled<Chats> {
   };
   const { transcripts, links, turns } = stores;
   const { runtimes } = needs.connections;
-  const { metrics } = needs;
   const turn = turning(base, stores);
   const chat = cast(base, stores, needs);
   const spec = new SpecService(transcripts, stores.specs);
@@ -290,37 +263,35 @@ export function chats(base: Base, needs: ChatsNeeds): Assembled<Chats> {
   const brief = new BriefService(chat.resolve, lead, tools, chat.member);
   const pictures = new PicturesService(transcripts, base.disk, clock);
   const record = new RecordService(transcripts, new IgnoreRepository(configFiles), clock, pictures);
-  const spot = new SpotService(record, transcripts, metrics.link);
-  const converse = new ConverseService(runtimes, needs.commands.gates);
+  const converse = new ConverseService(runtimes, needs.commands.gates, needs.tokens.record);
   const send = new SendService(
     brief,
     turns,
     turn.occupy,
-    new TurnService(spot, converse, turns, turn.asks),
+    new TurnService(record, converse, turns, turn.asks),
   );
   const recover = new RecoverService(transcripts, turns, record, send);
-  const iterations = { runs: metrics.runs, iterating: metrics.executions.iterating };
   return {
     handlers: [
-      new ListHandler(new ListService(transcripts, metrics.executions.iterating)),
+      new ListHandler(new ListService(transcripts)),
       new CreateHandler(new OpenService(chat.lineup, needs.sandboxes.pick, chat.create, runtimes)),
       new CallHandler(chat.create),
       new HistoryHandler(new HistoryService(transcripts, links, turns)),
       new SendHandler(send, chat.tasks),
-      new SteerHandler(new SteerService(turns, transcripts, spot)),
+      new SteerHandler(new SteerService(turns, transcripts, record)),
       new StopHandler(turn.stop),
-      new AnswerHandler(new AnswerService(turns, metrics.runs)),
+      new AnswerHandler(new AnswerService(turns)),
       new ActivityHandler(new ActivityService(turns)),
       new SeenHandler(new SeenService(turns)),
-      new StatusesHandler(new StatusesService(transcripts, turns, metrics.linked)),
-      new ArchiveHandler(new ArchiveService(transcripts, turns, metrics.linked, clock)),
+      new StatusesHandler(new StatusesService(transcripts, turns)),
+      new ArchiveHandler(new ArchiveService(transcripts, turns, clock)),
       new AbandonHandler(new AbandonService(transcripts, turn.stop, clock)),
-      new ConcludeHandler(new ConcludeService(transcripts, turns, iterations, clock)),
+      new PullHandler(new PullService(transcripts, needs.sandboxes.own, needs.codeHost.pulls)),
       new SpecHandler(spec),
       new RemoveHandler(new RemoveService(transcripts, links, turns)),
       new FileHandler(new FileService(transcripts)),
     ],
-    jobs: chatsJobs(new SweepService(transcripts, metrics.link), recover, chat.tasks, metrics.runs),
+    jobs: chatsJobs(recover, chat.tasks),
     exports: { create: chat.create, send, tasks: chat.tasks, turns, transcripts },
   };
 }

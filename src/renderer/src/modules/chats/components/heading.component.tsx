@@ -26,25 +26,12 @@ function Frame({ tile }: { readonly tile: ChatTile }): ReactElement {
   );
 }
 
-/**
- * Concluir (ou reabrir) a tarefa de iteração, abandonar (ou retomar) e arquivar (ou desarquivar) a
- * tarefa, no cabeçalho da janela.
- */
+/** Abandonar (ou retomar) e arquivar (ou desarquivar) a tarefa, no cabeçalho da janela. */
 function TaskActions({ task }: { readonly task: Task }): ReactElement {
   const wording = useWording();
   const archiving = !task.archived;
-  const { onConclude } = task;
   return (
     <>
-      {onConclude && (
-        <IconButton
-          disabled={task.busy}
-          icon={task.concluded ? 'resume' : 'conclude'}
-          label={task.concluded ? wording.reopenChat : wording.concludeChat}
-          onPress={() => onConclude(!task.concluded)}
-          shape="tiny"
-        />
-      )}
       <IconButton
         icon={task.abandoned ? 'resume' : 'abandon'}
         label={task.abandoned ? wording.resumeChat : wording.abandonChat}

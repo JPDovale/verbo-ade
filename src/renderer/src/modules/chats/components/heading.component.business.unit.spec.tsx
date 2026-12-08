@@ -53,12 +53,10 @@ function taskOf(pressed: string[], extra: Partial<Task> = {}): Task {
   return {
     abandoned: false,
     archived: false,
-    concluded: false,
     busy: false,
     blocked: undefined,
     onAbandon: (abandoned) => pressed.push(`abandon:${abandoned}`),
     onArchive: (archived) => pressed.push(`archive:${archived}`),
-    onConclude: undefined,
     onRemove: () => pressed.push('remove'),
     ...extra,
   };
@@ -97,7 +95,7 @@ describe('HeadingComponent', () => {
       <HeadingComponent
         chat={chat}
         crew={crew}
-        task={taskOf(pressed, { onConclude: (concluded) => pressed.push(`conclude:${concluded}`) })}
+        task={taskOf(pressed)}
         thread={thread}
         tile={tileOf(pressed)}
       />,
@@ -106,36 +104,32 @@ describe('HeadingComponent', () => {
     expect(view.getByText('Olá').textContent).toBe('Olá');
     expect(view.getByText('claude-opus-5-5').textContent).toBe('claude-opus-5-5');
     expect(labelsOf(container)).toStrictEqual([
-      'Mark task as concluded',
       'Abandon task',
       'Archive',
       'Delete chat',
       'Maximize',
       'Close',
     ]);
-    fireEvent.click(view.getByRole('button', { name: 'Mark task as concluded' }));
     fireEvent.click(view.getByRole('button', { name: 'Abandon task' }));
     fireEvent.click(view.getByRole('button', { name: 'Archive' }));
     fireEvent.click(view.getByRole('button', { name: 'Delete chat' }));
-    expect(pressed).toStrictEqual(['conclude:true', 'abandon:true', 'archive:true', 'remove']);
+    expect(pressed).toStrictEqual(['abandon:true', 'archive:true', 'remove']);
   });
 
-  test('[HEADIN-BUS-U03] a task with an open pull request cannot be archived, and says why', () => {
+  test('[HEADIN-BUS-U03] a task still working cannot be archived, and says why', () => {
     document.documentElement.lang = 'en';
     const { container } = render(
       <HeadingComponent
         chat={{ ...chat, title: ' ' }}
         crew={crew}
-        task={taskOf([], { blocked: 'Has an open pull request', abandoned: true })}
+        task={taskOf([], { blocked: 'Still working', abandoned: true })}
         thread={thread}
         tile={tileOf([])}
       />,
     );
     const view = within(container);
     expect(view.getByText('Untitled chat').textContent).toBe('Untitled chat');
-    expect(
-      view.getByRole('button', { name: 'Has an open pull request' }).hasAttribute('disabled'),
-    ).toBe(true);
+    expect(view.getByRole('button', { name: 'Still working' }).hasAttribute('disabled')).toBe(true);
     expect(view.getByRole('button', { name: 'Resume task' }).hasAttribute('disabled')).toBe(false);
   });
 });

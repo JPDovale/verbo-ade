@@ -14,7 +14,7 @@ import type { CommandOutput, CommandRunner } from '../../../../../shared/kernel/
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type { Steer, Turn } from '../../../../../shared/schemas/chat.schema';
-import type { Tokens } from '../../../../../shared/schemas/metrics.schema';
+import type { Tokens } from '../../../../../shared/schemas/tokens.schema';
 import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { AgentSdkAdapter, type AgentSdkOptions } from './agent-sdk.adapter';
 

@@ -1,7 +1,7 @@
 import type { SandboxStatus, TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import type { Language } from '../../../../../shared/schemas/settings.schema';
-import type { HumanInteractions, PullDetails } from '../../../../../shared/schemas/metrics.schema';
-import { enCatalog, type MetricsWording, type Wording as Catalog } from '../catalogs/en.catalog';
+import type { PullDetails } from '../../../../../shared/schemas/pull.schema';
+import { enCatalog, type PullWording, type Wording as Catalog } from '../catalogs/en.catalog';
 import { ptCatalog } from '../catalogs/pt.catalog';
 import { useFormats, type Formats } from '../../language/hooks/use-formats.hook';
 import { useText, type Texts } from '../../language/hooks/use-text.hook';
@@ -10,18 +10,10 @@ import type { Queue } from './use-queue.hook';
 /** Uma bateria de uma execução. */
 type Suite = TestRun['results'][number];
 
-/** As métricas, com as interações e os checks ainda por contar. */
-interface Metrics extends Omit<
-  MetricsWording,
-  'messageCount' | 'answerCount' | 'interactionsDetail' | 'details'
-> {
-  readonly interactionsDetail: (interactions: HumanInteractions) => string;
-  readonly details: Omit<
-    MetricsWording['details'],
-    'passedChecks' | 'failedChecks' | 'pendingChecks'
-  > & {
-    readonly checksDetail: (checks: PullDetails['checks']) => string;
-  };
+/** O PR de um chat, com os checks ainda por contar. */
+interface Pull extends Omit<PullWording, 'passedChecks' | 'failedChecks' | 'pendingChecks'> {
+  /** Os checks numa linha: os que passaram e, havendo, os que falharam e os que rodam. */
+  readonly checksDetail: (checks: PullDetails['checks']) => string;
 }
 
 /**
@@ -40,7 +32,7 @@ export interface Wording extends Omit<
   | 'openServicePort'
   | 'localhost'
   | 'contextUsed'
-  | 'metrics'
+  | 'pull'
   | 'moreRuns'
   | 'detachedRun'
   | 'ahead'
@@ -75,7 +67,7 @@ export interface Wording extends Omit<
   readonly localhost: (port: number) => string;
   /** Quanto da janela está em uso: os tokens (já formatados), a janela e a porcentagem. */
   readonly contextUsed: (used: string, limit?: string, share?: number) => string;
-  readonly metrics: Metrics;
+  readonly pull: Pull;
   readonly moreRuns: (shown: number, total: number) => string;
   readonly runStatus: (status: TestRun['status']) => string;
   readonly runLine: (run: TestRun) => string;
@@ -109,28 +101,19 @@ function counts(parts: readonly (readonly [number, string])[]): string {
   return parts.flatMap(([count, part]) => (count === 0 ? [] : [part])).join(' · ');
 }
 
-/** As métricas, com as interações e os checks contados. */
-function metricsOf(metrics: MetricsWording, { number }: Formats): Metrics {
-  const { passedChecks, failedChecks, pendingChecks, ...details } = metrics.details;
+/** O PR de um chat, com os checks contados. */
+function pullOf(pull: PullWording, { number }: Formats): Pull {
+  const { passedChecks, failedChecks, pendingChecks, ...rest } = pull;
   return {
-    ...metrics,
-    interactionsDetail: ({ messages, answers }) =>
-      metrics.interactionsDetail(
-        number(messages + answers),
-        metrics.messageCount(messages, number(messages)),
-        metrics.answerCount(answers, number(answers)),
-      ),
-    details: {
-      ...details,
-      checksDetail: ({ passed, failed, pending }) =>
-        [
-          passedChecks(passed, number(passed)),
-          failed > 0 ? failedChecks(failed, number(failed)) : '',
-          pending > 0 ? pendingChecks(pending, number(pending)) : '',
-        ]
-          .filter(Boolean)
-          .join(' · '),
-    },
+    ...rest,
+    checksDetail: ({ passed, failed, pending }) =>
+      [
+        passedChecks(passed, number(passed)),
+        failed > 0 ? failedChecks(failed, number(failed)) : '',
+        pending > 0 ? pendingChecks(pending, number(pending)) : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
   };
 }
 
@@ -189,7 +172,7 @@ export function useWording(): Wording {
     localhost: (port) => catalog.localhost(String(port)),
     contextUsed: (used, limit, percent) =>
       limit === undefined ? used : catalog.contextUsed(used, limit, String(percent)),
-    metrics: metricsOf(catalog.metrics, formats),
+    pull: pullOf(catalog.pull, formats),
     moreRuns: (shown, total) => catalog.moreRuns(number(shown), number(total)),
     waiting: text.states.waiting,
     askedBy: (agent, chat) =>

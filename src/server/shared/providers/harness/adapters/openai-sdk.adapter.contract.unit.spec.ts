@@ -18,7 +18,7 @@ import type {
   TurnEvent,
 } from '../../../../../shared/schemas/chat.schema';
 import type { McpServer } from '../../../../../shared/schemas/mcp.schema';
-import type { Tokens } from '../../../../../shared/schemas/metrics.schema';
+import type { Tokens } from '../../../../../shared/schemas/tokens.schema';
 import { OpenaiSdkAdapter, type OpenaiSdkOptions } from './openai-sdk.adapter';
 import {
   harnessDescriptorSchema,

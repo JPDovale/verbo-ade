@@ -6,7 +6,6 @@ import { commandsContract, commandsEvents } from '../contracts/commands.contract
 import { connectionsContract } from '../contracts/connections.contract';
 import { hostContract, hostEvents } from '../contracts/host.contract';
 import { machineContract } from '../contracts/machine.contract';
-import { metricsContract, metricsEvents } from '../contracts/metrics.contract';
 import { projectsContract } from '../contracts/projects.contract';
 import { roomsContract } from '../contracts/rooms.contract';
 import { sandboxesContract, sandboxesEvents } from '../contracts/sandboxes.contract';
@@ -14,6 +13,7 @@ import { settingsContract } from '../contracts/settings.contract';
 import { systemContract } from '../contracts/system.contract';
 import { terminalsContract, terminalsEvents } from '../contracts/terminals.contract';
 import { testsContract, testsEvents } from '../contracts/tests.contract';
+import { tokensContract, tokensEvents } from '../contracts/tokens.contract';
 import { transcriptionContract, transcriptionEvents } from '../contracts/transcription.contract';
 import { triggersContract, triggersEvents } from '../contracts/triggers.contract';
 import { updatesContract, updatesEvents } from '../contracts/updates.contract';
@@ -30,7 +30,6 @@ export const verboContracts = {
   connections: connectionsContract,
   host: hostContract,
   machine: machineContract,
-  metrics: metricsContract,
   projects: projectsContract,
   rooms: roomsContract,
   sandboxes: sandboxesContract,
@@ -38,6 +37,7 @@ export const verboContracts = {
   system: systemContract,
   terminals: terminalsContract,
   tests: testsContract,
+  tokens: tokensContract,
   transcription: transcriptionContract,
   triggers: triggersContract,
   updates: updatesContract,
@@ -50,10 +50,10 @@ export const verboEvents = {
   chats: chatsEvents,
   commands: commandsEvents,
   host: hostEvents,
-  metrics: metricsEvents,
   sandboxes: sandboxesEvents,
   terminals: terminalsEvents,
   tests: testsEvents,
+  tokens: tokensEvents,
   transcription: transcriptionEvents,
   triggers: triggersEvents,
   updates: updatesEvents,

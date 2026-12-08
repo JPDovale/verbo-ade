@@ -1,85 +1,26 @@
 import type { ContextPart } from '../../../../../shared/schemas/chat.schema';
 import type { SandboxStatus } from '../../../../../shared/schemas/sandbox.schema';
-import type {
-  PullDetails,
-  PullEvent,
-  PullVerdict,
-} from '../../../../../shared/schemas/metrics.schema';
+import type { PullDetails } from '../../../../../shared/schemas/pull.schema';
 import { enCatalog as texts } from '../../language/catalogs/en.catalog';
 
-/** Os textos das métricas de um projeto. */
-export interface MetricsWording {
+/** O pull request da branch de um chat, lido agora, na seção lateral. */
+export interface PullWording {
   readonly title: string;
-  readonly of: (project: string) => string;
-  readonly empty: string;
-  readonly tasks: string;
-  readonly acceptance: string;
-  readonly median: string;
-  readonly perDay: string;
-  readonly taskCount: (count: number, formatted: string) => string;
-  readonly interactionsPerPull: string;
-  readonly messages: string;
-  readonly answers: string;
-  readonly noInteractions: string;
-  /** O gráfico dos PRs que os agentes abriram e dos mergeados, por semana. */
-  readonly pullsPerWeek: string;
-  readonly openedPulls: string;
-  readonly mergedPulls: string;
-  readonly closedPulls: string;
-  readonly weekOf: (day: string) => string;
-  readonly executionCount: (count: number, formatted: string) => string;
-  readonly round: (index: string, when: string, took: string) => string;
-  readonly byAgent: string;
-  readonly input: string;
-  readonly output: string;
-  readonly cacheRead: string;
-  readonly cacheWrite: string;
-  readonly tokens: (count: string) => string;
-  readonly calls: (count: number, formatted: string) => string;
-  readonly failures: (count: number, formatted: string) => string;
-  readonly measured: (measured: string, total: string) => string;
-  readonly history: string;
-  /** A marca de uma tarefa de iteração (a pessoa com o agente numa worktree, sem orquestrador). */
-  readonly iteration: string;
-  /** A marca de uma revisão (um agente revisando um PR que outro abriu). */
-  readonly review: string;
-  readonly more: string;
-  readonly running: string;
-  readonly evalRounds: (total: string, failed: string) => string;
-  readonly callStatus: Readonly<Record<'succeeded' | 'failed' | 'interrupted', string>>;
-  readonly verdicts: Readonly<Record<PullVerdict, string>>;
-  readonly pullRequests: string;
-  readonly openPull: (number: string) => string;
-  readonly openedByAgent: string;
-  readonly existingPull: string;
-  readonly interactions: string;
-  /** As interações até abrir: o total e as mensagens e as respostas (já contadas pelas frases abaixo). */
-  readonly interactionsDetail: (total: string, messages: string, answers: string) => string;
-  readonly messageCount: (count: number, formatted: string) => string;
-  readonly answerCount: (count: number, formatted: string) => string;
-  readonly unmeasured: string;
-  readonly events: Readonly<Record<PullEvent['kind'], string>>;
-  readonly observingUntil: (date: string) => string;
-  readonly openHint: string;
-  /** O PR como a hospedagem do código o vê agora, no cartão dele. */
-  readonly details: {
-    readonly loading: string;
-    readonly draft: string;
-    readonly by: (author: string) => string;
-    readonly files: (count: number, formatted: string) => string;
-    readonly commits: (count: number, formatted: string) => string;
-    readonly added: (lines: string) => string;
-    readonly removed: (lines: string) => string;
-    readonly checks: string;
-    /** Os checks que passaram, os que falharam e os que ainda rodam. */
-    readonly passedChecks: (count: number, formatted: string) => string;
-    readonly failedChecks: (count: number, formatted: string) => string;
-    readonly pendingChecks: (count: number, formatted: string) => string;
-    readonly noChecks: string;
-    readonly review: string;
-    readonly reviews: Readonly<Record<PullDetails['review'], string>>;
-    readonly comments: string;
-  };
+  /** Abrir o PR no navegador, pelo número. */
+  readonly open: (number: string) => string;
+  /** O estado do PR (um rascunho aberto é `draft`). */
+  readonly states: Readonly<Record<PullDetails['state'] | 'draft', string>>;
+  readonly by: (author: string) => string;
+  readonly files: (count: number, formatted: string) => string;
+  readonly added: (lines: string) => string;
+  readonly removed: (lines: string) => string;
+  readonly checks: string;
+  /** Os checks que passaram, os que falharam e os que ainda rodam. */
+  readonly passedChecks: (count: number, formatted: string) => string;
+  readonly failedChecks: (count: number, formatted: string) => string;
+  readonly pendingChecks: (count: number, formatted: string) => string;
+  readonly noChecks: string;
+  readonly reviews: Readonly<Record<PullDetails['review'], string>>;
 }
 
 /**
@@ -251,7 +192,7 @@ export interface Wording {
   readonly recipeSaved: string;
   readonly needsRecipe: string;
   readonly tests: string;
-  readonly metrics: MetricsWording;
+  readonly pull: PullWording;
   readonly loading: string;
   readonly noTests: string;
   readonly cancelRun: string;
@@ -474,94 +415,24 @@ export const enCatalog: Wording = {
   recipeSaved: 'Recipe saved.',
   needsRecipe: 'Write the recipe below to start it.',
   tests: 'Tests',
-  metrics: {
-    title: 'Project metrics',
-    of: (project) => `Metrics for ${project}`,
-    empty: 'No completed tasks recorded for this project yet.',
-    tasks: 'Tasks',
-    acceptance: 'Acceptance',
-    median: 'Median duration',
-    perDay: 'Tasks per day',
-    taskCount: (count, formatted) => `${formatted} ${count === 1 ? 'task' : 'tasks'}`,
-    interactionsPerPull: 'Human interactions per PR',
-    messages: 'Messages',
-    answers: 'Answers',
-    noInteractions: 'No PR opened by an agent with measured interactions yet.',
-    pullsPerWeek: 'PRs opened, merged and closed per week',
-    openedPulls: 'Opened',
-    mergedPulls: 'Merged',
-    closedPulls: 'Closed unmerged',
-    weekOf: (day) => `Week of ${day}`,
-    executionCount: (count, formatted) =>
-      `${formatted} ${count === 1 ? 'execution' : 'executions'}`,
-    round: (index, when, took) => `Execution ${index} · ${when} · ${took}`,
-    byAgent: 'Tokens by agent',
-    input: 'Input',
-    output: 'Output',
-    cacheRead: 'Cache read',
-    cacheWrite: 'Cache write',
-    tokens: (count) => `${count} tokens`,
-    calls: (count, formatted) => `${formatted} ${count === 1 ? 'call' : 'calls'}`,
-    failures: (count, formatted) => `${formatted} ${count === 1 ? 'failure' : 'failures'}`,
-    measured: (measured, total) => `${measured} of ${total} turns metered`,
-    history: 'History',
-    iteration: 'iteration',
-    review: 'review',
-    more: 'Show more executions',
-    running: 'Running',
-    evalRounds: (total, failed) => `${total} eval rounds · ${failed} failed`,
-    callStatus: { succeeded: 'Succeeded', failed: 'Failed', interrupted: 'Interrupted' },
-    verdicts: {
-      'no-pr': 'No PR',
-      open: 'Open',
-      closed: 'Closed',
-      observing: 'Merged · observing',
-      'needs-review': 'Needs review',
-      accepted: 'Accepted',
-      reverted: 'Reverted',
-      fixed: 'Fixed after merge',
-    },
-    pullRequests: 'Pull requests',
-    openPull: (number) => `Open pull request #${number}`,
-    openedByAgent: 'Opened by the agent',
-    existingPull: 'PR that already existed',
-    interactions: 'Human interactions before opening',
-    interactionsDetail: (total, messages, answers) => `${total} · ${messages}, ${answers}`,
-    messageCount: (count, formatted) => `${formatted} ${count === 1 ? 'message' : 'messages'}`,
-    answerCount: (count, formatted) => `${formatted} ${count === 1 ? 'answer' : 'answers'}`,
-    unmeasured: 'unmeasured',
-    events: {
-      closed: 'Closed',
-      reopened: 'Reopened',
-      merged: 'Merged',
-      reverted: 'Reverted',
-      fixed: 'Fixed',
-      'suspected-fix': 'Possible fix',
-      observed: 'Checked',
-    },
-    observingUntil: (date) => `Observing until ${date}`,
-    openHint: 'Click to open',
-    details: {
-      loading: 'Reading the pull request…',
-      draft: 'Draft',
-      by: (author) => `by ${author}`,
-      files: (count, formatted) => `${formatted} ${count === 1 ? 'file' : 'files'}`,
-      commits: (count, formatted) => `${formatted} ${count === 1 ? 'commit' : 'commits'}`,
-      added: (lines) => `${lines} lines added`,
-      removed: (lines) => `${lines} lines removed`,
-      checks: 'Checks',
-      passedChecks: (_count, formatted) => `${formatted} ${texts.states.passed}`,
-      failedChecks: (_count, formatted) => `${formatted} ${texts.states.failed}`,
-      pendingChecks: (_count, formatted) => `${formatted} ${texts.states.running}`,
-      noChecks: 'none',
-      review: 'Review',
-      reviews: {
-        approved: 'Approved',
-        'changes-requested': 'Changes requested',
-        commented: 'Commented',
-        none: 'Not reviewed',
-      },
-      comments: 'Comments',
+  pull: {
+    title: 'Pull request',
+    open: (number) => `Open pull request #${number}`,
+    states: { open: 'Open', draft: 'Draft', merged: 'Merged', closed: 'Closed' },
+    by: (author) => `by ${author}`,
+    files: (count, formatted) => `${formatted} ${count === 1 ? 'file' : 'files'}`,
+    added: (lines) => `${lines} lines added`,
+    removed: (lines) => `${lines} lines removed`,
+    checks: 'Checks',
+    passedChecks: (_count, formatted) => `${formatted} ${texts.states.passed}`,
+    failedChecks: (_count, formatted) => `${formatted} ${texts.states.failed}`,
+    pendingChecks: (_count, formatted) => `${formatted} ${texts.states.running}`,
+    noChecks: 'No checks',
+    reviews: {
+      approved: 'Approved',
+      'changes-requested': 'Changes requested',
+      commented: 'Commented',
+      none: 'Not reviewed',
     },
   },
   loading: 'Loading…',

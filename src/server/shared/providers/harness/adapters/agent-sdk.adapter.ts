@@ -52,7 +52,7 @@ import {
 } from '../../../../../shared/schemas/claude.schema';
 import type { HarnessDescriptor } from '../../../../../shared/schemas/harness.schema';
 import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
-import type { Tokens } from '../../../../../shared/schemas/metrics.schema';
+import type { Tokens } from '../../../../../shared/schemas/tokens.schema';
 import { HarnessProvider, type HostSystem } from '../harness.provider';
 
 /** O método do `Query` que lê o uso do plano (experimental no SDK: pode faltar). */

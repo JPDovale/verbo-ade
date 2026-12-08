@@ -74,15 +74,6 @@ export function harnessEffortOf(descriptor: HarnessDescriptor, runtime: Runtime)
     : descriptor.effort.default;
 }
 
-/** O esforço de um runtime na chave do harness dele, entre os registrados (nenhum: null). */
-export function registeredEffortOf(
-  harnesses: readonly HarnessDescriptor[],
-  runtime: Runtime,
-): string | null {
-  const harness = harnesses.find((one) => one.id === runtime.provider);
-  return harness ? harnessEffortOf(harness, runtime) : null;
-}
-
 /** O esforço de um runtime na escala comum: o que fica abaixo dela (um `minimal`) vira o mais baixo. */
 export function effortOf(descriptor: HarnessDescriptor, runtime: Runtime): Effort {
   const effort = harnessEffortOf(descriptor, runtime);

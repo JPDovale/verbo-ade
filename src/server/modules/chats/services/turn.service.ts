@@ -4,21 +4,20 @@ import type { Runtime } from '../../../../shared/schemas/agent.schema';
 import type {
   Chat,
   ImageInput,
-  Launch,
   Reply,
   Turn,
   TurnEvent,
   TurnImage,
   TurnOutcome,
 } from '../../../../shared/schemas/chat.schema';
-import type { Tokens } from '../../../../shared/schemas/metrics.schema';
+import type { Tokens } from '../../../../shared/schemas/tokens.schema';
 import type { TurnsRepository } from '../repositories/turns.repository';
 import type { AskService } from './ask.service';
 import type { Briefed } from './brief.service';
 import type { ConverseService } from './converse.service';
 import type { RecordService } from './record.service';
 
-/** Quem grava no histórico (o `RecordService`, ou quem o acompanha, como o `SpotService`). */
+/** Quem grava no histórico. */
 type HistoryService = Pick<RecordService, 'execute'>;
 
 export interface Message {
@@ -36,8 +35,8 @@ export interface Message {
    */
   readonly resume?: boolean;
   /**
-   * A mensagem abre uma tarefa de fluxo própria, sem ninguém que delegou (a de um gatilho): o turno
-   * conta nas métricas como a execução de uma tarefa nova, com os evals do agente no fim.
+   * A mensagem abre uma tarefa própria, sem ninguém que delegou (a de um gatilho): o turno segue
+   * pelos evals do agente no fim.
    */
   readonly flow?: boolean;
 }
@@ -81,7 +80,6 @@ export class TurnService {
   private open(
     chat: Chat,
     message: Message,
-    before?: Parameters<Launch>[2],
   ): Result<{ current: Chat; images: readonly TurnImage[]; prompt: string }, AppError> {
     const opened = this.record.execute(
       chat,
@@ -90,7 +88,6 @@ export class TurnService {
         : { kind: 'user', text: message.text, images: message.images },
     );
     if (!opened.ok) return opened;
-    before?.(chat);
     const prompt = message.resume && chat.session !== undefined ? CONTINUE : message.text;
     return ok({ current: opened.value.chat, images: opened.value.images, prompt });
   }
@@ -109,9 +106,8 @@ export class TurnService {
   async execute(
     { chat, account, brief }: Briefed,
     message: Message,
-    before?: Parameters<Launch>[2],
   ): Promise<Result<Reply, AppError>> {
-    const opened = this.open(chat, message, before);
+    const opened = this.open(chat, message);
     if (!opened.ok) return opened;
     const { current, prompt } = opened.value;
     let broken: AppError | undefined;
@@ -145,7 +141,6 @@ export class TurnService {
           interrupted = true;
           stop();
         }),
-      // O consumo vai às métricas quando o turno é de uma execução (delegação ou iteração).
       onTokens: (value) => {
         tokens = value;
       },
@@ -161,6 +156,7 @@ export class TurnService {
       account: account.environment,
       turn,
       emit,
+      owner: { chat, connection: account.connection },
     });
     this.warn(chat.id, outcome, emit);
     const succeeded = outcome.ok && outcome.value.ok && broken === undefined;

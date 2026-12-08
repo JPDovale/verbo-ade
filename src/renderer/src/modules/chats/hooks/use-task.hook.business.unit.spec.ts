@@ -34,10 +34,10 @@ const closeChats = (): void => undefined;
 /** Uma mudança que deu certo (nenhum erro). */
 const DONE: Promise<undefined> = Promise.resolve(void 0);
 
-/** A lista de chats de mentira (`iterating`: as conversas que iteram), anotando o que foi pedido. */
-function libraryOf(calls: string[], iterating: readonly string[] = []): Library {
+/** A lista de chats de mentira, anotando o que foi pedido. */
+function libraryOf(calls: string[]): Library {
   return {
-    state: { status: 'ready', chats: [lead, first, second], iterating },
+    state: { status: 'ready', chats: [lead, first, second] },
     reload: () => Promise.resolve(),
     create: () => Promise.resolve(fail({ code: 'x', message: 'x' })),
     remove: (id) => {
@@ -52,17 +52,7 @@ function libraryOf(calls: string[], iterating: readonly string[] = []): Library 
       calls.push(`abandon:${id}:${String(abandoned)}`);
       return DONE;
     },
-    conclude: (id, concluded) => {
-      calls.push(`conclude:${id}:${String(concluded)}`);
-      return DONE;
-    },
   };
-}
-
-/** Só o chat `lider` tem um PR aberto. */
-function pulled(chat: Chat): ChatStatus {
-  const blocked = new Map([['lider', 'open-pull' as const]]).get(chat.id) ?? null;
-  return { ...idle(chat), blocked };
 }
 
 /** Todos trabalhando. */
@@ -71,38 +61,20 @@ function working(chat: Chat): ChatStatus {
 }
 
 describe('useTask', () => {
-  test('[USETSK-BUS-U01] only a conversation that iterates can be concluded; concluding asks the library', () => {
-    const calls: string[] = [];
-    const taskOf = renderHook(() =>
-      useTask({
-        statusOf: idle,
-        library: libraryOf(calls, ['lider']),
-        closeChats: (ids) => calls.push(`close:${ids.join(',')}`),
-      }),
-    ).result.current;
-    const task = taskOf({ ...lead, concludedAt: '2026-11-27T00:00:00.000Z' }, []);
-    expect(task.concluded).toBe(true);
-    task.onConclude?.(false);
-    expect(taskOf(first, []).onConclude).toBe(undefined);
-    expect(calls).toStrictEqual(['conclude:lider:false']);
-  });
-
-  test('[USETSK-BUS-U02] a task working, or with an open pull request in any of its chats, says why it cannot be archived', () => {
+  test('[USETSK-BUS-U02] a task working in any of its chats says why it cannot be archived; a quiet one can', () => {
     document.documentElement.lang = 'en';
     const library = libraryOf([]);
-    const open = renderHook(() => useTask({ statusOf: pulled, library, closeChats })).result
-      .current;
+    const quiet = renderHook(() => useTask({ statusOf: idle, library, closeChats })).result.current;
     const busy = renderHook(() => useTask({ statusOf: working, library, closeChats })).result
       .current;
-    expect([open(lead, [first]).blocked, open(lead, [first]).busy]).toStrictEqual([
-      'Has an open pull request: archive it after the merge',
-      false,
-    ]);
     expect([busy(lead, [second]).blocked, busy(lead, [second]).busy]).toStrictEqual([
       'Still working: wait or stop it before archiving',
       true,
     ]);
-    expect(open(second, []).blocked).toBe(undefined);
+    expect([quiet(lead, [first]).blocked, quiet(lead, [first]).busy]).toStrictEqual([
+      undefined,
+      false,
+    ]);
   });
 
   test('[USETSK-BUS-U03] archiving closes the tabs of the whole task; deleting closes them and deletes the delegated chats first, newest first', async () => {

@@ -78,7 +78,7 @@ function conversationOf(asked: Asked): Conversation {
 
 function libraryOf(asked: Asked): Library {
   return {
-    state: { status: 'ready', chats: [], iterating: [] },
+    state: { status: 'ready', chats: [] },
     reload: () => Promise.resolve(),
     create: (opening) => {
       asked.created.push(opening);
@@ -87,7 +87,6 @@ function libraryOf(asked: Asked): Library {
     remove: () => Promise.resolve(),
     archive: () => DONE,
     abandon: () => DONE,
-    conclude: () => DONE,
   };
 }
 

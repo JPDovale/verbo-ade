@@ -88,7 +88,6 @@ export {
   composerMisfit,
   effortOf,
   harnessEffortOf,
-  registeredEffortOf,
   retune,
   settingOf,
   stored,

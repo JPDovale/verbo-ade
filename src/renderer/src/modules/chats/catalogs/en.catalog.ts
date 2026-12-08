@@ -115,7 +115,6 @@ export interface Wording {
   readonly busy: string;
   readonly unread: string;
   readonly abandoned: string;
-  readonly concluded: string;
   /** Os chats arquivados, guardados no fim da barra. */
   /** As conversas arquivadas de um lugar, na galeria. */
   readonly archivedChats: string;
@@ -131,13 +130,9 @@ export interface Wording {
   readonly conversations: (count: number) => string;
   readonly unarchiveChat: string;
   /** Por que a tarefa não pode ser arquivada agora. */
-  readonly archiveOpenPull: string;
   readonly archiveBusy: string;
   readonly abandonChat: string;
   readonly resumeChat: string;
-  /** Marcar (ou desmarcar) a tarefa de iteração como concluída. */
-  readonly concludeChat: string;
-  readonly reopenChat: string;
   /** O que aparece embaixo do nome de uma conversa com uma sala, na barra. */
   readonly room: (name: string) => string;
   /** Na conversa de vários agentes: parar um deles. */
@@ -273,7 +268,6 @@ export const enCatalog: Wording = {
   busy: 'Working',
   unread: 'Finished, unread',
   abandoned: 'Abandoned',
-  concluded: 'Concluded',
   archivedChats: 'Archived conversations',
   noArchived: 'No archived conversation here.',
   archivedOn: (date) => `Archived on ${date}`,
@@ -283,12 +277,9 @@ export const enCatalog: Wording = {
   unfoldRoom: 'Show who works for it',
   conversations: (count) => `×${String(count)}`,
   unarchiveChat: 'Unarchive',
-  archiveOpenPull: 'Has an open pull request: archive it after the merge',
   archiveBusy: 'Still working: wait or stop it before archiving',
   abandonChat: 'Abandon task',
   resumeChat: 'Resume task',
-  concludeChat: 'Mark task as concluded',
-  reopenChat: 'Reopen task',
   room: (name) => `Room ${name}`,
   stopAgent: (name) => `Stop ${name}`,
   askedBy: (name) => `${name} is waiting for you`,

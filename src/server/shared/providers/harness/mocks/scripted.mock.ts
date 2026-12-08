@@ -11,6 +11,7 @@ import type {
   TurnOutcome,
 } from '../../../../../shared/schemas/chat.schema';
 import type { CommandGate } from '../../../../../shared/schemas/command.schema';
+import type { Tokens } from '../../../../../shared/schemas/tokens.schema';
 import type {
   AccountEnvironment,
   Question,
@@ -235,6 +236,8 @@ export class ScriptedMock extends HarnessProvider {
       readonly session?: string;
       /** Os eventos que o turno emite, na ordem. */
       readonly events?: readonly TurnEvent[];
+      /** O consumo que o provedor informa ao turno (sem ele, nenhum). */
+      readonly tokens?: Tokens;
       readonly outcome?: Result<TurnOutcome, AppError>;
       /** Antes de terminar, o turno espera esta promessa (para testar o que acontece enquanto roda). */
       readonly hold?: Promise<void>;
@@ -277,16 +280,7 @@ export class ScriptedMock extends HarnessProvider {
     turn: Turn,
     emit: (event: TurnEvent) => void,
   ): Promise<Result<TurnOutcome, AppError>> {
-    const {
-      onStop,
-      ask,
-      calls,
-      onSession,
-      onTokens: _tokens,
-      onSteer: _steer,
-      commands,
-      ...rest
-    } = turn;
+    const { onStop, ask, calls, onSession, onTokens, onSteer: _steer, commands, ...rest } = turn;
     this.calls.push({ method: 'converse', account, turn: rest });
     onStop(() => {
       this.stops += 1;
@@ -295,7 +289,7 @@ export class ScriptedMock extends HarnessProvider {
     if (this.script.commands !== undefined) await this.queue(commands);
     for (const call of this.script.opens ?? [])
       emit({ type: 'text', text: (await calls?.start(call)) ?? 'sem agentes' });
-    this.reveal(onSession);
+    this.reveal(onSession, onTokens);
     (this.script.events ?? []).forEach(emit);
     await this.script.hold;
     return this.script.outcome ?? ok({ session: 'session-1', ok: true });
@@ -309,8 +303,9 @@ export class ScriptedMock extends HarnessProvider {
     }
   }
 
-  /** Avisa o turno da sessão do roteiro, quando ele diz uma. */
-  private reveal(onSession: Turn['onSession']): void {
+  /** Avisa o turno da sessão e do consumo do roteiro, quando ele diz. */
+  private reveal(onSession: Turn['onSession'], onTokens: Turn['onTokens']): void {
     if (this.script.session !== undefined) onSession?.(this.script.session);
+    if (this.script.tokens !== undefined) onTokens?.(this.script.tokens);
   }
 }

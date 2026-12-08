@@ -80,13 +80,14 @@ describe('PanelComponent', () => {
     );
     expect(pagesOf(container)).toStrictEqual([
       { label: 'Connections', current: 'page' },
+      { label: 'Usage', current: null },
       { label: 'Appearance', current: null },
       { label: 'Transcription', current: null },
     ]);
     const bar = view.getByRole('navigation');
     expect(
       Array.from(bar.firstElementChild?.children ?? []).map((part) => part.textContent),
-    ).toStrictEqual(['SettingsConnectionsAppearanceTranscription']);
+    ).toStrictEqual(['SettingsConnectionsUsageAppearanceTranscription']);
     expect(view.getByRole('banner').textContent).toBe('Connections');
     expect(pageOf(container)).toStrictEqual([
       'Claude CodeConnectCodexConnectGitHubConnectThe account the agents use for pull requests, checks and issues.',
@@ -104,6 +105,7 @@ describe('PanelComponent', () => {
     fireEvent.click(view.getByText('Appearance'));
     expect(pagesOf(container)).toStrictEqual([
       { label: 'Connections', current: null },
+      { label: 'Usage', current: null },
       { label: 'Appearance', current: 'page' },
       { label: 'Transcription', current: null },
     ]);
@@ -217,6 +219,41 @@ describe('PanelComponent', () => {
       'code-host:login',
       'code-host:finish',
       'code-host:cancel',
+    ]);
+  });
+
+  test('[STPANC-BUS-U09] Usage shows the plan of each account and the tokens of the period, read for the time zone of the machine', async () => {
+    const calls: { readonly channel: string; readonly input: unknown }[] = [];
+    const all: Record<string, unknown> = {
+      ...HARNESSES,
+      ...QUIET,
+      ...answers,
+      'connections:usage': ok({ accounts: [] }),
+      'tokens:summary': ok({
+        total: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
+        days: [],
+        accounts: [],
+        agents: [],
+        models: [],
+        projects: [],
+      }),
+    };
+    window.verbo = bridgeOf(
+      verboContracts,
+      ScriptedMock.answering((channel, input) => {
+        calls.push({ channel, input });
+        return Promise.resolve(all[channel]);
+      }),
+    );
+    const { container } = render(<PanelComponent appearance={appearance([])} collapsed={false} />);
+    const view = within(container);
+    fireEvent.click(view.getByText('Usage'));
+    expect(view.getByRole('banner').textContent).toBe('Usage');
+    expect((await view.findByText('No tokens recorded in this period.')).tagName).toBe('P');
+    expect(view.getByText('No connected account reports its plan usage.').tagName).toBe('P');
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(calls.filter(({ channel }) => channel === 'tokens:summary')).toStrictEqual([
+      { channel: 'tokens:summary', input: { days: 30, timeZone } },
     ]);
   });
 });

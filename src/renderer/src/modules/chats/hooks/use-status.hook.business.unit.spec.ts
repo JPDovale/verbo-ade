@@ -2,7 +2,6 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { chatsEvents, type chatsContract } from '../../../../../shared/contracts/chats.contract';
-import { metricsEvents } from '../../../../../shared/contracts/metrics.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { Bus } from '../../../../../shared/kernel/bus';
 import { ok } from '../../../../../shared/kernel/result';
@@ -69,15 +68,14 @@ describe('useStatus', () => {
     unmount();
   });
 
-  test('[USESTA-BUS-U02] reads again when a chat or the pull requests change', async () => {
+  test('[USESTA-BUS-U02] reads again when a chat changes', async () => {
     const working = { ...asking, status: 'working' as const };
-    const asks = answering([{ chats: [asking] }, { chats: [working] }, { chats: [working] }]);
+    const asks = answering([{ chats: [asking] }, { chats: [working] }]);
     const { result, unmount } = renderHook(() => useStatus());
     await waitFor(() => expect(result.current(person).status).toBe('question'));
     act(() => bus.emit(chatsEvents.changed.channel, { id: 'pessoa' }));
     await waitFor(() => expect(result.current(person).status).toBe('working'));
-    act(() => bus.emit(metricsEvents.changed.channel, {}));
-    await waitFor(() => expect(asks).toStrictEqual(Array(3).fill('chats:statuses')));
+    expect(asks).toStrictEqual(Array(2).fill('chats:statuses'));
     unmount();
   });
 });

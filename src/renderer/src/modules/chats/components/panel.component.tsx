@@ -3,7 +3,6 @@ import { Window } from '../../../design-system/patterns/window.pattern';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Chat, Pending } from '../../../../../shared/schemas/chat.schema';
 import type { Connection } from '../../../../../shared/schemas/connection.schema';
-import type { PullView } from '../../../../../shared/schemas/metrics.schema';
 import { useConnections } from '../../settings/hooks/use-connections.hook';
 import type { useLibrary } from '../hooks/use-library.hook';
 import { useChoices } from '../hooks/use-choices.hook';
@@ -162,7 +161,6 @@ export function PanelComponent({
   library,
   activity = QUIET,
   onConnect,
-  pulls,
 }: {
   /**
    * A janela: o chat que ela mostra (nenhum, o começo de um novo), o projeto em que um novo trabalha
@@ -177,7 +175,6 @@ export function PanelComponent({
   readonly activity?: Activity;
   /** Leva às conexões das configurações, para conectar um provedor. */
   readonly onConnect: () => void;
-  readonly pulls?: ReadonlyMap<string, readonly PullView[]> | undefined;
 }): ReactElement {
   const wording = useWording();
   const accounts = accountsOf(useConnections().state);
@@ -218,7 +215,7 @@ export function PanelComponent({
   return (
     <Window
       anchor={opened}
-      aside={<BenchComponent {...{ conversation, crew, list, pulls, tile }} />}
+      aside={<BenchComponent {...{ conversation, crew, list, tile }} />}
       centered={shown !== 'opened'}
       follow={shown === 'opened'}
       footer={footerOf(conversation, thread, composer)}

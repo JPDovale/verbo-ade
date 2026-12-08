@@ -8,7 +8,7 @@ import type { DocumentsProvider } from '../../../shared/providers/documents/docu
 /**
  * Na `.verbo`, as pastas que são do contexto inteiro (vão com o repositório principal): os agentes,
  * as salas, os gatilhos e o arquivo de cada pessoa. O resto (`verbo.yaml`, `sandbox.yaml`,
- * `commands.yaml`, as métricas) é de cada repositório e fica nele.
+ * `commands.yaml`) é de cada repositório e fica nele.
  */
 const STRUCTURE = ['agents', 'rooms', 'triggers', 'people'] as const;
 
@@ -32,7 +32,7 @@ export class StructureRepository {
 
   /**
    * O que a `.verbo` do repositório já tem além do manifesto: as pastas com alguma coisa e os
-   * arquivos (a receita do sandbox, a fila de comandos, as métricas, a estrutura). Sem `.verbo`, nada.
+   * arquivos (a receita do sandbox, a fila de comandos, a estrutura). Sem `.verbo`, nada.
    */
   configured(project: string): Result<readonly string[], AppError> {
     const entries = this.disk.list(verboFolderOf(project));

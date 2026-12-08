@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
+import type { ChatPull } from '../../../../../shared/schemas/pull.schema';
 import type { Sandbox, TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import { DockComponent } from './dock.component';
 
@@ -37,6 +38,27 @@ const run: TestRun = {
   finished: null,
   results: [],
   error: null,
+};
+
+/** O PR da branch do chat, como o GitHub o vê agora. */
+const PULL: ChatPull = {
+  url: 'https://github.com/ana/loja/pull/7',
+  details: {
+    title: 'Login com e-mail',
+    state: 'merged',
+    draft: false,
+    author: 'ana',
+    head: 'verbo/login',
+    base: 'main',
+    additions: 120,
+    deletions: 30,
+    changedFiles: 4,
+    commits: 3,
+    comments: 2,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    checks: { passed: 3, failed: 0, pending: 1, skipped: 0 },
+    review: 'approved',
+  },
 };
 
 /** Monta a seção com a ponte respondendo com estes sandboxes e execuções. */
@@ -208,12 +230,11 @@ describe('DockComponent', () => {
     unmount();
   });
 
-  test('[DOCK-BUS-U09] a PR alone opens the environment sidebar and keeps its latest outcome visible', async () => {
+  test('[DOCK-BUS-U09] the PR of the chat alone opens the environment sidebar, live: state, title, size, checks and review', () => {
     document.documentElement.lang = 'en';
     localStorage.clear();
     const prior = dockOf([], []);
     prior.unmount();
-    const url = 'https://github.com/ana/loja/pull/7';
     const { container, unmount } = render(
       <DockComponent
         branches={[]}
@@ -221,43 +242,78 @@ describe('DockComponent', () => {
         chats={['chat']}
         folders={['/loja']}
         project="/loja"
-        pulls={[
-          {
-            chat: 'chat',
-            project: '/loja',
-            url,
-            openedByAgent: true,
-            verdict: 'observing',
-            events: [],
-          },
-        ]}
+        pull={PULL}
       />,
     );
     const view = within(container);
-    expect(view.getByText('Pull requests').textContent).toBe('Pull requests');
-    expect(view.getByRole('link', { name: 'Open pull request #7' }).getAttribute('href')).toBe(url);
-    expect((await view.findByText('Merged · observing', { selector: 'span' })).textContent).toBe(
-      'Merged · observing',
+    expect(view.getByText('Pull request').textContent).toBe('Pull request');
+    expect(view.getByRole('link', { name: 'Open pull request #7' }).getAttribute('href')).toBe(
+      PULL.url,
     );
-    expect(view.getByText('#7').textContent).toBe('#7');
+    expect(
+      [
+        '#7',
+        'ana/loja',
+        'Merged',
+        'Login com e-mail',
+        'by ana · verbo/login → main',
+        '+120',
+        '−30',
+        '4 files',
+        '3 passed · 1 running',
+        'Approved',
+      ].map((text) => view.getByText(text, { selector: 'span, p' }).textContent),
+    ).toStrictEqual([
+      '#7',
+      'ana/loja',
+      'Merged',
+      'Login com e-mail',
+      'by ana · verbo/login → main',
+      '+120',
+      '−30',
+      '4 files',
+      '3 passed · 1 running',
+      'Approved',
+    ]);
     expect(view.queryByText('Tests')).toBe(null);
     unmount();
   });
 
-  test('[DOCK-BUS-U10] the context window of the agents alone opens the sidebar, above the pull requests', () => {
+  test('[DOCK-BUS-U12] without a PR (null) there is no card, and a draft shows as a draft', () => {
     document.documentElement.lang = 'en';
     localStorage.clear();
     const prior = dockOf([], []);
     prior.unmount();
     const contexts = [{ chat: 'chat', context: { at: '2026-12-02T12:00:00.000Z', used: 900 } }];
-    const pull = {
+    const props = {
+      branches: [],
       chat: 'chat',
+      chats: ['chat'],
+      contexts,
+      folders: ['/loja'],
       project: '/loja',
-      url: 'https://github.com/ana/loja/pull/7',
-      openedByAgent: true,
-      verdict: 'open' as const,
-      events: [],
     };
+    const none = render(<DockComponent {...props} pull={null} />);
+    expect(within(none.container).queryByText('Pull request')).toBe(null);
+    none.unmount();
+    const draft = render(
+      <DockComponent
+        {...props}
+        pull={{ ...PULL, details: { ...PULL.details, state: 'open', draft: true } }}
+      />,
+    );
+    expect(within(draft.container).getByText('Draft', { selector: 'span' }).textContent).toBe(
+      'Draft',
+    );
+    draft.unmount();
+  });
+
+  test('[DOCK-BUS-U10] the context window of the agents alone opens the sidebar, above the pull request', () => {
+    document.documentElement.lang = 'en';
+    localStorage.clear();
+    const prior = dockOf([], []);
+    prior.unmount();
+    const contexts = [{ chat: 'chat', context: { at: '2026-12-02T12:00:00.000Z', used: 900 } }];
     const docked = render(
       <DockComponent
         branches={[]}
@@ -267,15 +323,15 @@ describe('DockComponent', () => {
         folders={['/loja']}
         nameOf={() => 'Revisor'}
         project="/loja"
-        pulls={[pull]}
+        pull={PULL}
       />,
     );
     const aside = within(
       within(docked.container).getByRole('complementary', { name: 'Environment' }),
     );
     expect(
-      aside.getAllByText(/^(?:Context window|Pull requests|Tests)$/).map((one) => one.textContent),
-    ).toStrictEqual(['Context window', 'Pull requests']);
+      aside.getAllByText(/^(?:Context window|Pull request|Tests)$/).map((one) => one.textContent),
+    ).toStrictEqual(['Context window', 'Pull request']);
     expect(aside.getByRole('img', { name: 'Revisor: 900' }).tagName).toBe('svg');
     docked.unmount();
   });

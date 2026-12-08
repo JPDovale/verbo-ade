@@ -3,28 +3,14 @@ import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Chat } from '../../../../shared/schemas/chat.schema';
 import type { Finding } from '../../../../shared/schemas/settings.schema';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
-import type { IteratingPort } from '../../metrics/public.port';
 
-/** Quem sabe se a conversa da pessoa itera numa worktree (a tarefa dela é de iteração). */
-
-/**
- * Os chats de `~/.verbo-ade/chats`, do mais novo para o mais antigo, o que lá não é um chat válido e
- * as conversas da pessoa que iteram numa worktree (as que a pessoa marca como concluídas).
- */
+/** Os chats de `~/.verbo-ade/chats`, do mais novo para o mais antigo, e o que lá não é um chat válido. */
 export class ListService {
-  constructor(
-    private readonly transcripts: TranscriptsRepository,
-    private readonly iterating: IteratingPort,
-  ) {}
+  constructor(private readonly transcripts: TranscriptsRepository) {}
 
-  execute(): Result<{ chats: Chat[]; invalid: Finding[]; iterating: string[] }, AppError> {
+  execute(): Result<{ chats: Chat[]; invalid: Finding[] }, AppError> {
     const archive = this.transcripts.list();
     if (!archive.ok) return archive;
-    const chats = [...archive.value.chats];
-    return ok({
-      chats,
-      invalid: [...archive.value.invalid],
-      iterating: chats.filter((chat) => this.iterating.execute(chat)).map((chat) => chat.id),
-    });
+    return ok({ chats: [...archive.value.chats], invalid: [...archive.value.invalid] });
   }
 }

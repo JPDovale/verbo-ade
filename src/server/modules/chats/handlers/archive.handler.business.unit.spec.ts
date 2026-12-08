@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { ok } from '../../../../shared/kernel/result';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
@@ -36,14 +35,7 @@ function world() {
 }
 
 function handler(w: ReturnType<typeof world>): ArchiveHandler {
-  return new ArchiveHandler(
-    new ArchiveService(
-      w.transcripts,
-      w.turns,
-      { execute: () => ok({ pulls: [] }) },
-      new FixedMock(),
-    ),
-  );
+  return new ArchiveHandler(new ArchiveService(w.transcripts, w.turns, new FixedMock()));
 }
 
 describe('ArchiveHandler', () => {

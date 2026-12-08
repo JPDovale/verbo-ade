@@ -7,7 +7,7 @@ import { approvalItemSchema } from './approval.schema';
 import { effortSchema, harnessIdSchema } from './harness.schema';
 import type { CommandGate } from './command.schema';
 import type { McpServer } from './mcp.schema';
-import type { Tokens } from './metrics.schema';
+import type { Tokens } from './tokens.schema';
 import { branchSchema, projectPathSchema } from './project.schema';
 
 /** O id de um chat: o nome da pasta dele em `~/.verbo-ade/chats/` (kebab-case, nunca sai da pasta). */
@@ -138,15 +138,10 @@ const chatFrontmatterSchema = z.strictObject({
    * Sem ela (um chat de antes), vale o `createdAt`.
    */
   lastAt: z.string().min(1).optional(),
-  /** Quando a pessoa arquivou o chat: some da barra, sem mexer nas métricas. */
+  /** Quando a pessoa arquivou o chat: some da barra. */
   archivedAt: z.string().min(1).optional(),
   /** Quando a pessoa abandonou a tarefa: ela conta como encerrada sem seguir adiante. */
   abandonedAt: z.string().min(1).optional(),
-  /**
-   * Quando a pessoa marcou a tarefa de iteração como concluída: a próxima mensagem começa outra
-   * tarefa (e tira a marca).
-   */
-  concludedAt: z.string().min(1).optional(),
   /** O uso da janela de contexto no fim do último turno (a seção lateral mostra). */
   context: contextSchema.optional(),
 });
@@ -571,7 +566,6 @@ export interface Reply {
 export type Launch = (
   id: string,
   text: string,
-  before?: (chat: Chat) => void,
 ) => Promise<Result<Promise<Result<Reply, AppError>>, AppError>>;
 
 /** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */

@@ -28,6 +28,8 @@ export interface Texts {
   readonly conversations: string;
   readonly settings: string;
   readonly connections: string;
+  /** A página do uso: o plano de cada conta e os tokens gastos. */
+  readonly usage: string;
   readonly appearance: string;
   /** A página da transcrição de voz (o modelo de fala e as gravações). */
   readonly transcription: string;
@@ -167,6 +169,7 @@ export const enCatalog: Texts = {
   conversations: 'Conversations',
   settings: 'Settings',
   connections: 'Connections',
+  usage: 'Usage',
   appearance: 'Appearance',
   transcription: 'Transcription',
   theme: 'Theme',

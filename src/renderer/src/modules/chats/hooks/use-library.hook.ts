@@ -21,12 +21,7 @@ export type Opening = (
 
 type ChatsState =
   | { readonly status: 'loading' }
-  | {
-      readonly status: 'ready';
-      readonly chats: readonly Chat[];
-      /** As conversas da pessoa que iteram numa worktree: a tarefa delas a pessoa conclui. */
-      readonly iterating: readonly string[];
-    }
+  | { readonly status: 'ready'; readonly chats: readonly Chat[] }
   | { readonly status: 'failed'; readonly error: AppError };
 
 export interface Library {
@@ -41,8 +36,6 @@ export interface Library {
   readonly archive: (id: string, archived: boolean) => Promise<AppError | undefined>;
   /** Abandona ou retoma a tarefa do chat, e relê a lista: o erro, se não deu. */
   readonly abandon: (id: string, abandoned: boolean) => Promise<AppError | undefined>;
-  /** Marca (ou desmarca) a tarefa de iteração do chat como concluída, e relê a lista: o erro, se não deu. */
-  readonly conclude: (id: string, concluded: boolean) => Promise<AppError | undefined>;
 }
 
 /** A chave do recurso no store. */
@@ -55,7 +48,7 @@ const RESOURCE: Resource<ChatsState> = {
       .list({})
       .then((listed) =>
         listed.ok
-          ? { status: 'ready', chats: listed.value.chats, iterating: listed.value.iterating }
+          ? { status: 'ready', chats: listed.value.chats }
           : { status: 'failed', error: listed.error },
       ),
   watch: [{ channel: chatsEvents.changed.channel }],
@@ -90,11 +83,6 @@ export function useLibrary(): Library {
     },
     abandon: async (id, abandoned) => {
       const done = await window.verbo.chats.abandon({ id, abandoned });
-      await reload();
-      return done.ok ? undefined : done.error;
-    },
-    conclude: async (id, concluded) => {
-      const done = await window.verbo.chats.conclude({ id, concluded });
       await reload();
       return done.ok ? undefined : done.error;
     },

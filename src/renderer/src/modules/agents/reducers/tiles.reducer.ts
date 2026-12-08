@@ -24,7 +24,6 @@ export type Context =
   | { readonly kind: 'tests'; readonly slug: string }
   /** Uma execução de testes (o slug é o id dela), com o detalhe e a saída. */
   | { readonly kind: 'test-run'; readonly slug: string; readonly project: string }
-  | { readonly kind: 'metrics'; readonly slug: string }
   /** A fila de comandos dos agentes no projeto (o slug é a raiz dele). */
   | { readonly kind: 'commands'; readonly slug: string }
   /** As configurações da pessoa no projeto (o slug é a raiz dele). */

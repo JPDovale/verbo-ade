@@ -514,15 +514,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/calendar.primitive.tsx": {
-      "code": "CALEND",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/design-system/primitives/card.primitive.tsx": {
       "code": "CARD",
       "categories": {
@@ -595,15 +586,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/donut.primitive.tsx": {
-      "code": "DONUT",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/design-system/primitives/dot.primitive.tsx": {
       "code": "DOT",
       "categories": {
@@ -649,15 +631,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/ends.primitive.tsx": {
-      "code": "ENDS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/design-system/primitives/file-picker.primitive.tsx": {
       "code": "FILEPK",
       "categories": {
@@ -669,15 +642,6 @@
     },
     "src/renderer/src/design-system/primitives/footer.primitive.tsx": {
       "code": "FOOTER",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/design-system/primitives/gauge.primitive.tsx": {
-      "code": "GAUGE",
       "categories": {
         "business": true,
         "validation": false,
@@ -2044,6 +2008,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/hooks/use-pull.hook.ts": {
+      "code": "CHPULH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/hooks/use-retarget.hook.ts": {
       "code": "CHRETH",
       "categories": {
@@ -2296,69 +2269,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/projects/components/metrics-activity.component.tsx": {
-      "code": "METR1",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/components/metrics-agents.component.tsx": {
-      "code": "METR2",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/components/metrics-history.component.tsx": {
-      "code": "METR3",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/components/metrics-interactions.component.tsx": {
-      "code": "METR4",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/components/metrics-pulls.component.tsx": {
-      "code": "METR5",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/components/metrics-window.component.tsx": {
-      "code": "METRIC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/components/metrics.component.tsx": {
-      "code": "METR0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/projects/components/mine-window.component.tsx": {
       "code": "PJMWNC",
       "categories": {
@@ -2379,15 +2289,6 @@
     },
     "src/renderer/src/modules/projects/components/place.component.tsx": {
       "code": "PJPLCC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/components/pull-details.component.tsx": {
-      "code": "GITHUB",
       "categories": {
         "business": true,
         "validation": false,
@@ -2521,15 +2422,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/projects/components/task.component.tsx": {
-      "code": "TASK0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/projects/components/tests.component.tsx": {
       "code": "TESTS",
       "categories": {
@@ -2611,15 +2503,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/projects/hooks/use-metrics.hook.ts": {
-      "code": "USEMET",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/projects/hooks/use-mine.hook.ts": {
       "code": "PJMINK",
       "categories": {
@@ -2649,24 +2532,6 @@
     },
     "src/renderer/src/modules/projects/hooks/use-place.hook.ts": {
       "code": "PJPLCH",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/hooks/use-pull-details.hook.ts": {
-      "code": "USEP0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/hooks/use-pulls.hook.ts": {
-      "code": "USEPUL",
       "categories": {
         "business": true,
         "validation": false,
@@ -2757,15 +2622,6 @@
     },
     "src/renderer/src/modules/projects/hooks/use-usage.hook.ts": {
       "code": "USEUSG",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/projects/hooks/use-verdicts.hook.ts": {
-      "code": "USEVER",
       "categories": {
         "business": true,
         "validation": false,
@@ -2953,6 +2809,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/settings/components/usage.component.tsx": {
+      "code": "STUSGC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/settings/hooks/use-account.hook.ts": {
       "code": "STACCK",
       "categories": {
@@ -3016,8 +2881,26 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/settings/hooks/use-tokens.hook.ts": {
+      "code": "STTOKK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/settings/hooks/use-wording.hook.ts": {
       "code": "STWRDH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/shell/components/account-usage.component.tsx": {
+      "code": "SHACUC",
       "categories": {
         "business": true,
         "validation": false,
@@ -3637,15 +3520,6 @@
       },
       "level": "unit"
     },
-    "src/server/modules/chats/handlers/conclude.handler.ts": {
-      "code": "CHCNCH",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
     "src/server/modules/chats/handlers/create.handler.ts": {
       "code": "CHCREH",
       "categories": {
@@ -3675,6 +3549,15 @@
     },
     "src/server/modules/chats/handlers/list.handler.ts": {
       "code": "CHLSTH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/handlers/pull.handler.ts": {
+      "code": "CHPLHD",
       "categories": {
         "business": true,
         "validation": true,
@@ -3880,15 +3763,6 @@
       },
       "level": "unit"
     },
-    "src/server/modules/chats/services/conclude.service.ts": {
-      "code": "CHCNCS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/server/modules/chats/services/continue.service.ts": {
       "code": "CONTIN",
       "categories": {
@@ -4069,6 +3943,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/pull.service.ts": {
+      "code": "CHPULS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/reach.service.ts": {
       "code": "REACH",
       "categories": {
@@ -4213,15 +4096,6 @@
       },
       "level": "unit"
     },
-    "src/server/modules/chats/services/spot.service.ts": {
-      "code": "CHSPOT",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/server/modules/chats/services/statuses.service.ts": {
       "code": "STAT4",
       "categories": {
@@ -4251,15 +4125,6 @@
     },
     "src/server/modules/chats/services/subagents.service.ts": {
       "code": "SUBAG",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/chats/services/sweep.service.ts": {
-      "code": "CHSWEP",
       "categories": {
         "business": true,
         "validation": false,
@@ -4359,6 +4224,15 @@
     },
     "src/server/modules/code-host/repositories/flows.repository.ts": {
       "code": "GHFLOW",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/code-host/services/branch-pull.service.ts": {
+      "code": "BRPULS",
       "categories": {
         "business": true,
         "validation": false,
@@ -4899,186 +4773,6 @@
     },
     "src/server/modules/machine/services/usage.service.ts": {
       "code": "MCUSGS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/handlers/pull.handler.ts": {
-      "code": "PULL2",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/handlers/pulls.handler.ts": {
-      "code": "PULLS",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/handlers/report.handler.ts": {
-      "code": "REPO0",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/handlers/summary.handler.ts": {
-      "code": "SUMMAR",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/repositories/pulls.repository.ts": {
-      "code": "PULL0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/repositories/records.repository.ts": {
-      "code": "RECO1",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/repositories/runs.repository.ts": {
-      "code": "RUNS0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/services/attribute.service.ts": {
-      "code": "ATTRIB",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/services/begin.service.ts": {
-      "code": "BEGIN",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/services/details.service.ts": {
-      "code": "DETAIL",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/services/iterate.service.ts": {
-      "code": "ITERAT",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/services/iterating.service.ts": {
-      "code": "ITER0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/services/link.service.ts": {
-      "code": "LINK0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/services/publish.service.ts": {
-      "code": "PUBLIS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/services/pulls.service.ts": {
-      "code": "PULL1",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/services/report.service.ts": {
-      "code": "REPORT",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/services/settle.service.ts": {
-      "code": "SETTLE",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/services/start.service.ts": {
-      "code": "STAR1",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/services/summary.service.ts": {
-      "code": "SUMM0",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/metrics/services/sync.service.ts": {
-      "code": "SYNC",
       "categories": {
         "business": true,
         "validation": false,
@@ -6724,6 +6418,42 @@
       },
       "level": "unit"
     },
+    "src/server/modules/tokens/handlers/summary.handler.ts": {
+      "code": "TKSUMH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/tokens/repositories/entries.repository.ts": {
+      "code": "TKENTR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/tokens/services/record.service.ts": {
+      "code": "TKRECS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/tokens/services/summary.service.ts": {
+      "code": "TKSUMS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/transcription/handlers/append.handler.ts": {
       "code": "APPEND",
       "categories": {
@@ -7174,15 +6904,6 @@
       },
       "level": "unit"
     },
-    "src/server/shared/providers/documents/adapters/watched.adapter.ts": {
-      "code": "WATCHE",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/server/shared/providers/download/adapters/fetch.adapter.ts": {
       "code": "FETCH",
       "categories": {
@@ -7563,15 +7284,6 @@
     },
     "src/shared/kernel/log.ts": {
       "code": "LOG3",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/shared/kernel/opened.ts": {
-      "code": "OPENED",
       "categories": {
         "business": true,
         "validation": false,

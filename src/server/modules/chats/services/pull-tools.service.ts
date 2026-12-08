@@ -12,7 +12,6 @@ import type {
 import type { RenameService } from './rename.service';
 import type { AccountsPort } from '../../code-host/public.port';
 import type { RecordsPort } from '../../sandboxes/public.port';
-import type { LinkPort } from '../../metrics/public.port';
 
 const pathField = z
   .string()
@@ -143,7 +142,6 @@ export class PullToolsService {
     private readonly accounts: AccountsPort,
     private readonly host: CodeHostProvider,
     private readonly copies: CopiesPort,
-    private readonly links?: LinkPort,
   ) {}
 
   execute(chat: Chat): AppTool[] {
@@ -292,14 +290,6 @@ export class PullToolsService {
       draft: pull.draft === true,
     });
     if (!url.ok) return url.error.message;
-    const { chat } = task;
-    if (chat.project !== undefined)
-      this.links?.execute({
-        chat: chat.id,
-        project: chat.project,
-        url: url.value.url,
-        openedByAgent: url.value.created,
-      });
     return `Pull request de ${head}${base === null ? '' : ` para ${base}`}: ${url.value.url}`;
   }
 

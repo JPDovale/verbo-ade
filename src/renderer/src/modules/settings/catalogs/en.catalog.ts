@@ -34,6 +34,31 @@ export interface Wording {
   readonly typeCode: (host: string) => string;
   readonly openHost: (host: string) => string;
   readonly waitingHost: (host: string) => string;
+  /** A página Uso: o plano de cada conta e os tokens gastos nesta máquina. */
+  readonly usage: {
+    readonly plans: string;
+    readonly noPlans: string;
+    readonly tokens: string;
+    /** O período dos gráficos, em dias. */
+    readonly lastDays: (days: string) => string;
+    readonly loading: string;
+    readonly empty: string;
+    readonly perDay: string;
+    readonly byAccount: string;
+    readonly byAgent: string;
+    readonly byModel: string;
+    readonly byProject: string;
+    /** O nome de uma fatia sem dono: o chat livre (sem agente), sem modelo, fora de um projeto. */
+    readonly noAgent: string;
+    readonly noModel: string;
+    readonly noProject: string;
+    readonly input: string;
+    readonly cacheRead: string;
+    readonly cacheWrite: string;
+    readonly output: string;
+    /** O total de uma fatia ou de um dia, já escrito. */
+    readonly total: (count: string) => string;
+  };
 }
 
 export const enCatalog: Wording = {
@@ -71,4 +96,25 @@ export const enCatalog: Wording = {
   typeCode: (host) => `Type this code on the ${host} page:`,
   openHost: (host) => `Open ${host}`,
   waitingHost: (host) => `Waiting for you to sign in on ${host}…`,
+  usage: {
+    plans: 'Plans',
+    noPlans: 'No connected account reports its plan usage.',
+    tokens: 'Tokens',
+    lastDays: (days) => `${days} days`,
+    loading: 'Loading…',
+    empty: 'No tokens recorded in this period.',
+    perDay: 'Tokens per day',
+    byAccount: 'By account',
+    byAgent: 'By agent',
+    byModel: 'By model',
+    byProject: 'By project',
+    noAgent: 'No agent',
+    noModel: 'No model',
+    noProject: 'No project',
+    input: 'Input',
+    cacheRead: 'Cache read',
+    cacheWrite: 'Cache write',
+    output: 'Output',
+    total: (count) => `${count} tokens`,
+  },
 };

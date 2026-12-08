@@ -2,8 +2,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { ok } from '../../../../shared/kernel/result';
-import type { PullView } from '../../../../shared/schemas/metrics.schema';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { TurnsRepository } from '../repositories/turns.repository';
@@ -23,22 +21,11 @@ afterEach(() => {
   roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
 });
 
-function pull(chat: string, verdict: PullView['verdict']): PullView {
-  return {
-    chat,
-    project: '/p',
-    url: 'https://github.com/a/b/pull/1',
-    openedByAgent: true,
-    verdict,
-    events: [],
-  };
-}
-
 /**
  * O agente `lead`, que delegou a `dev` (que chamou o subagente `sub`); o chat livre `free`, que
- * chamou o agente `called` (que não fica com ele); e `done`, concluído.
+ * chamou o agente `called` (que não fica com ele); e `done`, abandonado.
  */
-function world(pulls: readonly PullView[] = []) {
+function world() {
   const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-statuses-'));
   roots.push(dir);
   const transcripts = new TranscriptsRepository(new FsAdapter(dir));
@@ -55,11 +42,9 @@ function world(pulls: readonly PullView[] = []) {
   transcripts.save({ ...base, id: 'sub', subagent: { caller: 'dev', label: 'busca' } });
   transcripts.save({ ...base, id: 'free' });
   transcripts.save({ ...base, id: 'called', subject: agent, parent: 'free' });
-  transcripts.save({ ...base, id: 'done', concludedAt: '2026-11-26T10:30:00.000Z' });
+  transcripts.save({ ...base, id: 'done', abandonedAt: '2026-11-26T10:30:00.000Z' });
   const turns = new TurnsRepository();
-  const service = new StatusesService(transcripts, turns, {
-    execute: () => ok({ pulls: [...pulls] }),
-  });
+  const service = new StatusesService(transcripts, turns);
   return { turns, service };
 }
 
@@ -88,20 +73,11 @@ describe('StatusesService', () => {
       'working',
     ]);
     expect(statuses && statuses['done']).toStrictEqual({
-      status: 'concluded',
+      status: 'abandoned',
       busy: false,
       blocked: null,
       lastAt: '2026-11-26T10:00:00.000Z',
     });
-  });
-
-  test('[STAT4-BUS-U02] an open pull of a member blocks the archive; a merged one does not', () => {
-    const { service } = world([pull('sub', 'open'), pull('free', 'observing')]);
-    const statuses = statusesOf(service);
-    expect(statuses && [statuses['lead']?.blocked, statuses['free']?.blocked]).toStrictEqual([
-      'open-pull',
-      null,
-    ]);
   });
 
   test('[STAT4-BUS-U03] a question waits for an answer, and a finished turn not seen is unread', () => {

@@ -1,6 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
 import type { CodeHost } from '../../../../shared/schemas/code-host.schema';
+import type { ChatPull } from '../../../../shared/schemas/pull.schema';
 
 /**
  * A ferramenta de leitura que a hospedagem dá aos agentes: o nome (como os agentes a conhecem), o
@@ -148,6 +149,15 @@ export abstract class CodeHostProvider {
   abstract open(home: string, pull: PullRequest): Promise<Result<OpenedPullRequest, AppError>>;
   /** Os pull requests abertos no repositório (`dono/nome`), do mais antigo para o mais novo. */
   abstract pulls(home: string, repository: string): Promise<Result<readonly OpenPull[], AppError>>;
+  /**
+   * O pull request mais novo da branch no repositório (`dono/nome`), aberto ou não, como está agora:
+   * o link, o estado, o tamanho, os checks e a revisão (`null`: a branch não tem PR).
+   */
+  abstract pullOf(
+    home: string,
+    repository: string,
+    branch: string,
+  ): Promise<Result<ChatPull | null, AppError>>;
   /** Publica a revisão no pull request (`number`) do repositório: o link dela. */
   abstract review(
     home: string,

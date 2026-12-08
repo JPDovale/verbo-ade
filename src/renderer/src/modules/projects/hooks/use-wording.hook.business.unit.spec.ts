@@ -302,10 +302,10 @@ describe('useWording (projects)', () => {
     document.documentElement.lang = 'en';
   });
 
-  test('[PJWRDK-BUS-U11] writes the usage, the ports, the lines of sandboxes and the PR counts in English', () => {
+  test('[PJWRDK-BUS-U11] writes the usage, the ports, the lines of sandboxes and the PR checks in English', () => {
     document.documentElement.lang = 'en';
     const { result } = renderHook(() => useWording());
-    const { metrics } = result.current;
+    const { pull } = result.current;
     expect([
       result.current.usage(4, 1.5 * 1024 ** 3, 16 * 1024 ** 3),
       result.current.cpuShare(37.6),
@@ -328,8 +328,7 @@ describe('useWording (projects)', () => {
         tail: '',
         reused: 't-1',
       }),
-      metrics.interactionsDetail({ messages: 1, answers: 2 }),
-      metrics.details.checksDetail({ passed: 3, failed: 0, pending: 1, skipped: 0 }),
+      pull.checksDetail({ passed: 3, failed: 0, pending: 1, skipped: 0 }),
     ]).toStrictEqual([
       'CPU 4.0% of the machine · memory 1.5 GB of 16.0 GB',
       '38% of the machine',
@@ -345,15 +344,14 @@ describe('useWording (projects)', () => {
       'Show more (10 of 25)',
       'waiting',
       'unit: passed in 1min 1s · reused from t-1',
-      '3 · 1 message, 2 answers',
       '3 passed · 1 running',
     ]);
   });
 
-  test('[PJWRDK-BUS-U12] writes the lines of sandboxes and the PR counts in Portuguese', () => {
+  test('[PJWRDK-BUS-U12] writes the lines of sandboxes and the PR checks in Portuguese', () => {
     document.documentElement.lang = 'pt';
     const { result } = renderHook(() => useWording());
-    const { metrics } = result.current;
+    const { pull } = result.current;
     expect([
       result.current.usage(12, 512 * 1024 ** 2, 8 * 1024 ** 3),
       result.current.sandboxesLine(0, 3),
@@ -361,8 +359,7 @@ describe('useWording (projects)', () => {
       result.current.runStatus('cancelled'),
       result.current.waiting,
       result.current.took({ suite: 'e2e', status: 'failed', code: 1, seconds: 0.5, tail: '' }),
-      metrics.interactionsDetail({ messages: 2, answers: 1 }),
-      metrics.details.checksDetail({ passed: 1, failed: 2, pending: 0, skipped: 0 }),
+      pull.checksDetail({ passed: 1, failed: 2, pending: 0, skipped: 0 }),
     ]).toStrictEqual([
       'CPU 12% da máquina · memória 512 MB de 8,0 GB',
       '3 mudando',
@@ -370,7 +367,6 @@ describe('useWording (projects)', () => {
       'cancelada',
       'esperando',
       '<1s',
-      '3 · 2 mensagens, 1 resposta',
       '1 passou · 2 falharam',
     ]);
     document.documentElement.lang = 'en';

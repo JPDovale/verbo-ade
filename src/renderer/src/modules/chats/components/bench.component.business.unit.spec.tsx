@@ -1,4 +1,4 @@
-import { act, fireEvent, render, within } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import type { ChatTile } from '../../agents/hooks/use-chat-tiles.hook';
@@ -7,6 +7,7 @@ import { BenchComponent } from './bench.component';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { ok } from '../../../../../shared/kernel/result';
 
 const runtime: Chat['runtime'] = {
   provider: 'claude-code',
@@ -73,18 +74,17 @@ function conversationOf(state: Conversation['state']): Conversation {
   };
 }
 
-const ready = conversationOf({
-  status: 'ready',
-  history: {
-    chat: lead,
-    from: 0,
-    events: [],
-    connection: 'claude-code-pessoal',
-    running: false,
-    partial: null,
-    pending: null,
-  },
-});
+const readyHistory = {
+  chat: lead,
+  from: 0,
+  events: [],
+  connection: 'claude-code-pessoal',
+  running: false,
+  partial: null,
+  pending: null,
+};
+
+const ready = conversationOf({ status: 'ready', history: readyHistory });
 
 /** O servidor responde os harnesses como os adapters se declaram. */
 beforeEach(() => {
@@ -104,7 +104,6 @@ describe('BenchComponent', () => {
         conversation={conversationOf({ status: 'loading' })}
         crew={crew}
         list={[lead]}
-        pulls={undefined}
         tile={tile}
       />,
     );
@@ -115,13 +114,7 @@ describe('BenchComponent', () => {
   test('[BENC0-BUS-U02] out of a project, an agent chat shows its context window and that of each agent born from it, by name, folded until opened', async () => {
     document.documentElement.lang = 'en';
     const { container } = render(
-      <BenchComponent
-        conversation={ready}
-        crew={crew}
-        list={[lead, delegated]}
-        pulls={undefined}
-        tile={tile}
-      />,
+      <BenchComponent conversation={ready} crew={crew} list={[lead, delegated]} tile={tile} />,
     );
     await settled();
     const view = within(container);
@@ -135,5 +128,80 @@ describe('BenchComponent', () => {
     expect(view.getByText('Escritor: 50K / 200K · 25%').textContent).toBe(
       'Escritor: 50K / 200K · 25%',
     );
+  });
+
+  test('[BENC0-BUS-U03] in a project, reads the PR of the open chat live and shows its card', async () => {
+    document.documentElement.lang = 'en';
+    const calls: { readonly channel: string; readonly input: unknown }[] = [];
+    const answers: Record<string, unknown> = {
+      'sandboxes:list': ok({ sandboxes: [] }),
+      'tests:list': ok({ parallel: 1, suites: [], runs: [], total: 0 }),
+      'chats:spec': ok(null),
+      'chats:pull': ok({
+        pull: {
+          url: 'https://github.com/ana/loja/pull/7',
+          details: {
+            title: 'Login com e-mail',
+            state: 'open',
+            draft: false,
+            author: 'ana',
+            head: 'verbo/login',
+            base: 'main',
+            additions: 12,
+            deletions: 3,
+            changedFiles: 2,
+            commits: 1,
+            comments: 0,
+            createdAt: '2026-12-01T10:00:00.000Z',
+            checks: { passed: 0, failed: 0, pending: 0, skipped: 0 },
+            review: 'none',
+          },
+        },
+      }),
+    };
+    window.verbo = bridgeOf(
+      verboContracts,
+      ScriptedMock.answering((channel, input) => {
+        calls.push({ channel, input });
+        return Promise.resolve(answers[channel]);
+      }),
+    );
+    const inProject = { ...lead, project: '/loja' };
+    const { container } = render(
+      <BenchComponent
+        conversation={conversationOf({
+          status: 'ready',
+          history: { ...readyHistory, chat: inProject },
+        })}
+        crew={crew}
+        list={[inProject]}
+        tile={tile}
+      />,
+    );
+    const view = within(container);
+    await waitFor(() =>
+      expect(view.getByText('Login com e-mail').textContent).toBe('Login com e-mail'),
+    );
+    expect(view.getByRole('link', { name: 'Open pull request #7' }).getAttribute('href')).toBe(
+      'https://github.com/ana/loja/pull/7',
+    );
+    expect(calls.filter(({ channel }) => channel === 'chats:pull')).toStrictEqual([
+      { channel: 'chats:pull', input: { id: 'lead' } },
+    ]);
+  });
+
+  test('[BENC0-BUS-U04] out of a project, the PR is not asked for', async () => {
+    document.documentElement.lang = 'en';
+    const channels: string[] = [];
+    window.verbo = bridgeOf(
+      verboContracts,
+      ScriptedMock.answering((channel) => {
+        channels.push(channel);
+        return Promise.resolve();
+      }),
+    );
+    render(<BenchComponent conversation={ready} crew={crew} list={[lead]} tile={tile} />);
+    await settled();
+    expect(channels.includes('chats:pull')).toBe(false);
   });
 });
