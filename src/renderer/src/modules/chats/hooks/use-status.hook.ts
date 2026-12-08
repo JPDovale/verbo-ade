@@ -6,7 +6,7 @@ import { useResources, type Resource } from '../../../shared/hooks/use-resources
 /**
  * O estado de uma conversa como o servidor o apura (com os chats que trabalham para ela): o que ela
  * faz, do que mais pede a pessoa ao que menos (esperando uma aprovação, uma resposta, trabalhando,
- * abandonada, terminada sem ser vista, vista), se alguém dela trabalha ou espera, por que
+ * terminada sem ser vista, vista), se alguém dela trabalha ou espera, por que
  * não dá para arquivá-la agora e quando foi a última mensagem.
  */
 type ChatStatus = OutputOf<typeof chatsContract.statuses>['chats'][number];

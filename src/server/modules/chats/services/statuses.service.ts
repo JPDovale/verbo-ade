@@ -10,12 +10,11 @@ import type { Activity, TurnsRepository } from '../repositories/turns.repository
 type Statuses = OutputOf<typeof chatsContract.statuses>;
 type Entry = Statuses['chats'][number];
 /** O estado da conversa, do que mais pede a pessoa ao que menos. */
-function statusOf(chat: Chat, ids: readonly string[], activity: Activity): Entry['status'] {
+function statusOf(ids: readonly string[], activity: Activity): Entry['status'] {
   const any = (list: readonly string[]): boolean => ids.some((id) => list.includes(id));
   if (any(activity.approving)) return 'approval';
   if (any(activity.asking)) return 'question';
   if (any(activity.working)) return 'working';
-  if (chat.abandonedAt !== undefined) return 'abandoned';
   if (any(activity.unread)) return 'unread';
   return 'read';
 }
@@ -55,7 +54,7 @@ export class StatusesService {
         );
         return {
           id: chat.id,
-          status: statusOf(chat, ids, activity),
+          status: statusOf(ids, activity),
           busy,
           blocked: busy ? 'busy' : null,
           lastAt: lastOf(family),

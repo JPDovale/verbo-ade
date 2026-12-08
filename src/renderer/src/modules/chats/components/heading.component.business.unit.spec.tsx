@@ -51,11 +51,9 @@ function tileOf(pressed: string[]): ChatTile {
 /** A tarefa do chat, anotando cada ação pedida. */
 function taskOf(pressed: string[], extra: Partial<Task> = {}): Task {
   return {
-    abandoned: false,
     archived: false,
     busy: false,
     blocked: undefined,
-    onAbandon: (abandoned) => pressed.push(`abandon:${abandoned}`),
     onArchive: (archived) => pressed.push(`archive:${archived}`),
     onRemove: () => pressed.push('remove'),
     ...extra,
@@ -103,17 +101,10 @@ describe('HeadingComponent', () => {
     const view = within(container);
     expect(view.getByText('Olá').textContent).toBe('Olá');
     expect(view.getByText('claude-opus-5-5').textContent).toBe('claude-opus-5-5');
-    expect(labelsOf(container)).toStrictEqual([
-      'Abandon task',
-      'Archive',
-      'Delete chat',
-      'Maximize',
-      'Close',
-    ]);
-    fireEvent.click(view.getByRole('button', { name: 'Abandon task' }));
+    expect(labelsOf(container)).toStrictEqual(['Archive', 'Delete chat', 'Maximize', 'Close']);
     fireEvent.click(view.getByRole('button', { name: 'Archive' }));
     fireEvent.click(view.getByRole('button', { name: 'Delete chat' }));
-    expect(pressed).toStrictEqual(['abandon:true', 'archive:true', 'remove']);
+    expect(pressed).toStrictEqual(['archive:true', 'remove']);
   });
 
   test('[HEADIN-BUS-U03] a task still working cannot be archived, and says why', () => {
@@ -122,7 +113,7 @@ describe('HeadingComponent', () => {
       <HeadingComponent
         chat={{ ...chat, title: ' ' }}
         crew={crew}
-        task={taskOf([], { blocked: 'Still working', abandoned: true })}
+        task={taskOf([], { blocked: 'Still working' })}
         thread={thread}
         tile={tileOf([])}
       />,
@@ -130,6 +121,6 @@ describe('HeadingComponent', () => {
     const view = within(container);
     expect(view.getByText('Untitled chat').textContent).toBe('Untitled chat');
     expect(view.getByRole('button', { name: 'Still working' }).hasAttribute('disabled')).toBe(true);
-    expect(view.getByRole('button', { name: 'Resume task' }).hasAttribute('disabled')).toBe(false);
+    expect(view.getByRole('button', { name: 'Delete chat' }).hasAttribute('disabled')).toBe(false);
   });
 });

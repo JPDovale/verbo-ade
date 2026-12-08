@@ -376,4 +376,46 @@ describe('DockComponent', () => {
     expect(view.queryByRole('region', { name: 'Spec · version 1' })).toBe(null);
     docked.unmount();
   });
+
+  test('[DOCK-BUS-U13] folded, the strip keeps the spec (shown beside), the worktrees (which open the section) and the PR (a link)', async () => {
+    document.documentElement.lang = 'en';
+    localStorage.clear();
+    const bare: Sandbox = { ...login, kind: 'worktree', ports: {}, status: 'stopped', url: null };
+    const at = '2026-12-03T10:00:00.000Z';
+    const answers: Record<string, unknown> = {
+      'sandboxes:list': ok({ sandboxes: [bare] }),
+      'sandboxes:usage': ok({ usage: [] }),
+      'tests:list': ok({ parallel: 1, suites: [], runs: [], total: 0 }),
+      'chats:spec': ok({
+        root: 'polaris',
+        path: '/home/ana/.verbo-ade/chats/polaris/spec.md',
+        version: 1,
+        text: '# Spec',
+        versions: [{ version: 1, at, chat: 'chat', agent: 'deneb' }],
+      }),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
+    const docked = render(
+      <DockComponent
+        branches={[]}
+        chat="chat"
+        chats={['chat']}
+        folders={['/copias/login']}
+        project="/loja"
+        pull={PULL}
+      />,
+    );
+    const view = within(docked.container);
+    await view.findByText('Worktrees');
+    fireEvent.click(view.getByRole('button', { name: 'Hide environment' }));
+    expect(view.queryByText('Worktrees')).toBe(null);
+    expect(view.getByRole('link', { name: 'Open pull request #7' }).getAttribute('href')).toBe(
+      'https://github.com/ana/loja/pull/7',
+    );
+    fireEvent.click(view.getByRole('button', { name: 'Show the spec' }));
+    expect((await view.findByRole('heading', { name: 'Spec' })).tagName).toBe('H1');
+    fireEvent.click(view.getByRole('button', { name: 'Worktrees' }));
+    expect(view.getByText('Worktrees').tagName).toBe('P');
+    docked.unmount();
+  });
 });

@@ -23,6 +23,11 @@ export interface AsideProps {
   readonly hideLabel: string;
   /** Recolhida, o que continua à vista embaixo do botão (os pontos de estado). */
   readonly marks?: ReactNode;
+  /**
+   * No lugar de `marks`, quando o que fica à vista abre a seção (um atalho): desenha as marcas com o
+   * que a abre.
+   */
+  readonly renderMarks?: (open: () => void) => ReactNode;
   /** O que a seção mostra aberta (recolhida, nada disso é montado). */
   readonly children: ReactNode;
 }
@@ -41,6 +46,7 @@ export function Aside({
   showLabel,
   hideLabel,
   marks,
+  renderMarks,
   children,
 }: AsideProps): ReactElement {
   const place = useRef<HTMLElement>(null);
@@ -61,15 +67,15 @@ export function Aside({
     return () => observer.disconnect();
   }, []);
   const shown = open && !squeezed;
+  const reveal = (): void => {
+    setSqueezed(false);
+    if (!open) onToggle();
+  };
   const toggle = (
     <IconButton
       icon={shown ? 'fold' : 'unfold'}
       label={shown ? hideLabel : showLabel}
-      onPress={() => {
-        if (shown) return onToggle();
-        setSqueezed(false);
-        if (!open) onToggle();
-      }}
+      onPress={shown ? onToggle : reveal}
       shape="tiny"
     />
   );
@@ -94,7 +100,7 @@ export function Aside({
     <aside aria-label={label} className={STRIP} ref={place}>
       <div className="scrollbar-none flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto py-1.5">
         {!shown && toggle}
-        {marks}
+        {renderMarks ? renderMarks(reveal) : marks}
       </div>
       {shown && (
         <div className="pointer-events-none absolute inset-y-1.5 right-1.5 z-20 flex w-96 flex-col">

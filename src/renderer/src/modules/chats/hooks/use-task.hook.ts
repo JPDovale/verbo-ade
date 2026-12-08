@@ -4,16 +4,14 @@ import type { StatusOf } from './use-status.hook';
 import { useWording } from './use-wording.hook';
 
 /**
- * A tarefa de uma conversa como a barra a vê: se foi abandonada ou arquivada, por que não dá para
- * arquivá-la agora (nenhum motivo: dá) e como mudar cada uma, ou apagá-la.
+ * A tarefa de uma conversa como a barra a vê: se foi arquivada, por que não dá para arquivá-la agora
+ * (nenhum motivo: dá) e como arquivá-la (ou desarquivá-la), ou apagá-la.
  */
 export interface Task {
-  readonly abandoned: boolean;
   readonly archived: boolean;
   /** Se a conversa ou alguém dela trabalha ou espera a pessoa agora. */
   readonly busy: boolean;
   readonly blocked: string | undefined;
-  readonly onAbandon: (abandoned: boolean) => void;
   readonly onArchive: (archived: boolean) => void;
   /** Fecha as abas e apaga a conversa e os delegados dela (os delegados primeiro). */
   readonly onRemove: () => void;
@@ -52,11 +50,9 @@ export function useTask({
     const { busy, blocked: why } = statusOf(chat);
     const blocked = why === null ? undefined : reasons[why];
     return {
-      abandoned: chat.abandonedAt !== undefined,
       archived: chat.archivedAt !== undefined,
       busy,
       blocked,
-      onAbandon: (abandoned) => void library.abandon(chat.id, abandoned),
       onArchive: (archived) =>
         void library.archive(chat.id, archived).then((failure) => {
           if (archived && !failure) closeChats(ids);

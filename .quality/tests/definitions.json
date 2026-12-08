@@ -3475,15 +3475,6 @@
       },
       "level": "unit"
     },
-    "src/server/modules/chats/handlers/abandon.handler.ts": {
-      "code": "CHABNH",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
     "src/server/modules/chats/handlers/activity.handler.ts": {
       "code": "CHACTH",
       "categories": {
@@ -3666,15 +3657,6 @@
     },
     "src/server/modules/chats/repositories/turns.repository.ts": {
       "code": "CHTURN",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/chats/services/abandon.service.ts": {
-      "code": "CHABNS",
       "categories": {
         "business": true,
         "validation": false,

@@ -7,8 +7,11 @@ import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Skeleton } from '../../../design-system/primitives/skeleton.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
+import type { ChatPull } from '../../../../../shared/schemas/pull.schema';
+import { PullComponent } from '../../projects/components/pull.component';
 import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useFamily } from '../hooks/use-family.hook';
+import { usePull } from '../hooks/use-pull.hook';
 import type { Status, StatusOf } from '../hooks/use-status.hook';
 import type { Task } from '../hooks/use-task.hook';
 import { useWording, type Wording } from '../hooks/use-wording.hook';
@@ -45,7 +48,6 @@ const STATES = {
   approval: 'asking',
   question: 'asking',
   working: 'working',
-  abandoned: 'sleeping',
   unread: 'done',
   read: undefined,
 } as const;
@@ -57,7 +59,6 @@ const CALLING: ReadonlySet<Status> = new Set(['approval', 'question', 'unread'])
 function sayingOf(status: Status, wording: Wording): string | undefined {
   if (status === 'approval') return wording.asking;
   if (status === 'question') return wording.answering;
-  if (status === 'abandoned') return wording.abandoned;
   return undefined;
 }
 
@@ -97,18 +98,12 @@ function detailOf(entry: Entry, crew: Crew, wording: Wording): string {
 }
 
 /**
- * As ações da conversa no clique direito, as mesmas do cabeçalho da janela dela: abandonar (ou
- * retomar), arquivar (ou desarquivar, apagada enquanto não dá) e apagar (não enquanto trabalha).
+ * As ações da conversa no clique direito, as mesmas do cabeçalho da janela dela: arquivar (ou
+ * desarquivar, apagada enquanto não dá) e apagar (não enquanto trabalha).
  */
 function menuOf(task: Task, wording: Wording): NonNullable<NavItemProps['menu']>['items'] {
   const archiving = !task.archived;
   return [
-    {
-      id: 'abandon',
-      icon: task.abandoned ? 'resume' : 'abandon',
-      label: task.abandoned ? wording.resumeChat : wording.abandonChat,
-      onChoose: () => task.onAbandon(!task.abandoned),
-    },
     {
       id: 'archive',
       icon: archiving ? 'archive' : 'unarchive',
@@ -129,15 +124,18 @@ function menuOf(task: Task, wording: Wording): NonNullable<NavItemProps['menu']>
 }
 
 /**
- * O que vai à direita de um item: o sinal do estado (enquanto trabalha ou pede a pessoa) e, num
- * orquestrador, o botão que recolhe ou mostra os agentes da sala.
+ * O que vai à direita de um item: o sinal do estado (enquanto trabalha ou pede a pessoa), o PR da
+ * branch dele (passar o mouse mostra o cartão; pressionar o abre) e, num orquestrador, o botão que
+ * recolhe ou mostra os agentes da sala.
  */
 function Accessory({
   status,
+  pull,
   folded,
   onFold,
 }: {
   readonly status: Status;
+  readonly pull: ChatPull | null;
   readonly folded: boolean | undefined;
   readonly onFold: () => void;
 }): ReactElement {
@@ -145,6 +143,7 @@ function Accessory({
   return (
     <>
       {(status === 'working' || CALLING.has(status)) && <MarkComponent status={status} />}
+      <PullComponent compact pull={pull} />
       {folded !== undefined && (
         <IconButton
           icon={folded ? 'unfoldTree' : 'foldTree'}
@@ -161,11 +160,11 @@ function Accessory({
 /**
  * Um chat na barra: com quem ele conversa (o rosto do agente, a marca da sala ou a do provedor, no
  * estado dele), o título e, embaixo, o agente (com a branch da tarefa), a sala ou o modelo, com o que
- * ele espera da pessoa na frente. À direita, o sinal do estado. Quando ele delegou tarefas, é o orquestrador da sala: o rosto é o dele, o que os outros
- * fazem conta para ele e cada um deles tem a própria linha na árvore embaixo, que um botão à direita
- * recolhe e mostra. Enquanto os agentes e as
- * salas do lugar não chegam, o esboço dele, do mesmo tamanho: o rosto e a linha de baixo não trocam na
- * frente da pessoa.
+ * ele espera da pessoa na frente. À direita, o sinal do estado e o PR da branch dele. Quando ele
+ * delegou tarefas, é o orquestrador da sala: o rosto é o dele, o que os outros fazem conta para ele e
+ * cada um deles tem a própria linha na árvore embaixo, que um botão à direita recolhe e mostra.
+ * Enquanto os agentes e as salas do lugar não chegam, o esboço dele, do mesmo tamanho: o rosto e a
+ * linha de baixo não trocam na frente da pessoa.
  */
 function Item({
   entry,
@@ -189,14 +188,16 @@ function Item({
 }): ReactElement {
   const wording = useWording();
   const { chat, members } = entry;
+  // Só um chat de projeto tem branch (a da tarefa, ou a da cópia em que itera) e, nela, um PR.
+  const pull = usePull(chat.id, chat.project !== undefined);
   // Os subagentes contam no estado e na última mensagem, mas não mudam a linha de baixo.
   const agents = { chat, members: members.filter((one) => one.subagent === undefined) };
   if (crew.loading === true) return <Skeleton rows={1} />;
   const saying = sayingOf(status, wording);
   const detail = detailOf(agents, crew, wording);
-  const quiet = folded === undefined && !signals(status);
+  const quiet = folded === undefined && !signals(status) && pull === null;
   const accessory = quiet ? undefined : (
-    <Accessory folded={folded} onFold={onFold} status={status} />
+    <Accessory folded={folded} onFold={onFold} pull={pull} status={status} />
   );
   return (
     <NavItem
@@ -231,7 +232,6 @@ const URGENCY: Readonly<Record<Status, number>> = {
   unread: 4,
   working: 3,
   read: 2,
-  abandoned: 0,
 };
 
 /**
@@ -415,7 +415,6 @@ const BAND_OF: Readonly<Record<Status, Band>> = {
   question: 'waiting',
   unread: 'unread',
   read: 'recent',
-  abandoned: 'recent',
   working: 'running',
 };
 

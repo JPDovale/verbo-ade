@@ -95,7 +95,7 @@ export const chatsContract = defineContract('chats', {
   /**
    * O estado de cada conversa, com os chats que trabalham para ela (os delegados e os subagentes),
    * do que mais pede a pessoa ao que menos: esperando uma aprovação, uma resposta, trabalhando,
-   * abandonada, terminada sem ser vista, ou vista. Também se ela ou alguém dela trabalha ou
+   * terminada sem ser vista, ou vista. Também se ela ou alguém dela trabalha ou
    * espera a pessoa, por que não dá para arquivá-la agora (nenhum motivo: dá) e quando foi a última
    * mensagem dela ou de quem trabalha para ela. A barra e a aba do chat só mostram.
    */
@@ -105,7 +105,7 @@ export const chatsContract = defineContract('chats', {
       chats: z.array(
         z.strictObject({
           id: chatIdSchema,
-          status: z.enum(['approval', 'question', 'working', 'abandoned', 'unread', 'read']),
+          status: z.enum(['approval', 'question', 'working', 'unread', 'read']),
           busy: z.boolean(),
           blocked: z.enum(['busy']).nullable(),
           lastAt: z.string().min(1),
@@ -122,18 +122,10 @@ export const chatsContract = defineContract('chats', {
     output: z.strictObject({ id: chatIdSchema, archived: z.boolean() }),
   },
   /**
-   * Abandona a tarefa do chat (ou a retoma): ela fica encerrada sem seguir adiante, e o que ainda
-   * roda nela, nele ou nos que ele delegou, é interrompido. Uma mensagem nova também a retoma.
-   */
-  /**
    * O pull request da branch do chat (a da cópia de trabalho dele), lido agora no GitHub pela conta
    * conectada que tiver acesso; `null` sem cópia, sem PR ou sem conta que o veja. Nada fica gravado.
    */
   pull: { input: byId, output: z.strictObject({ pull: chatPullSchema.nullable() }) },
-  abandon: {
-    input: z.strictObject({ id: chatIdSchema, abandoned: z.boolean() }),
-    output: z.strictObject({ id: chatIdSchema, abandoned: z.boolean() }),
-  },
   /** A pessoa viu o chat: ele deixa de ser não lido (`seen: false` quando já era lido). */
   seen: { input: byId, output: z.strictObject({ id: chatIdSchema, seen: z.boolean() }) },
   /**

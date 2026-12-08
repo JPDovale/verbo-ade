@@ -23,7 +23,7 @@ afterEach(() => {
 
 /**
  * O agente `lead`, que delegou a `dev` (que chamou o subagente `sub`); o chat livre `free`, que
- * chamou o agente `called` (que não fica com ele); e `done`, abandonado.
+ * chamou o agente `called` (que não fica com ele); e `done`, que terminou um turno sem ser visto.
  */
 function world() {
   const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-statuses-'));
@@ -42,7 +42,7 @@ function world() {
   transcripts.save({ ...base, id: 'sub', subagent: { caller: 'dev', label: 'busca' } });
   transcripts.save({ ...base, id: 'free' });
   transcripts.save({ ...base, id: 'called', subject: agent, parent: 'free' });
-  transcripts.save({ ...base, id: 'done', abandonedAt: '2026-11-26T10:30:00.000Z' });
+  transcripts.save({ ...base, id: 'done' });
   const turns = new TurnsRepository();
   const service = new StatusesService(transcripts, turns);
   return { turns, service };
@@ -73,7 +73,7 @@ describe('StatusesService', () => {
       'working',
     ]);
     expect(statuses && statuses['done']).toStrictEqual({
-      status: 'abandoned',
+      status: 'unread',
       busy: false,
       blocked: null,
       lastAt: '2026-11-26T10:00:00.000Z',

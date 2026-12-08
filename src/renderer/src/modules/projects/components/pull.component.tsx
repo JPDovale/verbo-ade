@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
 import { Dot } from '../../../design-system/primitives/dot.primitive';
+import { HoverCard } from '../../../design-system/primitives/hover-card.primitive';
 import type { IconName } from '../../../design-system/primitives/icon.primitive';
 import { Link } from '../../../design-system/primitives/link.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
@@ -47,23 +48,58 @@ function placeOf(url: string): { readonly repo: string; readonly number: string 
   return { repo: `${owner}/${name}`, number };
 }
 
-/** O cartão do PR (sem PR, nenhum). */
-export function PullComponent({ pull }: { readonly pull: ChatPull | null }): ReactElement | null {
-  return pull === null ? null : <PullCard pull={pull} />;
+/** Como o PR aparece: o desenho e a cor do estado dele. */
+function lookOf(pull: ChatPull): { readonly shown: Shown; readonly look: (typeof LOOKS)[Shown] } {
+  const { details } = pull;
+  const shown: Shown = details.state === 'open' && details.draft ? 'draft' : details.state;
+  return { shown, look: LOOKS[shown] };
 }
 
 /**
- * O PR da branch do chat como o GitHub o vê agora, compacto na seção lateral: a linha que o abre no
- * navegador (o número, o repositório e o estado), o título com quem abriu e as branches, as linhas
- * adicionadas e removidas com os arquivos, os checks do último commit e a revisão.
+ * O PR da branch do chat (sem PR, nenhum). Na seção lateral aberta, o cartão com o título; `compact`
+ * (a seção recolhida, uma linha da barra lateral), só o ícone do estado, que abre o PR no navegador
+ * e, ao passar o mouse, mostra o mesmo cartão.
+ */
+export function PullComponent({
+  pull,
+  compact = false,
+}: {
+  readonly pull: ChatPull | null;
+  readonly compact?: boolean;
+}): ReactElement | null {
+  const { pull: wording } = useWording();
+  if (pull === null) return null;
+  if (!compact)
+    return (
+      <Field title={wording.title}>
+        <PullCard pull={pull} />
+      </Field>
+    );
+  const { number } = placeOf(pull.url);
+  return (
+    <HoverCard content={<PullCard pull={pull} />} width="wide">
+      <Link
+        hint={false}
+        href={pull.url}
+        icon={lookOf(pull).look.icon}
+        label={wording.open(number)}
+        variant="icon"
+      />
+    </HoverCard>
+  );
+}
+
+/**
+ * O PR da branch do chat como o GitHub o vê agora: a linha que o abre no navegador (o número, o
+ * repositório e o estado), o título com quem abriu e as branches, as linhas adicionadas e removidas
+ * com os arquivos, os checks do último commit e a revisão.
  */
 function PullCard({ pull }: { readonly pull: ChatPull }): ReactElement {
   const { pull: wording } = useWording();
   const formats = useFormats();
   const { details } = pull;
   const { repo, number } = placeOf(pull.url);
-  const shown: Shown = details.state === 'open' && details.draft ? 'draft' : details.state;
-  const look = LOOKS[shown];
+  const { shown, look } = lookOf(pull);
   const { checks } = details;
   const counted = checks.passed + checks.failed + checks.pending > 0;
   const checksLine = counted ? wording.checksDetail(checks) : wording.noChecks;
@@ -74,7 +110,7 @@ function PullCard({ pull }: { readonly pull: ChatPull }): ReactElement {
     `${details.head} → ${details.base}`,
   ].filter(Boolean);
   return (
-    <Field title={wording.title}>
+    <>
       <Link hint href={pull.url} icon={look.icon} label={wording.open(number)} variant="row">
         <Text inline size="small">{`#${number}`}</Text>
         <Text inline size="small" tone="faint">
@@ -114,6 +150,6 @@ function PullCard({ pull }: { readonly pull: ChatPull }): ReactElement {
           {wording.reviews[details.review]}
         </Text>
       </Stack>
-    </Field>
+    </>
   );
 }

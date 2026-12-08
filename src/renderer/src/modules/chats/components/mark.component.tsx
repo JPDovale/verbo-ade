@@ -6,7 +6,7 @@ import { useWording } from '../hooks/use-wording.hook';
 
 /**
  * O sinal do estado de uma conversa: um ponto da cor dele, ou a estrela de trabalhando (terminada e
- * vista, ou abandonada, nenhum). O mesmo na barra lateral e na aba do chat.
+ * vista, nenhum). O mesmo na barra lateral e na aba do chat.
  */
 export function MarkComponent({ status }: { readonly status: Status }): ReactElement | null {
   const wording = useWording();

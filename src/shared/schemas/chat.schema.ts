@@ -140,8 +140,6 @@ const chatFrontmatterSchema = z.strictObject({
   lastAt: z.string().min(1).optional(),
   /** Quando a pessoa arquivou o chat: some da barra. */
   archivedAt: z.string().min(1).optional(),
-  /** Quando a pessoa abandonou a tarefa: ela conta como encerrada sem seguir adiante. */
-  abandonedAt: z.string().min(1).optional(),
   /** O uso da janela de contexto no fim do último turno (a seção lateral mostra). */
   context: contextSchema.optional(),
 });

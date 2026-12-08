@@ -1,6 +1,7 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
 import { Aside } from '../../../design-system/primitives/aside.primitive';
+import { HoverCard } from '../../../design-system/primitives/hover-card.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -22,17 +23,37 @@ import { SpecComponent } from './spec.component';
 import { StatusComponent } from './status.component';
 import { VerdictComponent } from './verdict.component';
 
-/** Recolhida, um ponto por sandbox e um por execução de teste: dá para ver o estado sem abrir. */
+/**
+ * Recolhida, o que dá para ver e usar sem abrir: a spec (abre ao lado), as worktrees (passar o mouse
+ * as lista, com o botão de iniciar cada uma), um ponto por sandbox e um por execução de teste, e o PR
+ * (passar o mouse mostra o cartão dele; pressionar o abre no navegador).
+ */
 function Marks({
   dock,
-  hasPull,
+  pull,
+  spec,
+  onSpec,
+  onOpen,
 }: {
   readonly dock: Dock;
-  readonly hasPull: boolean;
+  readonly pull: ChatPull | null;
+  readonly spec: SpecState;
+  readonly onSpec: () => void;
+  /** Abre a seção (onde cada worktree tem o botão de iniciar). */
+  readonly onOpen: () => void;
 }): ReactElement {
   const wording = useWording();
+  const chatWording = useChatWording();
   return (
     <>
+      {spec.status === 'ready' && spec.spec.versions.length > 0 && (
+        <IconButton icon="spec" label={chatWording.showSpec} onPress={onSpec} shape="tiny" />
+      )}
+      {dock.worktrees.length > 0 && (
+        <HoverCard content={<Worktrees dock={dock} />}>
+          <IconButton icon="worktree" label={wording.worktrees} onPress={onOpen} shape="tiny" />
+        </HoverCard>
+      )}
       {dock.sandboxes.length > 0 && <Icon name="terminal" size="tiny" tone="faint" />}
       {dock.sandboxes.map((sandbox) => (
         <StatusComponent health={sandbox.health} key={sandbox.id} status={sandbox.status} />
@@ -45,7 +66,7 @@ function Marks({
           status={run.status}
         />
       ))}
-      {hasPull && <Icon name="pull" size="tiny" tone="faint" />}
+      <PullComponent compact pull={pull} />
     </>
   );
 }
@@ -252,25 +273,24 @@ export function DockComponent({
     dock.sandboxes.length + dock.worktrees.length + dock.runs.length > 0 ||
     dock.failed !== undefined;
   const papers = pull !== null || spec.status === 'ready';
+  const showSpec = (): void =>
+    setSide((current) => (current && 'spec' in current ? undefined : { spec: source.chat }));
   if (!environment && !papers && contexts.length === 0) return null;
   return (
     <>
       <Beside dock={dock} onHide={() => setSide(undefined)} side={side} />
       <Aside
         label={wording.dock}
-        marks={<Marks dock={dock} hasPull={pull !== null} />}
+        renderMarks={(open) => (
+          <Marks dock={dock} onOpen={open} onSpec={showSpec} pull={pull} spec={spec} />
+        )}
         onToggle={dock.toggle}
         open={dock.open}
         hideLabel={wording.hideDock}
         showLabel={wording.showDock}
       >
         <ContextComponent contexts={contexts} face={renderFace} nameOf={nameOf} />
-        <Spec
-          onShow={() =>
-            setSide((current) => (current && 'spec' in current ? undefined : { spec: source.chat }))
-          }
-          spec={spec}
-        />
+        <Spec onShow={showSpec} spec={spec} />
         <Worktrees dock={dock} />
         <Sandboxes
           dock={dock}

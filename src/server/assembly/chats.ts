@@ -1,6 +1,5 @@
 import type { Job } from '../../shared/kernel/job';
 import { ok } from '../../shared/kernel/result';
-import { AbandonHandler } from '../modules/chats/handlers/abandon.handler';
 import { ActivityHandler } from '../modules/chats/handlers/activity.handler';
 import { AnswerHandler } from '../modules/chats/handlers/answer.handler';
 import { ArchiveHandler } from '../modules/chats/handlers/archive.handler';
@@ -21,7 +20,6 @@ import { LinksRepository } from '../modules/chats/repositories/links.repository'
 import { SpecsRepository } from '../modules/chats/repositories/specs.repository';
 import { TranscriptsRepository } from '../modules/chats/repositories/transcripts.repository';
 import { TurnsRepository } from '../modules/chats/repositories/turns.repository';
-import { AbandonService } from '../modules/chats/services/abandon.service';
 import { ActivityService } from '../modules/chats/services/activity.service';
 import { AidesService } from '../modules/chats/services/aides.service';
 import { AnswerService } from '../modules/chats/services/answer.service';
@@ -285,7 +283,6 @@ export function chats(base: Base, needs: ChatsNeeds): Assembled<Chats> {
       new SeenHandler(new SeenService(turns)),
       new StatusesHandler(new StatusesService(transcripts, turns)),
       new ArchiveHandler(new ArchiveService(transcripts, turns, clock)),
-      new AbandonHandler(new AbandonService(transcripts, turn.stop, clock)),
       new PullHandler(new PullService(transcripts, needs.sandboxes.own, needs.codeHost.pulls)),
       new SpecHandler(spec),
       new RemoveHandler(new RemoveService(transcripts, links, turns)),

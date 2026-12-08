@@ -114,7 +114,6 @@ export interface Wording {
   readonly answering: string;
   readonly busy: string;
   readonly unread: string;
-  readonly abandoned: string;
   /** Os chats arquivados, guardados no fim da barra. */
   /** As conversas arquivadas de um lugar, na galeria. */
   readonly archivedChats: string;
@@ -131,8 +130,6 @@ export interface Wording {
   readonly unarchiveChat: string;
   /** Por que a tarefa não pode ser arquivada agora. */
   readonly archiveBusy: string;
-  readonly abandonChat: string;
-  readonly resumeChat: string;
   /** O que aparece embaixo do nome de uma conversa com uma sala, na barra. */
   readonly room: (name: string) => string;
   /** Na conversa de vários agentes: parar um deles. */
@@ -267,7 +264,6 @@ export const enCatalog: Wording = {
   answering: 'Waiting for your answer',
   busy: 'Working',
   unread: 'Finished, unread',
-  abandoned: 'Abandoned',
   archivedChats: 'Archived conversations',
   noArchived: 'No archived conversation here.',
   archivedOn: (date) => `Archived on ${date}`,
@@ -278,8 +274,6 @@ export const enCatalog: Wording = {
   conversations: (count) => `×${String(count)}`,
   unarchiveChat: 'Unarchive',
   archiveBusy: 'Still working: wait or stop it before archiving',
-  abandonChat: 'Abandon task',
-  resumeChat: 'Resume task',
   room: (name) => `Room ${name}`,
   stopAgent: (name) => `Stop ${name}`,
   askedBy: (name) => `${name} is waiting for you`,

@@ -86,7 +86,6 @@ function libraryOf(asked: Asked): Library {
     },
     remove: () => Promise.resolve(),
     archive: () => DONE,
-    abandon: () => DONE,
   };
 }
 
