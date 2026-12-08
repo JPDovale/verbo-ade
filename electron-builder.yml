@@ -17,6 +17,9 @@ asarUnpack:
   # Os CLIs nativos que os SDKs dos provedores rodam: binários não executam de dentro do asar.
   - node_modules/@anthropic-ai/claude-agent-sdk-*/**
   - node_modules/@openai/codex*/**
+  # O addon do modelo de fala (sherpa-onnx) e as bibliotecas dele: o sistema só carrega um .node
+  # e um .so/.dylib/.dll de fora do asar.
+  - node_modules/sherpa-onnx-*/**
 win:
   executableName: verbo-ade
   target:

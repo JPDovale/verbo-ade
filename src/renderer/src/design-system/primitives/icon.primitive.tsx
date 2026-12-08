@@ -33,6 +33,8 @@ import {
   KeyRound,
   LoaderCircle,
   LogIn,
+  Mic,
+  AudioLines,
   Maximize2,
   Minimize2,
   Minus,
@@ -148,6 +150,10 @@ const ICONS = {
   reload: RotateCw,
   /** Uma versão nova do app, baixada e pronta para instalar. */
   update: Download,
+  /** Ditar: gravar a voz e transcrever. */
+  record: Mic,
+  /** A transcrição de voz (a página das gravações). */
+  transcription: AudioLines,
 } as const;
 
 /* Cada classe opcional já traz o espaço antes dela: a classe final não sobra espaço nenhum. */

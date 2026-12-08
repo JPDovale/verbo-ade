@@ -26,6 +26,7 @@ import * as survival from './assembly/survival';
 import { systemService } from './assembly/system';
 import { terminals } from './assembly/terminals';
 import { tests } from './assembly/tests';
+import { transcription } from './assembly/transcription';
 import { triggers } from './assembly/triggers';
 
 /**
@@ -111,6 +112,7 @@ function assemble(base: Base) {
     settings(base, known.exports, linked.exports),
     server,
     machine(),
+    transcription(base),
   ];
   return { modules, sandboxes: boxes.exports, host: server.exports };
 }

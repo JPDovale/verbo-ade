@@ -14,6 +14,7 @@ import { settingsContract } from '../contracts/settings.contract';
 import { systemContract } from '../contracts/system.contract';
 import { terminalsContract, terminalsEvents } from '../contracts/terminals.contract';
 import { testsContract, testsEvents } from '../contracts/tests.contract';
+import { transcriptionContract, transcriptionEvents } from '../contracts/transcription.contract';
 import { triggersContract, triggersEvents } from '../contracts/triggers.contract';
 import { updatesContract, updatesEvents } from '../contracts/updates.contract';
 import { windowContract } from '../contracts/window.contract';
@@ -37,6 +38,7 @@ export const verboContracts = {
   system: systemContract,
   terminals: terminalsContract,
   tests: testsContract,
+  transcription: transcriptionContract,
   triggers: triggersContract,
   updates: updatesContract,
   window: windowContract,
@@ -52,6 +54,7 @@ export const verboEvents = {
   sandboxes: sandboxesEvents,
   terminals: terminalsEvents,
   tests: testsEvents,
+  transcription: transcriptionEvents,
   triggers: triggersEvents,
   updates: updatesEvents,
 };
