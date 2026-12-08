@@ -119,6 +119,7 @@ export const ptCatalog: Wording = {
   archiveChat: 'Arquivar',
   foldRoom: 'Recolher quem trabalha para ela',
   unfoldRoom: 'Mostrar quem trabalha para ela',
+  conversations: (count) => `×${String(count)}`,
   unarchiveChat: 'Desarquivar',
   archiveOpenPull: 'Tem um PR aberto: arquive depois do merge',
   archiveBusy: 'Ainda trabalhando: espere ou interrompa antes de arquivar',

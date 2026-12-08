@@ -11,7 +11,8 @@ describe('Aside', () => {
         marks={<span>ponto</span>}
         onToggle={() => toggled.push('toggle')}
         open
-        toggleLabel="Recolher"
+        hideLabel="Recolher"
+        showLabel="Mostrar"
       >
         <p>sandbox</p>
       </Aside>,
@@ -37,7 +38,8 @@ describe('Aside', () => {
         marks={<span>ponto</span>}
         onToggle={() => {}}
         open={false}
-        toggleLabel="Mostrar"
+        hideLabel="Recolher"
+        showLabel="Mostrar"
       >
         <p>sandbox</p>
       </Aside>,
@@ -48,5 +50,31 @@ describe('Aside', () => {
     );
     expect(section.textContent).toBe('ponto');
     expect(within(container).getByRole('button', { name: 'Mostrar' }).tagName).toBe('BUTTON');
+  });
+
+  test('[ASIDE-BUS-U03] in a narrow window it starts folded even when left open, and the button opens it', () => {
+    const toggled: string[] = [];
+    const narrow = document.body.appendChild(document.createElement('div'));
+    Object.defineProperty(narrow, 'clientWidth', { value: 800 });
+    const { container } = render(
+      <Aside
+        hideLabel="Recolher"
+        label="Ambiente"
+        onToggle={() => toggled.push('toggle')}
+        open
+        showLabel="Mostrar"
+      >
+        <p>sandbox</p>
+      </Aside>,
+      { container: narrow },
+    );
+    const view = within(container);
+    expect(view.queryByText('sandbox')).toBe(null);
+    fireEvent.click(view.getByRole('button', { name: 'Mostrar' }));
+    expect(view.getByText('sandbox').tagName).toBe('P');
+    expect(toggled).toStrictEqual([]);
+    fireEvent.click(view.getByRole('button', { name: 'Recolher' }));
+    expect(toggled).toStrictEqual(['toggle']);
+    narrow.remove();
   });
 });

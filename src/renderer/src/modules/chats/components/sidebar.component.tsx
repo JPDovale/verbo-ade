@@ -5,6 +5,7 @@ import { NavSection } from '../../../design-system/primitives/nav-section.primit
 import { NavTree } from '../../../design-system/primitives/nav-tree.primitive';
 import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Skeleton } from '../../../design-system/primitives/skeleton.primitive';
+import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import type { PullView } from '../../../../../shared/schemas/metrics.schema';
 import { PullComponent } from '../../projects/components/pull.component';
@@ -267,32 +268,90 @@ function signals(status: Status): boolean {
   return status === 'working' || CALLING.has(status);
 }
 
+/** Quanto cada estado pede a pessoa: o que pede mais fala pelo agente na árvore. */
+const URGENCY: Readonly<Record<Status, number>> = {
+  approval: 5,
+  question: 5,
+  unread: 4,
+  working: 3,
+  read: 2,
+  concluded: 1,
+  abandoned: 0,
+};
+
 /**
- * Um agente que trabalha para o orquestrador, na árvore embaixo dele: o rosto, no estado dele, e o
- * nome (o título da conversa, se o agente não existe mais) e, enquanto pede, o sinal.
+ * As conversas de um mesmo agente na sala, juntas: cada tarefa que ele recebeu é uma conversa, e o
+ * agente aparece uma vez só, do mais velho ao mais novo.
+ */
+function byAgent(delegates: readonly Chat[]): Chat[][] {
+  const groups = new Map<string, Chat[]>();
+  for (const one of delegates) {
+    const key = one.subject?.slug ?? one.id;
+    groups.set(key, [...(groups.get(key) ?? []), one]);
+  }
+  return [...groups.values()];
+}
+
+/**
+ * Um agente que trabalha para o orquestrador, na árvore embaixo dele, uma vez só por mais tarefas que
+ * tenha recebido: o rosto e o estado da conversa dele que mais pede a pessoa (empatadas, a mais nova),
+ * o nome (o título da conversa, se o agente não existe mais), quantas conversas ele tem e, enquanto
+ * pede, o sinal. Pressionar abre essa conversa; o clique direito lista todas, para abrir qualquer uma.
  */
 function Delegate({
-  chat,
+  chats,
   crew,
-  status,
+  statusOf,
   opened,
   onOpen,
 }: {
-  readonly chat: Chat;
+  readonly chats: readonly Chat[];
   readonly crew: Crew;
-  readonly status: Status;
+  readonly statusOf: (chat: Chat) => Status;
   readonly opened: SidebarProps['opened'];
   readonly onOpen: SidebarProps['onOpen'];
-}): ReactElement {
+}): ReactElement | null {
   const wording = useWording();
+  // A ordem se mantém entre os empatados: a última é a mais nova.
+  const chat = chats
+    .toSorted((one, other) => URGENCY[statusOf(one)] - URGENCY[statusOf(other)])
+    .at(-1);
+  if (chat === undefined) return null;
+  const status = statusOf(chat);
   const agent = crew.agents.find((one) => one.slug === chat.subject?.slug);
+  const name = agent?.name ?? (chat.title.trim() || wording.untitled);
+  const count = chats.length > 1 && (
+    <Text inline numeric size="small" tone="faint">
+      {wording.conversations(chats.length)}
+    </Text>
+  );
   return (
     <NavItem
-      accessory={signals(status) ? <MarkComponent status={status} /> : undefined}
-      active={opened.includes(chat.id)}
+      accessory={
+        count || signals(status) ? (
+          <>
+            {signals(status) && <MarkComponent status={status} />}
+            {count}
+          </>
+        ) : undefined
+      }
+      active={chats.some((one) => opened.includes(one.id))}
       emphasis={CALLING.has(status)}
-      label={agent?.name ?? (chat.title.trim() || wording.untitled)}
+      label={name}
       leading={<FaceComponent chat={chat} crew={crew} size="small" state={STATES[status]} />}
+      menu={
+        chats.length > 1
+          ? {
+              title: name,
+              items: chats.toReversed().map((one) => ({
+                id: one.id,
+                icon: 'chats' as const,
+                label: one.title.trim() || wording.untitled,
+                onChoose: () => onOpen(one.id),
+              })),
+            }
+          : undefined
+      }
       onPress={() => onOpen(chat.id)}
     />
   );
@@ -351,7 +410,8 @@ function branched(
 
 /**
  * Quem trabalha para a conversa, numa árvore embaixo do item, do mais velho ao mais novo, como os
- * arquivos de uma pasta: primeiro os agentes da sala, depois os subagentes; a pessoa recolhe a árvore.
+ * arquivos de uma pasta: primeiro os agentes da sala (cada um uma vez, com as conversas dele juntas),
+ * depois os subagentes; a pessoa recolhe a árvore.
  */
 function Tree({
   entry,
@@ -373,14 +433,14 @@ function Tree({
   if (folded || crew.loading === true || delegates.length + helpers.length === 0) return null;
   return (
     <NavTree>
-      {delegates.map((one) => (
+      {byAgent(delegates).map((group) => (
         <Delegate
-          chat={one}
+          chats={group}
           crew={crew}
-          key={one.id}
+          key={group[0]?.id}
           onOpen={onOpen}
           opened={opened}
-          status={statusOf(one)}
+          statusOf={statusOf}
         />
       ))}
       {helpers.map((one) => (

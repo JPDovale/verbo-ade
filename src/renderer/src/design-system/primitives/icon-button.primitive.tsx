@@ -22,6 +22,8 @@ const SHAPES = {
   small: 'size-8 rounded-md',
   /** As ações do cabeçalho de uma janela (maximizar, fechar, apagar). */
   tiny: 'size-6 rounded-md',
+  /** As ações de uma caixa de escrita (gravar, parar, enviar): discretas ao lado do texto. */
+  field: 'size-7 rounded-md',
 } as const;
 const ICON_SIZES = {
   square: 'medium',
@@ -29,6 +31,7 @@ const ICON_SIZES = {
   window: 'tiny',
   small: 'small',
   tiny: 'tiny',
+  field: 'tiny',
 } as const;
 
 export interface IconButtonProps {

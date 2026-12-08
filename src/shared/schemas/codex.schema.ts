@@ -486,3 +486,45 @@ export function appToolsOf({
     : [];
   return [...delegate, ...tools, ...commandTools(commands)];
 }
+
+/**
+ * O que o Codex carrega antes da conversa, em tokens: as instruções dele e as ferramentas que vêm com
+ * ele (o shell, o apply_patch, o plano). Estimado pelas primeiras leituras de chats curtos.
+ */
+const CODEX_BASE = 10_000;
+/** Quantos caracteres valem um token, na estimativa. */
+const CHARS_PER_TOKEN = 4;
+
+/** Os tokens de um texto, estimados. */
+function tokensOf(text: string): number {
+  return Math.ceil(text.length / CHARS_PER_TOKEN);
+}
+
+/** O que uma ferramenta do app ocupa no contexto: o nome, a descrição e a entrada, em JSON Schema. */
+function toolTokens(tool: AppTool): number {
+  return tokensOf(`${tool.name}${tool.description}${JSON.stringify(z.toJSONSchema(tool.input))}`);
+}
+
+/**
+ * As partes de uma leitura do Codex, que só dá o total, estimadas: o prompt de sistema (o dele e as
+ * instruções do agente), os MCPs (as ferramentas do app) e as mensagens (o resto do que está em uso).
+ * Nenhuma passa do total.
+ */
+export function codexPartsOf(
+  used: number,
+  {
+    instructions,
+    tools,
+  }: { readonly instructions?: string | undefined; readonly tools: readonly AppTool[] },
+): { part: 'system' | 'mcp' | 'messages'; tokens: number }[] {
+  const mcp = Math.min(
+    used,
+    tools.reduce((sum, tool) => sum + toolTokens(tool), 0),
+  );
+  const system = Math.min(used - mcp, CODEX_BASE + tokensOf(instructions ?? ''));
+  return [
+    { part: 'system', tokens: system },
+    { part: 'mcp', tokens: mcp },
+    { part: 'messages', tokens: used - mcp - system },
+  ];
+}

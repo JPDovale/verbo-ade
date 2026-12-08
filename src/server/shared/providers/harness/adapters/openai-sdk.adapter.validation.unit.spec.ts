@@ -7,7 +7,11 @@ import {
   type AppTool,
   type Turn,
 } from '../../../../../shared/schemas/chat.schema';
-import { appToolsOf, commandHooksOf } from '../../../../../shared/schemas/codex.schema';
+import {
+  appToolsOf,
+  codexPartsOf,
+  commandHooksOf,
+} from '../../../../../shared/schemas/codex.schema';
 import { OpenaiSdkAdapter, type OpenaiSdkOptions } from './openai-sdk.adapter';
 
 type Script = Readonly<Record<string, readonly string[]>>;
@@ -257,5 +261,31 @@ describe('OpenaiSdkAdapter app tools', () => {
     );
     expect(await delegate?.start({ agent: 'escritor', task: 'Um conto' })).toBe('feito');
     expect(calls).toStrictEqual([{ agent: 'escritor', task: 'Um conto' }]);
+  });
+});
+
+describe('codexPartsOf', () => {
+  test('[CODEX-VAL-U06] the total of Codex splits into an estimated system prompt (its own and the instructions), the app tools and the messages, none past the total', () => {
+    const tool = {
+      name: 'sandbox_start',
+      description: 'Sobe a aplicação.',
+      input: z.object({ path: z.string().optional() }),
+      start: () => Promise.resolve(''),
+    };
+    const [system, mcp, messages] = codexPartsOf(50_000, {
+      instructions: 'x'.repeat(4000),
+      tools: [tool],
+    });
+    expect([system, mcp?.part, messages?.part]).toStrictEqual([
+      { part: 'system', tokens: 11_000 },
+      'mcp',
+      'messages',
+    ]);
+    expect((mcp?.tokens ?? 0) > 0 && 50_000 - 11_000 - (mcp?.tokens ?? 0)).toBe(messages?.tokens);
+    expect(codexPartsOf(3000, { tools: [] })).toStrictEqual([
+      { part: 'system', tokens: 3000 },
+      { part: 'mcp', tokens: 0 },
+      { part: 'messages', tokens: 0 },
+    ]);
   });
 });

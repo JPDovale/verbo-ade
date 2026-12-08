@@ -466,7 +466,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
     expect(server.killed).toStrictEqual(['kill']);
   });
 
-  test('[CODEX-CTR-U07] a message, a reasoning or an output still arriving grows piece by piece; the end of the turn tells the context of the last request', async () => {
+  test('[CODEX-CTR-U07] a message, a reasoning or an output still arriving grows piece by piece; the end of the turn tells the context of the last request, with the parts estimated', async () => {
     const delta = (kind: string, itemId: string, text: string): string =>
       notice(`item/${kind}`, { itemId, delta: text });
     const tokens = (totalTokens: number, modelContextWindow: number | null): string =>
@@ -496,7 +496,16 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       { type: 'partial', kind: 'text', text: 'Um arq' },
       { type: 'result', call: 'c1', ok: true, summary: 'a.txt', output: 'a.txt\n' },
       { type: 'text', text: 'Um arquivo.' },
-      { type: 'usage', used: 5400, limit: 258_400 },
+      {
+        type: 'usage',
+        used: 5400,
+        limit: 258_400,
+        parts: [
+          { part: 'system', tokens: 5400 },
+          { part: 'mcp', tokens: 0 },
+          { part: 'messages', tokens: 0 },
+        ],
+      },
     ]);
   });
 

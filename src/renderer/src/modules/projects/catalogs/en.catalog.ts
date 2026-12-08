@@ -239,10 +239,6 @@ export interface Wording {
   readonly contextUsed: (used: string, limit: string, share: string) => string;
   /** Um agente da conversa ainda sem leitura da janela: ela chega no fim do turno dele. */
   readonly contextPending: string;
-  /** A janela lida só pelo total: a leitura não veio em partes (o Codex só dá o total). */
-  readonly contextTotalOnly: string;
-  /** A janela lida no meio do turno: só o total da última resposta, as partes no fim dele. */
-  readonly contextLive: string;
   readonly branch: string;
   readonly detached: (from: string) => string;
   readonly output: string;
@@ -463,9 +459,6 @@ export const enCatalog: Wording = {
   },
   contextUsed: (used, limit, share) => `${used} / ${limit} · ${share}%`,
   contextPending: 'No reading yet: it arrives when its turn ends.',
-  contextTotalOnly:
-    'Total only: this reading did not come split into parts (Codex only gives the total).',
-  contextLive: 'During the turn: the total of the last answer; the parts arrive when it ends.',
   address: 'Address',
   branch: 'Branch',
   detached: (from) => `detached at ${from}`,
