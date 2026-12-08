@@ -28,7 +28,6 @@ import { StageService } from './stage.service';
 import { StartService } from './start.service';
 import { ViewService } from './view.service';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
-import { GatherService } from './gather.service';
 
 const roots: string[] = [];
 
@@ -104,15 +103,7 @@ function world(setup = 0, answering = true, recipe = PLAIN) {
   const clock = new FixedMock();
   const create = new CreateService(
     new RegisterService(records, git, new FsAdapter(folder()), clock),
-    new GatherService(
-      new StartService(
-        prepare,
-        new LaunchService(records, runs, stage, run),
-        view,
-        new MemoryLog(),
-      ),
-      view,
-    ),
+    new StartService(prepare, new LaunchService(records, runs, stage, run), view, new MemoryLog()),
     view,
   );
   const look = new LookService(records, runs, view, plans);

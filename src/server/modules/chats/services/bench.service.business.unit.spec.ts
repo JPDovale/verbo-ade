@@ -50,7 +50,6 @@ import { HealthService } from '../../sandboxes/services/health.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
-import { GatherService } from '../../sandboxes/services/gather.service';
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
   return new RenameService(
@@ -102,7 +101,7 @@ function sandboxTools(): SandboxToolsService {
     clock,
   );
   const health = new HealthService(records, plans, ports, runs);
-  const create = new SandboxCreateService(register, new GatherService(start, view), view);
+  const create = new SandboxCreateService(register, start, view);
   const rise = new RiseService(create, look, health, clock);
   return new SandboxToolsService(new GlanceService(look, health), change, rise, stop);
 }

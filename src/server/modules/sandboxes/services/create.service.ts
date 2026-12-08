@@ -2,7 +2,7 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { Sandbox } from '../../../../shared/schemas/sandbox.schema';
 import type { Owner, RegisterService } from './register.service';
-import type { GatherService } from './gather.service';
+import type { StartService } from './start.service';
 import type { ViewService } from './view.service';
 
 /**
@@ -14,7 +14,7 @@ import type { ViewService } from './view.service';
 export class CreateService {
   constructor(
     private readonly register: RegisterService,
-    private readonly start: GatherService,
+    private readonly start: StartService,
     private readonly view: ViewService,
   ) {}
 

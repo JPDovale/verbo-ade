@@ -9,7 +9,6 @@ import type {
 } from '../../../shared/providers/compose/compose.provider';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 import type { RecipesRepository } from '../repositories/recipes.repository';
-import type { RecordsRepository } from '../repositories/records.repository';
 
 /** Uma porta que o sandbox reserva: a variável dela e a porta de sempre, se o projeto tem uma. */
 interface Wanted {
@@ -46,23 +45,12 @@ export interface Plan {
   readonly wanted: readonly Wanted[];
   readonly open: string | null;
   readonly composes: readonly Composed[];
-  /**
-   * Num contexto de várias pastas, as portas dos sandboxes que sobem junto (o do principal e os que
-   * o acompanham), com o nome do repositório na frente: a `PORT` da `api` vira `API_PORT`.
-   */
-  readonly group?: Readonly<Record<string, string>>;
 }
 
 /** O nome de variável de uma porta publicada: `COMPOSE_POSTGRES_5432`. */
 function variableOf(published: Published): string {
   const service = published.service.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
   return `COMPOSE_${service}_${String(published.target)}`;
-}
-
-/** O prefixo das portas de um repositório no ambiente dos outros: `/repos/minha-api` → `MINHA_API`. */
-function prefixOf(project: string): string {
-  const name = project.split(/[\\/]/).filter(Boolean).at(-1) ?? project;
-  return name.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
 }
 
 /** Um nome que ainda não foi usado (`_2`, `_3`… quando dois composes publicam o mesmo serviço). */
@@ -79,16 +67,14 @@ function unique(name: string, taken: Set<string>): string {
 /**
  * O plano de subida de um sandbox: a receita do projeto (a da pasta do projeto) e, dos composes
  * dela (lidos da cópia do sandbox, que é a branch dele), as portas que cada serviço publica no host.
- * Cada porta, da receita ou de um compose, vira uma variável que o sandbox reserva. Num contexto de
- * várias pastas, o plano leva também as portas dos sandboxes que sobem junto. Sem receita, nenhum
- * plano.
+ * Cada porta, da receita ou de um compose, vira uma variável que o sandbox reserva. Sem receita,
+ * nenhum plano.
  */
 export class PlanService {
   constructor(
     private readonly recipes: RecipesRepository,
     private readonly disk: DocumentsProvider,
     private readonly compose: ComposeProvider,
-    private readonly records?: RecordsRepository,
   ) {}
 
   /**
@@ -152,27 +138,6 @@ export class PlanService {
       ],
       open: (ports.find((port) => port.open === true) ?? ports[0])?.env ?? null,
       composes,
-      ...this.group(record),
     });
-  }
-
-  /** As portas dos outros sandboxes do mesmo contexto (sem contexto, nenhuma). */
-  private group(record: SandboxRecord): Pick<Plan, 'group'> {
-    const all = this.records?.all();
-    if (all === undefined || !all.ok) return {};
-    const leader = record.context ?? record.id;
-    const group = Object.fromEntries(
-      all.value
-        .filter(
-          (other) => other.id !== record.id && (other.id === leader || other.context === leader),
-        )
-        .flatMap((other) =>
-          Object.entries(other.ports).map(([name, port]) => [
-            `${prefixOf(other.project)}_${name}`,
-            String(port),
-          ]),
-        ),
-    );
-    return Object.keys(group).length === 0 ? {} : { group };
   }
 }

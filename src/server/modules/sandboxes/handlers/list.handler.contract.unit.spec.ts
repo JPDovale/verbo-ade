@@ -45,8 +45,6 @@ import { StopHandler } from './stop.handler';
 
 import { RegisterService } from '../services/register.service';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
-import { GatherService } from '../services/gather.service';
-import { DisbandService } from '../services/disband.service';
 const roots: string[] = [];
 const supervisors: ScriptedMock[] = [];
 
@@ -117,22 +115,15 @@ function world(
     supervisor,
     list: new ListHandler(new ListService(records, view)),
     create: new CreateHandler(
-      new CreateService(
-        new RegisterService(records, git, folders, new FixedClock()),
-        new GatherService(start, view),
-        view,
-      ),
+      new CreateService(new RegisterService(records, git, folders, new FixedClock()), start, view),
     ),
-    start: new StartHandler(new GatherService(start, view)),
+    start: new StartHandler(start),
     stop: new StopHandler(stop),
     remove: new RemoveHandler(
-      new DisbandService(
+      new RetireService(
         records,
-        new RetireService(
-          records,
-          git,
-          new RemoveService(records, runs, new DiscardService(git, folders, docker), stop),
-        ),
+        git,
+        new RemoveService(records, runs, new DiscardService(git, folders, docker), stop),
       ),
     ),
     log: new LogHandler(new LogService(records, runs)),

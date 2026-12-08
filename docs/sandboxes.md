@@ -56,15 +56,6 @@ compose: # os composes que o sandbox isola (veja abaixo)
 - A **saúde** (`health`, opcional, por porta) diz como saber que o serviço daquela porta está de pé: um caminho (`/health`) é um GET nele no `localhost` (IPv4 ou IPv6), saudável com 2xx ou 3xx (sem seguir o redirecionamento); `tcp`, basta a porta aceitar conexão. A aplicação só fica **no ar** (`running`) quando todas as portas conferidas das partes que sobem respondem: as que têm `health` e a que diz que ela subiu (a `open`, ou a primeira marcada), que sem `health` basta aceitar conexão. Sem nenhuma `health`, é como antes: a porta `open` aceitando conexão. Uma API que leva minutos para compilar não deixa mais o sandbox "no ar" só porque o front do Vite já responde.
 - Vale a receita da **pasta do projeto** (a que a interface mostra e grava), para qualquer sandbox, de qualquer branch.
 
-## Num contexto de várias pastas
-
-Num projeto que agrupa outros repositórios (veja [pastas-do-usuario.md](pastas-do-usuario.md#um-projeto-como-contexto-de-várias-pastas)), o sandbox do principal leva junto um sandbox de cada pasta achada nesta máquina, **no mesmo lugar**: o da raiz do principal, o da raiz de cada pasta; o de uma worktree (a cópia de uma tarefa, a worktree de um chat), a worktree de cada pasta **na mesma branch** (a que já existe no repositório dela, ou uma nova saída da base dela), do mesmo tipo e do mesmo chat. Cada companheiro fica anotado no registro (`context`, o id do sandbox do principal).
-
-- **Cada repositório sobe pela própria receita** (`.verbo/sandbox.yaml` de cada um); o principal sem receita (um repositório só da estrutura) sobe só as pastas.
-- **As portas são reservadas juntas**: todos reservam antes de qualquer um subir, e cada um sobe com as portas dos outros no ambiente, com o nome do repositório na frente (a `PORT` da `api` vira `API_PORT`; `minha-api` vira `MINHA_API_`). Elas valem também nos `${…}` do `env` da receita: `VITE_API_URL: http://localhost:${API_PORT}`.
-- **Apagar o sandbox do principal apaga os companheiros antes**, cada um com a mesma conferência de nada se perder: um com mudança sem commit (ou commit não enviado) para tudo ali, e o do principal fica.
-- **Os agentes de uma tarefa** trabalham nas worktrees das pastas, nunca nos clones da pessoa: o turno recebe as worktrees da mesma branch (criadas na primeira vez, sem rodar nada nelas), e a `sandbox_start` sobe o grupo inteiro.
-
 ## Vários containers: `compose`
 
 Um projeto com docker compose costuma fixar tudo o que impede dois ambientes lado a lado: `container_name`, o `name:` do projeto, as portas publicadas no host e os endereços entre os containers e o host (`host.docker.internal:4317`). Os scripts do projeto ainda chamam o compose de jeitos diferentes (`docker compose up` na pasta, `docker compose -p observabilidade -f outro.yml up`). Para cada arquivo de `compose`, o sandbox:

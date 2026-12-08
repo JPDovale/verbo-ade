@@ -67,12 +67,6 @@ import { ToolsService as SandboxToolsService } from '../modules/sandboxes/servic
 import { LookService } from '../modules/sandboxes/services/look.service';
 import { AssignService } from '../modules/sandboxes/services/assign.service';
 import { CheckoutService } from '../modules/sandboxes/services/checkout.service';
-import { CompanionsService } from '../modules/sandboxes/services/companions.service';
-import { DisbandService } from '../modules/sandboxes/services/disband.service';
-import { FollowService } from '../modules/sandboxes/services/follow.service';
-import { GatherService } from '../modules/sandboxes/services/gather.service';
-import { ReachService } from '../modules/sandboxes/services/reach.service';
-import { ReserveService } from '../modules/sandboxes/services/reserve.service';
 import { GuardService } from '../modules/sandboxes/services/guard.service';
 import { IterateService } from '../modules/sandboxes/services/iterate.service';
 import { OwnService } from '../modules/sandboxes/services/own.service';
@@ -172,8 +166,6 @@ export interface Sandboxes {
   readonly pick: PickService;
   readonly workplace: WorkplaceService;
   readonly toolbox: ToolboxService;
-  /** As outras pastas do contexto que um turno alcança (as do projeto, ou as worktrees delas). */
-  readonly reach: ReachService;
 }
 
 /**
@@ -201,7 +193,7 @@ function parts(base: Base, records: RecordsRepository) {
     }),
     copies: new FsAdapter(join(base.secret, '..', 'sandboxes')),
     lease: new LeaseService(records, ports, docker, base.log),
-    plans: new PlanService(recipes, base.disk, compose, records),
+    plans: new PlanService(recipes, base.disk, compose),
   };
 }
 
@@ -358,7 +350,7 @@ type Needs = Pick<Connections, 'runtimes'> & Pick<Metrics, 'executions'>;
 export function sandboxes(
   base: Base,
   needs: Needs,
-  { branches, folders, context }: Pick<Projects, 'branches' | 'folders' | 'context'>,
+  { branches }: Pick<Projects, 'branches'>,
 ): Assembled<Sandboxes> {
   const records = new RecordsRepository(base.documents, base.transport);
   const runs = new RunsRepository(base.clock, base.transport);
@@ -368,15 +360,7 @@ export function sandboxes(
   const { view, stop, start } = live;
   const tasks = workplaces(base, records, kit.copies, { ...needs, branches });
   const register = new RegisterService(records, base.git, kit.copies, base.clock);
-  const follow = new FollowService(
-    branches,
-    new CheckoutService(base.git, kit.copies, base.clock),
-    records,
-  );
-  const companions = new CompanionsService(folders, records, register, follow);
-  const reserve = new ReserveService(kit.plans, kit.lease, records);
-  const gather = new GatherService(start, view, companions, reserve);
-  const create = new CreateSandboxService(register, gather, view);
+  const create = new CreateSandboxService(register, start, view);
   const look = new LookService(records, runs, view, kit.plans);
   const select = new SelectService(records, kit.plans);
   const containers = new ContainersService(records, kit.plans, docker);
@@ -402,11 +386,9 @@ export function sandboxes(
       new SelectHandler(choice),
       new HaltHandler(halt),
       new CreateSandboxHandler(create),
-      new StartSandboxHandler(gather),
+      new StartSandboxHandler(start),
       new StopSandboxHandler(stop),
-      new RemoveSandboxHandler(
-        new DisbandService(records, new RetireService(records, base.git, live.remove)),
-      ),
+      new RemoveSandboxHandler(new RetireService(records, base.git, live.remove)),
       new SandboxLogHandler(new SandboxLogService(records, runs)),
       new RecipeHandler(new RecipeService(recipes, new SuggestService(base.disk))),
       new SaveRecipeHandler(new SaveRecipeService(recipes)),
@@ -420,7 +402,6 @@ export function sandboxes(
       run: live.run,
       prepare: live.prepare,
       guard: new GuardService(base.git),
-      reach: new ReachService(context, records, companions),
       ...tasks,
       toolbox: new ToolboxService(
         tools,

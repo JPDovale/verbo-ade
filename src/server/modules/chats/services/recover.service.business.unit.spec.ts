@@ -127,7 +127,6 @@ import { StopService as ChatStopService } from './stop.service';
 import { TurnService } from './turn.service';
 import { StepService } from '../../tests/services/step.service';
 import { AdmitService } from '../../tests/services/admit.service';
-import { GatherService } from '../../sandboxes/services/gather.service';
 
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
 function renames(): RenameService {
@@ -180,7 +179,7 @@ function sandboxTools(): SandboxToolsService {
     clock,
   );
   const health = new HealthService(records, plans, ports, runs);
-  const create = new SandboxCreateService(register, new GatherService(start, view), view);
+  const create = new SandboxCreateService(register, start, view);
   const rise = new RiseService(create, look, health, clock);
   return new SandboxToolsService(new GlanceService(look, health), change, rise, stop);
 }

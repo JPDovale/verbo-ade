@@ -37,7 +37,6 @@ import { ViewService } from './view.service';
 
 import { LookService } from './look.service';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
-import { GatherService } from './gather.service';
 const roots: string[] = [];
 
 function folder(): string {
@@ -114,7 +113,7 @@ function world(setup = 0, answering = true, others: readonly string[] = [], reci
   const stop = new StopService(records, runs, view, docker);
   const create = new CreateService(
     register,
-    new GatherService(new StartService(prepare, launch, view, new MemoryLog()), view),
+    new StartService(prepare, launch, view, new MemoryLog()),
     view,
   );
   const health = new HealthService(records, plans, table, runs);

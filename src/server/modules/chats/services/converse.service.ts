@@ -4,7 +4,7 @@ import type { Turn, TurnEvent, TurnOutcome } from '../../../../shared/schemas/ch
 import type { AccountEnvironment, Provider } from '../../../../shared/schemas/connection.schema';
 import type { GatePort } from '../../commands/public.port';
 import type { RuntimePort } from '../../connections/public.port';
-import type { ReachPort } from '../../sandboxes/public.port';
+import type { ContextPort } from '../../projects/public.port';
 
 /** Um turno a levar ao harness: o provedor, o projeto do chat, a conta e o turno. */
 interface Run {
@@ -28,14 +28,14 @@ function foldersInstructions(folders: readonly { name: string; path: string }[])
  * Um turno no harness da conta, com a fila de comandos do projeto do chat (cada comando de shell do
  * agente passa por ela, e o que o turno ainda segura nela sai quando ele acaba) e as outras pastas do
  * contexto do projeto, liberadas e descritas ao agente. Numa cópia de trabalho (a pasta do turno não
- * é a do projeto), as pastas são as worktrees de cada uma na mesma branch, nunca os clones da pessoa.
- * Sem projeto, sem a fila e sem contexto, o turno roda como veio.
+ * é a do projeto), o contexto fica de fora. Sem projeto, sem a fila e sem contexto, o turno roda
+ * como veio.
  */
 export class ConverseService {
   constructor(
     private readonly runtimes: RuntimePort,
     private readonly gates?: GatePort,
-    private readonly context?: ReachPort,
+    private readonly context?: ContextPort,
   ) {}
 
   async execute(run: Run): Promise<Result<TurnOutcome, AppError>> {
@@ -60,10 +60,11 @@ export class ConverseService {
     }
   }
 
-  /** O turno com as outras pastas do contexto que ele alcança (as que estão nesta máquina). */
+  /** O turno com as outras pastas do contexto do projeto (as que estão nesta máquina). */
   private async around({ project, turn }: Run): Promise<Result<Turn, AppError>> {
-    if (this.context === undefined || project === undefined) return ok(turn);
-    const nearby = await this.context.execute(project, turn.cwd);
+    if (this.context === undefined || project === undefined || turn.cwd !== project)
+      return ok(turn);
+    const nearby = await this.context.execute(project);
     if (!nearby.ok) return nearby;
     if (nearby.value.length === 0) return ok(turn);
     const instructions = [turn.instructions, foldersInstructions(nearby.value)]

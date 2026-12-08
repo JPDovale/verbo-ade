@@ -50,8 +50,6 @@ export interface Projects {
   readonly branches: BranchesService;
   /** As outras pastas do contexto de uma pasta, das que estão nesta máquina. */
   readonly context: ContextService;
-  /** As pastas do contexto de um projeto, com onde cada uma está nesta máquina. */
-  readonly folders: FoldersService;
 }
 
 /**
@@ -93,6 +91,6 @@ export function projects(
       ),
     ],
     jobs: [],
-    exports: { opened, manifests, people, person, mine, cast, branches, context, folders },
+    exports: { opened, manifests, people, person, mine, cast, branches, context },
   };
 }
