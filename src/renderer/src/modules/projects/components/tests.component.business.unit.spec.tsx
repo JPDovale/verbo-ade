@@ -163,7 +163,7 @@ describe('TestsComponent', () => {
     unmount();
   });
 
-  test('[TESTS-BUS-U05] each run is a line with its state, who asked (the agent by its face), the code, when, and a cell per suite', async () => {
+  test('[TESTS-BUS-U05] each run is a line with its state, who asked (the agent by its face, of the size of the face of a chat), the code, when, and a cell per suite', async () => {
     document.documentElement.lang = 'en';
     mainAnswering({
       'tests:list': ok({ parallel: 1, suites, runs: [failed, queued] }),
@@ -177,6 +177,8 @@ describe('TestsComponent', () => {
     expect(line.textContent).toContain('Revisor');
     expect(line.textContent).toContain('main · f00dbab');
     expect(line.querySelector('svg')).toBeInstanceOf(SVGElement);
+    expect(line.querySelector('.size-5.rounded-md')).toBeInstanceOf(HTMLElement);
+    expect(line.querySelector('.size-7')).toBe(null);
     expect(
       [...line.querySelectorAll('[title]')].map((cell) => cell.getAttribute('title')),
     ).toStrictEqual(['unit: from cache', 'e2e: failed']);
@@ -214,7 +216,7 @@ describe('TestsComponent', () => {
     unmount();
   });
 
-  test('[TESTS-BUS-U07] the filters say how many runs each shows, and an empty one says so', async () => {
+  test('[TESTS-BUS-U07] the filters say how many runs each shows, with running the tests on the same line, and an empty one says so', async () => {
     document.documentElement.lang = 'en';
     mainAnswering({
       'tests:list': ok({ parallel: 1, suites, runs: [failed, queued] }),
@@ -223,6 +225,9 @@ describe('TestsComponent', () => {
     const { container, unmount } = render(<TestsComponent place={shop} project={shop} />);
     const view = within(container);
     const going = await view.findByRole('button', { name: 'Going 1' });
+    expect(view.getByRole('button', { name: 'Run the tests' }).closest('div')?.parentElement).toBe(
+      going.parentElement,
+    );
     expect(view.getByRole('button', { name: 'All 2' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(going);
     expect(going.getAttribute('aria-pressed')).toBe('true');

@@ -68,8 +68,8 @@ export interface WhoSources {
 }
 
 /**
- * Quem pediu: o rosto e o nome. A pessoa; o agente do chat (pelo rosto dele); ou o chat, pelo rosto
- * dele, quando não é de um agente que se conhece.
+ * Quem pediu: o rosto e o nome. A pessoa; o agente do chat (pelo rosto dele, do mesmo tamanho do
+ * rosto de um chat); ou o chat, pelo rosto dele, quando não é de um agente que se conhece.
  */
 export function whoOf(
   run: TestRun,
@@ -89,7 +89,7 @@ export function whoOf(
         color={agent.avatar?.color ?? 'yellow'}
         seed={agent.slug}
         icon={agent.avatar?.icon}
-        size="small"
+        size="mini"
       />
     ),
     name: agent.name,
@@ -124,6 +124,8 @@ interface RunsProps {
   readonly faceOf?: FaceOf | undefined;
   readonly onOpen?: ((run: string) => void) | undefined;
   readonly onMore: () => void;
+  /** Na linha dos filtros, à direita: de onde o código sai e o botão de rodar. */
+  readonly launcher?: ReactNode;
 }
 
 /** Uma linha da lista: o estado, quem pediu, o código e quando, e uma casa por bateria. */
@@ -162,7 +164,10 @@ function rowOf(
   };
 }
 
-/** A lista das execuções: os filtros (com quantas cada um mostra) e uma linha por execução. */
+/**
+ * A lista das execuções: os filtros (com quantas cada um mostra) à esquerda e o que roda à direita,
+ * na mesma linha, e uma linha por execução.
+ */
 function Runs(props: RunsProps): ReactElement {
   const wording = useWording();
   const { moment } = useFormats();
@@ -172,7 +177,7 @@ function Runs(props: RunsProps): ReactElement {
   const shown = board.runs.filter(FILTERS[filter]);
   return (
     <Stack align="stretch" gap="medium">
-      <Stack direction="row" gap="tiny" wrap>
+      <Stack align="center" direction="row" gap="tiny" wrap>
         {(Object.keys(FILTERS) as Filter[]).map((id) => (
           <Pill
             count={String(board.runs.filter(FILTERS[id]).length)}
@@ -182,6 +187,8 @@ function Runs(props: RunsProps): ReactElement {
             pressed={filter === id}
           />
         ))}
+        <Spacer />
+        {props.launcher}
       </Stack>
       {shown.length === 0 ? (
         <Text size="small" tone="faint">
@@ -232,8 +239,8 @@ export function usePlaces(project: string): {
   };
 }
 
-/** O topo: o nome da lista e, do lado, de onde o código sai e o botão de rodar. */
-function Toolbar({
+/** Rodar os testes: de onde o código sai e o botão. */
+function Launcher({
   project,
   place,
   onRun,
@@ -246,11 +253,7 @@ function Toolbar({
   const places = usePlaces(project);
   const [source, setSource] = useState(place);
   return (
-    <Stack align="center" direction="row" gap="small" wrap>
-      <Text inline size="heading">
-        {words.runs}
-      </Text>
-      <Spacer />
+    <Stack align="center" direction="row" gap="small">
       <Dropdown
         items={places.paths.map((path) => ({
           id: path,
@@ -300,17 +303,22 @@ export function TestsComponent({
       </Stack>
     );
   return (
-    <Stack align="stretch" gap="large">
-      <Toolbar
-        onRun={(source) => void tests.run(source, []).then((failure) => setError(failure?.message))}
-        place={place}
-        project={project}
-      />
+    <Stack align="stretch" gap="small">
+      <Text size="heading">{wording.board.runs}</Text>
       {error !== undefined && <Text tone="danger">{error}</Text>}
       <Runs
         agents={agents}
         board={state.board}
         faceOf={faceOf}
+        launcher={
+          <Launcher
+            onRun={(source) =>
+              void tests.run(source, []).then((failure) => setError(failure?.message))
+            }
+            place={place}
+            project={project}
+          />
+        }
         onMore={tests.more}
         onOpen={onOpen}
       />
