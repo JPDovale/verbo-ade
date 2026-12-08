@@ -93,6 +93,8 @@ export function useTests(project: string, own?: Own): Tests {
   const { values, reload: again } = useResources([key], () => resourceOf(project, query));
   const state = values.get(key) ?? { status: 'loading' };
   const reload = useCallback(() => again(key), [again, key]);
+  // Estável: quem pede mais num efeito (a janela de uma execução antiga) não pede de novo a cada render.
+  const more = useCallback(() => setLimit((current) => current + PAGE), []);
   return {
     state,
     run: async (source, suites) => {
@@ -105,6 +107,6 @@ export function useTests(project: string, own?: Own): Tests {
       await reload();
       return cancelled.ok ? undefined : cancelled.error;
     },
-    more: () => setLimit((current) => current + PAGE),
+    more,
   };
 }

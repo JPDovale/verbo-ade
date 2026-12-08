@@ -91,6 +91,7 @@ function Output({
   const shown = suite ?? board.whole;
   return (
     <Screen
+      grow
       bar={
         <>
           <span>{board.outputOf}</span>
@@ -126,8 +127,8 @@ function tookOf(run: TestRun, elapsed: (seconds: number) => string): string | un
 /**
  * Uma execução de testes por inteiro: o estado, quem pediu e as ações (cancelar enquanto anda; rodar
  * de novo, ou só as que falharam, depois); de onde veio o código e quanto levou; a barra do tempo de
- * cada bateria; as baterias, cada uma abrindo a saída na parte dela; e a saída, numa tela embaixo.
- * Abre na primeira bateria que falhou.
+ * cada bateria; as baterias, cada uma abrindo a saída na parte dela; e a saída, numa tela embaixo que
+ * cresce até o fim da janela. Abre na primeira bateria que falhou.
  */
 export function RunDetailComponent({
   run,
@@ -143,7 +144,7 @@ export function RunDetailComponent({
   const took = tookOf(run, elapsed);
   const facts = [wording.codeLine(run), place, took === undefined ? '' : wording.board.took(took)];
   return (
-    <Stack align="stretch" gap="medium">
+    <Stack align="stretch" fill gap="medium">
       <Stack align="center" direction="row" gap="small" wrap>
         <VerdictComponent label={wording.runStatus(run.status)} status={run.status} />
         <Text inline>{wording.runState(run)}</Text>

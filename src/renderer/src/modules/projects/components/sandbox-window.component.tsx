@@ -31,6 +31,10 @@ export interface SandboxWindowProps {
   readonly onShow: (target: SandboxWindow) => void;
   /** Os agentes, para o rosto e o nome de quem pediu cada execução de testes. */
   readonly agents?: readonly Agent[] | undefined;
+  /** O rosto do chat que pediu uma execução. */
+  readonly faceOf?: ((chat: string) => ReactNode) | undefined;
+  /** Abre uma execução de testes (do projeto dado) numa janela dela. */
+  readonly onOpenRun?: ((run: string, project: string) => void) | undefined;
 }
 
 /** Uma janela com um título só no cabeçalho (e os botões do canto). */
@@ -83,6 +87,8 @@ export function SandboxWindowComponent({
   moves,
   onShow,
   agents,
+  faceOf,
+  onOpenRun,
 }: SandboxWindowProps): ReactElement {
   const wording = useWording();
   const sandboxes = useSandboxes();
@@ -90,7 +96,13 @@ export function SandboxWindowComponent({
   if (target.kind === 'tests')
     return (
       <Titled close={close} moves={moves} title={wording.tests}>
-        <TestsComponent agents={agents} place={target.slug} project={target.slug} />
+        <TestsComponent
+          agents={agents}
+          faceOf={faceOf}
+          onOpen={(run) => onOpenRun?.(run, target.slug)}
+          place={target.slug}
+          project={target.slug}
+        />
       </Titled>
     );
   if (target.kind === 'new-sandbox')

@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { CSSProperties, ReactElement, ReactNode } from 'react';
 
 /** Como cada casa está: cheia na cor do estado, só o contorno (veio de antes) ou tracejada (a esperar). */
 const TONES = {
@@ -16,6 +16,16 @@ const TONES = {
 
 export type MatrixTone = keyof typeof TONES;
 
+/** A largura de cada campo, quando a lista é larga o bastante para ser uma tabela. */
+const SIZES = {
+  /** Curto: um estado, uma hora. */
+  small: '7rem',
+  /** Até uma largura (um código), encolhendo com a janela. */
+  medium: 'minmax(0,14rem)',
+  /** O que sobra (quem). */
+  fill: 'minmax(0,1fr)',
+} as const;
+
 export interface MatrixCell {
   readonly tone: MatrixTone;
   /** O que a casa diz, para quem não vê a cor (e na dica). */
@@ -29,21 +39,26 @@ export interface MatrixColumn {
   readonly name: string;
 }
 
+export interface MatrixField {
+  /** O nome do campo, no cabeçalho. */
+  readonly label: string;
+  readonly size: keyof typeof SIZES;
+}
+
 export interface MatrixRow {
   readonly id: string;
-  /** O começo da linha: o estado, quem e o quê. */
-  readonly lead: ReactNode;
+  /** Um conteúdo por campo, na ordem deles. */
+  readonly fields: readonly ReactNode[];
   /** Uma casa por coluna, na ordem delas. */
   readonly cells: readonly MatrixCell[];
   /** A linha inteira dita, para quem não a vê. */
   readonly label: string;
-  readonly selected: boolean;
   readonly onPress: () => void;
 }
 
 export interface MatrixProps {
-  /** O que vai em cima do começo das linhas. */
-  readonly heading: ReactNode;
+  /** Os campos de cada linha, antes das casas (o estado, quem, o quê, quando). */
+  readonly fields: readonly MatrixField[];
   readonly columns: readonly MatrixColumn[];
   readonly rows: readonly MatrixRow[];
   /** O que a lista é, para quem não a vê. */
@@ -52,72 +67,90 @@ export interface MatrixProps {
   readonly legend?: readonly MatrixCell[] | undefined;
 }
 
-/** O começo de uma linha (e do cabeçalho): cresce, encolhe até um mínimo e, sem lugar, as casas descem. */
-const LEAD = 'flex min-w-0 flex-[1_1_14rem] items-center gap-2';
-
 /** As casas de uma linha (e os nomes do cabeçalho): quebram entre si, nunca para os lados. */
-const CELLS = 'flex max-w-full flex-wrap gap-1.5';
+const CELLS = 'flex max-w-full flex-wrap gap-2';
+
+/** Larga, cada linha é uma linha de tabela nas colunas do cabeçalho; estreita, os campos quebram. */
+const TABLE = '@3xl:grid @3xl:grid-cols-(--matrix-columns)';
 
 /**
- * Uma lista em que cada linha é pressionável e tem uma casa colorida por coluna (as execuções de
- * testes e as baterias delas): o estado de tudo de relance, linha a linha. Quando a largura não dá, as
- * casas descem para baixo do começo da linha, e o cabeçalho desce junto: nada rola para os lados.
+ * Uma tabela em que cada linha é pressionável (abre o que ela é): os campos dela (o estado, quem, o
+ * quê, quando) e uma casa colorida por coluna (as baterias de uma execução de testes), para ver o
+ * estado de tudo de relance. Numa janela estreita, o cabeçalho some e os campos e as casas de cada
+ * linha quebram para baixo: nada rola para os lados.
  */
-export function Matrix({ heading, columns, rows, label, legend }: MatrixProps): ReactElement {
+export function Matrix({ fields, columns, rows, label, legend }: MatrixProps): ReactElement {
+  const template = [...fields.map((field) => SIZES[field.size]), 'auto'].join(' ');
   return (
-    <div className="flex min-w-0 flex-col">
+    <div
+      className="@container flex min-w-0 flex-col gap-3"
+      style={{ '--matrix-columns': template } as CSSProperties}
+    >
       {legend !== undefined && (
-        <div className="flex flex-wrap gap-x-3 gap-y-1 px-3 pb-2 text-xs text-muted">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           {legend.map((item) => (
             <span className="flex items-center gap-1.5" key={item.tone}>
-              <span className={`box-border size-2.5 shrink-0 rounded-sm ${TONES[item.tone]}`} />
+              <span className={`box-border size-3 shrink-0 rounded-sm ${TONES[item.tone]}`} />
               {item.label}
             </span>
           ))}
         </div>
       )}
-      <div
-        aria-hidden
-        className="flex flex-wrap items-end gap-x-4 gap-y-1 border-b border-line px-3 pb-2 text-xs text-muted"
-      >
-        <div className={LEAD}>{heading}</div>
-        <div className={CELLS}>
-          {columns.map((column) => (
-            <span
-              className="w-4 truncate text-center font-mono text-micro"
-              key={column.name}
-              title={column.name}
-            >
-              {column.short}
+      <div className="flex min-w-0 flex-col">
+        <div
+          aria-hidden
+          className={`hidden items-end gap-4 border-b border-line px-3 pb-2 text-xs text-muted ${TABLE}`}
+        >
+          {fields.map((field) => (
+            <span className="truncate" key={field.label}>
+              {field.label}
             </span>
           ))}
-        </div>
-      </div>
-      <ul aria-label={label} className="flex flex-col">
-        {rows.map((row) => (
-          <li key={row.id}>
-            <button
-              aria-label={row.label}
-              aria-pressed={row.selected}
-              className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-md px-3 py-2.5 text-left transition hover:bg-surface aria-pressed:bg-surface"
-              onClick={row.onPress}
-              type="button"
-            >
-              <span className={LEAD}>{row.lead}</span>
-              <span className={CELLS}>
-                {row.cells.map((cell, index) => (
-                  <span
-                    className={`box-border size-4 shrink-0 rounded ${TONES[cell.tone]}`}
-                    // A casa é da coluna da mesma posição.
-                    key={columns[index]?.name ?? String(index)}
-                    title={cell.label}
-                  />
-                ))}
+          <span className={CELLS}>
+            {columns.map((column) => (
+              <span
+                className="w-5 truncate text-center font-mono text-micro"
+                key={column.name}
+                title={column.name}
+              >
+                {column.short}
               </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+            ))}
+          </span>
+        </div>
+        <ul aria-label={label} className="flex flex-col">
+          {rows.map((row) => (
+            <li className="border-b border-line last:border-b-0" key={row.id}>
+              <button
+                aria-label={row.label}
+                className={`flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 text-left transition hover:bg-surface ${TABLE}`}
+                onClick={row.onPress}
+                type="button"
+              >
+                {row.fields.map((field, index) => (
+                  <span
+                    className="flex max-w-full min-w-0 items-center gap-2"
+                    // O campo é o do cabeçalho da mesma posição.
+                    key={fields[index]?.label ?? String(index)}
+                  >
+                    {field}
+                  </span>
+                ))}
+                <span className={CELLS}>
+                  {row.cells.map((cell, index) => (
+                    <span
+                      className={`box-border size-5 shrink-0 rounded-md ${TONES[cell.tone]}`}
+                      // A casa é da coluna da mesma posição.
+                      key={columns[index]?.name ?? String(index)}
+                      title={cell.label}
+                    />
+                  ))}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

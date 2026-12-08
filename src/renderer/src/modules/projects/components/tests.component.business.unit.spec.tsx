@@ -118,7 +118,7 @@ describe('TestsComponent', () => {
     expect(await view.findByRole('textbox', { name: 'How the app starts' })).toBeInstanceOf(
       HTMLTextAreaElement,
     );
-    expect(view.queryByRole('button', { name: 'Run the 2 suites' })).toBe(null);
+    expect(view.queryByRole('button', { name: 'Run the tests' })).toBe(null);
     unmount();
     expect(asked(calls)).toStrictEqual([{ channel: 'sandboxes:recipe', input: { project: shop } }]);
   });
@@ -128,29 +128,21 @@ describe('TestsComponent', () => {
     const answers: Record<string, unknown> = {
       'tests:list': ok({ parallel: 2, suites, runs: [] }),
       'sandboxes:list': sandboxes,
-      'tests:log': ok({ text: '' }),
       'tests:run': ok(queued),
     };
     const calls = mainAnswering(answers);
     const { container, unmount } = render(<TestsComponent place={copy} project={shop} />);
     const view = within(container);
     expect(await view.findByText('No runs yet.')).toBeInstanceOf(HTMLElement);
-    expect(
-      view.getByText(
-        'Suites: unit, Ponta a ponta · up to 2 runs at a time; the others wait in line',
-      ),
-    ).toBeInstanceOf(HTMLElement);
-    expect(view.getByText('Nothing running or waiting now.')).toBeInstanceOf(HTMLElement);
     expect((await view.findByRole('button', { name: 'Code to test' })).textContent).toBe(
       'sandbox sandbox/login',
     );
     answers['tests:list'] = ok({ parallel: 2, suites, runs: [queued] });
-    fireEvent.click(view.getByRole('button', { name: 'Run the 2 suites' }));
+    fireEvent.click(view.getByRole('button', { name: 'Run the tests' }));
     expect(
       await view.findByRole('button', { name: 'You: sandbox/login · queued (1 ahead)' }),
     ).toBeInstanceOf(HTMLButtonElement);
     expect(view.queryByText('No runs yet.')).toBe(null);
-    expect(view.getByText('Now: 0 running, 1 waiting')).toBeInstanceOf(HTMLElement);
     unmount();
     expect(asked(calls)).toStrictEqual([
       { channel: 'tests:run', input: { source: copy, suites: [] } },
@@ -166,25 +158,25 @@ describe('TestsComponent', () => {
     });
     const { container, unmount } = render(<TestsComponent place={shop} project={shop} />);
     const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 'Run the 2 suites' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Run the tests' }));
     expect(await view.findByText('Fora de um repositório.')).toBeInstanceOf(HTMLElement);
     unmount();
   });
 
-  test('[TESTS-BUS-U05] each run is a line with a cell per suite; the newest opens beside it, with who asked, and runs again all or only the failed suites', async () => {
+  test('[TESTS-BUS-U05] each run is a line with its state, who asked (the agent by its face), the code, when, and a cell per suite', async () => {
     document.documentElement.lang = 'en';
-    const calls = mainAnswering({
+    mainAnswering({
       'tests:list': ok({ parallel: 1, suites, runs: [failed, queued] }),
       'sandboxes:list': sandboxes,
-      'tests:log': ok({ text: '' }),
-      'tests:run': ok(queued),
     });
     const { container, unmount } = render(
       <TestsComponent agents={[reviewer]} place={shop} project={shop} />,
     );
     const view = within(container);
     const line = await view.findByRole('button', { name: 'Revisor: main · failed · slot 1' });
-    expect(line.getAttribute('aria-pressed')).toBe('true');
+    expect(line.textContent).toContain('Revisor');
+    expect(line.textContent).toContain('main · f00dbab');
+    expect(line.querySelector('svg')).toBeInstanceOf(SVGElement);
     expect(
       [...line.querySelectorAll('[title]')].map((cell) => cell.getAttribute('title')),
     ).toStrictEqual(['unit: from cache', 'e2e: failed']);
@@ -192,37 +184,33 @@ describe('TestsComponent', () => {
     expect(
       [...waiting.querySelectorAll('[title]')].map((cell) => cell.getAttribute('title')),
     ).toStrictEqual(['unit: waiting', 'e2e: did not run']);
-    expect(view.getByText('main · f00dbab · the project · took 1min 5s')).toBeInstanceOf(
-      HTMLElement,
-    );
-    fireEvent.click(view.getByRole('button', { name: 'Run the failed ones' }));
-    fireEvent.click(view.getByRole('button', { name: 'Run again' }));
-    await waitFor(() =>
-      expect(asked(calls)).toStrictEqual([
-        { channel: 'tests:run', input: { source: shop, suites: ['e2e'] } },
-        { channel: 'tests:run', input: { source: shop, suites: ['unit', 'e2e'] } },
-      ]),
+    expect(view.getByRole('list', { name: 'Runs' }).previousElementSibling?.textContent).toBe(
+      'StateAsked byCodeWhenune2',
     );
     unmount();
   });
 
-  test('[TESTS-BUS-U06] the cancel of an open run cancels it', async () => {
+  test('[TESTS-BUS-U06] pressing a run opens it (in a window of its own), and a chat that is not of a known agent shows by its face', async () => {
     document.documentElement.lang = 'en';
-    const calls = mainAnswering({
-      'tests:list': ok({ parallel: 1, suites, runs: [queued] }),
+    mainAnswering({
+      'tests:list': ok({ parallel: 1, suites, runs: [failed] }),
       'sandboxes:list': sandboxes,
-      'tests:log': ok({ text: '' }),
-      'tests:cancel': ok({ ...queued, status: 'cancelled', ahead: 0 }),
     });
-    const { container, unmount } = render(<TestsComponent place={shop} project={shop} />);
+    const opened: string[] = [];
+    const { container, unmount } = render(
+      <TestsComponent
+        faceOf={(chat) => <i>{`rosto de ${chat}`}</i>}
+        onOpen={(run) => opened.push(run)}
+        place={shop}
+        project={shop}
+      />,
+    );
     const view = within(container);
-    fireEvent.click(
-      await view.findByRole('button', { name: 'You: sandbox/login · queued (1 ahead)' }),
-    );
-    fireEvent.click(await view.findByRole('button', { name: 'Cancel' }));
-    await waitFor(() =>
-      expect(asked(calls)).toStrictEqual([{ channel: 'tests:cancel', input: { id: 't-t1' } }]),
-    );
+    const line = await view.findByRole('button', { name: 'revisor: main · failed · slot 1' });
+    expect(line.textContent).toContain('rosto de chat-7');
+    fireEvent.click(line);
+    expect(opened).toStrictEqual(['t-t0']);
+    expect(view.queryByRole('button', { name: 'Run again' })).toBe(null);
     unmount();
   });
 
@@ -231,7 +219,6 @@ describe('TestsComponent', () => {
     mainAnswering({
       'tests:list': ok({ parallel: 1, suites, runs: [failed, queued] }),
       'sandboxes:list': sandboxes,
-      'tests:log': ok({ text: '' }),
     });
     const { container, unmount } = render(<TestsComponent place={shop} project={shop} />);
     const view = within(container);
@@ -265,7 +252,7 @@ describe('TestsComponent', () => {
     const view = within(container);
     fireEvent.click(await view.findByRole('button', { name: 'Code to test' }));
     fireEvent.click(view.getByRole('button', { name: 'the project' }));
-    fireEvent.click(view.getByRole('button', { name: 'Run the 2 suites' }));
+    fireEvent.click(view.getByRole('button', { name: 'Run the tests' }));
     await waitFor(() =>
       expect(asked(calls)).toStrictEqual([
         { channel: 'tests:run', input: { source: shop, suites: [] } },

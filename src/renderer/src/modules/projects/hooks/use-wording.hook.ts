@@ -41,7 +41,6 @@ export interface Wording extends Omit<
   | 'localhost'
   | 'contextUsed'
   | 'metrics'
-  | 'testsDetail'
   | 'moreRuns'
   | 'detachedRun'
   | 'ahead'
@@ -77,7 +76,6 @@ export interface Wording extends Omit<
   /** Quanto da janela está em uso: os tokens (já formatados), a janela e a porcentagem. */
   readonly contextUsed: (used: string, limit?: string, share?: number) => string;
   readonly metrics: Metrics;
-  readonly testsDetail: (parallel: number) => string;
   readonly moreRuns: (shown: number, total: number) => string;
   readonly runStatus: (status: TestRun['status']) => string;
   readonly runLine: (run: TestRun) => string;
@@ -192,7 +190,6 @@ export function useWording(): Wording {
     contextUsed: (used, limit, percent) =>
       limit === undefined ? used : catalog.contextUsed(used, limit, String(percent)),
     metrics: metricsOf(catalog.metrics, formats),
-    testsDetail: (parallel) => catalog.testsDetail(number(parallel)),
     moreRuns: (shown, total) => catalog.moreRuns(number(shown), number(total)),
     waiting: text.states.waiting,
     askedBy: (agent, chat) =>

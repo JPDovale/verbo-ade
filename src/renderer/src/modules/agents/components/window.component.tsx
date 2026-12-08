@@ -20,6 +20,7 @@ import { MineWindowComponent } from '../../projects/components/mine-window.compo
 import { WindowComponent as CommandsWindowComponent } from '../../commands/components/window.component';
 import { MetricsWindowComponent } from '../../projects/components/metrics-window.component';
 import { SandboxWindowComponent } from '../../projects/components/sandbox-window.component';
+import { RunWindowComponent } from '../../projects/components/run-window.component';
 import type { Seats } from '../../projects/hooks/use-seats.hook';
 import { RoomComponent } from '../../rooms/components/room.component';
 import type { PlanEditor } from '../../rooms/hooks/use-plan.hook';
@@ -83,6 +84,8 @@ export interface WindowComponentProps {
   readonly seats?: Seats | undefined;
   /** Na galeria, as conversas arquivadas do lugar (das pastas dadas). */
   readonly archived?: ((folders: readonly (string | undefined)[]) => ReactNode) | undefined;
+  /** O rosto de um chat (o mascote do agente, a marca do provedor): quem pediu uma execução. */
+  readonly faceOf?: ((chat: string) => ReactNode) | undefined;
 }
 
 interface Shown {
@@ -366,11 +369,26 @@ function projectWindowOf(props: WindowComponentProps): ReactElement | undefined 
     );
   if (context.kind === 'commands')
     return <CommandsWindowComponent close={close} moves={props.moves} project={context.slug} />;
+  if (context.kind === 'test-run')
+    return (
+      <RunWindowComponent
+        agents={props.agents}
+        close={close}
+        faceOf={props.faceOf}
+        moves={props.moves}
+        project={context.project}
+        run={context.slug}
+      />
+    );
   if (context.kind === 'sandbox' || context.kind === 'new-sandbox' || context.kind === 'tests')
     return (
       <SandboxWindowComponent
         agents={props.agents}
         close={close}
+        faceOf={props.faceOf}
+        onOpenRun={(run, project) =>
+          (props.actions.open ?? props.actions.show)({ kind: 'test-run', slug: run, project })
+        }
         moves={props.moves}
         onShow={props.actions.show}
         target={context}

@@ -228,26 +228,17 @@ export interface Wording {
   readonly tests: string;
   readonly metrics: MetricsWording;
   readonly loading: string;
-  readonly testsDetail: (parallel: string) => string;
   readonly noTests: string;
   readonly cancelRun: string;
   readonly noRuns: string;
   /** A tela dos testes: de onde vem o código, os filtros, a lista das execuções e o detalhe de uma. */
   readonly board: {
-    readonly title: string;
-    /** O que rodar faz, para quem chega agora. */
-    readonly intro: string;
+    /** O seletor de onde o código sai, para quem não o vê. */
     readonly codeToTest: string;
-    /** O botão de rodar: quantas baterias (já formatado) e o número, para o plural. */
-    readonly runSuites: (count: string, total: number) => string;
-    /** As baterias da receita, pelo nome. */
-    readonly suites: (names: string) => string;
+    /** O botão de rodar todas as baterias. */
+    readonly run: string;
     /** Um sandbox como lugar de onde o código sai. */
     readonly sandbox: (name: string) => string;
-    /** O que anda agora: quantas rodam e quantas esperam (já formatados). */
-    readonly now: (running: string, queued: string) => string;
-    /** Nada rodando nem esperando. */
-    readonly idle: string;
     /** O lugar de quem pede, quando é a raiz do projeto. */
     readonly project: string;
     readonly filters: {
@@ -258,11 +249,17 @@ export interface Wording {
       readonly agents: string;
     };
     readonly runs: string;
-    /** Em cima do começo das linhas da lista. */
-    readonly heading: string;
+    /** Os campos de cada linha da lista, no cabeçalho dela. */
+    readonly fields: {
+      readonly state: string;
+      readonly who: string;
+      readonly code: string;
+      readonly when: string;
+    };
     /** Nenhuma execução no filtro escolhido. */
     readonly none: string;
-    readonly back: string;
+    /** A execução aberta numa janela não está mais entre as gravadas. */
+    readonly gone: string;
     readonly you: string;
     /** Quem pediu, quando foi um chat sem agente. */
     readonly aChat: string;
@@ -525,26 +522,19 @@ export const enCatalog: Wording = {
     },
   },
   loading: 'Loading…',
-  testsDetail: (parallel) => `up to ${parallel} runs at a time; the others wait in line`,
   noTests: 'The project does not say what its tests are yet: write `tests` in the recipe below.',
   cancelRun: 'Cancel',
   noRuns: 'No runs yet.',
   board: {
-    title: 'Run the tests',
-    intro:
-      'Each run tests the chosen code in a separate copy, as it is now (uncommitted changes included). Your files do not change.',
     codeToTest: 'Code to test',
-    runSuites: (count, total) => (total === 1 ? 'Run the suite' : `Run the ${count} suites`),
-    suites: (names) => `Suites: ${names}`,
+    run: 'Run the tests',
     sandbox: (name) => `sandbox ${name}`,
-    now: (running, queued) => `Now: ${running} running, ${queued} waiting`,
-    idle: 'Nothing running or waiting now.',
     project: 'the project',
     filters: { all: 'All', live: 'Going', failed: 'Failed', mine: 'Mine', agents: 'By agents' },
     runs: 'Runs',
-    heading: 'Who asked and which code',
+    fields: { state: 'State', who: 'Asked by', code: 'Code', when: 'When' },
     none: 'No run in this filter.',
-    back: 'All runs',
+    gone: 'This run is no longer recorded.',
     you: 'You',
     aChat: 'A conversation',
     rerun: 'Run again',

@@ -36,7 +36,7 @@ export interface PaneProps {
 
 /** De onde vem o que a janela mostra: o projeto dela. */
 function placeOf(context: Context): string | undefined {
-  if (context.kind === 'mine' || context.kind === 'metrics' || context.kind === 'commands')
+  if (['mine', 'metrics', 'commands', 'tests'].includes(context.kind) && 'slug' in context)
     return context.slug;
   return 'project' in context ? context.project : undefined;
 }
@@ -166,6 +166,7 @@ export function PaneComponent(props: PaneProps): ReactElement {
       moves={props.moves}
       plan={props.plan}
       archived={archivedOf(props, project, { agents, rooms })}
+      faceOf={(requester) => props.chats?.renderFace?.(requester, { agents, rooms })}
       project={project}
       rooms={rooms}
       seats={seats}

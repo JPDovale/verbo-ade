@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
+import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import { useSeats } from '../../projects/hooks/use-seats.hook';
 import type { Connections } from '../../settings/hooks/use-connections.hook';
 import { usePlan } from '../../rooms/hooks/use-plan.hook';
@@ -61,6 +62,26 @@ interface HarnessProps {
 }
 
 /** A janela com rascunhos de verdade; cada pedido à seção fica anotado em `asked`. */
+/** Uma execução de testes do projeto que passou, pedida pela pessoa. */
+const run: TestRun = {
+  id: 't-1',
+  project: '/home/ana/loja',
+  source: '/home/ana/loja',
+  branch: 'main',
+  commit: 'abc1234def',
+  base: null,
+  suites: ['unit'],
+  requester: null,
+  status: 'passed',
+  slot: null,
+  ahead: 0,
+  created: '2026-11-26T12:00:00.000Z',
+  started: '2026-11-26T12:00:00.000Z',
+  finished: '2026-11-26T12:00:05.000Z',
+  results: [{ suite: 'unit', status: 'passed', code: 0, seconds: 5, tail: '' }],
+  error: null,
+};
+
 function Harness({
   failure,
   context,
@@ -288,7 +309,7 @@ describe('WindowComponent', () => {
     unmount();
   });
 
-  test('[WIND0-BUS-U09] the tests of a project open in the window of the sandboxes, testing the code of the place', async () => {
+  test('[WIND0-BUS-U09] the tests of a project open in the window of the sandboxes, testing the code of the place; a run opens in a window of its own', async () => {
     document.documentElement.lang = 'en';
     const calls: { channel: string; input: unknown }[] = [];
     const answers: Record<string, unknown> = {
@@ -296,7 +317,7 @@ describe('WindowComponent', () => {
       'tests:list': ok({
         parallel: 1,
         suites: [{ id: 'unit', run: 'pnpm test', timeout: 1800 }],
-        runs: [],
+        runs: [run],
       }),
       'connections:list': ok({ connections: [] }),
       'sandboxes:list': ok({ sandboxes: [], limits: {} }),
@@ -322,12 +343,55 @@ describe('WindowComponent', () => {
       'the project',
     );
     expect(view.getByRole('banner').textContent).toBe('Tests');
+    fireEvent.click(view.getByRole('button', { name: 'You: main · passed' }));
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
-    expect(asked).toStrictEqual(['close']);
+    expect(asked).toStrictEqual(['show:test-run', 'close']);
     expect(calls.filter((call) => call.channel === 'tests:list').at(0)).toStrictEqual({
       channel: 'tests:list',
       input: { project: '/home/ana/loja', limit: 50 },
     });
+    unmount();
+  });
+
+  test('[WIND0-BUS-U15] a test run opens in a window of its own: the code on top, who asked, running it again and the output', async () => {
+    document.documentElement.lang = 'en';
+    const calls: { channel: string; input: unknown }[] = [];
+    const answers: Record<string, unknown> = {
+      'tests:list': ok({
+        parallel: 1,
+        suites: [{ id: 'unit', run: 'pnpm test', timeout: 1800 }],
+        runs: [run],
+      }),
+      'tests:log': ok({ text: '' }),
+      'tests:run': ok(run),
+      'sandboxes:list': ok({ sandboxes: [], limits: {} }),
+    };
+    window.verbo = bridgeOf(
+      verboContracts,
+      ScriptedMock.answering((channel, input) => {
+        calls.push({ channel, input });
+        return Promise.resolve({ ...HARNESSES, ...answers }[channel]);
+      }),
+    );
+    const asked: string[] = [];
+    const { container, unmount } = render(
+      <Harness
+        agents={[vega]}
+        asked={asked}
+        context={{ kind: 'test-run', slug: run.id, project: '/home/ana/loja' }}
+      />,
+    );
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'Run again' }));
+    expect(view.getByRole('banner').textContent).toBe('main · abc1234');
+    expect(view.getByText('You')).toBeInstanceOf(HTMLElement);
+    await waitFor(() =>
+      expect(calls.filter((call) => call.channel === 'tests:run')).toStrictEqual([
+        { channel: 'tests:run', input: { source: '/home/ana/loja', suites: ['unit'] } },
+      ]),
+    );
+    fireEvent.click(view.getByRole('button', { name: 'Close' }));
+    expect(asked).toStrictEqual(['close']);
     unmount();
   });
 

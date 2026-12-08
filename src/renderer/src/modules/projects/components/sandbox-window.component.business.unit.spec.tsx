@@ -160,11 +160,11 @@ describe('SandboxWindowComponent', () => {
     const calls = mainAnswering(answers);
     const inside = windowOf({ kind: 'tests', slug: shop });
     expect(inside.view.getByRole('banner').textContent).toBe('TestsFechar');
-    fireEvent.click(await inside.view.findByRole('button', { name: 'Run the suite' }));
+    fireEvent.click(await inside.view.findByRole('button', { name: 'Run the tests' }));
     expect(await inside.view.findByText('Sem testes.')).toBeInstanceOf(HTMLElement);
     inside.unmount();
     const nowhere = windowOf({ kind: 'tests', slug: shop });
-    fireEvent.click(await nowhere.view.findByRole('button', { name: 'Run the suite' }));
+    fireEvent.click(await nowhere.view.findByRole('button', { name: 'Run the tests' }));
     await waitFor(() =>
       expect(calls.filter((call) => call.channel === 'tests:run')).toStrictEqual([
         { channel: 'tests:run', input: { source: shop, suites: [] } },

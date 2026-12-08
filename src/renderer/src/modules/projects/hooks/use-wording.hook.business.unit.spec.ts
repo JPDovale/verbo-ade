@@ -78,7 +78,6 @@ describe('useWording (projects)', () => {
       error: null,
     };
     expect(result.current.tests).toBe('Tests');
-    expect(result.current.testsDetail(3)).toBe('up to 3 runs at a time; the others wait in line');
     expect(result.current.board.took('3min')).toBe('took 3min');
     expect(result.current.runStatus('cancelled')).toBe('cancelled');
     expect(result.current.runLine(run)).toBe('main · queued (2 ahead)');
@@ -123,10 +122,7 @@ describe('useWording (projects)', () => {
       error: null,
     };
     expect(result.current.tests).toBe('Testes');
-    expect(result.current.testsDetail(2)).toBe(
-      'até 2 execuções ao mesmo tempo; as outras esperam na fila',
-    );
-    expect(result.current.board.runSuites('3', 3)).toBe('Rodar as 3 baterias');
+    expect(result.current.board.fields.who).toBe('Quem pediu');
     expect(result.current.runStatus('passed')).toBe('passou');
     expect(result.current.runLine(run)).toBe('main · na fila (0 na frente)');
     expect(result.current.runLine({ ...run, branch: null, status: 'error', slot: 2 })).toBe(

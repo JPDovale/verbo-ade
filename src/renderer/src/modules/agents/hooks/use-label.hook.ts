@@ -49,6 +49,7 @@ const ICONS: Readonly<Record<Kind, TabIcon>> = {
   sandbox: 'terminal',
   'new-sandbox': 'terminal',
   tests: 'lab',
+  'test-run': 'lab',
   metrics: 'metrics',
   commands: 'queued',
   mine: 'settings',

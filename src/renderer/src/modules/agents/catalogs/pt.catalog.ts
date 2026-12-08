@@ -35,6 +35,7 @@ export const ptCatalog: Wording = {
     sandbox: 'Sandbox',
     'new-sandbox': 'Novo sandbox',
     tests: 'Testes',
+    'test-run': 'Execução de testes',
     metrics: 'Métricas',
     commands: 'Fila de comandos',
     mine: 'Minhas configurações',
