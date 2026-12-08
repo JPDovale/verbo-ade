@@ -25,7 +25,7 @@ describe('Panel', () => {
       </Panel>,
     );
     expect(container.querySelector('main > div')?.className).toBe(
-      'mx-auto max-w-5xl flex min-h-full w-full flex-col',
+      'mx-auto max-w-3xl flex min-h-full w-full flex-col',
     );
   });
 
@@ -79,6 +79,39 @@ describe('Panel', () => {
     observed.forEach((grow) => grow());
     expect(main?.scrollTop).toBe(100);
   });
+
+  test('[PANEL-BUS-U90] showing something else (another chat) goes back to the end; hidden behind a tab, it keeps its place at the end', () => {
+    const observed: (() => void)[] = [];
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(() => callback([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    const { container, rerender } = render(
+      <Panel anchor="a" follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const main = container.querySelector('main');
+    Object.defineProperty(main, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 100 } });
+    rerender(
+      <Panel anchor="b" follow>
+        <span>outra</span>
+      </Panel>,
+    );
+    expect(main?.scrollTop).toBe(900);
+    Object.defineProperty(main, 'clientHeight', { value: 0, configurable: true });
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 0 } });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(900);
+  });
+
   test('[PANEL-BUS-U05] on the canvas, takes the background of the window (inside a side section, which has none)', () => {
     const { container } = render(
       <Panel canvas>

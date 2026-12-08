@@ -2,7 +2,7 @@ import { fireEvent, render, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, test } from 'vitest';
 import type { ChatEvent } from '../../../../../shared/schemas/chat.schema';
-import { useRunOpener } from '../hooks/use-run-opener.hook';
+import { useOpener } from '../hooks/use-opener.hook';
 import { EvalsComponent } from './evals.component';
 
 const ROUND: Extract<ChatEvent, { type: 'evals' }> = {
@@ -20,6 +20,7 @@ const ROUND: Extract<ChatEvent, { type: 'evals' }> = {
 const SUITE: Extract<ChatEvent, { type: 'evals' }> = {
   ...ROUND,
   results: [
+    { name: 'Lint', passed: true, code: 0, output: '', error: null },
     {
       name: 'Unitários',
       passed: true,
@@ -31,7 +32,7 @@ const SUITE: Extract<ChatEvent, { type: 'evals' }> = {
   ],
 };
 
-/** A rodada numa janela que sabe abrir as execuções, anotando o que foi aberto. */
+/** A rodada numa janela que sabe abrir os testes, anotando o que foi aberto. */
 function Opening({
   event,
   opened,
@@ -39,63 +40,48 @@ function Opening({
   readonly event: Extract<ChatEvent, { type: 'evals' }>;
   readonly opened: string[];
 }): ReactElement {
-  const { Provider } = useRunOpener();
+  const { Provider } = useOpener();
   return (
-    <Provider value={(run, project) => opened.push(`${project}#${run}`)}>
+    <Provider value={(target) => opened.push(`${target.kind} ${target.id}`)}>
       <EvalsComponent event={event} />
     </Provider>
   );
 }
 
 describe('EvalsComponent (chats)', () => {
-  test('[CHEVAL-BUS-U01] a round of evals in a card: the round, whether all passed and the bar, then each eval with its badge and what it is or why it failed', () => {
+  test('[CHEVAL-BUS-U01] a round of evals in one card: the round, whether all passed and the bar, one part per eval, no line per eval', () => {
     document.documentElement.lang = 'en';
     const { container } = render(<EvalsComponent event={ROUND} />);
-    const [head, ...lines] = Array.from(container.firstElementChild?.children ?? []);
-    expect(within(head as HTMLElement).getByText('Evals · round 1 of 3').tagName).toBe('SPAN');
-    expect(
-      within(head as HTMLElement).getByText('Some failed', { selector: 'span' }).className,
-    ).toContain('text-danger');
-    expect(within(head as HTMLElement).getByRole('img', { name: 'Some failed' })).toBeTruthy();
-    expect(lines.map((line) => line.textContent)).toStrictEqual([
-      'LintScript',
-      'Tiposexit code 2Show output',
-      'E2EPassou de 10 min e foi parado.',
-    ]);
+    const view = within(container);
+    expect(view.getByText('Evals · round 1 of 3').tagName).toBe('SPAN');
+    expect(view.getByText('Some failed', { selector: 'span' }).className).toContain('text-danger');
+    const bar = view.getByRole('img', { name: 'Some failed' });
+    expect(bar.querySelectorAll('rect.fill-positive')).toHaveLength(1);
+    expect(bar.querySelectorAll('rect.fill-danger')).toHaveLength(2);
+    expect(container.textContent).not.toContain('Lint');
+    expect(container.querySelector('button')).toBeNull();
   });
 
-  test('[CHEVAL-BUS-U02] the output of a script opens under it, in Portuguese too', () => {
+  test('[CHEVAL-BUS-U02] in Portuguese too', () => {
     document.documentElement.lang = 'pt';
     const { container } = render(<EvalsComponent event={{ ...ROUND, round: 2 }} />);
-    const view = within(container);
-    expect(view.getByText('Evals · rodada 2 de 3').tagName).toBe('SPAN');
-    expect(container.querySelector('pre')).toBeNull();
-    fireEvent.click(view.getByRole('button', { name: /Tipos/ }));
-    expect(container.querySelector('pre')?.textContent).toBe('a.ts(3): erro\n');
-    expect(view.getByText('código 2').tagName).toBe('SPAN');
-    expect(view.getByRole('button', { name: /Tipos/ }).textContent).toBe(
-      'Tiposcódigo 2Esconder a saída',
-    );
+    expect(within(container).getByText('Evals · rodada 2 de 3').tagName).toBe('SPAN');
     document.documentElement.lang = 'en';
   });
 
-  test('[CHEVAL-BUS-U03] a suite opens, in a window beside, the run of the tests it ran in', () => {
+  test('[CHEVAL-BUS-U03] pressed, it opens the run of the test queue the round ran in', () => {
     document.documentElement.lang = 'en';
     const opened: string[] = [];
     const { container } = render(<Opening event={SUITE} opened={opened} />);
-    const view = within(container);
-    expect(view.getByText('All passed', { selector: 'span' }).className).toContain('text-positive');
-    const line = view.getByRole('button', { name: /Unitários/ });
-    expect(line.textContent).toBe('UnitáriosTest suiteOpen the run');
-    fireEvent.click(line);
-    expect(opened).toStrictEqual(['/loja#t-t1']);
-    expect(container.querySelector('pre')).toBeNull();
+    const card = within(container).getByRole('button');
+    expect(card.textContent).toBe('Evals · round 1 of 3All passedOpen the runAll passed');
+    fireEvent.click(card);
+    expect(opened).toStrictEqual(['test-run t-t1']);
   });
 
-  test('[CHEVAL-BUS-U04] where no window says how to open a run, a suite shows its output in place', () => {
-    document.documentElement.lang = 'en';
-    const { container } = render(<EvalsComponent event={SUITE} />);
-    fireEvent.click(within(container).getByRole('button', { name: /Unitários/ }));
-    expect(container.querySelector('pre')?.textContent).toBe('ok\n');
+  test('[CHEVAL-BUS-U04] an old round, recorded before rounds had a run, opens nothing', () => {
+    const opened: string[] = [];
+    const { container } = render(<Opening event={ROUND} opened={opened} />);
+    expect(container.querySelector('button')).toBeNull();
   });
 });

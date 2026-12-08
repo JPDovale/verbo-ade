@@ -1,8 +1,9 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Bubble } from '../../../design-system/primitives/bubble.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Markdown } from '../../../design-system/primitives/markdown.primitive';
 import { Speech } from '../../../design-system/primitives/speech.primitive';
+import { Stack } from '../../../design-system/primitives/stack.primitive';
 import type { Arriving, Chat, ChatEvent } from '../../../../../shared/schemas/chat.schema';
 import type { Crew } from '../../agents/hooks/use-chat-tiles.hook';
 import { useRuntimeLabel } from '../../agents/hooks/use-runtime-label.hook';
@@ -35,6 +36,19 @@ function nameOf(chat: Chat, crew: Crew, harnessName: HarnessName): string {
 }
 
 type Message = Extract<Segment, { kind: 'message' }>;
+
+/** O que não aparece na conversa: o fim do turno, o uso e o resultado de uma ferramenta. */
+const QUIET: ReadonlySet<ChatEvent['type']> = new Set(['end', 'usage', 'result']);
+
+/** Se o trecho termina numa resposta escrita: o texto dela (o que o botão de copiar leva). */
+function answerOf(events: readonly ChatEvent[]): string | undefined {
+  const last = events.findLast(
+    (event) =>
+      !QUIET.has(event.type) &&
+      !((event.type === 'text' || event.type === 'reasoning') && event.text.trim() === ''),
+  );
+  return last?.type === 'text' ? last.text : undefined;
+}
 
 /** A mensagem de um agente a outro, com a menção a quem a recebe. */
 function Sent({
@@ -72,6 +86,7 @@ function Turn({
   crew,
   harnessName,
   onStop,
+  ask,
 }: {
   readonly part: ThreadPart;
   readonly events: readonly ChatEvent[];
@@ -81,11 +96,14 @@ function Turn({
   readonly harnessName: HarnessName;
   /** Interrompe o turno dele (quem conduz para pela caixa de mensagem, não por aqui). */
   readonly onStop: ((chat: string) => void) | undefined;
+  /** O pedido dele que espera a pessoa: no fim do quadro, como o que ele disse por último. */
+  readonly ask?: ReactNode;
 }): ReactElement {
   const wording = useWording();
   const { chat } = part;
   const name = nameOf(chat, crew, harnessName);
   const working = part.asking ? 'asking' : 'working';
+  const answer = live ? undefined : answerOf(events);
   return (
     <Speech
       action={
@@ -109,10 +127,17 @@ function Turn({
         <ConversationComponent
           arriving={live ? part.partial : null}
           chat={chat.id}
+          copies={false}
           events={events}
-          running={live}
+          running={live && ask === undefined}
         />
+        {ask}
       </Bubble>
+      {answer !== undefined && (
+        <Stack direction="row">
+          <CopyComponent text={answer} />
+        </Stack>
+      )}
     </Speech>
   );
 }
@@ -138,21 +163,34 @@ export interface ThreadProps {
   readonly crew: Crew;
   /** Interrompe o turno de um dos agentes. */
   readonly onStop: (chat: string) => void;
+  /** O pedido de um deles que espera a pessoa (pelo chat dele): entra no quadro de quem pediu. */
+  readonly asking?: { readonly chat: string; readonly ask: ReactNode } | undefined;
 }
 
 /**
  * As conversas de uma sala mostradas como uma só: a pessoa à direita e, à esquerda, cada um com o
  * rosto dele, um quadro com o que disse e fez (os comandos dentro) e as mensagens que mandou aos
- * outros, na ordem em que aconteceu. Embaixo, quem está trabalhando na vez.
+ * outros, na ordem em que aconteceu. Embaixo, quem está trabalhando na vez; o pedido de um deles à
+ * pessoa, no fim do quadro dele.
  */
-export function ThreadComponent({ parts, caller, crew, onStop }: ThreadProps): ReactElement {
+export function ThreadComponent({
+  parts,
+  caller,
+  crew,
+  onStop,
+  asking,
+}: ThreadProps): ReactElement {
   const segments = useTimeline(parts, caller);
   const { nameOf: harnessName } = useRuntimeLabel();
-  const busy = busyOf(parts);
+  // Quem espera a pessoa aparece no fim, com o pedido no quadro, mesmo sem o turno marcado rodando.
+  const busy = new Set([...busyOf(parts), ...(asking ? [asking.chat] : [])]);
   const byChat = new Map(parts.map((part) => [part.chat.id, part]));
   const last = segments.at(-1);
   const tail = last?.kind === 'turn' ? last.chat.id : undefined;
   const stopOf = (part: ThreadPart) => (part === parts[0] ? undefined : onStop);
+  // O pedido vai no turno que está rodando de quem pediu (o último trecho dele, ou o que entra no fim).
+  const askOf = (part: ThreadPart, live: boolean): ReactNode =>
+    live && asking?.chat === part.chat.id ? asking.ask : undefined;
   return (
     <>
       {segments.map((segment) => {
@@ -169,13 +207,15 @@ export function ThreadComponent({ parts, caller, crew, onStop }: ThreadProps): R
           return <Sent crew={crew} harnessName={harnessName} key={segment.key} segment={segment} />;
         const part = byChat.get(segment.chat.id);
         if (!part) return null;
+        const live = busy.has(part.chat.id) && segment === last;
         return (
           <Turn
+            ask={askOf(part, live)}
             crew={crew}
             harnessName={harnessName}
             events={segment.events}
             key={segment.key}
-            live={busy.has(part.chat.id) && segment === last}
+            live={live}
             onStop={stopOf(part)}
             part={part}
           />
@@ -185,6 +225,7 @@ export function ThreadComponent({ parts, caller, crew, onStop }: ThreadProps): R
         .filter((part) => busy.has(part.chat.id) && part.chat.id !== tail)
         .map((part) => (
           <Turn
+            ask={askOf(part, true)}
             crew={crew}
             harnessName={harnessName}
             events={[]}

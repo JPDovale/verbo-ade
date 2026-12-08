@@ -61,7 +61,7 @@ describe('TextArea', () => {
     );
     const field = within(container).getByLabelText('Mensagem');
     expect(field.className).toBe(
-      'w-full min-w-0 text-sm text-text outline-none placeholder:text-faint max-h-60 min-h-12 resize-none bg-transparent px-1 py-1',
+      'w-full min-w-0 text-sm text-text outline-none placeholder:text-faint field-sizing-content max-h-composer min-h-12 resize-none bg-transparent px-1 py-1',
     );
     expect(field.getAttribute('rows')).toBe('2');
   });

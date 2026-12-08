@@ -14,6 +14,7 @@ import type { AppError } from '../../../../../shared/kernel/error';
 import { mediaTypeSchema, type ImageInput } from '../../../../../shared/schemas/chat.schema';
 import type { Message } from '../hooks/use-conversation.hook';
 import { useWording } from '../hooks/use-wording.hook';
+import { RecordComponent } from '../../transcription/components/record.component';
 
 /** Os tipos de imagem que o chat aceita, para a escolha de arquivos. */
 const ACCEPT = mediaTypeSchema.options.join(',');
@@ -104,7 +105,8 @@ export interface ComposerProps {
 
 /**
  * A caixa de mensagem, presa embaixo da janela, com tudo dentro: as imagens anexadas, o texto
- * (Enter envia; Ctrl+Enter quebra a linha) e, embaixo, o + de anexar, os seletores de como o chat roda e o botão de enviar.
+ * (Enter envia; Ctrl+Enter quebra a linha) e, embaixo, o + de anexar, o microfone de ditar (o texto
+ * transcrito entra na caixa, para revisar antes de enviar), os seletores de como o chat roda e o botão de enviar.
  * Enquanto o turno roda, o de parar fica ao lado; com `onSteer`, o de enviar continua ali e a mensagem
  * entra no meio do turno, sem esperar ele terminar.
  */
@@ -160,6 +162,16 @@ export function ComposerComponent({
             icon="add"
             label={wording.attach}
             onPick={(files) => setImages([...images, ...files.flatMap(imagesOf)])}
+          />
+          <RecordComponent
+            disabled={disabled}
+            onFailure={setFailure}
+            onText={(heard) => {
+              setFailure(undefined);
+              setText((current) =>
+                current.trim() === '' ? heard : `${current.trimEnd()} ${heard}`,
+              );
+            }}
           />
           {controls}
           <Spacer />

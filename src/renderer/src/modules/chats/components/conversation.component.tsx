@@ -1,16 +1,19 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Bubble } from '../../../design-system/primitives/bubble.primitive';
 import { Divider } from '../../../design-system/primitives/divider.primitive';
 import { Markdown } from '../../../design-system/primitives/markdown.primitive';
 import { Pulsar } from '../../../design-system/primitives/pulsar.primitive';
+import { Recede } from '../../../design-system/primitives/recede.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Arriving, ChatEvent } from '../../../../../shared/schemas/chat.schema';
 import { useWording } from '../hooks/use-wording.hook';
 import { AskedComponent } from './asked.component';
 import { CopyComponent } from './copy.component';
+import { OwnToolComponent } from './own-tool.component';
 import { PictureComponent } from './picture.component';
 import { EvalsComponent } from './evals.component';
+import { ReasoningComponent } from './reasoning.component';
 import { RetargetComponent } from './retarget.component';
 import { SubagentsComponent } from './subagents.component';
 import { ToolComponent } from './tool.component';
@@ -21,6 +24,18 @@ type ResultEvent = Extract<ChatEvent, { type: 'result' }>;
 
 /** A ferramenta que passa partes do trabalho a subagentes: aparece como processos, fora dos grupos. */
 const HELPS = /(?:^|\.|__)run_subagents$/;
+
+/**
+ * As ferramentas do próprio app que aparecem numa faixa delas, fora dos grupos (os sandboxes, os
+ * testes e o pull request).
+ */
+const OWN =
+  /(?:^|\.|__)(?:sandbox_start|sandbox_status|sandbox_stop|run_tests|test_run|open_pull_request)$/;
+
+/** Se a ferramenta aparece sozinha, à mostra (os subagentes, as do app), e não num grupo. */
+function standsAlone(name: string): boolean {
+  return HELPS.test(name) || OWN.test(name);
+}
 
 interface EntryProps {
   readonly chat: string;
@@ -33,7 +48,7 @@ interface EntryProps {
   readonly final?: boolean;
 }
 
-/** O que a pessoa mandou: as imagens e o texto, à direita. */
+/** O que a pessoa mandou: as imagens e o texto, à direita, com o botão de copiar o texto embaixo. */
 function UserEntry({
   chat,
   event,
@@ -41,12 +56,14 @@ function UserEntry({
   readonly chat: string;
   readonly event: Extract<ChatEvent, { type: 'user' }>;
 }): ReactElement {
+  const wording = useWording();
   return (
     <Stack align="end" gap="small">
       {event.images.map((path) => (
         <PictureComponent chat={chat} key={path} path={path} />
       ))}
       {event.text && <Bubble variant="user">{event.text}</Bubble>}
+      {event.text && <CopyComponent label={wording.copyMessage} text={event.text} />}
     </Stack>
   );
 }
@@ -73,11 +90,9 @@ function ToolEntry(props: {
   readonly tool: Extract<ChatEvent, { type: 'tool' }>;
   readonly result: ResultEvent | undefined;
 }): ReactElement {
-  return HELPS.test(props.tool.name) ? (
-    <SubagentsComponent {...props} />
-  ) : (
-    <ToolComponent {...props} />
-  );
+  if (HELPS.test(props.tool.name)) return <SubagentsComponent {...props} />;
+  if (OWN.test(props.tool.name)) return <OwnToolComponent {...props} />;
+  return <ToolComponent {...props} />;
 }
 
 /** O turno retomado depois que o servidor parou no meio dele. */
@@ -118,9 +133,13 @@ function Entry({ chat, event, results, tools, final = false }: EntryProps): Reac
         </Stack>
       );
     case 'reasoning':
-      return <Bubble variant="reasoning">{event.text}</Bubble>;
+      return <ReasoningComponent text={event.text} />;
     case 'tool':
-      return <ToolEntry chat={chat} result={results.get(event.call)} tool={event} />;
+      return (
+        <Recede>
+          <ToolEntry chat={chat} result={results.get(event.call)} tool={event} />
+        </Recede>
+      );
     case 'result':
       return <LoneResult event={event} tools={tools} />;
     case 'image':
@@ -168,7 +187,7 @@ function blocksOf(events: readonly ChatEvent[], tools: ReadonlySet<string>): Blo
   let group: ToolEvent[] | undefined;
   events.forEach((event, index) => {
     if (silent(event, tools)) return;
-    if (event.type !== 'tool' || HELPS.test(event.name)) {
+    if (event.type !== 'tool' || standsAlone(event.name)) {
       if (!ASIDES.has(event.type)) group = undefined;
       return void blocks.push({ kind: 'event', event, index });
     }
@@ -197,13 +216,69 @@ function finalsOf(events: readonly ChatEvent[], running: boolean): ReadonlySet<n
   return finals;
 }
 
+/** Se o item é uma mensagem da pessoa. */
+function fromPerson(block: Block): boolean {
+  return block.kind === 'event' && block.event.type === 'user';
+}
+
+/**
+ * Os itens em trechos: cada mensagem da pessoa sozinha e, entre elas, o que o assistente fez. Dentro
+ * de um trecho, o texto e os comandos ficam juntos; entre os trechos, o espaço maior.
+ */
+function stretchesOf(blocks: readonly Block[]): Block[][] {
+  const stretches: Block[][] = [];
+  let current: Block[] | undefined;
+  for (const block of blocks) {
+    if (fromPerson(block)) {
+      stretches.push([block]);
+      current = undefined;
+      continue;
+    }
+    if (!current) stretches.push((current = []));
+    current.push(block);
+  }
+  return stretches;
+}
+
 /** O texto que está chegando, aparecendo aos poucos, como num terminal. */
 function ArrivingEntry({ arriving }: { readonly arriving: Arriving }): ReactElement {
   const shown = useTypewriter(arriving.text);
   return arriving.kind === 'text' ? (
     <Markdown renderCopy={(text) => <CopyComponent text={text} />}>{shown}</Markdown>
   ) : (
-    <Bubble variant="reasoning">{shown}</Bubble>
+    <ReasoningComponent live text={shown} />
+  );
+}
+
+/**
+ * Os trechos da conversa, cada um junto; o que ainda chega no turno (o texto, o aviso de trabalhando)
+ * vai no fim do último trecho do assistente, ou num trecho novo depois da mensagem da pessoa.
+ */
+function Stretches({
+  stretches,
+  entry,
+  tail,
+}: {
+  readonly stretches: readonly Block[][];
+  readonly entry: (block: Block) => ReactElement;
+  readonly tail: ReactNode;
+}): ReactElement {
+  const last = stretches.at(-1);
+  const apart = last === undefined || last.some(fromPerson);
+  return (
+    <>
+      {stretches.map((stretch, index) => (
+        <Stack align="stretch" gap="small" key={stretch[0]?.index ?? index}>
+          {stretch.map(entry)}
+          {!apart && stretch === last && tail}
+        </Stack>
+      ))}
+      {apart && tail && (
+        <Stack align="stretch" gap="small">
+          {tail}
+        </Stack>
+      )}
+    </>
   );
 }
 
@@ -214,6 +289,11 @@ export interface ConversationProps {
   readonly running: boolean;
   /** O texto que está chegando no turno (ainda não gravado). */
   readonly arriving?: Arriving | null;
+  /**
+   * A resposta que fecha um turno ganha, embaixo, o botão de copiar (desligado, quem mostra a
+   * conversa num quadro põe o botão fora dele).
+   */
+  readonly copies?: boolean;
 }
 
 /**
@@ -226,29 +306,31 @@ export function ConversationComponent({
   events,
   running,
   arriving = null,
+  copies = true,
 }: ConversationProps): ReactElement {
   const wording = useWording();
   const results = new Map(
     events.flatMap((event) => (event.type === 'result' ? [[event.call, event] as const] : [])),
   );
   const tools = new Set(events.flatMap((event) => (event.type === 'tool' ? [event.call] : [])));
-  const finals = finalsOf(events, running);
-  return (
+  const finals = copies ? finalsOf(events, running) : new Set<number>();
+  const entry = (block: Block): ReactElement =>
+    block.kind === 'tools' && block.tools.length > 1 ? (
+      <Recede key={block.index}>
+        <ToolsComponent chat={chat} results={results} tools={block.tools} />
+      </Recede>
+    ) : (
+      <Entry
+        chat={chat}
+        event={block.kind === 'tools' ? block.first : block.event}
+        final={finals.has(block.index)}
+        key={block.index}
+        results={results}
+        tools={tools}
+      />
+    );
+  const tail = (arriving !== null || running) && (
     <>
-      {blocksOf(events, tools).map((block) =>
-        block.kind === 'tools' && block.tools.length > 1 ? (
-          <ToolsComponent chat={chat} key={block.index} results={results} tools={block.tools} />
-        ) : (
-          <Entry
-            chat={chat}
-            event={block.kind === 'tools' ? block.first : block.event}
-            final={finals.has(block.index)}
-            key={block.index}
-            results={results}
-            tools={tools}
-          />
-        ),
-      )}
       {arriving && <ArrivingEntry arriving={arriving} />}
       {running && (
         <Stack direction="row" gap="small">
@@ -260,4 +342,5 @@ export function ConversationComponent({
       )}
     </>
   );
+  return <Stretches entry={entry} stretches={stretchesOf(blocksOf(events, tools))} tail={tail} />;
 }

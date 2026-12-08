@@ -17,6 +17,7 @@ import { ThemesComponent } from '../../appearance/components/themes.component';
 import type { PreferencesState } from '../../appearance/hooks/use-preferences.hook';
 import { SelectComponent as LanguageSelect } from '../../language/components/select.component';
 import { useRuntimeLabel } from '../../agents/hooks/use-runtime-label.hook';
+import { RecordingsComponent } from '../../transcription/components/recordings.component';
 import { useText } from '../../language/hooks/use-text.hook';
 import { useConnect } from '../hooks/use-connect.hook';
 import { useConnections } from '../hooks/use-connections.hook';
@@ -32,6 +33,7 @@ import { useWording } from '../hooks/use-wording.hook';
 const PAGES = [
   { id: 'connections', icon: 'connections' },
   { id: 'appearance', icon: 'appearance' },
+  { id: 'transcription', icon: 'transcription' },
 ] as const;
 
 type Page = (typeof PAGES)[number];
@@ -102,7 +104,7 @@ function McpsHeading({
 }
 
 /**
- * A seção Configurações: a barra das páginas (Conexões, Aparência), que pode ser recolhida, a página
+ * A seção Configurações: a barra das páginas (Conexões, Aparência, Transcrição), que pode ser recolhida, a página
  * aberta numa janela e, conectando uma conta (de um harness ou da hospedagem do código), uma janela nova ao lado
  * com o login; os servidores MCP de uma conta também abrem ao lado.
  */
@@ -152,6 +154,7 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
               <LanguageSelect language={appearance.language} onChoose={appearance.chooseLanguage} />
             </Card>
           )}
+          {page.id === 'transcription' && <RecordingsComponent />}
         </Window>
         {connect.state.step !== 'closed' && (
           <Window

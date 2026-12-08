@@ -29,6 +29,8 @@ export interface Texts {
   readonly settings: string;
   readonly connections: string;
   readonly appearance: string;
+  /** A página da transcrição de voz (o modelo de fala e as gravações). */
+  readonly transcription: string;
   /** A página dos servidores (o desta máquina e os remotos) e das máquinas pareadas. */
   readonly theme: string;
   readonly themeHint: string;
@@ -148,6 +150,7 @@ export const enCatalog: Texts = {
   settings: 'Settings',
   connections: 'Connections',
   appearance: 'Appearance',
+  transcription: 'Transcription',
   theme: 'Theme',
   themeHint: 'The colours of the whole app.',
   font: 'Font',

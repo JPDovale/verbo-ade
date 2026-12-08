@@ -1,0 +1,73 @@
+import { z } from 'zod';
+import { storedFile } from '../kernel/stored';
+
+/** A taxa do áudio gravado: 16 kHz, mono, PCM de 16 bits (a que o modelo de fala ouve). */
+export const SAMPLE_RATE = 16_000;
+
+/** O id de uma gravação: `rec-` e um sufixo aleatório. */
+export const recordingIdSchema = z.string().regex(/^rec-[a-z0-9-]+$/);
+
+/**
+ * Em que pé uma gravação está:
+ * - `recording`: o áudio ainda está chegando;
+ * - `interrupted`: parou sem a pessoa parar (o app ou o servidor caiu, outra gravação começou);
+ *   o áudio que chegou está no disco e dá para transcrever;
+ * - `transcribing`: o modelo está ouvindo;
+ * - `transcribed`: o texto está pronto;
+ * - `failed`: a transcrição não deu (o motivo vai em `error`).
+ */
+const recordingStatusSchema = z.enum([
+  'recording',
+  'interrupted',
+  'transcribing',
+  'transcribed',
+  'failed',
+]);
+
+export type RecordingStatus = z.infer<typeof recordingStatusSchema>;
+
+/**
+ * Uma gravação, em `<pasta privada>/recordings/<id>/recording.json`: quando começou, quanto áudio
+ * chegou (em segundos), em que pé ela está, o texto e o erro da última transcrição. O áudio fica ao
+ * lado, um arquivo por pedaço (`chunks/<número>.pcm`), gravado assim que chega: um app que cai no
+ * meio da fala não perde o que já foi dito.
+ */
+const recordingFileSchema = z.strictObject({
+  version: z.literal(1),
+  id: recordingIdSchema,
+  startedAt: z.iso.datetime(),
+  seconds: z.number().min(0),
+  status: recordingStatusSchema,
+  text: z.string(),
+  error: z.string().nullable(),
+});
+
+export const recordingFileStored = storedFile(recordingFileSchema, 1, {});
+
+export type RecordingFile = z.infer<typeof recordingFileSchema>;
+
+/** Uma gravação como a interface a vê. */
+export const recordingSchema = recordingFileSchema.omit({ version: true });
+
+export type Recording = z.infer<typeof recordingSchema>;
+
+/**
+ * O modelo de fala nesta máquina: `missing` (ainda não baixado), `downloading` (com quanto já
+ * chegou, em bytes, de quanto), `ready` ou `failed` (o download não deu; `error` diz por quê).
+ */
+export const speechModelSchema = z.strictObject({
+  name: z.string(),
+  status: z.enum(['missing', 'downloading', 'ready', 'failed']),
+  received: z.number().int().min(0),
+  total: z.number().int().min(0),
+  error: z.string().nullable(),
+});
+
+export type SpeechModel = z.infer<typeof speechModelSchema>;
+
+/** Um pedaço de áudio: PCM de 16 bits, 16 kHz, mono, em base64 (até uns 30 s por pedaço). */
+export const pcmChunkSchema = z
+  .string()
+  .min(1)
+  .max(1_400_000)
+  .regex(/^[A-Za-z0-9+/]+={0,2}$/);

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { Aside } from './aside.primitive';
 
 describe('Aside', () => {
-  test('[ASIDE-BUS-U01] open, shows its title and content, and the button asks to fold it', () => {
+  test('[ASIDE-BUS-U01] open, floats over the content beside the strip with its title and content, and the button asks to fold it', () => {
     const toggled: string[] = [];
     const { container } = render(
       <Aside
@@ -17,8 +17,15 @@ describe('Aside', () => {
       </Aside>,
     );
     const section = within(container).getByRole('complementary', { name: 'Ambiente' });
-    expect(section.className).toBe('flex w-96 max-w-1/2 shrink-0 flex-col border-l border-line');
-    expect(section.textContent).toBe('Ambientesandbox');
+    expect(section.className).toBe(
+      'relative flex min-h-0 w-9 shrink-0 flex-col border-l border-line',
+    );
+    expect(section.textContent).toBe('pontoAmbientesandbox');
+    const card = within(container).getByText('sandbox').parentElement?.parentElement;
+    expect([card?.className, card?.parentElement?.className]).toStrictEqual([
+      'pointer-events-auto flex max-h-full min-h-0 flex-col rounded-xl border border-line bg-canvas',
+      'pointer-events-none absolute inset-y-1.5 right-1.5 z-20 flex w-96 flex-col',
+    ]);
     fireEvent.click(within(container).getByRole('button', { name: 'Recolher' }));
     expect(toggled).toStrictEqual(['toggle']);
   });
@@ -37,7 +44,7 @@ describe('Aside', () => {
     );
     const section = within(container).getByRole('complementary', { name: 'Ambiente' });
     expect(section.className).toBe(
-      'scrollbar-none flex min-h-0 w-9 shrink-0 flex-col items-center gap-3 overflow-y-auto border-l border-line py-1.5',
+      'relative flex min-h-0 w-9 shrink-0 flex-col border-l border-line',
     );
     expect(section.textContent).toBe('ponto');
     expect(within(container).getByRole('button', { name: 'Mostrar' }).tagName).toBe('BUTTON');

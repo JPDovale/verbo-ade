@@ -5,7 +5,7 @@ import { AskedComponent } from './asked.component';
 const at = '2026-11-27T10:00:00.000Z';
 
 describe('AskedComponent', () => {
-  test('[CHAKDC-BUS-U01] a permission answered: the tool, what it would run, and the decision', () => {
+  test('[CHAKDC-BUS-U01] a permission answered: in the frame of a message of the agent: what it asked, what it would run, and the decision', () => {
     document.documentElement.lang = 'en';
     const allowed = render(
       <AskedComponent
@@ -17,7 +17,7 @@ describe('AskedComponent', () => {
         }}
       />,
     );
-    expect(allowed.container.textContent).toBe('Bash · lsAlways allowed');
+    expect(allowed.container.textContent).toBe('Allow Bash?lsAlways allowed');
     const denied = render(
       <AskedComponent
         event={{
@@ -28,7 +28,7 @@ describe('AskedComponent', () => {
         }}
       />,
     );
-    expect(denied.container.textContent).toBe('WebFetchDenied');
+    expect(denied.container.textContent).toBe('Allow WebFetch?Denied');
     expect(denied.container.querySelector('span.text-danger')?.textContent).toBe('Denied');
   });
 
@@ -50,7 +50,9 @@ describe('AskedComponent', () => {
         }}
       />,
     );
-    expect(container.textContent).toBe('Qual banco?PostgresQual nome?No answer');
+    expect(container.textContent).toBe(
+      'The assistant has a questionQual banco?PostgresQual nome?No answer',
+    );
   });
 
   test('[CHAKDC-BUS-U03] an approval answered: the branch, how many items were approved and which; none is a denial', () => {

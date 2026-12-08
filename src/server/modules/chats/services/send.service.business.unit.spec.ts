@@ -21,7 +21,7 @@ import { CheckService } from '../../tests/services/check.service';
 import { RoundsService } from './rounds.service';
 import { EvalsService } from '../../tests/services/evals.service';
 import { GroundService } from '../../tests/services/ground.service';
-import { PullToolsService as GithubToolsService } from './pull-tools.service';
+import { PullToolsService as GithubToolsService, type CopiesPort } from './pull-tools.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { DriveService } from '../../browser/services/drive.service';
 import { RecordedMock as TransportMock } from '../../../shared/providers/transport/mocks/recorded.mock';
@@ -129,12 +129,16 @@ import { AdmitService } from '../../tests/services/admit.service';
 const NO_CHATS = join(tmpdir(), 'verbo-sem-chats');
 
 /** O rename das cópias, sem nenhuma cópia nem chat registrado. */
-function renames(): RenameService {
-  return new RenameService(
-    new RecordsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes'))),
-    new GitMock([]),
-    new TranscriptsRepository(new FsAdapter(NO_CHATS)),
-  );
+function renames(): CopiesPort {
+  const records = new RecordsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes')));
+  return {
+    rename: new RenameService(
+      records,
+      new GitMock([]),
+      new TranscriptsRepository(new FsAdapter(NO_CHATS)),
+    ),
+    records,
+  };
 }
 
 /** A leitura das conversas, sem nenhuma conversa gravada. */

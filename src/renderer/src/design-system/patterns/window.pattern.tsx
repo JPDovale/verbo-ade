@@ -34,6 +34,8 @@ export interface WindowProps {
   readonly footer?: ReactNode;
   /** Acompanha o conteúdo que cresce, enquanto a pessoa estiver no fim (um chat respondendo). */
   readonly follow?: boolean;
+  /** O que a janela mostra (o chat aberto): quando muda, com `follow`, ela volta ao fim. */
+  readonly anchor?: string | undefined;
   /**
    * O conteúdo ocupa a janela inteira, sem a coluna de leitura nem a rolagem (o navegador: as faixas
    * e a página). Aí o `footer` e o `follow` não valem.
@@ -60,13 +62,15 @@ function Content({
   footer,
   aside,
   reading,
+  anchor,
 }: Required<Pick<WindowProps, 'children' | 'fill' | 'centered' | 'follow' | 'reading'>> &
-  Pick<WindowProps, 'footer' | 'aside'>): ReactNode {
+  Pick<WindowProps, 'footer' | 'aside' | 'anchor'>): ReactNode {
   if (fill) return children;
   // A divisão fica sempre: a seção aparecer no meio de um chat não remonta o conteúdo.
   return (
     <Split aside={aside}>
       <Panel
+        anchor={anchor}
         follow={follow}
         footer={footer}
         layout={centered ? 'centered' : 'column'}
@@ -94,6 +98,7 @@ export function Window({
   fill = false,
   aside,
   reading = false,
+  anchor,
 }: WindowProps): ReactElement {
   const { tabs, onDragStart, onDragEnd, ...drops } = moves ?? {};
   return (
@@ -103,6 +108,7 @@ export function Window({
         {header}
       </Header>
       <Content
+        anchor={anchor}
         aside={aside}
         centered={centered}
         fill={fill}

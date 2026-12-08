@@ -11,7 +11,7 @@ import { RelayRepository } from '../../browser/repositories/relay.repository';
 import { DriveService } from '../../browser/services/drive.service';
 import { ToolsService as BrowserToolsService } from '../../browser/services/tools.service';
 import { AccountsRepository } from '../../code-host/repositories/accounts.repository';
-import { PullToolsService as GithubToolsService } from './pull-tools.service';
+import { PullToolsService as GithubToolsService, type CopiesPort } from './pull-tools.service';
 import { BenchService } from './bench.service';
 
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
@@ -50,13 +50,11 @@ import { HealthService } from '../../sandboxes/services/health.service';
 import { RiseService } from '../../sandboxes/services/rise.service';
 import { SwitchService } from '../../sandboxes/services/switch.service';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
-/** O rename das cópias, sem nenhuma cópia nem chat registrado. */
-function renames(): RenameService {
-  return new RenameService(
-    new RecordsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes'))),
-    new GitMock([]),
-    new TranscriptsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-chats'))),
-  );
+/** As cópias (o rename e os registros), sem nenhuma cópia nem chat registrado. */
+function renames(): CopiesPort {
+  const records = new RecordsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-sandboxes')));
+  const chats = new TranscriptsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-chats')));
+  return { rename: new RenameService(records, new GitMock([]), chats), records };
 }
 
 /** A leitura das conversas, sem nenhuma conversa gravada. */

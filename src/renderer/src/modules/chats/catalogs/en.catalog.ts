@@ -34,13 +34,26 @@ export interface Wording {
   /** Como a rodada terminou: todos os evals passaram, ou algum falhou. */
   readonly evalsAllPassed: string;
   readonly evalsSomeFailed: string;
-  /** O que um eval é: uma bateria dos testes do projeto ou um script do agente. */
-  readonly evalSuite: string;
-  readonly evalScript: string;
-  /** O que pressionar um eval faz: abrir a execução dos testes, ver ou esconder a saída. */
+  /** O que pressionar uma rodada de evals faz: abrir a execução dos testes. */
   readonly evalOpenRun: string;
-  readonly evalShowOutput: string;
-  readonly evalHideOutput: string;
+  /**
+   * As ferramentas do próprio app na conversa, cada uma numa faixa: o que a faixa diz enquanto a
+   * ferramenta roda, como cada coisa ficou e o que pressionar abre.
+   */
+  readonly own: {
+    readonly tests: string;
+    readonly sandboxStart: string;
+    readonly sandboxStatus: string;
+    readonly sandboxStop: string;
+    readonly pullOpening: string;
+    readonly pull: (number: string) => string;
+    readonly pullOpened: string;
+    readonly failed: string;
+    readonly openSandbox: string;
+    readonly openPull: string;
+    readonly testStates: Readonly<Record<string, string>>;
+    readonly sandboxStates: Readonly<Record<string, string>>;
+  };
   readonly send: string;
   /** O botão de enviar enquanto o turno roda: a mensagem entra no meio dele. */
   readonly steer: string;
@@ -51,9 +64,14 @@ export interface Wording {
   readonly removeImage: (name: string) => string;
   readonly removeChat: string;
   readonly working: string;
+  /** O raciocínio do modelo, fechado num quadro: o nome dele e, enquanto chega, que está pensando. */
+  readonly thought: string;
+  readonly thinking: string;
   /** Copiar a resposta que fecha o turno, e o aviso de que copiou. */
   readonly copy: string;
   readonly copied: string;
+  /** Copiar o texto de uma mensagem da pessoa. */
+  readonly copyMessage: string;
   /** A spec da execução: o campo da seção lateral, a versão e quando, abrir e a seção dela. */
   readonly spec: string;
   readonly specVersion: (version: string, when: string) => string;
@@ -79,6 +97,8 @@ export interface Wording {
   readonly decisions: Readonly<Record<'allow' | 'always' | 'deny', string>>;
   readonly askQuestions: string;
   readonly otherAnswer: string;
+  /** Embaixo da opção de escrever a resposta, e no campo vazio dela. */
+  readonly otherAnswerHint: string;
   readonly reply: string;
   /** Uma pergunta sem resposta (o turno parou antes), no histórico. */
   readonly unanswered: string;
@@ -126,6 +146,8 @@ export interface Wording {
   readonly openHelper: (label: string, model: string) => string;
   /** Uma parte passada a um subagente que ainda não começou (ou não começou nunca). */
   readonly helperWaiting: (label: string) => string;
+  /** O que pressionar uma linha de subagente faz, escrito no fim dela. */
+  readonly openSubagent: string;
   /** Onde o chat de um projeto trabalha: o nome da escolha, a dica dela e as opções fixas. */
   readonly workspace: string;
   readonly workspaceHint: string;
@@ -172,11 +194,36 @@ export const enCatalog: Wording = {
   evalExit: (code) => `exit code ${code}`,
   evalsAllPassed: 'All passed',
   evalsSomeFailed: 'Some failed',
-  evalSuite: 'Test suite',
-  evalScript: 'Script',
   evalOpenRun: 'Open the run',
-  evalShowOutput: 'Show output',
-  evalHideOutput: 'Hide output',
+  own: {
+    tests: 'Tests',
+    sandboxStart: 'Starting the sandbox',
+    sandboxStatus: 'Checking the sandbox',
+    sandboxStop: 'Stopping the sandbox',
+    pullOpening: 'Opening the pull request',
+    pull: (number) => `Pull request #${number}`,
+    pullOpened: 'Opened',
+    failed: 'Failed',
+    openSandbox: 'Open the sandbox',
+    openPull: 'Open on GitHub',
+    testStates: {
+      queued: 'Queued',
+      running: 'Running',
+      passed: 'Passed',
+      failed: 'Failed',
+      cancelled: 'Cancelled',
+      error: 'Error',
+    },
+    sandboxStates: {
+      stopped: 'Stopped',
+      queued: 'Queued',
+      preparing: 'Preparing',
+      starting: 'Starting',
+      running: 'Up',
+      stopping: 'Stopping',
+      failed: 'Down',
+    },
+  },
   send: 'Send',
   steer: 'Send now, without waiting for the turn to end',
   steerHint: 'Add something while the agent works… (Enter sends now)',
@@ -185,8 +232,11 @@ export const enCatalog: Wording = {
   removeImage: (name) => `Remove ${name}`,
   removeChat: 'Delete chat',
   working: 'Working…',
+  thought: 'Thought',
+  thinking: 'Thinking…',
   copy: 'Copy the answer',
   copied: 'Copied',
+  copyMessage: 'Copy the message',
   spec: 'Spec',
   specVersion: (version, when) => `Version ${version} · ${when}`,
   showSpec: 'Show the spec',
@@ -208,6 +258,7 @@ export const enCatalog: Wording = {
   decisions: { allow: 'Allowed', always: 'Always allowed', deny: 'Denied' },
   askQuestions: 'The assistant has a question',
   otherAnswer: 'Another answer',
+  otherAnswerHint: 'Write it in your own words',
   reply: 'Reply',
   unanswered: 'No answer',
   askApproval: (branch) => `Approve these changes on ${branch}?`,
@@ -226,8 +277,8 @@ export const enCatalog: Wording = {
   archivedOn: (date) => `Archived on ${date}`,
   moreArchived: 'Show more',
   archiveChat: 'Archive',
-  foldRoom: 'Hide the agents of the room',
-  unfoldRoom: 'Show the agents of the room',
+  foldRoom: 'Hide who works for it',
+  unfoldRoom: 'Show who works for it',
   unarchiveChat: 'Unarchive',
   archiveOpenPull: 'Has an open pull request: archive it after the merge',
   archiveBusy: 'Still working: wait or stop it before archiving',
@@ -240,6 +291,7 @@ export const enCatalog: Wording = {
   askedBy: (name) => `${name} is waiting for you`,
   openHelper: (label, model) => `${label} · ${model} – open beside`,
   helperWaiting: (label) => `${label} – not started`,
+  openSubagent: 'Open',
   viewImage: (name) => `View ${name}`,
   imagePosition: (position, total) => `Image ${position} of ${total}`,
   previousImage: 'Previous image',

@@ -235,7 +235,10 @@ function bench(): BenchService {
         new GithubMock(),
       ),
       new GithubMock(),
-      new RenameService(nowhere().records, new GitMock([]), chats),
+      {
+        rename: new RenameService(nowhere().records, new GitMock([]), chats),
+        records: nowhere().records,
+      },
     ),
     new BrowserToolsService(relay, new DriveService(relay, new FixedMock())),
     sandboxTools(),

@@ -84,7 +84,7 @@ function world(script: CodeHostScript = {}, connected = true) {
     git,
     records,
     added,
-    tools: new PullToolsService(accounts, github, rename),
+    tools: new PullToolsService(accounts, github, { rename, records }),
   };
 }
 
@@ -108,7 +108,7 @@ const FAIL = {
 const PENDING = { ...FAIL, bucket: 'pending' } as const;
 
 describe('PullToolsService', () => {
-  test('[GHTOOL-BUS-U01] a chat in a project, with a GitHub account, gets push, pull request, checks and read; outside a project or without an account, none', () => {
+  test('[GHTOOL-BUS-U01] a chat in a project, with a GitHub account, gets push, pull request, checks, read and rename; outside a project or without an account, none', () => {
     const { tools } = world();
     const free: Chat = { ...TASK, id: 'livre', project: undefined, worktree: undefined };
     expect(tools.execute(TASK).map((candidate) => candidate.name)).toStrictEqual([
@@ -120,7 +120,13 @@ describe('PullToolsService', () => {
     ]);
     expect(
       tools.execute({ ...TASK, worktree: undefined }).map((candidate) => candidate.name),
-    ).toStrictEqual(['push_branch', 'open_pull_request', 'wait_pull_request_checks', 'github']);
+    ).toStrictEqual([
+      'push_branch',
+      'open_pull_request',
+      'wait_pull_request_checks',
+      'github',
+      'rename_branch',
+    ]);
     expect(tool(tools.execute(TASK), 'open_pull_request')?.description).toBe(
       'Manda a branch em que você trabalha e abre o pull request dela para develop, com a conta ana do GitHub. Commite tudo antes: com mudanças sem commit, ele recusa. Se a branch já tem um pull request, devolve o que existe. O merge fica com a pessoa.',
     );
@@ -410,5 +416,39 @@ describe('PullToolsService', () => {
     );
     expect(await rename?.start({})).toBe('Diga o nome novo da branch (name).');
     expect(local.git.renames).toStrictEqual([]);
+  });
+
+  test('[GHTOOL-BUS-U12] a chat on the project folder works on the sandbox it gave in path: renames its branch and opens its pull request for the base of the sandbox', async () => {
+    const { github, git, home, tools } = world({
+      checkout: ok({ branch: 'verbo/busca', dirty: [], origin: 'git@github.com:ana/loja.git' }),
+      read: fail({ code: 'gh-failed', message: 'HTTP 404' }),
+    });
+    const project = tools.execute({ ...TASK, worktree: undefined });
+    expect(await tool(project, 'rename_branch')?.start({ name: 'search-by-zip' })).toBe(
+      '/repos/loja não é a cópia de trabalho de um sandbox.',
+    );
+    expect(
+      await tool(project, 'rename_branch')?.start({ name: 'search-by-zip', path: '/copias/busca' }),
+    ).toBe('Branch verbo/busca renomeada para search-by-zip.');
+    expect(git.renames).toStrictEqual([{ path: '/copias/busca', name: 'search-by-zip' }]);
+    github.calls.splice(0);
+    await tool(project, 'open_pull_request')?.start({
+      title: 'Busca por CEP',
+      body: '',
+      path: '/copias/busca',
+    });
+    expect(
+      github.calls.map((call) => (call.method === 'open' ? call.pull.base : call)),
+    ).toStrictEqual([
+      { method: 'checkout', folder: '/copias/busca' },
+      {
+        method: 'push',
+        home,
+        folder: '/copias/busca',
+        repository: 'ana/loja',
+        branch: 'verbo/busca',
+      },
+      'develop',
+    ]);
   });
 });

@@ -12,16 +12,12 @@ describe('Bubble', () => {
     );
   });
 
-  test('[BUBBLE-BUS-U02] the assistant, its reasoning and an error each have their own look', () => {
-    const classes = (['assistant', 'reasoning', 'error'] as const).map(
+  test('[BUBBLE-BUS-U02] the assistant and an error each have their own look', () => {
+    const classes = (['assistant', 'error'] as const).map(
       (variant) =>
         render(<Bubble variant={variant}>x</Bubble>).container.firstElementChild?.className,
     );
-    expect(classes).toStrictEqual([
-      `${BASE} text-text`,
-      `${BASE} border-l border-line pl-3 text-faint italic`,
-      `${BASE} text-danger`,
-    ]);
+    expect(classes).toStrictEqual([`${BASE} text-text`, `${BASE} text-danger`]);
   });
 
   test('[BUBBLE-BUS-U90] what an agent says and does goes in one filled frame, its text laid out by the Markdown', () => {
