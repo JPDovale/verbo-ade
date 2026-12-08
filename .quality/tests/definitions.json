@@ -991,6 +991,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/recede.primitive.tsx": {
+      "code": "RECEDE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/ring.primitive.tsx": {
       "code": "RINGPR",
       "categories": {

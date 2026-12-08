@@ -3,6 +3,7 @@ import { Bubble } from '../../../design-system/primitives/bubble.primitive';
 import { Divider } from '../../../design-system/primitives/divider.primitive';
 import { Markdown } from '../../../design-system/primitives/markdown.primitive';
 import { Pulsar } from '../../../design-system/primitives/pulsar.primitive';
+import { Recede } from '../../../design-system/primitives/recede.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Arriving, ChatEvent } from '../../../../../shared/schemas/chat.schema';
@@ -134,7 +135,11 @@ function Entry({ chat, event, results, tools, final = false }: EntryProps): Reac
     case 'reasoning':
       return <ReasoningComponent text={event.text} />;
     case 'tool':
-      return <ToolEntry chat={chat} result={results.get(event.call)} tool={event} />;
+      return (
+        <Recede>
+          <ToolEntry chat={chat} result={results.get(event.call)} tool={event} />
+        </Recede>
+      );
     case 'result':
       return <LoneResult event={event} tools={tools} />;
     case 'image':
@@ -311,7 +316,9 @@ export function ConversationComponent({
   const finals = copies ? finalsOf(events, running) : new Set<number>();
   const entry = (block: Block): ReactElement =>
     block.kind === 'tools' && block.tools.length > 1 ? (
-      <ToolsComponent chat={chat} key={block.index} results={results} tools={block.tools} />
+      <Recede key={block.index}>
+        <ToolsComponent chat={chat} results={results} tools={block.tools} />
+      </Recede>
     ) : (
       <Entry
         chat={chat}
