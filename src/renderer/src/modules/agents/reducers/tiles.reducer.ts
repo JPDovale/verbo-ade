@@ -113,10 +113,11 @@ export type TilesAction = Arranging | Sizing;
 const SMALLEST = 0.2;
 
 /**
- * A menor largura em que uma janela ainda se lê bem (um chat, com a caixa de mensagem), em pixels.
- * Abrir algo só divide a tela numa janela nova se todas as colunas couberem com pelo menos isso.
+ * A menor largura em que uma janela se lê com folga (um chat: a coluna de texto, a caixa de mensagem e
+ * a faixa da seção lateral), em pixels. Abrir algo só divide a tela numa janela nova se todas as
+ * colunas couberem com pelo menos isso; senão, vira aba.
  */
-const WINDOW_MIN = 520;
+const WINDOW_MIN = 720;
 
 /** A divisa entre duas colunas, em pixels. */
 const GUTTER = 8;
@@ -126,15 +127,6 @@ const GUTTER = 8;
  * janela, e o resto vai para baixo ou vira aba.
  */
 const MAX_COLUMNS = 3;
-
-/**
- * A menor altura em que uma janela ainda se lê bem, em pixels: uma coluna só se divide em duas, uma
- * embaixo da outra, se as duas couberem com pelo menos isso.
- */
-const ROW_MIN = 420;
-
-/** Quantas janelas uma coluna empilha sozinha, uma embaixo da outra. */
-const MAX_ROWS = 2;
 
 /** As frações dos pesos (somam 1). */
 function shares(weights: readonly number[]): number[] {
@@ -231,20 +223,6 @@ function fits(state: TilesState): boolean {
   return (state.room - GUTTER * (count - 1)) / count >= WINDOW_MIN;
 }
 
-/**
- * A coluna que recebe mais uma janela embaixo: a com menos janelas (no empate, a mais à direita),
- * se ela ainda empilha mais uma e todas couberem na altura medida; nenhuma, sem altura medida.
- */
-function stackable(state: TilesState): number | undefined {
-  const { tall } = state;
-  if (tall === undefined) return undefined;
-  const fewest = Math.min(...state.columns.map((column) => column.length));
-  const index = state.columns.findLastIndex((column) => column.length === fewest);
-  const count = fewest + 1;
-  if (count > MAX_ROWS || (tall - GUTTER * (count - 1)) / count < ROW_MIN) return undefined;
-  return index;
-}
-
 /** A janela que recebe uma aba nova: a maximizada, a em foco, ou a última. */
 function receiver(state: TilesState): string | undefined {
   const ids = state.columns.flat();
@@ -269,21 +247,6 @@ function split(state: TilesState, context: Context): TilesState {
   };
 }
 
-/** Uma janela nova, embaixo das da coluna dada, com uma aba. */
-function under(state: TilesState, index: number, context: Context): TilesState {
-  const id = `w${state.next}`;
-  const tab = `t${state.next}`;
-  return {
-    ...state,
-    columns: state.columns.map((column, at) => (at === index ? [...column, id] : column)),
-    frames: { ...state.frames, [id]: { tabs: [tab], active: tab } },
-    contexts: { ...state.contexts, [tab]: context },
-    next: state.next + 1,
-    focused: id,
-    heights: undefined,
-  };
-}
-
 /** Uma aba nova, à mostra, no fim da janela. */
 function added(state: TilesState, id: string, context: Context): TilesState {
   const frame = state.frames[id];
@@ -300,9 +263,9 @@ function added(state: TilesState, id: string, context: Context): TilesState {
 
 /**
  * Abre algo sem perder o que está aberto: se já está numa aba, ela volta à mostra; senão, no lugar
- * das boas-vindas (ou do rascunho da mesma criação); senão, numa janela nova à direita, se ela
- * couber na tela (até três colunas); senão, embaixo de outra, se a altura der (até duas por
- * coluna); senão, numa aba nova da janela em que a pessoa mexeu por último.
+ * das boas-vindas (ou do rascunho da mesma criação); senão, numa janela nova à direita, se todas as
+ * colunas couberem com folga (até três); senão, numa aba nova da janela em que a pessoa mexeu por
+ * último. Uma janela embaixo da outra só quando a pessoa arrasta: sozinha, a tela não empilha.
  */
 function opened(state: TilesState, context: Context): TilesState {
   const tabs = allTabs(state);
@@ -316,8 +279,6 @@ function opened(state: TilesState, context: Context): TilesState {
   const target = receiver(state);
   if (target === undefined || (state.maximized === undefined && fits(state)))
     return split(state, context);
-  const below = state.maximized === undefined ? stackable(state) : undefined;
-  if (below !== undefined) return under(state, below, context);
   return added(state, target, context);
 }
 
