@@ -20,7 +20,7 @@ type ApprovalAsk = Extract<Ask, { kind: 'approval' }>;
 function Title({ children }: { readonly children: string }): ReactElement {
   return (
     <Stack direction="row" gap="small">
-      <Icon name="ask" size="small" tone="accent" />
+      <Icon name="ask" size="medium" tone="accent" />
       <Text inline>{children}</Text>
     </Stack>
   );

@@ -36,6 +36,24 @@ export interface Wording {
   readonly evalsSomeFailed: string;
   /** O que pressionar uma rodada de evals faz: abrir a execução dos testes. */
   readonly evalOpenRun: string;
+  /**
+   * As ferramentas do próprio app na conversa, cada uma numa faixa: o que a faixa diz enquanto a
+   * ferramenta roda, como cada coisa ficou e o que pressionar abre.
+   */
+  readonly own: {
+    readonly tests: string;
+    readonly sandboxStart: string;
+    readonly sandboxStatus: string;
+    readonly sandboxStop: string;
+    readonly pullOpening: string;
+    readonly pull: (number: string) => string;
+    readonly pullOpened: string;
+    readonly failed: string;
+    readonly openSandbox: string;
+    readonly openPull: string;
+    readonly testStates: Readonly<Record<string, string>>;
+    readonly sandboxStates: Readonly<Record<string, string>>;
+  };
   readonly send: string;
   /** O botão de enviar enquanto o turno roda: a mensagem entra no meio dele. */
   readonly steer: string;
@@ -173,6 +191,35 @@ export const enCatalog: Wording = {
   evalsAllPassed: 'All passed',
   evalsSomeFailed: 'Some failed',
   evalOpenRun: 'Open the run',
+  own: {
+    tests: 'Tests',
+    sandboxStart: 'Starting the sandbox',
+    sandboxStatus: 'Checking the sandbox',
+    sandboxStop: 'Stopping the sandbox',
+    pullOpening: 'Opening the pull request',
+    pull: (number) => `Pull request #${number}`,
+    pullOpened: 'Opened',
+    failed: 'Failed',
+    openSandbox: 'Open the sandbox',
+    openPull: 'Open on GitHub',
+    testStates: {
+      queued: 'Queued',
+      running: 'Running',
+      passed: 'Passed',
+      failed: 'Failed',
+      cancelled: 'Cancelled',
+      error: 'Error',
+    },
+    sandboxStates: {
+      stopped: 'Stopped',
+      queued: 'Queued',
+      preparing: 'Preparing',
+      starting: 'Starting',
+      running: 'Up',
+      stopping: 'Stopping',
+      failed: 'Down',
+    },
+  },
   send: 'Send',
   steer: 'Send now, without waiting for the turn to end',
   steerHint: 'Add something while the agent works… (Enter sends now)',

@@ -15,7 +15,7 @@ describe('Thought', () => {
     expect(button.textContent).toBe('PensamentoPrimeiro olho os testes.');
     expect(container.querySelector('[data-icon="thought"]')).not.toBeNull();
     expect(container.firstElementChild?.className).toBe(
-      'flex min-w-0 flex-col overflow-hidden rounded-lg border border-line',
+      'flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface',
     );
     fireEvent.click(button);
     expect(toggled).toStrictEqual(['x']);

@@ -13,7 +13,7 @@ import { MarkComponent } from '../../chats/components/mark.component';
 import { SidebarComponent as ChatsSidebar } from '../../chats/components/sidebar.component';
 import { useActivity } from '../../chats/hooks/use-activity.hook';
 import { useLibrary as useChats } from '../../chats/hooks/use-library.hook';
-import { useRunOpener, type RunPlace } from '../../chats/hooks/use-run-opener.hook';
+import { useOpener, type Target } from '../../chats/hooks/use-opener.hook';
 import { useStatus, type Status } from '../../chats/hooks/use-status.hook';
 import { useTask } from '../../chats/hooks/use-task.hook';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
@@ -97,10 +97,14 @@ function useChatsSlot(
   const statusOf = (chat: Chat): Status => statuses(chat).status;
   // O clique direito num chat da barra: as mesmas ações do cabeçalho da janela dele.
   const taskOf = useTask({ statusOf: statuses, library, closeChats: closerOf(desk) });
-  // Uma rodada de evals abre, numa janela ao lado, a execução da fila de testes em que rodou.
-  const { Provider: RunOpener } = useRunOpener();
-  const openRun = (run: RunPlace): void =>
-    desk.tiles.open({ kind: 'test-run', slug: run.id, project: run.project });
+  // As faixas de um chat abrem numa janela ao lado: a execução dos testes (de uma rodada de evals ou
+  // dos testes que o agente pediu) ou o sandbox que ele subiu.
+  const { Provider: Opener } = useOpener();
+  const openTarget = (target: Target): void => {
+    if (target.kind === 'sandbox') return desk.tiles.open({ kind: 'sandbox', slug: target.id });
+    const project = target.project ?? listed.find((chat) => chat.id === target.chat)?.project;
+    if (project !== undefined) desk.tiles.open({ kind: 'test-run', slug: target.id, project });
+  };
   return {
     loading: library.state.status === 'loading',
     renderSection: ({ folders, opened, open, crew, query }) => (
@@ -117,7 +121,7 @@ function useChatsSlot(
     ),
     ...lookups(listed, statusOf),
     renderWindow: (tile, crew) => (
-      <RunOpener value={openRun}>
+      <Opener value={openTarget}>
         <ChatPanel
           activity={activity}
           crew={crew}
@@ -126,7 +130,7 @@ function useChatsSlot(
           pulls={pulls}
           tile={tile}
         />
-      </RunOpener>
+      </Opener>
     ),
   };
 }

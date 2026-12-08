@@ -9,6 +9,7 @@ import type { Arriving, ChatEvent } from '../../../../../shared/schemas/chat.sch
 import { useWording } from '../hooks/use-wording.hook';
 import { AskedComponent } from './asked.component';
 import { CopyComponent } from './copy.component';
+import { OwnToolComponent } from './own-tool.component';
 import { PictureComponent } from './picture.component';
 import { EvalsComponent } from './evals.component';
 import { ReasoningComponent } from './reasoning.component';
@@ -22,6 +23,18 @@ type ResultEvent = Extract<ChatEvent, { type: 'result' }>;
 
 /** A ferramenta que passa partes do trabalho a subagentes: aparece como processos, fora dos grupos. */
 const HELPS = /(?:^|\.|__)run_subagents$/;
+
+/**
+ * As ferramentas do próprio app que aparecem numa faixa delas, fora dos grupos (os sandboxes, os
+ * testes e o pull request).
+ */
+const OWN =
+  /(?:^|\.|__)(?:sandbox_start|sandbox_status|sandbox_stop|run_tests|test_run|open_pull_request)$/;
+
+/** Se a ferramenta aparece sozinha, à mostra (os subagentes, as do app), e não num grupo. */
+function standsAlone(name: string): boolean {
+  return HELPS.test(name) || OWN.test(name);
+}
 
 interface EntryProps {
   readonly chat: string;
@@ -74,11 +87,9 @@ function ToolEntry(props: {
   readonly tool: Extract<ChatEvent, { type: 'tool' }>;
   readonly result: ResultEvent | undefined;
 }): ReactElement {
-  return HELPS.test(props.tool.name) ? (
-    <SubagentsComponent {...props} />
-  ) : (
-    <ToolComponent {...props} />
-  );
+  if (HELPS.test(props.tool.name)) return <SubagentsComponent {...props} />;
+  if (OWN.test(props.tool.name)) return <OwnToolComponent {...props} />;
+  return <ToolComponent {...props} />;
 }
 
 /** O turno retomado depois que o servidor parou no meio dele. */
@@ -169,7 +180,7 @@ function blocksOf(events: readonly ChatEvent[], tools: ReadonlySet<string>): Blo
   let group: ToolEvent[] | undefined;
   events.forEach((event, index) => {
     if (silent(event, tools)) return;
-    if (event.type !== 'tool' || HELPS.test(event.name)) {
+    if (event.type !== 'tool' || standsAlone(event.name)) {
       if (!ASIDES.has(event.type)) group = undefined;
       return void blocks.push({ kind: 'event', event, index });
     }

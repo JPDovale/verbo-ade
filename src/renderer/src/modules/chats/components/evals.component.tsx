@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { Proportion } from '../../../design-system/primitives/proportion.primitive';
 import { ScoreLine } from '../../../design-system/primitives/score-line.primitive';
 import type { ChatEvent } from '../../../../../shared/schemas/chat.schema';
-import { useRunOpener } from '../hooks/use-run-opener.hook';
+import { useOpener } from '../hooks/use-opener.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
 type EvalsEvent = Extract<ChatEvent, { type: 'evals' }>;
@@ -15,14 +15,18 @@ type EvalsEvent = Extract<ChatEvent, { type: 'evals' }>;
  */
 export function EvalsComponent({ event }: { readonly event: EvalsEvent }): ReactElement {
   const wording = useWording();
-  const { open } = useRunOpener();
+  const { open } = useOpener();
   const clean = event.results.every((result) => result.passed);
   const verdict = clean ? wording.evalsAllPassed : wording.evalsSomeFailed;
   const run = event.results.find((result) => result.run !== undefined)?.run;
   return (
     <ScoreLine
       hint={wording.evalOpenRun}
-      onPress={open === undefined || run === undefined ? undefined : () => open(run)}
+      onPress={
+        open === undefined || run === undefined
+          ? undefined
+          : () => open({ kind: 'test-run', ...run })
+      }
       passed={clean}
       title={wording.evalsRound(event.round, event.of)}
       verdict={verdict}

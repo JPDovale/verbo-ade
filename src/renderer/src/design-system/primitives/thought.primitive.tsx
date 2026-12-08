@@ -31,10 +31,10 @@ export interface ThoughtProps {
 export function Thought({ label, text, open, onToggle, live = false }: ThoughtProps): ReactElement {
   const preview = text.trim().split('\n', 1)[0] ?? '';
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-line">
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface">
       <button
         aria-expanded={open}
-        className="flex h-8 w-full min-w-0 items-center gap-2 px-2.5 text-left transition-colors hover:bg-surface"
+        className="flex h-8 w-full min-w-0 items-center gap-2 px-2.5 text-left transition-colors hover:bg-line"
         onClick={onToggle}
         type="button"
       >

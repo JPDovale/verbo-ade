@@ -18,7 +18,6 @@ import {
   Hourglass,
   GitPullRequestClosed,
   Bot,
-  ShieldQuestion,
   ChevronRight,
   Brain,
   ChevronDown,
@@ -61,9 +60,33 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import type { ReactElement } from 'react';
+import type { ReactElement, SVGProps } from 'react';
 
 /** Os ícones do app, pelo que significam (o desenho vem do lucide). */
+/**
+ * Os olhos de quem pergunta, como no rosto do agente (inclinados, abertos), com o ponto de
+ * interrogação ao lado: no traço e no tamanho dos ícones do Lucide.
+ */
+function AskingEyes(props: SVGProps<SVGSVGElement>): ReactElement {
+  return (
+    <svg
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      viewBox="0 0 24 24"
+      {...props}
+    >
+      <g fill="currentColor" stroke="none" transform="rotate(-14 9 14)">
+        <ellipse cx="5.6" cy="14.2" rx="2.7" ry="4.6" />
+        <ellipse cx="12.6" cy="14.2" rx="2.7" ry="4.6" />
+      </g>
+      <path d="M17.2 3.6a2.4 2.4 0 1 1 3.1 2.3c-.6.2-.9.7-.9 1.3v.4" />
+      <path d="M19.4 11h.01" />
+    </svg>
+  );
+}
+
 const ICONS = {
   agents: Bot,
   rooms: UsersRound,
@@ -136,8 +159,8 @@ const ICONS = {
   unfoldTree: ChevronRight,
   /** Os servidores MCP de uma conta. */
   mcp: Blocks,
-  /** Um pedido do assistente esperando a pessoa (uma permissão, perguntas). */
-  ask: ShieldQuestion,
+  /** Um pedido do assistente esperando a pessoa (uma permissão, perguntas): os olhos que perguntam. */
+  ask: AskingEyes,
   /** Os servidores: o desta máquina e os remotos. */
   /** O navegador embutido. */
   browser: Globe,

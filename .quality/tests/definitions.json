@@ -1189,6 +1189,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/tool-line.primitive.tsx": {
+      "code": "TOOLLI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/value-link.primitive.tsx": {
       "code": "VALINK",
       "categories": {
@@ -1720,6 +1729,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/components/own-tool.component.tsx": {
+      "code": "OWNTOO",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/components/panel.component.tsx": {
       "code": "CHPANC",
       "categories": {
@@ -1945,6 +1963,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/hooks/use-opener.hook.ts": {
+      "code": "USEOPE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/hooks/use-presence.hook.ts": {
       "code": "USEPRE",
       "categories": {
@@ -1956,15 +1983,6 @@
     },
     "src/renderer/src/modules/chats/hooks/use-retarget.hook.ts": {
       "code": "CHRETH",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/chats/hooks/use-run-opener.hook.ts": {
-      "code": "USERUN",
       "categories": {
         "business": true,
         "validation": false,

@@ -15,7 +15,8 @@ const VARIANTS = {
    * Um bloco de quem fala com um fio em volta (um pedido à pessoa): aparece igual dentro do quadro
    * dele, numa sala, e solto, num chat sozinho.
    */
-  boxed: 'flex min-w-0 flex-col gap-2.5 rounded-lg border border-line px-3 py-2.5 text-text',
+  boxed:
+    'flex min-w-0 flex-col gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 text-text',
 } as const;
 
 export interface BubbleProps {

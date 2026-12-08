@@ -12,7 +12,7 @@ type Asked = Extract<ChatEvent, { type: 'ask' }>;
 function Title({ children }: { readonly children: string }): ReactElement {
   return (
     <Stack direction="row" gap="small">
-      <Icon name="ask" size="small" tone="accent" />
+      <Icon name="ask" size="medium" tone="accent" />
       <Text inline size="small">
         {children}
       </Text>

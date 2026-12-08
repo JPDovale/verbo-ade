@@ -2,7 +2,7 @@ import { fireEvent, render, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, test } from 'vitest';
 import type { ChatEvent } from '../../../../../shared/schemas/chat.schema';
-import { useRunOpener } from '../hooks/use-run-opener.hook';
+import { useOpener } from '../hooks/use-opener.hook';
 import { EvalsComponent } from './evals.component';
 
 const ROUND: Extract<ChatEvent, { type: 'evals' }> = {
@@ -40,11 +40,9 @@ function Opening({
   readonly event: Extract<ChatEvent, { type: 'evals' }>;
   readonly opened: string[];
 }): ReactElement {
-  const { Provider } = useRunOpener();
+  const { Provider } = useOpener();
   return (
-    <Provider
-      value={(run) => opened.push(run === undefined ? 'testes' : `${run.project}#${run.id}`)}
-    >
+    <Provider value={(target) => opened.push(`${target.kind} ${target.id}`)}>
       <EvalsComponent event={event} />
     </Provider>
   );
@@ -78,7 +76,7 @@ describe('EvalsComponent (chats)', () => {
     const card = within(container).getByRole('button');
     expect(card.textContent).toBe('Evals · round 1 of 3All passedOpen the runAll passed');
     fireEvent.click(card);
-    expect(opened).toStrictEqual(['/loja#t-t1']);
+    expect(opened).toStrictEqual(['test-run t-t1']);
   });
 
   test('[CHEVAL-BUS-U04] an old round, recorded before rounds had a run, opens nothing', () => {
