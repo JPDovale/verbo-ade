@@ -3,10 +3,10 @@ import { describe, expect, test } from 'vitest';
 import { Panel } from './panel.primitive';
 
 const COLUMN =
-  '<div class="mx-auto flex min-h-full w-full max-w-5xl flex-col"><div class="flex flex-col gap-5 py-5 motion-safe:not-in-data-frame:animate-enter">';
+  '<div class="flex min-h-full w-full flex-col"><div class="flex flex-col gap-5 py-5 motion-safe:not-in-data-frame:animate-enter">';
 
 describe('Panel', () => {
-  test('[PANEL-BUS-U01] is the content of a window, scrolling on its own with the place of the bar kept, in a wide column that enters with the app transition', () => {
+  test('[PANEL-BUS-U01] is the content of a window, scrolling on its own with the place of the bar kept, across the whole width, entering with the app transition', () => {
     const { container } = render(
       <Panel>
         <span>um</span>
@@ -15,6 +15,17 @@ describe('Panel', () => {
     );
     expect(container.innerHTML).toBe(
       `<main class="scrollbar-stable min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6">${COLUMN}<span>um</span><span>dois</span></div></div></main>`,
+    );
+  });
+
+  test('[PANEL-BUS-U06] reading, the content keeps to a column of limited width in the middle (a chat)', () => {
+    const { container } = render(
+      <Panel reading>
+        <span>conversa</span>
+      </Panel>,
+    );
+    expect(container.querySelector('main > div')?.className).toBe(
+      'mx-auto max-w-5xl flex min-h-full w-full flex-col',
     );
   });
 

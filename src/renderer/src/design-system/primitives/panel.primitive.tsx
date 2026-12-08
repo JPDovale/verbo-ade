@@ -24,11 +24,16 @@ export interface PanelProps {
   readonly follow?: boolean;
   /** Com o fundo da janela, para quando fica numa seção lateral (que não tem um). */
   readonly canvas?: boolean;
+  /**
+   * Numa coluna de leitura, de largura limitada e no centro (a conversa de um chat). Sem ela, o
+   * conteúdo ocupa a largura toda da janela.
+   */
+  readonly reading?: boolean;
 }
 
 /**
  * O conteúdo de uma janela: rola sozinho, com o lugar da barra reservado (nada pula quando ela
- * aparece), numa coluna, a mesma em toda janela, que entra com a transição do app (menos dentro do
+ * aparece), na largura toda (ou, `reading`, numa coluna de leitura no centro), que entra com a transição do app (menos dentro do
  * quadro de uma janela com abas: trocar de aba não pisca). Um `footer` fica preso no
  * fundo, na mesma coluna; com `follow`, quem está no fim continua no fim enquanto o conteúdo cresce.
  */
@@ -38,6 +43,7 @@ export function Panel({
   footer,
   follow = false,
   canvas = false,
+  reading = false,
 }: PanelProps): ReactElement {
   const area = useRef<HTMLElement>(null);
   const column = useRef<HTMLDivElement>(null);
@@ -62,7 +68,10 @@ export function Panel({
       }}
       ref={area}
     >
-      <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col" ref={column}>
+      <div
+        className={`${reading ? 'mx-auto max-w-5xl ' : ''}flex min-h-full w-full flex-col`}
+        ref={column}
+      >
         <div className={LAYOUTS[layout]}>{children}</div>
         {footer !== undefined && <Footer>{footer}</Footer>}
       </div>

@@ -72,18 +72,26 @@ describe('Window', () => {
     expect(container.querySelector('main')).toBe(null);
   });
 
-  test('[WINDOW-BUS-U90] the column of the content is as wide in a centered window as in any other', () => {
+  test('[WINDOW-BUS-U90] the content takes the whole width, centered or not; only a reading window (a chat) keeps to a column', () => {
     const plain = render(<Window header="a">x</Window>);
     const centered = render(
       <Window centered header="a">
         x
       </Window>,
     );
+    const reading = render(
+      <Window header="a" reading>
+        x
+      </Window>,
+    );
     expect(plain.container.querySelector('main > div')?.className).toBe(
-      'mx-auto flex min-h-full w-full max-w-5xl flex-col',
+      'flex min-h-full w-full flex-col',
     );
     expect(centered.container.querySelector('main > div')?.className).toBe(
-      'mx-auto flex min-h-full w-full max-w-5xl flex-col',
+      'flex min-h-full w-full flex-col',
+    );
+    expect(reading.container.querySelector('main > div')?.className).toBe(
+      'mx-auto max-w-5xl flex min-h-full w-full flex-col',
     );
   });
 

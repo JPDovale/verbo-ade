@@ -44,6 +44,11 @@ export interface WindowProps {
    * Não vale com `fill`.
    */
   readonly aside?: ReactNode;
+  /**
+   * O conteúdo numa coluna de leitura, de largura limitada (a conversa de um chat). Sem ela, ele
+   * ocupa a largura toda da janela.
+   */
+  readonly reading?: boolean;
 }
 
 /** O conteúdo: na coluna de leitura que rola, ou ocupando a janela inteira (`fill`). */
@@ -54,13 +59,19 @@ function Content({
   follow,
   footer,
   aside,
-}: Required<Pick<WindowProps, 'children' | 'fill' | 'centered' | 'follow'>> &
+  reading,
+}: Required<Pick<WindowProps, 'children' | 'fill' | 'centered' | 'follow' | 'reading'>> &
   Pick<WindowProps, 'footer' | 'aside'>): ReactNode {
   if (fill) return children;
   // A divisão fica sempre: a seção aparecer no meio de um chat não remonta o conteúdo.
   return (
     <Split aside={aside}>
-      <Panel follow={follow} footer={footer} layout={centered ? 'centered' : 'column'}>
+      <Panel
+        follow={follow}
+        footer={footer}
+        layout={centered ? 'centered' : 'column'}
+        reading={reading}
+      >
         {children}
       </Panel>
     </Split>
@@ -82,6 +93,7 @@ export function Window({
   follow = false,
   fill = false,
   aside,
+  reading = false,
 }: WindowProps): ReactElement {
   const { tabs, onDragStart, onDragEnd, ...drops } = moves ?? {};
   return (
@@ -90,7 +102,14 @@ export function Window({
       <Header onDragEnd={onDragEnd} onDragStart={onDragStart}>
         {header}
       </Header>
-      <Content aside={aside} centered={centered} fill={fill} follow={follow} footer={footer}>
+      <Content
+        aside={aside}
+        centered={centered}
+        fill={fill}
+        follow={follow}
+        footer={footer}
+        reading={reading}
+      >
         {children}
       </Content>
     </Tile>

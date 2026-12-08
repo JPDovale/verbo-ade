@@ -189,18 +189,11 @@ export function PanelComponent({
   ) : undefined;
   return (
     <Window
-      aside={
-        <BenchComponent
-          conversation={conversation}
-          crew={crew}
-          list={list}
-          pulls={pulls}
-          tile={tile}
-        />
-      }
+      aside={<BenchComponent {...{ conversation, crew, list, pulls, tile }} />}
       centered={shown !== 'opened'}
       follow={shown === 'opened'}
       footer={footerOf({ conversation, thread, crew, composer })}
+      reading
       header={
         <HeadingComponent chat={current} crew={crew} task={task} thread={thread} tile={tile} />
       }
