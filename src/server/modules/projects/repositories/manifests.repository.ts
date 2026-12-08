@@ -38,4 +38,9 @@ export class ManifestsRepository {
     const written = this.disk.writeData(`${verboFolderOf(project)}/${FILE}`, ordered);
     return written.ok ? ok(manifest) : written;
   }
+
+  /** Tira o manifesto da `.verbo` (para desfazer uma gravação quando antes não havia nenhum). */
+  remove(project: string): Result<string, AppError> {
+    return this.disk.remove(`${verboFolderOf(project)}/${FILE}`);
+  }
 }

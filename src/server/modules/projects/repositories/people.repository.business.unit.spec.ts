@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { Runtime } from '../../../../shared/schemas/agent.schema';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { FixedMock } from '../../../shared/providers/home/mocks/fixed.mock';
 import { PeopleRepository } from './people.repository';
 
 const roots: string[] = [];
@@ -169,5 +170,15 @@ describe('PeopleRepository', () => {
     people.choose(dir, 'ana-souza', 'vega', CODEX);
     people.pick(dir, 'ana-souza', 'vega', null);
     expect(people.armed(dir, 'ana-souza')).toStrictEqual({ ok: true, value: ['revisao'] });
+  });
+
+  test('[PJPPLR-BUS-U12] the file of a person in a folder of a context lives in the .verbo of its primary', () => {
+    const primary = project();
+    const member = project();
+    const people = new PeopleRepository(disk, new FixedMock({ [member]: primary }));
+    expect(people.choose(member, 'ana-souza', 'vega', CODEX).ok).toBe(true);
+    expect(existsSync(join(primary, '.verbo/people/ana-souza.yaml'))).toBe(true);
+    expect(existsSync(join(member, '.verbo'))).toBe(false);
+    expect(people.read(member, 'ana-souza')).toStrictEqual({ ok: true, value: { vega: CODEX } });
   });
 });

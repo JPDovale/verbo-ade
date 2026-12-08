@@ -15,6 +15,7 @@ import { fail, type Result } from '../../../../shared/kernel/result';
 import type { Agent } from '../../../../shared/schemas/agent.schema';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import type { Entry } from '../../../shared/providers/documents/documents.provider';
+import { FixedMock } from '../../../shared/providers/home/mocks/fixed.mock';
 import { DefinitionsRepository } from './definitions.repository';
 
 const roots: string[] = [];
@@ -503,5 +504,19 @@ describe('DefinitionsRepository', () => {
     const read = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')).read('vega');
     assert(read.ok);
     expect(read.value.avatar).toStrictEqual({ icon: 'hexagon', color: 'cyan' });
+  });
+
+  test('[AGDEFR-BUS-U23] the agents of a folder of a context live in the .verbo of its primary', () => {
+    const primary = root();
+    const member = root();
+    put(primary, '.verbo/agents/reviewer/agent.md', REVIEWER);
+    const repository = new DefinitionsRepository(
+      new FsAdapter(root()),
+      new FsAdapter('/'),
+      new FixedMock({ [member]: primary }),
+    );
+    expect(repository.read('reviewer', member)).toStrictEqual(repository.read('reviewer', primary));
+    expect(repository.read('reviewer', member).ok).toBe(true);
+    expect(existsSync(join(member, '.verbo'))).toBe(false);
   });
 });

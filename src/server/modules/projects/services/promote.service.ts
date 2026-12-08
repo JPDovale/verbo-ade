@@ -20,6 +20,10 @@ interface Target {
  * a lista das pastas (com o principal antigo no lugar dele), e o do antigo passa a apontar para o
  * novo (`context`). Nada é commitado: os dois repositórios ficam com as mudanças para a pessoa
  * commitar. Nesta máquina, o projeto aberto passa a ser o novo principal.
+ *
+ * Nada se perde no meio do caminho: a estrutura é copiada para o novo principal e só sai do antigo
+ * depois que os dois manifestos foram gravados. Se a cópia ou um manifesto falha, o novo volta a
+ * ser como era (sem a cópia, com o manifesto de antes) e o antigo fica intacto.
  */
 export class PromoteService {
   constructor(
@@ -38,10 +42,16 @@ export class PromoteService {
     if (!own.ok) return own;
     const ready = this.ready(target.value.root);
     if (!ready.ok) return ready;
-    const moved = this.structure.move(project, target.value.root);
-    if (!moved.ok) return moved;
-    const written = this.rewrite(project, target.value, own.value);
-    if (!written.ok) return written;
+    const copied = this.structure.copy(project, target.value.root);
+    if (!copied.ok) return copied;
+    const written = this.rewrite(project, target.value, own.value, ready.value);
+    if (!written.ok) {
+      this.structure.discard(target.value.root, copied.value);
+      return written;
+    }
+    // A troca já aconteceu: se o antigo não consegue largar a cópia dele, ela só sobra lá (ninguém
+    // mais lê a estrutura de um repositório que aponta para outro principal).
+    this.structure.discard(project, copied.value);
     const replaced = this.opened.replace(project, target.value.root);
     if (!replaced.ok) return replaced;
     const noted = this.opened.clone(remoteKey(own.value), project);
@@ -79,8 +89,11 @@ export class PromoteService {
     return ok({ root: root.value, remote: listed.remote, manifest });
   }
 
-  /** O novo principal não pode já ter uma estrutura (nem ser o principal de outro contexto). */
-  private ready(root: string): Result<unknown, AppError> {
+  /**
+   * O novo principal não pode já ter uma estrutura (nem ser o principal de outro contexto). Devolve
+   * o manifesto dele de agora, para voltar a ele se a troca falhar.
+   */
+  private ready(root: string): Result<Manifest | null, AppError> {
     const manifest = this.manifests.read(root);
     if (!manifest.ok) return manifest;
     if ((manifest.value?.folders ?? []).length > 0)
@@ -93,31 +106,46 @@ export class PromoteService {
     if (occupied.value.length > 0)
       return fail({
         code: 'structure-exists',
-        message: `A .verbo de ${root} já tem ${occupied.value.join(', ')}: tire de lá antes de trocar o principal.`,
+        message: `A .verbo de ${root} já tem ${occupied.value.join(', ')} próprios: o principal só passa para um repositório que ainda não tem estrutura, para que nada dela se perca.`,
       });
     return manifest;
   }
 
-  /** Os dois `verbo.yaml`: o novo principal com o contexto, o antigo apontando para ele. */
-  private rewrite(project: string, target: Target, own: string): Result<unknown, AppError> {
+  /**
+   * Os dois `verbo.yaml`: o novo principal com o contexto, o antigo apontando para ele. Se um deles
+   * falha, o do novo volta a ser o de antes (ou sai, se ele não tinha um).
+   */
+  private rewrite(
+    project: string,
+    target: Target,
+    own: string,
+    previous: Manifest | null,
+  ): Result<unknown, AppError> {
     const { manifest } = target;
-    const previous = this.manifests.read(target.root);
-    if (!previous.ok) return previous;
     const others = (manifest.folders ?? []).filter(
       (entry) => remoteKey(entry.remote) !== remoteKey(target.remote),
     );
     const promoted = this.manifests.write(target.root, {
       version: 1,
       name: manifest.name,
-      ...(previous.value?.base === undefined ? {} : { base: previous.value.base }),
+      ...(previous?.base === undefined ? {} : { base: previous.base }),
       folders: [...others, { remote: own, name: remoteName(own) }],
     });
-    if (!promoted.ok) return promoted;
-    return this.manifests.write(project, {
-      version: 1,
-      name: manifest.name,
-      ...(manifest.base === undefined ? {} : { base: manifest.base }),
-      context: target.remote,
-    });
+    const pointed = promoted.ok
+      ? this.manifests.write(project, {
+          version: 1,
+          name: manifest.name,
+          ...(manifest.base === undefined ? {} : { base: manifest.base }),
+          context: target.remote,
+        })
+      : promoted;
+    if (!pointed.ok) this.restore(target.root, previous);
+    return pointed;
+  }
+
+  /** Devolve ao repositório o manifesto que ele tinha antes da troca. */
+  private restore(root: string, previous: Manifest | null): void {
+    if (previous === null) this.manifests.remove(root);
+    else this.manifests.write(root, previous);
   }
 }

@@ -6,6 +6,7 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
 import type { Room } from '../../../../shared/schemas/room.schema';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { FixedMock } from '../../../shared/providers/home/mocks/fixed.mock';
 import { PlansRepository } from './plans.repository';
 
 const roots: string[] = [];
@@ -230,5 +231,19 @@ describe('PlansRepository', () => {
       ok: true,
       value: saved,
     });
+  });
+
+  test('[RMPLNR-BUS-U11] the rooms of a folder of a context live in the .verbo of its primary', () => {
+    const primary = root();
+    const member = root();
+    put(primary, '.verbo/rooms/review/room.md', ROOM_FILE);
+    const plans = new PlansRepository(
+      new FsAdapter(root()),
+      new FsAdapter('/'),
+      new FixedMock({ [member]: primary }),
+    );
+    expect(plans.read('review', member)).toStrictEqual(plans.read('review', primary));
+    expect(plans.read('review', member).ok).toBe(true);
+    expect(existsSync(join(member, '.verbo'))).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import type { Job } from '../../shared/kernel/job';
 import { inheritedEnv, type Env } from '../shared/config/env';
 import { SystemAdapter } from '../shared/providers/clock/adapters/system.adapter';
 import { FsAdapter } from '../shared/providers/documents/adapters/fs.adapter';
+import { ContextAdapter } from '../shared/providers/home/adapters/context.adapter';
 import { ExecFileAdapter } from '../shared/providers/git/adapters/exec-file.adapter';
 import { NodeProcessAdapter } from '../shared/providers/lifecycle/adapters/node-process.adapter';
 import { SealedFileAdapter } from '../shared/providers/secrets/adapters/sealed-file.adapter';
@@ -43,6 +44,8 @@ export function foundations(env: Env, say: (line: string) => void) {
     clock: new SystemAdapter(),
     /** O disco inteiro, a partir da raiz: as `.verbo` dos projetos (e as imagens que o chat lê). */
     disk: new FsAdapter(parse(homedir()).root),
+    /** Onde fica a estrutura de um projeto que é uma das pastas de um contexto: no principal dele. */
+    home: new ContextAdapter(secret),
     git: new ExecFileAdapter(inheritedEnv(), limits.git),
     /** O socket dos clientes, criado já aqui: os repositórios avisam por ele o que muda. */
     transport: new WebsocketAdapter(log),

@@ -36,13 +36,17 @@ export class OpenedRepository {
     return this.saved({ ...file.value, projects });
   }
 
-  /** Troca um projeto aberto por outro, no mesmo lugar da lista (o outro, se já aberto, sai de onde estava). */
+  /**
+   * Troca um projeto aberto por outro, no mesmo lugar da lista (o outro, se já aberto, sai de onde
+   * estava). Se o primeiro não está na lista, o outro só entra no fim: nunca some dela.
+   */
   replace(from: string, to: string): Result<readonly string[], AppError> {
     const file = this.read();
     if (!file.ok) return file;
-    const projects = file.value.projects
-      .filter((opened) => opened !== to)
-      .map((opened) => (opened === from ? to : opened));
+    const others = file.value.projects.filter((opened) => opened !== to);
+    const projects = others.includes(from)
+      ? others.map((opened) => (opened === from ? to : opened))
+      : [...others, to];
     return this.saved({ ...file.value, projects });
   }
 

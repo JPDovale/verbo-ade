@@ -20,7 +20,6 @@ import { BaseService } from '../modules/projects/services/base.service';
 import { BranchesService } from '../modules/projects/services/branches.service';
 import { CastService } from '../modules/projects/services/cast.service';
 import { ChooseService } from '../modules/projects/services/choose.service';
-import { ContextService } from '../modules/projects/services/context.service';
 import { DescribeService } from '../modules/projects/services/describe.service';
 import { DetachService } from '../modules/projects/services/detach.service';
 import { FoldersService } from '../modules/projects/services/folders.service';
@@ -48,8 +47,6 @@ export interface Projects {
   readonly mine: MineService;
   readonly cast: CastService;
   readonly branches: BranchesService;
-  /** As outras pastas do contexto de uma pasta, das que estão nesta máquina. */
-  readonly context: ContextService;
 }
 
 /**
@@ -64,7 +61,7 @@ export function projects(
   const { git } = base;
   const opened = new OpenedRepository(base.documents);
   const manifests = new ManifestsRepository(base.disk);
-  const people = new PeopleRepository(base.disk);
+  const people = new PeopleRepository(base.disk, base.home);
   const person = new PersonService(git);
   const mine = new MineService(person, people);
   const cast = new CastService(definitions, mine);
@@ -72,7 +69,6 @@ export function projects(
   const describe = new DescribeService(manifests, person);
   const locate = new LocateService(git, opened);
   const folders = new FoldersService(manifests, locate);
-  const context = new ContextService(opened, folders, describe);
   return {
     handlers: [
       new ListHandler(new ListService(opened, describe)),
@@ -91,6 +87,6 @@ export function projects(
       ),
     ],
     jobs: [],
-    exports: { opened, manifests, people, person, mine, cast, branches, context },
+    exports: { opened, manifests, people, person, mine, cast, branches },
   };
 }

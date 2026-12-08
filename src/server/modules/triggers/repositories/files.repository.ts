@@ -11,6 +11,7 @@ import {
 import { triggersEvents } from '../../../../shared/contracts/triggers.contract';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
 import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
+import type { HomeProvider } from '../../../shared/providers/home/home.provider';
 
 /** Na `.verbo` de um projeto: um arquivo por gatilho, versionado com o projeto. */
 const FOLDER = 'triggers';
@@ -34,10 +35,17 @@ export class FilesRepository {
   constructor(
     private readonly disk: DocumentsProvider,
     private readonly transport?: TransportProvider,
+    /** Onde fica a estrutura de um projeto que é uma das pastas de um contexto (sem ele, a dele). */
+    private readonly home?: HomeProvider,
   ) {}
 
+  /** A `.verbo` que guarda os gatilhos do projeto (a do principal, numa pasta de um contexto). */
+  private verboOf(project: string): string {
+    return verboFolderOf(this.homeOf(project));
+  }
+
   list(project: string): Result<Folder, AppError> {
-    const entries = this.disk.list(`${verboFolderOf(project)}/${FOLDER}`);
+    const entries = this.disk.list(`${this.verboOf(project)}/${FOLDER}`);
     if (!entries.ok) return entries;
     const triggers: Found[] = [];
     const invalid: BrokenTrigger[] = [];
@@ -57,7 +65,7 @@ export class FilesRepository {
   read(project: string, slug: string): Result<TriggerFile, AppError> {
     const path = this.pathOf(slug);
     if (!path.ok) return path;
-    const data = this.disk.readData(`${verboFolderOf(project)}/${path.value}`);
+    const data = this.disk.readData(`${this.verboOf(project)}/${path.value}`);
     if (!data.ok) return data;
     const file = triggerFileSchema.safeParse(data.value);
     if (!file.success)
@@ -71,7 +79,7 @@ export class FilesRepository {
   write(project: string, slug: string, file: TriggerFile): Result<TriggerFile, AppError> {
     const path = this.pathOf(slug);
     if (!path.ok) return path;
-    const written = this.disk.writeData(`${verboFolderOf(project)}/${path.value}`, file);
+    const written = this.disk.writeData(`${this.verboOf(project)}/${path.value}`, file);
     if (!written.ok) return written;
     this.transport?.publish(triggersEvents.changed, { project }, project);
     return ok(file);
@@ -80,7 +88,7 @@ export class FilesRepository {
   remove(project: string, slug: string): Result<string, AppError> {
     const path = this.pathOf(slug);
     if (!path.ok) return path;
-    const removed = this.disk.remove(`${verboFolderOf(project)}/${path.value}`);
+    const removed = this.disk.remove(`${this.verboOf(project)}/${path.value}`);
     if (removed.ok) this.transport?.publish(triggersEvents.changed, { project }, project);
     return removed;
   }
@@ -91,5 +99,11 @@ export class FilesRepository {
     return checked.success
       ? ok(`${FOLDER}/${checked.data}${EXTENSION}`)
       : fail({ code: 'invalid-trigger', message: describeIssues(checked.error) });
+  }
+
+  /** A raiz cuja `.verbo` guarda a estrutura do projeto: a dele ou, numa pasta de um contexto, a do principal. */
+  private homeOf(project: string): string {
+    const home = this.home?.home(project);
+    return home?.ok === true ? home.value : project;
   }
 }

@@ -6,6 +6,7 @@ import { slugSchema } from '../../../../shared/schemas/agent.schema';
 import { roomFrontmatterSchema, type Room } from '../../../../shared/schemas/room.schema';
 import type { Finding } from '../../../../shared/schemas/settings.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
+import type { HomeProvider } from '../../../shared/providers/home/home.provider';
 
 /** As salas, na pasta de configuração (`~/.verbo-ade`) ou na `.verbo` de um projeto: uma pasta por sala. */
 const ROOT = 'rooms';
@@ -31,6 +32,8 @@ export class PlansRepository {
   constructor(
     private readonly documents: DocumentsProvider,
     private readonly disk: DocumentsProvider,
+    /** Onde fica a estrutura de um projeto que é uma das pastas de um contexto (sem ele, a dele). */
+    private readonly home?: HomeProvider,
   ) {}
 
   read(slug: string, project?: string): Result<Room, AppError> {
@@ -123,8 +126,10 @@ export class PlansRepository {
       : fail({ code: 'invalid-slug', message: describeIssues(checked.error) });
   }
 
+  /** Onde ficam as salas do projeto (as de uma pasta de um contexto ficam no principal). */
   private shelfOf(project: string | undefined): Shelf {
-    const place = placeOf(project);
+    const home = project === undefined ? undefined : this.home?.home(project);
+    const place = placeOf(home?.ok === true ? home.value : project);
     return { ...place, documents: place.disk ? this.disk : this.documents };
   }
 }

@@ -62,7 +62,7 @@ export function triggers(base: Base, needs: TriggersNeeds): Assembled<null> {
   const { clock, transport } = base;
   const { people, person, opened } = needs.projects;
   const { create, send, tasks, turns, transcripts } = needs.chats;
-  const files = new FilesRepository(base.disk, transport);
+  const files = new FilesRepository(base.disk, transport, base.home);
   const state = new StateRepository(base.documents, transport);
   const runs = new RunsService(state, turns);
   const scan = new ScanService(files, person, people, runs);

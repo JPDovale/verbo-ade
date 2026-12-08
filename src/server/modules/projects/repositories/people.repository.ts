@@ -5,6 +5,7 @@ import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { slugSchema, type Runtime } from '../../../../shared/schemas/agent.schema';
 import { personFileStored } from '../../../../shared/schemas/project.schema';
 import type { DocumentsProvider } from '../../../shared/providers/documents/documents.provider';
+import type { HomeProvider } from '../../../shared/providers/home/home.provider';
 
 /** Na `.verbo` de um projeto: um arquivo por pessoa, versionado com o projeto. */
 const FOLDER = 'people';
@@ -36,7 +37,16 @@ function replaced<T>(
  * só no arquivo dela, nunca no `agent.md` nem no arquivo de outra pessoa.
  */
 export class PeopleRepository {
-  constructor(private readonly disk: DocumentsProvider) {}
+  constructor(
+    private readonly disk: DocumentsProvider,
+    /** Onde fica a estrutura de um projeto que é uma das pastas de um contexto (sem ele, a dele). */
+    private readonly home?: HomeProvider,
+  ) {}
+
+  /** A `.verbo` que guarda o arquivo da pessoa (a do principal, numa pasta de um contexto). */
+  private verboOf(project: string): string {
+    return verboFolderOf(this.homeOf(project));
+  }
 
   /** Os runtimes da pessoa, por agente (sem arquivo, nenhum). */
   read(project: string, person: string): Result<Runtimes, AppError> {
@@ -102,7 +112,7 @@ export class PeopleRepository {
   private load(project: string, person: string): Result<Person, AppError> {
     const path = this.pathOf(person);
     if (!path.ok) return path;
-    const data = this.disk.readData(`${verboFolderOf(project)}/${path.value}`);
+    const data = this.disk.readData(`${this.verboOf(project)}/${path.value}`);
     if (!data.ok)
       return data.error.code === 'not-found'
         ? ok({ runtimes: {}, accounts: {}, triggers: [] })
@@ -122,7 +132,7 @@ export class PeopleRepository {
     const path = this.pathOf(person);
     if (!path.ok) return path;
     const { runtimes, accounts, triggers } = file;
-    const written = this.disk.writeData(`${verboFolderOf(project)}/${path.value}`, {
+    const written = this.disk.writeData(`${this.verboOf(project)}/${path.value}`, {
       version: 1,
       runtimes,
       ...(Object.keys(accounts).length > 0 && { accounts }),
@@ -137,5 +147,11 @@ export class PeopleRepository {
     return checked.success
       ? ok(`${FOLDER}/${checked.data}.yaml`)
       : fail({ code: 'invalid-person', message: describeIssues(checked.error) });
+  }
+
+  /** A raiz cuja `.verbo` guarda a estrutura do projeto: a dele ou, numa pasta de um contexto, a do principal. */
+  private homeOf(project: string): string {
+    const home = this.home?.home(project);
+    return home?.ok === true ? home.value : project;
   }
 }

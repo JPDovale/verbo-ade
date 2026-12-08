@@ -292,16 +292,9 @@ function worktreeRoots(cwd: string): string[] {
   return [...['objects', 'refs', 'logs'].map((folder) => join(common, folder)), own];
 }
 
-/**
- * O que o `workspace-write` ganha: a rede que o chat escolheu, o git da worktree em que trabalha e as
- * outras pastas do contexto do projeto.
- */
-function workspaceWrite(
-  runtime: CodexRuntime,
-  cwd: string,
-  folders: readonly string[] = [],
-): Record<string, unknown> {
-  const roots = runtime.sandbox === 'workspace-write' ? [...worktreeRoots(cwd), ...folders] : [];
+/** O que o `workspace-write` ganha: a rede que o chat escolheu e o git da worktree em que trabalha. */
+function workspaceWrite(runtime: CodexRuntime, cwd: string): Record<string, unknown> {
+  const roots = runtime.sandbox === 'workspace-write' ? worktreeRoots(cwd) : [];
   const granted = {
     ...(runtime.networkAccess === undefined ? {} : { network_access: runtime.networkAccess }),
     ...(roots.length === 0 ? {} : { writable_roots: roots }),
@@ -330,7 +323,7 @@ function threadParams(
     approvalPolicy: runtime.approvalPolicy === 'on-failure' ? 'on-request' : runtime.approvalPolicy,
     sandbox: runtime.sandbox,
     config: {
-      ...workspaceWrite(runtime, turn.cwd, turn.folders),
+      ...workspaceWrite(runtime, turn.cwd),
       ...search,
       mcp_servers: {
         ...mcp.data,

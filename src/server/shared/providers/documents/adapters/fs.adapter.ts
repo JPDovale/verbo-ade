@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   appendFileSync,
   closeSync,
+  cpSync,
   existsSync,
   fstatSync,
   linkSync,
@@ -290,6 +291,26 @@ export class FsAdapter extends DocumentsProvider {
   ): Result<string, AppError> {
     const text = `---\n${stringify(document.data)}---\n\n${document.body}`;
     return this.writeKept(path, text, backup);
+  }
+
+  override copy(from: string, to: string): Result<string, AppError> {
+    const source = this.locate(from);
+    if (!source.ok) return source;
+    const target = this.locate(to);
+    if (!target.ok) return target;
+    if (existsSync(target.value))
+      return fail({ code: 'exists', message: `${to} já existe: a cópia não passa por cima.` });
+    return attempt(to, () => {
+      mkdirSync(dirname(target.value), { recursive: true });
+      cpSync(source.value, target.value, {
+        recursive: true,
+        verbatimSymlinks: true,
+        preserveTimestamps: true,
+        errorOnExist: true,
+        force: false,
+      });
+      return to;
+    });
   }
 
   override remove(path: string): Result<string, AppError> {

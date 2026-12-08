@@ -1,8 +1,19 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import type { AppError } from '../../../../shared/kernel/error';
+import { verboFolderOf } from '../../../../shared/kernel/place';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.mock';
 import { FixedMock } from '../../../shared/providers/git/mocks/fixed.mock';
 import { ManifestsRepository } from '../repositories/manifests.repository';
 import { OpenedRepository } from '../repositories/opened.repository';
@@ -33,7 +44,10 @@ const CONTEXT =
  * A Loja aberta nesta máquina, principal do contexto (com um agente), a API e o site ao lado; a
  * API com a branch base dela.
  */
-function world(manifest = CONTEXT) {
+function world(
+  manifest = CONTEXT,
+  faults: (api: string) => Readonly<Record<string, AppError>> = () => ({}),
+) {
   const repos = folder();
   const shop = join(repos, 'loja');
   const api = join(repos, 'api');
@@ -48,7 +62,9 @@ function world(manifest = CONTEXT) {
   git.origins.set(shop, 'git@github.com:ana/loja.git');
   git.origins.set(api, 'git@github.com:ana/api.git');
   git.origins.set(web, 'git@github.com:ana/web.git');
-  const disk = new FsAdapter('/');
+  mkdirSync(join(shop, '.verbo/rooms/time'), { recursive: true });
+  writeFileSync(join(shop, '.verbo/rooms/time/room.md'), '---\nname: Time\n---\n');
+  const disk = new FaultyMock(new FsAdapter('/'), faults(api));
   const opened = new OpenedRepository(new FsAdapter(folder()));
   opened.add(shop);
   const promote = new PromoteService(
@@ -102,7 +118,7 @@ describe('PromoteService', () => {
       ok: false,
       error: {
         code: 'structure-exists',
-        message: `A .verbo de ${w.api} já tem agents: tire de lá antes de trocar o principal.`,
+        message: `A .verbo de ${w.api} já tem agents próprios: o principal só passa para um repositório que ainda não tem estrutura, para que nada dela se perca.`,
       },
     });
     expect(verbo(w.shop)).toBe(CONTEXT);
@@ -120,5 +136,50 @@ describe('PromoteService', () => {
       },
     });
     expect(verbo(w.api)).toBe('version: 1\nname: api\nbase: develop\n');
+  });
+
+  test('[PJPRMS-BUS-U05] a copy that fails halfway leaves the new primary as it was and the old one intact', async () => {
+    const w = world(CONTEXT, (api) => ({
+      [`${verboFolderOf(api)}/rooms`]: { code: 'io', message: 'disco cheio' },
+    }));
+    expect(await w.promote.execute(w.shop, w.api)).toStrictEqual({
+      ok: false,
+      error: { code: 'io', message: 'disco cheio' },
+    });
+    expect(existsSync(join(w.api, '.verbo/agents'))).toBe(false);
+    expect(verbo(w.api)).toBe('version: 1\nname: api\nbase: develop\n');
+    expect(verbo(w.shop)).toBe(CONTEXT);
+    expect(readFileSync(join(w.shop, '.verbo/agents/vega/agent.md'), 'utf8')).toBe(
+      '---\nname: Vega\n---\n',
+    );
+    expect(existsSync(join(w.shop, '.verbo/rooms/time/room.md'))).toBe(true);
+    expect(w.opened.all()).toStrictEqual({ ok: true, value: [w.shop] });
+  });
+
+  test('[PJPRMS-BUS-U06] when the old primary cannot point to the new one, the new one gets its own verbo.yaml back, loses the copy, and the old one keeps everything', async () => {
+    const w = world();
+    chmodSync(join(w.shop, '.verbo'), 0o555);
+    const promoted = await w.promote.execute(w.shop, w.api);
+    chmodSync(join(w.shop, '.verbo'), 0o755);
+    expect(promoted.ok).toBe(false);
+    expect(verbo(w.api)).toBe('version: 1\nname: api\nbase: develop\n');
+    expect(
+      ['agents', 'rooms'].map((name) => existsSync(join(w.api, '.verbo', name))),
+    ).toStrictEqual([false, false]);
+    expect(verbo(w.shop)).toBe(CONTEXT);
+    expect(existsSync(join(w.shop, '.verbo/agents/vega/agent.md'))).toBe(true);
+    expect(existsSync(join(w.shop, '.verbo/rooms/time/room.md'))).toBe(true);
+    expect(w.opened.all()).toStrictEqual({ ok: true, value: [w.shop] });
+  });
+
+  test('[PJPRMS-BUS-U07] a new primary without a verbo.yaml of its own loses the one written for it when the switch fails', async () => {
+    const w = world();
+    rmSync(join(w.api, '.verbo/verbo.yaml'));
+    chmodSync(join(w.shop, '.verbo'), 0o555);
+    const promoted = await w.promote.execute(w.shop, w.api);
+    chmodSync(join(w.shop, '.verbo'), 0o755);
+    expect(promoted.ok).toBe(false);
+    expect(existsSync(join(w.api, '.verbo/verbo.yaml'))).toBe(false);
+    expect(verbo(w.shop)).toBe(CONTEXT);
   });
 });

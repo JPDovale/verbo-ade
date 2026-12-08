@@ -15,7 +15,7 @@ export interface Rooms {
 
 /** As salas: as plantas na pasta de configuração e nos projetos. */
 export function rooms(base: Base, { definitions }: Agents): Assembled<Rooms> {
-  const plans = new PlansRepository(base.configFiles, base.disk);
+  const plans = new PlansRepository(base.configFiles, base.disk, base.home);
   return {
     handlers: [
       new ListHandler(new ListService(plans)),

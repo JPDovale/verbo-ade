@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { FixedMock } from '../../../shared/providers/home/mocks/fixed.mock';
 import { FilesRepository } from './files.repository';
 
 const roots: string[] = [];
@@ -116,5 +117,19 @@ describe('FilesRepository', () => {
     expect(files.read(dir, '../people/ana')).toStrictEqual(refused);
     expect(files.remove(dir, '../people/ana')).toStrictEqual(refused);
     expect(existsSync(join(dir, '.verbo'))).toBe(false);
+  });
+
+  test('[TGFILR-BUS-U08] the triggers of a folder of a context are written to and read from the .verbo of its primary', () => {
+    const primary = project();
+    const member = project();
+    const homed = new FilesRepository(
+      new FsAdapter('/'),
+      undefined,
+      new FixedMock({ [member]: primary }),
+    );
+    expect(homed.write(member, 'revisao', DAILY)).toStrictEqual({ ok: true, value: DAILY });
+    expect(existsSync(join(primary, '.verbo/triggers/revisao.yaml'))).toBe(true);
+    expect(existsSync(join(member, '.verbo'))).toBe(false);
+    expect(homed.read(member, 'revisao')).toStrictEqual({ ok: true, value: DAILY });
   });
 });

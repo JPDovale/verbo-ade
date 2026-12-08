@@ -5,8 +5,10 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -411,5 +413,22 @@ describe('FsAdapter', () => {
     documents.writeText('a.md', 'dois');
     expect(documents.revision('a.md')).not.toStrictEqual(first);
     expect(documents.revision('b.md')).toStrictEqual({ ok: true, value: null });
+  });
+
+  test('[FSADP-BUS-U31] copy keeps modes, links and empty folders, and never writes over what exists', () => {
+    const root = rootWith({ 'de/run.sh': 'echo ok\n', 'de/a.md': 'a' });
+    chmodSync(join(root, 'de/run.sh'), 0o755);
+    mkdirSync(join(root, 'de/vazia'));
+    symlinkSync('run.sh', join(root, 'de/atalho'));
+    const documents = new FsAdapter(root);
+    expect(documents.copy('de', 'para/de')).toStrictEqual({ ok: true, value: 'para/de' });
+    expect(statSync(join(root, 'para/de/run.sh')).mode & 0o777).toBe(0o755);
+    expect(readlinkSync(join(root, 'para/de/atalho'))).toBe('run.sh');
+    expect(readdirSync(join(root, 'para/de/vazia'))).toStrictEqual([]);
+    expect(readFileSync(join(root, 'de/a.md'), 'utf8')).toBe('a');
+    expect(documents.copy('de', 'para/de')).toStrictEqual({
+      ok: false,
+      error: { code: 'exists', message: 'para/de já existe: a cópia não passa por cima.' },
+    });
   });
 });

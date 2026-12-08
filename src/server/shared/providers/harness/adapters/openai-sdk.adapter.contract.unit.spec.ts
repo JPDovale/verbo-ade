@@ -225,14 +225,10 @@ const PASSED = [{ type: 'text', text: 'Passada' }];
 const failure = (message: string) => ({ ok: false, error: { code: 'converse-failed', message } });
 
 /** A configuração com que a thread começa numa pasta, no sandbox dado. */
-async function configOf(
-  cwd: string,
-  sandbox: 'workspace-write' | 'read-only',
-  folders: readonly string[] = [],
-): Promise<unknown> {
+async function configOf(cwd: string, sandbox: 'workspace-write' | 'read-only'): Promise<unknown> {
   const { server } = await converse(
     turnScript([ended('completed')]),
-    turnOf({ cwd, folders, runtime: { ...RUNTIME, sandbox } }),
+    turnOf({ cwd, runtime: { ...RUNTIME, sandbox } }),
   );
   return startedSchema.parse(server.written[2]).params.config;
 }
@@ -658,15 +654,6 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       mcp_servers: {},
     });
     rmSync(root, { recursive: true, force: true });
-  });
-
-  test('[CODEX-CTR-U25] workspace-write may write in the other folders of the context too; read-only stays as it is', async () => {
-    const folders = ['/repos/api', '/repos/web'];
-    expect(await configOf('/repos/loja', 'workspace-write', folders)).toStrictEqual({
-      sandbox_workspace_write: { writable_roots: folders },
-      mcp_servers: {},
-    });
-    expect(await configOf('/repos/loja', 'read-only', folders)).toStrictEqual({ mcp_servers: {} });
   });
 
   test('[CODEX-CTR-U18] declares itself as codex, in the shape of the harness schema, and its own default runtime fits it', () => {

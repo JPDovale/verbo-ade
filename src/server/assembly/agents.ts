@@ -24,7 +24,7 @@ export function agents(
   base: Base,
   { registry, bindings, runtimes }: Connections,
 ): Assembled<Agents> {
-  const definitions = new DefinitionsRepository(base.configFiles, base.disk);
+  const definitions = new DefinitionsRepository(base.configFiles, base.disk, base.home);
   return {
     handlers: [
       new ListHandler(new ListService(definitions)),

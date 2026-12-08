@@ -89,6 +89,10 @@ export class WatchedAdapter extends DocumentsProvider {
     return this.told(path, this.inner.writeBytes(path, data));
   }
 
+  override copy(from: string, to: string): Result<string, AppError> {
+    return this.told(to, this.inner.copy(from, to));
+  }
+
   override remove(path: string): Result<string, AppError> {
     return this.told(path, this.inner.remove(path));
   }

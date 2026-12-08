@@ -85,6 +85,10 @@ export class FaultyMock extends DocumentsProvider {
     return this.failureOf(path) ?? this.inner.revision(path);
   }
 
+  override copy(from: string, to: string): Result<string, AppError> {
+    return this.failureOf(to) ?? this.inner.copy(from, to);
+  }
+
   override remove(path: string): Result<string, AppError> {
     return this.failureOf(path) ?? this.inner.remove(path);
   }

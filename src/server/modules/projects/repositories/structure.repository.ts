@@ -6,7 +6,7 @@ import type { DocumentsProvider } from '../../../shared/providers/documents/docu
 /**
  * Na `.verbo`, as pastas que são do contexto inteiro (vão com o repositório principal): os agentes,
  * as salas, os gatilhos e o arquivo de cada pessoa. O resto (`verbo.yaml`, `sandbox.yaml`,
- * `commands.yaml`) é de cada repositório e fica nele.
+ * `commands.yaml`, as métricas) é de cada repositório e fica nele.
  */
 const STRUCTURE = ['agents', 'rooms', 'triggers', 'people'] as const;
 
@@ -14,7 +14,7 @@ const STRUCTURE = ['agents', 'rooms', 'triggers', 'people'] as const;
 export class StructureRepository {
   constructor(private readonly disk: DocumentsProvider) {}
 
-  /** As pastas da estrutura que já têm alguma coisa na `.verbo` do repositório. */
+  /** As pastas da estrutura que têm alguma coisa na `.verbo` do repositório. */
   occupied(project: string): Result<readonly string[], AppError> {
     const occupied: string[] = [];
     for (const folder of STRUCTURE) {
@@ -26,44 +26,35 @@ export class StructureRepository {
   }
 
   /**
-   * Leva a estrutura de uma `.verbo` para a outra: copia tudo e só então apaga as de origem (se a
-   * cópia falha no meio, a origem continua inteira).
+   * Copia as pastas da estrutura que têm alguma coisa para a `.verbo` do outro repositório, fiel ao
+   * original (as permissões, os links, as pastas vazias), sem tocar na origem. Se uma cópia falha,
+   * o que já foi copiado sai do destino e a origem fica como estava. Devolve as pastas copiadas.
    */
-  move(from: string, to: string): Result<readonly string[], AppError> {
-    const moved: string[] = [];
-    for (const folder of STRUCTURE) {
-      const copied = this.copy(
-        `${verboFolderOf(from)}/${folder}`,
-        `${verboFolderOf(to)}/${folder}`,
-      );
-      if (!copied.ok) return copied;
-      if (copied.value) moved.push(folder);
+  copy(from: string, to: string): Result<readonly string[], AppError> {
+    const occupied = this.occupied(from);
+    if (!occupied.ok) return occupied;
+    const copied: string[] = [];
+    for (const folder of occupied.value) {
+      const target = `${verboFolderOf(to)}/${folder}`;
+      // Uma pasta vazia no destino (sem nada a perder) dá lugar à cópia.
+      const empty = this.disk.list(target);
+      if (empty.ok && empty.value.length === 0) this.disk.remove(target);
+      const done = this.disk.copy(`${verboFolderOf(from)}/${folder}`, target);
+      if (!done.ok) {
+        this.discard(to, [...copied, folder]);
+        return done;
+      }
+      copied.push(folder);
     }
-    for (const folder of moved) {
-      const removed = this.disk.remove(`${verboFolderOf(from)}/${folder}`);
+    return ok(copied);
+  }
+
+  /** Apaga as pastas dadas da estrutura na `.verbo` do repositório. */
+  discard(project: string, folders: readonly string[]): Result<readonly string[], AppError> {
+    for (const folder of folders) {
+      const removed = this.disk.remove(`${verboFolderOf(project)}/${folder}`);
       if (!removed.ok) return removed;
     }
-    return ok(moved);
-  }
-
-  /** Copia a pasta inteira, arquivo por arquivo; diz se havia alguma coisa nela. */
-  private copy(from: string, to: string): Result<boolean, AppError> {
-    const entries = this.disk.list(from);
-    if (!entries.ok) return entries;
-    for (const entry of entries.value) {
-      const copied =
-        entry.kind === 'folder'
-          ? this.copy(`${from}/${entry.name}`, `${to}/${entry.name}`)
-          : this.file(`${from}/${entry.name}`, `${to}/${entry.name}`);
-      if (!copied.ok) return copied;
-    }
-    return ok(entries.value.length > 0);
-  }
-
-  private file(from: string, to: string): Result<boolean, AppError> {
-    const bytes = this.disk.readBytes(from);
-    if (!bytes.ok) return bytes;
-    const written = this.disk.writeBytes(to, bytes.value);
-    return written.ok ? ok(true) : written;
+    return ok(folders);
   }
 }

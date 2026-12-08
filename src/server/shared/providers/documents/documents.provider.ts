@@ -68,6 +68,11 @@ export abstract class DocumentsProvider {
   abstract readBytes(path: string): Result<string, AppError>;
   /** Grava os bytes dados em base64 (criando as pastas de cima). */
   abstract writeBytes(path: string, data: string): Result<string, AppError>;
+  /**
+   * Copia um arquivo ou uma pasta inteira para um lugar que ainda não existe, fiel ao original: as
+   * permissões, os links (como links) e as pastas vazias. Um destino que já existe é recusado.
+   */
+  abstract copy(from: string, to: string): Result<string, AppError>;
   /** Apaga um arquivo ou uma pasta inteira (nada a fazer quando não existe). */
   abstract remove(path: string): Result<string, AppError>;
   /** Cria a pasta (e as de cima) e devolve o caminho absoluto dela. */
