@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Card } from '../../../design-system/primitives/card.primitive';
+import { CardButton } from '../../../design-system/primitives/card-button.primitive';
 import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
 import { Grid } from '../../../design-system/primitives/grid.primitive';
 import { Avatar } from '../../../design-system/primitives/avatar.primitive';
@@ -51,6 +52,23 @@ function detailOf(agent: Agent, modelOf: (id: string) => string): string {
   return agent.codename ? `${model} · ${agent.codename}` : model;
 }
 
+/**
+ * O começo do que o agente faz, para o cartão: a descrição, ou o prompt sem as marcas do Markdown
+ * (títulos, listas, ênfase, código), numa linha só. Vazio sem nenhum dos dois.
+ */
+function excerptOf(agent: Pick<Agent, 'description' | 'systemPrompt'>): string {
+  const described = agent.description.trim();
+  if (described !== '') return described;
+  return agent.systemPrompt
+    .replace(/```[\s\S]*?(?:```|$)/g, ' ')
+    .replace(/^\s{0,3}(?:#{1,6}|[-*+>]|\d+\.)\s+/gm, '')
+    .replace(/[*_`~]+/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 400);
+}
+
 /** Uma parte da galeria: o título com o botão de criar e os cartões (ou o aviso de que não há). */
 function Part({
   title,
@@ -76,7 +94,7 @@ function Part({
         </Button>
       </Stack>
       {empty === undefined ? (
-        <Grid>{children}</Grid>
+        <Grid fluid>{children}</Grid>
       ) : (
         <Text size="small" tone="faint">
           {empty}
@@ -220,6 +238,53 @@ function ProjectParts({
   );
 }
 
+/** Os cartões dos agentes: o rosto, o nome, o modelo e o codinome, a marca e o começo do prompt. */
+function AgentCards({
+  agents,
+  pending: waiting,
+  onOpen,
+}: Pick<GalleryProps, 'agents' | 'pending' | 'onOpen'>): ReactElement {
+  const text = useText();
+  const { modelOf } = useRuntimeLabel();
+  const projects = useProjectWording();
+  return (
+    <>
+      {agents.map((agent) => {
+        const pending = waiting?.includes(agent.slug) ?? false;
+        const excerpt = excerptOf(agent);
+        const detail = pending ? projects.pending : detailOf(agent, modelOf);
+        return (
+          <CardButton
+            key={agent.slug}
+            label={`${agent.name} ${detail}`}
+            onPress={() => onOpen({ kind: 'agent', slug: agent.slug })}
+          >
+            <Stack direction="row" gap="small">
+              <Avatar
+                color={agent.avatar?.color ?? 'yellow'}
+                icon={agent.avatar?.icon}
+                seed={agent.slug}
+                size="medium"
+                state={pending ? 'sleeping' : 'idle'}
+              />
+              <Stack align="stretch" fill gap="hair">
+                <Text inline>{agent.name}</Text>
+                <Text inline size="small" tone="faint">
+                  {detail}
+                </Text>
+              </Stack>
+              <Brand name={agent.runtime.provider} size="small" />
+            </Stack>
+            <Text lines={3} size="small" tone={excerpt === '' ? 'faint' : 'muted'}>
+              {excerpt === '' ? text.noPrompt : excerpt}
+            </Text>
+          </CardButton>
+        );
+      })}
+    </>
+  );
+}
+
 /**
  * A galeria de um lugar (a pasta pessoal ou um projeto): os agentes, cada um com o rosto, o nome,
  * o modelo em que roda e o codinome (ou, pendente, o aviso de escolher a conta) e a marca do
@@ -228,9 +293,7 @@ function ProjectParts({
  */
 export function GalleryComponent(props: GalleryProps): ReactElement {
   const text = useText();
-  const { modelOf } = useRuntimeLabel();
   const wording = useWording();
-  const projects = useProjectWording();
   const { agents, rooms, onOpen, project } = props;
   const membersOf = (slugs: readonly string[]): Agent[] =>
     slugs.flatMap((slug) => agents.filter((agent) => agent.slug === slug));
@@ -242,29 +305,7 @@ export function GalleryComponent(props: GalleryProps): ReactElement {
         onCreate={props.onNewAgent}
         title={text.agents}
       >
-        {agents.map((agent) => {
-          const pending = props.pending?.includes(agent.slug) ?? false;
-          return (
-            <Card key={agent.slug}>
-              <NavItem
-                accessory={<Brand name={agent.runtime.provider} size="small" />}
-                active={false}
-                detail={pending ? projects.pending : detailOf(agent, modelOf)}
-                height="roomy"
-                label={agent.name}
-                leading={
-                  <Avatar
-                    color={agent.avatar?.color ?? 'yellow'}
-                    seed={agent.slug}
-                    icon={agent.avatar?.icon}
-                    state={pending ? 'sleeping' : 'idle'}
-                  />
-                }
-                onPress={() => onOpen({ kind: 'agent', slug: agent.slug })}
-              />
-            </Card>
-          );
-        })}
+        <AgentCards agents={agents} onOpen={onOpen} pending={props.pending} />
       </Part>
       <Part
         create={text.newRoom}

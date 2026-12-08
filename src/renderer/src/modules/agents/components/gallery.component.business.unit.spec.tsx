@@ -85,7 +85,7 @@ describe('GalleryComponent', () => {
     await settled();
     const view = within(container);
     expect(container.textContent).toBe(
-      'AgentsNew agentRevisoraOpus 5.5 · VegaSiriusOpus 5.5 · SiriusRoomsNew roomRevisão',
+      'AgentsNew agentRevisoraOpus 5.5 · VegaNo prompt yet.SiriusOpus 5.5 · SiriusNo prompt yet.RoomsNew roomRevisão',
     );
     expect(
       Array.from(
@@ -120,12 +120,16 @@ describe('GalleryComponent', () => {
     const { container } = galleryOf([], [vega, sirius], ['vega']);
     await settled();
     expect(container.textContent).toBe(
-      'AgentsNew agentRevisoraPending: choose the accountSiriusOpus 5.5 · SiriusRoomsNew roomRevisão',
+      'AgentsNew agentRevisoraPending: choose the accountNo prompt yet.SiriusOpus 5.5 · SiriusNo prompt yet.RoomsNew roomRevisão',
     );
+    const view = within(container);
     expect(
-      Array.from(container.querySelectorAll('section'), (card) =>
-        card.querySelector('[data-avatar]')?.getAttribute('data-state'),
-      ).slice(0, 2),
+      ['Revisora Pending: choose the account', 'Sirius Opus 5.5 · Sirius'].map((name) =>
+        view
+          .getByRole('button', { name })
+          .querySelector('[data-avatar]')
+          ?.getAttribute('data-state'),
+      ),
     ).toStrictEqual(['sleeping', 'idle']);
   });
 
@@ -144,11 +148,15 @@ describe('GalleryComponent', () => {
     };
     const { container } = galleryOf([], [vega, codex], [], []);
     await settled();
+    const cards = ['Revisora Opus 5.5 · Vega', 'Sirius gpt-7-futuro · Sirius'].map((name) =>
+      within(container).getByRole('button', { name }),
+    );
+    expect(cards.map((card) => card.textContent)).toStrictEqual([
+      'RevisoraOpus 5.5 · VegaNo prompt yet.',
+      'Siriusgpt-7-futuro · SiriusNo prompt yet.',
+    ]);
     expect(
-      Array.from(container.querySelectorAll('section'), (card) => card.textContent),
-    ).toStrictEqual(['RevisoraOpus 5.5 · Vega', 'Siriusgpt-7-futuro · Sirius']);
-    expect(
-      Array.from(container.querySelectorAll('section'), (card) =>
+      cards.map((card) =>
         card.querySelector('svg[role="img"]:not([data-avatar] svg)')?.getAttribute('aria-label'),
       ),
     ).toStrictEqual(['Claude Code', 'Codex']);
@@ -296,7 +304,7 @@ describe('GalleryComponent', () => {
     unmount();
   });
 
-  test('[GALLER-BUS-U09] in a project with other folders of its context, their sandboxes and archived conversations are there too', async () => {
+  test('[GALLER-BUS-U11] in a project with other folders of its context, their sandboxes and archived conversations are there too', async () => {
     document.documentElement.lang = 'en';
     const login = {
       id: 'api-login',
@@ -345,5 +353,28 @@ describe('GalleryComponent', () => {
     ).toBeInstanceOf(HTMLElement);
     expect(asked.at(-1)).toStrictEqual(['/repos/loja', '/repos/api', '/copias/api-login']);
     unmount();
+  });
+
+  test('[GALLER-BUS-U10] each agent shows the start of what it does: its description, or its prompt without the Markdown marks', async () => {
+    const prompt =
+      '# Revisora\n\nRevise **diffs** antes do merge:\n\n- bugs primeiro\n- `regras` depois\n\n```sh\npnpm test\n```\n\nVeja [docs](docs/x.md).';
+    const { container } = galleryOf(
+      [],
+      [
+        { ...vega, systemPrompt: prompt },
+        { ...sirius, description: '  Revisa diffs. ', systemPrompt: prompt },
+      ],
+      [],
+      [],
+    );
+    await settled();
+    expect(
+      within(container).getByRole('button', { name: 'Sirius Opus 5.5 · Sirius' }).textContent,
+    ).toBe('SiriusOpus 5.5 · SiriusRevisa diffs.');
+    expect(
+      within(container).getByRole('button', { name: 'Revisora Opus 5.5 · Vega' }).textContent,
+    ).toBe(
+      'RevisoraOpus 5.5 · VegaRevisora Revise diffs antes do merge: bugs primeiro regras depois Veja docs.',
+    );
   });
 });

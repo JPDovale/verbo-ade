@@ -51,6 +51,7 @@ describe('useDraft', () => {
     expect(result.current.draft).toStrictEqual({
       codename: 'Acamar',
       name: '',
+      description: '',
       icon: 'bot',
       color: 'red',
       prompt: '',
@@ -172,6 +173,7 @@ describe('useDraft', () => {
     expect(result.current.draft).toStrictEqual({
       codename: 'Acamar',
       name: '',
+      description: '',
       icon: 'bot',
       color: 'red',
       prompt: '',
@@ -269,5 +271,64 @@ describe('useDraft', () => {
       ],
     });
     expect(result.current.draft.codename).toBe('Achernar');
+  });
+
+  test('[USEDRA-BUS-U15] editing an agent, starts from what it has: name, description, look, prompt, model, effort, permissions and MCPs', async () => {
+    const agent: Agent = {
+      ...existing('Vega', 'vega'),
+      name: 'Revisora',
+      description: 'Revisa diffs.',
+      avatar: { icon: 'eye', color: 'cyan' },
+      runtime: {
+        ...claude,
+        model: 'claude-sonnet-5-5',
+        effort: 'xhigh',
+        permissionMode: 'acceptEdits',
+        allowedTools: ['Read', 'mcp__github__list'],
+        disallowedTools: ['Bash'],
+      },
+      systemPrompt: '# Revisora',
+      mcp: [{ server: 'github', tools: ['list'] }],
+      evals: [{ name: 'Lint', script: 'evals/lint.sh' }],
+    };
+    const { result } = await settled(renderHook(() => useDraft([agent], FIRST, undefined, agent)));
+    expect(result.current.draft).toStrictEqual({
+      codename: 'Vega',
+      name: 'Revisora',
+      description: 'Revisa diffs.',
+      icon: 'eye',
+      color: 'cyan',
+      prompt: '# Revisora',
+      model: 'claude-sonnet-5-5',
+      effort: 'xhigh',
+      mcp: [{ server: 'github', tools: ['list'] }],
+    });
+    expect(result.current.pristine).toBe(true);
+    expect(result.current.agent).toStrictEqual(agent);
+    act(() => result.current.reroll());
+    expect(result.current.draft.codename).toBe('Vega');
+    act(() => result.current.change({ name: 'Revisora chefe', description: '' }));
+    expect(result.current.pristine).toBe(false);
+    expect(result.current.agent).toStrictEqual({
+      ...agent,
+      name: 'Revisora chefe',
+      description: '',
+    });
+    act(() => result.current.restart());
+    expect(result.current.pristine).toBe(true);
+    expect(result.current.agent).toStrictEqual(agent);
+  });
+
+  test('[USEDRA-BUS-U16] editing an agent on a model the app does not know keeps its runtime until another is chosen', async () => {
+    const agent: Agent = {
+      ...existing('Vega', 'vega'),
+      runtime: { ...claude, model: 'claude-futuro-9' },
+    };
+    const { result } = await settled(renderHook(() => useDraft([agent], FIRST, undefined, agent)));
+    expect(result.current.agent?.runtime).toStrictEqual(agent.runtime);
+    act(() => result.current.change({ name: 'Outra' }));
+    expect(result.current.agent?.runtime).toStrictEqual(agent.runtime);
+    act(() => result.current.chooseModel('claude-haiku-5-5'));
+    expect(result.current.agent?.runtime.model).toBe('claude-haiku-5-5');
   });
 });

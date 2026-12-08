@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { slugify } from '../../../../../shared/kernel/slug';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
-import type { HarnessDescriptor } from '../../../../../shared/schemas/harness.schema';
+import {
+  harnessEffortOf,
+  type HarnessDescriptor,
+} from '../../../../../shared/schemas/harness.schema';
 import type { McpAccess } from '../../../../../shared/schemas/mcp.schema';
 import {
   STAR_NAMES,
@@ -26,6 +29,8 @@ interface Draft {
   /** Vazio quando todas as estrelas do catálogo já têm um agente. */
   readonly codename: string;
   readonly name: string;
+  /** Uma linha sobre o que ele faz (o cartão da galeria a mostra no lugar do começo do prompt). */
+  readonly description: string;
   /** O ícone do agente (um do Lucide, em kebab-case). */
   readonly icon: string;
   readonly color: StarColor;
@@ -37,7 +42,10 @@ interface Draft {
   readonly mcp: readonly McpAccess[];
 }
 
-type Editable = Pick<Draft, 'name' | 'icon' | 'color' | 'prompt' | 'effort' | 'mcp'>;
+type Editable = Pick<
+  Draft,
+  'name' | 'description' | 'icon' | 'color' | 'prompt' | 'effort' | 'mcp'
+>;
 
 export interface DraftEditor {
   readonly draft: Draft;
@@ -65,6 +73,8 @@ export interface DraftEditor {
   readonly restart: (others?: readonly Agent[]) => void;
   /** As permissões, na forma do harness do modelo escolhido. */
   readonly permissions: PermissionsEditor;
+  /** Nada foi trocado desde o começo (ou desde o último `restart`). */
+  readonly pristine: boolean;
   /** O agente pronto para gravar: com nome, codinome livre e um modelo de harness conectado. */
   readonly agent: Agent | undefined;
   /** Como ele vai rodar (modelo, esforço e permissões), já com um modelo de harness conectado. */
@@ -125,22 +135,44 @@ function runtimeOf(
   };
 }
 
-/** O rascunho tem o que um agente pede: um codinome livre e um nome. */
-function ready(draft: Draft): boolean {
-  return draft.codename !== '' && draft.name.trim() !== '';
+/**
+ * O rascunho tem o que um agente pede: um nome e, num agente novo, um codinome livre (editando, o
+ * codinome não muda, e um agente escrito à mão pode não ter).
+ */
+function ready(draft: Draft, from: Agent | undefined): boolean {
+  return (from !== undefined || draft.codename !== '') && draft.name.trim() !== '';
 }
 
-function agentOf(draft: Draft, runtime: Runtime): Agent {
+/** O agente do rascunho: um novo, ou o editado com o que mudou (o resto dele, como evals, fica). */
+function agentOf(draft: Draft, runtime: Runtime, from: Agent | undefined): Agent {
+  const { mcp: _mcp, ...kept } = from ?? { mcp: undefined };
   const mcp = draft.mcp.length === 0 ? {} : { mcp: [...draft.mcp] };
+  const codename = from ? from.codename : draft.codename;
   return {
-    slug: slugify(draft.codename),
+    ...kept,
+    slug: from ? from.slug : slugify(draft.codename),
     name: draft.name.trim(),
-    description: '',
-    codename: draft.codename,
+    description: draft.description.trim(),
+    ...(codename === undefined ? {} : { codename }),
     avatar: { icon: draft.icon, color: draft.color },
     runtime,
     systemPrompt: draft.prompt.trim(),
     ...mcp,
+  };
+}
+
+/** O rascunho de um agente que existe: o que ele tem; o esforço vem do runtime, com o harness. */
+function seededOf(agent: Agent): Draft {
+  return {
+    codename: agent.codename ?? '',
+    name: agent.name,
+    description: agent.description,
+    icon: agent.avatar?.icon ?? 'bot',
+    color: agent.avatar?.color ?? 'yellow',
+    prompt: agent.systemPrompt,
+    model: agent.runtime.model,
+    effort: '',
+    mcp: agent.mcp ?? [],
   };
 }
 
@@ -149,6 +181,7 @@ function fresh(free: readonly string[], random: () => number): Draft {
   return {
     codename: pick(free, random) ?? '',
     name: '',
+    description: '',
     icon: pick(SUGGESTED_AGENT_ICONS, random) ?? 'bot',
     color: pick(starColorSchema.options, random) ?? 'yellow',
     prompt: '',
@@ -159,32 +192,94 @@ function fresh(free: readonly string[], random: () => number): Draft {
 }
 
 /** O agente do rascunho, quando ele está pronto e tem um runtime; senão, nenhum. */
-function finished(shown: Draft, runtime: Runtime | undefined): Agent | undefined {
-  return runtime && ready(shown) ? agentOf(shown, runtime) : undefined;
+function finished(
+  shown: Draft,
+  runtime: Runtime | undefined,
+  from: Agent | undefined,
+): Agent | undefined {
+  return runtime && ready(shown, from) ? agentOf(shown, runtime, from) : undefined;
+}
+
+/** Os harnesses oferecidos (só os dados, se houver lista), os modelos deles e o escolhido. */
+function offeredOf(
+  all: readonly HarnessDescriptor[],
+  providers: readonly string[] | undefined,
+  model: string,
+): {
+  readonly harnesses: readonly HarnessDescriptor[];
+  readonly models: readonly Model[];
+  readonly chosen: Model | undefined;
+  readonly harness: HarnessDescriptor | undefined;
+} {
+  const harnesses = providers ? all.filter((harness) => providers.includes(harness.id)) : all;
+  const models = modelsOf(harnesses);
+  const chosen = modelOf(model, models, harnesses);
+  return {
+    harnesses,
+    models,
+    chosen,
+    harness: harnesses.find((one) => one.id === chosen?.provider),
+  };
+}
+
+/** Como ele vai rodar, com um modelo de um harness oferecido; sem os dois, nada. */
+function runningOf(
+  chosen: Model | undefined,
+  harness: HarnessDescriptor | undefined,
+  effort: string,
+  permissions: PermissionsEditor,
+): Runtime | undefined {
+  return chosen && harness ? runtimeOf(chosen, harness, effort, permissions) : undefined;
+}
+
+/** O esforço do rascunho; editando, o vazio é o que o agente tem, na escala do harness dele. */
+function effortShown(
+  draft: Draft,
+  from: Agent | undefined,
+  harness: HarnessDescriptor | undefined,
+): string {
+  if (draft.effort !== '' || !from || !harness) return draft.effort;
+  return harnessEffortOf(harness, from.runtime);
+}
+
+/**
+ * Editando, um modelo que o app não conhece (escrito à mão) fica como está, com o runtime dele, até a
+ * pessoa escolher outro. Sem os modelos (os harnesses ainda chegando), nada a dizer.
+ */
+function keptOf(
+  from: Agent | undefined,
+  draft: Draft,
+  all: readonly HarnessDescriptor[],
+  models: readonly Model[],
+): Runtime | undefined {
+  if (!from || all.length === 0 || draft.model !== from.runtime.model) return undefined;
+  return models.some((model) => model.id === draft.model) ? undefined : from.runtime;
 }
 
 /**
  * O rascunho de um agente novo: um codinome sorteado entre as estrelas que nenhum agente usa (nem
  * como codinome, nem como nome de arquivo), um ícone e uma cor sorteados, e o modelo padrão. Só os
  * modelos dos harnesses dados (os que têm conta conectada; sem a lista, todos) entram; sem nenhum,
- * não há agente.
+ * não há agente. Com `from`, o rascunho edita esse agente: começa no que ele tem (modelo, esforço,
+ * permissões, MCPs), mantém o nome do arquivo e o codinome, e `restart` volta a ele.
  */
 export function useDraft(
   agents: readonly Agent[],
   random: () => number = Math.random,
   providers?: readonly string[],
+  from?: Agent,
 ): DraftEditor {
   const free = freeOf(agents);
-  const [draft, setDraft] = useState<Draft>(() => fresh(free, random));
-  const permissions = usePermissions();
+  const [seeded, setSeeded] = useState<Draft>(() => (from ? seededOf(from) : fresh(free, random)));
+  const [draft, setDraft] = useState<Draft>(seeded);
   const all = useHarnesses();
-  const harnesses = providers ? all.filter((harness) => providers.includes(harness.id)) : all;
-  const models = modelsOf(harnesses);
-  const chosen = modelOf(draft.model, models, harnesses);
-  const harness = harnesses.find((one) => one.id === chosen?.provider);
-  const codename = codenameOf(draft.codename, free);
-  const shown = { ...draft, codename, model: chosen?.id ?? draft.model };
-  const runtime = chosen && harness && runtimeOf(chosen, harness, draft.effort, permissions);
+  const permissions = usePermissions(from?.runtime, all);
+  const { harnesses, models, chosen, harness } = offeredOf(all, providers, draft.model);
+  const codename = from ? draft.codename : codenameOf(draft.codename, free);
+  const effort = effortShown(draft, from, harness);
+  const shown = { ...draft, codename, effort, model: chosen?.id ?? draft.model };
+  const runtime =
+    keptOf(from, draft, all, models) ?? runningOf(chosen, harness, effort, permissions);
   return {
     draft: shown,
     models,
@@ -200,9 +295,7 @@ export function useDraft(
       setDraft((current) => ({
         ...current,
         model: id,
-        effort: target.effort.options.includes(current.effort)
-          ? current.effort
-          : target.effort.default,
+        effort: target.effort.options.includes(effort) ? effort : target.effort.default,
         mcp:
           next.provider === modelOf(current.model, models, harnesses)?.provider ? current.mcp : [],
       }));
@@ -211,16 +304,20 @@ export function useDraft(
       if (harness?.effort.options.includes(id)) setDraft((current) => ({ ...current, effort: id }));
     },
     reroll: () => {
+      if (from) return;
       const others = free.filter((star) => star !== codename);
       const next = pick(others, random);
       if (next) setDraft((current) => ({ ...current, codename: next }));
     },
     restart: (others) => {
-      setDraft(fresh(others ? freeOf(others) : free, random));
+      const next = from ? seededOf(from) : fresh(others ? freeOf(others) : free, random);
+      setSeeded(next);
+      setDraft(next);
       permissions.reset();
     },
     permissions,
-    agent: finished(shown, runtime),
+    pristine: draft === seeded && permissions.pristine,
+    agent: finished(shown, runtime, from),
     runtime,
   };
 }

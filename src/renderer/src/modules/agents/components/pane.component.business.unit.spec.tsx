@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import { useRevision } from '../../projects/hooks/use-revision.hook';
 import { usePlan } from '../../rooms/hooks/use-plan.hook';
@@ -33,6 +34,7 @@ function mainAnswering(): void {
     'agents:scripts': ok({ scripts: {} }),
     'rooms:list': ok({ rooms: [], invalid: [], revisions: {} }),
     'connections:list': ok({ connections: [] }),
+    'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
     'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
     'projects:branches': ok({ branches: ['main'], current: 'main', base: null }),
     'projects:folders': ok({ folders: [], primary: null }),
@@ -78,7 +80,7 @@ describe('PaneComponent', () => {
       <Harness onLabel={({ label }) => labels.push(label)} project="/loja" />,
     );
     await waitFor(() =>
-      expect(container.querySelector('header')?.textContent).toBe('RevisoraVega'),
+      expect(container.querySelector('header')?.textContent).toBe('RevisoraVegaSave'),
     );
     expect(within(container).getAllByRole('button', { name: 'Close' })).toHaveLength(1);
     await waitFor(() => expect(labels.at(-1)).toBe('Revisora'));

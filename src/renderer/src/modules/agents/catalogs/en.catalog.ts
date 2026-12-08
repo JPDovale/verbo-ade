@@ -30,8 +30,30 @@ export interface Wording {
   readonly scriptText: string;
   readonly addEval: string;
   readonly removeEval: (name: string) => string;
-  readonly saveEvals: string;
-  readonly savedEvals: string;
+  /** A edição de um agente: o que ele faz numa linha, e a dica de onde ela aparece. */
+  readonly description: string;
+  readonly descriptionHint: string;
+  /** O rosto, que se pressiona para trocar o ícone e a cor. */
+  readonly changeLook: string;
+  readonly lookDone: string;
+  /** Há mudanças que ainda não foram gravadas. */
+  readonly unsaved: string;
+  readonly discard: string;
+  readonly save: string;
+  /** O que foi gravado e onde. */
+  readonly saved: string;
+  /** Ler o prompt formatado, ou editar o texto dele. */
+  readonly promptMode: string;
+  readonly read: string;
+  readonly edit: string;
+  /** Quantas linhas o prompt tem, e que é Markdown. */
+  readonly promptLines: (count: number) => string;
+  /** A prévia formatada ao lado do texto, editando. */
+  readonly preview: string;
+  /** A coluna do lado: o modelo, o esforço e as permissões. */
+  readonly howItRuns: string;
+  /** Quantas escolhas de permissão, resumidas na linha que se abre. */
+  readonly permissionsSummary: (count: number) => string;
   /** O nome de uma aba pelo que ela mostra, quando o que ela mostra não tem nome próprio. */
   readonly tabNames: Readonly<
     Record<
@@ -77,7 +99,21 @@ export const enCatalog: Wording = {
   scriptText: 'Script (runs by its shebang, or by sh)',
   addEval: 'Add eval',
   removeEval: (name) => `Remove ${name}`,
-  saveEvals: 'Save evals',
+  description: 'Description',
+  descriptionHint: 'One line on what it does: it shows on the gallery card.',
+  changeLook: 'Change icon and colour',
+  lookDone: 'Done',
+  unsaved: 'Unsaved changes',
+  discard: 'Discard',
+  save: 'Save',
+  saved: 'Saved in the folder of the agent.',
+  promptMode: 'Show the prompt',
+  read: 'Read',
+  edit: 'Edit',
+  promptLines: (count) => `${String(count)} ${count === 1 ? 'line' : 'lines'} · Markdown`,
+  preview: 'Preview',
+  howItRuns: 'How it runs',
+  permissionsSummary: (count) => `${String(count)} ${count === 1 ? 'choice' : 'choices'}`,
   tabNames: {
     chat: 'Chat',
     sandbox: 'Sandbox',
@@ -89,5 +125,4 @@ export const enCatalog: Wording = {
     browser: 'Browser',
     automations: 'Automations',
   },
-  savedEvals: 'Saved in the folder of the agent.',
 };

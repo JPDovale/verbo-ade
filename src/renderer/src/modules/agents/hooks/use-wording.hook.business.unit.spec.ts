@@ -31,10 +31,10 @@ describe('useWording (agents)', () => {
     ]);
     document.documentElement.lang = 'pt';
     const portuguese = renderHook(() => useWording()).result.current;
-    expect([portuguese.attempts(1), portuguese.attempts(2), portuguese.saveEvals]).toStrictEqual([
+    expect([portuguese.attempts(1), portuguese.attempts(2), portuguese.save]).toStrictEqual([
       '1 rodada de trabalho',
       '2 rodadas de trabalho',
-      'Salvar evals',
+      'Salvar',
     ]);
     document.documentElement.lang = 'en';
   });

@@ -4,6 +4,7 @@ import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import { useEvals } from '../hooks/use-evals.hook';
 import { EvalsComponent } from './evals.component';
 
 /** A ponte de verdade, com o processo principal respondendo por canal. */
@@ -31,18 +32,37 @@ const DEV: Agent = {
   attempts: 2,
 };
 
+/** Os evals na edição do agente, com o salvar que a janela dele daria (aqui, um botão só). */
+function Editing({
+  agent,
+  onSave,
+}: {
+  readonly agent: Agent;
+  readonly onSave: (agent: Agent, scripts: Record<string, string>) => Promise<string | null>;
+}) {
+  const evals = useEvals(agent, '/repos/loja', onSave);
+  return (
+    <>
+      <EvalsComponent evals={evals} />
+      <button disabled={!evals.dirty} onClick={() => void evals.save()} type="button">
+        save
+      </button>
+      {evals.saved && <span>saved</span>}
+    </>
+  );
+}
+
 /** O editor do agente dado, anotando o que vai ser gravado. */
 function editor(agent: Agent = DEV) {
   mainAnswering({ 'agents:scripts': ok({ scripts: { 'lint.sh': '#!/bin/sh\npnpm lint\n' } }) });
   const saved: unknown[] = [];
   const { container } = render(
-    <EvalsComponent
+    <Editing
       agent={agent}
       onSave={(next, scripts) => {
         saved.push({ evals: next.evals, attempts: next.attempts, scripts });
         return Promise.resolve(null);
       }}
-      project="/repos/loja"
     />,
   );
   return { container, saved, view: within(container) };
@@ -56,10 +76,10 @@ describe('EvalsComponent (agents)', () => {
     expect(view.getByText('evals/lint.sh').tagName).toBe('SPAN');
     expect(view.getByText('Test suite: unit').tagName).toBe('SPAN');
     expect(view.getByText('2 rounds of work').tagName).toBe('P');
-    expect(view.getByRole('button', { name: 'Save evals' }).hasAttribute('disabled')).toBe(true);
+    expect(view.getByRole('button', { name: 'save' }).hasAttribute('disabled')).toBe(true);
   });
 
-  test('[AGEVLC-BUS-U02] adding a script eval and saving hands the agent with it and its script', async () => {
+  test('[AGEVLC-BUS-U02] adding a script eval and saving (with the window) hands the agent with it and its script', async () => {
     document.documentElement.lang = 'en';
     const { view, saved } = editor();
     await waitFor(() => expect(view.getByRole('button', { name: 'Lint' }).tagName).toBe('BUTTON'));
@@ -69,10 +89,8 @@ describe('EvalsComponent (agents)', () => {
     });
     fireEvent.click(view.getByRole('button', { name: 'Add eval' }));
     fireEvent.click(view.getByRole('button', { name: '1 round of work' }));
-    fireEvent.click(view.getByRole('button', { name: 'Save evals' }));
-    await waitFor(() =>
-      expect(view.getByText('Saved in the folder of the agent.').tagName).toBe('SPAN'),
-    );
+    fireEvent.click(view.getByRole('button', { name: 'save' }));
+    await waitFor(() => expect(view.getByText('saved').tagName).toBe('SPAN'));
     expect(saved).toStrictEqual([
       {
         evals: [
@@ -104,14 +122,14 @@ describe('EvalsComponent (agents)', () => {
       target: { value: 'e2e' },
     });
     fireEvent.click(view.getByRole('button', { name: 'Adicionar eval' }));
-    fireEvent.click(view.getByRole('button', { name: 'Salvar evals' }));
+    fireEvent.click(view.getByRole('button', { name: 'save' }));
     await waitFor(() => expect(saved.length).toBe(1));
     expect(saved[0]).toStrictEqual({
       evals: [
         { name: 'Lint', script: 'evals/lint.sh' },
         { name: 'E2E', suite: 'e2e' },
       ],
-      attempts: 3,
+      attempts: undefined,
       scripts: { 'lint.sh': 'pnpm lint --fix\n' },
     });
     document.documentElement.lang = 'en';

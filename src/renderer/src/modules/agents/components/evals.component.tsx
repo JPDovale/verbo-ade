@@ -5,13 +5,12 @@ import { Choice } from '../../../design-system/primitives/choice.primitive';
 import { Disclosure } from '../../../design-system/primitives/disclosure.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Row } from '../../../design-system/primitives/row.primitive';
-import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { TextArea } from '../../../design-system/primitives/text-area.primitive';
 import { TextField } from '../../../design-system/primitives/text-field.primitive';
-import type { Agent, AgentEval } from '../../../../../shared/schemas/agent.schema';
-import { useEvals, type Evals } from '../hooks/use-evals.hook';
+import type { AgentEval } from '../../../../../shared/schemas/agent.schema';
+import type { Evals } from '../hooks/use-evals.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
 /** O texto com que um script novo começa: o shell, parando no primeiro erro. */
@@ -142,22 +141,12 @@ function Rounds({ evals }: { readonly evals: Evals }): ReactElement {
 }
 
 /**
- * Os evals de um agente, na janela dele: o que eles são, as rodadas de trabalho, a lista (cada script
- * se abre para editar) e o formulário de um novo; salvar grava o `agent.md` e a pasta `evals/` dele,
- * versionados com o agente.
+ * Os evals de um agente, na edição dele: o que eles são, as rodadas de trabalho, a lista (cada script
+ * se abre para editar) e o formulário de um novo. Gravam junto com o agente, no salvar da janela: o
+ * `agent.md` e a pasta `evals/` dele, versionados com o agente.
  */
-export function EvalsComponent({
-  agent,
-  project,
-  onSave,
-}: {
-  readonly agent: Agent;
-  readonly project: string | undefined;
-  /** Grava o agente com os scripts: o erro, se não deu (`null`, se deu). */
-  readonly onSave: (agent: Agent, scripts: Record<string, string>) => Promise<string | null>;
-}): ReactElement {
+export function EvalsComponent({ evals }: { readonly evals: Evals }): ReactElement {
   const wording = useWording();
-  const evals = useEvals(agent, project, onSave);
   return (
     <Field title={wording.evals}>
       <Text size="small" tone="muted">
@@ -173,26 +162,6 @@ export function EvalsComponent({
       ))}
       <Rounds evals={evals} />
       <Adder evals={evals} />
-      {evals.error !== null && (
-        <Text size="small" tone="danger">
-          {evals.error}
-        </Text>
-      )}
-      <Row>
-        {evals.saved && (
-          <Text inline size="small" tone="muted">
-            {wording.savedEvals}
-          </Text>
-        )}
-        <Spacer />
-        <Button
-          disabled={!evals.dirty || evals.saving || evals.loading}
-          onPress={() => void evals.save()}
-          variant="primary"
-        >
-          {wording.saveEvals}
-        </Button>
-      </Row>
     </Field>
   );
 }

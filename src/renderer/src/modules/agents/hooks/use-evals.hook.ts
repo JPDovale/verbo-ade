@@ -33,7 +33,13 @@ export interface Evals {
   readonly remove: (name: string) => void;
   readonly editScript: (file: string, text: string) => void;
   readonly setAttempts: (attempts: number) => void;
-  readonly save: () => Promise<void>;
+  /**
+   * Grava o agente com os evals e os scripts em uso: o agente dado (o editado, com o resto das
+   * mudanças) ou, sem ele, o que chegou. Devolve se deu.
+   */
+  readonly save: (base?: Agent) => Promise<boolean>;
+  /** Volta ao que está gravado. */
+  readonly discard: () => void;
 }
 
 /** O arquivo do script de um eval novo: o nome em kebab-case, sem repetir um que já existe. */
@@ -58,6 +64,21 @@ function usedScripts(draft: Draft): Record<string, string> {
     ),
   );
   return Object.fromEntries(Object.entries(draft.scripts).filter(([file]) => used.has(file)));
+}
+
+/**
+ * O agente com os evals e as rodadas do rascunho; um que não tinha evals nem rodadas e continua sem
+ * (nenhum eval, as rodadas padrão) fica sem os campos, como estava no arquivo.
+ */
+function withEvals(agent: Agent, draft: Draft): Agent {
+  const { evals: _evals, attempts: _attempts, ...rest } = agent;
+  const evals =
+    draft.evals.length === 0 && agent.evals === undefined ? {} : { evals: [...draft.evals] };
+  const attempts =
+    draft.attempts === DEFAULT_ATTEMPTS && agent.attempts === undefined
+      ? {}
+      : { attempts: draft.attempts };
+  return { ...rest, ...evals, ...attempts };
 }
 
 /**
@@ -120,20 +141,19 @@ export function useEvals(
       change({ ...draft, evals: draft.evals.filter((check) => check.name !== name) }),
     editScript: (file, text) => change({ ...draft, scripts: { ...draft.scripts, [file]: text } }),
     setAttempts: (attempts) => change({ ...draft, attempts: Math.min(10, Math.max(1, attempts)) }),
-    save: async () => {
+    discard: () => change(stored),
+    save: async (base) => {
       setSaving(true);
       const scripts = usedScripts(draft);
-      const failed = await save(
-        { ...agent, evals: [...draft.evals], attempts: draft.attempts },
-        scripts,
-      );
+      const failed = await save(withEvals(base ?? agent, draft), scripts);
       setSaving(false);
       setError(failed);
-      if (failed !== null) return;
+      if (failed !== null) return false;
       const next = { ...draft, scripts };
       setStored(next);
       setDraft(next);
       setSaved(true);
+      return true;
     },
   };
 }

@@ -505,6 +505,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/card-button.primitive.tsx": {
+      "code": "CARDBT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/card.primitive.tsx": {
       "code": "CARD",
       "categories": {
@@ -543,6 +552,15 @@
     },
     "src/renderer/src/design-system/primitives/color-choice.primitive.tsx": {
       "code": "COLORC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/columns.primitive.tsx": {
+      "code": "COLUMN",
       "categories": {
         "business": true,
         "validation": false,
@@ -606,6 +624,15 @@
     },
     "src/renderer/src/design-system/primitives/dropdown.primitive.tsx": {
       "code": "DROPDO",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/edit-press.primitive.tsx": {
+      "code": "EDITPR",
       "categories": {
         "business": true,
         "validation": false,
@@ -874,6 +901,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/pair.primitive.tsx": {
+      "code": "PAIR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/palette.primitive.tsx": {
       "code": "PALETT",
       "categories": {
@@ -1009,6 +1045,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/segmented.primitive.tsx": {
+      "code": "SEGMEN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/sheet.primitive.tsx": {
       "code": "SHEET",
       "categories": {
@@ -1101,6 +1146,15 @@
     },
     "src/renderer/src/design-system/primitives/strip.primitive.tsx": {
       "code": "STRIP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/surface.primitive.tsx": {
+      "code": "SURFAC",
       "categories": {
         "business": true,
         "validation": false,
@@ -1207,8 +1261,8 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/agents/components/agent.component.tsx": {
-      "code": "AGENT",
+    "src/renderer/src/modules/agents/components/agent-window.component.tsx": {
+      "code": "AGWIND",
       "categories": {
         "business": true,
         "validation": false,
@@ -1245,6 +1299,15 @@
     },
     "src/renderer/src/modules/agents/components/group.component.tsx": {
       "code": "GROUP",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/components/identity.component.tsx": {
+      "code": "AGIDEN",
       "categories": {
         "business": true,
         "validation": false,
@@ -1308,6 +1371,15 @@
     },
     "src/renderer/src/modules/agents/components/picker.component.tsx": {
       "code": "AGPICK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/components/prompt.component.tsx": {
+      "code": "PROMPT",
       "categories": {
         "business": true,
         "validation": false,
@@ -1389,6 +1461,15 @@
     },
     "src/renderer/src/modules/agents/hooks/use-draft.hook.ts": {
       "code": "USEDRA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/hooks/use-editor.hook.ts": {
+      "code": "USEEDT",
       "categories": {
         "business": true,
         "validation": false,

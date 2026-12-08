@@ -64,4 +64,10 @@ describe('Text', () => {
       ),
     ).toBe('<span class="min-w-0 truncate text-xs text-faint tabular-nums">01/12</span>');
   });
+
+  test('[TEXT-BUS-U08] with lines, the paragraph is cut at that many lines', () => {
+    expect(htmlOf(<Text lines={3}>a</Text>)).toBe(
+      '<p class="text-sm text-text line-clamp-3">a</p>',
+    );
+  });
 });

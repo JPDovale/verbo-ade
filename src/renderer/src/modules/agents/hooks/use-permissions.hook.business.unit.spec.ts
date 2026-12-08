@@ -93,4 +93,31 @@ describe('usePermissions', () => {
       disallowedTools: ['mcp__loja__delete_task'],
     });
   });
+
+  test('[AGPRMK-BUS-U07] editing an agent, starts at what its runtime has (an MCP tool too) and reset goes back to it', () => {
+    const runtime = {
+      provider: 'claude-code',
+      model: 'claude-opus-5-5',
+      permissionMode: 'acceptEdits',
+      allowedTools: ['Read', 'mcp__github__list'],
+      disallowedTools: ['Bash'],
+    };
+    const { result } = renderHook(() => usePermissions(runtime, [CLAUDE, CODEX]));
+    expect(result.current.pristine).toBe(true);
+    expect(result.current.grantedBy(CLAUDE)).toStrictEqual({
+      permissionMode: 'acceptEdits',
+      allowedTools: ['Read', 'mcp__github__list'],
+      disallowedTools: ['Bash'],
+    });
+    act(() => result.current.chooseRule('Bash', 'allow'));
+    expect(result.current.pristine).toBe(false);
+    expect(result.current.grantedBy(CLAUDE).allowedTools).toStrictEqual([
+      'Read',
+      'Bash',
+      'mcp__github__list',
+    ]);
+    act(() => result.current.reset());
+    expect(result.current.pristine).toBe(true);
+    expect(result.current.ruleOf('Bash')).toBe('deny');
+  });
 });

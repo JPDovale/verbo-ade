@@ -14,7 +14,6 @@ import { useText } from '../../language/hooks/use-text.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { EditorComponent } from '../../rooms/components/editor.component';
 import { MarkComponent } from '../../rooms/components/mark.component';
-import { MemberComponent } from '../../rooms/components/member.component';
 import { WindowComponent as BrowserWindowComponent } from '../../browser/components/window.component';
 import { MineWindowComponent } from '../../projects/components/mine-window.component';
 import { WindowComponent as CommandsWindowComponent } from '../../commands/components/window.component';
@@ -25,13 +24,10 @@ import { RoomComponent } from '../../rooms/components/room.component';
 import type { PlanEditor } from '../../rooms/hooks/use-plan.hook';
 import type { DraftEditor } from '../hooks/use-draft.hook';
 import type { Context } from '../hooks/use-tiles.hook';
-import { AgentComponent } from './agent.component';
-import { EvalsComponent } from './evals.component';
-import { RuntimeComponent } from './runtime.component';
+import { AgentWindowComponent } from './agent-window.component';
 import { CreatorComponent } from './creator.component';
 import { GalleryComponent } from './gallery.component';
 import { WelcomeComponent } from './welcome.component';
-import { SectionComponent as TriggersComponent } from '../../triggers/components/section.component';
 import { WindowComponent as AutomationsWindowComponent } from '../../triggers/components/window.component';
 
 /** O que uma janela pode pedir à seção. */
@@ -154,50 +150,6 @@ function welcome(props: WindowComponentProps, text: ReturnType<typeof useText>):
   };
 }
 
-function agentShown(props: WindowComponentProps, slug: string): Shown {
-  const agent = props.agents.find((item) => item.slug === slug);
-  return {
-    header: (
-      <>
-        {agent && <MemberComponent agent={agent} />}
-        <Spacer />
-        <Close actions={props.actions} maximized={props.maximized ?? false} />
-      </>
-    ),
-    body: agent ? (
-      <AgentComponent agent={agent}>
-        {props.project !== undefined && props.seats && (
-          <RuntimeComponent
-            agent={agent}
-            mine={props.seats.mine}
-            onConnect={props.actions.connect}
-          />
-        )}
-        {props.actions.saveAgent && (
-          <EvalsComponent
-            agent={agent}
-            onSave={async (next, scripts) =>
-              (await props.actions.saveAgent?.(next, scripts))?.message ?? null
-            }
-            project={props.project}
-          />
-        )}
-        {props.project !== undefined && (
-          <TriggersComponent
-            agent={agent}
-            onOpen={(chat, project) =>
-              (props.actions.open ?? props.actions.show)({ kind: 'chat', slug: chat, project })
-            }
-            project={props.project}
-          />
-        )}
-      </AgentComponent>
-    ) : (
-      <></>
-    ),
-  };
-}
-
 function roomShown(
   props: WindowComponentProps,
   slug: string,
@@ -295,7 +247,6 @@ function newRoomShown(props: WindowComponentProps, text: ReturnType<typeof useTe
 
 function shownOf(props: WindowComponentProps, text: ReturnType<typeof useText>): Shown {
   const { context } = props;
-  if (context.kind === 'agent') return agentShown(props, context.slug);
   if (context.kind === 'room') return roomShown(props, context.slug, text);
   if (context.kind === 'new-agent') return newAgentShown(props, text);
   if (context.kind === 'new-room') return newRoomShown(props, text);
@@ -347,6 +298,31 @@ function GalleryWindow(props: WindowComponentProps): ReactElement {
         rooms={props.rooms}
       />
     </Window>
+  );
+}
+
+/** O agente que a janela mostra, se ela mostra um (e ele existe). */
+function agentOf({ context, agents }: WindowComponentProps): Agent | undefined {
+  if (context.kind !== 'agent') return undefined;
+  return agents.find((item) => item.slug === context.slug);
+}
+
+/** Um agente aberto, em edição: salvar grava o agente com os scripts dos evals. */
+function AgentWindow(props: WindowComponentProps & { readonly agent: Agent }): ReactElement {
+  const { actions } = props;
+  return (
+    <AgentWindowComponent
+      agent={props.agent}
+      close={<Close actions={actions} maximized={props.maximized ?? false} />}
+      moves={props.moves}
+      onConnect={actions.connect}
+      onOpen={(chat, project) =>
+        (actions.open ?? actions.show)({ kind: 'chat', slug: chat, project })
+      }
+      onSave={async (next, scripts) => (await actions.saveAgent?.(next, scripts))?.message ?? null}
+      project={props.project}
+      seats={props.seats}
+    />
   );
 }
 
@@ -412,6 +388,8 @@ export function WindowComponent(props: WindowComponentProps): ReactElement {
   const fromProject = projectWindowOf(props);
   if (fromProject) return fromProject;
   if (context.kind === 'gallery') return <GalleryWindow {...props} />;
+  const agent = agentOf(props);
+  if (agent) return <AgentWindow {...props} agent={agent} />;
   if (context.kind === 'automations')
     return (
       <AutomationsWindowComponent

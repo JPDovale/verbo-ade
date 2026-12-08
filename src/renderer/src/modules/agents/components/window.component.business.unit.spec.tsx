@@ -125,6 +125,8 @@ function Harness({
 /** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */
 const HARNESSES: Record<string, unknown> = {
   'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+  'agents:scripts': ok({ scripts: {} }),
+  'connections:list': ok({ connections: [] }),
 };
 
 /** Os harnesses chegam do servidor (uma volta da fila de tarefas). */
@@ -152,13 +154,16 @@ describe('WindowComponent', () => {
     expect(asked).toStrictEqual(['new-agent']);
   });
 
-  test('[WIND0-BUS-U02] an agent shows its badge in the header, with the small buttons to maximize and close', () => {
+  test('[WIND0-BUS-U02] an agent opens in edition: its badge in the header, the save (off while nothing changed) and the small buttons to maximize and close', async () => {
     const asked: string[] = [];
     const { container } = render(
       <Harness agents={[vega]} asked={asked} context={{ kind: 'agent', slug: 'vega' }} />,
     );
+    await settled();
     const view = within(container);
-    expect(view.getByRole('banner').textContent).toBe('RevisoraVega');
+    expect(view.getByRole('banner').textContent).toBe('RevisoraVegaSave');
+    expect(view.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+    expect(view.getByDisplayValue('Revisora')).toBe(view.getByLabelText('Agent name'));
     fireEvent.click(view.getByRole('button', { name: 'Maximize' }));
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
     expect(asked).toStrictEqual(['maximize', 'close']);

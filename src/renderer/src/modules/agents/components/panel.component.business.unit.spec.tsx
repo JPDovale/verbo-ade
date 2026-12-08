@@ -159,12 +159,16 @@ describe('PanelComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'Revisora Opus 5.5 · Vega' }));
     // A janela nova lê os agentes do lugar dela.
     await waitFor(() =>
-      expect(windowsOf(container)).toStrictEqual(['Agents and rooms', 'RevisoraVega']),
+      expect(windowsOf(container)).toStrictEqual(['Agents and rooms', 'RevisoraVegaSave']),
     );
     await gallery(view);
     fireEvent.click(view.getByRole('button', { name: 'Revisão' }));
     await waitFor(() =>
-      expect(windowsOf(container)).toStrictEqual(['Agents and rooms', 'RevisoraVega', 'Revisão']),
+      expect(windowsOf(container)).toStrictEqual([
+        'Agents and rooms',
+        'RevisoraVegaSave',
+        'Revisão',
+      ]),
     );
     expect(view.getByText('Revisar.').tagName).toBe('P');
   });
@@ -197,7 +201,7 @@ describe('PanelComponent', () => {
     answers['agents:list'] = ok({ agents: [acamar, vega, sirius], invalid: [], revisions: {} });
     fireEvent.change(view.getByLabelText('Agent name'), { target: { value: 'Acamar' } });
     fireEvent.click(view.getByRole('button', { name: 'Create agent' }));
-    await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Acamar']));
+    await waitFor(() => expect(windowsOf(container)).toStrictEqual(['AcamarSave']));
     expect(calls.filter((call) => call.channel === 'agents:save')).toHaveLength(1);
     await gallery(view);
     expect(view.getByRole('button', { name: 'Acamar Opus 5.5 · Acamar' })).toBeInstanceOf(
@@ -240,7 +244,7 @@ describe('PanelComponent', () => {
       expect(windowsOf(container)).toStrictEqual([
         'New agentAcamarPersonal',
         'Agents and rooms',
-        'RevisoraVega',
+        'RevisoraVegaSave',
       ]),
     );
     const headers = container.querySelectorAll('header');
@@ -248,7 +252,7 @@ describe('PanelComponent', () => {
     fireEvent.drop(headers[2]?.parentElement ?? container);
     expect(windowsOf(container)).toStrictEqual([
       'Agents and rooms',
-      'RevisoraVega',
+      'RevisoraVegaSave',
       'New agentAcamarPersonal',
     ]);
   });

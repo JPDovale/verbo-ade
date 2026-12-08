@@ -14,4 +14,13 @@ describe('Grid', () => {
     expect(container.firstElementChild?.className).toBe('grid grid-cols-2 items-stretch gap-2');
     expect(container.firstElementChild?.children).toHaveLength(3);
   });
+
+  test('[GRID-BUS-U02] fluid, lays as many columns of at least 16rem as fit', () => {
+    const { container } = render(
+      <Grid fluid>
+        <span>a</span>
+      </Grid>,
+    );
+    expect(container.firstElementChild?.className).toBe('grid grid-cols-cards items-stretch gap-2');
+  });
 });
