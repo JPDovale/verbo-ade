@@ -137,7 +137,7 @@ describe('PanelComponent', () => {
     await view.findByRole('button', { name: 'Agents and rooms of Personal' });
     expect(windowsOf(container)).toStrictEqual(['Verbo ADE']);
     expect(view.getByRole('button', { name: 'Create a new agent' }).tagName).toBe('BUTTON');
-    expect(view.getByRole('navigation', { name: 'Conversations' }).textContent).toBe('New project');
+    expect(view.getByRole('navigation', { name: 'Conversations' }).textContent).toBe('New context');
   });
 
   test('[PANE0-BUS-U10] a window with a single tab has the strip of tabs too, like the windows with many', async () => {
@@ -286,8 +286,8 @@ describe('PanelComponent', () => {
       .getByRole('navigation', { name: 'Conversations' })
       .firstElementChild?.querySelectorAll('section');
     expect(Array.from(sections ?? [], (section) => section.textContent)).toStrictEqual([
-      'New conversationSearchNew projectchats:0',
-      'New conversationSearchNew project',
+      'New conversationSearchNew contextchats:0',
+      'New conversationSearchNew context',
     ]);
     fireEvent.click(start);
     expect(view.getByText('janela:nova').tagName).toBe('P');

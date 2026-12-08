@@ -107,7 +107,7 @@ function Harness({
           folders: nearby,
           header,
         }}
-        onNewProject={() => asked.push('projeto')}
+        onNewFolder={() => asked.push('pasta')}
         revision={useRevision()}
       />
       <output data-tile>{JSON.stringify(tiles.columns.flat().at(-1)?.context)}</output>
@@ -136,7 +136,7 @@ const HARNESSES: Record<string, unknown> = {
 };
 
 describe('GroupComponent', () => {
-  test('[GROUP-BUS-U01] the chosen project has three discreet buttons on top (new conversation, search, new project), then its chats, with no project items (they live in the activity and status bars)', async () => {
+  test('[GROUP-BUS-U01] the chosen project has three discreet buttons on top (new conversation, search, new folder of the context), then its chats, with no project items (they live in the activity and status bars)', async () => {
     document.documentElement.lang = 'en';
     mainAnswering([running]);
     const { container, unmount } = render(<Harness root="/loja" />);
@@ -145,7 +145,7 @@ describe('GroupComponent', () => {
     const top = container.querySelector('section section');
     expect(
       Array.from(top?.querySelectorAll('button') ?? [], (button) => button.textContent),
-    ).toStrictEqual(['New conversation', 'Search', 'New project']);
+    ).toStrictEqual(['New conversation', 'Search', 'New folder']);
     expect(view.getByRole('button', { name: 'New conversation' }).className).toBe(
       'flex shrink-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm transition-colors h-8 text-muted hover:bg-line hover:text-text',
     );
@@ -154,7 +154,7 @@ describe('GroupComponent', () => {
     unmount();
   });
 
-  test('[GROUP-BUS-U02] the personal place has the same buttons, in its language, with its chats', async () => {
+  test('[GROUP-BUS-U02] the personal place has the same buttons, in its language, the third opening a new context, with its chats', async () => {
     document.documentElement.lang = 'pt';
     mainAnswering();
     const { container, unmount } = render(<Harness header={{ title: 'Pessoal' }} />);
@@ -163,7 +163,7 @@ describe('GroupComponent', () => {
     const top = container.querySelector('section section');
     expect(
       Array.from(top?.querySelectorAll('button') ?? [], (button) => button.textContent),
-    ).toStrictEqual(['Nova conversa', 'Pesquisar', 'Novo projeto']);
+    ).toStrictEqual(['Nova conversa', 'Pesquisar', 'Novo contexto']);
     expect(view.getByText(/^chats de/).textContent).toBe('chats de []');
     document.documentElement.lang = 'en';
     unmount();
@@ -214,7 +214,7 @@ describe('GroupComponent', () => {
     unmount();
   });
 
-  test('[GROUP-BUS-U06] Esc closes the search and forgets what was typed, as does a click outside the box; new project asks to open another folder as a project', async () => {
+  test('[GROUP-BUS-U06] Esc closes the search and forgets what was typed, as does a click outside the box; new folder asks for another folder to join the context', async () => {
     document.documentElement.lang = 'en';
     mainAnswering();
     const asked: string[] = [];
@@ -230,8 +230,8 @@ describe('GroupComponent', () => {
     expect(view.getByRole('searchbox')).toHaveProperty('value', '');
     fireEvent.click(view.getByRole('dialog'));
     expect(view.queryByRole('dialog')).toBe(null);
-    fireEvent.click(view.getByRole('button', { name: 'New project' }));
-    expect(asked).toStrictEqual(['projeto']);
+    fireEvent.click(view.getByRole('button', { name: 'New folder' }));
+    expect(asked).toStrictEqual(['pasta']);
     unmount();
   });
 

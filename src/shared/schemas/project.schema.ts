@@ -74,6 +74,8 @@ export const projectSchema = z.strictObject({
   path: projectPathSchema,
   name: z.string().min(1),
   person: slugSchema.nullable(),
+  /** Aberto, mas pasta do contexto de outro projeto aberto (a raiz dele): não é um contexto à parte. */
+  primary: projectPathSchema.optional(),
 });
 
 /**

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FixedMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { FixedMock as Homes } from '../../../shared/providers/home/mocks/fixed.mock';
 import { ManifestsRepository } from '../repositories/manifests.repository';
 import { OpenedRepository } from '../repositories/opened.repository';
 import { DescribeService } from './describe.service';
@@ -74,6 +75,34 @@ describe('ListService', () => {
       error: {
         code: 'invalid-projects',
         message: 'projects.yaml: projects: Invalid input: expected array, received string',
+      },
+    });
+  });
+
+  test('[PJLSTS-BUS-U03] an open project that is a folder of the context of another open one says which', async () => {
+    const shop = folder();
+    const api = folder();
+    manifest(shop, 'version: 1\nname: Loja\n');
+    manifest(api, 'version: 1\nname: api\n');
+    const opened = new OpenedRepository(new FsAdapter(folder()));
+    opened.add(shop);
+    opened.add(api);
+    const listed = await new ListService(
+      opened,
+      new DescribeService(
+        new ManifestsRepository(new FsAdapter('/')),
+        new PersonService(new FixedMock([], 'Ana')),
+      ),
+      new Homes({ [api]: shop }),
+    ).execute();
+    expect(listed).toStrictEqual({
+      ok: true,
+      value: {
+        projects: [
+          { path: shop, name: 'Loja', person: 'ana' },
+          { path: api, name: 'api', person: 'ana', primary: shop },
+        ],
+        invalid: [],
       },
     });
   });

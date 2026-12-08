@@ -21,15 +21,17 @@ function Line({ name, detail }: { readonly name: string; readonly detail: string
 }
 
 /**
- * O seletor de contexto, ao lado da marca na barra de título: mostra o projeto escolhido (ou a pasta
- * pessoal) e abre a lista de todos os abertos nesta máquina, com abrir outro projeto no topo;
- * escolher um troca o que a barra lateral e a de atividades mostram.
+ * O seletor de contexto, ao lado da marca na barra de título: mostra o contexto escolhido (ou a pasta
+ * pessoal) e abre a lista dos abertos nesta máquina, com abrir um contexto novo no topo; escolher um
+ * troca o que a barra lateral e a de atividades mostram. Um projeto aberto que é pasta de outro
+ * contexto não aparece: ele está dentro daquele.
  */
 export function SwitcherComponent({ place }: { readonly place: Place }): ReactElement {
   const wording = useWording();
   // Enquanto os projetos não chegam, não se sabe qual está escolhido: o seletor espera.
   if (place.loading) return <></>;
-  const projects = place.opened.state.status === 'ready' ? place.opened.state.projects : [];
+  const listed = place.opened.state.status === 'ready' ? place.opened.state.projects : [];
+  const projects = listed.filter((one) => one.primary === undefined);
   const { current } = place;
   return (
     <Dropdown
@@ -37,8 +39,8 @@ export function SwitcherComponent({ place }: { readonly place: Place }): ReactEl
         {
           id: 'open',
           icon: 'add',
-          label: wording.openProject,
-          onChoose: () => place.open(wording.openProject),
+          label: wording.newContext,
+          onChoose: () => place.open(wording.newContext),
         },
       ]}
       items={[

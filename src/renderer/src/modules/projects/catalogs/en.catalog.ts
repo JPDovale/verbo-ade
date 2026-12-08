@@ -96,14 +96,15 @@ export interface Wording {
   readonly search: string;
   /** A busca das conversas: o nome dela e o que o campo sugere. */
   readonly searchChats: string;
-  /** O terceiro botão: abre outra pasta como projeto, como o "Abrir projeto" do seletor. */
-  readonly newProject: string;
-  /** O seletor da barra de título: o projeto (ou a pasta pessoal) que a barra lateral mostra. */
+  /** O terceiro botão, num contexto: junta outra pasta a ele (uma seção nova na barra). */
+  readonly newFolder: string;
+  /** O seletor da barra de título: o contexto (ou a pasta pessoal) que a barra lateral mostra. */
   readonly place: string;
   /** A pasta de configuração do usuário, fora de qualquer projeto. */
   readonly personal: string;
   readonly personalDetail: string;
-  readonly openProject: string;
+  /** Abre uma pasta como um contexto novo (no seletor e, na pasta pessoal, no terceiro botão). */
+  readonly newContext: string;
   readonly closeProject: (name: string) => string;
   /** O projeto sem `user.name` no git: a pessoa não tem arquivo em `.verbo/people/`. */
   readonly noPerson: string;
@@ -346,11 +347,11 @@ export const enCatalog: Wording = {
   newChat: 'New conversation',
   search: 'Search',
   searchChats: 'Search conversations',
-  newProject: 'New project',
-  place: 'Project',
+  newFolder: 'New folder',
+  place: 'Context',
   personal: 'Personal',
   personalDetail: '~/.verbo-ade',
-  openProject: 'Open project',
+  newContext: 'New context',
   closeProject: (name) => `Close ${name}`,
   noPerson: 'no git user.name',
   projectsFailed: 'Could not read the projects.',

@@ -14,8 +14,11 @@ export interface GroupProps {
   readonly chats: ChatsSlot | undefined;
   readonly chatTiles: ReturnType<typeof useChatTiles>;
   readonly revision: Revision;
-  /** Abre outra pasta como projeto (o mesmo "Abrir projeto" do seletor da barra de título). */
-  readonly onNewProject: () => void;
+  /**
+   * Num contexto, junta outra pasta a ele; na pasta pessoal, abre uma pasta como um contexto novo (o
+   * mesmo "Novo contexto" do seletor da barra de título).
+   */
+  readonly onNewFolder: () => void;
 }
 
 /** Uma pasta do grupo na barra: o nome, onde começa uma conversa nova e as pastas dos chats dela. */
@@ -89,16 +92,16 @@ function ShelvesComponent({
 /**
  * O lugar escolhido na barra lateral (o nome dele fica no seletor da barra de título; as janelas dele,
  * na barra de atividades; o que anda nele, na barra de status): no topo, três botões discretos (nova
- * conversa ali, pesquisar as conversas, numa busca por cima do app, e abrir outro projeto, como no
- * seletor); embaixo, as conversas, em faixas. Um projeto que é contexto de outras pastas divide as
- * conversas por pasta (a raiz primeiro), cada uma com o botão de começar uma conversa nela: é ela
+ * conversa ali, pesquisar as conversas, numa busca por cima do app, e juntar uma pasta ao contexto
+ * ou, na pasta pessoal, abrir um contexto novo, como no seletor); embaixo, as conversas, em faixas.
+ * Um projeto que é contexto de outras pastas divide as conversas por pasta (a raiz primeiro), cada uma com o botão de começar uma conversa nela: é ela
  * que diz de que repositório saem as worktrees e os sandboxes da conversa. A busca passa por todas.
  */
 export function GroupComponent(props: GroupProps): ReactElement {
   const wording = useWording();
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
-  const { group, chats, chatTiles, onNewProject } = props;
+  const { group, chats, chatTiles, onNewFolder } = props;
   const { root } = group;
   const crew = useCrew(root, props.revision);
   const shelves = shelvesOf(group);
@@ -149,8 +152,8 @@ export function GroupComponent(props: GroupProps): ReactElement {
           active={false}
           height="slim"
           icon="newProject"
-          label={wording.newProject}
-          onPress={onNewProject}
+          label={root === undefined ? wording.newContext : wording.newFolder}
+          onPress={onNewFolder}
         />
       </NavSection>
       {shelves.length < 2 && section('', (id) => chatTiles.open(id, root))}

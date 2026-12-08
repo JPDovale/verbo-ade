@@ -43,7 +43,12 @@ export interface Place {
   readonly choose: (root?: string) => void;
   /** Pede uma pasta no diálogo do sistema (com o título dado), abre o projeto dela e o escolhe. */
   readonly open: (title: string) => void;
-  /** Por que o último projeto pedido não abriu. */
+  /**
+   * Pede uma pasta no diálogo do sistema (com o título dado) e a junta ao contexto escolhido: ela
+   * ganha uma seção na barra. O porquê de não ter dado fica em `error`.
+   */
+  readonly attach: (title: string) => void;
+  /** Por que o último projeto pedido não abriu (ou a última pasta não entrou no contexto). */
   readonly error: string | undefined;
 }
 
@@ -114,6 +119,7 @@ export function usePlace(): Place {
         setError(failed?.message);
         if (project) choose(project.path);
       }),
+    attach: (title) => void folders.attach(title).then((failed) => setError(failed?.message)),
     error,
   };
 }

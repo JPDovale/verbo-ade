@@ -71,7 +71,7 @@ export function projects(
   const folders = new FoldersService(manifests, locate);
   return {
     handlers: [
-      new ListHandler(new ListService(opened, describe)),
+      new ListHandler(new ListService(opened, describe, base.home)),
       new AddHandler(new AddService(git, manifests, opened, describe)),
       new RemoveHandler(new RemoveService(opened)),
       new MineHandler(mine),

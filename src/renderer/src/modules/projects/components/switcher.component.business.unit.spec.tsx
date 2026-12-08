@@ -62,24 +62,24 @@ function rowsOf(container: HTMLElement): string[] {
 }
 
 describe('SwitcherComponent', () => {
-  test('[PJSWTC-BUS-U01] shows the chosen place and lists opening a project on top, then the personal folder and every open project, with no heading', async () => {
+  test('[PJSWTC-BUS-U01] shows the chosen context and lists opening a new context on top, then the personal folder and every open context, with no heading', async () => {
     mainAnswering({ 'projects:list': ok({ projects: [shop, blog], invalid: [] }) });
     const { container } = render(<Harness />);
     const view = within(container);
-    const button = await view.findByRole('button', { name: 'Project' });
+    const button = await view.findByRole('button', { name: 'Context' });
     expect(button.textContent).toBe('Personal');
     fireEvent.click(button);
     expect(rowsOf(container)).toStrictEqual([
-      'Open project:null',
+      'New context:null',
       'Personal~/.verbo-ade:true',
       'Lojaana:false',
       'Blogno git user.name:false',
     ]);
     expect(container.querySelector('.absolute')?.textContent).toBe(
-      'Open projectPersonal~/.verbo-adeLojaanaBlogno git user.name',
+      'New contextPersonal~/.verbo-adeLojaanaBlogno git user.name',
     );
     fireEvent.click(view.getByText('Blog'));
-    expect(view.getByRole('button', { name: 'Project' }).textContent).toBe('Blog');
+    expect(view.getByRole('button', { name: 'Context' }).textContent).toBe('Blog');
     expect(container.querySelector('output')?.textContent).toBe('Blog');
   });
 
@@ -87,17 +87,17 @@ describe('SwitcherComponent', () => {
     mainAnswering({ 'projects:list': ok({ projects: [shop], invalid: [] }) });
     const { container } = render(<Harness />);
     const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 'Project' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Context' }));
     fireEvent.click(view.getByText('Loja'));
-    fireEvent.click(view.getByRole('button', { name: 'Project' }));
+    fireEvent.click(view.getByRole('button', { name: 'Context' }));
     expect(rowsOf(container)).toStrictEqual([
-      'Open project:null',
+      'New context:null',
       'Personal~/.verbo-ade:false',
       'Lojaana:true',
     ]);
   });
 
-  test('[PJSWTC-BUS-U03] opening a project asks the system for a folder and chooses the project that opened', async () => {
+  test('[PJSWTC-BUS-U03] a new context asks the system for a folder and chooses the project that opened', async () => {
     const answers: Record<string, unknown> = {
       'projects:list': ok({ projects: [], invalid: [] }),
       'window:folder': ok({ path: shop.path }),
@@ -106,11 +106,11 @@ describe('SwitcherComponent', () => {
     mainAnswering(answers);
     const { container } = render(<Harness />);
     const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 'Project' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Context' }));
     answers['projects:list'] = ok({ projects: [shop], invalid: [] });
-    fireEvent.click(view.getByRole('button', { name: 'Open project' }));
+    fireEvent.click(view.getByRole('button', { name: 'New context' }));
     await waitFor(() => expect(container.querySelector('output')?.textContent).toBe('Loja'));
-    expect(view.getByRole('button', { name: 'Project' }).textContent).toBe('Loja');
+    expect(view.getByRole('button', { name: 'Context' }).textContent).toBe('Loja');
   });
 
   test('[PJSWTC-BUS-U04] while the projects have not come, it shows nothing', () => {
@@ -118,5 +118,17 @@ describe('SwitcherComponent', () => {
     window.verbo = bridgeOf(verboContracts, () => new Promise(() => {}));
     const { container } = render(<Harness />);
     expect(within(container).queryByRole('button')).toBe(null);
+  });
+
+  test('[PJSWTC-BUS-U05] an open project that is a folder of another context is not a context of its own in the list', async () => {
+    const api = { path: '/repos/api', name: 'api', person: 'ana', primary: shop.path };
+    mainAnswering({ 'projects:list': ok({ projects: [shop, api], invalid: [] }) });
+    const { container } = render(<Harness />);
+    fireEvent.click(await within(container).findByRole('button', { name: 'Context' }));
+    expect(rowsOf(container)).toStrictEqual([
+      'New context:null',
+      'Personal~/.verbo-ade:true',
+      'Lojaana:false',
+    ]);
   });
 });

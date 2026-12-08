@@ -119,4 +119,23 @@ describe('usePlace', () => {
     await waitFor(() => expect(result.current.current).toStrictEqual(api));
     expect(localStorage.getItem('verbo-ade.place')).toBe(api.path);
   });
+
+  test('[PJPLCH-BUS-U06] a new folder joins the context of the chosen project, and a refusal says why', async () => {
+    localStorage.setItem('verbo-ade.place', shop.path);
+    const refused = { code: 'no-origin', message: 'O repositório não tem origin.' };
+    const answers: Record<string, unknown> = {
+      'projects:list': ok({ projects: [shop], invalid: [] }),
+      'window:folder': ok({ path: '/home/ana/api' }),
+      'projects:attach': fail(refused),
+    };
+    const channels = mainAnswering(answers);
+    const { result } = renderHook(() => usePlace());
+    await waitFor(() => expect(result.current.current).toStrictEqual(shop));
+    act(() => result.current.attach('New folder'));
+    await waitFor(() => expect(result.current.error).toBe('O repositório não tem origin.'));
+    answers['projects:attach'] = ok({ folders: [], primary: null });
+    act(() => result.current.attach('New folder'));
+    await waitFor(() => expect(result.current.error).toBe(undefined));
+    expect(channels.filter((channel) => channel === 'projects:attach').length).toBe(2);
+  });
 });

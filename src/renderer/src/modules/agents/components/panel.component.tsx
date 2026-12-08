@@ -224,7 +224,11 @@ export function PanelComponent({
               chats={chats}
               chatTiles={chatTiles}
               group={group}
-              onNewProject={() => place.open(projects.openProject)}
+              onNewFolder={() =>
+                group.root === undefined
+                  ? place.open(projects.newContext)
+                  : place.attach(projects.newFolder)
+              }
               revision={revision}
             />
           )}

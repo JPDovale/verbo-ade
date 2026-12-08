@@ -99,7 +99,7 @@ describe('AppView', () => {
     });
     const view = within(render(<AppView />).container);
     expect(view.queryByRole('button', { name: 'Metrics for Loja' })).toBe(null);
-    fireEvent.click(await view.findByRole('button', { name: 'Project' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Context' }));
     fireEvent.click(view.getByText('ana'));
     fireEvent.click(await view.findByRole('button', { name: 'Metrics for Loja' }));
     expect(
@@ -228,7 +228,7 @@ describe('AppView', () => {
     fireEvent.click(await sidebar.findByRole('button', { name: 'New conversation' }));
     expect(await view.findByText('A chat of its own')).toBeInstanceOf(HTMLParagraphElement);
     expect(view.getByRole('navigation', { name: 'Conversations' }).textContent).toBe(
-      'New conversationSearchNew project',
+      'New conversationSearchNew context',
     );
     expect(view.getByLabelText('Message').tagName).toBe('TEXTAREA');
   });
@@ -253,7 +253,7 @@ describe('AppView', () => {
     const view = within(container);
     expect(await view.findByText('Do dia a dia')).toBeInstanceOf(HTMLElement);
     expect(view.queryByText('Da loja')).toBe(null);
-    const project = view.getByRole('button', { name: 'Project' });
+    const project = view.getByRole('button', { name: 'Context' });
     expect(project.textContent).toBe('Personal');
     fireEvent.click(project);
     fireEvent.click(view.getByText('ana'));
@@ -274,7 +274,7 @@ describe('AppView', () => {
     unmount();
     const again = within(render(<AppView />).container);
     expect(await again.findByText('Da loja')).toBeInstanceOf(HTMLElement);
-    expect(again.getByRole('button', { name: 'Project' }).textContent).toBe('Loja');
+    expect(again.getByRole('button', { name: 'Context' }).textContent).toBe('Loja');
   });
 
   test('[SHAPPV-BUS-U09] the browser button of the activity bar opens its window, which stays after a visit to the Settings', async () => {
