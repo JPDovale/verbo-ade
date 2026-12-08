@@ -143,6 +143,14 @@ export interface Wording {
   readonly locate: string;
   readonly attachFolder: string;
   readonly detachFolder: (name: string) => string;
+  /** O botão que faz de uma pasta o repositório principal do contexto. */
+  readonly promoteFolder: string;
+  /** O que muda ao trocar o principal, na confirmação da linha da pasta. */
+  readonly promoteHint: (name: string) => string;
+  readonly cancel: string;
+  /** Num repositório que virou pasta de outro contexto: de qual. */
+  readonly memberOf: (name: string) => string;
+  readonly openPrimary: string;
   readonly branchesFailed: string;
   readonly sandboxes: string;
   readonly worktrees: string;
@@ -373,6 +381,13 @@ export const enCatalog: Wording = {
   locate: 'Point to it',
   attachFolder: 'Add folder',
   detachFolder: (name) => `Remove ${name} from the context`,
+  promoteFolder: 'Make primary',
+  promoteHint: (name) =>
+    `The agents, rooms, triggers and people move to ${name}, which becomes the primary repository of the context. Both repositories are left with changes to commit.`,
+  cancel: 'Cancel',
+  memberOf: (name) =>
+    `This repository is a folder of the ${name} context: the agents, rooms and the folder list live there.`,
+  openPrimary: 'Open the primary',
   branchesFailed: 'Could not read the branches.',
   sandboxes: 'Sandboxes',
   worktrees: 'Worktrees',

@@ -11,7 +11,10 @@ import { PlaceComponent } from './place.component';
 /** A ponte de verdade, com o servidor respondendo por canal (sem sandboxes, se não dados). */
 function mainAnswering(answers: Record<string, unknown>): void {
   localStorage.clear();
-  const fallback: Record<string, unknown> = { 'sandboxes:list': ok({ sandboxes: [] }) };
+  const fallback: Record<string, unknown> = {
+    'sandboxes:list': ok({ sandboxes: [] }),
+    'projects:folders': ok({ folders: [], primary: null }),
+  };
   window.verbo = bridgeOf(verboContracts, (channel) =>
     Promise.resolve(answers[channel] ?? fallback[channel]),
   );

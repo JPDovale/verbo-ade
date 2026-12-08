@@ -29,6 +29,7 @@ function mainAnswering(answers: Record<string, unknown>): Call[] {
 const PROJECT = '/home/ana/loja';
 const BRANCHES: Record<string, unknown> = {
   'projects:branches': ok({ branches: ['main', 'dev'], current: 'dev', base: 'main' }),
+  'projects:folders': ok({ folders: [], primary: null }),
   'triggers:list': ok({ triggers: [], invalid: [] }),
 };
 const vega: Agent = {

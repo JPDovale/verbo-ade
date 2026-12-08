@@ -17,12 +17,17 @@ function mainAnswering(answers: Record<string, unknown>): string[] {
     return Promise.resolve(
       {
         'sandboxes:list': ok({ sandboxes: [] }),
-        'projects:folders': ok({ folders: [] }),
+        'projects:folders': ok({ folders: [], primary: null }),
         ...answers,
       }[channel] ?? ok({}),
     );
   });
   return channels;
+}
+
+/** Avisa que o contexto de um projeto foi para outro repositório. */
+function move(from: string, to: string): void {
+  window.dispatchEvent(new CustomEvent('verbo-ade:context-moved', { detail: { from, to } }));
 }
 
 describe('usePlace', () => {
@@ -87,9 +92,27 @@ describe('usePlace', () => {
           { remote: 'git@github.com:ana/api.git', name: 'api', path: '/home/ana/api' },
           { remote: 'git@github.com:ana/web.git', name: 'web', path: null },
         ],
+        primary: null,
       }),
     });
     const { result } = renderHook(() => usePlace());
     await waitFor(() => expect(result.current.group.folders).toStrictEqual(['/home/ana/api']));
+  });
+
+  test('[PJPLCH-BUS-U05] when the context of the chosen project moves to another repository, the list is read again and the place goes with it; a move from another project changes nothing', async () => {
+    localStorage.setItem('verbo-ade.place', shop.path);
+    const api: Project = { path: '/home/ana/api', name: 'Loja', person: 'ana' };
+    const answers: Record<string, unknown> = {
+      'projects:list': ok({ projects: [shop, blog], invalid: [] }),
+    };
+    mainAnswering(answers);
+    const { result } = renderHook(() => usePlace());
+    await waitFor(() => expect(result.current.current).toStrictEqual(shop));
+    act(() => move(blog.path, '/home/ana/outro'));
+    expect(result.current.current).toStrictEqual(shop);
+    answers['projects:list'] = ok({ projects: [api, blog], invalid: [] });
+    act(() => move(shop.path, api.path));
+    await waitFor(() => expect(result.current.current).toStrictEqual(api));
+    expect(localStorage.getItem('verbo-ade.place')).toBe(api.path);
   });
 });

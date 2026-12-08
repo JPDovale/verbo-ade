@@ -79,7 +79,13 @@ export const projectsContract = defineContract('projects', {
    * As outras pastas do contexto do projeto (as do `verbo.yaml` dele), com onde cada uma está nesta
    * máquina; um clone que ainda não foi indicado, mas está ao lado do projeto, é achado sozinho.
    */
-  folders: { input: byPath, output: folders },
+  folders: {
+    input: byPath,
+    output: z.strictObject({
+      folders: z.array(contextFolderSchema),
+      primary: contextFolderSchema.nullable(),
+    }),
+  },
   /**
    * Junta ao contexto o repositório git que contém a pasta (pelo `origin` dele, gravado no
    * `verbo.yaml` do projeto) ou, se ele já está no contexto, diz que o clone dele nesta máquina é este.
@@ -95,5 +101,14 @@ export const projectsContract = defineContract('projects', {
       remote: z.string().min(1, 'Diga o origin do repositório a tirar do contexto.'),
     }),
     output: folders,
+  },
+  /**
+   * Troca o repositório principal do contexto pela pasta dada (um clone de uma das pastas dele): a
+   * estrutura muda de `.verbo`, os dois `verbo.yaml` são reescritos, e devolve o caminho do novo
+   * principal, que passa a ser o projeto aberto aqui. As mudanças ficam para a pessoa commitar.
+   */
+  promote: {
+    input: z.strictObject({ path: projectPathSchema, folder: projectPathSchema }),
+    output: z.strictObject({ path: projectPathSchema }),
   },
 });

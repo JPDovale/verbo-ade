@@ -9,6 +9,7 @@ import { OpenedRepository } from '../repositories/opened.repository';
 import { DescribeService } from './describe.service';
 import { DetachService } from './detach.service';
 import { FoldersService } from './folders.service';
+import { LocateService } from './locate.service';
 import { PersonService } from './person.service';
 
 const roots: string[] = [];
@@ -43,7 +44,7 @@ function world(manifest = 'version: 1\nname: Loja\n') {
   const own = folder();
   const opened = new OpenedRepository(new FsAdapter(own));
   const described = new DescribeService(manifests, new PersonService(git));
-  const folders = new FoldersService(git, manifests, opened);
+  const folders = new FoldersService(manifests, new LocateService(git, opened));
   const verbo = (): string => readFileSync(join(shop, '.verbo/verbo.yaml'), 'utf8');
   return { shop, api, web, git, manifests, opened, described, folders, own, verbo };
 }

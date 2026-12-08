@@ -55,6 +55,11 @@ export class AttachService {
   private list(project: string, remote: string): Result<unknown, AppError> {
     const manifest = this.manifests.read(project);
     if (!manifest.ok) return manifest;
+    if (manifest.value?.context !== undefined)
+      return fail({
+        code: 'member',
+        message: `Este repositório é uma pasta do contexto de ${manifest.value.context}: junte as pastas pelo principal.`,
+      });
     const current = manifest.value ?? { version: 1 as const, name: folderName(project) };
     const folders = current.folders ?? [];
     if (folders.some((listed) => remoteKey(listed.remote) === remoteKey(remote))) return manifest;

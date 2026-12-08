@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
 import { useFolders } from './use-folders.hook';
+import { type Moved, useMoved } from './use-moved.hook';
 import { useOpened, type Opened } from './use-opened.hook';
 import { useSandboxes, type Sandboxes } from './use-sandboxes.hook';
 import { useWording } from './use-wording.hook';
@@ -67,7 +68,8 @@ function find(projects: readonly Project[], root: string): Project | undefined {
 /**
  * O contexto do app: a pasta pessoal ou um dos projetos abertos, escolhido no seletor da barra de
  * título e lembrado neste aparelho. A barra lateral mostra só o que é dele, e a barra de atividades,
- * as janelas dele. Um projeto guardado que foi fechado cai na pasta pessoal.
+ * as janelas dele. Um projeto guardado que foi fechado cai na pasta pessoal; quando o principal do
+ * contexto troca (ou a pessoa abre o principal de um repositório que é pasta de outro), vai junto.
  */
 export function usePlace(): Place {
   const wording = useWording();
@@ -80,6 +82,16 @@ export function usePlace(): Place {
     localStorage.setItem(KEY, next ?? '');
     setRoot(next ?? '');
   };
+  useMoved(
+    useCallback(
+      ({ from, to }: Moved) => {
+        if (from !== root) return;
+        localStorage.setItem(KEY, to);
+        setRoot(to);
+      },
+      [root],
+    ),
+  );
   const current = root === '' ? undefined : find(projects, root);
   const folders = useFolders(current?.path);
   return {

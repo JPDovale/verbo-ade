@@ -9,6 +9,7 @@ import { OpenedRepository } from '../repositories/opened.repository';
 import { DescribeService } from './describe.service';
 import { AttachService } from './attach.service';
 import { FoldersService } from './folders.service';
+import { LocateService } from './locate.service';
 import { PersonService } from './person.service';
 
 const roots: string[] = [];
@@ -43,7 +44,7 @@ function world(manifest = 'version: 1\nname: Loja\n') {
   const own = folder();
   const opened = new OpenedRepository(new FsAdapter(own));
   const described = new DescribeService(manifests, new PersonService(git));
-  const folders = new FoldersService(git, manifests, opened);
+  const folders = new FoldersService(manifests, new LocateService(git, opened));
   const verbo = (): string => readFileSync(join(shop, '.verbo/verbo.yaml'), 'utf8');
   return { shop, api, web, git, manifests, opened, described, folders, own, verbo };
 }
@@ -104,5 +105,18 @@ describe('AttachService', () => {
     });
     expect(w.verbo()).toBe('version: 1\nname: Loja\n');
     expect(w.opened.clones()).toStrictEqual({ ok: true, value: {} });
+  });
+
+  test('[PJATTS-BUS-U04] a repository that is a folder of another context takes no folders of its own, and its verbo.yaml stays', async () => {
+    const w = world('version: 1\nname: Loja\ncontext: git@github.com:ana/central.git\n');
+    expect(await attaching(w).execute(w.shop, w.api)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'member',
+        message:
+          'Este repositório é uma pasta do contexto de git@github.com:ana/central.git: junte as pastas pelo principal.',
+      },
+    });
+    expect(w.verbo()).toBe('version: 1\nname: Loja\ncontext: git@github.com:ana/central.git\n');
   });
 });

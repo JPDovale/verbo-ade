@@ -48,6 +48,13 @@ export const ptCatalog: Wording = {
   locate: 'Indicar onde está',
   attachFolder: 'Adicionar pasta',
   detachFolder: (name) => `Tirar ${name} do contexto`,
+  promoteFolder: 'Tornar principal',
+  promoteHint: (name) =>
+    `Os agentes, as salas, os gatilhos e as pessoas vão para ${name}, que passa a ser o repositório principal do contexto. Os dois repositórios ficam com mudanças para commitar.`,
+  cancel: 'Cancelar',
+  memberOf: (name) =>
+    `Este repositório é uma pasta do contexto ${name}: os agentes, as salas e a lista de pastas ficam lá.`,
+  openPrimary: 'Abrir o principal',
   branchesFailed: 'Não deu para ler as branches.',
   sandboxes: 'Sandboxes',
   worktrees: 'Worktrees',

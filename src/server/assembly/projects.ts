@@ -8,10 +8,12 @@ import { FoldersHandler } from '../modules/projects/handlers/folders.handler';
 import { ListHandler } from '../modules/projects/handlers/list.handler';
 import { MineHandler } from '../modules/projects/handlers/mine.handler';
 import { PickHandler } from '../modules/projects/handlers/pick.handler';
+import { PromoteHandler } from '../modules/projects/handlers/promote.handler';
 import { RemoveHandler } from '../modules/projects/handlers/remove.handler';
 import { ManifestsRepository } from '../modules/projects/repositories/manifests.repository';
 import { OpenedRepository } from '../modules/projects/repositories/opened.repository';
 import { PeopleRepository } from '../modules/projects/repositories/people.repository';
+import { StructureRepository } from '../modules/projects/repositories/structure.repository';
 import { AddService } from '../modules/projects/services/add.service';
 import { AttachService } from '../modules/projects/services/attach.service';
 import { BaseService } from '../modules/projects/services/base.service';
@@ -23,9 +25,12 @@ import { DescribeService } from '../modules/projects/services/describe.service';
 import { DetachService } from '../modules/projects/services/detach.service';
 import { FoldersService } from '../modules/projects/services/folders.service';
 import { ListService } from '../modules/projects/services/list.service';
+import { LocateService } from '../modules/projects/services/locate.service';
 import { MineService } from '../modules/projects/services/mine.service';
 import { PersonService } from '../modules/projects/services/person.service';
 import { PickService } from '../modules/projects/services/pick.service';
+import { PrimaryService } from '../modules/projects/services/primary.service';
+import { PromoteService } from '../modules/projects/services/promote.service';
 import { RemoveService } from '../modules/projects/services/remove.service';
 import type { Agents } from './agents';
 import type { Assembled, Base } from './base';
@@ -65,7 +70,8 @@ export function projects(
   const cast = new CastService(definitions, mine);
   const branches = new BranchesService(git, manifests);
   const describe = new DescribeService(manifests, person);
-  const folders = new FoldersService(git, manifests, opened);
+  const locate = new LocateService(git, opened);
+  const folders = new FoldersService(manifests, locate);
   const context = new ContextService(opened, folders, describe);
   return {
     handlers: [
@@ -77,9 +83,12 @@ export function projects(
       new PickHandler(new PickService(person, people, cast, registry)),
       new BranchesHandler(branches),
       new BaseHandler(new BaseService(git, manifests, describe)),
-      new FoldersHandler(folders),
+      new FoldersHandler(folders, new PrimaryService(manifests, locate)),
       new AttachHandler(new AttachService(git, manifests, opened, folders)),
       new DetachHandler(new DetachService(manifests, folders)),
+      new PromoteHandler(
+        new PromoteService(git, manifests, opened, new StructureRepository(base.disk)),
+      ),
     ],
     jobs: [],
     exports: { opened, manifests, people, person, mine, cast, branches, context },

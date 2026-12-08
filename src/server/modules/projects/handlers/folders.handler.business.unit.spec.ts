@@ -9,6 +9,8 @@ import { OpenedRepository } from '../repositories/opened.repository';
 import { AttachService } from '../services/attach.service';
 import { DetachService } from '../services/detach.service';
 import { FoldersService } from '../services/folders.service';
+import { LocateService } from '../services/locate.service';
+import { PrimaryService } from '../services/primary.service';
 import { AttachHandler } from './attach.handler';
 import { DetachHandler } from './detach.handler';
 import { FoldersHandler } from './folders.handler';
@@ -38,12 +40,15 @@ function world() {
   git.origins.set(api, 'git@github.com:ana/api.git');
   const manifests = new ManifestsRepository(new FsAdapter('/'));
   const opened = new OpenedRepository(new FsAdapter(folder()));
-  const folders = new FoldersService(git, manifests, opened);
+  const folders = new FoldersService(manifests, new LocateService(git, opened));
   return {
     shop,
     api,
     verbo: () => readFileSync(join(shop, '.verbo/verbo.yaml'), 'utf8'),
-    folders: new FoldersHandler(folders),
+    folders: new FoldersHandler(
+      folders,
+      new PrimaryService(manifests, new LocateService(git, opened)),
+    ),
     attach: new AttachHandler(new AttachService(git, manifests, opened, folders)),
     detach: new DetachHandler(new DetachService(manifests, folders)),
   };
@@ -57,7 +62,7 @@ describe('FoldersHandler', () => {
     await w.attach.handle({ path: w.shop, folder: w.api });
     expect(await w.folders.handle({ path: w.shop })).toStrictEqual({
       ok: true,
-      value: { folders: [{ ...API, path: w.api }] },
+      value: { folders: [{ ...API, path: w.api }], primary: null },
     });
   });
 });

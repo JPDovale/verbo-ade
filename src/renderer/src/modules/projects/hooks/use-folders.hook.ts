@@ -2,13 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Result } from '../../../../../shared/kernel/result';
 import type { ContextFolder } from '../../../../../shared/schemas/project.schema';
+import { useMoved } from './use-moved.hook';
 
 /** O aviso de que as pastas de um contexto mudaram: quem as lê em outro lugar relê. */
 const CHANGED = 'verbo-ade:context-folders';
 
 type FoldersState =
   | { readonly status: 'loading' }
-  | { readonly status: 'ready'; readonly folders: readonly ContextFolder[] }
+  | {
+      readonly status: 'ready';
+      readonly folders: readonly ContextFolder[];
+      /** O principal do contexto de que este repositório é uma pasta; `null` quando não é. */
+      readonly primary: ContextFolder | null;
+    }
   | { readonly status: 'failed'; readonly error: AppError };
 
 export interface Folders {
@@ -22,9 +28,16 @@ export interface Folders {
   readonly attach: (title: string) => Promise<AppError | undefined>;
   /** Tira do contexto o repositório desse `origin`: o erro, se não deu. */
   readonly detach: (remote: string) => Promise<AppError | undefined>;
+  /**
+   * Faz da pasta (um clone de uma das pastas do contexto) o repositório principal, que passa a ser o
+   * projeto aberto aqui: o erro, se não deu.
+   */
+  readonly promote: (folder: string) => Promise<AppError | undefined>;
+  /** Abre o principal do contexto de que este repositório é uma pasta, e vai para ele. */
+  readonly openPrimary: () => Promise<AppError | undefined>;
 }
 
-const NONE: FoldersState = { status: 'ready', folders: [] };
+const NONE: FoldersState = { status: 'ready', folders: [], primary: null };
 
 /** Avisa quem lê as pastas que elas mudaram, quando deu: o erro, se não deu. */
 function settled<T>(result: Result<T, AppError>): AppError | undefined {
@@ -40,6 +53,7 @@ function settled<T>(result: Result<T, AppError>): AppError | undefined {
  */
 export function useFolders(project?: string): Folders {
   const [loaded, setLoaded] = useState<FoldersState>({ status: 'loading' });
+  const moved = useMoved();
   const state = project === undefined ? NONE : loaded;
   const reload = useCallback(
     () =>
@@ -50,7 +64,7 @@ export function useFolders(project?: string): Folders {
             .then((found) =>
               setLoaded(
                 found.ok
-                  ? { status: 'ready', folders: found.value.folders }
+                  ? { status: 'ready', ...found.value }
                   : { status: 'failed', error: found.error },
               ),
             ),
@@ -80,6 +94,19 @@ export function useFolders(project?: string): Folders {
     detach: async (remote) => {
       if (project === undefined) return;
       return settled(await window.verbo.projects.detach({ path: project, remote }));
+    },
+    promote: async (folder) => {
+      if (project === undefined) return;
+      const promoted = await window.verbo.projects.promote({ path: project, folder });
+      if (promoted.ok) moved(project, promoted.value.path);
+      return settled(promoted);
+    },
+    openPrimary: async () => {
+      const path = state.status === 'ready' ? state.primary?.path : undefined;
+      if (project === undefined || path === undefined || path === null) return;
+      const added = await window.verbo.projects.add({ path });
+      if (added.ok) moved(project, added.value.path);
+      return added.ok ? undefined : added.error;
     },
   };
 }

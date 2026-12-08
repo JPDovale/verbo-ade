@@ -117,7 +117,7 @@ Um repositório git com a pasta `.verbo` é um ambiente do Verbo ADE, como o `.v
 
 ```
 <projeto>/.verbo/
-  verbo.yaml                 version: 1, o nome do ambiente e a branch base (base), de onde os sandboxes saem
+  verbo.yaml                 version: 1, o nome do ambiente, a branch base (base), de onde os sandboxes saem, e as pastas do contexto (folders) ou o principal dele (context)
   sandbox.yaml               como a aplicação sobe num sandbox (veja sandboxes.md)
   agents/<slug>/agent.md     o mesmo formato de ~/.verbo-ade/agents (o runtime é o padrão do projeto)
   rooms/<slug>/room.md       o mesmo formato de ~/.verbo-ade/rooms, só com agentes do projeto
@@ -125,6 +125,23 @@ Um repositório git com a pasta `.verbo` é um ambiente do Verbo ADE, como o `.v
   commands.yaml              a fila de comandos dos agentes: o que espera a vez e quantos rodam juntos (abaixo)
   people/<pessoa>.yaml       como cada agente roda para cada pessoa, com que conta e os gatilhos que ela ligou (um arquivo por pessoa)
 ```
+
+### Um projeto como contexto de várias pastas
+
+Um projeto pode agrupar outros repositórios: ele vira um **contexto**, e os agentes dele leem e editam em todos. A estrutura (agentes, salas, gatilhos e pessoas) fica num repositório só, o **principal**, que é o projeto aberto; os outros são as **pastas do contexto**, listadas no `verbo.yaml` dele pelo `origin` de cada uma (versionado: o time inteiro tem a mesma lista). Onde cada pasta está é de cada máquina: fica no `projects.yaml` privado (`clones`, pela chave do `origin`, `host/caminho`). Um clone ao lado do principal, com o nome do repositório e o mesmo `origin`, é achado sozinho; os outros a pessoa indica.
+
+```yaml
+version: 1
+name: Loja
+base: main
+folders: # as outras pastas do contexto, pelo origin
+  - remote: git@github.com:ana/api.git
+    name: api
+```
+
+As pastas aparecem nas **Configurações do projeto** (adicionar, indicar onde está, tirar do contexto) e entram no grupo do projeto na barra. Um chat aberto no principal recebe as pastas achadas nesta máquina: cada harness as liga do jeito dele (o Claude Code em `additionalDirectories`, o Codex nas raízes graváveis do `workspace-write`), e as instruções do turno dizem quais são. Um chat numa worktree (uma tarefa delegada) fica só nela.
+
+**Trocar o principal.** Qualquer pasta achada nesta máquina pode virar o principal (“Tornar principal”, com a confirmação na própria linha): os agentes, as salas, os gatilhos e as pessoas mudam de `.verbo`, o `verbo.yaml` dela ganha o nome do contexto e a lista (com o principal antigo no lugar dela), e o do antigo passa a apontar para ela (`context: <origin>`). O `sandbox.yaml`, o `commands.yaml` e a branch base ficam em cada repositório. Nada é commitado: os dois repositórios ficam com as mudanças para a pessoa commitar, e o projeto aberto aqui passa a ser o novo principal. Quem abre o principal antigo depois vê, nas configurações, de que contexto ele é pasta e o botão de abrir o principal. Assim um time pode deixar a estrutura num repositório só para ela.
 
 O `agent.md` diz quem o agente é e traz um runtime padrão. Cada pessoa pode rodar o agente de outro jeito (outro provedor, modelo, esforço ou permissões) sem tocar no `agent.md` nem duplicar o agente: a escolha fica no arquivo dela em `people/`, versionado também. A pessoa é o `user.name` do git no projeto, em kebab-case (`João Paulo` → `people/joao-paulo.yaml`); sem `user.name`, ela roda os padrões e não tem como trocar.
 

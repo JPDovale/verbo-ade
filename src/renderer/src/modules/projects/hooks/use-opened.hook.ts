@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Project } from '../../../../../shared/schemas/project.schema';
+import { useMoved } from './use-moved.hook';
 
 type ProjectsState =
   | { readonly status: 'loading' }
@@ -18,7 +19,10 @@ export interface Opened {
   readonly remove: (path: string) => Promise<void>;
 }
 
-/** Os projetos abertos nesta máquina: listar, abrir (pelo diálogo de pasta do sistema) e fechar. */
+/**
+ * Os projetos abertos nesta máquina: listar, abrir (pelo diálogo de pasta do sistema) e fechar. Quando
+ * o principal de um contexto troca, a lista é relida.
+ */
 export function useOpened(): Opened {
   const [state, setState] = useState<ProjectsState>({ status: 'loading' });
   const reload = useCallback(
@@ -37,6 +41,7 @@ export function useOpened(): Opened {
   useEffect(() => {
     void reload();
   }, [reload]);
+  useMoved(reload);
   return {
     state,
     open: async (title) => {

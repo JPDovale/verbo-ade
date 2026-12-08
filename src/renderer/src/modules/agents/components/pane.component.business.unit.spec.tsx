@@ -35,6 +35,7 @@ function mainAnswering(): void {
     'connections:list': ok({ connections: [] }),
     'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
     'projects:branches': ok({ branches: ['main'], current: 'main', base: null }),
+    'projects:folders': ok({ folders: [], primary: null }),
   };
   window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
 }

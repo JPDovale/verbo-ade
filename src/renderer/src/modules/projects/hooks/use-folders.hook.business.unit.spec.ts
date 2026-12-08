@@ -4,6 +4,7 @@ import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useFolders } from './use-folders.hook';
+import { type Moved, useMoved } from './use-moved.hook';
 
 interface Call {
   readonly channel: string;
@@ -26,19 +27,27 @@ const WEB = { remote: 'git@github.com:ana/web.git', name: 'web', path: null };
 
 describe('useFolders', () => {
   test('[PJFLDR-BUS-U01] lists the folders of the context, and here only the ones found on this machine; the personal folder has none and asks nothing', async () => {
-    const calls = mainAnswering({ 'projects:folders': ok({ folders: [API, WEB] }) });
+    const calls = mainAnswering({ 'projects:folders': ok({ folders: [API, WEB], primary: null }) });
     const { result } = renderHook(() => useFolders(shop));
     expect(result.current.state).toStrictEqual({ status: 'loading' });
     await waitFor(() => expect(result.current.here).toStrictEqual(['/home/ana/api']));
-    expect(result.current.state).toStrictEqual({ status: 'ready', folders: [API, WEB] });
+    expect(result.current.state).toStrictEqual({
+      status: 'ready',
+      folders: [API, WEB],
+      primary: null,
+    });
     const personal = renderHook(() => useFolders());
-    expect(personal.result.current.state).toStrictEqual({ status: 'ready', folders: [] });
+    expect(personal.result.current.state).toStrictEqual({
+      status: 'ready',
+      folders: [],
+      primary: null,
+    });
     expect(calls).toStrictEqual([{ channel: 'projects:folders', input: { path: shop } }]);
   });
 
   test('[PJFLDR-BUS-U02] attach asks for the folder and joins it; every reader of the context reads again; a cancelled dialog does nothing', async () => {
     const answers: Record<string, unknown> = {
-      'projects:folders': ok({ folders: [] }),
+      'projects:folders': ok({ folders: [], primary: null }),
       'window:folder': ok({ path: '/home/ana/api' }),
       'projects:attach': ok({ folders: [API] }),
     };
@@ -46,7 +55,7 @@ describe('useFolders', () => {
     const settings = renderHook(() => useFolders(shop));
     const sidebar = renderHook(() => useFolders(shop));
     await waitFor(() => expect(sidebar.result.current.state.status).toBe('ready'));
-    answers['projects:folders'] = ok({ folders: [API] });
+    answers['projects:folders'] = ok({ folders: [API], primary: null });
     let failure: unknown = 'nada';
     await act(async () => {
       failure = await settings.result.current.attach('Adicionar pasta');
@@ -80,5 +89,34 @@ describe('useFolders', () => {
     expect(result.current.here).toStrictEqual([]);
     expect(await result.current.attach('Adicionar pasta')).toStrictEqual(refused);
     expect(await result.current.detach(API.remote)).toStrictEqual(refused);
+  });
+
+  test('[PJFLDR-BUS-U04] promoting a folder makes it the primary and tells that the context moved to it; a folder of another context opens its primary and moves there', async () => {
+    const LOJA = { remote: 'git@github.com:ana/loja.git', name: 'loja', path: shop };
+    const calls = mainAnswering({
+      'projects:folders': ok({ folders: [API], primary: null }),
+      'projects:promote': ok({ path: API.path }),
+    });
+    const moves: Moved[] = [];
+    const listening = renderHook(() => useMoved((moved) => void moves.push(moved)));
+    const primary = renderHook(() => useFolders(shop));
+    await waitFor(() => expect(primary.result.current.state.status).toBe('ready'));
+    expect(await primary.result.current.promote(API.path)).toBe(undefined);
+    expect(calls[1]).toStrictEqual({
+      channel: 'projects:promote',
+      input: { path: shop, folder: API.path },
+    });
+    mainAnswering({
+      'projects:folders': ok({ folders: [], primary: LOJA }),
+      'projects:add': ok({ path: shop, name: 'Loja', person: null }),
+    });
+    const member = renderHook(() => useFolders(API.path));
+    await waitFor(() => expect(member.result.current.state.status).toBe('ready'));
+    expect(await member.result.current.openPrimary()).toBe(undefined);
+    listening.unmount();
+    expect(moves).toStrictEqual([
+      { from: shop, to: API.path },
+      { from: API.path, to: shop },
+    ]);
   });
 });

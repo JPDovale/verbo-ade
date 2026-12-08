@@ -60,6 +60,7 @@ const answers = {
   'sandboxes:list': ok({ sandboxes: [] }),
   'tests:list': ok({ parallel: 0, suites: [], runs: [], total: 0 }),
   'projects:branches': ok({ branches: ['main'], current: 'main', base: null }),
+  'projects:folders': ok({ folders: [], primary: null }),
   'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
 };
 

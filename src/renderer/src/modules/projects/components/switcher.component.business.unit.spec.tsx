@@ -31,7 +31,13 @@ function mainAnswering(answers: Record<string, unknown>): string[] {
   const channels: string[] = [];
   window.verbo = bridgeOf(verboContracts, (channel) => {
     channels.push(channel);
-    return Promise.resolve({ 'sandboxes:list': ok({ sandboxes: [login] }), ...answers }[channel]);
+    return Promise.resolve(
+      {
+        'sandboxes:list': ok({ sandboxes: [login] }),
+        'projects:folders': ok({ folders: [], primary: null }),
+        ...answers,
+      }[channel],
+    );
   });
   return channels;
 }
