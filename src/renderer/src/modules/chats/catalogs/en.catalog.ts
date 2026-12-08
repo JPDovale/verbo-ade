@@ -70,6 +70,8 @@ export interface Wording {
   /** Copiar a resposta que fecha o turno, e o aviso de que copiou. */
   readonly copy: string;
   readonly copied: string;
+  /** Copiar o texto de uma mensagem da pessoa. */
+  readonly copyMessage: string;
   /** A spec da execução: o campo da seção lateral, a versão e quando, abrir e a seção dela. */
   readonly spec: string;
   readonly specVersion: (version: string, when: string) => string;
@@ -144,6 +146,8 @@ export interface Wording {
   readonly openHelper: (label: string, model: string) => string;
   /** Uma parte passada a um subagente que ainda não começou (ou não começou nunca). */
   readonly helperWaiting: (label: string) => string;
+  /** O que pressionar uma linha de subagente faz, escrito no fim dela. */
+  readonly openSubagent: string;
   /** Onde o chat de um projeto trabalha: o nome da escolha, a dica dela e as opções fixas. */
   readonly workspace: string;
   readonly workspaceHint: string;
@@ -232,6 +236,7 @@ export const enCatalog: Wording = {
   thinking: 'Thinking…',
   copy: 'Copy the answer',
   copied: 'Copied',
+  copyMessage: 'Copy the message',
   spec: 'Spec',
   specVersion: (version, when) => `Version ${version} · ${when}`,
   showSpec: 'Show the spec',
@@ -286,6 +291,7 @@ export const enCatalog: Wording = {
   askedBy: (name) => `${name} is waiting for you`,
   openHelper: (label, model) => `${label} · ${model} – open beside`,
   helperWaiting: (label) => `${label} – not started`,
+  openSubagent: 'Open',
   viewImage: (name) => `View ${name}`,
   imagePosition: (position, total) => `Image ${position} of ${total}`,
   previousImage: 'Previous image',

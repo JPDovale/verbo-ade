@@ -9,6 +9,7 @@ import {
   type Chat,
   type ChatEvent,
 } from '../../../../../shared/schemas/chat.schema';
+import { useRuntimeLabel, type RuntimeLabel } from '../../agents/hooks/use-runtime-label.hook';
 import { useHelpers, type Helpers } from '../hooks/use-helpers.hook';
 import type { Status } from '../hooks/use-status.hook';
 import { useWording } from '../hooks/use-wording.hook';
@@ -100,7 +101,15 @@ function State({
   );
 }
 
-/** Uma parte numa linha: o estado, a marca do provedor, o nome e o modelo; pressionar abre o chat dela ao lado. */
+/** O modelo e o esforço com que o subagente roda, pelo nome que o harness dá ao modelo. */
+function runtimeOf(chat: Chat, label: RuntimeLabel): string {
+  return label.summaryOf({ ...chat.runtime, model: label.modelOf(chat.runtime.model) });
+}
+
+/**
+ * Uma parte numa faixa: o ícone de subagente, o nome da parte, a marca do provedor, o modelo e o
+ * esforço, o estado ao vivo e, pressionada, abre o chat dela ao lado, como na barra lateral.
+ */
 function Part({
   asked,
   chat,
@@ -113,31 +122,23 @@ function Part({
   readonly helpers: Helpers | undefined;
 }): ReactElement {
   const wording = useWording();
+  const label = useRuntimeLabel();
   const provider = chat?.runtime.provider ?? asked.provider;
   const status = chat && helpers?.statusOf(chat);
+  const running = chat && runtimeOf(chat, label);
   return (
     <ProcessLine
+      hint={wording.openSubagent}
       label={
-        chat
-          ? wording.openHelper(asked.label, chat.runtime.model)
-          : wording.helperWaiting(asked.label)
+        running ? wording.openHelper(asked.label, running) : wording.helperWaiting(asked.label)
       }
+      detail={running}
       onPress={chat && helpers && (() => helpers.open(chat.id))}
+      state={<State result={result} status={status} />}
     >
-      <State result={result} status={status} />
-      {provider ? (
-        <Brand name={provider} size="mini" />
-      ) : (
-        <Icon name="agents" size="tiny" tone="faint" />
-      )}
-      <Text inline size="small" tone="muted">
-        {asked.label}
-      </Text>
-      {chat && (
-        <Text inline size="small" tone="faint">
-          {chat.runtime.model}
-        </Text>
-      )}
+      <Icon name="agents" size="small" tone="faint" />
+      <Text inline>{asked.label}</Text>
+      {provider && <Brand name={provider} size="mini" />}
     </ProcessLine>
   );
 }
@@ -153,8 +154,8 @@ export interface SubagentsProps {
 
 /**
  * Uma chamada da `run_subagents` na conversa, como processos que rodam à parte: cada subagente numa
- * linha, como um comando, com o estado dele ao vivo (rodando, esperando a pessoa, terminado), a marca
- * do provedor, a parte que ele faz e o modelo. Pressionar uma linha abre o chat do subagente ao lado,
+ * faixa, com a parte que ele faz, a marca do provedor, o modelo e o esforço e o estado dele ao vivo
+ * (rodando, esperando a pessoa, terminado). Pressionar uma linha abre o chat do subagente ao lado,
  * com a conversa dele inteira; a conversa de quem chamou não muda de forma. Antes de alguma parte
  * chegar inteira, a chamada é um comando como os outros.
  */

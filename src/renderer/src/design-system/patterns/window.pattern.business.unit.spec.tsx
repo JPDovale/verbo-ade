@@ -91,7 +91,7 @@ describe('Window', () => {
       'flex min-h-full w-full flex-col',
     );
     expect(reading.container.querySelector('main > div')?.className).toBe(
-      'mx-auto max-w-5xl flex min-h-full w-full flex-col',
+      'mx-auto max-w-4xl flex min-h-full w-full flex-col',
     );
   });
 

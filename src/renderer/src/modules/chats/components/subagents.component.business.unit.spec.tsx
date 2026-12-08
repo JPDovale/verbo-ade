@@ -69,13 +69,13 @@ function inside(
   };
 }
 
-/** O nome e o ícone de estado de cada linha. */
+/** O nome e os ícones de cada linha (o de subagente, o do estado e o de abrir). */
 function lines(container: HTMLElement): string[] {
   return within(container)
     .getAllByRole('button')
     .map(
       (line) =>
-        `${line.getAttribute('aria-label') ?? ''} [${line.querySelector('[data-icon]')?.getAttribute('data-icon') ?? ''}]`,
+        `${line.getAttribute('aria-label') ?? ''} [${[...line.querySelectorAll('[data-icon]')].map((icon) => icon.getAttribute('data-icon') ?? '').join(' ')}]`,
     );
 }
 
@@ -90,7 +90,7 @@ async function settled(): Promise<void> {
 }
 
 describe('SubagentsComponent', () => {
-  test('[SUBAGS-BUS-U01] each part is a process line, live: the one already working opens its chat beside; the one not started yet only shows', () => {
+  test('[SUBAGS-BUS-U01] each part is a line with the subagent icon, its model and effort, live: the one already working opens its chat beside; the one not started yet only shows', () => {
     document.documentElement.lang = 'en';
     const opened: string[] = [];
     const one = helper('parte-1', 'um', 12);
@@ -98,8 +98,8 @@ describe('SubagentsComponent', () => {
       wrapper: inside([one], { 'parte-1': 'working' }, opened),
     });
     expect(lines(container)).toStrictEqual([
-      'um · claude-opus-5-5 – open beside [loading]',
-      'dois – not started [loading]',
+      'um · claude-opus-5-5 – open beside [agents loading more]',
+      'dois – not started [agents loading]',
     ]);
     fireEvent.click(within(container).getByRole('button', { name: /^um/ }));
     expect(opened).toStrictEqual(['parte-1']);
@@ -132,8 +132,8 @@ describe('SubagentsComponent', () => {
     });
     await settled();
     expect(lines(container)).toStrictEqual([
-      'uma · claude-opus-5-5 – abrir ao lado [ok]',
-      'de novo · claude-opus-5-5 – abrir ao lado [unfold]',
+      'uma · Opus 5.5 · Alto – abrir ao lado [agents ok more]',
+      'de novo · Opus 5.5 · Alto – abrir ao lado [agents more]',
     ]);
     expect(within(container).getByLabelText('Espera sua resposta').tagName).toBe('svg');
     document.documentElement.lang = 'en';
@@ -143,8 +143,8 @@ describe('SubagentsComponent', () => {
     document.documentElement.lang = 'en';
     const shown = render(<SubagentsComponent chat="ola" result={done} tool={call} />);
     expect(lines(shown.container)).toStrictEqual([
-      'um – not started [ok]',
-      'dois – not started [ok]',
+      'um – not started [agents ok]',
+      'dois – not started [agents ok]',
     ]);
     shown.unmount();
     const early = render(

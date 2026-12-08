@@ -70,8 +70,8 @@ function Status({ result }: { readonly result: ResultEvent | undefined }): React
 
 /**
  * Uma ferramenta que o assistente chamou, fechada numa linha: o ícone, o nome, o começo do comando e
- * como ela está (rodando, certo, falhou). Aberta, a entrada inteira, o resumo do resultado e, quando
- * houve saída, o botão de ver a saída inteira.
+ * como ela está (rodando, certo, falhou). Aberta, a entrada inteira e, quando houve saída, o botão de
+ * ver a saída inteira (sem saída, o resumo do resultado, que é tudo o que ela disse).
  */
 export function ToolComponent({ chat, tool, result }: ToolProps): ReactElement {
   const wording = useWording();
@@ -98,7 +98,7 @@ export function ToolComponent({ chat, tool, result }: ToolProps): ReactElement {
       }
     >
       {tool.input && <Output language={inputLanguage(tool.name, shells)} text={tool.input} />}
-      {result && (
+      {result && !output && (
         <Text size="small" tone={result.ok ? 'faint' : 'danger'}>
           {result.summary}
         </Text>

@@ -247,7 +247,7 @@ describe('ConversationComponent', () => {
     );
   });
 
-  test('[CHCONC-BUS-U09] the text that closes a turn has the button to copy it, as it came, and says it copied; the texts in the middle, and the last one while the turn runs, do not', async () => {
+  test('[CHCONC-BUS-U09] the text that closes a turn has the button to copy it, as it came, and says it copied; the texts in the middle, and the last one while the turn runs, do not; each message of the person has its own', async () => {
     document.documentElement.lang = 'en';
     mainAnswering({});
     const copied: string[] = [];
@@ -273,7 +273,12 @@ describe('ConversationComponent', () => {
     await view.findByRole('button', { name: 'Copied' });
     expect(copied).toStrictEqual(['**Pronto**: tudo certo.']);
     rerender(<ConversationComponent chat="ola" events={turns} running={false} />);
-    expect(view.getAllByRole('button', { name: /^Cop/ })).toHaveLength(2);
+    expect(view.getAllByRole('button', { name: /^Copy the answer|^Copied/ })).toHaveLength(2);
+    const messages = view.getAllByRole('button', { name: 'Copy the message' });
+    expect(messages).toHaveLength(2);
+    fireEvent.click(messages.at(-1) ?? container);
+    await view.findAllByRole('button', { name: 'Copied' });
+    expect(copied).toStrictEqual(['**Pronto**: tudo certo.', 'E agora?']);
   });
 
   test('[CHCONC-BUS-U10] a subagents call stands alone, as process lines, and splits the commands around it instead of joining them', () => {

@@ -7,9 +7,17 @@ const SHOWN = 1500;
 
 /**
  * Copiar uma resposta inteira, como ela veio (em Markdown), para a área de transferência: um botão
- * pequeno embaixo da resposta que fecha o turno, que mostra por um instante que copiou.
+ * pequeno embaixo da resposta que fecha o turno (ou da mensagem da pessoa), que mostra por um instante
+ * que copiou.
  */
-export function CopyComponent({ text }: { readonly text: string }): ReactElement {
+export function CopyComponent({
+  text,
+  label,
+}: {
+  readonly text: string;
+  /** O que o botão copia, para quem não o vê (sem ele, a resposta). */
+  readonly label?: string;
+}): ReactElement {
   const wording = useWording();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -20,7 +28,7 @@ export function CopyComponent({ text }: { readonly text: string }): ReactElement
   return (
     <IconButton
       icon={copied ? 'ok' : 'copy'}
-      label={copied ? wording.copied : wording.copy}
+      label={copied ? wording.copied : (label ?? wording.copy)}
       onPress={() => {
         void navigator.clipboard.writeText(text).then(() => setCopied(true));
       }}

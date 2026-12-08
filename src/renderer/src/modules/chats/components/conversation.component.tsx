@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Bubble } from '../../../design-system/primitives/bubble.primitive';
 import { Divider } from '../../../design-system/primitives/divider.primitive';
 import { Markdown } from '../../../design-system/primitives/markdown.primitive';
@@ -47,7 +47,7 @@ interface EntryProps {
   readonly final?: boolean;
 }
 
-/** O que a pessoa mandou: as imagens e o texto, à direita. */
+/** O que a pessoa mandou: as imagens e o texto, à direita, com o botão de copiar o texto embaixo. */
 function UserEntry({
   chat,
   event,
@@ -55,12 +55,14 @@ function UserEntry({
   readonly chat: string;
   readonly event: Extract<ChatEvent, { type: 'user' }>;
 }): ReactElement {
+  const wording = useWording();
   return (
     <Stack align="end" gap="small">
       {event.images.map((path) => (
         <PictureComponent chat={chat} key={path} path={path} />
       ))}
       {event.text && <Bubble variant="user">{event.text}</Bubble>}
+      {event.text && <CopyComponent label={wording.copyMessage} text={event.text} />}
     </Stack>
   );
 }
@@ -209,6 +211,30 @@ function finalsOf(events: readonly ChatEvent[], running: boolean): ReadonlySet<n
   return finals;
 }
 
+/** Se o item é uma mensagem da pessoa. */
+function fromPerson(block: Block): boolean {
+  return block.kind === 'event' && block.event.type === 'user';
+}
+
+/**
+ * Os itens em trechos: cada mensagem da pessoa sozinha e, entre elas, o que o assistente fez. Dentro
+ * de um trecho, o texto e os comandos ficam juntos; entre os trechos, o espaço maior.
+ */
+function stretchesOf(blocks: readonly Block[]): Block[][] {
+  const stretches: Block[][] = [];
+  let current: Block[] | undefined;
+  for (const block of blocks) {
+    if (fromPerson(block)) {
+      stretches.push([block]);
+      current = undefined;
+      continue;
+    }
+    if (!current) stretches.push((current = []));
+    current.push(block);
+  }
+  return stretches;
+}
+
 /** O texto que está chegando, aparecendo aos poucos, como num terminal. */
 function ArrivingEntry({ arriving }: { readonly arriving: Arriving }): ReactElement {
   const shown = useTypewriter(arriving.text);
@@ -216,6 +242,38 @@ function ArrivingEntry({ arriving }: { readonly arriving: Arriving }): ReactElem
     <Markdown renderCopy={(text) => <CopyComponent text={text} />}>{shown}</Markdown>
   ) : (
     <ReasoningComponent live text={shown} />
+  );
+}
+
+/**
+ * Os trechos da conversa, cada um junto; o que ainda chega no turno (o texto, o aviso de trabalhando)
+ * vai no fim do último trecho do assistente, ou num trecho novo depois da mensagem da pessoa.
+ */
+function Stretches({
+  stretches,
+  entry,
+  tail,
+}: {
+  readonly stretches: readonly Block[][];
+  readonly entry: (block: Block) => ReactElement;
+  readonly tail: ReactNode;
+}): ReactElement {
+  const last = stretches.at(-1);
+  const apart = last === undefined || last.some(fromPerson);
+  return (
+    <>
+      {stretches.map((stretch, index) => (
+        <Stack align="stretch" gap="small" key={stretch[0]?.index ?? index}>
+          {stretch.map(entry)}
+          {!apart && stretch === last && tail}
+        </Stack>
+      ))}
+      {apart && tail && (
+        <Stack align="stretch" gap="small">
+          {tail}
+        </Stack>
+      )}
+    </>
   );
 }
 
@@ -251,22 +309,21 @@ export function ConversationComponent({
   );
   const tools = new Set(events.flatMap((event) => (event.type === 'tool' ? [event.call] : [])));
   const finals = copies ? finalsOf(events, running) : new Set<number>();
-  return (
+  const entry = (block: Block): ReactElement =>
+    block.kind === 'tools' && block.tools.length > 1 ? (
+      <ToolsComponent chat={chat} key={block.index} results={results} tools={block.tools} />
+    ) : (
+      <Entry
+        chat={chat}
+        event={block.kind === 'tools' ? block.first : block.event}
+        final={finals.has(block.index)}
+        key={block.index}
+        results={results}
+        tools={tools}
+      />
+    );
+  const tail = (arriving !== null || running) && (
     <>
-      {blocksOf(events, tools).map((block) =>
-        block.kind === 'tools' && block.tools.length > 1 ? (
-          <ToolsComponent chat={chat} key={block.index} results={results} tools={block.tools} />
-        ) : (
-          <Entry
-            chat={chat}
-            event={block.kind === 'tools' ? block.first : block.event}
-            final={finals.has(block.index)}
-            key={block.index}
-            results={results}
-            tools={tools}
-          />
-        ),
-      )}
       {arriving && <ArrivingEntry arriving={arriving} />}
       {running && (
         <Stack direction="row" gap="small">
@@ -278,4 +335,5 @@ export function ConversationComponent({
       )}
     </>
   );
+  return <Stretches entry={entry} stretches={stretchesOf(blocksOf(events, tools))} tail={tail} />;
 }

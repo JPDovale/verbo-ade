@@ -62,7 +62,7 @@ describe('ToolComponent', () => {
     expect(calls).toStrictEqual([]);
   });
 
-  test('[CHTOOC-BUS-U02] the full output is read only when asked, and can be hidden again', async () => {
+  test('[CHTOOC-BUS-U02] with an output, opened it shows the button and not the summary; the full output is read only when asked, and can be hidden again', async () => {
     const calls = mainAnswering({ 'chats:file': ok({ kind: 'text', text: 'total 0\n' }) });
     const { container } = render(
       <ToolComponent
@@ -82,6 +82,7 @@ describe('ToolComponent', () => {
     const view = within(container);
     expect(calls).toStrictEqual([]);
     fireEvent.click(view.getByRole('button', { name: 'Bash' }));
+    expect(view.queryByText('Saiu com 0.')).toBe(null);
     fireEvent.click(view.getByRole('button', { name: 'Full output' }));
     expect((await view.findByText('total', { exact: false })).textContent).toBe('total 0\n');
     expect(calls).toStrictEqual([

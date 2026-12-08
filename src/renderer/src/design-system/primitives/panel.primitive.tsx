@@ -85,7 +85,7 @@ export function Panel({
       ref={area}
     >
       <div
-        className={`${reading ? 'mx-auto max-w-5xl ' : ''}flex min-h-full w-full flex-col`}
+        className={`${reading ? 'mx-auto max-w-4xl ' : ''}flex min-h-full w-full flex-col`}
         ref={column}
       >
         <div className={LAYOUTS[layout]}>{children}</div>
