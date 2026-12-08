@@ -18,7 +18,7 @@ export interface ListProps {
   readonly library: Library;
   /** Abre o chat de uma execução. */
   readonly onOpen: (chat: string, project: string) => void;
-  /** Mostra o mascote do agente de cada gatilho. */
+  /** Mostra o rosto do agente de cada gatilho. */
   readonly faces?: boolean;
   /** Um novo já começa na fila dos pull requests. */
   readonly pulls?: boolean;

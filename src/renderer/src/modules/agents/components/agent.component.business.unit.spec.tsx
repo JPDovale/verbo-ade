@@ -11,7 +11,7 @@ const vega: Agent = {
   name: 'Revisora',
   description: '',
   codename: 'Vega',
-  avatar: { shape: 'hexa', color: 'cyan' },
+  avatar: { icon: 'hexagon', color: 'cyan' },
   runtime: {
     provider: 'claude-code',
     model: 'claude-opus-5-5',
@@ -43,23 +43,23 @@ beforeEach(() => {
 });
 
 describe('AgentComponent', () => {
-  test('[AGENT-BUS-U01] shows the floating mascot, the name, the codename, the model with the effort, and the prompt', async () => {
+  test('[AGENT-BUS-U01] shows the floating face, the name, the codename, the model with the effort, and the prompt', async () => {
     const { container } = render(<AgentComponent agent={vega} />);
     const view = within(container);
-    expect(container.querySelector('[data-mascot]')?.getAttribute('class')).toBe(
-      'shrink-0 overflow-visible text-mascot-cyan size-36 motion-safe:animate-float',
+    expect(container.querySelector('[data-avatar]')?.getAttribute('class')).toBe(
+      'relative flex shrink-0 items-center justify-center bg-surface size-36 rounded-4xl ring-1 ring-line-strong text-mascot-cyan motion-safe:animate-float',
     );
-    expect(container.querySelector('[data-mascot]')?.getAttribute('data-mascot')).toBe('hexa');
+    expect(container.querySelector('[data-avatar]')?.getAttribute('data-avatar')).toBe('hexagon');
     expect(view.getByText('Revisora').className).toBe('text-base font-medium text-text');
     expect(view.getByText('Codename: Vega').tagName).toBe('P');
     expect((await view.findByText('claude-opus-5-5 · Extra high')).tagName).toBe('SPAN');
     expect(view.getByText('Revisa PRs.').className).toBe('text-sm text-text');
   });
 
-  test('[AGENT-BUS-U02] an agent without codename nor avatar gets the default mascot, and an empty prompt says so', async () => {
+  test('[AGENT-BUS-U02] an agent without codename nor avatar gets the default icon, and an empty prompt says so', async () => {
     const { container } = render(<AgentComponent agent={plain} />);
     const view = within(container);
-    expect(container.querySelector('[data-mascot]')?.getAttribute('data-mascot')).toBe('classic');
+    expect(container.querySelector('[data-avatar]')?.getAttribute('data-avatar')).toBe('bot');
     expect(view.queryByText(/Codename/u)).toBe(null);
     expect((await view.findByText('gpt-6-luna · Minimal')).tagName).toBe('SPAN');
     expect(view.getByText('No prompt yet.').className).toBe('text-sm text-faint');

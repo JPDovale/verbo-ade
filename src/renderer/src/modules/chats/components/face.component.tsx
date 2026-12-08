@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { Brand } from '../../../design-system/primitives/brand.primitive';
-import { Mascot, type MascotProps } from '../../../design-system/primitives/mascot.primitive';
+import { Avatar, type AvatarProps } from '../../../design-system/primitives/avatar.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
@@ -12,17 +12,17 @@ export interface FaceProps {
   readonly crew: Crew;
   /** Grande na barra lateral, médio numa fala, pequeno no cabeçalho da janela. */
   readonly size: 'large' | 'medium' | 'small';
-  /** O que o chat está fazendo, para o mascote do agente mostrar. */
-  readonly state?: MascotProps['state'];
+  /** O que o chat está fazendo, para o rosto do agente mostrar. */
+  readonly state?: AvatarProps['state'];
   /** Os chats delegados a partir deste: com eles, o rosto é o da sala que eles formam. */
   readonly members?: readonly Chat[] | undefined;
 }
 
-/** O tamanho da marca e o do mascote em cada lugar, para ocuparem o mesmo quadrado. */
+/** O tamanho da marca e o do rosto em cada lugar, para ocuparem o mesmo quadrado. */
 const SIZES = {
-  large: { brand: 'large', mascot: 'medium' },
-  medium: { brand: 'medium', mascot: 'small' },
-  small: { brand: 'mini', mascot: 'mini' },
+  large: { brand: 'large', avatar: 'medium' },
+  medium: { brand: 'medium', avatar: 'small' },
+  small: { brand: 'mini', avatar: 'mini' },
 } as const;
 
 /** Os agentes de uma sala, na ordem dela. */
@@ -37,7 +37,7 @@ function joinedOf(crew: Crew, chats: readonly Chat[]): Agent[] {
 }
 
 /**
- * Com quem o chat conversa: o mascote do agente, a marca da sala (os mascotes dela) ou, num chat
+ * Com quem o chat conversa: o rosto do agente, a marca da sala (os rostos dela) ou, num chat
  * livre (ou com um agente que não existe mais), a marca do provedor. Com chats delegados a partir
  * dele, a marca da sala: os agentes que entraram, a começar por quem conduz.
  */
@@ -71,11 +71,11 @@ function Alone({ chat, crew, size, state }: Omit<FaceProps, 'members'>): ReactEl
   const agent = crew.agents.find((candidate) => candidate.slug === subject?.slug);
   if (!agent) return brand;
   return (
-    <Mascot
+    <Avatar
       color={agent.avatar?.color ?? 'yellow'}
       seed={agent.slug}
-      shape={agent.avatar?.shape ?? 'classic'}
-      size={SIZES[size].mascot}
+      icon={agent.avatar?.icon}
+      size={SIZES[size].avatar}
       state={state}
     />
   );

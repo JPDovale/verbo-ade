@@ -21,7 +21,7 @@ const revisor = {
   slug: 'revisor',
   name: 'Revisor',
   description: '',
-  avatar: { shape: 'classic' as const, color: 'blue' as const },
+  avatar: { icon: 'star' as const, color: 'blue' as const },
   runtime: chat.runtime,
   systemPrompt: '',
 };
@@ -43,27 +43,29 @@ describe('FaceComponent', () => {
     expect(container.querySelector('svg')?.getAttribute('aria-label')).toBe('Claude Code');
   });
 
-  test('[FACE-BUS-U02] a conversation with an agent shows its mascot, big in the bar and small in the header', () => {
+  test('[FACE-BUS-U02] a conversation with an agent shows its face, big in the bar and small in the header', () => {
     const subject = { kind: 'agent' as const, slug: 'revisor' };
     const large = render(<FaceComponent chat={{ ...chat, subject }} crew={crew} size="large" />);
     const small = render(<FaceComponent chat={{ ...chat, subject }} crew={crew} size="small" />);
-    expect(large.container.querySelector('svg')?.getAttribute('class')).toBe(
-      'shrink-0 overflow-visible text-mascot-blue size-10',
+    expect(large.container.querySelector('[data-avatar]')?.getAttribute('class')).toBe(
+      'relative flex shrink-0 items-center justify-center bg-surface size-10 rounded-xl ring-1 ring-line-strong text-mascot-blue',
     );
-    expect(small.container.querySelector('svg')?.getAttribute('class')).toBe(
-      'shrink-0 overflow-visible text-mascot-blue size-5',
+    expect(small.container.querySelector('[data-avatar]')?.getAttribute('class')).toBe(
+      'relative flex shrink-0 items-center justify-center bg-surface size-5 rounded-md ring-1 ring-line-strong text-mascot-blue',
     );
   });
 
-  test('[FACE-BUS-U04] the mascot shows what the chat is doing', () => {
+  test('[FACE-BUS-U04] the face shows what the chat is doing', () => {
     const subject = { kind: 'agent' as const, slug: 'revisor' };
     const view = render(
       <FaceComponent chat={{ ...chat, subject }} crew={crew} size="large" state="working" />,
     );
-    expect(view.container.querySelector('svg')?.getAttribute('data-state')).toBe('working');
+    expect(view.container.querySelector('[data-avatar]')?.getAttribute('data-state')).toBe(
+      'working',
+    );
   });
 
-  test('[FACE-BUS-U03] a conversation with a room shows the mascots of its agents; one that is gone falls back to the provider', () => {
+  test('[FACE-BUS-U03] a conversation with a room shows the faces of its agents; one that is gone falls back to the provider', () => {
     const room = render(
       <FaceComponent
         chat={{ ...chat, subject: { kind: 'room', slug: 'entrega' } }}
@@ -85,7 +87,7 @@ describe('FaceComponent', () => {
         size="small"
       />,
     );
-    expect(room.container.querySelectorAll('svg')).toHaveLength(2);
+    expect(room.container.querySelectorAll('[data-avatar]')).toHaveLength(2);
     expect(gone.container.querySelector('svg')?.getAttribute('aria-label')).toBe('Claude Code');
     expect(lost.container.querySelector('svg')?.getAttribute('aria-label')).toBe('Claude Code');
   });
@@ -96,7 +98,7 @@ describe('FaceComponent', () => {
     const view = render(
       <FaceComponent chat={lead} crew={crew} members={[member, member]} size="large" />,
     );
-    expect(view.container.querySelectorAll('svg')).toHaveLength(2);
+    expect(view.container.querySelectorAll('[data-avatar]')).toHaveLength(2);
   });
 
   test('[FACE-BUS-U05] subagents working for a chat do not change its face', () => {

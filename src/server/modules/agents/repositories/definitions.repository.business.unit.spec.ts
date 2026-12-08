@@ -263,7 +263,7 @@ describe('DefinitionsRepository', () => {
     expect(readFileSync(join(dir, 'agents/reviewer/agent.md'), 'utf8')).toBe(
       [
         '---',
-        'version: 1',
+        'version: 2',
         'name: Revisor',
         'description: Revisa os PRs.',
         'runtime:',
@@ -471,5 +471,37 @@ describe('DefinitionsRepository', () => {
       ok: true,
       value: reviewer,
     });
+  });
+
+  test('[AGDEFR-BUS-U22] an agent written with the shape of a star is read with the icon closest to it', () => {
+    const dir = root();
+    mkdirSync(join(dir, 'agents/vega'), { recursive: true });
+    writeFileSync(
+      join(dir, 'agents/vega/agent.md'),
+      [
+        '---',
+        'version: 1',
+        'name: Vega',
+        'description: ""',
+        'codename: Vega',
+        'avatar:',
+        '  shape: hexa',
+        '  color: cyan',
+        'runtime:',
+        '  provider: claude-code',
+        '  model: sonnet',
+        '  effort: high',
+        '  permissionMode: plan',
+        '  allowedTools: []',
+        '  disallowedTools: []',
+        '---',
+        '',
+        'Revise.',
+        '',
+      ].join('\n'),
+    );
+    const read = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/')).read('vega');
+    assert(read.ok);
+    expect(read.value.avatar).toStrictEqual({ icon: 'hexagon', color: 'cyan' });
   });
 });

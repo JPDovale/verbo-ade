@@ -11,7 +11,6 @@ import { ScriptedMock } from '../../../../../server/shared/providers/harness/moc
 const QUIET: Record<string, unknown> = {
   'code-host:describe': ok({ id: 'github', label: 'GitHub', mcp: null }),
   'code-host:list': ok({ accounts: [] }),
-  'settings:packs': ok({ packs: [] }),
 };
 
 /** A ponte de verdade, com o processo principal respondendo por canal (e anotando os canais). */
@@ -34,9 +33,7 @@ function appearance(chosen: string[]): PreferencesState {
     theme: 'nord',
     font: undefined,
     language: 'en',
-    icons: 'eclipse',
     settled: true,
-    chooseIcons: (icons) => chosen.push(`icons:${icons}`),
     chooseTheme: (theme) => chosen.push(`theme:${theme}`),
     chooseFont: (font) => chosen.push(`font:${String(font)}`),
     chooseLanguage: (language) => chosen.push(`language:${language}`),
@@ -123,7 +120,7 @@ describe('PanelComponent', () => {
     ]);
   });
 
-  test('[STPANC-BUS-U04] Appearance is a card with the theme, the icons, the font and the language, each handing its choice on', () => {
+  test('[STPANC-BUS-U04] Appearance is a card with the theme, the font and the language (no icon packs), each handing its choice on', () => {
     mainAnswering(answers);
     const chosen: string[] = [];
     const { container } = render(
@@ -135,7 +132,6 @@ describe('PanelComponent', () => {
       within(container).getByRole('main').firstElementChild?.firstElementChild?.children[0];
     expect(Array.from(card?.children ?? []).map((row) => row.textContent)).toStrictEqual([
       'ThemeThe colours of the whole app.Nord',
-      'IconsHow agents and providers are drawn. Add your own in ~/.verbo-ade/icons.Eclipse',
       'FontThe typeface of the whole app, from the ones installed.Geist (default)',
       'LanguageThe language of the interface.English',
     ]);

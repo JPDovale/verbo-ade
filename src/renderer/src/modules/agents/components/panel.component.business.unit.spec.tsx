@@ -51,7 +51,7 @@ const vega: Agent = {
   name: 'Revisora',
   description: '',
   codename: 'Vega',
-  avatar: { shape: 'hexa', color: 'cyan' },
+  avatar: { icon: 'hexagon', color: 'cyan' },
   runtime,
   systemPrompt: '',
 };
@@ -60,7 +60,7 @@ const sirius: Agent = {
   name: 'Sirius',
   description: '',
   codename: 'Sirius',
-  avatar: { shape: 'sun', color: 'amber' },
+  avatar: { icon: 'sun-medium', color: 'amber' },
   runtime,
   systemPrompt: '',
 };

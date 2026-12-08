@@ -83,7 +83,7 @@ const login: Sandbox = {
 const reviewer = {
   slug: 'revisor',
   name: 'Revisor',
-  avatar: { shape: 'classic', color: 'blue' },
+  avatar: { icon: 'star', color: 'blue' },
 } as unknown as Agent;
 const sandboxes = ok({ sandboxes: [login], limits: {} });
 const suites = [

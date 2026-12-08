@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { Cluster } from '../../../design-system/primitives/cluster.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
-import { Mascot, type MascotProps } from '../../../design-system/primitives/mascot.primitive';
+import { Avatar, type AvatarProps } from '../../../design-system/primitives/avatar.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 
 /** Quantos mascotes cabem na marca; com mais agentes, três aparecem e o canto mostra o resto. */
@@ -10,7 +10,7 @@ const ROOM = 4;
 export interface MarkProps {
   readonly agents: readonly Agent[];
   /** O que os mascotes mostram (a sala trabalhando, esperando a pessoa). */
-  readonly state?: MascotProps['state'];
+  readonly state?: AvatarProps['state'];
 }
 
 /**
@@ -23,11 +23,11 @@ export function MarkComponent({ agents, state }: MarkProps): ReactElement {
   return (
     <Cluster
       items={agents.slice(0, ROOM).map((agent) => (
-        <Mascot
+        <Avatar
           color={agent.avatar?.color ?? 'yellow'}
           key={agent.slug}
           seed={agent.slug}
-          shape={agent.avatar?.shape ?? 'classic'}
+          icon={agent.avatar?.icon}
           size="mini"
           state={state}
         />

@@ -46,12 +46,12 @@ async function settled<T>(hook: T): Promise<T> {
 }
 
 describe('useDraft', () => {
-  test('[USEDRA-BUS-U01] draws a free star as codename, a body and a colour, on Opus with high effort', async () => {
+  test('[USEDRA-BUS-U01] draws a free star as codename, an icon and a colour, on Opus with high effort', async () => {
     const { result } = await settled(renderHook(() => useDraft([], FIRST)));
     expect(result.current.draft).toStrictEqual({
       codename: 'Acamar',
       name: '',
-      shape: 'classic',
+      icon: 'bot',
       color: 'red',
       prompt: '',
       model: 'claude-opus-5-5',
@@ -80,7 +80,7 @@ describe('useDraft', () => {
       name: 'Zubi',
       description: '',
       codename: 'Zubeneschamali',
-      avatar: { shape: 'flower', color: 'rose' },
+      avatar: { icon: 'zap', color: 'rose' },
       runtime: claude,
       systemPrompt: '',
     });
@@ -95,7 +95,7 @@ describe('useDraft', () => {
   test('[USEDRA-BUS-U04] the changes reach the agent, trimmed, with the name the user gave', async () => {
     const { result } = await settled(renderHook(() => useDraft([], FIRST)));
     act(() =>
-      result.current.change({ name: ' Revisora ', prompt: ' Revisa PRs. ', shape: 'flower' }),
+      result.current.change({ name: ' Revisora ', prompt: ' Revisa PRs. ', icon: 'flower' }),
     );
     act(() => result.current.change({ color: 'coral', effort: 'max' }));
     expect(result.current.agent).toStrictEqual({
@@ -103,7 +103,7 @@ describe('useDraft', () => {
       name: 'Revisora',
       description: '',
       codename: 'Acamar',
-      avatar: { shape: 'flower', color: 'coral' },
+      avatar: { icon: 'flower', color: 'coral' },
       runtime: { ...claude, effort: 'max' },
       systemPrompt: 'Revisa PRs.',
     });
@@ -172,7 +172,7 @@ describe('useDraft', () => {
     expect(result.current.draft).toStrictEqual({
       codename: 'Acamar',
       name: '',
-      shape: 'classic',
+      icon: 'bot',
       color: 'red',
       prompt: '',
       model: 'claude-opus-5-5',

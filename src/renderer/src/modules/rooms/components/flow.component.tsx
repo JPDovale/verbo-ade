@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
 import { Card } from '../../../design-system/primitives/card.primitive';
 import { Choice } from '../../../design-system/primitives/choice.primitive';
-import { Mascot } from '../../../design-system/primitives/mascot.primitive';
+import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Row } from '../../../design-system/primitives/row.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -20,7 +20,7 @@ interface LinksProps {
   readonly editor: PlanEditor;
 }
 
-/** As ligações de um agente de um tipo: o rótulo e o mascote de cada outro agente, ligado ou não. */
+/** As ligações de um agente de um tipo: o rótulo e o rosto de cada outro agente, ligado ou não. */
 function Links({ from, others, kind, editor }: LinksProps): ReactElement {
   const text = useText();
   const label = kind === 'call' ? text.callLink : text.reportLink;
@@ -36,10 +36,10 @@ function Links({ from, others, kind, editor }: LinksProps): ReactElement {
           onPress={() => editor.toggleLink(from.slug, to.slug, kind)}
           pressed={editor.hasLink(from.slug, to.slug, kind)}
         >
-          <Mascot
+          <Avatar
             color={to.avatar?.color ?? 'yellow'}
             seed={to.slug}
-            shape={to.avatar?.shape ?? 'classic'}
+            icon={to.avatar?.icon}
             size="small"
           />
         </Choice>
@@ -55,7 +55,7 @@ export interface FlowProps {
 
 /**
  * O fluxo da sala, um agente por linha: quais outros ele pode chamar e a quais ele manda relatos.
- * Cada mascote é uma ligação, que liga ou desliga ao clicar.
+ * Cada rosto é uma ligação, que liga ou desliga ao clicar.
  */
 export function FlowComponent({ agents, editor }: FlowProps): ReactElement {
   const text = useText();

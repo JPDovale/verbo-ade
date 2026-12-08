@@ -53,13 +53,13 @@ async function settled(): Promise<void> {
 }
 
 describe('CreatorComponent', () => {
-  test('[CREATO-BUS-U01] the first agent: an inviting title, the floating mascot, the name field over the codename, and no way to cancel', () => {
+  test('[CREATO-BUS-U01] the first agent: an inviting title, the floating face, the name field over the codename, and no way to cancel', () => {
     const { container } = render(<Harness cancelled={[]} first saved={[]} />);
     const view = within(container);
     expect(view.getByText('Your first agent').tagName).toBe('P');
     expect(view.getByText('Codename: Acamar').tagName).toBe('SPAN');
-    expect(container.querySelector('[data-mascot]')?.getAttribute('class')).toBe(
-      'shrink-0 overflow-visible text-mascot-red size-36 motion-safe:animate-float',
+    expect(container.querySelector('[data-avatar]')?.getAttribute('class')).toBe(
+      'relative flex shrink-0 items-center justify-center bg-surface size-36 rounded-4xl ring-1 ring-line-strong text-mascot-red motion-safe:animate-float',
     );
     expect(view.queryByRole('button', { name: 'Cancel' })).toBe(null);
     expect(view.getByRole('button', { name: 'Create agent' }).className).toBe(
@@ -76,7 +76,7 @@ describe('CreatorComponent', () => {
     fireEvent.change(view.getByLabelText('What this agent does'), {
       target: { value: 'Revisa PRs.' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Sparkle' }));
+    fireEvent.click(view.getByRole('button', { name: 'rocket' }));
     fireEvent.click(view.getByRole('button', { name: 'Violet' }));
     fireEvent.click(view.getByRole('button', { name: 'Draw another codename' }));
     fireEvent.click(view.getByRole('button', { name: 'Create agent' }));
@@ -87,7 +87,7 @@ describe('CreatorComponent', () => {
         name: 'Revisora',
         description: '',
         codename: 'Achernar',
-        avatar: { shape: 'sparkle', color: 'violet' },
+        avatar: { icon: 'rocket', color: 'violet' },
         runtime: {
           provider: 'claude-code',
           model: 'claude-opus-5-5',

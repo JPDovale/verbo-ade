@@ -17,7 +17,7 @@ const vega: Agent = {
   name: 'Revisora',
   description: '',
   codename: 'Vega',
-  avatar: { shape: 'hexa', color: 'cyan' },
+  avatar: { icon: 'hexagon', color: 'cyan' },
   runtime,
   systemPrompt: '',
 };
@@ -26,7 +26,7 @@ const sirius: Agent = {
   name: 'Sirius',
   description: '',
   codename: 'Sirius',
-  avatar: { shape: 'sun', color: 'amber' },
+  avatar: { icon: 'sun-medium', color: 'amber' },
   runtime,
   systemPrompt: '',
 };
@@ -35,7 +35,7 @@ const altair: Agent = {
   name: 'Escritor',
   description: '',
   codename: 'Altair',
-  avatar: { shape: 'flower', color: 'pink' },
+  avatar: { icon: 'flower', color: 'pink' },
   runtime,
   systemPrompt: '',
 };
@@ -53,7 +53,7 @@ const review: Room = {
 };
 
 describe('RoomComponent', () => {
-  test('[RMROMC-BUS-U01] shows the mission, the agents with the lead, and each link mascot to mascot', () => {
+  test('[RMROMC-BUS-U01] shows the mission, the agents with the lead, and each link face to face', () => {
     const { container } = render(<RoomComponent agents={[vega, sirius, altair]} room={review} />);
     const view = within(container);
     expect(view.getByText('Revisar os PRs.').className).toBe('text-sm text-text');

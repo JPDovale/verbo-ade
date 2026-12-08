@@ -109,7 +109,7 @@ describe('SaveHandler (validation)', () => {
     });
   });
 
-  test('[AGSAVH-VAL-U06] refuses a codename outside the star catalogue, and an unknown star shape', async () => {
+  test('[AGSAVH-VAL-U06] refuses a codename outside the star catalogue, and an icon that is not a name', async () => {
     const dir = root();
     expect(await dispatch(handler(dir), { ...writer, codename: 'Krypton' })).toStrictEqual({
       ok: false,
@@ -119,14 +119,13 @@ describe('SaveHandler (validation)', () => {
       await dispatch(handler(dir), {
         ...writer,
         codename: 'Vega',
-        avatar: { shape: 'moon', color: 'amber' },
+        avatar: { icon: 'Git Pull', color: 'amber' },
       }),
     ).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-input',
-        message:
-          'avatar.shape: Invalid option: expected one of "classic"|"chubby"|"pointy"|"sparkle"|"twinkle"|"hexa"|"hepta"|"burst"|"sun"|"flower"',
+        message: 'avatar.icon: Use o nome de um ícone do Lucide (kebab-case).',
       },
     });
     expect(existsSync(join(dir, 'agents'))).toBe(false);

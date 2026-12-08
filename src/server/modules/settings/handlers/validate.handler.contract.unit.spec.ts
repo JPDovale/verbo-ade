@@ -44,7 +44,7 @@ describe('ValidateHandler (contract)', () => {
     const config = root();
     const secret = root();
     mkdirSync(join(config, 'config'));
-    writeFileSync(join(config, 'config/appearance.yaml'), 'version: 1\nicons: Não\n');
+    writeFileSync(join(config, 'config/appearance.yaml'), 'version: 1\ntheme: Não\n');
     writeFileSync(join(secret, 'connections.yaml'), 'version: 1\nconnections: {}\n');
     expect(await dispatch(handler(config, secret), {})).toStrictEqual({
       ok: true,
@@ -54,7 +54,7 @@ describe('ValidateHandler (contract)', () => {
             scope: 'config',
             path: 'config/appearance.yaml',
             message:
-              'config/appearance.yaml: icons: Use kebab-case: letras minúsculas, dígitos e hífens.',
+              'config/appearance.yaml: theme: Use kebab-case: letras minúsculas, dígitos e hífens.',
           },
           {
             scope: 'private',

@@ -1,0 +1,149 @@
+import type { ReactElement } from 'react';
+import { Glyph, type GlyphProps } from './glyph.primitive';
+
+/** O que um agente está fazendo. */
+type AvatarState = keyof typeof FADES;
+
+/** A cor de um agente: a dos olhos e a do ícone. */
+type Color = NonNullable<GlyphProps['color']>;
+
+/* A cor dos olhos é a cor do texto: eles pintam com currentColor. */
+const TONES: Readonly<Record<Color, string>> = {
+  red: 'text-mascot-red',
+  coral: 'text-mascot-coral',
+  orange: 'text-mascot-orange',
+  amber: 'text-mascot-amber',
+  yellow: 'text-mascot-yellow',
+  lime: 'text-mascot-lime',
+  green: 'text-mascot-green',
+  mint: 'text-mascot-mint',
+  teal: 'text-mascot-teal',
+  cyan: 'text-mascot-cyan',
+  sky: 'text-mascot-sky',
+  blue: 'text-mascot-blue',
+  indigo: 'text-mascot-indigo',
+  violet: 'text-mascot-violet',
+  pink: 'text-mascot-pink',
+  rose: 'text-mascot-rose',
+};
+
+const SIZES = {
+  /** Na marca de uma sala, junto dos outros. */
+  mini: { box: 'size-5 rounded-md', asking: 'ring-1 ring-accent', dot: 'size-1.5 border' },
+  /** No cabeçalho de uma janela. */
+  small: { box: 'size-7 rounded-lg', asking: 'ring-2 ring-accent', dot: 'size-2 border-2' },
+  /** Numa linha (a barra lateral). */
+  medium: { box: 'size-10 rounded-xl', asking: 'ring-2 ring-accent', dot: 'size-2.5 border-2' },
+  /** Em destaque (a criação, a página do agente). */
+  large: { box: 'size-36 rounded-4xl', asking: 'ring-2 ring-accent', dot: 'size-5 border-4' },
+} as const;
+
+/** O que cada estado faz com o rosto: dormindo, ele se apaga. */
+const FADES = {
+  idle: '',
+  working: '',
+  asking: '',
+  done: '',
+  sleeping: ' opacity-50',
+} as const;
+
+/* O jeito de piscar de cada um, enquanto pergunta. */
+const BLINKS = [
+  'origin-center transform-fill motion-safe:animate-blink-a',
+  'origin-center transform-fill motion-safe:animate-blink-b',
+  'origin-center transform-fill motion-safe:animate-blink-c',
+  'origin-center transform-fill motion-safe:animate-blink-d',
+] as const;
+
+export interface AvatarProps {
+  /** O ícone (um do Lucide, em kebab-case); sem ele, o robô. */
+  readonly icon?: string | undefined;
+  readonly color: Color;
+  readonly size?: keyof typeof SIZES;
+  /** Flutua devagar. */
+  readonly floating?: boolean;
+  /** O que o agente está fazendo: trabalhando ou perguntando, ele abre os olhos. */
+  readonly state?: AvatarState | undefined;
+  /** De quem é o jeito de piscar (o slug do agente); sem ele, sai do ícone e da cor. */
+  readonly seed?: string | undefined;
+}
+
+/** Um número estável tirado do texto: o mesmo agente pisca sempre do mesmo jeito. */
+function hashOf(seed: string): number {
+  return Array.from(seed).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7);
+}
+
+/** Os olhos de quem trabalha (estreitos, indo e vindo) ou pergunta (inclinados, piscando). */
+function Eyes({ asking, seed }: { readonly asking: boolean; readonly seed: string }): ReactElement {
+  if (!asking)
+    return (
+      <svg aria-hidden className="size-full" fill="currentColor" viewBox="0 0 28 28">
+        <g className="motion-safe:animate-eyes-scan">
+          <ellipse cx="10.5" cy="14" rx="3" ry="1.8" />
+          <ellipse cx="17.5" cy="14" rx="3" ry="1.8" />
+        </g>
+      </svg>
+    );
+  return (
+    <svg aria-hidden className="size-full" fill="currentColor" viewBox="0 0 28 28">
+      <g transform="rotate(-14 14 14)">
+        <g className={BLINKS[hashOf(seed) % BLINKS.length]}>
+          <ellipse cx="10.5" cy="14.5" rx="2.6" ry="4" />
+          <ellipse cx="17.5" cy="14.5" rx="2.6" ry="4" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+/** Dentro da moldura: os olhos, enquanto o agente trabalha ou pergunta; senão, o ícone dele. */
+function Inside({
+  icon,
+  color,
+  size,
+  state,
+  seed,
+}: {
+  readonly icon: string;
+  readonly color: Color;
+  readonly size: keyof typeof SIZES;
+  readonly state: AvatarState;
+  readonly seed: string | undefined;
+}): ReactElement {
+  if (state === 'working' || state === 'asking')
+    return <Eyes asking={state === 'asking'} seed={seed ?? `${icon} ${color}`} />;
+  return <Glyph name={icon} size={size} />;
+}
+
+/**
+ * O rosto de um agente: parado, o ícone dele na cor dele; trabalhando ou perguntando, o ícone dá
+ * lugar a dois olhos (e, perguntando, o anel de destaque chama a pessoa). Terminado sem ser visto,
+ * um ponto verde no canto; dormindo, apagado. Decorativo. As animações respeitam quem pediu menos
+ * movimento.
+ */
+export function Avatar({
+  icon = 'bot',
+  color,
+  size = 'medium',
+  floating = false,
+  state = 'idle',
+  seed,
+}: AvatarProps): ReactElement {
+  const { box, asking, dot } = SIZES[size];
+  const outline = state === 'asking' ? asking : 'ring-1 ring-line-strong';
+  return (
+    <span
+      aria-hidden
+      className={`relative flex shrink-0 items-center justify-center bg-surface ${box} ${outline} ${TONES[color]}${FADES[state]}${floating ? ' motion-safe:animate-float' : ''}`}
+      data-avatar={icon}
+      data-state={state}
+    >
+      <Inside color={color} icon={icon} seed={seed} size={size} state={state} />
+      {state === 'done' && (
+        <span
+          className={`absolute -right-0.5 -bottom-0.5 rounded-full border-canvas bg-positive ${dot}`}
+        />
+      )}
+    </span>
+  );
+}

@@ -4,7 +4,7 @@ import { SectionHeader } from '../../../design-system/patterns/section-header.pa
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Card } from '../../../design-system/primitives/card.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
-import { Mascot } from '../../../design-system/primitives/mascot.primitive';
+import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
@@ -30,13 +30,13 @@ export interface CreatorProps {
   readonly onConnect: () => void;
 }
 
-/** O mascote em destaque, flutuando, ao lado do nome (obrigatório, em destaque) e, embaixo e mais discreto, do codinome sorteado, com o botão de sortear outro. */
+/** O rosto em destaque, flutuando, ao lado do nome (obrigatório, em destaque) e, embaixo e mais discreto, do codinome sorteado, com o botão de sortear outro. */
 function Hero({ editor }: { readonly editor: DraftEditor }): ReactElement {
   const text = useText();
   const { draft } = editor;
   return (
     <Stack direction="row" gap="large" wrap>
-      <Mascot color={draft.color} floating shape={draft.shape} size="large" />
+      <Avatar color={draft.color} floating icon={draft.icon} size="large" />
       <Stack align="stretch" fill gap="tiny">
         <TextField
           focused
@@ -63,7 +63,7 @@ function Hero({ editor }: { readonly editor: DraftEditor }): ReactElement {
 }
 
 /**
- * A criação de um agente, na própria tela (sem diálogo): o mascote com o codinome e o nome, o formato
+ * A criação de um agente, na própria tela (sem diálogo): o rosto com o codinome e o nome, o ícone
  * e a cor, o modelo e o esforço, as permissões do provedor, os servidores MCP que ele pode usar, o
  * prompt do que ele faz, e criar (ou cancelar).
  */

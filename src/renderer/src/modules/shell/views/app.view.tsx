@@ -1,9 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { Layout } from '../../../design-system/primitives/layout.primitive';
-import { PackArt } from '../../../design-system/primitives/pack-art.primitive';
 import { PanelComponent as AgentsPanel } from '../../agents/components/panel.component';
 import { RunningComponent } from '../../agents/components/running.component';
-import { useIconPacks } from '../../appearance/hooks/use-icon-packs.hook';
 import { usePreferences } from '../../appearance/hooks/use-preferences.hook';
 import type { ChatsSlot } from '../../agents/hooks/use-chat-tiles.hook';
 import { useDesk } from '../../agents/hooks/use-desk.hook';
@@ -139,7 +137,6 @@ export function AppView(): ReactElement {
   const [section, setSection] = useState<Section>('agents');
   const [collapsed, setCollapsed] = useState(false);
   const appearance = usePreferences();
-  const pack = useIconPacks().find(({ id }) => id === appearance.icons);
   const pulls = usePulls(section === 'agents');
   const desk = useDesk();
   const place = usePlace();
@@ -161,48 +158,46 @@ export function AppView(): ReactElement {
   const tools = activityOf(useTools(place.group, desk.tiles), desk, section === 'agents', work);
   const chats = useChatsSlot(desk, pulls, connect);
   return (
-    <PackArt source={pack?.source}>
-      <Layout variant="window">
-        <TitleBarComponent place={<SwitcherComponent place={place} />} />
-        <Layout variant="workspace">
-          <ActivityBarComponent
-            automating={showing('automations')}
-            browsing={showing('browser')}
-            onAutomate={() => reveal('automations')}
-            onBrowse={() => reveal('browser')}
-            collapsed={collapsed}
-            onSelect={select}
-            onToggle={() => setCollapsed(!collapsed)}
-            section={section}
-            tools={tools}
-          />
-          <Layout variant="stage">
-            {!appearance.settled && <BootComponent collapsed={collapsed} />}
-            {appearance.settled && section === 'agents' && (
-              <AgentsPanel
-                chats={chats}
-                collapsed={collapsed}
-                desk={desk}
-                onConnect={connect}
-                place={place}
-              />
-            )}
-            {appearance.settled && section === 'settings' && (
-              <SettingsPanel appearance={appearance} collapsed={collapsed} />
-            )}
-          </Layout>
+    <Layout variant="window">
+      <TitleBarComponent place={<SwitcherComponent place={place} />} />
+      <Layout variant="workspace">
+        <ActivityBarComponent
+          automating={showing('automations')}
+          browsing={showing('browser')}
+          onAutomate={() => reveal('automations')}
+          onBrowse={() => reveal('browser')}
+          collapsed={collapsed}
+          onSelect={select}
+          onToggle={() => setCollapsed(!collapsed)}
+          section={section}
+          tools={tools}
+        />
+        <Layout variant="stage">
+          {!appearance.settled && <BootComponent collapsed={collapsed} />}
+          {appearance.settled && section === 'agents' && (
+            <AgentsPanel
+              chats={chats}
+              collapsed={collapsed}
+              desk={desk}
+              onConnect={connect}
+              place={place}
+            />
+          )}
+          {appearance.settled && section === 'settings' && (
+            <SettingsPanel appearance={appearance} collapsed={collapsed} />
+          )}
         </Layout>
-        <StatusBarComponent>
-          <RunningComponent
-            chats={chats}
-            group={place.group}
-            onOpen={(context) => {
-              work();
-              desk.tiles.open(context);
-            }}
-          />
-        </StatusBarComponent>
       </Layout>
-    </PackArt>
+      <StatusBarComponent>
+        <RunningComponent
+          chats={chats}
+          group={place.group}
+          onOpen={(context) => {
+            work();
+            desk.tiles.open(context);
+          }}
+        />
+      </StatusBarComponent>
+    </Layout>
   );
 }

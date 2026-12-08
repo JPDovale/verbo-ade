@@ -16,7 +16,7 @@ const vega: Agent = {
   name: 'Revisora',
   description: '',
   codename: 'Vega',
-  avatar: { shape: 'hexa', color: 'cyan' },
+  avatar: { icon: 'hexagon', color: 'cyan' },
   runtime,
   systemPrompt: '',
 };
@@ -25,7 +25,7 @@ const sirius: Agent = {
   name: 'Sirius',
   description: '',
   codename: 'Sirius',
-  avatar: { shape: 'sun', color: 'amber' },
+  avatar: { icon: 'sun-medium', color: 'amber' },
   runtime,
   systemPrompt: '',
 };
@@ -34,18 +34,18 @@ const altair: Agent = {
   name: 'Escritor',
   description: '',
   codename: 'Altair',
-  avatar: { shape: 'flower', color: 'pink' },
+  avatar: { icon: 'flower', color: 'pink' },
   runtime,
   systemPrompt: '',
 };
 
 describe('MemberComponent', () => {
-  test('[RMMBRC-BUS-U01] shows the mascot, the name and, beside a chosen name, the codename', () => {
+  test('[RMMBRC-BUS-U01] shows the face, the name and, beside a chosen name, the codename', () => {
     const { container } = render(<MemberComponent agent={vega} />);
     expect(container.textContent).toBe('RevisoraVega');
-    expect(container.querySelector('[data-mascot]')?.getAttribute('data-mascot')).toBe('hexa');
-    expect(container.querySelector('[data-mascot]')?.getAttribute('class')).toBe(
-      'shrink-0 overflow-visible text-mascot-cyan size-7',
+    expect(container.querySelector('[data-avatar]')?.getAttribute('data-avatar')).toBe('hexagon');
+    expect(container.querySelector('[data-avatar]')?.getAttribute('class')).toBe(
+      'relative flex shrink-0 items-center justify-center bg-surface size-7 rounded-lg ring-1 ring-line-strong text-mascot-cyan',
     );
   });
 
@@ -54,11 +54,11 @@ describe('MemberComponent', () => {
     expect(container.textContent).toBe('Sirius');
   });
 
-  test('[RMMBRC-BUS-U03] an agent without avatar gets the default mascot', () => {
+  test('[RMMBRC-BUS-U03] an agent without avatar gets the default icon', () => {
     const { container } = render(
       <MemberComponent agent={{ ...altair, avatar: undefined, codename: undefined }} />,
     );
     expect(container.textContent).toBe('Escritor');
-    expect(container.querySelector('[data-mascot]')?.getAttribute('data-mascot')).toBe('classic');
+    expect(container.querySelector('[data-avatar]')?.getAttribute('data-avatar')).toBe('bot');
   });
 });

@@ -41,7 +41,7 @@ interface Entry {
   readonly members: readonly Chat[];
 }
 
-/** O que o mascote mostra em cada estado (terminado e visto, parado). */
+/** O que o rosto mostra em cada estado (terminado e visto, parado). */
 const STATES = {
   approval: 'asking',
   question: 'asking',
@@ -163,11 +163,13 @@ function shownPull(pulls: readonly PullView[]): PullView | undefined {
 }
 
 /**
- * Um chat na barra: com quem ele conversa (o mascote do agente, a marca da sala ou a do provedor,
- * no estado dele), o título e, embaixo, o agente (com a branch da tarefa), a sala ou o modelo, com o
- * que ele espera da pessoa na frente. À direita, o sinal do estado e o PR (o aberto; senão, o mergeado ou fechado). Quando ele delegou
- * tarefas, é a sala inteira num item só. Enquanto os agentes e as salas do lugar não chegam, o esboço
- * dele, do mesmo tamanho: o rosto e a linha de baixo não trocam na frente da pessoa.
+ * Um chat na barra: com quem ele conversa (o rosto do agente, a marca da sala ou a do provedor, no
+ * estado dele), o título e, embaixo, o agente (com a branch da tarefa), a sala ou o modelo, com o que
+ * ele espera da pessoa na frente. À direita, o sinal do estado e o PR (o aberto; senão, o mergeado ou
+ * fechado). Quando ele delegou tarefas, é o orquestrador da sala: o rosto é o dele, o que os outros
+ * fazem conta para ele e cada um deles tem a própria linha na árvore embaixo. Enquanto os agentes e as
+ * salas do lugar não chegam, o esboço dele, do mesmo tamanho: o rosto e a linha de baixo não trocam na
+ * frente da pessoa.
  */
 function Item({
   entry,
@@ -189,8 +191,7 @@ function Item({
   const wording = useWording();
   const { chat, members } = entry;
   const family = [chat, ...members];
-  // Os subagentes contam no estado e na última mensagem, mas não mudam a linha de baixo nem acendem
-  // o item: cada um tem a própria linha, na árvore embaixo dele.
+  // Os subagentes contam no estado e na última mensagem, mas não mudam a linha de baixo.
   const agents = { chat, members: members.filter((one) => one.subagent === undefined) };
   const pull = shownPull(family.flatMap((one) => pulls?.get(one.id) ?? []));
   if (crew.loading === true) return <Skeleton rows={1} />;
@@ -207,7 +208,7 @@ function Item({
   return (
     <NavItem
       accessory={accessory}
-      active={[agents.chat, ...agents.members].some((one) => opened.includes(one.id))}
+      active={opened.includes(chat.id)}
       detail={saying === undefined ? detail : `${saying} · ${detail}`}
       emphasis={CALLING.has(status)}
       height="cozy"
@@ -219,15 +220,7 @@ function Item({
           items: menuOf(task, wording),
         }
       }
-      leading={
-        <FaceComponent
-          chat={chat}
-          crew={crew}
-          members={members}
-          size="medium"
-          state={STATES[status]}
-        />
-      }
+      leading={<FaceComponent chat={chat} crew={crew} size="medium" state={STATES[status]} />}
       onPress={() => onOpen(chat.id)}
     />
   );
@@ -236,6 +229,37 @@ function Item({
 /** Se o subagente pede um sinal: trabalha, espera a pessoa ou terminou sem ser visto. */
 function signals(status: Status): boolean {
   return status === 'working' || CALLING.has(status);
+}
+
+/**
+ * Um agente que trabalha para o orquestrador, na árvore embaixo dele: o rosto, no estado dele, e o
+ * nome (o título da conversa, se o agente não existe mais) e, enquanto pede, o sinal.
+ */
+function Delegate({
+  chat,
+  crew,
+  status,
+  opened,
+  onOpen,
+}: {
+  readonly chat: Chat;
+  readonly crew: Crew;
+  readonly status: Status;
+  readonly opened: SidebarProps['opened'];
+  readonly onOpen: SidebarProps['onOpen'];
+}): ReactElement {
+  const wording = useWording();
+  const agent = crew.agents.find((one) => one.slug === chat.subject?.slug);
+  return (
+    <NavItem
+      accessory={signals(status) ? <MarkComponent status={status} /> : undefined}
+      active={opened.includes(chat.id)}
+      emphasis={CALLING.has(status)}
+      label={agent?.name ?? (chat.title.trim() || wording.untitled)}
+      leading={<FaceComponent chat={chat} crew={crew} size="small" state={STATES[status]} />}
+      onPress={() => onOpen(chat.id)}
+    />
+  );
 }
 
 /** Um subagente na árvore: a marca do provedor, a parte que ele faz e, enquanto pede, o sinal. */
@@ -263,29 +287,44 @@ function Helper({
 }
 
 /**
- * Os subagentes da conversa (os dela e os dos agentes que trabalham para ela), numa árvore embaixo do
- * item, do mais velho ao mais novo, como os arquivos de uma pasta. Ela se abre sozinha enquanto
- * algum deles pede um sinal ou a conversa (ou um deles) está aberta; senão, fica fechada.
+ * Quem trabalha para a conversa, numa árvore embaixo do item, do mais velho ao mais novo, como os
+ * arquivos de uma pasta: primeiro os agentes da sala, sempre à vista; depois os subagentes (os dela e
+ * os dos agentes), que aparecem enquanto algum deles pede um sinal ou a conversa (ou alguém dela) está
+ * aberta.
  */
 function Tree({
   entry,
+  crew,
   opened,
   statusOf,
   onOpen,
 }: {
   readonly entry: Entry;
+  readonly crew: Crew;
   readonly opened: SidebarProps['opened'];
   readonly statusOf: (chat: Chat) => Status;
   readonly onOpen: SidebarProps['onOpen'];
 }): ReactElement | null {
+  const delegates = entry.members.filter((one) => one.subagent === undefined);
   const helpers = entry.members.filter((one) => one.subagent !== undefined);
   const family = [entry.chat, ...entry.members];
   const unfolded =
     helpers.some((one) => signals(statusOf(one))) || family.some((one) => opened.includes(one.id));
-  if (helpers.length === 0 || !unfolded) return null;
+  const shown = unfolded ? helpers : [];
+  if (crew.loading === true || delegates.length + shown.length === 0) return null;
   return (
     <NavTree>
-      {helpers.map((one) => (
+      {delegates.map((one) => (
+        <Delegate
+          chat={one}
+          crew={crew}
+          key={one.id}
+          onOpen={onOpen}
+          opened={opened}
+          status={statusOf(one)}
+        />
+      ))}
+      {shown.map((one) => (
         <Helper chat={one} key={one.id} onOpen={onOpen} opened={opened} status={statusOf(one)} />
       ))}
     </NavTree>
@@ -329,8 +368,8 @@ function titleOf(band: Band, wording: Wording): string {
  * rodando. Dentro de cada seção, da última mensagem mais nova para a mais velha; uma seção vazia não
  * aparece. A busca deixa só as conversas cujo título ou linha de baixo contêm o que foi escrito. Os
  * arquivados não aparecem: ficam na galeria do lugar. Um chat só entra aqui depois de nascer (o que
- * ainda está sendo escrito fica só na janela dele). Os chats delegados ficam dentro do chat que os
- * abriu; os subagentes, numa árvore embaixo dele, cada um com a própria linha.
+ * ainda está sendo escrito fica só na janela dele). Quem trabalha para um chat (os agentes que ele
+ * chamou e os subagentes) fica numa árvore embaixo dele, cada um com a própria linha.
  */
 export function SidebarComponent({
   chats,
@@ -366,7 +405,7 @@ export function SidebarComponent({
         status={statusOf(entry.chat)}
         task={taskOf?.(entry.chat, entry.members)}
       />
-      <Tree entry={entry} onOpen={onOpen} opened={opened} statusOf={statusOf} />
+      <Tree crew={crew} entry={entry} onOpen={onOpen} opened={opened} statusOf={statusOf} />
     </Fragment>
   );
   return (
