@@ -3,6 +3,7 @@ import type { OpenedRepository } from './repositories/opened.repository';
 import type { PeopleRepository } from './repositories/people.repository';
 import type { BranchesService } from './services/branches.service';
 import type { CastService } from './services/cast.service';
+import type { ContextService } from './services/context.service';
 import type { MineService } from './services/mine.service';
 import type { PersonService } from './services/person.service';
 
@@ -22,6 +23,9 @@ export type BranchesPort = Pick<BranchesService, 'execute'>;
 
 /** O elenco do projeto: os agentes que a pessoa usa nele. */
 export type CastPort = Pick<CastService, 'execute'>;
+
+/** As outras pastas do contexto de uma pasta, das que estão nesta máquina. */
+export type ContextPort = Pick<ContextService, 'execute'>;
 
 /** O que é da pessoa no projeto. */
 export type MinePort = Pick<MineService, 'execute'>;

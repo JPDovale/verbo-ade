@@ -162,6 +162,12 @@ export class ExecFileAdapter extends GitProvider {
     });
   }
 
+  override async origin(folder: string): Promise<Result<string | null, AppError>> {
+    const url = await this.run(folder, ['remote', 'get-url', 'origin']);
+    if (url.ok) return ok(url.value === '' ? null : url.value);
+    return url.error.code === 'git-failed' ? ok(null) : url;
+  }
+
   override async author(folder: string): Promise<Result<string | null, AppError>> {
     const name = await this.run(folder, ['config', 'user.name']);
     if (name.ok) return ok(name.value === '' ? null : name.value);

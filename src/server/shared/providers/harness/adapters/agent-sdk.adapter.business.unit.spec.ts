@@ -712,3 +712,34 @@ describe('AgentSdkAdapter.converse (steer)', () => {
     expect(refused.ok ? '' : refused.error.code).toBe('turn-ending');
   });
 });
+
+describe('AgentSdkAdapter.converse (context)', () => {
+  test('[CLAUDE-BUS-U25] the other folders of the context go to Claude Code as additional directories; without them, none', async () => {
+    const turn: Turn = {
+      prompt: 'Oi',
+      images: [],
+      cwd: '/repos/loja',
+      folders: ['/repos/api', '/repos/web'],
+      runtime: {
+        provider: 'claude-code',
+        model: 'claude-opus-5-5',
+        effort: 'high',
+        permissionMode: 'default',
+        allowedTools: [],
+        disallowedTools: [],
+      },
+      session: undefined,
+      mcp: [],
+      onStop: () => {},
+      ask: () => Promise.resolve({ kind: 'permission', decision: 'deny' }),
+    };
+    const { query, params } = querying(STATUS, success('ok'), STATUS, success('ok'));
+    const claude = adapter(scripted().runner, query);
+    await claude.converse(SUBSCRIPTION, turn, () => {});
+    await claude.converse(SUBSCRIPTION, { ...turn, folders: [] }, () => {});
+    expect(params.map((param) => param.options?.additionalDirectories)).toStrictEqual([
+      ['/repos/api', '/repos/web'],
+      undefined,
+    ]);
+  });
+});

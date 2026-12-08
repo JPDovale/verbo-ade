@@ -37,6 +37,8 @@ export abstract class GitProvider {
   abstract root(folder: string): Promise<Result<string, AppError>>;
   /** O `user.name` que o git usa na pasta (o do repositório, senão o global); `null` sem ele. */
   abstract author(folder: string): Promise<Result<string | null, AppError>>;
+  /** O endereço do `origin` do repositório da pasta; `null` quando ele não tem um. */
+  abstract origin(folder: string): Promise<Result<string | null, AppError>>;
   /** As branches locais e as remotas (`origin/…`), sem os `HEAD` simbólicos, em ordem alfabética. */
   abstract branches(folder: string): Promise<Result<readonly string[], AppError>>;
   /** A branch em que a pasta está; `null` com o HEAD solto (ou num repositório sem commit). */

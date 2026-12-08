@@ -25,6 +25,8 @@ export class FixedMock extends GitProvider {
   /** As referências buscadas no origin e o commit que cada uma deu (o da anotação, senão `<ref>@origin`). */
   readonly fetches: { folder: string; ref: string }[] = [];
   readonly remote = new Map<string, string>();
+  /** O `origin` de cada repositório (pela raiz; sem anotação, nenhum). */
+  readonly origins = new Map<string, string>();
   fetchError: AppError | undefined;
   /** Os commits que as buscas trouxeram (uma worktree pode nascer de um deles). */
   private readonly fetched = new Set<string>();
@@ -72,6 +74,11 @@ export class FixedMock extends GitProvider {
 
   override root(folder: string): Promise<Result<string, AppError>> {
     return Promise.resolve(this.rootOf(folder));
+  }
+
+  override origin(folder: string): Promise<Result<string | null, AppError>> {
+    const root = this.rootOf(folder);
+    return Promise.resolve(root.ok ? ok(this.origins.get(root.value) ?? null) : root);
   }
 
   override author(): Promise<Result<string | null, AppError>> {

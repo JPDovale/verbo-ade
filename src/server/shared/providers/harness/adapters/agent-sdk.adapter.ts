@@ -767,6 +767,10 @@ interface AuthStatus {
 }
 
 /** O Claude Code do Agent SDK, isolado por conta com `CLAUDE_CONFIG_DIR`. */
+/** As outras pastas do contexto do projeto: o Claude Code lê e edita nelas também. */
+const contextOptions = ({ folders = [] }: Turn): Pick<Options, 'additionalDirectories'> =>
+  folders.length === 0 ? {} : { additionalDirectories: [...folders] };
+
 export class AgentSdkAdapter extends HarnessProvider {
   readonly descriptor = DESCRIPTOR;
 
@@ -926,6 +930,7 @@ export class AgentSdkAdapter extends HarnessProvider {
       canUseTool: permitting(turn.ask, turn.delegated === true, turn.commands),
       ...commandHooks(turn.commands, this.options.longWait),
       cwd: turn.cwd,
+      ...contextOptions(turn),
       env: this.environment(account),
       pathToClaudeCodeExecutable: this.binary,
       settingSources: [],

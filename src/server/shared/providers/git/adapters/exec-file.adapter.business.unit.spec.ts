@@ -755,4 +755,11 @@ describe('ExecFileAdapter', () => {
     });
     expect(run(dir, 'rev-parse', 'HEAD')).toBe(head);
   });
+
+  test('[GITEFA-BUS-U46] the origin is the address of the remote origin, and a repository without one has none', async () => {
+    const { local, origin, adapter } = clones();
+    expect(await adapter.origin(join(local))).toStrictEqual({ ok: true, value: origin });
+    const alone = repository('sozinho');
+    expect(await adapter.origin(alone)).toStrictEqual({ ok: true, value: null });
+  });
 });

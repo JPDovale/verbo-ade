@@ -481,6 +481,11 @@ export interface Turn {
   readonly prompt: string;
   readonly images: readonly TurnImage[];
   readonly cwd: string;
+  /**
+   * As outras pastas do contexto do projeto (os outros repositórios que ele agrupa): o agente lê e
+   * escreve nelas também, além da pasta em que trabalha.
+   */
+  readonly folders?: readonly string[];
   /** O provedor, o modelo, o esforço e as permissões do chat. */
   readonly runtime: Runtime;
   /** A sessão do provedor a continuar; sem ela, uma conversa nova. */

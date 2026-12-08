@@ -27,6 +27,19 @@ const manifestSchema = z.strictObject({
   version: z.literal(1),
   name: z.string().min(1),
   base: branchSchema.optional(),
+  /**
+   * As outras pastas do contexto, quando este é o repositório principal (o que guarda os agentes, as
+   * salas e os gatilhos de todas): cada uma pelo endereço do `origin`, igual para todo o time, e um
+   * nome para mostrar. Onde cada uma está clonada é de cada máquina (no `projects.yaml` privado).
+   */
+  folders: z
+    .array(z.strictObject({ remote: z.string().min(1), name: z.string().min(1) }))
+    .optional(),
+  /**
+   * O `origin` do repositório principal do contexto, quando a estrutura saiu daqui para ele: quem
+   * abrir esta pasta sabe onde estão agora os agentes, as salas e os gatilhos.
+   */
+  context: z.string().min(1).optional(),
 });
 
 /**
@@ -43,10 +56,14 @@ const personFileSchema = z.strictObject({
   triggers: z.array(slugSchema).optional(),
 });
 
-/** O `projects.yaml` da pasta privada: os projetos abertos nesta máquina (os caminhos, que são dela). */
+/**
+ * O `projects.yaml` da pasta privada: os projetos abertos nesta máquina (os caminhos, que são dela) e
+ * onde cada repositório das pastas de um contexto está clonado aqui (pela chave do `origin`).
+ */
 const openedFileSchema = z.strictObject({
   version: z.literal(1),
   projects: z.array(projectPathSchema),
+  clones: z.record(z.string().min(1), projectPathSchema).optional(),
 });
 
 /**
@@ -59,7 +76,19 @@ export const projectSchema = z.strictObject({
   person: slugSchema.nullable(),
 });
 
+/**
+ * Uma pasta do contexto de um projeto: o `origin` dela, o nome e onde ela está nesta máquina (`null`
+ * enquanto ninguém disse onde está o clone dela aqui).
+ */
+export const contextFolderSchema = z.strictObject({
+  remote: z.string().min(1),
+  name: z.string().min(1),
+  path: projectPathSchema.nullable(),
+});
+
 export type Manifest = z.infer<typeof manifestSchema>;
+export type OpenedFile = z.infer<typeof openedFileSchema>;
+export type ContextFolder = z.infer<typeof contextFolderSchema>;
 export type Project = z.infer<typeof projectSchema>;
 
 /** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */

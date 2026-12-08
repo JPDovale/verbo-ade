@@ -115,4 +115,29 @@ describe('ConverseService', () => {
     expect(w.lanes.view(w.repo)).toStrictEqual({ running: [OCCUPANT], waiting: [] });
     expect(w.harness.calls.map((call) => call.method)).toStrictEqual(['converse', 'converse']);
   });
+
+  test('[CHCVRS-BUS-U03] in the folder of a project with a context, the turn frees the other folders and tells the agent which they are; in a copy of its own, the context stays out', async () => {
+    const w = world();
+    const nearby = [
+      { name: 'api', path: '/repos/api' },
+      { name: 'web', path: '/repos/web' },
+    ];
+    const converse = new ConverseService(w.runtimes, undefined, {
+      execute: () => Promise.resolve({ ok: true, value: nearby }),
+    });
+    await converse.execute({ ...run(w.repo), turn: { ...TURN, cwd: w.repo, instructions: 'Ag.' } });
+    await converse.execute({ ...run(w.repo), turn: { ...TURN, cwd: '/sandboxes/loja-1' } });
+    expect(
+      w.harness.calls.map((call) => [call.turn?.folders, call.turn?.instructions]),
+    ).toStrictEqual([
+      [
+        ['/repos/api', '/repos/web'],
+        [
+          'Ag.',
+          '## As pastas do contexto\nEste projeto agrupa outros repositórios, que você também pode ler e editar (cada um com o git dele):\n- api: `/repos/api`\n- web: `/repos/web`',
+        ].join('\n\n'),
+      ],
+      [undefined, undefined],
+    ]);
+  });
 });

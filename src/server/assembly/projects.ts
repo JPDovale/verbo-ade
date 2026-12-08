@@ -1,7 +1,10 @@
 import { AddHandler } from '../modules/projects/handlers/add.handler';
+import { AttachHandler } from '../modules/projects/handlers/attach.handler';
 import { BaseHandler } from '../modules/projects/handlers/base.handler';
 import { BranchesHandler } from '../modules/projects/handlers/branches.handler';
 import { ChooseHandler } from '../modules/projects/handlers/choose.handler';
+import { DetachHandler } from '../modules/projects/handlers/detach.handler';
+import { FoldersHandler } from '../modules/projects/handlers/folders.handler';
 import { ListHandler } from '../modules/projects/handlers/list.handler';
 import { MineHandler } from '../modules/projects/handlers/mine.handler';
 import { PickHandler } from '../modules/projects/handlers/pick.handler';
@@ -10,11 +13,15 @@ import { ManifestsRepository } from '../modules/projects/repositories/manifests.
 import { OpenedRepository } from '../modules/projects/repositories/opened.repository';
 import { PeopleRepository } from '../modules/projects/repositories/people.repository';
 import { AddService } from '../modules/projects/services/add.service';
+import { AttachService } from '../modules/projects/services/attach.service';
 import { BaseService } from '../modules/projects/services/base.service';
 import { BranchesService } from '../modules/projects/services/branches.service';
 import { CastService } from '../modules/projects/services/cast.service';
 import { ChooseService } from '../modules/projects/services/choose.service';
+import { ContextService } from '../modules/projects/services/context.service';
 import { DescribeService } from '../modules/projects/services/describe.service';
+import { DetachService } from '../modules/projects/services/detach.service';
+import { FoldersService } from '../modules/projects/services/folders.service';
 import { ListService } from '../modules/projects/services/list.service';
 import { MineService } from '../modules/projects/services/mine.service';
 import { PersonService } from '../modules/projects/services/person.service';
@@ -36,6 +43,8 @@ export interface Projects {
   readonly mine: MineService;
   readonly cast: CastService;
   readonly branches: BranchesService;
+  /** As outras pastas do contexto de uma pasta, das que estão nesta máquina. */
+  readonly context: ContextService;
 }
 
 /**
@@ -56,6 +65,8 @@ export function projects(
   const cast = new CastService(definitions, mine);
   const branches = new BranchesService(git, manifests);
   const describe = new DescribeService(manifests, person);
+  const folders = new FoldersService(git, manifests, opened);
+  const context = new ContextService(opened, folders, describe);
   return {
     handlers: [
       new ListHandler(new ListService(opened, describe)),
@@ -66,8 +77,11 @@ export function projects(
       new PickHandler(new PickService(person, people, cast, registry)),
       new BranchesHandler(branches),
       new BaseHandler(new BaseService(git, manifests, describe)),
+      new FoldersHandler(folders),
+      new AttachHandler(new AttachService(git, manifests, opened, folders)),
+      new DetachHandler(new DetachService(manifests, folders)),
     ],
     jobs: [],
-    exports: { opened, manifests, people, person, mine, cast, branches },
+    exports: { opened, manifests, people, person, mine, cast, branches, context },
   };
 }

@@ -57,4 +57,36 @@ describe('OpenedRepository', () => {
       },
     });
   });
+
+  test('[PJOPNR-BUS-U05] where each repository of a context is cloned stays beside the open projects, and opening or closing keeps it', () => {
+    const dir = root();
+    const opened = new OpenedRepository(new FsAdapter(dir));
+    opened.add('/home/ana/loja');
+    expect(opened.clone('github.com/ana/api', '/home/ana/api')).toStrictEqual({
+      ok: true,
+      value: { 'github.com/ana/api': '/home/ana/api' },
+    });
+    opened.add('/home/ana/web');
+    opened.remove('/home/ana/web');
+    expect(opened.clones()).toStrictEqual({
+      ok: true,
+      value: { 'github.com/ana/api': '/home/ana/api' },
+    });
+    expect(readFileSync(join(dir, 'projects.yaml'), 'utf8')).toBe(
+      'version: 1\nprojects:\n  - /home/ana/loja\nclones:\n  github.com/ana/api: /home/ana/api\n',
+    );
+  });
+
+  test('[PJOPNR-BUS-U06] replacing a project keeps its place in the list, and the new one leaves where it was', () => {
+    const opened = new OpenedRepository(new FsAdapter(root()));
+    ['/home/ana/a', '/home/ana/b', '/home/ana/c'].forEach((path) => opened.add(path));
+    expect(opened.replace('/home/ana/a', '/home/ana/c')).toStrictEqual({
+      ok: true,
+      value: ['/home/ana/c', '/home/ana/b'],
+    });
+    expect(new OpenedRepository(new FsAdapter(root())).clones()).toStrictEqual({
+      ok: true,
+      value: {},
+    });
+  });
 });

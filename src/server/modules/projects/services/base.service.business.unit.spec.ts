@@ -112,4 +112,17 @@ describe('BaseService', () => {
     });
     expect(readFileSync(join(repo, '.verbo/verbo.yaml'), 'utf8')).toBe('version: 0\n');
   });
+
+  test('[BASE1-BUS-U08] the rest of verbo.yaml (the folders of the context) stays when the base changes or leaves', async () => {
+    const folders = 'folders:\n  - remote: git@github.com:ana/api.git\n    name: api\n';
+    const repo = repoWith(`version: 1\nname: Loja\nbase: main\n${folders}`);
+    await serviceFor([repo]).execute(repo, 'develop');
+    expect(readFileSync(join(repo, '.verbo/verbo.yaml'), 'utf8')).toBe(
+      `version: 1\nname: Loja\nbase: develop\n${folders}`,
+    );
+    await serviceFor([repo]).execute(repo, null);
+    expect(readFileSync(join(repo, '.verbo/verbo.yaml'), 'utf8')).toBe(
+      `version: 1\nname: Loja\n${folders}`,
+    );
+  });
 });

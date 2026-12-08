@@ -1,12 +1,18 @@
 import { z } from 'zod';
 import { runtimeSchema, slugSchema } from '../schemas/agent.schema';
-import { branchSchema, projectPathSchema, projectSchema } from '../schemas/project.schema';
+import {
+  branchSchema,
+  contextFolderSchema,
+  projectPathSchema,
+  projectSchema,
+} from '../schemas/project.schema';
 import { findingSchema } from '../schemas/settings.schema';
 import { defineContract } from '../kernel/contract';
 
 const byPath = z.strictObject({ path: projectPathSchema });
 const runtimes = z.record(slugSchema, runtimeSchema);
 const accounts = z.record(slugSchema, slugSchema);
+const folders = z.strictObject({ folders: z.array(contextFolderSchema) });
 
 /**
  * Os projetos: repositórios git com a pasta `.verbo` (os agentes e as salas do projeto, versionados
@@ -68,5 +74,26 @@ export const projectsContract = defineContract('projects', {
   base: {
     input: z.strictObject({ path: projectPathSchema, branch: branchSchema.nullable() }),
     output: z.strictObject({ base: branchSchema.nullable() }),
+  },
+  /**
+   * As outras pastas do contexto do projeto (as do `verbo.yaml` dele), com onde cada uma está nesta
+   * máquina; um clone que ainda não foi indicado, mas está ao lado do projeto, é achado sozinho.
+   */
+  folders: { input: byPath, output: folders },
+  /**
+   * Junta ao contexto o repositório git que contém a pasta (pelo `origin` dele, gravado no
+   * `verbo.yaml` do projeto) ou, se ele já está no contexto, diz que o clone dele nesta máquina é este.
+   */
+  attach: {
+    input: z.strictObject({ path: projectPathSchema, folder: projectPathSchema }),
+    output: folders,
+  },
+  /** Tira do contexto o repositório desse `origin` (os arquivos dele ficam onde estão). */
+  detach: {
+    input: z.strictObject({
+      path: projectPathSchema,
+      remote: z.string().min(1, 'Diga o origin do repositório a tirar do contexto.'),
+    }),
+    output: folders,
   },
 });

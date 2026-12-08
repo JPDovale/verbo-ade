@@ -30,7 +30,11 @@ export class BaseService {
     if (!manifest.ok) return manifest;
     const described = await this.describe.execute(project);
     if (!described.ok) return described;
-    const kept = { version: 1, name: manifest.value?.name ?? described.value.name } as const;
+    // O resto do `verbo.yaml` (as pastas do contexto, por exemplo) fica como está.
+    const { base: _dropped, ...kept } = manifest.value ?? {
+      version: 1 as const,
+      name: described.value.name,
+    };
     const written = this.manifests.write(
       project,
       branch === null ? kept : { ...kept, base: branch },

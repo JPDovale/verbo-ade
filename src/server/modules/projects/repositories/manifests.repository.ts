@@ -25,8 +25,17 @@ export class ManifestsRepository {
     return ok(manifest.data);
   }
 
+  /** Grava o manifesto, sempre na mesma ordem dos campos (quem lê o diff no git agradece). */
   write(project: string, manifest: Manifest): Result<Manifest, AppError> {
-    const written = this.disk.writeData(`${verboFolderOf(project)}/${FILE}`, manifest);
+    const { version, name, base, folders, context } = manifest;
+    const ordered = {
+      version,
+      name,
+      ...(base === undefined ? {} : { base }),
+      ...(folders === undefined ? {} : { folders }),
+      ...(context === undefined ? {} : { context }),
+    };
+    const written = this.disk.writeData(`${verboFolderOf(project)}/${FILE}`, ordered);
     return written.ok ? ok(manifest) : written;
   }
 }
