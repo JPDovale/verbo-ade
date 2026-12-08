@@ -217,6 +217,7 @@ function toolsOf(
         turn.follow,
       ),
       new ApprovalToolsService(turn.asks, scope, base.clock, grants),
+      needs.metrics.runs,
     ),
     bench,
   );

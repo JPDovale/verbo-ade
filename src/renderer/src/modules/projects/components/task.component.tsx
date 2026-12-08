@@ -155,7 +155,10 @@ function Rounds({ task }: { readonly task: Task }): ReactElement {
   );
 }
 
-/** O agente que começou a tarefa e, numa iteração (a pessoa com ele, sem orquestrador), a marca. */
+/**
+ * O agente que começou a tarefa e, numa iteração (a pessoa com ele, sem orquestrador) ou numa
+ * revisão (de um PR que outro abriu), a marca.
+ */
 function Who({ task }: { readonly task: Task }): ReactElement {
   const { metrics } = useWording();
   return (
@@ -163,9 +166,9 @@ function Who({ task }: { readonly task: Task }): ReactElement {
       <Text inline size="small">
         {agentOf(task)}
       </Text>
-      {task.mode === 'iteration' && (
+      {task.mode !== 'flow' && (
         <Text inline size="small" tone="faint">
-          {metrics.iteration}
+          {metrics[task.mode]}
         </Text>
       )}
     </>
@@ -198,7 +201,7 @@ export function TaskComponent({
   const took = formats.duration(task.elapsedMs);
   const { calls } = task;
   const rounds = task.executions.length;
-  const who = task.mode === 'iteration' ? [agentOf(task), metrics.iteration] : [agentOf(task)];
+  const who = task.mode === 'flow' ? [agentOf(task)] : [agentOf(task), metrics[task.mode]];
   return (
     <Disclosure
       action={

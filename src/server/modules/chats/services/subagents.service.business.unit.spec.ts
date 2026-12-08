@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { ok } from '../../../../shared/kernel/result';
 import type { Runtime } from '../../../../shared/schemas/agent.schema';
 import type { AppTool, Chat, Launch, Reply } from '../../../../shared/schemas/chat.schema';
+import type { Tokens } from '../../../../shared/schemas/metrics.schema';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
@@ -25,6 +26,7 @@ import { CreateService } from './create.service';
 import { LineupService } from './lineup.service';
 import { SeatService } from './seat.service';
 import { RecruitService } from './recruit.service';
+import { AidesService } from './aides.service';
 import { SubagentsService } from './subagents.service';
 import { ScriptedMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { RuntimeService } from '../../connections/services/runtime.service';
@@ -97,6 +99,7 @@ function world(connections = true) {
   const create = new CreateService(transcripts, links, new FixedMock(AT), lineup);
   const records = new RecordsRepository(new FsAdapter(root()));
   const turns = new TurnsRepository();
+  const aided: { caller: string; tokens: Tokens }[] = [];
   const service = new SubagentsService(
     new OfferService(
       registry,
@@ -111,7 +114,10 @@ function world(connections = true) {
     transcripts,
     new FollowService(turns, new StopService(turns)),
   );
-  return { service, transcripts, links, turns, records };
+  const aides = new AidesService({ execute: () => ok(null) }, service, undefined, {
+    aid: (caller, tokens) => aided.push({ caller, tokens }),
+  });
+  return { service, aides, transcripts, links, turns, records, aided };
 }
 
 /** Um `launch` que anota o que cada subagente recebeu e responde com o que fez. */
@@ -416,5 +422,27 @@ describe('SubagentsService', () => {
     expect(await toolOf(w, silent)?.start({ subagents: [{ label: 'mudo', task: 'x' }] })).toBe(
       '## mudo (conversation: 2026-12-01-t4; claude-code, claude-opus-5-5)\nTerminou sem responder nada.',
     );
+  });
+
+  test('[SUBAG-BUS-U12] through the aides, the tokens of each subagent turn go to the call of the conversation that asked; a turn without them adds nothing', async () => {
+    const w = world();
+    const tokens: Tokens = { input: { total: 20, cacheRead: 4, cacheWrite: 1 }, output: 2 };
+    const measured: Launch = () =>
+      Promise.resolve(ok(Promise.resolve(ok({ ...replied('feito'), tokens }))));
+    const toolsOf = (launch: Launch) => {
+      const tools = w.aides.execute(CALLER, launch);
+      return tools.ok ? tools.value.find((tool) => tool.name === 'run_subagents') : undefined;
+    };
+    await toolsOf(measured)?.start({
+      subagents: [
+        { label: 'primeira', task: 'x' },
+        { label: 'segunda', task: 'y' },
+      ],
+    });
+    await toolsOf(silent)?.start({ subagents: [{ label: 'mudo', task: 'z' }] });
+    expect(w.aided).toStrictEqual([
+      { caller: CALLER.id, tokens },
+      { caller: CALLER.id, tokens },
+    ]);
   });
 });

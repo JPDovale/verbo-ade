@@ -37,6 +37,9 @@ export interface ExecutionsPort {
   readonly iterating: IteratingPort;
 }
 
+/** O trabalho dos subagentes, somado na chamada de quem os chamou. */
+export type AidPort = Pick<RunsRepository, 'aid'>;
+
 /** A ligação de um pull request ao chat e à tarefa dele. */
 export type LinkPort = LinkService;
 

@@ -152,6 +152,7 @@ export const ptCatalog: Wording = {
     measured: (measured, total) => `${measured} de ${total} turnos medidos`,
     history: 'Histórico',
     iteration: 'iteração',
+    review: 'revisão',
     more: 'Mostrar mais execuções',
     running: 'Em andamento',
     evalRounds: (total, failed) => `${total} rodadas de evals · ${failed} com falha`,

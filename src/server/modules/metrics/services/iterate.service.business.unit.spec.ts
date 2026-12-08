@@ -186,4 +186,48 @@ describe('IterateService', () => {
       [C, A, 'flow', ['polaris']],
     ]);
   });
+
+  test('[ITERAT-BUS-U04] reviewing a PR is one review task of the reviewed PR, the person answering goes on in it, and a subagent adds its tokens to the call that asked', () => {
+    const project = folder();
+    const disk = new FsAdapter('/');
+    const records = new RecordsRepository(disk);
+    new ManifestsRepository(disk).write(project, { name: 'Loja', version: 1 });
+    const runsClock = new ScriptedMock(AT, [A, ONE, B, TWO, C]);
+    const runs = new RunsRepository(new FsAdapter(folder()), disk, runsClock);
+    const track = tracking(runs, runsClock);
+    const review: Chat = {
+      ...chatFor(project, 'review', 'regulus'),
+      parent: undefined,
+      worktree: COPY,
+      review: { repository: 'ana/loja', number: 7, commit: 'c0ffee', login: 'ana' },
+    };
+    track.start.execute(review, 'review', false);
+    runs.aid('review', { input: { total: 30, cacheRead: 5, cacheWrite: null }, output: 3 });
+    runs.turn('review', { input: { total: 10, cacheRead: 0, cacheWrite: null }, output: 1 });
+    runs.finish('review', 'succeeded');
+    records.linkTask(project, { version: 1, taskId: A, url: URL, openedByAgent: false });
+    expect(track.iterating.execute(review)).toBe(true);
+    const answer = (): void => {
+      runs.humanStart(review);
+      track.iterate.execute(review);
+      runs.finish('review', 'succeeded');
+      runs.humanEnd('review');
+    };
+    answer();
+    answer();
+    expect(shapeOf(records, project)).toStrictEqual([
+      [A, A, 'review', ['regulus']],
+      [B, A, 'review', ['regulus']],
+      [C, A, 'review', ['regulus']],
+    ]);
+    const stored = records.runs(project);
+    assert(stored.ok);
+    const first = stored.value.find((run) => run.executionId === A);
+    expect(first?.pullRequests).toStrictEqual([{ url: URL, callId: 1, openedByAgent: false }]);
+    expect(first?.calls[0]?.tokens).toStrictEqual({
+      input: { total: 40, cacheRead: 5, cacheWrite: null },
+      output: 4,
+    });
+    expect(first?.calls[0]?.turns).toBe(1);
+  });
 });

@@ -91,6 +91,12 @@ function workedOf(executions: readonly Reported[]): number | null {
   return total;
 }
 
+/** Como a tarefa anda: revisão, se revisou um PR; só iteração, iteração; uma delegação, fluxo. */
+function modeOf(executions: readonly Reported[]): Task['mode'] {
+  if (executions.some((run) => run.mode === 'review')) return 'review';
+  return executions.every((run) => run.mode === 'iteration') ? 'iteration' : 'flow';
+}
+
 function taskOf(
   key: string,
   executions: readonly Reported[],
@@ -103,8 +109,7 @@ function taskOf(
   const finished = sorted.every((run) => run.finishedAt !== null);
   return {
     taskId: key,
-    // Uma delegação basta para a tarefa ser de fluxo; só iteração, ela é de iteração.
-    mode: sorted.every((run) => run.mode === 'iteration') ? 'iteration' : 'flow',
+    mode: modeOf(sorted),
     startedAt: first.startedAt,
     finishedAt: finished ? (sorted.at(-1)?.finishedAt ?? null) : null,
     elapsedMs: workedOf(sorted),
@@ -118,7 +123,8 @@ function taskOf(
  * Apura os desfechos só com os arquivos do clone, inclusive sem sessão local ou GitHub, e conta por
  * tarefa: as execuções do mesmo fluxo de agentes (a sala da conversa que o começou) são uma tarefa
  * só. Conversas da pessoa com um agente numa worktree, sem delegação, são tarefas de iteração;
- * fora de uma worktree, não viram execução nem tarefa.
+ * fora de uma worktree, não viram execução nem tarefa. A revisão de um PR por um agente é uma tarefa
+ * com o desfecho do PR revisado, fora da contagem dos desfechos.
  */
 export class ReportService {
   constructor(private readonly records: RecordsRepository) {}
@@ -145,7 +151,9 @@ export class ReportService {
       ([key, chain]) => taskOf(key, chain, recorded.value.get(key) ?? []) ?? [],
     );
     const summary: MetricsReport['summary'] = {};
-    for (const task of tasks) summary[task.verdict] = (summary[task.verdict] ?? 0) + 1;
+    // A revisão não conta: o PR dela já conta na tarefa que o abriu.
+    for (const task of tasks.filter((one) => one.mode !== 'review'))
+      summary[task.verdict] = (summary[task.verdict] ?? 0) + 1;
     return ok({
       summary,
       tasks: tasks.toSorted((a, b) => b.startedAt.localeCompare(a.startedAt)),

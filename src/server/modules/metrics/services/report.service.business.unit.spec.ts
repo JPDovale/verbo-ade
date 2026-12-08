@@ -258,4 +258,60 @@ describe('ReportService', () => {
       ['c'.repeat(32), 'flow'],
     ]);
   });
+
+  test('[REPORT-BUS-U06] a review is a review task with the verdict of the reviewed PR, out of the verdict count', () => {
+    const disk = new FsAdapter('/');
+    const own = mkdtempSync(join(tmpdir(), 'verbo-metrics-review-'));
+    new ManifestsRepository(disk).write(own, { name: 'Loja', version: 1 });
+    const records = new RecordsRepository(disk);
+    const call = {
+      id: 1,
+      parentId: null,
+      agent: 'regulus',
+      provider: 'claude-code',
+      model: null,
+      effort: null,
+      startedAt: AT,
+      finishedAt: AT,
+      durationMs: 1000,
+      status: 'succeeded',
+      turns: 1,
+      measuredTurns: 0,
+      tokens: null,
+      evals: [],
+    };
+    const base = { version: 1, startedAt: AT, finishedAt: AT, elapsedMs: 1000, calls: [call] };
+    const folder = `${verboFolderOf(own)}/metrics/runs/2026/11/28`;
+    const reviewed = { url: URL, callId: 1, openedByAgent: false };
+    for (const [id, mode, pullRequests] of [
+      ['a'.repeat(32), 'review', [reviewed]],
+      ['b'.repeat(32), 'review', [reviewed]],
+      ['c'.repeat(32), 'flow', []],
+    ] as const)
+      disk.publish(
+        `${folder}/${id}.json`,
+        JSON.stringify({
+          ...base,
+          executionId: id,
+          taskId: id.slice(0, 1).repeat(32),
+          mode,
+          pullRequests,
+        }),
+        true,
+      );
+    records.append(own, { version: 1, pullRequest: URL, kind: 'merged', at: AT, evidence: URL });
+    const report = new ReportService(records).execute(own);
+    rmSync(own, { recursive: true, force: true });
+    expect(
+      report.ok &&
+        report.value.tasks
+          .map((task) => [task.taskId.slice(0, 1), task.mode, task.verdict])
+          .toSorted(([a = ''], [b = '']) => a.localeCompare(b)),
+    ).toStrictEqual([
+      ['a', 'review', 'observing'],
+      ['b', 'review', 'observing'],
+      ['c', 'flow', 'no-pr'],
+    ]);
+    expect(report.ok && report.value.summary).toStrictEqual({ 'no-pr': 1 });
+  });
 });

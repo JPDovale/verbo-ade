@@ -211,6 +211,16 @@ export class RunsRepository {
     });
   }
 
+  /**
+   * O trabalho de um subagente entra na chamada de quem o chamou: os tokens do turno dele somam nos
+   * dela (sem turno a mais nela). Quem chamou sem chamada em andamento não conta nada.
+   */
+  aid(caller: string, tokens: Tokens): void {
+    this.update(caller, (_execution, call) => {
+      call.tokens = combined(call.tokens, tokens);
+    });
+  }
+
   evals(chat: string, results: readonly { readonly passed: boolean }[]): void {
     this.update(chat, (_execution, call) => {
       const passed = results.filter((result) => result.passed).length;

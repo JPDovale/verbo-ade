@@ -65,11 +65,12 @@ const executionSchema = z.strictObject({
    */
   taskId: id.optional(),
   /**
-   * Como a execução anda: num fluxo de agentes (uma delegação, o padrão quando falta) ou numa
+   * Como a execução anda: num fluxo de agentes (uma delegação, o padrão quando falta), numa
    * iteração, a pessoa conversando com o agente numa worktree, sem passar a um orquestrador (muitas
-   * mensagens dela, por natureza).
+   * mensagens dela, por natureza), ou numa revisão, o agente revisando um PR que outro abriu (o
+   * gatilho da fila dos pull requests): o PR revisado vem nos `pullRequests`, não aberto por ela.
    */
-  mode: z.enum(['flow', 'iteration']).optional(),
+  mode: z.enum(['flow', 'iteration', 'review']).optional(),
   startedAt: at,
   finishedAt: at.nullable(),
   elapsedMs: count.nullable(),
@@ -163,9 +164,10 @@ const taskSchema = z.strictObject({
   /**
    * Fluxo, quando algum agente recebeu a tarefa por delegação; iteração, quando ela só andou na
    * conversa da pessoa com o agente numa worktree. As interações humanas de uma iteração não entram
-   * nas dos fluxos automatizados.
+   * nas dos fluxos automatizados. Revisão, quando um agente revisou um PR que outro abriu: o desfecho
+   * dela é o do PR revisado, e ela não conta entre as tarefas (o PR já conta na tarefa que o abriu).
    */
-  mode: z.enum(['flow', 'iteration']),
+  mode: z.enum(['flow', 'iteration', 'review']),
   startedAt: at,
   finishedAt: at.nullable(),
   elapsedMs: count.nullable(),

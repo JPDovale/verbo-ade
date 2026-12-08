@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 import { ok, type Result } from '../../../../shared/kernel/result';
 import type { AppError } from '../../../../shared/kernel/error';
 import type { MetricsReport } from '../../../../shared/schemas/metrics.schema';
@@ -293,5 +293,36 @@ describe('SummaryService', () => {
       ok: false,
       error: { code: 'invalid-time-zone', message: 'Fuso desconhecido: Mars/Base.' },
     });
+  });
+
+  test('[SUMM0-BUS-U08] a review stays out of the task counts, the calendar and the pulls, but its tokens and its line in the history stay', () => {
+    const review: Task = {
+      ...task({
+        id: 'd',
+        startedAt: '2026-11-26T09:00:00.000Z',
+        elapsedMs: 10_000,
+        verdict: 'accepted',
+        calls: [call('regulus', 'large', 'succeeded')],
+        pulls: [{ ...MERGED, openedByAgent: false }],
+      }),
+      mode: 'review',
+    };
+    const reviewed = { ...REPORT, tasks: [review, ...REPORT.tasks] };
+    const answer = new SummaryService(new ReadyReport(reviewed), new FixedMock(NOW)).execute(
+      '/loja',
+      'America/Sao_Paulo',
+    );
+    const before = summary();
+    assert(answer.ok && before.ok);
+    expect(answer.value.overview).toStrictEqual(before.value.overview);
+    expect(answer.value.days).toStrictEqual(before.value.days);
+    expect(answer.value.weeks).toStrictEqual(before.value.weeks);
+    expect(answer.value.agents.map((row) => row.agent)).toContain('regulus');
+    expect(answer.value.history.tasks.map((one) => one.mode)).toStrictEqual([
+      'review',
+      'flow',
+      'flow',
+      'flow',
+    ]);
   });
 });

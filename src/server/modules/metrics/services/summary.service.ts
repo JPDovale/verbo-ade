@@ -299,12 +299,15 @@ export class SummaryService {
     if (!now.ok) return now;
     const at = Date.parse(now.value);
     const day = dayOf(timeZone);
-    const { tasks } = report.value;
+    const { summary, tasks } = report.value;
+    // As revisões ficam fora das contas das tarefas (o PR revisado conta na tarefa que o abriu); os
+    // tokens e o histórico as têm.
+    const counted = tasks.filter((task) => task.mode !== 'review');
     return ok({
-      overview: overviewOf(report.value),
-      days: daysOf(tasks, at, day),
-      weeks: weeksOf(tasks, at, day),
-      interactions: interactionsOf(tasks),
+      overview: overviewOf({ summary, tasks: counted }),
+      days: daysOf(counted, at, day),
+      weeks: weeksOf(counted, at, day),
+      interactions: interactionsOf(counted),
       agents: agentsOf(tasks),
       history: historyOf(tasks, limit),
     });

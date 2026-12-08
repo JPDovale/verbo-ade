@@ -41,6 +41,8 @@ export interface MetricsWording {
   readonly history: string;
   /** A marca de uma tarefa de iteração (a pessoa com o agente numa worktree, sem orquestrador). */
   readonly iteration: string;
+  /** A marca de uma revisão (um agente revisando um PR que outro abriu). */
+  readonly review: string;
   readonly more: string;
   readonly running: string;
   readonly evalRounds: (total: string, failed: string) => string;
@@ -415,6 +417,7 @@ export const enCatalog: Wording = {
     measured: (measured, total) => `${measured} of ${total} turns metered`,
     history: 'History',
     iteration: 'iteration',
+    review: 'review',
     more: 'Show more executions',
     running: 'Running',
     evalRounds: (total, failed) => `${total} eval rounds · ${failed} failed`,
