@@ -50,6 +50,7 @@ import {
   Play,
   Plus,
   Settings,
+  Folder,
   FolderCog,
   FolderOpen,
   Search,
@@ -80,6 +81,7 @@ const ICONS = {
   closedPull: GitPullRequestClosed,
   settings: Settings,
   /** As configurações da pessoa num projeto. */
+  folder: Folder,
   projectSettings: FolderCog,
   newProject: FolderOpen,
   /** Procurar numa lista (as conversas). */

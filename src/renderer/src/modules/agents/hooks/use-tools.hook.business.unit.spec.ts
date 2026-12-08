@@ -7,7 +7,10 @@ import { useTools } from './use-tools.hook';
 function toolsOf(root: string | undefined, title: string) {
   return renderHook(() => {
     const tiles = useTiles();
-    return { tiles, tools: useTools({ root, sandboxes: [], header: { title } }, tiles) };
+    return {
+      tiles,
+      tools: useTools({ root, sandboxes: [], folders: [], header: { title } }, tiles),
+    };
   });
 }
 

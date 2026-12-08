@@ -13,9 +13,11 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Connection } from '../../../../../shared/schemas/connection.schema';
 import { useBranches } from '../hooks/use-branches.hook';
+import { useFolders } from '../hooks/use-folders.hook';
 import type { AgentSeat, Seats } from '../hooks/use-seats.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { BaseComponent } from './base.component';
+import { FoldersComponent } from './folders.component';
 
 /** A escolha da conta de um agente: as contas do provedor dele, a escolhida marcada. */
 function Picker({
@@ -134,7 +136,7 @@ export interface MineWindowProps {
 }
 
 /**
- * As configurações do projeto, numa janela: a branch base (do time todo), para a pessoa, cada
+ * As configurações do projeto, numa janela: a branch base e as pastas do contexto (do time todo), para a pessoa, cada
  * agente com o provedor com que roda para ela e a conta, e a revisão dos pull requests (o agente que
  * revisa a fila deles, um de cada vez). Com mais de uma conta do provedor, um seletor escolhe qual (gravada em
  * `.verbo/people/<pessoa>.yaml`); enquanto ninguém escolhe, o agente fica pendente e não roda.
@@ -150,6 +152,7 @@ export function MineWindowComponent({
 }: MineWindowProps): ReactElement {
   const wording = useWording();
   const branches = useBranches(project);
+  const folders = useFolders(project);
   const { mine, connections } = seats;
   const [error, setError] = useState<string | undefined>();
   const person = mine.state.status === 'ready' ? mine.state.person : undefined;
@@ -169,6 +172,7 @@ export function MineWindowComponent({
     >
       <Stack align="stretch" gap="small">
         <BaseComponent branches={branches} />
+        <FoldersComponent folders={folders} />
         <Text size="small" tone="muted">
           {wording.yourSettingsHint}
         </Text>

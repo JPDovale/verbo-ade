@@ -135,6 +135,14 @@ export interface Wording {
   /** A branch de onde os sandboxes saem quando não se diz outra. */
   readonly base: string;
   readonly baseHint: string;
+  /** As outras pastas do contexto, nas configurações do projeto. */
+  readonly contextFolders: string;
+  readonly contextFoldersHint: string;
+  /** Uma pasta do contexto que ainda não foi indicada nesta máquina. */
+  readonly notHere: string;
+  readonly locate: string;
+  readonly attachFolder: string;
+  readonly detachFolder: (name: string) => string;
   readonly branchesFailed: string;
   readonly sandboxes: string;
   readonly worktrees: string;
@@ -358,6 +366,13 @@ export const enCatalog: Wording = {
   noAgents: 'This project has no agents yet.',
   base: 'Base branch',
   baseHint: 'Where new sandboxes start from. Saved in .verbo/verbo.yaml, for the whole team.',
+  contextFolders: 'Context folders',
+  contextFoldersHint:
+    'Other repositories this project groups. Its agents read and edit them too; the list lives in the verbo.yaml of this repository, for the whole team.',
+  notHere: 'Not found on this machine',
+  locate: 'Point to it',
+  attachFolder: 'Add folder',
+  detachFolder: (name) => `Remove ${name} from the context`,
   branchesFailed: 'Could not read the branches.',
   sandboxes: 'Sandboxes',
   worktrees: 'Worktrees',

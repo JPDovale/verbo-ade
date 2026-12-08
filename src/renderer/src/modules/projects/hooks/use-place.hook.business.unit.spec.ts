@@ -9,13 +9,17 @@ import { usePlace } from './use-place.hook';
 const shop: Project = { path: '/home/ana/loja', name: 'Loja', person: 'ana' };
 const blog: Project = { path: '/home/ana/blog', name: 'Blog', person: null };
 
-/** A ponte de verdade, com os projetos dados (mudáveis) e nenhum sandbox. */
+/** A ponte de verdade, com os projetos dados (mudáveis), nenhum sandbox e nenhuma outra pasta. */
 function mainAnswering(answers: Record<string, unknown>): string[] {
   const channels: string[] = [];
   window.verbo = bridgeOf(verboContracts, (channel) => {
     channels.push(channel);
     return Promise.resolve(
-      { 'sandboxes:list': ok({ sandboxes: [] }), ...answers }[channel] ?? ok({}),
+      {
+        'sandboxes:list': ok({ sandboxes: [] }),
+        'projects:folders': ok({ folders: [] }),
+        ...answers,
+      }[channel] ?? ok({}),
     );
   });
   return channels;
@@ -69,7 +73,23 @@ describe('usePlace', () => {
     expect(result.current.group).toStrictEqual({
       root: shop.path,
       sandboxes: [],
+      folders: [],
       header: { title: 'Loja', detail: 'ana' },
     });
+  });
+
+  test('[PJPLCH-BUS-U04] the chosen project brings the other folders of its context found on this machine', async () => {
+    localStorage.setItem('verbo-ade.place', shop.path);
+    mainAnswering({
+      'projects:list': ok({ projects: [shop], invalid: [] }),
+      'projects:folders': ok({
+        folders: [
+          { remote: 'git@github.com:ana/api.git', name: 'api', path: '/home/ana/api' },
+          { remote: 'git@github.com:ana/web.git', name: 'web', path: null },
+        ],
+      }),
+    });
+    const { result } = renderHook(() => usePlace());
+    await waitFor(() => expect(result.current.group.folders).toStrictEqual(['/home/ana/api']));
   });
 });

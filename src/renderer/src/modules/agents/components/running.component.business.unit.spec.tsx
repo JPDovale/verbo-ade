@@ -76,7 +76,7 @@ function Harness({ root }: { readonly root?: string }) {
     <>
       <RunningComponent
         chats={undefined}
-        group={{ root, sandboxes: [], header: { title: 'Loja' } }}
+        group={{ root, sandboxes: [], folders: [], header: { title: 'Loja' } }}
         onOpen={(context) => setAsked(JSON.stringify(context))}
       />
       <output data-asked>{asked}</output>

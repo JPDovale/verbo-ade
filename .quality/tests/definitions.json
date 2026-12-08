@@ -2188,6 +2188,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/projects/components/folders.component.tsx": {
+      "code": "PJFLDC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/projects/components/metrics-activity.component.tsx": {
       "code": "METR1",
       "categories": {
@@ -2469,6 +2478,15 @@
     },
     "src/renderer/src/modules/projects/hooks/use-dock.hook.ts": {
       "code": "USEDO",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-folders.hook.ts": {
+      "code": "PJFLDR",
       "categories": {
         "business": true,
         "validation": false,

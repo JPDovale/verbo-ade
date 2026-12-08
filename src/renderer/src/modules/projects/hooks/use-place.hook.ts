@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
+import { useFolders } from './use-folders.hook';
 import { useOpened, type Opened } from './use-opened.hook';
 import { useSandboxes, type Sandboxes } from './use-sandboxes.hook';
 import { useWording } from './use-wording.hook';
@@ -13,6 +14,8 @@ export interface PlaceGroup {
   /** A raiz do projeto; sem ela, a pasta pessoal (`~/.verbo-ade`). */
   readonly root: string | undefined;
   readonly sandboxes: readonly Sandbox[];
+  /** Onde estão, nesta máquina, as outras pastas do contexto do projeto (nenhuma na pasta pessoal). */
+  readonly folders: readonly string[];
   /** O nome do lugar (o do projeto ou o da pasta pessoal) e o detalhe dele. */
   readonly header: { readonly title: string; readonly detail?: string | undefined };
 }
@@ -38,18 +41,20 @@ export interface Place {
 /** O lugar como a barra o desenha. */
 function groupOf(
   current: Project | undefined,
-  sandboxes: Sandboxes,
+  { sandboxes, folders }: { readonly sandboxes: Sandboxes; readonly folders: readonly string[] },
   wording: ReturnType<typeof useWording>,
 ): PlaceGroup {
   if (current === undefined)
     return {
       root: undefined,
       sandboxes: [],
+      folders: [],
       header: { title: wording.personal, detail: wording.personalDetail },
     };
   return {
     root: current.path,
     sandboxes: sandboxes.of(current.path),
+    folders,
     header: { title: current.name, detail: current.person ?? wording.noPerson },
   };
 }
@@ -76,12 +81,13 @@ export function usePlace(): Place {
     setRoot(next ?? '');
   };
   const current = root === '' ? undefined : find(projects, root);
+  const folders = useFolders(current?.path);
   return {
     opened,
     sandboxes,
     loading: opened.state.status === 'loading',
     current,
-    group: groupOf(current, sandboxes, wording),
+    group: groupOf(current, { sandboxes, folders: folders.here }, wording),
     choose,
     open: (title) =>
       void opened.open(title).then(({ project, error: failed }) => {

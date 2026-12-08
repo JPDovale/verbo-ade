@@ -78,11 +78,14 @@ function Harness({
   root,
   header = { title: 'Loja' },
   asked = [],
+  nearby = [],
 }: {
   readonly root?: string;
   readonly header?: { readonly title: string };
   /** O que os botões de fora das conversas pediram (abrir outro projeto). */
   readonly asked?: string[];
+  /** As outras pastas do contexto, nesta máquina. */
+  readonly nearby?: readonly string[];
 }) {
   const tiles = useTiles();
   return (
@@ -100,6 +103,7 @@ function Harness({
         group={{
           root,
           sandboxes: [],
+          folders: nearby,
           header,
         }}
         onNewProject={() => asked.push('projeto')}
@@ -212,6 +216,16 @@ describe('GroupComponent', () => {
     expect(view.queryByRole('dialog')).toBe(null);
     fireEvent.click(view.getByRole('button', { name: 'New project' }));
     expect(asked).toStrictEqual(['projeto']);
+    unmount();
+  });
+
+  test('[GROUP-BUS-U07] the chats of the other folders of the context are chats of the project too', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering();
+    const { container, unmount } = render(<Harness nearby={['/repos/api']} root="/loja" />);
+    expect(await within(container).findByText('chats de /loja,/repos/api[]')).toBeInstanceOf(
+      HTMLElement,
+    );
     unmount();
   });
 });

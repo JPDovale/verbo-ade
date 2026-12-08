@@ -17,9 +17,12 @@ export interface GroupProps {
   readonly onNewProject: () => void;
 }
 
-/** As pastas cujos chats são do grupo: a raiz e as dos sandboxes dela (pessoal, os sem projeto). */
-function foldersOf({ root, sandboxes }: PlaceGroup): (string | undefined)[] {
-  return [root, ...sandboxes.map((sandbox) => sandbox.path)];
+/**
+ * As pastas cujos chats são do grupo: a raiz, as dos sandboxes dela e as outras pastas do contexto
+ * (pessoal, os sem projeto).
+ */
+function foldersOf({ root, sandboxes, folders }: PlaceGroup): (string | undefined)[] {
+  return [root, ...sandboxes.map((sandbox) => sandbox.path), ...folders];
 }
 
 /**

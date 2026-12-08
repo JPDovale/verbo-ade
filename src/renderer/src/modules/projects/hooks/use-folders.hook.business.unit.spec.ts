@@ -1,0 +1,84 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { fail, ok } from '../../../../../shared/kernel/result';
+import { useFolders } from './use-folders.hook';
+
+interface Call {
+  readonly channel: string;
+  readonly input: unknown;
+}
+
+/** A ponte de verdade, com o servidor respondendo por canal e anotando cada chamada. */
+function mainAnswering(answers: Record<string, unknown>): Call[] {
+  const calls: Call[] = [];
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
+    calls.push({ channel, input });
+    return Promise.resolve(answers[channel]);
+  });
+  return calls;
+}
+
+const shop = '/home/ana/loja';
+const API = { remote: 'git@github.com:ana/api.git', name: 'api', path: '/home/ana/api' };
+const WEB = { remote: 'git@github.com:ana/web.git', name: 'web', path: null };
+
+describe('useFolders', () => {
+  test('[PJFLDR-BUS-U01] lists the folders of the context, and here only the ones found on this machine; the personal folder has none and asks nothing', async () => {
+    const calls = mainAnswering({ 'projects:folders': ok({ folders: [API, WEB] }) });
+    const { result } = renderHook(() => useFolders(shop));
+    expect(result.current.state).toStrictEqual({ status: 'loading' });
+    await waitFor(() => expect(result.current.here).toStrictEqual(['/home/ana/api']));
+    expect(result.current.state).toStrictEqual({ status: 'ready', folders: [API, WEB] });
+    const personal = renderHook(() => useFolders());
+    expect(personal.result.current.state).toStrictEqual({ status: 'ready', folders: [] });
+    expect(calls).toStrictEqual([{ channel: 'projects:folders', input: { path: shop } }]);
+  });
+
+  test('[PJFLDR-BUS-U02] attach asks for the folder and joins it; every reader of the context reads again; a cancelled dialog does nothing', async () => {
+    const answers: Record<string, unknown> = {
+      'projects:folders': ok({ folders: [] }),
+      'window:folder': ok({ path: '/home/ana/api' }),
+      'projects:attach': ok({ folders: [API] }),
+    };
+    const calls = mainAnswering(answers);
+    const settings = renderHook(() => useFolders(shop));
+    const sidebar = renderHook(() => useFolders(shop));
+    await waitFor(() => expect(sidebar.result.current.state.status).toBe('ready'));
+    answers['projects:folders'] = ok({ folders: [API] });
+    let failure: unknown = 'nada';
+    await act(async () => {
+      failure = await settings.result.current.attach('Adicionar pasta');
+    });
+    expect(failure).toBe(undefined);
+    await waitFor(() => expect(sidebar.result.current.here).toStrictEqual(['/home/ana/api']));
+    expect(calls.slice(2, 4)).toStrictEqual([
+      { channel: 'window:folder', input: { title: 'Adicionar pasta' } },
+      { channel: 'projects:attach', input: { path: shop, folder: '/home/ana/api' } },
+    ]);
+    answers['window:folder'] = ok({ path: null });
+    const before = calls.length;
+    await act(async () => {
+      failure = await settings.result.current.attach('Adicionar pasta');
+    });
+    expect(calls.slice(before).map((call) => call.channel)).toStrictEqual(['window:folder']);
+  });
+
+  test('[PJFLDR-BUS-U03] a refused join or removal hands back the error; folders that do not come are the failed state', async () => {
+    const refused = { code: 'no-origin', message: 'O repositório não tem origin.' };
+    mainAnswering({
+      'projects:folders': fail(refused),
+      'window:folder': ok({ path: '/home/ana/solto' }),
+      'projects:attach': fail(refused),
+      'projects:detach': fail(refused),
+    });
+    const { result } = renderHook(() => useFolders(shop));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: refused }),
+    );
+    expect(result.current.here).toStrictEqual([]);
+    expect(await result.current.attach('Adicionar pasta')).toStrictEqual(refused);
+    expect(await result.current.detach(API.remote)).toStrictEqual(refused);
+  });
+});

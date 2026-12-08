@@ -41,6 +41,13 @@ export const ptCatalog: Wording = {
   noAgents: 'Este projeto ainda não tem agentes.',
   base: 'Branch base',
   baseHint: 'De onde os sandboxes novos saem. Fica no .verbo/verbo.yaml, para o time todo.',
+  contextFolders: 'Pastas do contexto',
+  contextFoldersHint:
+    'Outros repositórios que este projeto agrupa. Os agentes dele leem e editam neles também; a lista fica no verbo.yaml deste repositório, para o time todo.',
+  notHere: 'Não encontrada nesta máquina',
+  locate: 'Indicar onde está',
+  attachFolder: 'Adicionar pasta',
+  detachFolder: (name) => `Tirar ${name} do contexto`,
   branchesFailed: 'Não deu para ler as branches.',
   sandboxes: 'Sandboxes',
   worktrees: 'Worktrees',
