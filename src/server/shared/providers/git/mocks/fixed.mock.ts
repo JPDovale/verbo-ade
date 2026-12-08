@@ -35,6 +35,13 @@ export class FixedMock extends GitProvider {
   readonly contents = new Map<string, string>();
   /** O commit do HEAD de cada pasta (sem anotação, `head:<pasta>`). */
   readonly heads = new Map<string, string>();
+  /**
+   * As pastas com mudança a commitar: um commit leva a mudança da pasta (`commit-1`, `commit-2`…,
+   * anotados em `commits`); sem mudança, nada (`null`).
+   */
+  readonly changed = new Set<string>();
+  readonly commits: { folder: string; paths: readonly string[]; message: string }[] = [];
+  commitError: AppError | undefined;
   /** A base dada em cada pergunta pelo que há sem salvar. */
   readonly bases: (string | null)[] = [];
   private taken = 0;
@@ -190,5 +197,16 @@ export class FixedMock extends GitProvider {
       );
     this.renames.push({ path, name });
     return Promise.resolve(ok(name));
+  }
+
+  override commit(
+    folder: string,
+    paths: readonly string[],
+    message: string,
+  ): Promise<Result<string | null, AppError>> {
+    if (this.commitError !== undefined) return Promise.resolve(fail(this.commitError));
+    if (!this.changed.delete(folder)) return Promise.resolve(ok(null));
+    this.commits.push({ folder, paths, message });
+    return Promise.resolve(ok(`commit-${String(this.commits.length)}`));
   }
 }

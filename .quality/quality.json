@@ -196,7 +196,7 @@
       "connections": [],
       "host": ["chats"],
       "machine": [],
-      "metrics": ["code-host"],
+      "metrics": ["code-host", "projects"],
       "projects": ["agents", "connections"],
       "rooms": ["agents"],
       "sandboxes": ["connections", "metrics", "projects"],

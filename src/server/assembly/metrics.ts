@@ -1,6 +1,7 @@
 import { metricsEvents } from '../../shared/contracts/metrics.contract';
-import { cycle } from '../../shared/kernel/background';
+import { background, cycle } from '../../shared/kernel/background';
 import type { Job } from '../../shared/kernel/job';
+import { verboFolderOf } from '../../shared/kernel/place';
 import { ok } from '../../shared/kernel/result';
 import { PullHandler } from '../modules/metrics/handlers/pull.handler';
 import { PullsHandler } from '../modules/metrics/handlers/pulls.handler';
@@ -16,6 +17,7 @@ import { DetailsService } from '../modules/metrics/services/details.service';
 import { IterateService } from '../modules/metrics/services/iterate.service';
 import { IteratingService } from '../modules/metrics/services/iterating.service';
 import { LinkService } from '../modules/metrics/services/link.service';
+import { PublishService } from '../modules/metrics/services/publish.service';
 import { PullsService } from '../modules/metrics/services/pulls.service';
 import { ReportService } from '../modules/metrics/services/report.service';
 import { SettleService } from '../modules/metrics/services/settle.service';
@@ -23,6 +25,7 @@ import { SummaryService } from '../modules/metrics/services/summary.service';
 import { StartService } from '../modules/metrics/services/start.service';
 import { SyncService } from '../modules/metrics/services/sync.service';
 import { SystemAdapter } from '../shared/providers/clock/adapters/system.adapter';
+import { WatchedAdapter } from '../shared/providers/documents/adapters/watched.adapter';
 import type { Assembled, Base } from './base';
 import type { CodeHost } from './code-host';
 import type { Projects } from './projects';
@@ -40,7 +43,14 @@ export interface Metrics {
   readonly pulls: PullsRepository;
   readonly settle: SettleService;
   readonly sync: SyncService;
+  readonly publish: PublishService;
   readonly report: ReportService;
+}
+
+/** Publica as métricas do projeto no Git dele; uma falha fica no registro (a próxima tenta de novo). */
+async function published(base: Base, publish: PublishService, project: string): Promise<void> {
+  const done = await publish.execute(project);
+  if (!done.ok) survival.note(base.log, 'metrics', done.error.message, 'warn');
 }
 
 /** De quanto em quanto tempo os pull requests dos projetos abertos são conferidos (5 minutos). */
@@ -48,7 +58,8 @@ const METRICS_MS = 5 * 60_000;
 
 /**
  * O acompanhamento das métricas: as execuções terminadas vão para o projeto, os PRs vinculados
- * entram nas tarefas deles e, de 5 em 5 minutos, os PRs dos projetos abertos são observados de novo.
+ * entram nas tarefas deles e, de 5 em 5 minutos, os PRs dos projetos abertos são observados de novo
+ * e o que ficou sem commit (ou sem envio) nas métricas deles vai para o Git.
  */
 function metricsJob(base: Base, measures: Metrics, { opened }: Pick<Projects, 'opened'>): Job {
   const stop = new AbortController();
@@ -62,6 +73,7 @@ function metricsJob(base: Base, measures: Metrics, { opened }: Pick<Projects, 'o
       const known = measures.pulls.forProject(project);
       const refreshed = await measures.sync.execute(project, false, known);
       if (!refreshed.ok) survival.note(base.log, 'metrics', refreshed.error.message, 'warn');
+      await published(base, measures.publish, project);
     }
     base.transport.publish(metricsEvents.changed, {});
     await base.clock.sleep(METRICS_MS);
@@ -86,16 +98,26 @@ function metricsJob(base: Base, measures: Metrics, { opened }: Pick<Projects, 'o
 
 /**
  * As métricas: as execuções dos agentes (gravadas na pasta privada e, terminadas, no projeto), os
- * pull requests ligados às tarefas e a observação deles pelo code-host.
+ * pull requests ligados às tarefas e a observação deles pelo code-host. Cada gravação no projeto vai,
+ * logo depois, num commit na branch base e para o origin.
  */
 export function metrics(
   base: Base,
   { host, accounts }: CodeHost,
-  projects: Pick<Projects, 'opened'>,
+  projects: Pick<Projects, 'opened' | 'branches'>,
 ): Assembled<Metrics> {
   const { clock } = base;
-  const runs = new RunsRepository(base.documents, base.disk, new SystemAdapter(16));
-  const records = new RecordsRepository(base.disk);
+  const crashed = survival.crashed(base.log, 'metrics');
+  const publish = new PublishService(base.git, projects.branches, clock);
+  const disk = new WatchedAdapter(base.disk, (path) => {
+    const all = projects.opened.all();
+    const project = (all.ok ? all.value : []).find((opened) =>
+      path.startsWith(`${verboFolderOf(opened)}/metrics/`),
+    );
+    if (project !== undefined) background(() => published(base, publish, project), crashed);
+  });
+  const runs = new RunsRepository(base.documents, disk, new SystemAdapter(16));
+  const records = new RecordsRepository(disk);
   const pulls = new PullsRepository(base.documents);
   const begin = new BeginService(runs);
   const exported: Metrics = {
@@ -111,6 +133,7 @@ export function metrics(
     pulls,
     settle: new SettleService(pulls, runs, records),
     sync: new SyncService(records, host, accounts, clock),
+    publish,
     report: new ReportService(records),
   };
   return {
