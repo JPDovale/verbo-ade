@@ -1,0 +1,50 @@
+import { z } from 'zod';
+import { defineContract } from '../kernel/contract';
+import { defineEvents } from '../kernel/events';
+import {
+  pcmChunkSchema,
+  recordingIdSchema,
+  recordingSchema,
+  speechModelSchema,
+} from '../schemas/transcription.schema';
+
+const byId = z.strictObject({ id: recordingIdSchema });
+
+/**
+ * A transcrição de voz: a pessoa grava no chat, o áudio vai em pedaços para o servidor (gravados no
+ * disco assim que chegam) e, ao parar, o modelo de fala desta máquina o transforma em texto. As
+ * gravações ficam guardadas: uma que se perdeu (o app caiu, a transcrição falhou) é achada e
+ * transcrita de novo em Configurações.
+ */
+export const transcriptionContract = defineContract('transcription', {
+  /** O modelo de fala nesta máquina: se já foi baixado, e quanto do download já chegou. */
+  model: { input: z.strictObject({}), output: speechModelSchema },
+  /** Começa a baixar o modelo (uma vez só, mesmo com dois pedidos), e devolve como ele está. */
+  download: { input: z.strictObject({}), output: speechModelSchema },
+  /** Começa uma gravação nova; uma que ainda estava gravando fica interrompida. */
+  start: { input: z.strictObject({}), output: recordingSchema },
+  /** Um pedaço de áudio da gravação, na ordem (`sequence` começa em 0). */
+  append: {
+    input: byId.extend({ sequence: z.number().int().min(0), data: pcmChunkSchema }),
+    output: recordingSchema,
+  },
+  /**
+   * Transcreve a gravação com o que chegou dela: parar de gravar é isso. Também serve para
+   * transcrever de novo uma que falhou ou foi interrompida. Devolve a gravação já com o texto.
+   */
+  transcribe: { input: byId, output: recordingSchema },
+  /** As gravações guardadas, da mais nova para a mais velha. */
+  list: {
+    input: z.strictObject({}),
+    output: z.strictObject({ recordings: z.array(recordingSchema) }),
+  },
+  /** O áudio de uma gravação, num WAV em base64, para ouvir. */
+  audio: { input: byId, output: z.strictObject({ data: z.string() }) },
+  /** Apaga a gravação: o áudio e o texto. */
+  remove: { input: byId, output: byId },
+});
+
+/** O que o servidor avisa: `changed`, uma gravação ou o modelo mudou (quem mostra relê). */
+export const transcriptionEvents = defineEvents('transcription', {
+  changed: z.strictObject({}),
+});

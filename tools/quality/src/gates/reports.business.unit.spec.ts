@@ -308,6 +308,7 @@ describe('knipConfig', () => {
           ignore: ['src/**/*.spec.{ts,tsx}', 'src/**/*.mock.ts'],
           ignoreDependencies: [
             '@testing-library/dom',
+            'sherpa-onnx-node',
             'tailwindcss',
             '@fontsource-variable/geist',
             '@fontsource-variable/geist-mono',
@@ -333,6 +334,7 @@ describe('knipConfig', () => {
           ignore: [],
           ignoreDependencies: [
             '@testing-library/dom',
+            'sherpa-onnx-node',
             'tailwindcss',
             '@fontsource-variable/geist',
             '@fontsource-variable/geist-mono',

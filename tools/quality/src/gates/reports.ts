@@ -164,9 +164,11 @@ export function knipConfig(withSpecs: boolean): Record<string, unknown> {
         project: ['src/**/*.{ts,tsx}', '*.config.mts'],
         ignore: withSpecs ? [] : SPECS,
         // Par do @testing-library/react: instalado para ele, nunca importado. O tailwindcss e as fontes
-        // entram pelo CSS (os `@import` do tokens.css), que o Knip não lê.
+        // entram pelo CSS (os `@import` do tokens.css), que o Knip não lê. O addon do modelo de fala
+        // só é carregado na primeira transcrição (`createRequire`, no adapter), que o Knip não segue.
         ignoreDependencies: [
           '@testing-library/dom',
+          'sherpa-onnx-node',
           'tailwindcss',
           '@fontsource-variable/geist',
           '@fontsource-variable/geist-mono',

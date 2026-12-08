@@ -29,7 +29,8 @@
       "src/server/assembly/settings.ts": "A fábrica do módulo de configurações: a disposição, a aparência e o compositor, chamada pelo index.ts.",
       "src/server/assembly/tests.ts": "A fábrica do módulo de testes: a fila, as vagas, as baterias e os evals, chamada pelo index.ts.",
       "src/server/assembly/host.ts": "A fábrica do módulo do host: a identidade do servidor, o estado, o reinício e o atendimento no socket, chamada pelo index.ts.",
-      "src/server/assembly/machine.ts": "A fábrica do módulo da máquina: o quanto ela gasta, chamada pelo index.ts."
+      "src/server/assembly/machine.ts": "A fábrica do módulo da máquina: o quanto ela gasta, chamada pelo index.ts.",
+      "src/server/assembly/transcription.ts": "A fábrica do módulo de transcrição: as gravações, o modelo de fala, o download dele e o ouvido, e a marca das gravações interrompidas ao subir, chamada pelo index.ts."
     },
     "folders": {
       "shared/kernel": {
@@ -171,7 +172,8 @@
       "src/server/shared/providers/containers/adapters/docker-cli.adapter.ts": "As rotas e os projetos do docker de cada sandbox, na pasta do launcher.",
       "src/server/shared/providers/harness/adapters/openai-sdk.adapter.ts": "Os hooks da fila de comandos no hooks.json da conta do harness.",
       "src/server/shared/providers/log/adapters/rotating-file.adapter.ts": "O log do servidor: linhas acrescentadas ao fim e arquivos girados por rename, na pasta privada.",
-      "src/server/shared/providers/supervisor/adapters/child-process.adapter.ts": "O livro dos grupos de processo vivos, para colher os órfãos na próxima subida, na pasta privada."
+      "src/server/shared/providers/supervisor/adapters/child-process.adapter.ts": "O livro dos grupos de processo vivos, para colher os órfãos na próxima subida, na pasta privada.",
+      "src/server/shared/providers/download/adapters/fetch.adapter.ts": "Os arquivos grandes baixados da rede (o modelo de fala): gravados aos poucos num temporário novo e renomeados só inteiros e conferidos, na pasta privada."
     },
     "timers": ["src/renderer/src/shared/hooks/use-sample.hook.ts"],
     "modules": {
@@ -203,6 +205,7 @@
       "settings": ["agents", "connections"],
       "terminals": ["sandboxes"],
       "tests": ["agents", "approvals", "projects", "sandboxes"],
+      "transcription": [],
       "triggers": ["agents", "chats", "code-host", "projects", "sandboxes"]
     }
   },

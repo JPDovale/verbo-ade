@@ -451,6 +451,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/audio.primitive.tsx": {
+      "code": "AUDIO",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/avatar.primitive.tsx": {
       "code": "AVATAR",
       "categories": {
@@ -3126,6 +3135,60 @@
     },
     "src/renderer/src/modules/terminal/hooks/use-wording.hook.ts": {
       "code": "HTWRD",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/transcription/components/record.component.tsx": {
+      "code": "RECO2",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/transcription/components/recordings.component.tsx": {
+      "code": "RECO3",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/transcription/hooks/use-recorder.hook.ts": {
+      "code": "USER0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/transcription/hooks/use-recordings.hook.ts": {
+      "code": "USER1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/transcription/hooks/use-speech-model.hook.ts": {
+      "code": "USES1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/transcription/hooks/use-wording.hook.ts": {
+      "code": "USEW0",
       "categories": {
         "business": true,
         "validation": false,
@@ -6427,6 +6490,177 @@
       },
       "level": "unit"
     },
+    "src/server/modules/transcription/handlers/append.handler.ts": {
+      "code": "APPEND",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/handlers/audio.handler.ts": {
+      "code": "AUDI0",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/handlers/download.handler.ts": {
+      "code": "DOWNLO",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/handlers/list.handler.ts": {
+      "code": "LIST",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/handlers/model.handler.ts": {
+      "code": "MODE0",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/handlers/remove.handler.ts": {
+      "code": "REMOVE",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/handlers/start.handler.ts": {
+      "code": "STAR2",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/handlers/transcribe.handler.ts": {
+      "code": "TRANSC",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/repositories/model.repository.ts": {
+      "code": "MODE1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/repositories/recordings.repository.ts": {
+      "code": "RECO4",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/services/append.service.ts": {
+      "code": "APPE0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/services/audio.service.ts": {
+      "code": "AUDI1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/services/download.service.ts": {
+      "code": "DOWN0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/services/interrupt.service.ts": {
+      "code": "INTERR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/services/list.service.ts": {
+      "code": "LIST0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/services/model.service.ts": {
+      "code": "MODE2",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/services/remove.service.ts": {
+      "code": "REMO0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/services/start.service.ts": {
+      "code": "STAR3",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/services/transcribe.service.ts": {
+      "code": "TRAN0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/triggers/handlers/arm.handler.ts": {
       "code": "TGARMH",
       "categories": {
@@ -6715,6 +6949,15 @@
       },
       "level": "unit"
     },
+    "src/server/shared/providers/download/adapters/fetch.adapter.ts": {
+      "code": "FETCH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/shared/providers/git/adapters/exec-file.adapter.ts": {
       "code": "GITEFA",
       "categories": {
@@ -6861,6 +7104,15 @@
     },
     "src/server/shared/providers/services/adapters/windows-task.adapter.ts": {
       "code": "WINTSK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/speech/adapters/sherpa-onnx.adapter.ts": {
+      "code": "SHERPA",
       "categories": {
         "business": true,
         "validation": false,
@@ -7077,6 +7329,15 @@
     },
     "src/shared/kernel/opened.ts": {
       "code": "OPENED",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/pcm.ts": {
+      "code": "PCM",
       "categories": {
         "business": true,
         "validation": false,
