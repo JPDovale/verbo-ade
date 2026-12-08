@@ -25,7 +25,7 @@ describe('Panel', () => {
       </Panel>,
     );
     expect(container.querySelector('main > div')?.className).toBe(
-      'mx-auto max-w-4xl flex min-h-full w-full flex-col',
+      'mx-auto max-w-3xl flex min-h-full w-full flex-col',
     );
   });
 
