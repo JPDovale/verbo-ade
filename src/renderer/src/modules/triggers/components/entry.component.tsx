@@ -12,6 +12,12 @@ export interface EntryProps {
 export function EntryComponent({ active, onOpen }: EntryProps): ReactElement {
   const wording = useWording();
   return (
-    <IconButton active={active} icon="automations" label={wording.automations} onPress={onOpen} />
+    <IconButton
+      active={active}
+      icon="automations"
+      label={wording.automations}
+      onPress={onOpen}
+      shape="rail"
+    />
   );
 }

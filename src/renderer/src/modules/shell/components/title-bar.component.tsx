@@ -6,17 +6,13 @@ import { Image } from '../../../design-system/primitives/image.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
-import { useMachine } from '../hooks/use-machine.hook';
 import { useUpdate } from '../hooks/use-update.hook';
-import { useUsage } from '../hooks/use-usage.hook';
 import { useWindow } from '../hooks/use-window.hook';
 import { useWording } from '../hooks/use-wording.hook';
-import { MachineComponent } from './machine.component';
-import { UsageComponent } from './usage.component';
 
 /**
- * A barra de título do app: a marca, com o seletor do projeto ao lado, e, no canto, o uso da máquina, o de cada conta e os controles da janela. Com
- * uma versão nova já baixada, um botão verde ao lado do uso reinicia o app para instalá-la.
+ * A barra de título do app: a marca, com o seletor do projeto ao lado, e, no canto, os controles da
+ * janela. Com uma versão nova já baixada, um botão verde ao lado deles reinicia o app para instalá-la.
  */
 export function TitleBarComponent({
   place,
@@ -26,8 +22,6 @@ export function TitleBarComponent({
 } = {}): ReactElement {
   const controls = useWindow();
   const text = useText();
-  const usage = useUsage();
-  const machine = useMachine();
   const update = useUpdate();
   const wording = useWording();
   return (
@@ -46,8 +40,6 @@ export function TitleBarComponent({
           tone="positive"
         />
       )}
-      <MachineComponent usage={machine} />
-      <UsageComponent accounts={usage.accounts} />
       <Stack direction="row" gap="hair">
         <IconButton
           icon="minimize"

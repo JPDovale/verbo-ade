@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
-import { ok } from '../../../../../shared/kernel/result';
+import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import { usePlace } from './use-place.hook';
 
@@ -47,28 +47,29 @@ describe('usePlace', () => {
     expect(result.current.current).toBe(undefined);
   });
 
-  test('[PJPLCH-BUS-U03] an opened project becomes the chosen one; closing the chosen one goes back to the personal folder', async () => {
+  test('[PJPLCH-BUS-U03] an opened project becomes the chosen one; a refused folder keeps the choice and says why', async () => {
     localStorage.clear();
     const answers: Record<string, unknown> = {
       'projects:list': ok({ projects: [], invalid: [] }),
-      'window:folder': ok({ path: shop.path }),
-      'projects:add': ok(shop),
-      'projects:remove': ok({ path: shop.path }),
+      'window:folder': ok({ path: '/tmp' }),
+      'projects:add': fail({ code: 'not-a-repository', message: '/tmp não é um repositório.' }),
     };
-    const channels = mainAnswering(answers);
+    mainAnswering(answers);
     const { result } = renderHook(() => usePlace());
     await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.open('Open project'));
+    await waitFor(() => expect(result.current.error).toBe('/tmp não é um repositório.'));
+    expect(result.current.current).toBe(undefined);
+    answers['window:folder'] = ok({ path: shop.path });
+    answers['projects:add'] = ok(shop);
     answers['projects:list'] = ok({ projects: [shop], invalid: [] });
     act(() => result.current.open('Open project'));
     await waitFor(() => expect(result.current.current).toStrictEqual(shop));
-    answers['projects:list'] = ok({ projects: [], invalid: [] });
-    act(() => result.current.close(shop.path));
-    expect(result.current.current).toBe(undefined);
-    await waitFor(() =>
-      expect(channels.filter((channel) => channel === 'projects:remove')).toStrictEqual([
-        'projects:remove',
-      ]),
-    );
     expect(result.current.error).toBe(undefined);
+    expect(result.current.group).toStrictEqual({
+      root: shop.path,
+      sandboxes: [],
+      header: { title: 'Loja', detail: 'ana' },
+    });
   });
 });

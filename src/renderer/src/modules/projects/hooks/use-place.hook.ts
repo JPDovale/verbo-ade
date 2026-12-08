@@ -31,8 +31,6 @@ export interface Place {
   readonly choose: (root?: string) => void;
   /** Pede uma pasta no diálogo do sistema (com o título dado), abre o projeto dela e o escolhe. */
   readonly open: (title: string) => void;
-  /** Fecha o projeto nesta máquina; se era o escolhido, volta para a pasta pessoal. */
-  readonly close: (root: string) => void;
   /** Por que o último projeto pedido não abriu. */
   readonly error: string | undefined;
 }
@@ -90,10 +88,6 @@ export function usePlace(): Place {
         setError(failed?.message);
         if (project) choose(project.path);
       }),
-    close: (closed) => {
-      if (closed === root) choose();
-      void opened.remove(closed);
-    },
     error,
   };
 }

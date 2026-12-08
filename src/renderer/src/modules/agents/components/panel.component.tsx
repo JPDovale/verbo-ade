@@ -8,6 +8,7 @@ import { useText } from '../../language/hooks/use-text.hook';
 import { PlaceComponent } from '../../projects/components/place.component';
 import type { Place } from '../../projects/hooks/use-place.hook';
 import { useRevision } from '../../projects/hooks/use-revision.hook';
+import { useWording } from '../../projects/hooks/use-wording.hook';
 import { usePlan } from '../../rooms/hooks/use-plan.hook';
 import { useConnections } from '../../settings/hooks/use-connections.hook';
 import { useChatTiles, type ChatsSlot } from '../hooks/use-chat-tiles.hook';
@@ -192,6 +193,7 @@ export function PanelComponent({
   chats,
 }: PanelProps): ReactElement {
   const text = useText();
+  const projects = useWording();
   const revision = useRevision();
   const connections = useConnections().state;
   const providers = providersOf(connections);
@@ -215,15 +217,15 @@ export function PanelComponent({
   useDriven(() => tiles.open({ kind: 'browser' }));
   return (
     <>
-      <Sidebar collapsed={collapsed || tiles.maximized !== undefined} label={text.agents}>
+      <Sidebar collapsed={collapsed || tiles.maximized !== undefined} label={text.conversations}>
         <PlaceComponent loading={chats?.loading} place={place}>
           {(group) => (
             <GroupComponent
               chats={chats}
               chatTiles={chatTiles}
               group={group}
+              onNewProject={() => place.open(projects.openProject)}
               revision={revision}
-              tiles={tiles}
             />
           )}
         </PlaceComponent>

@@ -1,0 +1,50 @@
+import type { ReactElement, ReactNode } from 'react';
+import { Icon, type IconName } from './icon.primitive';
+
+export interface StatusItemProps {
+  readonly icon: IconName;
+  /** O nome do que anda (os testes, os sandboxes). */
+  readonly label: string;
+  /** Quantos rodam agora, sempre à vista ao lado do nome (zero, apagado). */
+  readonly count: number;
+  /** O resto do que anda (o que espera, as falhas), em ícones miúdos depois do número. */
+  readonly facts?: ReactNode;
+  /** Um sinal depois dos números (o pulso de algo rodando). */
+  readonly accessory?: ReactNode;
+  /** O que se lê em voz alta no lugar dos ícones; sem ele, o nome. */
+  readonly spoken?: string | undefined;
+  readonly onPress: () => void;
+}
+
+/**
+ * Um item da barra de status: o ícone, o nome, quantos rodam e o resto do que anda, numa linha baixa e discreta,
+ * que acende no hover e abre o que mostra ao ser pressionada.
+ */
+export function StatusItem({
+  icon,
+  label,
+  count,
+  facts,
+  accessory,
+  spoken,
+  onPress,
+}: StatusItemProps): ReactElement {
+  return (
+    <button
+      aria-label={spoken ?? label}
+      className="no-drag flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-xs text-muted transition-colors hover:bg-line hover:text-text"
+      onClick={onPress}
+      type="button"
+    >
+      <Icon name={icon} size="tiny" tone="faint" />
+      <span>{label}</span>
+      <span
+        className={`min-w-4 rounded-sm bg-line px-1 text-center tabular-nums ${count > 0 ? 'text-text' : 'text-faint'}`}
+      >
+        {count}
+      </span>
+      {facts !== undefined && <span className="flex items-center gap-2 text-faint">{facts}</span>}
+      {accessory}
+    </button>
+  );
+}

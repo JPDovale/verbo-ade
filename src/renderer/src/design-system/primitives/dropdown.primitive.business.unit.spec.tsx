@@ -212,7 +212,7 @@ describe('Dropdown', () => {
     expect(heading?.parentElement?.firstElementChild).toBe(heading);
   });
 
-  test('[DROPDO-BUS-U11] actions sit at the foot of the list, after a line; choosing one closes the list and does it, without choosing an option', () => {
+  test('[DROPDO-BUS-U11] actions sit on top of the list, with a line below, before the options; choosing one closes the list and does it, without choosing an option', () => {
     const chosen: string[] = [];
     const done: string[] = [];
     const { container } = render(
@@ -237,8 +237,9 @@ describe('Dropdown', () => {
     const view = within(container);
     fireEvent.click(view.getByRole('button', { name: 'Projeto' }));
     const open = view.getByRole('button', { name: 'Abrir projeto' });
+    expect(open.parentElement?.nextElementSibling?.textContent).toBe('Crepúsculo');
     expect(open.parentElement?.className).toBe(
-      'mt-0.5 flex flex-col gap-0.5 border-t border-line pt-1',
+      'mb-0.5 flex flex-col gap-0.5 border-b border-line pb-1',
     );
     expect(open.className).toBe(
       'flex h-9 shrink-0 items-center gap-2 rounded-lg px-1.5 text-left transition-colors hover:bg-line text-text',

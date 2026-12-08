@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
@@ -43,10 +43,16 @@ describe('LaneComponent', () => {
     document.documentElement.lang = 'en';
   });
 
-  test('[CMLANC-BUS-U02] an empty queue shows nothing, nor a sign that something runs', async () => {
+  test('[CMLANC-BUS-U02] an empty queue shows only its item with a zero, and no sign that something runs; pressing it opens the queue', async () => {
+    document.documentElement.lang = 'en';
     mainAnswering({ 'commands:state': ok({ running: [], waiting: [] }) });
+    pressed.splice(0);
     const { container, unmount } = render(<LaneComponent onOpen={press} project={shop} />);
-    await waitFor(() => expect(container.innerHTML).toBe(''));
+    const line = await within(container).findByRole('button', { name: 'Command queue' });
+    expect(line.textContent).toBe('Command queue0');
+    expect(within(container).queryByRole('status')).toBe(null);
+    fireEvent.click(line);
+    expect(pressed).toStrictEqual(['commands']);
     unmount();
   });
 });

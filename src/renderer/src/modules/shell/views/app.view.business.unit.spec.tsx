@@ -115,7 +115,9 @@ describe('AppView', () => {
     const { container } = render(<AppView />);
     const view = within(container);
     await waitFor(() => expect(document.documentElement.dataset['theme']).toBe('nord'));
-    expect(view.getByRole('button', { name: 'Agents' }).getAttribute('aria-pressed')).toBe('true');
+    expect(view.getByRole('button', { name: 'Conversations' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
     expect((await view.findByRole('button', { name: 'Connect an account' })).tagName).toBe(
       'BUTTON',
     );
@@ -136,8 +138,8 @@ describe('AppView', () => {
     expect(await view.findByText('Codex')).toBeInstanceOf(HTMLSpanElement);
     expect(settings.getAttribute('aria-pressed')).toBe('true');
     expect(view.getByRole('banner').textContent).toBe('Connections');
-    expect(view.getByLabelText('Agents').getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(view.getByLabelText('Agents'));
+    expect(view.getByLabelText('Conversations').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(view.getByLabelText('Conversations'));
     expect(await view.findByText('Welcome to Verbo ADE')).toBeInstanceOf(HTMLParagraphElement);
     expect(view.queryByText('Codex')).toBe(null);
   });
@@ -185,7 +187,7 @@ describe('AppView', () => {
       HTMLSpanElement,
     );
     expect(document.documentElement.lang).toBe('pt');
-    expect(view.getByLabelText('Agentes').getAttribute('aria-pressed')).toBe('false');
+    expect(view.getByLabelText('Conversas').getAttribute('aria-pressed')).toBe('false');
     expect(view.getByRole('button', { name: 'Configurações' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
@@ -199,15 +201,17 @@ describe('AppView', () => {
     const { container } = render(<AppView />);
     const view = within(container);
     await waitFor(() => expect(document.documentElement.lang).toBe('en'));
-    fireEvent.click(view.getByRole('button', { name: 'Agents' }));
-    expect(await view.findByRole('navigation', { name: 'Agents' })).toBeInstanceOf(HTMLElement);
+    fireEvent.click(view.getByRole('button', { name: 'Conversations' }));
+    expect(await view.findByRole('navigation', { name: 'Conversations' })).toBeInstanceOf(
+      HTMLElement,
+    );
     fireEvent.click(view.getByRole('button', { name: 'Hide the sidebar' }));
     expect(view.queryByRole('navigation')).toBe(null);
     fireEvent.click(view.getByRole('button', { name: 'Show the sidebar' }));
-    expect(view.getByRole('navigation', { name: 'Agents' })).toBeInstanceOf(HTMLElement);
+    expect(view.getByRole('navigation', { name: 'Conversations' })).toBeInstanceOf(HTMLElement);
   });
 
-  test('[SHAPPV-BUS-U07] with a provider connected, New chat starts a chat of the personal place in its window, with the box to write it; the sidebar lists it only once it is born', async () => {
+  test('[SHAPPV-BUS-U07] with a provider connected, new conversation in the sidebar starts a chat of the personal place in its window, with the box to write it; the sidebar lists it only once it is born', async () => {
     mainAnswering({
       ...answers,
       'connections:list': ok({
@@ -219,11 +223,15 @@ describe('AppView', () => {
     const { container } = render(<AppView />);
     const view = within(container);
     await waitFor(() => expect(document.documentElement.lang).toBe('en'));
-    expect(view.getByRole('button', { name: 'Agents' }).getAttribute('aria-pressed')).toBe('true');
-    const sidebar = within(await view.findByRole('navigation', { name: 'Agents' }));
-    fireEvent.click(await sidebar.findByRole('button', { name: 'New chat' }));
+    expect(view.getByRole('button', { name: 'Conversations' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    const sidebar = within(await view.findByRole('navigation', { name: 'Conversations' }));
+    fireEvent.click(await sidebar.findByRole('button', { name: 'New conversation' }));
     expect(await view.findByText('A chat of its own')).toBeInstanceOf(HTMLParagraphElement);
-    expect(view.getByRole('navigation', { name: 'Agents' }).textContent).toBe('New chat');
+    expect(view.getByRole('navigation', { name: 'Conversations' }).textContent).toBe(
+      'New conversationSearchNew project',
+    );
     expect(view.getByLabelText('Message').tagName).toBe('TEXTAREA');
   });
 
@@ -280,11 +288,13 @@ describe('AppView', () => {
     expect(browser.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(view.getByRole('button', { name: 'Settings' }));
     fireEvent.click(browser);
-    expect(view.getByRole('button', { name: 'Agents' }).getAttribute('aria-pressed')).toBe('true');
+    expect(view.getByRole('button', { name: 'Conversations' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
     expect(browser.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(view.getByRole('button', { name: 'Settings' }));
     expect(browser.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(view.getByLabelText('Agents'));
+    fireEvent.click(view.getByLabelText('Conversations'));
     expect(await view.findByText(/^No tab open/)).toBeInstanceOf(HTMLElement);
     expect(browser.getAttribute('aria-pressed')).toBe('true');
   });

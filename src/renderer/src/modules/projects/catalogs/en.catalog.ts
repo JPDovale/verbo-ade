@@ -90,11 +90,16 @@ export interface Wording {
   /** O nome da escolha de onde um chat, um agente ou uma sala novos vão existir. */
   readonly space: string;
   readonly newChatIn: (name: string) => string;
-  /** O topo da barra lateral: começa um chat no projeto escolhido. */
+  /** O primeiro botão do topo da barra lateral: começa uma conversa no lugar escolhido. */
   readonly newChat: string;
+  /** O botão embaixo dele, que abre a busca das conversas por cima do app. */
+  readonly search: string;
+  /** A busca das conversas: o nome dela e o que o campo sugere. */
+  readonly searchChats: string;
+  /** O terceiro botão: abre outra pasta como projeto, como o "Abrir projeto" do seletor. */
+  readonly newProject: string;
   /** O seletor da barra de título: o projeto (ou a pasta pessoal) que a barra lateral mostra. */
   readonly place: string;
-  readonly placeHint: string;
   /** A pasta de configuração do usuário, fora de qualquer projeto. */
   readonly personal: string;
   readonly personalDetail: string;
@@ -318,9 +323,11 @@ export interface Wording {
 export const enCatalog: Wording = {
   space: 'Space',
   newChatIn: (name) => `New chat in ${name}`,
-  newChat: 'New chat',
+  newChat: 'New conversation',
+  search: 'Search',
+  searchChats: 'Search conversations',
+  newProject: 'New project',
   place: 'Project',
-  placeHint: 'The sidebar and the activity bar show only what belongs to it.',
   personal: 'Personal',
   personalDetail: '~/.verbo-ade',
   openProject: 'Open project',

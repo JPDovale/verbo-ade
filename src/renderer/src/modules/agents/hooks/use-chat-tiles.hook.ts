@@ -46,6 +46,8 @@ interface ChatsGroup {
   /** Abre um chat do grupo; sem id, começa um novo. */
   readonly open: (id?: string) => void;
   readonly crew: Crew;
+  /** O que a pessoa procura na busca da barra (vazio: todas). */
+  readonly query: string;
 }
 
 /**

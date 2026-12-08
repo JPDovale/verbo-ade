@@ -41,7 +41,7 @@ describe('NavSection', () => {
     const [block, nested] = Array.from(container.querySelectorAll('section'));
     expect(block?.className).toBe('flex shrink-0 flex-col gap-0.5 p-2');
     expect(block?.innerHTML).toBe('<span>Novo chat</span>');
-    expect(nested?.className).toBe('flex flex-col gap-1');
+    expect(nested?.className).toBe('flex flex-col gap-1 not-first:pt-3');
     expect(nested?.innerHTML).toBe('<span>Oi</span>');
   });
 });

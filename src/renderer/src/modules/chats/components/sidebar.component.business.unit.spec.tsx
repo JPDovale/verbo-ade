@@ -92,7 +92,7 @@ function pullOf(number: number, verdict: 'open' | 'accepted' | 'closed', day: st
 }
 
 describe('SidebarComponent (chats)', () => {
-  test('[CHSIDC-BUS-U01] the chats in the same card as the agents, with no title over them: the mark of the provider, the title and the model; a new chat being written is not listed yet', () => {
+  test('[CHSIDC-BUS-U01] each chat is a low line: the mark of the provider, the title and the model; a new chat being written is not listed yet', () => {
     document.documentElement.lang = 'en';
     const { container } = render(
       <SidebarComponent
@@ -116,7 +116,7 @@ describe('SidebarComponent (chats)', () => {
     ]);
     const card = within(container).getByText('Olá').closest('button');
     expect(card?.className).toBe(
-      'flex shrink-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm transition-colors h-14 bg-line text-text',
+      'flex shrink-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm transition-colors h-11 bg-line text-text',
     );
     expect(card?.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toBe('Claude Code');
   });
@@ -147,7 +147,7 @@ describe('SidebarComponent (chats)', () => {
     ).toBe('Codex');
   });
 
-  test('[CHSIDC-BUS-U03] no sections: the chats go by the last message, each one saying what it is doing; the ones that call the person stand out', () => {
+  test('[CHSIDC-BUS-U03] the chats fall in bands: what waits for the person on top, what is left to read below it, then the rest, and what runs at the bottom; each band by the last message, each chat saying what it is doing, the ones that call the person standing out', () => {
     document.documentElement.lang = 'en';
     const asking: Chat = { ...blank, lastAt: '2026-11-26T12:00:00.000Z' };
     const question: Chat = {
@@ -185,23 +185,80 @@ describe('SidebarComponent (chats)', () => {
       />,
     );
     const view = within(container);
-    expect(container.querySelectorAll('section h2, section h3')).toHaveLength(0);
-    expect(view.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
-      'Untitled chatWaiting for your approval · gpt-6.2-sol',
-      'Oláclaude-opus-5-5',
-      'PerguntaWaiting for your answer · claude-opus-5-5',
-      'Trêsclaude-opus-5-5',
-      'VelhaAbandoned · claude-opus-5-5',
+    expect(
+      Array.from(container.querySelectorAll('section'), (band) => [
+        band.firstElementChild?.textContent,
+        ...Array.from(band.querySelectorAll('button'), (button) => button.textContent),
+      ]),
+    ).toStrictEqual([
+      [
+        'Waiting for you',
+        'Untitled chatWaiting for your approval · gpt-6.2-sol',
+        'PerguntaWaiting for your answer · claude-opus-5-5',
+      ],
+      ['To read', 'Trêsclaude-opus-5-5'],
+      ['Recent', 'VelhaAbandoned · claude-opus-5-5'],
+      ['Running', 'Oláclaude-opus-5-5'],
     ]);
     expect(view.getByLabelText('Waiting for your approval').tagName).toBe('svg');
     expect(view.getByLabelText('Waiting for your answer').tagName).toBe('svg');
     expect(view.getByLabelText('Working').tagName).toBe('OUTPUT');
     expect(view.getByLabelText('Finished, unread').tagName).toBe('svg');
     const standing = Array.from(
-      container.querySelectorAll('.font-medium'),
+      container.querySelectorAll('button .font-medium'),
       (label) => label.textContent,
     );
     expect(standing).toStrictEqual(['Untitled chat', 'Pergunta', 'Três']);
+  });
+
+  test('[CHSIDC-BUS-U12] the search keeps only the chats whose title or line below says it, with no care for accents nor case; a band left empty goes away', () => {
+    document.documentElement.lang = 'pt';
+    const unread: Chat = { ...hello, id: 'tres', title: 'Três' };
+    const { container } = render(
+      <SidebarComponent
+        statusOf={statuses({ ola: 'working', tres: 'unread' })}
+        crew={NOBODY}
+        chats={[hello, unread, blank]}
+        onOpen={() => {}}
+        opened={[]}
+        query="  TRES "
+      />,
+    );
+    expect(
+      Array.from(container.querySelectorAll('section'), (band) => [
+        band.firstElementChild?.textContent,
+        ...Array.from(band.querySelectorAll('button'), (button) => button.textContent),
+      ]),
+    ).toStrictEqual([['Para ler', 'Trêsclaude-opus-5-5']]);
+    document.documentElement.lang = 'en';
+  });
+
+  test('[CHSIDC-BUS-U13] a search that finds nothing says so; with nothing sought, an empty place says nothing', () => {
+    document.documentElement.lang = 'pt';
+    const found = render(
+      <SidebarComponent
+        statusOf={statuses()}
+        crew={NOBODY}
+        chats={[hello]}
+        onOpen={() => {}}
+        opened={[]}
+        query="zzz"
+      />,
+    );
+    expect(found.container.textContent).toBe('Nenhuma conversa encontrada');
+    found.unmount();
+    const empty = render(
+      <SidebarComponent
+        statusOf={statuses()}
+        crew={NOBODY}
+        chats={[]}
+        onOpen={() => {}}
+        opened={[]}
+      />,
+    );
+    expect(empty.container.textContent).toBe('');
+    empty.unmount();
+    document.documentElement.lang = 'en';
   });
 
   test('[CHSIDC-BUS-U08] the archived chats are not listed: they live in the gallery', () => {
@@ -275,7 +332,7 @@ describe('SidebarComponent (chats)', () => {
     expect(cards.map((card) => card.textContent)).toStrictEqual(['BuscaRevisor · verbo/busca-t1']);
   });
 
-  test('[CHSIDC-BUS-U06] the mascot of a chat shows what it is doing: working, asking, done when unread, else idle', () => {
+  test('[CHSIDC-BUS-U06] the mascot of a chat shows what it is doing: asking, done when unread, idle, and working in the band at the bottom', () => {
     const { container } = render(
       <SidebarComponent
         statusOf={statuses({ w: 'working', a: 'approval', u: 'unread' })}
@@ -289,7 +346,7 @@ describe('SidebarComponent (chats)', () => {
       Array.from(container.querySelectorAll('[data-mascot]'), (mascot) =>
         mascot.getAttribute('data-state'),
       ),
-    ).toStrictEqual(['working', 'asking', 'done', 'idle']);
+    ).toStrictEqual(['asking', 'done', 'idle', 'working']);
   });
 
   test('[CHSIDC-BUS-U90] an agent that delegated is one item for the whole room, its delegated chats inside it and what any of them does counting for it; the chat that called the agent stays apart', () => {
@@ -418,7 +475,7 @@ describe('SidebarComponent (chats)', () => {
     );
     expect(within(container).queryAllByRole('button')).toStrictEqual([]);
     expect(container.querySelectorAll('[aria-hidden="true"]').length).toBe(2);
-    expect(container.querySelectorAll('.h-14').length).toBe(2);
+    expect(container.querySelectorAll('.h-11').length).toBe(2);
   });
 
   test('[CHSIDC-BUS-U09] subagents hang in a tree under the chat that called them, each with its own line that opens it; their work counts for the chat, and the line below stays the model', () => {

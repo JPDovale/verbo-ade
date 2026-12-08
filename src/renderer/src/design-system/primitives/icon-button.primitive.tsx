@@ -12,8 +12,10 @@ const TONES = {
   accent: 'bg-accent text-chrome hover:brightness-110',
 } as const;
 const SHAPES = {
-  /** A barra de atividades. */
+  /** Um botão quadrado grande. */
   square: 'size-10 rounded-xl',
+  /** A barra de atividades: discreto, um embaixo do outro. */
+  rail: 'size-8 rounded-lg',
   /** Os controles da janela: pequenos e juntos, no canto da barra de título. */
   window: 'size-7 rounded-md',
   /** As ações de uma linha (testar, remover). */
@@ -21,7 +23,13 @@ const SHAPES = {
   /** As ações do cabeçalho de uma janela (maximizar, fechar, apagar). */
   tiny: 'size-6 rounded-md',
 } as const;
-const ICON_SIZES = { square: 'medium', window: 'tiny', small: 'small', tiny: 'tiny' } as const;
+const ICON_SIZES = {
+  square: 'medium',
+  rail: 'small',
+  window: 'tiny',
+  small: 'small',
+  tiny: 'tiny',
+} as const;
 
 export interface IconButtonProps {
   readonly icon: IconName;

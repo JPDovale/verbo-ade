@@ -35,7 +35,7 @@ interface DropdownItem {
   readonly content: ReactNode;
 }
 
-/** Uma ação no pé da lista, depois das opções (abrir outro projeto, fechar o escolhido). */
+/** Uma ação no topo da lista, antes das opções (abrir outro projeto). */
 interface DropdownAction {
   readonly id: string;
   readonly icon: IconName;
@@ -68,7 +68,7 @@ export interface DropdownProps {
   readonly variant?: Variant;
   /** Um título pequeno no topo da lista, dizendo do que se trata a escolha (e uma frase, se houver). */
   readonly heading?: { readonly title: string; readonly hint?: string } | undefined;
-  /** As ações no pé da lista, depois de um fio (só na lista sem grupos). */
+  /** As ações no topo da lista, antes das opções e com um fio embaixo (só na lista sem grupos). */
   readonly actions?: readonly DropdownAction[] | undefined;
 }
 
@@ -112,7 +112,7 @@ function Heading({
   );
 }
 
-/** As ações no pé da lista, uma por linha, depois de um fio: cada uma fecha a lista e faz a dela. */
+/** As ações no topo da lista, uma por linha, com um fio embaixo: cada uma fecha a lista e faz a dela. */
 function Actions({
   actions,
   onChoose,
@@ -123,7 +123,7 @@ function Actions({
   readonly onKeyDown: (event: KeyboardEvent) => void;
 }): ReactElement {
   return (
-    <div className="mt-0.5 flex flex-col gap-0.5 border-t border-line pt-1">
+    <div className="mb-0.5 flex flex-col gap-0.5 border-b border-line pb-1">
       {actions.map((action) => (
         <button
           className={`flex h-9 shrink-0 items-center gap-2 rounded-lg px-1.5 text-left transition-colors hover:bg-line ${action.tone === 'danger' ? 'text-danger' : 'text-text'}`}
@@ -186,7 +186,7 @@ function Grouped({ groups, selected, onChoose, onKeyDown, variant }: GroupedProp
 /**
  * Uma escolha entre várias opções: o botão mostra a escolhida e abre, embaixo, a lista de todas, uma
  * por linha, a escolhida marcada; com grupos, a lista ganha uma barra dos grupos à esquerda, e
- * escolher um grupo troca as opções. Embaixo das opções, depois de um fio, podem vir ações (abrir
+ * escolher um grupo troca as opções. Em cima das opções, com um fio embaixo, podem vir ações (abrir
  * outro projeto). Escolher uma opção ou uma ação, clicar fora ou apertar Esc fecha.
  */
 export function Dropdown({
@@ -237,7 +237,6 @@ export function Dropdown({
           className={`scrollbar-none absolute z-10 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1 ${VARIANTS[variant].popup}`}
         >
           {heading && <Heading {...heading} />}
-          <Options items={items} {...options} />
           {actions.length > 0 && (
             <Actions
               actions={actions}
@@ -248,6 +247,7 @@ export function Dropdown({
               onKeyDown={closeOnEscape}
             />
           )}
+          <Options items={items} {...options} />
         </div>
       )}
     </div>

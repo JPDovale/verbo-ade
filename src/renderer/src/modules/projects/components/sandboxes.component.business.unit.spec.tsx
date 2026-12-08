@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
@@ -63,7 +63,7 @@ const elsewhere: Sandbox = { ...login, id: 'blog', project: '/home/ana/blog' };
 const asked: string[] = [];
 
 describe('SandboxesComponent', () => {
-  test('[SBXS-BUS-U01] with sandboxes up or on the way, an item says in icons how many are up and how many change; pressing it with several opens the list', async () => {
+  test('[SBXS-BUS-U01] with sandboxes up or on the way, the item says how many are up beside its name and, in an icon, how many change; pressing it with several opens the list', async () => {
     document.documentElement.lang = 'pt';
     mainAnswering([login, rising, stopped, elsewhere], { running: 1, moving: 1 });
     asked.splice(0);
@@ -73,7 +73,7 @@ describe('SandboxesComponent', () => {
     const item = await within(container).findByRole('button', {
       name: 'Sandboxes 1 no ar · 1 mudando',
     });
-    expect(item.textContent).toBe('Sandboxesno ar11');
+    expect(item.textContent).toBe('Sandboxes11');
     fireEvent.click(item);
     expect(asked).toStrictEqual(['lista']);
     unmount();
@@ -92,7 +92,7 @@ describe('SandboxesComponent', () => {
         project={shop}
       />,
     );
-    fireEvent.focus(await within(container).findByRole('button', { name: /^Sandboxes/ }));
+    fireEvent.focus(await within(container).findByRole('button', { name: /^Sandboxes \d/ }));
     const card = within(await within(container).findByRole('tooltip'));
     expect(card.getAllByRole('button').map((one) => one.getAttribute('aria-label'))).toStrictEqual([
       'Open port 4100 in the browser',
@@ -111,7 +111,7 @@ describe('SandboxesComponent', () => {
     unmount();
   });
 
-  test('[SBXS-BUS-U03] a single sandbox opens itself; with none up or on the way, nothing shows', async () => {
+  test('[SBXS-BUS-U03] a single sandbox opens itself; with none up or on the way, only the item shows with a zero, and it opens the list', async () => {
     document.documentElement.lang = 'en';
     mainAnswering([login], { running: 1, moving: 0 });
     asked.splice(0);
@@ -122,8 +122,13 @@ describe('SandboxesComponent', () => {
     expect(asked).toStrictEqual(['login']);
     one.unmount();
     mainAnswering([stopped, elsewhere], { running: 0, moving: 0 });
-    const none = render(<SandboxesComponent onOpen={() => {}} project={shop} />);
-    await waitFor(() => expect(none.container.innerHTML).toBe(''));
+    const none = render(
+      <SandboxesComponent onOpen={(id) => asked.push(id ?? 'lista')} project={shop} />,
+    );
+    const idle = await within(none.container).findByRole('button', { name: 'Sandboxes' });
+    expect(idle.textContent).toBe('Sandboxes0');
+    fireEvent.click(idle);
+    expect(asked).toStrictEqual(['login', 'lista']);
     none.unmount();
   });
 });

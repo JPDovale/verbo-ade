@@ -838,15 +838,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/nav-action.primitive.tsx": {
-      "code": "NAVACT",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/design-system/primitives/nav-item.primitive.tsx": {
       "code": "NAVITM",
       "categories": {
@@ -894,6 +885,15 @@
     },
     "src/renderer/src/design-system/primitives/pack-art.primitive.tsx": {
       "code": "PACKAR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/palette.primitive.tsx": {
+      "code": "PALETT",
       "categories": {
         "business": true,
         "validation": false,
@@ -1000,6 +1000,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/search-field.primitive.tsx": {
+      "code": "SRCHFD",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/sheet.primitive.tsx": {
       "code": "SHEET",
       "categories": {
@@ -1074,6 +1083,15 @@
     },
     "src/renderer/src/design-system/primitives/stack.primitive.tsx": {
       "code": "STACK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/status-item.primitive.tsx": {
+      "code": "STITEM",
       "categories": {
         "business": true,
         "validation": false,
@@ -1164,15 +1182,6 @@
     },
     "src/renderer/src/modules/agents/components/access.component.tsx": {
       "code": "AGACCC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/agents/components/actions.component.tsx": {
-      "code": "ACTION",
       "categories": {
         "business": true,
         "validation": false,
@@ -1281,6 +1290,15 @@
     },
     "src/renderer/src/modules/agents/components/picker.component.tsx": {
       "code": "AGPICK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/components/running.component.tsx": {
+      "code": "AGRUNC",
       "categories": {
         "business": true,
         "validation": false,
@@ -2892,6 +2910,15 @@
     },
     "src/renderer/src/modules/shell/components/machine.component.tsx": {
       "code": "SHMCHC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/shell/components/status-bar.component.tsx": {
+      "code": "SHSTBC",
       "categories": {
         "business": true,
         "validation": false,

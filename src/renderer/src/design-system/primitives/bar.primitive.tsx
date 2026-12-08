@@ -4,7 +4,9 @@ const ORIENTATIONS = {
   /** A barra de título: arrasta a janela (os botões dentro dela não). */
   horizontal: 'drag-region h-9 flex-row px-3',
   /** A barra de atividades: as seções do app, de cima para baixo, direto no fundo. */
-  vertical: 'w-16 flex-col gap-2 pb-3',
+  vertical: 'w-12 flex-col gap-1 pb-3',
+  /** A barra de status: fina, no pé da janela, o que anda à esquerda e o uso à direita. */
+  status: 'h-7 flex-row gap-1 px-2',
 } as const;
 
 export interface BarProps {

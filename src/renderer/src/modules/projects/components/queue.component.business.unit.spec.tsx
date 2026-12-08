@@ -85,7 +85,7 @@ describe('QueueComponent', () => {
     document.documentElement.lang = 'en';
   });
 
-  test('[QUEU0-BUS-U02] focusing the item shows each live run as wide as it: the face and name of who asked, its turn or its suites, and its failures', async () => {
+  test('[QUEU0-BUS-U02] focusing the item shows each live run in a wide card: the face and name of who asked, its turn or its suites, and its failures', async () => {
     document.documentElement.lang = 'en';
     mainAnswering({ 'tests:queue': LIVE });
     const { container, unmount } = render(
@@ -96,11 +96,11 @@ describe('QueueComponent', () => {
         titleOf={(chat) => titles.get(chat)}
       />,
     );
-    fireEvent.focus(await within(container).findByRole('button'));
+    fireEvent.focus(await within(container).findByRole('button', { name: /^Tests 1 running/ }));
     const card = await within(container).findByRole('tooltip');
     expect(card.textContent).toBe('[chat-1]vega1/21[chat-2]Fix the login#1you#2');
     expect(card.getAttribute('class')).toBe(
-      'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text anchor-width gap-2 p-2.5',
+      'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text w-80 gap-3 p-3',
     );
     unmount();
   });
@@ -112,21 +112,30 @@ describe('QueueComponent', () => {
     const line = await within(container).findByRole('button', {
       name: 'Tests 1 queued · 2 suites left',
     });
-    expect(line.textContent).toBe('Tests10/2');
+    expect(line.textContent).toBe('Tests010/2');
     expect(within(container).queryByRole('status')).toBe(null);
     fireEvent.focus(line);
     expect((await within(container).findByRole('tooltip')).textContent).toBe('chat-2#1');
     unmount();
   });
 
-  test('[QUEU0-BUS-U04] nothing live, or a queue that does not come, shows nothing', async () => {
+  test('[QUEU0-BUS-U04] nothing live, or a queue that does not come, shows only the item of the tests with a zero, that still opens them', async () => {
+    document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = { 'tests:queue': EMPTY };
     mainAnswering(answers);
+    pressed.splice(0);
     const { container, unmount } = render(<QueueComponent onOpen={press} project={shop} />);
-    await waitFor(() => expect(container.innerHTML).toBe(''));
+    await waitFor(() =>
+      expect(within(container).getByRole('button', { name: 'Tests' }).textContent).toBe('Tests0'),
+    );
+    fireEvent.click(within(container).getByRole('button', { name: 'Tests' }));
+    expect(pressed.length).toBe(1);
     answers['tests:queue'] = fail({ code: 'io-failed', message: 'sem fila' });
     const other = render(<QueueComponent onOpen={press} project="/home/ana/outra" />);
-    await waitFor(() => expect(other.container.innerHTML).toBe(''));
+    await waitFor(() =>
+      expect(within(other.container).getByRole('button').textContent).toBe('Tests0'),
+    );
+    expect(within(container).queryByRole('status')).toBe(null);
     other.unmount();
     unmount();
   });

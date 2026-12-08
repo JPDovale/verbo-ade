@@ -32,14 +32,18 @@ export function PlaceComponent({
   return (
     <>
       {place.error !== undefined && (
-        <Text size="small" tone="danger">
-          {place.error}
-        </Text>
+        <NavSection level="block">
+          <Text size="small" tone="danger">
+            {place.error}
+          </Text>
+        </NavSection>
       )}
       {place.opened.state.status === 'failed' && (
-        <Text size="small" tone="danger">
-          {wording.projectsFailed}
-        </Text>
+        <NavSection level="block">
+          <Text size="small" tone="danger">
+            {wording.projectsFailed}
+          </Text>
+        </NavSection>
       )}
       {loading || arriving(place) ? (
         <NavSection level="block">

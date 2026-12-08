@@ -2,6 +2,13 @@
 export interface Wording {
   readonly newChat: string;
   readonly untitled: string;
+  /** Os grupos das conversas na barra: o que espera a pessoa, o que ela não leu, o resto e o que roda. */
+  readonly waitingYou: string;
+  readonly toRead: string;
+  readonly recent: string;
+  readonly running: string;
+  /** A busca que não achou nenhuma conversa. */
+  readonly noChatFound: string;
   readonly chatsFailed: string;
   readonly chatFailed: string;
   readonly starterTitle: string;
@@ -121,6 +128,11 @@ export interface Wording {
 export const enCatalog: Wording = {
   newChat: 'New chat',
   untitled: 'Untitled chat',
+  waitingYou: 'Waiting for you',
+  toRead: 'To read',
+  recent: 'Recent',
+  running: 'Running',
+  noChatFound: 'No conversation found',
   chatsFailed: 'Could not read the chats.',
   chatFailed: 'Could not read this chat.',
   starterTitle: 'A chat of its own',

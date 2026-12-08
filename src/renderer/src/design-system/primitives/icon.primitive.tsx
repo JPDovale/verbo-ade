@@ -49,6 +49,9 @@ import {
   Play,
   Plus,
   Settings,
+  FolderCog,
+  FolderOpen,
+  Search,
   Shuffle,
   Sparkles,
   Square,
@@ -75,6 +78,11 @@ const ICONS = {
   /** Um PR fechado sem merge. */
   closedPull: GitPullRequestClosed,
   settings: Settings,
+  /** As configurações da pessoa num projeto. */
+  projectSettings: FolderCog,
+  newProject: FolderOpen,
+  /** Procurar numa lista (as conversas). */
+  search: Search,
   minimize: Minus,
   maximize: Square,
   restore: Copy,

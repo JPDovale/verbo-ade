@@ -11,9 +11,9 @@ const LEVELS = {
     box: 'flex shrink-0 flex-col gap-0.5 p-2',
     head: 'flex h-9 items-center justify-between pr-1 pl-2.5',
   },
-  /** Dentro de um grupo (os chats de um projeto): sem fio nem margem própria. */
+  /** Dentro de um grupo (as conversas que esperam a pessoa): sem fio; um respiro antes da seguinte. */
   nested: {
-    box: 'flex flex-col gap-1',
+    box: 'flex flex-col gap-1 not-first:pt-3',
     head: 'flex h-8 items-center justify-between pr-1 pl-2.5',
   },
 } as const;

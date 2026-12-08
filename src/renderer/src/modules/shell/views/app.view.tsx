@@ -2,6 +2,7 @@ import { useState, type ReactElement } from 'react';
 import { Layout } from '../../../design-system/primitives/layout.primitive';
 import { PackArt } from '../../../design-system/primitives/pack-art.primitive';
 import { PanelComponent as AgentsPanel } from '../../agents/components/panel.component';
+import { RunningComponent } from '../../agents/components/running.component';
 import { useIconPacks } from '../../appearance/hooks/use-icon-packs.hook';
 import { usePreferences } from '../../appearance/hooks/use-preferences.hook';
 import type { ChatsSlot } from '../../agents/hooks/use-chat-tiles.hook';
@@ -27,6 +28,7 @@ import {
   type Section,
 } from '../components/activity-bar.component';
 import { BootComponent } from '../components/boot.component';
+import { StatusBarComponent } from '../components/status-bar.component';
 import { TitleBarComponent } from '../components/title-bar.component';
 
 /**
@@ -81,27 +83,6 @@ function activityOf(
 }
 
 /**
- * O seletor do projeto, ao lado da marca: fechar um projeto tira as janelas dele, e as
- * configurações dele abrem na seção de trabalho.
- */
-function switcherOf(
-  place: ReturnType<typeof usePlace>,
-  desk: ReturnType<typeof useDesk>,
-  reveal: () => void,
-): ReactElement {
-  return (
-    <SwitcherComponent
-      onClose={desk.leave}
-      onSettings={(root) => {
-        reveal();
-        desk.tiles.open({ kind: 'mine', slug: root });
-      }}
-      place={place}
-    />
-  );
-}
-
-/**
  * Os chats, na barra lateral e nas janelas: os do lugar na barra (com o clique direito que dá as
  * ações da tarefa) e cada um na janela dele.
  */
@@ -119,13 +100,14 @@ function useChatsSlot(
   const taskOf = useTask({ statusOf: statuses, library, closeChats: closerOf(desk) });
   return {
     loading: library.state.status === 'loading',
-    renderSection: ({ folders, opened, open, crew }) => (
+    renderSection: ({ folders, opened, open, crew, query }) => (
       <ChatsSidebar
         chats={listed.filter((chat) => folders.includes(chat.project))}
         crew={crew}
         onOpen={open}
         opened={opened}
         pulls={pulls}
+        query={query}
         statusOf={statuses}
         taskOf={taskOf}
       />
@@ -181,7 +163,7 @@ export function AppView(): ReactElement {
   return (
     <PackArt source={pack?.source}>
       <Layout variant="window">
-        <TitleBarComponent place={switcherOf(place, desk, work)} />
+        <TitleBarComponent place={<SwitcherComponent place={place} />} />
         <Layout variant="workspace">
           <ActivityBarComponent
             automating={showing('automations')}
@@ -210,6 +192,16 @@ export function AppView(): ReactElement {
             )}
           </Layout>
         </Layout>
+        <StatusBarComponent>
+          <RunningComponent
+            chats={chats}
+            group={place.group}
+            onOpen={(context) => {
+              work();
+              desk.tiles.open(context);
+            }}
+          />
+        </StatusBarComponent>
       </Layout>
     </PackArt>
   );

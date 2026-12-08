@@ -15,7 +15,7 @@ function buttonsOf(container: HTMLElement) {
 }
 
 const SQUARE =
-  'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-10 rounded-xl';
+  'no-drag flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 size-8 rounded-lg';
 const ACTIVE = `${SQUARE} bg-line text-text`;
 const IDLE = `${SQUARE} text-faint hover:bg-line hover:text-text`;
 const NOTHING = (): void => undefined;
@@ -38,36 +38,36 @@ describe('ActivityBarComponent', () => {
       {
         label: 'Hide the sidebar',
         pressed: 'false',
-        icon: 'lucide lucide-panel-left-close lucide-sidebar-close shrink-0 size-5.5',
+        icon: 'lucide lucide-panel-left-close lucide-sidebar-close shrink-0 size-4',
         className: IDLE,
       },
       {
-        label: 'Agents',
+        label: 'Conversations',
         pressed: 'true',
-        icon: 'lucide lucide-bot shrink-0 size-5.5',
+        icon: 'lucide lucide-messages-square shrink-0 size-4',
         className: ACTIVE,
       },
       {
         label: 'Browser',
         pressed: 'false',
-        icon: 'lucide lucide-globe shrink-0 size-5.5',
+        icon: 'lucide lucide-globe shrink-0 size-4',
         className: IDLE,
       },
       {
         label: 'Automations',
         pressed: 'false',
-        icon: 'lucide lucide-calendar-clock shrink-0 size-5.5',
+        icon: 'lucide lucide-calendar-clock shrink-0 size-4',
         className: IDLE,
       },
       {
         label: 'Settings',
         pressed: 'false',
-        icon: 'lucide lucide-settings shrink-0 size-5.5',
+        icon: 'lucide lucide-settings shrink-0 size-4',
         className: IDLE,
       },
     ]);
     const bar = container.firstElementChild;
-    expect(bar?.className).toBe('flex shrink-0 items-center bg-chrome w-16 flex-col gap-2 pb-3');
+    expect(bar?.className).toBe('flex shrink-0 items-center bg-chrome w-12 flex-col gap-1 pb-3');
     expect(bar?.children[4]?.className).toBe('flex-1');
   });
 
@@ -109,7 +109,7 @@ describe('ActivityBarComponent', () => {
     );
     const view = within(container);
     fireEvent.click(view.getByLabelText('Settings'));
-    fireEvent.click(view.getByLabelText('Agents'));
+    fireEvent.click(view.getByLabelText('Conversations'));
     expect(chosen).toStrictEqual(['settings', 'agents']);
     expect(view.queryByLabelText('Chats')).toBe(null);
   });
@@ -130,7 +130,7 @@ describe('ActivityBarComponent', () => {
     );
     const toggle = within(container).getByRole('button', { name: 'Show the sidebar' });
     expect(toggle.querySelector('svg')?.getAttribute('class')).toBe(
-      'lucide lucide-panel-left-open lucide-sidebar-open shrink-0 size-5.5',
+      'lucide lucide-panel-left-open lucide-sidebar-open shrink-0 size-4',
     );
     fireEvent.click(toggle);
     expect(toggled).toStrictEqual(['toggle']);
@@ -206,7 +206,7 @@ describe('ActivityBarComponent', () => {
     );
     expect(buttonsOf(container).map(({ label, pressed }) => `${label}:${pressed}`)).toStrictEqual([
       'Hide the sidebar:false',
-      'Agents:true',
+      'Conversations:true',
       'Agents and rooms of Loja:true',
       'Tests of Loja:false',
       'Browser:false',

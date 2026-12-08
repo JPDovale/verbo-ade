@@ -3,8 +3,12 @@ import { Icon, type IconName } from './icon.primitive';
 import { Menu, type MenuProps } from './menu.primitive';
 
 const HEIGHTS = {
+  /** Os botões discretos do topo da barra lateral (nova conversa, pesquisar, novo projeto). */
+  slim: 'h-8',
   /** As páginas de uma seção (as configurações). */
   compact: 'h-9',
+  /** As conversas da barra lateral: o rosto pequeno, o título e a linha de baixo, baixas. */
+  cozy: 'h-11',
   /** Os agentes e as salas: o mascote ou a marca em destaque, o nome e o codinome. */
   roomy: 'h-14',
 } as const;
@@ -38,6 +42,8 @@ function leadingOf(
 ): ReactNode {
   if (leading !== undefined && height === 'roomy')
     return <span className="flex size-10 shrink-0 items-center justify-center">{leading}</span>;
+  if (leading !== undefined && height === 'cozy')
+    return <span className="flex size-8 shrink-0 items-center justify-center">{leading}</span>;
   return leading ?? (icon && <Icon name={icon} size="small" />);
 }
 
@@ -66,7 +72,7 @@ function withAccessory(item: ReactElement, accessory: ReactNode, shade: string):
   if (accessory === undefined) return item;
   return (
     <div
-      className={`flex shrink-0 items-center gap-1.5 rounded-lg pr-2 transition-colors ${shade}`}
+      className={`flex shrink-0 items-center gap-1.5 rounded-lg pr-2.5 transition-colors ${shade}`}
     >
       {item}
       {accessory}

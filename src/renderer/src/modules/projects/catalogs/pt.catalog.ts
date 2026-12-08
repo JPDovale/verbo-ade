@@ -4,9 +4,11 @@ import { ptCatalog as texts } from '../../language/catalogs/pt.catalog';
 export const ptCatalog: Wording = {
   space: 'Espaço',
   newChatIn: (name) => `Novo chat em ${name}`,
-  newChat: 'Novo chat',
+  newChat: 'Nova conversa',
+  search: 'Pesquisar',
+  searchChats: 'Pesquisar conversas',
+  newProject: 'Novo projeto',
   place: 'Projeto',
-  placeHint: 'A barra lateral e a de atividades mostram só o que é dele.',
   personal: 'Pessoal',
   personalDetail: '~/.verbo-ade',
   openProject: 'Abrir projeto',

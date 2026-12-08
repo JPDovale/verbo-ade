@@ -98,7 +98,7 @@ describe('NavItem', () => {
     );
     const line = container.firstElementChild;
     expect(line?.className).toBe(
-      'flex shrink-0 items-center gap-1.5 rounded-lg pr-2 transition-colors bg-line text-text',
+      'flex shrink-0 items-center gap-1.5 rounded-lg pr-2.5 transition-colors bg-line text-text',
     );
     expect(within(container).getByRole('button').className).toBe(`${BASE} min-w-0 flex-1`);
     expect(line?.lastElementChild?.textContent).toBe('PR');

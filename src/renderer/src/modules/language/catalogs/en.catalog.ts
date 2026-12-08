@@ -24,6 +24,8 @@ export interface Texts {
   readonly close: string;
   readonly agents: string;
   readonly chats: string;
+  /** A seção de trabalho na barra de atividades e a barra lateral dela. */
+  readonly conversations: string;
   readonly settings: string;
   readonly connections: string;
   readonly appearance: string;
@@ -143,6 +145,7 @@ export const enCatalog: Texts = {
   close: 'Close',
   agents: 'Agents',
   chats: 'Chats',
+  conversations: 'Conversations',
   settings: 'Settings',
   connections: 'Connections',
   appearance: 'Appearance',

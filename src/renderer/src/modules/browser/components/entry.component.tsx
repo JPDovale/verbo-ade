@@ -11,5 +11,13 @@ export interface EntryProps {
 /** O navegador embutido na barra de atividades: abre a janela dele, destacado enquanto aberta. */
 export function EntryComponent({ active, onOpen }: EntryProps): ReactElement {
   const wording = useWording();
-  return <IconButton active={active} icon="browser" label={wording.browser} onPress={onOpen} />;
+  return (
+    <IconButton
+      active={active}
+      icon="browser"
+      label={wording.browser}
+      onPress={onOpen}
+      shape="rail"
+    />
+  );
 }

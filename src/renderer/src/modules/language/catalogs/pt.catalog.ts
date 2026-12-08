@@ -18,6 +18,7 @@ export const ptCatalog: Texts = {
   close: 'Fechar',
   agents: 'Agentes',
   chats: 'Chats',
+  conversations: 'Conversas',
   settings: 'Configurações',
   connections: 'Conexões',
   appearance: 'Aparência',

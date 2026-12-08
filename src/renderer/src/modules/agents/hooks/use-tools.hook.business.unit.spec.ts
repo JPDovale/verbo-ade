@@ -12,7 +12,7 @@ function toolsOf(root: string | undefined, title: string) {
 }
 
 describe('useTools', () => {
-  test('[AGTOOH-BUS-U01] a project gives its agents and rooms, tests, metrics and command queue, each opening for its root', () => {
+  test('[AGTOOH-BUS-U01] a project gives its agents and rooms, tests, metrics, command queue and its settings, each opening for its root', () => {
     document.documentElement.lang = 'en';
     const { result } = toolsOf('/loja', 'Loja');
     expect(result.current.tools).toStrictEqual([
@@ -40,6 +40,12 @@ describe('useTools', () => {
         context: { kind: 'commands', slug: '/loja' },
         open: false,
       },
+      {
+        icon: 'projectSettings',
+        label: 'Project settings',
+        context: { kind: 'mine', slug: '/loja' },
+        open: false,
+      },
     ]);
   });
 
@@ -62,6 +68,7 @@ describe('useTools', () => {
       'lab:true',
       'metrics:false',
       'queued:false',
+      'projectSettings:false',
     ]);
   });
 });

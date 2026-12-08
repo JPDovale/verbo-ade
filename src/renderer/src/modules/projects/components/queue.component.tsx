@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { HoverCard } from '../../../design-system/primitives/hover-card.primitive';
 import { Icon, type IconProps } from '../../../design-system/primitives/icon.primitive';
-import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
+import { StatusItem } from '../../../design-system/primitives/status-item.primitive';
 import { Pulsar } from '../../../design-system/primitives/pulsar.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -39,12 +39,11 @@ function doneOf({ passed, failed, pending }: Queue['suites']): string {
   return `${String(passed + failed)}/${String(passed + failed + pending)}`;
 }
 
-/** Embaixo do nome: quantas rodam, quantas esperam, as baterias que já foram e as falhas. */
+/** Depois do número das que rodam: quantas esperam, as baterias que já foram e as falhas. */
 function Counts({ queue }: { readonly queue: Queue }): ReactElement {
-  const { running, queued, suites } = queue;
+  const { queued, suites } = queue;
   return (
     <>
-      {running.length > 0 && <Count icon="test" tone="accent" value={String(running.length)} />}
       {queued.length > 0 && <Count icon="queued" value={String(queued.length)} />}
       <Count icon="ok" tone="positive" value={doneOf(suites)} />
       {suites.failed > 0 && <Count icon="close" tone="danger" value={String(suites.failed)} />}
@@ -97,22 +96,17 @@ function RunLine({
 }
 
 /**
- * A fila de testes de um projeto num item da barra lateral, do tamanho de um chat, embaixo do nome
- * dele, só enquanto algo anda: o frasco e, embaixo, em ícones, quantas rodam, quantas esperam, as
- * baterias que já foram e as falhas, ao vivo. Passar o mouse mostra, da largura do item, cada execução
- * com o rosto de quem pediu; pressionar abre os testes do projeto.
+ * A fila de testes do projeto escolhido num item da barra de status, sempre à vista: parada, só o
+ * frasco e o nome; enquanto algo anda, ao lado, em ícones, quantas rodam, quantas esperam, as baterias que já foram e as falhas, ao
+ * vivo. Passar o mouse mostra, em cima, cada execução com o rosto de quem pediu; pressionar abre os
+ * testes do projeto.
  */
-export function QueueComponent({
-  project,
-  onOpen,
-  titleOf,
-  faceOf,
-}: QueueProps): ReactElement | null {
+export function QueueComponent({ project, onOpen, titleOf, faceOf }: QueueProps): ReactElement {
   const wording = useWording();
   const queue = useQueue(project);
-  if (queue === undefined) return null;
-  const runs = [...queue.running, ...queue.queued];
-  if (runs.length === 0) return null;
+  const runs = queue === undefined ? [] : [...queue.running, ...queue.queued];
+  if (queue === undefined || runs.length === 0)
+    return <StatusItem count={0} icon="lab" label={wording.tests} onPress={onOpen} />;
   const line = wording.queueLine(queue);
   return (
     <HoverCard
@@ -123,16 +117,14 @@ export function QueueComponent({
           ))}
         </Stack>
       }
-      layout="stretch"
-      width="anchor"
+      width="wide"
     >
-      <NavItem
+      <StatusItem
         accessory={queue.running.length > 0 ? <Pulsar label={line} /> : undefined}
-        active={false}
+        count={queue.running.length}
         facts={<Counts queue={queue} />}
-        height="roomy"
+        icon="lab"
         label={wording.tests}
-        leading={<Icon name="lab" size="medium" tone="faint" />}
         onPress={onOpen}
         spoken={`${wording.tests} ${line}`}
       />

@@ -1,0 +1,50 @@
+import { fireEvent, render, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { StatusItem } from './status-item.primitive';
+
+describe('StatusItem', () => {
+  test('[STITEM-BUS-U01] a low line: the icon, the name, how many run, lit, the other numbers and the signal, read aloud by what it says', () => {
+    const asked: string[] = [];
+    const { container } = render(
+      <StatusItem
+        accessory={<i>pulso</i>}
+        count={1}
+        facts={<b>2</b>}
+        icon="lab"
+        label="Testes"
+        onPress={() => asked.push('tests')}
+        spoken="Testes 2 rodando"
+      />,
+    );
+    const item = within(container).getByRole('button', { name: 'Testes 2 rodando' });
+    expect(item.className).toBe(
+      'no-drag flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-xs text-muted transition-colors hover:bg-line hover:text-text',
+    );
+    expect(Array.from(item.children, (part) => part.nodeName)).toStrictEqual([
+      'svg',
+      'SPAN',
+      'SPAN',
+      'SPAN',
+      'I',
+    ]);
+    expect(item.textContent).toBe('Testes12pulso');
+    expect(item.children[2]?.className).toBe(
+      'min-w-4 rounded-sm bg-line px-1 text-center tabular-nums text-text',
+    );
+    expect(item.children[3]?.className).toBe('flex items-center gap-2 text-faint');
+    fireEvent.click(item);
+    expect(asked).toStrictEqual(['tests']);
+  });
+
+  test('[STITEM-BUS-U02] with nothing running, the zero stays beside the name, faded; with nothing to say aloud, the name names it', () => {
+    const { container } = render(
+      <StatusItem count={0} icon="sandbox" label="Sandboxes" onPress={() => {}} />,
+    );
+    const item = within(container).getByRole('button', { name: 'Sandboxes' });
+    expect(item.textContent).toBe('Sandboxes0');
+    expect(item.children).toHaveLength(3);
+    expect(item.children[2]?.className).toBe(
+      'min-w-4 rounded-sm bg-line px-1 text-center tabular-nums text-faint',
+    );
+  });
+});

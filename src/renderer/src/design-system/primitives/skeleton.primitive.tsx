@@ -7,18 +7,18 @@ const TITLES = ['w-40', 'w-28', 'w-48', 'w-32', 'w-44'] as const;
 const DETAILS = ['w-24', 'w-32', 'w-20', 'w-28', 'w-16'] as const;
 
 export interface SkeletonProps {
-  /** Quantas linhas, do tamanho de um chat na barra (o mascote, o título e a linha de baixo). */
+  /** Quantas linhas, do tamanho de uma conversa na barra (o rosto, o título e a linha de baixo). */
   readonly rows: number;
   /** Com o cabeçalho de um grupo em cima (o nome de um projeto) e o espaço de um grupo em volta. */
   readonly heading?: boolean;
 }
 
-/** Uma linha do esboço, com as mesmas medidas de um item alto da barra (NavItem `roomy`). */
+/** Uma linha do esboço, com as mesmas medidas de uma conversa na barra (NavItem `cozy`). */
 function Row({ index }: { readonly index: number }): ReactElement {
   return (
-    <span className="flex h-14 shrink-0 items-center gap-3 px-2.5">
-      <span className="flex size-10 shrink-0 items-center justify-center">
-        <span className="size-8 rounded-full bg-line" />
+    <span className="flex h-11 shrink-0 items-center gap-3 px-2.5">
+      <span className="flex size-8 shrink-0 items-center justify-center">
+        <span className="size-7 rounded-full bg-line" />
       </span>
       <span className="flex min-w-0 flex-col gap-2">
         <span className={`h-3 rounded-full bg-line ${TITLES[index % TITLES.length]}`} />

@@ -78,14 +78,12 @@ const restore = {
 };
 
 describe('TitleBarComponent', () => {
-  test('[SHTITC-BUS-U01] shows the mark and, in the corner, the usage of the accounts and the window controls close together, asking both on mount', async () => {
+  test('[SHTITC-BUS-U01] shows the mark and, in the corner, the window controls close together (the usage lives in the status bar), asking the window on mount', async () => {
     const calls = mainAnswering({ 'window:state': ok({ maximized: false }) });
     const { container } = render(<TitleBarComponent />);
     await waitFor(() =>
       expect(calls).toStrictEqual([
         { channel: 'window:state', input: {} },
-        { channel: 'connections:usage', input: {} },
-        { channel: 'machine:usage', input: {} },
         { channel: 'updates:state', input: {} },
       ]),
     );
@@ -97,14 +95,13 @@ describe('TitleBarComponent', () => {
       'DIV',
       'DIV',
       'DIV',
-      'DIV',
     ]);
     const mark = within(container).getByRole('img');
     expect(mark.parentElement).toBe(bar?.children[0]);
     expect(mark.getAttribute('alt')).toBe('Verbo ADE');
     expect(mark.className).toBe('size-4');
     expect(bar?.children[1]?.className).toBe('flex-1');
-    expect(bar?.children[3]?.className).toBe('flex flex-row gap-0.5 items-center');
+    expect(bar?.children[2]?.className).toBe('flex flex-row gap-0.5 items-center');
     expect(bar?.textContent).toBe('');
     expect(controlsOf(container)).toStrictEqual([minimize, maximize, close]);
   });
@@ -142,7 +139,7 @@ describe('TitleBarComponent', () => {
     });
     const { container } = render(<TitleBarComponent />);
     const view = within(container);
-    await waitFor(() => expect(calls).toHaveLength(4));
+    await waitFor(() => expect(calls).toHaveLength(2));
     fireEvent.click(view.getByLabelText('Maximize'));
     await view.findByLabelText('Restore');
     expect(controlsOf(container)).toStrictEqual([minimize, restore, close]);
@@ -152,7 +149,7 @@ describe('TitleBarComponent', () => {
     ]);
   });
 
-  test('[SHTITC-BUS-U05] a downloaded version shows a green button beside the usage, and pressing it restarts the app to install', async () => {
+  test('[SHTITC-BUS-U05] a downloaded version shows a green button beside the window controls, and pressing it restarts the app to install', async () => {
     const calls = mainAnswering({
       'window:state': ok({ maximized: false }),
       'updates:state': ok({ ...NOTHING_NEW, status: 'ready', version: '1.1.0' }),
@@ -174,7 +171,7 @@ describe('TitleBarComponent', () => {
     ]);
     expect(
       Array.from(container.firstElementChild?.children ?? []).map((part) => part.nodeName),
-    ).toStrictEqual(['DIV', 'DIV', 'BUTTON', 'DIV', 'DIV']);
+    ).toStrictEqual(['DIV', 'DIV', 'BUTTON', 'DIV']);
     fireEvent.click(button);
     await waitFor(() =>
       expect(calls.filter((call) => call.channel.startsWith('updates:'))).toStrictEqual([
@@ -190,29 +187,9 @@ describe('TitleBarComponent', () => {
       'updates:state': ok({ ...NOTHING_NEW, status: 'downloading', version: '1.1.0', progress: 9 }),
     });
     const { container } = render(<TitleBarComponent />);
-    await waitFor(() => expect(calls).toHaveLength(4));
+    await waitFor(() => expect(calls).toHaveLength(2));
     await act(() => Promise.resolve());
     expect(controlsOf(container)).toStrictEqual([minimize, maximize, close]);
-  });
-
-  test('[SHTITC-BUS-U07] the machine usage sits beside the usage of the accounts, once read', async () => {
-    document.documentElement.lang = 'en';
-    mainAnswering({
-      'window:state': ok({ maximized: false }),
-      'machine:usage': ok({
-        cpu: 40,
-        cores: 4,
-        memory: { used: 2 * 1024 ** 3, total: 8 * 1024 ** 3 },
-      }),
-      'updates:state': ok({ ...NOTHING_NEW, status: 'ready', version: '1.1.0' }),
-    });
-    const { container } = render(<TitleBarComponent />);
-    const machine = await within(container).findByRole('button', { name: 'Machine usage' });
-    expect(machine.textContent).toBe('CPU40%RAM2.0/8.0 GB');
-    expect(
-      Array.from(container.firstElementChild?.children ?? []).map((part) => part.nodeName),
-    ).toStrictEqual(['DIV', 'DIV', 'BUTTON', 'DIV', 'DIV', 'DIV']);
-    expect(container.firstElementChild?.children[3]?.contains(machine)).toBe(true);
   });
 
   test('[SHTITC-BUS-U08] the project selector sits right after the brand, in the same group', async () => {

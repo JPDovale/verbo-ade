@@ -1,10 +1,9 @@
 import type { ReactElement, ReactNode } from 'react';
-import { Dot } from '../../../design-system/primitives/dot.primitive';
 import { HoverCard } from '../../../design-system/primitives/hover-card.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { ItemLine } from '../../../design-system/primitives/item-line.primitive';
-import { NavItem } from '../../../design-system/primitives/nav-item.primitive';
+import { StatusItem } from '../../../design-system/primitives/status-item.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import type { Sandbox, SandboxStatus } from '../../../../../shared/schemas/sandbox.schema';
 import { useSandboxes } from '../hooks/use-sandboxes.hook';
@@ -27,24 +26,15 @@ export interface SandboxesProps {
 /** Os estados de quem está a caminho: subindo, esperando a vez ou parando. */
 const MOVING: ReadonlySet<SandboxStatus> = new Set(['queued', 'preparing', 'starting', 'stopping']);
 
-/** Embaixo do nome: quantos estão no ar e quantos estão a caminho. */
-function Counts({ up, moving }: { readonly up: number; readonly moving: number }): ReactElement {
-  const wording = useWording();
+/** Depois do número dos que estão no ar: quantos estão a caminho. */
+function Moving({ moving }: { readonly moving: number }): ReactNode {
   return (
-    <>
-      {up > 0 && (
-        <CountComponent
-          mark={<Dot label={wording.status('running')} tone="positive" />}
-          value={String(up)}
-        />
-      )}
-      {moving > 0 && (
-        <CountComponent
-          mark={<Icon name="loading" size="tiny" tone="faint" />}
-          value={String(moving)}
-        />
-      )}
-    </>
+    moving > 0 && (
+      <CountComponent
+        mark={<Icon name="loading" size="tiny" tone="faint" />}
+        value={String(moving)}
+      />
+    )
   );
 }
 
@@ -91,9 +81,9 @@ function Live({
 }
 
 /**
- * Os sandboxes de um projeto num item da barra lateral, do tamanho de um chat, embaixo do nome dele,
- * só enquanto algum está no ar ou a caminho: o contêiner e, embaixo, em ícones, quantos estão no ar e
- * quantos sobem, esperam ou param, ao vivo. Passar o mouse mostra, da largura do item, cada um com as
+ * Os sandboxes do projeto escolhido num item da barra de status, sempre à vista: sem nenhum no ar,
+ * só o contêiner e o nome (pressionar abre a lista deles); com algum no ar ou a caminho, ao lado, em ícones, quantos estão no ar e quantos sobem, esperam ou param,
+ * ao vivo. Passar o mouse mostra, em cima, cada um com as
  * portas (que abrem no navegador do app) e o botão de abri-lo; pressionar abre o sandbox, se é um só,
  * ou a lista deles.
  */
@@ -102,7 +92,7 @@ export function SandboxesComponent({
   onOpen,
   onBrowse,
   faceOf,
-}: SandboxesProps): ReactElement | null {
+}: SandboxesProps): ReactElement {
   const wording = useWording();
   const sandboxes = useSandboxes();
   const { running: up, moving } = useTally(project);
@@ -110,7 +100,10 @@ export function SandboxesComponent({
     .of(project)
     .filter((sandbox) => sandbox.status === 'running' || MOVING.has(sandbox.status));
   const [only] = live;
-  if (only === undefined) return null;
+  if (only === undefined)
+    return (
+      <StatusItem count={0} icon="sandbox" label={wording.sandboxes} onPress={() => onOpen()} />
+    );
   const visit = (port: number): void => {
     sandboxes.visit(port);
     onBrowse?.();
@@ -130,15 +123,13 @@ export function SandboxesComponent({
           ))}
         </Stack>
       }
-      layout="stretch"
-      width="anchor"
+      width="wide"
     >
-      <NavItem
-        active={false}
-        facts={<Counts moving={moving} up={up} />}
-        height="roomy"
+      <StatusItem
+        count={up}
+        facts={<Moving moving={moving} />}
+        icon="sandbox"
         label={wording.sandboxes}
-        leading={<Icon name="sandbox" size="medium" tone="faint" />}
         onPress={() => onOpen(live.length === 1 ? only.id : undefined)}
         spoken={`${wording.sandboxes} ${wording.sandboxesLine(up, moving)}`}
       />

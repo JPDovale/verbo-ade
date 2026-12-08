@@ -3,6 +3,11 @@ import type { Wording } from './en.catalog';
 export const ptCatalog: Wording = {
   newChat: 'Novo chat',
   untitled: 'Chat sem título',
+  waitingYou: 'Esperando você',
+  toRead: 'Para ler',
+  recent: 'Recentes',
+  running: 'Rodando',
+  noChatFound: 'Nenhuma conversa encontrada',
   chatsFailed: 'Não deu para ler os chats.',
   chatFailed: 'Não deu para ler este chat.',
   starterTitle: 'Um chat avulso',

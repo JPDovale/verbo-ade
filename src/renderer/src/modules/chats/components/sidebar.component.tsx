@@ -31,6 +31,8 @@ export interface SidebarProps {
    * direito não faz nada.
    */
   readonly taskOf?: ((chat: Chat, members: readonly Chat[]) => Task) | undefined;
+  /** O que a pessoa procura: só as conversas cujo título ou linha de baixo o contêm. */
+  readonly query?: string | undefined;
 }
 
 /** Um chat na barra, com os delegados a partir dele (que não aparecem soltos). */
@@ -208,7 +210,7 @@ function Item({
       active={[agents.chat, ...agents.members].some((one) => opened.includes(one.id))}
       detail={saying === undefined ? detail : `${saying} · ${detail}`}
       emphasis={CALLING.has(status)}
-      height="roomy"
+      height="cozy"
       label={chat.title.trim() || wording.untitled}
       menu={
         task && {
@@ -222,7 +224,7 @@ function Item({
           chat={chat}
           crew={crew}
           members={members}
-          size="large"
+          size="medium"
           state={STATES[status]}
         />
       }
@@ -290,11 +292,43 @@ function Tree({
   );
 }
 
+/** As seções da barra, de cima para baixo: o que espera a pessoa, o que ela não leu, o resto e o que roda. */
+const BANDS = ['waiting', 'unread', 'recent', 'running'] as const;
+type Band = (typeof BANDS)[number];
+
+/** Em que seção fica uma conversa, pelo estado dela. */
+const BAND_OF: Readonly<Record<Status, Band>> = {
+  approval: 'waiting',
+  question: 'waiting',
+  unread: 'unread',
+  read: 'recent',
+  concluded: 'recent',
+  abandoned: 'recent',
+  working: 'running',
+};
+
+/** O texto sem maiúsculas nem acentos, para a busca achar "revisao" em "Revisão". */
+function plain(text: string): string {
+  return text.normalize('NFD').replaceAll(/\p{M}/gu, '').toLocaleLowerCase();
+}
+
+/** O título de cada seção. */
+function titleOf(band: Band, wording: Wording): string {
+  const titles = {
+    waiting: wording.waitingYou,
+    unread: wording.toRead,
+    recent: wording.recent,
+    running: wording.running,
+  };
+  return titles[band];
+}
+
 /**
- * Os chats de um grupo da barra lateral (a pasta pessoal ou um projeto), da última mensagem mais nova
- * para a mais velha, sem seções: o que cada um faz (espera aprovação, espera resposta, trabalha,
- * terminou sem ser visto, terminou, foi abandonado) aparece no próprio item. Os arquivados não
- * aparecem: ficam na galeria do lugar. Um chat só entra aqui depois de nascer (o que
+ * Os chats do lugar escolhido na barra lateral, em seções: no topo, o que espera a pessoa (uma
+ * aprovação, uma resposta); depois, o que terminou e ela não leu; depois, o resto; embaixo, o que está
+ * rodando. Dentro de cada seção, da última mensagem mais nova para a mais velha; uma seção vazia não
+ * aparece. A busca deixa só as conversas cujo título ou linha de baixo contêm o que foi escrito. Os
+ * arquivados não aparecem: ficam na galeria do lugar. Um chat só entra aqui depois de nascer (o que
  * ainda está sendo escrito fica só na janela dele). Os chats delegados ficam dentro do chat que os
  * abriu; os subagentes, numa árvore embaixo dele, cada um com a própria linha.
  */
@@ -306,15 +340,21 @@ export function SidebarComponent({
   onOpen,
   pulls,
   taskOf,
+  query = '',
 }: SidebarProps): ReactElement {
+  const wording = useWording();
   const family = useFamily(chats);
   const statusOf = (chat: Chat): Status => statuses(chat).status;
   // A conversa vai pela última mensagem dela ou de quem trabalha para ela (o servidor sabe qual).
   const lastOf = ({ chat }: Entry): string => statuses(chat).lastAt;
-  const entries = family.roots
+  const sought = plain(query.trim());
+  const matches = (entry: Entry): boolean =>
+    plain(`${entry.chat.title} ${detailOf(entry, crew, wording)}`).includes(sought);
+  const live = family.roots
     .map((chat) => ({ chat, members: family.membersOf(chat.id) }))
+    .filter(({ chat }) => chat.archivedAt === undefined)
+    .filter(matches)
     .toSorted((one, other) => lastOf(other).localeCompare(lastOf(one)));
-  const live = entries.filter(({ chat }) => chat.archivedAt === undefined);
   const item = (entry: Entry): ReactElement => (
     <Fragment key={entry.chat.id}>
       <Item
@@ -329,5 +369,23 @@ export function SidebarComponent({
       <Tree entry={entry} onOpen={onOpen} opened={opened} statusOf={statusOf} />
     </Fragment>
   );
-  return live.length > 0 ? <NavSection level="nested">{live.map(item)}</NavSection> : <></>;
+  return (
+    <>
+      {BANDS.map((band) => {
+        const inBand = live.filter((entry) => BAND_OF[statusOf(entry.chat)] === band);
+        return (
+          inBand.length > 0 && (
+            <NavSection key={band} level="nested" title={titleOf(band, wording)}>
+              {inBand.map(item)}
+            </NavSection>
+          )
+        );
+      })}
+      {sought !== '' && live.length === 0 && (
+        <NavSection level="nested" title={wording.noChatFound}>
+          {null}
+        </NavSection>
+      )}
+    </>
+  );
 }

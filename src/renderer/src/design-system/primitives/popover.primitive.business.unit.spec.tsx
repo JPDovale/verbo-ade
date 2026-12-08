@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { Popover } from './popover.primitive';
 
 describe('Popover', () => {
-  test('[POPOVR-BUS-U01] pressing the button opens the panel below, on the right, and tells it opened', () => {
+  test('[POPOVR-BUS-U01] pressing the button opens the panel above it, on the right, and tells it opened', () => {
     const opened: string[] = [];
     const { container } = render(
       <Popover label="Uso de Casa" onOpen={() => opened.push('open')} trigger={<span>C</span>}>
@@ -18,7 +18,7 @@ describe('Popover', () => {
     expect(panel?.className).toBe(
       'flex w-72 flex-col gap-3 rounded-xl border border-line bg-canvas p-3',
     );
-    expect(panel?.parentElement?.className).toBe('absolute top-full right-0 z-20 pt-1.5');
+    expect(panel?.parentElement?.className).toBe('absolute right-0 bottom-full z-20 pb-1.5');
     expect(opened).toStrictEqual(['open']);
   });
 

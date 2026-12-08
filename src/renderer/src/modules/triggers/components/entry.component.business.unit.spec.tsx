@@ -10,7 +10,7 @@ describe('EntryComponent (triggers)', () => {
     const button = within(container).getByRole('button', { name: 'Automations' });
     expect(button.getAttribute('aria-pressed')).toBe('true');
     expect(button.querySelector('svg')?.getAttribute('class')).toBe(
-      'lucide lucide-calendar-clock shrink-0 size-5.5',
+      'lucide lucide-calendar-clock shrink-0 size-4',
     );
     fireEvent.click(button);
     expect(asked).toStrictEqual(['open']);

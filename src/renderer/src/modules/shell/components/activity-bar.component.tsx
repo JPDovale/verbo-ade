@@ -61,15 +61,17 @@ export function ActivityBarComponent({
         icon={collapsed ? 'reveal' : 'collapse'}
         label={collapsed ? text.revealSidebar : text.collapseSidebar}
         onPress={onToggle}
+        shape="rail"
       />
       <IconButton
         active={section === 'agents'}
-        icon="agents"
-        label={text.agents}
+        icon="chats"
+        label={text.conversations}
         onPress={() => onSelect('agents')}
+        shape="rail"
       />
       {tools.map((tool) => (
-        <IconButton {...tool} key={tool.label} />
+        <IconButton {...tool} key={tool.label} shape="rail" />
       ))}
       <BrowserEntry active={browsing} onOpen={onBrowse} />
       <AutomationsEntry active={automating} onOpen={onAutomate} />
@@ -79,6 +81,7 @@ export function ActivityBarComponent({
         icon="settings"
         label={text.settings}
         onPress={() => onSelect('settings')}
+        shape="rail"
       />
     </Bar>
   );

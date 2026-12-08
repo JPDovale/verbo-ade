@@ -24,7 +24,7 @@ describe('Bar', () => {
       </Bar>,
     );
     expect(container.innerHTML).toBe(
-      `<div class="${BASE} w-16 flex-col gap-2 pb-3"><span>um</span><span>dois</span></div>`,
+      `<div class="${BASE} w-12 flex-col gap-1 pb-3"><span>um</span><span>dois</span></div>`,
     );
   });
 });

@@ -1,12 +1,12 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
 import { usePlace } from '../hooks/use-place.hook';
-import { SwitcherComponent, type SwitcherProps } from './switcher.component';
+import { SwitcherComponent } from './switcher.component';
 
 const shop: Project = { path: '/home/ana/loja', name: 'Loja', person: 'ana' };
 const blog: Project = { path: '/home/ana/blog', name: 'Blog', person: null };
@@ -37,11 +37,11 @@ function mainAnswering(answers: Record<string, unknown>): string[] {
 }
 
 /** O seletor com o lugar de verdade, e embaixo o que a barra mostraria. */
-function Harness(props: Omit<SwitcherProps, 'place'>) {
+function Harness() {
   const place = usePlace();
   return (
     <>
-      <SwitcherComponent {...props} place={place} />
+      <SwitcherComponent place={place} />
       <output>{place.current?.name ?? '~'}</output>
     </>
   );
@@ -55,61 +55,40 @@ function rowsOf(container: HTMLElement): string[] {
   );
 }
 
-const NOTHING = (): void => undefined;
-
 describe('SwitcherComponent', () => {
-  test('[PJSWTC-BUS-U01] shows the chosen place and lists the personal folder and every open project, with opening another at the foot', async () => {
+  test('[PJSWTC-BUS-U01] shows the chosen place and lists opening a project on top, then the personal folder and every open project, with no heading', async () => {
     mainAnswering({ 'projects:list': ok({ projects: [shop, blog], invalid: [] }) });
-    const { container } = render(<Harness onClose={NOTHING} onSettings={NOTHING} />);
+    const { container } = render(<Harness />);
     const view = within(container);
     const button = await view.findByRole('button', { name: 'Project' });
     expect(button.textContent).toBe('Personal');
     fireEvent.click(button);
-    expect(
-      view.getByText('The sidebar and the activity bar show only what belongs to it.'),
-    ).toBeInstanceOf(HTMLElement);
     expect(rowsOf(container)).toStrictEqual([
+      'Open project:null',
       'Personal~/.verbo-ade:true',
       'Lojaana:false',
       'Blogno git user.name:false',
-      'Open project:null',
     ]);
+    expect(container.querySelector('.absolute')?.textContent).toBe(
+      'Open projectPersonal~/.verbo-adeLojaanaBlogno git user.name',
+    );
     fireEvent.click(view.getByText('Blog'));
     expect(view.getByRole('button', { name: 'Project' }).textContent).toBe('Blog');
     expect(container.querySelector('output')?.textContent).toBe('Blog');
   });
 
-  test('[PJSWTC-BUS-U02] with a project chosen, the foot also opens its settings and closes it, taking its windows off and going back to the personal folder', async () => {
-    const answers: Record<string, unknown> = {
-      'projects:list': ok({ projects: [shop], invalid: [] }),
-      'projects:remove': ok({ path: shop.path }),
-    };
-    const channels = mainAnswering(answers);
-    const onSettings = vi.fn();
-    const onClose = vi.fn();
-    const { container } = render(<Harness onClose={onClose} onSettings={onSettings} />);
+  test('[PJSWTC-BUS-U02] a chosen project offers no settings nor closing in the list', async () => {
+    mainAnswering({ 'projects:list': ok({ projects: [shop], invalid: [] }) });
+    const { container } = render(<Harness />);
     const view = within(container);
     fireEvent.click(await view.findByRole('button', { name: 'Project' }));
     fireEvent.click(view.getByText('Loja'));
     fireEvent.click(view.getByRole('button', { name: 'Project' }));
-    expect(rowsOf(container).slice(-3)).toStrictEqual([
+    expect(rowsOf(container)).toStrictEqual([
       'Open project:null',
-      'Project settings:null',
-      'Close Loja:null',
+      'Personal~/.verbo-ade:false',
+      'Lojaana:true',
     ]);
-    fireEvent.click(view.getByRole('button', { name: 'Project settings' }));
-    expect(onSettings.mock.calls).toStrictEqual([[shop.path]]);
-    expect(rowsOf(container)).toStrictEqual([]);
-    answers['projects:list'] = ok({ projects: [], invalid: [] });
-    fireEvent.click(view.getByRole('button', { name: 'Project' }));
-    fireEvent.click(view.getByRole('button', { name: 'Close Loja' }));
-    expect(onClose.mock.calls).toStrictEqual([[shop.path, [login]]]);
-    expect(container.querySelector('output')?.textContent).toBe('~');
-    await waitFor(() =>
-      expect(channels.filter((channel) => channel === 'projects:remove')).toStrictEqual([
-        'projects:remove',
-      ]),
-    );
   });
 
   test('[PJSWTC-BUS-U03] opening a project asks the system for a folder and chooses the project that opened', async () => {
@@ -119,7 +98,7 @@ describe('SwitcherComponent', () => {
       'projects:add': ok(shop),
     };
     mainAnswering(answers);
-    const { container } = render(<Harness onClose={NOTHING} onSettings={NOTHING} />);
+    const { container } = render(<Harness />);
     const view = within(container);
     fireEvent.click(await view.findByRole('button', { name: 'Project' }));
     answers['projects:list'] = ok({ projects: [shop], invalid: [] });
@@ -131,7 +110,7 @@ describe('SwitcherComponent', () => {
   test('[PJSWTC-BUS-U04] while the projects have not come, it shows nothing', () => {
     localStorage.clear();
     window.verbo = bridgeOf(verboContracts, () => new Promise(() => {}));
-    const { container } = render(<Harness onClose={NOTHING} onSettings={NOTHING} />);
+    const { container } = render(<Harness />);
     expect(within(container).queryByRole('button')).toBe(null);
   });
 });

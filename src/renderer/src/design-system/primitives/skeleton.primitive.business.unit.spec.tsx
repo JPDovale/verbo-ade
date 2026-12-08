@@ -11,8 +11,8 @@ function htmlOf(skeleton: ReactElement): string {
 /** Uma linha do esboço, com as larguras do título e da linha de baixo. */
 function rowHtml(title: string, detail: string): string {
   return (
-    '<span class="flex h-14 shrink-0 items-center gap-3 px-2.5">' +
-    '<span class="flex size-10 shrink-0 items-center justify-center"><span class="size-8 rounded-full bg-line"></span></span>' +
+    '<span class="flex h-11 shrink-0 items-center gap-3 px-2.5">' +
+    '<span class="flex size-8 shrink-0 items-center justify-center"><span class="size-7 rounded-full bg-line"></span></span>' +
     '<span class="flex min-w-0 flex-col gap-2">' +
     `<span class="h-3 rounded-full bg-line ${title}"></span>` +
     `<span class="h-2 rounded-full bg-line ${detail}"></span>` +
