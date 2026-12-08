@@ -191,7 +191,7 @@ describe('usePreferences', () => {
     const style = document.documentElement.style;
     expect(style.getPropertyValue('--glass-opacity')).toBe('0.45');
     expect(style.getPropertyValue('--glass-blur')).toBe('24px');
-    expect(style.getPropertyValue('--glass-solid')).toBe('0');
+    expect(style.getPropertyValue('--glass-rim')).toBe('0.12');
   });
 
   test('[APAPPK-BUS-U12] previewGlass shows the glass without saving it, and chooseGlass saves it', async () => {
@@ -207,7 +207,7 @@ describe('usePreferences', () => {
     const style = document.documentElement.style;
     expect(style.getPropertyValue('--glass-opacity')).toBe('1');
     expect(style.getPropertyValue('--glass-blur')).toBe('0px');
-    expect(style.getPropertyValue('--glass-solid')).toBe('1');
+    expect(style.getPropertyValue('--glass-rim')).toBe('0');
     expect(calls).toStrictEqual([
       { channel: 'settings:appearance', input: {} },
       { channel: 'settings:glass', input: { glass: { transparency: 0, blur: 30 } } },

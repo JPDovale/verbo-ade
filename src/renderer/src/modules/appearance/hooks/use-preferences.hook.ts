@@ -86,10 +86,9 @@ function remembered(): Appearance | undefined {
 }
 
 /**
- * As variáveis do vidro (as utilities `glass` e `glass-veil`, nos tokens): o quanto a cor da janela
- * cobre o fundo (`--glass-opacity`), o desfoque e, só com o vidro ligado, a saturação do que passa e
- * o fio de luz da borda; e o véu (o rodapé que fica sobre o conteúdo), sem cor com o vidro ligado e
- * sempre desfocando um pouco. Opaca (transparência 0), a janela é a de sempre e nada desfoca.
+ * As variáveis do vidro (a utility `glass`, nos tokens): o quanto a cor da janela cobre o fundo
+ * (`--glass-opacity`), o desfoque e, só com o vidro ligado, a saturação do que passa e o fio de luz
+ * da borda. Opaca (transparência 0), a janela é a de sempre e nada desfoca.
  */
 function glassVariables({ transparency, blur }: Glass): Readonly<Record<string, string>> {
   const on = transparency > 0;
@@ -99,8 +98,6 @@ function glassVariables({ transparency, blur }: Glass): Readonly<Record<string, 
     '--glass-blur': on ? `${pixels}px` : '0px',
     '--glass-saturation': on ? `${100 + Math.round(transparency * 1.2)}%` : '100%',
     '--glass-rim': on ? String(Math.round(4 + transparency * 0.14) / 100) : '0',
-    '--glass-solid': on ? '0' : '1',
-    '--glass-veil': on ? `${Math.max(12, pixels)}px` : '0px',
   };
 }
 

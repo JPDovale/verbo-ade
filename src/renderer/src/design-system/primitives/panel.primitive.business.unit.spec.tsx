@@ -40,16 +40,18 @@ describe('Panel', () => {
     );
   });
 
-  test('[PANEL-BUS-U03] the footer sits at the bottom of the same scrolling column as the content', () => {
+  test('[PANEL-BUS-U03] the footer sits below the scrolling area, out of it, in the same column as the content', () => {
     const { container } = render(
-      <Panel footer={<span>caixa</span>}>
+      <Panel footer={<span>caixa</span>} reading>
         <span>conversa</span>
       </Panel>,
     );
-    const column = container.querySelector('main > div');
-    expect(column?.children).toHaveLength(2);
-    expect(column?.children[1]?.outerHTML).toBe(
-      '<footer class="sticky bottom-0 mt-auto flex flex-col gap-2 glass-veil pt-1 pb-4"><span>caixa</span></footer>',
+    const frame = container.firstElementChild;
+    expect(frame?.className).toBe('flex min-h-0 min-w-0 flex-1 flex-col');
+    expect(frame?.children[0]?.tagName).toBe('MAIN');
+    expect(container.querySelector('main footer')).toBe(null);
+    expect(frame?.children[1]?.outerHTML).toBe(
+      '<div class="scrollbar-stable shrink-0 overflow-hidden px-6"><div class="mx-auto max-w-3xl w-full"><footer class="flex flex-col gap-2 pt-1 pb-4"><span>caixa</span></footer></div></div>',
     );
   });
 

@@ -1359,33 +1359,11 @@
   }
 }
 
-/*
- * O véu do vidro: o que fica preso por cima do conteúdo de uma janela (a caixa de mensagem) desfoca
- * o que passa por baixo, sem cor própria, para não virar uma faixa de outro tom. Com o vidro
- * desligado (`--glass-solid` em 1), é a cor da janela.
- */
-@utility glass-veil {
-  isolation: isolate;
-  backdrop-filter: blur(var(--glass-veil, 0px));
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-color: var(--color-canvas);
-    opacity: var(--glass-solid, 1);
-  }
-}
-
 /* Quem pede ao sistema menos transparência tem as janelas opacas, seja qual for o vidro escolhido. */
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --glass-opacity: 1 !important;
     --glass-blur: 0px !important;
-    --glass-veil: 0px !important;
-    --glass-solid: 1 !important;
     --glass-rim: 0 !important;
     --glass-saturation: 100% !important;
   }
