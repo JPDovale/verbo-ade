@@ -26,22 +26,57 @@ interface Asked {
   readonly provider: Chat['runtime']['provider'] | undefined;
 }
 
+/** Os campos de uma parte, lidos do texto quando a entrada não é um JSON inteiro. */
+const LABEL = /"label"\s*:\s*"([^"]*)"/;
+const CONVERSATION = /"conversation"\s*:\s*"([^"]*)"/;
+const PROVIDER = /"provider"\s*:\s*"([^"]*)"/;
+/** Onde começa cada parte: a abertura da lista, ou o fim da parte anterior. */
+const PART = /(?:\[|\})\s*,?\s*\{/g;
+/** O que o resultado diz de cada parte: o nome e o chat que a fez. */
+const ANSWERED = /^## (.+) \(conversation: ([^;)]+)[;)]/gm;
+
 /**
- * As partes da chamada, pela entrada dela. Enquanto a entrada ainda chega (cortada no meio), só os
- * nomes que já vieram inteiros.
+ * As partes de uma entrada que não é um JSON inteiro (ainda chegando, ou gravada cortada no meio da
+ * tarefa): cada parte com os campos que vieram inteiros; a que ainda não tem o nome inteiro, não.
  */
-function askedOf(input: string): Asked[] {
+function partialOf(input: string): Asked[] {
+  const starts = [...input.matchAll(PART)].map(({ index }) => index);
+  return starts.flatMap((start, index) => {
+    const part = input.slice(start, starts[index + 1]);
+    const label = LABEL.exec(part)?.[1];
+    if (label === undefined) return [];
+    return [
+      {
+        label: label.trim(),
+        conversation: CONVERSATION.exec(part)?.[1],
+        provider: PROVIDER.exec(part)?.[1],
+      },
+    ];
+  });
+}
+
+/**
+ * As partes da chamada, pela entrada dela. Cortada (ainda chegando, ou gravada assim), os campos que
+ * vieram inteiros; o chat de cada parte que o resultado conta completa o que faltou.
+ */
+function askedOf(input: string, result: ResultEvent | undefined): Asked[] {
   const parsed = subagentsCallSchema.safeParse(readJson(input));
-  if (parsed.success)
-    return parsed.data.subagents.map(({ label, conversation, provider }) => ({
-      label,
-      conversation,
-      provider,
-    }));
-  return [...input.matchAll(/"label"\s*:\s*"([^"]*)"/g)].map((match) => ({
-    label: (match[1] ?? '').trim(),
-    conversation: undefined,
-    provider: undefined,
+  const asked = parsed.success
+    ? parsed.data.subagents.map(({ label, conversation, provider }) => ({
+        label,
+        conversation,
+        provider,
+      }))
+    : partialOf(input);
+  const answered = new Map(
+    [...(result?.summary ?? '').matchAll(ANSWERED)].map(([, label, id]) => [
+      (label ?? '').trim(),
+      id,
+    ]),
+  );
+  return asked.map((part) => ({
+    ...part,
+    conversation: part.conversation ?? answered.get(part.label),
   }));
 }
 
@@ -161,7 +196,7 @@ export interface SubagentsProps {
  */
 export function SubagentsComponent({ chat, tool, result }: SubagentsProps): ReactElement {
   const { helpers } = useHelpers();
-  const asked = askedOf(tool.input);
+  const asked = askedOf(tool.input, result);
   // Sem nenhuma parte legível ainda, a chamada aparece como um comando qualquer.
   if (asked.length === 0) return <ToolComponent chat={chat} result={result} tool={tool} />;
   const chats = chatsOf(chat, { tool, result }, asked, helpers?.chats ?? []);

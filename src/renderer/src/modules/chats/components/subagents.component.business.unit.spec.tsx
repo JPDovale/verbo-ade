@@ -159,4 +159,25 @@ describe('SubagentsComponent', () => {
     );
     early.unmount();
   });
+  test('[SUBAGS-BUS-U04] a call recorded cut in the middle of a task still finds each chat: by the conversation it continues, or by what the result says', () => {
+    document.documentElement.lang = 'en';
+    const cut: ToolEvent = {
+      ...call,
+      input:
+        '{"subagents":[{"label":"de novo","conversation":"antigo","task":"Mais"},{"label":"nova","task":"Faça a página nova, sem rodar testes…',
+    };
+    const answered: ResultEvent = {
+      ...done,
+      summary:
+        '## de novo (conversation: antigo; claude-code, claude-opus-5-5)\n\nFeito.\n\n## nova (conversation: parte-9; claude-code, claude-opus-5-5)\n\nFeito.',
+    };
+    const chats = [helper('antigo', 'velho', 1), helper('parte-9', 'outro nome', 30)];
+    const { container } = render(<SubagentsComponent chat="ola" result={answered} tool={cut} />, {
+      wrapper: inside(chats, {}, []),
+    });
+    expect(lines(container)).toStrictEqual([
+      'de novo · claude-opus-5-5 – open beside [agents ok more]',
+      'nova · claude-opus-5-5 – open beside [agents ok more]',
+    ]);
+  });
 });
