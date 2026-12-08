@@ -77,4 +77,14 @@ describe('ContextAdapter', () => {
     expect(w.home.home('/copias/login')).toStrictEqual({ ok: true, value: w.shop });
     expect(w.home.home('/copias/vitrine')).toStrictEqual({ ok: true, value: '/copias/vitrine' });
   });
+
+  test('[HOMCTX-BUS-U07] a folder of the context that is also open as a project still lives in the primary', () => {
+    const w = world();
+    writeFileSync(
+      join(w.secret, 'projects.yaml'),
+      `version: 1\nprojects:\n  - ${w.api}\n  - ${w.shop}\nclones:\n  github.com/ana/api: ${w.api}\n`,
+    );
+    expect(w.home.home(w.api)).toStrictEqual({ ok: true, value: w.shop });
+    expect(w.home.home(w.shop)).toStrictEqual({ ok: true, value: w.shop });
+  });
 });

@@ -260,7 +260,7 @@ describe('GroupComponent', () => {
     unmount();
   });
 
-  test('[GROUP-BUS-U08] the button beside a folder starts a new conversation in that folder', async () => {
+  test('[GROUP-BUS-U08] the button beside a folder starts a new conversation in that folder, and a chat of the folder opens in it', async () => {
     document.documentElement.lang = 'en';
     mainAnswering();
     const api = { name: 'api', path: '/repos/api', sandboxes: [] };
@@ -274,6 +274,10 @@ describe('GroupComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'New chat in loja' }));
     expect(container.querySelector('output[data-tile]')?.textContent).toBe(
       '{"kind":"new-chat","project":"/repos/loja"}',
+    );
+    fireEvent.click(view.getByRole('button', { name: 'chats de /repos/api[]' }));
+    expect(container.querySelector('output[data-tile]')?.textContent).toBe(
+      '{"kind":"chat","slug":"ola","project":"/repos/api"}',
     );
     unmount();
   });

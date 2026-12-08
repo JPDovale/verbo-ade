@@ -119,4 +119,30 @@ describe('AttachService', () => {
     });
     expect(w.verbo()).toBe('version: 1\nname: Loja\ncontext: git@github.com:ana/central.git\n');
   });
+
+  test('[PJATTS-BUS-U05] a worktree of a repository is refused (it can go away): the clone is what joins', async () => {
+    const w = world();
+    const copy = join(folder(), 'web-login');
+    await w.git.addWorktree(w.web, copy, { from: 'main', branch: null });
+    expect(await attaching(w).execute(w.shop, copy)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'worktree',
+        message: `${copy} é uma worktree de ${w.web}: indique o clone do repositório, não uma cópia de trabalho.`,
+      },
+    });
+    expect(w.verbo()).toBe('version: 1\nname: Loja\n');
+  });
+
+  test('[PJATTS-BUS-U06] a folder without verbo.yaml gets one with its name, and one that has it keeps it', async () => {
+    const w = world();
+    mkdirSync(join(w.api, '.verbo'));
+    writeFileSync(join(w.api, '.verbo/verbo.yaml'), 'version: 1\nname: API\nbase: develop\n');
+    expect((await attaching(w).execute(w.shop, w.web)).ok).toBe(true);
+    expect((await attaching(w).execute(w.shop, w.api)).ok).toBe(true);
+    expect(readFileSync(join(w.web, '.verbo/verbo.yaml'), 'utf8')).toBe('version: 1\nname: web\n');
+    expect(readFileSync(join(w.api, '.verbo/verbo.yaml'), 'utf8')).toBe(
+      'version: 1\nname: API\nbase: develop\n',
+    );
+  });
 });

@@ -15,6 +15,7 @@ import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
 import { useText } from '../../language/hooks/use-text.hook';
 import { SpentComponent } from '../../projects/components/spent.component';
 import { StatusComponent } from '../../projects/components/status.component';
+import { useFolders } from '../../projects/hooks/use-folders.hook';
 import { useSandboxes } from '../../projects/hooks/use-sandboxes.hook';
 import { useSpent } from '../../projects/hooks/use-spent.hook';
 import { useTally } from '../../projects/hooks/use-tally.hook';
@@ -137,11 +138,14 @@ function Limit({
 
 function Sandboxes({
   project,
+  members,
   sandboxes,
   onOpen,
   onCreate,
 }: {
   readonly project: string;
+  /** As outras pastas do contexto achadas nesta máquina: os sandboxes delas também aparecem. */
+  readonly members: readonly string[];
   readonly sandboxes: ReturnType<typeof useSandboxes>;
   readonly onOpen: GalleryProps['onOpen'];
   readonly onCreate: () => void;
@@ -149,7 +153,9 @@ function Sandboxes({
   const wording = useProjectWording();
   const usage = useUsage(project);
   // Uma worktree em que nada foi iniciado não é um sandbox.
-  const own = sandboxes.of(project).filter((sandbox) => sandbox.kind !== 'worktree');
+  const own = [project, ...members]
+    .flatMap((folder) => sandboxes.of(folder))
+    .filter((sandbox) => sandbox.kind !== 'worktree');
   const none = sandboxes.state.status !== 'loading' && own.length === 0;
   /** O consumo de um sandbox no ar, ao lado da linha dele (parado, nada). */
   const spentOf = (sandbox: Sandbox): ReactNode => {
@@ -186,7 +192,7 @@ function Sandboxes({
 
 /**
  * O que só um projeto tem na galeria: os sandboxes e, no fim, as conversas arquivadas das pastas
- * dele (a raiz e as dos sandboxes).
+ * dele (a raiz, as outras pastas do contexto achadas nesta máquina e as dos sandboxes de todas).
  */
 function ProjectParts({
   project,
@@ -195,13 +201,20 @@ function ProjectParts({
 }: {
   readonly project: string;
   readonly archived: GalleryProps['archived'];
-  readonly children: (sandboxes: ReturnType<typeof useSandboxes>) => ReactNode;
+  readonly children: (
+    sandboxes: ReturnType<typeof useSandboxes>,
+    members: readonly string[],
+  ) => ReactNode;
 }): ReactElement {
   const sandboxes = useSandboxes();
-  const folders = [project, ...sandboxes.of(project).map(({ path }) => path)];
+  const members = useFolders(project).here.map(({ path }) => path);
+  const folders = [project, ...members].flatMap((folder) => [
+    folder,
+    ...sandboxes.of(folder).map(({ path }) => path),
+  ]);
   return (
     <>
-      {children(sandboxes)}
+      {children(sandboxes, members)}
       {archived?.(folders)}
     </>
   );
@@ -275,8 +288,9 @@ export function GalleryComponent(props: GalleryProps): ReactElement {
         props.archived?.([undefined])
       ) : (
         <ProjectParts archived={props.archived} project={project}>
-          {(sandboxes) => (
+          {(sandboxes, members) => (
             <Sandboxes
+              members={members}
               onCreate={() => props.onNewSandbox?.()}
               onOpen={onOpen}
               project={project}

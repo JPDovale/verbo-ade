@@ -182,4 +182,19 @@ describe('PromoteService', () => {
     expect(existsSync(join(w.api, '.verbo/verbo.yaml'))).toBe(false);
     expect(verbo(w.shop)).toBe(CONTEXT);
   });
+
+  test('[PJPRMS-BUS-U08] a worktree of a folder is refused as the new primary, and nothing changes', async () => {
+    const w = world();
+    const copy = join(folder(), 'api-login');
+    await w.git.addWorktree(w.api, copy, { from: 'main', branch: null });
+    expect(await w.promote.execute(w.shop, copy)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'worktree',
+        message: `${copy} é uma worktree de ${w.api}: o principal precisa ser o clone, não uma cópia que pode sumir.`,
+      },
+    });
+    expect(verbo(w.shop)).toBe(CONTEXT);
+    expect(existsSync(join(w.shop, '.verbo/agents/vega/agent.md'))).toBe(true);
+  });
 });

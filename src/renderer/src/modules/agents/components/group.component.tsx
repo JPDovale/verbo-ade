@@ -57,7 +57,8 @@ function ShelvesComponent({
   /** Há conversas no lugar: cada pasta ganha o botão de começar uma nela. */
   readonly starts: boolean;
   readonly chatTiles: GroupProps['chatTiles'];
-  readonly section: (folders: readonly string[]) => ReactNode;
+  /** As conversas da pasta (abrir uma a põe numa aba da pasta, marcada nela). */
+  readonly section: (shelf: Shelf) => ReactNode;
 }): ReactElement {
   const wording = useWording();
   return (
@@ -78,7 +79,7 @@ function ShelvesComponent({
           level="section"
           title={shelf.name}
         >
-          {section(shelf.folders)}
+          {section(shelf)}
         </NavSection>
       ))}
     </>
@@ -156,7 +157,7 @@ export function GroupComponent(props: GroupProps): ReactElement {
       {shelves.length > 1 && (
         <ShelvesComponent
           chatTiles={chatTiles}
-          section={(folders) => section('', (id) => chatTiles.open(id, root), folders)}
+          section={(shelf) => section('', (id) => chatTiles.open(id, shelf.path), shelf.folders)}
           shelves={shelves}
           starts={chats !== undefined}
         />

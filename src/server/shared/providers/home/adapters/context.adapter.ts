@@ -28,9 +28,9 @@ function dataOf(path: string): unknown {
 }
 
 /**
- * A casa de um projeto pelos arquivos desta máquina: um projeto aberto é a própria casa; o clone de
- * uma das pastas de um projeto aberto (pelo `origin` dela, no `clones` do `projects.yaml`) mora no
- * principal que o lista. Um sandbox de uma dessas pastas mora no mesmo principal que ela (o de um
+ * A casa de um projeto pelos arquivos desta máquina: o clone de uma das pastas de um projeto aberto
+ * (pelo `origin` dela, no `clones` do `projects.yaml`) mora no principal que o lista, mesmo que ele
+ * também esteja aberto; o resto é a própria casa. Um sandbox de uma dessas pastas mora no mesmo principal que ela (o de um
  * projeto aberto continua com a `.verbo` da própria branch). Um arquivo que não se lê, ou que não
  * vale, deixa o projeto na própria casa: quem lê a estrutura dele acha o que houver lá.
  */
@@ -42,7 +42,9 @@ export class ContextAdapter extends HomeProvider {
 
   override home(project: string): Result<string, AppError> {
     const opened = this.opened();
-    if (opened === null || opened.projects.includes(project)) return ok(project);
+    // Um principal (que lista pastas) é a própria casa; uma pasta listada por um principal aberto
+    // mora nele, mesmo aberta como projeto também (para mexer no sandbox ou na base dela).
+    if (opened === null || this.folders(project).length > 0) return ok(project);
     const member = this.primaryOf(opened, project);
     if (member !== undefined) return ok(member);
     const source = this.sourceOf(project);
@@ -52,8 +54,10 @@ export class ContextAdapter extends HomeProvider {
   /** O projeto aberto que lista, entre as pastas do contexto dele, o clone nessa pasta. */
   private primaryOf(opened: OpenedFile, folder: string): string | undefined {
     const clones = opened.clones ?? {};
-    return opened.projects.find((primary) =>
-      this.folders(primary).some((remote) => clones[remoteKey(remote)] === folder),
+    return opened.projects.find(
+      (primary) =>
+        primary !== folder &&
+        this.folders(primary).some((remote) => clones[remoteKey(remote)] === folder),
     );
   }
 

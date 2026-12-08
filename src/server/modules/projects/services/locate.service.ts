@@ -33,9 +33,9 @@ export class LocateService {
     return ok(kept.ok ? candidate : null);
   }
 
-  /** Se a pasta é a raiz de um clone desse `origin`. */
+  /** Se a pasta é a raiz de um clone desse `origin` (uma worktree dele não conta). */
   private async holds(path: string, remote: string): Promise<boolean> {
-    const root = await this.git.root(path);
+    const root = await this.git.main(path);
     if (!root.ok || root.value !== path) return false;
     const origin = await this.git.origin(path);
     return origin.ok && origin.value !== null && remoteKey(origin.value) === remoteKey(remote);

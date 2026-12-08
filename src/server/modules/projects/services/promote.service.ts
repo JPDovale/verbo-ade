@@ -76,6 +76,13 @@ export class PromoteService {
   ): Promise<Result<Target, AppError>> {
     const root = await this.git.root(folder);
     if (!root.ok) return root;
+    const main = await this.git.main(root.value);
+    if (!main.ok) return main;
+    if (main.value !== root.value)
+      return fail({
+        code: 'worktree',
+        message: `${root.value} é uma worktree de ${main.value}: o principal precisa ser o clone, não uma cópia que pode sumir.`,
+      });
     const origin = await this.git.origin(root.value);
     if (!origin.ok) return origin;
     const listed = (manifest?.folders ?? []).find(
@@ -139,13 +146,17 @@ export class PromoteService {
           context: target.remote,
         })
       : promoted;
-    if (!pointed.ok) this.restore(target.root, previous);
-    return pointed;
+    if (pointed.ok) return pointed;
+    const restored = this.restore(target.root, previous);
+    if (restored.ok) return pointed;
+    return fail({
+      code: pointed.error.code,
+      message: `${pointed.error.message} E o verbo.yaml de ${target.root} não voltou a ser o de antes: ${restored.error.message}`,
+    });
   }
 
   /** Devolve ao repositório o manifesto que ele tinha antes da troca. */
-  private restore(root: string, previous: Manifest | null): void {
-    if (previous === null) this.manifests.remove(root);
-    else this.manifests.write(root, previous);
+  private restore(root: string, previous: Manifest | null): Result<unknown, AppError> {
+    return previous === null ? this.manifests.remove(root) : this.manifests.write(root, previous);
   }
 }

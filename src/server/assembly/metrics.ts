@@ -2,6 +2,7 @@ import { metricsEvents } from '../../shared/contracts/metrics.contract';
 import { background, cycle } from '../../shared/kernel/background';
 import type { Job } from '../../shared/kernel/job';
 import { verboFolderOf } from '../../shared/kernel/place';
+import { remoteKey } from '../../shared/kernel/remote';
 import { ok } from '../../shared/kernel/result';
 import { PullHandler } from '../modules/metrics/handlers/pull.handler';
 import { PullsHandler } from '../modules/metrics/handlers/pulls.handler';
@@ -53,22 +54,42 @@ async function published(base: Base, publish: PublishService, project: string): 
   if (!done.ok) survival.note(base.log, 'metrics', done.error.message, 'warn');
 }
 
+/**
+ * Os repositórios cujas métricas e PRs o servidor acompanha: os projetos abertos e, de cada um, as
+ * pastas do contexto achadas nesta máquina (os chats delas publicam nelas).
+ */
+function repositories({ opened, manifests }: Pick<Projects, 'opened' | 'manifests'>): string[] {
+  const all = opened.all();
+  const projects = all.ok ? all.value : [];
+  const clones = opened.clones();
+  const known = clones.ok ? clones.value : {};
+  const members = projects.flatMap((project) => {
+    const manifest = manifests.read(project);
+    const folders = manifest.ok ? (manifest.value?.folders ?? []) : [];
+    return folders.flatMap(({ remote }) => known[remoteKey(remote)] ?? []);
+  });
+  return [...new Set([...projects, ...members])];
+}
+
 /** De quanto em quanto tempo os pull requests dos projetos abertos são conferidos (5 minutos). */
 const METRICS_MS = 5 * 60_000;
 
 /**
  * O acompanhamento das métricas: as execuções terminadas vão para o projeto, os PRs vinculados
- * entram nas tarefas deles e, de 5 em 5 minutos, os PRs dos projetos abertos são observados de novo
+ * entram nas tarefas deles e, de 5 em 5 minutos, os PRs dos projetos abertos (e das pastas do contexto deles) são observados de novo
  * e o que ficou sem commit (ou sem envio) nas métricas deles vai para o Git.
  */
-function metricsJob(base: Base, measures: Metrics, { opened }: Pick<Projects, 'opened'>): Job {
+function metricsJob(
+  base: Base,
+  measures: Metrics,
+  projects: Pick<Projects, 'opened' | 'manifests'>,
+): Job {
   const stop = new AbortController();
   async function watch(): Promise<void> {
     if (stop.signal.aborted) return;
     for (const done of [measures.runs.flush(), measures.settle.execute()])
       if (!done.ok) survival.note(base.log, 'metrics', done.error.message, 'warn');
-    const all = opened.all();
-    for (const project of all.ok ? all.value : []) {
+    for (const project of repositories(projects)) {
       if (stop.signal.aborted) return;
       const known = measures.pulls.forProject(project);
       const refreshed = await measures.sync.execute(project, false, known);
@@ -104,14 +125,13 @@ function metricsJob(base: Base, measures: Metrics, { opened }: Pick<Projects, 'o
 export function metrics(
   base: Base,
   { host, accounts }: CodeHost,
-  projects: Pick<Projects, 'opened' | 'branches'>,
+  projects: Pick<Projects, 'opened' | 'branches' | 'manifests'>,
 ): Assembled<Metrics> {
   const { clock } = base;
   const crashed = survival.crashed(base.log, 'metrics');
   const publish = new PublishService(base.git, projects.branches, clock);
   const disk = new WatchedAdapter(base.disk, (path) => {
-    const all = projects.opened.all();
-    const project = (all.ok ? all.value : []).find((opened) =>
+    const project = repositories(projects).find((opened) =>
       path.startsWith(`${verboFolderOf(opened)}/metrics/`),
     );
     if (project !== undefined) background(() => published(base, publish, project), crashed);

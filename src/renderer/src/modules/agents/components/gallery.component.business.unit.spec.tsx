@@ -191,6 +191,7 @@ describe('GalleryComponent', () => {
       'sandboxes:usage': ok({ usage: [] }),
       'sandboxes:tally': ok({ running: 0, moving: 0, up: 0 }),
       'sandboxes:spent': ok({ spent: null }),
+      'projects:folders': ok({ folders: [], primary: null }),
     };
     window.verbo = bridgeOf(verboContracts, (channel) =>
       Promise.resolve({ ...HARNESSES, ...answers }[channel]),
@@ -253,6 +254,7 @@ describe('GalleryComponent', () => {
     const calls: { channel: string; input: unknown }[] = [];
     const answers: Record<string, unknown> = {
       'sandboxes:list': ok({ sandboxes: [login], limits: {} }),
+      'projects:folders': ok({ folders: [], primary: null }),
       'sandboxes:usage': ok({
         usage: [{ id: 'login', cpu: 12, memory: 1024 ** 3, total: 8 * 1024 ** 3 }],
       }),
@@ -291,6 +293,57 @@ describe('GalleryComponent', () => {
         { channel: 'sandboxes:limit', input: { project: '/loja', limit: 2 } },
       ]),
     );
+    unmount();
+  });
+
+  test('[GALLER-BUS-U09] in a project with other folders of its context, their sandboxes and archived conversations are there too', async () => {
+    document.documentElement.lang = 'en';
+    const login = {
+      id: 'api-login',
+      kind: 'sandbox',
+      project: '/repos/api',
+      name: 'Login',
+      path: '/copias/api-login',
+      from: 'main',
+      branch: 'verbo/api-login',
+      ports: {},
+      status: 'stopped',
+      url: null,
+      error: null,
+    };
+    const answers: Record<string, unknown> = {
+      'sandboxes:list': ok({ sandboxes: [login], limits: {} }),
+      'sandboxes:usage': ok({ usage: [] }),
+      'sandboxes:tally': ok({ running: 0, moving: 0, up: 0 }),
+      'sandboxes:spent': ok({ spent: null }),
+      'projects:folders': ok({
+        folders: [{ remote: 'git@github.com:ana/api.git', name: 'api', path: '/repos/api' }],
+        primary: null,
+      }),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel) =>
+      Promise.resolve({ ...HARNESSES, ...answers }[channel]),
+    );
+    const asked: (readonly (string | undefined)[])[] = [];
+    const { container, unmount } = render(
+      <GalleryComponent
+        agents={[]}
+        archived={(folders) => {
+          asked.push(folders);
+          return null;
+        }}
+        onNewAgent={() => {}}
+        onNewRoom={() => {}}
+        onOpen={() => {}}
+        project="/repos/loja"
+        rooms={[]}
+      />,
+    );
+    const view = within(container);
+    expect(
+      await view.findByRole('button', { name: 'stopped verbo/api-login stopped' }),
+    ).toBeInstanceOf(HTMLElement);
+    expect(asked.at(-1)).toStrictEqual(['/repos/loja', '/repos/api', '/copias/api-login']);
     unmount();
   });
 });
