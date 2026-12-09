@@ -51,6 +51,14 @@ export class WindowsTaskAdapter extends ServicesProvider {
     return ok(this.attempt(() => this.run('schtasks', ['/Query', '/TN', TASK])).ok);
   }
 
+  /**
+   * A tarefa agendada não reinicia o servidor e não guarda nada além da linha do comando: ela só muda
+   * quando a interface a instala de novo.
+   */
+  override refresh(): Result<boolean, AppError> {
+    return ok(false);
+  }
+
   /** O que a ação devolve, ou a falha dela como `service-failed`. */
   private attempt(action: () => string): Result<string, AppError> {
     try {

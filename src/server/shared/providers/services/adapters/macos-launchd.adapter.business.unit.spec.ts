@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -98,5 +98,30 @@ describe('MacosLaunchdAdapter', () => {
     expect(services.uninstall()).toStrictEqual({ ok: true, value: file });
     expect(services.installed()).toStrictEqual({ ok: true, value: false });
     expect(calls).toStrictEqual(['launchctl bootout gui/501/com.jpdovale.verbo.server']);
+  });
+
+  test('[MACOSL-BUS-U04] a LaunchAgent of an older version, same executable, is rewritten for the next login', () => {
+    const { host, calls } = machine();
+    const services = new MacosLaunchdAdapter(host);
+    const file = join(host.home, 'Library', 'LaunchAgents', 'com.jpdovale.verbo.server.plist');
+    services.install(command);
+    const fresh = readFileSync(file, 'utf8');
+    writeFileSync(file, fresh.replace('serve', 'old'));
+    calls.splice(0);
+    expect(services.refresh(command)).toStrictEqual({ ok: true, value: true });
+    expect(readFileSync(file, 'utf8')).toBe(fresh);
+    expect(calls).toStrictEqual([]);
+  });
+
+  test('[MACOSL-BUS-U05] without an agent, with the same one or with one of another executable, nothing is rewritten', () => {
+    const { host } = machine();
+    const services = new MacosLaunchdAdapter(host);
+    expect(services.refresh(command)).toStrictEqual({ ok: true, value: false });
+    services.install(command);
+    expect(services.refresh(command)).toStrictEqual({ ok: true, value: false });
+    expect(services.refresh({ ...command, exec: '/dev/electron' })).toStrictEqual({
+      ok: true,
+      value: false,
+    });
   });
 });

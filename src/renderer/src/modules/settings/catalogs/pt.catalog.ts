@@ -56,4 +56,9 @@ export const ptCatalog: Wording = {
     output: 'Saída',
     total: (count) => `${count} tokens`,
   },
+  changelog: {
+    installed: 'Instalada',
+    open: (version) => `O que mudou na ${version}`,
+    empty: 'Nada escrito para esta versão.',
+  },
 };

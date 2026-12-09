@@ -115,12 +115,18 @@ jobs:
             const field = (name) => text.match(new RegExp('^  ' + name + ': (.+)$', 'm'))[1].trim();
             console.log(field('owner') + '/' + field('repo'));
           ")"
-          # No próprio repositório a tag já existe e as notas saem dos commits; num repositório só de
-          # releases a tag nasce lá, no último commit dele.
-          notes=(--notes "Verbo ADE ${GITHUB_REF_NAME#v}")
-          if [ "$repo" = "$GITHUB_REPOSITORY" ]; then notes=(--generate-notes --verify-tag); fi
+          # As notas são a seção da versão no CHANGELOG.md (o mesmo texto da página Novidades do
+          # app); os gates já conferiram que ela existe (use-changelog.hook.business.unit.spec.ts).
+          awk -v version="${GITHUB_REF_NAME#v}" '/^## / { open = ($2 == version); next } open' \
+            CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md"
+          # No próprio repositório a tag já existe; num repositório só de releases ela nasce lá, no
+          # último commit dele.
+          verify=()
+          if [ "$repo" = "$GITHUB_REPOSITORY" ]; then verify=(--verify-tag); fi
           gh release create "$GITHUB_REF_NAME" release/* \
             --repo "$repo" \
             --title "Verbo ADE ${GITHUB_REF_NAME#v}" \
             --latest \
-            "${notes[@]}"
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            "${verify[@]}"

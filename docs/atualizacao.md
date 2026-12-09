@@ -24,12 +24,14 @@ Junto com o pacote sai o índice que o app instalado consulta: `latest-linux.yml
 
 ## Publicar uma versão
 
-1. Suba a `version` do `package.json` e faça o commit.
-2. Crie a tag com a mesma versão e envie: `git tag v0.0.2 && git push origin main v0.0.2`.
+1. Suba a `version` do `package.json` e escreva, no topo do `CHANGELOG.md`, a seção dela (`## 0.0.3 — AAAA-MM-DD`, com o que mudou para quem usa o app). Sem a seção, os gates reprovam: a versão mais nova do changelog tem de ser a do `package.json`, com data e texto (`use-changelog.hook.business.unit.spec.ts`).
+2. Faça o commit, crie a tag com a mesma versão e envie: `git tag v0.0.3 && git push origin main v0.0.3`.
 3. O fluxo `.github/workflows/release.yml`:
    1. confere que a tag é a versão do `package.json` e roda `pnpm check --full`;
    2. gera o AppImage (no Ubuntu 22.04) e o instalador (no Windows), sem publicar nada;
-   3. cria a release `v0.0.2`, de uma vez, com os arquivos e os índices. Uma release aparece com tudo dentro: nenhum app acha um índice que aponta para um arquivo que ainda não subiu.
+   3. cria a release `v0.0.3`, de uma vez, com os arquivos e os índices, e com a seção da versão no `CHANGELOG.md` como notas. Uma release aparece com tudo dentro: nenhum app acha um índice que aponta para um arquivo que ainda não subiu.
+
+O `CHANGELOG.md` vai no pacote do app: a página **Novidades** das Configurações mostra cada versão num cartão, com a que está rodando marcada (`src/renderer/src/modules/settings/components/changelog.component.tsx`).
 
 O instalador do Windows ainda não foi testado: se ele falhar, a versão sai só com o AppImage. O AppImage falhando, nada sai.
 
@@ -64,9 +66,13 @@ A interface e o servidor saem do mesmo pacote, mas o servidor roda à parte (com
 
 Para a interface e o servidor de versões diferentes conversarem durante essa troca, o protocolo (`PROTOCOL` em `src/shared/schemas/wire.schema.ts`) é uma faixa: uma versão nova que só acrescenta canais mantém o mínimo antigo. Ele só sobe o mínimo quando uma ponta deixa mesmo de entender a outra, e aí vale a última linha da tabela. Os arquivos salvos (`~/.verbo-ade`, a pasta privada) passam pelas migrações de `src/shared/kernel/stored.ts`: um arquivo velho é migrado na leitura, e um campo de uma versão mais nova é ignorado.
 
+Ao subir, o servidor regrava o serviço do sistema com a definição da versão dele quando o serviço instalado roda o mesmo executável e o resto mudou (`RefreshService`, `ServicesProvider.refresh`): uma versão nova que muda a unidade chega pela atualização comum, e vale do próximo reinício em diante. O app em desenvolvimento roda outro executável e não toma o serviço do app instalado.
+
 ### O servidor dentro do AppImage
 
 Enquanto o serviço sobe o servidor de novo (`RestartSec=2`, mais a montagem do AppImage), a interface só espera: ela sobe o servidor por conta própria depois de umas 20 s sem ele, reinstalando o serviço (`launcher.revive`). Um servidor solto subido antes tomaria o lock da pasta de configuração, e o do serviço sairia em ciclo. Se mesmo assim isso acontecer, o servidor que acha o lock com outro dono sai com o código 73, que a unidade não repete (`RestartPreventExitStatus=73`).
+
+Na parada, só o servidor recebe o SIGTERM (`KillMode=mixed`): o processo que serve a montagem do AppImage fica até ele sair. Derrubados juntos, o código mapeado do servidor sumia no meio do encerramento, e ele caía com SIGBUS. Depois que o servidor sai, o systemd derruba o resto, e a montagem fica morta em `/tmp`: na subida seguinte o servidor desmonta as mortas deste AppImage (`fuse.<nome do arquivo>` no `/proc/self/mountinfo`, as que dão `ENOTCONN`) com `fusermount -u -z` (`src/server/shared/providers/mounts`). Num servidor sem reboot, elas não se acumulam.
 
 O serviço do sistema roda o AppImage em modo Node (`ELECTRON_RUN_AS_NODE=1`), e não o script, cujo caminho muda a cada montagem: `verbo-ade-x86_64.AppImage -e <boot> -- --no-sandbox serve` (`src/shared/kernel/appimage.ts`). Os binários que o servidor roda (o Claude Code e o Codex dos SDKs, os launchers dos sandboxes) ficam fora do asar (`asarUnpack`), e o caminho deles passa por `unpacked` (`src/shared/kernel/asar.ts`): o sistema não executa nada de dentro do asar. O `--no-sandbox` está ali por causa do `AppRun` do AppImage: num sistema que não deixa criar user namespaces (o padrão do Ubuntu 24.04 em diante), ele põe `--no-sandbox` à frente dos argumentos, e o binário em modo Node recusa a opção e sai (`bad option`). Achando-o já na linha, o `AppRun` não põe outro, e depois do `--` o Node o entrega ao servidor, que o ignora.
 

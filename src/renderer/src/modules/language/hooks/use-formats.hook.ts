@@ -17,6 +17,8 @@ export interface Formats {
   readonly day: (ms: number) => string;
   /** O mês e o ano, curtos (dez. de 2025). */
   readonly month: (ms: number) => string;
+  /** O dia, o mês e o ano, sem a hora (9 de dez. de 2026). */
+  readonly calendar: (ms: number) => string;
   /** O dia da semana e a hora, curtos (sex., 14:00). */
   readonly moment: (ms: number) => string;
   /** Quanto algo levou, em segundos, curto: `41s`, `2min 5s`, `1h 5min` (abaixo de um segundo, `<1s`). */
@@ -63,6 +65,7 @@ export function useFormats(): Formats {
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
   const day = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit' });
   const month = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' });
+  const calendar = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
   const moment = new Intl.DateTimeFormat(locale, {
     weekday: 'short',
     hour: '2-digit',
@@ -90,6 +93,7 @@ export function useFormats(): Formats {
     date: (ms) => date.format(ms),
     day: (ms) => day.format(ms),
     month: (ms) => month.format(ms),
+    calendar: (ms) => calendar.format(ms),
     moment: (ms) => moment.format(ms),
     elapsed,
     tokens,

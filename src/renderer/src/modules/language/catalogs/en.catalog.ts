@@ -33,6 +33,8 @@ export interface Texts {
   readonly appearance: string;
   /** A página da transcrição de voz (o modelo de fala e as gravações). */
   readonly transcription: string;
+  /** A página das novidades: o que mudou em cada versão do app. */
+  readonly changelog: string;
   /** A página dos servidores (o desta máquina e os remotos) e das máquinas pareadas. */
   readonly theme: string;
   readonly themeHint: string;
@@ -172,6 +174,7 @@ export const enCatalog: Texts = {
   usage: 'Usage',
   appearance: 'Appearance',
   transcription: 'Transcription',
+  changelog: "What's new",
   theme: 'Theme',
   themeHint: 'The colours of the whole app.',
   font: 'Font',

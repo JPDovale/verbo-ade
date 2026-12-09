@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
@@ -105,6 +105,21 @@ export class MacosLaunchdAdapter extends ServicesProvider {
 
   override installed(): Result<boolean, AppError> {
     return ok(existsSync(this.agentFile()));
+  }
+
+  /** O LaunchAgent regravado vale do próximo login em diante (o `launchd` guarda o carregado). */
+  override refresh(command: Command): Result<boolean, AppError> {
+    const agent = launchAgent(command);
+    const file = this.agentFile();
+    const current = this.attempt(() => (existsSync(file) ? readFileSync(file, 'utf8') : agent));
+    if (!current.ok) return current;
+    const first = `<array>\n    <string>${escapeXml(command.exec)}</string>`;
+    if (current.value === agent || !current.value.includes(first)) return ok(false);
+    const written = this.host.files.writeText(
+      join('Library', 'LaunchAgents', `${AGENT}.plist`),
+      agent,
+    );
+    return written.ok ? ok(true) : fail({ code: 'service-failed', message: written.error.message });
   }
 
   /** O que a ação devolve, ou a falha dela como `service-failed`. */

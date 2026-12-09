@@ -2917,6 +2917,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/settings/components/changelog.component.tsx": {
+      "code": "SETCHA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/settings/components/code-host-step.component.tsx": {
       "code": "GHSTEP",
       "categories": {
@@ -3027,6 +3036,15 @@
     },
     "src/renderer/src/modules/settings/hooks/use-catalog.hook.ts": {
       "code": "STCATK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/settings/hooks/use-changelog.hook.ts": {
+      "code": "USECHA",
       "categories": {
         "business": true,
         "validation": false,
@@ -4890,6 +4908,15 @@
     },
     "src/server/modules/host/services/install.service.ts": {
       "code": "INSTAL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/host/services/refresh.service.ts": {
+      "code": "REFRES",
       "categories": {
         "business": true,
         "validation": false,
@@ -7165,6 +7192,33 @@
       },
       "level": "unit"
     },
+    "src/server/shared/providers/mounts/adapters/linux-fuse.adapter.ts": {
+      "code": "LINUXF",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/mounts/adapters/macos-bundle.adapter.ts": {
+      "code": "MACMNT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/mounts/adapters/windows-installed.adapter.ts": {
+      "code": "WINMNT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/shared/providers/ports/adapters/net.adapter.ts": {
       "code": "NET",
       "categories": {
@@ -7329,6 +7383,15 @@
     },
     "src/shared/kernel/calendar.ts": {
       "code": "KCALDR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/changelog.ts": {
+      "code": "CHANGE",
       "categories": {
         "business": true,
         "validation": false,

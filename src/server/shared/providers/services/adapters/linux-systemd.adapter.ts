@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
@@ -26,7 +26,11 @@ function quoted(value: string): string {
   return `"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
 }
 
-/** A unidade do `systemd --user`: sobe no boot (com linger) e volta sempre que o servidor sai. */
+/**
+ * A unidade do `systemd --user`: sobe no boot (com linger) e volta sempre que o servidor sai. Na parada
+ * (`KillMode=mixed`), só o servidor recebe o SIGTERM: o processo que monta o AppImage fica até ele
+ * sair (sem ele, o código mapeado some no meio do encerramento e o servidor cai com SIGBUS).
+ */
 function systemdUnit(command: Command): string {
   const env = Object.entries(command.env).map(
     ([key, value]) => `Environment=${quoted(`${key}=${value}`)}`,
@@ -42,6 +46,7 @@ function systemdUnit(command: Command): string {
     'Restart=always',
     'RestartSec=2',
     `RestartPreventExitStatus=${String(ServicesProvider.HELD_EXIT_CODE)}`,
+    'KillMode=mixed',
     '',
     '[Install]',
     'WantedBy=default.target',
@@ -94,6 +99,19 @@ export class LinuxSystemdAdapter extends ServicesProvider {
 
   override installed(): Result<boolean, AppError> {
     return ok(existsSync(this.unitFile()));
+  }
+
+  override refresh(command: Command): Result<boolean, AppError> {
+    const unit = systemdUnit(command);
+    const file = this.unitFile();
+    const current = this.attempt(() => (existsSync(file) ? readFileSync(file, 'utf8') : unit));
+    if (!current.ok) return current;
+    const same = current.value === unit;
+    if (same || !current.value.includes(`\nExecStart=${quoted(command.exec)}`)) return ok(false);
+    const written = this.host.files.writeText(join('.config', 'systemd', 'user', UNIT), unit);
+    if (!written.ok) return fail({ code: 'service-failed', message: written.error.message });
+    const reloaded = this.attempt(() => this.run('systemctl', ['--user', 'daemon-reload']));
+    return reloaded.ok ? ok(true) : reloaded;
   }
 
   /** O que a ação devolve, ou a falha dela como `service-failed`. */

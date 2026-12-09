@@ -1601,6 +1601,18 @@
       "spec": "src/renderer/src/modules/chats/components/asked.component.business.unit.spec.tsx",
       "assertions": 3
     },
+    "CHANGE-BUS-U01": {
+      "spec": "src/shared/kernel/changelog.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHANGE-BUS-U02": {
+      "spec": "src/shared/kernel/changelog.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHANGE-BUS-U03": {
+      "spec": "src/shared/kernel/changelog.business.unit.spec.ts",
+      "assertions": 2
+    },
     "CHANSH-BUS-U01": {
       "spec": "src/server/modules/chats/handlers/answer.handler.business.unit.spec.ts",
       "assertions": 2
@@ -7377,6 +7389,22 @@
       "spec": "src/renderer/src/design-system/primitives/link.primitive.business.unit.spec.tsx",
       "assertions": 1
     },
+    "LINUXF-BUS-U01": {
+      "spec": "src/server/shared/providers/mounts/adapters/linux-fuse.adapter.business.unit.spec.ts",
+      "assertions": 5
+    },
+    "LINUXF-BUS-U02": {
+      "spec": "src/server/shared/providers/mounts/adapters/linux-fuse.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "LINUXF-BUS-U03": {
+      "spec": "src/server/shared/providers/mounts/adapters/linux-fuse.adapter.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "LINUXF-BUS-U04": {
+      "spec": "src/server/shared/providers/mounts/adapters/linux-fuse.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
     "LINUXP-BUS-U01": {
       "spec": "src/server/shared/providers/process-tree/adapters/linux-proc.adapter.business.unit.spec.ts",
       "assertions": 2
@@ -7412,6 +7440,18 @@
     "LINUXS-BUS-U05": {
       "spec": "src/server/shared/providers/services/adapters/linux-systemd.adapter.business.unit.spec.ts",
       "assertions": 6
+    },
+    "LINUXS-BUS-U06": {
+      "spec": "src/server/shared/providers/services/adapters/linux-systemd.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "LINUXS-BUS-U07": {
+      "spec": "src/server/shared/providers/services/adapters/linux-systemd.adapter.business.unit.spec.ts",
+      "assertions": 6
+    },
+    "LINUXS-BUS-U08": {
+      "spec": "src/server/shared/providers/services/adapters/linux-systemd.adapter.business.unit.spec.ts",
+      "assertions": 2
     },
     "LINUXX-BUS-U01": {
       "spec": "src/main/shared/providers/desktop/adapters/linux-xdg.adapter.business.unit.spec.ts",
@@ -7741,6 +7781,10 @@
       "spec": "src/server/modules/sandboxes/services/look.service.business.unit.spec.ts",
       "assertions": 4
     },
+    "MACMNT-BUS-U01": {
+      "spec": "src/server/shared/providers/mounts/adapters/macos-bundle.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
     "MACOSB-BUS-U01": {
       "spec": "src/main/shared/providers/desktop/adapters/macos-bundle.adapter.business.unit.spec.ts",
       "assertions": 1
@@ -7756,6 +7800,14 @@
     "MACOSL-BUS-U03": {
       "spec": "src/server/shared/providers/services/adapters/macos-launchd.adapter.business.unit.spec.ts",
       "assertions": 4
+    },
+    "MACOSL-BUS-U04": {
+      "spec": "src/server/shared/providers/services/adapters/macos-launchd.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "MACOSL-BUS-U05": {
+      "spec": "src/server/shared/providers/services/adapters/macos-launchd.adapter.business.unit.spec.ts",
+      "assertions": 3
     },
     "MACOSP-BUS-U01": {
       "spec": "src/server/shared/providers/process-tree/adapters/macos-ps.adapter.business.unit.spec.ts",
@@ -9825,6 +9877,18 @@
       "spec": "src/server/modules/chats/services/recruit.service.business.unit.spec.ts",
       "assertions": 3
     },
+    "REFRES-BUS-U01": {
+      "spec": "src/server/modules/host/services/refresh.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "REFRES-BUS-U02": {
+      "spec": "src/server/modules/host/services/refresh.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "REFRES-BUS-U03": {
+      "spec": "src/server/modules/host/services/refresh.service.business.unit.spec.ts",
+      "assertions": 1
+    },
     "REGIST-BUS-U01": {
       "spec": "src/server/modules/sandboxes/services/register.service.business.unit.spec.ts",
       "assertions": 2
@@ -11232,6 +11296,14 @@
     "SERVE-BUS-U05": {
       "spec": "src/server/modules/host/services/serve.service.business.unit.spec.ts",
       "assertions": 2
+    },
+    "SETCHA-BUS-U01": {
+      "spec": "src/renderer/src/modules/settings/components/changelog.component.business.unit.spec.tsx",
+      "assertions": 4
+    },
+    "SETCHA-BUS-U02": {
+      "spec": "src/renderer/src/modules/settings/components/changelog.component.business.unit.spec.tsx",
+      "assertions": 3
     },
     "SETHMH-BUS-U01": {
       "spec": "src/server/modules/settings/handlers/theme.handler.business.unit.spec.ts",
@@ -14637,6 +14709,18 @@
       "spec": "src/renderer/src/modules/projects/hooks/use-branches.hook.business.unit.spec.ts",
       "assertions": 7
     },
+    "USECHA-BUS-U01": {
+      "spec": "src/renderer/src/modules/settings/hooks/use-changelog.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "USECHA-BUS-U02": {
+      "spec": "src/renderer/src/modules/settings/hooks/use-changelog.hook.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "USECHA-BUS-U03": {
+      "spec": "src/renderer/src/modules/settings/hooks/use-changelog.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
     "USECNT-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/hooks/use-containers.hook.business.unit.spec.ts",
       "assertions": 3
@@ -14823,7 +14907,7 @@
     },
     "USEFOR-BUS-U02": {
       "spec": "src/renderer/src/modules/language/hooks/use-formats.hook.business.unit.spec.ts",
-      "assertions": 6
+      "assertions": 7
     },
     "USEFOR-BUS-U03": {
       "spec": "src/renderer/src/modules/language/hooks/use-formats.hook.business.unit.spec.ts",
@@ -15757,6 +15841,10 @@
       "spec": "src/main/shared/providers/desktop/adapters/windows-installer.adapter.business.unit.spec.ts",
       "assertions": 1
     },
+    "WINMNT-BUS-U01": {
+      "spec": "src/server/shared/providers/mounts/adapters/windows-installed.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
     "WINTSK-BUS-U01": {
       "spec": "src/server/shared/providers/services/adapters/windows-task.adapter.business.unit.spec.ts",
       "assertions": 2
@@ -15772,6 +15860,10 @@
     "WINTSK-BUS-U04": {
       "spec": "src/server/shared/providers/services/adapters/windows-task.adapter.business.unit.spec.ts",
       "assertions": 1
+    },
+    "WINTSK-BUS-U05": {
+      "spec": "src/server/shared/providers/services/adapters/windows-task.adapter.business.unit.spec.ts",
+      "assertions": 2
     },
     "WNCLOH-BUS-U01": {
       "spec": "src/main/modules/window/handlers/close.handler.business.unit.spec.ts",

@@ -28,6 +28,7 @@ import { ConnectionsComponent } from './connections.component';
 import { CodeHostStepComponent } from './code-host-step.component';
 import { CodeHostComponent } from './code-host.component';
 import { McpsComponent } from './mcps.component';
+import { ChangelogComponent } from './changelog.component';
 import { UsageComponent } from './usage.component';
 import { useWording } from '../hooks/use-wording.hook';
 
@@ -37,9 +38,17 @@ const PAGES = [
   { id: 'usage', icon: 'usage' },
   { id: 'appearance', icon: 'appearance' },
   { id: 'transcription', icon: 'transcription' },
+  { id: 'changelog', icon: 'changelog' },
 ] as const;
 
 type Page = (typeof PAGES)[number];
+
+/** As páginas que se desenham sozinhas, sem nada do painel. */
+const PLAIN: Partial<Record<Page['id'], () => ReactElement>> = {
+  usage: UsageComponent,
+  transcription: RecordingsComponent,
+  changelog: ChangelogComponent,
+};
 
 export interface PanelProps {
   readonly appearance: PreferencesState;
@@ -107,7 +116,7 @@ function McpsHeading({
 }
 
 /**
- * A seção Configurações: a barra das páginas (Conexões, Uso, Aparência, Transcrição), que pode ser recolhida, a página
+ * A seção Configurações: a barra das páginas (Conexões, Uso, Aparência, Transcrição, Novidades), que pode ser recolhida, a página
  * aberta numa janela e, conectando uma conta (de um harness ou da hospedagem do código), uma janela nova ao lado
  * com o login; os servidores MCP de uma conta também abrem ao lado.
  */
@@ -120,6 +129,7 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
   const codeHost = useCodeHost();
   const [mcps, setMcps] = useState<Connection | undefined>();
   const opened = all.find((connection) => connection.id === mcps?.id);
+  const Plain = PLAIN[page.id];
   return (
     <>
       <Sidebar collapsed={collapsed} label={text.settings}>
@@ -165,8 +175,7 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
               />
             </Card>
           )}
-          {page.id === 'usage' && <UsageComponent />}
-          {page.id === 'transcription' && <RecordingsComponent />}
+          {Plain && <Plain />}
         </Window>
         {connect.state.step !== 'closed' && (
           <Window

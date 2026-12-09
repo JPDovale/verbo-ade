@@ -6,6 +6,7 @@ import { ServicesProvider } from '../services.provider';
 /** Um serviço do sistema que só registra o que pediram a ele (ou falha, roteirizado). */
 export class RecordedMock extends ServicesProvider {
   readonly installs: Command[] = [];
+  readonly refreshes: Command[] = [];
   uninstalls = 0;
   private present = false;
 
@@ -29,5 +30,11 @@ export class RecordedMock extends ServicesProvider {
 
   override installed(): Result<boolean, AppError> {
     return this.failure ? fail(this.failure) : ok(this.present);
+  }
+
+  override refresh(command: Command): Result<boolean, AppError> {
+    if (this.failure) return fail(this.failure);
+    this.refreshes.push(command);
+    return ok(this.present);
   }
 }

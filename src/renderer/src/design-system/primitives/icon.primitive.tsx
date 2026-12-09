@@ -1,5 +1,6 @@
 import {
   Archive,
+  Newspaper,
   FileText,
   GitBranch,
   CalendarClock,
@@ -183,6 +184,8 @@ const ICONS = {
   record: Mic,
   /** A transcrição de voz (a página das gravações). */
   transcription: AudioLines,
+  /** As novidades: o que mudou em cada versão do app. */
+  changelog: Newspaper,
 } as const;
 
 /* Cada classe opcional já traz o espaço antes dela: a classe final não sobra espaço nenhum. */

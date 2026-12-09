@@ -70,4 +70,10 @@ describe('WindowsTaskAdapter', () => {
     });
     expect(calls[0]?.split(' /TR ')[1]).toBe('C:\\Windows\\System32\\cmd.exe /c "C:\\\\verbo.exe"');
   });
+
+  test('[WINTSK-BUS-U05] the task is only changed by an install: refresh rewrites nothing', () => {
+    const { host, calls } = machine();
+    expect(new WindowsTaskAdapter(host).refresh()).toStrictEqual({ ok: true, value: false });
+    expect(calls).toStrictEqual([]);
+  });
 });

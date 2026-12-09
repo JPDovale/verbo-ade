@@ -20,6 +20,7 @@ describe('useFormats', () => {
     expect(result.current.duration(null)).toBe('–');
     expect(result.current.day(Date.parse('2026-11-29T12:00:00Z'))).toBe('29/11');
     expect(result.current.month(Date.parse('2026-11-29T12:00:00Z'))).toBe('nov. de 2026');
+    expect(result.current.calendar(Date.parse('2026-12-09T12:00:00Z'))).toBe('9 de dez. de 2026');
   });
 
   test('[USEFOR-BUS-U03] writes how long a suite took, tokens, memory, machine shares and a state as a title', () => {

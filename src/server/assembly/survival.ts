@@ -7,6 +7,8 @@ import type { Env } from '../shared/config/env';
 import { ConfiguredAdapter } from '../shared/providers/deadlines/adapters/configured.adapter';
 import { RotatingFileAdapter } from '../shared/providers/log/adapters/rotating-file.adapter';
 import type { SupervisorProvider } from '../shared/providers/supervisor/supervisor.provider';
+import type { MountsProvider } from '../shared/providers/mounts/mounts.provider';
+import type { RefreshService } from '../modules/host/services/refresh.service';
 
 /** O prazo máximo de um turno de agente (6 horas); `VERBO_TURN_TIMEOUT_MS` troca. */
 const TURN_TIMEOUT_MS = 6 * 60 * 60_000;
@@ -63,6 +65,22 @@ export async function reapOrphans(supervisor: SupervisorProvider, log: Log): Pro
   if (!reaped.ok) note(log, 'supervisor', reaped.error.message, 'warn');
   if (reaped.ok && reaped.value > 0)
     note(log, 'supervisor', `${String(reaped.value)} órfão(s) colhido(s)`);
+}
+
+/** As montagens que reinícios anteriores deixaram mortas em `/tmp` saem (as do AppImage, no Linux). */
+export function reapMounts(mounts: MountsProvider | null, log: Log): void {
+  const reaped = mounts?.reap();
+  if (reaped?.ok === false) note(log, 'mounts', reaped.error.message, 'warn');
+  if (reaped?.ok && reaped.value > 0)
+    note(log, 'mounts', `${String(reaped.value)} montagem(ns) morta(s) desmontada(s)`);
+}
+
+/** O serviço do sistema passa a ter a definição desta versão (vale da próxima subida em diante). */
+export function refreshService(refresh: RefreshService | null, log: Log): void {
+  const refreshed = refresh?.execute();
+  if (refreshed?.ok === false) note(log, 'service', refreshed.error.message, 'warn');
+  if (refreshed?.ok && refreshed.value)
+    note(log, 'service', 'o serviço do sistema passou a ter a definição desta versão');
 }
 
 /** O que cada trabalho de fundo disse ao subir (ou por que não subiu). */

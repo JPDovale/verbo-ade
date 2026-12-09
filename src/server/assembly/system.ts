@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { tmpdir, userInfo } from 'node:os';
 import { unixSocket, windowsPipe } from '../../shared/kernel/socket';
 import { LinuxProcAdapter } from '../shared/providers/process-tree/adapters/linux-proc.adapter';
@@ -10,6 +12,10 @@ import { LinuxSystemdAdapter } from '../shared/providers/services/adapters/linux
 import { MacosLaunchdAdapter } from '../shared/providers/services/adapters/macos-launchd.adapter';
 import { WindowsTaskAdapter } from '../shared/providers/services/adapters/windows-task.adapter';
 import type { ServicesProvider } from '../shared/providers/services/services.provider';
+import { LinuxFuseAdapter } from '../shared/providers/mounts/adapters/linux-fuse.adapter';
+import { MacosBundleAdapter } from '../shared/providers/mounts/adapters/macos-bundle.adapter';
+import { WindowsInstalledAdapter } from '../shared/providers/mounts/adapters/windows-installed.adapter';
+import type { MountsProvider } from '../shared/providers/mounts/mounts.provider';
 
 /** As contas sem shell de verdade (um usuário de serviço). */
 const NO_SHELL = /(?:nologin|false)$/;
@@ -70,6 +76,32 @@ export function systemService(home: string): ServicesProvider | null {
   if (process.platform === 'win32')
     return new WindowsTaskAdapter({ interpreter: 'cmd', run: runBriefly });
   return null;
+}
+
+/** Se a pasta de uma montagem responde: a de uma montagem morta dá `ENOTCONN` (outro erro não é morte). */
+function answers(path: string): boolean {
+  try {
+    readdirSync(path);
+    return true;
+  } catch (error) {
+    return !(error instanceof Error && 'code' in error && error.code === 'ENOTCONN');
+  }
+}
+
+/**
+ * As montagens que o app deixa no sistema, pelo jeito dele: no Linux, as deste AppImage (`fuse.<nome
+ * do arquivo>`); `null` no Linux fora de um AppImage (em desenvolvimento), que não monta nada.
+ */
+export function appMounts(appImage: string | undefined): MountsProvider | null {
+  if (process.platform === 'darwin') return new MacosBundleAdapter();
+  if (process.platform === 'win32') return new WindowsInstalledAdapter();
+  if (appImage === undefined) return null;
+  return new LinuxFuseAdapter({
+    type: `fuse.${basename(appImage)}`,
+    mountinfo: () => readFileSync('/proc/self/mountinfo', 'utf8'),
+    alive: answers,
+    run: runBriefly,
+  });
 }
 
 /** O shell padrão da conta (o do `passwd`); `null` onde o sistema não diz. */

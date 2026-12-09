@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -59,6 +59,7 @@ describe('LinuxSystemdAdapter', () => {
         'Restart=always',
         'RestartSec=2',
         'RestartPreventExitStatus=73',
+        'KillMode=mixed',
         '',
         '[Install]',
         'WantedBy=default.target',
@@ -115,5 +116,46 @@ describe('LinuxSystemdAdapter', () => {
       'systemctl --user disable --now verbo-ade.service',
       'systemctl --user daemon-reload',
     ]);
+  });
+
+  test('[LINUXS-BUS-U06] a unit of an older version, same executable, is rewritten and reloaded, not restarted', () => {
+    const { host, calls } = machine();
+    const services = new LinuxSystemdAdapter(host);
+    const file = join(host.home, '.config', 'systemd', 'user', 'verbo-ade.service');
+    services.install(command);
+    const fresh = readFileSync(file, 'utf8');
+    writeFileSync(file, fresh.replace('KillMode=mixed\n', ''));
+    calls.splice(0);
+    expect(services.refresh(command)).toStrictEqual({ ok: true, value: true });
+    expect(readFileSync(file, 'utf8')).toBe(fresh);
+    expect(calls).toStrictEqual(['systemctl --user daemon-reload']);
+  });
+
+  test('[LINUXS-BUS-U07] without a unit, with the same one or with one of another executable, nothing is rewritten', () => {
+    const { host, calls } = machine();
+    const services = new LinuxSystemdAdapter(host);
+    const file = join(host.home, '.config', 'systemd', 'user', 'verbo-ade.service');
+    expect(services.refresh(command)).toStrictEqual({ ok: true, value: false });
+    expect(existsSync(file)).toBe(false);
+    services.install(command);
+    const installed = readFileSync(file, 'utf8');
+    calls.splice(0);
+    expect(services.refresh(command)).toStrictEqual({ ok: true, value: false });
+    const development = { ...command, exec: '/home/ana/verbo/node_modules/electron/dist/electron' };
+    expect(services.refresh(development)).toStrictEqual({ ok: true, value: false });
+    expect(readFileSync(file, 'utf8')).toBe(installed);
+    expect(calls).toStrictEqual([]);
+  });
+
+  test('[LINUXS-BUS-U08] a reload that fails is service-failed', () => {
+    const { host } = machine(['systemctl --user daemon-reload']);
+    const services = new LinuxSystemdAdapter(host);
+    const file = join(host.home, '.config', 'systemd', 'user', 'verbo-ade.service');
+    services.install({ ...command, env: {} });
+    expect(existsSync(file)).toBe(true);
+    expect(services.refresh(command)).toStrictEqual({
+      ok: false,
+      error: { code: 'service-failed', message: 'systemctl falhou' },
+    });
   });
 });

@@ -59,6 +59,15 @@ export interface Wording {
     /** O total de uma fatia ou de um dia, já escrito. */
     readonly total: (count: string) => string;
   };
+  /** A página das novidades: o que mudou em cada versão. */
+  readonly changelog: {
+    /** A marca da versão que está rodando. */
+    readonly installed: string;
+    /** O nome do cartão de uma versão, que abre o que mudou nela. */
+    readonly open: (version: string) => string;
+    /** Uma versão sem nada escrito. */
+    readonly empty: string;
+  };
 }
 
 export const enCatalog: Wording = {
@@ -116,5 +125,10 @@ export const enCatalog: Wording = {
     cacheWrite: 'Cache write',
     output: 'Output',
     total: (count) => `${count} tokens`,
+  },
+  changelog: {
+    installed: 'Installed',
+    open: (version) => `What changed in ${version}`,
+    empty: 'Nothing written for this version.',
   },
 };

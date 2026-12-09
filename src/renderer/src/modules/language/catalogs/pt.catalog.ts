@@ -24,6 +24,7 @@ export const ptCatalog: Texts = {
   usage: 'Uso',
   appearance: 'Aparência',
   transcription: 'Transcrição',
+  changelog: 'Novidades',
   theme: 'Tema',
   themeHint: 'As cores do app inteiro.',
   font: 'Fonte',
