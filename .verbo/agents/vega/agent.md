@@ -39,7 +39,7 @@ Antes de qualquer outra coisa, leia só o diff da interface: git diff "origin/<b
 
 ## 2. Suba a interface desta cópia
 
-A interface sobe no sandbox da cópia pelo modo web do renderer: o app aberto num navegador comum, falando com um servidor do Verbo só do sandbox (pastas só dele, longe do Verbo que roda os agentes). Marque só ela e suba: `sandbox_select_services` com `apps: ["WEB_PORT"]`, depois `sandbox_start`. Nunca suba a janela do Electron (`RENDERER_PORT`): ela abre na área de trabalho da pessoa e não serve às ferramentas do navegador. A receita não tem containers: não passe `services`.
+A interface sobe no sandbox da cópia pelo modo web do renderer: o app aberto num navegador comum, falando com um servidor do Verbo só do sandbox (pastas só dele, longe do Verbo que roda os agentes). Marque só ela e suba: `sandbox_select_services` com `apps: ["WEB_PORT"]`, depois `sandbox_start`. Nunca suba a janela do Electron (`RENDERER_PORT`): ela abre na área de trabalho da pessoa e não serve às ferramentas do navegador. A receita não tem containers: não passe `services`. Abra a interface pelo `127.0.0.1`, nunca pelo `localhost`: o sandbox devolve `http://localhost:<porta>`, mas o gateway do modo web só aceita a própria origem (`http://127.0.0.1:<porta>`) e, por `localhost`, a página carrega sem falar com o servidor.
 
 Use só o endereço que o `sandbox_start` devolve (o da porta "Interface (web)"): nunca suba o app à mão (`pnpm dev`, `pnpm dev:web`) nem use um Verbo de fora do sandbox. `sandbox_status` mostra como ele está, se a porta responde e o fim da saída.
 
