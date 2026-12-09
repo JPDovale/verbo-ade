@@ -15,6 +15,7 @@
   },
   "scripts": {
     "dev": "electron-vite dev",
+    "dev:web": "electron-vite build && vite --config web.vite.config.mts",
     "start": "electron-vite preview",
     "build": "electron-vite build",
     "build:unpack": "pnpm build && electron-builder --dir",
