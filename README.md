@@ -1,50 +1,44 @@
 # Verbo ADE
 
-> _No princípio era o Verbo._ — e é pela palavra que os agentes trabalham.
+> _In the beginning was the Word_ — and it is through words that the agents work.
 
-Verbo ADE é uma **ADE (Agentic Development Environment)**: um ambiente de desenvolvimento
-para o dia a dia de engenharia de software, com os agentes no centro do fluxo.
+**Verbo ADE is an Agentic Development Environment**: a desktop app for everyday software engineering where AI agents are at the center of the work, not a sidebar in an editor. You describe what you want; your agents plan it, write the code in isolated copies of your repository, run the app, check it in a real browser and open the pull request, while you follow along, steer and review.
 
-## Stack
+> **Alpha.** Verbo ADE is young and changes fast. Expect rough edges, and expect updates often: the app updates itself.
 
-- [Electron](https://www.electronjs.org/) + [electron-vite](https://electron-vite.org/)
-- React 19 + TypeScript
-- pnpm
+## Why Verbo
 
-## Estrutura
+- **Your agents, your rules.** Each agent is a folder of plain files: a prompt, a model, the tools it may use, its memories and its evals. Keep personal agents for yourself, or version a team's agents inside the project, next to the code they work on.
+- **Agents that delegate.** Talk to one agent and let it call others: subagents open side by side, and the conversation tree shows who called whom. Rooms describe how a group of agents works together.
+- **Work that never collides.** Every task runs in its own git worktree, on its own branch. Sandboxes start the app from any of them, with their own ports and containers, so many agents can build and test in parallel without stepping on each other or on you.
+- **A real browser for agents.** A built-in browser lets you browse your app inside Verbo, and lets agents drive it to verify their own work: click, type, read the console and the network, take screenshots.
+- **Always on.** A local server starts with your computer and keeps agents working with the window closed. Turns interrupted by a reboot or a crash pick up where they stopped.
+- **Automations.** Schedule an agent with cron, or put one on the pull request queue to review every PR that opens. Triggers live in the repository, and each person decides which ones run on their machine.
+- **Bring your own subscription.** Agents run on Claude Code and Codex, with the accounts you already have. Token usage is tracked per account, agent, model and project.
+- **Talk instead of typing.** Dictate messages with a speech model that runs entirely on your machine: no audio leaves it.
+- **Plain files, no lock-in.** Agents, rooms, chats and settings are YAML, Markdown and JSON on your disk. Read them, edit them, put them under git. Secrets stay in a separate, private folder.
 
-```
-src/
-  shared/    código universal: kernel (Result, contratos, ponte), contratos do IPC, a ponte
-  server/    o servidor (Node puro): agentes, salas, chats e contas; sobe no boot e segue sem a interface
-  main/      processo principal: a janela, a lista de servidores e o repasse de tudo ao servidor
-  preload/   a ponte segura: expõe window.verbo a partir dos contratos
-  renderer/  UI em React: módulos com views, components e hooks
-tools/quality/  os gates de qualidade (estrutura, testes, política de diff…)
-```
+## Install
 
-A arquitetura e as regras que a sustentam estão em [docs/qualidade.md](docs/qualidade.md); as pastas do usuário (agentes, contas, isolamento), em [docs/pastas-do-usuario.md](docs/pastas-do-usuario.md); o servidor (boot, rede, pareamento, VM), em [docs/servidor.md](docs/servidor.md); a branch base e os sandboxes dos projetos, em [docs/sandboxes.md](docs/sandboxes.md); o navegador embutido (a janela dele e as ferramentas `browser_*` dos agentes), em [docs/navegador.md](docs/navegador.md); o empacotamento e a atualização automática, em [docs/atualizacao.md](docs/atualizacao.md).
+Download the latest version from [Releases](https://github.com/JPDovale/verbo-ade/releases/latest).
 
-## Comandos
+- **Linux:** `verbo-ade-x86_64.AppImage`. Make it executable and run it, or integrate it with a tool such as [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever). It needs FUSE 2 (`libfuse2`, or `libfuse2t64` on Ubuntu 24.04 and later).
+- **Windows:** the `-setup.exe` installer, when the release has one (experimental).
 
-```bash
-pnpm install      # instala dependências, compila tools/quality e liga os hooks do git
-pnpm dev          # roda em modo desenvolvimento (HMR)
-pnpm check        # a rodada final: todos os gates de qualidade
-pnpm test         # roda as specs e grava a baseline
-pnpm test sync    # cria/atualiza as definições de teste
-pnpm format       # formata tudo
-pnpm build        # build de produção
-pnpm build:linux  # empacota para Linux (AppImage)
-pnpm build:win    # empacota para Windows (instalador), rodando no Windows
-```
+The app checks for new versions on its own, downloads them in the background and installs them when you restart it. The local server is updated with it.
 
-## Licença
+To use the agents you need a Claude Code or Codex account, connected from the app's settings.
 
-O código é aberto sob a [Verbo ADE License](LICENSE), uma licença de código disponível:
+## Development
 
-- **Pode:** usar o Verbo ADE para qualquer fim, inclusive dentro de uma empresa e em trabalho pago; modificar e manter um fork interno.
-- **Distribuindo uma versão modificada:** de graça, com o código-fonte inteiro público, sob esta mesma licença, dizendo que é uma modificação do Verbo ADE; tudo o que for distribuído (e toda contribuição enviada) pode ser incorporado ao projeto original.
-- **Não pode:** vender o Verbo ADE ou uma versão modificada, cobrar pelo acesso a ele (como serviço também) ou apresentá-lo como obra própria, mesmo num fork interno.
+Verbo ADE is built with Electron, React and TypeScript. How the code is organized, the quality gates it holds itself to and how to run it from source are described in [docs/desenvolvimento.md](docs/desenvolvimento.md) (in Portuguese, like the rest of the docs).
 
-Por proibir o uso comercial de versões modificadas, ela não é uma licença "open source" no sentido da OSI. O texto que vale é o do [LICENSE](LICENSE).
+## License
+
+Verbo ADE is source-available under the [Verbo ADE License](LICENSE):
+
+- **You may** use it for any purpose, including at work and inside a company, and modify it or keep a private fork for your own organization.
+- **If you distribute a modified version,** it must be free of charge, with its full source code public, under this same license, clearly marked as a modification of Verbo ADE. Anything you distribute, and every contribution you send, may be merged back into the original project.
+- **You may not** sell Verbo ADE or a modified version, charge for access to it (as a service included), or present it as your own work, even from a private fork.
+
+The author keeps every right in the project, including selling it and licensing it under other terms. Because it forbids commercial use of modified versions, this is not an "open source" license in the OSI sense. The text in [LICENSE](LICENSE) is what applies.

@@ -6,8 +6,9 @@ Copyright (c) 2026 JPDovale
 This is a source-available license. It lets anyone use the Software, including
 inside a business, and requires every modified version that leaves its
 author's organization to stay public under this same license and open to
-being merged back into the original project. It does not let anyone sell or
-otherwise make money from the Software or from a modified version of it.
+being merged back into the original project. It does not let anyone but the
+Licensor sell or otherwise make money from the Software or from a modified
+version of it.
 
 1. Definitions
 
@@ -96,28 +97,44 @@ a. For every modification You Distribute, and for every contribution You
    submit to the Licensor (by pull request, patch, issue or any other means),
    You grant the Licensor and the Licensor's successors a perpetual,
    worldwide, royalty-free, irrevocable, non-exclusive license to use,
-   reproduce, modify, merge, publish, distribute and sublicense it, and to
-   include it in the Software under this License or under any later version
-   of it.
+   reproduce, modify, merge, publish, distribute, sell and sublicense it,
+   under any terms the Licensor chooses, including this License, any later
+   version of it, other licenses and commercial licenses, and to include it
+   in the Software and in any product or service of the Licensor.
 
 b. You represent that You have the right to grant that license, and that the
    modification or contribution does not include code under terms that would
    prevent its inclusion in the Software.
 
-7. Trademarks
+7. The Licensor's rights
+
+The restrictions of this License apply to You, not to the Licensor. The
+Licensor keeps every right in the Software and may, at any time:
+
+a. sell the Software, charge for it or for access to it, offer it as a hosted
+   or managed service, and engage in any other Commercial Exploitation of it;
+
+b. license the Software, or any part of it, to anyone under other terms,
+   including commercial licenses and licenses that allow what this License
+   forbids;
+
+c. use the modifications and contributions licensed under section 6 for any
+   of these purposes.
+
+8. Trademarks
 
 This License does not grant any right to use the names "Verbo" or "Verbo
 ADE", or the Licensor's logos, except to state truthfully that a Derivative
 is based on the Software, as required by section 4.c.
 
-8. Patents
+9. Patents
 
 The Licensor grants You a license, under any patent claims the Licensor can
 license that are necessarily infringed by the Software, to do what this
 License permits. If You start a lawsuit claiming that the Software infringes
 a patent, every license this License grants You ends immediately.
 
-9. Termination
+10. Termination
 
 If You break any term of this License, Your rights under it end
 automatically. If You stop the breach and fix it within 30 days of first
@@ -125,26 +142,29 @@ learning of it, and it is the first time the Licensor notifies You, Your
 rights are reinstated. Otherwise they end permanently. Licenses granted
 under section 6 survive termination.
 
-10. No warranty
+11. No warranty
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
 
-11. Limitation of liability
+12. Limitation of liability
 
 IN NO EVENT SHALL THE LICENSOR OR ANY CONTRIBUTOR BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
 OR OTHER DEALINGS IN THE SOFTWARE.
 
-12. Third-party components
+13. Third-party components
 
 The Software uses third-party components that come under their own licenses.
 This License does not change the terms of those components.
 
-13. Other versions
+14. Changes to this License
 
-The Licensor may publish later versions of this License. A Derivative may be
-Distributed under the version of this License under which it was received or
-under any later version.
+The Licensor may change this License, publish new versions of it, or release
+new versions of the Software under different terms, at any time. A change
+applies to the versions of the Software released with it and after it; a
+copy of the Software You already received stays under the License it came
+with. A Derivative may be Distributed under the version of this License under
+which the Software it is based on was received, or under any later version.
