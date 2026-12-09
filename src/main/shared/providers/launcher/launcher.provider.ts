@@ -20,4 +20,9 @@ export abstract class LauncherProvider {
    * reinicia) e, sem serviço, solto.
    */
   abstract revive(): Promise<Result<Revival, AppError>>;
+  /**
+   * Para os servidores que este processo subiu presos a ele (o modo web, que não deixa servidor para
+   * trás): quantos ainda rodavam. Os soltos continuam.
+   */
+  abstract stop(): Result<number, AppError>;
 }
