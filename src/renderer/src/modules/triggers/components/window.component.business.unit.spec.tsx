@@ -62,7 +62,7 @@ function page() {
 }
 
 describe('WindowComponent (triggers)', () => {
-  test('[TGWIND-BUS-U01] the triggers separated by open project, with the agents of each, and the files that do not read', async () => {
+  test('[TGWIND-BUS-U01] the triggers separated by open project, with the agents of each, a new one or a pull request review in each, and the files that do not read', async () => {
     mainAnswering({
       'projects:list': ok({ projects: [SHOP, SITE], invalid: [] }),
       'triggers:list': ok({
@@ -74,11 +74,11 @@ describe('WindowComponent (triggers)', () => {
     });
     const { view, opened } = page();
     expect(view.getByText('Automations').tagName).toBe('SPAN');
-    await waitFor(() => expect(view.getByText('Loja').tagName).toBe('P'));
-    expect(view.getByText('Site').tagName).toBe('P');
+    await waitFor(() => expect(view.getByText('Loja').tagName).toBe('SPAN'));
+    expect(view.getByText('Site').tagName).toBe('SPAN');
     await waitFor(() => expect(view.getByText('Review').tagName).toBe('SPAN'));
     expect(view.getByText('.verbo/triggers/ruim.yaml: cron: ruim').tagName).toBe('P');
-    expect(view.getByText('No trigger yet.').tagName).toBe('P');
+    expect(view.getAllByRole('button', { name: 'Pull request review' })).toHaveLength(2);
     fireEvent.click(view.getByRole('button', { name: 'Open the chat' }));
     expect(opened).toStrictEqual(['/home/ana/loja#revisao-chat']);
   });

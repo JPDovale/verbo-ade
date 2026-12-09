@@ -13,7 +13,7 @@ export const ptCatalog: Wording = {
   loadingTools: 'Listando as ferramentas…',
   toolsFailed: 'Não deu para listar as ferramentas deste servidor.',
   evals: 'Evals',
-  noEvals: 'Nenhum ainda.',
+  cancel: 'Cancelar',
   attempts: (count) =>
     count === 1 ? 'Até 1 rodada para passarem' : `Até ${String(count)} rodadas para passarem`,
   rounds: 'Rodadas para passarem',

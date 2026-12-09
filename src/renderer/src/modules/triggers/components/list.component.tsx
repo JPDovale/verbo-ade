@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from 'react';
-import { Button } from '../../../design-system/primitives/button.primitive';
-import { Row } from '../../../design-system/primitives/row.primitive';
+import { AddCard } from '../../../design-system/primitives/add-card.primitive';
+import { Grid } from '../../../design-system/primitives/grid.primitive';
+import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Trigger, TriggerFile } from '../../../../../shared/schemas/trigger.schema';
@@ -20,16 +21,36 @@ export interface ListProps {
   readonly onOpen: (chat: string, project: string) => void;
   /** Mostra o rosto do agente de cada gatilho. */
   readonly faces?: boolean;
-  /** Um novo já começa na fila dos pull requests. */
-  readonly pulls?: boolean;
+  /** Ao lado do novo gatilho, o de uma revisão de pull requests (na página das automações). */
+  readonly reviews?: boolean;
+}
+
+/** Os cartões de um novo: um gatilho e, nas automações, ao lado, uma revisão de pull requests. */
+function Adders({
+  reviews,
+  onAdd,
+}: {
+  readonly reviews: boolean;
+  readonly onAdd: (kind: 'new' | 'pulls') => void;
+}): ReactElement {
+  const wording = useWording();
+  const fresh = <AddCard label={wording.newTrigger} onPress={() => onAdd('new')} />;
+  if (!reviews) return fresh;
+  return (
+    <Grid>
+      {fresh}
+      <AddCard label={wording.pullsTitle} onPress={() => onAdd('pulls')} />
+    </Grid>
+  );
 }
 
 /** O erro de uma ação numa frase, ou nada. */
 type Failure = string | null;
 
 /**
- * Os gatilhos de um projeto numa lista, cada um que se edita no próprio lugar, e o botão de um novo
- * (que abre o formulário no fim da lista). O erro da última ação fica embaixo.
+ * Os gatilhos de um projeto em cartões, cada um que se edita no próprio lugar, e o cartão de um novo
+ * (que abre o formulário no fim da lista; nas automações, também o de uma revisão de pull requests).
+ * O erro da última ação fica embaixo.
  */
 export function ListComponent({
   project,
@@ -38,10 +59,9 @@ export function ListComponent({
   library,
   onOpen,
   faces = false,
-  pulls = false,
+  reviews = false,
 }: ListProps): ReactElement {
-  const wording = useWording();
-  /** O gatilho em edição (`new`, um novo; `null`, nenhum). */
+  /** O gatilho em edição (`new`, um novo; `pulls`, uma revisão nova; `null`, nenhum). */
   const [editing, setEditing] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure>(null);
   const run = (action: Promise<{ message: string } | undefined>): void => {
@@ -52,13 +72,9 @@ export function ListComponent({
     if (!error) setEditing(null);
     return error?.message ?? null;
   };
+  const adding = editing === 'new' || editing === 'pulls';
   return (
-    <>
-      {triggers.length === 0 && editing !== 'new' && (
-        <Text size="small" tone="faint">
-          {wording.noTriggers}
-        </Text>
-      )}
+    <Stack align="stretch" gap="small">
       {triggers.map((trigger) =>
         editing === trigger.slug ? (
           <EditorComponent
@@ -81,27 +97,20 @@ export function ListComponent({
           />
         ),
       )}
-      {editing === 'new' ? (
+      {adding && (
         <EditorComponent
           agents={agents}
           onCancel={() => setEditing(null)}
           onSave={(file) => save(file)}
-          pulls={pulls}
+          pulls={editing === 'pulls'}
         />
-      ) : (
-        agents.length > 0 && (
-          <Row>
-            <Button icon="add" onPress={() => setEditing('new')}>
-              {wording.newTrigger}
-            </Button>
-          </Row>
-        )
       )}
+      {!adding && agents.length > 0 && <Adders onAdd={setEditing} reviews={reviews} />}
       {failure !== null && (
         <Text size="small" tone="danger">
           {failure}
         </Text>
       )}
-    </>
+    </Stack>
   );
 }

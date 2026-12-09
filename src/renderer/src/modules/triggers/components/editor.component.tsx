@@ -1,9 +1,11 @@
 import { useState, type ReactElement } from 'react';
 import { Button } from '../../../design-system/primitives/button.primitive';
-import { Choice } from '../../../design-system/primitives/choice.primitive';
+import { IconTile } from '../../../design-system/primitives/icon-tile.primitive';
+import { ItemCard } from '../../../design-system/primitives/item-card.primitive';
 import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
 import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Row } from '../../../design-system/primitives/row.primitive';
+import { Segmented } from '../../../design-system/primitives/segmented.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
@@ -72,18 +74,13 @@ function When({ form }: { readonly form: TriggerDraft }): ReactElement {
   const { draft, change } = form;
   return (
     <Stack align="stretch" gap="small">
-      <Stack direction="row" gap="tiny" wrap>
-        {MODES.map((mode) => (
-          <Choice
-            key={mode}
-            label={wording.modes[mode]}
-            onPress={() => change({ mode })}
-            pressed={draft.mode === mode}
-          >
-            {wording.modes[mode]}
-          </Choice>
-        ))}
-      </Stack>
+      <Segmented
+        fill
+        label={wording.when}
+        onChoose={(id) => change({ mode: MODES.find((mode) => mode === id) ?? draft.mode })}
+        options={MODES.map((mode) => ({ id: mode, name: wording.modes[mode] }))}
+        selected={draft.mode}
+      />
       {draft.mode === 'pulls' && (
         <>
           <Text size="small" tone="muted">
@@ -102,18 +99,13 @@ function When({ form }: { readonly form: TriggerDraft }): ReactElement {
         </>
       )}
       {draft.mode === 'weekly' && (
-        <Stack direction="row" gap="tiny" wrap>
-          {wording.weekdays.map((day, weekday) => (
-            <Choice
-              key={day}
-              label={day}
-              onPress={() => change({ weekday })}
-              pressed={draft.weekday === weekday}
-            >
-              {day}
-            </Choice>
-          ))}
-        </Stack>
+        <Segmented
+          fill
+          label={wording.weekday}
+          onChoose={(id) => change({ weekday: Number(id) })}
+          options={wording.weekdays.map((day, weekday) => ({ id: String(weekday), name: day }))}
+          selected={String(draft.weekday)}
+        />
       )}
       {draft.mode !== 'pulls' && <Clock form={form} />}
     </Stack>
@@ -125,7 +117,7 @@ function Clock({ form }: { readonly form: TriggerDraft }): ReactElement {
   const wording = useWording();
   const { draft, change } = form;
   return (
-    <>
+    <Stack direction="row" gap="small">
       {draft.mode === 'custom' ? (
         <TextField
           label={wording.cron}
@@ -146,7 +138,7 @@ function Clock({ form }: { readonly form: TriggerDraft }): ReactElement {
         onChange={(timezone) => change({ timezone })}
         value={draft.timezone}
       />
-    </>
+    </Stack>
   );
 }
 
@@ -176,8 +168,28 @@ function Upcoming({ form }: { readonly form: TriggerDraft }): ReactElement | nul
   );
 }
 
+/** O agente com que o formulário começa: o do gatilho ou o primeiro do projeto. */
+function agentOf(trigger: Trigger | undefined, agents: readonly Agent[]): string {
+  return trigger?.agent ?? agents[0]?.slug ?? '';
+}
+
+/** Um novo da fila dos pull requests já começa no modo dela, com o nome de sempre. */
+function freshOf(pulls: boolean, name: string): { mode: 'pulls'; name: string } | undefined {
+  return pulls ? { mode: 'pulls', name } : undefined;
+}
+
+/** O erro da última gravação, ou nada. */
+function Failure({ error }: { readonly error: string | null }): ReactElement | null {
+  if (error === null) return null;
+  return (
+    <Text size="small" tone="danger">
+      {error}
+    </Text>
+  );
+}
+
 /**
- * O formulário de um gatilho, no lugar dele (nada de modal): o nome, o agente (quando há escolha), o
+ * O formulário de um gatilho, no lugar dele, num cartão aceso (nada de modal): o nome, o agente (quando há escolha), o
  * horário com a prévia dos próximos e o fuso, ou a fila dos pull requests abertos. Gravar escreve `.verbo/triggers/<slug>.yaml`.
  */
 export function EditorComponent({
@@ -188,8 +200,7 @@ export function EditorComponent({
   pulls = false,
 }: EditorProps): ReactElement {
   const wording = useWording();
-  const fresh = pulls ? { mode: 'pulls' as const, name: wording.pullsName } : undefined;
-  const form = useDraft(trigger, trigger?.agent ?? agents[0]?.slug ?? '', fresh);
+  const form = useDraft(trigger, agentOf(trigger, agents), freshOf(pulls, wording.pullsName));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async (): Promise<void> => {
@@ -200,22 +211,22 @@ export function EditorComponent({
     setError(failure);
   };
   return (
-    <Stack align="stretch" gap="small">
-      <Stack direction="row" gap="small">
+    <ItemCard
+      leading={<IconTile name={form.draft.mode === 'pulls' ? 'pull' : 'automations'} />}
+      open
+      title={
         <TextField
+          focused={trigger === undefined}
           label={wording.name}
           onChange={(name) => form.change({ name })}
           value={form.draft.name}
         />
-        {agents.length > 1 && <AgentChoice agents={agents} form={form} />}
-      </Stack>
+      }
+      trailing={agents.length > 1 && <AgentChoice agents={agents} form={form} />}
+    >
       <When form={form} />
       <Upcoming form={form} />
-      {error !== null && (
-        <Text size="small" tone="danger">
-          {error}
-        </Text>
-      )}
+      <Failure error={error} />
       <Row>
         <Spacer />
         <Button onPress={onCancel} variant="quiet">
@@ -225,6 +236,6 @@ export function EditorComponent({
           {wording.save}
         </Button>
       </Row>
-    </Stack>
+    </ItemCard>
   );
 }

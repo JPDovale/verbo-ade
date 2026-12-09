@@ -1,5 +1,5 @@
 import { render, waitFor, within } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
@@ -31,7 +31,7 @@ const BRANCHES: Record<string, unknown> = {
 };
 /** A janela como a seção a monta. */
 function Host() {
-  return <MineWindowComponent agents={[]} close={null} onOpen={vi.fn()} project={PROJECT} />;
+  return <MineWindowComponent close={null} project={PROJECT} />;
 }
 
 /** Os harnesses como os adapters se declaram, que a interface pede ao servidor. */

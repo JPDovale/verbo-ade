@@ -361,17 +361,7 @@ function projectWindowOf(props: WindowComponentProps): ReactElement | undefined 
       />
     );
   if (context.kind !== 'mine') return undefined;
-  return (
-    <MineWindowComponent
-      agents={props.agents}
-      close={close}
-      moves={props.moves}
-      onOpen={(chat, project) =>
-        (props.actions.open ?? props.actions.show)({ kind: 'chat', slug: chat, project })
-      }
-      project={context.slug}
-    />
-  );
+  return <MineWindowComponent close={close} moves={props.moves} project={context.slug} />;
 }
 
 /**

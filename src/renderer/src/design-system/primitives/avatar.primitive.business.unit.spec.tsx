@@ -39,7 +39,9 @@ describe('Avatar', () => {
       Array.from(container.querySelectorAll('ellipse'), (eye) => eye.getAttribute('ry')),
     ).toStrictEqual(['1.8', '1.8']);
     expect(motionOf(container)).toBe('motion-safe:animate-eyes-scan');
-    expect(faceOf(container)?.getAttribute('class')).toContain('ring-1 ring-line-strong');
+    expect(faceOf(container)?.getAttribute('class')).toBe(
+      'relative flex shrink-0 items-center justify-center bg-surface size-10 rounded-xl ring-1 ring-line-strong text-mascot-sky',
+    );
   });
 
   test('[AVATAR-BUS-U04] asking, the eyes tilt and blink in the way of the agent, and the accent ring calls the person', () => {
@@ -48,9 +50,7 @@ describe('Avatar', () => {
     );
     expect(container.querySelector('[data-glyph]')).toBe(null);
     expect(container.querySelector('svg > g')?.getAttribute('transform')).toBe('rotate(-14 14 14)');
-    expect(motionOf(container)).toMatch(
-      /^origin-center transform-fill motion-safe:animate-blink-[a-d]$/,
-    );
+    expect(motionOf(container)).toBe('origin-center transform-fill motion-safe:animate-blink-a');
     expect(faceOf(container)?.getAttribute('class')).toBe(
       'relative flex shrink-0 items-center justify-center bg-surface size-7 rounded-lg ring-2 ring-accent text-mascot-sky',
     );
@@ -74,8 +74,8 @@ describe('Avatar', () => {
       'relative flex shrink-0 items-center justify-center bg-surface size-36 rounded-4xl ring-1 ring-line-strong text-mascot-lime motion-safe:animate-float',
     );
     const mini = render(<Avatar color="lime" icon="bug" size="mini" state="asking" />);
-    expect(faceOf(mini.container)?.getAttribute('class')).toContain(
-      'size-5 rounded-md ring-1 ring-accent',
+    expect(faceOf(mini.container)?.getAttribute('class')).toBe(
+      'relative flex shrink-0 items-center justify-center bg-surface size-5 rounded-md ring-1 ring-accent text-mascot-lime',
     );
   });
 });

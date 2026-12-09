@@ -14,7 +14,7 @@ const shop = '/home/ana/loja';
 const command = { id: 'a', command: 'pnpm test', cwd: shop, since: '2026-12-05T10:00:00.000Z' };
 
 describe('WindowComponent', () => {
-  test('[CMWINC-BUS-U01] shows the queue of the project: the settings of the file and, live, what runs', async () => {
+  test('[CMWINC-BUS-U01] shows the queue of the project: live, how many run and wait and each command, and the settings of the file', async () => {
     document.documentElement.lang = 'en';
     mainAnswering({
       'commands:settings': ok({ concurrency: 2, queued: ['pnpm test*'] }),
@@ -23,11 +23,9 @@ describe('WindowComponent', () => {
     const { container, unmount } = render(<WindowComponent close={null} project={shop} />);
     const view = within(container);
     expect(view.getByText('Command queue of loja').textContent).toBe('Command queue of loja');
-    const patterns = await view.findByRole('textbox', { name: 'Commands that wait their turn' });
-    expect(patterns.textContent).toBe('pnpm test*');
-    expect((await view.findByText('1 running, 0 waiting')).textContent).toBe(
-      '1 running, 0 waiting',
-    );
+    expect((await view.findByText('pnpm test*')).tagName).toBe('SPAN');
+    expect((await view.findByText('Running')).previousElementSibling?.textContent).toBe('1');
+    expect(view.getByText('Waiting').previousElementSibling?.textContent).toBe('0');
     expect(view.getByText('pnpm test').textContent).toBe('pnpm test');
     unmount();
   });
@@ -46,9 +44,7 @@ describe('WindowComponent', () => {
     expect((await view.findByText('.verbo/commands.yaml: broken')).textContent).toBe(
       '.verbo/commands.yaml: broken',
     );
-    expect((await view.findByText('No command in the queue now.')).textContent).toBe(
-      'No command in the queue now.',
-    );
+    expect((await view.findByText('Running')).previousElementSibling?.textContent).toBe('0');
     expect(view.queryByRole('button', { name: 'Save' })).toBe(null);
     unmount();
   });

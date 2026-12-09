@@ -73,9 +73,9 @@ function list(triggers: readonly Trigger[], library: Library, agents: readonly A
 }
 
 describe('ListComponent (triggers)', () => {
-  test('[TGLIST-BUS-U01] with no trigger, says so and offers a new one', () => {
+  test('[TGLIST-BUS-U01] with no trigger, only the card of a new one', () => {
     const { view } = list([], libraryOf().library);
-    expect(view.getByText('No trigger yet.').tagName).toBe('P');
+    expect(view.queryByText('No trigger yet.')).toBe(null);
     expect(view.getByRole('button', { name: 'New trigger' }).tagName).toBe('BUTTON');
   });
 

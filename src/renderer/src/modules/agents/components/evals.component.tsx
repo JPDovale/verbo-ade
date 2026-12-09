@@ -1,9 +1,12 @@
 import { useState, type ReactElement } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
+import { AddCard } from '../../../design-system/primitives/add-card.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
-import { Disclosure } from '../../../design-system/primitives/disclosure.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
+import { IconTile } from '../../../design-system/primitives/icon-tile.primitive';
+import { ItemCard } from '../../../design-system/primitives/item-card.primitive';
 import { Segmented } from '../../../design-system/primitives/segmented.primitive';
+import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { TextArea } from '../../../design-system/primitives/text-area.primitive';
@@ -19,7 +22,33 @@ const STARTER = '#!/bin/sh\nset -e\n\n';
 /** As rodadas que dá para escolher. */
 const ROUNDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
-/** Um eval da lista: o nome e o que ele roda, o botão de tirar e, num script, o texto, que se abre. */
+/** O que um eval aberto mostra: o script, para editar, ou o que a bateria faz. */
+function Body({
+  check,
+  evals,
+}: {
+  readonly check: AgentEval;
+  readonly evals: Evals;
+}): ReactElement {
+  const wording = useWording();
+  const file = check.script?.slice('evals/'.length);
+  if (file === undefined)
+    return (
+      <Text size="small" tone="faint">
+        {wording.suiteHint(check.suite ?? '')}
+      </Text>
+    );
+  return (
+    <TextArea
+      label={wording.scriptText}
+      onChange={(text) => evals.editScript(file, text)}
+      value={evals.draft.scripts[file] ?? ''}
+      variant="code"
+    />
+  );
+}
+
+/** Um eval da lista, num cartão: o nome e o que ele roda; aberto, o script (ou o que a bateria faz). */
 function Entry({
   check,
   evals,
@@ -30,62 +59,36 @@ function Entry({
   const wording = useWording();
   const [open, setOpen] = useState(false);
   const file = check.script?.slice('evals/'.length);
-  const remove = (
-    <IconButton
-      icon="remove"
-      label={wording.removeEval(check.name)}
-      onPress={() => evals.remove(check.name)}
-      shape="tiny"
-      tone="danger"
-    />
-  );
-  const summary = (
-    <>
-      <Text inline>{check.name}</Text>
-      <Text inline mono size="small" tone="faint">
-        {check.script ?? `${wording.suite}: ${check.suite ?? ''}`}
-      </Text>
-    </>
-  );
-  if (file === undefined)
-    return (
-      <Disclosure
-        action={remove}
-        label={check.name}
-        onToggle={() => setOpen(!open)}
-        open={open}
-        summary={summary}
-      >
-        <Text size="small" tone="faint">
-          {wording.suiteHint(check.suite ?? '')}
-        </Text>
-      </Disclosure>
-    );
   return (
-    <Disclosure
-      action={remove}
+    <ItemCard
+      detail={check.script ?? `${wording.suite}: ${check.suite ?? ''}`}
       label={check.name}
+      leading={<IconTile name={file === undefined ? 'test' : 'terminal'} />}
       onToggle={() => setOpen(!open)}
       open={open}
-      summary={summary}
+      title={check.name}
+      trailing={
+        <IconButton
+          icon="remove"
+          label={wording.removeEval(check.name)}
+          onPress={() => evals.remove(check.name)}
+          shape="small"
+          tone="danger"
+        />
+      }
     >
-      <TextArea
-        label={wording.scriptText}
-        onChange={(text) => evals.editScript(file, text)}
-        value={evals.draft.scripts[file] ?? ''}
-        variant="code"
-      />
-    </Disclosure>
+      {open && <Body check={check} evals={evals} />}
+    </ItemCard>
   );
 }
 
-/** O formulário de um eval novo: o nome e um script (com o texto) ou uma bateria dos testes. */
+/** Um eval novo, num cartão aceso: o nome e o tipo em cima; embaixo, o script (ou a bateria) e o adicionar. */
 function Adder({
   evals,
-  onAdded,
+  onDone,
 }: {
   readonly evals: Evals;
-  readonly onAdded: () => void;
+  readonly onDone: () => void;
 }): ReactElement {
   const wording = useWording();
   const [name, setName] = useState('');
@@ -96,15 +99,14 @@ function Adder({
   const add = (): void => {
     if (!ready) return;
     evals.add(kind === 'script' ? { kind, name, text } : { kind, name, suite });
-    setName('');
-    setText(STARTER);
-    setSuite('');
-    onAdded();
+    onDone();
   };
   return (
-    <Stack align="stretch" gap="small">
-      <Stack direction="row" gap="small">
-        <TextField label={wording.evalName} onChange={setName} value={name} />
+    <ItemCard
+      leading={<IconTile name={kind === 'suite' ? 'test' : 'terminal'} />}
+      open
+      title={<TextField focused label={wording.evalName} onChange={setName} value={name} />}
+      trailing={
         <Segmented
           label={wording.evalKind}
           onChoose={(id) => setKind(id === 'suite' ? 'suite' : 'script')}
@@ -114,18 +116,23 @@ function Adder({
           ]}
           selected={kind}
         />
-      </Stack>
+      }
+    >
       {kind === 'script' ? (
         <TextArea label={wording.scriptText} onChange={setText} value={text} variant="code" />
       ) : (
         <TextField label={wording.suiteId} onChange={setSuite} onSubmit={add} value={suite} />
       )}
       <Stack direction="row" gap="small">
-        <Button disabled={!ready} icon="add" onPress={add}>
+        <Spacer />
+        <Button onPress={onDone} variant="quiet">
+          {wording.cancel}
+        </Button>
+        <Button disabled={!ready} onPress={add} variant="primary">
           {wording.addEval}
         </Button>
       </Stack>
-    </Stack>
+    </ItemCard>
   );
 }
 
@@ -135,7 +142,7 @@ function Rounds({ evals }: { readonly evals: Evals }): ReactElement {
   const counts = ROUNDS.map(String);
   return (
     <Stack direction="row" gap="tiny">
-      <Text inline size="small" tone="muted">
+      <Text inline size="small" tone="faint">
         {wording.rounds}
       </Text>
       <OptionsComponent
@@ -151,30 +158,25 @@ function Rounds({ evals }: { readonly evals: Evals }): ReactElement {
 }
 
 /**
- * Os evals de um agente, na coluna do lado da edição dele: a lista (cada script se abre para
- * editar), até quantas rodadas para passarem e o "Novo eval", que abre o formulário. Gravam junto
- * com o agente, no salvar da janela: o `agent.md` e a pasta `evals/` dele.
+ * Os evals de um agente, nas configurações dele: cada um num cartão (o de um script se abre para
+ * editar), até quantas rodadas para passarem na linha do título e, no fim, o cartão de um novo.
+ * Gravam junto com o agente, no salvar da janela: o `agent.md` e a pasta `evals/` dele.
  */
 export function EvalsComponent({ evals }: { readonly evals: Evals }): ReactElement {
   const wording = useWording();
   const [adding, setAdding] = useState(false);
   return (
-    <Field title={wording.evals}>
-      {evals.draft.evals.length === 0 && (
-        <Text size="small" tone="faint">
-          {wording.noEvals}
-        </Text>
-      )}
-      {evals.draft.evals.map((check) => (
-        <Entry check={check} evals={evals} key={check.name} />
-      ))}
-      {evals.draft.evals.length > 0 && <Rounds evals={evals} />}
-      <Stack direction="row">
-        <Button icon="add" onPress={() => setAdding(!adding)} variant="quiet">
-          {wording.newEval}
-        </Button>
+    <Field action={evals.draft.evals.length > 0 && <Rounds evals={evals} />} title={wording.evals}>
+      <Stack align="stretch" gap="small">
+        {evals.draft.evals.map((check) => (
+          <Entry check={check} evals={evals} key={check.name} />
+        ))}
+        {adding ? (
+          <Adder evals={evals} onDone={() => setAdding(false)} />
+        ) : (
+          <AddCard label={wording.newEval} onPress={() => setAdding(true)} />
+        )}
       </Stack>
-      {adding && <Adder evals={evals} onAdded={() => setAdding(false)} />}
     </Field>
   );
 }

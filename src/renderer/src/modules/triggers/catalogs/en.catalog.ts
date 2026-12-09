@@ -4,9 +4,7 @@ type Mode = 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'custom' | 'pulls';
 /** Os textos dos gatilhos e da página das automações. */
 export interface Wording {
   readonly automations: string;
-  readonly automationsHint: string;
   readonly triggers: string;
-  readonly noTriggers: string;
   readonly noProjects: string;
   readonly newTrigger: string;
   readonly editTrigger: (name: string) => string;
@@ -26,6 +24,8 @@ export interface Wording {
   readonly modes: Readonly<Record<Mode, string>>;
   readonly time: string;
   readonly cron: string;
+  readonly when: string;
+  readonly weekday: string;
   readonly timezone: string;
   readonly upcoming: string;
   /** A fila dos pull requests: como ela anda (no editor), em poucas palavras (na linha) e ligada. */
@@ -55,10 +55,7 @@ export interface Wording {
 
 export const enCatalog: Wording = {
   automations: 'Automations',
-  automationsHint:
-    'Triggers of each project: a schedule, or the open pull requests, calling an agent. They live in .verbo/triggers and are versioned with the project; each person turns on the ones that run on their machine. A time missed while the machine was off runs as soon as it is back.',
   triggers: 'Triggers',
-  noTriggers: 'No trigger yet.',
   noProjects: 'Open a project to create triggers.',
   newTrigger: 'New trigger',
   editTrigger: (name) => `Edit ${name}`,
@@ -83,14 +80,15 @@ export const enCatalog: Wording = {
     pulls: 'Pull requests',
   },
   time: 'Time (HH:MM)',
-  cron: 'Cron expression (minute hour day month weekday)',
+  cron: 'Cron expression',
+  when: 'When',
+  weekday: 'Day of the week',
   timezone: 'Time zone',
   upcoming: 'Next times',
-  pullsHint:
-    'The agent reviews the open pull requests of the repository one at a time, oldest first, drafts too. One left waiting for a person does not hold the queue: answer in its conversation, in the sidebar, and the agent carries on from there. A new commit from someone else calls the agent again. Only the accounts listed review, approve and merge: the queue moves on a machine with one of them connected.',
+  pullsHint: 'One open pull request at a time, oldest first.',
   pullsSummary: 'Open pull requests, one at a time',
-  reviewers: 'Accounts that review and merge (logins, comma separated)',
-  bases: 'Only pull requests into these branches (comma separated; empty: all)',
+  reviewers: 'Who reviews and merges (logins, comma separated)',
+  bases: 'Target branches (empty: all)',
   pullsInto: (bases) => `Open pull requests into ${bases}, one at a time`,
   pullsTitle: 'Pull request review',
   pullsName: 'Pull request review',

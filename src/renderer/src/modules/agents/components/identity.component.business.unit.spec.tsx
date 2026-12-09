@@ -40,15 +40,15 @@ beforeEach(() => {
 });
 
 describe('IdentityComponent', () => {
-  test('[AGIDEN-BUS-U01] the name, highlighted, and the description of the agent, which change the draft', async () => {
+  test('[AGIDEN-BUS-U01] the name and the description of the agent, the same size, which change the draft', async () => {
     document.documentElement.lang = 'en';
     const { container } = render(<Editing />);
     await act(() => Promise.resolve());
     const view = within(container);
     expect(view.getByDisplayValue('Revisora')).toBe(view.getByLabelText('Name'));
-    expect(
-      view.getByLabelText('Name').className.endsWith('h-10 rounded-md text-base font-medium'),
-    ).toBe(true);
+    expect(view.getByLabelText('Name').className).toBe(
+      view.getByLabelText('Description').className,
+    );
     const description = 'Description';
     fireEvent.change(view.getByLabelText(description), { target: { value: 'Outra linha' } });
     fireEvent.change(view.getByLabelText('Name'), { target: { value: 'Chefe' } });

@@ -13,4 +13,16 @@ describe('Field', () => {
       '<div class="flex flex-col gap-1 items-stretch"><p class="text-xs text-muted">Nome</p><input aria-label="Nome"></div>',
     );
   });
+
+  test('[FIEL0-BUS-U02] with an action, the title and the action share the top line, the action on the right', () => {
+    const { container } = render(
+      <Field action={<button type="button">3</button>} title="Evals">
+        <ul />
+      </Field>,
+    );
+    const top = container.firstElementChild?.firstElementChild;
+    expect(top?.textContent).toBe('Evals3');
+    expect(top?.lastElementChild?.tagName).toBe('BUTTON');
+    expect(top?.nextElementSibling?.tagName).toBe('UL');
+  });
 });

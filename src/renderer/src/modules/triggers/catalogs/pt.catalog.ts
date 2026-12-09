@@ -2,10 +2,7 @@ import type { Wording } from './en.catalog';
 
 export const ptCatalog: Wording = {
   automations: 'Automações',
-  automationsHint:
-    'Os gatilhos de cada projeto: um horário, ou os pull requests abertos, que chamam um agente. Eles ficam em .verbo/triggers, versionados com o projeto; cada pessoa liga os que disparam na máquina dela. Um horário perdido com a máquina desligada roda assim que ela volta.',
   triggers: 'Gatilhos',
-  noTriggers: 'Nenhum gatilho ainda.',
   noProjects: 'Abra um projeto para criar gatilhos.',
   newTrigger: 'Novo gatilho',
   editTrigger: (name) => `Editar ${name}`,
@@ -30,14 +27,15 @@ export const ptCatalog: Wording = {
     pulls: 'Pull requests',
   },
   time: 'Hora (HH:MM)',
-  cron: 'Expressão cron (minuto hora dia mês dia-da-semana)',
+  cron: 'Expressão cron',
+  when: 'Quando',
+  weekday: 'Dia da semana',
   timezone: 'Fuso',
   upcoming: 'Próximos horários',
-  pullsHint:
-    'O agente revisa os pull requests abertos no repositório um de cada vez, do mais antigo para o mais novo, rascunhos também. Um que fica esperando uma pessoa não segura a fila: responda na conversa dele, na barra lateral, e o agente segue dali. Um commit novo de outra pessoa chama o agente de novo. Só as contas da lista revisam, aprovam e fazem o merge: a fila anda numa máquina com uma delas conectada.',
+  pullsHint: 'Um pull request aberto de cada vez, do mais antigo ao mais novo.',
   pullsSummary: 'Pull requests abertos, um de cada vez',
-  reviewers: 'Contas que revisam e fazem o merge (logins, separados por vírgula)',
-  bases: 'Só os pull requests para estas branches (separadas por vírgula; vazio: todas)',
+  reviewers: 'Quem revisa e faz o merge (logins, com vírgula)',
+  bases: 'Branches de destino (vazio: todas)',
   pullsInto: (bases) => `Pull requests abertos para ${bases}, um de cada vez`,
   pullsTitle: 'Revisão de pull requests',
   pullsName: 'Revisão de pull requests',

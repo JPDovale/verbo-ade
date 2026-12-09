@@ -433,6 +433,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/add-card.primitive.tsx": {
+      "code": "ADDCRD",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/area.primitive.tsx": {
       "code": "AREA",
       "categories": {
@@ -712,6 +721,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/icon-tile.primitive.tsx": {
+      "code": "ICTILE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/icon.primitive.tsx": {
       "code": "ICON",
       "categories": {
@@ -732,6 +750,15 @@
     },
     "src/renderer/src/design-system/primitives/input-box.primitive.tsx": {
       "code": "INPBOX",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/item-card.primitive.tsx": {
+      "code": "ITMCRD",
       "categories": {
         "business": true,
         "validation": false,
@@ -1117,6 +1144,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/stat.primitive.tsx": {
+      "code": "BIGNUM",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/status-item.primitive.tsx": {
       "code": "STITEM",
       "categories": {
@@ -1153,8 +1189,26 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/switch.primitive.tsx": {
+      "code": "SWITCH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/tab.primitive.tsx": {
       "code": "TAB",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/tag.primitive.tsx": {
+      "code": "TAG0",
       "categories": {
         "business": true,
         "validation": false,
@@ -3243,15 +3297,6 @@
     },
     "src/renderer/src/modules/triggers/components/list.component.tsx": {
       "code": "TGLIST",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/triggers/components/pulls.component.tsx": {
-      "code": "TGPULL",
       "categories": {
         "business": true,
         "validation": false,

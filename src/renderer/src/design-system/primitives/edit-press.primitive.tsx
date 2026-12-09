@@ -16,7 +16,7 @@ export function EditPress({ label, pressed, onPress, children }: EditPressProps)
     <button
       aria-expanded={pressed}
       aria-label={label}
-      className={`relative flex shrink-0 rounded-3xl outline-1 transition ${pressed ? 'outline-accent' : 'outline-transparent hover:outline-line-strong'}`}
+      className={`relative flex shrink-0 rounded-2xl outline-1 transition ${pressed ? 'outline-accent' : 'outline-transparent hover:outline-line-strong'}`}
       onClick={onPress}
       title={label}
       type="button"

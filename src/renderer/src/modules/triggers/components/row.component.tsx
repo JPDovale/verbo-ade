@@ -1,9 +1,10 @@
 import type { ReactElement } from 'react';
 import { Button } from '../../../design-system/primitives/button.primitive';
-import { Checkbox } from '../../../design-system/primitives/checkbox.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
+import { IconTile } from '../../../design-system/primitives/icon-tile.primitive';
+import { ItemCard } from '../../../design-system/primitives/item-card.primitive';
+import { Switch } from '../../../design-system/primitives/switch.primitive';
 import { Avatar } from '../../../design-system/primitives/avatar.primitive';
-import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
@@ -101,16 +102,28 @@ function Face({
       color={agent.avatar?.color ?? 'yellow'}
       seed={agent.slug}
       icon={agent.avatar?.icon}
-      size="mini"
+      size="medium"
       state={running ? 'working' : undefined}
     />
   );
 }
 
+/** O desenho do gatilho: o rosto do agente (na página das automações) ou o tipo, aceso enquanto roda. */
+function Leading({
+  trigger,
+  agent,
+}: {
+  readonly trigger: Trigger;
+  readonly agent: Agent | undefined;
+}): ReactElement {
+  if (agent) return <Face agent={agent} running={trigger.running} />;
+  return <IconTile accent={trigger.running} name={isScheduled(trigger) ? 'automations' : 'pull'} />;
+}
+
 /**
- * Um gatilho numa lista: ligado ou não para a pessoa, o nome, o horário por extenso e o fuso (ou a
- * fila dos pull requests), o próximo horário (ou que ele está rodando), a última execução (com o pull
- * request dela) e as ações: disparar agora, editar e apagar.
+ * Um gatilho numa lista, num cartão: o rosto do agente (ou o tipo), o nome com o horário por extenso
+ * e o fuso (ou a fila dos pull requests) e, à direita, o próximo horário (ou que ele está rodando), as
+ * ações (disparar agora, editar, apagar) e o interruptor da pessoa. Embaixo, a última execução.
  */
 export function RowComponent({
   trigger,
@@ -126,46 +139,40 @@ export function RowComponent({
   const state = stateOf(trigger, wording, formats.date);
   const last = trigger.runs[0];
   return (
-    <Stack align="stretch" gap="tiny">
-      <Stack direction="row" gap="small">
-        <Checkbox
-          checked={trigger.armed}
-          label={trigger.armed ? wording.armed : wording.disarmed}
-          onChange={onArm}
-        />
-        {agent && <Face agent={agent} running={trigger.running} />}
-        <Stack align="start" fill gap="none">
-          <Text inline>{trigger.name}</Text>
-          <Text inline size="small" tone="muted">
-            {whenOf(trigger, wording)}
+    <ItemCard
+      detail={whenOf(trigger, wording)}
+      leading={<Leading agent={agent} trigger={trigger} />}
+      title={trigger.name}
+      trailing={
+        <>
+          <Text inline numeric size="small" tone={trigger.armed ? 'muted' : 'faint'}>
+            {state}
           </Text>
-        </Stack>
-        <Spacer />
-        <Text inline numeric size="small" tone={trigger.armed ? 'muted' : 'faint'}>
-          {state}
-        </Text>
-        <IconButton
-          disabled={trigger.running}
-          icon="test"
-          label={wording.fireNow(trigger.name)}
-          onPress={onFire}
-          shape="small"
-        />
-        <IconButton
-          icon="edit"
-          label={wording.editTrigger(trigger.name)}
-          onPress={onEdit}
-          shape="small"
-        />
-        <IconButton
-          icon="remove"
-          label={wording.removeTrigger(trigger.name)}
-          onPress={onRemove}
-          shape="small"
-          tone="danger"
-        />
-      </Stack>
+          <IconButton
+            disabled={trigger.running}
+            icon="test"
+            label={wording.fireNow(trigger.name)}
+            onPress={onFire}
+            shape="small"
+          />
+          <IconButton
+            icon="edit"
+            label={wording.editTrigger(trigger.name)}
+            onPress={onEdit}
+            shape="small"
+          />
+          <IconButton
+            icon="remove"
+            label={wording.removeTrigger(trigger.name)}
+            onPress={onRemove}
+            shape="small"
+            tone="danger"
+          />
+          <Switch label={wording.armed} on={trigger.armed} onChange={onArm} />
+        </>
+      }
+    >
       {last && <Last onOpen={onOpen} run={last} />}
-    </Stack>
+    </ItemCard>
   );
 }

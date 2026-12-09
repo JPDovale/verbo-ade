@@ -19,20 +19,29 @@ function saving(answer: string | null): {
 }
 
 describe('SettingsComponent', () => {
-  test('[CMSETC-BUS-U01] picks how many run together and the patterns, one per line without the blank ones, and saves them', async () => {
+  test('[CMSETC-BUS-U01] picks how many run together side by side, takes a pattern away, adds one with Enter (no blanks, no repeats) and saves them', async () => {
     document.documentElement.lang = 'en';
     const host = saving(null);
     const { container, unmount } = render(
-      <SettingsComponent onSave={host.onSave} queue={{ concurrency: 1, queued: ['vitest'] }} />,
+      <SettingsComponent
+        onSave={host.onSave}
+        queue={{ concurrency: 1, queued: ['vitest', 'jest'] }}
+      />,
     );
     const view = within(container);
+    const together = within(view.getByRole('group', { name: 'Running together' }));
     expect(
-      view.getAllByRole('button').map((button) => button.getAttribute('aria-pressed')),
-    ).toStrictEqual(['true', 'false', 'false', 'false', null]);
-    fireEvent.click(view.getByRole('button', { name: 'Running together: 2' }));
-    fireEvent.change(view.getByRole('textbox', { name: 'Commands that wait their turn' }), {
-      target: { value: 'vitest\n\n  pnpm test*  \n' },
-    });
+      together.getAllByRole('button').map((button) => button.getAttribute('aria-pressed')),
+    ).toStrictEqual(['true', 'false', 'false', 'false']);
+    fireEvent.click(together.getByRole('button', { name: '2' }));
+    fireEvent.click(view.getByRole('button', { name: 'Remove jest' }));
+    const fresh = view.getByRole('textbox', { name: 'New pattern (Enter adds it)' });
+    fireEvent.change(fresh, { target: { value: '  pnpm test*  ' } });
+    fireEvent.keyDown(fresh, { key: 'Enter' });
+    fireEvent.change(fresh, { target: { value: 'vitest' } });
+    fireEvent.keyDown(fresh, { key: 'Enter' });
+    fireEvent.keyDown(fresh, { key: 'Enter' });
+    expect(view.getByText('pnpm test*').tagName).toBe('SPAN');
     fireEvent.click(view.getByRole('button', { name: 'Save' }));
     expect(await view.findByText('Saved. It holds from the next command on.')).toBeInstanceOf(
       HTMLElement,
@@ -49,9 +58,8 @@ describe('SettingsComponent', () => {
     );
     const view = within(container);
     expect(
-      view
+      within(view.getByRole('group', { name: 'Running together' }))
         .getAllByRole('button')
-        .slice(0, 5)
         .map((button) => button.textContent),
     ).toStrictEqual(['1', '2', '3', '4', '8']);
     fireEvent.click(view.getByRole('button', { name: 'Save' }));

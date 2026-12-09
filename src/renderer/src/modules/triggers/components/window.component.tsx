@@ -1,8 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
-import { Field } from '../../../design-system/patterns/field.pattern';
 import { Window, type WindowMoves } from '../../../design-system/patterns/window.pattern';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
+import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import { useCrew } from '../../agents/hooks/use-crew.hook';
@@ -35,13 +35,20 @@ function Group({
       ? library.state.invalid.filter((broken) => broken.project === project.path)
       : [];
   return (
-    <Field title={project.name}>
+    <Stack align="stretch" gap="small">
+      <Stack direction="row" gap="small">
+        <Icon name="folder" size="small" tone="faint" />
+        <Text inline size="heading">
+          {project.name}
+        </Text>
+      </Stack>
       <ListComponent
         agents={agents}
         faces
         library={library}
         onOpen={onOpen}
         project={project.path}
+        reviews
         triggers={library.triggers.filter((trigger) => trigger.project === project.path)}
       />
       {invalid.map((broken) => (
@@ -49,14 +56,14 @@ function Group({
           {`${broken.path}: ${broken.message}`}
         </Text>
       ))}
-    </Field>
+    </Stack>
   );
 }
 
 /**
- * A página das automações: os gatilhos de cada projeto aberto nesta máquina, separados por projeto,
- * com o que está ligado para a pessoa, o próximo horário e a última execução de cada um, e criar,
- * editar, disparar e apagar no próprio lugar.
+ * A página das automações: os gatilhos de cada projeto aberto nesta máquina, em cartões, separados
+ * por projeto, com o que está ligado para a pessoa, o próximo horário e a última execução de cada
+ * um, e criar (um horário ou a revisão dos pull requests), editar, disparar e apagar no lugar.
  */
 export function WindowComponent({ close, moves, onOpen }: WindowProps): ReactElement {
   const wording = useWording();
@@ -75,9 +82,6 @@ export function WindowComponent({ close, moves, onOpen }: WindowProps): ReactEle
       }
       moves={moves}
     >
-      <Text size="small" tone="muted">
-        {wording.automationsHint}
-      </Text>
       {opened.state.status === 'ready' && projects.length === 0 && (
         <Text size="small" tone="faint">
           {wording.noProjects}

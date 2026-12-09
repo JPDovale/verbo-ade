@@ -4,12 +4,15 @@ import { enCatalog as texts } from '../../language/catalogs/en.catalog';
 export interface Wording {
   readonly title: string;
   readonly of: (name: string) => string;
-  readonly hint: string;
   readonly concurrency: string;
-  readonly concurrencyHint: string;
   readonly queued: string;
   readonly queuedHint: string;
-  readonly example: string;
+  /** O campo de um padrão novo, e o x de tirar um. */
+  readonly newPattern: string;
+  readonly removePattern: (pattern: string) => string;
+  /** Os números do topo: quantos rodam e quantos esperam agora. */
+  readonly running: string;
+  readonly waiting: string;
   readonly save: string;
   readonly saved: string;
   readonly idle: string;
@@ -20,13 +23,13 @@ export interface Wording {
 export const enCatalog: Wording = {
   title: 'Command queue',
   of: (name) => `Command queue of ${name}`,
-  hint: 'Shell commands of the agents that match a pattern wait their turn here, so heavy ones do not run on top of each other. Other commands run at once. This queue is not the test queue.',
   concurrency: 'Running together',
-  concurrencyHint: 'How many queued commands of this project run at the same time.',
   queued: 'Commands that wait their turn',
-  queuedHint:
-    'One pattern per line: a piece of the command, with * for anything. Saved in .verbo/commands.yaml.',
-  example: 'pnpm test*\nvitest\nplaywright',
+  queuedHint: 'A piece of the command; * matches anything.',
+  newPattern: 'New pattern (Enter adds it)',
+  removePattern: (pattern) => `Remove ${pattern}`,
+  running: 'Running',
+  waiting: 'Waiting',
   save: 'Save',
   saved: 'Saved. It holds from the next command on.',
   idle: 'No command in the queue now.',

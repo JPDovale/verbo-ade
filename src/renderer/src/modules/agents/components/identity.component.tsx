@@ -1,5 +1,4 @@
 import { useState, type ReactElement } from 'react';
-import { Field } from '../../../design-system/patterns/field.pattern';
 import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { ColorChoice } from '../../../design-system/primitives/color-choice.primitive';
@@ -70,7 +69,8 @@ function Look({
 
 /**
  * Quem o agente é, no topo das configurações dele: o rosto (pressioná-lo abre, logo abaixo, a escolha
- * do ícone e da cor) ao lado do nome e da descrição, a linha que o cartão da galeria mostra.
+ * do ícone e da cor), da altura dos dois campos ao lado, o nome e a descrição, do mesmo tamanho (o
+ * nome de cada um aparece no campo vazio).
  */
 export function IdentityComponent({
   editor,
@@ -94,21 +94,16 @@ export function IdentityComponent({
           <Avatar color={draft.color} icon={draft.icon} seed={seed} size="face" />
         </EditPress>
         <Stack align="stretch" fill gap="small">
-          <Field title={wording.name}>
-            <TextField
-              label={wording.name}
-              onChange={(name) => editor.change({ name })}
-              size="large"
-              value={draft.name}
-            />
-          </Field>
-          <Field title={wording.description}>
-            <TextField
-              label={wording.description}
-              onChange={(description) => editor.change({ description })}
-              value={draft.description}
-            />
-          </Field>
+          <TextField
+            label={wording.name}
+            onChange={(name) => editor.change({ name })}
+            value={draft.name}
+          />
+          <TextField
+            label={wording.description}
+            onChange={(description) => editor.change({ description })}
+            value={draft.description}
+          />
         </Stack>
       </Stack>
       {looking && <Look editor={editor} onDone={() => setLooking(false)} />}

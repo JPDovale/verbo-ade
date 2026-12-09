@@ -1,13 +1,17 @@
 import type { ReactElement, ReactNode } from 'react';
-import { Field } from '../../../design-system/patterns/field.pattern';
 import { Window, type WindowMoves } from '../../../design-system/patterns/window.pattern';
+import { Grid } from '../../../design-system/primitives/grid.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
+import { IconTile } from '../../../design-system/primitives/icon-tile.primitive';
+import { ItemCard } from '../../../design-system/primitives/item-card.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
+import { Stack } from '../../../design-system/primitives/stack.primitive';
+import { Stat } from '../../../design-system/primitives/stat.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
+import type { CommandLane } from '../../../../../shared/schemas/command.schema';
 import { useLane } from '../hooks/use-lane.hook';
 import { useSettings } from '../hooks/use-settings.hook';
 import { useWording } from '../hooks/use-wording.hook';
-import { ListComponent } from './list.component';
 import { SettingsComponent } from './settings.component';
 
 export interface WindowProps {
@@ -18,9 +22,42 @@ export interface WindowProps {
   readonly moves?: WindowMoves | undefined;
 }
 
+/** O que roda e o que espera agora: os dois números em cima e cada comando num cartão, na ordem da vez. */
+function Now({ lane }: { readonly lane: CommandLane }): ReactElement {
+  const wording = useWording();
+  const each = [
+    ...lane.running.map((command) => ({ command, running: true })),
+    ...lane.waiting.map((command) => ({ command, running: false })),
+  ];
+  return (
+    <Stack align="stretch" gap="small">
+      <Grid>
+        <Stat
+          accent={lane.running.length > 0}
+          label={wording.running}
+          value={String(lane.running.length)}
+        />
+        <Stat label={wording.waiting} value={String(lane.waiting.length)} />
+      </Grid>
+      {each.map(({ command, running }) => (
+        <ItemCard
+          detail={command.cwd}
+          key={command.id}
+          leading={<IconTile accent={running} name={running ? 'test' : 'queued'} />}
+          title={
+            <Text inline mono size="small">
+              {command.command}
+            </Text>
+          }
+        />
+      ))}
+    </Stack>
+  );
+}
+
 /**
- * A fila de comandos de um projeto: a configuração (quantos rodam juntos e o que espera a vez) e, ao
- * vivo, os comandos dos agentes que rodam e os que esperam.
+ * A fila de comandos de um projeto: em cima, ao vivo, quantos rodam e quantos esperam e cada
+ * comando; embaixo, a configuração (quantos rodam juntos e o que espera a vez).
  */
 export function WindowComponent({ project, close, moves }: WindowProps): ReactElement {
   const wording = useWording();
@@ -40,9 +77,7 @@ export function WindowComponent({ project, close, moves }: WindowProps): ReactEl
       }
       moves={moves}
     >
-      <Text size="small" tone="muted">
-        {wording.hint}
-      </Text>
+      {lane !== undefined && <Now lane={lane} />}
       {state.status === 'ready' && (
         <SettingsComponent key={project} onSave={settings.save} queue={state.queue} />
       )}
@@ -50,11 +85,6 @@ export function WindowComponent({ project, close, moves }: WindowProps): ReactEl
         <Text size="small" tone="danger">
           {state.message}
         </Text>
-      )}
-      {lane !== undefined && (
-        <Field title={wording.line(lane)}>
-          <ListComponent lane={lane} />
-        </Field>
       )}
     </Window>
   );

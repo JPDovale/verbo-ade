@@ -83,7 +83,7 @@ describe('EditorComponent (triggers)', () => {
     fireEvent.click(view.getByRole('button', { name: 'Fri' }));
     await waitFor(() => expect(view.getByText('Next times · 0 9 * * 5').tagName).toBe('P'));
     fireEvent.click(view.getByRole('button', { name: 'Cron' }));
-    fireEvent.change(view.getByLabelText('Cron expression (minute hour day month weekday)'), {
+    fireEvent.change(view.getByLabelText('Cron expression'), {
       target: { value: '*/30 * * * *' },
     });
     await waitFor(() => expect(view.getByText('Next times · */30 * * * *').tagName).toBe('P'));
@@ -142,21 +142,13 @@ describe('EditorComponent (triggers)', () => {
     fireEvent.click(view.getByRole('button', { name: 'Pull requests' }));
     expect(view.queryByLabelText('Time zone')).toBe(null);
     expect(view.queryByLabelText('Time (HH:MM)')).toBe(null);
-    fireEvent.change(
-      view.getByLabelText('Accounts that review and merge (logins, comma separated)'),
-      {
-        target: { value: 'ana, bot' },
-      },
-    );
-    fireEvent.change(
-      view.getByLabelText('Only pull requests into these branches (comma separated; empty: all)'),
-      { target: { value: 'features, release' } },
-    );
-    expect(
-      view.getByText(
-        'The agent reviews the open pull requests of the repository one at a time, oldest first, drafts too. One left waiting for a person does not hold the queue: answer in its conversation, in the sidebar, and the agent carries on from there. A new commit from someone else calls the agent again. Only the accounts listed review, approve and merge: the queue moves on a machine with one of them connected.',
-      ).tagName,
-    ).toBe('P');
+    fireEvent.change(view.getByLabelText('Who reviews and merges (logins, comma separated)'), {
+      target: { value: 'ana, bot' },
+    });
+    fireEvent.change(view.getByLabelText('Target branches (empty: all)'), {
+      target: { value: 'features, release' },
+    });
+    expect(view.getByText('One open pull request at a time, oldest first.').tagName).toBe('P');
     fireEvent.click(view.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(saved).toStrictEqual([
@@ -179,12 +171,9 @@ describe('EditorComponent (triggers)', () => {
     );
     const save = view.getByRole('button', { name: 'Save' });
     expect(save.hasAttribute('disabled')).toBe(true);
-    fireEvent.change(
-      view.getByLabelText('Accounts that review and merge (logins, comma separated)'),
-      {
-        target: { value: 'ana' },
-      },
-    );
+    fireEvent.change(view.getByLabelText('Who reviews and merges (logins, comma separated)'), {
+      target: { value: 'ana' },
+    });
     fireEvent.click(save);
     await waitFor(() =>
       expect(saved).toStrictEqual([

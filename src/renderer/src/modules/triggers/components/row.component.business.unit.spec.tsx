@@ -60,8 +60,8 @@ describe('RowComponent (triggers)', () => {
     expect(view.getByText('Review').tagName).toBe('SPAN');
     expect(view.getByText('Weekdays at 9:00 · America/Sao_Paulo').tagName).toBe('SPAN');
     expect(view.getByText(`Next: ${shown('2026-12-04T12:00:00.000Z')}`).tagName).toBe('SPAN');
-    expect(view.getByLabelText('On for you, on this machine').getAttribute('type')).toBe(
-      'checkbox',
+    expect(view.getByRole('switch', { name: 'On for you, on this machine' }).tagName).toBe(
+      'BUTTON',
     );
   });
 

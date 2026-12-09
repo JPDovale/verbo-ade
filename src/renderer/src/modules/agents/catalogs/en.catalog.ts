@@ -16,7 +16,7 @@ export interface Wording {
   readonly loadingTools: string;
   readonly toolsFailed: string;
   readonly evals: string;
-  readonly noEvals: string;
+  readonly cancel: string;
   /** Quantas rodadas de trabalho o agente tem para os evals passarem. */
   readonly attempts: (count: number) => string;
   /** O título do seletor das rodadas, ao lado do número. */
@@ -91,7 +91,7 @@ export const enCatalog: Wording = {
   loadingTools: 'Listing the tools…',
   toolsFailed: 'Could not list the tools of this server.',
   evals: 'Evals',
-  noEvals: 'None yet.',
+  cancel: 'Cancel',
   attempts: (count) =>
     count === 1 ? 'Up to 1 round to pass' : `Up to ${String(count)} rounds to pass`,
   rounds: 'Rounds to pass',
