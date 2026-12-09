@@ -303,13 +303,14 @@ function serveIpc(): void {
     packageFile: join(import.meta.dirname, '..', '..', 'package.json'),
     env: launchEnv(secret),
     managed: !is.dev,
+    appImage: readEnv().APPIMAGE,
   });
   const link = new WebsocketAdapter({
     socket,
     revive: () => void launcher.start(),
     client: { id: pilotId(), capabilities: [CAPABILITIES.events, CAPABILITIES.pilot] },
   });
-  const connect = new ConnectService(link, launcher);
+  const connect = new ConnectService(link, launcher, new TimeoutAdapter());
   const ipc = new ElectronAdapter(ipcMain, () =>
     BrowserWindow.getAllWindows().map((window) => window.webContents),
   );

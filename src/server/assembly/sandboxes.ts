@@ -108,7 +108,7 @@ function containersConfig(): DockerCliConfig {
   return {
     launchers: unpacked(join(import.meta.dirname, '..', '..', 'resources', 'bin', system)),
     runtime: process.execPath,
-    entry: process.argv[1] ?? join(import.meta.dirname, 'server.js'),
+    entry: join(import.meta.dirname, 'server.js'),
     files: (folder) => new FsAdapter(folder),
   };
 }

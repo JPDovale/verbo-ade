@@ -1,7 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { SpawnAdapter, type Launch } from './spawn.adapter';
 
 const roots: string[] = [];
@@ -111,6 +111,29 @@ describe('SpawnAdapter', () => {
 
   test('[SPAWN-BUS-U08] start lets the server loose with serve', () => {
     expect(new SpawnAdapter(app('')).start()).toStrictEqual({ ok: true, value: true });
+  });
+
+  test('[SPAWN-BUS-U10] from an AppImage the loose server runs through the AppImage, as Node', async () => {
+    const launch = app('');
+    const appImage = join(tempFolder(), 'Verbo.AppImage');
+    writeFileSync(appImage, `#!${process.execPath}\n${RECORDER}`);
+    chmodSync(appImage, 0o755);
+    expect(new SpawnAdapter({ ...launch, appImage }).start()).toStrictEqual({
+      ok: true,
+      value: true,
+    });
+    await vi.waitFor(() =>
+      expect(JSON.parse(readRan(launch))).toStrictEqual({
+        args: [
+          '-e',
+          "const p=require('node:path');import(require('node:url').pathToFileURL(p.join(p.dirname(process.execPath),'resources','app.asar','out','main','server.js')).href)",
+          '--',
+          '--no-sandbox',
+          'serve',
+        ],
+        node: '1',
+      }),
+    );
   });
 
   test('[SPAWN-BUS-U09] a launch that cannot be spawned is start-failed', () => {

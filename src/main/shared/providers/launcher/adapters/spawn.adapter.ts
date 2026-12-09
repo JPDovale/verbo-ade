@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
+import { appImageArgs } from '../../../../../shared/kernel/appimage';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import { LauncherProvider } from '../launcher.provider';
@@ -16,6 +17,11 @@ export interface Launch {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Pode instalar o serviço do sistema (fora do modo de desenvolvimento). */
   readonly managed: boolean;
+  /**
+   * O AppImage de onde o app roda. O servidor solto roda por ele, e não pelo binário montado: a
+   * montagem do app some quando ele fecha, e o servidor continua.
+   */
+  readonly appImage?: string | undefined;
 }
 
 /** O erro de um processo solto: ninguém espera por ele. */
@@ -78,7 +84,11 @@ export class SpawnAdapter extends LauncherProvider {
 
   override start(): Result<boolean, AppError> {
     try {
-      const child = spawn(this.launch.execPath, [this.launch.script, 'serve'], {
+      const { appImage } = this.launch;
+      const [exec, args] = appImage
+        ? [appImage, appImageArgs('serve')]
+        : [this.launch.execPath, [this.launch.script, 'serve']];
+      const child = spawn(exec, args, {
         env: this.env(),
         detached: true,
         stdio: 'ignore',

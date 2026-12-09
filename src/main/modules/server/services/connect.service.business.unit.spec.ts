@@ -2,14 +2,15 @@ import { describe, expect, test } from 'vitest';
 import { fail, ok } from '../../../../shared/kernel/result';
 import { ScriptedMock as Launcher } from '../../../shared/providers/launcher/mocks/scripted.mock';
 import { ScriptedMock as Link } from '../../../shared/providers/link/mocks/scripted.mock';
+import { InstantMock } from '../../../shared/providers/timer/mocks/instant.mock';
 import { ConnectService } from './connect.service';
 
 const HERE = { id: 'srv-here', name: 'here', version: '1.0.0', build: 'b1' };
 const NEWER = { id: 'srv-here', name: 'here', version: '1.1.0', build: 'b2' };
 const OFFLINE = fail({ code: 'server-offline', message: 'Fora do ar.' });
 
-function connect(link: Link, launcher = new Launcher()): ConnectService {
-  return new ConnectService(link, launcher);
+function connect(link: Link, launcher = new Launcher(), timer = new InstantMock()): ConnectService {
+  return new ConnectService(link, launcher, timer);
 }
 
 describe('ConnectService', () => {
@@ -26,21 +27,30 @@ describe('ConnectService', () => {
       connects: [ok(HERE), ok(NEWER)],
       replies: { 'host:restart': [ok({ restarting: true })] },
     });
-    expect(await connect(link, new Launcher({ build: ok('b2') })).execute()).toStrictEqual(
+    const timer = new InstantMock();
+    expect(await connect(link, new Launcher({ build: ok('b2') }), timer).execute()).toStrictEqual(
       ok(NEWER),
     );
     expect(link.calls).toStrictEqual([['connect'], ['call', 'host:restart', {}], ['connect']]);
+    expect(timer.sleeps).toStrictEqual([1000]);
   });
 
-  test('[CONNEC-BUS-U07] a busy server that does not restart keeps the older build', async () => {
+  test('[CONNEC-BUS-U07] a busy server is asked again every minute until the call fails', async () => {
     const link = new Link({
       connects: [ok(HERE)],
-      replies: { 'host:restart': [ok({ restarting: false })] },
+      replies: { 'host:restart': [ok({ restarting: false }), ok({ restarting: false })] },
     });
-    expect(await connect(link, new Launcher({ build: ok('b2') })).execute()).toStrictEqual(
+    const timer = new InstantMock();
+    expect(await connect(link, new Launcher({ build: ok('b2') }), timer).execute()).toStrictEqual(
       ok(HERE),
     );
-    expect(link.calls).toStrictEqual([['connect'], ['call', 'host:restart', {}]]);
+    expect(link.calls).toStrictEqual([
+      ['connect'],
+      ['call', 'host:restart', {}],
+      ['call', 'host:restart', {}],
+      ['call', 'host:restart', {}],
+    ]);
+    expect(timer.sleeps).toStrictEqual([60_000, 60_000]);
   });
 
   test('[CONNEC-BUS-U08] a failed restart, or an odd answer to it, keeps the server connected', async () => {
@@ -60,8 +70,8 @@ describe('ConnectService', () => {
     expect(link.calls).toStrictEqual([['connect']]);
   });
 
-  test('[CONNEC-BUS-U10] a refusal of this machine comes back without launching anything', async () => {
-    const refused = fail({ code: 'protocol-mismatch', message: 'x' });
+  test('[CONNEC-BUS-U10] a refusal other than the protocol comes back without launching anything', async () => {
+    const refused = fail({ code: 'hello-timeout', message: 'x' });
     const launcher = new Launcher();
     expect(await connect(new Link({ connects: [refused] }), launcher).execute()).toStrictEqual(
       refused,
@@ -111,5 +121,81 @@ describe('ConnectService', () => {
       status: fail({ code: 'boom', message: 'b' }),
     });
     expect(await connect(link).execute()).toStrictEqual(fail({ code: 'boom', message: 'b' }));
+  });
+
+  test('[CONNEC-BUS-U16] a busy server is restarted as soon as it accepts', async () => {
+    const link = new Link({
+      connects: [ok(HERE), ok(NEWER)],
+      replies: { 'host:restart': [ok({ restarting: false }), ok({ restarting: true })] },
+    });
+    const timer = new InstantMock();
+    expect(await connect(link, new Launcher({ build: ok('b2') }), timer).execute()).toStrictEqual(
+      ok(NEWER),
+    );
+    expect(timer.sleeps).toStrictEqual([60_000, 1000]);
+  });
+
+  test('[CONNEC-BUS-U17] a server back with the same code gets the service of this app installed', async () => {
+    const link = new Link({
+      connects: [ok(HERE), ok(HERE), ok(NEWER)],
+      replies: { 'host:restart': [ok({ restarting: true })] },
+    });
+    const launcher = new Launcher({ build: ok('b2') });
+    expect(await connect(link, launcher).execute()).toStrictEqual(ok(NEWER));
+    expect(launcher.calls).toStrictEqual(['build', 'install']);
+    expect(link.calls).toStrictEqual([
+      ['connect'],
+      ['call', 'host:restart', {}],
+      ['connect'],
+      ['connect'],
+    ]);
+  });
+
+  test('[CONNEC-BUS-U18] when that install fails the server that came back stays', async () => {
+    const link = new Link({
+      connects: [ok(HERE), ok(HERE)],
+      replies: { 'host:restart': [ok({ restarting: true })] },
+    });
+    const launcher = new Launcher({
+      build: ok('b2'),
+      install: fail({ code: 'install-failed', message: 'x' }),
+    });
+    expect(await connect(link, launcher).execute()).toStrictEqual(ok(HERE));
+    expect(launcher.calls).toStrictEqual(['build', 'install']);
+  });
+
+  test('[CONNEC-BUS-U19] a server speaking another protocol is replaced by the service of this app', async () => {
+    const link = new Link({
+      connects: [fail({ code: 'protocol-mismatch', message: 'x' }), ok(NEWER)],
+    });
+    const launcher = new Launcher();
+    expect(await connect(link, launcher).execute()).toStrictEqual(ok(NEWER));
+    expect(launcher.calls).toStrictEqual(['install']);
+    expect(link.calls).toStrictEqual([['connect'], ['connect']]);
+  });
+
+  test('[CONNEC-BUS-U20] without the service the server speaking another protocol stays refused', async () => {
+    const refused = fail({ code: 'protocol-mismatch', message: 'x' });
+    const link = new Link({ connects: [refused] });
+    const launcher = new Launcher({ install: fail({ code: 'unmanaged', message: 'dev' }) });
+    expect(await connect(link, launcher).execute()).toStrictEqual(refused);
+    expect(link.calls).toStrictEqual([['connect']]);
+  });
+
+  test('[CONNEC-BUS-U21] after the restart a server still coming up is waited for', async () => {
+    const link = new Link({
+      connects: [ok(HERE)],
+      replies: { 'host:restart': [ok({ restarting: true })], 'host:status': [ok({})] },
+      status: ok({ state: 'connected', server: NEWER, error: null }),
+    });
+    expect(await connect(link, new Launcher({ build: ok('b2') })).execute()).toStrictEqual(
+      ok(NEWER),
+    );
+    expect(link.calls).toStrictEqual([
+      ['connect'],
+      ['call', 'host:restart', {}],
+      ['connect'],
+      ['call', 'host:status', {}],
+    ]);
   });
 });

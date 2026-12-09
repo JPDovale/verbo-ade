@@ -1,7 +1,9 @@
-# Publica uma versão: a tag vX.Y.Z (a mesma versão do package.json) gera o AppImage no Linux e o
-# instalador no Windows, cada um na própria máquina (os CLIs dos provedores e o node-pty são
-# binários de cada sistema), e os envia para a release do GitHub com os índices latest*.yml. É dessa
-# release que os apps instalados leem as versões novas.
+# Publica uma versão: a tag vX.Y.Z (a mesma versão do package.json) passa pelos gates, gera o
+# AppImage no Linux e o instalador no Windows, cada um na própria máquina (os CLIs dos provedores e o
+# node-pty são binários de cada sistema), e só então cria a release do GitHub, de uma vez, com os
+# arquivos e os índices latest*.yml. É dessa release que os apps instalados leem as versões novas:
+# ela só aparece com tudo dentro, então nenhum app acha um índice apontando para um arquivo que ainda
+# não subiu.
 name: release
 
 on:
@@ -12,20 +14,34 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  package:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Linux (AppImage)
-            os: ubuntu-latest
-            script: build:linux
-          - name: Windows (instalador)
-            os: windows-latest
-            script: build:win
+  check:
+    name: Gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: git config --global user.name verbo-ci && git config --global user.email ci@verbo.invalid
+      - run: pnpm install --frozen-lockfile
+      - name: A tag é a versão do package.json
+        shell: bash
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: pnpm check --full
+
+  linux:
+    name: Linux (AppImage)
+    needs: check
+    # O AppImage leva o node-pty compilado na máquina do CI: a glibc dela é a mínima que ele exige.
+    # O 22.04 (glibc 2.35) mantém o app rodando nas distribuições de 2022 para cá.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -34,9 +50,75 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: A tag é a versão do package.json
+      - run: pnpm build:linux --publish never
+      - name: O pacote saiu com o índice
         shell: bash
-        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-      - run: pnpm ${{ matrix.script }} --publish always
+        run: |
+          test -f dist/verbo-ade-x86_64.AppImage
+          test -f dist/verbo-ade-x86_64.AppImage.blockmap
+          grep -q "version: ${GITHUB_REF_NAME#v}" dist/latest-linux.yml
+      - uses: actions/upload-artifact@v5
+        with:
+          name: linux
+          if-no-files-found: error
+          path: |
+            dist/verbo-ade-x86_64.AppImage
+            dist/verbo-ade-x86_64.AppImage.blockmap
+            dist/latest-linux.yml
+
+  windows:
+    name: Windows (instalador)
+    needs: check
+    runs-on: windows-latest
+    # O instalador ainda não foi testado: falhando, a versão sai só com o AppImage.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:win --publish never
+      - uses: actions/upload-artifact@v5
+        with:
+          name: windows
+          if-no-files-found: error
+          path: |
+            dist/*-setup.exe
+            dist/*-setup.exe.blockmap
+            dist/latest.yml
+
+  publish:
+    name: Release
+    needs: [linux, windows]
+    if: ${{ !cancelled() && needs.linux.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v5
+        with:
+          path: release
+          merge-multiple: true
+      # A release vai para o repositório do `publish` do electron-builder.yml, o mesmo que os apps
+      # instalados leem. Num repositório que não é este, o segredo RELEASE_TOKEN dá acesso a ele.
+      - name: Cria a release com os arquivos
+        shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          repo="$(node -e "
+            const text = require('node:fs').readFileSync('electron-builder.yml', 'utf8');
+            const field = (name) => text.match(new RegExp('^  ' + name + ': (.+)$', 'm'))[1].trim();
+            console.log(field('owner') + '/' + field('repo'));
+          ")"
+          # No próprio repositório a tag já existe e as notas saem dos commits; num repositório só de
+          # releases a tag nasce lá, no último commit dele.
+          notes=(--notes "Verbo ADE ${GITHUB_REF_NAME#v}")
+          if [ "$repo" = "$GITHUB_REPOSITORY" ]; then notes=(--generate-notes --verify-tag); fi
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --repo "$repo" \
+            --title "Verbo ADE ${GITHUB_REF_NAME#v}" \
+            --latest \
+            "${notes[@]}"

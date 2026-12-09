@@ -106,6 +106,8 @@ describe('NodeProcessAdapter', () => {
         args: [
           '-e',
           "const p=require('node:path');import(require('node:url').pathToFileURL(p.join(p.dirname(process.execPath),'resources','app.asar','out','main','server.js')).href)",
+          '--',
+          '--no-sandbox',
           'serve',
         ],
         env: { VERBO_SECRET: '/s', ELECTRON_RUN_AS_NODE: '1' },

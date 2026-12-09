@@ -38,3 +38,13 @@ pnpm build        # build de produção
 pnpm build:linux  # empacota para Linux (AppImage)
 pnpm build:win    # empacota para Windows (instalador), rodando no Windows
 ```
+
+## Licença
+
+O código é aberto sob a [Verbo ADE License](LICENSE), uma licença de código disponível:
+
+- **Pode:** usar o Verbo ADE para qualquer fim, inclusive dentro de uma empresa e em trabalho pago; modificar e manter um fork interno.
+- **Distribuindo uma versão modificada:** de graça, com o código-fonte inteiro público, sob esta mesma licença, dizendo que é uma modificação do Verbo ADE; tudo o que for distribuído (e toda contribuição enviada) pode ser incorporado ao projeto original.
+- **Não pode:** vender o Verbo ADE ou uma versão modificada, cobrar pelo acesso a ele (como serviço também) ou apresentá-lo como obra própria, mesmo num fork interno.
+
+Por proibir o uso comercial de versões modificadas, ela não é uma licença "open source" no sentido da OSI. O texto que vale é o do [LICENSE](LICENSE).

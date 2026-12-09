@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { hostname } from 'node:os';
+import { appImageArgs } from '../../../../../shared/kernel/appimage';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type { Command } from '../../../../../shared/schemas/host.schema';
@@ -20,20 +21,11 @@ export interface Runtime {
   readonly packageFile: string;
   /** Rodando no binário do Electron (`ELECTRON_RUN_AS_NODE`). */
   readonly electron: boolean;
-  /** O AppImage de onde o app roda (o caminho do script muda a cada montagem). */
+  /** O AppImage de onde o app roda: o serviço o chama, e não o script, que muda a cada montagem. */
   readonly appImage: string | undefined;
   /** O ambiente que o serviço do sistema precisa repassar (a pasta privada, por exemplo). */
   readonly env: Readonly<Record<string, string>>;
 }
-
-/**
- * Dentro de um AppImage o script mora numa montagem temporária: o serviço chama o AppImage em modo
- * Node e o script é achado a partir do binário montado.
- */
-const APPIMAGE_BOOT = [
-  "const p=require('node:path');",
-  "import(require('node:url').pathToFileURL(p.join(p.dirname(process.execPath),'resources','app.asar','out','main','server.js')).href)",
-].join('');
 
 /** O processo do Node: `process`, `os.hostname` e o `package.json` do app. */
 export class NodeProcessAdapter extends LifecycleProvider {
@@ -68,7 +60,7 @@ export class NodeProcessAdapter extends LifecycleProvider {
     const electron = this.runtime.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {};
     const env = { ...this.runtime.env, ...electron };
     if (this.runtime.appImage)
-      return ok({ exec: this.runtime.appImage, args: ['-e', APPIMAGE_BOOT, 'serve'], env });
+      return ok({ exec: this.runtime.appImage, args: appImageArgs('serve'), env });
     return ok({ exec: this.runtime.execPath, args: [this.runtime.script, 'serve'], env });
   }
 

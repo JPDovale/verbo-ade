@@ -797,6 +797,14 @@
       "spec": "src/server/modules/transcription/handlers/append.handler.validation.unit.spec.ts",
       "assertions": 1
     },
+    "APPIMA-BUS-U01": {
+      "spec": "src/shared/kernel/appimage.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "APPIMA-BUS-U02": {
+      "spec": "src/shared/kernel/appimage.business.unit.spec.ts",
+      "assertions": 2
+    },
     "APPSVC-BUS-U01": {
       "spec": "src/server/modules/sandboxes/services/apps.service.business.unit.spec.ts",
       "assertions": 1
@@ -4535,11 +4543,11 @@
     },
     "CONNEC-BUS-U06": {
       "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
-      "assertions": 2
+      "assertions": 3
     },
     "CONNEC-BUS-U07": {
       "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
-      "assertions": 2
+      "assertions": 3
     },
     "CONNEC-BUS-U08": {
       "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
@@ -4572,6 +4580,30 @@
     "CONNEC-BUS-U15": {
       "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
       "assertions": 1
+    },
+    "CONNEC-BUS-U16": {
+      "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "CONNEC-BUS-U17": {
+      "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "CONNEC-BUS-U18": {
+      "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "CONNEC-BUS-U19": {
+      "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "CONNEC-BUS-U20": {
+      "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "CONNEC-BUS-U21": {
+      "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
+      "assertions": 2
     },
     "CONSOL-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/console.primitive.business.unit.spec.tsx",
@@ -11668,6 +11700,10 @@
     "SPAWN-BUS-U09": {
       "spec": "src/main/shared/providers/launcher/adapters/spawn.adapter.business.unit.spec.ts",
       "assertions": 1
+    },
+    "SPAWN-BUS-U10": {
+      "spec": "src/main/shared/providers/launcher/adapters/spawn.adapter.business.unit.spec.ts",
+      "assertions": 2
     },
     "SPEC-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/components/spec.component.business.unit.spec.tsx",

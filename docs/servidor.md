@@ -29,9 +29,9 @@ A versão do protocolo (`PROTOCOL`) sobe quando uma ponta deixa de entender a ou
   - Linux: `~/.config/systemd/user/verbo-ade.service` (`Restart=always`), e `loginctl enable-linger` para subir no boot, antes do login. Sem permissão para o linger, ele sobe no login.
   - macOS: o LaunchAgent `~/Library/LaunchAgents/com.jpdovale.verbo.server.plist` (sobe no login, `KeepAlive`).
   - Windows: a tarefa agendada `Verbo ADE Server` (sobe no logon). Ela não reinicia o servidor quando ele sai: a interface o sobe de novo quando precisa.
-- **O executável:** o próprio binário do app em modo Node (`ELECTRON_RUN_AS_NODE=1`), então não é preciso ter Node instalado. No AppImage o caminho do script muda a cada montagem, e o serviço acha o script a partir do binário montado (esse caminho ainda não foi testado num AppImage de verdade).
+- **O executável:** o próprio binário do app em modo Node (`ELECTRON_RUN_AS_NODE=1`), então não é preciso ter Node instalado. No AppImage o caminho do script muda a cada montagem: o serviço chama o AppImage, e o script é achado a partir do binário montado ([atualizacao.md](atualizacao.md#o-servidor-dentro-do-appimage)). Sem serviço, o servidor solto também sobe pelo AppImage, e não pela montagem da interface, que some quando ela fecha.
 - **Em desenvolvimento** (`pnpm dev`) nenhum serviço é instalado: a interface sobe o servidor solto (ele também continua depois que a janela fecha).
-- **Atualização:** a interface compara o `build` do servidor com o do código que ela trouxe. Diferente (o app foi atualizado), ela pede `host:restart`, que só reinicia sem turno rodando ou esperando a pessoa. O serviço do sistema sobe o servidor de novo, já com o código novo.
+- **Atualização:** a interface compara o `build` do servidor com o do código que ela trouxe. Diferente (o app foi atualizado), ela pede `host:restart`, que só reinicia sem turno rodando ou esperando a pessoa, e repete o pedido a cada minuto até ele aceitar. O serviço do sistema sobe o servidor de novo, já com o código novo. Os casos de borda (o AppImage que mudou de lugar, o protocolo que mudou) estão em [atualizacao.md](atualizacao.md#o-servidor-depois-da-atualização).
 - Se o servidor cai, a interface tenta voltar sozinha; depois de algumas tentativas sem ele, ela o sobe solto.
 
 ## Linha de comando

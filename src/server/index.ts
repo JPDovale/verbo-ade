@@ -1,5 +1,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { SANDBOX_FLAG } from '../shared/kernel/appimage';
 import { thrown } from '../shared/kernel/log';
 import { InstallService } from './modules/host/services/install.service';
 import { UninstallService } from './modules/host/services/uninstall.service';
@@ -160,7 +161,8 @@ function main(): void {
   if (process.argv[2] === 'containers')
     return void relayContainers(process.argv.slice(3), readEnv()).catch(died);
   const env = readEnv();
-  const args = process.argv.slice(1).filter((arg) => !arg.endsWith('.js'));
+  // Rodando pelo AppImage, o `--no-sandbox` do AppRun chega como argumento (shared/kernel/appimage).
+  const args = process.argv.slice(1).filter((arg) => !arg.endsWith('.js') && arg !== SANDBOX_FLAG);
   const [command = 'serve'] = args;
   if (command === 'serve') adoptLoginShell(say);
   if (command === 'serve') return void serve(env).catch(died);

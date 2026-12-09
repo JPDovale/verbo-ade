@@ -11,24 +11,31 @@ A configuração é o `electron-builder.yml`.
 
 ## Empacotar
 
+Quem empacota é o CI, na publicação (abaixo). Para conferir um pacote na própria máquina:
+
 ```bash
 pnpm build:linux   # o AppImage (no Linux)
 pnpm build:win     # o instalador (no Windows)
 ```
 
-Cada formato é gerado no próprio sistema: os CLIs dos provedores (Claude Code, Codex) e o `node-pty` são binários de cada sistema, e o `pnpm install` só traz os da máquina em que roda. Um instalador do Windows gerado no Linux sairia sem eles.
+Cada formato é gerado no próprio sistema: os CLIs dos provedores (Claude Code, Codex) e o `node-pty` são binários de cada sistema, e o `pnpm install` só traz os da máquina em que roda. Um instalador do Windows gerado no Linux sairia sem eles. O AppImage sai do Ubuntu 22.04: o `node-pty` compilado lá exige a glibc dele (2.35) ou mais nova.
 
 Junto com o pacote sai o índice que o app instalado consulta: `latest-linux.yml` ou `latest.yml`, com a versão, o arquivo e o hash dele.
 
 ## Publicar uma versão
 
 1. Suba a `version` do `package.json` e faça o commit.
-2. Crie a tag com a mesma versão e envie: `git tag v0.2.0 && git push origin v0.2.0`.
-3. O fluxo `.github/workflows/release.yml` gera o AppImage (no Ubuntu) e o instalador (no Windows) e envia os dois, com os índices, para a release `v0.2.0` do GitHub.
+2. Crie a tag com a mesma versão e envie: `git tag v0.0.2 && git push origin main v0.0.2`.
+3. O fluxo `.github/workflows/release.yml`:
+   1. confere que a tag é a versão do `package.json` e roda `pnpm check --full`;
+   2. gera o AppImage (no Ubuntu 22.04) e o instalador (no Windows), sem publicar nada;
+   3. cria a release `v0.0.2`, de uma vez, com os arquivos e os índices. Uma release aparece com tudo dentro: nenhum app acha um índice que aponta para um arquivo que ainda não subiu.
 
-O `publish` do `electron-builder.yml` diz de onde o app lê as versões e para onde elas vão: as releases do repositório. O repositório precisa ser público (ou o `publish` apontar para outro lugar: um servidor de arquivos com `provider: generic`, por exemplo), porque o app instalado baixa a versão nova sem credencial.
+O instalador do Windows ainda não foi testado: se ele falhar, a versão sai só com o AppImage. O AppImage falhando, nada sai.
 
-O repositório `JPDovale/verbo-ade` ainda não foi criado. Até lá nada se publica, e um app empacotado procura a versão, não acha e tenta de novo a cada 5 minutos, sem avisar ninguém. Para ligar: criar o repositório público com esse nome (ou acertar `owner` e `repo` no `publish`), apontar o `origin` para ele e enviar a primeira tag.
+O `publish` do `electron-builder.yml` diz de onde o app lê as versões, e o fluxo cria a release nesse mesmo repositório. Ele precisa ser público, porque o app instalado baixa a versão nova sem credencial. Com o código num repositório privado, as releases vão para outro, público e só delas: `owner`/`repo` do `publish` apontam para ele, que precisa de um primeiro commit (a tag nasce nele), e o segredo `RELEASE_TOKEN` do repositório do código dá ao CI acesso de escrita a ele.
+
+A release sai como uma release comum, nunca como pré-lançamento: o app só enxerga a última release comum.
 
 ## Como o app se atualiza
 
@@ -43,7 +50,23 @@ Com a versão baixada, a barra de título ganha um botão verde, ao lado do uso 
 
 A diferença é o servidor. No Linux a atualização troca o arquivo do AppImage, e o servidor continua rodando do AppImage antigo. No Windows o instalador precisa fechar tudo o que roda do executável, o servidor também: por isso ele só roda quando a pessoa pede, e o app, ao voltar, sobe o servidor de novo, que retoma os turnos interrompidos ([servidor.md](servidor.md)).
 
-Depois da atualização, a interface vê que o servidor roda um código mais velho que o dela e pede o reinício dele, que só acontece sem turno rodando.
+### O servidor depois da atualização
+
+A interface e o servidor saem do mesmo pacote, mas o servidor roda à parte (como serviço do sistema) e pode continuar com o código velho depois que a interface foi trocada. Ao conectar, a interface compara o `build` do servidor (a versão e a impressão do `server.js`) com o do código que ela trouxe (`src/main/modules/server/services/connect.service.ts`):
+
+| O que a interface encontra                      | O que ela faz                                                                                                                                                                       |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O mesmo `build`                                 | Nada: segue.                                                                                                                                                                        |
+| Outro `build`, sem turno rodando                | Pede `host:restart`. O servidor sai com o código 75, e o serviço do sistema o sobe de novo pelo mesmo caminho do AppImage, já com o arquivo novo.                                   |
+| Outro `build`, com turno rodando ou esperando   | Pede de novo a cada minuto, até o servidor aceitar. Enquanto isso, a interface conversa com o servidor velho (o protocolo é o mesmo).                                               |
+| O servidor volta do reinício com o mesmo código | O serviço aponta para outro executável (o AppImage mudou de lugar): ela instala o serviço de novo, com o caminho dela, e o servidor sobe com o código novo.                         |
+| Outro protocolo (`protocol-mismatch`)           | O servidor velho não atende nem o pedido de reinício: ela instala o serviço de novo na hora. Os turnos interrompidos são retomados pelo servidor novo ([servidor.md](servidor.md)). |
+
+Para a interface e o servidor de versões diferentes conversarem durante essa troca, o protocolo (`PROTOCOL` em `src/shared/schemas/wire.schema.ts`) é uma faixa: uma versão nova que só acrescenta canais mantém o mínimo antigo. Ele só sobe o mínimo quando uma ponta deixa mesmo de entender a outra, e aí vale a última linha da tabela. Os arquivos salvos (`~/.verbo-ade`, a pasta privada) passam pelas migrações de `src/shared/kernel/stored.ts`: um arquivo velho é migrado na leitura, e um campo de uma versão mais nova é ignorado.
+
+### O servidor dentro do AppImage
+
+O serviço do sistema roda o AppImage em modo Node (`ELECTRON_RUN_AS_NODE=1`), e não o script, cujo caminho muda a cada montagem: `verbo-ade-x86_64.AppImage -e <boot> -- --no-sandbox serve` (`src/shared/kernel/appimage.ts`). O `--no-sandbox` está ali por causa do `AppRun` do AppImage: num sistema que não deixa criar user namespaces (o padrão do Ubuntu 24.04 em diante), ele põe `--no-sandbox` à frente dos argumentos, e o binário em modo Node recusa a opção e sai (`bad option`). Achando-o já na linha, o `AppRun` não põe outro, e depois do `--` o Node o entrega ao servidor, que o ignora.
 
 O app só se atualiza quando foi instalado por um desses dois formatos. Em desenvolvimento (`pnpm dev`), no Linux fora de um AppImage e no macOS, a vigia fica desligada e o botão nunca aparece.
 

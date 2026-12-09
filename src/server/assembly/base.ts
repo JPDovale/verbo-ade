@@ -35,7 +35,7 @@ export function foundations(env: Env, say: (line: string) => void) {
     secrets: new SealedFileAdapter(join(secret, 'secrets'), join(secret, 'vault.key')),
     lifecycle: new NodeProcessAdapter({
       execPath: process.execPath,
-      script: process.argv[1] ?? join(import.meta.dirname, 'server.js'),
+      script: join(import.meta.dirname, 'server.js'),
       packageFile: join(import.meta.dirname, '..', '..', 'package.json'),
       electron: env.ELECTRON_RUN_AS_NODE !== undefined,
       appImage: env.APPIMAGE,

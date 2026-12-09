@@ -52,9 +52,10 @@ appImage:
   # servidor continuam apontando para o mesmo caminho.
   artifactName: ${name}-${arch}.${ext}
 npmRebuild: false
-# De onde o app instalado lê as versões novas (e para onde `--publish always` as envia): as releases
-# do repositório no GitHub. Cada release leva o instalador do Windows, o AppImage e os índices
-# latest.yml e latest-linux.yml, que o app consulta para saber se há versão nova.
+# De onde o app instalado lê as versões novas: as releases deste repositório no GitHub, que o CI cria
+# (.github/workflows/release.yml lê owner e repo daqui). Cada release leva o AppImage, o instalador do
+# Windows e os índices latest-linux.yml e latest.yml, que o app consulta para saber se há versão nova.
+# O app baixa sem credencial: o repositório das releases tem de ser público.
 publish:
   provider: github
   owner: JPDovale

@@ -1,0 +1,150 @@
+Verbo ADE License
+Version 1.0
+
+Copyright (c) 2026 JPDovale
+
+This is a source-available license. It lets anyone use the Software, including
+inside a business, and requires every modified version that leaves its
+author's organization to stay public under this same license and open to
+being merged back into the original project. It does not let anyone sell or
+otherwise make money from the Software or from a modified version of it.
+
+1. Definitions
+
+"Licensor" means the copyright holder named above.
+
+"Software" means the Verbo ADE source code, object code, documentation and
+any other material distributed by the Licensor under this License.
+
+"Derivative" means any work that is based on, or contains, the Software or
+any part of it, in source or object form, including forks, modified
+versions, translations, ports, plugins or extensions that include code taken
+from the Software, and any work that combines code from the Software with
+other code.
+
+"You" means the individual or legal entity exercising rights under this
+License. For a legal entity, "You" includes every entity that controls, is
+controlled by, or is under common control with it ("Your Organization").
+
+"Distribute" means to make a copy of the Software or of a Derivative
+available to anyone outside Your Organization, including by making it
+accessible over a network as a hosted or managed service.
+
+"Commercial Exploitation" means selling, licensing, sublicensing, renting or
+leasing the Software or a Derivative; charging a fee or any other
+consideration for access to it, for copies of it, or for a product or
+service whose value derives entirely or substantially from it; offering it,
+or access to it, as a hosted or managed service for any consideration; or
+bundling it into a product or service that is sold or otherwise offered for
+consideration.
+
+2. Use
+
+Subject to this License, the Licensor grants You a worldwide, royalty-free,
+non-exclusive license to download, install, run and use the Software, for
+any purpose, including commercial purposes. A company may, for example,
+install the Software and use it as a tool in its daily work, including work
+it is paid for.
+
+3. Internal modifications
+
+You may modify the Software and create Derivatives for use within Your
+Organization, including by keeping a private fork. A Derivative used only
+within Your Organization is not Distributed, and You do not have to publish
+it, as long as it is never used for Commercial Exploitation.
+
+4. Distribution
+
+You may Distribute the Software or a Derivative only free of charge, and only
+if all of the following conditions are met:
+
+a. The complete source code of everything You Distribute is published at the
+   same time, publicly and free of charge, in a form a person can use to
+   build and run it, and stays available for as long as You Distribute it.
+
+b. Everything You Distribute is licensed under this License, with no
+   additional terms or restrictions. You may not apply a different license to
+   a Derivative or to any part of it that contains code from the Software.
+
+c. You keep this License and every copyright, patent, trademark and
+   attribution notice of the Software, and You state clearly, in the
+   Derivative and in its documentation, that it is a modified version of
+   Verbo ADE and what You changed.
+
+d. You do not present the Software or a Derivative as Your own original work.
+
+5. No Commercial Exploitation
+
+You may not engage in Commercial Exploitation of the Software or of any
+Derivative, whether or not it was modified, and whether or not the
+Derivative was made by You. This prohibition applies even to a Derivative
+kept within Your Organization: an internal fork may be used as a tool, but
+not offered to anyone else for consideration.
+
+Using the Software or a Derivative as a tool to do Your own work, including
+work You are paid for, is not Commercial Exploitation. Offering the Software
+or a Derivative itself, or access to it, to others for consideration is.
+
+Only the Licensor may engage in, or authorize in writing, Commercial
+Exploitation of the Software.
+
+6. Contributions back to the original project
+
+To keep every Derivative open to being merged back into the Software:
+
+a. For every modification You Distribute, and for every contribution You
+   submit to the Licensor (by pull request, patch, issue or any other means),
+   You grant the Licensor and the Licensor's successors a perpetual,
+   worldwide, royalty-free, irrevocable, non-exclusive license to use,
+   reproduce, modify, merge, publish, distribute and sublicense it, and to
+   include it in the Software under this License or under any later version
+   of it.
+
+b. You represent that You have the right to grant that license, and that the
+   modification or contribution does not include code under terms that would
+   prevent its inclusion in the Software.
+
+7. Trademarks
+
+This License does not grant any right to use the names "Verbo" or "Verbo
+ADE", or the Licensor's logos, except to state truthfully that a Derivative
+is based on the Software, as required by section 4.c.
+
+8. Patents
+
+The Licensor grants You a license, under any patent claims the Licensor can
+license that are necessarily infringed by the Software, to do what this
+License permits. If You start a lawsuit claiming that the Software infringes
+a patent, every license this License grants You ends immediately.
+
+9. Termination
+
+If You break any term of this License, Your rights under it end
+automatically. If You stop the breach and fix it within 30 days of first
+learning of it, and it is the first time the Licensor notifies You, Your
+rights are reinstated. Otherwise they end permanently. Licenses granted
+under section 6 survive termination.
+
+10. No warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+11. Limitation of liability
+
+IN NO EVENT SHALL THE LICENSOR OR ANY CONTRIBUTOR BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
+OR OTHER DEALINGS IN THE SOFTWARE.
+
+12. Third-party components
+
+The Software uses third-party components that come under their own licenses.
+This License does not change the terms of those components.
+
+13. Other versions
+
+The Licensor may publish later versions of this License. A Derivative may be
+Distributed under the version of this License under which it was received or
+under any later version.

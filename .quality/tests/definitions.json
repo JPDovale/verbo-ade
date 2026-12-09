@@ -7282,6 +7282,15 @@
       },
       "level": "unit"
     },
+    "src/shared/kernel/appimage.ts": {
+      "code": "APPIMA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/shared/kernel/background.ts": {
       "code": "BACKGR",
       "categories": {
