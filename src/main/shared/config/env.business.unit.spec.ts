@@ -30,6 +30,18 @@ describe('readEnv (where the app runs from)', () => {
   });
 });
 
+describe('readEnv (an app of its own)', () => {
+  test('[ENV-BUS-U07] reads the data folder that takes the place of the system one', () => {
+    expect(readEnv({ VERBO_USER_DATA: '/tmp/verbo-sandbox-1/user-data' })).toStrictEqual({
+      VERBO_USER_DATA: '/tmp/verbo-sandbox-1/user-data',
+    });
+  });
+
+  test('[ENV-BUS-U08] refuses an empty data folder', () => {
+    expect(() => readEnv({ VERBO_USER_DATA: '' })).toThrow('Too small');
+  });
+});
+
 describe('launchEnv', () => {
   test('[ENV-BUS-U04] passes on every variable of the app, as it is, with the private folder', () => {
     expect(

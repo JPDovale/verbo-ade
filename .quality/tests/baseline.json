@@ -5605,6 +5605,14 @@
       "spec": "src/main/shared/config/env.business.unit.spec.ts",
       "assertions": 1
     },
+    "ENV-BUS-U07": {
+      "spec": "src/main/shared/config/env.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ENV-BUS-U08": {
+      "spec": "src/main/shared/config/env.business.unit.spec.ts",
+      "assertions": 1
+    },
     "ENV0-BUS-U01": {
       "spec": "src/server/shared/config/env.business.unit.spec.ts",
       "assertions": 1

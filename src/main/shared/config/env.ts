@@ -12,6 +12,12 @@ const schema = z.object({
   DESKTOPINTEGRATION: z.string().min(1).optional(),
   /** A pasta de dados do usuário no Linux, quando não é `~/.local/share`. */
   XDG_DATA_HOME: z.string().min(1).optional(),
+  /**
+   * A pasta de dados do Electron (`userData`) no lugar da do sistema: a privada (contas, cofre e o
+   * socket do servidor) fica dentro dela. Um app subido num sandbox a aponta para uma pasta só dele,
+   * para nunca falar com o servidor desta máquina.
+   */
+  VERBO_USER_DATA: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof schema>;
