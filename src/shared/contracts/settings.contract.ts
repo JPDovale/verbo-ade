@@ -2,10 +2,13 @@ import { z } from 'zod';
 import { slugSchema } from '../schemas/agent.schema';
 import {
   appearanceSchema,
+  backdropSchema,
   composerSchema,
   findingSchema,
   fontSchema,
+  glassSchema,
   languageSchema,
+  wallpaperSchema,
 } from '../schemas/settings.schema';
 import { defineContract } from '../kernel/contract';
 
@@ -23,6 +26,17 @@ export const settingsContract = defineContract('settings', {
   font: { input: z.strictObject({ font: fontSchema.nullable() }), output: appearanceSchema },
   /** Troca o idioma da interface (e o guarda em `config/appearance.yaml`). */
   language: { input: z.strictObject({ language: languageSchema }), output: appearanceSchema },
+  /** Troca o vidro das janelas (a transparência e o desfoque) e o guarda em `config/appearance.yaml`. */
+  glass: { input: z.strictObject({ glass: glassSchema }), output: appearanceSchema },
+  /** Troca o fundo atrás das janelas (e o guarda em `config/appearance.yaml`). */
+  backdrop: { input: z.strictObject({ backdrop: backdropSchema }), output: appearanceSchema },
+  /** A imagem de fundo guardada em `config/` (sem nenhuma, `null`). */
+  wallpaper: { input: z.strictObject({}), output: wallpaperSchema.nullable() },
+  /** Guarda a imagem de fundo em `config/` (no lugar da que houver) e a põe atrás das janelas. */
+  pickWallpaper: {
+    input: z.strictObject({ wallpaper: wallpaperSchema }),
+    output: appearanceSchema,
+  },
   /** As últimas escolhas da caixa de mensagem (`config/composer.yaml` e a conta, na pasta privada). */
   composer: { input: z.strictObject({}), output: composerSchema },
   /** Guarda as escolhas da caixa de mensagem, inteiras, para o próximo chat. */

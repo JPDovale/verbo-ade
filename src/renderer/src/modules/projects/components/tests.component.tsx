@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactElement } from 'react';
+import { Fragment, useState, type ReactElement, type ReactNode } from 'react';
 import {
   Matrix,
   type MatrixCell,
@@ -89,6 +89,8 @@ interface RunsProps {
   readonly faceOf?: FaceOf | undefined;
   readonly onOpen?: ((run: string) => void) | undefined;
   readonly onMore: () => void;
+  /** Na linha dos filtros, à direita: de onde o código sai e o botão de rodar. */
+  readonly launcher?: ReactNode;
 }
 
 /** O que monta cada linha: as palavras, como se diz um momento e o nome de quem pediu. */
@@ -151,7 +153,7 @@ function Runs(props: RunsProps): ReactElement {
   const shown = board.runs.filter(FILTERS[filter]);
   return (
     <Stack align="stretch" gap="medium">
-      <Stack direction="row" gap="tiny" wrap>
+      <Stack align="center" direction="row" gap="tiny" wrap>
         {(Object.keys(FILTERS) as Filter[]).map((id) => (
           <Pill
             count={countOf(board, id)}
@@ -161,6 +163,8 @@ function Runs(props: RunsProps): ReactElement {
             pressed={filter === id}
           />
         ))}
+        <Spacer />
+        {props.launcher}
       </Stack>
       {shown.length === 0 ? (
         <Text size="small" tone="faint">
@@ -191,8 +195,8 @@ function Runs(props: RunsProps): ReactElement {
   );
 }
 
-/** O topo: o nome da lista e, do lado, de onde o código sai e o botão de rodar. */
-function Toolbar({
+/** Rodar os testes: de onde o código sai e o botão. */
+function Launcher({
   project,
   place,
   onRun,
@@ -205,11 +209,7 @@ function Toolbar({
   const places = usePlaces(project);
   const [source, setSource] = useState(place);
   return (
-    <Stack align="center" direction="row" gap="small" wrap>
-      <Text inline size="heading">
-        {words.runs}
-      </Text>
-      <Spacer />
+    <Stack align="center" direction="row" gap="small">
       <Dropdown
         items={places.paths.map((path) => ({
           id: path,
@@ -259,17 +259,22 @@ export function TestsComponent({
       </Stack>
     );
   return (
-    <Stack align="stretch" gap="large">
-      <Toolbar
-        onRun={(source) => void tests.run(source, []).then((failure) => setError(failure?.message))}
-        place={place}
-        project={project}
-      />
+    <Stack align="stretch" gap="small">
+      <Text size="heading">{wording.board.runs}</Text>
       {error !== undefined && <Text tone="danger">{error}</Text>}
       <Runs
         agents={agents}
         board={state.board}
         faceOf={faceOf}
+        launcher={
+          <Launcher
+            onRun={(source) =>
+              void tests.run(source, []).then((failure) => setError(failure?.message))
+            }
+            place={place}
+            project={project}
+          />
+        }
         onMore={tests.more}
         onOpen={onOpen}
       />

@@ -1,4 +1,4 @@
-import { cleanup, render, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { ChatPull } from '../../../../../shared/schemas/pull.schema';
 import { PullComponent } from './pull.component';
@@ -92,5 +92,16 @@ describe('PullComponent', () => {
       ),
     ).toStrictEqual(['Mergeado', 'verbo/login → main', 'Sem checks', 'Sem revisão']);
     document.documentElement.lang = 'en';
+  });
+
+  test('[PULL-BUS-U03] compact, only the icon of its state, which opens it; going over it shows the same card', async () => {
+    document.documentElement.lang = 'en';
+    const { container } = render(<PullComponent compact pull={PULL} />);
+    const view = within(container);
+    const link = view.getByRole('link', { name: 'Open pull request #7' });
+    expect([link.getAttribute('href'), link.textContent]).toStrictEqual([PULL.url, '']);
+    expect(view.queryByText('Login com e-mail')).toBe(null);
+    fireEvent.focus(link);
+    expect((await within(document.body).findByText('Login com e-mail')).tagName).toBe('P');
   });
 });

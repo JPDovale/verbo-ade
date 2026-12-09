@@ -26,26 +26,18 @@ function Frame({ tile }: { readonly tile: ChatTile }): ReactElement {
   );
 }
 
-/** Abandonar (ou retomar) e arquivar (ou desarquivar) a tarefa, no cabeçalho da janela. */
+/** Arquivar (ou desarquivar) a conversa, no cabeçalho da janela. */
 function TaskActions({ task }: { readonly task: Task }): ReactElement {
   const wording = useWording();
   const archiving = !task.archived;
   return (
-    <>
-      <IconButton
-        icon={task.abandoned ? 'resume' : 'abandon'}
-        label={task.abandoned ? wording.resumeChat : wording.abandonChat}
-        onPress={() => task.onAbandon(!task.abandoned)}
-        shape="tiny"
-      />
-      <IconButton
-        disabled={archiving && task.blocked !== undefined}
-        icon={archiving ? 'archive' : 'unarchive'}
-        label={archiving ? (task.blocked ?? wording.archiveChat) : wording.unarchiveChat}
-        onPress={() => task.onArchive(archiving)}
-        shape="tiny"
-      />
-    </>
+    <IconButton
+      disabled={archiving && task.blocked !== undefined}
+      icon={archiving ? 'archive' : 'unarchive'}
+      label={archiving ? (task.blocked ?? wording.archiveChat) : wording.unarchiveChat}
+      onPress={() => task.onArchive(archiving)}
+      shape="tiny"
+    />
   );
 }
 
@@ -64,7 +56,7 @@ export function HeadingComponent({
   readonly thread: Thread;
   readonly crew: Crew;
   readonly tile: ChatTile;
-  /** Concluir, abandonar, arquivar e apagar a tarefa do chat aberto (nenhum: um chat novo). */
+  /** Arquivar e apagar a conversa aberta (nenhum: um chat novo). */
   readonly task: Task | undefined;
 }): ReactElement {
   const wording = useWording();

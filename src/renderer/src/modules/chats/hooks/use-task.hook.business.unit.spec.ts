@@ -48,10 +48,6 @@ function libraryOf(calls: string[]): Library {
       calls.push(`archive:${id}:${String(archived)}`);
       return DONE;
     },
-    abandon: (id, abandoned) => {
-      calls.push(`abandon:${id}:${String(abandoned)}`);
-      return DONE;
-    },
   };
 }
 
@@ -87,13 +83,11 @@ describe('useTask', () => {
       }),
     ).result.current;
     const task = taskOf(lead, [first, second]);
-    task.onAbandon(true);
     task.onArchive(true);
-    await waitFor(() => expect(calls.length).toBe(3));
+    await waitFor(() => expect(calls.length).toBe(2));
     task.onRemove();
-    await waitFor(() => expect(calls.length).toBe(7));
+    await waitFor(() => expect(calls.length).toBe(6));
     expect(calls).toStrictEqual([
-      'abandon:lider:true',
       'archive:lider:true',
       'close:lider,um,dois',
       'close:lider,um,dois',

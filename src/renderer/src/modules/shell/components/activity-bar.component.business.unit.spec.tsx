@@ -67,7 +67,7 @@ describe('ActivityBarComponent', () => {
       },
     ]);
     const bar = container.firstElementChild;
-    expect(bar?.className).toBe('flex shrink-0 items-center bg-chrome w-12 flex-col gap-1 pb-3');
+    expect(bar?.className).toBe('flex shrink-0 items-center w-12 flex-col gap-1 pb-3');
     expect(bar?.children[4]?.className).toBe('flex-1');
   });
 

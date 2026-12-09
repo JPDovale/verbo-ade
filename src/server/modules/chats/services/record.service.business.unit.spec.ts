@@ -115,12 +115,11 @@ describe('RecordService', () => {
     expect(long.ok && long.value.chat.title).toBe(`${'a'.repeat(60)}…`);
   });
 
-  test('[CHRECS-BUS-U12] a new message resumes an abandoned task and keeps what another wrote meanwhile', () => {
+  test('[CHRECS-BUS-U12] a new message keeps what another wrote meanwhile', () => {
     const { record, transcripts } = service(new FsAdapter(root()));
     transcripts.save({
       ...CHAT,
       title: 'Tarefa',
-      abandonedAt: AT,
       archivedAt: AT,
     });
     const recorded = record.execute(CHAT, { kind: 'user', text: 'De novo', images: [] });

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { storedFile } from '../kernel/stored';
 import { slugSchema } from './agent.schema';
+import { mediaTypeSchema } from './chat.schema';
 
 /** Os idiomas da interface: inglês (o padrão) e português. */
 export const languageSchema = z.enum(['en', 'pt']);
@@ -9,13 +10,36 @@ export const languageSchema = z.enum(['en', 'pt']);
 export const fontSchema = z.string().trim().min(1).max(200);
 
 /**
- * Como o app se apresenta: o tema (o id de um dos temas do renderer), a fonte (uma do sistema) e o
- * idioma da interface. Sem um deles, o padrão.
+ * O vidro das janelas, de 0 a 100: o quanto o fundo do app aparece através delas (`transparency`; 0 é
+ * a janela opaca) e o quanto ele chega desfocado (`blur`; 0 é nítido).
+ */
+export const glassSchema = z.strictObject({
+  transparency: z.int().min(0).max(100),
+  blur: z.int().min(0).max(100),
+});
+
+/**
+ * O que fica no fundo do app, atrás das janelas: o pulsar feito de caracteres (animado), a imagem
+ * escolhida pela pessoa, ou a cor lisa do tema.
+ */
+export const backdropSchema = z.enum(['ascii', 'image', 'plain']);
+
+/** A imagem de fundo (guardada em `config/`): o tipo e os bytes em base64. */
+export const wallpaperSchema = z.strictObject({
+  mediaType: mediaTypeSchema,
+  data: z.base64().max(14_000_000),
+});
+
+/**
+ * Como o app se apresenta: o tema (o id de um dos temas do renderer), a fonte (uma do sistema), o
+ * idioma da interface, o vidro das janelas e o fundo atrás delas. Sem um deles, o padrão.
  */
 export const appearanceSchema = z.strictObject({
   theme: slugSchema.optional(),
   font: fontSchema.optional(),
   language: languageSchema.optional(),
+  glass: glassSchema.optional(),
+  backdrop: backdropSchema.optional(),
 });
 
 /** `~/.verbo-ade/config/appearance.yaml`: a aparência, com a versão do formato do arquivo. */
@@ -61,6 +85,9 @@ export const findingSchema = z.strictObject({
 export type Composer = z.infer<typeof composerSchema>;
 export type Appearance = z.infer<typeof appearanceSchema>;
 export type Language = z.infer<typeof languageSchema>;
+export type Glass = z.infer<typeof glassSchema>;
+export type Backdrop = z.infer<typeof backdropSchema>;
+export type Wallpaper = z.infer<typeof wallpaperSchema>;
 export type Finding = z.infer<typeof findingSchema>;
 
 /** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */

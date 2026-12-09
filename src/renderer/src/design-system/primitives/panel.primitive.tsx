@@ -16,8 +16,9 @@ export interface PanelProps {
   readonly children: ReactNode;
   readonly layout?: keyof typeof LAYOUTS;
   /**
-   * O que fica preso no fundo (a caixa de mensagem), dentro da mesma área que rola e na mesma
-   * coluna do conteúdo: a barra de rolagem vai até embaixo, e as larguras batem.
+   * O que fica no fundo (a caixa de mensagem), embaixo da área que rola e fora dela, na mesma
+   * coluna do conteúdo (com o lugar da barra de rolagem reservado também, para as larguras baterem):
+   * nada do que rola passa por baixo dele.
    */
   readonly footer?: ReactNode;
   /**
@@ -39,8 +40,8 @@ export interface PanelProps {
 /**
  * O conteúdo de uma janela: rola sozinho, com o lugar da barra reservado (nada pula quando ela
  * aparece), na largura toda (ou, `reading`, numa coluna de leitura no centro), que entra com a transição do app (menos dentro do
- * quadro de uma janela com abas: trocar de aba não pisca). Um `footer` fica preso no
- * fundo, na mesma coluna; com `follow`, quem está no fim continua no fim enquanto o conteúdo cresce.
+ * quadro de uma janela com abas: trocar de aba não pisca). Um `footer` fica embaixo, fora do que
+ * rola, na mesma coluna; com `follow`, quem está no fim continua no fim enquanto o conteúdo cresce.
  */
 export function Panel({
   children,
@@ -73,9 +74,10 @@ export function Panel({
     observer.observe(scroller);
     return () => observer.disconnect();
   }, [follow, anchor]);
-  return (
+  const width = reading ? 'mx-auto max-w-3xl ' : '';
+  const scroller = (
     <main
-      className={`scrollbar-stable min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6${canvas ? ' bg-canvas' : ''}`}
+      className={`scrollbar-stable min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6${canvas && footer === undefined ? ' bg-canvas' : ''}`}
       onScroll={(event) => {
         const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
         // Escondida (uma aba atrás de outra), a janela não tem altura: não conta como subir.
@@ -84,13 +86,20 @@ export function Panel({
       }}
       ref={area}
     >
-      <div
-        className={`${reading ? 'mx-auto max-w-3xl ' : ''}flex min-h-full w-full flex-col`}
-        ref={column}
-      >
+      <div className={`${width}flex min-h-full w-full flex-col`} ref={column}>
         <div className={LAYOUTS[layout]}>{children}</div>
-        {footer !== undefined && <Footer>{footer}</Footer>}
       </div>
     </main>
+  );
+  if (footer === undefined) return scroller;
+  return (
+    <div className={`flex min-h-0 min-w-0 flex-1 flex-col${canvas ? ' bg-canvas' : ''}`}>
+      {scroller}
+      <div className="scrollbar-stable shrink-0 overflow-hidden px-6">
+        <div className={`${width}w-full`}>
+          <Footer>{footer}</Footer>
+        </div>
+      </div>
+    </div>
   );
 }

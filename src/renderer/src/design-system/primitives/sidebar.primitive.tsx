@@ -10,9 +10,9 @@ export interface SidebarProps {
 }
 
 /**
- * A barra lateral de uma seção do app: à esquerda das janelas, sem quadro, direto no fundo do app
- * (como a barra de atividades), e rola sozinha. Recolher e mostrar desliza a largura, com a
- * transição do app.
+ * A barra lateral de uma seção do app: à esquerda das janelas, sem quadro nem cor própria, direto no
+ * fundo do app (como a barra de atividades: o pulsar ou a imagem passam por trás), e rola sozinha.
+ * Recolher e mostrar desliza a largura, com a transição do app.
  */
 export function Sidebar({ children, label, collapsed = false }: SidebarProps): ReactElement {
   return (

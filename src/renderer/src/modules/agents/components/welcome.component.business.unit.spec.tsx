@@ -6,7 +6,9 @@ describe('WelcomeComponent', () => {
   test('[WELCOM-BUS-U01] shows the mark and the name of the app, a line, and the button to create an agent', () => {
     const { container } = render(<WelcomeComponent onCreate={() => {}} />);
     const view = within(container);
-    expect(view.getByRole('img', { name: 'Verbo ADE' }).getAttribute('class')).toBe('size-20');
+    expect(view.getByRole('img', { name: 'Verbo ADE' }).getAttribute('class')).toBe(
+      'shrink-0 fill-current text-text size-20',
+    );
     expect(view.getByText('Welcome to Verbo ADE').tagName).toBe('P');
     expect(
       view.getByText('Your agents and their rooms, side by side. Start by creating an agent.')

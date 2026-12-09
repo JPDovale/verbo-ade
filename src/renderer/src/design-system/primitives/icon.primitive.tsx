@@ -1,9 +1,10 @@
 import {
   Archive,
+  FileText,
+  GitBranch,
   CalendarClock,
   Pencil,
   ArchiveRestore,
-  Ban,
   RotateCcw,
   ArrowLeft,
   ArrowRight,
@@ -105,6 +106,10 @@ const ICONS = {
   merged: GitMerge,
   /** Um PR fechado sem merge. */
   closedPull: GitPullRequestClosed,
+  /** A spec que a execução de um chat gerou. */
+  spec: FileText,
+  /** Uma worktree: a cópia de trabalho de uma branch. */
+  worktree: GitBranch,
   settings: Settings,
   /** As configurações da pessoa num projeto. */
   folder: Folder,
@@ -126,7 +131,6 @@ const ICONS = {
   remove: Trash2,
   archive: Archive,
   unarchive: ArchiveRestore,
-  abandon: Ban,
   resume: RotateCcw,
   ok: Check,
   subscription: UserRound,

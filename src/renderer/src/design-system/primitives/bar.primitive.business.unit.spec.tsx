@@ -2,7 +2,7 @@ import { render } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { Bar } from './bar.primitive';
 
-const BASE = 'flex shrink-0 items-center bg-chrome';
+const BASE = 'flex shrink-0 items-center';
 
 describe('Bar', () => {
   test('[BAR-BUS-U01] horizontal, is the title bar: a short borderless row that drags the window', () => {

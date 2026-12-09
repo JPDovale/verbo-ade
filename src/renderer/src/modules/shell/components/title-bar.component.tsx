@@ -1,8 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
-import verboMark from '../../../assets/verbo.svg';
 import { Bar } from '../../../design-system/primitives/bar.primitive';
+import { Emblem } from '../../../design-system/primitives/emblem.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
-import { Image } from '../../../design-system/primitives/image.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
@@ -27,7 +26,7 @@ export function TitleBarComponent({
   return (
     <Bar orientation="horizontal">
       <Stack direction="row" gap="small">
-        <Image description={text.product} size="small" source={verboMark} />
+        <Emblem description={text.product} size="small" />
         {place}
       </Stack>
       <Spacer />

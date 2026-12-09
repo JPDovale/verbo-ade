@@ -88,9 +88,7 @@ describe('TitleBarComponent', () => {
       ]),
     );
     const bar = container.firstElementChild;
-    expect(bar?.className).toBe(
-      'flex shrink-0 items-center bg-chrome drag-region h-9 flex-row px-3',
-    );
+    expect(bar?.className).toBe('flex shrink-0 items-center drag-region h-9 flex-row px-3');
     expect(Array.from(bar?.children ?? []).map((part) => part.nodeName)).toStrictEqual([
       'DIV',
       'DIV',
@@ -98,8 +96,8 @@ describe('TitleBarComponent', () => {
     ]);
     const mark = within(container).getByRole('img');
     expect(mark.parentElement).toBe(bar?.children[0]);
-    expect(mark.getAttribute('alt')).toBe('Verbo ADE');
-    expect(mark.className).toBe('size-4');
+    expect(mark.getAttribute('aria-label')).toBe('Verbo ADE');
+    expect(mark.getAttribute('class')).toBe('shrink-0 fill-current text-text size-4');
     expect(bar?.children[1]?.className).toBe('flex-1');
     expect(bar?.children[2]?.className).toBe('flex flex-row gap-0.5 items-center');
     expect(bar?.textContent).toBe('');
@@ -199,7 +197,7 @@ describe('TitleBarComponent', () => {
     const selector = await within(container).findByRole('button', { name: 'Loja' });
     const brand = container.firstElementChild?.firstElementChild;
     expect(Array.from(brand?.children ?? [], (part) => part.nodeName)).toStrictEqual([
-      'IMG',
+      'svg',
       'BUTTON',
     ]);
     expect(brand?.lastElementChild).toBe(selector);

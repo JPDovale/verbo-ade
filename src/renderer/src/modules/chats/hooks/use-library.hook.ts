@@ -34,8 +34,6 @@ export interface Library {
   readonly remove: (id: string) => Promise<void>;
   /** Arquiva ou desarquiva o chat e os que ele delegou, e relê a lista: o erro, se não deu. */
   readonly archive: (id: string, archived: boolean) => Promise<AppError | undefined>;
-  /** Abandona ou retoma a tarefa do chat, e relê a lista: o erro, se não deu. */
-  readonly abandon: (id: string, abandoned: boolean) => Promise<AppError | undefined>;
 }
 
 /** A chave do recurso no store. */
@@ -78,11 +76,6 @@ export function useLibrary(): Library {
     remove: (id) => window.verbo.chats.remove({ id }).then(reload),
     archive: async (id, archived) => {
       const done = await window.verbo.chats.archive({ id, archived });
-      await reload();
-      return done.ok ? undefined : done.error;
-    },
-    abandon: async (id, abandoned) => {
-      const done = await window.verbo.chats.abandon({ id, abandoned });
       await reload();
       return done.ok ? undefined : done.error;
     },

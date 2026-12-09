@@ -146,4 +146,30 @@ describe('LayoutRepository', () => {
     mkdirSync(join(dir, 'icons'));
     expect(repository.strays()).toStrictEqual({ ok: true, value: [] });
   });
+
+  test('[STLAYR-BUS-U13] the wallpaper is the config/wallpaper.<extension> there is, typed by it; with none, null', () => {
+    const dir = root();
+    const repository = new LayoutRepository(new FsAdapter(dir));
+    expect(repository.wallpaper()).toStrictEqual({ ok: true, value: null });
+    mkdirSync(join(dir, 'config'));
+    writeFileSync(join(dir, 'config/wallpaper.jpg'), Buffer.from('/9j/4AAQ', 'base64'));
+    expect(repository.wallpaper()).toStrictEqual({
+      ok: true,
+      value: { mediaType: 'image/jpeg', data: '/9j/4AAQ' },
+    });
+  });
+
+  test('[STLAYR-BUS-U14] saving a wallpaper replaces the one there was, of any type', () => {
+    const dir = root();
+    const repository = new LayoutRepository(new FsAdapter(dir));
+    mkdirSync(join(dir, 'config'));
+    writeFileSync(join(dir, 'config/wallpaper.jpg'), Buffer.from('/9j/4AAQ', 'base64'));
+    expect(
+      repository.saveWallpaper({ mediaType: 'image/png', data: 'iVBORw0KGgo=' }),
+    ).toStrictEqual({ ok: true, value: { mediaType: 'image/png', data: 'iVBORw0KGgo=' } });
+    expect(repository.wallpaper()).toStrictEqual({
+      ok: true,
+      value: { mediaType: 'image/png', data: 'iVBORw0KGgo=' },
+    });
+  });
 });

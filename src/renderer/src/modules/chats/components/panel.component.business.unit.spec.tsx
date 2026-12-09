@@ -589,7 +589,7 @@ describe('PanelComponent (chats)', () => {
     unmount();
   });
 
-  test('[CHPANC-BUS-U96] the header abandons or resumes the task, and archives it unless it is working', async () => {
+  test('[CHPANC-BUS-U96] the header archives the chat unless it is working', async () => {
     document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = {
       'chats:list': ok({ chats: [hello], invalid: [] }),
@@ -600,7 +600,6 @@ describe('PanelComponent (chats)', () => {
         connection: 'claude-code-pessoal',
         running: false,
       }),
-      'chats:abandon': ok({ id: 'ola', abandoned: true }),
       'chats:archive': ok({ id: 'ola', archived: true }),
       'chats:statuses': ok({ chats: [{ ...status, busy: true, blocked: 'busy' }] }),
       'settings:composer': ok({}),
@@ -612,12 +611,6 @@ describe('PanelComponent (chats)', () => {
       name: 'Still working: wait or stop it before archiving',
     });
     expect(blocked.hasAttribute('disabled')).toBe(true);
-    answers['chats:list'] = ok({
-      chats: [{ ...hello, abandonedAt: at }],
-      invalid: [],
-    });
-    fireEvent.click(view.getByRole('button', { name: 'Abandon task' }));
-    expect((await view.findByRole('button', { name: 'Resume task' })).tagName).toBe('BUTTON');
     // O turno acabou: o servidor tira o bloqueio e avisa.
     answers['chats:statuses'] = ok({ chats: [status] });
     act(() => bus.emit(chatsEvents.changed.channel, { id: 'ola' }));
@@ -631,10 +624,7 @@ describe('PanelComponent (chats)', () => {
     expect((await view.findByRole('button', { name: 'Unarchive' })).tagName).toBe('BUTTON');
     // Arquivada, a aba do chat se fecha.
     expect(closes).toStrictEqual(['closeChats:ola']);
-    expect(
-      calls.filter((call) => call.channel === 'chats:abandon' || call.channel === 'chats:archive'),
-    ).toStrictEqual([
-      { channel: 'chats:abandon', input: { id: 'ola', abandoned: true } },
+    expect(calls.filter((call) => call.channel === 'chats:archive')).toStrictEqual([
       { channel: 'chats:archive', input: { id: 'ola', archived: true } },
     ]);
   });

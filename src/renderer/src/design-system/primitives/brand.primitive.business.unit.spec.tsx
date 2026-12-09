@@ -91,7 +91,7 @@ describe('Brand', () => {
       label: 'GitHub',
       role: 'img',
       viewBox: '0 0 32 32',
-      className: 'shrink-0 overflow-visible text-mascot-glint size-5',
+      className: 'shrink-0 overflow-visible text-text size-5',
       fillRule: 'evenodd',
       path: 'M12 .297c-6.63 0-12 5.37',
       frame: 'fill-surface stroke-line-strong',

@@ -451,6 +451,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/ascii-art.primitive.tsx": {
+      "code": "ASCIIA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/aside.primitive.tsx": {
       "code": "ASIDE",
       "categories": {
@@ -633,6 +642,15 @@
     },
     "src/renderer/src/design-system/primitives/edit-press.primitive.tsx": {
       "code": "EDITPR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/emblem.primitive.tsx": {
+      "code": "EMBLEM",
       "categories": {
         "business": true,
         "validation": false,
@@ -1090,6 +1108,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/slider.primitive.tsx": {
+      "code": "SLIDER",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/slot.primitive.tsx": {
       "code": "SLOT0",
       "categories": {
@@ -1290,6 +1317,15 @@
     },
     "src/renderer/src/design-system/primitives/viewport.primitive.tsx": {
       "code": "VIEWPO",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/wallpaper.primitive.tsx": {
+      "code": "WALLPA",
       "categories": {
         "business": true,
         "validation": false,
@@ -1659,6 +1695,15 @@
     },
     "src/renderer/src/modules/appearance/components/fonts.component.tsx": {
       "code": "APFONC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/appearance/components/glass.component.tsx": {
+      "code": "APGLAC",
       "categories": {
         "business": true,
         "validation": false,
@@ -3619,15 +3664,6 @@
       },
       "level": "unit"
     },
-    "src/server/modules/chats/handlers/abandon.handler.ts": {
-      "code": "CHABNH",
-      "categories": {
-        "business": true,
-        "validation": true,
-        "contract": true
-      },
-      "level": "unit"
-    },
     "src/server/modules/chats/handlers/activity.handler.ts": {
       "code": "CHACTH",
       "categories": {
@@ -3810,15 +3846,6 @@
     },
     "src/server/modules/chats/repositories/turns.repository.ts": {
       "code": "CHTURN",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/server/modules/chats/services/abandon.service.ts": {
-      "code": "CHABNS",
       "categories": {
         "business": true,
         "validation": false,
@@ -5950,6 +5977,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/settings/handlers/backdrop.handler.ts": {
+      "code": "SEBACH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/settings/handlers/composer.handler.ts": {
       "code": "STCMPH",
       "categories": {
@@ -5968,8 +6004,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/settings/handlers/glass.handler.ts": {
+      "code": "SEGLAH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/settings/handlers/language.handler.ts": {
       "code": "SELANH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/settings/handlers/pick-wallpaper.handler.ts": {
+      "code": "SEPIWH",
       "categories": {
         "business": true,
         "validation": true,
@@ -5997,6 +6051,15 @@
     },
     "src/server/modules/settings/handlers/validate.handler.ts": {
       "code": "STVALH",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/settings/handlers/wallpaper.handler.ts": {
+      "code": "SEWALH",
       "categories": {
         "business": true,
         "validation": true,
@@ -6040,6 +6103,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/settings/services/pick-wallpaper.service.ts": {
+      "code": "SEPIWS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/settings/services/remember.service.ts": {
       "code": "STREMS",
       "categories": {
@@ -6051,6 +6123,15 @@
     },
     "src/server/modules/settings/services/validate.service.ts": {
       "code": "STVALS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/settings/services/wallpaper.service.ts": {
+      "code": "SEWALS",
       "categories": {
         "business": true,
         "validation": false,

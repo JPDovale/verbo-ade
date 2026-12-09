@@ -3,14 +3,14 @@ import { describe, expect, test } from 'vitest';
 import { Footer } from './footer.primitive';
 
 describe('Footer', () => {
-  test('[FOOTER-BUS-U01] sticks to the bottom of the scrolling area, with no line above and the window background behind it', () => {
+  test('[FOOTER-BUS-U01] sits below the scrolling area, with no line above and no colour of its own', () => {
     const { container } = render(
       <Footer>
         <span>caixa</span>
       </Footer>,
     );
     expect(container.innerHTML).toBe(
-      '<footer class="sticky bottom-0 mt-auto flex flex-col gap-2 bg-canvas pt-1 pb-4"><span>caixa</span></footer>',
+      '<footer class="flex flex-col gap-2 pt-1 pb-4"><span>caixa</span></footer>',
     );
   });
 });

@@ -1,7 +1,6 @@
 import type { ReactElement } from 'react';
-import verboMark from '../../../assets/verbo.svg';
 import { Button } from '../../../design-system/primitives/button.primitive';
-import { Image } from '../../../design-system/primitives/image.primitive';
+import { Emblem } from '../../../design-system/primitives/emblem.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { useText } from '../../language/hooks/use-text.hook';
@@ -16,7 +15,7 @@ export function WelcomeComponent({ onConnect }: { readonly onConnect: () => void
   const text = useText();
   return (
     <Stack gap="medium">
-      <Image description={text.product} size="hero" source={verboMark} />
+      <Emblem description={text.product} size="hero" />
       <Stack gap="tiny">
         <Text size="heading">{wording.welcomeTitle}</Text>
         <Text size="small" tone="faint">

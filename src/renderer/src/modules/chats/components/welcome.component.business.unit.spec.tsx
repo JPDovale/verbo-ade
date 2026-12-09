@@ -7,7 +7,7 @@ describe('WelcomeComponent (chats)', () => {
     document.documentElement.lang = 'en';
     const { container } = render(<WelcomeComponent onConnect={() => {}} />);
     const view = within(container);
-    expect(view.getByRole('img', { name: 'Verbo ADE' }).tagName).toBe('IMG');
+    expect(view.getByRole('img', { name: 'Verbo ADE' }).tagName).toBe('svg');
     expect(view.getByText('Connect a provider', { selector: 'p' }).className).toBe(
       'text-base font-medium text-text',
     );

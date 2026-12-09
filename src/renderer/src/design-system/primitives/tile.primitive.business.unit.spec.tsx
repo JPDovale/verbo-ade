@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { Tile, type Edge } from './tile.primitive';
 
 const FRAME =
-  'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-canvas motion-safe:not-in-data-frame:animate-enter';
+  'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line glass motion-safe:not-in-data-frame:animate-enter';
 
 describe('Tile', () => {
   test('[TILE-BUS-U01] is a floating window: rounded, with a faint border, entering with the app transition', () => {

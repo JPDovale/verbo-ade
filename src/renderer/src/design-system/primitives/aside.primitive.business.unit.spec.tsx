@@ -74,4 +74,26 @@ describe('Aside', () => {
     expect(toggled).toStrictEqual(['toggle']);
     narrow.remove();
   });
+
+  test('[ASIDE-BUS-U04] folded, the marks drawn with the opener open the section from the strip', () => {
+    const toggled: string[] = [];
+    const { container } = render(
+      <Aside
+        label="Ambiente"
+        onToggle={() => toggled.push('toggle')}
+        open={false}
+        hideLabel="Recolher"
+        renderMarks={(open) => (
+          <button onClick={open} type="button">
+            atalho
+          </button>
+        )}
+        showLabel="Mostrar"
+      >
+        <p>sandbox</p>
+      </Aside>,
+    );
+    fireEvent.click(within(container).getByRole('button', { name: 'atalho' }));
+    expect(toggled).toStrictEqual(['toggle']);
+  });
 });

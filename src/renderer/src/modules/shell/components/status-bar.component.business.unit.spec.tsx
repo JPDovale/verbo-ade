@@ -33,7 +33,7 @@ describe('StatusBarComponent', () => {
     const machine = await within(container).findByRole('button', { name: 'Machine usage' });
     expect(machine.textContent).toBe('CPU40%RAM2.0/8.0 GB');
     const bar = container.firstElementChild;
-    expect(bar?.className).toBe('flex shrink-0 items-center bg-chrome h-7 flex-row gap-1 px-2');
+    expect(bar?.className).toBe('flex shrink-0 items-center h-7 flex-row gap-1 px-2');
     expect(Array.from(bar?.children ?? [], (part) => part.nodeName)).toStrictEqual([
       'BUTTON',
       'DIV',

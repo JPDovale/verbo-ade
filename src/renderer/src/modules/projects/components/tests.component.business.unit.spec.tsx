@@ -174,7 +174,7 @@ describe('TestsComponent', () => {
     unmount();
   });
 
-  test('[TESTS-BUS-U05] each run is a line with its state, who asked (the agent by its face), the code, when, and a cell per suite', async () => {
+  test('[TESTS-BUS-U05] each run is a line with its state, who asked (the agent by its face, of the size of the face of a chat), the code, when, and a cell per suite', async () => {
     document.documentElement.lang = 'en';
     mainAnswering({
       'tests:list': ok({ parallel: 1, suites, runs: [failed, queued], total: 2 }),
@@ -193,6 +193,8 @@ describe('TestsComponent', () => {
     ]);
     expect(within(line).getByText('main · f00dbab').textContent).toBe('main · f00dbab');
     expect(line.querySelector('svg')).toBeInstanceOf(SVGElement);
+    expect(line.querySelector('.size-5.rounded-md')).toBeInstanceOf(HTMLElement);
+    expect(line.querySelector('.size-7')).toBe(null);
     expect(
       [...line.querySelectorAll('[title]')].map((cell) => cell.getAttribute('title')),
     ).toStrictEqual(['unit: from cache', 'e2e: failed']);
@@ -230,7 +232,7 @@ describe('TestsComponent', () => {
     unmount();
   });
 
-  test('[TESTS-BUS-U07] each filter says how many runs it has, as the server counts them among all (not only the ones loaded), and filters the lines', async () => {
+  test('[TESTS-BUS-U07] each filter says how many runs it has, as the server counts them among all (not only the ones loaded), with running the tests on the same line, and filters the lines', async () => {
     document.documentElement.lang = 'en';
     mainAnswering({
       'tests:list': ok({
@@ -245,6 +247,9 @@ describe('TestsComponent', () => {
     const { container, unmount } = render(<TestsComponent place={shop} project={shop} />);
     const view = within(container);
     const going = await view.findByRole('button', { name: 'Going 3' });
+    expect(view.getByRole('button', { name: 'Run the tests' }).closest('div')?.parentElement).toBe(
+      going.parentElement,
+    );
     expect(view.getByRole('button', { name: 'All 7' }).getAttribute('aria-pressed')).toBe('true');
     expect(view.getByRole('button', { name: 'Failed 2' }).getAttribute('aria-pressed')).toBe(
       'false',

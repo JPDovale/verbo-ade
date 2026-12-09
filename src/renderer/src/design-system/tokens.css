@@ -245,8 +245,8 @@
   --color-surface: #f0eeea;
   --color-line: #e3e0db;
   --color-line-strong: #d4d0c9;
-  --color-faint: #9a958d;
-  --color-muted: #6b665f;
+  --color-faint: #807b74;
+  --color-muted: #67625b;
   --color-text: #1d1b18;
   --color-accent: #e8590c;
   --color-on-accent: #ffffff;
@@ -257,22 +257,22 @@
   --color-syntax-number: #b35900;
   --color-syntax-property: #0b6bcb;
   --color-syntax-function: #8a6100;
-  --color-mascot-red: #ff6b6b;
-  --color-mascot-coral: #ff8a65;
-  --color-mascot-orange: #ffa94d;
-  --color-mascot-amber: #ffc94d;
-  --color-mascot-yellow: #ffe066;
-  --color-mascot-lime: #b5e655;
-  --color-mascot-green: #69db7c;
-  --color-mascot-mint: #4fd1a5;
-  --color-mascot-teal: #38d9c9;
-  --color-mascot-cyan: #4dc9f6;
-  --color-mascot-sky: #74b4ff;
-  --color-mascot-blue: #748ffc;
-  --color-mascot-indigo: #9775fa;
-  --color-mascot-violet: #c084fc;
-  --color-mascot-pink: #f783ac;
-  --color-mascot-rose: #ff8fab;
+  --color-mascot-red: #e03131;
+  --color-mascot-coral: #d35835;
+  --color-mascot-orange: #c46500;
+  --color-mascot-amber: #af700d;
+  --color-mascot-yellow: #9a7b00;
+  --color-mascot-lime: #578d0c;
+  --color-mascot-green: #2b903e;
+  --color-mascot-mint: #0e8f63;
+  --color-mascot-teal: #0c8599;
+  --color-mascot-cyan: #0f8a9d;
+  --color-mascot-sky: #1c7ed6;
+  --color-mascot-blue: #4263eb;
+  --color-mascot-indigo: #6741d9;
+  --color-mascot-violet: #9c36b5;
+  --color-mascot-pink: #d6336c;
+  --color-mascot-rose: #e03e6b;
   --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
@@ -323,8 +323,8 @@
   --color-surface: #f6f8fa;
   --color-line: #d8dee4;
   --color-line-strong: #d0d7de;
-  --color-faint: #8c959f;
-  --color-muted: #656d76;
+  --color-faint: #7b838c;
+  --color-muted: #626972;
   --color-text: #1f2328;
   --color-accent: #0969da;
   --color-on-accent: #ffffff;
@@ -335,22 +335,22 @@
   --color-syntax-number: #0550ae;
   --color-syntax-property: #116329;
   --color-syntax-function: #8250df;
-  --color-mascot-red: #ff6b6b;
-  --color-mascot-coral: #ff8a65;
-  --color-mascot-orange: #ffa94d;
-  --color-mascot-amber: #ffc94d;
-  --color-mascot-yellow: #ffe066;
-  --color-mascot-lime: #b5e655;
-  --color-mascot-green: #69db7c;
-  --color-mascot-mint: #4fd1a5;
-  --color-mascot-teal: #38d9c9;
-  --color-mascot-cyan: #4dc9f6;
-  --color-mascot-sky: #74b4ff;
-  --color-mascot-blue: #748ffc;
-  --color-mascot-indigo: #9775fa;
-  --color-mascot-violet: #c084fc;
-  --color-mascot-pink: #f783ac;
-  --color-mascot-rose: #ff8fab;
+  --color-mascot-red: #e03131;
+  --color-mascot-coral: #d35835;
+  --color-mascot-orange: #c46500;
+  --color-mascot-amber: #af700d;
+  --color-mascot-yellow: #9a7b00;
+  --color-mascot-lime: #578d0c;
+  --color-mascot-green: #2b903e;
+  --color-mascot-mint: #0e8f63;
+  --color-mascot-teal: #0c8599;
+  --color-mascot-cyan: #0f8a9d;
+  --color-mascot-sky: #1c7ed6;
+  --color-mascot-blue: #4263eb;
+  --color-mascot-indigo: #6741d9;
+  --color-mascot-violet: #9c36b5;
+  --color-mascot-pink: #d6336c;
+  --color-mascot-rose: #e03e6b;
   --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
@@ -401,7 +401,7 @@
   --color-surface: #f3f3f3;
   --color-line: #e5e5e5;
   --color-line-strong: #cecece;
-  --color-faint: #8b949e;
+  --color-faint: #798088;
   --color-muted: #616161;
   --color-text: #3b3b3b;
   --color-accent: #005fb8;
@@ -413,22 +413,22 @@
   --color-syntax-number: #098658;
   --color-syntax-property: #0451a5;
   --color-syntax-function: #795e26;
-  --color-mascot-red: #ff6b6b;
-  --color-mascot-coral: #ff8a65;
-  --color-mascot-orange: #ffa94d;
-  --color-mascot-amber: #ffc94d;
-  --color-mascot-yellow: #ffe066;
-  --color-mascot-lime: #b5e655;
-  --color-mascot-green: #69db7c;
-  --color-mascot-mint: #4fd1a5;
-  --color-mascot-teal: #38d9c9;
-  --color-mascot-cyan: #4dc9f6;
-  --color-mascot-sky: #74b4ff;
-  --color-mascot-blue: #748ffc;
-  --color-mascot-indigo: #9775fa;
-  --color-mascot-violet: #c084fc;
-  --color-mascot-pink: #f783ac;
-  --color-mascot-rose: #ff8fab;
+  --color-mascot-red: #e03131;
+  --color-mascot-coral: #d35835;
+  --color-mascot-orange: #c46500;
+  --color-mascot-amber: #af700d;
+  --color-mascot-yellow: #9a7b00;
+  --color-mascot-lime: #578d0c;
+  --color-mascot-green: #2b903e;
+  --color-mascot-mint: #0e8f63;
+  --color-mascot-teal: #0c8599;
+  --color-mascot-cyan: #0f8a9d;
+  --color-mascot-sky: #1c7ed6;
+  --color-mascot-blue: #4263eb;
+  --color-mascot-indigo: #6741d9;
+  --color-mascot-violet: #9c36b5;
+  --color-mascot-pink: #d6336c;
+  --color-mascot-rose: #e03e6b;
   --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
@@ -596,8 +596,8 @@
   --color-surface: #f5efdc;
   --color-line: #e3dcc6;
   --color-line-strong: #d3cbb3;
-  --color-faint: #93a1a1;
-  --color-muted: #839496;
+  --color-faint: #677b80;
+  --color-muted: #4f646b;
   --color-text: #586e75;
   --color-accent: #268bd2;
   --color-on-accent: #fdf6e3;
@@ -608,22 +608,22 @@
   --color-syntax-number: #d33682;
   --color-syntax-property: #268bd2;
   --color-syntax-function: #b58900;
-  --color-mascot-red: #ff6b6b;
-  --color-mascot-coral: #ff8a65;
-  --color-mascot-orange: #ffa94d;
-  --color-mascot-amber: #ffc94d;
-  --color-mascot-yellow: #ffe066;
-  --color-mascot-lime: #b5e655;
-  --color-mascot-green: #69db7c;
-  --color-mascot-mint: #4fd1a5;
-  --color-mascot-teal: #38d9c9;
-  --color-mascot-cyan: #4dc9f6;
-  --color-mascot-sky: #74b4ff;
-  --color-mascot-blue: #748ffc;
-  --color-mascot-indigo: #9775fa;
-  --color-mascot-violet: #c084fc;
-  --color-mascot-pink: #f783ac;
-  --color-mascot-rose: #ff8fab;
+  --color-mascot-red: #e03131;
+  --color-mascot-coral: #d35835;
+  --color-mascot-orange: #c46500;
+  --color-mascot-amber: #af700d;
+  --color-mascot-yellow: #9a7b00;
+  --color-mascot-lime: #578d0c;
+  --color-mascot-green: #2b903e;
+  --color-mascot-mint: #0e8f63;
+  --color-mascot-teal: #0c8599;
+  --color-mascot-cyan: #0f8a9d;
+  --color-mascot-sky: #1c7ed6;
+  --color-mascot-blue: #4263eb;
+  --color-mascot-indigo: #6741d9;
+  --color-mascot-violet: #9c36b5;
+  --color-mascot-pink: #d6336c;
+  --color-mascot-rose: #e03e6b;
   --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
@@ -713,8 +713,8 @@
   --color-surface: #f9f5d7;
   --color-line: #ebdbb2;
   --color-line-strong: #d5c4a1;
-  --color-faint: #928374;
-  --color-muted: #7c6f64;
+  --color-faint: #817468;
+  --color-muted: #655b53;
   --color-text: #3c3836;
   --color-accent: #b57614;
   --color-on-accent: #fbf1c7;
@@ -725,22 +725,22 @@
   --color-syntax-number: #8f3f71;
   --color-syntax-property: #076678;
   --color-syntax-function: #b57614;
-  --color-mascot-red: #ff6b6b;
-  --color-mascot-coral: #ff8a65;
-  --color-mascot-orange: #ffa94d;
-  --color-mascot-amber: #ffc94d;
-  --color-mascot-yellow: #ffe066;
-  --color-mascot-lime: #b5e655;
-  --color-mascot-green: #69db7c;
-  --color-mascot-mint: #4fd1a5;
-  --color-mascot-teal: #38d9c9;
-  --color-mascot-cyan: #4dc9f6;
-  --color-mascot-sky: #74b4ff;
-  --color-mascot-blue: #748ffc;
-  --color-mascot-indigo: #9775fa;
-  --color-mascot-violet: #c084fc;
-  --color-mascot-pink: #f783ac;
-  --color-mascot-rose: #ff8fab;
+  --color-mascot-red: #e03131;
+  --color-mascot-coral: #d35835;
+  --color-mascot-orange: #c46500;
+  --color-mascot-amber: #af700d;
+  --color-mascot-yellow: #9a7b00;
+  --color-mascot-lime: #578d0c;
+  --color-mascot-green: #2b903e;
+  --color-mascot-mint: #0e8f63;
+  --color-mascot-teal: #0c8599;
+  --color-mascot-cyan: #0f8a9d;
+  --color-mascot-sky: #1c7ed6;
+  --color-mascot-blue: #4263eb;
+  --color-mascot-indigo: #6741d9;
+  --color-mascot-violet: #9c36b5;
+  --color-mascot-pink: #d6336c;
+  --color-mascot-rose: #e03e6b;
   --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
@@ -830,8 +830,8 @@
   --color-surface: #e6e9ef;
   --color-line: #ccd0da;
   --color-line-strong: #bcc0cc;
-  --color-faint: #9ca0b0;
-  --color-muted: #6c6f85;
+  --color-faint: #74778c;
+  --color-muted: #5b5e76;
   --color-text: #4c4f69;
   --color-accent: #8839ef;
   --color-on-accent: #eff1f5;
@@ -842,22 +842,22 @@
   --color-syntax-number: #fe640b;
   --color-syntax-property: #1e66f5;
   --color-syntax-function: #df8e1d;
-  --color-mascot-red: #ff6b6b;
-  --color-mascot-coral: #ff8a65;
-  --color-mascot-orange: #ffa94d;
-  --color-mascot-amber: #ffc94d;
-  --color-mascot-yellow: #ffe066;
-  --color-mascot-lime: #b5e655;
-  --color-mascot-green: #69db7c;
-  --color-mascot-mint: #4fd1a5;
-  --color-mascot-teal: #38d9c9;
-  --color-mascot-cyan: #4dc9f6;
-  --color-mascot-sky: #74b4ff;
-  --color-mascot-blue: #748ffc;
-  --color-mascot-indigo: #9775fa;
-  --color-mascot-violet: #c084fc;
-  --color-mascot-pink: #f783ac;
-  --color-mascot-rose: #ff8fab;
+  --color-mascot-red: #e03131;
+  --color-mascot-coral: #d35835;
+  --color-mascot-orange: #c46500;
+  --color-mascot-amber: #af700d;
+  --color-mascot-yellow: #9a7b00;
+  --color-mascot-lime: #578d0c;
+  --color-mascot-green: #2b903e;
+  --color-mascot-mint: #0e8f63;
+  --color-mascot-teal: #0c8599;
+  --color-mascot-cyan: #0f8a9d;
+  --color-mascot-sky: #1c7ed6;
+  --color-mascot-blue: #4263eb;
+  --color-mascot-indigo: #6741d9;
+  --color-mascot-violet: #9c36b5;
+  --color-mascot-pink: #d6336c;
+  --color-mascot-rose: #e03e6b;
   --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
@@ -1103,10 +1103,10 @@
   --color-surface: #f3f4f5;
   --color-line: #e7e8e9;
   --color-line-strong: #d8d9db;
-  --color-faint: #adaeb1;
-  --color-muted: #8a9199;
+  --color-faint: #7c8084;
+  --color-muted: #61666c;
   --color-text: #5c6166;
-  --color-accent: #ffaa33;
+  --color-accent: #b8741a;
   --color-on-accent: #fcfcfc;
   --color-positive: #86b300;
   --color-danger: #e65050;
@@ -1115,22 +1115,22 @@
   --color-syntax-number: #a37acc;
   --color-syntax-property: #55b4d4;
   --color-syntax-function: #f2ae49;
-  --color-mascot-red: #ff6b6b;
-  --color-mascot-coral: #ff8a65;
-  --color-mascot-orange: #ffa94d;
-  --color-mascot-amber: #ffc94d;
-  --color-mascot-yellow: #ffe066;
-  --color-mascot-lime: #b5e655;
-  --color-mascot-green: #69db7c;
-  --color-mascot-mint: #4fd1a5;
-  --color-mascot-teal: #38d9c9;
-  --color-mascot-cyan: #4dc9f6;
-  --color-mascot-sky: #74b4ff;
-  --color-mascot-blue: #748ffc;
-  --color-mascot-indigo: #9775fa;
-  --color-mascot-violet: #c084fc;
-  --color-mascot-pink: #f783ac;
-  --color-mascot-rose: #ff8fab;
+  --color-mascot-red: #e03131;
+  --color-mascot-coral: #d35835;
+  --color-mascot-orange: #c46500;
+  --color-mascot-amber: #af700d;
+  --color-mascot-yellow: #9a7b00;
+  --color-mascot-lime: #578d0c;
+  --color-mascot-green: #2b903e;
+  --color-mascot-mint: #0e8f63;
+  --color-mascot-teal: #0c8599;
+  --color-mascot-cyan: #0f8a9d;
+  --color-mascot-sky: #1c7ed6;
+  --color-mascot-blue: #4263eb;
+  --color-mascot-indigo: #6741d9;
+  --color-mascot-violet: #9c36b5;
+  --color-mascot-pink: #d6336c;
+  --color-mascot-rose: #e03e6b;
   --color-mascot-ink: #101014;
   --color-mascot-glint: #ffffff;
 }
@@ -1327,6 +1327,52 @@
     flip-block,
     flip-inline,
     flip-block flip-inline;
+}
+
+/*
+ * O vidro (Liquid Glass) das janelas de conteúdo, e só delas: painéis, menus e o que abre por cima
+ * ficam na cor do tema, como sempre. O fundo passa desfocado e mais saturado; por cima dele, uma
+ * camada na cor da janela, tão opaca quanto a Aparência diz (`--glass-opacity`), e um fio de luz na
+ * borda, mais forte no topo (`--glass-rim`). As variáveis vêm da Aparência (no <html>); sem elas, a
+ * janela é opaca, como sempre foi. Quem usa já é posicionado (relative, absolute…): as camadas se
+ * prendem a ele.
+ */
+@utility glass {
+  isolation: isolate;
+  background-color: transparent;
+  backdrop-filter: blur(var(--glass-blur, 0px)) saturate(var(--glass-saturation, 100%));
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background-color: var(--color-canvas);
+    opacity: var(--glass-opacity, 1);
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    border: 1px solid var(--color-mascot-glint);
+    box-shadow: inset 0 1px 0 0 var(--color-mascot-glint);
+    opacity: var(--glass-rim, 0);
+  }
+}
+
+/* Quem pede ao sistema menos transparência tem as janelas opacas, seja qual for o vidro escolhido. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-opacity: 1 !important;
+    --glass-blur: 0px !important;
+    --glass-rim: 0 !important;
+    --glass-saturation: 100% !important;
+  }
 }
 
 /* Os estilos de base: o que vale para a página inteira, antes de qualquer primitive. */

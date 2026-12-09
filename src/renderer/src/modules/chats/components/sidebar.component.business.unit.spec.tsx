@@ -1,6 +1,10 @@
 import { fireEvent, render, within } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { ok } from '../../../../../shared/kernel/result';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
+import type { ChatPull } from '../../../../../shared/schemas/pull.schema';
 import type { Task } from '../hooks/use-task.hook';
 import type { Status, StatusOf } from '../hooks/use-status.hook';
 import { SidebarComponent } from './sidebar.component';
@@ -45,6 +49,34 @@ function statuses(known: Readonly<Record<string, Status>> = {}): StatusOf {
   });
 }
 const NOTHING = (): void => undefined;
+
+/** O PR aberto da branch de um chat, como o GitHub o vê agora. */
+const PULL: ChatPull = {
+  url: 'https://github.com/ana/loja/pull/7',
+  details: {
+    title: 'Login com e-mail',
+    state: 'open',
+    draft: false,
+    author: 'ana',
+    head: 'verbo/login',
+    base: 'main',
+    additions: 120,
+    deletions: 30,
+    changedFiles: 4,
+    commits: 3,
+    comments: 2,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    checks: { passed: 3, failed: 0, pending: 0, skipped: 0 },
+    review: 'approved',
+  },
+};
+
+/** O servidor responde o PR da branch de cada chat de projeto: este. */
+function answeringPull(pull: ChatPull | null): void {
+  window.verbo = bridgeOf(verboContracts, () => Promise.resolve(ok({ pull })));
+}
+
+beforeEach(() => answeringPull(null));
 const NOBODY = { agents: [], rooms: [] };
 
 const REVISOR = {
@@ -153,12 +185,11 @@ describe('SidebarComponent (chats)', () => {
       title: 'Três',
       createdAt: '2026-11-26T08:00:00.000Z',
     };
-    const abandoned: Chat = {
+    const seen: Chat = {
       ...hello,
       id: 'velha',
       title: 'Velha',
       createdAt: '2026-11-26T07:00:00.000Z',
-      abandonedAt: '2026-11-26T07:30:00.000Z',
     };
     const { container } = render(
       <SidebarComponent
@@ -167,10 +198,10 @@ describe('SidebarComponent (chats)', () => {
           q: 'question',
           ola: 'working',
           tres: 'unread',
-          velha: 'abandoned',
+          velha: 'read',
         })}
         crew={NOBODY}
-        chats={[unread, hello, abandoned, question, asking]}
+        chats={[unread, hello, seen, question, asking]}
         onOpen={() => {}}
         opened={[]}
       />,
@@ -188,7 +219,7 @@ describe('SidebarComponent (chats)', () => {
         'PerguntaWaiting for your answer · claude-opus-5-5',
       ],
       ['To read', 'Trêsclaude-opus-5-5'],
-      ['Recent', 'VelhaAbandoned · claude-opus-5-5'],
+      ['Recent', 'Velhaclaude-opus-5-5'],
       ['Running', 'Oláclaude-opus-5-5'],
     ]);
     expect(view.getByLabelText('Waiting for your approval').tagName).toBe('svg');
@@ -500,17 +531,15 @@ describe('SidebarComponent (chats)', () => {
     unfolded.unmount();
   });
 
-  test('[CHSIDC-BUS-U10] the right click on a chat opens the actions of its task: abandon, archive (faded while it cannot) and delete', () => {
+  test('[CHSIDC-BUS-U10] the right click on a chat opens the actions of its task: archive (faded while it cannot) and delete', () => {
     document.documentElement.lang = 'en';
     const asked: string[] = [];
     // Só o Olá trabalha (não se arquiva agora).
     const blocked = new Map([['ola', 'Still working: wait or stop it before archiving']]);
     const taskOf = (chat: Chat, members: readonly Chat[]): Task => ({
-      abandoned: false,
       archived: false,
       busy: false,
       blocked: blocked.get(chat.id),
-      onAbandon: (abandoned) => asked.push(`abandon:${chat.id}:${String(abandoned)}`),
       onArchive: (archived) => asked.push(`archive:${chat.id}:${String(archived)}`),
       onRemove: () => asked.push(`remove:${chat.id}:${String(members.length)}`),
     });
@@ -528,17 +557,16 @@ describe('SidebarComponent (chats)', () => {
     fireEvent.contextMenu(view.getByText('Olá'));
     const menu = within(view.getByRole('menu', { name: 'Olá' }));
     expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual([
-      'Abandon task',
       'Archive',
       'Delete chat',
     ]);
     expect(menu.getByRole('menuitem', { name: 'Archive' }).hasAttribute('disabled')).toBe(true);
-    fireEvent.click(menu.getByRole('menuitem', { name: 'Abandon task' }));
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Delete chat' }));
     fireEvent.contextMenu(view.getByText('Outro'));
     const other = within(view.getByRole('menu', { name: 'Outro' }));
     expect(other.getByRole('menuitem', { name: 'Archive' }).hasAttribute('disabled')).toBe(false);
     fireEvent.click(other.getByRole('menuitem', { name: 'Delete chat' }));
-    expect(asked).toStrictEqual(['abandon:ola:true', 'remove:vazio:0']);
+    expect(asked).toStrictEqual(['remove:ola:0', 'remove:vazio:0']);
   });
   test('[CHSIDC-BUS-U93] an agent with many tasks in the room shows up once, with how many conversations it has; it opens the one that calls the most, and the right click lists them all', () => {
     document.documentElement.lang = 'en';
@@ -575,5 +603,25 @@ describe('SidebarComponent (chats)', () => {
     ]);
     fireEvent.click(menu.getByRole('menuitem', { name: 'Um' }));
     expect(opens).toStrictEqual(['t2', 't1']);
+  });
+
+  test('[CHSIDC-BUS-U14] a chat of a project shows the PR of its branch beside it: the link opens it, and going over it shows its card', async () => {
+    document.documentElement.lang = 'en';
+    answeringPull(PULL);
+    const { container } = render(
+      <SidebarComponent
+        statusOf={statuses()}
+        crew={NOBODY}
+        chats={[{ ...hello, project: '/loja' }, blank]}
+        onOpen={NOTHING}
+        opened={[]}
+      />,
+    );
+    const view = within(container);
+    const link = await view.findByRole('link', { name: 'Open pull request #7' });
+    expect(link.getAttribute('href')).toBe('https://github.com/ana/loja/pull/7');
+    expect(view.getAllByRole('link')).toHaveLength(1);
+    fireEvent.focus(link);
+    expect((await within(document.body).findByText('Login com e-mail')).tagName).toBe('P');
   });
 });

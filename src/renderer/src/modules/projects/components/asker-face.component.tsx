@@ -28,7 +28,7 @@ export function AskerFaceComponent({ run, agents, faceOf }: AskerFaceProps): Rea
       color={agent.avatar?.color ?? 'yellow'}
       seed={agent.slug}
       icon={agent.avatar?.icon}
-      size="small"
+      size="mini"
     />
   );
 }
