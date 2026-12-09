@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
 import type { SuiteResult, TestRun } from '../../../../shared/schemas/sandbox.schema';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
+import type { LimitsPort } from '../../machine/public.port';
 import type { FollowService } from './follow.service';
 import type { ListService } from './list.service';
 import type { RequestService } from './request.service';
@@ -78,12 +79,23 @@ function cachedOf(run: TestRun): string[] {
 }
 
 /**
- * O que contar ao modelo de uma execução: o estado, a fila, cada bateria (com o fim das que
- * falharam, e de onde veio a que veio do cache) e onde está o log completo.
+ * A linha da fila: quantas estão na frente e, quando o projeto tem vaga e só a máquina barra, o
+ * limite de testes dela.
  */
-function report(run: TestRun, log: string | null = null): string {
+function queuedLine(run: TestRun, machine: number | null): string {
+  const line = `Na fila: ${String(run.ahead)} na frente.`;
+  if (run.waitsFor !== 'machine' || machine === null) return line;
+  return `${line} O projeto tem vaga; espera o limite de testes da máquina (${String(machine)} ao mesmo tempo, em todos os projetos).`;
+}
+
+/**
+ * O que contar ao modelo de uma execução: o estado, a fila (com o limite de testes da máquina,
+ * quando é ele que barra), cada bateria (com o fim das que falharam, e de onde veio a que veio do
+ * cache) e onde está o log completo.
+ */
+function report(run: TestRun, machine: number | null, log: string | null = null): string {
   const head = headOf(run, log);
-  if (run.status === 'queued') head.push(`Na fila: ${String(run.ahead)} na frente.`);
+  if (run.status === 'queued') head.push(queuedLine(run, machine));
   if (run.slot !== null) head.push(`Vaga: ${String(run.slot)}`);
   if (run.error !== null) head.push(`Erro: ${run.error}`);
   const suites = run.results.map(lineOf);
@@ -112,6 +124,8 @@ export class TestToolsService {
     private readonly follow: FollowService,
     private readonly board: ListService,
     private readonly git: GitProvider,
+    /** Os limites da máquina (sem eles, nenhum: só os dos projetos). */
+    private readonly limits?: LimitsPort,
   ) {}
 
   async execute(chat: Chat): Promise<AppTool[]> {
@@ -146,7 +160,8 @@ export class TestToolsService {
             fresh: wanted.fresh,
           });
           if (!queued.ok) return queued.error.message;
-          if (wanted.wait === false) return report(queued.value);
+          if (wanted.wait === false)
+            return report(queued.value, this.limits?.limit('tests') ?? null);
           return await this.followed(queued.value.id, true);
         },
       },
@@ -170,7 +185,9 @@ export class TestToolsService {
           const parsed = cancelInput.safeParse(input);
           if (!parsed.success) return 'Diga o id da execução.';
           const done = await this.follow.execute(parsed.data.id, { cancelBy: chat.id });
-          return done.ok ? report(done.value.run, done.value.log) : done.error.message;
+          return done.ok
+            ? report(done.value.run, this.limits?.limit('tests') ?? null, done.value.log)
+            : done.error.message;
         },
       },
     ];
@@ -179,6 +196,8 @@ export class TestToolsService {
   /** O que contar de uma execução olhada (ou esperada). */
   private async followed(id: string, wait: boolean): Promise<string> {
     const done = await this.follow.execute(id, { wait });
-    return done.ok ? report(done.value.run, done.value.log) : done.error.message;
+    return done.ok
+      ? report(done.value.run, this.limits?.limit('tests') ?? null, done.value.log)
+      : done.error.message;
   }
 }

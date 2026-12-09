@@ -38,6 +38,7 @@ import { WaitService } from '../modules/tests/services/wait.service';
 import type { Agents } from './agents';
 import type { Approvals } from './approvals';
 import type { Assembled, Base } from './base';
+import type { Machine } from './machine';
 import type { Projects } from './projects';
 import type { Sandboxes } from './sandboxes';
 
@@ -49,6 +50,7 @@ export interface Tests {
 
 /** O que a fila de testes usa dos outros módulos. */
 interface Needs {
+  readonly machine: Machine;
   readonly definitions: Agents['definitions'];
   readonly expose: Approvals['expose'];
   readonly manifests: Projects['manifests'];
@@ -88,7 +90,7 @@ function batteries(base: Base, sandboxes: Sandboxes, queue: QueueRepository, nee
   const battery = new BatteryService(step, queue, sandboxes.docker, needs.expose);
   const slots = new SlotService(git, sandboxes.copies, records, clock);
   const execute = new ExecuteService(slots, provision, battery, finish);
-  const pump = new PumpService(queue, recipes, execute, clock);
+  const pump = new PumpService(queue, recipes, execute, clock, needs.machine.limits);
   const request = new RequestService(
     new EnqueueService(git, recipes, new AdmitService(git, queue, recall), clock),
     pump,
@@ -101,13 +103,17 @@ function batteries(base: Base, sandboxes: Sandboxes, queue: QueueRepository, nee
 /**
  * A fila de testes: cada pedido testa a foto do código de uma pasta numa vaga do projeto (uma
  * worktree reaproveitada, registrada como os sandboxes, com o mesmo isolamento), até `parallel` ao
- * mesmo tempo. Os agentes pedem pelas ferramentas `run_tests` e `test_run`. A fila fica na pasta de
- * configuração (`tests/<id>/`), como os chats: ela se recupera ao subir.
+ * mesmo tempo (e, com o limite de testes da máquina, até ele, somando todos os projetos). Os agentes
+ * pedem pelas ferramentas `run_tests` e `test_run`. A fila fica na pasta de configuração
+ * (`tests/<id>/`), como os chats: ela se recupera ao subir. Quando o limite da máquina muda, a fila
+ * anda.
  */
 export function tests(base: Base, sandboxes: Sandboxes, needs: Needs): Assembled<Tests> {
   const { records, runs, recipes } = sandboxes;
   const queue = new QueueRepository(base.configFiles, base.transport);
   const { finish, pump, request } = batteries(base, sandboxes, queue, needs);
+  const { limits } = needs.machine;
+  limits.watch(() => pump.execute());
   const locate = new LocateService(records);
   const cancel = new CancelService(queue, runs, locate, finish);
   const board = new ListService(queue, recipes);
@@ -124,7 +130,7 @@ export function tests(base: Base, sandboxes: Sandboxes, needs: Needs): Assembled
     ],
     jobs: [testsJob(recover, new HaltService(queue, runs, locate))],
     exports: {
-      tools: new TestToolsService(request, follow, board, base.git),
+      tools: new TestToolsService(request, follow, board, base.git, limits),
       evals: new EvalsService(
         needs.definitions,
         sandboxes.supervisor,

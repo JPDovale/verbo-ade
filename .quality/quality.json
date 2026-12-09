@@ -32,7 +32,7 @@
       "src/server/assembly/settings.ts": "A fábrica do módulo de configurações: a disposição, a aparência e o compositor, chamada pelo index.ts.",
       "src/server/assembly/tests.ts": "A fábrica do módulo de testes: a fila, as vagas, as baterias e os evals, chamada pelo index.ts.",
       "src/server/assembly/host.ts": "A fábrica do módulo do host: a identidade do servidor, o estado, o reinício e o atendimento no socket, chamada pelo index.ts.",
-      "src/server/assembly/machine.ts": "A fábrica do módulo da máquina: o quanto ela gasta, chamada pelo index.ts.",
+      "src/server/assembly/machine.ts": "A fábrica do módulo da máquina: o quanto ela gasta e os limites dela, chamada pelo index.ts.",
       "src/server/assembly/transcription.ts": "A fábrica do módulo de transcrição: as gravações, o modelo de fala, o download dele e o ouvido, e a marca das gravações interrompidas ao subir, chamada pelo index.ts."
     },
     "folders": {
@@ -197,16 +197,16 @@
         "tokens"
       ],
       "code-host": [],
-      "commands": [],
+      "commands": ["machine"],
       "connections": [],
       "host": ["chats"],
       "machine": [],
       "projects": ["agents", "connections"],
       "rooms": ["agents"],
-      "sandboxes": ["projects"],
+      "sandboxes": ["machine", "projects"],
       "settings": ["agents", "connections"],
       "terminals": ["sandboxes"],
-      "tests": ["agents", "approvals", "projects", "sandboxes"],
+      "tests": ["agents", "approvals", "machine", "projects", "sandboxes"],
       "tokens": [],
       "transcription": [],
       "triggers": ["agents", "chats", "code-host", "projects", "sandboxes"]

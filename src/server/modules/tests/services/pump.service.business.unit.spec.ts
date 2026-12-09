@@ -7,6 +7,8 @@ import type { TestRun } from '../../../../shared/schemas/sandbox.schema';
 import { FixedMock as FixedClock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
 import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
+import { RecordedMock as RecordedTransport } from '../../../shared/providers/transport/mocks/recorded.mock';
+import { LimitsRepository } from '../../machine/repositories/limits.repository';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FixedMock as FixedGit } from '../../../shared/providers/git/mocks/fixed.mock';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
@@ -222,6 +224,116 @@ async function end(w: World, at: number, code: number | null): Promise<void> {
   await settle();
 }
 
+/** A receita de um projeto com uma vaga só para os testes. */
+const SINGLE = RECIPE.replace('  parallel: 2\n', '');
+
+/**
+ * Dois projetos, `loja` (com a receita dada) e `blog` (duas vagas), e a fila de testes montada como
+ * no servidor, com o limite de testes da máquina dado: quando os limites mudam, a fila anda. Os
+ * avisos da fila aos clientes ficam no transporte.
+ */
+function machineWorld(tests: number, recipe = RECIPE) {
+  const loja = join(folder(), 'loja');
+  const blog = join(folder(), 'blog');
+  mkdirSync(join(loja, '.verbo'), { recursive: true });
+  mkdirSync(join(blog, '.verbo'), { recursive: true });
+  writeFileSync(join(loja, '.verbo/sandbox.yaml'), recipe);
+  writeFileSync(join(blog, '.verbo/sandbox.yaml'), RECIPE);
+  const disk = new FsAdapter('/');
+  const git = new FixedGit([loja, blog], 'Ana Souza', {
+    all: ['main', 'foto-1', 'foto-2', 'foto-3', 'foto-4', 'foto-5', 'foto-6'],
+    current: 'main',
+  });
+  const supervisor = new ScriptedMock({ 'pnpm install': 0 });
+  supervisors.push(supervisor);
+  const ports = new TableMock();
+  const docker = new RecordedDocker();
+  const compose = new YamlAdapter();
+  const clock = new FixedClock(AT);
+  const transport = new RecordedTransport();
+  const limits = new LimitsRepository(new FsAdapter(folder()));
+  limits.write({ tests, sandboxes: null, commands: null });
+  const records = new RecordsRepository(new FsAdapter(folder()));
+  const recipes = new RecipesRepository(disk);
+  const runs = new RunsRepository();
+  const queue = new QueueRepository(new FsAdapter(folder()), transport);
+  const run = new RunService(runs, supervisor, ports);
+  const prepare = new PrepareService(
+    records,
+    new PlanService(recipes, disk, compose),
+    new LeaseService(records, ports, new RecordedDocker(), new MemoryLog()),
+    runs,
+  );
+  const stage = new StageService(
+    new CopyService(disk, runs),
+    new IsolateService(disk, compose, docker),
+  );
+  const provision = new ProvisionService(
+    prepare,
+    stage,
+    new PrimeService(git, records, run),
+    recipes,
+  );
+  const finish = new FinishService(queue, git, clock, runs);
+  const battery = new BatteryService(
+    new StepService(
+      new SuiteService(runs, supervisor, clock),
+      queue,
+      new RecallService(queue),
+      new RememberService(queue),
+    ),
+    queue,
+    docker,
+  );
+  const slots = new SlotService(git, new FsAdapter(folder()), records, clock);
+  const execute = new ExecuteService(slots, provision, battery, finish);
+  const pump = new PumpService(queue, recipes, execute, clock, limits);
+  limits.watch(() => pump.execute());
+  const admit = new AdmitService(git, queue, new RecallService(queue));
+  const enqueue = new EnqueueService(git, recipes, admit, clock);
+  const request = new RequestService(
+    enqueue,
+    pump,
+    queue,
+    new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
+  );
+  return { loja, blog, git, supervisor, limits, queue, pump, enqueue, request, transport };
+}
+
+type MachineWorld = ReturnType<typeof machineWorld>;
+
+/** Uma execução pedida pela pessoa, de todas as baterias, posta na fila sem andar com ela. */
+async function queueIn(w: MachineWorld, source: string): Promise<void> {
+  await w.enqueue.execute({ source, suites: [], requester: null, base: null });
+}
+
+/** Cada execução (da mais nova para a mais antiga): o id, o estado, a vaga e o motivo da espera. */
+function lineOf(w: MachineWorld): unknown[] {
+  return w.queue.all().map((run) => [run.id, run.status, run.slot, run.waitsFor]);
+}
+
+/** Quantas vezes os clientes ouviram que a execução mudou. */
+function heard(w: MachineWorld, project: string, id: string): number {
+  const wanted = JSON.stringify({ project, id });
+  return w.transport.published.filter((event) => JSON.stringify(event.data) === wanted).length;
+}
+
+/**
+ * Termina com sucesso as baterias da execução que começou primeiro (o `pnpm test` e, depois, o
+ * `pnpm e2e`), e deixa a fila andar.
+ */
+async function pass(w: MachineWorld): Promise<void> {
+  const scripts = w.supervisor.spawned.map((spawned) => spawned.script);
+  w.supervisor.spawned[scripts.indexOf('pnpm test')]?.finish(0);
+  await settle();
+  await settle();
+  const after = w.supervisor.spawned.map((spawned) => spawned.script);
+  w.supervisor.spawned[after.lastIndexOf('pnpm e2e')]?.finish(0);
+  await settle();
+  await settle();
+  await settle();
+}
+
 describe('PumpService', () => {
   test('[PUMP-BUS-U01] two runs take the two slots, the third and fourth wait in line, and the freed slot goes to the oldest', async () => {
     const w = world();
@@ -391,5 +503,101 @@ describe('PumpService', () => {
       'pnpm e2e',
       'pnpm test',
     ]);
+  });
+
+  test('[PUMP-BUS-U07] with the limit of tests of the machine, of two projects only the oldest run starts', async () => {
+    const w = machineWorld(1);
+    await queueIn(w, w.loja);
+    await queueIn(w, w.blog);
+    w.pump.execute(w.blog);
+    expect(lineOf(w)).toStrictEqual([
+      ['t-t2', 'queued', null, 'machine'],
+      ['t-t1', 'running', 1, undefined],
+    ]);
+  });
+
+  test('[PUMP-BUS-U08] the oldest run is skipped while its project has no free slot, and the next one starts', async () => {
+    const w = machineWorld(2, SINGLE);
+    await queueIn(w, w.loja);
+    await queueIn(w, w.loja);
+    await queueIn(w, w.blog);
+    w.pump.execute();
+    expect(lineOf(w)).toStrictEqual([
+      ['t-t3', 'running', 1, undefined],
+      ['t-t2', 'queued', null, 'project'],
+      ['t-t1', 'running', 1, undefined],
+    ]);
+  });
+
+  test('[PUMP-BUS-U09] when a run ends, the one waiting in another project starts', async () => {
+    const w = machineWorld(1);
+    await w.request.execute({ source: w.loja, suites: [], requester: null });
+    await w.request.execute({ source: w.blog, suites: [], requester: null });
+    await settle();
+    await pass(w);
+    expect(lineOf(w)).toStrictEqual([
+      ['t-t3', 'running', 1, undefined],
+      ['t-t1', 'passed', 1, undefined],
+    ]);
+  });
+
+  test('[PUMP-BUS-U10] a run that comes out of the cache, without a slot, holds no place of the machine', async () => {
+    const w = machineWorld(1, SINGLE);
+    w.git.contents.set(w.loja, 'arvore-loja');
+    await w.request.execute({ source: w.loja, suites: [], requester: null });
+    await settle();
+    await pass(w);
+    await w.request.execute({ source: w.blog, suites: [], requester: null });
+    const cached = await w.request.execute({ source: w.loja, suites: [], requester: null });
+    expect(cached.ok && [cached.value.status, cached.value.slot]).toStrictEqual(['passed', null]);
+    expect(w.queue.running()).toBe(1);
+  });
+
+  test('[PUMP-BUS-U11] the run of the same project ends while the machine stays full: the reason goes from the project to the machine, told without writing the run', async () => {
+    const w = machineWorld(3, SINGLE);
+    await w.request.execute({ source: w.loja, suites: [], requester: null });
+    await w.request.execute({ source: w.loja, suites: [], requester: null });
+    await w.request.execute({ source: w.blog, suites: [], requester: null });
+    await w.request.execute({ source: w.blog, suites: [], requester: null });
+    await settle();
+    expect(lineOf(w)).toStrictEqual([
+      ['t-t6', 'running', 2, undefined],
+      ['t-t4', 'running', 1, undefined],
+      ['t-t3', 'queued', null, 'project'],
+      ['t-t1', 'running', 1, undefined],
+    ]);
+    w.limits.write({ tests: 2, sandboxes: null, commands: null });
+    const before = heard(w, w.loja, 't-t3');
+    w.pump.execute();
+    expect(heard(w, w.loja, 't-t3')).toBe(before);
+    await pass(w);
+    expect(lineOf(w)).toStrictEqual([
+      ['t-t6', 'running', 2, undefined],
+      ['t-t4', 'running', 1, undefined],
+      ['t-t3', 'queued', null, 'machine'],
+      ['t-t1', 'passed', 1, undefined],
+    ]);
+    expect(heard(w, w.loja, 't-t3')).toBe(before + 1);
+  });
+
+  test('[PUMP-BUS-U12] the limit of the machine goes up but the project stays full: the reason goes from the machine to the project, and the clients are told', async () => {
+    const w = machineWorld(1, SINGLE);
+    await queueIn(w, w.blog);
+    await queueIn(w, w.loja);
+    await queueIn(w, w.loja);
+    w.pump.execute();
+    expect(lineOf(w)).toStrictEqual([
+      ['t-t3', 'queued', null, 'machine'],
+      ['t-t2', 'queued', null, 'machine'],
+      ['t-t1', 'running', 1, undefined],
+    ]);
+    const before = heard(w, w.loja, 't-t3');
+    w.limits.write({ tests: 2, sandboxes: null, commands: null });
+    expect(lineOf(w)).toStrictEqual([
+      ['t-t3', 'queued', null, 'project'],
+      ['t-t2', 'running', 1, undefined],
+      ['t-t1', 'running', 1, undefined],
+    ]);
+    expect(heard(w, w.loja, 't-t3')).toBe(before + 1);
   });
 });

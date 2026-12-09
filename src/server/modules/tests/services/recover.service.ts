@@ -16,7 +16,7 @@ export interface Recovered {
  * Recupera a fila de testes quando o servidor sobe: uma execução que rodava quando ele parou volta
  * para a fila, no mesmo lugar (a foto do código dela continua presa até ela acabar), depois de os
  * containers que ela deixou na vaga caírem; uma que tinha pedido para cancelar fica cancelada. Aí a
- * fila de cada projeto anda.
+ * fila de cada projeto anda (com o limite de testes da máquina, as de todos os projetos juntas).
  */
 export class RecoverService {
   constructor(
@@ -53,7 +53,7 @@ export class RecoverService {
       });
       requeued.push(run.id);
     }
-    for (const project of this.queue.waiting()) this.pump.execute(project);
+    this.pump.execute();
     return ok({ requeued, cancelled });
   }
 }
