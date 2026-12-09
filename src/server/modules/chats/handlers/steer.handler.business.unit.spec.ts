@@ -86,7 +86,7 @@ function handler(w: ReturnType<typeof world>): SteerHandler {
 }
 
 describe('SteerHandler', () => {
-  test('[CHSTRH-BUS-U01] takes the message to the running turn', async () => {
+  test('[STEER-BUS-U01] takes the message to the running turn', async () => {
     const w = world();
     const received: string[] = [];
     w.turns.start('c1');

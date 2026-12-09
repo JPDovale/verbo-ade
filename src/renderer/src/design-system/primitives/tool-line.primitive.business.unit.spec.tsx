@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { ToolLine } from './tool-line.primitive';
 
 describe('ToolLine', () => {
-  test('[TOOLLN-BUS-U01] while the tool runs: the icon, what it is doing and the loading spin, not pressable', () => {
+  test('[TOOLLI-BUS-U01] while the tool runs: the icon, what it is doing and the loading spin, not pressable', () => {
     const { container } = render(<ToolLine icon="sandbox" title="Subindo o sandbox" />);
     expect(container.textContent).toBe('Subindo o sandbox');
     expect(
@@ -14,7 +14,7 @@ describe('ToolLine', () => {
     expect(container.querySelector('button')).toBeNull();
   });
 
-  test('[TOOLLN-BUS-U02] done and pressable: the title, the detail, the state in its color and what pressing does', () => {
+  test('[TOOLLI-BUS-U02] done and pressable: the title, the detail, the state in its color and what pressing does', () => {
     const pressed: string[] = [];
     const { container } = render(
       <ToolLine
@@ -28,12 +28,14 @@ describe('ToolLine', () => {
     );
     const button = within(container).getByRole('button');
     expect(button.textContent).toBe('Lojaverbo/buscaNo arAbrir o sandbox');
-    expect(within(container).getByText('No ar').className).toContain('text-positive');
+    expect(within(container).getByText('No ar').className).toBe(
+      'shrink-0 text-xs font-medium text-positive',
+    );
     fireEvent.click(button);
     expect(pressed).toStrictEqual(['sandbox']);
   });
 
-  test('[TOOLLN-BUS-U03] with an address, the line is a link opened outside the app', () => {
+  test('[TOOLLI-BUS-U03] with an address, the line is a link opened outside the app', () => {
     const { container } = render(
       <ToolLine
         hint="Abrir no GitHub"
@@ -48,7 +50,7 @@ describe('ToolLine', () => {
     expect(link.getAttribute('target')).toBe('_blank');
   });
 
-  test('[TOOLLN-BUS-U04] without a way to open, it does not say what pressing would do', () => {
+  test('[TOOLLI-BUS-U04] without a way to open, it does not say what pressing would do', () => {
     const { container } = render(
       <ToolLine
         hint="Abrir"

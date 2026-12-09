@@ -24,8 +24,11 @@ afterEach(() => {
   roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
 });
 
-/** Dois repositórios: a Loja, com agentes, salas e o arquivo de uma pessoa, e a API, só com o dela. */
-function world(broken?: AppError) {
+/**
+ * Dois repositórios: a Loja, com agentes, salas e o arquivo de uma pessoa, e a API, só com o dela.
+ * Com um erro em `broken`, a pasta das pessoas da API falha com ele.
+ */
+function world(broken: readonly AppError[] = []) {
   const dir = mkdtempSync(join(tmpdir(), 'verbo-structure-'));
   roots.push(dir);
   const shop = join(dir, 'loja');
@@ -41,7 +44,8 @@ function world(broken?: AppError) {
   writeFileSync(join(api, '.verbo/sandbox.yaml'), 'version: 2\n');
   const disk = new FaultyMock(
     new FsAdapter('/'),
-    broken === undefined ? {} : { [`${verboFolderOf(api)}/people`]: broken },
+    // O erro dado (se algum) fica na pasta das pessoas da API.
+    Object.fromEntries(broken.map((error) => [`${verboFolderOf(api)}/people`, error])),
   );
   return { shop, api, structure: new StructureRepository(disk) };
 }
@@ -96,7 +100,7 @@ describe('StructureRepository', () => {
   });
 
   test('[PJSTRR-BUS-U05] a copy that fails takes back what it already copied, and the source stays', () => {
-    const w = world({ code: 'io', message: 'disco cheio' });
+    const w = world([{ code: 'io', message: 'disco cheio' }]);
     expect(w.structure.copy(w.shop, w.api)).toStrictEqual({
       ok: false,
       error: { code: 'io', message: 'disco cheio' },

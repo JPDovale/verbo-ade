@@ -33,8 +33,8 @@ describe('GlyphGrid', () => {
     expect(container.querySelector('button[aria-pressed="true"]')?.getAttribute('aria-label')).toBe(
       'bot',
     );
-    expect(container.querySelector('[data-glyph="bug"]')?.getAttribute('class')).toContain(
-      'text-mascot-sky size-5',
+    expect(container.querySelector('[data-glyph="bug"]')?.getAttribute('class')).toBe(
+      'lucide lucide-bug shrink-0 text-mascot-sky size-5',
     );
     expect(container.textContent).toBe('');
   });
@@ -66,7 +66,7 @@ describe('GlyphGrid', () => {
     const drawn = Array.from(container.querySelectorAll('[data-glyph]'));
     expect(drawn.length).toBeGreaterThan(1);
     expect(drawn.every((glyph) => !glyph.getAttribute('class')?.includes('lucide-bot'))).toBe(true);
-    expect(namesOf(container)).toContain('arrow-down-a-z');
+    expect(namesOf(container)[0]).toBe('arrow-down-a-z');
   });
 
   test('[GLYPHG-BUS-U05] a search that finds nothing shows what was given for it, and only the chosen one', () => {
@@ -77,7 +77,7 @@ describe('GlyphGrid', () => {
 
   test('[GLYPHG-BUS-U06] clicking an icon chooses it', () => {
     const { container, chosen } = grid();
-    fireEvent.click(container.querySelectorAll('button')[1] as Element);
+    fireEvent.click(container.querySelectorAll('button')[1] ?? container);
     expect(chosen).toStrictEqual(['rocket']);
   });
 });

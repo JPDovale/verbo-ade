@@ -51,15 +51,18 @@ function world(): {
   return { turns, transcripts, steer: new SteerService(turns, transcripts, record) };
 }
 
-/** Os eventos gravados no histórico do chat, sem a hora. */
-function recorded(transcripts: TranscriptsRepository): unknown[] {
-  const events = transcripts.events(CHAT);
-  if (!events.ok) throw new Error(events.error.message);
-  return events.value.map(({ at: _at, ...event }) => event);
-}
+/** As recusas do serviço, com a mensagem inteira. */
+const IDLE = fail({
+  code: 'not-running',
+  message: 'Nenhum turno está rodando neste chat: mande a mensagem normalmente.',
+});
+const UNSTEERABLE = fail({
+  code: 'not-steerable',
+  message: 'Este turno não aceita mensagens no meio: espere ele terminar ou interrompa.',
+});
 
 describe('SteerService', () => {
-  test('[CHSTRS-BUS-U01] the message goes to the running turn and into its history, with the images saved', async () => {
+  test('[STEE0-BUS-U01] the message goes to the running turn and into its history, with the images saved', async () => {
     const w = world();
     const received: SteerMessage[] = [];
     w.turns.start('c1');
@@ -73,52 +76,65 @@ describe('SteerService', () => {
     expect(received.map(({ text, images }) => [text, images.map((one) => one.data)])).toStrictEqual(
       [['use o banco', ['iVBORw0K']]],
     );
-    const [user] = recorded(w.transcripts);
-    expect(user).toMatchObject({ type: 'user', text: 'use o banco', steered: true });
+    expect(w.transcripts.events(CHAT)).toStrictEqual(
+      ok([
+        {
+          type: 'user',
+          text: 'use o banco',
+          images: ['attachments/t1.png'],
+          steered: true,
+          at: AT,
+        },
+      ]),
+    );
   });
 
-  test('[CHSTRS-BUS-U02] without a running turn the message is refused and nothing is recorded', async () => {
+  test('[STEE0-BUS-U02] without a running turn the message is refused and nothing is recorded', async () => {
     const w = world();
     const steered = await w.steer.execute({ id: 'c1', text: 'oi', images: [] });
-    expect(steered.ok ? '' : steered.error.code).toBe('not-running');
-    expect(recorded(w.transcripts)).toStrictEqual([]);
+    expect(steered).toStrictEqual(IDLE);
+    expect(w.transcripts.events(CHAT)).toStrictEqual(ok([]));
   });
 
-  test('[CHSTRS-BUS-U03] a turn whose provider takes no messages in the middle, or that was stopped, refuses it', async () => {
+  test('[STEE0-BUS-U03] a turn whose provider takes no messages in the middle, or that was stopped, refuses it', async () => {
     const w = world();
     w.turns.start('c1');
     const unbound = await w.steer.execute({ id: 'c1', text: 'oi', images: [] });
     w.turns.bindSteer('c1', () => Promise.resolve(ok(true)));
     w.turns.halt('c1');
     const stopped = await w.steer.execute({ id: 'c1', text: 'oi', images: [] });
-    expect([unbound, stopped].map((one) => (one.ok ? '' : one.error.code))).toStrictEqual([
-      'not-steerable',
-      'not-steerable',
-    ]);
-    expect(recorded(w.transcripts)).toStrictEqual([]);
+    expect([unbound, stopped]).toStrictEqual([UNSTEERABLE, UNSTEERABLE]);
+    expect(w.transcripts.events(CHAT)).toStrictEqual(ok([]));
   });
 
-  test('[CHSTRS-BUS-U04] when the provider refuses it, the history says the message did not reach the agent', async () => {
+  test('[STEE0-BUS-U04] when the provider refuses it, the history says the message did not reach the agent', async () => {
     const w = world();
     w.turns.start('c1');
     w.turns.bindSteer('c1', () =>
       Promise.resolve(fail({ code: 'turn-ending', message: 'O turno já estava terminando.' })),
     );
     const steered = await w.steer.execute({ id: 'c1', text: 'mais isto', images: [] });
-    expect(steered.ok ? '' : steered.error.code).toBe('turn-ending');
-    expect(recorded(w.transcripts)).toStrictEqual([
-      { type: 'user', text: 'mais isto', images: [], steered: true },
-      {
-        type: 'error',
-        message: 'A mensagem não chegou ao agente: O turno já estava terminando.',
-      },
-    ]);
+    expect(steered).toStrictEqual(
+      fail({ code: 'turn-ending', message: 'O turno já estava terminando.' }),
+    );
+    expect(w.transcripts.events(CHAT)).toStrictEqual(
+      ok([
+        { type: 'user', text: 'mais isto', images: [], steered: true, at: AT },
+        {
+          type: 'error',
+          message: 'A mensagem não chegou ao agente: O turno já estava terminando.',
+          at: AT,
+        },
+      ]),
+    );
   });
 
-  test('[CHSTRS-BUS-U05] an empty message is refused', async () => {
+  test('[STEE0-BUS-U05] an empty message is refused', async () => {
     const w = world();
     w.turns.start('c1');
     const steered = await w.steer.execute({ id: 'c1', text: '  ', images: [] });
-    expect(steered.ok ? '' : steered.error.code).toBe('empty-message');
+    expect(steered).toStrictEqual(
+      fail({ code: 'empty-message', message: 'Escreva uma mensagem ou anexe uma imagem.' }),
+    );
   });
 });

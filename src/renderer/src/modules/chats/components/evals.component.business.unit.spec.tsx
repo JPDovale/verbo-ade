@@ -54,11 +54,13 @@ describe('EvalsComponent (chats)', () => {
     const { container } = render(<EvalsComponent event={ROUND} />);
     const view = within(container);
     expect(view.getByText('Evals · round 1 of 3').tagName).toBe('SPAN');
-    expect(view.getByText('Some failed', { selector: 'span' }).className).toContain('text-danger');
+    expect(view.getByText('Some failed', { selector: 'span' }).className).toBe(
+      'shrink-0 text-xs font-medium text-danger',
+    );
     const bar = view.getByRole('img', { name: 'Some failed' });
     expect(bar.querySelectorAll('rect.fill-positive')).toHaveLength(1);
     expect(bar.querySelectorAll('rect.fill-danger')).toHaveLength(2);
-    expect(container.textContent).not.toContain('Lint');
+    expect(view.queryByText(/Lint/)).toBe(null);
     expect(container.querySelector('button')).toBeNull();
   });
 

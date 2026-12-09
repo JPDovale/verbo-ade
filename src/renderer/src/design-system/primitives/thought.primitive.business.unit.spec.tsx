@@ -28,8 +28,11 @@ describe('Thought', () => {
     expect(within(container).getByRole('button').textContent).toBe('Pensamento');
     const body = within(container).getByText(/Depois mudo/);
     expect(body.textContent).toBe(TEXT);
-    expect(body.className).toContain('whitespace-pre-wrap');
-    expect(body.className).not.toContain('italic');
+    // Mantém as quebras e não fica em itálico.
+    expect(body.className).toBe(
+      'border-t border-line px-3 py-2 text-xs leading-relaxed break-words whitespace-pre-wrap text-muted select-text',
+    );
+    expect(body.tagName).toBe('DIV');
   });
 
   test('[THOUGH-BUS-U03] while it arrives, the icon pulses in the accent', () => {

@@ -34,7 +34,7 @@ const SPACER = '<div aria-hidden="true" class="flex-1"></div>';
 const BUTTON =
   'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition disabled:pointer-events-none disabled:opacity-40';
 const INPUT =
-  'w-full min-w-0 rounded-md border border-line bg-chrome px-2.5 text-text outline-none placeholder:text-faint focus:border-accent h-8 text-sm';
+  'w-full min-w-0 border border-line bg-chrome px-2.5 text-text outline-none placeholder:text-faint focus:border-accent h-8 rounded-md text-sm';
 const URL = 'https://claude.ai/login';
 const browser = { step: 'browser', provider: 'claude-code', url: URL, needsCode: false } as const;
 

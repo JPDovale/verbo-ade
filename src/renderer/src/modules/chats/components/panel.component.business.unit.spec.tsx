@@ -318,13 +318,13 @@ describe('PanelComponent (chats)', () => {
     const { container } = render(<Harness start="ola" />);
     // O pedido do agente entra no quadro dele, no fim da conversa da sala (a caixa some).
     await waitFor(() =>
-      expect(within(container).getByRole('button', { name: 'Allow' })).toBeTruthy(),
+      expect(within(container).getByRole('button', { name: 'Allow' }).tagName).toBe('BUTTON'),
     );
     const articles = within(container).getAllByRole('article');
     expect(articles[0]?.getAttribute('aria-label')).toBe('chefe');
     expect(
-      within(articles.at(-1) ?? container).getByRole('button', { name: 'Allow' }),
-    ).toBeTruthy();
+      within(articles.at(-1) ?? container).getByRole('button', { name: 'Allow' }).tagName,
+    ).toBe('BUTTON');
     expect(within(container).getByText('@Claude Code').tagName).toBe('SPAN');
     fireEvent.click(within(container).getByRole('button', { name: 'Allow' }));
     fireEvent.click(within(container).getByRole('button', { name: 'Delete chat' }));

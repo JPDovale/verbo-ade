@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useState, type ReactElement } from 'react';
 import {
   Matrix,
   type MatrixCell,
@@ -7,8 +7,6 @@ import {
 } from '../../../design-system/primitives/matrix.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
-import { Icon } from '../../../design-system/primitives/icon.primitive';
-import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Pill } from '../../../design-system/primitives/pill.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -16,12 +14,18 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import { useFormats } from '../../language/hooks/use-formats.hook';
-import { useSandboxes } from '../hooks/use-sandboxes.hook';
+import { useAskerName } from '../hooks/use-asker-name.hook';
+import { usePlaces } from '../hooks/use-places.hook';
 import { useTests, type Tests } from '../hooks/use-tests.hook';
 import { useWording, type Wording } from '../hooks/use-wording.hook';
 import { RecipeComponent } from './recipe.component';
-import { isLive } from './run.component';
+import { AskerFaceComponent, type FaceOf } from './asker-face.component';
 import { VerdictComponent } from './verdict.component';
+
+/** A execução ainda anda: esperando na fila ou rodando. */
+function isLive(run: TestRun): boolean {
+  return run.status === 'queued' || run.status === 'running';
+}
 
 /** Os filtros da lista das execuções, cada um com quem ele deixa ver. */
 const FILTERS = {
@@ -57,45 +61,6 @@ function toneOf(run: TestRun, suite: string): MatrixTone {
   return result.status === 'skipped' ? 'idle' : 'danger';
 }
 
-/** O rosto do chat que pediu uma execução (o de um agente, o de um modelo). */
-export type FaceOf = (chat: string) => ReactNode;
-
-/** De onde sai quem pediu: os agentes, o rosto de cada chat e as palavras. */
-export interface WhoSources {
-  readonly agents: readonly Agent[];
-  readonly faceOf?: FaceOf | undefined;
-  readonly board: Wording['board'];
-}
-
-/**
- * Quem pediu: o rosto e o nome. A pessoa; o agente do chat (pelo rosto dele); ou o chat, pelo rosto
- * dele, quando não é de um agente que se conhece.
- */
-export function whoOf(
-  run: TestRun,
-  { agents, faceOf, board }: WhoSources,
-): { readonly face: ReactNode; readonly name: string } {
-  if (run.requester === null)
-    return { face: <Icon name="subscription" size="small" tone="faint" />, name: board.you };
-  const agent = agents.find((one) => one.slug === run.agent);
-  if (agent === undefined)
-    return {
-      face: faceOf?.(run.requester) ?? <Icon name="agents" size="small" tone="faint" />,
-      name: run.agent ?? board.aChat,
-    };
-  return {
-    face: (
-      <Avatar
-        color={agent.avatar?.color ?? 'yellow'}
-        seed={agent.slug}
-        icon={agent.avatar?.icon}
-        size="small"
-      />
-    ),
-    name: agent.name,
-  };
-}
-
 export interface TestsProps {
   /** A raiz do projeto. */
   readonly project: string;
@@ -126,17 +91,23 @@ interface RunsProps {
   readonly onMore: () => void;
 }
 
+/** O que monta cada linha: as palavras, como se diz um momento e o nome de quem pediu. */
+interface RowTools {
+  readonly wording: Wording;
+  readonly moment: (ms: number) => string;
+  readonly nameOf: (run: TestRun) => string;
+}
+
 /** Uma linha da lista: o estado, quem pediu, o código e quando, e uma casa por bateria. */
 function rowOf(
   run: TestRun,
   { board, agents, faceOf, onOpen }: RunsProps,
-  wording: Wording,
-  moment: (ms: number) => string,
+  { wording, moment, nameOf }: RowTools,
 ): MatrixRow {
-  const who = whoOf(run, { agents, faceOf, board: wording.board });
+  const name = nameOf(run);
   return {
     id: run.id,
-    label: `${who.name}: ${wording.runLine(run)}`,
+    label: `${name}: ${wording.runLine(run)}`,
     onPress: () => onOpen?.(run.id),
     cells: board.suites.map(({ id }) => cellOf(run, id, wording.board)),
     fields: [
@@ -147,9 +118,9 @@ function rowOf(
         </Text>
       </Fragment>,
       <Fragment key="who">
-        {who.face}
+        <AskerFaceComponent agents={agents} faceOf={faceOf} run={run} />
         <Text inline size="small">
-          {who.name}
+          {name}
         </Text>
       </Fragment>,
       <Text inline key="code" numeric size="small" tone="muted">
@@ -162,11 +133,19 @@ function rowOf(
   };
 }
 
-/** A lista das execuções: os filtros (com quantas cada um mostra) e uma linha por execução. */
+/** Quantas há num filtro, como o servidor contou entre todas (não só as que já vieram). */
+function countOf(board: Board, id: Filter): string | undefined {
+  if (id === 'all') return String(board.total);
+  const counted = board.counts?.[id];
+  return counted === undefined ? undefined : String(counted);
+}
+
+/** A lista das execuções: os filtros, cada um com quantas o servidor contou, e uma linha por execução. */
 function Runs(props: RunsProps): ReactElement {
   const wording = useWording();
   const { moment } = useFormats();
   const [filter, setFilter] = useState<Filter>('all');
+  const nameOf = useAskerName(props.agents);
   const { board } = props;
   const words = wording.board;
   const shown = board.runs.filter(FILTERS[filter]);
@@ -175,7 +154,7 @@ function Runs(props: RunsProps): ReactElement {
       <Stack direction="row" gap="tiny" wrap>
         {(Object.keys(FILTERS) as Filter[]).map((id) => (
           <Pill
-            count={String(board.runs.filter(FILTERS[id]).length)}
+            count={countOf(board, id)}
             key={id}
             label={words.filters[id]}
             onPress={() => setFilter(id)}
@@ -198,7 +177,7 @@ function Runs(props: RunsProps): ReactElement {
           ]}
           label={words.runs}
           legend={LEGEND.map(([tone, word]) => ({ tone, label: words.legend[word] }))}
-          rows={shown.map((run) => rowOf(run, props, wording, moment))}
+          rows={shown.map((run) => rowOf(run, props, { wording, moment, nameOf }))}
         />
       )}
       {board.total > board.runs.length && (
@@ -210,26 +189,6 @@ function Runs(props: RunsProps): ReactElement {
       )}
     </Stack>
   );
-}
-
-/** O nome de um lugar de onde o código sai: o projeto, a branch (ou o nome) de um sandbox, a pasta. */
-export function usePlaces(project: string): {
-  readonly paths: readonly string[];
-  readonly nameOf: (path: string) => string;
-} {
-  const { board } = useWording();
-  const own = useSandboxes().of(project);
-  return {
-    paths: [project, ...own.map((sandbox) => sandbox.path)],
-    nameOf: (path) => {
-      if (path === project) return board.project;
-      const sandbox = own.find((one) => one.path === path);
-      const name = sandbox?.branch ?? sandbox?.name;
-      return name === undefined
-        ? (path.split(/[\\/]/).filter(Boolean).at(-1) ?? path)
-        : board.sandbox(name);
-    },
-  };
 }
 
 /** O topo: o nome da lista e, do lado, de onde o código sai e o botão de rodar. */

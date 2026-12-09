@@ -619,14 +619,6 @@ describe('AgentSdkAdapter.converse (session)', () => {
   });
 });
 
-/** O texto de uma mensagem da entrada do turno e a prioridade dela (a primeira não tem). */
-function said(message: SDKUserMessage): [string, string | undefined] {
-  const { content } = message.message;
-  if (typeof content === 'string') return [content, message.priority];
-  const last = content.at(-1);
-  return [last?.type === 'text' ? last.text : '', message.priority];
-}
-
 /** O `steer` antes de o turno dar o dele: aceita sem fazer nada. */
 const UNSTEERED: Steer = () => Promise.resolve(ok(true));
 
@@ -669,14 +661,14 @@ function steered(stamped: boolean): {
     (async function* () {
       assert(typeof prompt !== 'string', 'a entrada é uma fila');
       const reading = prompt[Symbol.asyncIterator]();
-      const first = await reading.next();
-      if (first.done !== true) inbox.push(first.value);
+      const first: SDKUserMessage = (await reading.next()).value;
+      inbox.push(first);
       yield STATUS;
       await steer({ text: 'use o banco de testes', images: [] });
-      const second = await reading.next();
-      if (second.done === true) return;
-      inbox.push(second.value);
-      const uuids = stamped ? [second.value.uuid ?? ''] : [];
+      const second: SDKUserMessage = (await reading.next()).value;
+      inbox.push(second);
+      // Carimbada, a resposta conta que consumiu a mensagem do meio; senão, não conta nenhuma.
+      const uuids = [second.uuid ?? ''].filter(() => stamped);
       yield Object.assign({}, STATUS, { user_message_uuids: uuids });
       yield success('primeiro');
       yield success('segundo');
@@ -685,18 +677,28 @@ function steered(stamped: boolean): {
 }
 
 describe('AgentSdkAdapter.converse (steer)', () => {
-  test('[CLAUDE-BUS-U22] a message sent in the middle enters the input at the next step and the turn ends at the result that read it', async () => {
+  test('[CLAUDE-BUS-U23] a message sent in the middle enters the input at the next step and the turn ends at the result that read it', async () => {
     const { turn, query, inbox, spent } = steered(true);
     const ended = await adapter(scripted().runner, query).converse(SUBSCRIPTION, turn, () => {});
     expect(ended).toStrictEqual({ ok: true, value: { session: 's1', ok: true } });
     expect(spent.map((one) => one.output)).toStrictEqual([1]);
-    expect(inbox.map(said)).toStrictEqual([
-      ['Faça o login', undefined],
-      ['use o banco de testes', 'next'],
+    // O uuid da mensagem do meio é sorteado: o resto dela é afirmado inteiro.
+    expect(inbox.map(({ uuid: _uuid, ...message }) => message)).toStrictEqual([
+      {
+        type: 'user',
+        message: { role: 'user', content: [{ type: 'text', text: 'Faça o login' }] },
+        parent_tool_use_id: null,
+      },
+      {
+        type: 'user',
+        message: { role: 'user', content: [{ type: 'text', text: 'use o banco de testes' }] },
+        parent_tool_use_id: null,
+        priority: 'next',
+      },
     ]);
   });
 
-  test('[CLAUDE-BUS-U23] a message the result did not read keeps the turn until the next result, with the spend of both', async () => {
+  test('[CLAUDE-BUS-U24] a message the result did not read keeps the turn until the next result, with the spend of both', async () => {
     const { turn, query, spent } = steered(false);
     await adapter(scripted().runner, query).converse(SUBSCRIPTION, turn, () => {});
     expect(spent.at(-1)).toStrictEqual({
@@ -705,10 +707,12 @@ describe('AgentSdkAdapter.converse (steer)', () => {
     });
   });
 
-  test('[CLAUDE-BUS-U24] after the turn ends a message is refused', async () => {
+  test('[CLAUDE-BUS-U25] after the turn ends a message is refused', async () => {
     const { turn, query, late } = steered(true);
     await adapter(scripted().runner, query).converse(SUBSCRIPTION, turn, () => {});
     const refused = await late();
-    expect(refused.ok ? '' : refused.error.code).toBe('turn-ending');
+    expect(refused).toStrictEqual(
+      fail({ code: 'turn-ending', message: 'O turno já estava terminando.' }),
+    );
   });
 });

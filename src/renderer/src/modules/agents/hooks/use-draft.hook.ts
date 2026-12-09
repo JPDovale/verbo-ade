@@ -292,13 +292,19 @@ export function useDraft(
       const next = models.find((model) => model.id === id);
       const target = harnesses.find((one) => one.id === next?.provider);
       if (!next || !target) return;
-      setDraft((current) => ({
-        ...current,
-        model: id,
-        effort: target.effort.options.includes(effort) ? effort : target.effort.default,
-        mcp:
-          next.provider === modelOf(current.model, models, harnesses)?.provider ? current.mcp : [],
-      }));
+      setDraft((current) => {
+        // O esforço do rascunho de agora (uma troca feita logo antes vale), não o desta renderização.
+        const kept = effortShown(current, from, harness);
+        return {
+          ...current,
+          model: id,
+          effort: target.effort.options.includes(kept) ? kept : target.effort.default,
+          mcp:
+            next.provider === modelOf(current.model, models, harnesses)?.provider
+              ? current.mcp
+              : [],
+        };
+      });
     },
     chooseEffort: (id) => {
       if (harness?.effort.options.includes(id)) setDraft((current) => ({ ...current, effort: id }));

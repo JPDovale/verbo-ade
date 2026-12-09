@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 /** Como cada casa está: cheia na cor do estado, só o contorno (veio de antes) ou tracejada (a esperar). */
 const TONES = {
@@ -16,14 +16,17 @@ const TONES = {
 
 export type MatrixTone = keyof typeof TONES;
 
-/** A largura de cada campo, quando a lista é larga o bastante para ser uma tabela. */
+/**
+ * A largura de cada campo, quando a lista é larga o bastante para ser uma tabela: a mesma no
+ * cabeçalho e em cada linha, então as colunas se alinham.
+ */
 const SIZES = {
   /** Curto: um estado, uma hora. */
-  small: '7rem',
+  small: '@3xl:w-28 @3xl:shrink-0',
   /** Até uma largura (um código), encolhendo com a janela. */
-  medium: 'minmax(0,14rem)',
+  medium: '@3xl:w-56',
   /** O que sobra (quem). */
-  fill: 'minmax(0,1fr)',
+  fill: '@3xl:flex-1',
 } as const;
 
 export interface MatrixCell {
@@ -32,14 +35,14 @@ export interface MatrixCell {
   readonly label: string;
 }
 
-export interface MatrixColumn {
+interface MatrixColumn {
   /** O nome curto, em cima da coluna (até duas letras). */
   readonly short: string;
   /** O nome inteiro, na dica. */
   readonly name: string;
 }
 
-export interface MatrixField {
+interface MatrixField {
   /** O nome do campo, no cabeçalho. */
   readonly label: string;
   readonly size: keyof typeof SIZES;
@@ -70,8 +73,8 @@ export interface MatrixProps {
 /** As casas de uma linha (e os nomes do cabeçalho): quebram entre si, nunca para os lados. */
 const CELLS = 'flex max-w-full flex-wrap gap-2';
 
-/** Larga, cada linha é uma linha de tabela nas colunas do cabeçalho; estreita, os campos quebram. */
-const TABLE = '@3xl:grid @3xl:grid-cols-(--matrix-columns)';
+/** Larga, cada linha é uma linha de tabela nas larguras do cabeçalho; estreita, os campos quebram. */
+const TABLE = '@3xl:flex-nowrap';
 
 /**
  * Uma tabela em que cada linha é pressionável (abre o que ela é): os campos dela (o estado, quem, o
@@ -80,12 +83,8 @@ const TABLE = '@3xl:grid @3xl:grid-cols-(--matrix-columns)';
  * linha quebram para baixo: nada rola para os lados.
  */
 export function Matrix({ fields, columns, rows, label, legend }: MatrixProps): ReactElement {
-  const template = [...fields.map((field) => SIZES[field.size]), 'auto'].join(' ');
   return (
-    <div
-      className="@container flex min-w-0 flex-col gap-3"
-      style={{ '--matrix-columns': template } as CSSProperties}
-    >
+    <div className="@container flex min-w-0 flex-col gap-3">
       {legend !== undefined && (
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           {legend.map((item) => (
@@ -99,10 +98,10 @@ export function Matrix({ fields, columns, rows, label, legend }: MatrixProps): R
       <div className="flex min-w-0 flex-col">
         <div
           aria-hidden
-          className={`hidden items-end gap-4 border-b border-line px-3 pb-2 text-xs text-muted ${TABLE}`}
+          className={`hidden items-end gap-4 border-b border-line px-3 pb-2 text-xs text-muted @3xl:flex ${TABLE}`}
         >
           {fields.map((field) => (
-            <span className="truncate" key={field.label}>
+            <span className={`min-w-0 truncate ${SIZES[field.size]}`} key={field.label}>
               {field.label}
             </span>
           ))}
@@ -129,8 +128,8 @@ export function Matrix({ fields, columns, rows, label, legend }: MatrixProps): R
               >
                 {row.fields.map((field, index) => (
                   <span
-                    className="flex max-w-full min-w-0 items-center gap-2"
-                    // O campo é o do cabeçalho da mesma posição.
+                    // O campo é o do cabeçalho da mesma posição, na largura dele.
+                    className={`flex max-w-full min-w-0 items-center gap-2 ${SIZES[fields[index]?.size ?? 'fill']}`}
                     key={fields[index]?.label ?? String(index)}
                   >
                     {field}

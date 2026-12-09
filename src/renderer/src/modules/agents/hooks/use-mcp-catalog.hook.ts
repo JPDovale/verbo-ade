@@ -3,7 +3,7 @@ import type { Provider } from '../../../../../shared/schemas/connection.schema';
 import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
 
 /** Um servidor MCP oferecido ao agente: a configuração e a conta (do provedor) em que ele está. */
-export interface Offered {
+interface Offered {
   readonly server: McpServer;
   readonly account: string;
 }

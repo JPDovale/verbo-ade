@@ -227,12 +227,12 @@ function judge(broken: readonly string[] = [], recording = false) {
   writeFileSync(join(scriptsDir, 'tipos.sh'), 'tsc --noEmit\n');
   const scripted = new ScriptedMock();
   supervisors.push(scripted);
+  // Gravando (`recording`), a conferência guarda cada rodada na fila de testes.
+  const rounds = new Map([[true, new RoundService(w.queue, w.git, w.clock)]]);
   const evals = new EvalsService(
     new DefinitionsRepository(new FsAdapter(scriptsDir), new FsAdapter('/')),
     scripted,
-    recording
-      ? new CheckService(w.request, w.wait, new RoundService(w.queue, w.git, w.clock))
-      : new CheckService(w.request, w.wait),
+    new CheckService(w.request, w.wait, rounds.get(recording)),
     new GroundService(new GuardService(new GitMock([]))),
   );
   return { w, scriptsDir, scripted, evals };
@@ -393,16 +393,28 @@ describe('EvalsService', () => {
     const [lint, tipos] = await results;
     expect(lint?.run).toStrictEqual(tipos?.run);
     const id = lint?.run?.id ?? '';
-    expect(w.queue.get(id)).toMatchObject({
+    expect(w.queue.get(id)).toStrictEqual({
+      id: 't-t1',
+      project: w.project,
+      source: w.project,
+      branch: 'main',
+      commit: 'foto-1',
+      tree: 'arvore-1',
+      base: null,
       status: 'failed',
       suites: ['Lint', 'Tipos'],
       requester: 'tarefa',
       agent: 'dev',
       slot: null,
+      ahead: 0,
+      created: AT,
+      started: AT,
+      finished: AT,
       results: [
-        { suite: 'Lint', status: 'passed', code: 0 },
-        { suite: 'Tipos', status: 'failed', code: 2 },
+        { suite: 'Lint', status: 'passed', code: 0, seconds: 0, tail: 'tudo certo\n' },
+        { suite: 'Tipos', status: 'failed', code: 2, seconds: 0, tail: 'a.ts(3): erro' },
       ],
+      error: null,
     });
     expect(w.queue.log(id)).toBe(
       '▸ Lint: evals/lint.sh\ntudo certo\n▸ Lint: código 0\n▸ Tipos: evals/tipos.sh\na.ts(3): erro\n▸ Tipos: código 2\n',

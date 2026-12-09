@@ -36,7 +36,7 @@ function Shown({
 }
 
 describe('OwnToolComponent', () => {
-  test('[OWNTLC-BUS-U01] a sandbox started: its name, the branch, up, and pressing opens it beside', () => {
+  test('[OWNTOO-BUS-U01] a sandbox started: its name, the branch, up, and pressing opens it beside', () => {
     document.documentElement.lang = 'pt';
     const opened: Target[] = [];
     const { container } = render(
@@ -52,7 +52,7 @@ describe('OwnToolComponent', () => {
     expect(opened).toStrictEqual([{ kind: 'sandbox', id: 'loja-e80263' }]);
   });
 
-  test('[OWNTLC-BUS-U02] while the sandbox starts, the line says so and spins', () => {
+  test('[OWNTOO-BUS-U02] while the sandbox starts, the line says so and spins', () => {
     document.documentElement.lang = 'pt';
     const { container } = render(
       <Shown done={undefined} event={tool('sandbox_start')} opened={[]} />,
@@ -61,7 +61,7 @@ describe('OwnToolComponent', () => {
     expect(container.querySelector('[data-icon="loading"]')).not.toBeNull();
   });
 
-  test('[OWNTLC-BUS-U03] tests: the run and how it ended; pressing opens the run, with the chat for its project', () => {
+  test('[OWNTOO-BUS-U03] tests: the run and how it ended; pressing opens the run, with the chat for its project', () => {
     document.documentElement.lang = 'pt';
     const opened: Target[] = [];
     const { container } = render(
@@ -73,12 +73,14 @@ describe('OwnToolComponent', () => {
     );
     const line = within(container).getByRole('button');
     expect(line.textContent).toBe('Testest-5439b490FalharamAbrir a execução');
-    expect(within(container).getByText('Falharam').className).toContain('text-danger');
+    expect(within(container).getByText('Falharam').className).toBe(
+      'shrink-0 text-xs font-medium text-danger',
+    );
     fireEvent.click(line);
     expect(opened).toStrictEqual([{ kind: 'test-run', id: 't-5439b490', chat: 'ola' }]);
   });
 
-  test('[OWNTLC-BUS-U04] waiting on a run by its id, the line already says which and opens it', () => {
+  test('[OWNTOO-BUS-U04] waiting on a run by its id, the line already says which and opens it', () => {
     document.documentElement.lang = 'pt';
     const opened: Target[] = [];
     const { container } = render(
@@ -92,7 +94,7 @@ describe('OwnToolComponent', () => {
     expect(opened).toStrictEqual([{ kind: 'test-run', id: 't-a447e7af', chat: 'ola' }]);
   });
 
-  test('[OWNTLC-BUS-U05] a pull request opened: its number, from where to where, a link to GitHub', () => {
+  test('[OWNTOO-BUS-U05] a pull request opened: its number, from where to where, a link to GitHub', () => {
     document.documentElement.lang = 'pt';
     const { container } = render(
       <Shown
@@ -106,7 +108,7 @@ describe('OwnToolComponent', () => {
     expect(link.getAttribute('href')).toBe('https://github.com/a/b/pull/393');
   });
 
-  test('[OWNTLC-BUS-U06] a tool that failed says so, with what it answered, and opens nothing', () => {
+  test('[OWNTOO-BUS-U06] a tool that failed says so, with what it answered, and opens nothing', () => {
     document.documentElement.lang = 'pt';
     const { container } = render(
       <Shown

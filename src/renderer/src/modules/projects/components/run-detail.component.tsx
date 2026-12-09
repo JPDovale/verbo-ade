@@ -10,11 +10,16 @@ import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import { useFormats } from '../../language/hooks/use-formats.hook';
 import { OutputComponent } from '../../terminal/components/output.component';
 import { useWording } from '../hooks/use-wording.hook';
-import { isLive, Suites } from './run.component';
+import { SuitesComponent } from './suites.component';
 import { VerdictComponent } from './verdict.component';
 
+/** A execução ainda anda: esperando na fila ou rodando. */
+function isLive(run: TestRun): boolean {
+  return run.status === 'queued' || run.status === 'running';
+}
+
 /** As baterias que falharam (ou passaram do limite) numa execução. */
-export function failedOf(run: TestRun): string[] {
+function failedOf(run: TestRun): string[] {
   return run.results
     .filter((result) => result.status === 'failed' || result.status === 'timeout')
     .map((result) => result.suite);
@@ -94,7 +99,9 @@ function Output({
       grow
       bar={
         <>
-          <span>{board.outputOf}</span>
+          <Text inline size="small" tone="muted">
+            {board.outputOf}
+          </Text>
           <Text inline size="small">
             {shown}
           </Text>
@@ -164,7 +171,7 @@ export function RunDetailComponent({
           {run.error}
         </Text>
       )}
-      <Suites onOutput={setSuite} run={run} />
+      <SuitesComponent onOutput={setSuite} run={run} />
       <Output onWhole={() => setSuite(undefined)} run={run} suite={suite} />
     </Stack>
   );

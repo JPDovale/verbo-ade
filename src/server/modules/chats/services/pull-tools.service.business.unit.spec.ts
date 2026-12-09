@@ -437,9 +437,7 @@ describe('PullToolsService', () => {
       body: '',
       path: '/copias/busca',
     });
-    expect(
-      github.calls.map((call) => (call.method === 'open' ? call.pull.base : call)),
-    ).toStrictEqual([
+    expect(github.calls).toStrictEqual([
       { method: 'checkout', folder: '/copias/busca' },
       {
         method: 'push',
@@ -448,7 +446,18 @@ describe('PullToolsService', () => {
         repository: 'ana/loja',
         branch: 'verbo/busca',
       },
-      'develop',
+      {
+        method: 'open',
+        home,
+        pull: {
+          repository: 'ana/loja',
+          head: 'verbo/busca',
+          base: 'develop',
+          title: 'Busca por CEP',
+          body: '',
+          draft: false,
+        },
+      },
     ]);
   });
 });

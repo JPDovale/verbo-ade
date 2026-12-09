@@ -6,7 +6,7 @@ import { useMine, type Mine } from './use-mine.hook';
 import type { Revision } from './use-revision.hook';
 
 /** A conta de um agente do projeto para a pessoa: o provedor com que ele roda e o assento. */
-export interface AgentSeat {
+interface AgentSeat {
   readonly agent: Agent;
   readonly provider: Provider;
   readonly seat: Seat;

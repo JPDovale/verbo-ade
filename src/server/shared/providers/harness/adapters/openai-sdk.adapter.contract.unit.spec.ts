@@ -719,9 +719,10 @@ describe('OpenaiSdkAdapter.converse (steer)', () => {
     const steered = [result(4, { turnId: 'tu-1' }), ended('completed')];
     const { server } = await converse(turnScript([], { 'turn/steer': steered }), turn);
     expect(await sent()).toStrictEqual({ ok: true, value: true });
-    expect(server.written).toContainEqual(
-      expect.objectContaining({
+    expect(server.written.slice(4)).toStrictEqual([
+      {
         method: 'turn/steer',
+        id: 4,
         params: {
           threadId: 'th-1',
           input: [
@@ -730,10 +731,15 @@ describe('OpenaiSdkAdapter.converse (steer)', () => {
           ],
           expectedTurnId: 'tu-1',
         },
-      }),
-    );
-    const late = await again();
-    expect(late.ok ? '' : late.error.code).toBe('not-steerable');
+      },
+    ]);
+    expect(await again()).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'not-steerable',
+        message: 'O turno do Codex ainda não começou ou já terminou.',
+      },
+    });
   });
 
   test('[CODEX-CTR-U20] a message the Codex refuses comes back with its reason', async () => {

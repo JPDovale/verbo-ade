@@ -86,7 +86,7 @@ function handler(w: ReturnType<typeof world>): SteerHandler {
 }
 
 describe('SteerHandler (validation)', () => {
-  test('[CHSTRH-VAL-U01] refuses an input without the text', async () => {
+  test('[STEER-VAL-U01] refuses an input without the text', async () => {
     expect(await dispatch(handler(world()), { id: 'c1', images: [] })).toStrictEqual({
       ok: false,
       error: {

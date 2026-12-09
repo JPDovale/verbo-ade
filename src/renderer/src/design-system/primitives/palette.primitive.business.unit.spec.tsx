@@ -27,7 +27,7 @@ describe('Palette', () => {
   test('[PALETT-BUS-U01] is a box on top of the whole app, named by its label, with the field and what was found below it', () => {
     const { container } = render(<Harness done={[]} />);
     const box = within(container).getByRole('dialog', { name: 'Search conversations' });
-    expect(box).toHaveProperty('open', true);
+    expect(box.hasAttribute('open')).toBe(true);
     expect(within(box).getByRole('searchbox', { name: 'Search conversations' }).tagName).toBe(
       'INPUT',
     );

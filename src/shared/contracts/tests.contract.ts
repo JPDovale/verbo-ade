@@ -41,6 +41,18 @@ export const testsContract = defineContract('tests', {
       suites: z.array(suiteSchema),
       runs: z.array(testRunSchema),
       total: z.number().int().min(0),
+      /**
+       * Quantas de cada filtro do quadro há entre todas (não só as `limit` primeiras): andando,
+       * falharam, pedidas pela pessoa e pedidas por agentes.
+       */
+      counts: z
+        .strictObject({
+          live: z.number().int().min(0),
+          failed: z.number().int().min(0),
+          mine: z.number().int().min(0),
+          agents: z.number().int().min(0),
+        })
+        .optional(),
     }),
   },
   /**

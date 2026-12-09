@@ -1,6 +1,9 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import type { AppError } from '../../../../../shared/kernel/error';
+import { ok } from '../../../../../shared/kernel/result';
 import type { Message } from '../hooks/use-conversation.hook';
 import { ComposerComponent } from './composer.component';
 
@@ -18,6 +21,15 @@ function receiver(error?: AppError): {
     },
   };
 }
+
+/** O servidor só com o modelo de fala, ainda por baixar (o microfone da caixa pergunta por ele). */
+beforeEach(() => {
+  window.verbo = bridgeOf(verboContracts, () =>
+    Promise.resolve(
+      ok({ name: 'Parakeet', status: 'missing', received: 0, total: 1, error: null }),
+    ),
+  );
+});
 
 describe('ComposerComponent', () => {
   test('[CHCMPC-BUS-U01] sending waits for a text; Send hands it over and empties the field', async () => {
@@ -157,7 +169,7 @@ describe('ComposerComponent', () => {
       name: 'Send now, without waiting for the turn to end',
     });
     expect(steer.hasAttribute('disabled')).toBe(true);
-    expect(view.getByRole('button', { name: 'Stop' })).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Stop' }).tagName).toBe('BUTTON');
     const field = view.getByLabelText('Message');
     expect(field.getAttribute('placeholder')).toBe(
       'Add something while the agent works… (Enter sends now)',
@@ -167,6 +179,6 @@ describe('ComposerComponent', () => {
     await view.findByText('The turn was already ending.');
     expect(steering.sent).toStrictEqual([{ text: 'Use o banco de testes', images: [] }]);
     expect(sending.sent).toStrictEqual([]);
-    expect(view.getByDisplayValue('Use o banco de testes')).toBeTruthy();
+    expect(view.getByDisplayValue('Use o banco de testes')).toBe(field);
   });
 });

@@ -97,8 +97,9 @@ describe('ContextComponent', () => {
     );
     expect(container.textContent).toBe('Context windowLíder60K / 200K · 30%Revisor12Knovo');
     const view = within(container);
-    for (const name of ['Líder', 'Revisor', 'novo'])
-      fireEvent.click(view.getByRole('button', { name }));
+    fireEvent.click(view.getByRole('button', { name: 'Líder' }));
+    fireEvent.click(view.getByRole('button', { name: 'Revisor' }));
+    fireEvent.click(view.getByRole('button', { name: 'novo' }));
     expect(container.textContent).toBe(
       'Context windowLíder60K / 200K · 30%Líder: 60K / 200K · 30%' +
         'Revisor12KRevisor: 12K' +

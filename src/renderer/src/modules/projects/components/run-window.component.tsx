@@ -6,10 +6,12 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
+import { useAskerName } from '../hooks/use-asker-name.hook';
+import { usePlaces } from '../hooks/use-places.hook';
 import { useTests, type Tests } from '../hooks/use-tests.hook';
 import { useWording } from '../hooks/use-wording.hook';
+import { AskerFaceComponent, type FaceOf } from './asker-face.component';
 import { RunDetailComponent } from './run-detail.component';
-import { usePlaces, whoOf, type FaceOf } from './tests.component';
 
 export interface RunWindowProps {
   /** A raiz do projeto da execução. */
@@ -80,7 +82,7 @@ export function RunWindowComponent({
   const { tests, run, hidden } = useRun(project, id);
   const [error, setError] = useState<string>();
   const report = (failure: AppError | undefined): void => setError(failure?.message);
-  const who = run && whoOf(run, { agents, faceOf, board: wording.board });
+  const nameOf = useAskerName(agents);
   return (
     <Window
       fill
@@ -95,13 +97,13 @@ export function RunWindowComponent({
     >
       <Sheet>
         {error !== undefined && <Text tone="danger">{error}</Text>}
-        {run === undefined || who === undefined ? (
+        {run === undefined ? (
           <Missing hidden={hidden} tests={tests} />
         ) : (
           <RunDetailComponent
-            face={who.face}
+            face={<AskerFaceComponent agents={agents} faceOf={faceOf} run={run} />}
             key={run.id}
-            name={who.name}
+            name={nameOf(run)}
             onCancel={() => void tests.cancel(run.id).then(report)}
             onRun={(suites) => void tests.run(run.source, suites).then(report)}
             place={places.nameOf(run.source)}

@@ -2314,6 +2314,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/projects/components/asker-face.component.tsx": {
+      "code": "ASKFAC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/projects/components/base.component.tsx": {
       "code": "BASE",
       "categories": {
@@ -2530,6 +2539,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/projects/components/suites.component.tsx": {
+      "code": "SUITES",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/projects/components/switcher.component.tsx": {
       "code": "PJSWTC",
       "categories": {
@@ -2550,6 +2568,15 @@
     },
     "src/renderer/src/modules/projects/components/verdict.component.tsx": {
       "code": "VERDI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-asker-name.hook.ts": {
+      "code": "PJASKN",
       "categories": {
         "business": true,
         "validation": false,
@@ -2649,6 +2676,15 @@
     },
     "src/renderer/src/modules/projects/hooks/use-place.hook.ts": {
       "code": "PJPLCH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-places.hook.ts": {
+      "code": "PJPLCS",
       "categories": {
         "business": true,
         "validation": false,

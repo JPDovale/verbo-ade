@@ -1,18 +1,18 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Disclosure } from '../../../design-system/primitives/disclosure.primitive';
-import { Dot } from '../../../design-system/primitives/dot.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Output } from '../../../design-system/primitives/output.primitive';
-import { ValueLink } from '../../../design-system/primitives/value-link.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import { useTestLog } from '../hooks/use-test-log.hook';
 import { useWording } from '../hooks/use-wording.hook';
+import { SuitesComponent } from './suites.component';
 import { VerdictComponent } from './verdict.component';
 
-export function isLive(run: TestRun): boolean {
+/** A execução ainda anda: esperando na fila ou rodando. */
+function isLive(run: TestRun): boolean {
   return run.status === 'queued' || run.status === 'running';
 }
 
@@ -21,58 +21,6 @@ function Log({ run }: { readonly run: TestRun }): ReactElement {
   const wording = useWording();
   const log = useTestLog(run.id);
   return <Output text={log === '' ? wording.noOutput : log} />;
-}
-
-/** A cor do ponto de como uma bateria terminou. */
-const TONES = {
-  passed: 'positive',
-  failed: 'danger',
-  timeout: 'danger',
-  skipped: 'idle',
-} as const;
-
-/** Uma bateria numa linha: o ponto de como está, o nome e quanto levou; abre a saída na parte dela. */
-function Suite({
-  run,
-  suite,
-  onOutput,
-}: {
-  readonly run: TestRun;
-  readonly suite: string;
-  readonly onOutput: (suite: string) => void;
-}): ReactElement {
-  const wording = useWording();
-  const result = run.results.find((one) => one.suite === suite);
-  // Sem resultado: esperando a vez enquanto a execução anda; terminada, nem rodou.
-  const without = isLive(run) ? wording.waiting : '—';
-  const state = result ? wording.suiteStatus(result.status) : without;
-  const pending = isLive(run) ? 'pending' : 'idle';
-  return (
-    <ValueLink
-      label={wording.openSuite(suite, state)}
-      mark={<Dot label={state} tone={result ? TONES[result.status] : pending} />}
-      name={suite}
-      onPress={() => onOutput(suite)}
-      value={result ? wording.took(result) : ''}
-    />
-  );
-}
-
-/** As baterias de uma execução, cada uma abrindo a saída na parte dela. */
-export function Suites({
-  run,
-  onOutput,
-}: {
-  readonly run: TestRun;
-  readonly onOutput: (suite: string) => void;
-}): ReactElement {
-  return (
-    <Stack align="stretch" gap="none">
-      {run.suites.map((suite) => (
-        <Suite key={suite} onOutput={onOutput} run={run} suite={suite} />
-      ))}
-    </Stack>
-  );
 }
 
 /** O que se vê de uma execução aberta: as baterias, o erro, cancelar e, na larga, a pasta e a saída. */
@@ -98,7 +46,7 @@ function Details({
         </Text>
       )}
       {onOutput ? (
-        <Suites onOutput={onOutput} run={run} />
+        <SuitesComponent onOutput={onOutput} run={run} />
       ) : (
         run.results.map((result) => (
           <Text

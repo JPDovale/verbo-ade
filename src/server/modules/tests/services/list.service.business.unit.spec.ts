@@ -201,7 +201,7 @@ function testRun(w: World, fields: Partial<TestRun> = {}): TestRun {
 }
 
 describe('ListService', () => {
-  test('[LIST6-BUS-U01] the board has the slots, the suites and the runs of the project, newest first', async () => {
+  test('[LIST6-BUS-U01] the board has the slots, the suites and the runs of the project, newest first, with how many of each filter', async () => {
     const w = world();
     const other = world();
     await other.request.execute({ source: other.project, suites: [], requester: null });
@@ -227,6 +227,7 @@ describe('ListService', () => {
           testRun(w),
         ],
         total: 2,
+        counts: { live: 2, failed: 0, mine: 1, agents: 1 },
       },
     });
   });
@@ -235,7 +236,13 @@ describe('ListService', () => {
     const w = world(UNTESTED);
     expect(w.board.execute(w.project)).toStrictEqual({
       ok: true,
-      value: { parallel: 0, suites: [], runs: [], total: 0 },
+      value: {
+        parallel: 0,
+        suites: [],
+        runs: [],
+        total: 0,
+        counts: { live: 0, failed: 0, mine: 0, agents: 0 },
+      },
     });
   });
 
@@ -243,7 +250,13 @@ describe('ListService', () => {
     const w = world('version: 2\n');
     expect(w.board.execute(w.project)).toStrictEqual({
       ok: true,
-      value: { parallel: 0, suites: [], runs: [], total: 0 },
+      value: {
+        parallel: 0,
+        suites: [],
+        runs: [],
+        total: 0,
+        counts: { live: 0, failed: 0, mine: 0, agents: 0 },
+      },
     });
   });
 
@@ -280,6 +293,7 @@ describe('ListService', () => {
           }),
         ],
         total: 3,
+        counts: { live: 3, failed: 0, mine: 2, agents: 1 },
       },
     });
     expect(w.board.execute(w.project, 1)).toStrictEqual({
@@ -302,6 +316,7 @@ describe('ListService', () => {
           }),
         ],
         total: 3,
+        counts: { live: 3, failed: 0, mine: 2, agents: 1 },
       },
     });
   });

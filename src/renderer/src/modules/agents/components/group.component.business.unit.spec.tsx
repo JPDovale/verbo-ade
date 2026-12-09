@@ -227,7 +227,7 @@ describe('GroupComponent', () => {
     fireEvent.keyDown(field, { key: 'Escape' });
     expect(view.queryByRole('dialog')).toBe(null);
     fireEvent.click(view.getByRole('button', { name: 'Search' }));
-    expect(view.getByRole('searchbox')).toHaveProperty('value', '');
+    expect(view.getByRole<HTMLInputElement>('searchbox').value).toBe('');
     fireEvent.click(view.getByRole('dialog'));
     expect(view.queryByRole('dialog')).toBe(null);
     fireEvent.click(view.getByRole('button', { name: 'New folder' }));

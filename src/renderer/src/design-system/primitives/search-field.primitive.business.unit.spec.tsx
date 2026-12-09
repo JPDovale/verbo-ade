@@ -37,10 +37,10 @@ describe('SearchField', () => {
     const { container } = render(<Harness typed={typed} />);
     const box = within(container).getByRole('searchbox');
     fireEvent.change(box, { target: { value: 'login' } });
-    expect(box).toHaveProperty('value', 'login');
+    expect(box.getAttribute('value')).toBe('login');
     fireEvent.keyDown(box, { key: 'Enter' });
     fireEvent.keyDown(box, { key: 'Escape' });
-    expect(box).toHaveProperty('value', '');
+    expect(box.getAttribute('value')).toBe('');
     expect(typed).toStrictEqual(['login', '']);
   });
 });

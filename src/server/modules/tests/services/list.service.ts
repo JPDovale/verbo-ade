@@ -46,6 +46,27 @@ export interface Board {
   readonly runs: readonly TestRun[];
   /** Quantas o projeto tem ao todo. */
   readonly total: number;
+  /** Quantas de cada filtro do quadro, entre todas. */
+  readonly counts: Counts;
+}
+
+/** As contagens dos filtros do quadro: andando, falharam, da pessoa e de agentes. */
+interface Counts {
+  readonly live: number;
+  readonly failed: number;
+  readonly mine: number;
+  readonly agents: number;
+}
+
+/** Os estados de quem falhou. */
+const FAILED: readonly TestRun['status'][] = ['failed', 'error'];
+
+/** Conta, entre as execuções, as de cada filtro do quadro. */
+function countsOf(runs: readonly TestRun[]): Counts {
+  const live = runs.reduce((sum, run) => sum + Number(LIVE.includes(run.status)), 0);
+  const failed = runs.reduce((sum, run) => sum + Number(FAILED.includes(run.status)), 0);
+  const mine = runs.reduce((sum, run) => sum + Number(run.requester === null), 0);
+  return { live, failed, mine, agents: runs.length - mine };
 }
 
 /** O quadro dos testes de um projeto: a receita (vagas e baterias) e a fila com as últimas execuções. */
@@ -64,6 +85,7 @@ export class ListService {
       suites: tests?.suites ?? [],
       runs: runs.slice(0, limit),
       total: runs.length,
+      counts: countsOf(runs),
     });
   }
 }

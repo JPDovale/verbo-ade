@@ -14,7 +14,7 @@ describe('Glyph', () => {
     expect(svg?.getAttribute('aria-hidden')).toBe('true');
     expect(svg?.getAttribute('data-glyph')).toBe('git-pull-request');
     expect(svg?.getAttribute('class')?.endsWith(' shrink-0 size-5')).toBe(true);
-    expect(svg?.getAttribute('class')).toContain('lucide-git-pull-request');
+    expect(svg?.getAttribute('class')).toBe('lucide lucide-git-pull-request shrink-0 size-5');
   });
 
   test('[GLYPH-BUS-U02] takes the colour of an agent and the sizes of the theme', () => {
@@ -27,6 +27,6 @@ describe('Glyph', () => {
   test('[GLYPH-BUS-U03] a name that is not an icon draws the robot', () => {
     const { container } = render(<Glyph name="nao-existe" />);
     expect(svgOf(container)?.getAttribute('data-glyph')).toBe('nao-existe');
-    expect(svgOf(container)?.getAttribute('class')).toContain('lucide-bot');
+    expect(svgOf(container)?.getAttribute('class')).toBe('lucide lucide-bot shrink-0 size-5');
   });
 });

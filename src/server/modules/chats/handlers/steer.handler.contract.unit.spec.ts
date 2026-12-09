@@ -88,11 +88,11 @@ function handler(w: ReturnType<typeof world>): SteerHandler {
 }
 
 describe('SteerHandler (contract)', () => {
-  test('[CHSTRH-CTR-U01] serves the steer operation of the chats contract', () => {
+  test('[STEER-CTR-U01] serves the steer operation of the chats contract', () => {
     expect(handler(world()).contract).toBe(chatsContract.steer);
   });
 
-  test('[CHSTRH-CTR-U02] what comes back through the IPC is the output of the contract', async () => {
+  test('[STEER-CTR-U02] what comes back through the IPC is the output of the contract', async () => {
     const w = world();
     w.turns.start('c1');
     w.turns.bindSteer('c1', () => Promise.resolve(ok(true)));

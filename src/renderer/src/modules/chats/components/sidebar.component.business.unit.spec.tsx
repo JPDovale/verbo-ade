@@ -424,11 +424,12 @@ describe('SidebarComponent (chats)', () => {
     );
     const view = within(container);
     expect(view.getAllByRole('button', { name: 'Hide who works for it' })).toHaveLength(1);
-    expect(container.textContent).toContain('testes');
+    const shown = () => linesOf(container).map((line) => line.textContent);
+    expect(shown()).toStrictEqual(['Oláclaude-opus-5-5', 'testes', 'Untitled chatgpt-6.2-sol']);
     fireEvent.click(view.getByRole('button', { name: 'Hide who works for it' }));
-    expect(container.textContent).not.toContain('testes');
+    expect(shown()).toStrictEqual(['Oláclaude-opus-5-5', 'Untitled chatgpt-6.2-sol']);
     fireEvent.click(view.getByRole('button', { name: 'Show who works for it' }));
-    expect(container.textContent).toContain('testes');
+    expect(shown()).toStrictEqual(['Oláclaude-opus-5-5', 'testes', 'Untitled chatgpt-6.2-sol']);
   });
 
   test('[CHSIDC-BUS-U07] while the agents and rooms of the place have not come, each chat is a sketch of its size', () => {
