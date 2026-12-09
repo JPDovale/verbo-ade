@@ -154,15 +154,16 @@ describe('WindowComponent', () => {
     expect(asked).toStrictEqual(['new-agent']);
   });
 
-  test('[WIND0-BUS-U02] an agent opens in edition: its badge in the header, the save (off while nothing changed) and the small buttons to maximize and close', async () => {
+  test('[WIND0-BUS-U02] an agent opens in edition: its badge and the switch to its settings in the header, the save (off while nothing changed) and the small buttons to maximize and close', async () => {
     const asked: string[] = [];
     const { container } = render(
       <Harness agents={[vega]} asked={asked} context={{ kind: 'agent', slug: 'vega' }} />,
     );
     await settled();
     const view = within(container);
-    expect(view.getByRole('banner').textContent).toBe('RevisoraVegaSave');
+    expect(view.getByRole('banner').textContent).toBe('RevisoraPromptSettingsSave');
     expect(view.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(view.getByRole('button', { name: 'Settings' }));
     expect(view.getByDisplayValue('Revisora')).toBe(view.getByLabelText('Name'));
     fireEvent.click(view.getByRole('button', { name: 'Maximize' }));
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
@@ -220,7 +221,7 @@ describe('WindowComponent', () => {
     expect(view.getByLabelText('Room name').tagName).toBe('INPUT');
   });
 
-  test('[WIND0-BUS-U07] an agent of a project says when its provider has no account here, under the prompt', async () => {
+  test('[WIND0-BUS-U07] an agent of a project says in the header when its provider has no account here', async () => {
     document.documentElement.lang = 'en';
     const answers: Record<string, unknown> = {
       'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
@@ -242,9 +243,11 @@ describe('WindowComponent', () => {
         project="/home/ana/loja"
       />,
     );
-    expect(
-      await within(container).findByText('No Claude Code account is connected here.'),
-    ).toBeInstanceOf(HTMLElement);
+    await waitFor(() =>
+      expect(within(container).getByRole('button', { name: 'Run account' }).textContent).toBe(
+        'No account',
+      ),
+    );
     unmount();
   });
 
@@ -510,6 +513,7 @@ describe('WindowComponent', () => {
       />,
     );
     const view = within(container);
+    fireEvent.click(view.getByRole('button', { name: 'Settings' }));
     expect(await view.findByText('Morning review')).toBeInstanceOf(HTMLSpanElement);
     expect(view.getByText('Triggers').tagName).toBe('P');
     fireEvent.click(view.getByRole('button', { name: 'Open the chat' }));

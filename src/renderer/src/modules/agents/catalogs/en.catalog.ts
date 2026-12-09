@@ -23,8 +23,6 @@ export interface Wording {
   readonly rounds: string;
   /** O que uma bateria de testes faz, aberta na lista. */
   readonly suiteHint: (suite: string) => string;
-  /** O título do prompt, na edição de um agente. */
-  readonly promptTitle: string;
   readonly fewerAttempts: string;
   readonly moreAttempts: string;
   readonly evalName: string;
@@ -49,10 +47,14 @@ export interface Wording {
   readonly save: string;
   /** O que foi gravado e onde. */
   readonly saved: string;
-  /** Quantas linhas o prompt tem, e que é Markdown. */
-  readonly promptLines: (count: number) => string;
-  /** A coluna do lado: os servidores MCP, os evals e os gatilhos. */
-  readonly extras: string;
+  /** As duas telas da edição: o prompt e o resto (quem ele é, ferramentas, servidores, evals, gatilhos). */
+  readonly views: Readonly<Record<'prompt' | 'settings', string>>;
+  readonly viewsLabel: string;
+  /** O botão da execução: com que conta o agente roda para a pessoa, nesta máquina. */
+  readonly execution: string;
+  readonly executionHint: string;
+  readonly chooseAccount: string;
+  readonly noAccount: string;
   /** O nome curto de cada regra de uma ferramenta, lado a lado na escolha. */
   readonly rulesShort: Readonly<Record<'ask' | 'allow' | 'deny', string>>;
   /** Abre as ferramentas de um servidor liberado, para marcar quais ele usa. */
@@ -88,14 +90,13 @@ export const enCatalog: Wording = {
   someTools: (count) => (count === 1 ? '1 tool' : `${String(count)} tools`),
   loadingTools: 'Listing the tools…',
   toolsFailed: 'Could not list the tools of this server.',
-  evals: 'Evals — run when it ends a turn',
-  noEvals: 'None yet: its work is accepted as it ends.',
+  evals: 'Evals',
+  noEvals: 'None yet.',
   attempts: (count) =>
     count === 1 ? 'Up to 1 round to pass' : `Up to ${String(count)} rounds to pass`,
   rounds: 'Rounds to pass',
   suiteHint: (suite) =>
     `Runs the ${suite} suite of the project in the test queue, with the code of the folder as it is.`,
-  promptTitle: 'Prompt',
   fewerAttempts: 'Fewer rounds',
   moreAttempts: 'More rounds',
   evalName: 'Name',
@@ -107,7 +108,7 @@ export const enCatalog: Wording = {
   addEval: 'Add eval',
   removeEval: (name) => `Remove ${name}`,
   name: 'Name',
-  description: 'Description — shows on the gallery card and to whoever delegates',
+  description: 'Description',
   iconSearch: 'Search the Lucide icons',
   changeLook: 'Change icon and colour',
   lookDone: 'Done',
@@ -115,8 +116,12 @@ export const enCatalog: Wording = {
   discard: 'Discard',
   save: 'Save',
   saved: 'Saved in the folder of the agent.',
-  promptLines: (count) => `${String(count)} ${count === 1 ? 'line' : 'lines'} · Markdown`,
-  extras: 'Servers, evals and triggers',
+  views: { prompt: 'Prompt', settings: 'Settings' },
+  viewsLabel: 'Editing',
+  execution: 'Run account',
+  executionHint: 'Only for you, on this machine',
+  chooseAccount: 'Choose account',
+  noAccount: 'No account',
   rulesShort: { ask: 'Mode', allow: 'Allowed', deny: 'Blocked' },
   chooseTools: 'Choose the tools',
   newEval: 'New eval',

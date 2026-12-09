@@ -26,16 +26,14 @@ const VEGA: Agent = {
 function Editing({
   providers,
   onConnect = () => {},
-  onRules = () => {},
 }: {
   readonly providers?: readonly string[];
   readonly onConnect?: () => void;
-  readonly onRules?: () => void;
 }) {
   const editor = useDraft([], () => 0, providers, VEGA);
   return (
     <>
-      <RunsComponent accounts={undefined} editor={editor} onConnect={onConnect} onRules={onRules} />
+      <RunsComponent editor={editor} onConnect={onConnect} />
       <output>{editor.agent?.runtime.effort ?? ''}</output>
     </>
   );
@@ -59,16 +57,14 @@ describe('RunsComponent', () => {
     expect(view.getByRole('status').textContent).toBe('max');
   });
 
-  test('[AGRUNS-BUS-U02] each permission of the harness as a small picker, and the button that opens the rule of each tool', async () => {
+  test('[AGRUNS-BUS-U02] each permission of the harness as a small picker, and the rule of each tool stays in the settings', async () => {
     document.documentElement.lang = 'en';
-    const asked: string[] = [];
-    const { container } = render(<Editing onRules={() => asked.push('rules')} />);
+    const { container } = render(<Editing />);
     await act(() => Promise.resolve());
     const view = within(container);
     expect(view.getByRole('button', { name: 'Permission mode' }).textContent).toBe('Accept edits');
     expect(view.queryByText(/Always allowed/)).toBeNull();
-    fireEvent.click(view.getByRole('button', { name: 'Tools' }));
-    expect(asked).toStrictEqual(['rules']);
+    expect(view.queryByRole('button', { name: 'Tools' })).toBeNull();
   });
 
   test('[AGRUNS-BUS-U03] without a connected account, only the way to the connections', async () => {

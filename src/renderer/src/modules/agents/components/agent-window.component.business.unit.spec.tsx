@@ -58,19 +58,21 @@ function opened(refusal: string | null = null) {
 }
 
 describe('AgentWindowComponent', () => {
-  test('[AGWIND-BUS-U01] the prompt in a box with how it runs below it, beside a wide column of servers and evals; a change says it is unsaved in the header; save writes the edited agent', async () => {
+  test('[AGWIND-BUS-U01] the prompt alone in a box with how it runs below it; the settings hold who it is and the servers; a change says it is unsaved in the header; save writes the edited agent', async () => {
     document.documentElement.lang = 'en';
     const { view, saved } = opened();
     expect(await view.findByText('Opus 5.5')).toBeInstanceOf(HTMLSpanElement);
-    const side = within(view.getByRole('complementary', { name: 'Servers, evals and triggers' }));
-    expect(side.getByText('MCP servers').tagName).toBe('P');
     const box = view.getByRole('textbox', { name: 'What this agent does' }).parentElement;
     expect(box?.contains(view.getByRole('button', { name: 'Effort' }))).toBe(true);
-    fireEvent.change(
-      view.getByLabelText('Description — shows on the gallery card and to whoever delegates'),
-      { target: { value: 'Revisa diffs.' } },
+    expect(view.queryByLabelText('Name')).toBeNull();
+    expect(view.queryByText('MCP servers')).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Settings' }));
+    expect(view.getByText('MCP servers').tagName).toBe('P');
+    expect(view.queryByRole('textbox', { name: 'What this agent does' })).toBeNull();
+    fireEvent.change(view.getByLabelText('Description'), { target: { value: 'Revisa diffs.' } });
+    expect(view.getByRole('banner').textContent).toBe(
+      'RevisoraPromptSettingsUnsaved changesDiscardSave',
     );
-    expect(view.getByRole('banner').textContent).toBe('RevisoraVegaUnsaved changesDiscardSave');
     fireEvent.click(view.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0]).toStrictEqual({ ...VEGA, description: 'Revisa diffs.' });
@@ -80,6 +82,7 @@ describe('AgentWindowComponent', () => {
     document.documentElement.lang = 'en';
     const { view } = opened('O arquivo mudou por fora.');
     expect(await view.findByText('Opus 5.5')).toBeInstanceOf(HTMLSpanElement);
+    fireEvent.click(view.getByRole('button', { name: 'Settings' }));
     fireEvent.change(view.getByLabelText('Name'), { target: { value: 'Outra' } });
     fireEvent.click(view.getByRole('button', { name: 'Discard' }));
     expect(view.getByDisplayValue('Revisora')).toBe(view.getByLabelText('Name'));

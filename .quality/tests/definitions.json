@@ -1234,15 +1234,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/design-system/primitives/workbench.primitive.tsx": {
-      "code": "WORKBE",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/agents/components/access.component.tsx": {
       "code": "AGACCC",
       "categories": {
@@ -1272,6 +1263,15 @@
     },
     "src/renderer/src/modules/agents/components/evals.component.tsx": {
       "code": "AGEVLC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/components/execution.component.tsx": {
+      "code": "AGEXEC",
       "categories": {
         "business": true,
         "validation": false,

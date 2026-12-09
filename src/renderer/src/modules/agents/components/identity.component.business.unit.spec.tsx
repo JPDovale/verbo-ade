@@ -40,16 +40,16 @@ beforeEach(() => {
 });
 
 describe('IdentityComponent', () => {
-  test('[AGIDEN-BUS-U01] the name, large, and the description of the agent, which change the draft', async () => {
+  test('[AGIDEN-BUS-U01] the name, highlighted, and the description of the agent, which change the draft', async () => {
     document.documentElement.lang = 'en';
     const { container } = render(<Editing />);
     await act(() => Promise.resolve());
     const view = within(container);
     expect(view.getByDisplayValue('Revisora')).toBe(view.getByLabelText('Name'));
     expect(
-      view.getByLabelText('Name').className.endsWith('h-10 rounded-lg text-xl font-medium'),
+      view.getByLabelText('Name').className.endsWith('h-10 rounded-md text-base font-medium'),
     ).toBe(true);
-    const description = 'Description — shows on the gallery card and to whoever delegates';
+    const description = 'Description';
     fireEvent.change(view.getByLabelText(description), { target: { value: 'Outra linha' } });
     fireEvent.change(view.getByLabelText('Name'), { target: { value: 'Chefe' } });
     expect(view.getByRole('status').textContent).toBe('Chefe|Outra linha');

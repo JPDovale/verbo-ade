@@ -69,8 +69,8 @@ function Look({
 }
 
 /**
- * Quem o agente é, no topo da edição dele: o rosto (pressioná-lo abre, logo abaixo, a escolha do
- * ícone e da cor) ao lado do nome, grande, e da descrição, a linha que o cartão da galeria mostra.
+ * Quem o agente é, no topo das configurações dele: o rosto (pressioná-lo abre, logo abaixo, a escolha
+ * do ícone e da cor) ao lado do nome e da descrição, a linha que o cartão da galeria mostra.
  */
 export function IdentityComponent({
   editor,
@@ -98,7 +98,7 @@ export function IdentityComponent({
             <TextField
               label={wording.name}
               onChange={(name) => editor.change({ name })}
-              size="title"
+              size="large"
               value={draft.name}
             />
           </Field>

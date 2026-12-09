@@ -2,19 +2,18 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { Window, type WindowMoves } from '../../../design-system/patterns/window.pattern';
 import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
+import { Segmented } from '../../../design-system/primitives/segmented.primitive';
+import { Sheet } from '../../../design-system/primitives/sheet.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
-import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import { Workbench } from '../../../design-system/primitives/workbench.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import type { Seats } from '../../projects/hooks/use-seats.hook';
-import { useWording as useProjectWording } from '../../projects/hooks/use-wording.hook';
 import { SectionComponent as TriggersComponent } from '../../triggers/components/section.component';
 import { useEditor, type AgentEditor } from '../hooks/use-editor.hook';
-import { useRuntimeLabel } from '../hooks/use-runtime-label.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { AccessComponent } from './access.component';
 import { EvalsComponent } from './evals.component';
+import { ExecutionComponent } from './execution.component';
 import { IdentityComponent } from './identity.component';
 import { PromptComponent } from './prompt.component';
 import { RulesComponent } from './rules.component';
@@ -38,15 +37,26 @@ export interface AgentWindowProps {
   readonly moves?: WindowMoves | undefined;
 }
 
-/** O cabeçalho: o rosto e o nome como estão no rascunho, o aviso do que falta salvar e o salvar. */
+type View = 'prompt' | 'settings';
+
+/**
+ * O cabeçalho: o rosto e o nome como estão no rascunho, a troca entre o prompt e as configurações, o
+ * aviso do que falta salvar, a conta da execução e o salvar.
+ */
 function Header({
   editor,
   seed,
   close,
+  view,
+  onView,
+  onConnect,
 }: {
   readonly editor: AgentEditor;
   readonly seed: string;
   readonly close: ReactNode;
+  readonly view: View;
+  readonly onView: (view: View) => void;
+  readonly onConnect: () => void;
 }): ReactElement {
   const wording = useWording();
   const { draft } = editor.draft;
@@ -54,11 +64,15 @@ function Header({
     <>
       <Avatar color={draft.color} icon={draft.icon} seed={seed} size="small" />
       <Text inline>{draft.name.trim() || seed}</Text>
-      {draft.codename !== '' && draft.codename !== draft.name.trim() && (
-        <Text inline size="small" tone="faint">
-          {draft.codename}
-        </Text>
-      )}
+      <Segmented
+        label={wording.viewsLabel}
+        onChoose={(id) => onView(id === 'settings' ? 'settings' : 'prompt')}
+        options={[
+          { id: 'prompt', name: wording.views.prompt },
+          { id: 'settings', name: wording.views.settings },
+        ]}
+        selected={view}
+      />
       <Spacer />
       {editor.dirty && (
         <>
@@ -75,6 +89,11 @@ function Header({
           {wording.saved}
         </Text>
       )}
+      <ExecutionComponent
+        account={editor.account}
+        onConnect={onConnect}
+        provider={editor.draft.harness?.id ?? ''}
+      />
       <Button
         disabled={!editor.dirty || editor.saving || !editor.draft.agent || editor.evals.loading}
         onPress={() => void editor.save()}
@@ -87,94 +106,55 @@ function Header({
   );
 }
 
-/** Os avisos da conta, embaixo da caixa: nenhuma do provedor do modelo, ou várias e nenhuma escolhida. */
-function AccountNote({
-  editor,
-  onConnect,
-}: {
-  readonly editor: AgentEditor;
-  readonly onConnect: () => void;
-}): ReactElement | null {
-  const wording = useProjectWording();
-  const { nameOf } = useRuntimeLabel();
-  const provider = nameOf(editor.draft.harness?.id ?? '');
-  if (editor.account.pending)
-    return (
-      <Text size="small" tone="danger">
-        {wording.pending}
-      </Text>
-    );
-  if (!editor.account.missing) return null;
-  return (
-    <Stack direction="row" gap="small">
-      <Text inline size="small" tone="danger">
-        {wording.noAccount(provider)}
-      </Text>
-      <Button onPress={onConnect} variant="secondary">
-        {wording.connect}
-      </Button>
-    </Stack>
-  );
-}
-
 /**
- * Um agente aberto, já em edição. À esquerda, quem ele é (o rosto, que troca o ícone e a cor, o nome,
- * a descrição) e o prompt numa caixa como a de um chat, com a linha de como ele roda embaixo (o
- * modelo com a conta, o esforço, as permissões, a regra de cada ferramenta). Numa coluna larga à
- * direita (embaixo, numa janela estreita), os servidores MCP, os evals e, num projeto, os gatilhos.
- * Um salvar só, no cabeçalho, grava tudo, a conta da pessoa junto.
+ * Um agente aberto, já em edição, em duas telas que se trocam no cabeçalho. No prompt, só a caixa,
+ * como a de um chat, com o modelo, o esforço e as permissões embaixo. Nas configurações, numa coluna:
+ * quem ele é (o rosto, o nome, a descrição), a regra de cada ferramenta, os servidores MCP, os evals
+ * e, num projeto, os gatilhos. No cabeçalho, a conta com que ele roda para a pessoa e um salvar só,
+ * que grava tudo, a conta junto.
  */
 export function AgentWindowComponent(props: AgentWindowProps): ReactElement {
-  const wording = useWording();
   const { agent, project, seats } = props;
   const editor = useEditor(agent, project, props.onSave, seats);
-  const [rules, setRules] = useState(false);
+  const [view, setView] = useState<View>('prompt');
   const { draft } = editor;
   return (
     <Window
       fill
-      header={<Header close={props.close} editor={editor} seed={agent.slug} />}
+      header={
+        <Header
+          close={props.close}
+          editor={editor}
+          onConnect={props.onConnect}
+          onView={setView}
+          seed={agent.slug}
+          view={view}
+        />
+      }
       moves={props.moves}
     >
-      <Workbench
-        main={
-          <>
-            {editor.error !== null && <Text tone="danger">{editor.error}</Text>}
-            <IdentityComponent editor={draft} seed={agent.slug} />
-            <PromptComponent
-              above={rules && <RulesComponent editor={draft} />}
-              below={
-                <>
-                  <AccountNote editor={editor} onConnect={props.onConnect} />
-                  {project !== undefined && seats && (
-                    <RuntimeComponent agent={agent} mine={seats.mine} />
-                  )}
-                </>
-              }
-              controls={
-                <RunsComponent
-                  accounts={editor.account.accounts}
-                  editor={draft}
-                  onConnect={props.onConnect}
-                  onRules={() => setRules(!rules)}
-                />
-              }
-              onChange={(prompt) => draft.change({ prompt })}
-              value={draft.draft.prompt}
-            />
-          </>
-        }
-        side={
-          <>
-            <AccessComponent editor={draft} />
-            <EvalsComponent evals={editor.evals} />
-            {project !== undefined && (
-              <TriggersComponent agent={agent} onOpen={props.onOpen} project={project} />
-            )}
-          </>
-        }
-        sideLabel={wording.extras}
-      />
+      {view === 'prompt' ? (
+        <Sheet>
+          {editor.error !== null && <Text tone="danger">{editor.error}</Text>}
+          <PromptComponent
+            controls={<RunsComponent editor={draft} onConnect={props.onConnect} />}
+            onChange={(prompt) => draft.change({ prompt })}
+            value={draft.draft.prompt}
+          />
+        </Sheet>
+      ) : (
+        <Sheet narrow>
+          {editor.error !== null && <Text tone="danger">{editor.error}</Text>}
+          <IdentityComponent editor={draft} seed={agent.slug} />
+          {project !== undefined && seats && <RuntimeComponent agent={agent} mine={seats.mine} />}
+          <RulesComponent editor={draft} />
+          <AccessComponent editor={draft} />
+          <EvalsComponent evals={editor.evals} />
+          {project !== undefined && (
+            <TriggersComponent agent={agent} onOpen={props.onOpen} project={project} />
+          )}
+        </Sheet>
+      )}
     </Window>
   );
 }

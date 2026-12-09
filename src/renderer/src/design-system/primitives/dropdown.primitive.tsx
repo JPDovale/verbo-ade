@@ -25,6 +25,11 @@ const VARIANTS = {
     button: 'h-7 max-w-48 gap-1 rounded-md px-1.5 hover:bg-line',
     popup: 'top-full left-0 mt-1.5',
   },
+  /** No canto direito do cabeçalho de uma janela: o botão do tamanho do texto, a lista embaixo, alinhada à direita. */
+  end: {
+    button: 'h-7 max-w-48 gap-1 rounded-md px-1.5 hover:bg-line',
+    popup: 'top-full right-0 mt-1.5',
+  },
   /** Dentro de uma caixa (a mensagem de um chat): o botão do tamanho do texto, a lista em cima, alinhada à esquerda. */
   chip: {
     button: 'h-7 max-w-48 gap-1 rounded-md px-1.5 hover:bg-line',
