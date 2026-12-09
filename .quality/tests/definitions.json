@@ -1207,6 +1207,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/toggle-card.primitive.tsx": {
+      "code": "TOGCRD",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/tool-line.primitive.tsx": {
       "code": "TOOLLI",
       "categories": {

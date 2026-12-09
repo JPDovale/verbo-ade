@@ -1,9 +1,12 @@
 import { useState, type ReactElement } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
 import { Button } from '../../../design-system/primitives/button.primitive';
+import { Grid } from '../../../design-system/primitives/grid.primitive';
+import { Logo } from '../../../design-system/primitives/logo.primitive';
 import { Option } from '../../../design-system/primitives/option.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
+import { ToggleCard } from '../../../design-system/primitives/toggle-card.primitive';
 import type { McpAccess } from '../../../../../shared/schemas/mcp.schema';
 import type { DraftEditor } from '../hooks/use-draft.hook';
 import { useMcpCatalog, type Tools } from '../hooks/use-mcp-catalog.hook';
@@ -65,8 +68,8 @@ function ToolList({
 }
 
 /**
- * Um servidor: marcá-lo dá acesso a todas as ferramentas dele; liberado, ao lado, quantas ele usa,
- * que abre a lista para escolher.
+ * Um servidor num cartão que se liga: o logotipo, o nome e o interruptor. Ligado, ele usa todas as
+ * ferramentas, e embaixo um botão diz quantas, abrindo a lista para escolher.
  */
 function Server({
   name,
@@ -84,41 +87,42 @@ function Server({
   const wording = useWording();
   const [open, setOpen] = useState(false);
   return (
-    <Stack align="stretch" gap="none">
-      <Stack direction="row" gap="tiny">
-        <Stack align="stretch" fill>
-          <Option
-            label={name}
-            onPress={() => {
-              if (granted) return onChange(null);
-              onChange({ server: name });
-              onInspect();
-            }}
-            selected={granted !== undefined}
-          />
+    <ToggleCard
+      label={name}
+      leading={<Logo name={name} />}
+      on={granted !== undefined}
+      onToggle={() => {
+        if (granted) return onChange(null);
+        onChange({ server: name });
+        onInspect();
+      }}
+    >
+      {granted && (
+        <Stack align="stretch" gap="none">
+          <Stack direction="row" gap="none">
+            <Button
+              icon="mcp"
+              onPress={() => {
+                setOpen(!open);
+                onInspect();
+              }}
+              variant="quiet"
+            >
+              {granted.tools === undefined
+                ? wording.allTools
+                : wording.someTools(granted.tools.length)}
+            </Button>
+          </Stack>
+          {open && <ToolList granted={granted} onChange={onChange} tools={tools} />}
         </Stack>
-        {granted && (
-          <Button
-            onPress={() => {
-              setOpen(!open);
-              onInspect();
-            }}
-            variant="quiet"
-          >
-            {granted.tools === undefined
-              ? wording.allTools
-              : wording.someTools(granted.tools.length)}
-          </Button>
-        )}
-      </Stack>
-      {granted && open && <ToolList granted={granted} onChange={onChange} tools={tools} />}
-    </Stack>
+      )}
+    </ToggleCard>
   );
 }
 
 /**
- * O acesso do agente aos servidores MCP das contas do provedor do modelo: cada servidor numa linha
- * que se marca (e os que ele já tinha, mesmo que a conta não os tenha mais).
+ * O acesso do agente aos servidores MCP das contas do provedor do modelo: cada servidor num cartão
+ * que se liga, em quantas colunas couberem (e os que ele já tinha, mesmo que a conta não os tenha mais).
  */
 export function AccessComponent({ editor }: { readonly editor: DraftEditor }): ReactElement {
   const wording = useWording();
@@ -141,16 +145,18 @@ export function AccessComponent({ editor }: { readonly editor: DraftEditor }): R
           {wording.noMcp}
         </Text>
       )}
-      {names.map((name) => (
-        <Server
-          granted={mcp.find((item) => item.server === name)}
-          key={name}
-          name={name}
-          onChange={(access) => change(name, access)}
-          onInspect={() => catalog.inspect(name)}
-          tools={catalog.tools[name]}
-        />
-      ))}
+      <Grid fluid>
+        {names.map((name) => (
+          <Server
+            granted={mcp.find((item) => item.server === name)}
+            key={name}
+            name={name}
+            onChange={(access) => change(name, access)}
+            onInspect={() => catalog.inspect(name)}
+            tools={catalog.tools[name]}
+          />
+        ))}
+      </Grid>
     </Field>
   );
 }

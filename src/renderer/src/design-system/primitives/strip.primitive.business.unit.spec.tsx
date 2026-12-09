@@ -21,4 +21,12 @@ describe('Strip', () => {
     );
     expect(container.textContent).toBe('voltar');
   });
+
+  test('[STRIP-BUS-U03] the controls of a screen sit inside the frame, without a line, aligned with the content', () => {
+    const { container } = render(<Strip variant="frame">salvar</Strip>);
+    expect(container.firstElementChild?.className).toBe(
+      'flex shrink-0 items-center gap-2 px-6 pt-5',
+    );
+    expect(container.textContent).toBe('salvar');
+  });
 });

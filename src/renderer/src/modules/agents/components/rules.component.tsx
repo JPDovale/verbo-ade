@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
-import { Grid } from '../../../design-system/primitives/grid.primitive';
 import { Segmented } from '../../../design-system/primitives/segmented.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
@@ -11,7 +10,7 @@ import { useWording } from '../hooks/use-wording.hook';
 
 /**
  * A regra de cada ferramenta do harness, nas configurações do agente: o nome e, ao lado, as três
- * escolhas (seguir o modo, sempre liberada, bloqueada), em quantas colunas couberem. Sem ferramentas
+ * escolhas (seguir o modo, sempre liberada, bloqueada), uma por linha. Sem ferramentas
  * no harness, nada.
  */
 export function RulesComponent({ editor }: { readonly editor: DraftEditor }): ReactElement | null {
@@ -22,7 +21,7 @@ export function RulesComponent({ editor }: { readonly editor: DraftEditor }): Re
   if (tools.length === 0) return null;
   return (
     <Field title={text.tools}>
-      <Grid fluid wide>
+      <Stack align="stretch" gap="small">
         {tools.map((tool) => (
           <Stack direction="row" gap="small" key={tool}>
             <Text inline mono size="small">
@@ -37,7 +36,7 @@ export function RulesComponent({ editor }: { readonly editor: DraftEditor }): Re
             />
           </Stack>
         ))}
-      </Grid>
+      </Stack>
     </Field>
   );
 }

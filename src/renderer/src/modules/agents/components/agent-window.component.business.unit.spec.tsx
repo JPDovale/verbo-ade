@@ -58,7 +58,7 @@ function opened(refusal: string | null = null) {
 }
 
 describe('AgentWindowComponent', () => {
-  test('[AGWIND-BUS-U01] the prompt alone in a box with how it runs below it; the settings hold who it is and the servers; a change says it is unsaved in the header; save writes the edited agent', async () => {
+  test('[AGWIND-BUS-U01] the prompt alone in a box with how it runs below it; the settings hold who it is and the servers; a change says it is unsaved beside the save, inside the frame; save writes the edited agent', async () => {
     document.documentElement.lang = 'en';
     const { view, saved } = opened();
     expect(await view.findByText('Opus 5.5')).toBeInstanceOf(HTMLSpanElement);
@@ -70,8 +70,9 @@ describe('AgentWindowComponent', () => {
     expect(view.getByText('MCP servers').tagName).toBe('P');
     expect(view.queryByRole('textbox', { name: 'What this agent does' })).toBeNull();
     fireEvent.change(view.getByLabelText('Description'), { target: { value: 'Revisa diffs.' } });
-    expect(view.getByRole('banner').textContent).toBe(
-      'RevisoraPromptSettingsUnsaved changesDiscardSave',
+    expect(view.getByRole('banner').textContent).toBe('Revisora');
+    expect(view.getByText('Unsaved changes').parentElement).toBe(
+      view.getByRole('button', { name: 'Save' }).parentElement,
     );
     fireEvent.click(view.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saved).toHaveLength(1));

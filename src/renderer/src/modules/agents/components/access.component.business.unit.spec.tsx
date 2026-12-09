@@ -70,14 +70,14 @@ describe('AccessComponent', () => {
     ).toBe('P');
   });
 
-  test('[AGACCC-BUS-U02] checking a server grants all its tools; the count beside it opens them, unchecking one keeps the others, all again means all; unchecking the server takes it away', async () => {
+  test('[AGACCC-BUS-U02] switching a server on grants all its tools; the count below it opens them, unchecking one keeps the others, all again means all; switching the server off takes it away', async () => {
     document.documentElement.lang = 'en';
     mainWith([GITHUB]);
     const { container } = render(<Harness />);
     const view = within(container);
     fireEvent.click(await view.findByText('github'));
     expect(container.querySelector('output')?.textContent).toBe('[{"server":"github"}]');
-    expect(view.getByRole('button', { name: 'github' }).getAttribute('aria-pressed')).toBe('true');
+    expect(view.getByRole('switch', { name: 'github' }).getAttribute('aria-checked')).toBe('true');
     fireEvent.click(view.getByRole('button', { name: 'All tools' }));
     expect((await view.findByText('create_issue')).nextElementSibling?.textContent).toBe(
       'Abre uma issue',
@@ -93,7 +93,7 @@ describe('AccessComponent', () => {
     fireEvent.click(view.getByText('merge'));
     fireEvent.click(view.getByText('All tools', { selector: 'button span' }));
     expect(container.querySelector('output')?.textContent).toBe('[{"server":"github"}]');
-    fireEvent.click(view.getByRole('button', { name: 'github' }));
+    fireEvent.click(view.getByRole('switch', { name: 'github' }));
     await waitFor(() => expect(container.querySelector('output')?.textContent).toBe('[]'));
   });
 });

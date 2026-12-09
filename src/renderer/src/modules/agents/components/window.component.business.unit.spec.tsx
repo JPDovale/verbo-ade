@@ -161,7 +161,7 @@ describe('WindowComponent', () => {
     );
     await settled();
     const view = within(container);
-    expect(view.getByRole('banner').textContent).toBe('RevisoraPromptSettingsSave');
+    expect(view.getByRole('banner').textContent).toBe('Revisora');
     expect(view.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
     fireEvent.click(view.getByRole('button', { name: 'Settings' }));
     expect(view.getByDisplayValue('Revisora')).toBe(view.getByLabelText('Name'));

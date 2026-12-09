@@ -4,6 +4,7 @@ import { Avatar } from '../../../design-system/primitives/avatar.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Segmented } from '../../../design-system/primitives/segmented.primitive';
 import { Sheet } from '../../../design-system/primitives/sheet.primitive';
+import { Strip } from '../../../design-system/primitives/strip.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
@@ -39,31 +40,45 @@ export interface AgentWindowProps {
 
 type View = 'prompt' | 'settings';
 
-/**
- * O cabeçalho: o rosto e o nome como estão no rascunho, a troca entre o prompt e as configurações, o
- * aviso do que falta salvar, a conta da execução e o salvar.
- */
+/** O cabeçalho: o rosto e o nome como estão no rascunho, e os botões de maximizar e fechar. */
 function Header({
   editor,
   seed,
   close,
-  view,
-  onView,
-  onConnect,
 }: {
   readonly editor: AgentEditor;
   readonly seed: string;
   readonly close: ReactNode;
-  readonly view: View;
-  readonly onView: (view: View) => void;
-  readonly onConnect: () => void;
 }): ReactElement {
-  const wording = useWording();
   const { draft } = editor.draft;
   return (
     <>
       <Avatar color={draft.color} icon={draft.icon} seed={seed} size="small" />
       <Text inline>{draft.name.trim() || seed}</Text>
+      <Spacer />
+      {close}
+    </>
+  );
+}
+
+/**
+ * Os controles, dentro do quadro, em cima do conteúdo: a troca entre o prompt e as configurações e,
+ * do outro lado, o aviso do que falta salvar, a conta da execução e o salvar.
+ */
+function Controls({
+  editor,
+  view,
+  onView,
+  onConnect,
+}: {
+  readonly editor: AgentEditor;
+  readonly view: View;
+  readonly onView: (view: View) => void;
+  readonly onConnect: () => void;
+}): ReactElement {
+  const wording = useWording();
+  return (
+    <Strip variant="frame">
       <Segmented
         label={wording.viewsLabel}
         onChoose={(id) => onView(id === 'settings' ? 'settings' : 'prompt')}
@@ -101,17 +116,16 @@ function Header({
       >
         {wording.save}
       </Button>
-      {close}
-    </>
+    </Strip>
   );
 }
 
 /**
- * Um agente aberto, já em edição, em duas telas que se trocam no cabeçalho. No prompt, só a caixa,
+ * Um agente aberto, já em edição, em duas telas. No prompt, só a caixa,
  * como a de um chat, com o modelo, o esforço e as permissões embaixo. Nas configurações, numa coluna:
  * quem ele é (o rosto, o nome, a descrição), a regra de cada ferramenta, os servidores MCP, os evals
- * e, num projeto, os gatilhos. No cabeçalho, a conta com que ele roda para a pessoa e um salvar só,
- * que grava tudo, a conta junto.
+ * e, num projeto, os gatilhos. Em cima do conteúdo, dentro do quadro, a troca entre as duas, a conta
+ * com que ele roda para a pessoa e um salvar só, que grava tudo, a conta junto.
  */
 export function AgentWindowComponent(props: AgentWindowProps): ReactElement {
   const { agent, project, seats } = props;
@@ -121,18 +135,10 @@ export function AgentWindowComponent(props: AgentWindowProps): ReactElement {
   return (
     <Window
       fill
-      header={
-        <Header
-          close={props.close}
-          editor={editor}
-          onConnect={props.onConnect}
-          onView={setView}
-          seed={agent.slug}
-          view={view}
-        />
-      }
+      header={<Header close={props.close} editor={editor} seed={agent.slug} />}
       moves={props.moves}
     >
+      <Controls editor={editor} onConnect={props.onConnect} onView={setView} view={view} />
       {view === 'prompt' ? (
         <Sheet>
           {editor.error !== null && <Text tone="danger">{editor.error}</Text>}

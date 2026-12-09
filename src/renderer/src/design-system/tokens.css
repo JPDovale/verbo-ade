@@ -17,12 +17,10 @@
   --spacing-composer: 60vh;
   /*
    * As grades que se ajustam à largura: os cartões (quantas colunas de pelo menos 16rem couberem; a
-   * galeria maximizada ganha colunas), os ícones de um agente (quadrados de pelo menos 2.5rem) e as
-   * linhas com um nome e uma escolha (as regras das ferramentas, de pelo menos 22rem).
+   * galeria maximizada ganha colunas) e os ícones de um agente (quadrados de pelo menos 2.5rem).
    */
   --grid-template-columns-cards: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   --grid-template-columns-glyphs: repeat(auto-fill, minmax(2.5rem, 1fr));
-  --grid-template-columns-rows: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
   /*
    * Os tokens de cor (VERBO-S020): os nomes são do Verbo ADE, os valores vêm do tema escolhido. Aqui,
    * o padrão (Verbo Dark); cada tema, abaixo, redefine todos eles.

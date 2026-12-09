@@ -79,9 +79,7 @@ describe('PaneComponent', () => {
     const { container, unmount } = render(
       <Harness onLabel={({ label }) => labels.push(label)} project="/loja" />,
     );
-    await waitFor(() =>
-      expect(container.querySelector('header')?.textContent).toBe('RevisoraPromptSettingsSave'),
-    );
+    await waitFor(() => expect(container.querySelector('header')?.textContent).toBe('Revisora'));
     expect(within(container).getAllByRole('button', { name: 'Close' })).toHaveLength(1);
     await waitFor(() => expect(labels.at(-1)).toBe('Revisora'));
     unmount();
