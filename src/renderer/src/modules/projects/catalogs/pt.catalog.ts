@@ -8,7 +8,6 @@ export const ptCatalog: Wording = {
   search: 'Pesquisar',
   searchChats: 'Pesquisar conversas',
   newFolder: 'Nova pasta',
-  place: 'Contexto',
   contexts: 'Contextos',
   browsing: 'Um agente usa o navegador',
   personal: 'Pessoal',

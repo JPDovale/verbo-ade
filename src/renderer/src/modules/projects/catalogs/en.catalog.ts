@@ -39,8 +39,6 @@ export interface Wording {
   readonly searchChats: string;
   /** O terceiro botão, num contexto: junta outra pasta a ele (uma seção nova na barra). */
   readonly newFolder: string;
-  /** O seletor da barra de título: o contexto (ou a pasta pessoal) que a barra lateral mostra. */
-  readonly place: string;
   /** A faixa de contextos da barra de título: uma aba por contexto, a que a barra lateral mostra. */
   readonly contexts: string;
   /** O sinal na aba de um contexto em que um agente mexeu no navegador. */
@@ -283,7 +281,6 @@ export const enCatalog: Wording = {
   search: 'Search',
   searchChats: 'Search conversations',
   newFolder: 'New folder',
-  place: 'Context',
   contexts: 'Contexts',
   browsing: 'An agent is using the browser',
   personal: 'Personal',

@@ -2647,15 +2647,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/projects/components/switcher.component.tsx": {
-      "code": "PJSWTC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/projects/components/tests.component.tsx": {
       "code": "TESTS",
       "categories": {
