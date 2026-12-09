@@ -8,6 +8,7 @@ import { RecordedMock } from '../../../shared/providers/containers/mocks/recorde
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
+import { LimitsRepository } from '../../machine/repositories/limits.repository';
 import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
@@ -101,6 +102,58 @@ function world() {
   };
 }
 
+/** Um projeto com a receita já preparada (só o `pnpm dev`, que roda até alguém parar). */
+function projectOf(): string {
+  const project = folder();
+  mkdirSync(join(project, '.verbo'));
+  writeFileSync(
+    join(project, '.verbo/sandbox.yaml'),
+    'version: 1\nrun: pnpm dev\nports:\n  - env: PORT\n',
+  );
+  return project;
+}
+
+/**
+ * Dois projetos, com o sandbox `a` e a vaga de testes `vaga` num e o sandbox `z` no outro, e a
+ * subida e a fila montadas como no servidor, com o limite de sandboxes da máquina dado.
+ */
+function machineWorld(sandboxes: number) {
+  const project = projectOf();
+  const other = projectOf();
+  const disk = new FsAdapter('/');
+  const records = new RecordsRepository(new FsAdapter(folder()));
+  records.put(sandboxOf(project, 'a', folder(), folder()));
+  records.put({ ...sandboxOf(project, 'vaga', folder(), folder()), kind: 'slot' });
+  records.put(sandboxOf(other, 'z', folder(), folder()));
+  const limits = new LimitsRepository(new FsAdapter(folder()));
+  limits.write({ tests: null, sandboxes, commands: null });
+  const runs = new RunsRepository();
+  const view = new ViewService(runs);
+  const table = new TableMock();
+  const compose = new YamlAdapter();
+  const docker = new RecordedMock();
+  const stage = new StageService(
+    new CopyService(disk, runs),
+    new IsolateService(disk, compose, docker),
+  );
+  const launch = new LaunchService(
+    records,
+    runs,
+    stage,
+    new RunService(runs, new ScriptedMock(), table),
+  );
+  const prepare = new PrepareService(
+    records,
+    new PlanService(new RecipesRepository(disk), disk, compose),
+    new LeaseService(records, table, docker, new MemoryLog()),
+    runs,
+    limits,
+  );
+  const start = new StartService(prepare, launch, view, new MemoryLog());
+  const waitlist = new WaitlistService(records, runs, start, limits);
+  return { runs, start, freed: new FreedService(records, waitlist) };
+}
+
 describe('FreedService', () => {
   test('[FREED-BUS-U01] a sandbox that stopped or failed opens its place to the first in the queue', async () => {
     const { project, records, runs, start, freed } = world();
@@ -138,5 +191,24 @@ describe('FreedService', () => {
       ok: false,
       error: { code: 'not-found', message: 'O sandbox outro não existe.' },
     });
+  });
+
+  test('[FREED-BUS-U05] with the limit of the machine, a sandbox that stops opens its place to the one waiting in another project', async () => {
+    const { runs, start, freed } = machineWorld(1);
+    await start.execute('a');
+    await start.execute('z');
+    expect([runs.status('z'), runs.reason('z')]).toStrictEqual(['queued', 'machine']);
+    runs.set('a', 'stopped');
+    expect(await freed.execute('a', 'stopped')).toStrictEqual({ ok: true, value: ['z'] });
+    expect(runs.status('z')).toBe('running');
+  });
+
+  test('[FREED-BUS-U06] a test slot that stops opens no place of the machine', async () => {
+    const { runs, start, freed } = machineWorld(1);
+    await start.execute('a');
+    await start.execute('z');
+    runs.set('vaga', 'stopped');
+    expect(await freed.execute('vaga', 'stopped')).toStrictEqual({ ok: true, value: [] });
+    expect(runs.status('z')).toBe('queued');
   });
 });

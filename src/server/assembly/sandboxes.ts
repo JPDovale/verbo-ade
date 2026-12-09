@@ -74,6 +74,7 @@ import { PickService } from '../modules/sandboxes/services/pick.service';
 import { ToolboxService } from '../modules/sandboxes/services/toolbox.service';
 import { WorkplaceService } from '../modules/sandboxes/services/workplace.service';
 import type { Assembled, Base } from './base';
+import type { Machine } from './machine';
 import type { Projects } from './projects';
 import { inheritedEnv, type Env } from '../shared/config/env';
 import { processTree, scriptInterpreter } from './system';
@@ -254,16 +255,22 @@ function sandboxesJob(
 
 /**
  * A subida e a parada: preparar (as portas), copiar os arquivos, isolar os composes e rodar a
- * aplicação; a fila do limite de cada projeto, que anda quando alguém sai do ar (saindo o servidor,
- * ninguém mais sobe), e a limpeza e a saúde de fundo.
+ * aplicação; a fila do limite de cada projeto e do da máquina, que anda quando alguém sai do ar ou
+ * quando o limite da máquina muda (saindo o servidor, ninguém mais sobe), e a limpeza e a saúde de
+ * fundo.
  */
-function lifecycle(base: Base, records: RecordsRepository, kit: Parts, runs: RunsRepository) {
+function lifecycle(
+  base: Base,
+  records: RecordsRepository,
+  kit: Parts,
+  { runs, limits }: { readonly runs: RunsRepository; readonly limits: Machine['limits'] },
+) {
   const { docker, copies } = kit;
   const view = new SandboxViewService(runs);
   const run = new RunService(runs, kit.supervisor, kit.ports);
   const isolate = new IsolateService(base.disk, kit.compose, docker);
   const stage = new StageService(new CopyService(base.disk, runs), isolate);
-  const prepare = new PrepareService(records, kit.plans, kit.lease, runs);
+  const prepare = new PrepareService(records, kit.plans, kit.lease, runs, limits);
   const launch = new LaunchService(records, runs, stage, run);
   const start = new StartSandboxService(prepare, launch, view, base.log);
   const stop = new StopSandboxService(records, runs, view, docker);
@@ -273,23 +280,17 @@ function lifecycle(base: Base, records: RecordsRepository, kit: Parts, runs: Run
     new DiscardService(base.git, copies, docker),
     stop,
   );
-  const waitlist = new WaitlistService(records, runs, start);
+  const waitlist = new WaitlistService(records, runs, start, limits);
   const freed = new FreedService(records, waitlist);
   const queue = { open: true };
-  runs.watch((id, status) => {
+  const moving = (step: () => Promise<unknown>, message: string): void => {
     if (!queue.open) return;
-    background(
-      () => freed.execute(id, status),
-      (error) => {
-        base.log.write({
-          level: 'error',
-          scope: 'sandboxes',
-          message: 'A vaga liberada lançou.',
-          error,
-        });
-      },
-    );
-  });
+    background(step, (error) => {
+      base.log.write({ level: 'error', scope: 'sandboxes', message, error });
+    });
+  };
+  runs.watch((id, status) => moving(() => freed.execute(id, status), 'A vaga liberada lançou.'));
+  limits.watch(() => moving(() => waitlist.execute(), 'A fila do limite da máquina lançou.'));
   const sweep = new SweepService(
     records,
     runs,
@@ -337,12 +338,13 @@ function workplaces(
 export function sandboxes(
   base: Base,
   { branches }: Pick<Projects, 'branches'>,
+  { limits }: Machine,
 ): Assembled<Sandboxes> {
   const records = new RecordsRepository(base.documents, base.transport);
   const runs = new RunsRepository(base.clock, base.transport);
   const kit = parts(base, records);
   const { recipes, docker } = kit;
-  const live = lifecycle(base, records, kit, runs);
+  const live = lifecycle(base, records, kit, { runs, limits });
   const { view, stop, start } = live;
   const tasks = workplaces(base, records, kit.copies, { branches });
   const register = new RegisterService(records, base.git, kit.copies, base.clock);

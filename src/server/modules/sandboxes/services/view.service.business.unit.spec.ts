@@ -79,4 +79,24 @@ describe('ViewService', () => {
     runs.set('loja-t1', 'stopped');
     expect(view.execute(RECORD).health).toBe(undefined);
   });
+
+  test('[VIEW-BUS-U06] in the queue, with a limit of the machine, the sandbox shows why it waits now', () => {
+    const runs = new RunsRepository();
+    runs.set('loja-t1', 'queued');
+    runs.wait('loja-t1', 'machine');
+    expect(new ViewService(runs).execute(RECORD)).toStrictEqual({
+      id: 'loja-t1',
+      kind: 'sandbox',
+      project: '/repos/loja',
+      name: 'Loja',
+      path: '/sandboxes/loja-t1',
+      from: 'main',
+      branch: 'loja',
+      ports: { API_PORT: 20000, WEB_PORT: 20001 },
+      status: 'queued',
+      url: 'http://localhost:20001',
+      error: null,
+      waitsFor: 'machine',
+    });
+  });
 });

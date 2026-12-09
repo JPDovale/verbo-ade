@@ -8,6 +8,7 @@ import { RecordedMock } from '../../../shared/providers/containers/mocks/recorde
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
+import { LimitsRepository } from '../../machine/repositories/limits.repository';
 import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
@@ -117,6 +118,67 @@ function world() {
   };
 }
 
+/** Um projeto com a receita já preparada (só o `pnpm dev`, que roda até alguém parar). */
+function projectOf(): string {
+  const project = folder();
+  mkdirSync(join(project, '.verbo'));
+  writeFileSync(
+    join(project, '.verbo/sandbox.yaml'),
+    'version: 1\nrun: pnpm dev\nports:\n  - env: PORT\n',
+  );
+  return project;
+}
+
+/**
+ * Dois projetos, `a` (sandboxes `a1`, `a2` e `a3`) e `b` (`b1` e `b2`), e a subida, a parada, a fila
+ * e os limites da máquina (com o de sandboxes dado) montados como no servidor: a fila anda quando
+ * alguém sai do ar e quando os limites mudam.
+ */
+function machineWorld(sandboxes: number) {
+  const a = projectOf();
+  const b = projectOf();
+  const disk = new FsAdapter('/');
+  const records = new RecordsRepository(new FsAdapter(folder()));
+  records.put(sandboxOf(a, 'a1', folder(), folder()));
+  records.put(sandboxOf(a, 'a2', folder(), folder()));
+  records.put(sandboxOf(a, 'a3', folder(), folder()));
+  records.put(sandboxOf(b, 'b1', folder(), folder()));
+  records.put(sandboxOf(b, 'b2', folder(), folder()));
+  const limits = new LimitsRepository(new FsAdapter(folder()));
+  limits.write({ tests: null, sandboxes, commands: null });
+  const runs = new RunsRepository();
+  const view = new ViewService(runs);
+  const table = new TableMock();
+  const compose = new YamlAdapter();
+  const docker = new RecordedMock();
+  const plans = new PlanService(new RecipesRepository(disk), disk, compose);
+  const stage = new StageService(
+    new CopyService(disk, runs),
+    new IsolateService(disk, compose, docker),
+  );
+  const run = new RunService(runs, new ScriptedMock(), table);
+  const prepare = new PrepareService(
+    records,
+    plans,
+    new LeaseService(records, table, docker, new MemoryLog()),
+    runs,
+    limits,
+  );
+  const launch = new LaunchService(records, runs, stage, run);
+  const start = new StartService(prepare, launch, view, new MemoryLog());
+  const waitlist = new WaitlistService(records, runs, start, limits);
+  const freed = new FreedService(records, waitlist);
+  runs.watch((id, status) => void freed.execute(id, status));
+  limits.watch(() => void waitlist.execute());
+  const stop = new StopService(records, runs, view, docker);
+  return { a, records, runs, limits, start, stop };
+}
+
+/** O limite de sandboxes da máquina, gravado (os outros, sem limite). */
+function machineLimit(limits: LimitsRepository, sandboxes: number | null): void {
+  limits.write({ tests: null, sandboxes, commands: null });
+}
+
 describe('WaitlistService', () => {
   test('[WAITL-BUS-U01] past the limit of the project a sandbox waits in the queue, and goes up when one stops', async () => {
     const { project, records, runs, start, stop } = world();
@@ -163,5 +225,89 @@ describe('WaitlistService', () => {
     await start.execute('b');
     expect(await waitlist.execute('/repos/outro')).toStrictEqual({ ok: true, value: [] });
     expect(runs.status('b')).toBe('queued');
+  });
+
+  test('[WAITL-BUS-U05] the limit of the machine holds the sandbox of another project with room: it waits for the machine', async () => {
+    const { runs, start } = machineWorld(1);
+    await start.execute('a1');
+    expect((await start.execute('b1')).ok && runs.status('b1')).toBe('queued');
+    expect([runs.status('a1'), runs.reason('b1')]).toStrictEqual(['running', 'machine']);
+  });
+
+  test('[WAITL-BUS-U06] stopping a sandbox in one project brings up the one waiting in another', async () => {
+    const { runs, start, stop } = machineWorld(1);
+    await start.execute('a1');
+    await start.execute('b1');
+    await stop.execute('a1');
+    await settle();
+    expect([runs.status('a1'), runs.status('b1'), runs.reason('b1')]).toStrictEqual([
+      'stopped',
+      'running',
+      undefined,
+    ]);
+  });
+
+  test('[WAITL-BUS-U07] the oldest waiting is skipped while its own project is at its limit, and the next one goes up', async () => {
+    const { a, records, runs, start, stop } = machineWorld(2);
+    records.setLimit(a, 1);
+    await start.execute('a1');
+    await start.execute('b1');
+    await start.execute('a2');
+    await start.execute('a3');
+    await start.execute('b2');
+    expect(runs.waiting()).toStrictEqual(['a2', 'a3', 'b2']);
+    expect([runs.reason('a2'), runs.reason('a3'), runs.reason('b2')]).toStrictEqual([
+      'project',
+      'project',
+      'machine',
+    ]);
+    await stop.execute('b1');
+    await settle();
+    expect(runs.waiting()).toStrictEqual(['a2', 'a3']);
+    expect(runs.status('b2')).toBe('running');
+  });
+
+  test('[WAITL-BUS-U08] lowering the limit of the machine stops nothing, and raising or clearing it brings up the ones waiting', async () => {
+    const { runs, limits, start } = machineWorld(2);
+    await start.execute('a1');
+    await start.execute('b1');
+    machineLimit(limits, 1);
+    await settle();
+    await start.execute('a2');
+    await start.execute('b2');
+    expect([runs.status('a1'), runs.status('b1'), runs.status('a2')]).toStrictEqual([
+      'running',
+      'running',
+      'queued',
+    ]);
+    machineLimit(limits, 3);
+    await settle();
+    expect([runs.status('a2'), runs.status('b2')]).toStrictEqual(['running', 'queued']);
+    machineLimit(limits, null);
+    await settle();
+    expect([runs.status('b2'), runs.reason('b2')]).toStrictEqual(['running', undefined]);
+  });
+
+  test('[WAITL-BUS-U09] the reason goes from the project to the machine and back, as the places and the limits change', async () => {
+    const { a, records, runs, limits, start, stop } = machineWorld(3);
+    records.setLimit(a, 1);
+    await start.execute('a1');
+    await start.execute('b1');
+    await start.execute('b2');
+    await start.execute('a2');
+    await start.execute('a3');
+    expect([runs.reason('a2'), runs.reason('a3')]).toStrictEqual(['project', 'project']);
+    machineLimit(limits, 2);
+    await settle();
+    await stop.execute('a1');
+    await settle();
+    expect([runs.reason('a2'), runs.reason('a3')]).toStrictEqual(['machine', 'machine']);
+    machineLimit(limits, 3);
+    await settle();
+    expect([runs.status('a2'), runs.status('a3'), runs.reason('a3')]).toStrictEqual([
+      'running',
+      'queued',
+      'project',
+    ]);
   });
 });

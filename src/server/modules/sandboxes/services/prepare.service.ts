@@ -1,6 +1,8 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
+import type { WaitsFor } from '../../../../shared/schemas/machine.schema';
 import type { SandboxRecord, SandboxStatus } from '../../../../shared/schemas/sandbox.schema';
+import type { LimitsPort } from '../../machine/public.port';
 import type { RecordsRepository } from '../repositories/records.repository';
 import type { RunsRepository } from '../repositories/runs.repository';
 import type { LeaseService } from './lease.service';
@@ -8,9 +10,6 @@ import type { Plan, PlanService } from './plan.service';
 
 /** Os estados de quem já está subindo, no ar ou parando: pedir de novo não muda nada. */
 const BUSY: readonly SandboxStatus[] = ['preparing', 'starting', 'running', 'stopping'];
-
-/** Os estados que ocupam uma vaga do limite do projeto: preparando, subindo ou no ar. */
-const UP: readonly SandboxStatus[] = ['preparing', 'starting', 'running'];
 
 /** Um sandbox pronto para subir (com as portas e o plano), ou um que já está ocupado (`null`). */
 export interface Prepared {
@@ -22,8 +21,8 @@ export interface Prepared {
  * Deixa um sandbox pronto para subir: faz o plano (a receita do projeto e as portas dos composes
  * dela) e reserva as portas dele (as que ele já tinha ficam, se ainda livres). Um sandbox que já
  * está subindo, no ar ou parando volta como está, sem plano. Com o projeto já no limite de sandboxes
- * no ar (o desta máquina), ele vai para a fila (ou fica nela, no mesmo lugar), sem plano: sobe quando
- * uma vaga abrir.
+ * no ar (o desta máquina), ou com a máquina no limite dela (somando todos os projetos), ele vai para
+ * a fila (ou fica nela, no mesmo lugar), sem plano, com o motivo: sobe quando uma vaga abrir.
  * Pedir para subir conta como uso do sandbox.
  */
 export class PrepareService {
@@ -32,6 +31,8 @@ export class PrepareService {
     private readonly plans: PlanService,
     private readonly lease: LeaseService,
     private readonly runs: RunsRepository,
+    /** Os limites da máquina (sem eles, nenhum: só os dos projetos). */
+    private readonly limits?: LimitsPort,
   ) {}
 
   async execute(id: string): Promise<Result<Prepared, AppError>> {
@@ -39,10 +40,12 @@ export class PrepareService {
     if (!record.ok) return record;
     this.runs.touch(id);
     if (BUSY.includes(this.runs.status(id))) return ok({ record: record.value, plan: null });
-    const full = this.full(record.value);
-    if (!full.ok) return full;
-    if (full.value) {
+    const machine = this.limits?.limit('sandboxes') ?? null;
+    const barred = this.barrier(record.value, machine);
+    if (!barred.ok) return barred;
+    if (barred.value !== null) {
       this.runs.set(id, 'queued');
+      this.runs.wait(id, machine === null ? undefined : barred.value);
       return ok({ record: record.value, plan: null });
     }
     const plan = this.plans.execute(record.value);
@@ -71,21 +74,20 @@ export class PrepareService {
     return ok({ record: leased.value, plan: plan.value });
   }
 
-  /** Se o projeto do sandbox já tem o limite de sandboxes no ar (as vagas de testes não contam). */
-  private full(record: SandboxRecord): Result<boolean, AppError> {
-    // As vagas da fila de testes têm o próprio limite (o `parallel` da receita).
-    if (record.kind === 'slot') return ok(false);
-    const limit = this.records.limit(record.project);
-    if (!limit.ok || limit.value === null) return limit.ok ? ok(false) : limit;
+  /**
+   * O que barra o sandbox de subir agora: o limite do projeto ou o da máquina (as vagas de testes não
+   * contam: têm o próprio limite, o `parallel` da receita); `null`, ele cabe.
+   */
+  private barrier(
+    record: SandboxRecord,
+    machine: number | null,
+  ): Result<WaitsFor | null, AppError> {
+    if (record.kind === 'slot') return ok(null);
+    const project = this.records.limit(record.project);
+    if (!project.ok) return project;
+    if (project.value === null && machine === null) return ok(null);
     const all = this.records.all();
     if (!all.ok) return all;
-    const up = all.value.filter(
-      (other) =>
-        other.id !== record.id &&
-        other.project === record.project &&
-        other.kind !== 'slot' &&
-        UP.includes(this.runs.status(other.id)),
-    );
-    return ok(up.length >= limit.value);
+    return ok(this.runs.barrier(record, all.value, { project: project.value, machine }));
   }
 }

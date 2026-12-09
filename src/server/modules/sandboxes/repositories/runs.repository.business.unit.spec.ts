@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
+import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { RecordedMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 import type { Supervised } from '../../../shared/providers/supervisor/supervisor.provider';
 import { RunsRepository } from './runs.repository';
 
@@ -140,4 +142,79 @@ describe('RunsRepository', () => {
     runs.heal('loja-t1', 'PORT', true);
     expect(runs.health('loja-t1')).toStrictEqual({});
   });
+
+  test('[RUNS-BUS-U13] the barrier of a sandbox: its project at the limit, or only the machine, counting the ones going up or up in every project', () => {
+    const runs = new RunsRepository();
+    const a2 = recordOf('a2', '/repos/a');
+    const b2 = recordOf('b2', '/repos/b');
+    const all = [recordOf('a1', '/repos/a'), a2, recordOf('b1', '/repos/b'), b2];
+    runs.set('a1', 'running');
+    runs.set('b1', 'preparing');
+    expect(runs.barrier(a2, all, { project: 1, machine: 5 })).toBe('project');
+    expect(runs.barrier(b2, all, { project: 1, machine: 2 })).toBe('project');
+    expect(runs.barrier(b2, all, { project: 2, machine: 2 })).toBe('machine');
+    expect(runs.barrier(a2, all, { project: null, machine: 3 })).toBe(null);
+    expect(runs.barrier(a2, all, { project: null, machine: null })).toBe(null);
+  });
+
+  test('[RUNS-BUS-U14] the slots of the tests and the sandbox itself hold no place in the limit', () => {
+    const runs = new RunsRepository();
+    const slot = { ...recordOf('tests-a-1', '/repos/a'), kind: 'slot' as const };
+    const own = recordOf('a1', '/repos/a');
+    const all = [slot, own];
+    runs.set('tests-a-1', 'running');
+    runs.set('a1', 'running');
+    expect(runs.barrier(own, all, { project: 1, machine: 1 })).toBe(null);
+    expect(runs.barrier(slot, all, { project: 1, machine: 1 })).toBe(null);
+  });
+
+  test('[RUNS-BUS-U15] the reason of a sandbox in the queue is told to the clients only when it changes, without touching the state', () => {
+    const transport = new RecordedMock();
+    const runs = new RunsRepository(undefined, transport);
+    const heard: string[] = [];
+    runs.watch((id) => heard.push(id));
+    runs.set('a2', 'queued');
+    runs.wait('a2', 'project');
+    runs.wait('a2', 'project');
+    runs.wait('a2', 'machine');
+    runs.wait('a2', 'project');
+    runs.wait('b1', 'machine');
+    expect(runs.reason('a2')).toBe('project');
+    expect(runs.reason('b1')).toBe(undefined);
+    expect(heard).toStrictEqual(['a2']);
+    expect(transport.published).toStrictEqual([
+      { name: 'sandboxes:changed', data: { id: 'a2' } },
+      { name: 'sandboxes:changed', data: { id: 'a2' } },
+      { name: 'sandboxes:changed', data: { id: 'a2' } },
+      { name: 'sandboxes:changed', data: { id: 'a2' } },
+    ]);
+  });
+
+  test('[RUNS-BUS-U16] leaving the queue forgets the reason, and without a limit of the machine there is none', () => {
+    const runs = new RunsRepository();
+    runs.set('a2', 'queued');
+    runs.wait('a2', 'machine');
+    runs.set('a2', 'preparing');
+    expect(runs.reason('a2')).toBe(undefined);
+    runs.set('a3', 'queued');
+    runs.wait('a3', undefined);
+    expect(runs.reason('a3')).toBe(undefined);
+  });
 });
+
+/** Um sandbox do projeto dado. */
+function recordOf(id: string, project: string): SandboxRecord {
+  return {
+    id,
+    project,
+    name: id,
+    path: `${project}-${id}`,
+    from: 'main',
+    branch: id,
+    ports: {},
+    open: null,
+    prepared: true,
+    created: '2026-12-01T10:00:00.000Z',
+    kind: 'sandbox',
+  };
+}
