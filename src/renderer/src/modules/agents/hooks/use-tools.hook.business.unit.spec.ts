@@ -1,12 +1,20 @@
 import { act, renderHook } from '@testing-library/react';
+import { useReducer } from 'react';
 import { describe, expect, test } from 'vitest';
+import { tilesReducer } from '../reducers/tiles.reducer';
 import { useTiles } from './use-tiles.hook';
 import { useTools } from './use-tools.hook';
 
 /** As janelas do lugar dado, com as abas de verdade. */
 function toolsOf(root: string | undefined, title: string) {
   return renderHook(() => {
-    const tiles = useTiles();
+    const [state, dispatch] = useReducer(tilesReducer, {
+      columns: [['w0']],
+      frames: { w0: { tabs: ['t0'], active: 't0' } },
+      contexts: { t0: { kind: 'welcome' } },
+      next: 1,
+    });
+    const tiles = useTiles(state, dispatch);
     return {
       tiles,
       tools: useTools({ root, sandboxes: [], folders: [], header: { title } }, tiles),

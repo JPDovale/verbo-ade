@@ -1720,6 +1720,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/agents/reducers/desks.reducer.ts": {
+      "code": "DESKS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/agents/reducers/tiles.reducer.ts": {
       "code": "TILES",
       "categories": {
@@ -2440,6 +2449,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/projects/components/contexts.component.tsx": {
+      "code": "CONT1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/projects/components/count.component.tsx": {
       "code": "COUNT",
       "categories": {
@@ -2676,6 +2694,15 @@
     },
     "src/renderer/src/modules/projects/hooks/use-containers.hook.ts": {
       "code": "USECNT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-contexts.hook.ts": {
+      "code": "USECON",
       "categories": {
         "business": true,
         "validation": false,

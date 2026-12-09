@@ -51,8 +51,8 @@ export class ScriptedMock extends BrowserProvider {
     return this.answer(['go', tab, to]);
   }
 
-  override place(bounds: Bounds | null): Result<BrowserState, AppError> {
-    return this.answer(['place', bounds]);
+  override place(bounds: Bounds | null, tab: TabId | null): Result<BrowserState, AppError> {
+    return this.answer(['place', bounds, tab]);
   }
 
   override perform(command: BrowserCommand): Promise<Result<BrowserReply, AppError>> {

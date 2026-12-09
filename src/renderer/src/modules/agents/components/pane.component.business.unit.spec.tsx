@@ -1,4 +1,5 @@
 import { render, waitFor, within } from '@testing-library/react';
+import { useReducer } from 'react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
@@ -8,8 +9,20 @@ import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import { useRevision } from '../../projects/hooks/use-revision.hook';
 import { usePlan } from '../../rooms/hooks/use-plan.hook';
 import { useDraft } from '../hooks/use-draft.hook';
+import { tilesReducer } from '../reducers/tiles.reducer';
 import { useTiles } from '../hooks/use-tiles.hook';
 import { PaneComponent } from './pane.component';
+
+/** Uma mesa só, guardada aqui, nas boas-vindas: a vista dela muda pelo layout. */
+function useDeskTiles() {
+  const [state, dispatch] = useReducer(tilesReducer, {
+    columns: [['w0']],
+    frames: { w0: { tabs: ['t0'], active: 't0' } },
+    contexts: { t0: { kind: 'welcome' } },
+    next: 1,
+  });
+  return useTiles(state, dispatch);
+}
 
 const vega: Agent = {
   slug: 'vega',
@@ -50,13 +63,22 @@ function Harness({
   readonly project: string;
   readonly onLabel?: (label: { readonly label: string }) => void;
 }) {
-  const tiles = useTiles();
+  const tiles = useDeskTiles();
   const editor = useDraft([]);
   const plan = usePlan([]);
   const revision = useRevision();
   return (
     <PaneComponent
+      browser={{
+        key: '',
+        ownerOf: () => '',
+        claimed: {},
+        claim: () => {},
+        last: undefined,
+        remember: () => {},
+      }}
       chats={undefined}
+      context=""
       connected
       connections={{ status: 'loading' }}
       editor={editor}

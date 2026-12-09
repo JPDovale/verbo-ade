@@ -17,6 +17,7 @@ interface Call {
  */
 const QUIET: Record<string, unknown> = {
   'browser:state': ok({ tabs: [], active: null, driven: 0 }),
+  'browser:place': ok({ tabs: [], active: null, driven: 0 }),
   'updates:state': ok({
     status: 'idle',
     current: '1.0.0',
@@ -78,6 +79,53 @@ const HARNESSES: Record<string, unknown> = {
   'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
 };
 
+const SHOP = '/home/ana/loja';
+
+/** Um chat da pasta dada (a Pessoal, sem ela). */
+function chatOf(id: string, title: string, project?: string) {
+  return { id, title, runtime: CHAT_RUNTIME, createdAt: '2026-11-27T09:00:00.000Z', project };
+}
+
+/** O que o app relê com a loja aberta, os chats dados e um sandbox da loja (o login). */
+function withShop(chats: readonly unknown[], extra: Record<string, unknown> = {}) {
+  return mainAnswering({
+    ...answers,
+    'projects:list': ok({ projects: [{ path: SHOP, name: 'Loja', person: 'ana' }], invalid: [] }),
+    'chats:list': ok({ chats, invalid: [] }),
+    'sandboxes:recipe': ok({ text: 'version: 1\n', suggested: '' }),
+    'sandboxes:list': ok({
+      sandboxes: [
+        {
+          id: 'login',
+          kind: 'sandbox',
+          project: SHOP,
+          name: 'Login',
+          path: '/home/ana/.verbo-ade/sandboxes/login',
+          from: 'main',
+          branch: 'sandbox/login',
+          ports: {},
+          status: 'stopped',
+          url: null,
+          error: null,
+        },
+      ],
+    }),
+    ...extra,
+  });
+}
+
+/** O texto do cabeçalho de cada janela à mostra (sem as das mesas e abas escondidas), na ordem. */
+function windowsOf(container: HTMLElement): (string | null)[] {
+  return Array.from(container.querySelectorAll('header'))
+    .filter((header) => header.closest('[hidden]') === null)
+    .map((header) => header.textContent);
+}
+
+/** O estado de um chat, como o servidor o apura. */
+function statusOf(id: string, status: string) {
+  return { id, status, busy: false, blocked: null, lastAt: '2026-11-27T09:00:00.000Z' };
+}
+
 describe('AppView', () => {
   test('[SHAPPV-BUS-U10] with a project chosen next to the brand, the activity bar gives its windows, with no metrics', async () => {
     const project = '/home/ana/Loja';
@@ -90,8 +138,7 @@ describe('AppView', () => {
     });
     const view = within(render(<AppView />).container);
     expect(view.queryByRole('button', { name: 'Tests of Loja' })).toBe(null);
-    fireEvent.click(await view.findByRole('button', { name: 'Context' }));
-    fireEvent.click(view.getByText('ana'));
+    fireEvent.click(await view.findByTitle('Loja'));
     expect((await view.findByRole('button', { name: 'Tests of Loja' })).tagName).toBe('BUTTON');
     expect(view.getByRole('button', { name: 'Command queue of Loja' }).tagName).toBe('BUTTON');
     expect(view.queryByRole('button', { name: 'Metrics for Loja' })).toBe(null);
@@ -238,13 +285,11 @@ describe('AppView', () => {
     const view = within(container);
     expect(await view.findByText('Do dia a dia')).toBeInstanceOf(HTMLElement);
     expect(view.queryByText('Da loja')).toBe(null);
-    const project = view.getByRole('button', { name: 'Context' });
-    expect(project.textContent).toBe('Personal');
-    fireEvent.click(project);
-    fireEvent.click(view.getByText('ana'));
+    expect(view.getByTitle('Personal').getAttribute('aria-current')).toBe('page');
+    fireEvent.click(view.getByTitle('Loja'));
     expect(await view.findByText('Da loja')).toBeInstanceOf(HTMLElement);
     expect(view.queryByText('Do dia a dia')).toBe(null);
-    expect(project.textContent).toBe('Loja');
+    expect(view.getByTitle('Loja').getAttribute('aria-current')).toBe('page');
     const inputsOf = (channel: string): string[] =>
       calls.filter((call) => call.channel === channel).map((call) => JSON.stringify(call.input));
     const loja = JSON.stringify({ project: shop });
@@ -259,7 +304,7 @@ describe('AppView', () => {
     unmount();
     const again = within(render(<AppView />).container);
     expect(await again.findByText('Da loja')).toBeInstanceOf(HTMLElement);
-    expect(again.getByRole('button', { name: 'Context' }).textContent).toBe('Loja');
+    expect(again.getByTitle('Loja').getAttribute('aria-current')).toBe('page');
   });
 
   test('[SHAPPV-BUS-U09] the browser button of the activity bar opens its window, which stays after a visit to the Settings', async () => {
@@ -301,5 +346,95 @@ describe('AppView', () => {
     expect(document.documentElement.dataset['theme']).toBe('nord');
     expect(within(next.container).getByText('Boas-vindas ao Verbo ADE').tagName).toBe('P');
     next.unmount();
+  });
+
+  test('[SHAPPV-BUS-U12] switching the tab of the context hides the windows of the other and shows the ones of this one, as they were', async () => {
+    withShop([]);
+    const { container } = render(<AppView />);
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'Agents and rooms of Personal' }));
+    await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Agents and rooms']));
+    fireEvent.click(view.getByTitle('Loja'));
+    await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Verbo ADE']));
+    expect(view.getByText('Welcome to Verbo ADE').closest('[hidden]')).toBe(null);
+    fireEvent.click(view.getByRole('button', { name: 'Tests of Loja' }));
+    expect(windowsOf(container)).toStrictEqual(['Tests']);
+    fireEvent.click(view.getByTitle('Personal'));
+    expect(windowsOf(container)).toStrictEqual(['Agents and rooms']);
+    expect(view.queryByRole('button', { name: 'Tests of Loja' })).toBe(null);
+  });
+
+  test('[SHAPPV-BUS-U13] a chat of a sandbox (worktree) of the current context opens in it, and only there', async () => {
+    withShop([chatOf('rota', 'Rotas novas', '/home/ana/.verbo-ade/sandboxes/login')]);
+    localStorage.setItem('verbo-ade.place', SHOP);
+    const { container } = render(<AppView />);
+    const view = within(container);
+    fireEvent.click(await view.findByText('Rotas novas'));
+    await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Rotas novasgpt-6.2-sol']));
+    fireEvent.click(view.getByTitle('Personal'));
+    expect(windowsOf(container)).toStrictEqual(['Verbo ADE']);
+    expect(
+      view.getAllByText('Rotas novas').every((title) => title.closest('[hidden]') !== null),
+    ).toBe(true);
+  });
+
+  test('[SHAPPV-BUS-U14] the text and the image not sent in a chat are still there after switching the context and back', async () => {
+    withShop([], {
+      'connections:list': ok({
+        connections: [
+          { id: 'codex-pessoal', provider: 'codex', label: 'Pessoal', auth: 'subscription' },
+        ],
+      }),
+    });
+    const { container } = render(<AppView />);
+    const view = within(container);
+    const sidebar = within(await view.findByRole('navigation', { name: 'Conversations' }));
+    fireEvent.click(await sidebar.findByRole('button', { name: 'New conversation' }));
+    fireEvent.change(await view.findByLabelText('Message'), { target: { value: 'Ver a loja' } });
+    const image = new File(['oi'], 'foto.png', { type: 'image/png' });
+    fireEvent.change(view.getByLabelText('Attach images'), { target: { files: [image] } });
+    await view.findByRole('button', { name: 'Remove foto.png' });
+    fireEvent.click(view.getByTitle('Loja'));
+    await waitFor(() => expect(view.getByLabelText('Message').closest('[hidden]')).not.toBe(null));
+    fireEvent.click(view.getByTitle('Personal'));
+    expect(view.getByLabelText('Message').closest('[hidden]')).toBe(null);
+    expect(view.getByLabelText('Message')).toHaveProperty('value', 'Ver a loja');
+    expect(view.getByRole('button', { name: 'Remove foto.png' }).tagName).toBe('BUTTON');
+  });
+
+  test('[SHAPPV-BUS-U15] opening the app again shows the windows of each context as they were saved', async () => {
+    withShop([]);
+    const first = render(<AppView />);
+    fireEvent.click(
+      await within(first.container).findByRole('button', { name: 'Agents and rooms of Personal' }),
+    );
+    fireEvent.click(within(first.container).getByTitle('Loja'));
+    fireEvent.click(within(first.container).getByRole('button', { name: 'Tests of Loja' }));
+    first.unmount();
+    const again = render(<AppView />);
+    const view = within(again.container);
+    await waitFor(() => expect(windowsOf(again.container)).toStrictEqual(['Tests']));
+    fireEvent.click(view.getByTitle('Personal'));
+    expect(windowsOf(again.container)).toStrictEqual(['Agents and rooms']);
+  });
+
+  test('[SHAPPV-BUS-U16] each other context shows the most urgent state of its chats on its tab: an approval, then a question, then unread; working marks nothing', async () => {
+    withShop([chatOf('a', 'A', SHOP), chatOf('b', 'B', SHOP), chatOf('c', 'C'), chatOf('d', 'D')], {
+      'chats:statuses': ok({
+        chats: [
+          statusOf('a', 'unread'),
+          statusOf('b', 'approval'),
+          statusOf('c', 'working'),
+          statusOf('d', 'read'),
+        ],
+      }),
+    });
+    const { container } = render(<AppView />);
+    const view = within(container);
+    expect(
+      (await view.findByRole('img', { name: 'Waiting for your approval' })).closest('button'),
+    ).toBe(view.getByTitle('Loja'));
+    expect(view.getByTitle('Personal').querySelector('svg[role="img"]')).toBe(null);
+    expect(view.queryByRole('img', { name: 'Finished, unread' })).toBe(null);
   });
 });

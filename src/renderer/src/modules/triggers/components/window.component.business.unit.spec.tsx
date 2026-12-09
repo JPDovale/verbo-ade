@@ -51,18 +51,22 @@ function mainAnswering(answers: Record<string, unknown>): void {
   window.verbo = bridgeOf(verboContracts, (channel) => Promise.resolve(answers[channel]));
 }
 
-/** A página, anotando os chats abertos. */
-function page() {
+/** A página do contexto dado (sem projeto, a Pessoal), anotando os chats abertos. */
+function page(project?: string) {
   document.documentElement.lang = 'en';
   const opened: string[] = [];
   const { container } = render(
-    <WindowComponent close={<></>} onOpen={(chat, project) => opened.push(`${project}#${chat}`)} />,
+    <WindowComponent
+      close={<></>}
+      onOpen={(chat, path) => opened.push(`${path}#${chat}`)}
+      project={project}
+    />,
   );
   return { opened, view: within(container) };
 }
 
 describe('WindowComponent (triggers)', () => {
-  test('[TGWIND-BUS-U01] the triggers separated by open project, with the agents of each, a new one or a pull request review in each, and the files that do not read', async () => {
+  test('[TGWIND-BUS-U01] only the triggers of the project of the context, with its agents, a new one or a pull request review, and none of another project', async () => {
     mainAnswering({
       'projects:list': ok({ projects: [SHOP, SITE], invalid: [] }),
       'triggers:list': ok({
@@ -72,25 +76,42 @@ describe('WindowComponent (triggers)', () => {
       'agents:list': ok({ agents: [VEGA], invalid: [], revisions: {} }),
       'rooms:list': ok({ rooms: [], invalid: [], revisions: {} }),
     });
-    const { view, opened } = page();
+    const { view, opened } = page(SHOP.path);
     expect(view.getByText('Automations').tagName).toBe('SPAN');
     await waitFor(() => expect(view.getByText('Loja').tagName).toBe('SPAN'));
-    expect(view.getByText('Site').tagName).toBe('SPAN');
+    expect(view.queryByText('Site')).toBe(null);
     await waitFor(() => expect(view.getByText('Review').tagName).toBe('SPAN'));
-    expect(view.getByText('.verbo/triggers/ruim.yaml: cron: ruim').tagName).toBe('P');
-    expect(view.getAllByRole('button', { name: 'Pull request review' })).toHaveLength(2);
+    expect(view.queryByText('.verbo/triggers/ruim.yaml: cron: ruim')).toBe(null);
+    expect(view.getAllByRole('button', { name: 'Pull request review' })).toHaveLength(1);
     fireEvent.click(view.getByRole('button', { name: 'Open the chat' }));
     expect(opened).toStrictEqual(['/home/ana/loja#revisao-chat']);
   });
 
-  test('[TGWIND-BUS-U02] with no project open, asks for one', async () => {
+  test('[TGWIND-BUS-U02] in the personal context, asks for a project, even with projects open, and lists none', async () => {
     mainAnswering({
-      'projects:list': ok({ projects: [], invalid: [] }),
-      'triggers:list': ok({ triggers: [], invalid: [] }),
+      'projects:list': ok({ projects: [SHOP, SITE], invalid: [] }),
+      'triggers:list': ok({ triggers: [REVIEW], invalid: [] }),
     });
     const { view } = page();
     await waitFor(() =>
       expect(view.getByText('Open a project to create triggers.').tagName).toBe('P'),
     );
+    expect(view.queryByText('Loja')).toBe(null);
+  });
+
+  test('[TGWIND-BUS-U03] the files of the project of the context that do not read are said in its page', async () => {
+    mainAnswering({
+      'projects:list': ok({ projects: [SHOP, SITE], invalid: [] }),
+      'triggers:list': ok({
+        triggers: [],
+        invalid: [{ project: SITE.path, path: '.verbo/triggers/ruim.yaml', message: 'cron: ruim' }],
+      }),
+      'agents:list': ok({ agents: [VEGA], invalid: [], revisions: {} }),
+      'rooms:list': ok({ rooms: [], invalid: [], revisions: {} }),
+    });
+    const { view } = page(SITE.path);
+    await waitFor(() => expect(view.getByText('Site').tagName).toBe('SPAN'));
+    expect(view.getByText('.verbo/triggers/ruim.yaml: cron: ruim').tagName).toBe('P');
+    expect(view.queryByText('Open a project to create triggers.')).toBe(null);
   });
 });

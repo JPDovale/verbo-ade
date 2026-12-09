@@ -37,6 +37,11 @@ export interface Place {
   readonly loading: boolean;
   /** O projeto escolhido; sem ele, a pasta pessoal. */
   readonly current: Project | undefined;
+  /**
+   * A chave do contexto escolhido: `''`, a Pessoal; um projeto, a raiz. Enquanto os projetos não
+   * chegam, a guardada neste aparelho.
+   */
+  readonly key: string;
   /** O lugar escolhido: a raiz, os sandboxes e o nome. */
   readonly group: PlaceGroup;
   /** Escolhe um projeto (a raiz dele); sem raiz, a pasta pessoal. */
@@ -79,8 +84,8 @@ function find(projects: readonly Project[], root: string): Project | undefined {
 }
 
 /**
- * O contexto do app: a pasta pessoal ou um dos projetos abertos, escolhido no seletor da barra de
- * título e lembrado neste aparelho. A barra lateral mostra só o que é dele, e a barra de atividades,
+ * O contexto do app: a pasta pessoal ou um dos projetos abertos, escolhido na faixa de contextos da
+ * barra de título e lembrado neste aparelho. A barra lateral mostra só o que é dele, e a barra de atividades,
  * as janelas dele. Um projeto guardado que foi fechado cai na pasta pessoal; quando o principal do
  * contexto troca (ou a pessoa abre o principal de um repositório que é pasta de outro), vai junto.
  */
@@ -112,6 +117,7 @@ export function usePlace(): Place {
     sandboxes,
     loading: opened.state.status === 'loading',
     current,
+    key: current?.path ?? (opened.state.status === 'loading' ? root : ''),
     group: groupOf(current, { sandboxes, folders: folders.here }, wording),
     choose,
     open: (title) =>

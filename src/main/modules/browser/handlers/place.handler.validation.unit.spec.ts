@@ -27,12 +27,29 @@ describe('PlaceHandler (validation)', () => {
     expect(
       await dispatch(new PlaceHandler(new PlaceService(browser)), {
         bounds: { x: 1, y: 2, height: 3 },
+        tab: 'b1',
       }),
     ).toStrictEqual({
       ok: false,
       error: {
         code: 'invalid-input',
         message: 'bounds.width: Invalid input: expected number, received undefined',
+      },
+    });
+    expect(browser.calls).toStrictEqual([]);
+  });
+
+  test('[PLAC0-VAL-U02] refuses an input with no tab (the area shows the tab of a context, never the active one)', async () => {
+    const browser = new ScriptedMock(STATE);
+    expect(
+      await dispatch(new PlaceHandler(new PlaceService(browser)), {
+        bounds: { x: 1, y: 2, width: 3, height: 4 },
+      }),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-input',
+        message: 'tab: Invalid input: expected string, received undefined',
       },
     });
     expect(browser.calls).toStrictEqual([]);

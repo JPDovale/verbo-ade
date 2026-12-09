@@ -1,6 +1,22 @@
 import { act, renderHook } from '@testing-library/react';
+import { useReducer } from 'react';
 import { describe, expect, test } from 'vitest';
+import { tilesReducer, type TilesState } from '../reducers/tiles.reducer';
 import { useTiles } from './use-tiles.hook';
+
+/** Uma mesa só, nas boas-vindas. */
+const START: TilesState = {
+  columns: [['w0']],
+  frames: { w0: { tabs: ['t0'], active: 't0' } },
+  contexts: { t0: { kind: 'welcome' } },
+  next: 1,
+};
+
+/** A vista de uma mesa guardada aqui, que muda pelo layout. */
+function useView() {
+  const [state, dispatch] = useReducer(tilesReducer, START);
+  return useTiles(state, dispatch);
+}
 
 /** As janelas como colunas; cada janela, as abas como `id:o que mostra` e, depois do `@`, a da vez. */
 function layoutOf(columns: ReturnType<typeof useTiles>['columns']) {
@@ -21,18 +37,18 @@ function roomFor(count: number): number {
 
 describe('useTiles', () => {
   test('[USETIL-BUS-U01] starts with one window, on the welcome', () => {
-    const { result } = renderHook(() => useTiles());
+    const { result } = renderHook(() => useView());
     expect(layoutOf(result.current.columns)).toStrictEqual([['t0:welcome @t0']]);
   });
 
   test('[USETIL-BUS-U02] show swaps what a tab shows, in place', () => {
-    const { result } = renderHook(() => useTiles());
+    const { result } = renderHook(() => useView());
     act(() => result.current.show('t0', { kind: 'new-agent' }));
     expect(layoutOf(result.current.columns)).toStrictEqual([['t0:new-agent @t0']]);
   });
 
   test('[USETIL-BUS-U03] opening takes the welcome, and then never takes the place of what is open', () => {
-    const { result } = renderHook(() => useTiles());
+    const { result } = renderHook(() => useView());
     act(() => result.current.open({ kind: 'agent', slug: 'vega' }));
     act(() => result.current.open({ kind: 'room', slug: 'review' }));
     expect(layoutOf(result.current.columns)).toStrictEqual([
@@ -43,7 +59,7 @@ describe('useTiles', () => {
   });
 
   test('[USETIL-BUS-U07] a maximized window takes the place of all, the others stay open; again, or closing it, brings them back', () => {
-    const { result } = renderHook(() => useTiles());
+    const { result } = renderHook(() => useView());
     act(() => result.current.open({ kind: 'agent', slug: 'vega' }));
     act(() => result.current.open({ kind: 'new-agent' }));
     act(() => result.current.toggleMaximize('w1'));
@@ -60,7 +76,7 @@ describe('useTiles', () => {
   });
 
   test('[USETIL-BUS-U16] a tab dragged to a side becomes a window; to the centre of another, a tab of it', () => {
-    const { result } = renderHook(() => useTiles());
+    const { result } = renderHook(() => useView());
     act(() => result.current.measure(roomFor(1)));
     act(() => result.current.open({ kind: 'chat', slug: 'um' }));
     act(() => result.current.open({ kind: 'chat', slug: 'dois' }));
@@ -85,7 +101,7 @@ describe('useTiles', () => {
   });
 
   test('[USETIL-BUS-U17] a window dropped on the centre of another joins its tabs, keeping its own in view', () => {
-    const { result } = renderHook(() => useTiles());
+    const { result } = renderHook(() => useView());
     act(() => result.current.open({ kind: 'chat', slug: 'um' }));
     act(() => result.current.open({ kind: 'chat', slug: 'dois' }));
     expect(result.current.accepts({ kind: 'window', id: 'w1' }, 'w1', 'center')).toBe(false);
@@ -94,7 +110,7 @@ describe('useTiles', () => {
   });
 
   test('[USETIL-BUS-U20] the widths of the columns and the heights of the windows are fractions that add up to one', () => {
-    const { result } = renderHook(() => useTiles());
+    const { result } = renderHook(() => useView());
     act(() => result.current.open({ kind: 'chat', slug: 'um' }));
     act(() => result.current.open({ kind: 'chat', slug: 'dois' }));
     expect(result.current.widths).toStrictEqual([0.5, 0.5]);

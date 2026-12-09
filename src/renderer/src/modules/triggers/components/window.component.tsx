@@ -17,6 +17,8 @@ export interface WindowProps {
   readonly moves?: WindowMoves | undefined;
   /** Abre o chat de uma execução. */
   readonly onOpen: (chat: string, project: string) => void;
+  /** O projeto do contexto (a raiz); sem ele, a Pessoal, que não tem gatilhos. */
+  readonly project?: string | undefined;
 }
 
 /** Os gatilhos de um projeto aberto, com os agentes dele, e os arquivos que não se leem. */
@@ -61,15 +63,17 @@ function Group({
 }
 
 /**
- * A página das automações: os gatilhos de cada projeto aberto nesta máquina, em cartões, separados
- * por projeto, com o que está ligado para a pessoa, o próximo horário e a última execução de cada
- * um, e criar (um horário ou a revisão dos pull requests), editar, disparar e apagar no lugar.
+ * A página das automações de um contexto: os gatilhos do projeto dele, em cartões, com o que está
+ * ligado para a pessoa, o próximo horário e a última execução de cada um, e criar (um horário ou a
+ * revisão dos pull requests), editar, disparar e apagar no lugar. Na Pessoal, o convite a abrir um
+ * projeto.
  */
-export function WindowComponent({ close, moves, onOpen }: WindowProps): ReactElement {
+export function WindowComponent({ close, moves, onOpen, project }: WindowProps): ReactElement {
   const wording = useWording();
-  const library = useLibrary();
+  const library = useLibrary(project);
   const opened = useOpened();
   const projects = opened.state.status === 'ready' ? opened.state.projects : [];
+  const shown = projects.find((one) => one.path === project);
   return (
     <Window
       header={
@@ -82,15 +86,13 @@ export function WindowComponent({ close, moves, onOpen }: WindowProps): ReactEle
       }
       moves={moves}
     >
-      {opened.state.status === 'ready' && projects.length === 0 && (
+      {project === undefined && (
         <Text size="small" tone="faint">
           {wording.noProjects}
         </Text>
       )}
-      {projects.map((project) => (
-        <Group key={project.path} library={library} onOpen={onOpen} project={project} />
-      ))}
-      {library.state.status === 'failed' && (
+      {shown && <Group library={library} onOpen={onOpen} project={shown} />}
+      {project !== undefined && library.state.status === 'failed' && (
         <Text size="small" tone="danger">
           {library.state.error.message}
         </Text>

@@ -83,7 +83,7 @@ Um chat sem revisão (ou numa máquina sem a conta) não tem essas ferramentas.
 
 - **Janela do agente** (pela galeria do projeto): a seção **Gatilhos** lista os que chamam o agente e cria um novo para ele.
 - **Configurações do projeto**: a seção **Revisão de pull requests** lista os gatilhos da fila e cria um novo, já nela.
-- **Automações** (o ícone de calendário na barra de atividades): todos os gatilhos, agrupados por projeto aberto, cada um com o liga/desliga da pessoa, o horário por extenso, o próximo horário, a última execução (com o atalho para o chat dela), disparar agora, editar e apagar.
+- **Automações** (o ícone de calendário na barra de atividades): os gatilhos do projeto do contexto atual (a aba escolhida na faixa de contextos da barra de título), cada um com o liga/desliga da pessoa, o horário por extenso, o próximo horário, a última execução (com o atalho para o chat dela), disparar agora, editar e apagar. Na Pessoal, que não tem gatilhos, a página convida a abrir um projeto; os gatilhos de outro projeto aparecem só na aba do contexto dele.
 
 O formulário fica no lugar da linha, sem modal: o nome, o agente, o horário (de hora em hora, todo dia, dias úteis, toda semana, a expressão do cron ou os pull requests), o fuso e os próximos 5 horários (a fila dos pull requests não tem nenhum dos dois: pede as contas que revisam).
 

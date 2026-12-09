@@ -1,7 +1,20 @@
 import { act, fireEvent, render, renderHook, within } from '@testing-library/react';
+import { useReducer } from 'react';
 import { describe, expect, test } from 'vitest';
+import { tilesReducer } from '../reducers/tiles.reducer';
 import { useTiles, type Tiles } from '../hooks/use-tiles.hook';
 import { TabsComponent } from './tabs.component';
+
+/** Uma mesa só, guardada aqui, nas boas-vindas: a vista dela muda pelo layout. */
+function useDeskTiles() {
+  const [state, dispatch] = useReducer(tilesReducer, {
+    columns: [['w0']],
+    frames: { w0: { tabs: ['t0'], active: 't0' } },
+    contexts: { t0: { kind: 'welcome' } },
+    next: 1,
+  });
+  return useTiles(state, dispatch);
+}
 
 /** A faixa das abas da primeira janela, com as janelas de verdade. */
 function Harness({ tiles }: { readonly tiles: Tiles }) {
@@ -24,7 +37,7 @@ function Harness({ tiles }: { readonly tiles: Tiles }) {
 
 describe('TabsComponent', () => {
   test('[TABS-BUS-U01] shows each tab of the window, by the name it told or by what it shows; pressing one shows it, the X closes it', () => {
-    const { result } = renderHook(() => useTiles());
+    const { result } = renderHook(() => useDeskTiles());
     act(() => result.current.measure(600));
     act(() => result.current.open({ kind: 'browser' }));
     act(() => result.current.open({ kind: 'chat', slug: 'login' }));
@@ -44,7 +57,7 @@ describe('TabsComponent', () => {
   });
 
   test('[TABS-BUS-U02] a tab carries the sign of what it shows (a chat working, waiting or finished unseen)', () => {
-    const { result } = renderHook(() => useTiles());
+    const { result } = renderHook(() => useDeskTiles());
     act(() => result.current.measure(600));
     act(() => result.current.open({ kind: 'chat', slug: 'login' }));
     act(() => result.current.open({ kind: 'browser' }));
