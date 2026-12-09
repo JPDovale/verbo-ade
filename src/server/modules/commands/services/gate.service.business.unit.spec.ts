@@ -5,6 +5,7 @@ import { afterEach, assert, describe, expect, test } from 'vitest';
 import type { TurnCommands } from '../../../../shared/schemas/command.schema';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { LimitsRepository } from '../../machine/repositories/limits.repository';
 import { LanesRepository } from '../repositories/lanes.repository';
 import { SettingsRepository } from '../repositories/settings.repository';
 import { GateService } from './gate.service';
@@ -59,6 +60,33 @@ async function flush(): Promise<void> {
   await Promise.resolve();
   await Promise.resolve();
   await Promise.resolve();
+}
+
+/** A fila de comandos dos projetos com limite da máquina: dois rodam juntos no projeto. */
+const QUEUE = 'concurrency: 2\nqueued: [vitest]\n';
+
+/**
+ * Dois projetos (só o primeiro já com a fila), as filas na memória e os limites da máquina numa
+ * pasta privada, montados como no servidor: quando eles mudam, as filas andam.
+ */
+function machineWorld(commands: number) {
+  const first = mkdtempSync(join(tmpdir(), 'verbo-commands-gate-'));
+  const second = mkdtempSync(join(tmpdir(), 'verbo-commands-gate-'));
+  const secret = mkdtempSync(join(tmpdir(), 'verbo-commands-machine-'));
+  roots.push(first, second, secret);
+  configure(first, QUEUE);
+  const limits = new LimitsRepository(new FsAdapter(secret));
+  limits.write({ tests: null, sandboxes: null, commands });
+  const lanes = new LanesRepository();
+  limits.watch(() => lanes.wake(limits.limit('commands')));
+  const settings = new SettingsRepository(new FsAdapter('/'));
+  return {
+    first,
+    second,
+    limits,
+    lanes,
+    gates: new GateService(settings, lanes, new FixedMock(NOW), limits),
+  };
 }
 
 describe('GateService', () => {
@@ -146,5 +174,76 @@ describe('GateService', () => {
     await turn.gate.before(shell('b', 'vitest'));
     turn.gate.after('a');
     expect(w.lanes.view(w.repo)).toStrictEqual({ running: [], waiting: [] });
+  });
+
+  test('[CMGATS-BUS-U07] the limit of commands of the machine holds the command of another project with room, until one ends', async () => {
+    const w = machineWorld(1);
+    configure(w.second, QUEUE);
+    const first = turnIn(w.gates, w.first);
+    const second = turnIn(w.gates, w.second);
+    const order: string[] = [];
+    track(first.gate.before(shell('a', 'vitest')), order, 'a');
+    track(second.gate.before(shell('b', 'vitest')), order, 'b');
+    await flush();
+    expect(order).toStrictEqual(['a']);
+    expect(w.lanes.view(w.second)).toStrictEqual({
+      running: [],
+      waiting: [{ ...shell('b', 'vitest'), since: NOW, waitsFor: 'machine' }],
+    });
+    first.gate.after('a');
+    await flush();
+    expect(order).toStrictEqual(['a', 'b']);
+    expect(w.lanes.view(w.second)).toStrictEqual({
+      running: [{ ...shell('b', 'vitest'), since: NOW }],
+      waiting: [],
+    });
+  });
+
+  test('[CMGATS-BUS-U08] a project without commands.yaml has no queue and holds no place of the machine', async () => {
+    const w = machineWorld(1);
+    const bare = turnIn(w.gates, w.second);
+    const queued = turnIn(w.gates, w.first);
+    const order: string[] = [];
+    track(bare.gate.before(shell('b', 'vitest')), order, 'b');
+    track(queued.gate.before(shell('a', 'vitest')), order, 'a');
+    await flush();
+    expect(order).toStrictEqual(['b', 'a']);
+    expect(w.lanes.view(w.second)).toStrictEqual({ running: [], waiting: [] });
+  });
+
+  test('[CMGATS-BUS-U09] raising or clearing the limit of the machine wakes the ones waiting in any project', async () => {
+    const w = machineWorld(1);
+    configure(w.second, QUEUE);
+    const first = turnIn(w.gates, w.first);
+    const second = turnIn(w.gates, w.second);
+    const order: string[] = [];
+    track(first.gate.before(shell('a', 'vitest')), order, 'a');
+    track(second.gate.before(shell('b', 'vitest')), order, 'b');
+    track(first.gate.before(shell('c', 'vitest')), order, 'c');
+    await flush();
+    w.limits.write({ tests: null, sandboxes: null, commands: 2 });
+    await flush();
+    expect(order).toStrictEqual(['a', 'b']);
+    w.limits.write({ tests: null, sandboxes: null, commands: null });
+    await flush();
+    expect(order).toStrictEqual(['a', 'b', 'c']);
+  });
+
+  test('[CMGATS-BUS-U10] the limit of the machine is read again at every command: a lower one stops nothing, and holds the next', async () => {
+    const w = machineWorld(2);
+    const first = turnIn(w.gates, w.first);
+    const order: string[] = [];
+    track(first.gate.before(shell('a', 'vitest')), order, 'a');
+    track(first.gate.before(shell('b', 'vitest')), order, 'b');
+    await flush();
+    w.limits.write({ tests: null, sandboxes: null, commands: 1 });
+    track(first.gate.before(shell('c', 'vitest')), order, 'c');
+    first.gate.after('a');
+    await flush();
+    expect(order).toStrictEqual(['a', 'b']);
+    expect(w.lanes.view(w.first)).toStrictEqual({
+      running: [{ ...shell('b', 'vitest'), since: NOW }],
+      waiting: [{ ...shell('c', 'vitest'), since: NOW, waitsFor: 'machine' }],
+    });
   });
 });
