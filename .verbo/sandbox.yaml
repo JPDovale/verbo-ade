@@ -81,7 +81,9 @@ tests:
       name: Duplicação (jscpd)
       run: pnpm check duplication
       timeout: 300
+    # Sem as cores que a fila liga nas baterias (FORCE_COLOR, CLICOLOR_FORCE): as specs e2e de
+    # tools/quality comparam a saída exata do Prettier, do tsc, do oxlint e do Knip.
     - id: testes
       name: Testes (todas as specs, VERBO-T e baseline)
-      run: pnpm check tests --full
+      run: env -u FORCE_COLOR -u CLICOLOR_FORCE pnpm check tests --full
       timeout: 1800
