@@ -23,6 +23,7 @@ import {
   type CommandRunner,
   type SignInFlow,
 } from '../../../../../shared/kernel/command';
+import { unpacked } from '../../../../../shared/kernel/asar';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { Inbox } from '../../../../../shared/kernel/inbox';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
@@ -757,7 +758,7 @@ function bundledBinary(system: HostSystem): string {
   const sdk = fileURLToPath(import.meta.resolve('@anthropic-ai/claude-agent-sdk'));
   const platform = `@anthropic-ai/claude-agent-sdk-${system.platform}-${system.arch}`;
   const manifest = createRequire(sdk).resolve(`${platform}/package.json`);
-  return join(dirname(manifest), `claude${system.executable}`);
+  return unpacked(join(dirname(manifest), `claude${system.executable}`));
 }
 
 interface AuthStatus {

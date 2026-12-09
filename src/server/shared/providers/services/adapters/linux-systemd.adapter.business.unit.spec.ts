@@ -58,6 +58,7 @@ describe('LinuxSystemdAdapter', () => {
         'Environment="ELECTRON_RUN_AS_NODE=1"',
         'Restart=always',
         'RestartSec=2',
+        'RestartPreventExitStatus=73',
         '',
         '[Install]',
         'WantedBy=default.target',

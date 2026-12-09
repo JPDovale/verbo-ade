@@ -5,6 +5,11 @@ const schema = z.object({
   ELECTRON_RENDERER_URL: z.url().optional(),
   /** O AppImage de onde o app roda (o próprio AppImage define, no Linux). */
   APPIMAGE: z.string().min(1).optional(),
+  /**
+   * Posta por quem integra o AppImage ao sistema (Gear Lever, AppImageLauncher) no atalho que abre o
+   * app: o menu já tem o atalho dele.
+   */
+  DESKTOPINTEGRATION: z.string().min(1).optional(),
   /** A pasta de dados do usuário no Linux, quando não é `~/.local/share`. */
   XDG_DATA_HOME: z.string().min(1).optional(),
 });

@@ -12,6 +12,7 @@ import {
   type RunningCommand,
   type SignInFlow,
 } from '../../../../../shared/kernel/command';
+import { unpacked } from '../../../../../shared/kernel/asar';
 import type { AppError } from '../../../../../shared/kernel/error';
 import {
   JsonRpc,
@@ -710,7 +711,9 @@ function bundledBinary(system: HostSystem): Result<string, AppError> {
     const sdk = fileURLToPath(import.meta.resolve('@openai/codex-sdk'));
     const codex = createRequire(sdk).resolve('@openai/codex/package.json');
     const manifest = createRequire(codex).resolve(`@openai/codex-${platform}/package.json`);
-    return ok(join(dirname(manifest), 'vendor', target, 'bin', `codex${system.executable}`));
+    return ok(
+      unpacked(join(dirname(manifest), 'vendor', target, 'bin', `codex${system.executable}`)),
+    );
   } catch {
     return fail(missing);
   }

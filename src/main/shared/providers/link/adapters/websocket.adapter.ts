@@ -20,6 +20,12 @@ export interface LinkOptions {
   readonly socket: string;
   /** Chamado quando o servidor desta máquina não volta: quem monta decide como subi-lo. */
   readonly revive?: () => void;
+  /**
+   * Depois de quantas tentativas sem o servidor o `revive` é chamado (3). Com o serviço do sistema,
+   * que já sobe o servidor de novo sozinho, a espera é maior: um servidor solto subido antes tomaria
+   * o lugar do serviço.
+   */
+  readonly reviveAfter?: number | undefined;
   /** Quanto uma chamada espera a conexão voltar antes de falhar. */
   readonly waitMs?: number;
   /** Quem este cliente é e o que ele sabe fazer (o piloto do navegador), dito no `hello`. */
@@ -212,7 +218,7 @@ export class WebsocketAdapter extends LinkProvider {
     if (this.state === 'refused') return;
     this.state = 'connecting';
     this.attempts += 1;
-    if (this.attempts === REVIVE_AFTER) this.options.revive?.();
+    if (this.attempts === (this.options.reviveAfter ?? REVIVE_AFTER)) this.options.revive?.();
     const delay = Math.min(5_000, 500 * this.attempts);
     setTimeout(() => {
       if (generation === this.generation) void this.open(generation);

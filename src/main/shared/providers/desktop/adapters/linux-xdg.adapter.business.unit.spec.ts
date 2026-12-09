@@ -56,6 +56,27 @@ describe('LinuxXdgAdapter', () => {
     expect(readFileSync(iconFile(shortcut), 'utf8')).toBe('PNG-1');
   });
 
+  test('[LINUXX-BUS-U07] integrated by another tool, the shortcut stays out of the menu', () => {
+    const shortcut = machine({ hidden: true });
+    expect(new LinuxXdgAdapter(shortcut).register()).toStrictEqual({ ok: true, value: true });
+    expect(readFileSync(entryFile(shortcut), 'utf8')).toBe(
+      [
+        '[Desktop Entry]',
+        'Type=Application',
+        'Name=Verbo ADE',
+        'Comment=ADE',
+        'Exec="/home/x/Apps/verbo-ade-x86_64.AppImage" %U',
+        'TryExec=/home/x/Apps/verbo-ade-x86_64.AppImage',
+        `Icon=${iconFile(shortcut)}`,
+        'Terminal=false',
+        'Categories=Development;',
+        'StartupWMClass=verbo-ade',
+        'NoDisplay=true',
+        '',
+      ].join('\n'),
+    );
+  });
+
   test('[LINUXX-BUS-U03] in development the shortcut opens the executable with the folder of the app', () => {
     const shortcut = machine({
       command: ['/opt/electron/electron', '/home/x/Meus Projetos/verbo'],

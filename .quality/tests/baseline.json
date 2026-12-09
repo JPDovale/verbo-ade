@@ -905,6 +905,14 @@
       "spec": "src/renderer/src/design-system/primitives/area.primitive.business.unit.spec.tsx",
       "assertions": 4
     },
+    "ASAR-BUS-U01": {
+      "spec": "src/shared/kernel/asar.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ASAR-BUS-U02": {
+      "spec": "src/shared/kernel/asar.business.unit.spec.ts",
+      "assertions": 3
+    },
     "ASCIIA-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/ascii-art.primitive.business.unit.spec.tsx",
       "assertions": 3
@@ -5753,6 +5761,10 @@
       "spec": "src/shared/kernel/fingerprint.business.unit.spec.ts",
       "assertions": 1
     },
+    "FINGER-BUS-U03": {
+      "spec": "src/shared/kernel/fingerprint.business.unit.spec.ts",
+      "assertions": 3
+    },
     "FINISH-BUS-U01": {
       "spec": "src/server/modules/tests/services/finish.service.business.unit.spec.ts",
       "assertions": 7
@@ -7418,6 +7430,10 @@
       "assertions": 3
     },
     "LINUXX-BUS-U06": {
+      "spec": "src/main/shared/providers/desktop/adapters/linux-xdg.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "LINUXX-BUS-U07": {
       "spec": "src/main/shared/providers/desktop/adapters/linux-xdg.adapter.business.unit.spec.ts",
       "assertions": 2
     },
@@ -11705,6 +11721,18 @@
       "spec": "src/main/shared/providers/launcher/adapters/spawn.adapter.business.unit.spec.ts",
       "assertions": 2
     },
+    "SPAWN-BUS-U11": {
+      "spec": "src/main/shared/providers/launcher/adapters/spawn.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SPAWN-BUS-U12": {
+      "spec": "src/main/shared/providers/launcher/adapters/spawn.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SPAWN-BUS-U13": {
+      "spec": "src/main/shared/providers/launcher/adapters/spawn.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
     "SPEC-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/components/spec.component.business.unit.spec.tsx",
       "assertions": 8
@@ -15584,6 +15612,10 @@
     "WEBSOC-BUS-U17": {
       "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
       "assertions": 2
+    },
+    "WEBSOC-BUS-U18": {
+      "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
+      "assertions": 1
     },
     "WELCOM-BUS-U01": {
       "spec": "src/renderer/src/modules/agents/components/welcome.component.business.unit.spec.tsx",

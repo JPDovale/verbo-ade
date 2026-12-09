@@ -1,12 +1,13 @@
 import type { AppError } from '../../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../../shared/kernel/result';
-import { LauncherProvider } from '../launcher.provider';
+import { LauncherProvider, type Revival } from '../launcher.provider';
 
 /** O roteiro do launcher: o que cada operação responde. */
 export interface LauncherScript {
   readonly build?: Result<string, AppError>;
   readonly install?: Result<string, AppError>;
   readonly start?: Result<boolean, AppError>;
+  readonly revive?: Result<Revival, AppError>;
 }
 
 /** Um launcher que responde o roteiro e registra o que pediram a ele. */
@@ -30,5 +31,10 @@ export class ScriptedMock extends LauncherProvider {
   override start(): Result<boolean, AppError> {
     this.calls.push('start');
     return this.script.start ?? ok(true);
+  }
+
+  override revive(): Promise<Result<Revival, AppError>> {
+    this.calls.push('revive');
+    return Promise.resolve(this.script.revive ?? ok('service'));
   }
 }

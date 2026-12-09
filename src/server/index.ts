@@ -6,6 +6,7 @@ import { InstallService } from './modules/host/services/install.service';
 import { UninstallService } from './modules/host/services/uninstall.service';
 import { readEnv, type Env } from './shared/config/env';
 import { PidFileAdapter } from './shared/providers/lock/adapters/pid-file.adapter';
+import { ServicesProvider } from './shared/providers/services/services.provider';
 import { agents } from './assembly/agents';
 import { approvals } from './assembly/approvals';
 import { foundations, type Base } from './assembly/base';
@@ -36,7 +37,8 @@ import { triggers } from './assembly/triggers';
 function holdLock(env: Env, needed: boolean): boolean {
   const lock = new PidFileAdapter(join(folders(env).config, 'server.lock'));
   const held = lock.acquire();
-  if (!held.ok && needed) fatal(held.error.message);
+  if (!held.ok && needed)
+    fatal(held.error.message, held.error.code === 'locked' ? ServicesProvider.HELD_EXIT_CODE : 1);
   if (!held.ok) process.stderr.write(`${held.error.message} Só leitura: nada é gravado.\n`);
   if (held.ok) process.once('exit', () => lock.release());
   return held.ok;
@@ -139,9 +141,9 @@ function say(line: string): void {
 /** O comando caiu com uma exceção: ela sai no stderr e o processo termina com erro. */
 const died = (error: unknown): never => fatal(thrown(error));
 
-function fatal(message: string): never {
+function fatal(message: string, code = 1): never {
   process.stderr.write(`${message}\n`);
-  process.exit(1);
+  process.exit(code);
 }
 
 function manageService(env: Env, command: 'install' | 'uninstall'): void {

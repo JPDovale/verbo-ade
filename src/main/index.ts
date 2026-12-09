@@ -62,6 +62,12 @@ import {
 import { BrowserAdapter } from './shared/providers/window/adapters/browser.adapter';
 
 /**
+ * As tentativas de conexão (perto de 20 s) antes de a interface subir de novo o servidor do serviço
+ * do sistema, que volta sozinho em segundos (`RestartSec` mais a subida).
+ */
+const SERVICE_REVIVE_AFTER = 9;
+
+/**
  * A pasta privada (contas, credenciais, o cofre e o socket do servidor) e o socket local do
  * servidor desta máquina: os mesmos caminhos que o servidor calcula sozinho.
  */
@@ -286,6 +292,7 @@ function desktopPlace(): DesktopProvider {
     name: is.dev ? `${app.getName()} (dev)` : app.getName(),
     comment: 'ADE (Agentic Development Environment)',
     icon,
+    hidden: env.DESKTOPINTEGRATION !== undefined,
   });
 }
 
@@ -307,7 +314,9 @@ function serveIpc(): void {
   });
   const link = new WebsocketAdapter({
     socket,
-    revive: () => void launcher.start(),
+    // Instalado, o serviço sobe o servidor de novo em segundos: só um que não volta é reinstalado.
+    revive: () => void launcher.revive(),
+    reviveAfter: is.dev ? undefined : SERVICE_REVIVE_AFTER,
     client: { id: pilotId(), capabilities: [CAPABILITIES.events, CAPABILITIES.pilot] },
   });
   const connect = new ConnectService(link, launcher, new TimeoutAdapter());

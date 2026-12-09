@@ -81,7 +81,7 @@ const echoing: Answer = (frame, socket) =>
 
 function adapter(
   socket: string,
-  extra: { revive?: () => void; waitMs?: number } = {},
+  extra: { revive?: () => void; reviveAfter?: number; waitMs?: number } = {},
 ): WebsocketAdapter {
   const link = new WebsocketAdapter({ socket, ...extra });
   adapters.push({ link, socket });
@@ -257,6 +257,17 @@ describe('WebsocketAdapter', () => {
   test('[WEBSOC-BUS-U11] without this machine answering, revive is called after three tries', async () => {
     const revived = new Promise<string>((resolve) => {
       void adapter(join(tempFolder(), 'none.sock'), { revive: () => resolve('revive') }).connect();
+    });
+    expect(await revived).toBe('revive');
+  });
+
+  test('[WEBSOC-BUS-U18] the tries before revive can be set: with one, the first failure revives', async () => {
+    const revived = new Promise<string>((resolve) => {
+      const link = adapter(join(tempFolder(), 'none.sock'), {
+        revive: () => resolve('revive'),
+        reviveAfter: 1,
+      });
+      void link.connect();
     });
     expect(await revived).toBe('revive');
   });

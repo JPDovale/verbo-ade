@@ -47,6 +47,12 @@ export interface Shortcut {
   readonly comment: string;
   /** O ícone do app (um PNG). */
   readonly icon: string;
+  /**
+   * Fora do menu (`NoDisplay`): um integrador de AppImages (Gear Lever, AppImageLauncher) já pôs o app
+   * no menu com o atalho dele. O nosso fica, escondido: é o nome que a janela informa ao sistema, e é
+   * por ele que a barra de tarefas acha o ícone.
+   */
+  readonly hidden?: boolean;
 }
 
 /** Um caminho no `Exec` de um atalho: entre aspas, com o que o formato manda escapar. */
@@ -78,6 +84,7 @@ export class LinuxXdgAdapter extends DesktopProvider {
       'Terminal=false',
       'Categories=Development;',
       `StartupWMClass=${this.shortcut.id}`,
+      ...(this.shortcut.hidden === true ? ['NoDisplay=true'] : []),
       '',
     ].join('\n');
   }

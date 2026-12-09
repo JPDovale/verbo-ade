@@ -1,7 +1,8 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { appImageArgs } from '../../../../../shared/kernel/appimage';
 import type { AppError } from '../../../../../shared/kernel/error';
+import { buildPrint } from '../../../../../shared/kernel/fingerprint';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type { Command } from '../../../../../shared/schemas/host.schema';
 import { LifecycleProvider, type Identity } from '../lifecycle.provider';
@@ -47,8 +48,7 @@ export class NodeProcessAdapter extends LifecycleProvider {
         typeof manifest === 'object' && manifest !== null && 'version' in manifest
           ? String(manifest.version)
           : '0.0.0';
-      const script = statSync(this.runtime.script);
-      const build = `${version}-${String(script.size)}-${String(Math.trunc(script.mtimeMs))}`;
+      const build = buildPrint(version, readFileSync(this.runtime.script, 'utf8'));
       this.known = { version, build, hostname: hostname() };
       return ok(this.known);
     } catch (error) {

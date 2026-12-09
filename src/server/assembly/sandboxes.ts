@@ -87,16 +87,9 @@ import { FsAdapter } from '../shared/providers/documents/adapters/fs.adapter';
 import { NetAdapter } from '../shared/providers/ports/adapters/net.adapter';
 import { ChildProcessAdapter as SupervisorAdapter } from '../shared/providers/supervisor/adapters/child-process.adapter';
 import { ChildProcessAdapter } from '../shared/providers/processes/adapters/child-process.adapter';
+import { unpacked } from '../../shared/kernel/asar';
 import { background, cycle } from '../../shared/kernel/background';
 import type { Job } from '../../shared/kernel/job';
-
-/**
- * Um arquivo do app que roda fora dele (um launcher): no app instalado, o que está no asar mora ao
- * lado, desempacotado (`asarUnpack` no electron-builder).
- */
-function unpacked(path: string): string {
-  return path.replace(/([\\/])app\.asar([\\/])/, '$1app.asar.unpacked$2');
-}
 
 /**
  * Os containers dos sandboxes: o launcher `docker` deste sistema (estático, em resources/bin), que vai

@@ -41,6 +41,7 @@ function systemdUnit(command: Command): string {
     ...env,
     'Restart=always',
     'RestartSec=2',
+    `RestartPreventExitStatus=${String(ServicesProvider.HELD_EXIT_CODE)}`,
     '',
     '[Install]',
     'WantedBy=default.target',

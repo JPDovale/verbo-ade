@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -20,7 +20,6 @@ afterEach(() => {
 function app(script: string, manifest = '{"version":"1.2.3"}', managed = true): Launch {
   const folder = tempFolder();
   writeFileSync(join(folder, 'server.js'), script);
-  utimesSync(join(folder, 'server.js'), 1_700_000_000, 1_700_000_000);
   writeFileSync(join(folder, 'package.json'), manifest);
   return {
     execPath: process.execPath,
@@ -46,22 +45,22 @@ writeFileSync(join(process.env.VERBO_PRIVATE_DIR, 'ran.json'), JSON.stringify({
 `;
 
 describe('SpawnAdapter', () => {
-  test('[SPAWN-BUS-U01] the build is the version, the size and the time of the script', () => {
+  test('[SPAWN-BUS-U01] the build is the version and the summary of the code of the script', () => {
     const launch = app('// 12 bytes\n');
     expect(new SpawnAdapter(launch).build()).toStrictEqual({
       ok: true,
-      value: '1.2.3-12-1700000000000',
+      value: '1.2.3-120786b3819533',
     });
   });
 
   test('[SPAWN-BUS-U02] a package.json without a version counts as 0.0.0', () => {
     expect(new SpawnAdapter(app('x', '{}')).build()).toStrictEqual({
       ok: true,
-      value: '0.0.0-1-1700000000000',
+      value: '0.0.0-189af1820c6f5',
     });
     expect(new SpawnAdapter(app('x', 'null')).build()).toStrictEqual({
       ok: true,
-      value: '0.0.0-1-1700000000000',
+      value: '0.0.0-189af1820c6f5',
     });
   });
 
@@ -134,6 +133,32 @@ describe('SpawnAdapter', () => {
         node: '1',
       }),
     );
+  });
+
+  test('[SPAWN-BUS-U11] revive installs the service again, and no server is let loose', async () => {
+    const launch = app(RECORDER);
+    expect(await new SpawnAdapter(launch).revive()).toStrictEqual({ ok: true, value: 'service' });
+    expect(JSON.parse(readRan(launch))).toStrictEqual({ args: ['install'], node: '1' });
+  });
+
+  test('[SPAWN-BUS-U12] without the service (in development) revive lets the server loose', async () => {
+    const launch = app(RECORDER, '{"version":"1.0.0"}', false);
+    expect(await new SpawnAdapter(launch).revive()).toStrictEqual({ ok: true, value: 'loose' });
+    await vi.waitFor(() =>
+      expect(JSON.parse(readRan(launch))).toStrictEqual({ args: ['serve'], node: '1' }),
+    );
+  });
+
+  test('[SPAWN-BUS-U13] a revive whose install fails and that cannot spawn is start-failed', async () => {
+    const launch = { ...app(''), execPath: 'no\0de', managed: false };
+    expect(await new SpawnAdapter(launch).revive()).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'start-failed',
+        message:
+          "TypeError [ERR_INVALID_ARG_VALUE]: The argument 'file' must be a string without null bytes. Received 'no\\x00de'",
+      },
+    });
   });
 
   test('[SPAWN-BUS-U09] a launch that cannot be spawned is start-failed', () => {

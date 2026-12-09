@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -16,13 +16,12 @@ afterEach(() => {
   roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true }));
 });
 
-/** Um app numa pasta temporária: o `package.json` dado e um script de 5 bytes com mtime fixo. */
+/** Um app numa pasta temporária: o `package.json` dado e um script de 5 bytes. */
 function app(manifest: string): Runtime {
   const root = tempFolder();
   const script = join(root, 'server.js');
   const packageFile = join(root, 'package.json');
   writeFileSync(script, '12345');
-  utimesSync(script, 1_700_000_000, 1_700_000_000);
   writeFileSync(packageFile, manifest);
   return {
     execPath: '/usr/bin/node',
@@ -37,19 +36,17 @@ function app(manifest: string): Runtime {
 describe('NodeProcessAdapter', () => {
   test('[NODEPR-BUS-U01] the identity has the app version, a build print and the hostname', () => {
     const runtime = app('{"version":"1.2.3"}');
-    const mtime = Math.trunc(statSync(runtime.script).mtimeMs);
     expect(new NodeProcessAdapter(runtime).identity()).toStrictEqual({
       ok: true,
-      value: { version: '1.2.3', build: `1.2.3-5-${String(mtime)}`, hostname: hostname() },
+      value: { version: '1.2.3', build: '1.2.3-a72bbfd20c815', hostname: hostname() },
     });
   });
 
   test('[NODEPR-BUS-U02] a package.json without a version counts as 0.0.0', () => {
     const runtime = app('{"name":"x"}');
-    const mtime = Math.trunc(statSync(runtime.script).mtimeMs);
     expect(new NodeProcessAdapter(runtime).identity()).toStrictEqual({
       ok: true,
-      value: { version: '0.0.0', build: `0.0.0-5-${String(mtime)}`, hostname: hostname() },
+      value: { version: '0.0.0', build: '0.0.0-a72bbfd20c815', hostname: hostname() },
     });
   });
 
@@ -131,20 +128,18 @@ describe('NodeProcessAdapter', () => {
 
   test('[NODEPR-BUS-U08] keeps the identity it started with even when the code on disk changes', () => {
     const runtime = app('{"version":"1.2.3"}');
-    const mtime = Math.trunc(statSync(runtime.script).mtimeMs);
     const adapter = new NodeProcessAdapter(runtime);
     const first = adapter.identity();
     writeFileSync(runtime.script, '1234567890');
-    utimesSync(runtime.script, 1_800_000_000, 1_800_000_000);
     writeFileSync(runtime.packageFile, '{"version":"9.9.9"}');
     expect(adapter.identity()).toStrictEqual(first);
     expect(adapter.identity()).toStrictEqual({
       ok: true,
-      value: { version: '1.2.3', build: `1.2.3-5-${String(mtime)}`, hostname: hostname() },
+      value: { version: '1.2.3', build: '1.2.3-a72bbfd20c815', hostname: hostname() },
     });
     expect(new NodeProcessAdapter(runtime).identity()).toStrictEqual({
       ok: true,
-      value: { version: '9.9.9', build: '9.9.9-10-1800000000000', hostname: hostname() },
+      value: { version: '9.9.9', build: '9.9.9-1d427df9e8cb76', hostname: hostname() },
     });
   });
 
@@ -155,7 +150,7 @@ describe('NodeProcessAdapter', () => {
     writeFileSync(runtime.packageFile, '{"version":"2.0.0"}');
     expect(adapter.identity()).toStrictEqual({
       ok: true,
-      value: { version: '2.0.0', build: '2.0.0-5-1700000000000', hostname: hostname() },
+      value: { version: '2.0.0', build: '2.0.0-a72bbfd20c815', hostname: hostname() },
     });
   });
 });

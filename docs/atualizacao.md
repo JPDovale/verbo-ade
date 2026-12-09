@@ -52,7 +52,7 @@ A diferença é o servidor. No Linux a atualização troca o arquivo do AppImage
 
 ### O servidor depois da atualização
 
-A interface e o servidor saem do mesmo pacote, mas o servidor roda à parte (como serviço do sistema) e pode continuar com o código velho depois que a interface foi trocada. Ao conectar, a interface compara o `build` do servidor (a versão e a impressão do `server.js`) com o do código que ela trouxe (`src/main/modules/server/services/connect.service.ts`):
+A interface e o servidor saem do mesmo pacote, mas o servidor roda à parte (como serviço do sistema) e pode continuar com o código velho depois que a interface foi trocada. Ao conectar, a interface compara o `build` do servidor (a versão e o resumo do conteúdo do `server.js`, `buildPrint` em `src/shared/kernel/fingerprint.ts`; a data do arquivo não serve, porque dentro do asar de um AppImage ela muda a cada execução) com o do código que ela trouxe (`src/main/modules/server/services/connect.service.ts`):
 
 | O que a interface encontra                      | O que ela faz                                                                                                                                                                       |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -66,14 +66,16 @@ Para a interface e o servidor de versões diferentes conversarem durante essa tr
 
 ### O servidor dentro do AppImage
 
-O serviço do sistema roda o AppImage em modo Node (`ELECTRON_RUN_AS_NODE=1`), e não o script, cujo caminho muda a cada montagem: `verbo-ade-x86_64.AppImage -e <boot> -- --no-sandbox serve` (`src/shared/kernel/appimage.ts`). O `--no-sandbox` está ali por causa do `AppRun` do AppImage: num sistema que não deixa criar user namespaces (o padrão do Ubuntu 24.04 em diante), ele põe `--no-sandbox` à frente dos argumentos, e o binário em modo Node recusa a opção e sai (`bad option`). Achando-o já na linha, o `AppRun` não põe outro, e depois do `--` o Node o entrega ao servidor, que o ignora.
+Enquanto o serviço sobe o servidor de novo (`RestartSec=2`, mais a montagem do AppImage), a interface só espera: ela sobe o servidor por conta própria depois de umas 20 s sem ele, reinstalando o serviço (`launcher.revive`). Um servidor solto subido antes tomaria o lock da pasta de configuração, e o do serviço sairia em ciclo. Se mesmo assim isso acontecer, o servidor que acha o lock com outro dono sai com o código 73, que a unidade não repete (`RestartPreventExitStatus=73`).
+
+O serviço do sistema roda o AppImage em modo Node (`ELECTRON_RUN_AS_NODE=1`), e não o script, cujo caminho muda a cada montagem: `verbo-ade-x86_64.AppImage -e <boot> -- --no-sandbox serve` (`src/shared/kernel/appimage.ts`). Os binários que o servidor roda (o Claude Code e o Codex dos SDKs, os launchers dos sandboxes) ficam fora do asar (`asarUnpack`), e o caminho deles passa por `unpacked` (`src/shared/kernel/asar.ts`): o sistema não executa nada de dentro do asar. O `--no-sandbox` está ali por causa do `AppRun` do AppImage: num sistema que não deixa criar user namespaces (o padrão do Ubuntu 24.04 em diante), ele põe `--no-sandbox` à frente dos argumentos, e o binário em modo Node recusa a opção e sai (`bad option`). Achando-o já na linha, o `AppRun` não põe outro, e depois do `--` o Node o entrega ao servidor, que o ignora.
 
 O app só se atualiza quando foi instalado por um desses dois formatos. Em desenvolvimento (`pnpm dev`), no Linux fora de um AppImage e no macOS, a vigia fica desligada e o botão nunca aparece.
 
 ## O ícone na barra de tarefas
 
 - **Windows:** o instalador cria os atalhos (menu Iniciar e área de trabalho) com o ícone do app (`build/icon.png`).
-- **Linux:** um AppImage não se instala, e sem um atalho o sistema não sabe de quem é a janela (a barra mostra um ícone genérico). Ao abrir, o app cria ou conserta o atalho `~/.local/share/applications/verbo-ade.desktop`, com o ícone em `~/.local/share/icons`, apontando para o AppImage de onde está rodando. O nome do atalho é o `desktopName` do `package.json`, o mesmo que a janela informa ao sistema. Apagado o AppImage, o atalho some do menu.
+- **Linux:** um AppImage não se instala, e sem um atalho o sistema não sabe de quem é a janela (a barra mostra um ícone genérico). Ao abrir, o app cria ou conserta o atalho `~/.local/share/applications/verbo-ade.desktop`, com o ícone em `~/.local/share/icons`, apontando para o AppImage de onde está rodando. O nome do atalho é o `desktopName` do `package.json`, o mesmo que a janela informa ao sistema. Apagado o AppImage, o atalho some do menu. Integrado por uma ferramenta como o Gear Lever ou o AppImageLauncher (que põe `DESKTOPINTEGRATION` no atalho dela), o app grava o seu com `NoDisplay=true`: o menu fica com o atalho da ferramenta, e o nosso só dá o ícone à janela.
 - **Linux, em desenvolvimento (`pnpm dev`):** o app também não está instalado, e faz o mesmo com outro nome: a janela se informa como `verbo-ade-dev` e o atalho é o `verbo-ade-dev.desktop` ("Verbo ADE (dev)"), apontando para o Electron e a pasta do projeto. Os nomes são separados para o atalho de desenvolvimento nunca dar ícone à janela do app instalado: se o AppImage não criar o seu, a falta aparece.
 
 O AppImage não leva a versão no nome para a atualização trocar o arquivo no lugar: o atalho e o serviço do servidor continuam apontando para o mesmo caminho.

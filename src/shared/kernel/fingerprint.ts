@@ -16,3 +16,12 @@ export function fingerprint(text: string): string {
   other ^= Math.imul(one ^ (one >>> 13), 3_266_489_909);
   return (4_294_967_296 * (2_097_151 & other) + (one >>> 0)).toString(16);
 }
+
+/**
+ * A impressão de um build: a versão do app e o resumo do código do servidor. Sai do conteúdo, e não
+ * da data do arquivo: dentro do asar de um AppImage a data muda a cada execução, e a interface e o
+ * servidor veriam builds diferentes do mesmo código.
+ */
+export function buildPrint(version: string, code: string): string {
+  return `${version}-${fingerprint(code)}`;
+}

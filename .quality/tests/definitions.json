@@ -7291,6 +7291,15 @@
       },
       "level": "unit"
     },
+    "src/shared/kernel/asar.ts": {
+      "code": "ASAR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/shared/kernel/background.ts": {
       "code": "BACKGR",
       "categories": {

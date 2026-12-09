@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { appImageArgs } from '../../../../../shared/kernel/appimage';
 import type { AppError } from '../../../../../shared/kernel/error';
+import { buildPrint } from '../../../../../shared/kernel/fingerprint';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
-import { LauncherProvider } from '../launcher.provider';
+import { LauncherProvider, type Revival } from '../launcher.provider';
 
 /** Onde está o servidor que vem com o app e como rodá-lo. */
 export interface Launch {
@@ -49,8 +50,7 @@ export class SpawnAdapter extends LauncherProvider {
         typeof manifest === 'object' && manifest !== null && 'version' in manifest
           ? String(manifest.version)
           : '0.0.0';
-      const script = statSync(this.launch.script);
-      return ok(`${version}-${String(script.size)}-${String(Math.trunc(script.mtimeMs))}`);
+      return ok(buildPrint(version, readFileSync(this.launch.script, 'utf8')));
     } catch (error) {
       return fail({ code: 'build-unknown', message: String(error) });
     }
@@ -100,5 +100,12 @@ export class SpawnAdapter extends LauncherProvider {
     } catch (error) {
       return fail({ code: 'start-failed', message: String(error) });
     }
+  }
+
+  override async revive(): Promise<Result<Revival, AppError>> {
+    const installed = await this.install();
+    if (installed.ok) return ok('service');
+    const started = this.start();
+    return started.ok ? ok('loose') : started;
   }
 }
