@@ -11,7 +11,6 @@ import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapt
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
 import { RecipesRepository } from '../repositories/recipes.repository';
-import { LimitsRepository } from '../../machine/repositories/limits.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
 import { ChooseService } from './choose.service';
@@ -68,13 +67,7 @@ const RECIPE =
  * e a aplicação responde na hora (ou nunca, com `answering` falso); o git conhece também os
  * repositórios `others`.
  */
-function world(
-  setup = 0,
-  answering = true,
-  others: readonly string[] = [],
-  recipe = RECIPE,
-  limits?: LimitsRepository,
-) {
+function world(setup = 0, answering = true, others: readonly string[] = [], recipe = RECIPE) {
   const project = folder();
   mkdirSync(join(project, '.verbo'));
   writeFileSync(join(project, '.verbo/sandbox.yaml'), recipe);
@@ -98,7 +91,6 @@ function world(
     plans,
     new LeaseService(records, table, new RecordedDocker(), new MemoryLog()),
     runs,
-    limits,
   );
   const record: SandboxRecord = {
     id: 'busca-t1',
@@ -581,10 +573,8 @@ describe('ToolsService (sandboxes)', () => {
   });
 
   test('[TOOL1-BUS-U19] a sandbox still in the queue of the machine after the time asked says so, with its place among all the projects', async () => {
-    const secret = folder();
-    const limits = new LimitsRepository(new FsAdapter(secret));
-    limits.write({ tests: null, sandboxes: 1, commands: null });
-    const { project, record, records, runs, clock, tools } = world(0, true, [], RECIPE, limits);
+    const { project, record, records, runs, clock, tools } = world();
+    runs.setMachine(1);
     const other = { ...record, id: 'outra-t1', project: folder(), path: folder(), name: 'Outra' };
     expect(records.put(other).ok).toBe(true);
     runs.set('outra-t1', 'running');

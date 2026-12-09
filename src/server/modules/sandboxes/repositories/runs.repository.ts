@@ -79,6 +79,8 @@ export class RunsRepository {
   private readonly watchers: Watcher[] = [];
   private readonly born: number | undefined;
   private arrivals = 0;
+  /** O limite de sandboxes no ar da máquina (`null`: sem limite), como a montagem o lê. */
+  private bound: number | null = null;
 
   /** Com o transporte, cada mudança é avisada aos clientes (`sandboxes:changed`, `sandboxes:wrote`). */
   constructor(
@@ -139,6 +141,16 @@ export class RunsRepository {
       .map(([id]) => id);
   }
 
+  /** Guarda o limite de sandboxes no ar da máquina (a montagem, ao subir e quando ele muda). */
+  setMachine(limit: number | null): void {
+    this.bound = limit;
+  }
+
+  /** O limite de sandboxes no ar da máquina, somando todos os projetos (`null`: sem limite). */
+  machine(): number | null {
+    return this.bound;
+  }
+
   /**
    * O que barra um sandbox de subir agora: o projeto já tem o limite dele no ar (`project`), ou só a
    * máquina, somando todos os projetos (`machine`); `null`, ele cabe. As vagas da fila de testes não
@@ -160,7 +172,7 @@ export class RunsRepository {
    * Por que o sandbox espera na fila agora, com um limite da máquina (sem ele, nada a dizer). Um motivo
    * novo é avisado aos clientes (`sandboxes:changed`), sem tocar no estado: ninguém mais anda por ele.
    */
-  wait(id: string, reason: WaitsFor | undefined): void {
+  wait(id: string, reason?: WaitsFor): void {
     const run = this.runs.get(id);
     if (run === undefined || run.status !== 'queued' || run.waitsFor === reason) return;
     run.waitsFor = reason;

@@ -147,10 +147,10 @@ function machineWorld(sandboxes: number) {
     new PlanService(new RecipesRepository(disk), disk, compose),
     new LeaseService(records, table, docker, new MemoryLog()),
     runs,
-    limits,
   );
   const start = new StartService(prepare, launch, view, new MemoryLog());
-  const waitlist = new WaitlistService(records, runs, start, limits);
+  const waitlist = new WaitlistService(records, runs, start);
+  runs.setMachine(limits.limit('sandboxes'));
   return { runs, start, freed: new FreedService(records, waitlist) };
 }
 

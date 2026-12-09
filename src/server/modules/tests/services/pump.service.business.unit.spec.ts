@@ -287,8 +287,12 @@ function machineWorld(tests: number, recipe = RECIPE) {
   );
   const slots = new SlotService(git, new FsAdapter(folder()), records, clock);
   const execute = new ExecuteService(slots, provision, battery, finish);
-  const pump = new PumpService(queue, recipes, execute, clock, limits);
-  limits.watch(() => pump.execute());
+  const pump = new PumpService(queue, recipes, execute, clock);
+  queue.setMachine(limits.limit('tests'));
+  limits.watch(() => {
+    queue.setMachine(limits.limit('tests'));
+    pump.execute();
+  });
   const admit = new AdmitService(git, queue, new RecallService(queue));
   const enqueue = new EnqueueService(git, recipes, admit, clock);
   const request = new RequestService(
@@ -323,8 +327,8 @@ function heard(w: MachineWorld, project: string, id: string): number {
  * `pnpm e2e`), e deixa a fila andar.
  */
 async function pass(w: MachineWorld): Promise<void> {
-  const scripts = w.supervisor.spawned.map((spawned) => spawned.script);
-  w.supervisor.spawned[scripts.indexOf('pnpm test')]?.finish(0);
+  const before = w.supervisor.spawned.map((spawned) => spawned.script);
+  w.supervisor.spawned[before.indexOf('pnpm test')]?.finish(0);
   await settle();
   await settle();
   const after = w.supervisor.spawned.map((spawned) => spawned.script);

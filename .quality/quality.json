@@ -203,10 +203,10 @@
       "machine": [],
       "projects": ["agents", "connections"],
       "rooms": ["agents"],
-      "sandboxes": ["machine", "projects"],
+      "sandboxes": ["projects"],
       "settings": ["agents", "connections"],
       "terminals": ["sandboxes"],
-      "tests": ["agents", "approvals", "machine", "projects", "sandboxes"],
+      "tests": ["agents", "approvals", "projects", "sandboxes"],
       "tokens": [],
       "transcription": [],
       "triggers": ["agents", "chats", "code-host", "projects", "sandboxes"]

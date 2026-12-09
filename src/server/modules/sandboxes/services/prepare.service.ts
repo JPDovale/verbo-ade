@@ -2,7 +2,6 @@ import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { WaitsFor } from '../../../../shared/schemas/machine.schema';
 import type { SandboxRecord, SandboxStatus } from '../../../../shared/schemas/sandbox.schema';
-import type { LimitsPort } from '../../machine/public.port';
 import type { RecordsRepository } from '../repositories/records.repository';
 import type { RunsRepository } from '../repositories/runs.repository';
 import type { LeaseService } from './lease.service';
@@ -31,8 +30,6 @@ export class PrepareService {
     private readonly plans: PlanService,
     private readonly lease: LeaseService,
     private readonly runs: RunsRepository,
-    /** Os limites da máquina (sem eles, nenhum: só os dos projetos). */
-    private readonly limits?: LimitsPort,
   ) {}
 
   async execute(id: string): Promise<Result<Prepared, AppError>> {
@@ -40,14 +37,9 @@ export class PrepareService {
     if (!record.ok) return record;
     this.runs.touch(id);
     if (BUSY.includes(this.runs.status(id))) return ok({ record: record.value, plan: null });
-    const machine = this.limits?.limit('sandboxes') ?? null;
-    const barred = this.barrier(record.value, machine);
-    if (!barred.ok) return barred;
-    if (barred.value !== null) {
-      this.runs.set(id, 'queued');
-      this.runs.wait(id, machine === null ? undefined : barred.value);
-      return ok({ record: record.value, plan: null });
-    }
+    const queued = this.queued(record.value);
+    if (!queued.ok) return queued;
+    if (queued.value) return ok({ record: record.value, plan: null });
     const plan = this.plans.execute(record.value);
     if (!plan.ok) {
       this.runs.set(id, 'failed', plan.error.message);
@@ -72,6 +64,20 @@ export class PrepareService {
       return leased;
     }
     return ok({ record: leased.value, plan: plan.value });
+  }
+
+  /**
+   * Põe na fila o sandbox que o limite do projeto ou o da máquina barra (ou o deixa nela, no mesmo
+   * lugar), com o motivo quando há limite da máquina. Diz se ele ficou na fila.
+   */
+  private queued(record: SandboxRecord): Result<boolean, AppError> {
+    const machine = this.runs.machine();
+    const barred = this.barrier(record, machine);
+    if (!barred.ok) return barred;
+    if (barred.value === null) return ok(false);
+    this.runs.set(record.id, 'queued');
+    this.runs.wait(record.id, machine === null ? undefined : barred.value);
+    return ok(true);
   }
 
   /**

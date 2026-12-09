@@ -55,16 +55,15 @@ const OVER: readonly TestRun['status'][] = ['passed', 'failed', 'cancelled', 'er
  * cache das baterias que passaram (`tests/cache.yaml`), que outra execução com a
  * mesma chave reaproveita em vez de rodar (o que entra nele e o que se reaproveita é dos services).
  * Com um limite de testes da máquina, quem espera diz por quê, calculado na leitura (como quantas
- * estão na frente), pelo que a fila sabe da última vez que andou: o limite e o `parallel` de cada
- * projeto.
+ * estão na frente), pelo limite e pelo `parallel` de cada projeto da última vez que a fila andou.
  */
 export class QueueRepository {
   private loaded: Entry[] | undefined;
   private cached: TestCacheEntry[] | undefined;
   /** Congelada (o servidor saindo), nada mais vai para o disco. */
   private frozen = false;
-  /** O limite de testes da máquina da última vez que a fila andou (`null`: sem limite). */
-  private machine: number | null = null;
+  /** O limite de testes da máquina (`null`: sem limite), como a montagem o lê ao subir e a cada mudança. */
+  private bound: number | null = null;
   /** O `parallel` de cada projeto da última vez que a fila dele andou. */
   private readonly parallel = new Map<string, number>();
 
@@ -131,13 +130,21 @@ export class QueueRepository {
     ).length;
   }
 
+  /** Guarda o limite de testes da máquina (a montagem, ao subir e quando ele muda). */
+  setMachine(limit: number | null): void {
+    this.bound = limit;
+  }
+
+  /** O limite de testes da máquina (`null`: sem limite). */
+  machine(): number | null {
+    return this.bound;
+  }
+
   /**
-   * A fila andou: guarda o limite de testes da máquina e o `parallel` dos projetos dados, e avisa
-   * (`tests:changed`, sem gravar nada) cada execução na fila cujo motivo da espera mudou desde o
-   * último aviso.
+   * A fila andou: guarda o `parallel` dos projetos dados e avisa (`tests:changed`, sem gravar nada)
+   * cada execução na fila cujo motivo da espera mudou desde o último aviso.
    */
-  moved(machine: number | null, parallel: ReadonlyMap<string, number>): void {
-    this.machine = machine;
+  moved(parallel: ReadonlyMap<string, number>): void {
     for (const [project, slots] of parallel) this.parallel.set(project, slots);
     for (const entry of this.entries()) {
       if (entry.run.status !== 'queued') continue;
@@ -302,7 +309,7 @@ export class QueueRepository {
    * cheias (`project`), ou só a máquina (`machine`). Sem ele, nada a dizer.
    */
   private reasonOf(project: string): WaitsFor | undefined {
-    if (this.machine === null) return undefined;
+    if (this.bound === null) return undefined;
     const full = this.busy(project).length >= (this.parallel.get(project) ?? 1);
     return full ? 'project' : 'machine';
   }

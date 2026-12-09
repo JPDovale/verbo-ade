@@ -270,7 +270,7 @@ function lifecycle(
   const run = new RunService(runs, kit.supervisor, kit.ports);
   const isolate = new IsolateService(base.disk, kit.compose, docker);
   const stage = new StageService(new CopyService(base.disk, runs), isolate);
-  const prepare = new PrepareService(records, kit.plans, kit.lease, runs, limits);
+  const prepare = new PrepareService(records, kit.plans, kit.lease, runs);
   const launch = new LaunchService(records, runs, stage, run);
   const start = new StartSandboxService(prepare, launch, view, base.log);
   const stop = new StopSandboxService(records, runs, view, docker);
@@ -280,7 +280,7 @@ function lifecycle(
     new DiscardService(base.git, copies, docker),
     stop,
   );
-  const waitlist = new WaitlistService(records, runs, start, limits);
+  const waitlist = new WaitlistService(records, runs, start);
   const freed = new FreedService(records, waitlist);
   const queue = { open: true };
   const moving = (step: () => Promise<unknown>, message: string): void => {
@@ -290,7 +290,11 @@ function lifecycle(
     });
   };
   runs.watch((id, status) => moving(() => freed.execute(id, status), 'A vaga liberada lançou.'));
-  limits.watch(() => moving(() => waitlist.execute(), 'A fila do limite da máquina lançou.'));
+  runs.setMachine(limits.limit('sandboxes'));
+  limits.watch(() => {
+    runs.setMachine(limits.limit('sandboxes'));
+    moving(() => waitlist.execute(), 'A fila do limite da máquina lançou.');
+  });
   const sweep = new SweepService(
     records,
     runs,

@@ -22,7 +22,6 @@ import { PlanService } from '../../sandboxes/services/plan.service';
 import { PrepareService } from '../../sandboxes/services/prepare.service';
 import { RunService } from '../../sandboxes/services/run.service';
 import { StageService } from '../../sandboxes/services/stage.service';
-import { LimitsRepository } from '../../machine/repositories/limits.repository';
 import { QueueRepository } from '../repositories/queue.repository';
 import { BatteryService } from './battery.service';
 import { CancelService } from './cancel.service';
@@ -95,7 +94,7 @@ function world(
   recipe = RECIPE,
   quick: Readonly<Record<string, number>> = { 'pnpm install': 0 },
   broken: readonly string[] = [],
-  limits?: LimitsRepository,
+  machine: number | null = null,
 ) {
   const project = join(folder(), 'loja');
   const copies = folder();
@@ -139,7 +138,8 @@ function world(
   );
   const slots = new SlotService(git, new FsAdapter(copies), records, clock);
   const execute = new ExecuteService(slots, provision, battery, finish);
-  const pump = new PumpService(queue, recipes, execute, clock, limits);
+  const pump = new PumpService(queue, recipes, execute, clock);
+  queue.setMachine(machine);
   const enqueue = new EnqueueService(
     git,
     recipes,
@@ -158,7 +158,7 @@ function world(
   const log = new LogService(queue, runs, locate);
   const wait = new WaitService(queue);
   const follow = new FollowService(wait, cancel, queue);
-  const tools = new TestToolsService(request, follow, board, git, limits);
+  const tools = new TestToolsService(request, follow, board, git);
   return {
     project,
     copies,
@@ -239,13 +239,6 @@ const CLAUDE = {
 /** Um chat que trabalha na pasta dada (sem ela, um chat livre). */
 function chatIn(project?: string): Chat {
   return { id: 'revisao', title: 'Revisão', runtime: CLAUDE, createdAt: AT, project };
-}
-
-/** Os limites da máquina numa pasta privada, com o de testes dado (os outros, sem limite). */
-function machine(tests: number): LimitsRepository {
-  const limits = new LimitsRepository(new FsAdapter(folder()));
-  limits.write({ tests, sandboxes: null, commands: null });
-  return limits;
 }
 
 describe('TestToolsService', () => {
@@ -443,7 +436,7 @@ describe('TestToolsService', () => {
   });
 
   test('[TESTTO-BUS-U16] a run waiting only for the limit of tests of the machine says so, with the limit', async () => {
-    const w = world(RECIPE, { 'pnpm install': 0 }, [], machine(1));
+    const w = world(RECIPE, { 'pnpm install': 0 }, [], 1);
     const [run] = await w.tools.execute(chatIn(w.project));
     await run?.start({ wait: false });
     expect(await run?.start({ wait: false })).toBe(
@@ -452,7 +445,7 @@ describe('TestToolsService', () => {
   });
 
   test('[TESTTO-BUS-U17] with a limit of the machine, a run waiting for its project says only its place in line', async () => {
-    const w = world(RECIPE.replace('  parallel: 2\n', ''), { 'pnpm install': 0 }, [], machine(3));
+    const w = world(RECIPE.replace('  parallel: 2\n', ''), { 'pnpm install': 0 }, [], 3);
     const [run] = await w.tools.execute(chatIn(w.project));
     await run?.start({ wait: false });
     expect(await run?.start({ wait: false })).toBe(

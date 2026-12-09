@@ -1,6 +1,5 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
-import type { LimitsPort } from '../../machine/public.port';
 import type { RecordsRepository } from '../repositories/records.repository';
 import type { RunsRepository } from '../repositories/runs.repository';
 import type { StartService } from './start.service';
@@ -17,23 +16,16 @@ export class WaitlistService {
     private readonly records: RecordsRepository,
     private readonly runs: RunsRepository,
     private readonly start: StartService,
-    /** Os limites da máquina (sem eles, nenhum: só os dos projetos). */
-    private readonly limits?: LimitsPort,
   ) {}
 
   /** Devolve os que saíram da fila. */
   async execute(project?: string): Promise<Result<string[], AppError>> {
-    const machine = this.limits?.limit('sandboxes') ?? null;
+    const machine = this.runs.machine();
     const started: string[] = [];
     const barred = new Set<string>();
     for (const id of this.runs.waiting()) {
-      // A lista é de antes das subidas: quem a pessoa parou nesse meio tempo não sobe de novo.
-      if (this.runs.status(id) !== 'queued') continue;
-      const record = this.records.get(id);
-      if (!record.ok) continue;
-      const own = record.value.project;
-      const elsewhere = machine === null && project !== undefined && own !== project;
-      if (elsewhere || barred.has(own)) continue;
+      const own = this.candidate(id, machine === null ? project : undefined, barred);
+      if (own === undefined) continue;
       const begun = await this.start.execute(id);
       if (!begun.ok || begun.value.status !== 'queued') {
         started.push(id);
@@ -47,6 +39,24 @@ export class WaitlistService {
   }
 
   /**
+   * O projeto de quem ainda espera e pode tentar subir agora: nem saiu da fila (a lista é de antes
+   * das subidas, e quem a pessoa parou nesse meio tempo não sobe de novo), nem é de outro projeto
+   * que o dado (`only`), nem de um já barrado no próprio limite nesta volta.
+   */
+  private candidate(
+    id: string,
+    only: string | undefined,
+    barred: ReadonlySet<string>,
+  ): string | undefined {
+    if (this.runs.status(id) !== 'queued') return undefined;
+    const record = this.records.get(id);
+    if (!record.ok) return undefined;
+    const own = record.value.project;
+    const elsewhere = only !== undefined && own !== only;
+    return elsewhere || barred.has(own) ? undefined : own;
+  }
+
+  /**
    * O motivo de cada um que continua na fila, o de agora (avisado quando muda): o projeto no limite
    * dele, ou só a máquina. Sem limite da máquina, nenhum.
    */
@@ -56,7 +66,7 @@ export class WaitlistService {
     for (const id of this.runs.waiting()) {
       const record = all.ok ? all.value.find((one) => one.id === id) : undefined;
       if (machine === null || record === undefined || !all.ok) {
-        this.runs.wait(id, undefined);
+        this.runs.wait(id);
         continue;
       }
       const project = limits.ok ? (limits.value[record.project] ?? null) : null;

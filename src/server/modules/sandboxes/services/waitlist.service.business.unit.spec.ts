@@ -162,14 +162,17 @@ function machineWorld(sandboxes: number) {
     plans,
     new LeaseService(records, table, docker, new MemoryLog()),
     runs,
-    limits,
   );
   const launch = new LaunchService(records, runs, stage, run);
   const start = new StartService(prepare, launch, view, new MemoryLog());
-  const waitlist = new WaitlistService(records, runs, start, limits);
+  const waitlist = new WaitlistService(records, runs, start);
+  runs.setMachine(limits.limit('sandboxes'));
   const freed = new FreedService(records, waitlist);
   runs.watch((id, status) => void freed.execute(id, status));
-  limits.watch(() => void waitlist.execute());
+  limits.watch(() => {
+    runs.setMachine(limits.limit('sandboxes'));
+    void waitlist.execute();
+  });
   const stop = new StopService(records, runs, view, docker);
   return { a, records, runs, limits, start, stop };
 }

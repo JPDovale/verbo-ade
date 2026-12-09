@@ -2,7 +2,6 @@ import type { TestRun } from '../../../../shared/schemas/sandbox.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { QueueRepository } from '../repositories/queue.repository';
 import type { ExecuteService } from './execute.service';
-import type { LimitsPort } from '../../machine/public.port';
 import type { RecipesPort } from '../../sandboxes/public.port';
 
 /**
@@ -21,17 +20,15 @@ export class PumpService {
     private readonly recipes: RecipesPort,
     private readonly run: ExecuteService,
     private readonly clock: ClockProvider,
-    /** Os limites da máquina (sem eles, nenhum: só os dos projetos). */
-    private readonly limits?: LimitsPort,
   ) {}
 
   execute(project?: string): void {
-    const machine = this.limits?.limit('tests') ?? null;
+    const machine = this.queue.machine();
     const projects = machine === null && project !== undefined ? [project] : this.queue.waiting();
     const parallel = new Map(projects.map((one) => [one, this.parallelOf(one)]));
     if (machine === null) for (const [one, slots] of parallel) this.fill(one, slots);
     else this.share(machine, parallel);
-    this.queue.moved(machine, parallel);
+    this.queue.moved(parallel);
   }
 
   /** Quantas execuções do projeto rodam juntas (o `parallel` da receita; sem ele, uma). */

@@ -197,7 +197,7 @@ describe('RunsRepository', () => {
     runs.set('a2', 'preparing');
     expect(runs.reason('a2')).toBe(undefined);
     runs.set('a3', 'queued');
-    runs.wait('a3', undefined);
+    runs.wait('a3');
     expect(runs.reason('a3')).toBe(undefined);
   });
 });

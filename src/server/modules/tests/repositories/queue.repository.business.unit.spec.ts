@@ -431,8 +431,8 @@ describe('QueueRepository cache', () => {
     queue.add(queued('t-o', { project: '/outra' }));
     queue.add(queued('t-b'));
     queue.update('t-a', { status: 'running', slot: 1 });
+    queue.setMachine(1);
     queue.moved(
-      1,
       new Map([
         ['/loja', 1],
         ['/outra', 2],
@@ -442,7 +442,8 @@ describe('QueueRepository cache', () => {
       queued('t-o', { project: '/outra', waitsFor: 'machine' }),
       queued('t-b', { waitsFor: 'project' }),
     ]);
-    queue.moved(null, new Map());
+    queue.setMachine(null);
+    queue.moved(new Map());
     expect([queue.get('t-o'), queue.get('t-b')]).toStrictEqual([
       queued('t-o', { project: '/outra' }),
       queued('t-b'),
@@ -458,10 +459,12 @@ describe('QueueRepository cache', () => {
     queue.update('t-a', { status: 'running', slot: 1 });
     const written = readFileSync(join(dir, 'tests/t-b/run.yaml'), 'utf8');
     transport.calls.splice(0);
-    queue.moved(1, new Map([['/loja', 1]]));
-    queue.moved(1, new Map([['/loja', 1]]));
-    queue.moved(1, new Map([['/loja', 2]]));
-    queue.moved(3, new Map());
+    queue.setMachine(1);
+    queue.moved(new Map([['/loja', 1]]));
+    queue.moved(new Map([['/loja', 1]]));
+    queue.moved(new Map([['/loja', 2]]));
+    queue.setMachine(3);
+    queue.moved(new Map());
     expect(transport.published).toStrictEqual([
       { name: 'tests:changed', data: { project: '/loja', id: 't-b' } },
       { name: 'tests:changed', data: { project: '/loja', id: 't-b' } },

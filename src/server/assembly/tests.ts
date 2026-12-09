@@ -90,7 +90,7 @@ function batteries(base: Base, sandboxes: Sandboxes, queue: QueueRepository, nee
   const battery = new BatteryService(step, queue, sandboxes.docker, needs.expose);
   const slots = new SlotService(git, sandboxes.copies, records, clock);
   const execute = new ExecuteService(slots, provision, battery, finish);
-  const pump = new PumpService(queue, recipes, execute, clock, needs.machine.limits);
+  const pump = new PumpService(queue, recipes, execute, clock);
   const request = new RequestService(
     new EnqueueService(git, recipes, new AdmitService(git, queue, recall), clock),
     pump,
@@ -113,7 +113,11 @@ export function tests(base: Base, sandboxes: Sandboxes, needs: Needs): Assembled
   const queue = new QueueRepository(base.configFiles, base.transport);
   const { finish, pump, request } = batteries(base, sandboxes, queue, needs);
   const { limits } = needs.machine;
-  limits.watch(() => pump.execute());
+  queue.setMachine(limits.limit('tests'));
+  limits.watch(() => {
+    queue.setMachine(limits.limit('tests'));
+    pump.execute();
+  });
   const locate = new LocateService(records);
   const cancel = new CancelService(queue, runs, locate, finish);
   const board = new ListService(queue, recipes);
@@ -130,7 +134,7 @@ export function tests(base: Base, sandboxes: Sandboxes, needs: Needs): Assembled
     ],
     jobs: [testsJob(recover, new HaltService(queue, runs, locate))],
     exports: {
-      tools: new TestToolsService(request, follow, board, base.git, limits),
+      tools: new TestToolsService(request, follow, board, base.git),
       evals: new EvalsService(
         needs.definitions,
         sandboxes.supervisor,

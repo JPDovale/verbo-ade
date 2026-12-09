@@ -42,8 +42,8 @@ export class GateService {
     };
     const leave = (id: string): void => {
       if (!held.delete(id)) return;
-      const concurrency = queueOf()?.concurrency ?? 1;
-      this.lanes.leave(project, keyOf(id), concurrency, this.limits?.limit('commands') ?? null);
+      this.lanes.limit(this.limits?.limit('commands') ?? null);
+      this.lanes.leave(project, keyOf(id), queueOf()?.concurrency ?? 1);
     };
     return {
       gate: {
@@ -53,12 +53,12 @@ export class GateService {
           const now = this.clock.now();
           held.add(command.id);
           const since = now.ok ? now.value : '';
+          this.lanes.limit(this.limits?.limit('commands') ?? null);
           await this.lanes.enter(
             project,
             keyOf(command.id),
             { ...command, since },
             queue.concurrency,
-            this.limits?.limit('commands') ?? null,
           );
         },
         after: leave,

@@ -93,9 +93,10 @@ describe('LanesRepository', () => {
   test('[CMLANR-BUS-U06] with the limit of the machine, the lanes of all the projects share it: past it, a command with room in its lane waits for the machine', async () => {
     const lanes = new LanesRepository();
     const order: string[] = [];
-    track(lanes.enter(PROJECT, '1/a', command('a'), 2, 2), order, 'a');
-    track(lanes.enter(OTHER, '2/b', command('b'), 2, 2), order, 'b');
-    track(lanes.enter(PROJECT, '3/c', command('c'), 2, 2), order, 'c');
+    lanes.limit(2);
+    track(lanes.enter(PROJECT, '1/a', command('a'), 2), order, 'a');
+    track(lanes.enter(OTHER, '2/b', command('b'), 2), order, 'b');
+    track(lanes.enter(PROJECT, '3/c', command('c'), 2), order, 'c');
     await flush();
     expect(order).toStrictEqual(['a', 'b']);
     expect(lanes.view(PROJECT)).toStrictEqual({
@@ -108,10 +109,11 @@ describe('LanesRepository', () => {
   test('[CMLANR-BUS-U07] a free place of the machine goes to the oldest waiting, whatever the project', async () => {
     const lanes = new LanesRepository();
     const order: string[] = [];
-    track(lanes.enter(PROJECT, '1/a', command('a'), 2, 1), order, 'a');
-    track(lanes.enter(OTHER, '2/b', command('b'), 2, 1), order, 'b');
-    track(lanes.enter(PROJECT, '3/c', command('c'), 2, 1), order, 'c');
-    lanes.leave(PROJECT, '1/a', 2, 1);
+    lanes.limit(1);
+    track(lanes.enter(PROJECT, '1/a', command('a'), 2), order, 'a');
+    track(lanes.enter(OTHER, '2/b', command('b'), 2), order, 'b');
+    track(lanes.enter(PROJECT, '3/c', command('c'), 2), order, 'c');
+    lanes.leave(PROJECT, '1/a', 2);
     await flush();
     expect(order).toStrictEqual(['a', 'b']);
     expect(lanes.view(OTHER)).toStrictEqual({ running: [command('b')], waiting: [] });
@@ -124,15 +126,16 @@ describe('LanesRepository', () => {
   test('[CMLANR-BUS-U08] the oldest waiting is skipped while its own lane is full, and the next one takes the place', async () => {
     const lanes = new LanesRepository();
     const order: string[] = [];
-    track(lanes.enter(PROJECT, '1/a', command('a'), 1, 2), order, 'a');
-    track(lanes.enter(THIRD, '2/t', command('t'), 1, 2), order, 't');
-    track(lanes.enter(PROJECT, '3/c', command('c'), 1, 2), order, 'c');
-    track(lanes.enter(OTHER, '4/b', command('b'), 1, 2), order, 'b');
+    lanes.limit(2);
+    track(lanes.enter(PROJECT, '1/a', command('a'), 1), order, 'a');
+    track(lanes.enter(THIRD, '2/t', command('t'), 1), order, 't');
+    track(lanes.enter(PROJECT, '3/c', command('c'), 1), order, 'c');
+    track(lanes.enter(OTHER, '4/b', command('b'), 1), order, 'b');
     expect([lanes.view(PROJECT).waiting, lanes.view(OTHER).waiting]).toStrictEqual([
       [{ ...command('c'), waitsFor: 'project' }],
       [{ ...command('b'), waitsFor: 'machine' }],
     ]);
-    lanes.leave(THIRD, '2/t', 1, 2);
+    lanes.leave(THIRD, '2/t', 1);
     await flush();
     expect(order).toStrictEqual(['a', 't', 'b']);
     expect(lanes.view(PROJECT)).toStrictEqual({
@@ -145,9 +148,10 @@ describe('LanesRepository', () => {
   test('[CMLANR-BUS-U09] raising the limit of the machine, or clearing it, wakes the ones waiting at once', async () => {
     const lanes = new LanesRepository();
     const order: string[] = [];
-    track(lanes.enter(PROJECT, '1/a', command('a'), 2, 1), order, 'a');
-    track(lanes.enter(OTHER, '2/b', command('b'), 1, 1), order, 'b');
-    track(lanes.enter(PROJECT, '3/c', command('c'), 2, 1), order, 'c');
+    lanes.limit(1);
+    track(lanes.enter(PROJECT, '1/a', command('a'), 2), order, 'a');
+    track(lanes.enter(OTHER, '2/b', command('b'), 1), order, 'b');
+    track(lanes.enter(PROJECT, '3/c', command('c'), 2), order, 'c');
     lanes.wake(2);
     await flush();
     expect(order).toStrictEqual(['a', 'b']);
@@ -163,10 +167,11 @@ describe('LanesRepository', () => {
   test('[CMLANR-BUS-U10] lowering the limit of the machine stops nothing: the next ones wait', async () => {
     const lanes = new LanesRepository();
     const order: string[] = [];
-    track(lanes.enter(PROJECT, '1/a', command('a'), 3, 3), order, 'a');
-    track(lanes.enter(PROJECT, '2/b', command('b'), 3, 3), order, 'b');
+    lanes.limit(3);
+    track(lanes.enter(PROJECT, '1/a', command('a'), 3), order, 'a');
+    track(lanes.enter(PROJECT, '2/b', command('b'), 3), order, 'b');
     lanes.wake(1);
-    track(lanes.enter(PROJECT, '3/c', command('c'), 3, 1), order, 'c');
+    track(lanes.enter(PROJECT, '3/c', command('c'), 3), order, 'c');
     await flush();
     expect(order).toStrictEqual(['a', 'b']);
     expect(lanes.view(PROJECT)).toStrictEqual({
@@ -178,13 +183,14 @@ describe('LanesRepository', () => {
   test('[CMLANR-BUS-U11] the lane frees a place while the machine stays full: the reason goes from the project to the machine, and the clients are told', () => {
     const transport = new RecordedMock();
     const lanes = new LanesRepository(transport);
-    void lanes.enter(PROJECT, '1/a', command('a'), 1, 3);
-    void lanes.enter(OTHER, '2/b', command('b'), 2, 3);
-    void lanes.enter(OTHER, '3/d', command('d'), 2, 3);
-    void lanes.enter(PROJECT, '4/c', command('c'), 1, 3);
+    lanes.limit(3);
+    void lanes.enter(PROJECT, '1/a', command('a'), 1);
+    void lanes.enter(OTHER, '2/b', command('b'), 2);
+    void lanes.enter(OTHER, '3/d', command('d'), 2);
+    void lanes.enter(PROJECT, '4/c', command('c'), 1);
     expect(lanes.view(PROJECT).waiting).toStrictEqual([{ ...command('c'), waitsFor: 'project' }]);
     lanes.wake(2);
-    lanes.leave(PROJECT, '1/a', 1, 2);
+    lanes.leave(PROJECT, '1/a', 1);
     expect(lanes.view(PROJECT)).toStrictEqual({
       running: [],
       waiting: [{ ...command('c'), waitsFor: 'machine' }],
@@ -201,11 +207,12 @@ describe('LanesRepository', () => {
   test('[CMLANR-BUS-U12] the lane fills up while waiting for the machine: the reason goes from the machine to the project, and the clients are told', () => {
     const transport = new RecordedMock();
     const lanes = new LanesRepository(transport);
-    void lanes.enter(PROJECT, '1/a', command('a'), 2, 2);
-    void lanes.enter(OTHER, '2/b', command('b'), 1, 2);
-    void lanes.enter(PROJECT, '3/c', command('c'), 2, 2);
+    lanes.limit(2);
+    void lanes.enter(PROJECT, '1/a', command('a'), 2);
+    void lanes.enter(OTHER, '2/b', command('b'), 1);
+    void lanes.enter(PROJECT, '3/c', command('c'), 2);
     expect(lanes.view(PROJECT).waiting).toStrictEqual([{ ...command('c'), waitsFor: 'machine' }]);
-    void lanes.enter(PROJECT, '4/e', command('e'), 1, 2);
+    void lanes.enter(PROJECT, '4/e', command('e'), 1);
     expect(lanes.view(PROJECT).waiting).toStrictEqual([
       { ...command('c'), waitsFor: 'project' },
       { ...command('e'), waitsFor: 'project' },

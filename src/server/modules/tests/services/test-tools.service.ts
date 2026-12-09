@@ -2,8 +2,7 @@ import { z } from 'zod';
 import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
 import type { SuiteResult, TestRun } from '../../../../shared/schemas/sandbox.schema';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
-import type { LimitsPort } from '../../machine/public.port';
-import type { FollowService } from './follow.service';
+import type { Followed, FollowService } from './follow.service';
 import type { ListService } from './list.service';
 import type { RequestService } from './request.service';
 
@@ -93,9 +92,9 @@ function queuedLine(run: TestRun, machine: number | null): string {
  * quando é ele que barra), cada bateria (com o fim das que falharam, e de onde veio a que veio do
  * cache) e onde está o log completo.
  */
-function report(run: TestRun, machine: number | null, log: string | null = null): string {
+function report({ run, log, machine }: Followed): string {
   const head = headOf(run, log);
-  if (run.status === 'queued') head.push(queuedLine(run, machine));
+  if (run.status === 'queued') head.push(queuedLine(run, machine ?? null));
   if (run.slot !== null) head.push(`Vaga: ${String(run.slot)}`);
   if (run.error !== null) head.push(`Erro: ${run.error}`);
   const suites = run.results.map(lineOf);
@@ -124,8 +123,6 @@ export class TestToolsService {
     private readonly follow: FollowService,
     private readonly board: ListService,
     private readonly git: GitProvider,
-    /** Os limites da máquina (sem eles, nenhum: só os dos projetos). */
-    private readonly limits?: LimitsPort,
   ) {}
 
   async execute(chat: Chat): Promise<AppTool[]> {
@@ -160,9 +157,7 @@ export class TestToolsService {
             fresh: wanted.fresh,
           });
           if (!queued.ok) return queued.error.message;
-          if (wanted.wait === false)
-            return report(queued.value, this.limits?.limit('tests') ?? null);
-          return await this.followed(queued.value.id, true);
+          return await this.followed(queued.value.id, wanted.wait !== false);
         },
       },
       {
@@ -185,9 +180,7 @@ export class TestToolsService {
           const parsed = cancelInput.safeParse(input);
           if (!parsed.success) return 'Diga o id da execução.';
           const done = await this.follow.execute(parsed.data.id, { cancelBy: chat.id });
-          return done.ok
-            ? report(done.value.run, this.limits?.limit('tests') ?? null, done.value.log)
-            : done.error.message;
+          return done.ok ? report(done.value) : done.error.message;
         },
       },
     ];
@@ -196,8 +189,6 @@ export class TestToolsService {
   /** O que contar de uma execução olhada (ou esperada). */
   private async followed(id: string, wait: boolean): Promise<string> {
     const done = await this.follow.execute(id, { wait });
-    return done.ok
-      ? report(done.value.run, this.limits?.limit('tests') ?? null, done.value.log)
-      : done.error.message;
+    return done.ok ? report(done.value) : done.error.message;
   }
 }

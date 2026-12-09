@@ -36,7 +36,7 @@ export class LanesRepository {
   private readonly lanes = new Map<string, Lane>();
   private turns = 0;
   private arrivals = 0;
-  /** O último limite da máquina conhecido (o que veio com a última entrada, saída ou mudança). */
+  /** O limite de comandos da máquina conhecido (o do último comando, ou da última mudança). */
   private machine: number | null = null;
 
   /** Com o transporte, cada mudança de uma fila é avisada aos clientes (`commands:changed`). */
@@ -48,15 +48,13 @@ export class LanesRepository {
     return String(this.turns);
   }
 
-  /** Entra na fila do projeto: resolve quando o comando pode rodar. */
-  enter(
-    project: string,
-    key: string,
-    command: QueuedCommand,
-    concurrency: number,
-    machine: number | null = null,
-  ): Promise<void> {
+  /** Guarda o limite de comandos da máquina (relido a cada comando), sem andar com as filas. */
+  limit(machine: number | null): void {
     this.machine = machine;
+  }
+
+  /** Entra na fila do projeto: resolve quando o comando pode rodar. */
+  enter(project: string, key: string, command: QueuedCommand, concurrency: number): Promise<void> {
     const lane = this.laneOf(project);
     lane.concurrency = concurrency;
     if (lane.waiting.length === 0 && lane.running.size < concurrency && this.roomy()) {
@@ -75,15 +73,14 @@ export class LanesRepository {
    * Sai da fila (rodando ou esperando) e dá as vagas livres a quem espera. Quem saiu esperando é
    * liberado também: o turno dele acabou, e nada fica preso.
    */
-  leave(project: string, key: string, concurrency: number, machine: number | null = null): void {
-    this.machine = machine;
+  leave(project: string, key: string, concurrency: number): void {
     const lane = this.lanes.get(project);
     if (lane === undefined) return;
     lane.concurrency = concurrency;
     lane.running.delete(key);
     const at = lane.waiting.findIndex((waiter) => waiter.key === key);
     if (at >= 0) lane.waiting.splice(at, 1).forEach((waiter) => waiter.wake());
-    const moved = this.pump(machine === null ? project : undefined);
+    const moved = this.pump(this.machine === null ? project : undefined);
     if (lane.running.size === 0 && lane.waiting.length === 0) this.lanes.delete(project);
     this.changed(moved.add(project));
   }
