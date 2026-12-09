@@ -280,6 +280,15 @@
       },
       "level": "unit"
     },
+    "src/main/shared/providers/browser/adapters/absent.adapter.ts": {
+      "code": "ABSENT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/shared/providers/browser/adapters/web-contents.adapter.ts": {
       "code": "WEBCON",
       "categories": {
@@ -325,6 +334,15 @@
       },
       "level": "unit"
     },
+    "src/main/shared/providers/ipc/adapters/ws.adapter.ts": {
+      "code": "WS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/shared/providers/launcher/adapters/spawn.adapter.ts": {
       "code": "SPAWN",
       "categories": {
@@ -361,6 +379,15 @@
       },
       "level": "unit"
     },
+    "src/main/shared/providers/updates/adapters/disabled.adapter.ts": {
+      "code": "DISABL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/shared/providers/updates/adapters/electron-updater.adapter.ts": {
       "code": "ELUPD",
       "categories": {
@@ -372,6 +399,15 @@
     },
     "src/main/shared/providers/window/adapters/browser.adapter.ts": {
       "code": "BROWSR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/shared/providers/window/adapters/page.adapter.ts": {
+      "code": "PAGE",
       "categories": {
         "business": true,
         "validation": false,
@@ -7662,6 +7698,15 @@
     },
     "src/shared/kernel/tolerant.ts": {
       "code": "TOLERA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/wire-client.ts": {
+      "code": "WIRECL",
       "categories": {
         "business": true,
         "validation": false,

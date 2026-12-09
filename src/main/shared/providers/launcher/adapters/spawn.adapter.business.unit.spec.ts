@@ -44,6 +44,26 @@ writeFileSync(join(process.env.VERBO_PRIVATE_DIR, 'ran.json'), JSON.stringify({
 }));
 `;
 
+/** Grava o pid e roda até um SIGTERM, que ele anota antes de sair. */
+const STOPPABLE = `
+${RECORDER}
+const folder = process.env.VERBO_PRIVATE_DIR;
+process.on('SIGTERM', () => {
+  writeFileSync(join(folder, 'stopped.txt'), 'SIGTERM');
+  process.exit(0);
+});
+writeFileSync(join(folder, 'pid.txt'), String(process.pid));
+setInterval(() => {}, 1000);
+`;
+
+function readStopped(launch: Launch): string {
+  return readFileSync(join(launch.env.VERBO_PRIVATE_DIR ?? '', 'stopped.txt'), 'utf8');
+}
+
+function readPid(launch: Launch): string {
+  return readFileSync(join(launch.env.VERBO_PRIVATE_DIR ?? '', 'pid.txt'), 'utf8');
+}
+
 describe('SpawnAdapter', () => {
   test('[SPAWN-BUS-U01] the build is the version and the summary of the code of the script', () => {
     const launch = app('// 12 bytes\n');
@@ -171,5 +191,26 @@ describe('SpawnAdapter', () => {
           "TypeError [ERR_INVALID_ARG_VALUE]: The argument 'file' must be a string without null bytes. Received 'no\\x00de'",
       },
     });
+  });
+
+  test('[SPAWN-BUS-U14] a tethered server is stopped by stop, with SIGTERM', async () => {
+    const launch = { ...app(STOPPABLE), tethered: true };
+    const launcher = new SpawnAdapter(launch);
+    expect(launcher.start()).toStrictEqual({ ok: true, value: true });
+    await vi.waitFor(() => readPid(launch));
+    expect(JSON.parse(readRan(launch))).toStrictEqual({ args: ['serve'], node: '1' });
+    expect(launcher.stop()).toStrictEqual({ ok: true, value: 1 });
+    await vi.waitFor(() => expect(readStopped(launch)).toBe('SIGTERM'));
+    await vi.waitFor(() => expect(launcher.stop()).toStrictEqual({ ok: true, value: 0 }));
+  });
+
+  test('[SPAWN-BUS-U15] a loose server is never stopped: it goes on after the interface', async () => {
+    const launch = app(STOPPABLE);
+    const launcher = new SpawnAdapter(launch);
+    expect(launcher.start()).toStrictEqual({ ok: true, value: true });
+    await vi.waitFor(() => readPid(launch));
+    expect(launcher.stop()).toStrictEqual({ ok: true, value: 0 });
+    expect(process.kill(Number(readPid(launch)), 'SIGTERM')).toBe(true);
+    await vi.waitFor(() => expect(readStopped(launch)).toBe('SIGTERM'));
   });
 });
