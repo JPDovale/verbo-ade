@@ -7,13 +7,12 @@ avatar:
   icon: file-text
   color: sky
 runtime:
-  provider: codex
-  model: gpt-6.2-sol
-  reasoningEffort: xhigh
-  approvalPolicy: never
-  sandbox: workspace-write
-  networkAccess: false
-  webSearch: disabled
+  provider: claude-code
+  model: claude-opus-5-5
+  effort: high
+  permissionMode: auto
+  allowedTools: []
+  disallowedTools: []
 attempts: 1
 ---
 

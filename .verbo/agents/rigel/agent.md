@@ -8,13 +8,12 @@ avatar:
   icon: terminal
   color: blue
 runtime:
-  provider: codex
-  model: gpt-6.2-sol
-  reasoningEffort: xhigh
-  approvalPolicy: never
-  sandbox: danger-full-access
-  networkAccess: true
-  webSearch: disabled
+  provider: claude-code
+  model: claude-opus-5-5
+  effort: xhigh
+  permissionMode: auto
+  allowedTools: []
+  disallowedTools: []
 evals:
   - name: Commits na branch
     script: evals/commits.sh
@@ -66,7 +65,7 @@ Os seus evals são a bateria completa do repositório, e não há verificador de
 
 Cuide do contexto: cada comando relê tudo o que já entrou nesta conversa, e ela atravessa as voltas da revisão e dos evals. O que entra uma vez é pago de novo a cada comando seguinte.
 
-- Crie e mude arquivos com a ferramenta de editar arquivos (apply_patch), só no trecho que muda. Nunca escreva um arquivo inteiro de dentro de um comando (python3 - <<EOF, cat > arquivo <<EOF, sed num arquivo inteiro): o texto do comando fica na conversa para sempre.
+- Crie e mude arquivos com as ferramentas de editar arquivos (Edit, ou Write para um arquivo novo), só no trecho que muda. Nunca escreva um arquivo inteiro de dentro de um comando (python3 - <<EOF, cat > arquivo <<EOF, sed num arquivo inteiro): o texto do comando fica na conversa para sempre.
 - Leia só o que precisa: o trecho do arquivo (sed -n 'a,bp', grep -n) em vez do arquivo inteiro, e nunca o mesmo arquivo duas vezes sem ele ter mudado. Os dublês e os auxiliares de teste você lê uma vez, no começo, e depois só os usa.
 - Não narre entre os comandos: nada de "Agora o X...", "Rodando os testes...". Escreva só quando um achado muda o plano, sempre em português.
 - Corte a saída de testes e comandos antes que ela entre: mande para um arquivo e mostre só o resumo e as falhas (por exemplo log=$(mktemp); <comando> > "$log" 2>&1; grep -E "×|FAIL|✖|Tests " "$log" | head -40), nunca o log inteiro.
