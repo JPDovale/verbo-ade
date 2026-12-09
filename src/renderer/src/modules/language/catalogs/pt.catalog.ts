@@ -22,6 +22,7 @@ export const ptCatalog: Texts = {
   settings: 'Configurações',
   connections: 'Conexões',
   usage: 'Uso',
+  machine: 'Máquina',
   appearance: 'Aparência',
   transcription: 'Transcrição',
   changelog: 'Novidades',

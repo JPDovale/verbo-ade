@@ -68,6 +68,16 @@ export interface Wording {
     /** Uma versão sem nada escrito. */
     readonly empty: string;
   };
+  /** A página Máquina: quantos trabalhos rodam ao mesmo tempo nela, somando todos os projetos. */
+  readonly machine: {
+    readonly intro: string;
+    readonly tests: string;
+    readonly sandboxes: string;
+    readonly commands: string;
+    /** Um limite vazio: só o de cada projeto vale. */
+    readonly none: string;
+    readonly loading: string;
+  };
 }
 
 export const enCatalog: Wording = {
@@ -130,5 +140,13 @@ export const enCatalog: Wording = {
     installed: 'Installed',
     open: (version) => `What changed in ${version}`,
     empty: 'Nothing written for this version.',
+  },
+  machine: {
+    intro: 'How many jobs run at the same time on this machine, adding up every project',
+    tests: 'Test runs',
+    sandboxes: 'Sandboxes up',
+    commands: 'Queued commands',
+    none: 'No limit',
+    loading: 'Loading…',
   },
 };

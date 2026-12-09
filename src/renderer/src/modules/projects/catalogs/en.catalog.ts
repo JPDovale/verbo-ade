@@ -245,6 +245,8 @@ export interface Wording {
   /** As partes da linha de uma execução: sem branch, quantas estão na frente e a vaga. */
   readonly detachedRun: string;
   readonly ahead: (count: string) => string;
+  /** O estado de quem espera só o limite da máquina (o projeto tem vaga): um teste ou um sandbox. */
+  readonly machineQueue: string;
   readonly slot: (slot: string) => string;
   /** Quantos itens a execução tem. */
   readonly suiteCount: (count: number) => string;
@@ -457,6 +459,7 @@ export const enCatalog: Wording = {
   moreRuns: (shown, total) => `Show more (${shown} of ${total})`,
   detachedRun: 'detached',
   ahead: (count) => `(${count} ahead)`,
+  machineQueue: 'In the machine queue',
   slot: (slot) => `slot ${slot}`,
   suiteCount: (count) => (count === 1 ? '1 item' : `${String(count)} items`),
   suiteLine: (suite, status, took) => `${suite}: ${status} in ${took}`,
