@@ -1,0 +1,87 @@
+# Como o Verbo ADE sobe num sandbox do próprio Verbo ADE.
+# O sandbox sobe na pasta de quem chamou (a pasta do projeto, ou a worktree de um agente), na branch em
+# que ela está, com portas só dele: a aplicação lê as portas das variáveis abaixo. Em env, ${VARIAVEL}
+# vira a porta do sandbox, e ${SANDBOX_ID} diz qual é ele.
+#
+# O isolamento: o Verbo que roda os agentes é o instalado, com o servidor dele na pasta privada
+# (~/.config/Verbo ADE/private, com o socket) e a configuração em ~/.verbo-ade. Um app de
+# desenvolvimento que achasse esse servidor falaria com ele (e podia pedir que ele reiniciasse, no meio
+# do trabalho dos agentes). Por isso cada sandbox tem as pastas dele: VERBO_USER_DATA (a pasta de dados
+# do Electron, com a privada dentro: contas, cofre e o socket do servidor) e VERBO_CONFIG_DIR (a
+# configuração: agentes, salas, chats, o server.lock). O servidor que o app de desenvolvimento sobe é o
+# desta cópia, nessas pastas; ele começa vazio, sem as contas nem os projetos de quem desenvolve.
+#
+# As pastas ficam em /tmp, com caminho curto: o socket do servidor
+# (${VERBO_USER_DATA}/private/server.sock) só abre com até 100 caracteres; passou disso, ele cai num
+# socket comum a todos (/tmp/verbo-ade-<uid>.sock), e dois sandboxes se achariam. Com /tmp/vsb-<id>/app,
+# cabe um id de sandbox de até 67 caracteres (o nome tem no máximo 60, mais o sufixo). Somem ao
+# reiniciar a máquina: o sandbox começa de novo vazio.
+version: 1
+setup:
+  - pnpm install
+# Cada parte sobe pelo run da sua porta: só as marcadas no sandbox sobem. As duas usam o mesmo servidor
+# isolado (o socket da pasta privada do sandbox): quem sobe primeiro o liga, e a outra conecta nele.
+ports:
+  # A interface aberta num navegador comum (o modo web do renderer): é por ela que os agentes conferem a
+  # tela, com as ferramentas browser_* do navegador do Verbo. O `pnpm dev:web` exige WEB_PORT,
+  # VERBO_USER_DATA e VERBO_CONFIG_DIR, serve em http://127.0.0.1:${WEB_PORT}/ (o GET / devolve o HTML)
+  # e sobe o servidor isolado, se ninguém subiu, parando-o ao sair.
+  - env: WEB_PORT
+    name: Interface (web)
+    open: true
+    run: pnpm dev:web
+    health: /
+  # O app Electron de verdade (o `pnpm dev`): abre uma JANELA na área de trabalho de quem usa a máquina.
+  # A receita não tem como deixar uma parte desmarcada por padrão (sem escolha, todas sobem): desmarque
+  # esta no sandbox (ou suba com apps: [WEB_PORT]) quando só a interface web interessa. O script para o
+  # servidor de dev (que sobe solto e sobreviveria ao sandbox) quando a janela sai. O GET / é o
+  # index.html do servidor do renderer (electron-vite), na porta fixa do sandbox.
+  - env: RENDERER_PORT
+    name: Janela (Electron)
+    run: bash .verbo/sandbox/electron.sh
+    health: /
+env:
+  VERBO_USER_DATA: /tmp/vsb-${SANDBOX_ID}/app
+  VERBO_CONFIG_DIR: /tmp/vsb-${SANDBOX_ID}/verbo
+# As baterias que os evals do Rigel (implementador) pedem, pelo id: um gate do `pnpm check` cada uma,
+# para a falha apontar o gate certo e o resultado de cada uma valer sozinho (e ficar no cache da fila).
+# Rodam com a base da tarefa em VERBO_BASE e as aprovações da pessoa em VERBO_APPROVALS. Os gates
+# estáticos olham o repositório inteiro; os testes rodam a suíte inteira (--full); a política de diff
+# compara com o ponto em que a branch saiu da base e passa só os achados HUMAN que a pessoa aprovou. As
+# mensagens de commit não estão aqui: a foto da fila ganha um commit do Verbo, e elas rodam como script
+# na cópia da tarefa (.verbo/agents/rigel/evals/commits.sh).
+tests:
+  parallel: 1
+  suites:
+    - id: politica-diff
+      name: Política de diff
+      run: bash .verbo/agents/rigel/evals/politica-diff.sh
+      timeout: 300
+    - id: estrutura
+      name: Estrutura (VERBO-S)
+      run: pnpm check structure
+      timeout: 600
+    - id: tipos
+      name: Tipos
+      run: pnpm check types
+      timeout: 900
+    - id: lint
+      name: Lint (Oxlint)
+      run: pnpm check lint
+      timeout: 600
+    - id: formato
+      name: Formato (Prettier)
+      run: pnpm check format
+      timeout: 600
+    - id: codigo-morto
+      name: Código morto (Knip)
+      run: pnpm check dead-code
+      timeout: 600
+    - id: duplicacao
+      name: Duplicação (jscpd)
+      run: pnpm check duplication
+      timeout: 300
+    - id: testes
+      name: Testes (todas as specs, VERBO-T e baseline)
+      run: pnpm check tests --full
+      timeout: 1800
