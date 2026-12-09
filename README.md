@@ -2,21 +2,81 @@
 
 > _In the beginning was the Word_ — and it is through words that the agents work.
 
-**Verbo ADE is an Agentic Development Environment**: a desktop app for everyday software engineering where AI agents are at the center of the work, not a sidebar in an editor. You describe what you want; your agents plan it, write the code in isolated copies of your repository, run the app, check it in a real browser and open the pull request, while you follow along, steer and review.
+**Verbo ADE is an Agentic Development Environment built to run agent task flows end to end, fully isolated, from a definition that lives in your repository.**
 
-> **Alpha.** Verbo ADE is young and changes fast. Expect rough edges, and expect updates often: the app updates itself.
+Every agentic tool today gives an agent a git worktree. Verbo starts there and goes all the way: the agent that writes the code also brings the application up from its own copy, with its own ports, its own containers and its own data, runs the tests, checks the result in a real browser, and has its work verified by checks it cannot skip. Many of these flows run side by side on the same machine without ever touching each other, or you.
 
-## Why Verbo
+> **Alpha.** Verbo ADE is young and changes fast. Expect rough edges, and expect frequent updates: the app updates itself.
 
-- **Your agents, your rules.** Each agent is a folder of plain files: a prompt, a model, the tools it may use, its memories and its evals. Keep personal agents for yourself, or version a team's agents inside the project, next to the code they work on.
-- **Agents that delegate.** Talk to one agent and let it call others: subagents open side by side, and the conversation tree shows who called whom. Rooms describe how a group of agents works together.
-- **Work that never collides.** Every task runs in its own git worktree, on its own branch. Sandboxes start the app from any of them, with their own ports and containers, so many agents can build and test in parallel without stepping on each other or on you.
-- **A real browser for agents.** A built-in browser lets you browse your app inside Verbo, and lets agents drive it to verify their own work: click, type, read the console and the network, take screenshots.
-- **Always on.** A local server starts with your computer and keeps agents working with the window closed. Turns interrupted by a reboot or a crash pick up where they stopped.
-- **Automations.** Schedule an agent with cron, or put one on the pull request queue to review every PR that opens. Triggers live in the repository, and each person decides which ones run on their machine.
-- **Bring your own subscription.** Agents run on Claude Code and Codex, with the accounts you already have. Token usage is tracked per account, agent, model and project.
-- **Talk instead of typing.** Dictate messages with a speech model that runs entirely on your machine: no audio leaves it.
-- **Plain files, no lock-in.** Agents, rooms, chats and settings are YAML, Markdown and JSON on your disk. Read them, edit them, put them under git. Secrets stay in a separate, private folder.
+## Isolated execution, end to end
+
+An agent working on a task does not just edit files in a separate folder. It owns a complete, running environment:
+
+- **Its own worktree and branch,** created from the project's base branch.
+- **Its own sandbox, derived by the agent itself.** The agent starts the application from its worktree, the way the project's recipe says, and gets the app back only once every service answers its health check.
+- **Nothing shared by accident.** Each sandbox gets its own ports, rewritten wherever they appear (`.env` files, environment, compose files), its own `docker compose` project, its own containers and its own database (`app_${SANDBOX_ID}`). Provider and git credentials are stripped from the application's environment.
+- **Parallel by design, within limits.** A per-project limit and queue decide how many sandboxes run at once on a machine, a shared queue keeps heavy test runs from piling up, and sandboxes nobody uses are cleaned up on their own.
+- **Verified in a real browser.** A built-in browser lets agents drive the running app: click, type, read the console and the network, take screenshots.
+
+The recipe is a file in the project:
+
+```yaml
+# .verbo/sandbox.yaml
+setup:
+  - pnpm install
+seed:
+  - pnpm --filter api db:reset
+run: pnpm dev
+ports:
+  - env: PORT
+    open: true
+    default: 3333
+  - env: API_PORT
+    health: /health
+env:
+  DATABASE_URL: postgres://localhost:5432/app_${SANDBOX_ID}
+copy:
+  - .env
+compose:
+  - apps/api/docker-compose.yml
+```
+
+## Flows versioned with the project, shared with the team
+
+The way a project's work gets done lives in the project, under git, next to the code:
+
+```
+your-project/
+  .verbo/
+    verbo.yaml        the base branch
+    sandbox.yaml      how the application runs in isolation
+    agents/<name>/    each agent: its prompt, model, tools and evals
+    rooms/<name>/     how a group of agents works together
+    triggers/         when agents run on their own
+```
+
+Everyone on the team runs the same agents, with the same prompts and the same step-by-step flow, reviewed and improved through pull requests like any other code. Nobody has to hop between platforms or keep their own copy of "the prompt that works": open the project and the validated flow is already there. What is personal (accounts, which automations run on your machine) stays out of the repository.
+
+## Deterministic evals the agent cannot skip
+
+Each agent declares its evals: scripts, versioned with the agent, that decide when its work is done. They are run by the platform, not by the agent:
+
+- When the agent finishes, **every eval runs**, in order, and the result goes into the conversation.
+- If any of them fails, the agent gets the failing output back and **works again**, for a set number of rounds.
+- A delegated task **only counts as successful when the evals pass.** The agent knows the evals exist, but cannot decide to skip them or declare victory without them.
+- Items that only a person may decide (a change to the quality rules, for example) wait for that person's explicit approval on the branch.
+
+## Automation
+
+- **Agents that delegate.** Talk to one agent and let it hand tasks to others. Each delegated task gets its own worktree, brings up its own sandbox when it needs the app running, and goes through its own evals; the conversation tree shows who called whom.
+- **Triggers.** Run an agent on a cron schedule, or put it on the pull request queue to review each PR as it opens. Every run starts in a fresh worktree from the base branch, with a clean context.
+- **Always on.** A local server starts with your computer and keeps flows running with the window closed. Turns interrupted by a reboot or a crash resume where they stopped.
+
+## Also in the box
+
+- **Claude Code and Codex,** with the accounts you already have. Token usage per account, agent, model and project.
+- **Voice dictation** with a speech model that runs entirely on your machine.
+- **Plain files, no lock-in.** Agents, rooms, chats and settings are YAML, Markdown and JSON on disk. Secrets stay in a separate, private folder.
 
 ## Install
 
