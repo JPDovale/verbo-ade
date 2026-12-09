@@ -4996,12 +4996,57 @@
       },
       "level": "unit"
     },
+    "src/server/modules/machine/handlers/limit.handler.ts": {
+      "code": "MCLMT",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/machine/handlers/limits.handler.ts": {
+      "code": "MCLMS",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/machine/handlers/usage.handler.ts": {
       "code": "MCUSG",
       "categories": {
         "business": true,
         "validation": true,
         "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/machine/repositories/limits.repository.ts": {
+      "code": "MCLMR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/machine/services/limit.service.ts": {
+      "code": "MCLMTS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/machine/services/limits.service.ts": {
+      "code": "MCLMSS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
       },
       "level": "unit"
     },
