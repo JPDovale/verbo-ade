@@ -58,15 +58,14 @@ jobs:
         shell: bash
         run: |
           test -f dist/verbo-ade-x86_64.AppImage
-          test -f dist/verbo-ade-x86_64.AppImage.blockmap
           grep -q "version: ${GITHUB_REF_NAME#v}" dist/latest-linux.yml
       - uses: actions/upload-artifact@v5
         with:
           name: linux
           if-no-files-found: error
+          # O blockmap do AppImage (para baixar só o que mudou) vai dentro do próprio arquivo.
           path: |
             dist/verbo-ade-x86_64.AppImage
-            dist/verbo-ade-x86_64.AppImage.blockmap
             dist/latest-linux.yml
 
   windows:
