@@ -45,4 +45,14 @@ describe('ItemCard', () => {
       true,
     );
   });
+
+  test('[ITMCRD-BUS-U03] with only empty children (nothing to show below), no line and no space below', () => {
+    const { container } = render(
+      <ItemCard leading={<i>T</i>} title="tipos">
+        {false}
+        {undefined}
+      </ItemCard>,
+    );
+    expect(container.firstElementChild?.childElementCount).toBe(1);
+  });
 });

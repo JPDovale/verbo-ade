@@ -9,21 +9,25 @@ export interface Wording {
   /** Quanto já foi gravado (o tempo já escrito). */
   readonly recording: (elapsed: string) => string;
   readonly transcribing: string;
+  /** O microfone sem o modelo de fala nesta máquina: onde baixá-lo. */
+  readonly needsModel: string;
   /** O microfone não abriu (o motivo do sistema). */
   readonly microphoneFailed: (reason: string) => string;
   readonly modelTitle: string;
-  /** O que o modelo é e quanto ocupa (o nome e o tamanho já escritos). */
-  readonly modelAbout: (name: string, size: string) => string;
+  /** Baixado: quanto ocupa (já escrito) e que o áudio não sai da máquina. */
+  readonly modelAbout: (size: string) => string;
   readonly modelReady: string;
-  readonly modelMissing: string;
+  /** Ainda por baixar: quanto (já escrito). */
+  readonly modelMissing: (size: string) => string;
   /** Quanto do download já chegou (já escrito). */
   readonly modelDownloading: (received: string, total: string) => string;
   readonly modelFailed: (reason: string) => string;
   readonly download: string;
   readonly downloadAgain: string;
   readonly recordings: string;
-  readonly recordingsAbout: string;
   readonly empty: string;
+  /** Pressionar a gravação abre o texto todo e o áudio. */
+  readonly show: string;
   /** Uma gravação: quando começou e quanto durou (já escritos). */
   readonly recordingOf: (when: string, length: string) => string;
   readonly statuses: Readonly<Record<RecordingStatus, string>>;
@@ -41,20 +45,19 @@ export const enCatalog: Wording = {
   stop: 'Stop and transcribe',
   recording: (elapsed) => `Recording · ${elapsed}`,
   transcribing: 'Transcribing…',
+  needsModel: 'Download the speech model in Settings › Transcription to dictate.',
   microphoneFailed: (reason) => `The microphone did not open: ${reason}`,
   modelTitle: 'Speech model',
-  modelAbout: (name, size) =>
-    `${name}: turns what you say in the chat into text, here on this machine, without sending the audio anywhere. Downloaded once (${size}).`,
-  modelReady: 'Ready on this machine.',
-  modelMissing: 'Not downloaded yet: dictation needs it.',
+  modelAbout: (size) => `${size} · the audio never leaves this machine`,
+  modelReady: 'Ready',
+  modelMissing: (size) => `${size} to download · dictation needs it`,
   modelDownloading: (received, total) => `Downloading: ${received} of ${total}`,
   modelFailed: (reason) => `The download stopped: ${reason}`,
   download: 'Download',
   downloadAgain: 'Try again',
   recordings: 'Recordings',
-  recordingsAbout:
-    'Every dictation stays saved here, audio and text. If one got lost (the app closed while recording, the transcription failed), transcribe it again and copy the text.',
-  empty: 'No recordings yet. Dictate with the microphone in the chat box.',
+  empty: 'No recordings yet. Dictate with the microphone in the chat.',
+  show: 'Show the whole text and the audio',
   recordingOf: (when, length) => `${when} · ${length}`,
   statuses: {
     recording: 'recording',
@@ -63,7 +66,7 @@ export const enCatalog: Wording = {
     transcribed: 'transcribed',
     failed: 'failed',
   },
-  noText: 'No text yet.',
+  noText: 'No text yet',
   listen: 'Listen',
   transcribe: 'Transcribe',
   transcribeAgain: 'Transcribe again',

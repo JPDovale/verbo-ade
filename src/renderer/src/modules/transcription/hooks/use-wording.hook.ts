@@ -7,11 +7,12 @@ import { useText } from '../../language/hooks/use-text.hook';
 /** Os textos da transcrição, com os tempos, as datas e os tamanhos ainda por escrever. */
 export interface Wording extends Omit<
   Catalog,
-  'recording' | 'modelAbout' | 'modelDownloading' | 'recordingOf'
+  'recording' | 'modelAbout' | 'modelMissing' | 'modelDownloading' | 'recordingOf'
 > {
   /** Quanto já foi gravado, em segundos. */
   readonly recording: (seconds: number) => string;
-  readonly modelAbout: (name: string, bytes: number) => string;
+  readonly modelAbout: (bytes: number) => string;
+  readonly modelMissing: (bytes: number) => string;
   readonly modelDownloading: (received: number, total: number) => string;
   /** Uma gravação: quando começou (ISO) e quantos segundos tem. */
   readonly recordingOf: (startedAt: string, seconds: number) => string;
@@ -26,7 +27,8 @@ export function useWording(): Wording {
   return {
     ...catalog,
     recording: (seconds) => catalog.recording(elapsed(Math.floor(seconds))),
-    modelAbout: (name, bytes) => catalog.modelAbout(name, memory(bytes)),
+    modelAbout: (bytes) => catalog.modelAbout(memory(bytes)),
+    modelMissing: (bytes) => catalog.modelMissing(memory(bytes)),
     modelDownloading: (received, total) =>
       catalog.modelDownloading(memory(received), memory(total)),
     recordingOf: (startedAt, seconds) =>

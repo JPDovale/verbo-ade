@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import { Children, type ReactElement, type ReactNode } from 'react';
 
 export interface ItemCardProps {
   /** O desenho à esquerda (o ícone, o rosto do agente). */
@@ -21,7 +21,7 @@ const HEAD = 'flex min-w-0 flex-1 items-center gap-3 text-left';
 /**
  * Um item de uma lista em cartão (um eval, um gatilho): o desenho, o nome com a linha de baixo e, à
  * direita, as ações. Com `onToggle`, o desenho e o nome abrem o que vem embaixo, e o cartão acende
- * enquanto aberto.
+ * enquanto aberto. Sem nada a mostrar embaixo (filhos vazios), não há fio nem espaço.
  */
 export function ItemCard({
   leading,
@@ -62,7 +62,9 @@ export function ItemCard({
         )}
         {trailing}
       </div>
-      {children && <div className="flex flex-col gap-2 border-t border-line p-3">{children}</div>}
+      {Children.toArray(children).length > 0 && (
+        <div className="flex flex-col gap-2 border-t border-line p-3">{children}</div>
+      )}
     </div>
   );
 }

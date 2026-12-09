@@ -27,7 +27,7 @@ const LOST = {
 const HEARD = { ...LOST, id: 'rec-t2', status: 'transcribed', text: 'refatora o parser' } as const;
 
 describe('RecordingsComponent', () => {
-  test('[RECO3-BUS-U01] shows the model to download and each recording with its state, text and actions', async () => {
+  test('[RECO3-BUS-U01] shows the model to download and each recording in a card with its text, state and actions, which opens the whole text', async () => {
     document.documentElement.lang = 'pt';
     const calls: string[] = [];
     window.verbo = bridgeOf(verboContracts, (channel) => {
@@ -40,15 +40,21 @@ describe('RecordingsComponent', () => {
       return Promise.resolve(answers[channel]);
     });
     const view = within(render(<RecordingsComponent />).container);
-    await waitFor(() => expect(view.getByText('refatora o parser').tagName).toBe('P'));
+    await waitFor(() => expect(view.getByText('refatora o parser').tagName).toBe('SPAN'));
     expect([
-      view.getByText('transcrita').tagName,
-      view.getByText('interrompida').tagName,
-      view.getByText('Ainda sem texto.').tagName,
+      view.getByText('640 MB para baixar · o ditado precisa dele').tagName,
+      view.getByText('Ainda sem texto').tagName,
       view.getAllByRole('button', { name: 'Copiar o texto' }).length,
       view.getAllByRole('button', { name: 'Transcrever de novo' }).length,
       view.getAllByRole('button', { name: 'Transcrever' }).length,
-    ]).toStrictEqual(['SPAN', 'SPAN', 'P', 1, 1, 1]);
+    ]).toStrictEqual(['SPAN', 'SPAN', 1, 1, 1]);
+    const [heard, lost] = view.getAllByRole('button', { name: 'Ver o texto todo e o áudio' });
+    expect(lost?.textContent?.endsWith(' · interrompida')).toBe(true);
+    fireEvent.click(heard ?? document.body);
+    expect(view.getAllByText('refatora o parser').map((found) => found.tagName)).toStrictEqual([
+      'SPAN',
+      'P',
+    ]);
     await act(async () => {
       fireEvent.click(view.getByRole('button', { name: 'Baixar' }));
       await Promise.resolve();

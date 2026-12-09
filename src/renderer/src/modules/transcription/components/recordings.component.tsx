@@ -1,37 +1,31 @@
 import { useState, type ReactElement } from 'react';
-import { SectionHeader } from '../../../design-system/patterns/section-header.pattern';
-import { SettingRow } from '../../../design-system/patterns/setting-row.pattern';
+import { Field } from '../../../design-system/patterns/field.pattern';
 import { Audio } from '../../../design-system/primitives/audio.primitive';
 import { Button } from '../../../design-system/primitives/button.primitive';
-import { Card } from '../../../design-system/primitives/card.primitive';
+import { Icon, type IconName } from '../../../design-system/primitives/icon.primitive';
+import { IconTile } from '../../../design-system/primitives/icon-tile.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
+import { ItemCard } from '../../../design-system/primitives/item-card.primitive';
 import { Meter } from '../../../design-system/primitives/meter.primitive';
-import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import type { Recording } from '../../../../../shared/schemas/transcription.schema';
+import type { Recording, SpeechModel } from '../../../../../shared/schemas/transcription.schema';
 import { useRecordings, type Recordings } from '../hooks/use-recordings.hook';
 import { useSpeechModel, type SpeechModelState } from '../hooks/use-speech-model.hook';
-import { useWording } from '../hooks/use-wording.hook';
+import { useWording, type Wording } from '../hooks/use-wording.hook';
 
-/** O controle do modelo, à direita da linha: pronto, o botão de baixar, o andamento ou o erro. */
+/** À direita do modelo: pronto, ou o botão de baixar (de novo, se parou). */
 function ModelControl({ speech }: { readonly speech: SpeechModelState }): ReactElement | null {
   const wording = useWording();
   const { model } = speech;
-  if (!model) return null;
+  if (!model || model.status === 'downloading') return null;
   if (model.status === 'ready')
     return (
-      <Text inline size="small" tone="positive">
-        {wording.modelReady}
-      </Text>
-    );
-  if (model.status === 'downloading')
-    return (
-      <Stack align="end" gap="tiny">
-        <Text inline numeric size="small" tone="faint">
-          {wording.modelDownloading(model.received, model.total)}
+      <Stack align="center" direction="row" gap="tiny">
+        <Icon name="ok" size="tiny" tone="positive" />
+        <Text inline size="small" tone="positive">
+          {wording.modelReady}
         </Text>
-        <Meter tone="ok" used={(model.received / Math.max(1, model.total)) * 100} />
       </Stack>
     );
   return (
@@ -41,31 +35,38 @@ function ModelControl({ speech }: { readonly speech: SpeechModelState }): ReactE
   );
 }
 
-/** O modelo de fala: o que ele é, quanto ocupa e como ele está nesta máquina. */
-function ModelCard(): ReactElement {
+/** A linha de baixo do modelo: quanto ocupa, quanto falta baixar ou quanto já chegou. */
+function modelDetail(wording: Wording, model: SpeechModel): string {
+  if (model.status === 'ready') return wording.modelAbout(model.total);
+  if (model.status === 'downloading') return wording.modelDownloading(model.received, model.total);
+  return wording.modelMissing(model.total);
+}
+
+/** O modelo de fala num cartão: o nome, quanto ocupa e, à direita, pronto ou o botão de baixar. */
+function ModelCard(): ReactElement | null {
   const wording = useWording();
   const speech = useSpeechModel();
   const { model } = speech;
-  const problem = model?.status === 'failed' ? wording.modelFailed(model.error ?? '') : undefined;
+  if (!model) return null;
+  const problem =
+    model.status === 'failed' ? wording.modelFailed(model.error ?? '') : speech.failed;
+  const downloading = model.status === 'downloading';
   return (
-    <Card>
-      <SettingRow
-        description={model ? wording.modelAbout(model.name, model.total) : ''}
-        title={wording.modelTitle}
-      >
-        <ModelControl speech={speech} />
-      </SettingRow>
-      {model?.status === 'missing' && (
-        <Text size="small" tone="faint">
-          {wording.modelMissing}
-        </Text>
+    <ItemCard
+      detail={modelDetail(wording, model)}
+      leading={<IconTile accent={model.status === 'ready'} name="transcription" />}
+      title={model.name}
+      trailing={<ModelControl speech={speech} />}
+    >
+      {downloading && (
+        <Meter size="full" tone="ok" used={(model.received / Math.max(1, model.total)) * 100} />
       )}
-      {(problem ?? speech.failed) && (
+      {problem !== undefined && (
         <Text size="small" tone="danger">
-          {problem ?? speech.failed}
+          {problem}
         </Text>
       )}
-    </Card>
+    </ItemCard>
   );
 }
 
@@ -120,8 +121,31 @@ function Actions({
   );
 }
 
-/** Uma gravação: quando, quanto, o estado, o texto e as ações (ouvir, transcrever, copiar, apagar). */
-function RecordingLine({
+/** O desenho de uma gravação pelo estado: gravando, transcrevendo, com texto ou sem. */
+const LEADING: Readonly<Record<Recording['status'], IconName>> = {
+  recording: 'record',
+  interrupted: 'record',
+  transcribing: 'loading',
+  transcribed: 'transcription',
+  failed: 'record',
+};
+
+/** O nome do cartão: o texto, o erro de quando falhou ou que ainda não há texto. */
+function Heard({ recording }: { readonly recording: Recording }): ReactElement {
+  const wording = useWording();
+  if (recording.text !== '') return <>{recording.text}</>;
+  return (
+    <Text inline size="small" tone={recording.error === null ? 'faint' : 'danger'}>
+      {recording.error ?? wording.noText}
+    </Text>
+  );
+}
+
+/**
+ * Uma gravação num cartão: o começo do texto, quando e quanto (e o estado, se não foi transcrita) e
+ * as ações. Pressionada, abre o texto todo e o áudio.
+ */
+function RecordingCard({
   recording,
   recordings,
 }: {
@@ -129,44 +153,50 @@ function RecordingLine({
   readonly recordings: Recordings;
 }): ReactElement {
   const wording = useWording();
+  const [expanded, setExpanded] = useState(false);
+  const playing = recordings.playing?.id === recording.id ? recordings.playing : undefined;
+  const when = wording.recordingOf(recording.startedAt, recording.seconds);
+  const state =
+    recording.status === 'transcribed' ? '' : ` · ${wording.statuses[recording.status]}`;
   return (
-    <Stack align="stretch" gap="tiny">
-      <Stack align="center" direction="row" gap="small">
-        <Text inline numeric size="small">
-          {wording.recordingOf(recording.startedAt, recording.seconds)}
+    <ItemCard
+      detail={`${when}${state}`}
+      label={wording.show}
+      leading={
+        <IconTile
+          accent={recording.status === 'recording' || recording.status === 'transcribing'}
+          name={LEADING[recording.status]}
+        />
+      }
+      onToggle={() => setExpanded(!expanded)}
+      open={expanded || playing !== undefined}
+      title={<Heard recording={recording} />}
+      trailing={<Actions recording={recording} recordings={recordings} />}
+    >
+      {expanded && recording.text !== '' && (
+        <Text size="small" tone="muted">
+          {recording.text}
         </Text>
-        <Text inline size="small" tone={recording.status === 'failed' ? 'danger' : 'faint'}>
-          {wording.statuses[recording.status]}
-        </Text>
-        <Spacer />
-        <Actions recording={recording} recordings={recordings} />
-      </Stack>
-      <Text size="small" tone={recording.text === '' ? 'faint' : 'muted'}>
-        {recording.text === '' ? (recording.error ?? wording.noText) : recording.text}
-      </Text>
-      {recordings.playing?.id === recording.id && (
-        <Audio label={wording.listen} source={recordings.playing.source} />
       )}
-    </Stack>
+      {playing && <Audio label={wording.listen} source={playing.source} />}
+    </ItemCard>
   );
 }
 
 /**
  * A página da transcrição nas configurações: o modelo de fala (baixar uma vez) e as gravações
- * guardadas, para achar um ditado que se perdeu, transcrever de novo e copiar o texto.
+ * guardadas, em cartões, para achar um ditado que se perdeu, transcrever de novo e copiar o texto.
  */
 export function RecordingsComponent(): ReactElement {
   const wording = useWording();
   const recordings = useRecordings();
   const list = recordings.list ?? [];
   return (
-    <Stack align="stretch" gap="small">
-      <ModelCard />
-      <Card>
-        <SectionHeader title={wording.recordings} />
-        <Text size="small" tone="faint">
-          {wording.recordingsAbout}
-        </Text>
+    <Stack align="stretch" gap="medium">
+      <Field title={wording.modelTitle}>
+        <ModelCard />
+      </Field>
+      <Field title={wording.recordings}>
         {recordings.failed && (
           <Text size="small" tone="danger">
             {recordings.failed}
@@ -177,12 +207,10 @@ export function RecordingsComponent(): ReactElement {
             {wording.empty}
           </Text>
         )}
-        <Stack align="stretch" divided gap="small">
-          {list.map((recording) => (
-            <RecordingLine key={recording.id} recording={recording} recordings={recordings} />
-          ))}
-        </Stack>
-      </Card>
+        {list.map((recording) => (
+          <RecordingCard key={recording.id} recording={recording} recordings={recordings} />
+        ))}
+      </Field>
     </Stack>
   );
 }

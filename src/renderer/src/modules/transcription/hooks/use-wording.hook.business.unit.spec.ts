@@ -18,7 +18,14 @@ describe('useWording', () => {
       pt.recording(65.4),
       pt.modelDownloading(100 * 1024 ** 2, 670_576_784),
       pt.statuses.interrupted,
-      pt.modelAbout('Parakeet', 670_576_784).endsWith('Baixado uma vez (640 MB).'),
-    ]).toStrictEqual(['Gravando · 1min 5s', 'Baixando: 100 MB de 640 MB', 'interrompida', true]);
+      pt.modelAbout(670_576_784),
+      pt.modelMissing(670_576_784),
+    ]).toStrictEqual([
+      'Gravando · 1min 5s',
+      'Baixando: 100 MB de 640 MB',
+      'interrompida',
+      '640 MB · o áudio não sai desta máquina',
+      '640 MB para baixar · o ditado precisa dele',
+    ]);
   });
 });
