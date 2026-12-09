@@ -192,4 +192,39 @@ describe('SandboxComponent', () => {
     );
     unmount();
   });
+
+  test('[SAND0-BUS-U09] queued only by the limit of the machine, the state line says it is in the machine queue; queued by its project, just queued', async () => {
+    document.documentElement.lang = 'en';
+    mainWriting('');
+    const queued: Sandbox = { ...login, status: 'queued', url: null };
+    const machine = showing({ ...queued, waitsFor: 'machine' });
+    await machine.view.findByText('Nothing yet.');
+    expect(machine.container.firstElementChild?.firstElementChild?.textContent).toBe(
+      'queuedIn the machine queue',
+    );
+    machine.unmount();
+    const project = showing({ ...queued, waitsFor: 'project' });
+    await project.view.findByText('Nothing yet.');
+    expect(project.container.firstElementChild?.firstElementChild?.textContent).toBe(
+      'queuedqueued',
+    );
+    project.unmount();
+  });
+
+  test('[SAND0-BUS-U10] the machine queue in Portuguese', async () => {
+    document.documentElement.lang = 'pt';
+    mainWriting('');
+    const { container, view, unmount } = showing({
+      ...login,
+      status: 'queued',
+      url: null,
+      waitsFor: 'machine',
+    });
+    await view.findByText('Nada ainda.');
+    expect(container.firstElementChild?.firstElementChild?.textContent).toBe(
+      'na filaNa fila da máquina',
+    );
+    unmount();
+    document.documentElement.lang = 'en';
+  });
 });

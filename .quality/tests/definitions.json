@@ -2998,6 +2998,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/settings/components/machine.component.tsx": {
+      "code": "STMACH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/settings/components/mcps.component.tsx": {
       "code": "STMCPC",
       "categories": {
@@ -3117,6 +3126,15 @@
     },
     "src/renderer/src/modules/settings/hooks/use-harnesses.hook.ts": {
       "code": "STUHRN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/settings/hooks/use-limits.hook.ts": {
+      "code": "STULIM",
       "categories": {
         "business": true,
         "validation": false,

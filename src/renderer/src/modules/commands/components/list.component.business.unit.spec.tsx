@@ -25,4 +25,36 @@ describe('ListComponent', () => {
     unmount();
     document.documentElement.lang = 'en';
   });
+
+  test('[CMLSTC-BUS-U03] a command that waits only for the limit of the machine is marked machine; one that waits for its project is not', () => {
+    document.documentElement.lang = 'en';
+    const lane = {
+      running: [command],
+      waiting: [
+        { ...command, id: 'b', command: 'vitest', waitsFor: 'machine' as const },
+        { ...command, id: 'c', command: 'eslint', waitsFor: 'project' as const },
+        { ...command, id: 'd', command: 'tsc' },
+      ],
+    };
+    const { container, unmount } = render(<ListComponent lane={lane} />);
+    expect(container.textContent).toBe(
+      'pnpm test/work/appvitest/work/appmachineeslint/work/apptsc/work/app',
+    );
+    unmount();
+  });
+
+  test('[CMLSTC-BUS-U04] the mark of the machine in Portuguese', () => {
+    document.documentElement.lang = 'pt';
+    const lane = {
+      running: [],
+      waiting: [
+        { ...command, waitsFor: 'machine' as const },
+        { ...command, id: 'b' },
+      ],
+    };
+    const { container, unmount } = render(<ListComponent lane={lane} />);
+    expect(container.textContent).toBe('pnpm test/work/appmáquinapnpm test/work/app');
+    unmount();
+    document.documentElement.lang = 'en';
+  });
 });
