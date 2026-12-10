@@ -744,5 +744,19 @@ describe('GithubCliAdapter (github)', () => {
       '-f',
       'h0=ana/nada',
     ]);
+    // A query inteira de um lote de 1, como foi validada contra o GitHub (sem `errors`, 1 ponto).
+    expect(calls[0]?.args[3]).toBe(
+      [
+        'query=query($owner: String!, $name: String!, $h0: String!) { rateLimit { cost }',
+        '  repository(owner: $owner, name: $name) {',
+        'b0: pullRequests(headRefName: $h0, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { ...pull } }',
+        '} }',
+        'fragment pull on PullRequest { url title state isDraft author { login } headRefName',
+        '  baseRefName additions deletions changedFiles createdAt reviewDecision commits { totalCount }',
+        '  comments { totalCount } latestReviews(first: 20) { nodes { state } } tip: commits(last: 1) { nodes {',
+        '  commit { statusCheckRollup { contexts(first: 1) { checkRunCountsByState { state count }',
+        '  statusContextCountsByState { state count } } } } } } }',
+      ].join('\n'),
+    );
   });
 });

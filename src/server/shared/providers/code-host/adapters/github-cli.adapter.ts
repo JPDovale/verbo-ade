@@ -191,7 +191,7 @@ const LOT = 50;
  * O que a consulta agrupada lê de cada PR: o mínimo para o selo, as contagens pelo `totalCount` e os
  * checks contados por estado (nenhuma lista longa: 1 ponto por lote de 1, 2 por lote de 50).
  */
-const PULL_FRAGMENT = `fragment pull on Host.PullRequest { url title state isDraft author { login } headRefName
+const PULL_FRAGMENT = `fragment pull on PullRequest { url title state isDraft author { login } headRefName
   baseRefName additions deletions changedFiles createdAt reviewDecision commits { totalCount }
   comments { totalCount } latestReviews(first: 20) { nodes { state } } tip: commits(last: 1) { nodes {
   commit { statusCheckRollup { contexts(first: 1) { checkRunCountsByState { state count }
