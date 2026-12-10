@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import type { Sandbox } from '../../../../../shared/schemas/sandbox.schema';
 import { type Located, useFolders } from './use-folders.hook';
@@ -84,10 +84,21 @@ function find(projects: readonly Project[], root: string): Project | undefined {
 }
 
 /**
+ * O contexto de que o projeto escolhido é pasta (uma pasta de outro contexto não é um contexto): o
+ * principal dela, se está aberto e não é ele mesmo pasta de outro (para nunca trocar em círculo).
+ */
+function leaderOf(projects: readonly Project[], chosen: Project | undefined): Project | undefined {
+  if (chosen?.primary === undefined) return undefined;
+  const primary = find(projects, chosen.primary);
+  return primary?.primary === undefined ? primary : undefined;
+}
+
+/**
  * O contexto do app: a pasta pessoal ou um dos projetos abertos, escolhido na faixa de contextos da
  * barra de título e lembrado neste aparelho. A barra lateral mostra só o que é dele, e a barra de atividades,
  * as janelas dele. Um projeto guardado que foi fechado cai na pasta pessoal; quando o principal do
- * contexto troca (ou a pessoa abre o principal de um repositório que é pasta de outro), vai junto.
+ * contexto troca (ou a pessoa abre o principal de um repositório que é pasta de outro), vai junto; e
+ * um projeto escolhido que é pasta de outro contexto dá lugar ao principal dele.
  */
 export function usePlace(): Place {
   const wording = useWording();
@@ -96,21 +107,22 @@ export function usePlace(): Place {
   const [root, setRoot] = useState(() => localStorage.getItem(KEY) ?? '');
   const [error, setError] = useState<string | undefined>();
   const projects = opened.state.status === 'ready' ? opened.state.projects : [];
-  const choose = (next?: string): void => {
-    localStorage.setItem(KEY, next ?? '');
-    setRoot(next ?? '');
-  };
+  const choose = (next?: string): void => setRoot(next ?? '');
   useMoved(
     useCallback(
       ({ from, to }: Moved) => {
-        if (from !== root) return;
-        localStorage.setItem(KEY, to);
-        setRoot(to);
+        if (from === root) setRoot(to);
       },
       [root],
     ),
   );
-  const current = root === '' ? undefined : find(projects, root);
+  const chosen = root === '' ? undefined : find(projects, root);
+  const leader = leaderOf(projects, chosen);
+  if (leader !== undefined) setRoot(leader.path);
+  const current = leader ?? chosen;
+  useEffect(() => {
+    localStorage.setItem(KEY, root);
+  }, [root]);
   const folders = useFolders(current?.path);
   return {
     opened,
@@ -123,7 +135,7 @@ export function usePlace(): Place {
     open: (title) =>
       void opened.open(title).then(({ project, error: failed }) => {
         setError(failed?.message);
-        if (project) choose(project.path);
+        if (project) choose(project.primary ?? project.path);
       }),
     attach: (title) => void folders.attach(title).then((failed) => setError(failed?.message)),
     error,

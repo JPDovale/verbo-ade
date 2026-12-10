@@ -138,4 +138,26 @@ describe('usePlace', () => {
     await waitFor(() => expect(result.current.error).toBe(undefined));
     expect(channels.filter((channel) => channel === 'projects:attach').length).toBe(2);
   });
+
+  test('[PJPLCH-BUS-U07] a project chosen that is a folder of another context gives way to its primary, which is remembered', async () => {
+    localStorage.clear();
+    const api: Project = { path: '/home/ana/api', name: 'api', person: 'ana' };
+    const answers: Record<string, unknown> = {
+      'projects:list': ok({ projects: [shop], invalid: [] }),
+      'window:folder': ok({ path: api.path }),
+      'projects:add': ok(api),
+    };
+    mainAnswering(answers);
+    const { result } = renderHook(() => usePlace());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    answers['projects:list'] = ok({
+      projects: [shop, { ...api, primary: shop.path }],
+      invalid: [],
+    });
+    act(() => result.current.open('Open project'));
+    await waitFor(() => expect(result.current.current).toStrictEqual(shop));
+    expect(result.current.key).toBe(shop.path);
+    expect(localStorage.getItem('verbo-ade.place')).toBe(shop.path);
+    expect(result.current.group.root).toBe(shop.path);
+  });
 });
