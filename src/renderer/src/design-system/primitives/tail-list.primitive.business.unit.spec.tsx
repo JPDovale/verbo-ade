@@ -22,6 +22,25 @@ function watcher() {
   return { seen, watch };
 }
 
+/**
+ * O que rola, por parâmetro: a posição dada e a altura de 100 px por item montado ao lado do
+ * marcador (a lista que o marcador abre).
+ */
+function scrolled(top: number) {
+  const list: { element: Element } = { element: document.createElement('div') };
+  const box = {
+    scrollTop: top,
+    get scrollHeight() {
+      return list.element.querySelectorAll('span').length * 100;
+    },
+  };
+  const scroller = (marker: Element) => {
+    list.element = marker.parentElement ?? list.element;
+    return box;
+  };
+  return { box, scroller };
+}
+
 function List({
   items,
   watch,
@@ -110,5 +129,43 @@ describe('TailList', () => {
     );
     act(() => seen.near[0]?.());
     expect(drawn).toStrictEqual([6, 7, 8, 3, 4, 5]);
+  });
+
+  test('[TAILLI-BUS-U08] at the top, where the browser does not anchor, revealing scrolls down by what entered: what was seen stays in place', () => {
+    const { seen, watch } = watcher();
+    const { box, scroller } = scrolled(0);
+    const { container } = render(
+      <TailList
+        items={numbers(8)}
+        keyOf={(item) => item}
+        scroller={scroller}
+        size={3}
+        watch={watch}
+      >
+        {(item) => <span>{item}</span>}
+      </TailList>,
+    );
+    act(() => seen.near[0]?.());
+    expect(container.querySelectorAll('span').length).toBe(6);
+    expect(box.scrollTop).toBe(300);
+  });
+
+  test('[TAILLI-BUS-U09] away from the top, the browser keeps the place (scroll anchoring): revealing leaves the scroll as it was', () => {
+    const { seen, watch } = watcher();
+    const { box, scroller } = scrolled(250);
+    const { container } = render(
+      <TailList
+        items={numbers(8)}
+        keyOf={(item) => item}
+        scroller={scroller}
+        size={3}
+        watch={watch}
+      >
+        {(item) => <span>{item}</span>}
+      </TailList>,
+    );
+    act(() => seen.near[0]?.());
+    expect(container.querySelectorAll('span').length).toBe(6);
+    expect(box.scrollTop).toBe(250);
   });
 });
