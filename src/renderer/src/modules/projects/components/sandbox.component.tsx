@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
 import { SettingRow } from '../../../design-system/patterns/setting-row.pattern';
 import { Button } from '../../../design-system/primitives/button.primitive';
@@ -51,6 +51,37 @@ function Ports({ sandbox }: { readonly sandbox: Sandbox }): ReactElement {
   );
 }
 
+/**
+ * Uma linha do cartão com um detalhe que pode ser comprido: o título e, embaixo, o detalhe (cortado
+ * na largura, inteiro ao passar o mouse; num caminho, pelo começo, com a pasta do fim à vista) e, à
+ * direita (ou embaixo, quando não cabe), o valor.
+ */
+function Line({
+  title,
+  detail,
+  tail = false,
+  children,
+}: {
+  readonly title: string;
+  readonly detail: string;
+  readonly tail?: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <Row>
+      <Stack align="stretch" fill gap="none">
+        <Text inline size="small">
+          {title}
+        </Text>
+        <Text inline size="small" tail={tail} tone="faint" whole>
+          {detail}
+        </Text>
+      </Stack>
+      {children}
+    </Row>
+  );
+}
+
 /** O endereço da aplicação, como link, enquanto ela está no ar (antes, um traço). */
 function Address({ sandbox }: { readonly sandbox: Sandbox }): ReactElement {
   if (sandbox.url === null || sandbox.status !== 'running')
@@ -91,24 +122,16 @@ export function SandboxComponent({
       </Stack>
       {sandbox.error !== null && <Text tone="danger">{sandbox.error}</Text>}
       <Card>
-        <SettingRow description={sandbox.from} title={wording.branch}>
+        <Line detail={sandbox.from} title={wording.branch}>
           <Text inline size="small" whole>
             {sandbox.branch ?? wording.detached(sandbox.from)}
           </Text>
-        </SettingRow>
-        <Row>
-          <Stack align="stretch" fill gap="none">
-            <Text inline size="small">
-              {wording.folder}
-            </Text>
-            <Text inline size="small" tail tone="faint" whole>
-              {sandbox.path}
-            </Text>
-          </Stack>
-          <Text inline size="small" tone="faint">
+        </Line>
+        <Line detail={sandbox.path} tail title={wording.folder}>
+          <Text inline size="small" tone="faint" whole>
             {sandbox.id}
           </Text>
-        </Row>
+        </Line>
         <SettingRow description="" title={wording.address}>
           <Address sandbox={sandbox} />
         </SettingRow>

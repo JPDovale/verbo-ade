@@ -245,4 +245,18 @@ describe('SandboxComponent', () => {
     expect(view.getByText(branch).getAttribute('title')).toBe(branch);
     unmount();
   });
+
+  test('[SAND0-BUS-U12] a long branch of origin and a long id are cut in the card, each entire on hover', async () => {
+    document.documentElement.lang = 'en';
+    mainWriting('');
+    const from = 'verbo/cartoes-de-hover-com-texto-longo-que-nao-cabe-na-largura-do-cartao';
+    const id = 'verbo-cartoes-de-hover-com-texto-longo-que-nao-cabe-8f8ef6';
+    const { view, unmount } = showing({ ...login, from, id });
+    await view.findByText('Nothing yet.');
+    const origin = view.getByText(from);
+    expect(origin.className).toBe('min-w-0 truncate text-xs text-faint');
+    expect(origin.getAttribute('title')).toBe(from);
+    expect(view.getByText(id).getAttribute('title')).toBe(id);
+    unmount();
+  });
 });

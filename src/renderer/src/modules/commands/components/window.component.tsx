@@ -77,7 +77,9 @@ export function WindowComponent({ project, close, moves }: WindowProps): ReactEl
       header={
         <>
           <Icon name="queued" size="small" tone="faint" />
-          <Text inline>{name === undefined ? wording.title : wording.of(name)}</Text>
+          <Text inline whole>
+            {name === undefined ? wording.title : wording.of(name)}
+          </Text>
           <Spacer />
           {close}
         </>

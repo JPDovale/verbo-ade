@@ -70,4 +70,21 @@ describe('WindowComponent', () => {
     expect(end.parentElement?.getAttribute('title')).toBe(cwd);
     unmount();
   });
+
+  test('[CMWINC-BUS-U04] the title of the window, with a long folder name, is cut and entire on hover', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({
+      'commands:settings': ok({ concurrency: 2, queued: [] }),
+      'commands:state': ok({ running: [], waiting: [] }),
+    });
+    const project = '/home/ana/limites-globais-e-painel-inferior-legivel-8f8ef6';
+    const { container, unmount } = render(<WindowComponent close={null} project={project} />);
+    const title = await within(container).findByText(
+      'Command queue of limites-globais-e-painel-inferior-legivel-8f8ef6',
+    );
+    expect(title.getAttribute('title')).toBe(
+      'Command queue of limites-globais-e-painel-inferior-legivel-8f8ef6',
+    );
+    unmount();
+  });
 });
