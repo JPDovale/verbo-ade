@@ -174,4 +174,12 @@ describe('PullsRepository', () => {
     await running;
     expect(pulls.running(REPO)).toBe(undefined);
   });
+  test('[PULLS-BUS-U09] after the detector says nothing changed, a branch asked for the first time is due at once', () => {
+    const pulls = known({ old: MERGED });
+    pulls.detected(REPO, { changed: false, stamps: new Map() }, at(3));
+    pulls.ask(REPO, 'old', at(4));
+    expect(pulls.due(REPO, at(4))).toStrictEqual([]);
+    pulls.ask(REPO, 'new', at(4));
+    expect(pulls.due(REPO, at(4))).toStrictEqual(['new']);
+  });
 });

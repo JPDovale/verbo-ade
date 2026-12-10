@@ -1473,6 +1473,10 @@
       "spec": "src/server/modules/code-host/services/branch-pull.service.business.unit.spec.ts",
       "assertions": 4
     },
+    "BRPULS-BUS-U14": {
+      "spec": "src/server/modules/code-host/services/branch-pull.service.business.unit.spec.ts",
+      "assertions": 4
+    },
     "BUBBLE-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/bubble.primitive.business.unit.spec.tsx",
       "assertions": 1
@@ -6367,7 +6371,7 @@
     },
     "GHCLI-BUS-U17": {
       "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.business.unit.spec.ts",
-      "assertions": 4
+      "assertions": 5
     },
     "GHCLI-CTR-U01": {
       "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.contract.unit.spec.ts",
@@ -9940,6 +9944,10 @@
     "PULLS-BUS-U08": {
       "spec": "src/server/modules/code-host/repositories/pulls.repository.business.unit.spec.ts",
       "assertions": 3
+    },
+    "PULLS-BUS-U09": {
+      "spec": "src/server/modules/code-host/repositories/pulls.repository.business.unit.spec.ts",
+      "assertions": 2
     },
     "PULSAR-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/pulsar.primitive.business.unit.spec.tsx",

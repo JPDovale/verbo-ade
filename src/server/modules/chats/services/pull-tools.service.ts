@@ -339,8 +339,8 @@ export class PullToolsService {
       body: pull.body,
       draft: pull.draft === true,
     });
-    this.context.known.forget(repository, head);
     if (!url.ok) return this.said(url.error, `open_pull_request de ${head}`);
+    this.context.known.forget(repository, head);
     return `Pull request de ${head}${base === null ? '' : ` para ${base}`}: ${url.value.url}`;
   }
 

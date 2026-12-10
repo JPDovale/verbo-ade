@@ -115,6 +115,11 @@ async function hour(
   }, Promise.resolve());
 }
 
+/** Pede o PR de cada branch ao mesmo tempo. */
+function read(pulls: BranchPullService, branches: readonly string[]) {
+  return Promise.all(branches.map((branch) => pulls.execute('/copias', branch)));
+}
+
 describe('BranchPullService', () => {
   test('[BRPULS-BUS-U01] reads the newest pull request of the branch the folder is on, in the repository of its origin', async () => {
     const { pulls, host, homes } = world();
@@ -260,5 +265,33 @@ describe('BranchPullService', () => {
     expect(made(spent.host, 'pullsOf').map((call) => 'home' in call && call.home)).toStrictEqual(
       spent.homes,
     );
+  });
+  test('[BRPULS-BUS-U14] a branch asked for the first time is consulted at once, with the detector unchanged (304) or without it among the listed ones', async () => {
+    const script = { pull: ok(MERGED), checkout: LOOSE, branches: { c: PULL } };
+    const unchanged = world(script);
+    const listed = ok({ changed: true, stamps: new Map([['z', '9@2026-11-26T12:05:00Z']]) });
+    const elsewhere = world({ ...script, changes: [listed] });
+    await read(unchanged.pulls, ['a', 'b']);
+    await read(elsewhere.pulls, ['a', 'b']);
+    minute(unchanged.clock, 10);
+    minute(elsewhere.clock, 10);
+    expect(await read(unchanged.pulls, ['a', 'b', 'c'])).toStrictEqual([
+      ok(MERGED),
+      ok(MERGED),
+      ok(PULL),
+    ]);
+    expect(await read(elsewhere.pulls, ['a', 'b', 'c'])).toStrictEqual([
+      ok(MERGED),
+      ok(MERGED),
+      ok(PULL),
+    ]);
+    expect([lots(unchanged.host), lots(elsewhere.host)]).toStrictEqual([
+      [['a', 'b'], ['c']],
+      [['a', 'b'], ['c']],
+    ]);
+    expect([
+      made(unchanged.host, 'changes').length,
+      made(elsewhere.host, 'changes').length,
+    ]).toStrictEqual([2, 2]);
   });
 });

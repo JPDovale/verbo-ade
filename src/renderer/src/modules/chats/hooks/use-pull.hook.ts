@@ -26,7 +26,7 @@ function resourceOf(chat: string, owed: { current: boolean }): Resource<ChatPull
 }
 
 /**
- * O pull request da branch do chat, como o servidor o sabe (ele só consulta o GitHub quando o PR
+ * O pull request da branch do chat, como o servidor o sabe (ele só consulta a hospedagem quando o PR
  * vence, pelo estado dele; `null` sem cópia, sem PR ou sem conta que o veja). É lido quando aparece
  * e de novo a cada minuto enquanto a janela está à mostra e quando ela volta a ficar; com a janela
  * escondida, nada é lido. Uma leitura que falha deixa a de antes.
