@@ -5617,6 +5617,18 @@
       "spec": "src/renderer/src/design-system/primitives/dropdown.primitive.business.unit.spec.tsx",
       "assertions": 7
     },
+    "DROPDO-BUS-U12": {
+      "spec": "src/renderer/src/design-system/primitives/dropdown.primitive.business.unit.spec.tsx",
+      "assertions": 8
+    },
+    "DROPDO-BUS-U13": {
+      "spec": "src/renderer/src/design-system/primitives/dropdown.primitive.business.unit.spec.tsx",
+      "assertions": 5
+    },
+    "DROPDO-BUS-U14": {
+      "spec": "src/renderer/src/design-system/primitives/dropdown.primitive.business.unit.spec.tsx",
+      "assertions": 5
+    },
     "EDITPR-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/edit-press.primitive.business.unit.spec.tsx",
       "assertions": 5

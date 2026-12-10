@@ -1,6 +1,6 @@
 import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { Dropdown } from './dropdown.primitive';
+import { Dropdown, type DropdownProps } from './dropdown.primitive';
 
 const ITEMS = [
   { id: 'dusk', content: 'Crepúsculo' },
@@ -10,8 +10,10 @@ const ITEMS = [
 
 const TRIGGER =
   'flex items-center text-left transition-colors h-8 w-56 max-w-full gap-2 rounded-lg bg-line px-2 hover:bg-line-strong';
-const LIST =
-  'scrollbar-none absolute z-10 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1 top-full right-0 mt-1.5';
+/** A caixa da lista, fora a âncora (onde ela abre em relação ao botão). */
+const LIST_BOX =
+  'no-drag scrollbar-none flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1 text-text';
+const LIST = `${LIST_BOX} anchored-below-end`;
 const OPTION = 'flex h-9 shrink-0 items-center gap-2 rounded-lg px-1.5 text-left transition-colors';
 
 /** Monta o Dropdown com as três opções, anotando cada escolha. */
@@ -38,6 +40,22 @@ function optionsOf(container: HTMLElement) {
     check: button.querySelector('svg')?.getAttribute('class') ?? null,
     className: button.className,
   }));
+}
+
+/** Abre o Dropdown no jeito dado e devolve as classes da lista aberta. */
+function listOf(variant: DropdownProps['variant']) {
+  const { container } = render(
+    <Dropdown
+      items={ITEMS}
+      label="Hora"
+      onChoose={() => {}}
+      selected="dusk"
+      value="Crepúsculo"
+      variant={variant}
+    />,
+  );
+  fireEvent.click(within(container).getByRole('button', { name: 'Hora' }));
+  return container.querySelector('[popover]')?.className;
 }
 
 describe('Dropdown', () => {
@@ -141,7 +159,7 @@ describe('Dropdown', () => {
     expect(view.getByRole('button', { name: 'Codex' }).textContent).toBe('X');
     expect(view.getByRole('button', { name: 'Codex' }).getAttribute('title')).toBe('Codex');
     expect(container.firstElementChild?.children[1]?.className).toBe(
-      'absolute z-10 flex w-72 overflow-hidden rounded-xl border border-line bg-canvas top-full right-0 mt-1.5',
+      'no-drag flex w-72 overflow-hidden rounded-xl border border-line bg-canvas text-text anchored-below-end',
     );
   });
 
@@ -190,7 +208,7 @@ describe('Dropdown', () => {
     );
     fireEvent.click(trigger);
     expect(container.firstElementChild?.children[1]?.className).toBe(
-      'scrollbar-none absolute z-10 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1 bottom-full left-0 mb-1.5',
+      `${LIST_BOX} anchored-above-start`,
     );
   });
 
@@ -251,5 +269,64 @@ describe('Dropdown', () => {
     expect(view.queryByRole('button', { name: 'Abrir projeto' })).toBe(null);
     expect(done).toStrictEqual(['open']);
     expect(chosen).toStrictEqual([]);
+  });
+
+  test('[DROPDO-BUS-U12] open, the list (plain or with groups) is a manual popover kept inside the dropdown, and a press inside it does not close it', () => {
+    const { container, trigger } = dropdown('dusk');
+    fireEvent.click(trigger);
+    const list = container.querySelector('[popover]');
+    expect(list?.getAttribute('popover')).toBe('manual');
+    expect(list?.parentElement).toBe(container.firstElementChild);
+    fireEvent.pointerDown(within(container).getByText('Aurora'));
+    expect(container.querySelector('[popover]')).toBe(list);
+    const grouped = render(
+      <Dropdown
+        groups={[
+          {
+            id: 'claude-code',
+            label: 'Claude Code',
+            content: 'C',
+            items: [{ id: 'opus', content: 'Opus' }],
+          },
+          { id: 'codex', label: 'Codex', content: 'X', items: [{ id: 'sol', content: 'Sol' }] },
+        ]}
+        label="Modelo"
+        onChoose={() => {}}
+        selected="opus"
+        value="Opus"
+        variant="chip"
+      />,
+    );
+    const view = within(grouped.container);
+    fireEvent.click(view.getByRole('button', { name: 'Modelo' }));
+    const popup = grouped.container.querySelector('[popover]');
+    expect(popup?.getAttribute('popover')).toBe('manual');
+    expect(popup?.parentElement).toBe(grouped.container.firstElementChild);
+    expect(popup?.className).toBe(
+      'no-drag flex w-72 overflow-hidden rounded-xl border border-line bg-canvas text-text anchored-above-start',
+    );
+    fireEvent.pointerDown(view.getByRole('button', { name: 'Codex' }));
+    fireEvent.click(view.getByRole('button', { name: 'Codex' }));
+    expect(grouped.container.querySelector('[popover]')).toBe(popup);
+    expect(view.getByRole('button', { name: 'Sol' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  test('[DROPDO-BUS-U13] each variant anchors the list to the button on its own side: below on the right, below on the left or above on the left', () => {
+    expect(listOf('field')).toBe(`${LIST_BOX} anchored-below-end`);
+    expect(listOf('wide')).toBe(`${LIST_BOX} anchored-below-start`);
+    expect(listOf('header')).toBe(`${LIST_BOX} anchored-below-start`);
+    expect(listOf('end')).toBe(`${LIST_BOX} anchored-below-end`);
+    expect(listOf('chip')).toBe(`${LIST_BOX} anchored-above-start`);
+  });
+
+  test('[DROPDO-BUS-U14] closed, nothing is left in the top layer; opening and closing works where the page cannot raise a popover', () => {
+    const { container, trigger } = dropdown('dusk');
+    expect(typeof container.showPopover).toBe('undefined');
+    expect(container.querySelector('[popover]')).toBe(null);
+    fireEvent.click(trigger);
+    expect(container.querySelector('[popover]')?.getAttribute('popover')).toBe('manual');
+    fireEvent.click(trigger);
+    expect(container.querySelector('[popover]')).toBe(null);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 });

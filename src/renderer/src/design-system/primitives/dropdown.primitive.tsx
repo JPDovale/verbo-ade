@@ -1,39 +1,44 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { Icon, type IconName } from './icon.primitive';
 
-/** O botão e onde a lista abre, em cada jeito do seletor. */
+/**
+ * O botão e onde a lista abre, em cada jeito do seletor: a lista fica na camada de cima do app, presa
+ * ao botão, e vira para o outro lado (ou encolhe e rola) quando não cabe na janela.
+ */
 const VARIANTS = {
   /** Uma linha de configuração: o botão largo, a lista embaixo, alinhada à direita. */
   field: {
     button: 'h-8 w-56 max-w-full gap-2 rounded-lg bg-line px-2 hover:bg-line-strong',
-    popup: 'top-full right-0 mt-1.5',
+    popup: 'anchored-below-end',
   },
   /** Sozinho numa coluna (o modelo de um agente): o botão na largura toda, a lista embaixo, à esquerda. */
   wide: {
     button: 'h-10 w-full gap-2.5 rounded-lg border border-line px-3 hover:bg-line',
-    popup: 'top-full left-0 mt-1.5',
+    popup: 'anchored-below-start',
   },
   /** No cabeçalho de uma janela: o botão do tamanho do texto, a lista embaixo, à esquerda. */
   header: {
     button: 'h-7 max-w-48 gap-1 rounded-md px-1.5 hover:bg-line',
-    popup: 'top-full left-0 mt-1.5',
+    popup: 'anchored-below-start',
   },
   /** No canto direito do cabeçalho de uma janela: o botão do tamanho do texto, a lista embaixo, alinhada à direita. */
   end: {
     button: 'h-7 max-w-48 gap-1 rounded-md px-1.5 hover:bg-line',
-    popup: 'top-full right-0 mt-1.5',
+    popup: 'anchored-below-end',
   },
   /** Dentro de uma caixa (a mensagem de um chat): o botão do tamanho do texto, a lista em cima, alinhada à esquerda. */
   chip: {
     button: 'h-7 max-w-48 gap-1 rounded-md px-1.5 hover:bg-line',
-    popup: 'bottom-full left-0 mb-1.5',
+    popup: 'anchored-above-start',
   },
 } as const;
 
@@ -153,10 +158,19 @@ function Actions({
 interface GroupedProps extends Omit<OptionsProps, 'items'> {
   readonly groups: readonly DropdownGroup[];
   readonly variant: Variant;
+  /** A caixa da lista, que o Dropdown sobe para a camada de cima. */
+  readonly list: RefObject<HTMLDivElement | null>;
 }
 
 /** Os grupos numa barra estreita à esquerda, só o ícone (o aberto destacado), e à direita o nome do grupo aberto e as opções dele. */
-function Grouped({ groups, selected, onChoose, onKeyDown, variant }: GroupedProps): ReactElement {
+function Grouped({
+  groups,
+  selected,
+  onChoose,
+  onKeyDown,
+  variant,
+  list,
+}: GroupedProps): ReactElement {
   const [open, setOpen] = useState(
     () =>
       (groups.find((group) => group.items.some((item) => item.id === selected)) ?? groups[0])?.id,
@@ -165,7 +179,9 @@ function Grouped({ groups, selected, onChoose, onKeyDown, variant }: GroupedProp
   const items = current?.items ?? [];
   return (
     <div
-      className={`absolute z-10 flex w-72 overflow-hidden rounded-xl border border-line bg-canvas ${VARIANTS[variant].popup}`}
+      className={`no-drag flex w-72 overflow-hidden rounded-xl border border-line bg-canvas text-text ${VARIANTS[variant].popup}`}
+      popover="manual"
+      ref={list}
     >
       <div className="flex shrink-0 flex-col gap-0.5 border-r border-line p-1">
         {groups.map((group) => (
@@ -194,8 +210,8 @@ function Grouped({ groups, selected, onChoose, onKeyDown, variant }: GroupedProp
 }
 
 /**
- * Uma escolha entre várias opções: o botão mostra a escolhida e abre, embaixo, a lista de todas, uma
- * por linha, a escolhida marcada; com grupos, a lista ganha uma barra dos grupos à esquerda, e
+ * Uma escolha entre várias opções: o botão mostra a escolhida e abre, na camada de cima do app e
+ * presa a ele, a lista de todas, uma por linha, a escolhida marcada; com grupos, a lista ganha uma barra dos grupos à esquerda, e
  * escolher um grupo troca as opções. Em cima das opções, com um fio embaixo, podem vir ações (abrir
  * outro projeto). Escolher uma opção ou uma ação, clicar fora ou apertar Esc fecha.
  */
@@ -212,6 +228,19 @@ export function Dropdown({
 }: DropdownProps): ReactElement {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const grouped = groups !== undefined;
+  // Antes de pintar: a lista sobe para a camada de cima, presa ao botão, e nenhuma área que corta ou
+  // rola a esconde. Ela segue dentro do div raiz, e o clique fora continua sabendo o que é dentro.
+  useLayoutEffect(() => {
+    const element = list.current;
+    if (!open || !element || typeof element.showPopover !== 'function') return;
+    element.showPopover(trigger.current ? { source: trigger.current } : undefined);
+    return () => {
+      if (element.matches(':popover-open')) element.hidePopover();
+    };
+  }, [open, grouped]);
   useEffect(() => {
     if (!open) return;
     const closeOutside = (event: PointerEvent): void => {
@@ -236,15 +265,18 @@ export function Dropdown({
         className={`flex items-center text-left transition-colors ${VARIANTS[variant].button}`}
         onClick={() => setOpen(!open)}
         onKeyDown={closeOnEscape}
+        ref={trigger}
         type="button"
       >
         <span className="min-w-0 flex-1 truncate">{value}</span>
         <Icon name="expand" size="small" tone="faint" />
       </button>
-      {open && groups && <Grouped groups={groups} variant={variant} {...options} />}
+      {open && groups && <Grouped groups={groups} list={list} variant={variant} {...options} />}
       {open && !groups && (
         <div
-          className={`scrollbar-none absolute z-10 flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1 ${VARIANTS[variant].popup}`}
+          className={`no-drag scrollbar-none flex max-h-80 w-64 flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-1 text-text ${VARIANTS[variant].popup}`}
+          popover="manual"
+          ref={list}
         >
           {heading && <Heading {...heading} />}
           {actions.length > 0 && (
