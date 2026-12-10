@@ -13361,6 +13361,10 @@
       "spec": "src/renderer/src/modules/settings/hooks/use-harnesses.hook.business.unit.spec.ts",
       "assertions": 2
     },
+    "STUHRN-BUS-U03": {
+      "spec": "src/renderer/src/modules/settings/hooks/use-harnesses.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
     "STULIM-BUS-U01": {
       "spec": "src/renderer/src/modules/settings/hooks/use-limits.hook.business.unit.spec.ts",
       "assertions": 3

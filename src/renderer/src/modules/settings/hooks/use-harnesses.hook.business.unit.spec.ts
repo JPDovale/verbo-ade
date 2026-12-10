@@ -31,4 +31,17 @@ describe('useHarnesses', () => {
     await waitFor(() => expect(channels).toStrictEqual(['connections:harnesses']));
     expect(result.current).toStrictEqual([]);
   });
+
+  test('[STUHRN-BUS-U03] whoever shows them at the same time shares one read, and gets the same list on every render', async () => {
+    const channels = mainAnswering(ok({ harnesses: ScriptedMock.harnesses }));
+    const { result, rerender } = renderHook(() => [useHarnesses(), useHarnesses()]);
+    await waitFor(() =>
+      expect(result.current).toStrictEqual([ScriptedMock.harnesses, ScriptedMock.harnesses]),
+    );
+    const shown = result.current[0];
+    rerender();
+    expect(result.current[0]).toBe(shown);
+    expect(result.current[1]).toBe(shown);
+    expect(channels).toStrictEqual(['connections:harnesses']);
+  });
 });
