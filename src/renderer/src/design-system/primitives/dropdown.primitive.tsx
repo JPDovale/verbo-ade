@@ -230,7 +230,6 @@ export function Dropdown({
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const grouped = groups !== undefined;
   // Antes de pintar: a lista sobe para a camada de cima, presa ao botão, e nenhuma área que corta ou
   // rola a esconde. Ela segue dentro do div raiz, e o clique fora continua sabendo o que é dentro.
   useLayoutEffect(() => {
@@ -240,7 +239,7 @@ export function Dropdown({
     return () => {
       if (element.matches(':popover-open')) element.hidePopover();
     };
-  }, [open, grouped]);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const closeOutside = (event: PointerEvent): void => {

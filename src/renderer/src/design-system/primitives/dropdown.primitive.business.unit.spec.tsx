@@ -43,7 +43,7 @@ function optionsOf(container: HTMLElement) {
 }
 
 /** Abre o Dropdown no jeito dado e devolve as classes da lista aberta. */
-function listOf(variant: DropdownProps['variant']) {
+function listOf(variant: NonNullable<DropdownProps['variant']>) {
   const { container } = render(
     <Dropdown
       items={ITEMS}
