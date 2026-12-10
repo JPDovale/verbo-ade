@@ -23,7 +23,8 @@ afterEach(() => {
 
 /**
  * O agente `lead`, que delegou a `dev` (que chamou o subagente `sub`); o chat livre `free`, que
- * chamou o agente `called` (que não fica com ele); e `done`, que terminou um turno sem ser visto.
+ * chamou o agente `called` (que não fica com ele) e o subagente `aside` (que fica); e `done`, que
+ * terminou um turno sem ser visto.
  */
 function world() {
   const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-statuses-'));
@@ -42,6 +43,7 @@ function world() {
   transcripts.save({ ...base, id: 'sub', subagent: { caller: 'dev', label: 'busca' } });
   transcripts.save({ ...base, id: 'free' });
   transcripts.save({ ...base, id: 'called', subject: agent, parent: 'free' });
+  transcripts.save({ ...base, id: 'aside', subagent: { caller: 'free', label: 'testes' } });
   transcripts.save({ ...base, id: 'done' });
   const turns = new TurnsRepository();
   const service = new StatusesService(transcripts, turns);
@@ -90,6 +92,95 @@ describe('StatusesService', () => {
     expect(statuses && [statuses['free']?.status, statuses['called']?.status]).toStrictEqual([
       'question',
       'unread',
+    ]);
+  });
+
+  test('[STAT4-BUS-U04] a delegated agent that finishes marks nothing unread, neither on it nor on the orchestrator', () => {
+    const { turns, service } = world();
+    turns.start('dev');
+    turns.finish('dev');
+    const statuses = statusesOf(service);
+    expect(statuses && [statuses['dev']?.status, statuses['lead']?.status]).toStrictEqual([
+      'read',
+      'read',
+    ]);
+  });
+
+  test('[STAT4-BUS-U05] a subagent that finishes marks nothing unread on the way up', () => {
+    const { turns, service } = world();
+    turns.start('sub');
+    turns.finish('sub');
+    const statuses = statusesOf(service);
+    expect(
+      statuses && [statuses['sub']?.status, statuses['dev']?.status, statuses['lead']?.status],
+    ).toStrictEqual(['read', 'read', 'read']);
+  });
+
+  test('[STAT4-BUS-U06] the orchestrator that finishes unseen is unread', () => {
+    const { turns, service } = world();
+    turns.start('lead');
+    turns.finish('lead');
+    const statuses = statusesOf(service);
+    expect(statuses && statuses['lead']).toStrictEqual({
+      status: 'unread',
+      busy: false,
+      blocked: null,
+      lastAt: '2026-11-26T11:30:00.000Z',
+    });
+  });
+
+  test('[STAT4-BUS-U07] the orchestrator done while a delegate works is working, and unread once the last one finishes', () => {
+    const { turns, service } = world();
+    turns.start('lead');
+    turns.start('dev');
+    turns.finish('lead');
+    const working = statusesOf(service);
+    expect(working && [working['lead']?.status, working['dev']?.status]).toStrictEqual([
+      'working',
+      'working',
+    ]);
+    turns.finish('dev');
+    const done = statusesOf(service);
+    expect(done && [done['lead']?.status, done['dev']?.status]).toStrictEqual(['unread', 'read']);
+  });
+
+  test('[STAT4-BUS-U08] the orchestrator already seen stays read when a delegate finishes after it', () => {
+    const { turns, service } = world();
+    turns.start('lead');
+    turns.start('dev');
+    turns.finish('lead');
+    turns.seen('lead');
+    turns.finish('dev');
+    const statuses = statusesOf(service);
+    expect(statuses && [statuses['lead']?.status, statuses['dev']?.status]).toStrictEqual([
+      'read',
+      'read',
+    ]);
+  });
+
+  test('[STAT4-BUS-U09] a free chat is not unread when its subagent finishes, only when it finishes itself', () => {
+    const { turns, service } = world();
+    turns.start('aside');
+    turns.finish('aside');
+    const helped = statusesOf(service);
+    expect(helped && [helped['free']?.status, helped['aside']?.status]).toStrictEqual([
+      'read',
+      'read',
+    ]);
+    turns.start('free');
+    turns.finish('free');
+    const done = statusesOf(service);
+    expect(done && [done['free']?.status, done['aside']?.status]).toStrictEqual(['unread', 'read']);
+  });
+
+  test('[STAT4-BUS-U10] a delegate waiting for an approval shows it on itself and on the orchestrator', () => {
+    const { turns, service } = world();
+    turns.start('dev');
+    turns.hold('dev', { kind: 'permission', tool: 'Bash', input: 'ls' });
+    const statuses = statusesOf(service);
+    expect(statuses && [statuses['dev']?.status, statuses['lead']?.status]).toStrictEqual([
+      'approval',
+      'approval',
     ]);
   });
 });

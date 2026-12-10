@@ -12693,6 +12693,34 @@
       "spec": "src/server/modules/chats/services/statuses.service.business.unit.spec.ts",
       "assertions": 1
     },
+    "STAT4-BUS-U04": {
+      "spec": "src/server/modules/chats/services/statuses.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STAT4-BUS-U05": {
+      "spec": "src/server/modules/chats/services/statuses.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STAT4-BUS-U06": {
+      "spec": "src/server/modules/chats/services/statuses.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STAT4-BUS-U07": {
+      "spec": "src/server/modules/chats/services/statuses.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "STAT4-BUS-U08": {
+      "spec": "src/server/modules/chats/services/statuses.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STAT4-BUS-U09": {
+      "spec": "src/server/modules/chats/services/statuses.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "STAT4-BUS-U10": {
+      "spec": "src/server/modules/chats/services/statuses.service.business.unit.spec.ts",
+      "assertions": 1
+    },
     "STATE-BUS-U01": {
       "spec": "src/main/modules/browser/handlers/state.handler.business.unit.spec.ts",
       "assertions": 2
