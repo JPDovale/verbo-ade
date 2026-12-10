@@ -20,7 +20,7 @@ src/
 tools/quality/  os gates de qualidade (estrutura, testes, política de diff…)
 ```
 
-A arquitetura e as regras que a sustentam estão em [docs/qualidade.md](qualidade.md); as pastas do usuário (agentes, contas, isolamento), em [docs/pastas-do-usuario.md](pastas-do-usuario.md); o servidor (boot, rede, pareamento, VM), em [docs/servidor.md](servidor.md); a branch base e os sandboxes dos projetos, em [docs/sandboxes.md](sandboxes.md); o navegador embutido (a janela dele e as ferramentas `browser_*` dos agentes), em [docs/navegador.md](navegador.md); o empacotamento e a atualização automática, em [docs/atualizacao.md](atualizacao.md).
+A arquitetura e as regras que a sustentam estão em [docs/qualidade.md](qualidade.md); as pastas do usuário (agentes, contas, isolamento), em [docs/pastas-do-usuario.md](pastas-do-usuario.md); o servidor (boot, rede, pareamento, VM), em [docs/servidor.md](servidor.md); a branch base e os sandboxes dos projetos, em [docs/sandboxes.md](sandboxes.md); o navegador embutido (a janela dele e as ferramentas `browser_*` dos agentes), em [docs/navegador.md](navegador.md); o empacotamento e a atualização automática, em [docs/atualizacao.md](atualizacao.md); a medição de desempenho da interface (a carga, o build de produção, os cenários e o instrumento), em [docs/desempenho.md](desempenho.md).
 
 ## Comandos
 
@@ -84,10 +84,10 @@ O modo web não se oferece ao servidor como piloto do navegador embutido (só a 
 
 ### Segurança
 
-O servidor do Verbo abre shells; quem fala com ele manda na máquina. Por isso o gateway:
+O servidor do Verbo abre shells; quem fala com ele manda na máquina. Por isso o gateway, tanto no servidor de desenvolvimento (`pnpm dev:web`) quanto no preview do build da medição de desempenho (`.verbo/desempenho/producao.sh`, veja [desempenho.md](desempenho.md)):
 
-- só escuta em `127.0.0.1` (nunca na rede);
-- só aceita o upgrade no caminho `/__verbo` com o `Origin` da própria página (`http://127.0.0.1:<WEB_PORT>`), o `Host` dela (contra DNS rebinding) e o token aleatório desta execução, que vai na página (`<meta name="verbo-gateway">`) e muda a cada subida; o resto recebe 403;
+- só escuta em `127.0.0.1` (nunca na rede), na porta fixa do `WEB_PORT`;
+- só aceita o upgrade no caminho `/__verbo` com o `Origin` da própria página (`http://127.0.0.1:<WEB_PORT>`), o `Host` dela (contra DNS rebinding) e o token aleatório desta execução, que vai na página (`<meta name="verbo-gateway">`) e muda a cada subida; o resto recebe 403. No preview, o token entra na página a cada requisição (o `transformIndexHtml` não roda lá);
 - serve a página sem CORS (`cors: false`): outra origem não lê o token;
 - confere cada chamada contra o contrato (o mesmo `dispatch` do main), e um canal fora dos contratos é recusado;
-- só existe em desenvolvimento: `web.vite.config.mts`, `src/main/web.ts`, `src/renderer/web.html` e `src/renderer/src/web.ts` não entram no `electron-vite build` nem no app empacotado.
+- só existe em desenvolvimento: `web.vite.config.mts`, `src/main/web.ts`, `src/renderer/web.html` e `src/renderer/src/web.ts` (com o instrumento de desempenho) não entram no `electron-vite build` nem no app empacotado. O build do modo web sai em `out/web`, uma pasta só dele, que o empacotamento não lê.
