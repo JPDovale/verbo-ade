@@ -265,4 +265,40 @@ describe('useDesk', () => {
       [['chat:rota:/home/ana/.verbo-ade/sandboxes/login']],
     ]);
   });
+
+  test('[USEDES-BUS-U09] each saved desk is read on its own: one that does not read starts on the welcome, and the others come back', () => {
+    mainAnswering({ 'sandboxes:list': pending });
+    keep(
+      JSON.stringify({
+        version: 1,
+        desks: {
+          [shop.path]: LOJA,
+          '': { ...LOJA, contexts: { ...LOJA.contexts, t1: { kind: 'futuro' } } },
+        },
+      }),
+    );
+    const { result, rerender } = desk(shop.path, {});
+    expect(shownOf(result.current.desk)).toStrictEqual([
+      [['chat:loja:/home/ana/loja']],
+      [['sandbox:login']],
+    ]);
+    expect(stored()).toStrictEqual({ version: 1, desks: { [shop.path]: LOJA } });
+    rerender({ current: '' });
+    expect(shownOf(result.current.desk)).toStrictEqual([[['welcome']]]);
+  });
+
+  test('[USEDES-BUS-U10] the desk of a project that did not describe this time stays, with its tabs of unknown owner', async () => {
+    mainAnswering({
+      'projects:list': ok({
+        projects: [],
+        invalid: [{ scope: 'project', path: shop.path, message: 'Não é um repositório.' }],
+      }),
+    });
+    keep(SAVED);
+    const { result } = desk(shop.path);
+    await waitFor(() =>
+      expect(shownOf(result.current.desk)).toStrictEqual([[['chat:loja:/home/ana/loja']]]),
+    );
+    expect(result.current.contexts.failing).toStrictEqual([shop.path]);
+  });
 });

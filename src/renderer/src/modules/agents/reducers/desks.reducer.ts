@@ -23,7 +23,10 @@ export interface DesksState {
 
 /** O que se sabe agora para decidir o que sai: cada lista, `undefined` enquanto carrega ou se falhou. */
 export interface Known {
-  /** As chaves dos contextos abertos (os projetos sem `primary`), sem a Pessoal. */
+  /**
+   * As chaves dos contextos abertos (os projetos sem `primary`) e as dos projetos que não se
+   * descreveram agora (desconhecidos, não saem), sem a Pessoal.
+   */
   readonly contexts: readonly string[] | undefined;
   /** Os ids dos chats da biblioteca. */
   readonly chats: ReadonlySet<string> | undefined;
@@ -49,9 +52,12 @@ export type DesksAction =
     }
   /** Começa nas mesas salvas: cada uma incoerente começa nas boas-vindas; as criações não voltam. */
   | { readonly type: 'restore'; readonly saved: Readonly<Record<string, SavedDesk>> }
-  /** Tira o que se sabe que não existe mais (ou que passou a outro contexto); o desconhecido fica. */
+  /**
+   * Tira o que se sabe que não existe mais (ou que passou a outro contexto); o desconhecido fica. Um
+   * contexto fechado leva junto a mesa e o que o navegador lembra dele.
+   */
   | { readonly type: 'settle'; readonly known: Known }
-  /** Esquece a mesa de um contexto. */
+  /** Esquece a mesa de um contexto e o que o navegador lembra dele. */
   | { readonly type: 'forget'; readonly key: string }
   /** O contexto de um projeto foi para outro repositório: a mesa (e o que o navegador lembra) vai junto. */
   | { readonly type: 'move'; readonly from: string; readonly to: string }
@@ -157,30 +163,50 @@ function gone(known: Known, key: string, context: Context): boolean {
   return owner !== undefined && owner !== key;
 }
 
+/**
+ * As mesas e o que o navegador lembra sem o dos contextos dados: as abas da pessoa vistas neles ficam
+ * sem contexto (o próximo que as mostrar as leva). A mesma, quando nada é deles.
+ */
+function dropped(state: DesksState, keys: readonly string[]): DesksState {
+  const out = (key: string): boolean => keys.includes(key);
+  const touched = keys.some(
+    (key) =>
+      state.desks[key] !== undefined ||
+      state.shown[key] !== undefined ||
+      state.browsing.includes(key) ||
+      Object.values(state.claimed).includes(key),
+  );
+  if (!touched) return state;
+  return {
+    desks: Object.fromEntries(Object.entries(state.desks).filter(([key]) => !out(key))),
+    claimed: Object.fromEntries(Object.entries(state.claimed).filter(([, key]) => !out(key))),
+    shown: Object.fromEntries(Object.entries(state.shown).filter(([key]) => !out(key))),
+    browsing: state.browsing.filter((key) => !out(key)),
+  };
+}
+
 function settled(state: DesksState, known: Known): DesksState {
   const { contexts } = known;
-  const desks = Object.entries(state.desks).flatMap(([key, desk]): [string, TilesState][] => {
-    if (key !== '' && contexts !== undefined && !contexts.includes(key)) return [];
-    const next = tilesReducer(desk, {
-      type: 'discard',
-      gone: (context) => gone(known, key, context),
-    });
-    return [[key, next]];
-  });
-  const same =
-    desks.length === Object.keys(state.desks).length &&
-    desks.every(([key, desk]) => state.desks[key] === desk);
-  return same ? state : { ...state, desks: Object.fromEntries(desks) };
+  const remembered = [
+    ...Object.keys(state.desks),
+    ...Object.values(state.claimed),
+    ...Object.keys(state.shown),
+    ...state.browsing,
+  ];
+  const closed =
+    contexts === undefined ? [] : remembered.filter((key) => key !== '' && !contexts.includes(key));
+  const open = dropped(state, closed);
+  const desks = Object.entries(open.desks).map(([key, desk]): [string, TilesState] => [
+    key,
+    tilesReducer(desk, { type: 'discard', gone: (context) => gone(known, key, context) }),
+  ]);
+  const same = desks.every(([key, desk]) => open.desks[key] === desk);
+  return same ? open : { ...open, desks: Object.fromEntries(desks) };
 }
 
 /** O registro sem a chave dada. */
 function omitted<T>(record: Readonly<Record<string, T>>, key: string): Record<string, T> {
   return Object.fromEntries(Object.entries(record).filter(([current]) => current !== key));
-}
-
-function forgotten(state: DesksState, key: string): DesksState {
-  if (state.desks[key] === undefined) return state;
-  return { ...state, desks: omitted(state.desks, key) };
 }
 
 /** O registro com o que estava na chave `from` passado para `to`. */
@@ -263,7 +289,7 @@ export function desksReducer(state: DesksState, action: DesksAction): DesksState
     case 'settle':
       return settled(state, action.known);
     case 'forget':
-      return forgotten(state, action.key);
+      return dropped(state, [action.key]);
     case 'move':
       return moved(state, action.from, action.to);
     case 'switch':

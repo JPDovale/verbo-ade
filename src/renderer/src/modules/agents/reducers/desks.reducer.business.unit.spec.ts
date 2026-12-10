@@ -272,4 +272,25 @@ describe('desksReducer', () => {
       [],
     );
   });
+
+  test('[DESKS-BUS-U15] a closed or forgotten context takes what the browser remembers of it, and the person tabs seen in it are free again', () => {
+    const closed = '/home/ana/fechado';
+    const state = play(
+      open(SHOP, { kind: 'gallery', project: SHOP }, SHOP),
+      { type: 'claim', key: SHOP, tabs: ['b1'] },
+      { type: 'claim', key: closed, tabs: ['b2'] },
+      { type: 'claim', key: '', tabs: ['b3'] },
+      { type: 'show-tab', key: closed, tab: 'b2' },
+      { type: 'show-tab', key: SHOP, tab: 'b1' },
+      { type: 'drive', key: closed },
+      { type: 'settle', known: known() },
+    );
+    expect(state.claimed).toStrictEqual({ b1: SHOP, b3: '' });
+    expect(state.shown).toStrictEqual({ [SHOP]: 'b1' });
+    expect(state.browsing).toStrictEqual([]);
+    expect(Object.keys(state.desks)).toStrictEqual([SHOP]);
+    const forgotten = desksReducer(state, { type: 'forget', key: SHOP });
+    expect(forgotten).toStrictEqual({ desks: {}, claimed: { b3: '' }, shown: {}, browsing: [] });
+    expect(desksReducer(forgotten, { type: 'settle', known: known() })).toBe(forgotten);
+  });
 });

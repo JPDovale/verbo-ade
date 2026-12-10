@@ -63,15 +63,27 @@ const WELCOME: TilesState = {
 /** O que é aberto pela raiz do projeto (o slug). */
 const ROOTED: readonly Context['kind'][] = ['new-sandbox', 'tests', 'commands', 'mine'];
 
-/** As mesas guardadas neste aparelho: o que não se lê (JSON quebrado, versão sem migração) é nada. */
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * As mesas guardadas neste aparelho, cada uma lida à parte (com a versão do arquivo): uma que não se
+ * lê (de uma versão sem migração, estragada) fica de fora, e as outras voltam. JSON quebrado é nada.
+ */
 function remembered(): DesksState {
   const saved = localStorage.getItem(KEY);
   if (saved === null) return EMPTY;
   try {
-    const parsed = deskStored.safeParse(JSON.parse(saved));
-    return parsed.success
-      ? desksReducer(EMPTY, { type: 'restore', saved: parsed.data.desks })
-      : EMPTY;
+    const raw: unknown = JSON.parse(saved);
+    if (!isRecord(raw)) return EMPTY;
+    const desks = raw['desks'];
+    if (!isRecord(desks)) return EMPTY;
+    const valid = Object.entries(desks).flatMap(([key, desk]) => {
+      const parsed = deskStored.safeParse({ ...raw, desks: { [key]: desk } });
+      return parsed.success ? Object.entries(parsed.data.desks) : [];
+    });
+    return desksReducer(EMPTY, { type: 'restore', saved: Object.fromEntries(valid) });
   } catch {
     return EMPTY;
   }
@@ -127,7 +139,9 @@ function ownerOfContext(sources: DeskSources, context: Context): Owner {
 function knownOf(sources: DeskSources): Known {
   const { contexts, chats, sandboxes } = sources;
   return {
-    contexts: contexts.loading ? undefined : contexts.list.map((one) => one.key),
+    contexts: contexts.loading
+      ? undefined
+      : [...contexts.list.map((one) => one.key), ...contexts.failing],
     chats: chats && new Set(chats.map((chat) => chat.id)),
     sandboxes:
       sandboxes.state.status === 'ready'

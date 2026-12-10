@@ -74,6 +74,7 @@ describe('useContexts', () => {
       { key: shop.path, project: shop },
       { key: blog.path, project: blog },
     ]);
+    expect(result.current.failing).toStrictEqual([]);
   });
 
   test('[USECON-BUS-U02] the owner of each folder, with everything read: the personal one, the root, a folder of the context, the sandboxes of both, a project that is a folder of another, and none', async () => {
@@ -140,5 +141,32 @@ describe('useContexts', () => {
       expect(failed.result.current.ownerOf('/home/ana/.verbo-ade/sandboxes/login')).toBe(shop.path),
     );
     expect(failed.result.current.ownerOf('/home/ana/outro')).toBe(undefined);
+  });
+
+  test('[USECON-BUS-U06] a project that did not describe this time is neither a context nor closed: its path, its sandboxes and any folder out of the others are unknown', async () => {
+    mainAnswering(
+      {
+        ...READ,
+        'projects:list': ok({
+          projects: [shop, api],
+          invalid: [{ scope: 'project', path: blog.path, message: 'Não é um repositório.' }],
+        }),
+        'sandboxes:list': ok({
+          sandboxes: [sandboxOf('login', shop.path), sandboxOf('post', blog.path)],
+        }),
+      },
+      FOLDERS,
+    );
+    const { result } = contexts();
+    await waitFor(() => expect(result.current.ownerOf('/repos/api')).toBe(shop.path));
+    expect(result.current.list).toStrictEqual([
+      { key: '', project: undefined },
+      { key: shop.path, project: shop },
+    ]);
+    expect(result.current.failing).toStrictEqual([blog.path]);
+    expect(result.current.ownerOf(blog.path)).toBe(undefined);
+    expect(result.current.ownerOf('/home/ana/.verbo-ade/sandboxes/post')).toBe(undefined);
+    expect(result.current.ownerOf('/home/ana/outro')).toBe(undefined);
+    expect(result.current.ownerOf('/home/ana/.verbo-ade/sandboxes/login')).toBe(shop.path);
   });
 });

@@ -42,10 +42,15 @@ export interface Contexts {
   /** A Pessoal, primeiro, e um contexto por projeto aberto que não é pasta de outro, na ordem. */
   readonly list: readonly ContextEntry[];
   /**
+   * Os projetos abertos que não se descreveram agora (pelo caminho): nem contexto nem fechados, só
+   * desconhecidos até a próxima leitura.
+   */
+  readonly failing: readonly string[];
+  /**
    * De que contexto é um caminho: sem caminho, a Pessoal (`''`); a raiz, uma pasta do contexto, a
    * pasta de um sandbox de qualquer uma delas ou um projeto aberto que é pasta de outro, a raiz do
    * contexto; fora de todo contexto aberto, `null`; enquanto uma lista de que isso depende carrega
-   * (ou se falhou), `undefined`.
+   * (ou se falhou), ou com um projeto que não se descreveu agora (o caminho pode ser dele), `undefined`.
    */
   readonly ownerOf: (path?: string) => string | null | undefined;
 }
@@ -91,6 +96,7 @@ export function useContexts({
   readonly sandboxes: Sandboxes;
 }): Contexts {
   const projects = opened.state.status === 'ready' ? opened.state.projects : undefined;
+  const failing = opened.state.status === 'ready' ? opened.state.invalid : [];
   const roots = (projects ?? []).flatMap((one) => (one.primary === undefined ? [one.path] : []));
   const { values: folders, reload } = useResources(
     roots.map((root) => `${PREFIX}${root}`),
@@ -112,6 +118,7 @@ export function useContexts({
         .filter((one) => one.primary === undefined)
         .map((one) => ({ key: one.path, project: one })),
     ],
+    failing,
     ownerOf: (path) => {
       if (path === undefined) return '';
       if (projects === undefined) return;
@@ -119,7 +126,8 @@ export function useContexts({
       const primary = projects.find((one) => one.path === path)?.primary;
       if (primary !== undefined) return primary;
       if (sandboxes.state.status !== 'ready') return;
-      return ownerAmong(path, roots, sandboxes, folders);
+      const owner = ownerAmong(path, roots, sandboxes, folders);
+      return owner === null && failing.length > 0 ? undefined : owner;
     },
   };
 }
