@@ -166,18 +166,26 @@ function quadro() {
   });
 }
 
-/** Rola até o topo, um passo de 800 px por quadro, e espera assentar. */
+/**
+ * Rola até o topo, um passo de 800 px por quadro, e continua no topo enquanto o conteúdo acima
+ * crescer (uma lista que revela os itens de cima ao subir), até 120 quadros parados; depois espera
+ * assentar. O tempo vai até o último quadro em que algo mudou.
+ */
 async function rolarAoTopo() {
   const elemento = rolavel();
   leitor().reset();
   const desde = performance.now();
-  for (let quadros = 0; elemento.scrollTop > 0 && quadros < 5000; quadros += 1) {
+  const estado = { altura: -1, parado: 0, fim: desde };
+  for (let quadros = 0; quadros < 5000 && estado.parado < 120; quadros += 1) {
     elemento.scrollTop = Math.max(0, elemento.scrollTop - 800);
+    const quieto = elemento.scrollTop === 0 && elemento.scrollHeight === estado.altura;
+    estado.parado = quieto ? estado.parado + 1 : 0;
+    estado.fim = quieto ? estado.fim : performance.now();
+    estado.altura = elemento.scrollHeight;
     await quadro();
   }
-  const rolou = performance.now() - desde;
   const lido = await assentar(performance.now());
-  return { ms: arredonda(rolou), ...longas(lido), commits: lido.commits.length };
+  return { ms: arredonda(estado.fim - desde), ...longas(lido), commits: lido.commits.length };
 }
 
 function dom() {
