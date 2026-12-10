@@ -468,12 +468,13 @@ describe('SidebarComponent (chats)', () => {
 
   test('[CHSIDC-BUS-U96] the tree shown stays shown when the sidebar goes away and comes back', () => {
     document.documentElement.lang = 'en';
+    const room: Chat[] = [{ ...talk('dele'), parent: 'lider' }, talk('lider')];
     const sidebar = () =>
       render(
         <SidebarComponent
           statusOf={statuses()}
           crew={{ agents: [REVISOR], rooms: [ROOM] }}
-          chats={[{ ...talk('dele'), parent: 'lider' }, talk('lider')]}
+          chats={room}
           onOpen={() => {}}
           opened={[]}
         />,
