@@ -18,7 +18,7 @@ describe('StatusItem', () => {
     );
     const item = within(container).getByRole('button', { name: 'Testes 2 rodando' });
     expect(item.className).toBe(
-      'no-drag flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-xs text-muted transition-colors hover:bg-line hover:text-text',
+      'no-drag flex h-6 min-w-0 items-center gap-1.5 overflow-hidden rounded-md px-1.5 text-xs text-muted transition-colors hover:bg-line hover:text-text',
     );
     expect(Array.from(item.children, (part) => part.nodeName)).toStrictEqual([
       'svg',
@@ -29,9 +29,9 @@ describe('StatusItem', () => {
     ]);
     expect(item.textContent).toBe('Testes12pulso');
     expect(item.children[2]?.className).toBe(
-      'min-w-4 rounded-sm bg-line px-1 text-center tabular-nums text-text',
+      'min-w-4 shrink-0 rounded-sm bg-line px-1 text-center tabular-nums text-text',
     );
-    expect(item.children[3]?.className).toBe('flex items-center gap-2 text-faint');
+    expect(item.children[3]?.className).toBe('flex shrink-0 items-center gap-2 text-faint');
     fireEvent.click(item);
     expect(asked).toStrictEqual(['tests']);
   });
@@ -44,7 +44,28 @@ describe('StatusItem', () => {
     expect(item.textContent).toBe('Sandboxes0');
     expect(item.children).toHaveLength(3);
     expect(item.children[2]?.className).toBe(
-      'min-w-4 rounded-sm bg-line px-1 text-center tabular-nums text-faint',
+      'min-w-4 shrink-0 rounded-sm bg-line px-1 text-center tabular-nums text-faint',
     );
+  });
+
+  test('[STITEM-BUS-U03] short of room, only the name gives way, cut at the end; the numbers do not shrink and nothing spills over the neighbour', () => {
+    const { container } = render(
+      <StatusItem
+        count={2}
+        facts={<b>3</b>}
+        icon="queued"
+        label="Fila de comandos"
+        onPress={() => {}}
+      />,
+    );
+    const item = within(container).getByRole('button', { name: 'Fila de comandos' });
+    expect(item.className).toBe(
+      'no-drag flex h-6 min-w-0 items-center gap-1.5 overflow-hidden rounded-md px-1.5 text-xs text-muted transition-colors hover:bg-line hover:text-text',
+    );
+    expect(within(item).getByText('Fila de comandos').className).toBe('truncate');
+    expect(within(item).getByText('2').className).toBe(
+      'min-w-4 shrink-0 rounded-sm bg-line px-1 text-center tabular-nums text-text',
+    );
+    expect(item.children[3]?.className).toBe('flex shrink-0 items-center gap-2 text-faint');
   });
 });

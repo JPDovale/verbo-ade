@@ -18,7 +18,8 @@ export interface StatusItemProps {
 
 /**
  * Um item da barra de status: o ícone, o nome, quantos rodam e o resto do que anda, numa linha baixa e discreta,
- * que acende no hover e abre o que mostra ao ser pressionada.
+ * que acende no hover e abre o que mostra ao ser pressionada. Sem espaço na barra, ele encolhe
+ * cortando o nome (os números ficam inteiros) e nunca passa por cima do vizinho.
  */
 export function StatusItem({
   icon,
@@ -32,18 +33,20 @@ export function StatusItem({
   return (
     <button
       aria-label={spoken ?? label}
-      className="no-drag flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-xs text-muted transition-colors hover:bg-line hover:text-text"
+      className="no-drag flex h-6 min-w-0 items-center gap-1.5 overflow-hidden rounded-md px-1.5 text-xs text-muted transition-colors hover:bg-line hover:text-text"
       onClick={onPress}
       type="button"
     >
       <Icon name={icon} size="tiny" tone="faint" />
-      <span>{label}</span>
+      <span className="truncate">{label}</span>
       <span
-        className={`min-w-4 rounded-sm bg-line px-1 text-center tabular-nums ${count > 0 ? 'text-text' : 'text-faint'}`}
+        className={`min-w-4 shrink-0 rounded-sm bg-line px-1 text-center tabular-nums ${count > 0 ? 'text-text' : 'text-faint'}`}
       >
         {count}
       </span>
-      {facts !== undefined && <span className="flex items-center gap-2 text-faint">{facts}</span>}
+      {facts !== undefined && (
+        <span className="flex shrink-0 items-center gap-2 text-faint">{facts}</span>
+      )}
       {accessory}
     </button>
   );
