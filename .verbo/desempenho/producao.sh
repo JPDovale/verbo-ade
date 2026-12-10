@@ -4,8 +4,8 @@ set -euo pipefail
 # A interface de produção para a medição de desempenho (docs/desempenho.md): o modo web do renderer
 # construído como no app (sem minificar, como o electron-vite faz com o renderer, e sem o React de
 # desenvolvimento) e servido pelo `vite preview`, com o mesmo gateway do `pnpm dev:web` e as mesmas
-# proteções (só 127.0.0.1, na porta fixa do WEB_PORT; o upgrade só em /__verbo, com a origem, o host e o token desta execução; sem CORS; cada
-# chamada conferida contra o contrato). As três variáveis são as do `pnpm dev:web`, com as mesmas
+# proteções (só 127.0.0.1, na porta fixa do WEB_PORT; o upgrade só em /__verbo, com a origem, o
+# host e o token desta execução; sem CORS; cada chamada conferida contra o contrato). As três variáveis são as do `pnpm dev:web`, com as mesmas
 # recusas (as do gateway: sem uma delas, com caminho relativo ou com as pastas do Verbo instalado, ele
 # não sobe). O servidor do Verbo é o isolado do sandbox: o que já está no ar, ou o desta cópia, subido
 # pelo gateway e parado quando o preview sai.

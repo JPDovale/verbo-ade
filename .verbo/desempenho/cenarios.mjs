@@ -8,7 +8,7 @@
 // Uso: node .verbo/desempenho/cenarios.mjs <url da página> <arquivo .json de saída>
 //      (CHROME=<binário> troca o Chrome; o padrão é google-chrome; CENARIOS=longo roda só os do
 //      chat longo: a troca curto → longo e o chat longo aberto)
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg, tmpdir, totalmem } from 'node:os';
 import { join } from 'node:path';
@@ -253,6 +253,19 @@ function resumir(dados) {
   };
 }
 
+/**
+ * O código medido: o commit da cópia e o que mudou fora dele (`git status`), para cada resultado
+ * dizer de onde veio (uma coleta de controle numa worktree antiga tem os scripts desta versão
+ * copiados por cima, e eles aparecem aqui).
+ */
+const git = (...args) =>
+  execFileSync('git', args, { cwd: import.meta.dirname, encoding: 'utf8', timeout: 10_000 });
+
+function codigoMedido() {
+  const alteracoes = git('status', '--porcelain').split('\n').filter(Boolean);
+  return { commit: git('rev-parse', 'HEAD').trim(), limpa: alteracoes.length === 0, alteracoes };
+}
+
 const maquina = () => ({
   cpu: cpus()[0]?.model,
   nucleos: cpus().length,
@@ -269,7 +282,13 @@ try {
   const antes = maquina();
   const versao = await avaliar(aba, 'navigator.userAgent');
   const dados = SO_LONGO ? await soLongo(aba) : await cenarios(aba);
-  const resultado = { url, versao, maquina: { antes, depois: maquina() }, resumo: resumir(dados) };
+  const resultado = {
+    url,
+    codigo: codigoMedido(),
+    versao,
+    maquina: { antes, depois: maquina() },
+    resumo: resumir(dados),
+  };
   writeFileSync(saida, `${JSON.stringify({ ...resultado, dados }, null, 2)}\n`);
   process.stdout.write(`${JSON.stringify(resultado, null, 2)}\n`);
   aba.fechar();

@@ -5,7 +5,7 @@ Como medir o desempenho da interface (o renderer, `src/renderer/src`) de um jeit
 ## A máquina e a carga
 
 - **A máquina** de cada coleta vai no resultado: o processador, os núcleos, a memória e a carga do sistema (`loadavg`) no começo e no fim. Antes e depois se comparam na mesma máquina; com outros processos pesados no ar (outras tarefas, testes), a carga do sistema sobe e os tempos pioram junto: compare só coletas com carga parecida, e prefira as contagens (commits, renders, nós, chamadas), que não dependem dela.
-- **O navegador** é um Chrome sem janela (`--headless=new`), com perfil novo e temporário a cada coleta, janela de 1280×800 e escala 1. O navegador embutido do Verbo serve para olhar, não para medir: ele é dividido com as outras conversas, e fora da tela não desenha quadros (sem `requestAnimationFrame`, sem FCP), o que zera ou estica os tempos.
+- **O navegador** é um Chrome sem janela (`--headless=new`), com perfil novo e temporário a cada coleta, janela de 1280×800 e escala 1. O navegador embutido do Verbo serve para olhar, não para medir: ele é dividido com as outras conversas, e fora da tela não desenha quadros (sem `requestAnimationFrame`, sem FCP), o que zera ou estica os tempos. Os cenários precisam do Google Chrome (`google-chrome` no PATH) ou de `CHROME=<binário>` apontando para outro Chrome ou Chromium.
 - **A carga** é a do `.verbo/desempenho/carga.sh`, sintética e determinística (sem aleatoriedade, com datas fixas), nas pastas do sandbox (`VERBO_CONFIG_DIR` e `VERBO_USER_DATA`, só dentro de `/tmp/vsb-*`, conferidas pelo caminho real):
   - 5 projetos, cada um um repositório git com `.verbo/verbo.yaml` e um commit de autor e data fixos, em `/tmp/vsb-<id>/projetos/`, abertos no `projects.yaml` da pasta privada;
   - 40 chats em `chats/<id>/` (`chat.md` e `messages.jsonl`, no formato de [pastas-do-usuario.md](pastas-do-usuario.md#chats)): 10 na pasta pessoal e 6 em cada projeto, cada um com 2 turnos;
@@ -55,7 +55,17 @@ Antes de cada carga, o `localStorage` (onde a interface guarda as janelas aberta
 - **Carregamento e trocas:** a mediana das repetições (a de baixo, quando são pares: a 5ª de 10), de cada número separadamente. O JSON da coleta guarda cada repetição, para ver a dispersão.
 - **Digitação:** cada uma das 100 teclas entra na amostra. As que o Event Timing não registrou (abaixo de 16 ms) contam como “< 16 ms” e ficam abaixo de todas as registradas. A mediana (a 50ª) e o p95 (a 95ª) saem dessa amostra de 100; se caírem numa tecla não registrada, valem “< 16 ms”. Também conta quantas passaram de 16 ms e de 50 ms. O Event Timing arredonda as durações para múltiplos de 8 ms.
 - **Comparação:** antes e depois com o mesmo método, a mesma carga, as mesmas repetições e a mesma máquina. Sem meta numérica: a tabela traz o antes, o depois e a diferença.
-- **O ruído da máquina:** os tempos variam muito com a carga do sistema (com outras tarefas rodando, a mesma coleta já deu o dobro de um tempo para o outro). Para comparar tempos, rode também o antes numa worktree solta do commit de antes (`git worktree add --detach <pasta> <commit>`, `pnpm install`, o mesmo `medir.sh` com as mesmas variáveis), intercalado com o depois, e só leia como diferença o que se repete em todas as coletas. As contagens (commits, componentes, nós, chamadas) não dependem da carga.
+- **O ruído da máquina:** os tempos variam muito com a carga do sistema (com outras tarefas rodando, a mesma coleta já deu o dobro de um tempo para o outro). Para comparar tempos, colete também o antes, intercalado com o depois, e só leia como diferença o que se repete em todas as coletas. As contagens (commits, componentes, nós, chamadas) não dependem da carga. O antes vem de uma worktree solta do commit de antes (que já precisa ter o instrumento: `ef654d3` em diante), com os scripts desta versão copiados por cima, porque os de lá podem ser mais antigos (em `ef654d3`: sem `CENARIOS=longo`, sem a rolagem até o topo que segue a lista e sem parar o servidor que fica no ar):
+
+  ```bash
+  git worktree add --detach /tmp/desempenho-antes <commit de antes>
+  cp .verbo/desempenho/{carga.sh,carga.mjs,bundles.sh,producao.sh,medir.sh,cenarios.mjs,pagina.mjs} /tmp/desempenho-antes/.verbo/desempenho/
+  cd /tmp/desempenho-antes && pnpm install
+  WEB_PORT=… VERBO_USER_DATA=… VERBO_CONFIG_DIR=… bash .verbo/desempenho/medir.sh <saida.json>
+  ```
+
+  Cada resultado diz de onde veio, em `codigo`: o commit medido, se a árvore estava limpa e o que estava mudado (numa worktree assim, os scripts copiados).
+
 - **Teclas:** a duração do Event Timing vai até o quadro apresentado, então inclui a espera pelo compositor do navegador; sem long animation frames nas teclas, o que passa de 16 ms é dessa espera, não do app (a comparação que vale é a dos componentes por tecla).
 
 ## O alcance do modo web
@@ -65,4 +75,10 @@ Antes de cada carga, o `localStorage` (onde a interface guarda as janelas aberta
 
 ## Os resultados
 
-Cada coleta registrada fica em `.verbo/desempenho/resultados/` (o JSON do `medir.sh`, com a máquina, o resumo e cada repetição, e a saída do `bundles.sh`): a coleta antes das otimizações (`antes.json`, sobre o commit da instrumentação), a coleta depois (`depois.json`) as coletas de controle, intercaladas (`antes-controle-<n>.json`, do commit da instrumentação, e `depois-<n>.json`), e as do chat longo depois da correção da rolagem no topo (`longo-depois.json` e `longo-depois-2.json`, intercaladas com `longo-antes.json`, do commit da instrumentação, com `CENARIOS=longo`).
+Cada coleta registrada fica em `.verbo/desempenho/resultados/` (o JSON do `medir.sh`, com a máquina, o resumo e cada repetição, e a saída do `bundles.sh`): a coleta antes das otimizações (`antes.json`, sobre o commit da instrumentação), a coleta depois (`depois.json`) as coletas de controle, intercaladas (`antes-controle-<n>.json`, do commit da instrumentação, e `depois-<n>.json`), e as do chat longo depois da correção da rolagem no topo (`longo-depois.json` e `longo-depois-2.json`, intercaladas com `longo-antes.json`, do commit da instrumentação, com `CENARIOS=longo`). De onde veio cada uma (os arquivos de antes do campo `codigo`):
+
+- `antes.json`: o commit da instrumentação, com os scripts dele.
+- `antes-controle-1` a `3`: uma worktree de `ef654d3` com os scripts dele (o cenário 5 de então para no primeiro topo, o que no build de antes, que monta tudo, dá o mesmo).
+- `antes-controle-4`: a mesma worktree, com o `pagina.mjs` e o `medir.sh` de `03241ea` copiados por cima.
+- `longo-antes`: a mesma worktree, com o `pagina.mjs`, o `cenarios.mjs` e o `medir.sh` de `2c221dd` copiados por cima.
+- `depois.json` e `depois-2.json`: o código de `766ecd4`. A linha “rolar até o topo” deles não vale: o cenário 5 parava no primeiro topo, antes de a lista revelar o resto, e a TailList ainda não mantinha o lugar no topo. A linha certa do chat longo é a dos `longo-*.json`.
