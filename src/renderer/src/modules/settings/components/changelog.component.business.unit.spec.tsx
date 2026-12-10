@@ -31,7 +31,9 @@ describe('ChangelogComponent', () => {
       changelog(notes).map((release) => String(release.version === newest?.version)),
     );
     await waitFor(() => expect(screen.getAllByText('Instalada')).toHaveLength(1));
-    expect(screen.getAllByText('9 de dez. de 2026')).toHaveLength(changelog(notes).length);
+    expect(screen.getAllByText('9 de dez. de 2026')).toHaveLength(
+      changelog(notes).filter((release) => release.date === '2026-12-09').length,
+    );
   });
 
   test('[SETCHA-BUS-U02] pressing a card opens what changed in it and closes the one that was open', () => {
