@@ -153,4 +153,22 @@ describe('useLibrary', () => {
     rerender({ count: 4 });
     await waitFor(() => expect(calls).toStrictEqual([list, list]));
   });
+
+  test('[USELIB-BUS-U09] switching to another project shows loading until its list arrives, not the list of the previous one', async () => {
+    const calls = mainAnswering({
+      'agents:list': ok({ agents: [vega], invalid: [], revisions: {} }),
+    });
+    const { result, rerender } = renderHook(({ project }) => useLibrary(project), {
+      initialProps: { project: '/home/ana/loja' },
+    });
+    const ready = { status: 'ready', agents: [vega], revisions: {} };
+    await waitFor(() => expect(result.current.state).toStrictEqual(ready));
+    rerender({ project: '/home/ana/blog' });
+    expect(result.current.state).toStrictEqual({ status: 'loading' });
+    await waitFor(() => expect(result.current.state).toStrictEqual(ready));
+    expect(calls.map((call) => call.input)).toStrictEqual([
+      { project: '/home/ana/loja' },
+      { project: '/home/ana/blog' },
+    ]);
+  });
 });

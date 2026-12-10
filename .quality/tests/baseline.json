@@ -10669,6 +10669,10 @@
       "spec": "src/renderer/src/modules/rooms/hooks/use-library.hook.business.unit.spec.ts",
       "assertions": 2
     },
+    "RMLIBK-BUS-U08": {
+      "spec": "src/renderer/src/modules/rooms/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
     "RMLISH-BUS-U01": {
       "spec": "src/server/modules/rooms/handlers/list.handler.business.unit.spec.ts",
       "assertions": 1
@@ -13373,6 +13377,10 @@
       "spec": "src/renderer/src/modules/settings/hooks/use-harnesses.hook.business.unit.spec.ts",
       "assertions": 4
     },
+    "STUHRN-BUS-U04": {
+      "spec": "src/renderer/src/modules/settings/hooks/use-harnesses.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
     "STULIM-BUS-U01": {
       "spec": "src/renderer/src/modules/settings/hooks/use-limits.hook.business.unit.spec.ts",
       "assertions": 3
@@ -15692,6 +15700,10 @@
     "USELIB-BUS-U08": {
       "spec": "src/renderer/src/modules/agents/hooks/use-library.hook.business.unit.spec.ts",
       "assertions": 2
+    },
+    "USELIB-BUS-U09": {
+      "spec": "src/renderer/src/modules/agents/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 4
     },
     "USELIN-BUS-U01": {
       "spec": "src/renderer/src/modules/chats/hooks/use-lineage.hook.business.unit.spec.ts",
