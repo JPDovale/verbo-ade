@@ -18,7 +18,7 @@ describe('StatusItem', () => {
     );
     const item = within(container).getByRole('button', { name: 'Testes 2 rodando' });
     expect(item.className).toBe(
-      'no-drag flex h-6 min-w-0 items-center gap-1.5 overflow-hidden rounded-md px-1.5 text-xs text-muted transition-colors hover:bg-line hover:text-text',
+      'no-drag flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs text-muted transition-colors hover:bg-line hover:text-text',
     );
     expect(Array.from(item.children, (part) => part.nodeName)).toStrictEqual([
       'svg',
@@ -60,9 +60,12 @@ describe('StatusItem', () => {
     );
     const item = within(container).getByRole('button', { name: 'Fila de comandos' });
     expect(item.className).toBe(
-      'no-drag flex h-6 min-w-0 items-center gap-1.5 overflow-hidden rounded-md px-1.5 text-xs text-muted transition-colors hover:bg-line hover:text-text',
+      'no-drag flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs text-muted transition-colors hover:bg-line hover:text-text',
     );
     expect(within(item).getByText('Fila de comandos').className).toBe('truncate');
+    expect(within(item).getByText('Fila de comandos').parentElement?.className).toBe(
+      'grid grid-cols-1',
+    );
     expect(within(item).getByText('2').className).toBe(
       'min-w-4 shrink-0 rounded-sm bg-line px-1 text-center tabular-nums text-text',
     );

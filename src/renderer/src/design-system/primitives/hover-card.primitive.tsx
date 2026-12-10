@@ -22,6 +22,11 @@ const WIDTHS = {
 const LAYOUTS = {
   /** Em linha, do tamanho do que mostra (um link, um ícone). */
   inline: 'inline-flex min-w-0',
+  /**
+   * Em linha, sem encolher abaixo do menor tamanho do que envolve (um item da barra de status, que
+   * corta só o nome e nunca os números).
+   */
+  item: 'inline-flex',
   /** Ocupa a linha (uma linha de lista). */
   row: 'flex w-full min-w-0',
   /** Ocupa a linha e estica o que envolve até a largura dela, sem passar (um item da barra lateral). */

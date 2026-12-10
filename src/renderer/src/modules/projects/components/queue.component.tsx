@@ -127,6 +127,7 @@ export function QueueComponent({ project, onOpen, titleOf, faceOf }: QueueProps)
           ))}
         </Stack>
       }
+      layout="item"
       width="wide"
     >
       <StatusItem

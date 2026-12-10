@@ -103,4 +103,18 @@ describe('HoverCard', () => {
       'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text w-max max-w-64 gap-1 px-2.5 py-2',
     );
   });
+
+  test('[HOVERC-BUS-U06] wrapping an item of the status bar, it does not shrink below the smallest size of what it wraps', () => {
+    const view = within(
+      render(
+        <HoverCard content="detalhes" layout="item" width="wide">
+          <button type="button">Testes</button>
+        </HoverCard>,
+      ).container,
+    );
+    const button = view.getByRole('button', { name: 'Testes' });
+    expect(button.parentElement?.className).toBe('inline-flex');
+    fireEvent.focus(button);
+    expect(view.getByRole('tooltip').textContent).toBe('detalhes');
+  });
 });

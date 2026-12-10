@@ -40,4 +40,11 @@ describe('Strip', () => {
       '<div aria-label="Contexts" class="flex items-center no-drag scrollbar-none min-w-0 gap-1 overflow-x-auto" role="group">Pessoal</div>',
     );
   });
+
+  test('[STRIP-BUS-U05] what goes on in the status bar is a row that gives way to the rest of the bar and, when not even its items fit, cuts at its end', () => {
+    const { container } = render(<Strip variant="status">Testes</Strip>);
+    expect(container.innerHTML).toBe(
+      '<div class="flex items-center scrollbar-none min-w-0 gap-1 overflow-x-auto">Testes</div>',
+    );
+  });
 });
