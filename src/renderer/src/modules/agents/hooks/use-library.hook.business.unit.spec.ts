@@ -128,4 +128,29 @@ describe('useLibrary', () => {
       { ...vega, project: '/home/ana/loja', scripts: {}, revision: 'r1' },
     ]);
   });
+
+  test('[USELIB-BUS-U07] whoever shows the agents at the same time shares one read', async () => {
+    const calls = mainAnswering({
+      'agents:list': ok({ agents: [vega], invalid: [], revisions: {} }),
+    });
+    const { result } = renderHook(() => [useLibrary().state, useLibrary().state]);
+    const ready = { status: 'ready', agents: [vega], revisions: {} };
+    await waitFor(() => expect(result.current).toStrictEqual([ready, ready]));
+    expect(calls).toStrictEqual([list]);
+  });
+
+  test('[USELIB-BUS-U08] a change the revision announces after mounting lists again; the count it mounts with does not', async () => {
+    const calls = mainAnswering({
+      'agents:list': ok({ agents: [vega], invalid: [], revisions: {} }),
+    });
+    const { rerender } = renderHook(
+      ({ count }) => useLibrary(undefined, { count, changed: () => {} }),
+      {
+        initialProps: { count: 3 },
+      },
+    );
+    await waitFor(() => expect(calls).toStrictEqual([list]));
+    rerender({ count: 4 });
+    await waitFor(() => expect(calls).toStrictEqual([list, list]));
+  });
 });

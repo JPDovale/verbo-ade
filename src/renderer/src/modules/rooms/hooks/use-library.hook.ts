@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Room } from '../../../../../shared/schemas/room.schema';
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 import type { Revision } from '../../projects/hooks/use-revision.hook';
 
 type RoomsState =
@@ -21,33 +22,42 @@ export interface Library {
   readonly remove: (slug: string) => Promise<void>;
 }
 
+const LOADING: RoomsState = { status: 'loading' };
+
+/**
+ * As salas de um lugar no store dos recursos: uma leitura para todos que as mostram, e outra quando
+ * alguém grava, apaga ou a revisão anuncia uma mudança.
+ */
+function listOf(project: string | undefined): Resource<RoomsState> {
+  const read = (): Promise<RoomsState> =>
+    window.verbo.rooms
+      .list(project === undefined ? {} : { project })
+      .then((listed) =>
+        listed.ok
+          ? { status: 'ready', rooms: listed.value.rooms, revisions: listed.value.revisions }
+          : { status: 'failed', error: listed.error },
+      );
+  return { load: read, watch: [] };
+}
+
 /**
  * As salas da pasta de configuração (`~/.verbo-ade/rooms`) ou, com um projeto (a raiz dele), as da
  * `.verbo/rooms` dele: listar, criar e apagar. Trocar de projeto relê a lista, e uma mudança
- * anunciada pela revisão também.
+ * anunciada pela revisão também. A lista é dividida no store dos recursos: quem a mostra ao mesmo
+ * tempo faz uma leitura só.
  */
 export function useLibrary(project?: string, revision?: Revision): Library {
-  const [state, setState] = useState<RoomsState>({ status: 'loading' });
-  const reload = useCallback(
-    () =>
-      window.verbo.rooms
-        .list(project === undefined ? {} : { project })
-        .then((listed) =>
-          setState(
-            listed.ok
-              ? { status: 'ready', rooms: listed.value.rooms, revisions: listed.value.revisions }
-              : { status: 'failed', error: listed.error },
-          ),
-        ),
-    [project],
-  );
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  const key = `rooms/list/${project ?? ''}`;
+  const { values, reload: reloadKey } = useResources([key], () => listOf(project));
+  const state = values.get(key) ?? LOADING;
+  const reload = (): Promise<void> => reloadKey(key);
+  // Relida quando a revisão anuncia uma mudança depois de montar; a lista de antes está no store.
   const changes = revision?.count ?? 0;
+  const seen = useRef(changes);
   useEffect(() => {
-    if (changes > 0) void reload();
-  }, [reload, changes]);
+    if (seen.current !== changes) void reloadKey(key);
+    seen.current = changes;
+  }, [reloadKey, key, changes]);
   return {
     state,
     create: async (room) => {
