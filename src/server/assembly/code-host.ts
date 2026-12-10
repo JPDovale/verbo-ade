@@ -6,6 +6,7 @@ import { LoginHandler } from '../modules/code-host/handlers/login.handler';
 import { RemoveHandler } from '../modules/code-host/handlers/remove.handler';
 import { AccountsRepository } from '../modules/code-host/repositories/accounts.repository';
 import { FlowsRepository } from '../modules/code-host/repositories/flows.repository';
+import { PullsRepository } from '../modules/code-host/repositories/pulls.repository';
 import { BranchPullService } from '../modules/code-host/services/branch-pull.service';
 import { CancelService } from '../modules/code-host/services/cancel.service';
 import { DescribeService } from '../modules/code-host/services/describe.service';
@@ -18,11 +19,15 @@ import { GithubCliAdapter } from '../shared/providers/code-host/adapters/github-
 import { ChildProcessAdapter } from '../shared/providers/processes/adapters/child-process.adapter';
 import type { Assembled, Base } from './base';
 
-/** O que a hospedagem do código expõe: o `gh`, as contas dele e o PR da branch de uma pasta. */
+/**
+ * O que a hospedagem do código expõe: o `gh` (uma instância só, com o orçamento da cota de cada
+ * conta), as contas dele, o PR da branch de uma pasta e o estado dos PRs (os eventos do app o vencem).
+ */
 export interface CodeHost {
   readonly host: GithubCliAdapter;
   readonly accounts: AccountsRepository;
   readonly pulls: BranchPullService;
+  readonly known: PullsRepository;
 }
 
 /**
@@ -34,6 +39,7 @@ export function codeHost(base: Base): Assembled<CodeHost> {
   const host = new GithubCliAdapter({ runner: new ChildProcessAdapter(), baseEnv: inheritedEnv() });
   const accounts = new AccountsRepository(base.documents, host);
   const flows = new FlowsRepository();
+  const known = new PullsRepository();
   return {
     handlers: [
       new DescribeHandler(new DescribeService(host)),
@@ -44,6 +50,11 @@ export function codeHost(base: Base): Assembled<CodeHost> {
       new RemoveHandler(new RemoveService(accounts)),
     ],
     jobs: [],
-    exports: { host, accounts, pulls: new BranchPullService(host, accounts, base.clock) },
+    exports: {
+      host,
+      accounts,
+      pulls: new BranchPullService(host, accounts, base.clock, known),
+      known,
+    },
   };
 }
