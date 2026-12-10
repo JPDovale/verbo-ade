@@ -51,7 +51,9 @@ function handler(): OccupancyHandler {
   runs.set('a', 'running');
   runs.set('b', 'queued');
   runs.set('c', 'running');
-  return new OccupancyHandler(new OccupancyService(new ListService(records, new ViewService(runs))));
+  return new OccupancyHandler(
+    new OccupancyService(new ListService(records, new ViewService(runs))),
+  );
 }
 
 describe('OccupancyHandler', () => {

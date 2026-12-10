@@ -3214,6 +3214,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/shell/components/limits.component.tsx": {
+      "code": "LIMITS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/shell/components/machine.component.tsx": {
       "code": "SHMCHC",
       "categories": {
@@ -3252,6 +3261,15 @@
     },
     "src/renderer/src/modules/shell/hooks/use-machine.hook.ts": {
       "code": "SHMCHH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/shell/hooks/use-occupancy.hook.ts": {
+      "code": "USEOCC",
       "categories": {
         "business": true,
         "validation": false,

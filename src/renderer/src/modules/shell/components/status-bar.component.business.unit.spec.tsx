@@ -53,4 +53,30 @@ describe('StatusBarComponent', () => {
       Array.from(container.firstElementChild?.children ?? [], (part) => part.nodeName),
     ).toStrictEqual(['DIV', 'DIV']);
   });
+
+  test('[SHSTBC-BUS-U03] with no project chosen, the machine limits show to the right, before the machine usage, summing every project', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({
+      'machine:usage': ok({
+        cpu: 40,
+        cores: 4,
+        memory: { used: 2 * 1024 ** 3, total: 8 * 1024 ** 3 },
+      }),
+      'machine:limits': ok({ tests: 2, sandboxes: null, commands: 4 }),
+      'tests:occupancy': ok({ running: 2, queued: 3 }),
+      'sandboxes:occupancy': ok({ running: 1, queued: 0 }),
+      'commands:occupancy': ok({ running: 0, queued: 0 }),
+    });
+    const { container } = render(<StatusBarComponent />);
+    const view = within(container);
+    const limits = await view.findByRole('button', {
+      name: 'Machine limits: tests 2 of 2 in use, sandboxes 1 in use · No limit, commands 0 of 4 in use',
+    });
+    expect(limits.textContent).toBe('2/210/4');
+    const machine = await view.findByRole('button', { name: 'Machine usage' });
+    const bar = container.firstElementChild;
+    expect(bar?.children[0]?.className).toBe('flex-1');
+    expect(bar?.children[1]?.contains(limits)).toBe(true);
+    expect(bar?.children[2]?.contains(machine)).toBe(true);
+  });
 });
