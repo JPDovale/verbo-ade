@@ -74,4 +74,85 @@ describe('AskedComponent', () => {
     expect(denied.container.textContent).toBe('Approve these changes on feat/banco?Denied');
     expect(denied.container.querySelector('span.text-danger')?.textContent).toBe('Denied');
   });
+
+  test('[CHAKDC-BUS-U04] long questions answered: the question and the answer wrap whole in paragraphs as wide as the frame; only the title is cut', () => {
+    document.documentElement.lang = 'en';
+    const question =
+      'Em qual pasta o relatório gerado deve ficar, para a próxima execução do pipeline encontrar?';
+    const answer =
+      '/home/pessoa/projetos/uma-pasta-com-um-nome-muito-comprido-sem-nenhum-espaco/relatorios/final.md';
+    const { container } = render(
+      <AskedComponent
+        event={{
+          type: 'ask',
+          at,
+          ask: {
+            kind: 'questions',
+            questions: [{ question, header: '', options: [], multiSelect: false }],
+          },
+          answer: { kind: 'questions', answers: { [question]: answer } },
+        }}
+      />,
+    );
+    expect(Array.from(container.querySelectorAll('p'), (line) => line.textContent)).toStrictEqual([
+      question,
+      answer,
+    ]);
+    expect(container.querySelector('p')?.parentElement?.classList.contains('items-stretch')).toBe(
+      true,
+    );
+    expect(
+      Array.from(container.querySelectorAll('.truncate'), (line) => line.textContent),
+    ).toStrictEqual(['The assistant has a question']);
+  });
+
+  test('[CHAKDC-BUS-U05] a question left without an answer, or with an empty one, says so in a paragraph', () => {
+    document.documentElement.lang = 'en';
+    const { container } = render(
+      <AskedComponent
+        event={{
+          type: 'ask',
+          at,
+          ask: {
+            kind: 'questions',
+            questions: [
+              { question: 'Qual banco?', header: '', options: [], multiSelect: false },
+              { question: 'Qual nome?', header: '', options: [], multiSelect: false },
+            ],
+          },
+          answer: { kind: 'questions', answers: { 'Qual banco?': '' } },
+        }}
+      />,
+    );
+    expect(Array.from(container.querySelectorAll('p'), (line) => line.textContent)).toStrictEqual([
+      'Qual banco?',
+      'No answer',
+      'Qual nome?',
+      'No answer',
+    ]);
+  });
+
+  test('[CHAKDC-BUS-U06] an approval with long items: each approved item wraps whole in a paragraph; the count stays in the line', () => {
+    document.documentElement.lang = 'en';
+    const items = [
+      'src/renderer/src/modules/chats/components/um-arquivo-com-um-nome-muito-comprido-sem-espaco.spec.tsx [testes-preservacao] spec apagado',
+      'pnpm-lock.yaml [deps] lockfile',
+    ];
+    const { container } = render(
+      <AskedComponent
+        event={{
+          type: 'ask',
+          at,
+          ask: { kind: 'approval', branch: 'feat/banco', items },
+          answer: { kind: 'approval', approved: items },
+        }}
+      />,
+    );
+    expect(
+      Array.from(container.querySelectorAll('p.text-faint'), (line) => line.textContent),
+    ).toStrictEqual(items);
+    expect(
+      Array.from(container.querySelectorAll('span'), (line) => line.textContent),
+    ).toStrictEqual(['Approve these changes on feat/banco?', 'Approved 2 of 2']);
+  });
 });
