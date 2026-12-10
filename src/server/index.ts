@@ -58,9 +58,11 @@ function assemble(base: Base) {
   const usage = tokens(base);
   const approved = approvals(base, owned.exports);
   const viewer = browser(base);
-  const queue = commands(base);
-  const boxes = sandboxes(base, owned.exports);
+  const computer = machine(base);
+  const queue = commands(base, computer.exports);
+  const boxes = sandboxes(base, owned.exports, computer.exports);
   const checks = tests(base, boxes.exports, {
+    machine: computer.exports,
     definitions: known.exports.definitions,
     expose: approved.exports.expose,
     manifests: owned.exports.manifests,
@@ -104,7 +106,7 @@ function assemble(base: Base) {
     queue,
     settings(base, known.exports, linked.exports),
     server,
-    machine(),
+    computer,
     transcription(base),
   ];
   return { modules, sandboxes: boxes.exports, host: server.exports };

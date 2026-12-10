@@ -29,6 +29,7 @@ O Node do projeto é o do `.node-version`: o CI usa exatamente ele, porque algum
 ```bash
 pnpm install      # instala dependências, compila tools/quality e liga os hooks do git
 pnpm dev          # roda em modo desenvolvimento (HMR)
+pnpm dev:web      # a interface num navegador comum (modo web, abaixo)
 pnpm check        # a rodada final: todos os gates de qualidade
 pnpm test         # roda as specs e grava a baseline
 pnpm test sync    # cria/atualiza as definições de teste
@@ -37,3 +38,56 @@ pnpm build        # build de produção
 pnpm build:linux  # empacota para Linux (AppImage)
 pnpm build:win    # empacota para Windows (instalador), rodando no Windows
 ```
+
+## Modo web do renderer
+
+`pnpm dev:web` abre a interface do app num navegador comum, sem a janela do Electron. É para conferir telas pelo navegador embutido do Verbo (as ferramentas `browser_*` dos agentes só abrem páginas web): a URL do renderer do `pnpm dev` sozinha não serve, porque a página não tem o `window.verbo` que o preload monta.
+
+```
+[navegador] web.html ── src/web.ts (window.verbo = bridgeOf(…), sobre WebSocket)
+                │ ws://127.0.0.1:<WEB_PORT>/__verbo?token=…
+                ▼
+[vite dev] web.vite.config.mts ── src/main/web.ts (o gateway, no papel do processo principal)
+                ├─ atende o que é do main: versões, janela, navegador embutido, atualizações
+                └─ repassa o resto ──WebSocket (socket local)──▶ servidor do Verbo isolado
+```
+
+### Como subir
+
+```bash
+WEB_PORT=5180 \
+VERBO_USER_DATA=/caminho/do/sandbox/user-data \
+VERBO_CONFIG_DIR=/caminho/do/sandbox/config \
+pnpm dev:web
+```
+
+- **As três variáveis são obrigatórias.** Sem qualquer uma, com um caminho relativo, ou apontando para as pastas do Verbo instalado (`~/.verbo-ade`, `~/.config/Verbo ADE`), ele não sobe e diz por quê. Num terminal aberto pelo Verbo instalado o `VERBO_CONFIG_DIR` dele vem herdado: troque-o (ou tire-o) antes.
+- **O servidor é o mesmo que o app do sandbox usaria:** a pasta privada `${VERBO_USER_DATA}/private` (com o socket dentro) e a configuração `${VERBO_CONFIG_DIR}` (com o `server.lock`). Se já há um servidor nesse socket (o `pnpm dev` do mesmo sandbox subiu antes), ele conecta nele e o deixa no ar ao sair. Senão, o `electron-vite build` do começo do script compila o `out/main/server.js` desta cópia, e ele sobe esse servidor (pelo binário do Electron em modo Node, como o app) num grupo de processos só dele; ao sair (SIGTERM, SIGINT, SIGHUP ou o fim do processo), manda um SIGTERM a ele, que para por inteiro. Se o servidor cai com ele no ar, ele sobe outro.
+- **A interface fica em `http://127.0.0.1:${WEB_PORT}/`** (porta fixa: ocupada é erro). O `GET /` responde 200 com a página (é o que o sandbox confere). Abra por `127.0.0.1`, não por `localhost`: o gateway só aceita essa origem.
+- Ao subir, o Vite avisa de imports sem extensão (o carregador nativo do config). É só aviso: o config é carregado pelo carregador padrão.
+
+### O que fica indisponível
+
+O que no app é do processo principal é respondido pelo gateway, sem quebrar a interface:
+
+| Operação                                        | No modo web                                                                        |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `system:versions`                               | Valores fixos: `electron: 'modo web'`, `chrome: 'o do navegador'` e o Node do Vite |
+| `window:minimize`, `maximize`, `close`, `state` | Não fazem nada; a janela nunca está maximizada                                     |
+| `window:folder` (o diálogo de pasta)            | Recusado com `unavailable`                                                         |
+| `browser:state`, `browser:place`                | Nenhuma aba                                                                        |
+| `browser:open`, `select`, `close`, `go`         | Recusados com `unavailable`                                                        |
+| `updates:state`, `updates:install`              | Atualização parada (`disabled`); instalar é recusado                               |
+| `host:restart`                                  | Nunca repassado (`unknown-channel`): reiniciar o servidor é coisa do app           |
+
+O modo web não se oferece ao servidor como piloto do navegador embutido (só a capacidade `events`), então os pedidos `browser_*` dos agentes nunca vêm para a página.
+
+### Segurança
+
+O servidor do Verbo abre shells; quem fala com ele manda na máquina. Por isso o gateway:
+
+- só escuta em `127.0.0.1` (nunca na rede);
+- só aceita o upgrade no caminho `/__verbo` com o `Origin` da própria página (`http://127.0.0.1:<WEB_PORT>`), o `Host` dela (contra DNS rebinding) e o token aleatório desta execução, que vai na página (`<meta name="verbo-gateway">`) e muda a cada subida; o resto recebe 403;
+- serve a página sem CORS (`cors: false`): outra origem não lê o token;
+- confere cada chamada contra o contrato (o mesmo `dispatch` do main), e um canal fora dos contratos é recusado;
+- só existe em desenvolvimento: `web.vite.config.mts`, `src/main/web.ts`, `src/renderer/web.html` e `src/renderer/src/web.ts` não entram no `electron-vite build` nem no app empacotado.

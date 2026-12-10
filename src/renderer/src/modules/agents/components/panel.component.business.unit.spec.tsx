@@ -1,11 +1,15 @@
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { browserEvents } from '../../../../../shared/contracts/browser.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import type { Room } from '../../../../../shared/schemas/room.schema';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
+import { useContexts } from '../../projects/hooks/use-contexts.hook';
 import { usePlace } from '../../projects/hooks/use-place.hook';
 import type { ChatsSlot } from '../hooks/use-chat-tiles.hook';
 import { useDesk } from '../hooks/use-desk.hook';
@@ -21,12 +25,18 @@ interface Call {
 /** O navegador embutido parado (o painel o relê), sem projeto aberto nem sandbox. */
 const QUIET: Record<string, unknown> = {
   'browser:state': ok({ tabs: [], active: null, driven: 0 }),
+  'browser:place': ok({ tabs: [], active: null, driven: 0 }),
   'projects:list': ok({ projects: [], invalid: [] }),
   'sandboxes:list': ok({ sandboxes: [] }),
+  'projects:folders': ok({ folders: [], primary: null }),
 };
+
+/** Os avisos do processo principal que a ponte reparte. */
+const bus = new Bus();
 
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
+  localStorage.clear();
   const calls: Call[] = [];
   window.verbo = bridgeOf(
     verboContracts,
@@ -34,6 +44,7 @@ function mainAnswering(answers: Record<string, unknown>): Call[] {
       calls.push({ channel, input });
       return Promise.resolve({ ...HARNESSES, ...QUIET, ...answers }[channel]);
     }),
+    bus.subscribe,
   );
   return calls;
 }
@@ -95,12 +106,17 @@ function windowsOf(container: HTMLElement) {
 }
 
 /**
- * A seção como o app a monta: com a mesa de trabalho e o lugar escolhido dele, e as janelas do lugar
- * como a barra de atividades as oferece.
+ * A seção como o app a monta: com as mesas de trabalho e o lugar escolhido dele, e as janelas do
+ * lugar como a barra de atividades as oferece; os contextos em que um agente mexeu no navegador ficam
+ * embaixo.
  */
-function Harness(props: Omit<PanelProps, 'desk' | 'place'>) {
-  const desk = useDesk();
+function Harness(
+  props: Omit<PanelProps, 'desk' | 'place'> & { readonly library?: readonly Chat[] | undefined },
+) {
+  const { library, ...rest } = props;
   const place = usePlace();
+  const contexts = useContexts(place);
+  const desk = useDesk(place.key, { contexts, chats: library, sandboxes: place.sandboxes });
   const tools = useTools(place.group, desk.tiles);
   return (
     <>
@@ -112,10 +128,38 @@ function Harness(props: Omit<PanelProps, 'desk' | 'place'>) {
           onPress={() => desk.tiles.open(tool.context)}
         />
       ))}
-      <PanelComponent {...props} desk={desk} place={place} />
+      <PanelComponent {...rest} desk={desk} place={place} />
+      <output>{desk.browsing.join(',')}</output>
     </>
   );
 }
+
+const SHOP = { path: '/home/ana/loja', name: 'Loja', person: 'ana' };
+
+/** Um chat da Pessoal, que usa o navegador. */
+const CHAT: Chat = {
+  id: 'conferir',
+  title: 'Conferir',
+  runtime: {
+    provider: 'codex',
+    model: 'gpt-6.2-sol',
+    reasoningEffort: 'high',
+    approvalPolicy: 'on-request',
+    sandbox: 'workspace-write',
+  },
+  createdAt: '2026-12-01T09:00:00.000Z',
+};
+
+/** A aba que o chat abriu no navegador. */
+const TAB = {
+  id: 'b1',
+  url: 'http://localhost:5173/',
+  title: 'Loja',
+  loading: false,
+  back: false,
+  forward: false,
+  owner: { chat: 'conferir', title: 'Conferir' },
+};
 
 /** Abre a galeria da pasta pessoal e espera os agentes dela. */
 async function gallery(view: ReturnType<typeof within>): Promise<void> {
@@ -304,5 +348,64 @@ describe('PanelComponent', () => {
     );
     fireEvent.click(await within(container).findByRole('button', { name: 'Connect an account' }));
     expect(connects).toStrictEqual(['connect']);
+  });
+
+  test('[PANE0-BUS-U11] an agent of the current context moves the browser: its window opens', async () => {
+    const answers: Record<string, unknown> = { ...listed };
+    mainAnswering(answers);
+    const { container } = render(
+      <Harness collapsed={false} library={[CHAT]} onConnect={() => {}} />,
+    );
+    const view = within(container);
+    await view.findByText('Welcome to Verbo ADE');
+    answers['browser:state'] = ok({ tabs: [TAB], active: 'b1', driven: 1 });
+    answers['browser:place'] = answers['browser:state'];
+    act(() => bus.emit(browserEvents.changed.channel, {}));
+    expect(await view.findByText('used by Conferir')).toBeInstanceOf(HTMLSpanElement);
+    expect(container.querySelector('output')?.textContent).toBe('');
+  });
+
+  test('[PANE0-BUS-U12] an agent of another context moves the browser: no window opens, and the tab of its context gets the sign', async () => {
+    const answers: Record<string, unknown> = {
+      ...listed,
+      'projects:list': ok({ projects: [SHOP], invalid: [] }),
+    };
+    mainAnswering(answers);
+    const { container } = render(
+      <Harness
+        collapsed={false}
+        library={[{ ...CHAT, project: SHOP.path }]}
+        onConnect={() => {}}
+      />,
+    );
+    const view = within(container);
+    await view.findByText('Welcome to Verbo ADE');
+    answers['browser:state'] = ok({ tabs: [TAB], active: 'b1', driven: 1 });
+    act(() => bus.emit(browserEvents.changed.channel, {}));
+    await waitFor(() => expect(container.querySelector('output')?.textContent).toBe(SHOP.path));
+    expect(view.queryByText('used by Conferir')).toBe(null);
+    expect(view.getByText('Welcome to Verbo ADE').tagName).toBe('P');
+  });
+
+  test('[PANE0-BUS-U13] an agent whose chat was deleted, or whose owner is not known yet, opens nothing and marks nothing', async () => {
+    const answers: Record<string, unknown> = { ...listed };
+    mainAnswering(answers);
+    const deleted = render(<Harness collapsed={false} library={[]} onConnect={() => {}} />);
+    await within(deleted.container).findByText('Welcome to Verbo ADE');
+    answers['browser:state'] = ok({ tabs: [TAB], active: 'b1', driven: 1 });
+    act(() => bus.emit(browserEvents.changed.channel, {}));
+    await act(() => Promise.resolve());
+    expect(within(deleted.container).queryByText('used by Conferir')).toBe(null);
+    expect(deleted.container.querySelector('output')?.textContent).toBe('');
+    deleted.unmount();
+    answers['browser:state'] = QUIET['browser:state'];
+    mainAnswering(answers);
+    const unknown = render(<Harness collapsed={false} onConnect={() => {}} />);
+    await within(unknown.container).findByText('Welcome to Verbo ADE');
+    answers['browser:state'] = ok({ tabs: [TAB], active: 'b1', driven: 2 });
+    act(() => bus.emit(browserEvents.changed.channel, {}));
+    await act(() => Promise.resolve());
+    expect(within(unknown.container).queryByText('used by Conferir')).toBe(null);
+    expect(unknown.container.querySelector('output')?.textContent).toBe('');
   });
 });

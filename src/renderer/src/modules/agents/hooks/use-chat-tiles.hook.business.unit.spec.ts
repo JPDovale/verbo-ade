@@ -1,11 +1,24 @@
 import { act, renderHook } from '@testing-library/react';
+import { useReducer } from 'react';
 import { describe, expect, test } from 'vitest';
 import { useChatTiles } from './use-chat-tiles.hook';
+import { tilesReducer } from '../reducers/tiles.reducer';
 import { useTiles } from './use-tiles.hook';
+
+/** Uma mesa só, guardada aqui, nas boas-vindas: a vista dela muda pelo layout. */
+function useDeskTiles() {
+  const [state, dispatch] = useReducer(tilesReducer, {
+    columns: [['w0']],
+    frames: { w0: { tabs: ['t0'], active: 't0' } },
+    contexts: { t0: { kind: 'welcome' } },
+    next: 1,
+  });
+  return useTiles(state, dispatch);
+}
 
 /** As janelas de verdade e os chats entre elas. */
 function useBoth() {
-  const tiles = useTiles();
+  const tiles = useDeskTiles();
   return { tiles, chats: useChatTiles(tiles) };
 }
 

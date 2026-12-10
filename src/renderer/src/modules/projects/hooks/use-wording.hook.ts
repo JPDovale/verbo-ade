@@ -1,4 +1,4 @@
-import type { SandboxStatus, TestRun } from '../../../../../shared/schemas/sandbox.schema';
+import type { Sandbox, SandboxStatus, TestRun } from '../../../../../shared/schemas/sandbox.schema';
 import type { Language } from '../../../../../shared/schemas/settings.schema';
 import type { PullDetails } from '../../../../../shared/schemas/pull.schema';
 import { enCatalog, type PullWording, type Wording as Catalog } from '../catalogs/en.catalog';
@@ -58,6 +58,8 @@ export interface Wording extends Omit<
   /** Os sandboxes de um projeto numa linha: quantos estão no ar e quantos sobem, esperam ou param. */
   readonly sandboxesLine: (up: number, moving: number) => string;
   readonly status: (status: SandboxStatus) => string;
+  /** O estado de um sandbox; na fila só pelo limite da máquina, "Na fila da máquina". */
+  readonly sandboxState: (sandbox: Pick<Sandbox, 'status' | 'waitsFor'>) => string;
   /** O nome de uma porta: o serviço e a porta do container, nas de um compose; senão, a variável. */
   readonly portName: (variable: string) => string;
   readonly openPort: (port: number) => string;
@@ -166,6 +168,8 @@ export function useWording(): Wording {
         [moving, catalog.sandboxCounts.moving(number(moving))],
       ]),
     status: (status) => catalog.statuses[status],
+    sandboxState: ({ status, waitsFor }) =>
+      waitsFor === 'machine' ? catalog.machineQueue : catalog.statuses[status],
     portName,
     openPort: (port) => catalog.openPort(String(port)),
     openServicePort: (port, target) => catalog.openServicePort(String(port), target),

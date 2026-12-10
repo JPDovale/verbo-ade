@@ -66,4 +66,14 @@ describe('Stack', () => {
     ).toBe('flex flex-col gap-2 items-center divide-y divide-line *:not-last:pb-2');
     expect(classOf(<Stack gap="small">um</Stack>)).toBe('flex flex-col gap-2 items-center');
   });
+
+  test('[STACK-BUS-U08] shrink lets it get narrower than its children, without growing', () => {
+    expect(
+      classOf(
+        <Stack direction="row" gap="small" shrink>
+          um
+        </Stack>,
+      ),
+    ).toBe('flex flex-row gap-2 items-center min-w-0');
+  });
 });

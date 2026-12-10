@@ -1,0 +1,10 @@
+# Os comandos pesados dos agentes esperam a vez: no máximo dois ao mesmo tempo no projeto, nesta
+# máquina. Cada padrão é um trecho do comando (* vale qualquer coisa): os gates (pnpm check), as specs
+# (pnpm test, vitest), o tsc e os builds do Electron. O resto roda na hora.
+concurrency: 2
+queued:
+  - pnpm*check
+  - pnpm*test
+  - pnpm*build
+  - vitest
+  - tsc

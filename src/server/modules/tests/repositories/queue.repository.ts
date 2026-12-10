@@ -1,6 +1,7 @@
 import { testsEvents } from '../../../../shared/contracts/tests.contract';
 import type { AppError } from '../../../../shared/kernel/error';
 import { ok, type Result } from '../../../../shared/kernel/result';
+import type { WaitsFor } from '../../../../shared/schemas/machine.schema';
 import {
   type SuiteResult,
   type TestCacheEntry,
@@ -25,11 +26,18 @@ function tail(text: string): string {
 /** O cache das baterias que passaram, ao lado das execuções. */
 const CACHE = `${FOLDER}/cache.yaml`;
 
-/** Uma execução: o que a interface vê (sem a fila), o pedido de cancelar e quem espera ela acabar. */
+/** O que se grava de uma execução: tudo menos a fila (quantas na frente e o motivo da espera). */
+type Stored = Omit<TestRun, 'ahead' | 'waitsFor'>;
+
+/**
+ * Uma execução: o que a interface vê (sem a fila), o pedido de cancelar, quem espera ela acabar e,
+ * na fila, o último motivo da espera avisado aos clientes (só na memória).
+ */
 interface Entry {
-  run: Omit<TestRun, 'ahead'>;
+  run: Stored;
   cancelled: boolean;
   waiting: ((run: TestRun) => void)[];
+  told?: WaitsFor | undefined;
 }
 
 /** Quantas execuções terminadas ficam no disco: passou disso, as mais antigas saem (a pasta inteira). */
@@ -46,12 +54,20 @@ const OVER: readonly TestRun['status'][] = ['passed', 'failed', 'cancelled', 'er
  * quando o servidor subir de novo. Quem espera uma execução acabar só fica na memória. Ao lado, o
  * cache das baterias que passaram (`tests/cache.yaml`), que outra execução com a
  * mesma chave reaproveita em vez de rodar (o que entra nele e o que se reaproveita é dos services).
+ * Com um limite de testes da máquina, quem espera diz por quê, calculado na leitura (como quantas
+ * estão na frente), pelo limite e pelo `parallel` de cada projeto da última vez que a fila andou.
  */
 export class QueueRepository {
   private loaded: Entry[] | undefined;
   private cached: TestCacheEntry[] | undefined;
   /** Congelada (o servidor saindo), nada mais vai para o disco. */
   private frozen = false;
+  /** O limite de testes da máquina (`null`: sem limite), o da última leitura. */
+  private bound: number | null = null;
+  /** De onde o limite é relido (a montagem: o `machine.yaml`); sem um, nenhum limite. */
+  private reader: () => number | null = () => null;
+  /** O `parallel` de cada projeto da última vez que a fila dele andou. */
+  private readonly parallel = new Map<string, number>();
 
   /** Com o transporte, cada execução gravada é avisada aos clientes (`tests:changed`). */
   constructor(
@@ -60,7 +76,7 @@ export class QueueRepository {
   ) {}
 
   add(run: TestRun): Result<TestRun, AppError> {
-    const { ahead: _ahead, ...stored } = run;
+    const { ahead: _ahead, waitsFor: _waitsFor, ...stored } = run;
     const entry = { run: stored, cancelled: false, waiting: [] };
     // A fila é lida antes de gravar a nova: senão a leitura a acharia no disco e ela entraria duas vezes.
     const entries = this.entries();
@@ -102,6 +118,58 @@ export class QueueRepository {
     return [...new Set(queued.map((entry) => entry.run.project))];
   }
 
+  /** As execuções na fila, de todos os projetos, na ordem de chegada. */
+  queued(): TestRun[] {
+    return this.entries()
+      .filter((entry) => entry.run.status === 'queued')
+      .map((entry) => this.view(entry));
+  }
+
+  /** Quantas execuções rodam numa vaga agora, somando todos os projetos (o cache não ocupa vaga). */
+  running(): number {
+    return this.entries().filter(
+      (entry) => entry.run.status === 'running' && entry.run.slot !== null,
+    ).length;
+  }
+
+  /** De onde reler o limite de testes da máquina (a montagem, ao subir), já lido uma vez. */
+  readMachine(reader: () => number | null): void {
+    this.reader = reader;
+    this.bound = reader();
+  }
+
+  /**
+   * Relê o limite de testes da máquina (a fila, quando decide quem começa) e diz se ele mudou desde a
+   * última leitura: o arquivo editado à mão, apagado ou que não vale mais vale na hora.
+   */
+  reread(): boolean {
+    const limit = this.reader();
+    const changed = limit !== this.bound;
+    this.bound = limit;
+    return changed;
+  }
+
+  /** O limite de testes da máquina da última leitura (`null`: sem limite). */
+  machine(): number | null {
+    return this.bound;
+  }
+
+  /**
+   * A fila andou: guarda o `parallel` dos projetos dados e avisa (`tests:changed`, sem gravar nada)
+   * cada execução na fila cujo motivo da espera mudou desde o último aviso.
+   */
+  moved(parallel: ReadonlyMap<string, number>): void {
+    for (const [project, slots] of parallel) this.parallel.set(project, slots);
+    for (const entry of this.entries()) {
+      if (entry.run.status !== 'queued') continue;
+      const reason = this.reasonOf(entry.run.project);
+      if (entry.told === reason) continue;
+      entry.told = reason;
+      const { project, id } = entry.run;
+      this.transport?.publish(testsEvents.changed, { project, id }, id);
+    }
+  }
+
   /** A próxima da fila do projeto, se alguma. */
   next(project: string): TestRun | undefined {
     const found = this.entries().find(
@@ -119,7 +187,7 @@ export class QueueRepository {
     );
   }
 
-  update(id: string, change: Partial<Omit<TestRun, 'id' | 'ahead'>>): TestRun | undefined {
+  update(id: string, change: Partial<Omit<Stored, 'id'>>): TestRun | undefined {
     const entry = this.entryOf(id);
     if (!entry) return undefined;
     entry.run = { ...entry.run, ...change };
@@ -250,13 +318,28 @@ export class QueueRepository {
     return this.entries().find((entry) => entry.run.id === id);
   }
 
-  /** A execução com quantas da mesma fila estão na frente dela. */
+  /**
+   * Por que uma execução do projeto espera agora, com um limite da máquina: as vagas do projeto
+   * cheias (`project`), ou só a máquina (`machine`). Sem ele, nada a dizer.
+   */
+  private reasonOf(project: string): WaitsFor | undefined {
+    if (this.bound === null) return undefined;
+    const full = this.busy(project).length >= (this.parallel.get(project) ?? 1);
+    return full ? 'project' : 'machine';
+  }
+
+  /** A execução com quantas da mesma fila estão na frente dela e, na fila, o motivo da espera. */
   private view(entry: Entry): TestRun {
     const { run } = entry;
     if (run.status !== 'queued') return { ...run, ahead: 0 };
     const queued = this.entries().filter(
       (other) => other.run.project === run.project && other.run.status === 'queued',
     );
-    return { ...run, ahead: queued.indexOf(entry) };
+    const waitsFor = this.reasonOf(run.project);
+    return {
+      ...run,
+      ahead: queued.indexOf(entry),
+      ...(waitsFor === undefined ? {} : { waitsFor }),
+    };
   }
 }

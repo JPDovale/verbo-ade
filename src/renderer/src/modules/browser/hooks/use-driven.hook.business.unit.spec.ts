@@ -38,14 +38,14 @@ describe('useDriven', () => {
     const answers: Record<string, unknown> = { 'browser:state': state(4) };
     const counted = mainAnswering(answers);
     const driven: string[] = [];
-    renderHook(() => useDriven(() => driven.push('abrir')));
+    renderHook(() => useDriven((chat) => driven.push(`abrir:${String(chat)}`)));
     await waitFor(() => expect(counted.reads).toBe(1));
     changed();
     await waitFor(() => expect(counted.reads).toBe(2));
     expect(driven).toStrictEqual([]);
     answers['browser:state'] = state(5);
     changed();
-    await waitFor(() => expect(driven).toStrictEqual(['abrir']));
+    await waitFor(() => expect(driven).toStrictEqual(['abrir:null']));
   });
 
   test('[USEDRI-BUS-U02] a reading that fails changes nothing', async () => {
@@ -60,5 +60,25 @@ describe('useDriven', () => {
     changed();
     await waitFor(() => expect(counted.reads).toBe(2));
     expect(driven).toStrictEqual([]);
+  });
+
+  test('[USEDRI-BUS-U03] tells the chat that owns the active tab, so only its context follows it', async () => {
+    const tab = {
+      id: 'b2',
+      url: 'http://localhost:5173/',
+      title: 'Loja',
+      loading: false,
+      back: false,
+      forward: false,
+      owner: { chat: 'loja', title: 'Conferir a loja' },
+    };
+    const answers: Record<string, unknown> = { 'browser:state': state(1) };
+    const counted = mainAnswering(answers);
+    const driven: (string | null)[] = [];
+    renderHook(() => useDriven((chat) => driven.push(chat)));
+    await waitFor(() => expect(counted.reads).toBe(1));
+    answers['browser:state'] = ok({ tabs: [tab], active: 'b2', driven: 2 });
+    changed();
+    await waitFor(() => expect(driven).toStrictEqual(['loja']));
   });
 });

@@ -7,13 +7,13 @@ import type { PlaceService } from '../services/place.service';
 
 type Operation = typeof browserContract.place;
 
-/** `browser:place`: onde a página à mostra aparece na janela do app. */
+/** `browser:place`: onde a aba dada aparece na janela do app. */
 export class PlaceHandler implements Handler {
   readonly contract = browserContract.place;
 
   constructor(private readonly service: PlaceService) {}
 
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    return Promise.resolve(this.service.execute(input.bounds));
+    return Promise.resolve(this.service.execute(input.bounds, input.tab));
   }
 }

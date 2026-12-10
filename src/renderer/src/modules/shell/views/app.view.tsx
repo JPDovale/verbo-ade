@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { AsciiArt } from '../../../design-system/primitives/ascii-art.primitive';
 import { Layout } from '../../../design-system/primitives/layout.primitive';
 import { Wallpaper } from '../../../design-system/primitives/wallpaper.primitive';
@@ -19,7 +19,8 @@ import { useOpener, type Target } from '../../chats/hooks/use-opener.hook';
 import { useStatus, type Status } from '../../chats/hooks/use-status.hook';
 import { useTask } from '../../chats/hooks/use-task.hook';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
-import { SwitcherComponent } from '../../projects/components/switcher.component';
+import { ContextsComponent } from '../../projects/components/contexts.component';
+import { useContexts, type Contexts } from '../../projects/hooks/use-contexts.hook';
 import { usePlace } from '../../projects/hooks/use-place.hook';
 import { PanelComponent as SettingsPanel } from '../../settings/components/panel.component';
 import {
@@ -52,6 +53,27 @@ function lookups(
       const chat = listed.find((one) => one.id === id);
       return chat && <FaceComponent chat={chat} crew={crew} size="small" />;
     },
+  };
+}
+
+/** Os estados de um chat que marcam a aba do contexto dele, do que mais pede a pessoa ao que menos. */
+const URGENT: readonly Status[] = ['approval', 'question', 'unread'];
+
+/**
+ * O sinal da aba de cada contexto na faixa: o estado mais urgente entre os chats dele (uma aprovação,
+ * uma pergunta, um terminado sem ser visto); trabalhando não marca.
+ */
+function useMarks(contexts: Contexts): (key: string) => ReactNode {
+  const library = useChats();
+  const statuses = useStatus();
+  const listed = library.state.status === 'ready' ? library.state.chats : [];
+  return (key) => {
+    const status = URGENT.find((urgent) =>
+      listed.some(
+        (chat) => statuses(chat).status === urgent && contexts.ownerOf(chat.project) === key,
+      ),
+    );
+    return status && <MarkComponent status={status} />;
   };
 }
 
@@ -131,20 +153,52 @@ function useChatsSlot(desk: ReturnType<typeof useDesk>, connect: () => void): Ch
 }
 
 /**
- * O app: a aparência (com o fundo atrás de tudo, que o vidro das janelas deixa ver), a barra de título (com o seletor do projeto ao lado da marca) e a barra de
- * atividades direto no fundo da janela, e a seção escolhida em quadros flutuantes que ocupam o resto
- * (a barra lateral, que pode ser recolhida, e as janelas): a de trabalho (os chats, os agentes e as
- * salas, juntos) ou as Configurações. O seletor escolhe o lugar (a pasta pessoal ou um projeto
- * aberto): a barra lateral mostra só os chats dele, e a barra de atividades, as janelas dele. Na
- * primeira abertura neste aparelho, até o servidor dizer a aparência, a seção fica no esboço (as
- * outras já começam na aparência guardada).
+ * O contexto escolhido, as mesas de janelas de cada contexto (a do escolhido aparece) e a faixa de
+ * contextos da barra de título, com o sinal de cada um.
+ */
+function useWorkplace(): {
+  readonly place: ReturnType<typeof usePlace>;
+  readonly desk: ReturnType<typeof useDesk>;
+  readonly strip: ReactNode;
+} {
+  const place = usePlace();
+  const contexts = useContexts(place);
+  const library = useChats();
+  const desk = useDesk(place.key, {
+    contexts,
+    chats: library.state.status === 'ready' ? library.state.chats : undefined,
+    sandboxes: place.sandboxes,
+  });
+  const markOf = useMarks(contexts);
+  return {
+    place,
+    desk,
+    strip: (
+      <ContextsComponent
+        browsing={desk.browsing}
+        contexts={contexts}
+        markOf={markOf}
+        place={place}
+      />
+    ),
+  };
+}
+
+/**
+ * O app: a aparência (com o fundo atrás de tudo, que o vidro das janelas deixa ver), a barra de
+ * título (com a faixa de contextos ao lado da marca) e a barra de atividades direto no fundo da
+ * janela, e a seção escolhida em quadros flutuantes que ocupam o resto (a barra lateral, que pode ser
+ * recolhida, e as janelas): a de trabalho (os chats, os agentes e as salas, juntos) ou as
+ * Configurações. Cada aba da faixa é um contexto (a pasta pessoal ou um projeto aberto), com a sua
+ * mesa de janelas: a barra lateral mostra só os chats dele; a barra de atividades, as janelas dele; e
+ * nada de outro contexto abre na mesa dele. Na primeira abertura neste aparelho, até o servidor dizer
+ * a aparência, a seção fica no esboço (as outras já começam na aparência guardada).
  */
 export function AppView(): ReactElement {
   const [section, setSection] = useState<Section>('agents');
   const [collapsed, setCollapsed] = useState(false);
   const appearance = usePreferences();
-  const desk = useDesk();
-  const place = usePlace();
+  const { place, desk, strip } = useWorkplace();
   // Sair da seção desfaz as criações abertas: o rascunho delas não sobrevive a ela.
   const select = (next: Section): void => {
     if (next !== 'agents')
@@ -164,7 +218,7 @@ export function AppView(): ReactElement {
   const chats = useChatsSlot(desk, connect);
   return (
     <Layout variant="window">
-      <TitleBarComponent place={<SwitcherComponent place={place} />} />
+      <TitleBarComponent contexts={strip} />
       <Layout variant="workspace">
         <ActivityBarComponent
           automating={showing('automations')}

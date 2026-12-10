@@ -1,4 +1,5 @@
 import { fireEvent, render, within } from '@testing-library/react';
+import { useReducer } from 'react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
@@ -8,9 +9,21 @@ import type { Sandbox, TestRun } from '../../../../../shared/schemas/sandbox.sch
 import type { PlaceGroup } from '../../projects/hooks/use-place.hook';
 import { useRevision } from '../../projects/hooks/use-revision.hook';
 import { useChatTiles } from '../hooks/use-chat-tiles.hook';
+import { tilesReducer } from '../reducers/tiles.reducer';
 import { useTiles } from '../hooks/use-tiles.hook';
 import { GroupComponent } from './group.component';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
+
+/** Uma mesa só, guardada aqui, nas boas-vindas: a vista dela muda pelo layout. */
+function useDeskTiles() {
+  const [state, dispatch] = useReducer(tilesReducer, {
+    columns: [['w0']],
+    frames: { w0: { tabs: ['t0'], active: 't0' } },
+    contexts: { t0: { kind: 'welcome' } },
+    next: 1,
+  });
+  return useTiles(state, dispatch);
+}
 
 const vega: Agent = {
   slug: 'vega',
@@ -88,7 +101,7 @@ function Harness({
   /** As outras pastas do contexto, nesta máquina. */
   readonly nearby?: PlaceGroup['folders'];
 }) {
-  const tiles = useTiles();
+  const tiles = useDeskTiles();
   return (
     <>
       <GroupComponent

@@ -310,7 +310,9 @@ function serveIpc(): void {
     packageFile: join(import.meta.dirname, '..', '..', 'package.json'),
     env: launchEnv(secret),
     managed: !is.dev,
-    appImage: readEnv().APPIMAGE,
+    // Em desenvolvimento o servidor é o desta cópia: um APPIMAGE herdado (de um terminal aberto pelo
+    // app instalado, ou de um sandbox) subiria o servidor da versão instalada no lugar dele.
+    appImage: is.dev ? undefined : readEnv().APPIMAGE,
   });
   const link = new WebsocketAdapter({
     socket,
@@ -368,6 +370,11 @@ function createWindow(): void {
   if (is.dev && rendererUrl) void window.loadURL(rendererUrl);
   else void window.loadFile(join(import.meta.dirname, '../renderer/index.html'));
 }
+
+// Uma pasta de dados só deste app (num sandbox): antes de tudo, porque a pasta privada, o socket do
+// servidor e o perfil do Chromium saem dela.
+const userData = readEnv().VERBO_USER_DATA;
+if (userData !== undefined) app.setPath('userData', userData);
 
 // O nome que a janela informa ao sistema tem de estar dito antes de a primeira janela nascer.
 if (process.platform === 'linux') app.setDesktopName(`${desktopId()}.desktop`);

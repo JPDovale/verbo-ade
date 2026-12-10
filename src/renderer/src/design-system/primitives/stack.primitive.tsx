@@ -35,10 +35,24 @@ export interface StackProps {
   readonly align?: keyof typeof ALIGNMENTS;
   /** Ocupa a largura que sobra na linha (um campo ao lado de um desenho). */
   readonly fill?: boolean;
+  /**
+   * Encolhe quando não cabe, sem crescer além do que tem (a marca e a faixa de contextos na barra de
+   * título, que deixam o resto para quem empurra os controles).
+   */
+  readonly shrink?: boolean;
   /** Quebra os filhos em mais linhas quando não cabem (as escolhas de formato e de cor). */
   readonly wrap?: boolean;
   /** Uma linha entre os filhos empilhados (em coluna), no meio do espaço (as janelas de vários agentes). */
   readonly divided?: boolean;
+}
+
+/** Como a pilha ocupa a largura: a que sobra, só encolhendo, ou a dos filhos. */
+const WIDTHS = { fill: ' min-w-0 flex-1', shrink: ' min-w-0', natural: '' } as const;
+
+/** A largura pelas props: `fill` vale sobre `shrink`. */
+function widthOf(fill: boolean, shrink: boolean): keyof typeof WIDTHS {
+  if (fill) return 'fill';
+  return shrink ? 'shrink' : 'natural';
 }
 
 /** Filhos empilhados, com o espaço entre eles vindo da escala do tema. */
@@ -48,12 +62,14 @@ export function Stack({
   gap = 'medium',
   align = 'center',
   fill = false,
+  shrink = false,
   wrap = false,
   divided,
 }: StackProps): ReactElement {
+  const width = widthOf(fill, shrink);
   return (
     <div
-      className={`flex ${DIRECTIONS[direction]} ${GAPS[gap]} ${ALIGNMENTS[align]}${fill ? ' min-w-0 flex-1' : ''}${wrap ? ' flex-wrap' : ''}${divided === true ? ` ${DIVIDED[gap]}` : ''}`}
+      className={`flex ${DIRECTIONS[direction]} ${GAPS[gap]} ${ALIGNMENTS[align]}${WIDTHS[width]}${wrap ? ' flex-wrap' : ''}${divided === true ? ` ${DIVIDED[gap]}` : ''}`}
     >
       {children}
     </div>

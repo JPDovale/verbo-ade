@@ -6,6 +6,7 @@ import type { SandboxRecord } from '../../../../shared/schemas/sandbox.schema';
 import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.adapter';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
+import { LimitsRepository } from '../../machine/repositories/limits.repository';
 import { RecipesRepository } from '../repositories/recipes.repository';
 import { RecordsRepository } from '../repositories/records.repository';
 import { RunsRepository } from '../repositories/runs.repository';
@@ -72,6 +73,30 @@ function world(busy: readonly number[] = []) {
   records.put(record);
   const recipe = (text: string) => writeFileSync(join(project, '.verbo/sandbox.yaml'), text);
   return { project, records, runs, table, prepare, record, recipe };
+}
+
+/**
+ * O sandbox `loja-t1` (com a receita) e, gravados ao lado, um sandbox de outro projeto
+ * (`outro-1`), outro do mesmo projeto (`loja-t2`) e uma vaga da fila de testes (`tests-loja-1`),
+ * com a preparação lendo o limite de sandboxes da máquina dado.
+ */
+function machineWorld(sandboxes: number) {
+  const base = world();
+  const limits = new LimitsRepository(new FsAdapter(folder()));
+  limits.write({ tests: null, sandboxes, commands: null });
+  const disk = new FsAdapter('/');
+  const prepare = new PrepareService(
+    base.records,
+    new PlanService(new RecipesRepository(disk), disk, new YamlAdapter()),
+    new LeaseService(base.records, base.table, new RecordedDocker(), new MemoryLog()),
+    base.runs,
+  );
+  base.runs.readMachine(() => limits.limit('sandboxes'));
+  base.records.put({ ...base.record, id: 'outro-1', project: '/repos/outro', path: '/s/outro-1' });
+  base.records.put({ ...base.record, id: 'loja-t2', path: '/s/loja-t2' });
+  base.records.put({ ...base.record, id: 'tests-loja-1', path: '/s/tests-loja-1', kind: 'slot' });
+  base.recipe(RECIPE);
+  return { ...base, prepare };
 }
 
 describe('PrepareService', () => {
@@ -254,5 +279,40 @@ describe('PrepareService', () => {
     expect(table.checked).toStrictEqual([]);
     expect(runs.status('loja-t1')).toBe('failed');
     expect(runs.error('loja-t1')).toBe('sandboxes/loja-t1/compose.yaml não existe.');
+  });
+
+  test('[PREPAR-BUS-U11] with the machine at its limit of sandboxes, in another project, the sandbox waits in the queue for the machine, without a plan', async () => {
+    const { runs, prepare, record } = machineWorld(1);
+    runs.set('outro-1', 'running');
+    expect(await prepare.execute('loja-t1')).toStrictEqual({
+      ok: true,
+      value: { record, plan: null },
+    });
+    expect([runs.status('loja-t1'), runs.reason('loja-t1')]).toStrictEqual(['queued', 'machine']);
+  });
+
+  test('[PREPAR-BUS-U12] the slots of the tests hold no place of the machine: the sandbox prepares', async () => {
+    const { runs, prepare } = machineWorld(1);
+    runs.set('tests-loja-1', 'running');
+    expect((await prepare.execute('loja-t1')).ok).toBe(true);
+    expect([runs.status('loja-t1'), runs.reason('loja-t1')]).toStrictEqual([
+      'preparing',
+      undefined,
+    ]);
+  });
+
+  test('[PREPAR-BUS-U13] with the project and the machine both at the limit, the reason is the project', async () => {
+    const { project, records, runs, prepare } = machineWorld(1);
+    records.setLimit(project, 1);
+    runs.set('loja-t2', 'starting');
+    expect((await prepare.execute('loja-t1')).ok).toBe(true);
+    expect([runs.status('loja-t1'), runs.reason('loja-t1')]).toStrictEqual(['queued', 'project']);
+  });
+
+  test('[PREPAR-BUS-U14] without a limit of the project, a machine with room lets the sandbox prepare', async () => {
+    const { runs, prepare } = machineWorld(2);
+    runs.set('outro-1', 'running');
+    expect((await prepare.execute('loja-t1')).ok).toBe(true);
+    expect(runs.status('loja-t1')).toBe('preparing');
   });
 });

@@ -224,6 +224,55 @@ describe('GalleryComponent', () => {
     unmount();
   });
 
+  test('[GALLER-BUS-U12] the card of a sandbox queued only by the limit of the machine says it is in the machine queue; one queued by its project, just queued', async () => {
+    document.documentElement.lang = 'en';
+    const login = {
+      id: 'login',
+      kind: 'task',
+      project: '/loja',
+      name: 'Login',
+      path: '/copias/login',
+      from: 'main',
+      branch: 'verbo/login',
+      ports: {},
+      status: 'queued',
+      url: null,
+      error: null,
+      waitsFor: 'machine',
+    };
+    const cart = { ...login, id: 'cart', branch: 'verbo/cart', waitsFor: 'project' };
+    const answers: Record<string, unknown> = {
+      'sandboxes:list': ok({ sandboxes: [login, cart], limits: {} }),
+      'sandboxes:usage': ok({ usage: [] }),
+      'sandboxes:tally': ok({ running: 0, moving: 2, up: 0 }),
+      'sandboxes:spent': ok({ spent: null }),
+      'projects:folders': ok({ folders: [], primary: null }),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel) =>
+      Promise.resolve({ ...HARNESSES, ...answers }[channel]),
+    );
+    const { container, unmount } = render(
+      <GalleryComponent
+        agents={[]}
+        onNewAgent={() => {}}
+        onNewRoom={() => {}}
+        onNewSandbox={() => {}}
+        onOpen={() => {}}
+        project="/loja"
+        rooms={[]}
+      />,
+    );
+    const view = within(container);
+    expect(
+      (await view.findByRole('button', { name: 'queued verbo/login In the machine queue' }))
+        .textContent,
+    ).toBe('queuedverbo/loginIn the machine queue');
+    expect(view.getByRole('button', { name: 'queued verbo/cart queued' }).textContent).toBe(
+      'queuedverbo/cartqueued',
+    );
+    unmount();
+  });
+
   test('[GALLER-BUS-U07] ends with the archived conversations of the place: in the personal folder, those with no project', () => {
     document.documentElement.lang = 'en';
     const asked: (readonly (string | undefined)[])[] = [];

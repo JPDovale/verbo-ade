@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { appImageArgs } from '../../../../../shared/kernel/appimage';
 import type { AppError } from '../../../../../shared/kernel/error';
@@ -23,6 +23,13 @@ export interface Launch {
    * montagem do app some quando ele fecha, e o servidor continua.
    */
   readonly appImage?: string | undefined;
+  /**
+   * O servidor subido fica preso a este processo (o modo web): `stop` o para. Ele sobe destacado do
+   * mesmo jeito, num grupo de processos só dele: o sinal que para este processo (o Ctrl+C, o SIGTERM
+   * ao grupo) não chega a ele, e ele recebe um só pedido de parada, o do `stop`. Sem isso ele sobe
+   * solto e continua depois que a interface fecha.
+   */
+  readonly tethered?: boolean;
 }
 
 /** O erro de um processo solto: ninguém espera por ele. */
@@ -35,6 +42,9 @@ function ignore(): void {
  * janela): `install` espera o comando acabar; `start` solta o processo, que não morre com o app.
  */
 export class SpawnAdapter extends LauncherProvider {
+  /** Os servidores subidos presos a este processo, que `stop` para. */
+  private readonly tethered: ChildProcess[] = [];
+
   constructor(private readonly launch: Launch) {
     super();
   }
@@ -96,6 +106,7 @@ export class SpawnAdapter extends LauncherProvider {
       // Um executável que falta falha depois: a conexão, que não volta, é quem mostra.
       child.once('error', ignore);
       child.unref();
+      if (this.launch.tethered === true) this.tethered.push(child);
       return ok(true);
     } catch (error) {
       return fail({ code: 'start-failed', message: String(error) });
@@ -107,5 +118,13 @@ export class SpawnAdapter extends LauncherProvider {
     if (installed.ok) return ok('service');
     const started = this.start();
     return started.ok ? ok('loose') : started;
+  }
+
+  override stop(): Result<number, AppError> {
+    const running = this.tethered.filter(
+      (child) => child.exitCode === null && child.signalCode === null,
+    );
+    running.forEach((child) => child.kill('SIGTERM'));
+    return ok(running.length);
   }
 }

@@ -11,7 +11,7 @@ function arriving(place: Place): boolean {
 }
 
 /**
- * O que a barra lateral mostra: só o lugar escolhido no seletor da barra de título (a pasta pessoal
+ * O que a barra lateral mostra: só o lugar escolhido na faixa de contextos da barra de título (a pasta pessoal
  * ou um projeto aberto nesta máquina). Quem chama desenha o que é dele. Enquanto os projetos, os
  * sandboxes deles ou o que quem chama ainda espera (os chats) não chegam, fica o esboço, em vez de
  * aparecer aos pedaços. Embaixo do esboço ou no lugar dele, por que um projeto não abriu ou por que a

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, type ReactElement, type ReactNode } from '
 import type { WindowMoves } from '../../../design-system/patterns/window.pattern';
 import { useText } from '../../language/hooks/use-text.hook';
 import { SpaceComponent } from '../../projects/components/space.component';
+import type { Scope } from '../../browser/hooks/use-tabs.hook';
 import type { Revision } from '../../projects/hooks/use-revision.hook';
 import { useSeats } from '../../projects/hooks/use-seats.hook';
 import type { PlanEditor } from '../../rooms/hooks/use-plan.hook';
@@ -32,6 +33,10 @@ export interface PaneProps {
   readonly revision: Revision;
   readonly moves: WindowMoves | undefined;
   readonly onConnect: () => void;
+  /** O contexto da mesa desta janela (`''`, a Pessoal; um projeto, a raiz). */
+  readonly context: string;
+  /** O navegador do contexto atual (a janela do navegador mostra só as abas dele). */
+  readonly browser: Scope;
 }
 
 /** De onde vem o que a janela mostra: o projeto dela. */
@@ -156,6 +161,8 @@ export function PaneComponent(props: PaneProps): ReactElement {
       key={keyOfShown(tab.context)}
       actions={actionsFor(props, crew)}
       agents={agents}
+      browser={props.browser}
+      contextKey={props.context}
       context={tab.context}
       editor={props.editor}
       failed={tab.id === tiles.columns[0]?.[0]?.active ? failureOf(text, crew) : undefined}
