@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import { SettingRow } from '../../../design-system/patterns/setting-row.pattern';
 import { Card } from '../../../design-system/primitives/card.primitive';
 import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
@@ -60,12 +60,17 @@ function Limit({
  * A página Máquina: um cartão com a frase do que ela é, no topo, e uma linha para cada limite
  * (execuções de testes, sandboxes no ar e comandos da fila, somando todos os projetos), como as
  * preferências de Aparência. Cada um é "Sem limite" ou um número, gravado ao mudar; um erro de
- * gravação aparece numa linha embaixo.
+ * gravação aparece numa linha embaixo. As gravações vão uma depois da outra, cada uma sobre a última
+ * escolha: trocar um limite e logo outro, antes da resposta, não desfaz o primeiro.
  */
 export function MachineComponent(): ReactElement {
   const wording = useWording();
   const { state, save } = useLimits();
   const [error, setError] = useState<string | null>(null);
+  /** Os limites da última escolha ainda gravando (`null`: nenhuma; valem os lidos). */
+  const wanted = useRef<MachineLimits | null>(null);
+  /** A última gravação pedida: a próxima só sai depois dela. */
+  const saving = useRef<Promise<void>>(Promise.resolve());
   if (state.status === 'loading')
     return (
       <Text size="small" tone="faint">
@@ -79,8 +84,14 @@ export function MachineComponent(): ReactElement {
       </Text>
     );
   const { limits } = state;
-  const choose = async (id: Kind['id'], limit: number | null): Promise<void> => {
-    setError(await save({ ...limits, [id]: limit }));
+  const choose = (id: Kind['id'], limit: number | null): void => {
+    const next = { ...(wanted.current ?? limits), [id]: limit };
+    wanted.current = next;
+    const step = async (): Promise<void> => {
+      setError(await save(next));
+      if (wanted.current === next) wanted.current = null;
+    };
+    saving.current = saving.current.then(step, step);
   };
   return (
     <Card>
@@ -94,7 +105,9 @@ export function MachineComponent(): ReactElement {
           key={kind.id}
           kind={kind}
           limits={limits}
-          onChoose={(limit) => void choose(kind.id, limit)}
+          onChoose={(limit) => {
+            choose(kind.id, limit);
+          }}
         />
       ))}
       {error !== null && (

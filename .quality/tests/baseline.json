@@ -12953,6 +12953,10 @@
       "spec": "src/renderer/src/modules/settings/components/machine.component.business.unit.spec.tsx",
       "assertions": 2
     },
+    "STMACH-BUS-U08": {
+      "spec": "src/renderer/src/modules/settings/components/machine.component.business.unit.spec.tsx",
+      "assertions": 4
+    },
     "STMCPC-BUS-U01": {
       "spec": "src/renderer/src/modules/settings/components/mcps.component.business.unit.spec.tsx",
       "assertions": 10

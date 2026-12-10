@@ -34,6 +34,17 @@ function mainAnswering(answers: Record<string, (input: unknown) => unknown>): Ca
 /** O `machine:limit` devolve o que recebeu. */
 const echo = (input: unknown): unknown => ok(input);
 
+/**
+ * O `machine:limit` que só responde (com o que recebeu) quando a spec solta: cada gravação pedida
+ * deixa em `held` como soltar a resposta dela.
+ */
+function holding(held: (() => void)[]) {
+  return (input: unknown): Promise<unknown> =>
+    new Promise((answer) => {
+      held.push(() => answer(ok(input)));
+    });
+}
+
 /** Os limites gravados nesta máquina: os testes com teto, os sandboxes sem, os comandos com teto. */
 const limits = { tests: 2, sandboxes: null, commands: 8 };
 
@@ -196,5 +207,33 @@ describe('MachineComponent', () => {
     await within(container).findByText('O machine.yaml está quebrado.');
     expect(container.textContent).toBe('O machine.yaml está quebrado.');
     expect(container.querySelectorAll('button').length).toBe(0);
+  });
+
+  test('[STMACH-BUS-U08] changing tests and then sandboxes before the first answer keeps both: the saves go one after the other, each on the last choice', async () => {
+    document.documentElement.lang = 'en';
+    const held: (() => void)[] = [];
+    const calls = mainAnswering({
+      'machine:limits': () => ok(limits),
+      'machine:limit': holding(held),
+    });
+    const { container } = render(<MachineComponent />);
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'Test runs' }));
+    fireEvent.click(view.getByRole('button', { name: '4' }));
+    fireEvent.click(view.getByRole('button', { name: 'Sandboxes up' }));
+    fireEvent.click(view.getByRole('button', { name: '2' }));
+    await waitFor(() => expect(held).toHaveLength(1));
+    act(() => held[0]?.());
+    await waitFor(() => expect(held).toHaveLength(2));
+    act(() => held[1]?.());
+    await waitFor(() =>
+      expect(container.textContent).toBe(
+        `${INTRO}Test runsHow many run together; the others wait in line.4Sandboxes upHow many stay up together; the others wait.2Queued commandsThose that match the queue of each project.8`,
+      ),
+    );
+    expect(savesOf(calls)).toStrictEqual([
+      { channel: 'machine:limit', input: { tests: 4, sandboxes: null, commands: 8 } },
+      { channel: 'machine:limit', input: { tests: 4, sandboxes: 2, commands: 8 } },
+    ]);
   });
 });
