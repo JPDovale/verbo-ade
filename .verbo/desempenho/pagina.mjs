@@ -160,6 +160,11 @@ function rolavel() {
     .toSorted((a, b) => b.scrollHeight - a.scrollHeight)[0];
 }
 
+/** Se uma lista ainda tem itens escondidos acima (o marcador da TailList está na página). */
+function revelando() {
+  return document.querySelector('div[aria-hidden="true"].h-px') !== null;
+}
+
 function quadro() {
   return new Promise((done) => {
     requestAnimationFrame(done);
@@ -167,9 +172,9 @@ function quadro() {
 }
 
 /**
- * Rola até o topo, um passo de 800 px por quadro, e continua no topo enquanto o conteúdo acima
- * crescer (uma lista que revela os itens de cima ao subir), até 120 quadros parados; depois espera
- * assentar. O tempo vai até o último quadro em que algo mudou.
+ * Rola até o topo, um passo de 800 px por quadro, e segue subindo enquanto o conteúdo acima crescer
+ * ou uma lista ainda tiver itens escondidos (a TailList revela os de cima e mantém o lugar), até 120
+ * quadros parados no topo; depois espera assentar. O tempo vai até o último quadro em que algo mudou.
  */
 async function rolarAoTopo() {
   const elemento = rolavel();
@@ -178,7 +183,8 @@ async function rolarAoTopo() {
   const estado = { altura: -1, parado: 0, fim: desde };
   for (let quadros = 0; quadros < 5000 && estado.parado < 120; quadros += 1) {
     elemento.scrollTop = Math.max(0, elemento.scrollTop - 800);
-    const quieto = elemento.scrollTop === 0 && elemento.scrollHeight === estado.altura;
+    const quieto =
+      elemento.scrollTop === 0 && elemento.scrollHeight === estado.altura && !revelando();
     estado.parado = quieto ? estado.parado + 1 : 0;
     estado.fim = quieto ? estado.fim : performance.now();
     estado.altura = elemento.scrollHeight;
@@ -231,6 +237,7 @@ const AUXILIARES = [
   botao,
   fechar,
   rolavel,
+  revelando,
   quadro,
 ];
 

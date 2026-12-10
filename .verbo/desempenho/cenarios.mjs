@@ -6,7 +6,8 @@
 // servidor do sandbox. Grava o JSON com cada repetição e imprime o resumo (as medianas).
 //
 // Uso: node .verbo/desempenho/cenarios.mjs <url da página> <arquivo .json de saída>
-//      (CHROME=<binário> troca o Chrome; o padrão é google-chrome)
+//      (CHROME=<binário> troca o Chrome; o padrão é google-chrome; CENARIOS=longo roda só os do
+//      chat longo: a troca curto → longo e o chat longo aberto)
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg, tmpdir, totalmem } from 'node:os';
@@ -18,6 +19,9 @@ if (!url || !saida) {
   process.stderr.write('uso: node cenarios.mjs <url da página> <saida.json>\n');
   process.exit(2);
 }
+
+/** Só os cenários do chat longo (CENARIOS=longo), para medir de novo só essas linhas. */
+const SO_LONGO = process.env.CENARIOS === 'longo';
 
 /** O texto fixo das 100 teclas: só letras minúsculas, uma tecla cada. */
 const TEXTO = 'abcdefghijklmnopqrstuvwxy'.repeat(4);
@@ -200,6 +204,22 @@ async function cenarios(aba) {
   return { carga, troca: { curtoCurto, curtoLongo, contexto }, teclas, longo, ocioso };
 }
 
+/**
+ * Só o chat longo (CENARIOS=longo): a carga, o chat curto aberto, as 10 trocas curto → longo e o chat
+ * longo aberto (abrir, nós, heap e rolar até o topo), na mesma ordem e com o mesmo aquecimento da
+ * coleta inteira até ali, sem as outras trocas, as teclas e a ociosidade.
+ */
+async function soLongo(aba) {
+  await carregar(aba);
+  await avaliar(aba, '__cenario.carga()');
+  await avaliar(aba, `__cenario.medirClique(${JSON.stringify(CHAT_A)})`);
+  const curtoLongo = await repetir(10, () =>
+    avaliar(aba, `__cenario.trocaChat(${JSON.stringify(CHAT_LONGO)})`),
+  );
+  const longo = await chatLongo(aba);
+  return { troca: { curtoLongo }, longo };
+}
+
 const mediana = (valores) => {
   const ordem = valores.toSorted((a, b) => a - b);
   return ordem[Math.ceil(ordem.length / 2) - 1];
@@ -210,16 +230,25 @@ function medianas(medidas, campos) {
   return Object.fromEntries(campos.map((campo) => [campo, mediana(medidas.map((m) => m[campo]))]));
 }
 
+const TROCA = ['ms', 'commits', 'componentes', 'longTasks', 'longTasksMs', 'chamadas'];
+
+const resumoLongo = (longo) => ({ nos: longo.nos, heapMB: longo.heapMB, rolar: longo.rolar });
+
 function resumir(dados) {
   const carga = ['fcp', 'lcp', 'assentou', 'commits', 'longTasks', 'longTasksMs', 'chamadas'];
-  const troca = ['ms', 'commits', 'componentes', 'longTasks', 'longTasksMs', 'chamadas'];
+  const troca = TROCA;
+  if (SO_LONGO)
+    return {
+      curtoLongo: medianas(dados.troca.curtoLongo, troca),
+      longo: { abrirMs: dados.longo.abrir.ms, ...resumoLongo(dados.longo) },
+    };
   return {
     carga: medianas(dados.carga.medidas, carga),
     curtoCurto: medianas(dados.troca.curtoCurto, troca),
     curtoLongo: medianas(dados.troca.curtoLongo, troca),
     contexto: medianas(dados.troca.contexto, troca),
     teclas: dados.teclas,
-    longo: { nos: dados.longo.nos, heapMB: dados.longo.heapMB, rolar: dados.longo.rolar },
+    longo: resumoLongo(dados.longo),
     ocioso: dados.ocioso,
   };
 }
@@ -239,7 +268,7 @@ try {
   await aba.enviar('Performance.enable');
   const antes = maquina();
   const versao = await avaliar(aba, 'navigator.userAgent');
-  const dados = await cenarios(aba);
+  const dados = SO_LONGO ? await soLongo(aba) : await cenarios(aba);
   const resultado = { url, versao, maquina: { antes, depois: maquina() }, resumo: resumir(dados) };
   writeFileSync(saida, `${JSON.stringify({ ...resultado, dados }, null, 2)}\n`);
   process.stdout.write(`${JSON.stringify(resultado, null, 2)}\n`);
