@@ -7,7 +7,8 @@ import { webGateway } from './src/main/web';
 /**
  * O modo web do renderer (`pnpm dev:web`): a interface do app num navegador comum, servida pelo
  * servidor de desenvolvimento do Vite com o gateway que faz o papel do processo principal. Só
- * desenvolvimento: nem o `electron-vite build` nem o electron-builder leem este arquivo. O build
+ * desenvolvimento: o `electron-vite build` não lê este arquivo, e o `electron-builder.yml` o exclui
+ * do app, junto com o build dele (`out/web`). O build
  * abaixo só roda na medição de desempenho (`.verbo/desempenho/producao.sh`, que o serve pelo `vite
  * preview` com o mesmo gateway): a página deste modo (o Knip a segue) sai em `out/web`, uma pasta só
  * dela, sem esvaziar o resto de `out` (o servidor que o gateway sobe e o renderer do app). Sem
