@@ -18,12 +18,12 @@ export interface PanelProps {
   /**
    * O que fica no fundo (a caixa de mensagem), embaixo da área que rola e fora dela, na mesma
    * coluna do conteúdo (com o lugar da barra de rolagem reservado também, para as larguras baterem):
-   * nada do que rola passa por baixo dele.
+   * nada do que rola passa por baixo dele. Ele entrar ou sair não remonta o que rola: a posição fica.
    */
   readonly footer?: ReactNode;
   /**
    * Abre no fim e acompanha o conteúdo que cresce (uma resposta chegando), enquanto a pessoa estiver
-   * no fim.
+   * no fim; o `footer` entrar ou sair não remonta o que rola, e o acompanhamento segue.
    */
   readonly follow?: boolean;
   /** O que a janela mostra (o chat aberto): quando muda, ela volta ao fim. */
@@ -75,31 +75,31 @@ export function Panel({
     return () => observer.disconnect();
   }, [follow, anchor]);
   const width = reading ? 'mx-auto max-w-3xl ' : '';
-  const scroller = (
-    <main
-      className={`scrollbar-stable min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6${canvas && footer === undefined ? ' bg-canvas' : ''}`}
-      onScroll={(event) => {
-        const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
-        // Escondida (uma aba atrás de outra), a janela não tem altura: não conta como subir.
-        if (clientHeight === 0) return;
-        atEnd.current = scrollHeight - scrollTop - clientHeight < NEAR_END;
-      }}
-      ref={area}
-    >
-      <div className={`${width}flex min-h-full w-full flex-col`} ref={column}>
-        <div className={LAYOUTS[layout]}>{children}</div>
-      </div>
-    </main>
-  );
-  if (footer === undefined) return scroller;
+  // A mesma árvore com e sem `footer`: a caixa sair (um pedido de confirmação no lugar dela) ou
+  // voltar não remonta o que rola, que fica onde estava (e no fim, para quem estava no fim).
   return (
     <div className={`flex min-h-0 min-w-0 flex-1 flex-col${canvas ? ' bg-canvas' : ''}`}>
-      {scroller}
-      <div className="scrollbar-stable shrink-0 overflow-hidden px-6">
-        <div className={`${width}w-full`}>
-          <Footer>{footer}</Footer>
+      <main
+        className="scrollbar-stable min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6"
+        onScroll={(event) => {
+          const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+          // Escondida (uma aba atrás de outra), a janela não tem altura: não conta como subir.
+          if (clientHeight === 0) return;
+          atEnd.current = scrollHeight - scrollTop - clientHeight < NEAR_END;
+        }}
+        ref={area}
+      >
+        <div className={`${width}flex min-h-full w-full flex-col`} ref={column}>
+          <div className={LAYOUTS[layout]}>{children}</div>
         </div>
-      </div>
+      </main>
+      {footer !== undefined && (
+        <div className="scrollbar-stable shrink-0 overflow-hidden px-6">
+          <div className={`${width}w-full`}>
+            <Footer>{footer}</Footer>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
