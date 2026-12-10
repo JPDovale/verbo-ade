@@ -513,6 +513,23 @@ describe('SidebarComponent (chats)', () => {
     ).toStrictEqual(['Olá']);
   });
 
+  test('[CHSIDC-BUS-U98] with the tree folded, the orchestrator is marked while one of its agents is open; shown, only the line of that agent is', () => {
+    document.documentElement.lang = 'en';
+    const { container } = render(
+      <SidebarComponent
+        statusOf={statuses()}
+        crew={{ agents: [REVISOR], rooms: [ROOM] }}
+        chats={[{ ...talk('dele'), parent: 'lider' }, talk('lider')]}
+        onOpen={() => {}}
+        opened={['dele']}
+      />,
+    );
+    const current = () => linesOf(container).map((line) => line.getAttribute('aria-current'));
+    expect(current()).toStrictEqual(['page']);
+    fireEvent.click(within(container).getByRole('button', { name: 'Show who works for it' }));
+    expect(current()).toStrictEqual([null, 'page']);
+  });
+
   test('[CHSIDC-BUS-U07] while the agents and rooms of the place have not come, each chat is a sketch of its size', () => {
     const { container } = render(
       <SidebarComponent

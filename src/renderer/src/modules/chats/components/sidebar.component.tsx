@@ -159,13 +159,27 @@ function Accessory({
 }
 
 /**
+ * Se a linha da conversa fica marcada: ela está aberta ou, com a árvore recolhida (a linha de quem está
+ * aberto escondida), alguém que trabalha para ela está.
+ */
+function marked(
+  { chat, members }: Entry,
+  opened: SidebarProps['opened'],
+  folded: boolean | undefined,
+): boolean {
+  if (opened.includes(chat.id)) return true;
+  return folded === true && members.some((one) => opened.includes(one.id));
+}
+
+/**
  * Um chat na barra: com quem ele conversa (o rosto do agente, a marca da sala ou a do provedor, no
  * estado dele), o título e, embaixo, o agente (com a branch da tarefa), a sala ou o modelo, com o que
  * ele espera da pessoa na frente. À direita, o sinal do estado e o PR da branch dele. Quando ele
  * delegou tarefas, é o orquestrador da sala: o rosto é o dele, o que os outros fazem conta para ele e
  * cada um deles tem a própria linha na árvore embaixo, que começa recolhida e um botão à direita
- * mostra. Enquanto os agentes e as salas do lugar não chegam, o esboço dele, do mesmo tamanho: o rosto
- * e a linha de baixo não trocam na frente da pessoa.
+ * mostra; recolhida, a linha dele fica marcada também quando um deles está aberto. Enquanto os agentes
+ * e as salas do lugar não chegam, o esboço dele, do mesmo tamanho: o rosto e a linha de baixo não
+ * trocam na frente da pessoa.
  */
 function Item({
   entry,
@@ -203,7 +217,7 @@ function Item({
   return (
     <NavItem
       accessory={accessory}
-      active={opened.includes(chat.id)}
+      active={marked(entry, opened, folded)}
       detail={saying === undefined ? detail : `${saying} · ${detail}`}
       emphasis={CALLING.has(status)}
       height="cozy"

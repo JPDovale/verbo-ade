@@ -2809,6 +2809,10 @@
       "spec": "src/renderer/src/modules/chats/components/sidebar.component.business.unit.spec.tsx",
       "assertions": 3
     },
+    "CHSIDC-BUS-U98": {
+      "spec": "src/renderer/src/modules/chats/components/sidebar.component.business.unit.spec.tsx",
+      "assertions": 2
+    },
     "CHSNDH-BUS-U01": {
       "spec": "src/server/modules/chats/handlers/send.handler.business.unit.spec.ts",
       "assertions": 2
