@@ -228,4 +228,21 @@ describe('QueueService', () => {
       value: { pull: OLDEST, repository: 'ana/loja', login: 'Ana' },
     });
   });
+  test('[TGQUEU-BUS-U12] without quota the reading is refused with the resource and the hour, and the queue moves at the first look after the reset', async () => {
+    const quota = {
+      code: 'quota-low',
+      message: 'A cota de REST do GitHub desta conta está no limite do app: volta às 13:00 UTC.',
+    };
+    const w = world({
+      pulls: [
+        { ok: false, error: quota },
+        { ok: true, value: [OLDEST] },
+      ],
+    });
+    expect(await w.queue.execute(QUEUED)).toStrictEqual({ ok: false, error: quota });
+    expect(await w.queue.execute(QUEUED)).toStrictEqual({
+      ok: true,
+      value: { pull: OLDEST, repository: 'ana/loja', login: 'Ana' },
+    });
+  });
 });
