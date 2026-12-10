@@ -32,15 +32,40 @@ export interface TextProps {
    * Dentro de uma linha e cortado, o texto inteiro aparece ao passar o mouse (um nome, uma branch, um
    * comando). Só quando o que se mostra é um texto.
    */
-  readonly whole?: boolean;
+  readonly whole?: boolean | undefined;
   /**
    * Dentro de uma linha, cortado pelo começo: o fim fica à vista (a pasta de um caminho). Cabendo, fica
    * à esquerda, como os outros.
    */
-  readonly tail?: boolean;
+  readonly tail?: boolean | undefined;
 }
 
 const CLAMPS = { 2: 'line-clamp-2', 3: 'line-clamp-3', 4: 'line-clamp-4' } as const;
+
+/**
+ * O texto dentro de uma linha, cortado: inteiro ao passar o mouse, se pedido; pelo começo, com o fim
+ * à vista, se pedido.
+ */
+function Inline({
+  children,
+  className,
+  whole,
+  tail,
+}: Pick<TextProps, 'children' | 'whole' | 'tail'> & { readonly className: string }): ReactElement {
+  const title = whole === true && typeof children === 'string' ? children : undefined;
+  // Da direita para a esquerda, o que não cabe sai pelo começo; o texto dentro segue na ordem dele.
+  if (tail === true)
+    return (
+      <span className={`block min-w-0 truncate text-left ${className}`} dir="rtl" title={title}>
+        <bdi>{children}</bdi>
+      </span>
+    );
+  return (
+    <span className={`min-w-0 truncate ${className}`} title={title}>
+      {children}
+    </span>
+  );
+}
 
 /** Texto, nos tamanhos e tons do tema. */
 export function Text({
@@ -51,23 +76,15 @@ export function Text({
   numeric = false,
   mono = false,
   lines,
-  whole = false,
-  tail = false,
+  whole,
+  tail,
 }: TextProps): ReactElement {
   const className = `${SIZES[size]} ${TONES[tone]}${numeric ? ' tabular-nums' : ''}${mono ? ' font-mono' : ''}`;
-  const title = whole && typeof children === 'string' ? children : undefined;
-  // Da direita para a esquerda, o que não cabe sai pelo começo; o texto dentro segue na ordem dele.
-  if (inline && tail)
-    return (
-      <span className={`block min-w-0 truncate text-left ${className}`} dir="rtl" title={title}>
-        <bdi>{children}</bdi>
-      </span>
-    );
   if (inline)
     return (
-      <span className={`min-w-0 truncate ${className}`} title={title}>
+      <Inline className={className} tail={tail} whole={whole}>
         {children}
-      </span>
+      </Inline>
     );
   return <p className={lines ? `${className} ${CLAMPS[lines]}` : className}>{children}</p>;
 }
