@@ -6,21 +6,13 @@
       "cpu": "12th Gen Intel(R) Core(TM) i5-12400F",
       "nucleos": 12,
       "memoriaGB": 31,
-      "carga": [
-        30.75,
-        29.01,
-        30.79
-      ]
+      "carga": [30.75, 29.01, 30.79]
     },
     "depois": {
       "cpu": "12th Gen Intel(R) Core(TM) i5-12400F",
       "nucleos": 12,
       "memoriaGB": 31,
-      "carga": [
-        36.77,
-        33.81,
-        32.34
-      ]
+      "carga": [36.77, 33.81, 32.34]
     }
   },
   "resumo": {
@@ -67,54 +59,18 @@
       "componentes": 2252,
       "longTasks": 0,
       "renders": [
-        [
-          "?",
-          325
-        ],
-        [
-          "Icon",
-          325
-        ],
-        [
-          "IconButton",
-          212
-        ],
-        [
-          "Stack",
-          135
-        ],
-        [
-          "Spacer",
-          110
-        ],
-        [
-          "Actions$1",
-          101
-        ],
-        [
-          "ArrowUp",
-          101
-        ],
-        [
-          "ComposerComponent",
-          101
-        ],
-        [
-          "FilePicker",
-          101
-        ],
-        [
-          "InputBox",
-          101
-        ],
-        [
-          "Mic",
-          101
-        ],
-        [
-          "Plus",
-          101
-        ]
+        ["?", 325],
+        ["Icon", 325],
+        ["IconButton", 212],
+        ["Stack", 135],
+        ["Spacer", 110],
+        ["Actions$1", 101],
+        ["ArrowUp", 101],
+        ["ComposerComponent", 101],
+        ["FilePicker", 101],
+        ["InputBox", 101],
+        ["Mic", 101],
+        ["Plus", 101]
       ],
       "cpuMs": {
         "TaskDuration": 2401,
@@ -136,54 +92,22 @@
     "ocioso": {
       "commits": 30,
       "componentes": 510,
-      "raizes": [
-        "StatusBarComponent"
-      ],
+      "raizes": ["StatusBarComponent"],
       "chamadas": {
         "machine:usage": 30
       },
       "eventos": {},
       "renders": [
-        [
-          "Text$1",
-          120
-        ],
-        [
-          "Stack",
-          90
-        ],
-        [
-          "Gauge",
-          60
-        ],
-        [
-          "Meter",
-          60
-        ],
-        [
-          "Bar",
-          30
-        ],
-        [
-          "MachineComponent",
-          30
-        ],
-        [
-          "Popover",
-          30
-        ],
-        [
-          "Spacer",
-          30
-        ],
-        [
-          "StatusBarComponent",
-          30
-        ],
-        [
-          "UsageComponent",
-          30
-        ]
+        ["Text$1", 120],
+        ["Stack", 90],
+        ["Gauge", 60],
+        ["Meter", 60],
+        ["Bar", 30],
+        ["MachineComponent", 30],
+        ["Popover", 30],
+        ["Spacer", 30],
+        ["StatusBarComponent", 30],
+        ["UsageComponent", 30]
       ],
       "cpuMs": {
         "TaskDuration": 10371,
@@ -390,54 +314,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              149
-            ],
-            [
-              "Icon",
-              149
-            ],
-            [
-              "IconButton",
-              70
-            ],
-            [
-              "Stack",
-              54
-            ],
-            [
-              "Text$1",
-              38
-            ],
-            [
-              "Copy",
-              24
-            ],
-            [
-              "CopyComponent",
-              24
-            ],
-            [
-              "Entry$1",
-              24
-            ],
-            [
-              "li",
-              24
-            ],
-            [
-              "X",
-              19
-            ],
-            [
-              "Alone",
-              16
-            ],
-            [
-              "Brand",
-              16
-            ]
+            ["?", 149],
+            ["Icon", 149],
+            ["IconButton", 70],
+            ["Stack", 54],
+            ["Text$1", 38],
+            ["Copy", 24],
+            ["CopyComponent", 24],
+            ["Entry$1", 24],
+            ["li", 24],
+            ["X", 19],
+            ["Alone", 16],
+            ["Brand", 16]
           ]
         },
         {
@@ -456,54 +344,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              149
-            ],
-            [
-              "Icon",
-              149
-            ],
-            [
-              "IconButton",
-              70
-            ],
-            [
-              "Stack",
-              54
-            ],
-            [
-              "Text$1",
-              38
-            ],
-            [
-              "Copy",
-              24
-            ],
-            [
-              "CopyComponent",
-              24
-            ],
-            [
-              "Entry$1",
-              24
-            ],
-            [
-              "li",
-              24
-            ],
-            [
-              "X",
-              19
-            ],
-            [
-              "Alone",
-              16
-            ],
-            [
-              "Brand",
-              16
-            ]
+            ["?", 149],
+            ["Icon", 149],
+            ["IconButton", 70],
+            ["Stack", 54],
+            ["Text$1", 38],
+            ["Copy", 24],
+            ["CopyComponent", 24],
+            ["Entry$1", 24],
+            ["li", 24],
+            ["X", 19],
+            ["Alone", 16],
+            ["Brand", 16]
           ]
         },
         {
@@ -522,54 +374,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              149
-            ],
-            [
-              "Icon",
-              149
-            ],
-            [
-              "IconButton",
-              70
-            ],
-            [
-              "Stack",
-              54
-            ],
-            [
-              "Text$1",
-              38
-            ],
-            [
-              "Copy",
-              24
-            ],
-            [
-              "CopyComponent",
-              24
-            ],
-            [
-              "Entry$1",
-              24
-            ],
-            [
-              "li",
-              24
-            ],
-            [
-              "X",
-              19
-            ],
-            [
-              "Alone",
-              16
-            ],
-            [
-              "Brand",
-              16
-            ]
+            ["?", 149],
+            ["Icon", 149],
+            ["IconButton", 70],
+            ["Stack", 54],
+            ["Text$1", 38],
+            ["Copy", 24],
+            ["CopyComponent", 24],
+            ["Entry$1", 24],
+            ["li", 24],
+            ["X", 19],
+            ["Alone", 16],
+            ["Brand", 16]
           ]
         },
         {
@@ -588,54 +404,18 @@
             "machine:usage": 2
           },
           "renders": [
-            [
-              "?",
-              149
-            ],
-            [
-              "Icon",
-              149
-            ],
-            [
-              "IconButton",
-              70
-            ],
-            [
-              "Stack",
-              57
-            ],
-            [
-              "Text$1",
-              42
-            ],
-            [
-              "Copy",
-              24
-            ],
-            [
-              "CopyComponent",
-              24
-            ],
-            [
-              "Entry$1",
-              24
-            ],
-            [
-              "li",
-              24
-            ],
-            [
-              "X",
-              19
-            ],
-            [
-              "Spacer",
-              17
-            ],
-            [
-              "Alone",
-              16
-            ]
+            ["?", 149],
+            ["Icon", 149],
+            ["IconButton", 70],
+            ["Stack", 57],
+            ["Text$1", 42],
+            ["Copy", 24],
+            ["CopyComponent", 24],
+            ["Entry$1", 24],
+            ["li", 24],
+            ["X", 19],
+            ["Spacer", 17],
+            ["Alone", 16]
           ]
         },
         {
@@ -654,54 +434,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              149
-            ],
-            [
-              "Icon",
-              149
-            ],
-            [
-              "IconButton",
-              70
-            ],
-            [
-              "Stack",
-              54
-            ],
-            [
-              "Text$1",
-              38
-            ],
-            [
-              "Copy",
-              24
-            ],
-            [
-              "CopyComponent",
-              24
-            ],
-            [
-              "Entry$1",
-              24
-            ],
-            [
-              "li",
-              24
-            ],
-            [
-              "X",
-              19
-            ],
-            [
-              "Alone",
-              16
-            ],
-            [
-              "Brand",
-              16
-            ]
+            ["?", 149],
+            ["Icon", 149],
+            ["IconButton", 70],
+            ["Stack", 54],
+            ["Text$1", 38],
+            ["Copy", 24],
+            ["CopyComponent", 24],
+            ["Entry$1", 24],
+            ["li", 24],
+            ["X", 19],
+            ["Alone", 16],
+            ["Brand", 16]
           ]
         },
         {
@@ -720,54 +464,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              149
-            ],
-            [
-              "Icon",
-              149
-            ],
-            [
-              "IconButton",
-              70
-            ],
-            [
-              "Stack",
-              54
-            ],
-            [
-              "Text$1",
-              38
-            ],
-            [
-              "Copy",
-              24
-            ],
-            [
-              "CopyComponent",
-              24
-            ],
-            [
-              "Entry$1",
-              24
-            ],
-            [
-              "li",
-              24
-            ],
-            [
-              "X",
-              19
-            ],
-            [
-              "Alone",
-              16
-            ],
-            [
-              "Brand",
-              16
-            ]
+            ["?", 149],
+            ["Icon", 149],
+            ["IconButton", 70],
+            ["Stack", 54],
+            ["Text$1", 38],
+            ["Copy", 24],
+            ["CopyComponent", 24],
+            ["Entry$1", 24],
+            ["li", 24],
+            ["X", 19],
+            ["Alone", 16],
+            ["Brand", 16]
           ]
         },
         {
@@ -786,54 +494,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              149
-            ],
-            [
-              "Icon",
-              149
-            ],
-            [
-              "IconButton",
-              70
-            ],
-            [
-              "Stack",
-              54
-            ],
-            [
-              "Text$1",
-              38
-            ],
-            [
-              "Copy",
-              24
-            ],
-            [
-              "CopyComponent",
-              24
-            ],
-            [
-              "Entry$1",
-              24
-            ],
-            [
-              "li",
-              24
-            ],
-            [
-              "X",
-              19
-            ],
-            [
-              "Alone",
-              16
-            ],
-            [
-              "Brand",
-              16
-            ]
+            ["?", 149],
+            ["Icon", 149],
+            ["IconButton", 70],
+            ["Stack", 54],
+            ["Text$1", 38],
+            ["Copy", 24],
+            ["CopyComponent", 24],
+            ["Entry$1", 24],
+            ["li", 24],
+            ["X", 19],
+            ["Alone", 16],
+            ["Brand", 16]
           ]
         },
         {
@@ -852,54 +524,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              149
-            ],
-            [
-              "Icon",
-              149
-            ],
-            [
-              "IconButton",
-              70
-            ],
-            [
-              "Stack",
-              54
-            ],
-            [
-              "Text$1",
-              38
-            ],
-            [
-              "Copy",
-              24
-            ],
-            [
-              "CopyComponent",
-              24
-            ],
-            [
-              "Entry$1",
-              24
-            ],
-            [
-              "li",
-              24
-            ],
-            [
-              "X",
-              19
-            ],
-            [
-              "Alone",
-              16
-            ],
-            [
-              "Brand",
-              16
-            ]
+            ["?", 149],
+            ["Icon", 149],
+            ["IconButton", 70],
+            ["Stack", 54],
+            ["Text$1", 38],
+            ["Copy", 24],
+            ["CopyComponent", 24],
+            ["Entry$1", 24],
+            ["li", 24],
+            ["X", 19],
+            ["Alone", 16],
+            ["Brand", 16]
           ]
         },
         {
@@ -918,54 +554,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              149
-            ],
-            [
-              "Icon",
-              149
-            ],
-            [
-              "IconButton",
-              70
-            ],
-            [
-              "Stack",
-              54
-            ],
-            [
-              "Text$1",
-              38
-            ],
-            [
-              "Copy",
-              24
-            ],
-            [
-              "CopyComponent",
-              24
-            ],
-            [
-              "Entry$1",
-              24
-            ],
-            [
-              "li",
-              24
-            ],
-            [
-              "X",
-              19
-            ],
-            [
-              "Alone",
-              16
-            ],
-            [
-              "Brand",
-              16
-            ]
+            ["?", 149],
+            ["Icon", 149],
+            ["IconButton", 70],
+            ["Stack", 54],
+            ["Text$1", 38],
+            ["Copy", 24],
+            ["CopyComponent", 24],
+            ["Entry$1", 24],
+            ["li", 24],
+            ["X", 19],
+            ["Alone", 16],
+            ["Brand", 16]
           ]
         },
         {
@@ -984,54 +584,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              149
-            ],
-            [
-              "Icon",
-              149
-            ],
-            [
-              "IconButton",
-              70
-            ],
-            [
-              "Stack",
-              54
-            ],
-            [
-              "Text$1",
-              38
-            ],
-            [
-              "Copy",
-              24
-            ],
-            [
-              "CopyComponent",
-              24
-            ],
-            [
-              "Entry$1",
-              24
-            ],
-            [
-              "li",
-              24
-            ],
-            [
-              "X",
-              19
-            ],
-            [
-              "Alone",
-              16
-            ],
-            [
-              "Brand",
-              16
-            ]
+            ["?", 149],
+            ["Icon", 149],
+            ["IconButton", 70],
+            ["Stack", 54],
+            ["Text$1", 38],
+            ["Copy", 24],
+            ["CopyComponent", 24],
+            ["Entry$1", 24],
+            ["li", 24],
+            ["X", 19],
+            ["Alone", 16],
+            ["Brand", 16]
           ]
         }
       ],
@@ -1052,54 +616,18 @@
             "machine:usage": 3
           },
           "renders": [
-            [
-              "?",
-              3324
-            ],
-            [
-              "Icon",
-              3324
-            ],
-            [
-              "Stack",
-              2041
-            ],
-            [
-              "IconButton",
-              1264
-            ],
-            [
-              "Copy",
-              1212
-            ],
-            [
-              "CopyComponent",
-              1212
-            ],
-            [
-              "Entry$1",
-              1212
-            ],
-            [
-              "li",
-              1212
-            ],
-            [
-              "ChevronRight",
-              808
-            ],
-            [
-              "td",
-              808
-            ],
-            [
-              "th",
-              808
-            ],
-            [
-              "tr",
-              808
-            ]
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2041],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
           ]
         },
         {
@@ -1118,54 +646,18 @@
             "machine:usage": 2
           },
           "renders": [
-            [
-              "?",
-              3324
-            ],
-            [
-              "Icon",
-              3324
-            ],
-            [
-              "Stack",
-              2038
-            ],
-            [
-              "IconButton",
-              1264
-            ],
-            [
-              "Copy",
-              1212
-            ],
-            [
-              "CopyComponent",
-              1212
-            ],
-            [
-              "Entry$1",
-              1212
-            ],
-            [
-              "li",
-              1212
-            ],
-            [
-              "ChevronRight",
-              808
-            ],
-            [
-              "td",
-              808
-            ],
-            [
-              "th",
-              808
-            ],
-            [
-              "tr",
-              808
-            ]
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
           ]
         },
         {
@@ -1184,54 +676,18 @@
             "machine:usage": 2
           },
           "renders": [
-            [
-              "?",
-              3324
-            ],
-            [
-              "Icon",
-              3324
-            ],
-            [
-              "Stack",
-              2038
-            ],
-            [
-              "IconButton",
-              1264
-            ],
-            [
-              "Copy",
-              1212
-            ],
-            [
-              "CopyComponent",
-              1212
-            ],
-            [
-              "Entry$1",
-              1212
-            ],
-            [
-              "li",
-              1212
-            ],
-            [
-              "ChevronRight",
-              808
-            ],
-            [
-              "td",
-              808
-            ],
-            [
-              "th",
-              808
-            ],
-            [
-              "tr",
-              808
-            ]
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
           ]
         },
         {
@@ -1250,54 +706,18 @@
             "machine:usage": 2
           },
           "renders": [
-            [
-              "?",
-              3324
-            ],
-            [
-              "Icon",
-              3324
-            ],
-            [
-              "Stack",
-              2038
-            ],
-            [
-              "IconButton",
-              1264
-            ],
-            [
-              "Copy",
-              1212
-            ],
-            [
-              "CopyComponent",
-              1212
-            ],
-            [
-              "Entry$1",
-              1212
-            ],
-            [
-              "li",
-              1212
-            ],
-            [
-              "ChevronRight",
-              808
-            ],
-            [
-              "td",
-              808
-            ],
-            [
-              "th",
-              808
-            ],
-            [
-              "tr",
-              808
-            ]
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
           ]
         },
         {
@@ -1316,54 +736,18 @@
             "machine:usage": 2
           },
           "renders": [
-            [
-              "?",
-              3324
-            ],
-            [
-              "Icon",
-              3324
-            ],
-            [
-              "Stack",
-              2038
-            ],
-            [
-              "IconButton",
-              1264
-            ],
-            [
-              "Copy",
-              1212
-            ],
-            [
-              "CopyComponent",
-              1212
-            ],
-            [
-              "Entry$1",
-              1212
-            ],
-            [
-              "li",
-              1212
-            ],
-            [
-              "ChevronRight",
-              808
-            ],
-            [
-              "td",
-              808
-            ],
-            [
-              "th",
-              808
-            ],
-            [
-              "tr",
-              808
-            ]
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
           ]
         },
         {
@@ -1382,54 +766,18 @@
             "machine:usage": 2
           },
           "renders": [
-            [
-              "?",
-              3324
-            ],
-            [
-              "Icon",
-              3324
-            ],
-            [
-              "Stack",
-              2038
-            ],
-            [
-              "IconButton",
-              1264
-            ],
-            [
-              "Copy",
-              1212
-            ],
-            [
-              "CopyComponent",
-              1212
-            ],
-            [
-              "Entry$1",
-              1212
-            ],
-            [
-              "li",
-              1212
-            ],
-            [
-              "ChevronRight",
-              808
-            ],
-            [
-              "td",
-              808
-            ],
-            [
-              "th",
-              808
-            ],
-            [
-              "tr",
-              808
-            ]
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
           ]
         },
         {
@@ -1448,54 +796,18 @@
             "machine:usage": 2
           },
           "renders": [
-            [
-              "?",
-              3324
-            ],
-            [
-              "Icon",
-              3324
-            ],
-            [
-              "Stack",
-              2038
-            ],
-            [
-              "IconButton",
-              1264
-            ],
-            [
-              "Copy",
-              1212
-            ],
-            [
-              "CopyComponent",
-              1212
-            ],
-            [
-              "Entry$1",
-              1212
-            ],
-            [
-              "li",
-              1212
-            ],
-            [
-              "ChevronRight",
-              808
-            ],
-            [
-              "td",
-              808
-            ],
-            [
-              "th",
-              808
-            ],
-            [
-              "tr",
-              808
-            ]
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
           ]
         },
         {
@@ -1514,54 +826,18 @@
             "machine:usage": 3
           },
           "renders": [
-            [
-              "?",
-              3324
-            ],
-            [
-              "Icon",
-              3324
-            ],
-            [
-              "Stack",
-              2041
-            ],
-            [
-              "IconButton",
-              1264
-            ],
-            [
-              "Copy",
-              1212
-            ],
-            [
-              "CopyComponent",
-              1212
-            ],
-            [
-              "Entry$1",
-              1212
-            ],
-            [
-              "li",
-              1212
-            ],
-            [
-              "ChevronRight",
-              808
-            ],
-            [
-              "td",
-              808
-            ],
-            [
-              "th",
-              808
-            ],
-            [
-              "tr",
-              808
-            ]
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2041],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
           ]
         },
         {
@@ -1580,54 +856,18 @@
             "machine:usage": 2
           },
           "renders": [
-            [
-              "?",
-              3324
-            ],
-            [
-              "Icon",
-              3324
-            ],
-            [
-              "Stack",
-              2038
-            ],
-            [
-              "IconButton",
-              1264
-            ],
-            [
-              "Copy",
-              1212
-            ],
-            [
-              "CopyComponent",
-              1212
-            ],
-            [
-              "Entry$1",
-              1212
-            ],
-            [
-              "li",
-              1212
-            ],
-            [
-              "ChevronRight",
-              808
-            ],
-            [
-              "td",
-              808
-            ],
-            [
-              "th",
-              808
-            ],
-            [
-              "tr",
-              808
-            ]
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
           ]
         },
         {
@@ -1646,54 +886,18 @@
             "machine:usage": 2
           },
           "renders": [
-            [
-              "?",
-              3324
-            ],
-            [
-              "Icon",
-              3324
-            ],
-            [
-              "Stack",
-              2038
-            ],
-            [
-              "IconButton",
-              1264
-            ],
-            [
-              "Copy",
-              1212
-            ],
-            [
-              "CopyComponent",
-              1212
-            ],
-            [
-              "Entry$1",
-              1212
-            ],
-            [
-              "li",
-              1212
-            ],
-            [
-              "ChevronRight",
-              808
-            ],
-            [
-              "td",
-              808
-            ],
-            [
-              "th",
-              808
-            ],
-            [
-              "tr",
-              808
-            ]
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
           ]
         }
       ],
@@ -1716,54 +920,18 @@
             "machine:usage": 2
           },
           "renders": [
-            [
-              "?",
-              180
-            ],
-            [
-              "Icon",
-              180
-            ],
-            [
-              "IconButton",
-              83
-            ],
-            [
-              "Stack",
-              62
-            ],
-            [
-              "Text$1",
-              50
-            ],
-            [
-              "Name",
-              42
-            ],
-            [
-              "NavItem",
-              42
-            ],
-            [
-              "Alone",
-              33
-            ],
-            [
-              "Brand",
-              33
-            ],
-            [
-              "FaceComponent",
-              33
-            ],
-            [
-              "Item",
-              30
-            ],
-            [
-              "Area",
-              25
-            ]
+            ["?", 180],
+            ["Icon", 180],
+            ["IconButton", 83],
+            ["Stack", 62],
+            ["Text$1", 50],
+            ["Name", 42],
+            ["NavItem", 42],
+            ["Alone", 33],
+            ["Brand", 33],
+            ["FaceComponent", 33],
+            ["Item", 30],
+            ["Area", 25]
           ]
         },
         {
@@ -1784,54 +952,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              120
-            ],
-            [
-              "Icon",
-              120
-            ],
-            [
-              "IconButton",
-              54
-            ],
-            [
-              "Stack",
-              39
-            ],
-            [
-              "Name",
-              33
-            ],
-            [
-              "NavItem",
-              33
-            ],
-            [
-              "Text$1",
-              30
-            ],
-            [
-              "Alone",
-              26
-            ],
-            [
-              "Brand",
-              26
-            ],
-            [
-              "FaceComponent",
-              26
-            ],
-            [
-              "Item",
-              24
-            ],
-            [
-              "Tree",
-              18
-            ]
+            ["?", 120],
+            ["Icon", 120],
+            ["IconButton", 54],
+            ["Stack", 39],
+            ["Name", 33],
+            ["NavItem", 33],
+            ["Text$1", 30],
+            ["Alone", 26],
+            ["Brand", 26],
+            ["FaceComponent", 26],
+            ["Item", 24],
+            ["Tree", 18]
           ]
         },
         {
@@ -1852,54 +984,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              120
-            ],
-            [
-              "Icon",
-              120
-            ],
-            [
-              "IconButton",
-              54
-            ],
-            [
-              "Stack",
-              39
-            ],
-            [
-              "Name",
-              33
-            ],
-            [
-              "NavItem",
-              33
-            ],
-            [
-              "Text$1",
-              30
-            ],
-            [
-              "Alone",
-              26
-            ],
-            [
-              "Brand",
-              26
-            ],
-            [
-              "FaceComponent",
-              26
-            ],
-            [
-              "Item",
-              24
-            ],
-            [
-              "Tree",
-              18
-            ]
+            ["?", 120],
+            ["Icon", 120],
+            ["IconButton", 54],
+            ["Stack", 39],
+            ["Name", 33],
+            ["NavItem", 33],
+            ["Text$1", 30],
+            ["Alone", 26],
+            ["Brand", 26],
+            ["FaceComponent", 26],
+            ["Item", 24],
+            ["Tree", 18]
           ]
         },
         {
@@ -1920,54 +1016,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              120
-            ],
-            [
-              "Icon",
-              120
-            ],
-            [
-              "IconButton",
-              54
-            ],
-            [
-              "Stack",
-              39
-            ],
-            [
-              "Name",
-              33
-            ],
-            [
-              "NavItem",
-              33
-            ],
-            [
-              "Text$1",
-              30
-            ],
-            [
-              "Alone",
-              26
-            ],
-            [
-              "Brand",
-              26
-            ],
-            [
-              "FaceComponent",
-              26
-            ],
-            [
-              "Item",
-              24
-            ],
-            [
-              "Tree",
-              18
-            ]
+            ["?", 120],
+            ["Icon", 120],
+            ["IconButton", 54],
+            ["Stack", 39],
+            ["Name", 33],
+            ["NavItem", 33],
+            ["Text$1", 30],
+            ["Alone", 26],
+            ["Brand", 26],
+            ["FaceComponent", 26],
+            ["Item", 24],
+            ["Tree", 18]
           ]
         },
         {
@@ -1988,54 +1048,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              120
-            ],
-            [
-              "Icon",
-              120
-            ],
-            [
-              "IconButton",
-              54
-            ],
-            [
-              "Stack",
-              39
-            ],
-            [
-              "Name",
-              33
-            ],
-            [
-              "NavItem",
-              33
-            ],
-            [
-              "Text$1",
-              30
-            ],
-            [
-              "Alone",
-              26
-            ],
-            [
-              "Brand",
-              26
-            ],
-            [
-              "FaceComponent",
-              26
-            ],
-            [
-              "Item",
-              24
-            ],
-            [
-              "Tree",
-              18
-            ]
+            ["?", 120],
+            ["Icon", 120],
+            ["IconButton", 54],
+            ["Stack", 39],
+            ["Name", 33],
+            ["NavItem", 33],
+            ["Text$1", 30],
+            ["Alone", 26],
+            ["Brand", 26],
+            ["FaceComponent", 26],
+            ["Item", 24],
+            ["Tree", 18]
           ]
         },
         {
@@ -2056,54 +1080,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              120
-            ],
-            [
-              "Icon",
-              120
-            ],
-            [
-              "IconButton",
-              54
-            ],
-            [
-              "Stack",
-              39
-            ],
-            [
-              "Name",
-              33
-            ],
-            [
-              "NavItem",
-              33
-            ],
-            [
-              "Text$1",
-              30
-            ],
-            [
-              "Alone",
-              26
-            ],
-            [
-              "Brand",
-              26
-            ],
-            [
-              "FaceComponent",
-              26
-            ],
-            [
-              "Item",
-              24
-            ],
-            [
-              "Tree",
-              18
-            ]
+            ["?", 120],
+            ["Icon", 120],
+            ["IconButton", 54],
+            ["Stack", 39],
+            ["Name", 33],
+            ["NavItem", 33],
+            ["Text$1", 30],
+            ["Alone", 26],
+            ["Brand", 26],
+            ["FaceComponent", 26],
+            ["Item", 24],
+            ["Tree", 18]
           ]
         },
         {
@@ -2124,54 +1112,18 @@
             "machine:usage": 2
           },
           "renders": [
-            [
-              "?",
-              120
-            ],
-            [
-              "Icon",
-              120
-            ],
-            [
-              "IconButton",
-              54
-            ],
-            [
-              "Stack",
-              42
-            ],
-            [
-              "Text$1",
-              34
-            ],
-            [
-              "Name",
-              33
-            ],
-            [
-              "NavItem",
-              33
-            ],
-            [
-              "Alone",
-              26
-            ],
-            [
-              "Brand",
-              26
-            ],
-            [
-              "FaceComponent",
-              26
-            ],
-            [
-              "Item",
-              24
-            ],
-            [
-              "Tree",
-              18
-            ]
+            ["?", 120],
+            ["Icon", 120],
+            ["IconButton", 54],
+            ["Stack", 42],
+            ["Text$1", 34],
+            ["Name", 33],
+            ["NavItem", 33],
+            ["Alone", 26],
+            ["Brand", 26],
+            ["FaceComponent", 26],
+            ["Item", 24],
+            ["Tree", 18]
           ]
         },
         {
@@ -2192,54 +1144,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              120
-            ],
-            [
-              "Icon",
-              120
-            ],
-            [
-              "IconButton",
-              54
-            ],
-            [
-              "Stack",
-              39
-            ],
-            [
-              "Name",
-              33
-            ],
-            [
-              "NavItem",
-              33
-            ],
-            [
-              "Text$1",
-              30
-            ],
-            [
-              "Alone",
-              26
-            ],
-            [
-              "Brand",
-              26
-            ],
-            [
-              "FaceComponent",
-              26
-            ],
-            [
-              "Item",
-              24
-            ],
-            [
-              "Tree",
-              18
-            ]
+            ["?", 120],
+            ["Icon", 120],
+            ["IconButton", 54],
+            ["Stack", 39],
+            ["Name", 33],
+            ["NavItem", 33],
+            ["Text$1", 30],
+            ["Alone", 26],
+            ["Brand", 26],
+            ["FaceComponent", 26],
+            ["Item", 24],
+            ["Tree", 18]
           ]
         },
         {
@@ -2260,54 +1176,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              120
-            ],
-            [
-              "Icon",
-              120
-            ],
-            [
-              "IconButton",
-              54
-            ],
-            [
-              "Stack",
-              39
-            ],
-            [
-              "Name",
-              33
-            ],
-            [
-              "NavItem",
-              33
-            ],
-            [
-              "Text$1",
-              30
-            ],
-            [
-              "Alone",
-              26
-            ],
-            [
-              "Brand",
-              26
-            ],
-            [
-              "FaceComponent",
-              26
-            ],
-            [
-              "Item",
-              24
-            ],
-            [
-              "Tree",
-              18
-            ]
+            ["?", 120],
+            ["Icon", 120],
+            ["IconButton", 54],
+            ["Stack", 39],
+            ["Name", 33],
+            ["NavItem", 33],
+            ["Text$1", 30],
+            ["Alone", 26],
+            ["Brand", 26],
+            ["FaceComponent", 26],
+            ["Item", 24],
+            ["Tree", 18]
           ]
         },
         {
@@ -2328,54 +1208,18 @@
             "machine:usage": 1
           },
           "renders": [
-            [
-              "?",
-              123
-            ],
-            [
-              "Icon",
-              123
-            ],
-            [
-              "IconButton",
-              54
-            ],
-            [
-              "Name",
-              42
-            ],
-            [
-              "NavItem",
-              42
-            ],
-            [
-              "Stack",
-              39
-            ],
-            [
-              "Alone",
-              32
-            ],
-            [
-              "Brand",
-              32
-            ],
-            [
-              "FaceComponent",
-              32
-            ],
-            [
-              "Item",
-              30
-            ],
-            [
-              "Text$1",
-              30
-            ],
-            [
-              "Tree",
-              24
-            ]
+            ["?", 123],
+            ["Icon", 123],
+            ["IconButton", 54],
+            ["Name", 42],
+            ["NavItem", 42],
+            ["Stack", 39],
+            ["Alone", 32],
+            ["Brand", 32],
+            ["FaceComponent", 32],
+            ["Item", 30],
+            ["Text$1", 30],
+            ["Tree", 24]
           ]
         }
       ]
@@ -2390,54 +1234,18 @@
       "componentes": 2252,
       "longTasks": 0,
       "renders": [
-        [
-          "?",
-          325
-        ],
-        [
-          "Icon",
-          325
-        ],
-        [
-          "IconButton",
-          212
-        ],
-        [
-          "Stack",
-          135
-        ],
-        [
-          "Spacer",
-          110
-        ],
-        [
-          "Actions$1",
-          101
-        ],
-        [
-          "ArrowUp",
-          101
-        ],
-        [
-          "ComposerComponent",
-          101
-        ],
-        [
-          "FilePicker",
-          101
-        ],
-        [
-          "InputBox",
-          101
-        ],
-        [
-          "Mic",
-          101
-        ],
-        [
-          "Plus",
-          101
-        ]
+        ["?", 325],
+        ["Icon", 325],
+        ["IconButton", 212],
+        ["Stack", 135],
+        ["Spacer", 110],
+        ["Actions$1", 101],
+        ["ArrowUp", 101],
+        ["ComposerComponent", 101],
+        ["FilePicker", 101],
+        ["InputBox", 101],
+        ["Mic", 101],
+        ["Plus", 101]
       ],
       "cpuMs": {
         "TaskDuration": 2401,
@@ -2464,54 +1272,18 @@
           "chats:seen": 1
         },
         "renders": [
-          [
-            "?",
-            3329
-          ],
-          [
-            "Icon",
-            3329
-          ],
-          [
-            "Stack",
-            2043
-          ],
-          [
-            "IconButton",
-            1266
-          ],
-          [
-            "Copy",
-            1212
-          ],
-          [
-            "CopyComponent",
-            1212
-          ],
-          [
-            "Entry$1",
-            1212
-          ],
-          [
-            "li",
-            1212
-          ],
-          [
-            "ChevronRight",
-            808
-          ],
-          [
-            "td",
-            808
-          ],
-          [
-            "th",
-            808
-          ],
-          [
-            "tr",
-            808
-          ]
+          ["?", 3329],
+          ["Icon", 3329],
+          ["Stack", 2043],
+          ["IconButton", 1266],
+          ["Copy", 1212],
+          ["CopyComponent", 1212],
+          ["Entry$1", 1212],
+          ["li", 1212],
+          ["ChevronRight", 808],
+          ["td", 808],
+          ["th", 808],
+          ["tr", 808]
         ]
       },
       "nos": 18675,
@@ -2526,54 +1298,22 @@
     "ocioso": {
       "commits": 30,
       "componentes": 510,
-      "raizes": [
-        "StatusBarComponent"
-      ],
+      "raizes": ["StatusBarComponent"],
       "chamadas": {
         "machine:usage": 30
       },
       "eventos": {},
       "renders": [
-        [
-          "Text$1",
-          120
-        ],
-        [
-          "Stack",
-          90
-        ],
-        [
-          "Gauge",
-          60
-        ],
-        [
-          "Meter",
-          60
-        ],
-        [
-          "Bar",
-          30
-        ],
-        [
-          "MachineComponent",
-          30
-        ],
-        [
-          "Popover",
-          30
-        ],
-        [
-          "Spacer",
-          30
-        ],
-        [
-          "StatusBarComponent",
-          30
-        ],
-        [
-          "UsageComponent",
-          30
-        ]
+        ["Text$1", 120],
+        ["Stack", 90],
+        ["Gauge", 60],
+        ["Meter", 60],
+        ["Bar", 30],
+        ["MachineComponent", 30],
+        ["Popover", 30],
+        ["Spacer", 30],
+        ["StatusBarComponent", 30],
+        ["UsageComponent", 30]
       ],
       "cpuMs": {
         "TaskDuration": 10371,
