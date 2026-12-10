@@ -250,4 +250,41 @@ describe('LanesRepository', () => {
       { name: 'commands:changed', data: { project: OTHER } },
     ]);
   });
+
+  test('[CMLANR-BUS-U14] the limit of the machine falls to none by limit (the file gone or unreadable): the leave of a command brings up the one that waited for the machine in another project', async () => {
+    const lanes = new LanesRepository();
+    const order: string[] = [];
+    lanes.limit(1);
+    track(lanes.enter(PROJECT, '1/a', command('a'), 1), order, 'a');
+    track(lanes.enter(OTHER, '2/b', command('b'), 1), order, 'b');
+    await flush();
+    expect(lanes.view(OTHER)).toStrictEqual({
+      running: [],
+      waiting: [{ ...command('b'), waitsFor: 'machine' }],
+    });
+    lanes.limit(null);
+    lanes.leave(PROJECT, '1/a', 1);
+    await flush();
+    expect(order).toStrictEqual(['a', 'b']);
+    expect(lanes.view(OTHER)).toStrictEqual({ running: [command('b')], waiting: [] });
+  });
+
+  test('[CMLANR-BUS-U15] a new limit of the machine read at a command wakes the ones waiting at once, and the same limit again moves nothing', async () => {
+    const lanes = new LanesRepository();
+    const order: string[] = [];
+    lanes.limit(1);
+    track(lanes.enter(PROJECT, '1/a', command('a'), 2), order, 'a');
+    track(lanes.enter(OTHER, '2/b', command('b'), 2), order, 'b');
+    track(lanes.enter(THIRD, '3/c', command('c'), 2), order, 'c');
+    lanes.limit(1);
+    await flush();
+    expect(order).toStrictEqual(['a']);
+    lanes.limit(2);
+    await flush();
+    expect(order).toStrictEqual(['a', 'b']);
+    expect(lanes.view(THIRD)).toStrictEqual({
+      running: [],
+      waiting: [{ ...command('c'), waitsFor: 'machine' }],
+    });
+  });
 });

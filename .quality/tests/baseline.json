@@ -3509,6 +3509,14 @@
       "spec": "src/server/modules/commands/repositories/lanes.repository.business.unit.spec.ts",
       "assertions": 3
     },
+    "CMLANR-BUS-U14": {
+      "spec": "src/server/modules/commands/repositories/lanes.repository.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "CMLANR-BUS-U15": {
+      "spec": "src/server/modules/commands/repositories/lanes.repository.business.unit.spec.ts",
+      "assertions": 3
+    },
     "CMLSTC-BUS-U01": {
       "spec": "src/renderer/src/modules/commands/components/list.component.business.unit.spec.tsx",
       "assertions": 1

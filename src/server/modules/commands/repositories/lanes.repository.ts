@@ -48,9 +48,14 @@ export class LanesRepository {
     return String(this.turns);
   }
 
-  /** Guarda o limite de comandos da máquina (relido a cada comando), sem andar com as filas. */
+  /**
+   * O limite de comandos da máquina, relido a cada comando. Quando ele muda (outro número, ou sem
+   * limite porque o `machine.yaml` sumiu ou não vale), as filas andam como numa mudança pela
+   * interface: ninguém fica preso esperando uma vaga da máquina que não existe mais.
+   */
   limit(machine: number | null): void {
-    this.machine = machine;
+    if (machine === this.machine) return;
+    this.wake(machine);
   }
 
   /** Entra na fila do projeto: resolve quando o comando pode rodar. */
