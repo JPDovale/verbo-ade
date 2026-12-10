@@ -99,7 +99,7 @@ describe('TitleBarComponent', () => {
     expect(mark.parentElement).toBe(bar?.children[0]);
     expect(mark.getAttribute('aria-label')).toBe('Verbo ADE');
     expect(mark.getAttribute('class')).toBe('shrink-0 fill-current text-text size-4');
-    expect(bar?.children[1]?.className).toBe('flex-1');
+    expect(bar?.children[1]?.className).toBe('min-w-16 flex-1');
     expect(bar?.children[2]?.className).toBe('flex flex-row gap-0.5 items-center');
     expect(bar?.textContent).toBe('');
     expect(controlsOf(container)).toStrictEqual([minimize, maximize, close]);
@@ -211,8 +211,9 @@ describe('TitleBarComponent', () => {
       'DIV',
     ]);
     expect(brand?.lastElementChild).toBe(strip);
-    // O grupo encolhe com a janela: a faixa rola de lado, e os controles ficam na tela.
-    expect(brand?.className.split(' ').slice(-2)).toStrictEqual(['min-w-0', 'flex-1']);
+    // O grupo só encolhe (a faixa rola de lado); o resto fica com o espaço que arrasta a janela.
+    expect(brand?.className.split(' ').at(-1)).toBe('min-w-0');
+    expect(brand?.nextElementSibling?.className).toBe('min-w-16 flex-1');
     expect(
       within(strip)
         .getAllByRole('button')

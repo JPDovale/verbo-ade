@@ -25,11 +25,11 @@ export function TitleBarComponent({
   const wording = useWording();
   return (
     <Bar orientation="horizontal">
-      <Stack direction="row" fill gap="small">
+      <Stack direction="row" gap="small" shrink>
         <Emblem description={text.product} size="small" />
         {contexts}
       </Stack>
-      <Spacer />
+      <Spacer variant="grip" />
       {update.ready !== null && (
         <IconButton
           icon="update"
