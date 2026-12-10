@@ -94,6 +94,7 @@ function world(
   recipe = RECIPE,
   quick: Readonly<Record<string, number>> = { 'pnpm install': 0 },
   broken: readonly string[] = [],
+  machine: number | null = null,
 ) {
   const project = join(folder(), 'loja');
   const copies = folder();
@@ -138,6 +139,7 @@ function world(
   const slots = new SlotService(git, new FsAdapter(copies), records, clock);
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
+  queue.readMachine(() => machine);
   const enqueue = new EnqueueService(
     git,
     recipes,
@@ -155,7 +157,8 @@ function world(
   const board = new ListService(queue, recipes);
   const log = new LogService(queue, runs, locate);
   const wait = new WaitService(queue);
-  const tools = new TestToolsService(request, new FollowService(wait, cancel, queue), board, git);
+  const follow = new FollowService(wait, cancel, queue);
+  const tools = new TestToolsService(request, follow, board, git);
   return {
     project,
     copies,
@@ -430,5 +433,23 @@ describe('TestToolsService', () => {
       `Execução t-t4: running\nCódigo: main (foto foto-3), em ${w.project}\nVaga: 1\nAinda vão rodar: unit, e2e`,
     );
     expect(w.queue.get('t-t4')?.fresh).toBe(true);
+  });
+
+  test('[TESTTO-BUS-U16] a run waiting only for the limit of tests of the machine says so, with the limit', async () => {
+    const w = world(RECIPE, { 'pnpm install': 0 }, [], 1);
+    const [run] = await w.tools.execute(chatIn(w.project));
+    await run?.start({ wait: false });
+    expect(await run?.start({ wait: false })).toBe(
+      `Execução t-t3: queued\nCódigo: main (foto foto-2), em ${w.project}\nNa fila: 0 na frente. O projeto tem vaga; espera o limite de testes da máquina (1 ao mesmo tempo, em todos os projetos).\nAinda vão rodar: unit, e2e`,
+    );
+  });
+
+  test('[TESTTO-BUS-U17] with a limit of the machine, a run waiting for its project says only its place in line', async () => {
+    const w = world(RECIPE.replace('  parallel: 2\n', ''), { 'pnpm install': 0 }, [], 3);
+    const [run] = await w.tools.execute(chatIn(w.project));
+    await run?.start({ wait: false });
+    expect(await run?.start({ wait: false })).toBe(
+      `Execução t-t3: queued\nCódigo: main (foto foto-2), em ${w.project}\nNa fila: 0 na frente.\nAinda vão rodar: unit, e2e`,
+    );
   });
 });

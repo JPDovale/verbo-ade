@@ -25,12 +25,21 @@ const shop: Project = { path: '/home/ana/loja', name: 'Loja', person: 'ana' };
 const refused = { code: 'not-a-repository', message: '/tmp não está num repositório git.' };
 
 describe('useOpened', () => {
-  test('[PJOPNK-BUS-U01] starts loading, then lists the open projects; a failure is the failed state', async () => {
-    mainAnswering({ 'projects:list': ok({ projects: [shop], invalid: [] }) });
+  test('[PJOPNK-BUS-U01] starts loading, then lists the open projects and the paths of those that did not describe; a failure is the failed state', async () => {
+    mainAnswering({
+      'projects:list': ok({
+        projects: [shop],
+        invalid: [{ scope: 'project', path: '/home/ana/sumiu', message: 'Não é um repositório.' }],
+      }),
+    });
     const { result } = renderHook(() => useOpened());
     expect(result.current.state).toStrictEqual({ status: 'loading' });
     await waitFor(() =>
-      expect(result.current.state).toStrictEqual({ status: 'ready', projects: [shop] }),
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        projects: [shop],
+        invalid: ['/home/ana/sumiu'],
+      }),
     );
     mainAnswering({ 'projects:list': fail(refused) });
     const failed = renderHook(() => useOpened());
@@ -50,7 +59,7 @@ describe('useOpened', () => {
     await waitFor(() => expect(calls).toHaveLength(1));
     answers['projects:list'] = ok({ projects: [shop], invalid: [] });
     expect(await act(() => result.current.open('Abrir projeto'))).toStrictEqual({ project: shop });
-    expect(result.current.state).toStrictEqual({ status: 'ready', projects: [shop] });
+    expect(result.current.state).toStrictEqual({ status: 'ready', projects: [shop], invalid: [] });
     answers['window:folder'] = ok({ path: '/tmp' });
     answers['projects:add'] = fail(refused);
     expect(await act(() => result.current.open('Abrir projeto'))).toStrictEqual({ error: refused });
@@ -93,7 +102,7 @@ describe('useOpened', () => {
     await waitFor(() => expect(result.current.state.status).toBe('ready'));
     answers['projects:list'] = ok({ projects: [], invalid: [] });
     await act(() => result.current.remove(shop.path));
-    expect(result.current.state).toStrictEqual({ status: 'ready', projects: [] });
+    expect(result.current.state).toStrictEqual({ status: 'ready', projects: [], invalid: [] });
     expect(calls.map((call) => call.channel)).toStrictEqual([
       'projects:list',
       'projects:remove',

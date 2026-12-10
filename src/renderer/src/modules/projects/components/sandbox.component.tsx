@@ -84,7 +84,7 @@ export function SandboxComponent({
       <Stack direction="row" gap="small" align="center">
         <StatusComponent health={sandbox.health} status={sandbox.status} />
         <Text inline size="small" tone="muted">
-          {wording.status(sandbox.status)}
+          {wording.sandboxState(sandbox)}
         </Text>
       </Stack>
       {sandbox.error !== null && <Text tone="danger">{sandbox.error}</Text>}

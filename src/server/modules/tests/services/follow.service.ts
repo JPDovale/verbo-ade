@@ -8,10 +8,14 @@ import type { WaitService } from './wait.service';
 /** O que fazer com uma execução: olhar (ou esperar ela terminar), ou cancelar a que se pediu. */
 export type Following = { readonly wait: boolean } | { readonly cancelBy: string };
 
-/** A execução e o caminho do log completo dela (`null` enquanto não há um guardado). */
+/**
+ * A execução, o caminho do log completo dela (`null` enquanto não há um guardado) e, com um, o limite
+ * de testes da máquina.
+ */
 export interface Followed {
   readonly run: TestRun;
   readonly log: string | null;
+  readonly machine?: number;
 }
 
 /** Acompanha uma execução de testes: olha, espera ou cancela (só quem a pediu cancela). */
@@ -27,7 +31,13 @@ export class FollowService {
       'cancelBy' in following
         ? await this.cancelled(id, following.cancelBy)
         : await this.wait.execute(id, following.wait);
-    return run.ok ? ok({ run: run.value, log: this.queue.logPath(id) }) : run;
+    if (!run.ok) return run;
+    const machine = this.queue.machine();
+    return ok({
+      run: run.value,
+      log: this.queue.logPath(id),
+      ...(machine === null ? {} : { machine }),
+    });
   }
 
   private cancelled(id: string, requester: string): Promise<Result<TestRun, AppError>> {

@@ -19,8 +19,8 @@ export interface ChatTile {
   /** O chat novo nasceu: a janela passa a mostrá-lo. */
   readonly opened: (id: string) => void;
   /**
-   * A aba está à mostra: é a da vez na janela dela, e a janela não está atrás de uma maximizada (um
-   * chat só conta como visto assim).
+   * A aba está à mostra: é a da vez na janela dela, a janela não está atrás de uma maximizada e a
+   * mesa é a do contexto atual (um chat só conta como visto assim).
    */
   readonly shown: boolean;
   /** Mostra a janela do navegador do app (uma porta de um sandbox aberta pelo chat). */
@@ -95,8 +95,16 @@ export function useChatTiles(tiles: Tiles): {
   readonly openedIn: (folders: readonly (string | undefined)[]) => readonly (string | undefined)[];
   /** Abre um chat (sem id, um novo) na pasta dada. */
   readonly open: (id?: string, project?: string) => void;
-  /** O que a aba (da janela dada, que se move assim) precisa para mostrar um chat; nada, se ela não mostra um. */
-  readonly tileOf: (tab: Tab, window: string, moves?: Moves) => ChatTile | undefined;
+  /**
+   * O que a aba (da janela dada, que se move assim) precisa para mostrar um chat; nada, se ela não
+   * mostra um. Numa mesa escondida (de outro contexto), o chat nunca está à mostra.
+   */
+  readonly tileOf: (
+    tab: Tab,
+    window: string,
+    moves?: Moves,
+    present?: boolean,
+  ) => ChatTile | undefined;
 } {
   return {
     openedIn: (folders) =>
@@ -108,14 +116,14 @@ export function useChatTiles(tiles: Tiles): {
       tiles.open(
         id === undefined ? { kind: 'new-chat', project } : { kind: 'chat', slug: id, project },
       ),
-    tileOf: (tab, window, moves) => {
+    tileOf: (tab, window, moves, present = true) => {
       const shown = chatOf(tab.context);
       if (!shown) return;
       const active = tiles.columns.flat().find(({ id }) => id === window)?.active === tab.id;
       return {
         chat: shown.chat,
         project: shown.project,
-        shown: active && (tiles.maximized === undefined || tiles.maximized === window),
+        shown: present && active && (tiles.maximized === undefined || tiles.maximized === window),
         close: () => tiles.close(tab.id),
         closeChats: (ids) =>
           tiles.discard((context) => context.kind === 'chat' && ids.includes(context.slug)),

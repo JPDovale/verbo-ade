@@ -1,37 +1,7 @@
-/** De onde vem o que a janela mostra: o projeto (a pasta dele); sem um, a pasta pessoal. */
-interface Placed {
-  readonly project?: string | undefined;
-}
+import type { TabContext } from '../../../../../shared/schemas/desk.schema';
 
-/** O que uma aba mostra. */
-export type Context =
-  | { readonly kind: 'welcome' }
-  | (Placed & { readonly kind: 'agent'; readonly slug: string })
-  | (Placed & { readonly kind: 'room'; readonly slug: string })
-  | (Placed & { readonly kind: 'new-agent' })
-  | (Placed & { readonly kind: 'new-room' })
-  /** A galeria dos agentes e das salas de um lugar. */
-  | (Placed & { readonly kind: 'gallery' })
-  /** Um chat (o slug é o id dele). */
-  | (Placed & { readonly kind: 'chat'; readonly slug: string })
-  /** O começo de um chat novo. */
-  | (Placed & { readonly kind: 'new-chat' })
-  /** Um sandbox (o slug é o id dele). */
-  | { readonly kind: 'sandbox'; readonly slug: string }
-  /** A criação de um sandbox no projeto (o slug é a raiz dele). */
-  | { readonly kind: 'new-sandbox'; readonly slug: string }
-  /** Os testes do projeto (o slug é a raiz dele). */
-  | { readonly kind: 'tests'; readonly slug: string }
-  /** Uma execução de testes (o slug é o id dela), com o detalhe e a saída. */
-  | { readonly kind: 'test-run'; readonly slug: string; readonly project: string }
-  /** A fila de comandos dos agentes no projeto (o slug é a raiz dele). */
-  | { readonly kind: 'commands'; readonly slug: string }
-  /** As configurações da pessoa no projeto (o slug é a raiz dele). */
-  | { readonly kind: 'mine'; readonly slug: string }
-  /** O navegador embutido. */
-  | { readonly kind: 'browser' }
-  /** A página das automações: os gatilhos de todos os projetos abertos. */
-  | { readonly kind: 'automations' };
+/** O que uma aba mostra (o mesmo que a disposição salva de cada contexto guarda). */
+export type Context = TabContext;
 
 /**
  * Onde algo arrastado pode ser solto numa janela: num lado (vira uma janela ao lado dela) ou no

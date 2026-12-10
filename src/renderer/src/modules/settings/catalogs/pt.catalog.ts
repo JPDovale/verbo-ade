@@ -61,4 +61,15 @@ export const ptCatalog: Wording = {
     open: (version) => `O que mudou na ${version}`,
     empty: 'Nada escrito para esta versão.',
   },
+  machine: {
+    intro: 'Quantos trabalhos rodam ao mesmo tempo nesta máquina, somando todos os projetos',
+    tests: 'Execuções de testes',
+    sandboxes: 'Sandboxes no ar',
+    commands: 'Comandos da fila',
+    testsHint: 'Quantas rodam juntas; as outras esperam na fila.',
+    sandboxesHint: 'Quantos ficam no ar juntos; os outros esperam.',
+    commandsHint: 'Os que casam com a fila de cada projeto.',
+    none: 'Sem limite',
+    loading: 'Carregando…',
+  },
 };

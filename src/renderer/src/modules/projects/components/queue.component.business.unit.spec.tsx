@@ -139,4 +139,48 @@ describe('QueueComponent', () => {
     other.unmount();
     unmount();
   });
+
+  test('[QUEU0-BUS-U05] a run that waits only for the limit of the machine says so before its turn; one that waits for its project does not', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({
+      'tests:queue': ok({
+        running: [],
+        queued: [
+          { ...byChat, failed: 0, waitsFor: 'machine' },
+          { ...byYou, failed: 0, waitsFor: 'project' },
+        ],
+        suites: { passed: 0, failed: 0, pending: 4 },
+      }),
+    });
+    const { container, unmount } = render(<QueueComponent onOpen={press} project={shop} />);
+    fireEvent.focus(
+      await within(container).findByRole('button', { name: 'Tests 2 queued · 4 suites left' }),
+    );
+    expect((await within(container).findByRole('tooltip')).textContent).toBe(
+      'chat-2In the machine queue#1you#2',
+    );
+    unmount();
+  });
+
+  test('[QUEU0-BUS-U06] the run in the machine queue in Portuguese', async () => {
+    document.documentElement.lang = 'pt';
+    mainAnswering({
+      'tests:queue': ok({
+        running: [],
+        queued: [{ ...byYou, failed: 0, ahead: 0, waitsFor: 'machine' }],
+        suites: { passed: 0, failed: 0, pending: 2 },
+      }),
+    });
+    const { container, unmount } = render(<QueueComponent onOpen={press} project={shop} />);
+    fireEvent.focus(
+      await within(container).findByRole('button', {
+        name: 'Testes 1 na fila · 2 baterias faltam',
+      }),
+    );
+    expect((await within(container).findByRole('tooltip')).textContent).toBe(
+      'vocêNa fila da máquina#1',
+    );
+    unmount();
+    document.documentElement.lang = 'en';
+  });
 });

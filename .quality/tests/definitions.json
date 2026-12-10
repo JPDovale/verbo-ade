@@ -280,6 +280,15 @@
       },
       "level": "unit"
     },
+    "src/main/shared/providers/browser/adapters/absent.adapter.ts": {
+      "code": "ABSENT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/shared/providers/browser/adapters/web-contents.adapter.ts": {
       "code": "WEBCON",
       "categories": {
@@ -325,6 +334,15 @@
       },
       "level": "unit"
     },
+    "src/main/shared/providers/ipc/adapters/ws.adapter.ts": {
+      "code": "WS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/shared/providers/launcher/adapters/spawn.adapter.ts": {
       "code": "SPAWN",
       "categories": {
@@ -361,6 +379,15 @@
       },
       "level": "unit"
     },
+    "src/main/shared/providers/updates/adapters/disabled.adapter.ts": {
+      "code": "DISABL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/shared/providers/updates/adapters/electron-updater.adapter.ts": {
       "code": "ELUPD",
       "categories": {
@@ -372,6 +399,15 @@
     },
     "src/main/shared/providers/window/adapters/browser.adapter.ts": {
       "code": "BROWSR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/shared/providers/window/adapters/page.adapter.ts": {
+      "code": "PAGE",
       "categories": {
         "business": true,
         "validation": false,
@@ -1684,6 +1720,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/agents/reducers/desks.reducer.ts": {
+      "code": "DESKS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/agents/reducers/tiles.reducer.ts": {
       "code": "TILES",
       "categories": {
@@ -2404,6 +2449,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/projects/components/contexts.component.tsx": {
+      "code": "CONT1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/projects/components/count.component.tsx": {
       "code": "COUNT",
       "categories": {
@@ -2593,15 +2647,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/projects/components/switcher.component.tsx": {
-      "code": "PJSWTC",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/projects/components/tests.component.tsx": {
       "code": "TESTS",
       "categories": {
@@ -2640,6 +2685,15 @@
     },
     "src/renderer/src/modules/projects/hooks/use-containers.hook.ts": {
       "code": "USECNT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-contexts.hook.ts": {
+      "code": "USECON",
       "categories": {
         "business": true,
         "validation": false,
@@ -2962,6 +3016,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/settings/components/machine.component.tsx": {
+      "code": "STMACH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/settings/components/mcps.component.tsx": {
       "code": "STMCPC",
       "categories": {
@@ -3081,6 +3144,15 @@
     },
     "src/renderer/src/modules/settings/hooks/use-harnesses.hook.ts": {
       "code": "STUHRN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/settings/hooks/use-limits.hook.ts": {
+      "code": "STULIM",
       "categories": {
         "business": true,
         "validation": false,
@@ -4960,12 +5032,57 @@
       },
       "level": "unit"
     },
+    "src/server/modules/machine/handlers/limit.handler.ts": {
+      "code": "MCLMT",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/machine/handlers/limits.handler.ts": {
+      "code": "MCLMS",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/machine/handlers/usage.handler.ts": {
       "code": "MCUSG",
       "categories": {
         "business": true,
         "validation": true,
         "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/machine/repositories/limits.repository.ts": {
+      "code": "MCLMR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/machine/services/limit.service.ts": {
+      "code": "MCLMTS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/machine/services/limits.service.ts": {
+      "code": "MCLMSS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
       },
       "level": "unit"
     },
@@ -7662,6 +7779,15 @@
     },
     "src/shared/kernel/tolerant.ts": {
       "code": "TOLERA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/shared/kernel/wire-client.ts": {
+      "code": "WIRECL",
       "categories": {
         "business": true,
         "validation": false,

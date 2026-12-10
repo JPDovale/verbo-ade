@@ -5,7 +5,10 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import type { CommandLane, QueuedCommand } from '../../../../../shared/schemas/command.schema';
 import { useWording } from '../hooks/use-wording.hook';
 
-/** Um comando da fila: o ícone (rodando ou esperando), o texto e a pasta onde roda. */
+/**
+ * Um comando da fila: o ícone (rodando ou esperando), o texto, a pasta onde roda e, esperando só o
+ * limite de comandos da máquina, a marca dela.
+ */
 function Command({
   command,
   running,
@@ -13,6 +16,7 @@ function Command({
   readonly command: QueuedCommand;
   readonly running: boolean;
 }): ReactElement {
+  const wording = useWording();
   return (
     <Stack align="center" direction="row" gap="small">
       <Icon name={running ? 'test' : 'queued'} size="tiny" tone={running ? 'accent' : 'faint'} />
@@ -24,6 +28,11 @@ function Command({
           {command.cwd}
         </Text>
       </Stack>
+      {command.waitsFor === 'machine' && (
+        <Text inline size="small" tone="faint">
+          {wording.machine}
+        </Text>
+      )}
     </Stack>
   );
 }

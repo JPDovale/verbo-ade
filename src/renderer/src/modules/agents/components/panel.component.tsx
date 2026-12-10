@@ -13,13 +13,13 @@ import { usePlan } from '../../rooms/hooks/use-plan.hook';
 import { useConnections } from '../../settings/hooks/use-connections.hook';
 import { useChatTiles, type ChatsSlot } from '../hooks/use-chat-tiles.hook';
 import { useCrew } from '../hooks/use-crew.hook';
-import type { Desk } from '../hooks/use-desk.hook';
+import type { Desk, Parked } from '../hooks/use-desk.hook';
 import { useDraft } from '../hooks/use-draft.hook';
 import type { Label } from '../hooks/use-label.hook';
 import { useMoves, type Dragging, type Moves } from '../hooks/use-moves.hook';
-import type { Context, Tab, Tile, Tiles } from '../hooks/use-tiles.hook';
+import { useTiles, type Context, type Tab, type Tile, type Tiles } from '../hooks/use-tiles.hook';
 import { GroupComponent } from './group.component';
-import { PaneComponent } from './pane.component';
+import { PaneComponent, type PaneProps } from './pane.component';
 import { TabsComponent } from './tabs.component';
 
 /** Os provedores com conta conectada (nenhum enquanto as contas não chegaram). */
@@ -64,9 +64,12 @@ function TilesView({
   tiles,
   dragging,
   markOf,
+  hidden,
   children,
 }: {
   readonly tiles: Tiles;
+  /** Escondida, mas montada: a mesa de outro contexto. */
+  readonly hidden: boolean;
   /** Arrastar janelas e abas (sem ele, com uma aba só, nada se arrasta). */
   readonly dragging: Dragging | undefined;
   /** O sinal do estado do que cada aba mostra, na faixa das abas. */
@@ -92,7 +95,7 @@ function TilesView({
     onFocus: () => tiles.focus(tile.id),
   });
   return (
-    <Area direction="row" onSize={tiles.measure} weight={SCALE}>
+    <Area direction="row" hidden={hidden} onSize={tiles.measure} weight={SCALE}>
       {tiles.columns.map((column, index) => (
         // A coluna é a da primeira janela: abrir ou fechar outra nela não remonta as que ficam.
         <Fragment key={column[0]?.id ?? index}>
@@ -159,12 +162,69 @@ function draftPlace(contexts: readonly Context[], kind: 'new-agent' | 'new-room'
   return draft && 'project' in draft ? draft.project : undefined;
 }
 
+/** O que cada janela recebe da seção, igual em todas as mesas. */
+type Shared = Omit<
+  PaneProps,
+  'tab' | 'frame' | 'tiles' | 'onLabel' | 'chat' | 'moves' | 'context' | 'browser'
+>;
+
+/**
+ * A mesa de um contexto aberto nesta sessão, montada para guardar o que cada janela tem (o texto não
+ * enviado de um chat, por exemplo): só a do contexto atual aparece; nas outras, nenhum chat conta como
+ * visto e a janela do navegador não existe (ela poria a página na área da mesa atual).
+ */
+function ParkedComponent({
+  parked,
+  present,
+  dragging,
+  shared,
+  desk,
+}: {
+  readonly parked: Parked;
+  /** É a mesa do contexto atual, a que aparece. */
+  readonly present: boolean;
+  readonly dragging: Dragging | undefined;
+  readonly shared: Shared;
+  readonly desk: Desk;
+}): ReactElement {
+  const tiles = useTiles(parked.state, parked.dispatch);
+  const chatTiles = useChatTiles(tiles);
+  const { chats } = shared;
+  return (
+    <TilesView
+      dragging={present ? dragging : undefined}
+      hidden={!present}
+      markOf={(context) => context.kind === 'chat' && chats?.renderMark?.(context.slug)}
+      tiles={tiles}
+    >
+      {(tab, tile, { moves, onLabel }) => {
+        if (!present && tab.context.kind === 'browser') return <></>;
+        const shown = chatTiles.tileOf(tab, tile.id, moves, present);
+        return (
+          <PaneComponent
+            {...shared}
+            browser={desk.browser}
+            chat={shown && chats ? { slot: chats, tile: shown } : undefined}
+            context={parked.key}
+            frame={tile.id}
+            key={keyOf(tab.id, tab.context)}
+            moves={moves}
+            onLabel={onLabel}
+            tab={tab}
+            tiles={tiles}
+          />
+        );
+      }}
+    </TilesView>
+  );
+}
+
 /** O que a seção recebe do app. */
 export interface PanelProps {
   readonly collapsed: boolean;
-  /** O projeto (ou a pasta pessoal) escolhido no seletor da barra de título: o que a barra mostra. */
+  /** O contexto (a pasta pessoal ou um projeto) escolhido na faixa da barra de título: o que a barra mostra. */
   readonly place: Place;
-  /** As janelas (de quem monta a seção). */
+  /** As mesas de janelas, uma por contexto (de quem monta a seção). */
   readonly desk: Desk;
   /** Leva às conexões das configurações (criar um agente pede um provedor conectado). */
   readonly onConnect: () => void;
@@ -174,15 +234,29 @@ export interface PanelProps {
 }
 
 /**
+ * Um agente mexeu no navegador: do contexto atual, a janela do navegador abre, para a pessoa
+ * acompanhar; de outro contexto, a aba dele ganha o sinal; de dono desconhecido ou de nenhum
+ * contexto, nada.
+ */
+function useFollow(desk: Desk): void {
+  useDriven((chat) => {
+    const owner = chat === null ? undefined : desk.chatOwner(chat);
+    if (typeof owner !== 'string') return;
+    if (owner === desk.key) desk.tiles.open({ kind: 'browser' });
+    else desk.drive(owner);
+  });
+}
+
+/**
  * A seção Agentes, em quadros flutuantes: a barra lateral, que pode ser recolhida, e as janelas, em
- * colunas lado a lado. A barra mostra só o lugar escolhido no seletor da barra de título (a pasta
- * pessoal ou um projeto): começar um chat ali, o que anda nele e os chats dele. Cada aba é do lugar
- * de onde foi aberta, e fica aberta quando a pessoa troca de lugar. Começa numa janela só, nas boas-vindas; abrir pela
- * barra nunca tira o que está aberto: abre uma janela ao lado, se couber, ou uma aba na janela em uso.
- * Segurar o cabeçalho de uma janela (ou uma aba) e soltar sobre outra a leva para o lado que acender,
- * ou, no centro, a junta às abas dela. O navegador
- * embutido abre numa janela à parte, pela barra de atividades ou sozinho, quando um agente começa a
- * mexer nele.
+ * colunas lado a lado. A barra mostra só o contexto escolhido na faixa da barra de título (a pasta
+ * pessoal ou um projeto): começar um chat ali, o que anda nele e os chats dele. Cada contexto tem a
+ * sua mesa de janelas: trocar de contexto esconde a do outro (que continua como estava) e mostra a
+ * deste. Começa numa janela só, nas boas-vindas; abrir pela barra nunca tira o que está aberto: abre
+ * uma janela ao lado, se couber, ou uma aba na janela em uso. Segurar o cabeçalho de uma janela (ou
+ * uma aba) e soltar sobre outra a leva para o lado que acender, ou, no centro, a junta às abas dela.
+ * O navegador embutido abre numa janela à parte, pela barra de atividades ou sozinho, quando um
+ * agente do contexto começa a mexer nele.
  */
 export function PanelComponent({
   collapsed,
@@ -201,8 +275,6 @@ export function PanelComponent({
   const contexts = tiles.tabs.map((tab) => tab.context);
   const drafted = useCrew(draftPlace(contexts, 'new-agent'), revision);
   const planned = useCrew(draftPlace(contexts, 'new-room'), revision);
-  const editor = useDraft(drafted.agents, random, providers);
-  const plan = usePlan(planned.rooms);
   const dragging = useMoves(
     (source, target, drop) =>
       source.kind === 'window'
@@ -210,11 +282,17 @@ export function PanelComponent({
         : tiles.moveTab(source.id, target, drop),
     tiles.accepts,
   );
-  const connected = connections.status !== 'ready' || providers.length > 0;
-  const many = contexts.length > 1;
+  const shared: Shared = {
+    chats,
+    connected: connections.status !== 'ready' || providers.length > 0,
+    connections,
+    editor: useDraft(drafted.agents, random, providers),
+    onConnect,
+    plan: usePlan(planned.rooms),
+    revision,
+  };
   const chatTiles = useChatTiles(tiles);
-  // Um agente começou a mexer no navegador: a janela dele abre, para a pessoa acompanhar.
-  useDriven(() => tiles.open({ kind: 'browser' }));
+  useFollow(desk);
   return (
     <>
       <Sidebar collapsed={collapsed || tiles.maximized !== undefined} label={text.conversations}>
@@ -234,33 +312,16 @@ export function PanelComponent({
           )}
         </PlaceComponent>
       </Sidebar>
-      <TilesView
-        dragging={many ? dragging : undefined}
-        markOf={(context) => context.kind === 'chat' && chats?.renderMark?.(context.slug)}
-        tiles={tiles}
-      >
-        {(tab, tile, { moves, onLabel }) => {
-          const shown = chatTiles.tileOf(tab, tile.id, moves);
-          return (
-            <PaneComponent
-              chat={shown && chats ? { slot: chats, tile: shown } : undefined}
-              chats={chats}
-              connected={connected}
-              connections={connections}
-              editor={editor}
-              frame={tile.id}
-              key={keyOf(tab.id, tab.context)}
-              moves={moves}
-              onConnect={onConnect}
-              onLabel={onLabel}
-              plan={plan}
-              revision={revision}
-              tab={tab}
-              tiles={tiles}
-            />
-          );
-        }}
-      </TilesView>
+      {desk.parked.map((parked) => (
+        <ParkedComponent
+          desk={desk}
+          dragging={contexts.length > 1 ? dragging : undefined}
+          key={parked.key}
+          parked={parked}
+          present={parked.key === desk.key}
+          shared={shared}
+        />
+      ))}
     </>
   );
 }

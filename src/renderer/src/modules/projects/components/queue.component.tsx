@@ -81,6 +81,11 @@ function RunLine({
         {whoOf(run, wording.you, titleOf)}
       </Text>
       <Spacer />
+      {run.waitsFor === 'machine' && (
+        <Text inline size="small" tone="faint">
+          {wording.machineQueue}
+        </Text>
+      )}
       {run.status === 'queued' ? (
         <Count icon="queued" value={`#${String(run.ahead + 1)}`} />
       ) : (

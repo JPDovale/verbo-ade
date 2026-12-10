@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { fingerprint } from '../kernel/fingerprint';
 import { storedFile } from '../kernel/stored';
+import { waitsForSchema } from './machine.schema';
 import { branchSchema, projectPathSchema } from './project.schema';
 
 /** O nome de uma variável de ambiente: letras, dígitos e `_`, sem começar por dígito. */
@@ -228,6 +229,8 @@ export const sandboxSchema = z.strictObject({
    * pela variável. Sem nada para conferir, ausente.
    */
   health: z.record(envNameSchema, z.boolean()).optional(),
+  /** Na fila, com um limite da máquina: por que espera agora (o projeto ou só a máquina no limite). */
+  waitsFor: waitsForSchema.optional(),
 });
 
 /**
@@ -317,6 +320,11 @@ export const testRunSchema = z.strictObject({
   slot: z.number().int().nullable(),
   /** Quantas execuções estão na frente dela na fila (0 fora da fila). */
   ahead: z.number().int().min(0),
+  /**
+   * Na fila, com um limite de testes da máquina: por que espera agora (a fila do projeto cheia, ou só
+   * a máquina). Como `ahead`, calculado na leitura, nunca gravado.
+   */
+  waitsFor: waitsForSchema.optional(),
   created: z.string().min(1),
   started: z.string().nullable(),
   finished: z.string().nullable(),
@@ -331,7 +339,7 @@ export const testRunSchema = z.strictObject({
  */
 const testRunFileSchema = z.strictObject({
   version: z.literal(1),
-  run: testRunSchema.omit({ ahead: true }),
+  run: testRunSchema.omit({ ahead: true, waitsFor: true }),
   cancelled: z.boolean(),
 });
 

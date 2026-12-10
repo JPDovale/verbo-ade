@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { waitsForSchema } from './machine.schema';
 
 /**
  * A fila de comandos de um projeto (`.verbo/commands.yaml`): quais comandos de shell dos agentes
@@ -15,12 +16,16 @@ export const commandQueueSchema = z.strictObject({
 
 export type CommandQueue = z.infer<typeof commandQueueSchema>;
 
-/** Um comando da fila: a chamada do agente, o texto, a pasta e desde quando ele roda (ou espera). */
+/**
+ * Um comando da fila: a chamada do agente, o texto, a pasta e desde quando ele roda (ou espera). Quem
+ * espera, com um limite da máquina, diz por que espera agora (`waitsFor`).
+ */
 const queuedCommandSchema = z.strictObject({
   id: z.string(),
   command: z.string(),
   cwd: z.string(),
   since: z.string(),
+  waitsFor: waitsForSchema.optional(),
 });
 
 export type QueuedCommand = z.infer<typeof queuedCommandSchema>;

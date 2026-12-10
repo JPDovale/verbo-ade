@@ -33,6 +33,7 @@ describe('PlaceHandler (contract)', () => {
     expect(
       await dispatch(new PlaceHandler(new PlaceService(new ScriptedMock(STATE))), {
         bounds: { x: 393, y: 156, width: 798, height: 603 },
+        tab: 'b1',
       }),
     ).toStrictEqual({
       ok: true,

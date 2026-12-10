@@ -10,14 +10,14 @@ import { useWindow } from '../hooks/use-window.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
 /**
- * A barra de título do app: a marca, com o seletor do projeto ao lado, e, no canto, os controles da
- * janela. Com uma versão nova já baixada, um botão verde ao lado deles reinicia o app para instalá-la.
+ * A barra de título do app: a marca, com a faixa de contextos ao lado (uma aba por contexto), e, no
+ * canto, os controles da janela. Com uma versão nova já baixada, um botão verde ao lado deles reinicia o app para instalá-la.
  */
 export function TitleBarComponent({
-  place,
+  contexts,
 }: {
-  /** O seletor do projeto (ou da pasta pessoal) em que o app está, logo depois da marca. */
-  readonly place?: ReactNode;
+  /** A faixa de contextos (a Pessoal e os projetos abertos), logo depois da marca. */
+  readonly contexts?: ReactNode;
 } = {}): ReactElement {
   const controls = useWindow();
   const text = useText();
@@ -25,11 +25,11 @@ export function TitleBarComponent({
   const wording = useWording();
   return (
     <Bar orientation="horizontal">
-      <Stack direction="row" gap="small">
+      <Stack direction="row" gap="small" shrink>
         <Emblem description={text.product} size="small" />
-        {place}
+        {contexts}
       </Stack>
-      <Spacer />
+      <Spacer variant="grip" />
       {update.ready !== null && (
         <IconButton
           icon="update"

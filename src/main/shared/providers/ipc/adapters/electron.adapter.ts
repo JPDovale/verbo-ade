@@ -1,7 +1,6 @@
 import { EVENT_CHANNEL } from '../../../../../shared/kernel/bridge';
 import type { AppError } from '../../../../../shared/kernel/error';
-import type { DataOf, Event } from '../../../../../shared/kernel/events';
-import { describeIssues } from '../../../../../shared/kernel/issues';
+import { eventData, type DataOf, type Event } from '../../../../../shared/kernel/events';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import { dispatch } from '../../../../../shared/kernel/dispatch';
 import type { Handler } from '../../../../../shared/kernel/handler';
@@ -34,13 +33,8 @@ export class ElectronAdapter extends IpcProvider {
   }
 
   override publish<E extends Event>(event: E, data: DataOf<E>): Result<number, AppError> {
-    const parsed = event.data.safeParse(data);
-    if (!parsed.success)
-      return fail({
-        code: 'invalid-event',
-        message: `${event.channel}: ${describeIssues(parsed.error)}`,
-      });
-    return this.forward(event.channel, parsed.data);
+    const checked = eventData(event, data);
+    return checked.ok ? this.forward(event.channel, checked.value) : checked;
   }
 
   override forward(channel: string, data: unknown): Result<number, AppError> {

@@ -5,7 +5,7 @@ import { codeHostContract } from '../contracts/code-host.contract';
 import { commandsContract, commandsEvents } from '../contracts/commands.contract';
 import { connectionsContract } from '../contracts/connections.contract';
 import { hostContract, hostEvents } from '../contracts/host.contract';
-import { machineContract } from '../contracts/machine.contract';
+import { machineContract, machineEvents } from '../contracts/machine.contract';
 import { projectsContract } from '../contracts/projects.contract';
 import { roomsContract } from '../contracts/rooms.contract';
 import { sandboxesContract, sandboxesEvents } from '../contracts/sandboxes.contract';
@@ -50,6 +50,7 @@ export const verboEvents = {
   chats: chatsEvents,
   commands: commandsEvents,
   host: hostEvents,
+  machine: machineEvents,
   sandboxes: sandboxesEvents,
   terminals: terminalsEvents,
   tests: testsEvents,

@@ -123,10 +123,20 @@ function containerLines({ on, off }: Containers): string[] {
   ];
 }
 
-/** O aviso de quem está na fila do limite do projeto, com o lugar dele (1: o próximo a subir). */
-function queuedLine(position: number | null): string {
+/**
+ * O aviso de quem está na fila, com o lugar dele (1: o próximo a subir): a do limite do projeto, ou a
+ * do limite da máquina, quando o projeto tem vaga e só ela o barra.
+ */
+function queuedLine(sandbox: Sandbox, position: number | null): string {
   const place = position === null ? '' : ` (posição ${String(position)})`;
+  if (sandbox.waitsFor === 'machine')
+    return `Na fila do limite da máquina${place}: o projeto tem vaga, mas a máquina já tem o limite de sandboxes no ar, somando todos os projetos. Sobe sozinho quando um deles parar.`;
   return `Na fila${place}: o projeto já tem o limite de sandboxes no ar nesta máquina. Sobe sozinho quando um deles parar; pare outro com sandbox_stop se este for mais urgente.`;
+}
+
+/** De que fila é a espera: a do limite da máquina, ou a do projeto. */
+function lineOf(sandbox: Sandbox): string {
+  return sandbox.waitsFor === 'machine' ? 'da máquina' : 'do projeto';
 }
 
 /** O que se mostra de um sandbox: como ele está, os serviços, a fila e a saúde de cada porta. */
@@ -152,7 +162,7 @@ function describe(
       ? []
       : ['Serviços e portas:', ...services.map((service) => serviceLine(service, health))]),
     ...containerLines(containers),
-    ...(sandbox.status === 'queued' ? [queuedLine(position)] : []),
+    ...(sandbox.status === 'queued' ? [queuedLine(sandbox, position)] : []),
     ...(sandbox.error === null ? [] : [`Erro: ${sandbox.error}`]),
   ].join('\n');
 }
@@ -191,7 +201,7 @@ function settled(look: Look, health: readonly Health[]): string {
 function late(look: Look, health: readonly Health[], minutes: number): string {
   const waited = `${String(minutes)} min`;
   if (look.sandbox.status === 'queued')
-    return `Depois de ${waited}, o sandbox ainda espera na fila do limite do projeto: nada subiu. Chame sandbox_start de novo para seguir esperando.\n\n${describe(look)}`;
+    return `Depois de ${waited}, o sandbox ainda espera na fila do limite ${lineOf(look.sandbox)}: nada subiu. Chame sandbox_start de novo para seguir esperando.\n\n${describe(look)}`;
   const ready = health.filter((one) => one.healthy);
   const missing = health.filter((one) => !one.healthy);
   const lines = [

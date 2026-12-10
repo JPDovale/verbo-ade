@@ -4,7 +4,18 @@ import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { BrowserState } from '../../../../../shared/schemas/browser.schema';
+import type { Scope } from '../hooks/use-tabs.hook';
 import { WindowComponent } from './window.component';
+
+/** A Pessoal, com todas as abas dela (as dos chats também). */
+const PERSONAL: Scope = {
+  key: '',
+  ownerOf: () => '',
+  claimed: {},
+  claim: () => {},
+  last: undefined,
+  remember: () => {},
+};
 
 interface Call {
   readonly channel: string;
@@ -56,7 +67,7 @@ function asked(calls: readonly Call[]): Call[] {
 describe('WindowComponent (browser)', () => {
   test('[WIND1-BUS-U01] shows the tabs (the agent ones with their icon), the controls and who uses the tab on show', async () => {
     mainAnswering(ok(TWO));
-    const { container } = render(<WindowComponent close={<span>fechar</span>} />);
+    const { container } = render(<WindowComponent close={<span>fechar</span>} scope={PERSONAL} />);
     const view = within(container);
     expect(await view.findByText('used by Conferir a loja')).toBeInstanceOf(HTMLSpanElement);
     expect(view.getAllByTitle('New tab')[0]?.querySelector('svg')?.getAttribute('data-icon')).toBe(
@@ -75,7 +86,7 @@ describe('WindowComponent (browser)', () => {
 
   test('[WIND1-BUS-U02] what the person does goes to the browser: pick, close, go back, stop, open and type an address', async () => {
     const calls = mainAnswering(ok(TWO));
-    const { container } = render(<WindowComponent close={<span />} />);
+    const { container } = render(<WindowComponent close={<span />} scope={PERSONAL} />);
     const view = within(container);
     await view.findByTitle('Loja');
     fireEvent.click(view.getAllByTitle('New tab')[0] ?? container);
@@ -101,7 +112,7 @@ describe('WindowComponent (browser)', () => {
 
   test('[WIND1-BUS-U03] with no tab, the invitation to open one; typing an address opens it there', async () => {
     const calls = mainAnswering(ok({ tabs: [], active: null, driven: 0 }));
-    const { container } = render(<WindowComponent close={<span />} />);
+    const { container } = render(<WindowComponent close={<span />} scope={PERSONAL} />);
     const view = within(container);
     expect(
       await view.findByText(
@@ -122,9 +133,30 @@ describe('WindowComponent (browser)', () => {
 
   test('[WIND1-BUS-U04] a browser that does not answer is said in the window', async () => {
     mainAnswering(fail({ code: 'no-window', message: 'Sem janela.' }));
-    const { container } = render(<WindowComponent close={<span />} />);
+    const { container } = render(<WindowComponent close={<span />} scope={PERSONAL} />);
     expect(await within(container).findByText('The browser did not answer.')).toBeInstanceOf(
       HTMLParagraphElement,
+    );
+  });
+
+  test('[WIND1-BUS-U05] shows only the tabs of its context, and the area shows the tab on show in it, not the active one of another', async () => {
+    const calls = mainAnswering(ok({ ...TWO, active: 'b1' }));
+    const scope: Scope = {
+      ...PERSONAL,
+      key: '/home/ana/loja',
+      ownerOf: (chat) => ({ loja: '/home/ana/loja' })[chat],
+      claimed: { b1: '' },
+    };
+    const { container } = render(<WindowComponent close={<span />} scope={scope} />);
+    const view = within(container);
+    expect((await view.findByTitle('Loja')).getAttribute('aria-current')).toBe('page');
+    expect(view.queryByText('New tab', { selector: 'span' })).toBe(null);
+    expect(view.getByText('used by Conferir a loja').tagName).toBe('SPAN');
+    await waitFor(() =>
+      expect(calls.filter((call) => call.channel === 'browser:place').at(-1)).toStrictEqual({
+        channel: 'browser:place',
+        input: { bounds: null, tab: 'b2' },
+      }),
     );
   });
 });

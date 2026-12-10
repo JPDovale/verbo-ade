@@ -20,6 +20,7 @@ import { WindowComponent as CommandsWindowComponent } from '../../commands/compo
 import { SandboxWindowComponent } from '../../projects/components/sandbox-window.component';
 import { RunWindowComponent } from '../../projects/components/run-window.component';
 import type { Seats } from '../../projects/hooks/use-seats.hook';
+import type { Scope } from '../../browser/hooks/use-tabs.hook';
 import { RoomComponent } from '../../rooms/components/room.component';
 import type { PlanEditor } from '../../rooms/hooks/use-plan.hook';
 import type { DraftEditor } from '../hooks/use-draft.hook';
@@ -59,6 +60,10 @@ export interface WindowActions {
 
 export interface WindowComponentProps {
   readonly context: Context;
+  /** O contexto da mesa desta janela (`''`, a Pessoal; um projeto, a raiz): o das automações. */
+  readonly contextKey: string;
+  /** O navegador do contexto: a janela do navegador mostra só as abas dele. */
+  readonly browser: Scope;
   readonly agents: readonly Agent[];
   readonly rooms: readonly Room[];
   readonly editor: DraftEditor;
@@ -364,6 +369,20 @@ function projectWindowOf(props: WindowComponentProps): ReactElement | undefined 
   return <MineWindowComponent close={close} moves={props.moves} project={context.slug} />;
 }
 
+/** A página das automações do contexto da mesa (na Pessoal, o convite a abrir um projeto). */
+function AutomationsWindow(props: WindowComponentProps): ReactElement {
+  return (
+    <AutomationsWindowComponent
+      close={<Close actions={props.actions} maximized={props.maximized ?? false} />}
+      moves={props.moves}
+      onOpen={(chat, project) =>
+        (props.actions.open ?? props.actions.show)({ kind: 'chat', slug: chat, project })
+      }
+      project={props.contextKey === '' ? undefined : props.contextKey}
+    />
+  );
+}
+
 /**
  * Uma janela da seção Agentes, pelo que ela mostra: as boas-vindas (no centro), um agente, uma sala
  * (com a marca dos agentes dela), a criação de um agente ou de uma sala, um sandbox (e a criação
@@ -378,21 +397,13 @@ export function WindowComponent(props: WindowComponentProps): ReactElement {
   if (context.kind === 'gallery') return <GalleryWindow {...props} />;
   const agent = agentOf(props);
   if (agent) return <AgentWindow {...props} agent={agent} />;
-  if (context.kind === 'automations')
-    return (
-      <AutomationsWindowComponent
-        close={<Close actions={props.actions} maximized={props.maximized ?? false} />}
-        moves={props.moves}
-        onOpen={(chat, project) =>
-          (props.actions.open ?? props.actions.show)({ kind: 'chat', slug: chat, project })
-        }
-      />
-    );
+  if (context.kind === 'automations') return <AutomationsWindow {...props} />;
   if (context.kind === 'browser')
     return (
       <BrowserWindowComponent
         close={<Close actions={props.actions} maximized={props.maximized ?? false} />}
         moves={props.moves}
+        scope={props.browser}
       />
     );
   const shown = shownOf(props, text);

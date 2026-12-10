@@ -1,7 +1,8 @@
 import { sandboxesEvents } from '../../../../shared/contracts/sandboxes.contract';
 import { pieceOf, type Piece } from '../../../../shared/kernel/cursor';
 import { plain } from '../../../../shared/kernel/terminal';
-import type { SandboxStatus } from '../../../../shared/schemas/sandbox.schema';
+import type { WaitsFor } from '../../../../shared/schemas/machine.schema';
+import type { SandboxRecord, SandboxStatus } from '../../../../shared/schemas/sandbox.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { Supervised } from '../../../shared/providers/supervisor/supervisor.provider';
 import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
@@ -24,6 +25,8 @@ interface Run {
   touched: number | undefined;
   /** A ordem de chegada na fila (só com `queued`). */
   queued: number;
+  /** Na fila, com um limite da máquina: por que espera agora (o último motivo avisado). */
+  waitsFor: WaitsFor | undefined;
   /** Subindo ou no ar: se cada porta conferida responde, pela variável. */
   health: Record<string, boolean>;
 }
@@ -34,8 +37,17 @@ type Watcher = (id: string, status: SandboxStatus) => void;
 /** Os estados em que a saúde das portas vale: fora deles, ela é esquecida. */
 const ALIVE: readonly SandboxStatus[] = ['starting', 'running'];
 
-/** Os estados de quem está subindo ou no ar, mesmo sem um comando ligado agora. */
+/**
+ * Os estados de quem está subindo ou no ar, mesmo sem um comando ligado agora: os que ocupam uma vaga
+ * do limite do projeto e do da máquina.
+ */
 const ACTIVE: readonly SandboxStatus[] = ['preparing', 'starting', 'running'];
+
+/** O limite de sandboxes no ar do projeto e o da máquina (`null`: sem limite). */
+export interface Limits {
+  readonly project: number | null;
+  readonly machine: number | null;
+}
 
 /** O estado de um sandbox que ninguém subiu desde que o servidor começou. */
 const IDLE: Readonly<Run> = {
@@ -48,6 +60,7 @@ const IDLE: Readonly<Run> = {
   current: undefined,
   touched: undefined,
   queued: 0,
+  waitsFor: undefined,
   health: {},
 };
 
@@ -66,6 +79,12 @@ export class RunsRepository {
   private readonly watchers: Watcher[] = [];
   private readonly born: number | undefined;
   private arrivals = 0;
+  /** O limite de sandboxes no ar da máquina (`null`: sem limite), o da última leitura. */
+  private bound: number | null = null;
+  /** De onde o limite é relido (a montagem: o `machine.yaml`); sem um, nenhum limite. */
+  private reader: () => number | null = () => null;
+  /** Quem é avisado quando o limite relido muda (a fila do limite anda). */
+  private readonly limited: (() => void)[] = [];
 
   /** Com o transporte, cada mudança é avisada aos clientes (`sandboxes:changed`, `sandboxes:wrote`). */
   constructor(
@@ -90,6 +109,7 @@ export class RunsRepository {
     run.status = status;
     run.error = status === 'failed' ? error : null;
     if (!ALIVE.includes(status)) run.health = {};
+    if (status !== 'queued') run.waitsFor = undefined;
     if (status === 'queued' && changed) {
       this.arrivals += 1;
       run.queued = this.arrivals;
@@ -123,6 +143,68 @@ export class RunsRepository {
       .filter(([, run]) => run.status === 'queued')
       .toSorted(([, one], [, other]) => one.queued - other.queued)
       .map(([id]) => id);
+  }
+
+  /** De onde reler o limite de sandboxes no ar da máquina (a montagem, ao subir), já lido uma vez. */
+  readMachine(reader: () => number | null): void {
+    this.reader = reader;
+    this.bound = reader();
+  }
+
+  /**
+   * O limite de sandboxes no ar da máquina, somando todos os projetos (`null`: sem limite), relido
+   * agora (quem decide se um sandbox sobe): o arquivo editado à mão, apagado ou que não vale mais vale
+   * na hora. Quando ele mudou desde a última leitura, avisa quem observa, para a fila andar.
+   */
+  reread(): number | null {
+    const limit = this.reader();
+    if (limit === this.bound) return limit;
+    this.bound = limit;
+    for (const watcher of this.limited) watcher();
+    return limit;
+  }
+
+  /** O limite de sandboxes no ar da máquina da última leitura (`null`: sem limite). */
+  machine(): number | null {
+    return this.bound;
+  }
+
+  /** Avisa `watcher` cada vez que o limite relido da máquina muda. */
+  watchMachine(watcher: () => void): void {
+    this.limited.push(watcher);
+  }
+
+  /**
+   * O que barra um sandbox de subir agora: o projeto já tem o limite dele no ar (`project`), ou só a
+   * máquina, somando todos os projetos (`machine`); `null`, ele cabe. As vagas da fila de testes não
+   * contam (têm o próprio limite), nem ele mesmo.
+   */
+  barrier(record: SandboxRecord, all: readonly SandboxRecord[], limits: Limits): WaitsFor | null {
+    if (record.kind === 'slot') return null;
+    const up = all.filter(
+      (other) =>
+        other.id !== record.id && other.kind !== 'slot' && ACTIVE.includes(this.status(other.id)),
+    );
+    const mine = up.filter((other) => other.project === record.project);
+    if (limits.project !== null && mine.length >= limits.project) return 'project';
+    if (limits.machine !== null && up.length >= limits.machine) return 'machine';
+    return null;
+  }
+
+  /**
+   * Por que o sandbox espera na fila agora, com um limite da máquina (sem ele, nada a dizer). Um motivo
+   * novo é avisado aos clientes (`sandboxes:changed`), sem tocar no estado: ninguém mais anda por ele.
+   */
+  wait(id: string, reason?: WaitsFor): void {
+    const run = this.runs.get(id);
+    if (run === undefined || run.status !== 'queued' || run.waitsFor === reason) return;
+    run.waitsFor = reason;
+    this.transport?.publish(sandboxesEvents.changed, { id }, id);
+  }
+
+  /** O motivo atual da espera (só na fila, com um limite da máquina). */
+  reason(id: string): WaitsFor | undefined {
+    return this.runs.get(id)?.waitsFor;
   }
 
   /** Alguém usou o sandbox agora (subiu, olhou o estado, abriu a saída ou o terminal). */

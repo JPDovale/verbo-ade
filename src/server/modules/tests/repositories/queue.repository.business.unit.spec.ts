@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { type TestRun } from '../../../../shared/schemas/sandbox.schema';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.mock';
+import { RecordedMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 import { QueueRepository } from '../repositories/queue.repository';
 
 const AT = '2026-11-26T12:00:00.000Z';
@@ -409,5 +410,88 @@ describe('QueueRepository cache', () => {
     expect(queue.all().map((run) => run.id)).toStrictEqual(['t-1']);
     queue.store([ENTRY]);
     expect(fresh(dir).cache()).toStrictEqual([ENTRY]);
+  });
+
+  test('[QUEUE-BUS-U95] counts the runs in a slot in every project, and lists the ones in line of every project in the order they came', () => {
+    const queue = fresh();
+    queue.add(queued('t-a'));
+    queue.add(queued('t-o', { project: '/outra' }));
+    queue.add(queued('t-b'));
+    queue.add(queued('t-p', { project: '/outra' }));
+    queue.update('t-a', { status: 'running', slot: 1 });
+    queue.update('t-o', { status: 'running', slot: 1 });
+    queue.update('t-p', { status: 'running', slot: null });
+    expect(queue.running()).toBe(2);
+    expect(queue.queued()).toStrictEqual([queued('t-b')]);
+  });
+
+  test('[QUEUE-BUS-U96] with a limit of the machine, a run in line says why it waits: its project full, or only the machine', () => {
+    const queue = fresh();
+    queue.add(queued('t-a'));
+    queue.add(queued('t-o', { project: '/outra' }));
+    queue.add(queued('t-b'));
+    queue.update('t-a', { status: 'running', slot: 1 });
+    queue.readMachine(() => 1);
+    queue.moved(
+      new Map([
+        ['/loja', 1],
+        ['/outra', 2],
+      ]),
+    );
+    expect([queue.get('t-o'), queue.get('t-b')]).toStrictEqual([
+      queued('t-o', { project: '/outra', waitsFor: 'machine' }),
+      queued('t-b', { waitsFor: 'project' }),
+    ]);
+    queue.readMachine(() => null);
+    queue.moved(new Map());
+    expect([queue.get('t-o'), queue.get('t-b')]).toStrictEqual([
+      queued('t-o', { project: '/outra' }),
+      queued('t-b'),
+    ]);
+  });
+
+  test('[QUEUE-BUS-U97] each change of the reason is told to the clients without writing the run, and the same reason is not told again', () => {
+    const dir = root();
+    const transport = new RecordedMock();
+    const queue = new QueueRepository(new FsAdapter(dir), transport);
+    queue.add(queued('t-a'));
+    queue.add(queued('t-b'));
+    queue.update('t-a', { status: 'running', slot: 1 });
+    const written = readFileSync(join(dir, 'tests/t-b/run.yaml'), 'utf8');
+    transport.calls.splice(0);
+    queue.readMachine(() => 1);
+    queue.moved(new Map([['/loja', 1]]));
+    queue.moved(new Map([['/loja', 1]]));
+    queue.moved(new Map([['/loja', 2]]));
+    queue.readMachine(() => 3);
+    queue.moved(new Map());
+    expect(transport.published).toStrictEqual([
+      { name: 'tests:changed', data: { project: '/loja', id: 't-b' } },
+      { name: 'tests:changed', data: { project: '/loja', id: 't-b' } },
+    ]);
+    expect(queue.get('t-b')).toStrictEqual(queued('t-b', { waitsFor: 'machine' }));
+    expect(readFileSync(join(dir, 'tests/t-b/run.yaml'), 'utf8')).toBe(written);
+  });
+
+  test('[QUEUE-BUS-U98] the reason is never written: a run added with one is stored without it', () => {
+    const dir = root();
+    const queue = fresh(dir);
+    queue.add(queued('t-a', { waitsFor: 'machine' }));
+    expect(file(dir, 't-a')).toStrictEqual({
+      ok: true,
+      value: { version: 1, run: stored('t-a'), cancelled: false },
+    });
+  });
+
+  test('[QUEUE-BUS-U99] the limit of the machine is read again when the queue decides: a new number, or none, says it changed, and the same one does not', () => {
+    const queue = fresh();
+    const machineYaml: { limit: number | null } = { limit: 2 };
+    expect([queue.machine(), queue.reread()]).toStrictEqual([null, false]);
+    queue.readMachine(() => machineYaml.limit);
+    expect([queue.machine(), queue.reread()]).toStrictEqual([2, false]);
+    machineYaml.limit = 5;
+    expect([queue.reread(), queue.machine()]).toStrictEqual([true, 5]);
+    machineYaml.limit = null;
+    expect([queue.reread(), queue.machine(), queue.reread()]).toStrictEqual([true, null, false]);
   });
 });

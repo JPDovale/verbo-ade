@@ -14,6 +14,7 @@ export const ptCatalog: Wording = {
   save: 'Salvar',
   saved: 'Salvo. Vale a partir do próximo comando.',
   idle: 'Nenhum comando na fila agora.',
+  machine: 'máquina',
   line: (running, waiting) =>
     `${running} ${texts.states.running}, ${waiting} ${texts.states.waiting}`,
 };

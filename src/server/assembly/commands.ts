@@ -8,6 +8,7 @@ import { SaveService } from '../modules/commands/services/save.service';
 import { SettingsService } from '../modules/commands/services/settings.service';
 import { StateService } from '../modules/commands/services/state.service';
 import type { Assembled, Base } from './base';
+import type { Machine } from './machine';
 
 /** O que a fila de comandos expõe: o portão que cada turno de agente recebe. */
 export interface Commands {
@@ -17,11 +18,12 @@ export interface Commands {
 /**
  * A fila de comandos dos agentes, por projeto (outra, separada da dos testes): o portão que cada
  * turno recebe e as rotas da configuração (o `.verbo/commands.yaml` de cada projeto) e do estado
- * dela.
+ * dela. Quando o limite de comandos da máquina muda, as filas andam.
  */
-export function commands(base: Base): Assembled<Commands> {
+export function commands(base: Base, { limits }: Machine): Assembled<Commands> {
   const lanes = new LanesRepository(base.transport);
   const settings = new SettingsRepository(base.disk);
+  limits.watch(() => lanes.wake(limits.limit('commands')));
   return {
     handlers: [
       new SettingsHandler(new SettingsService(settings)),
@@ -29,6 +31,6 @@ export function commands(base: Base): Assembled<Commands> {
       new StateHandler(new StateService(lanes)),
     ],
     jobs: [],
-    exports: { gates: new GateService(settings, lanes, base.clock) },
+    exports: { gates: new GateService(settings, lanes, base.clock, limits) },
   };
 }

@@ -1,7 +1,9 @@
-import { fireEvent, render, within } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { commandsEvents } from '../../../../../shared/contracts/commands.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { ok } from '../../../../../shared/kernel/result';
 import { LaneComponent } from './lane.component';
 
@@ -53,6 +55,39 @@ describe('LaneComponent', () => {
     expect(within(container).queryByRole('status')).toBe(null);
     fireEvent.click(line);
     expect(pressed).toStrictEqual(['commands']);
+    unmount();
+  });
+
+  test('[CMLANC-BUS-U03] when the server says the queue moved and a waiting command now waits only for the machine, the card shows the mark of the machine', async () => {
+    document.documentElement.lang = 'en';
+    const bus = new Bus();
+    const waiting = { ...command, id: 'b', command: 'vitest' };
+    const answers: Record<string, unknown> = {
+      'commands:state': ok({ running: [command], waiting: [waiting] }),
+    };
+    window.verbo = bridgeOf(
+      verboContracts,
+      (channel) => Promise.resolve(answers[channel]),
+      bus.subscribe,
+    );
+    const { container, unmount } = render(<LaneComponent onOpen={press} project={shop} />);
+    fireEvent.focus(
+      await within(container).findByRole('button', {
+        name: 'Command queue 1 running, 1 waiting',
+      }),
+    );
+    const card = await within(container).findByRole('tooltip');
+    expect(card.textContent).toBe(`pnpm test${shop}vitest${shop}`);
+    answers['commands:state'] = ok({
+      running: [command],
+      waiting: [{ ...waiting, waitsFor: 'machine' }],
+    });
+    act(() => bus.emit(commandsEvents.changed.channel, { project: shop }));
+    await waitFor(() =>
+      expect(within(container).getByRole('tooltip').textContent).toBe(
+        `pnpm test${shop}vitest${shop}machine`,
+      ),
+    );
     unmount();
   });
 });
