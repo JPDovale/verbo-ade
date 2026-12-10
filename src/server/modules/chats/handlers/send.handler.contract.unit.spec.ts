@@ -350,6 +350,7 @@ function handler(w: ReturnType<typeof world>): SendHandler {
               ),
               new GithubMock(),
               renames(),
+              { known: { forget: () => null }, clock: new FixedMock(), log: new MemoryLog() },
             ),
             new BrowserToolsService(browserRelay, new DriveService(browserRelay, new FixedMock())),
             sandboxTools(),
