@@ -1427,11 +1427,51 @@
     },
     "BRPULS-BUS-U02": {
       "spec": "src/server/modules/code-host/services/branch-pull.service.business.unit.spec.ts",
-      "assertions": 1
+      "assertions": 3
     },
     "BRPULS-BUS-U03": {
       "spec": "src/server/modules/code-host/services/branch-pull.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "BRPULS-BUS-U04": {
+      "spec": "src/server/modules/code-host/services/branch-pull.service.business.unit.spec.ts",
       "assertions": 3
+    },
+    "BRPULS-BUS-U05": {
+      "spec": "src/server/modules/code-host/services/branch-pull.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "BRPULS-BUS-U06": {
+      "spec": "src/server/modules/code-host/services/branch-pull.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BRPULS-BUS-U07": {
+      "spec": "src/server/modules/code-host/services/branch-pull.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BRPULS-BUS-U08": {
+      "spec": "src/server/modules/code-host/services/branch-pull.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "BRPULS-BUS-U09": {
+      "spec": "src/server/modules/code-host/services/branch-pull.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "BRPULS-BUS-U10": {
+      "spec": "src/server/modules/code-host/services/branch-pull.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "BRPULS-BUS-U11": {
+      "spec": "src/server/modules/code-host/services/branch-pull.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "BRPULS-BUS-U12": {
+      "spec": "src/server/modules/code-host/services/branch-pull.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "BRPULS-BUS-U13": {
+      "spec": "src/server/modules/code-host/services/branch-pull.service.business.unit.spec.ts",
+      "assertions": 4
     },
     "BUBBLE-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/bubble.primitive.business.unit.spec.tsx",
@@ -2493,6 +2533,14 @@
       "spec": "src/renderer/src/modules/chats/hooks/use-pull.hook.business.unit.spec.ts",
       "assertions": 3
     },
+    "CHPULH-BUS-U05": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-pull.hook.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "CHPULH-BUS-U06": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-pull.hook.business.unit.spec.ts",
+      "assertions": 2
+    },
     "CHPULS-BUS-U01": {
       "spec": "src/server/modules/chats/services/pull.service.business.unit.spec.ts",
       "assertions": 2
@@ -2680,6 +2728,14 @@
     "CHRVWT-BUS-U10": {
       "spec": "src/server/modules/chats/services/review-tools.service.business.unit.spec.ts",
       "assertions": 1
+    },
+    "CHRVWT-BUS-U11": {
+      "spec": "src/server/modules/chats/services/review-tools.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHRVWT-BUS-U12": {
+      "spec": "src/server/modules/chats/services/review-tools.service.business.unit.spec.ts",
+      "assertions": 4
     },
     "CHSENH-BUS-U01": {
       "spec": "src/server/modules/chats/handlers/seen.handler.business.unit.spec.ts",
@@ -6313,6 +6369,50 @@
       "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.business.unit.spec.ts",
       "assertions": 4
     },
+    "GHCLI-CTR-U01": {
+      "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.contract.unit.spec.ts",
+      "assertions": 1
+    },
+    "GHCLI-CTR-U02": {
+      "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.contract.unit.spec.ts",
+      "assertions": 5
+    },
+    "GHCLI-CTR-U03": {
+      "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.contract.unit.spec.ts",
+      "assertions": 6
+    },
+    "GHCLI-CTR-U04": {
+      "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.contract.unit.spec.ts",
+      "assertions": 4
+    },
+    "GHCLI-VAL-U01": {
+      "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.validation.unit.spec.ts",
+      "assertions": 1
+    },
+    "GHCLI-VAL-U02": {
+      "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.validation.unit.spec.ts",
+      "assertions": 3
+    },
+    "GHCLI-VAL-U03": {
+      "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.validation.unit.spec.ts",
+      "assertions": 6
+    },
+    "GHCLI-VAL-U04": {
+      "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.validation.unit.spec.ts",
+      "assertions": 7
+    },
+    "GHCLI-VAL-U05": {
+      "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.validation.unit.spec.ts",
+      "assertions": 6
+    },
+    "GHCLI-VAL-U06": {
+      "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.validation.unit.spec.ts",
+      "assertions": 2
+    },
+    "GHCLI-VAL-U07": {
+      "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.validation.unit.spec.ts",
+      "assertions": 2
+    },
     "GHCOMP-BUS-U01": {
       "spec": "src/renderer/src/modules/settings/components/code-host.component.business.unit.spec.tsx",
       "assertions": 3
@@ -6514,6 +6614,22 @@
       "assertions": 7
     },
     "GHTOOL-BUS-U12": {
+      "spec": "src/server/modules/chats/services/pull-tools.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "GHTOOL-BUS-U13": {
+      "spec": "src/server/modules/chats/services/pull-tools.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GHTOOL-BUS-U14": {
+      "spec": "src/server/modules/chats/services/pull-tools.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GHTOOL-BUS-U15": {
+      "spec": "src/server/modules/chats/services/pull-tools.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "GHTOOL-BUS-U16": {
       "spec": "src/server/modules/chats/services/pull-tools.service.business.unit.spec.ts",
       "assertions": 4
     },
@@ -9791,6 +9907,38 @@
     },
     "PULL-BUS-U03": {
       "spec": "src/renderer/src/modules/projects/components/pull.component.business.unit.spec.tsx",
+      "assertions": 3
+    },
+    "PULLS-BUS-U01": {
+      "spec": "src/server/modules/code-host/repositories/pulls.repository.business.unit.spec.ts",
+      "assertions": 6
+    },
+    "PULLS-BUS-U02": {
+      "spec": "src/server/modules/code-host/repositories/pulls.repository.business.unit.spec.ts",
+      "assertions": 6
+    },
+    "PULLS-BUS-U03": {
+      "spec": "src/server/modules/code-host/repositories/pulls.repository.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "PULLS-BUS-U04": {
+      "spec": "src/server/modules/code-host/repositories/pulls.repository.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "PULLS-BUS-U05": {
+      "spec": "src/server/modules/code-host/repositories/pulls.repository.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "PULLS-BUS-U06": {
+      "spec": "src/server/modules/code-host/repositories/pulls.repository.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "PULLS-BUS-U07": {
+      "spec": "src/server/modules/code-host/repositories/pulls.repository.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "PULLS-BUS-U08": {
+      "spec": "src/server/modules/code-host/repositories/pulls.repository.business.unit.spec.ts",
       "assertions": 3
     },
     "PULSAR-BUS-U01": {
@@ -14325,6 +14473,10 @@
       "spec": "src/server/modules/triggers/services/queue.service.business.unit.spec.ts",
       "assertions": 2
     },
+    "TGQUEU-BUS-U12": {
+      "spec": "src/server/modules/triggers/services/queue.service.business.unit.spec.ts",
+      "assertions": 2
+    },
     "TGREMH-BUS-U01": {
       "spec": "src/server/modules/triggers/handlers/remove.handler.business.unit.spec.ts",
       "assertions": 2
@@ -14654,6 +14806,14 @@
       "assertions": 4
     },
     "TGWTCH-BUS-U11": {
+      "spec": "src/server/modules/triggers/services/watch.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "TGWTCH-BUS-U12": {
+      "spec": "src/server/modules/triggers/services/watch.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "TGWTCH-BUS-U13": {
       "spec": "src/server/modules/triggers/services/watch.service.business.unit.spec.ts",
       "assertions": 3
     },
