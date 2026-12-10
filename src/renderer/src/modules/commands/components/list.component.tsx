@@ -6,8 +6,9 @@ import type { CommandLane, QueuedCommand } from '../../../../../shared/schemas/c
 import { useWording } from '../hooks/use-wording.hook';
 
 /**
- * Um comando da fila: o ícone (rodando ou esperando), o texto, a pasta onde roda e, esperando só o
- * limite de comandos da máquina, a marca dela.
+ * Um comando da fila: o ícone (rodando ou esperando), o texto e, embaixo, a pasta onde roda (cada um
+ * cortado na largura, inteiro ao passar o mouse; da pasta, o fim à vista) e, esperando só o limite de
+ * comandos da máquina, a marca dela, que não encolhe.
  */
 function Command({
   command,
@@ -18,20 +19,22 @@ function Command({
 }): ReactElement {
   const wording = useWording();
   return (
-    <Stack align="center" direction="row" gap="small">
+    <Stack align="center" direction="row" gap="small" shrink>
       <Icon name={running ? 'test' : 'queued'} size="tiny" tone={running ? 'accent' : 'faint'} />
-      <Stack align="start" gap="none">
-        <Text inline numeric size="small">
+      <Stack align="stretch" fill gap="none">
+        <Text inline numeric size="small" whole>
           {command.command}
         </Text>
-        <Text inline size="small" tone="faint">
+        <Text inline size="small" tail tone="faint" whole>
           {command.cwd}
         </Text>
       </Stack>
       {command.waitsFor === 'machine' && (
-        <Text inline size="small" tone="faint">
-          {wording.machine}
-        </Text>
+        <Stack direction="row" gap="none">
+          <Text inline size="small" tone="faint">
+            {wording.machine}
+          </Text>
+        </Stack>
       )}
     </Stack>
   );

@@ -29,6 +29,8 @@ export interface NavItemProps {
   readonly label: string;
   /** O nome em destaque (peso 500, na cor do texto): algo ali pede a atenção da pessoa. */
   readonly emphasis?: boolean;
+  /** O nome cortado aparece inteiro ao passar o mouse (uma branch comprida). */
+  readonly whole?: boolean;
   readonly active: boolean;
   readonly onPress: () => void;
   /** As ações do item, no clique direito, embaixo dele; sem elas, o clique direito não faz nada. */
@@ -47,18 +49,25 @@ function leadingOf(
   return leading ?? (icon && <Icon name={icon} size="small" />);
 }
 
-/** O nome e, embaixo, a linha discreta ou os ícones com números. */
+/** O nome (inteiro ao passar o mouse, se pedido) e, embaixo, a linha discreta ou os ícones com números. */
 function Name({
   label,
   emphasis,
+  whole,
   detail,
   facts,
 }: Pick<NavItemProps, 'label' | 'detail' | 'facts'> & {
   readonly emphasis: boolean;
+  readonly whole: boolean;
 }): ReactElement {
   return (
     <span className="flex min-w-0 flex-col">
-      <span className={emphasis ? 'truncate font-medium text-text' : 'truncate'}>{label}</span>
+      <span
+        className={emphasis ? 'truncate font-medium text-text' : 'truncate'}
+        title={whole ? label : undefined}
+      >
+        {label}
+      </span>
       {detail && <span className="truncate text-xs text-faint">{detail}</span>}
       {facts !== undefined && (
         <span className="flex min-w-0 items-center gap-2.5 text-xs text-faint">{facts}</span>
@@ -96,6 +105,7 @@ export function NavItem({
   height = 'compact',
   label,
   emphasis = false,
+  whole = false,
   active,
   onPress,
   menu,
@@ -115,7 +125,7 @@ export function NavItem({
       type="button"
     >
       {leadingOf(height, leading, icon)}
-      <Name detail={detail} emphasis={emphasis} facts={facts} label={label} />
+      <Name detail={detail} emphasis={emphasis} facts={facts} label={label} whole={whole} />
     </button>
   );
   const line = withAccessory(item, accessory, shade);

@@ -10,8 +10,11 @@ import {
 const WIDTHS = {
   /** Uma dica curta (o valor de uma barra de gráfico): da largura do texto. */
   auto: 'w-max max-w-64 gap-1 px-2.5 py-2',
-  /** Um cartão de detalhes (um pull request). */
-  wide: 'w-80 gap-3 p-3',
+  /**
+   * Um cartão de detalhes (um pull request): da largura dele, sem rolar para os lados (o que não cabe
+   * se corta ou quebra dentro das linhas); para baixo, rola como antes.
+   */
+  wide: 'w-80 gap-3 overflow-x-hidden p-3',
   /** Da largura do que o abre (uma linha da barra lateral), alinhado com ela. */
   anchor: 'anchor-width gap-2 p-2.5',
 } as const;

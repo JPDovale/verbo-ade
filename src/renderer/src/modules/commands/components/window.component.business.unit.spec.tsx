@@ -48,4 +48,26 @@ describe('WindowComponent', () => {
     expect(view.queryByRole('button', { name: 'Save' })).toBe(null);
     unmount();
   });
+
+  test('[CMWINC-BUS-U03] a long command and its folder are cut, each entire on hover; the folder from its start, the end in sight', async () => {
+    document.documentElement.lang = 'en';
+    const cwd = '/home/ana/.verbo-ade/sandboxes/limites-globais-e-painel-inferior-legivel-8f8ef6';
+    const long = {
+      ...command,
+      command: 'pnpm exec vitest run src/renderer/src/modules/commands/components',
+      cwd,
+    };
+    mainAnswering({
+      'commands:settings': ok({ concurrency: 2, queued: [] }),
+      'commands:state': ok({ running: [], waiting: [long] }),
+    });
+    const { container, unmount } = render(<WindowComponent close={null} project={shop} />);
+    const view = within(container);
+    expect((await view.findByText(long.command)).getAttribute('title')).toBe(long.command);
+    const end = view.getByText(cwd);
+    expect(end.tagName).toBe('BDI');
+    expect(end.parentElement?.getAttribute('dir')).toBe('rtl');
+    expect(end.parentElement?.getAttribute('title')).toBe(cwd);
+    unmount();
+  });
 });

@@ -5,6 +5,7 @@ import { Button } from '../../../design-system/primitives/button.primitive';
 import { Card } from '../../../design-system/primitives/card.primitive';
 import { Link } from '../../../design-system/primitives/link.primitive';
 import { Output } from '../../../design-system/primitives/output.primitive';
+import { Row } from '../../../design-system/primitives/row.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type {
@@ -62,7 +63,8 @@ function Address({ sandbox }: { readonly sandbox: Sandbox }): ReactElement {
 }
 
 /**
- * Um sandbox, numa janela: o estado, de onde ele saiu, a pasta da cópia, o consumo de agora (a
+ * Um sandbox, numa janela: o estado, de onde ele saiu, a pasta da cópia (cortada pelo começo num
+ * painel estreito, inteira ao passar o mouse, como a branch), o consumo de agora (a
  * aplicação e os containers), as portas só dele e o endereço (com a aplicação no ar); subir ou parar
  * e apagá-lo; e a saída da aplicação.
  */
@@ -90,15 +92,23 @@ export function SandboxComponent({
       {sandbox.error !== null && <Text tone="danger">{sandbox.error}</Text>}
       <Card>
         <SettingRow description={sandbox.from} title={wording.branch}>
-          <Text inline size="small">
+          <Text inline size="small" whole>
             {sandbox.branch ?? wording.detached(sandbox.from)}
           </Text>
         </SettingRow>
-        <SettingRow description={sandbox.path} title={wording.folder}>
+        <Row>
+          <Stack align="stretch" fill gap="none">
+            <Text inline size="small">
+              {wording.folder}
+            </Text>
+            <Text inline size="small" tail tone="faint" whole>
+              {sandbox.path}
+            </Text>
+          </Stack>
           <Text inline size="small" tone="faint">
             {sandbox.id}
           </Text>
-        </SettingRow>
+        </Row>
         <SettingRow description="" title={wording.address}>
           <Address sandbox={sandbox} />
         </SettingRow>

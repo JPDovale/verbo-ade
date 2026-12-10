@@ -22,7 +22,10 @@ export interface WindowProps {
   readonly moves?: WindowMoves | undefined;
 }
 
-/** O que roda e o que espera agora: os dois números em cima e cada comando num cartão, na ordem da vez. */
+/**
+ * O que roda e o que espera agora: os dois números em cima e cada comando num cartão, na ordem da
+ * vez (o comando e a pasta cortados, inteiros ao passar o mouse; da pasta, o fim à vista).
+ */
 function Now({ lane }: { readonly lane: CommandLane }): ReactElement {
   const wording = useWording();
   const each = [
@@ -41,11 +44,15 @@ function Now({ lane }: { readonly lane: CommandLane }): ReactElement {
       </Grid>
       {each.map(({ command, running }) => (
         <ItemCard
-          detail={command.cwd}
+          detail={
+            <Text inline size="small" tail tone="faint" whole>
+              {command.cwd}
+            </Text>
+          }
           key={command.id}
           leading={<IconTile accent={running} name={running ? 'test' : 'queued'} />}
           title={
-            <Text inline mono size="small">
+            <Text inline mono size="small" whole>
               {command.command}
             </Text>
           }

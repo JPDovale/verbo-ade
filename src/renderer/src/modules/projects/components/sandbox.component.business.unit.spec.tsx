@@ -227,4 +227,22 @@ describe('SandboxComponent', () => {
     unmount();
     document.documentElement.lang = 'en';
   });
+
+  test('[SAND0-BUS-U11] a long folder is cut from its start (the end in sight) and, like a long branch, shows itself entire on hover', async () => {
+    document.documentElement.lang = 'en';
+    mainWriting('');
+    const path = '/home/ana/.verbo-ade/sandboxes/limites-globais-e-painel-inferior-legivel-8f8ef6';
+    const branch = 'verbo/limites-globais-e-painel-inferior-legivel';
+    const { view, unmount } = showing({ ...login, path, branch });
+    await view.findByText('Nothing yet.');
+    const end = view.getByText(path);
+    expect(end.tagName).toBe('BDI');
+    expect(end.parentElement?.className).toBe(
+      'block min-w-0 truncate text-left text-xs text-faint',
+    );
+    expect(end.parentElement?.getAttribute('dir')).toBe('rtl');
+    expect(end.parentElement?.getAttribute('title')).toBe(path);
+    expect(view.getByText(branch).getAttribute('title')).toBe(branch);
+    unmount();
+  });
 });
