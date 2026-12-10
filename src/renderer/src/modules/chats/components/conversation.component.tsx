@@ -5,6 +5,7 @@ import { Markdown } from '../../../design-system/primitives/markdown.primitive';
 import { Pulsar } from '../../../design-system/primitives/pulsar.primitive';
 import { Recede } from '../../../design-system/primitives/recede.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
+import { TailList } from '../../../design-system/primitives/tail-list.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Arriving, ChatEvent } from '../../../../../shared/schemas/chat.schema';
 import { useWording } from '../hooks/use-wording.hook';
@@ -252,7 +253,8 @@ function ArrivingEntry({ arriving }: { readonly arriving: Arriving }): ReactElem
 
 /**
  * Os trechos da conversa, cada um junto; o que ainda chega no turno (o texto, o aviso de trabalhando)
- * vai no fim do último trecho do assistente, ou num trecho novo depois da mensagem da pessoa.
+ * vai no fim do último trecho do assistente, ou num trecho novo depois da mensagem da pessoa. Uma
+ * conversa longa monta só os últimos trechos, e os de antes entram quando quem lê sobe.
  */
 function Stretches({
   stretches,
@@ -267,12 +269,14 @@ function Stretches({
   const apart = last === undefined || last.some(fromPerson);
   return (
     <>
-      {stretches.map((stretch, index) => (
-        <Stack align="stretch" gap="small" key={stretch[0]?.index ?? index}>
-          {stretch.map(entry)}
-          {!apart && stretch === last && tail}
-        </Stack>
-      ))}
+      <TailList items={stretches} keyOf={(stretch, index) => stretch[0]?.index ?? index}>
+        {(stretch) => (
+          <Stack align="stretch" gap="small">
+            {stretch.map(entry)}
+            {!apart && stretch === last && tail}
+          </Stack>
+        )}
+      </TailList>
       {apart && tail && (
         <Stack align="stretch" gap="small">
           {tail}
@@ -342,5 +346,12 @@ export function ConversationComponent({
       )}
     </>
   );
-  return <Stretches entry={entry} stretches={stretchesOf(blocksOf(events, tools))} tail={tail} />;
+  return (
+    <Stretches
+      entry={entry}
+      key={chat}
+      stretches={stretchesOf(blocksOf(events, tools))}
+      tail={tail}
+    />
+  );
 }
