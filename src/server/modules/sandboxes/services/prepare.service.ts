@@ -21,7 +21,8 @@ export interface Prepared {
  * dela) e reserva as portas dele (as que ele já tinha ficam, se ainda livres). Um sandbox que já
  * está subindo, no ar ou parando volta como está, sem plano. Com o projeto já no limite de sandboxes
  * no ar (o desta máquina), ou com a máquina no limite dela (somando todos os projetos), ele vai para
- * a fila (ou fica nela, no mesmo lugar), sem plano, com o motivo: sobe quando uma vaga abrir.
+ * a fila (ou fica nela, no mesmo lugar), sem plano, com o motivo: sobe quando uma vaga abrir. O
+ * limite da máquina é relido a cada pedido (o que a pessoa muda à mão vale na hora).
  * Pedir para subir conta como uso do sandbox.
  */
 export class PrepareService {
@@ -68,16 +69,25 @@ export class PrepareService {
 
   /**
    * Põe na fila o sandbox que o limite do projeto ou o da máquina barra (ou o deixa nela, no mesmo
-   * lugar), com o motivo quando há limite da máquina. Diz se ele ficou na fila.
+   * lugar), com o motivo quando há limite da máquina. Diz se ele ficou na fila. Com o limite da
+   * máquina mudado desde a última leitura (à mão, no arquivo), quem chega agora vai para o fim da
+   * fila, se alguém espera nela: as vagas que o limite abriu vão primeiro a quem chegou antes (a
+   * fila anda logo depois).
    */
   private queued(record: SandboxRecord): Result<boolean, AppError> {
-    const machine = this.runs.machine();
+    const known = this.runs.machine();
+    const machine = this.runs.reread();
     const barred = this.barrier(record, machine);
     if (!barred.ok) return barred;
-    if (barred.value === null) return ok(false);
+    if (barred.value === null && !this.behind(record.id, machine !== known)) return ok(false);
     this.runs.set(record.id, 'queued');
-    this.runs.wait(record.id, machine === null ? undefined : barred.value);
+    this.runs.wait(record.id, machine === null ? undefined : (barred.value ?? undefined));
     return ok(true);
+  }
+
+  /** Quem chega com o limite da máquina mudado e alguém esperando na fila vai para o fim dela. */
+  private behind(id: string, changed: boolean): boolean {
+    return changed && this.runs.status(id) !== 'queued' && this.runs.waiting().length > 0;
   }
 
   /**

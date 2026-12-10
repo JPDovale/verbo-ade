@@ -79,8 +79,12 @@ export class RunsRepository {
   private readonly watchers: Watcher[] = [];
   private readonly born: number | undefined;
   private arrivals = 0;
-  /** O limite de sandboxes no ar da máquina (`null`: sem limite), como a montagem o lê. */
+  /** O limite de sandboxes no ar da máquina (`null`: sem limite), o da última leitura. */
   private bound: number | null = null;
+  /** De onde o limite é relido (a montagem: o `machine.yaml`); sem um, nenhum limite. */
+  private reader: () => number | null = () => null;
+  /** Quem é avisado quando o limite relido muda (a fila do limite anda). */
+  private readonly limited: (() => void)[] = [];
 
   /** Com o transporte, cada mudança é avisada aos clientes (`sandboxes:changed`, `sandboxes:wrote`). */
   constructor(
@@ -141,14 +145,33 @@ export class RunsRepository {
       .map(([id]) => id);
   }
 
-  /** Guarda o limite de sandboxes no ar da máquina (a montagem, ao subir e quando ele muda). */
-  setMachine(limit: number | null): void {
-    this.bound = limit;
+  /** De onde reler o limite de sandboxes no ar da máquina (a montagem, ao subir), já lido uma vez. */
+  readMachine(reader: () => number | null): void {
+    this.reader = reader;
+    this.bound = reader();
   }
 
-  /** O limite de sandboxes no ar da máquina, somando todos os projetos (`null`: sem limite). */
+  /**
+   * O limite de sandboxes no ar da máquina, somando todos os projetos (`null`: sem limite), relido
+   * agora (quem decide se um sandbox sobe): o arquivo editado à mão, apagado ou que não vale mais vale
+   * na hora. Quando ele mudou desde a última leitura, avisa quem observa, para a fila andar.
+   */
+  reread(): number | null {
+    const limit = this.reader();
+    if (limit === this.bound) return limit;
+    this.bound = limit;
+    for (const watcher of this.limited) watcher();
+    return limit;
+  }
+
+  /** O limite de sandboxes no ar da máquina da última leitura (`null`: sem limite). */
   machine(): number | null {
     return this.bound;
+  }
+
+  /** Avisa `watcher` cada vez que o limite relido da máquina muda. */
+  watchMachine(watcher: () => void): void {
+    this.limited.push(watcher);
   }
 
   /**

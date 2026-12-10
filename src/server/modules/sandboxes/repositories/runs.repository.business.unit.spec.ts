@@ -200,6 +200,21 @@ describe('RunsRepository', () => {
     runs.wait('a3');
     expect(runs.reason('a3')).toBe(undefined);
   });
+
+  test('[RUNS-BUS-U17] the limit of the machine is read again by whoever decides: a new number, or none, tells the watchers once, and the same one does not', () => {
+    const runs = new RunsRepository();
+    const file: { limit: number | null } = { limit: 2 };
+    const told: (number | null)[] = [];
+    runs.watchMachine(() => told.push(runs.machine()));
+    expect([runs.machine(), runs.reread()]).toStrictEqual([null, null]);
+    runs.readMachine(() => file.limit);
+    expect([runs.machine(), runs.reread()]).toStrictEqual([2, 2]);
+    file.limit = 5;
+    expect([runs.reread(), runs.reread()]).toStrictEqual([5, 5]);
+    file.limit = null;
+    expect([runs.reread(), runs.machine()]).toStrictEqual([null, null]);
+    expect(told).toStrictEqual([5, null]);
+  });
 });
 
 /** Um sandbox do projeto dado. */

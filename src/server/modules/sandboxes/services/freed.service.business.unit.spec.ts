@@ -150,7 +150,7 @@ function machineWorld(sandboxes: number) {
   );
   const start = new StartService(prepare, launch, view, new MemoryLog());
   const waitlist = new WaitlistService(records, runs, start);
-  runs.setMachine(limits.limit('sandboxes'));
+  runs.readMachine(() => limits.limit('sandboxes'));
   return { runs, start, freed: new FreedService(records, waitlist) };
 }
 

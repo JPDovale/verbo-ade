@@ -132,7 +132,8 @@ function projectOf(): string {
 /**
  * Dois projetos, `a` (sandboxes `a1`, `a2` e `a3`) e `b` (`b1` e `b2`), e a subida, a parada, a fila
  * e os limites da máquina (com o de sandboxes dado) montados como no servidor: a fila anda quando
- * alguém sai do ar e quando os limites mudam.
+ * alguém sai do ar e quando o limite relido muda. `byHand` grava o mesmo `machine.yaml` (na pasta
+ * `machineDir`) como a pessoa à mão, sem avisar a fila.
  */
 function machineWorld(sandboxes: number) {
   const a = projectOf();
@@ -144,8 +145,11 @@ function machineWorld(sandboxes: number) {
   records.put(sandboxOf(a, 'a3', folder(), folder()));
   records.put(sandboxOf(b, 'b1', folder(), folder()));
   records.put(sandboxOf(b, 'b2', folder(), folder()));
-  const limits = new LimitsRepository(new FsAdapter(folder()));
+  const machineDir = folder();
+  const limits = new LimitsRepository(new FsAdapter(machineDir));
   limits.write({ tests: null, sandboxes, commands: null });
+  // O mesmo machine.yaml, editado sem a interface: ninguém é avisado.
+  const byHand = new LimitsRepository(new FsAdapter(machineDir));
   const runs = new RunsRepository();
   const view = new ViewService(runs);
   const table = new TableMock();
@@ -166,15 +170,15 @@ function machineWorld(sandboxes: number) {
   const launch = new LaunchService(records, runs, stage, run);
   const start = new StartService(prepare, launch, view, new MemoryLog());
   const waitlist = new WaitlistService(records, runs, start);
-  runs.setMachine(limits.limit('sandboxes'));
+  runs.readMachine(() => limits.limit('sandboxes'));
   const freed = new FreedService(records, waitlist);
   runs.watch((id, status) => void freed.execute(id, status));
+  runs.watchMachine(() => void Promise.resolve().then(() => waitlist.execute()));
   limits.watch(() => {
-    runs.setMachine(limits.limit('sandboxes'));
-    void waitlist.execute();
+    runs.reread();
   });
   const stop = new StopService(records, runs, view, docker);
-  return { a, records, runs, limits, start, stop };
+  return { a, records, runs, limits, byHand, machineDir, start, stop, waitlist };
 }
 
 /** O limite de sandboxes da máquina, gravado (os outros, sem limite). */
@@ -312,5 +316,55 @@ describe('WaitlistService', () => {
       'queued',
       'project',
     ]);
+  });
+
+  test('[WAITL-BUS-U10] the limit of sandboxes raised by hand in machine.yaml counts at the next start: the ones waiting go up first, in the order they came', async () => {
+    const { runs, byHand, start } = machineWorld(1);
+    await start.execute('a1');
+    await start.execute('b1');
+    byHand.write({ tests: null, sandboxes: 2, commands: null });
+    expect([runs.status('b1'), runs.reason('b1')]).toStrictEqual(['queued', 'machine']);
+    expect((await start.execute('a2')).ok && runs.status('a2')).toBe('queued');
+    await settle();
+    expect([runs.status('a1'), runs.status('b1'), runs.status('a2')]).toStrictEqual([
+      'running',
+      'running',
+      'queued',
+    ]);
+    expect([runs.reason('b1'), runs.reason('a2')]).toStrictEqual([undefined, 'machine']);
+  });
+
+  test('[WAITL-BUS-U11] machine.yaml deleted by hand: the queue of one project moves and the sandbox that waited for the machine in another project goes up', async () => {
+    const { a, records, runs, machineDir, start, waitlist } = machineWorld(1);
+    records.setLimit(a, 1);
+    await start.execute('a1');
+    await start.execute('a2');
+    await start.execute('b1');
+    rmSync(join(machineDir, 'machine.yaml'));
+    expect(await waitlist.execute(a)).toStrictEqual({ ok: true, value: [] });
+    await settle();
+    expect([runs.status('a2'), runs.status('b1'), runs.reason('b1')]).toStrictEqual([
+      'queued',
+      'running',
+      undefined,
+    ]);
+    expect(runs.machine()).toBeNull();
+  });
+
+  test('[WAITL-BUS-U12] a limit lowered by hand stops nothing, and the one that stops gives its place to no one past the new limit', async () => {
+    const { runs, byHand, start, stop } = machineWorld(3);
+    await start.execute('a1');
+    await start.execute('b1');
+    await start.execute('a2');
+    await start.execute('b2');
+    byHand.write({ tests: null, sandboxes: 1, commands: null });
+    await stop.execute('a1');
+    await settle();
+    expect([runs.status('b1'), runs.status('a2'), runs.status('b2')]).toStrictEqual([
+      'running',
+      'running',
+      'queued',
+    ]);
+    expect(runs.reason('b2')).toBe('machine');
   });
 });

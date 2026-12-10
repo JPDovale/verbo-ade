@@ -11013,6 +11013,10 @@
       "spec": "src/server/modules/sandboxes/repositories/runs.repository.business.unit.spec.ts",
       "assertions": 2
     },
+    "RUNS-BUS-U17": {
+      "spec": "src/server/modules/sandboxes/repositories/runs.repository.business.unit.spec.ts",
+      "assertions": 5
+    },
     "RUNWIN-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/components/run-window.component.business.unit.spec.tsx",
       "assertions": 3
@@ -15964,6 +15968,18 @@
     "WAITL-BUS-U09": {
       "spec": "src/server/modules/sandboxes/services/waitlist.service.business.unit.spec.ts",
       "assertions": 3
+    },
+    "WAITL-BUS-U10": {
+      "spec": "src/server/modules/sandboxes/services/waitlist.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "WAITL-BUS-U11": {
+      "spec": "src/server/modules/sandboxes/services/waitlist.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "WAITL-BUS-U12": {
+      "spec": "src/server/modules/sandboxes/services/waitlist.service.business.unit.spec.ts",
+      "assertions": 2
     },
     "WALLPA-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/wallpaper.primitive.business.unit.spec.tsx",

@@ -574,7 +574,7 @@ describe('ToolsService (sandboxes)', () => {
 
   test('[TOOL1-BUS-U19] a sandbox still in the queue of the machine after the time asked says so, with its place among all the projects', async () => {
     const { project, record, records, runs, clock, tools } = world();
-    runs.setMachine(1);
+    runs.readMachine(() => 1);
     const other = { ...record, id: 'outra-t1', project: folder(), path: folder(), name: 'Outra' };
     expect(records.put(other).ok).toBe(true);
     runs.set('outra-t1', 'running');

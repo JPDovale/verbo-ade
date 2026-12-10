@@ -9,7 +9,8 @@ import type { StartService } from './start.service';
  * Sem limite da máquina, é a fila do projeto dado (sem um, a de cada projeto): o primeiro que passa
  * do limite volta para a fila, no mesmo lugar, e o projeto para por ali. Com ele, são as filas de
  * todos os projetos: quem está barrado no próprio projeto é pulado, e tudo para no primeiro barrado
- * pela máquina. No fim, o motivo de cada um que continua na fila é o de agora.
+ * pela máquina. No fim, o motivo de cada um que continua na fila é o de agora. O limite da máquina
+ * é relido a cada volta (o que a pessoa muda à mão vale na hora).
  */
 export class WaitlistService {
   constructor(
@@ -20,7 +21,7 @@ export class WaitlistService {
 
   /** Devolve os que saíram da fila. */
   async execute(project?: string): Promise<Result<string[], AppError>> {
-    const machine = this.runs.machine();
+    const machine = this.runs.reread();
     const started: string[] = [];
     const barred = new Set<string>();
     for (const id of this.runs.waiting()) {

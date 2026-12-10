@@ -256,8 +256,8 @@ function sandboxesJob(
 /**
  * A subida e a parada: preparar (as portas), copiar os arquivos, isolar os composes e rodar a
  * aplicação; a fila do limite de cada projeto e do da máquina, que anda quando alguém sai do ar ou
- * quando o limite da máquina muda (saindo o servidor, ninguém mais sobe), e a limpeza e a saúde de
- * fundo.
+ * quando o limite da máquina muda, pela interface ou à mão no arquivo, relido a cada decisão (saindo
+ * o servidor, ninguém mais sobe), e a limpeza e a saúde de fundo.
  */
 function lifecycle(
   base: Base,
@@ -290,10 +290,17 @@ function lifecycle(
     });
   };
   runs.watch((id, status) => moving(() => freed.execute(id, status), 'A vaga liberada lançou.'));
-  runs.setMachine(limits.limit('sandboxes'));
+  runs.readMachine(() => limits.limit('sandboxes'));
+  // Relido por quem decide (a preparação, a fila) e mudado, a fila anda: depois da decisão em curso,
+  // que é síncrona até a reserva das portas, para ninguém entrar no meio dela.
+  runs.watchMachine(() =>
+    moving(
+      () => Promise.resolve().then(() => waitlist.execute()),
+      'A fila do limite da máquina lançou.',
+    ),
+  );
   limits.watch(() => {
-    runs.setMachine(limits.limit('sandboxes'));
-    moving(() => waitlist.execute(), 'A fila do limite da máquina lançou.');
+    runs.reread();
   });
   const sweep = new SweepService(
     records,

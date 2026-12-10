@@ -91,7 +91,7 @@ function machineWorld(sandboxes: number) {
     new LeaseService(base.records, base.table, new RecordedDocker(), new MemoryLog()),
     base.runs,
   );
-  base.runs.setMachine(limits.limit('sandboxes'));
+  base.runs.readMachine(() => limits.limit('sandboxes'));
   base.records.put({ ...base.record, id: 'outro-1', project: '/repos/outro', path: '/s/outro-1' });
   base.records.put({ ...base.record, id: 'loja-t2', path: '/s/loja-t2' });
   base.records.put({ ...base.record, id: 'tests-loja-1', path: '/s/tests-loja-1', kind: 'slot' });
