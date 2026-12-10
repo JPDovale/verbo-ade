@@ -398,7 +398,7 @@ describe('AppView', () => {
     await waitFor(() => expect(view.getByLabelText('Message').closest('[hidden]')).not.toBe(null));
     fireEvent.click(view.getByTitle('Personal'));
     expect(view.getByLabelText('Message').closest('[hidden]')).toBe(null);
-    expect(view.getByLabelText('Message')).toHaveProperty('value', 'Ver a loja');
+    expect(view.getByDisplayValue('Ver a loja')).toBe(view.getByLabelText('Message'));
     expect(view.getByRole('button', { name: 'Remove foto.png' }).tagName).toBe('BUTTON');
   });
 

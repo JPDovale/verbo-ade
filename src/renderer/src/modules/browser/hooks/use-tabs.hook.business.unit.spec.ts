@@ -51,8 +51,8 @@ const OPEN: BrowserState = {
 
 const SHOP = '/home/ana/loja';
 
-/** Uma aba, de um chat (o dono) ou da pessoa (sem dono). */
-function tabOf(id: string, chat?: string): BrowserTab {
+/** Uma aba da pessoa (sem dono). */
+function tabOf(id: string): BrowserTab {
   return {
     id,
     url: `http://localhost/${id}`,
@@ -60,8 +60,13 @@ function tabOf(id: string, chat?: string): BrowserTab {
     loading: false,
     back: false,
     forward: false,
-    owner: chat === undefined ? null : { chat, title: chat },
+    owner: null,
   };
+}
+
+/** Uma aba de um chat (o dono). */
+function ownedTab(id: string, chat: string): BrowserTab {
+  return { ...tabOf(id), owner: { chat, title: chat } };
 }
 
 /** Os chats e o contexto de cada um: a loja (um no sandbox dela), o blog, um apagado (nenhum). */
@@ -179,10 +184,10 @@ describe('useTabs', () => {
   test('[USETAB-BUS-U04] only the tabs of the context: those of its chats (one in a sandbox of it too) and those of the person first seen in it; a tab of a deleted chat or of a closed project is in none', async () => {
     const state: BrowserState = {
       tabs: [
-        tabOf('b1', 'loja'),
-        tabOf('b2', 'blog'),
-        tabOf('b3', 'worktree'),
-        tabOf('b4', 'apagado'),
+        ownedTab('b1', 'loja'),
+        ownedTab('b2', 'blog'),
+        ownedTab('b3', 'worktree'),
+        ownedTab('b4', 'apagado'),
         tabOf('b5'),
         tabOf('b6'),
       ],
@@ -203,7 +208,7 @@ describe('useTabs', () => {
 
   test('[USETAB-BUS-U05] the tab on show: the active one if it is of the context, else the last it showed, else its last; none with no tab', async () => {
     const state: BrowserState = {
-      tabs: [tabOf('b1', 'loja'), tabOf('b2', 'loja'), tabOf('b3', 'blog')],
+      tabs: [ownedTab('b1', 'loja'), ownedTab('b2', 'loja'), ownedTab('b3', 'blog')],
       active: 'b3',
       driven: 1,
     };
@@ -224,7 +229,7 @@ describe('useTabs', () => {
   });
 
   test('[USETAB-BUS-U06] while the library loads or failed, a tab with an owner is in no context, and in its own once it comes', async () => {
-    const state: BrowserState = { tabs: [tabOf('b1', 'loja')], active: 'b1', driven: 1 };
+    const state: BrowserState = { tabs: [ownedTab('b1', 'loja')], active: 'b1', driven: 1 };
     mainAnswering({ 'browser:state': ok(state) });
     const known: { ownerOf: Scope['ownerOf'] } = { ownerOf: (chat) => UNREAD[chat] };
     const { result, rerender } = renderHook(() =>
@@ -240,7 +245,7 @@ describe('useTabs', () => {
   test('[USETAB-BUS-U07] the area shows the tab on show in the context, again when it changes, and none when the window goes', async () => {
     const answers: Record<string, unknown> = {
       'browser:state': ok({
-        tabs: [tabOf('b1', 'loja'), tabOf('b2', 'blog')],
+        tabs: [ownedTab('b1', 'loja'), ownedTab('b2', 'blog')],
         active: 'b2',
         driven: 1,
       }),
@@ -248,7 +253,7 @@ describe('useTabs', () => {
     const calls = mainAnswering(answers);
     answers['browser:place'] = answers['browser:state'];
     answers['browser:select'] = ok({
-      tabs: [tabOf('b1', 'loja'), tabOf('b2', 'blog'), tabOf('b3', 'loja')],
+      tabs: [ownedTab('b1', 'loja'), ownedTab('b2', 'blog'), ownedTab('b3', 'loja')],
       active: 'b3',
       driven: 2,
     });
