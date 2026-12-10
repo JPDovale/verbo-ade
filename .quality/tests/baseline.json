@@ -13689,6 +13689,10 @@
       "spec": "src/renderer/src/design-system/primitives/tail-list.primitive.business.unit.spec.tsx",
       "assertions": 2
     },
+    "TAILLI-BUS-U07": {
+      "spec": "src/renderer/src/design-system/primitives/tail-list.primitive.business.unit.spec.tsx",
+      "assertions": 1
+    },
     "TALL0-BUS-U01": {
       "spec": "src/server/modules/sandboxes/services/tally.service.business.unit.spec.ts",
       "assertions": 1

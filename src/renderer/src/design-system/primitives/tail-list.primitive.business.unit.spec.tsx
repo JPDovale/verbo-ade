@@ -95,4 +95,20 @@ describe('TailList', () => {
     unmount();
     expect(seen.stopped).toBe(1);
   });
+
+  test('[TAILLI-BUS-U07] revealing the items above draws only them: the ones already shown are not drawn again', () => {
+    const { seen, watch } = watcher();
+    const drawn: number[] = [];
+    const draw = (item: number) => {
+      drawn.push(item);
+      return <span>{item}</span>;
+    };
+    render(
+      <TailList items={numbers(8)} keyOf={(item) => item} size={3} watch={watch}>
+        {draw}
+      </TailList>,
+    );
+    act(() => seen.near[0]?.());
+    expect(drawn).toStrictEqual([6, 7, 8, 3, 4, 5]);
+  });
 });

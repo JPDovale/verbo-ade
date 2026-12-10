@@ -1,5 +1,5 @@
 import {
-  Fragment,
+  memo,
   useEffect,
   useRef,
   useState,
@@ -28,6 +28,20 @@ export interface TailListProps<T> {
   /** Quem avisa que o começo chegou perto: por padrão, um IntersectionObserver no que rola. */
   readonly watch?: Watch;
 }
+
+interface ItemProps {
+  readonly item: unknown;
+  readonly index: number;
+  render(item: unknown, index: number): ReactNode;
+}
+
+/**
+ * Um item, que só renderiza de novo quando ele, a posição ou o jeito de desenhá-lo mudam: revelar os
+ * de cima não redesenha os que já estavam montados.
+ */
+const Item = memo(function Item({ item, index, render }: ItemProps): ReactNode {
+  return render(item, index);
+});
 
 /** O ancestral que rola (onde o marcador é observado); sem nenhum, a própria página. */
 function scrollerOf(element: Element): Element | null {
@@ -79,7 +93,12 @@ export function TailList<T>({
     <>
       {hidden && <div aria-hidden className="h-px w-full shrink-0" ref={marker} />}
       {items.slice(first).map((item, offset) => (
-        <Fragment key={keyOf(item, first + offset)}>{children(item, first + offset)}</Fragment>
+        <Item
+          index={first + offset}
+          item={item}
+          key={keyOf(item, first + offset)}
+          render={children}
+        />
       ))}
     </>
   );
