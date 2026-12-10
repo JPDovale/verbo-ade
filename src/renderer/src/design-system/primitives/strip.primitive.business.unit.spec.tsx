@@ -37,7 +37,7 @@ describe('Strip', () => {
       </Strip>,
     );
     expect(container.innerHTML).toBe(
-      '<div aria-label="Contexts" class="flex items-center no-drag min-w-0 gap-1 overflow-x-auto" role="group">Pessoal</div>',
+      '<div aria-label="Contexts" class="flex items-center no-drag scrollbar-none min-w-0 gap-1 overflow-x-auto" role="group">Pessoal</div>',
     );
   });
 });

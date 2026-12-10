@@ -211,6 +211,8 @@ describe('TitleBarComponent', () => {
       'DIV',
     ]);
     expect(brand?.lastElementChild).toBe(strip);
+    // O grupo encolhe com a janela: a faixa rola de lado, e os controles ficam na tela.
+    expect(brand?.className.split(' ').slice(-2)).toStrictEqual(['min-w-0', 'flex-1']);
     expect(
       within(strip)
         .getAllByRole('button')

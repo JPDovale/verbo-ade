@@ -25,7 +25,7 @@ export function TitleBarComponent({
   const wording = useWording();
   return (
     <Bar orientation="horizontal">
-      <Stack direction="row" gap="small">
+      <Stack direction="row" fill gap="small">
         <Emblem description={text.product} size="small" />
         {contexts}
       </Stack>

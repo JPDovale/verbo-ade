@@ -11,7 +11,7 @@ const VARIANTS = {
    * As abas na barra de título: uma fila que rola de lado, fora da área que arrasta a janela (senão o
    * clique numa aba arrastaria a janela).
    */
-  title: 'no-drag min-w-0 gap-1 overflow-x-auto',
+  title: 'no-drag scrollbar-none min-w-0 gap-1 overflow-x-auto',
 } as const;
 
 export interface StripProps {
