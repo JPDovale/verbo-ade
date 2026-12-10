@@ -52,6 +52,8 @@ env:
 # na cópia da tarefa (.verbo/agents/rigel/evals/commits.sh).
 tests:
   parallel: 1
+  # As variáveis só das baterias: quantos workers o Vitest usa (o tests.env diz por quê).
+  envFile: .verbo/tests.env
   suites:
     - id: politica-diff
       name: Política de diff

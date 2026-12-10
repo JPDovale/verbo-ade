@@ -8,5 +8,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.spec.ts'],
     testTimeout: 30_000,
+    /** Como no app: metade dos threads; `VITEST_MAX_WORKERS` (a fila de testes) vence este valor. */
+    maxWorkers: '50%',
   },
 });
