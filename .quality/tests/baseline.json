@@ -9773,6 +9773,18 @@
       "spec": "src/server/modules/tests/services/pump.service.business.unit.spec.ts",
       "assertions": 3
     },
+    "PUMP-BUS-U13": {
+      "spec": "src/server/modules/tests/services/pump.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "PUMP-BUS-U14": {
+      "spec": "src/server/modules/tests/services/pump.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "PUMP-BUS-U15": {
+      "spec": "src/server/modules/tests/services/pump.service.business.unit.spec.ts",
+      "assertions": 2
+    },
     "QUEU0-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/components/queue.component.business.unit.spec.tsx",
       "assertions": 3
@@ -9920,6 +9932,10 @@
     "QUEUE-BUS-U98": {
       "spec": "src/server/modules/tests/repositories/queue.repository.business.unit.spec.ts",
       "assertions": 1
+    },
+    "QUEUE-BUS-U99": {
+      "spec": "src/server/modules/tests/repositories/queue.repository.business.unit.spec.ts",
+      "assertions": 4
     },
     "RANKIN-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/ranking.primitive.business.unit.spec.tsx",

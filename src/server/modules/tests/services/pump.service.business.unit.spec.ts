@@ -230,7 +230,8 @@ const SINGLE = RECIPE.replace('  parallel: 2\n', '');
 /**
  * Dois projetos, `loja` (com a receita dada) e `blog` (duas vagas), e a fila de testes montada como
  * no servidor, com o limite de testes da máquina dado: quando os limites mudam, a fila anda. Os
- * avisos da fila aos clientes ficam no transporte.
+ * avisos da fila aos clientes ficam no transporte; `byHand` grava o mesmo `machine.yaml` (na pasta
+ * `machineDir`) como a pessoa à mão, sem avisar a fila.
  */
 function machineWorld(tests: number, recipe = RECIPE) {
   const loja = join(folder(), 'loja');
@@ -251,8 +252,11 @@ function machineWorld(tests: number, recipe = RECIPE) {
   const compose = new YamlAdapter();
   const clock = new FixedClock(AT);
   const transport = new RecordedTransport();
-  const limits = new LimitsRepository(new FsAdapter(folder()));
+  const machineDir = folder();
+  const limits = new LimitsRepository(new FsAdapter(machineDir));
   limits.write({ tests, sandboxes: null, commands: null });
+  // O mesmo machine.yaml, editado sem a interface: ninguém é avisado.
+  const byHand = new LimitsRepository(new FsAdapter(machineDir));
   const records = new RecordsRepository(new FsAdapter(folder()));
   const recipes = new RecipesRepository(disk);
   const runs = new RunsRepository();
@@ -288,9 +292,8 @@ function machineWorld(tests: number, recipe = RECIPE) {
   const slots = new SlotService(git, new FsAdapter(folder()), records, clock);
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
-  queue.setMachine(limits.limit('tests'));
+  queue.readMachine(() => limits.limit('tests'));
   limits.watch(() => {
-    queue.setMachine(limits.limit('tests'));
     pump.execute();
   });
   const admit = new AdmitService(git, queue, new RecallService(queue));
@@ -301,7 +304,20 @@ function machineWorld(tests: number, recipe = RECIPE) {
     queue,
     new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
   );
-  return { loja, blog, git, supervisor, limits, queue, pump, enqueue, request, transport };
+  return {
+    loja,
+    blog,
+    git,
+    supervisor,
+    limits,
+    byHand,
+    machineDir,
+    queue,
+    pump,
+    enqueue,
+    request,
+    transport,
+  };
 }
 
 type MachineWorld = ReturnType<typeof machineWorld>;
@@ -603,5 +619,55 @@ describe('PumpService', () => {
       ['t-t1', 'running', 1, undefined],
     ]);
     expect(heard(w, w.loja, 't-t3')).toBe(before + 1);
+  });
+
+  test('[PUMP-BUS-U13] the limit of tests edited by hand in machine.yaml counts at the next decision of the queue, without a restart', async () => {
+    const w = machineWorld(1);
+    await w.request.execute({ source: w.loja, suites: [], requester: null });
+    await w.request.execute({ source: w.blog, suites: [], requester: null });
+    w.byHand.write({ tests: 2, sandboxes: null, commands: null });
+    expect(lineOf(w)).toStrictEqual([
+      ['t-t3', 'queued', null, 'machine'],
+      ['t-t1', 'running', 1, undefined],
+    ]);
+    w.pump.execute(w.loja);
+    expect(lineOf(w)).toStrictEqual([
+      ['t-t3', 'running', 1, undefined],
+      ['t-t1', 'running', 1, undefined],
+    ]);
+  });
+
+  test('[PUMP-BUS-U14] machine.yaml deleted by hand: the queue of one project moves and the run that waited for the machine in another project starts', async () => {
+    const w = machineWorld(1);
+    await w.request.execute({ source: w.loja, suites: [], requester: null });
+    await w.request.execute({ source: w.blog, suites: [], requester: null });
+    rmSync(join(w.machineDir, 'machine.yaml'));
+    w.pump.execute(w.loja);
+    expect(lineOf(w)).toStrictEqual([
+      ['t-t3', 'running', 1, undefined],
+      ['t-t1', 'running', 1, undefined],
+    ]);
+    expect(w.queue.machine()).toBeNull();
+  });
+
+  test('[PUMP-BUS-U15] a limit lowered by hand stops nothing that runs, and the run that ends gives its place to no one past the new limit', async () => {
+    const w = machineWorld(2);
+    await w.request.execute({ source: w.loja, suites: [], requester: null });
+    await w.request.execute({ source: w.blog, suites: [], requester: null });
+    await w.request.execute({ source: w.loja, suites: [], requester: null });
+    await settle();
+    w.byHand.write({ tests: 1, sandboxes: null, commands: null });
+    w.pump.execute();
+    expect(lineOf(w)).toStrictEqual([
+      ['t-t5', 'queued', null, 'machine'],
+      ['t-t3', 'running', 1, undefined],
+      ['t-t1', 'running', 1, undefined],
+    ]);
+    await pass(w);
+    expect(lineOf(w)).toStrictEqual([
+      ['t-t5', 'queued', null, 'machine'],
+      ['t-t3', 'running', 1, undefined],
+      ['t-t1', 'passed', 1, undefined],
+    ]);
   });
 });

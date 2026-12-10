@@ -12,7 +12,9 @@ import type { RecipesPort } from '../../sandboxes/public.port';
  * todos os projetos) não chegam no limite; a de um projeto sem vaga é pulada. Quando uma termina, a
  * fila anda de novo. Tudo na mesma volta do servidor, sem espera no meio: duas chamadas ao mesmo
  * tempo nunca dão a mesma vaga a duas execuções, nem passam do limite da máquina. No fim, a fila
- * avisa quem mudou de motivo de espera.
+ * avisa quem mudou de motivo de espera. O limite da máquina é relido a cada vez: mudou desde a última
+ * (o `machine.yaml` editado à mão, apagado ou que não vale mais), a fila anda em todos os projetos,
+ * e ninguém fica esperando uma vaga da máquina que não existe mais.
  */
 export class PumpService {
   constructor(
@@ -23,8 +25,10 @@ export class PumpService {
   ) {}
 
   execute(project?: string): void {
+    const changed = this.queue.reread();
     const machine = this.queue.machine();
-    const projects = machine === null && project !== undefined ? [project] : this.queue.waiting();
+    const only = machine === null && !changed ? project : undefined;
+    const projects = only === undefined ? this.queue.waiting() : [only];
     const parallel = new Map(projects.map((one) => [one, this.parallelOf(one)]));
     if (machine === null) for (const [one, slots] of parallel) this.fill(one, slots);
     else this.share(machine, parallel);

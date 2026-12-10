@@ -62,8 +62,10 @@ export class QueueRepository {
   private cached: TestCacheEntry[] | undefined;
   /** Congelada (o servidor saindo), nada mais vai para o disco. */
   private frozen = false;
-  /** O limite de testes da máquina (`null`: sem limite), como a montagem o lê ao subir e a cada mudança. */
+  /** O limite de testes da máquina (`null`: sem limite), o da última leitura. */
   private bound: number | null = null;
+  /** De onde o limite é relido (a montagem: o `machine.yaml`); sem um, nenhum limite. */
+  private reader: () => number | null = () => null;
   /** O `parallel` de cada projeto da última vez que a fila dele andou. */
   private readonly parallel = new Map<string, number>();
 
@@ -130,12 +132,24 @@ export class QueueRepository {
     ).length;
   }
 
-  /** Guarda o limite de testes da máquina (a montagem, ao subir e quando ele muda). */
-  setMachine(limit: number | null): void {
-    this.bound = limit;
+  /** De onde reler o limite de testes da máquina (a montagem, ao subir), já lido uma vez. */
+  readMachine(reader: () => number | null): void {
+    this.reader = reader;
+    this.bound = reader();
   }
 
-  /** O limite de testes da máquina (`null`: sem limite). */
+  /**
+   * Relê o limite de testes da máquina (a fila, quando decide quem começa) e diz se ele mudou desde a
+   * última leitura: o arquivo editado à mão, apagado ou que não vale mais vale na hora.
+   */
+  reread(): boolean {
+    const limit = this.reader();
+    const changed = limit !== this.bound;
+    this.bound = limit;
+    return changed;
+  }
+
+  /** O limite de testes da máquina da última leitura (`null`: sem limite). */
   machine(): number | null {
     return this.bound;
   }

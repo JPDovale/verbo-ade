@@ -431,7 +431,7 @@ describe('QueueRepository cache', () => {
     queue.add(queued('t-o', { project: '/outra' }));
     queue.add(queued('t-b'));
     queue.update('t-a', { status: 'running', slot: 1 });
-    queue.setMachine(1);
+    queue.readMachine(() => 1);
     queue.moved(
       new Map([
         ['/loja', 1],
@@ -442,7 +442,7 @@ describe('QueueRepository cache', () => {
       queued('t-o', { project: '/outra', waitsFor: 'machine' }),
       queued('t-b', { waitsFor: 'project' }),
     ]);
-    queue.setMachine(null);
+    queue.readMachine(() => null);
     queue.moved(new Map());
     expect([queue.get('t-o'), queue.get('t-b')]).toStrictEqual([
       queued('t-o', { project: '/outra' }),
@@ -459,11 +459,11 @@ describe('QueueRepository cache', () => {
     queue.update('t-a', { status: 'running', slot: 1 });
     const written = readFileSync(join(dir, 'tests/t-b/run.yaml'), 'utf8');
     transport.calls.splice(0);
-    queue.setMachine(1);
+    queue.readMachine(() => 1);
     queue.moved(new Map([['/loja', 1]]));
     queue.moved(new Map([['/loja', 1]]));
     queue.moved(new Map([['/loja', 2]]));
-    queue.setMachine(3);
+    queue.readMachine(() => 3);
     queue.moved(new Map());
     expect(transport.published).toStrictEqual([
       { name: 'tests:changed', data: { project: '/loja', id: 't-b' } },
@@ -481,5 +481,17 @@ describe('QueueRepository cache', () => {
       ok: true,
       value: { version: 1, run: stored('t-a'), cancelled: false },
     });
+  });
+
+  test('[QUEUE-BUS-U99] the limit of the machine is read again when the queue decides: a new number, or none, says it changed, and the same one does not', () => {
+    const queue = fresh();
+    const machineYaml: { limit: number | null } = { limit: 2 };
+    expect([queue.machine(), queue.reread()]).toStrictEqual([null, false]);
+    queue.readMachine(() => machineYaml.limit);
+    expect([queue.machine(), queue.reread()]).toStrictEqual([2, false]);
+    machineYaml.limit = 5;
+    expect([queue.reread(), queue.machine()]).toStrictEqual([true, 5]);
+    machineYaml.limit = null;
+    expect([queue.reread(), queue.machine(), queue.reread()]).toStrictEqual([true, null, false]);
   });
 });

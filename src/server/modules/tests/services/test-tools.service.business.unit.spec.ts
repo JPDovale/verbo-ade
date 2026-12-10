@@ -139,7 +139,7 @@ function world(
   const slots = new SlotService(git, new FsAdapter(copies), records, clock);
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
-  queue.setMachine(machine);
+  queue.readMachine(() => machine);
   const enqueue = new EnqueueService(
     git,
     recipes,
