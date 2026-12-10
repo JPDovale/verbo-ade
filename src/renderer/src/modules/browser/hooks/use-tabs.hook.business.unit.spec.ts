@@ -181,7 +181,7 @@ describe('useTabs', () => {
     unmount();
   });
 
-  test('[USETAB-BUS-U04] only the tabs of the context: those of its chats (one in a sandbox of it too) and those of the person first seen in it; a tab of a deleted chat or of a closed project is in none', async () => {
+  test('[USETAB-BUS-U04] only the tabs of the context: those of its chats (one in a sandbox of it too) and those of the person first seen in it; a tab of a deleted chat or of a closed project is in the personal one', async () => {
     const state: BrowserState = {
       tabs: [
         ownedTab('b1', 'loja'),
@@ -204,6 +204,12 @@ describe('useTabs', () => {
     );
     expect(result.current.shown?.id).toBe('b6');
     expect(asked).toStrictEqual(['claim:b6', 'remember:b6']);
+    const personal = renderHook(() =>
+      useTabs(scopeOf('', [], { claimed: { b5: '/home/ana/blog', b6: SHOP } })),
+    );
+    await waitFor(() =>
+      expect(personal.result.current.tabs.map((tab) => tab.id)).toStrictEqual(['b4']),
+    );
   });
 
   test('[USETAB-BUS-U05] the tab on show: the active one if it is of the context, else the last it showed, else its last; none with no tab', async () => {

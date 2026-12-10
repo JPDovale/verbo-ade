@@ -74,11 +74,15 @@ const RESOURCE: Resource<BrowserView> = {
 };
 
 /**
- * Se a aba é do contexto: a de um chat, pelo contexto do chat (sem saber ainda, de nenhum); a da
- * pessoa, pelo contexto em que foi vista primeiro (nunca vista, é deste, que a vê agora).
+ * Se a aba é do contexto: a de um chat, pelo contexto do chat (sem saber ainda, de nenhum; de um chat
+ * que sumiu ou de um projeto fechado, da Pessoal, para não ficar invisível); a da pessoa, pelo
+ * contexto em que foi vista primeiro (nunca vista, é deste, que a vê agora).
  */
 function ours(scope: Scope, tab: BrowserTab): boolean {
-  if (tab.owner) return scope.ownerOf(tab.owner.chat) === scope.key;
+  if (tab.owner) {
+    const owner = scope.ownerOf(tab.owner.chat);
+    return (owner === null ? '' : owner) === scope.key;
+  }
   return (scope.claimed[tab.id] ?? scope.key) === scope.key;
 }
 
