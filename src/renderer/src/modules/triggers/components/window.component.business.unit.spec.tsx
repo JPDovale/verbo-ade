@@ -24,6 +24,8 @@ const VEGA: Agent = {
 
 const SHOP = { path: '/home/ana/loja', name: 'Loja', person: 'ana' };
 const SITE = { path: '/home/ana/site', name: 'Site', person: 'ana' };
+/** Uma pasta do contexto da loja, aberta nesta máquina. */
+const API = { path: '/repos/api', name: 'API', person: 'ana', primary: SHOP.path };
 
 const REVIEW: Trigger = {
   project: SHOP.path,
@@ -113,5 +115,29 @@ describe('WindowComponent (triggers)', () => {
     await waitFor(() => expect(view.getByText('Site').tagName).toBe('SPAN'));
     expect(view.getByText('.verbo/triggers/ruim.yaml: cron: ruim').tagName).toBe('P');
     expect(view.queryByText('Open a project to create triggers.')).toBe(null);
+  });
+
+  test('[TGWIND-BUS-U04] the triggers of each open folder of the context come in a group of their own, after the project of the context', async () => {
+    const nightly: Trigger = {
+      ...REVIEW,
+      project: API.path,
+      slug: 'noite',
+      name: 'Nightly',
+      runs: [],
+    };
+    mainAnswering({
+      'projects:list': ok({ projects: [API, SHOP, SITE], invalid: [] }),
+      'triggers:list': ok({ triggers: [REVIEW, nightly], invalid: [] }),
+      'agents:list': ok({ agents: [VEGA], invalid: [], revisions: {} }),
+      'rooms:list': ok({ rooms: [], invalid: [], revisions: {} }),
+    });
+    const { view } = page(SHOP.path);
+    await waitFor(() => expect(view.getByText('Nightly').tagName).toBe('SPAN'));
+    expect(view.getByText('Review').tagName).toBe('SPAN');
+    expect(view.getByText('Loja').compareDocumentPosition(view.getByText('API'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(view.queryByText('Site')).toBe(null);
+    expect(view.getAllByRole('button', { name: 'Pull request review' })).toHaveLength(2);
   });
 });

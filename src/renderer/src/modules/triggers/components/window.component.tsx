@@ -7,7 +7,7 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import { useCrew } from '../../agents/hooks/use-crew.hook';
 import { useOpened } from '../../projects/hooks/use-opened.hook';
-import { useLibrary, type Library } from '../hooks/use-library.hook';
+import { useLibrary } from '../hooks/use-library.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { ListComponent } from './list.component';
 
@@ -21,16 +21,18 @@ export interface WindowProps {
   readonly project?: string | undefined;
 }
 
-/** Os gatilhos de um projeto aberto, com os agentes dele, e os arquivos que não se leem. */
+/**
+ * Os gatilhos de um projeto aberto, com os agentes dele, os arquivos que não se leem e, se a lista não
+ * veio, o porquê.
+ */
 function Group({
   project,
-  library,
   onOpen,
 }: {
   readonly project: Project;
-  readonly library: Library;
   readonly onOpen: (chat: string, project: string) => void;
 }): ReactElement {
+  const library = useLibrary(project.path);
   const { agents } = useCrew(project.path);
   const invalid =
     library.state.status === 'ready'
@@ -58,22 +60,29 @@ function Group({
           {`${broken.path}: ${broken.message}`}
         </Text>
       ))}
+      {library.state.status === 'failed' && (
+        <Text size="small" tone="danger">
+          {library.state.error.message}
+        </Text>
+      )}
     </Stack>
   );
 }
 
 /**
- * A página das automações de um contexto: os gatilhos do projeto dele, em cartões, com o que está
- * ligado para a pessoa, o próximo horário e a última execução de cada um, e criar (um horário ou a
- * revisão dos pull requests), editar, disparar e apagar no lugar. Na Pessoal, o convite a abrir um
- * projeto.
+ * A página das automações de um contexto: os gatilhos do projeto dele e os de cada pasta dele aberta
+ * nesta máquina (um grupo por projeto, o principal primeiro), em cartões, com o que está ligado para a
+ * pessoa, o próximo horário e a última execução de cada um, e criar (um horário ou a revisão dos pull
+ * requests), editar, disparar e apagar no lugar. Na Pessoal, o convite a abrir um projeto.
  */
 export function WindowComponent({ close, moves, onOpen, project }: WindowProps): ReactElement {
   const wording = useWording();
-  const library = useLibrary(project);
   const opened = useOpened();
   const projects = opened.state.status === 'ready' ? opened.state.projects : [];
-  const shown = projects.find((one) => one.path === project);
+  const shown = [
+    ...projects.filter((one) => one.path === project),
+    ...projects.filter((one) => project !== undefined && one.primary === project),
+  ];
   return (
     <Window
       header={
@@ -91,12 +100,9 @@ export function WindowComponent({ close, moves, onOpen, project }: WindowProps):
           {wording.noProjects}
         </Text>
       )}
-      {shown && <Group library={library} onOpen={onOpen} project={shown} />}
-      {project !== undefined && library.state.status === 'failed' && (
-        <Text size="small" tone="danger">
-          {library.state.error.message}
-        </Text>
-      )}
+      {shown.map((one) => (
+        <Group key={one.path} onOpen={onOpen} project={one} />
+      ))}
     </Window>
   );
 }
