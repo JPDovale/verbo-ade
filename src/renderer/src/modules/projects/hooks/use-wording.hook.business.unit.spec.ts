@@ -369,4 +369,26 @@ describe('useWording (projects)', () => {
     ]);
     document.documentElement.lang = 'en';
   });
+
+  test('[PJWRDK-BUS-U13] the state of a sandbox queued only by the limit of the machine is the machine queue; otherwise, its status', () => {
+    document.documentElement.lang = 'en';
+    const { result } = renderHook(() => useWording());
+    expect([
+      result.current.sandboxState({ status: 'queued', waitsFor: 'machine' }),
+      result.current.sandboxState({ status: 'queued', waitsFor: 'project' }),
+      result.current.sandboxState({ status: 'queued' }),
+      result.current.sandboxState({ status: 'running' }),
+    ]).toStrictEqual(['In the machine queue', 'queued', 'queued', 'running']);
+  });
+
+  test('[PJWRDK-BUS-U14] the state of a sandbox in the machine queue in Portuguese', () => {
+    document.documentElement.lang = 'pt';
+    const { result } = renderHook(() => useWording());
+    expect([
+      result.current.sandboxState({ status: 'queued', waitsFor: 'machine' }),
+      result.current.sandboxState({ status: 'queued', waitsFor: 'project' }),
+      result.current.sandboxState({ status: 'stopped' }),
+    ]).toStrictEqual(['Na fila da máquina', 'na fila', 'parado']);
+    document.documentElement.lang = 'en';
+  });
 });

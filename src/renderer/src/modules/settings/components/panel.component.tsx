@@ -29,6 +29,7 @@ import { CodeHostStepComponent } from './code-host-step.component';
 import { CodeHostComponent } from './code-host.component';
 import { McpsComponent } from './mcps.component';
 import { ChangelogComponent } from './changelog.component';
+import { MachineComponent } from './machine.component';
 import { UsageComponent } from './usage.component';
 import { useWording } from '../hooks/use-wording.hook';
 
@@ -36,6 +37,7 @@ import { useWording } from '../hooks/use-wording.hook';
 const PAGES = [
   { id: 'connections', icon: 'connections' },
   { id: 'usage', icon: 'usage' },
+  { id: 'machine', icon: 'queued' },
   { id: 'appearance', icon: 'appearance' },
   { id: 'transcription', icon: 'transcription' },
   { id: 'changelog', icon: 'changelog' },
@@ -46,6 +48,7 @@ type Page = (typeof PAGES)[number];
 /** As páginas que se desenham sozinhas, sem nada do painel. */
 const PLAIN: Partial<Record<Page['id'], () => ReactElement>> = {
   usage: UsageComponent,
+  machine: MachineComponent,
   transcription: RecordingsComponent,
   changelog: ChangelogComponent,
 };
@@ -116,7 +119,7 @@ function McpsHeading({
 }
 
 /**
- * A seção Configurações: a barra das páginas (Conexões, Uso, Aparência, Transcrição, Novidades), que pode ser recolhida, a página
+ * A seção Configurações: a barra das páginas (Conexões, Uso, Máquina, Aparência, Transcrição, Novidades), que pode ser recolhida, a página
  * aberta numa janela e, conectando uma conta (de um harness ou da hospedagem do código), uma janela nova ao lado
  * com o login; os servidores MCP de uma conta também abrem ao lado.
  */

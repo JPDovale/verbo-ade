@@ -194,6 +194,7 @@ export const ptCatalog: Wording = {
   moreRuns: (shown, total) => `Mostrar mais (${shown} de ${total})`,
   detachedRun: 'solta',
   ahead: (count) => `(${count} na frente)`,
+  machineQueue: 'Na fila da máquina',
   slot: (slot) => `vaga ${slot}`,
   suiteCount: (count) => (count === 1 ? '1 item' : `${String(count)} itens`),
   suiteLine: (suite, status, took) => `${suite}: ${status} em ${took}`,

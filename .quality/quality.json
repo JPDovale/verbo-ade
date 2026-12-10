@@ -197,7 +197,7 @@
         "tokens"
       ],
       "code-host": [],
-      "commands": [],
+      "commands": ["machine"],
       "connections": [],
       "host": ["chats"],
       "machine": [],

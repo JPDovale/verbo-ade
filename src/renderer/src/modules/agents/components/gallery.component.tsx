@@ -194,7 +194,7 @@ function Sandboxes({
             <NavItem
               accessory={spentOf(sandbox)}
               active={false}
-              detail={wording.status(sandbox.status)}
+              detail={wording.sandboxState(sandbox)}
               height="roomy"
               label={sandbox.branch ?? wording.detached(sandbox.from)}
               leading={<StatusComponent health={sandbox.health} status={sandbox.status} />}

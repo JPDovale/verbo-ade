@@ -176,6 +176,8 @@ queued: # os padrões dos comandos que esperam a vez
   - vitest
 ```
 
+Com o limite de comandos da máquina (Configurações → Máquina, no `machine.yaml` da pasta privada), um comando da fila só roda quando a fila do projeto tem vaga e os comandos rodando em todas as filas ainda não chegaram nele. Quando um sai, a vaga vai ao mais antigo que espera entre todos os projetos (na ordem de chegada), cuja fila tem vaga; aumentar ou limpar o limite acorda quem espera, e diminuir não para nada. Um projeto sem `commands.yaml` continua sem fila e não ocupa vaga da máquina. Quem espera só pela máquina aparece na fila com a marca "máquina" (`waitsFor`), e cada troca do motivo avisa a fila do projeto dele.
+
 Vale para todo harness pelo mesmo contrato: o turno recebe a fila (`Turn.commands`: `before` antes de rodar, `after` no fim) e cada adapter a liga do jeito do seu harness — o do Claude Code pelos hooks `PreToolUse`/`PostToolUse` do SDK, o do Codex por hooks `mcp_tool` no `hooks.json` da conta, que chamam ferramentas escondidas do servidor MCP do Verbo. A configuração é relida a cada comando, e o que um turno ainda segura sai quando ele acaba. Na interface, o botão de ampulheta no cabeçalho do projeto abre a fila (a configuração e, ao vivo, o que roda e o que espera), e uma linha embaixo do projeto aparece enquanto há comandos nela.
 
 Os chats de um projeto ficam em `~/.verbo-ade/chats`, como os outros (o histórico é de cada pessoa, não do repositório), com a raiz do projeto no `project` do `chat.md`. Eles trabalham na pasta do projeto (o `cwd` do turno), e os agentes e as salas que eles chamam ou a quem delegam são os da `.verbo`; uma tarefa delegada fica no mesmo projeto. A tarefa que a pessoa delega ganha uma **cópia de trabalho** só dela (o `worktree` do `chat.md`): uma worktree numa branch nova `verbo/<nome>-<sufixo>`, saída da branch base do projeto, onde o agente trabalha e commita; os agentes que ele chama trabalham na mesma cópia (veja [sandboxes.md](sandboxes.md#a-cópia-de-trabalho-de-uma-tarefa)). A barra lateral mostra só os chats do ambiente escolhido, e o chat da tarefa continua no projeto, com a branch embaixo do nome do agente.
@@ -246,6 +248,7 @@ private/
   chats.yaml                       chat → conta, nesta máquina
   projects.yaml                    os projetos abertos nesta máquina (os caminhos das raízes)
   sandboxes.yaml                   os sandboxes desta máquina: a pasta, a branch e as portas reservadas de cada um
+  machine.yaml                     os limites desta máquina, somando os projetos: testes, sandboxes no ar e comandos da fila
   triggers.json                    os gatilhos nesta máquina: o último horário tratado e as últimas execuções de cada um
   connections/<id>/home/           a pasta isolada da conta (CLAUDE_CONFIG_DIR ou CODEX_HOME)
   connections/<id>/workspace/      onde a conta trabalha nos testes (até as sandboxes)

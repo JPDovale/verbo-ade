@@ -558,4 +558,41 @@ describe('ToolsService (sandboxes)', () => {
       ].join('\n'),
     );
   });
+
+  test('[TOOL1-BUS-U18] sandbox_status of a sandbox waiting only for the limit of the machine says it is in the queue of the machine', async () => {
+    const { project, record, runs, tools } = world();
+    runs.set('outra-t1', 'queued');
+    runs.set('busca-t1', 'queued');
+    runs.wait('busca-t1', 'machine');
+    expect(await call(tools, chatIn(record.path, project), 'sandbox_status', {})).toBe(
+      [
+        'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: queued',
+        'Na fila do limite da máquina (posição 1): o projeto tem vaga, mas a máquina já tem o limite de sandboxes no ar, somando todos os projetos. Sobe sozinho quando um deles parar.',
+      ].join('\n'),
+    );
+  });
+
+  test('[TOOL1-BUS-U19] a sandbox still in the queue of the machine after the time asked says so, with its place among all the projects', async () => {
+    const { project, record, records, runs, clock, tools } = world();
+    runs.readMachine(() => 1);
+    const other = { ...record, id: 'outra-t1', project: folder(), path: folder(), name: 'Outra' };
+    expect(records.put(other).ok).toBe(true);
+    runs.set('outra-t1', 'running');
+    const answer = call(tools, chatIn(record.path, project), 'sandbox_start', {
+      timeoutMinutes: 1,
+    });
+    await settle();
+    await Array.from({ length: 30 }).reduce<Promise<void>>(
+      (previous) => previous.then(() => clock.elapse()).then(settle),
+      Promise.resolve(),
+    );
+    expect(await answer).toBe(
+      [
+        'Depois de 1 min, o sandbox ainda espera na fila do limite da máquina: nada subiu. Chame sandbox_start de novo para seguir esperando.',
+        '',
+        'Sandbox Busca por CEP (busca-t1), branch verbo/busca-t1: queued',
+        'Na fila do limite da máquina (posição 1): o projeto tem vaga, mas a máquina já tem o limite de sandboxes no ar, somando todos os projetos. Sobe sozinho quando um deles parar.',
+      ].join('\n'),
+    );
+  });
 });

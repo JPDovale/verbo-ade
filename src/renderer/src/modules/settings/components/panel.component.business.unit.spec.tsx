@@ -81,6 +81,7 @@ describe('PanelComponent', () => {
     expect(pagesOf(container)).toStrictEqual([
       { label: 'Connections', current: 'page' },
       { label: 'Usage', current: null },
+      { label: 'Machine', current: null },
       { label: 'Appearance', current: null },
       { label: 'Transcription', current: null },
       { label: "What's new", current: null },
@@ -88,7 +89,7 @@ describe('PanelComponent', () => {
     const bar = view.getByRole('navigation');
     expect(
       Array.from(bar.firstElementChild?.children ?? []).map((part) => part.textContent),
-    ).toStrictEqual(["SettingsConnectionsUsageAppearanceTranscriptionWhat's new"]);
+    ).toStrictEqual(["SettingsConnectionsUsageMachineAppearanceTranscriptionWhat's new"]);
     expect(view.getByRole('banner').textContent).toBe('Connections');
     expect(pageOf(container)).toStrictEqual([
       'Claude CodeConnectCodexConnectGitHubConnectThe account the agents use for pull requests, checks and issues.',
@@ -107,6 +108,7 @@ describe('PanelComponent', () => {
     expect(pagesOf(container)).toStrictEqual([
       { label: 'Connections', current: null },
       { label: 'Usage', current: null },
+      { label: 'Machine', current: null },
       { label: 'Appearance', current: 'page' },
       { label: 'Transcription', current: null },
       { label: "What's new", current: null },

@@ -16,6 +16,8 @@ export interface Wording {
   readonly save: string;
   readonly saved: string;
   readonly idle: string;
+  /** A marca de um comando que espera só o limite de comandos da máquina (a fila do projeto tem vaga). */
+  readonly machine: string;
   /** Quantos rodam e quantos esperam (já formatados), numa frase curta. */
   readonly line: (running: string, waiting: string) => string;
 }
@@ -33,6 +35,7 @@ export const enCatalog: Wording = {
   save: 'Save',
   saved: 'Saved. It holds from the next command on.',
   idle: 'No command in the queue now.',
+  machine: 'machine',
   line: (running, waiting) =>
     `${running} ${texts.states.running}, ${waiting} ${texts.states.waiting}`,
 };
