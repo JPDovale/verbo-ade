@@ -10,10 +10,10 @@ geist-mono-latin-wght-normal-XN7g48iV.woff2                             23128   
 geist-mono-symbols2-wght-normal-CO5SzqOn.woff2                           5812         5821
 geist-mono-vietnamese-wght-normal-DadHysG0.woff2                         7696         7719
 geist-vietnamese-wght-normal-6IgcOCM7.woff2                              8004         8027
-index-Ba6oz0k6.js                                                     4418733       917816
+index-Zd_ijA65.js                                                     4418815       917845
 index-p6y-JHsc.css                                                      96478        15046
 
-total JS                                                              4418733       917816
+total JS                                                              4418815       917845
 total CSS                                                               96478        15046
 chunks (.js)                                                                1
-maior chunk (index-Ba6oz0k6.js)                                       4418733
+maior chunk (index-Zd_ijA65.js)                                       4418815
