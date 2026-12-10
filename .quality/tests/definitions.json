@@ -2296,6 +2296,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/hooks/use-unfolded.hook.ts": {
+      "code": "USEUNF",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/hooks/use-viewer.hook.ts": {
       "code": "USEVIE",
       "categories": {
