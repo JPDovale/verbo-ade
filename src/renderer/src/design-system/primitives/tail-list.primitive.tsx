@@ -1,5 +1,6 @@
 import {
   memo,
+  startTransition,
   useEffect,
   useRef,
   useState,
@@ -66,9 +67,9 @@ function nearTop(marker: Element, near: () => void): () => void {
 /**
  * Uma lista longa que monta só o fim (uma conversa abre no fim): os últimos `size` itens e, no
  * lugar dos anteriores, um marcador. Quando quem lê sobe e o marcador chega perto da área visível,
- * mais `size` itens entram acima, até a lista inteira; o navegador mantém o que se vê no lugar (a
- * ancoragem da rolagem). O começo do que está montado fica onde estava: um item novo no fim entra
- * também, sem tirar nenhum de cima.
+ * mais `size` itens entram acima (numa transição, sem travar a rolagem), até a lista inteira; o
+ * navegador mantém o que se vê no lugar (a ancoragem da rolagem). O começo do que está montado fica
+ * onde estava: um item novo no fim entra também, sem tirar nenhum de cima.
  */
 export function TailList<T>({
   items,
@@ -86,8 +87,11 @@ export function TailList<T>({
   useEffect(() => {
     const element = marker.current;
     if (!hidden || element === null) return;
-    // Observado de novo a cada passo: se o marcador continua perto, mais itens entram.
-    return watch(element, () => setStart((current) => Math.max(0, (current ?? first) - size)));
+    // Observado de novo a cada passo: se o marcador continua perto, mais itens entram. Os novos
+    // entram numa transição: o React desenha aos pedaços, cedendo ao navegador (a rolagem segue).
+    return watch(element, () =>
+      startTransition(() => setStart((current) => Math.max(0, (current ?? first) - size))),
+    );
   }, [hidden, first, size, watch]);
   return (
     <>

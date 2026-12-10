@@ -21,10 +21,33 @@ bash "${here}/carga.sh"
 log="$(mktemp)"
 setsid bash "${here}/producao.sh" >"${log}" 2>&1 &
 preview=$!
+lock="${VERBO_CONFIG_DIR}/server.lock"
+
+# O PID do servidor do sandbox, pelo lock, se ele ainda está no ar e é deste sandbox (pelo
+# VERBO_CONFIG_DIR do ambiente dele, como o .verbo/sandbox/electron.sh confere).
+server_pid() {
+  local pid
+  [ -f "${lock}" ] || return 1
+  pid="$(node -e 'process.stdout.write(String(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).pid))' "${lock}" 2>/dev/null)" || return 1
+  kill -0 "${pid}" 2>/dev/null || return 1
+  tr '\0' '\n' <"/proc/${pid}/environ" 2>/dev/null | grep -qxF "VERBO_CONFIG_DIR=${VERBO_CONFIG_DIR}" || return 1
+  printf '%s' "${pid}"
+}
+
+# Para o preview e espera o servidor que o gateway subiu sair junto; se ele ficar (o gateway sai
+# antes de terminar de pará-lo), para-o aqui: a próxima carga só roda com o servidor parado.
 stop() {
+  local pid
   kill -TERM -- "-${preview}" 2>/dev/null || true
   wait "${preview}" 2>/dev/null || true
   rm -f -- "${log}"
+  for _ in $(seq 1 50); do
+    server_pid >/dev/null || return 0
+    sleep 0.2
+  done
+  pid="$(server_pid)" || return 0
+  echo "medir: parando o servidor do sandbox que ficou no ar (PID ${pid})" >&2
+  kill -TERM -- "-${pid}" 2>/dev/null || kill -TERM "${pid}" 2>/dev/null || true
 }
 trap stop EXIT
 
