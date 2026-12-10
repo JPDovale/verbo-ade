@@ -12,10 +12,11 @@ const UNAVAILABLE = {
 const EMPTY = { ok: true, value: { tabs: [], active: null, driven: 0 } };
 
 describe('AbsentAdapter', () => {
-  test('[ABSENT-BUS-U01] there is no tab, and placing the one on show has nothing to do', () => {
+  test('[ABSENT-BUS-U01] there is no tab, and placing a tab in the area has nothing to do', () => {
     const browser = new AbsentAdapter();
     expect(browser.state()).toStrictEqual(EMPTY);
     expect(browser.place()).toStrictEqual(EMPTY);
+    expect(browser.state()).toStrictEqual(EMPTY);
     expect(browser.watch()).toStrictEqual({ ok: true, value: true });
   });
 

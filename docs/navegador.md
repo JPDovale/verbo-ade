@@ -19,7 +19,9 @@ O Verbo ADE tem um navegador de verdade dentro da janela do app: a pessoa usa as
 
 ## A janela do navegador
 
-Abre pela barra lateral ("Navegador") e sozinha, quando um agente mexe no navegador de um jeito que se vê (abre uma aba, navega, clica, digita): o contador `driven` do estado sobe e a interface abre a janela, para a pessoa acompanhar. Ela fica numa janela própria do mosaico: nada toma o lugar dela, nem ela o de outra.
+Abre pela barra lateral ("Navegador") e sozinha, quando um agente do contexto atual mexe no navegador de um jeito que se vê (abre uma aba, navega, clica, digita): o contador `driven` do estado sobe e a interface abre a janela, para a pessoa acompanhar. Um agente de outro contexto não abre nada: só a aba do contexto dele, na faixa da barra de título, ganha o sinal "um agente usa o navegador", até a pessoa abrir aquele contexto. Ela fica numa janela própria do mosaico: nada toma o lugar dela, nem ela o de outra.
+
+As abas são por contexto: a de um chat é do contexto do chat (pela pasta dele, inclusive a de um sandbox); a da pessoa (aberta à mão, ou o popup de uma aba dela) é do contexto em que a interface a viu pela primeira vez. A aba de um chat apagado, ou de um projeto fechado, não tem mais contexto e aparece na Pessoal, para não ficar invisível (e a pessoa poder fechá-la); enquanto a lista dos chats não chega, a aba de um chat também não aparece em nenhum. A janela do navegador mostra só as abas do contexto dela, e a área mostra a aba à mostra nele: a ativa, se é dele; senão a última que ele mostrou; senão a última dele. Por isso `browser:place` leva a aba (`{ bounds, tab }`): a área mostra a aba dada, nunca a ativa de outro contexto, e `tab` nulo ou uma aba que não existe não mostram nada.
 
 A página é desenhada pelo Electron por cima da página do app, na área da janela (`Viewport`), que conta onde está a cada quadro em que muda. Por isso o que for do app e passar por cima dessa área (um menu aberto, soltar uma janela arrastada sobre ela) fica embaixo da página. As abas escondidas ficam do mesmo tamanho da área (ou 1280×800, sem a janela aberta), para o agente ver o mesmo layout que a pessoa.
 

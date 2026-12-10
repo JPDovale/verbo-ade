@@ -5,7 +5,12 @@ import { useMoved } from './use-moved.hook';
 
 type ProjectsState =
   | { readonly status: 'loading' }
-  | { readonly status: 'ready'; readonly projects: readonly Project[] }
+  | {
+      readonly status: 'ready';
+      readonly projects: readonly Project[];
+      /** Os caminhos dos projetos abertos que não se descreveram agora (sumiram, ou não se leram). */
+      readonly invalid: readonly string[];
+    }
   | { readonly status: 'failed'; readonly error: AppError };
 
 export interface Opened {
@@ -27,15 +32,17 @@ export function useOpened(): Opened {
   const [state, setState] = useState<ProjectsState>({ status: 'loading' });
   const reload = useCallback(
     () =>
-      window.verbo.projects
-        .list({})
-        .then((listed) =>
-          setState(
-            listed.ok
-              ? { status: 'ready', projects: listed.value.projects }
-              : { status: 'failed', error: listed.error },
-          ),
+      window.verbo.projects.list({}).then((listed) =>
+        setState(
+          listed.ok
+            ? {
+                status: 'ready',
+                projects: listed.value.projects,
+                invalid: listed.value.invalid.map((finding) => finding.path),
+              }
+            : { status: 'failed', error: listed.error },
         ),
+      ),
     [],
   );
   useEffect(() => {

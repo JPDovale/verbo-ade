@@ -15,7 +15,7 @@ function unavailable(): Result<never, AppError> {
 
 /**
  * O navegador embutido no modo web do renderer, onde ele não existe (as abas são `WebContentsView`
- * do Electron): o estado é o de nenhuma aba, esconder ou mover a aba à mostra não tem o que fazer, e
+ * do Electron): o estado é o de nenhuma aba, pôr uma aba na área da janela (ou escondê-la) não tem o que fazer, e
  * abrir, trocar, fechar ou navegar uma aba é recusado. Nenhum agente o pilota: o modo web não se
  * oferece ao servidor como piloto do navegador.
  */

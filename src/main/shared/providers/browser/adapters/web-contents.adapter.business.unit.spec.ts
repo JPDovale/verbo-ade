@@ -153,21 +153,34 @@ describe('WebContentsAdapter (the person)', () => {
     ]);
   });
 
-  test('[WEBCON-BUS-U02] the tab on show goes to the area of the window; the others stay hidden at the same size, and parked while there is no area', () => {
+  test('[WEBCON-BUS-U02] the tab given goes to the area of the window, not the active one; the others stay hidden at the same size, and parked while there is no area', () => {
     const { source, pages } = fakeSource();
     const browser = new WebContentsAdapter(source);
     browser.open();
     expect(pages[0]?.shown.at(-1)).toStrictEqual([PARKED, false]);
-    browser.place(AREA);
+    browser.place(AREA, 'b1');
     expect(pages[0]?.shown.at(-1)).toStrictEqual([AREA, true]);
     browser.open();
+    expect(pages[0]?.shown.at(-1)).toStrictEqual([AREA, true]);
+    expect(pages[1]?.shown.at(-1)).toStrictEqual([AREA, false]);
+    browser.place(AREA, 'b2');
     expect(pages[0]?.shown.at(-1)).toStrictEqual([AREA, false]);
     expect(pages[1]?.shown.at(-1)).toStrictEqual([AREA, true]);
-    browser.place({ ...AREA, width: 0 });
+    browser.place({ ...AREA, width: 0 }, 'b2');
     expect(pages[1]?.shown.at(-1)).toStrictEqual([PARKED, false]);
-    browser.place(AREA);
-    browser.place(null);
+    browser.place(AREA, 'b2');
+    browser.place(null, 'b2');
     expect(pages[1]?.shown.at(-1)).toStrictEqual([PARKED, false]);
+    browser.place(AREA, null);
+    expect(pages.map((page) => page.shown.at(-1))).toStrictEqual([
+      [AREA, false],
+      [AREA, false],
+    ]);
+    browser.place(AREA, 'b9');
+    expect(pages.map((page) => page.shown.at(-1))).toStrictEqual([
+      [AREA, false],
+      [AREA, false],
+    ]);
   });
 
   test('[WEBCON-BUS-U03] selects, closes and moves a tab; closing the one on show shows the last; an unknown tab is an error', () => {
@@ -200,13 +213,16 @@ describe('WebContentsAdapter (the agents)', () => {
   test('[WEBCON-BUS-U04] navigating opens the tab of the chat on show, counts the drive and tells what loaded', async () => {
     const { source, pages } = fakeSource({ titles: { 'http://localhost:5173': 'Loja' } });
     const browser = new WebContentsAdapter(source);
-    browser.place(AREA);
+    browser.place(AREA, null);
     expect(
       await browser.perform(command({ kind: 'navigate', to: 'localhost:5173' })),
     ).toStrictEqual({ ok: true, value: { text: 'Carregou: http://localhost:5173 — Loja' } });
     const state = browser.state();
     expect(state.ok && state.value.tabs[0]?.owner).toStrictEqual(SHOP);
     expect(state.ok && [state.value.active, state.value.driven]).toStrictEqual(['b1', 1]);
+    // A aba que um agente ativa não toma a área: quem a pede é a janela do contexto dela.
+    expect(pages[0]?.shown.at(-1)).toStrictEqual([AREA, false]);
+    browser.place(AREA, 'b1');
     expect(pages[0]?.shown.at(-1)).toStrictEqual([AREA, true]);
   });
 

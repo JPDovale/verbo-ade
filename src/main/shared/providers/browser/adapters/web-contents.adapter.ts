@@ -292,7 +292,8 @@ function said(text: string): BrowserReply {
 
 /**
  * O navegador embutido sobre páginas do Electron: abas que a pessoa usa na janela do navegador (a
- * aba à mostra vai para a área dela na janela do app; as outras ficam escondidas, do mesmo tamanho)
+ * aba que a janela pede, a à mostra no contexto dela, vai para a área da janela no app; as outras,
+ * a ativa também quando é outra, ficam escondidas, do mesmo tamanho)
  * e que os agentes pilotam pelo protocolo do Chromium, com mouse e teclado de verdade. Cada chat usa
  * a aba dele (a última que usou, ou uma nova); uma aba guarda o console e a rede desde que abriu.
  */
@@ -300,6 +301,8 @@ export class WebContentsAdapter extends BrowserProvider {
   private readonly tabs: Tab[] = [];
   private active: TabId | null = null;
   private bounds: Bounds | null = null;
+  /** A aba que a área mostra (a à mostra no contexto da janela do navegador), não a ativa. */
+  private placed: TabId | null = null;
   private next = 1;
   private uses = 0;
   private driven = 0;
@@ -364,8 +367,9 @@ export class WebContentsAdapter extends BrowserProvider {
     return this.changed();
   }
 
-  override place(bounds: Bounds | null): Result<BrowserState, AppError> {
+  override place(bounds: Bounds | null, tab: TabId | null): Result<BrowserState, AppError> {
     this.bounds = bounds !== null && bounds.width > 0 && bounds.height > 0 ? bounds : null;
+    this.placed = tab;
     this.layout();
     return this.changed();
   }
@@ -732,11 +736,14 @@ export class WebContentsAdapter extends BrowserProvider {
     this.layout();
   }
 
-  /** A aba à mostra vai para a área da janela do navegador; as outras ficam escondidas, do mesmo tamanho. */
+  /**
+   * A aba dada à área vai para a janela do navegador; as outras (a ativa também, se é outra) ficam
+   * escondidas, do mesmo tamanho.
+   */
   private layout(): void {
     const area = this.bounds ?? PARKED;
     for (const tab of this.tabs)
-      tab.page.show(area, this.bounds !== null && tab.id === this.active);
+      tab.page.show(area, this.bounds !== null && tab.id === this.placed);
   }
 
   private find(tab: TabId): Tab | undefined {

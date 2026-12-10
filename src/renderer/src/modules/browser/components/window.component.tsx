@@ -11,7 +11,7 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import { TextField } from '../../../design-system/primitives/text-field.primitive';
 import { Viewport } from '../../../design-system/primitives/viewport.primitive';
 import type { BrowserTab } from '../../../../../shared/schemas/browser.schema';
-import { useTabs, type Tabs } from '../hooks/use-tabs.hook';
+import { useTabs, type Scope, type Tabs } from '../hooks/use-tabs.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
 /** O endereço que a pessoa vê de uma aba (uma em branco fica com o campo vazio). */
@@ -93,20 +93,21 @@ export interface WindowComponentProps {
   /** Os botões de maximizar e fechar a janela, no canto do cabeçalho. */
   readonly close: ReactElement;
   readonly moves?: WindowMoves | undefined;
+  /** O contexto da janela: ela mostra só as abas dele. */
+  readonly scope: Scope;
 }
 
 /**
- * A janela do navegador embutido: as abas (as dos agentes com o ícone deles), os controles e a
- * página à mostra, de verdade, na área que sobra (a pessoa usa a página ali mesmo, como num
- * navegador). Os agentes pilotam as mesmas abas; quem usa a aba à mostra aparece no cabeçalho.
+ * A janela do navegador embutido de um contexto: as abas dele (as dos agentes com o ícone deles), os
+ * controles e a página à mostra no contexto, de verdade, na área que sobra (a pessoa usa a página ali
+ * mesmo, como num navegador). Os agentes pilotam as mesmas abas; quem usa a aba à mostra aparece no
+ * cabeçalho. A aba de outro contexto nunca aparece aqui, mesmo quando um agente a põe à mostra.
  */
-export function WindowComponent({ close, moves }: WindowComponentProps): ReactElement {
+export function WindowComponent({ close, moves, scope }: WindowComponentProps): ReactElement {
   const wording = useWording();
-  const browser = useTabs();
-  const { view } = browser;
-  const state = view.status === 'ready' ? view.state : undefined;
-  const tabs = state?.tabs ?? [];
-  const active = tabs.find((tab) => tab.id === state?.active);
+  const browser = useTabs(scope);
+  const { view, tabs } = browser;
+  const active = browser.shown;
   return (
     <Window
       fill

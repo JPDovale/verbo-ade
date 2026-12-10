@@ -5,26 +5,40 @@ import { useResources, type Resource } from '../../../shared/hooks/use-resources
 /** A chave do recurso no store. */
 const KEY = 'browser/driven';
 
-/** O contador do navegador (`null`: não deu para ler), relido a cada `browser:changed`. */
-const RESOURCE: Resource<number | null> = {
-  load: () => window.verbo.browser.state({}).then((read) => (read.ok ? read.value.driven : null)),
+/** O contador do navegador e o chat dono da aba ativa. */
+interface Driven {
+  readonly driven: number;
+  readonly chat: string | null;
+}
+
+/** O contador e o dono da aba ativa (`null`: não deu para ler), relidos a cada `browser:changed`. */
+const RESOURCE: Resource<Driven | null> = {
+  load: () =>
+    window.verbo.browser.state({}).then((read) => {
+      if (!read.ok) return null;
+      const { tabs, active, driven } = read.value;
+      return { driven, chat: tabs.find((tab) => tab.id === active)?.owner?.chat ?? null };
+    }),
   watch: [{ channel: browserEvents.changed.channel }],
 };
 
 /**
  * Avisa quando um agente mexe no navegador embutido de um jeito que se vê (abre uma aba, navega,
- * clica): o contador do navegador sobe. O que já tinha acontecido antes de a tela abrir não conta.
+ * clica): o contador do navegador sobe, e o aviso leva o chat dono da aba ativa (`null`, sem dono).
+ * O que já tinha acontecido antes de a tela abrir não conta.
  */
-export function useDriven(onDriven: () => void): void {
+export function useDriven(onDriven: (chat: string | null) => void): void {
   const callback = useRef(onDriven);
   useEffect(() => {
     callback.current = onDriven;
   });
-  const driven = useResources([KEY], () => RESOURCE).values.get(KEY);
+  const read = useResources([KEY], () => RESOURCE).values.get(KEY);
+  const driven = read?.driven;
+  const chat = read?.chat ?? null;
   const seen = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (driven === undefined || driven === null) return;
-    if (seen.current !== undefined && driven > seen.current) callback.current();
+    if (driven === undefined) return;
+    if (seen.current !== undefined && driven > seen.current) callback.current(chat);
     seen.current = driven;
-  }, [driven]);
+  }, [driven, chat]);
 }

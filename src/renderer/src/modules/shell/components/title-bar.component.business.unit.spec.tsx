@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
+import { Strip } from '../../../design-system/primitives/strip.primitive';
 import { TitleBarComponent } from './title-bar.component';
 
 interface Call {
@@ -98,7 +99,7 @@ describe('TitleBarComponent', () => {
     expect(mark.parentElement).toBe(bar?.children[0]);
     expect(mark.getAttribute('aria-label')).toBe('Verbo ADE');
     expect(mark.getAttribute('class')).toBe('shrink-0 fill-current text-text size-4');
-    expect(bar?.children[1]?.className).toBe('flex-1');
+    expect(bar?.children[1]?.className).toBe('min-w-16 flex-1');
     expect(bar?.children[2]?.className).toBe('flex flex-row gap-0.5 items-center');
     expect(bar?.textContent).toBe('');
     expect(controlsOf(container)).toStrictEqual([minimize, maximize, close]);
@@ -190,16 +191,34 @@ describe('TitleBarComponent', () => {
     expect(controlsOf(container)).toStrictEqual([minimize, maximize, close]);
   });
 
-  test('[SHTITC-BUS-U08] the project selector sits right after the brand, in the same group', async () => {
+  test('[SHTITC-BUS-U08] the strip of contexts sits right after the brand, in the same group, in place of the selector', async () => {
     document.documentElement.lang = 'en';
     mainAnswering({ 'window:state': ok({ maximized: false }) });
-    const { container } = render(<TitleBarComponent place={<button type="button">Loja</button>} />);
-    const selector = await within(container).findByRole('button', { name: 'Loja' });
+    const { container } = render(
+      <TitleBarComponent
+        contexts={
+          <Strip label="Contexts" variant="title">
+            <button type="button">Personal</button>
+            <button type="button">Loja</button>
+          </Strip>
+        }
+      />,
+    );
+    const strip = await within(container).findByRole('group', { name: 'Contexts' });
     const brand = container.firstElementChild?.firstElementChild;
     expect(Array.from(brand?.children ?? [], (part) => part.nodeName)).toStrictEqual([
       'svg',
-      'BUTTON',
+      'DIV',
     ]);
-    expect(brand?.lastElementChild).toBe(selector);
+    expect(brand?.lastElementChild).toBe(strip);
+    // O grupo só encolhe (a faixa rola de lado); o resto fica com o espaço que arrasta a janela.
+    expect(brand?.className.split(' ').at(-1)).toBe('min-w-0');
+    expect(brand?.nextElementSibling?.className).toBe('min-w-16 flex-1');
+    expect(
+      within(strip)
+        .getAllByRole('button')
+        .map((tab) => tab.textContent),
+    ).toStrictEqual(['Personal', 'Loja']);
+    expect(within(container).queryByRole('button', { name: 'Context' })).toBe(null);
   });
 });

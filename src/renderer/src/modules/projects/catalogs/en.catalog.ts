@@ -39,12 +39,14 @@ export interface Wording {
   readonly searchChats: string;
   /** O terceiro botão, num contexto: junta outra pasta a ele (uma seção nova na barra). */
   readonly newFolder: string;
-  /** O seletor da barra de título: o contexto (ou a pasta pessoal) que a barra lateral mostra. */
-  readonly place: string;
+  /** A faixa de contextos da barra de título: uma aba por contexto, a que a barra lateral mostra. */
+  readonly contexts: string;
+  /** O sinal na aba de um contexto em que um agente mexeu no navegador. */
+  readonly browsing: string;
   /** A pasta de configuração do usuário, fora de qualquer projeto. */
   readonly personal: string;
   readonly personalDetail: string;
-  /** Abre uma pasta como um contexto novo (no seletor e, na pasta pessoal, no terceiro botão). */
+  /** Abre uma pasta como um contexto novo (no + da faixa e, na pasta pessoal, no terceiro botão). */
   readonly newContext: string;
   readonly closeProject: (name: string) => string;
   /** O projeto sem `user.name` no git: a pessoa não tem arquivo em `.verbo/people/`. */
@@ -281,7 +283,8 @@ export const enCatalog: Wording = {
   search: 'Search',
   searchChats: 'Search conversations',
   newFolder: 'New folder',
-  place: 'Context',
+  contexts: 'Contexts',
+  browsing: 'An agent is using the browser',
   personal: 'Personal',
   personalDetail: '~/.verbo-ade',
   newContext: 'New context',

@@ -33,7 +33,7 @@ export interface ActivityBarProps {
   readonly automating: boolean;
   /** Abre a página das automações. */
   readonly onAutomate: () => void;
-  /** As janelas do projeto escolhido no seletor da barra de título (nenhuma, sem as passar). */
+  /** As janelas do projeto escolhido na faixa de contextos da barra de título (nenhuma, sem as passar). */
   readonly tools?: readonly ActivityTool[] | undefined;
 }
 

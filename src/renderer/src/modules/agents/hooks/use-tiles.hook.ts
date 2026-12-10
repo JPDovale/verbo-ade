@@ -1,5 +1,4 @@
-import { useReducer } from 'react';
-import { tilesReducer, type Context, type Drop, type TilesState } from '../reducers/tiles.reducer';
+import type { Context, Drop, TilesAction, TilesState } from '../reducers/tiles.reducer';
 
 export type { Context, Drop } from '../reducers/tiles.reducer';
 
@@ -16,13 +15,6 @@ export interface Tile {
   readonly tabs: readonly Tab[];
   readonly active: string;
 }
-
-const START: TilesState = {
-  columns: [['w0']],
-  frames: { w0: { tabs: ['t0'], active: 't0' } },
-  contexts: { t0: { kind: 'welcome' } },
-  next: 1,
-};
 
 export interface Tiles {
   /** As colunas de janelas (com uma maximizada, as outras continuam aqui, só não aparecem). */
@@ -87,11 +79,11 @@ function tilesOf(state: TilesState): Tile[][] {
 }
 
 /**
- * As janelas da seção Agentes, em colunas lado a lado, cada uma com as suas abas, como um navegador
- * (o layout decide o `tilesReducer`). Começa com uma janela só, nas boas-vindas.
+ * A vista de uma mesa: as janelas da seção Agentes, em colunas lado a lado, cada uma com as suas abas,
+ * como um navegador. O layout dado (o de um contexto) muda pelas ações dadas, que o `tilesReducer`
+ * decide (quem dá a mesa decide se abrir algo vale nela).
  */
-export function useTiles(): Tiles {
-  const [state, dispatch] = useReducer(tilesReducer, START);
+export function useTiles(state: TilesState, dispatch: (action: TilesAction) => void): Tiles {
   const columns = tilesOf(state);
   const tiles = columns.flat();
   const frameOf = (tab: string) => tiles.find((tile) => tile.tabs.some((item) => item.id === tab));

@@ -112,7 +112,16 @@ function Harness({
         connect: () => asked.push('connect'),
       }}
       agents={agents}
+      browser={{
+        key: '',
+        ownerOf: () => '',
+        claimed: {},
+        claim: () => asked.push('claim'),
+        last: undefined,
+        remember: () => asked.push('remember'),
+      }}
       context={context}
+      contextKey=""
       editor={editor}
       plan={plan}
       project={project}
@@ -307,6 +316,7 @@ describe('WindowComponent', () => {
         ],
       }),
       'sandboxes:log': ok({ text: '' }),
+      'sandboxes:usage': ok({ usage: [] }),
       'connections:list': ok({ connections: [] }),
     };
     window.verbo = bridgeOf(verboContracts, (channel) =>

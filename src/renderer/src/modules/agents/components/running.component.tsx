@@ -9,7 +9,7 @@ import { useCrew } from '../hooks/use-crew.hook';
 import type { Context } from '../hooks/use-tiles.hook';
 
 export interface RunningProps {
-  /** O lugar escolhido no seletor da barra de título. */
+  /** O lugar escolhido na faixa de contextos da barra de título. */
   readonly group: PlaceGroup;
   /** Os chats: o rosto de quem pediu cada coisa e o título da conversa. */
   readonly chats: ChatsSlot | undefined;

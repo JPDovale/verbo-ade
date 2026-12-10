@@ -38,10 +38,14 @@ export const browserContract = defineContract('browser', {
     output: browserStateSchema,
   },
   /**
-   * Onde a página à mostra aparece na janela do app (a área da janela do navegador); `null` a
-   * esconde (a janela do navegador fechou ou saiu da tela).
+   * Onde a aba dada aparece na janela do app (a área da janela do navegador do contexto, que mostra a
+   * aba à mostra nele, não a ativa); `bounds` ou `tab` nulos, ou uma aba que não existe, não mostram
+   * nada (a janela do navegador fechou, saiu da tela ou o contexto não tem aba).
    */
-  place: { input: z.strictObject({ bounds: boundsSchema.nullable() }), output: browserStateSchema },
+  place: {
+    input: z.strictObject({ bounds: boundsSchema.nullable(), tab: tabIdSchema.nullable() }),
+    output: browserStateSchema,
+  },
   /** A resposta da interface a um pedido; `false` quando ninguém esperava mais por ela. */
   answer: {
     input: z.strictObject({ id: browserCommandSchema.shape.id, reply: browserReplySchema }),
