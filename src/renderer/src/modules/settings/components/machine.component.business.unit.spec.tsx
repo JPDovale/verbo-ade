@@ -61,7 +61,9 @@ describe('MachineComponent', () => {
     expect(container.textContent).toBe('Loading…');
     const view = within(container);
     await view.findByText(INTRO);
-    expect(container.textContent).toBe(`${INTRO}Test runs2Sandboxes upNo limitQueued commands8`);
+    expect(container.textContent).toBe(
+      `${INTRO}Test runsHow many run together; the others wait in line.2Sandboxes upHow many stay up together; the others wait.No limitQueued commandsThose that match the queue of each project.8`,
+    );
     fireEvent.click(view.getByRole('button', { name: 'Queued commands' }));
     expect(optionsOf(container)).toStrictEqual([
       { text: 'No limit', chosen: 'false' },
@@ -90,7 +92,7 @@ describe('MachineComponent', () => {
     );
     await waitFor(() =>
       expect(container.textContent).toBe(
-        `${INTRO}Test runsNo limitSandboxes upNo limitQueued commands8`,
+        `${INTRO}Test runsHow many run together; the others wait in line.No limitSandboxes upHow many stay up together; the others wait.No limitQueued commandsThose that match the queue of each project.8`,
       ),
     );
   });
@@ -117,7 +119,9 @@ describe('MachineComponent', () => {
       ]),
     );
     await waitFor(() =>
-      expect(container.textContent).toBe(`${INTRO}Test runs2Sandboxes up4Queued commands8`),
+      expect(container.textContent).toBe(
+        `${INTRO}Test runsHow many run together; the others wait in line.2Sandboxes upHow many stay up together; the others wait.4Queued commandsThose that match the queue of each project.8`,
+      ),
     );
     expect(optionsOf(container)).toStrictEqual([]);
   });
@@ -131,7 +135,9 @@ describe('MachineComponent', () => {
     read['limits'] = { tests: null, sandboxes: 3, commands: 16 };
     act(() => bus.emit(machineEvents.changed.channel, {}));
     await waitFor(() =>
-      expect(container.textContent).toBe(`${INTRO}Test runsNo limitSandboxes up3Queued commands16`),
+      expect(container.textContent).toBe(
+        `${INTRO}Test runsHow many run together; the others wait in line.No limitSandboxes upHow many stay up together; the others wait.3Queued commandsThose that match the queue of each project.16`,
+      ),
     );
     expect(calls.map((call) => call.channel)).toStrictEqual(['machine:limits', 'machine:limits']);
   });
@@ -149,7 +155,7 @@ describe('MachineComponent', () => {
     fireEvent.click(view.getByRole('button', { name: '64' }));
     await waitFor(() =>
       expect(container.textContent).toBe(
-        `${INTRO}Test runs2Sandboxes upNo limitQueued commands8Não deu para gravar o machine.yaml.`,
+        `${INTRO}Test runsHow many run together; the others wait in line.2Sandboxes upHow many stay up together; the others wait.No limitQueued commandsThose that match the queue of each project.8Não deu para gravar o machine.yaml.`,
       ),
     );
     expect(savesOf(calls)).toStrictEqual([
@@ -165,7 +171,7 @@ describe('MachineComponent', () => {
     const intro = 'Quantos trabalhos rodam ao mesmo tempo nesta máquina, somando todos os projetos';
     await view.findByText(intro);
     expect(container.textContent).toBe(
-      `${intro}Execuções de testes5Sandboxes no arSem limiteComandos da fila3`,
+      `${intro}Execuções de testesQuantas rodam juntas; as outras esperam na fila.5Sandboxes no arQuantos ficam no ar juntos; os outros esperam.Sem limiteComandos da filaOs que casam com a fila de cada projeto.3`,
     );
     fireEvent.click(view.getByRole('button', { name: 'Execuções de testes' }));
     expect(optionsOf(container).map((option) => option.text)).toStrictEqual([

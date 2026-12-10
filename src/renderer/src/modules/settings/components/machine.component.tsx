@@ -1,8 +1,8 @@
 import { useState, type ReactElement } from 'react';
-import { Field } from '../../../design-system/patterns/field.pattern';
+import { SettingRow } from '../../../design-system/patterns/setting-row.pattern';
 import { Card } from '../../../design-system/primitives/card.primitive';
 import { Dropdown } from '../../../design-system/primitives/dropdown.primitive';
-import { Stack } from '../../../design-system/primitives/stack.primitive';
+import { Row } from '../../../design-system/primitives/row.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import type { MachineLimits } from '../../../../../shared/schemas/machine.schema';
 import { useLimits } from '../hooks/use-limits.hook';
@@ -10,9 +10,9 @@ import { useWording } from '../hooks/use-wording.hook';
 
 /** Os limites da página, na ordem dela, com os números oferecidos (todos no intervalo de cada um). */
 const KINDS = [
-  { id: 'tests', choices: [1, 2, 3, 4, 6, 8] },
-  { id: 'sandboxes', choices: [1, 2, 3, 4, 6, 8] },
-  { id: 'commands', choices: [1, 2, 4, 8, 16, 32, 64] },
+  { id: 'tests', hint: 'testsHint', choices: [1, 2, 3, 4, 6, 8] },
+  { id: 'sandboxes', hint: 'sandboxesHint', choices: [1, 2, 3, 4, 6, 8] },
+  { id: 'commands', hint: 'commandsHint', choices: [1, 2, 4, 8, 16, 32, 64] },
 ] as const;
 
 type Kind = (typeof KINDS)[number];
@@ -26,7 +26,7 @@ function choicesOf(kind: Kind, current: number | null): string[] {
   return [NONE, ...[...numbers].toSorted((one, other) => one - other).map(String)];
 }
 
-/** Um limite: "Sem limite" ou um número, gravado na hora em que muda. */
+/** Um limite numa linha do cartão: o nome e a frase, e "Sem limite" ou um número, gravado ao mudar. */
 function Limit({
   kind,
   limits,
@@ -41,27 +41,26 @@ function Limit({
   const name = (id: string): string => (id === NONE ? wording.machine.none : id);
   const label = wording.machine[kind.id];
   return (
-    <Field title={label}>
-      <Stack direction="row">
-        <Dropdown
-          items={choicesOf(kind, current).map((id) => ({
-            id,
-            content: <Text inline>{name(id)}</Text>,
-          }))}
-          label={label}
-          onChoose={(id) => onChoose(id === NONE ? null : Number(id))}
-          selected={current === null ? NONE : String(current)}
-          value={<Text inline>{name(current === null ? NONE : String(current))}</Text>}
-        />
-      </Stack>
-    </Field>
+    <SettingRow description={wording.machine[kind.hint]} title={label}>
+      <Dropdown
+        items={choicesOf(kind, current).map((id) => ({
+          id,
+          content: <Text inline>{name(id)}</Text>,
+        }))}
+        label={label}
+        onChoose={(id) => onChoose(id === NONE ? null : Number(id))}
+        selected={current === null ? NONE : String(current)}
+        value={<Text inline>{name(current === null ? NONE : String(current))}</Text>}
+      />
+    </SettingRow>
   );
 }
 
 /**
- * A página Máquina: quantas execuções de testes, sandboxes no ar e comandos da fila rodam ao mesmo
- * tempo nesta máquina, somando todos os projetos. Cada um é "Sem limite" ou um número, gravado ao
- * mudar; um erro de gravação aparece embaixo.
+ * A página Máquina: um cartão com a frase do que ela é, no topo, e uma linha para cada limite
+ * (execuções de testes, sandboxes no ar e comandos da fila, somando todos os projetos), como as
+ * preferências de Aparência. Cada um é "Sem limite" ou um número, gravado ao mudar; um erro de
+ * gravação aparece numa linha embaixo.
  */
 export function MachineComponent(): ReactElement {
   const wording = useWording();
@@ -85,22 +84,26 @@ export function MachineComponent(): ReactElement {
   };
   return (
     <Card>
-      <Stack align="stretch" gap="medium">
-        <Text tone="muted">{wording.machine.intro}</Text>
-        {KINDS.map((kind) => (
-          <Limit
-            key={kind.id}
-            kind={kind}
-            limits={limits}
-            onChoose={(limit) => void choose(kind.id, limit)}
-          />
-        ))}
-        {error !== null && (
+      <Row>
+        <Text size="small" tone="muted">
+          {wording.machine.intro}
+        </Text>
+      </Row>
+      {KINDS.map((kind) => (
+        <Limit
+          key={kind.id}
+          kind={kind}
+          limits={limits}
+          onChoose={(limit) => void choose(kind.id, limit)}
+        />
+      ))}
+      {error !== null && (
+        <Row>
           <Text size="small" tone="danger">
             {error}
           </Text>
-        )}
-      </Stack>
+        </Row>
+      )}
     </Card>
   );
 }

@@ -74,6 +74,10 @@ export interface Wording {
     readonly tests: string;
     readonly sandboxes: string;
     readonly commands: string;
+    /** A frase curta de cada linha, abaixo do nome do limite. */
+    readonly testsHint: string;
+    readonly sandboxesHint: string;
+    readonly commandsHint: string;
     /** Um limite vazio: só o de cada projeto vale. */
     readonly none: string;
     readonly loading: string;
@@ -146,6 +150,9 @@ export const enCatalog: Wording = {
     tests: 'Test runs',
     sandboxes: 'Sandboxes up',
     commands: 'Queued commands',
+    testsHint: 'How many run together; the others wait in line.',
+    sandboxesHint: 'How many stay up together; the others wait.',
+    commandsHint: 'Those that match the queue of each project.',
     none: 'No limit',
     loading: 'Loading…',
   },
