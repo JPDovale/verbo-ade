@@ -4555,6 +4555,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/commands/handlers/occupancy.handler.ts": {
+      "code": "OCCUPA",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/commands/handlers/save.handler.ts": {
       "code": "CMSAVH",
       "categories": {
@@ -4602,6 +4611,15 @@
     },
     "src/server/modules/commands/services/gate.service.ts": {
       "code": "CMGATS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/services/occupancy.service.ts": {
+      "code": "OCCU0",
       "categories": {
         "business": true,
         "validation": false,
@@ -5509,6 +5527,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/sandboxes/handlers/occupancy.handler.ts": {
+      "code": "OCCU1",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/sandboxes/handlers/recipe.handler.ts": {
       "code": "RECI0",
       "categories": {
@@ -5826,6 +5853,15 @@
     },
     "src/server/modules/sandboxes/services/look.service.ts": {
       "code": "LOOK0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/sandboxes/services/occupancy.service.ts": {
+      "code": "OCCU2",
       "categories": {
         "business": true,
         "validation": false,
@@ -6445,6 +6481,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/tests/handlers/occupancy.handler.ts": {
+      "code": "OCCU3",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/tests/handlers/queue.handler.ts": {
       "code": "QUEU1",
       "categories": {
@@ -6600,6 +6645,15 @@
     },
     "src/server/modules/tests/services/log.service.ts": {
       "code": "LOG2",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/tests/services/occupancy.service.ts": {
+      "code": "OCCU4",
       "categories": {
         "business": true,
         "validation": false,
