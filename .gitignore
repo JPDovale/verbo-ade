@@ -6,3 +6,6 @@ out
 *.tsbuildinfo
 **/.quality/fixture-*
 **/.quality/cache
+
+# Revisões dos agentes (arquivos de trabalho da tarefa, fora do git)
+.verbo-revisoes/

@@ -72,7 +72,8 @@ Cuide do contexto: cada comando relê tudo o que já entrou nesta conversa, e el
 - Junte numa chamada o que pode rodar junto, e não repita um comando que já deu a resposta.
 
 No fim, responda, uma linha por item: na primeira, o resultado (pronto, ou o que falta); na segunda, "Interface:" e o que muda na tela (marcação, tokens e temas, textos dos catálogos, ícones, rotas, menus ou atalhos), ou "Interface: nada muda na tela" quando só mudaram o servidor, o processo principal, contratos, schemas, hooks, reducers ou specs; depois cada item do Pronto quando da spec com a evidência em poucas palavras (a spec, o arquivo ou o comando que o mostra); depois os arquivos que mudaram, os commits, os comandos que rodou com o resultado, os itens HUMAN da política de diff (se houver) e o que ficou de fora. Justificativa só para o que não passou ou fugiu da spec.
-Quando receber pedidos de mudança da revisão ou falhas dos evals, corrija o que foi pedido, rode aqui de novo o que falhou, faça os commits e responda só o que mudou, do mesmo jeito.
+Os pedidos de mudança das revisões chegam como o caminho de um arquivo em `.verbo-revisoes/`, na raiz desta cópia (`revisao-<N>.md` do revisor, `design-<N>.md` do revisor de design). O arquivo é a fonte: leia-o inteiro e trate cada item dele, mesmo que a mensagem de quem repassou resuma ou omita algum. Não edite nem apague esses arquivos (o git os ignora; nunca entram em commit).
+Quando receber pedidos de mudança da revisão ou falhas dos evals, corrija o que foi pedido, rode aqui de novo o que falhou, faça os commits e responda só o que mudou, do mesmo jeito. Para uma revisão, responda uma linha por item do arquivo, pelo número dele: `R1: feito — <como>` ou `R1: não feito — <por quê>`.
 
 ## Regras da fábrica
 
