@@ -12013,6 +12013,14 @@
       "spec": "src/renderer/src/design-system/patterns/setting-row.pattern.business.unit.spec.tsx",
       "assertions": 1
     },
+    "SETROW-BUS-U02": {
+      "spec": "src/renderer/src/design-system/patterns/setting-row.pattern.business.unit.spec.tsx",
+      "assertions": 1
+    },
+    "SETROW-BUS-U03": {
+      "spec": "src/renderer/src/design-system/patterns/setting-row.pattern.business.unit.spec.tsx",
+      "assertions": 1
+    },
     "SEWALH-BUS-U01": {
       "spec": "src/server/modules/settings/handlers/wallpaper.handler.business.unit.spec.ts",
       "assertions": 1

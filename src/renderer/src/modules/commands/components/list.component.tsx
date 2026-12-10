@@ -30,6 +30,7 @@ function Command({
         </Text>
       </Stack>
       {command.waitsFor === 'machine' && (
+        // A pilha tem a largura da marca e não encolhe: só o comando e a pasta cedem o espaço.
         <Stack direction="row" gap="none">
           <Text inline size="small" tone="faint">
             {wording.machine}

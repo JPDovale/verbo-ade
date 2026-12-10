@@ -85,6 +85,7 @@ function RunLine({
       </Text>
       <Spacer />
       {run.waitsFor === 'machine' && (
+        // A pilha tem a largura da marca e não encolhe: só o nome de quem pediu cede o espaço.
         <Stack direction="row" gap="none">
           <Text inline size="small" tone="faint">
             {wording.machineQueue}
