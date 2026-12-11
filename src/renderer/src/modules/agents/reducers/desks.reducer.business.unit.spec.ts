@@ -52,6 +52,14 @@ const open = (key: string, context: Context, owner: string | null | undefined): 
   owner,
 });
 
+/** Abre no modo foco (sem dividir a tela) e, com `behind`, numa aba por trás. */
+const focused = (
+  key: string,
+  context: Context,
+  owner: string | null | undefined,
+  behind = false,
+): DesksAction => ({ type: 'open', key, context, owner, single: true, behind });
+
 /** Tudo lido: os contextos abertos, os chats e os sandboxes dados, e os donos pelo projeto. */
 function known(overrides: Partial<Known> = {}): Known {
   return {
@@ -292,5 +300,23 @@ describe('desksReducer', () => {
     const forgotten = desksReducer(state, { type: 'forget', key: SHOP });
     expect(forgotten).toStrictEqual({ desks: {}, claimed: { b3: '' }, shown: {}, browsing: [] });
     expect(desksReducer(forgotten, { type: 'settle', known: known() })).toBe(forgotten);
+  });
+
+  test('[DESKS-BUS-U16] in focus mode, opening reaches the desk without splitting, and behind it opens without changing the tab in view', () => {
+    const state = play(
+      open(SHOP, { kind: 'chat', slug: 'a', project: SHOP }, SHOP),
+      focused(SHOP, { kind: 'gallery', project: SHOP }, SHOP),
+      focused(SHOP, { kind: 'browser' }, unsure(), true),
+    );
+    expect(layoutOf(state)).toStrictEqual({
+      [SHOP]: [['t0:chat:a:/home/ana/loja t1:gallery:/home/ana/loja t2:browser @t1']],
+    });
+  });
+
+  test('[DESKS-BUS-U17] in focus mode, what is of another context still does not open', () => {
+    const before = play(open(SHOP, { kind: 'gallery', project: SHOP }, SHOP));
+    const other: Context = { kind: 'chat', slug: 'b', project: BLOG };
+    expect(desksReducer(before, focused(SHOP, other, BLOG))).toBe(before);
+    expect(desksReducer(before, focused(SHOP, other, BLOG, true))).toBe(before);
   });
 });
