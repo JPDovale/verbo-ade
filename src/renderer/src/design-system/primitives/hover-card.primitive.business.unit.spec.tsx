@@ -17,7 +17,7 @@ describe('HoverCard', () => {
     expect(card.textContent).toBe('detalhes');
     expect(card.getAttribute('popover')).toBe('manual');
     expect(card.className).toBe(
-      'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text w-80 gap-3 p-3',
+      'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text w-80 gap-3 overflow-x-hidden p-3',
     );
     fireEvent.blur(view.getByRole('button', { name: 'PR' }));
     expect(view.queryByRole('tooltip')).toBe(null);
@@ -77,5 +77,44 @@ describe('HoverCard', () => {
     expect(view.getByRole('tooltip').className).toBe(
       'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text anchor-width gap-2 p-2.5',
     );
+  });
+
+  test('[HOVERC-BUS-U05] the wide card cuts what does not fit sideways (it still scrolls down); the short tip does not', () => {
+    const wide = within(
+      render(
+        <HoverCard content="detalhes do PR" width="wide">
+          <button type="button">PR</button>
+        </HoverCard>,
+      ).container,
+    );
+    fireEvent.focus(wide.getByRole('button', { name: 'PR' }));
+    expect(wide.getByRole('tooltip').className).toBe(
+      'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text w-80 gap-3 overflow-x-hidden p-3',
+    );
+    const tip = within(
+      render(
+        <HoverCard content="3 execuções">
+          <button type="button">Coluna</button>
+        </HoverCard>,
+      ).container,
+    );
+    fireEvent.focus(tip.getByRole('button', { name: 'Coluna' }));
+    expect(tip.getByRole('tooltip').className).toBe(
+      'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text w-max max-w-64 gap-1 px-2.5 py-2',
+    );
+  });
+
+  test('[HOVERC-BUS-U06] wrapping an item of the status bar, it does not shrink below the smallest size of what it wraps', () => {
+    const view = within(
+      render(
+        <HoverCard content="detalhes" layout="item" width="wide">
+          <button type="button">Testes</button>
+        </HoverCard>,
+      ).container,
+    );
+    const button = view.getByRole('button', { name: 'Testes' });
+    expect(button.parentElement?.className).toBe('inline-flex');
+    fireEvent.focus(button);
+    expect(view.getByRole('tooltip').textContent).toBe('detalhes');
   });
 });

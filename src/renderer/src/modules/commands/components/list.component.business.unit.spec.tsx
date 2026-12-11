@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { ListComponent } from './list.component';
 
@@ -56,5 +56,28 @@ describe('ListComponent', () => {
     expect(container.textContent).toBe('pnpm test/work/appmáquinapnpm test/work/app');
     unmount();
     document.documentElement.lang = 'en';
+  });
+
+  test('[CMLSTC-BUS-U05] a long command and a long folder show whole on hover; the folder is cut from its start, its end in view', () => {
+    document.documentElement.lang = 'en';
+    const long = {
+      ...command,
+      command:
+        'pnpm exec vitest run src/renderer/src/modules/commands/components/list.component.business.unit.spec.tsx',
+      cwd: '/home/ana/.verbo-ade/sandboxes/checkout-with-the-new-payment-provider/packages/web',
+    };
+    const { container, unmount } = render(
+      <ListComponent lane={{ running: [long], waiting: [] }} />,
+    );
+    const view = within(container);
+    const folder = view.getByText(long.cwd);
+    expect(view.getByText(long.command).getAttribute('title')).toBe(long.command);
+    expect(folder.tagName).toBe('BDI');
+    expect(folder.parentElement?.getAttribute('title')).toBe(long.cwd);
+    expect(folder.parentElement?.getAttribute('dir')).toBe('rtl');
+    expect(folder.parentElement?.getAttribute('class')).toBe(
+      'block min-w-0 truncate text-left text-xs text-faint',
+    );
+    unmount();
   });
 });

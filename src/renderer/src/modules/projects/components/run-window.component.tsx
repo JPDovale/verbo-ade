@@ -88,7 +88,9 @@ export function RunWindowComponent({
       fill
       header={
         <>
-          <Text inline>{run === undefined ? wording.tests : wording.codeLine(run)}</Text>
+          <Text inline whole>
+            {run === undefined ? wording.tests : wording.codeLine(run)}
+          </Text>
           <Spacer />
           {close}
         </>

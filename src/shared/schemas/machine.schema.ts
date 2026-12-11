@@ -32,6 +32,17 @@ export const machineLimitsSchema = z.strictObject({
 export type MachineLimits = z.infer<typeof machineLimitsSchema>;
 
 /**
+ * Quanto um dos limites da máquina está ocupado agora, somando todos os projetos: quantos rodam
+ * (ocupam uma vaga do limite) e quantos esperam na fila.
+ */
+export const machineOccupancySchema = z.strictObject({
+  running: z.number().int().min(0),
+  queued: z.number().int().min(0),
+});
+
+export type MachineOccupancy = z.infer<typeof machineOccupancySchema>;
+
+/**
  * O `machine.yaml` da pasta privada (nunca versionada: o número vale para os núcleos e a memória
  * desta máquina): os limites, cada um opcional. Uma chave ausente é sem limite.
  */
