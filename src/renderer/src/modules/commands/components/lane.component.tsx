@@ -27,7 +27,7 @@ export function LaneComponent({ project, onOpen }: LaneProps): ReactElement {
     return <StatusItem count={0} icon="queued" label={wording.title} onPress={onOpen} />;
   const line = wording.line(lane);
   return (
-    <HoverCard content={<ListComponent lane={lane} />} width="wide">
+    <HoverCard content={<ListComponent lane={lane} />} layout="item" width="wide">
       <StatusItem
         accessory={lane.running.length > 0 ? <Pulsar label={line} /> : undefined}
         count={lane.running.length}

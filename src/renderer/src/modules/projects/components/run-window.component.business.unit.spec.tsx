@@ -195,4 +195,24 @@ describe('RunWindowComponent', () => {
     expect(view.getByText('Tests').textContent).toBe('Tests');
     unmount();
   });
+
+  test('[RUNWIN-BUS-U06] with a long branch, the title on top shows the whole line of the code on hover', async () => {
+    document.documentElement.lang = 'en';
+    const long: TestRun = { ...failed, branch: 'verbo/limites-globais-e-painel-inferior-legivel' };
+    mainAnswering({
+      'tests:list': ok({ parallel: 1, suites, runs: [long], total: 1 }),
+      'sandboxes:list': sandboxes,
+    });
+    const { container, unmount } = render(
+      <RunWindowComponent close={null} project={shop} run="t-t2" />,
+    );
+    const view = within(container);
+    await view.findByText('verbo/limites-globais-e-painel-inferior-legivel · f00dbab');
+    expect(
+      within(view.getByRole('banner'))
+        .getByText('verbo/limites-globais-e-painel-inferior-legivel · f00dbab')
+        .getAttribute('title'),
+    ).toBe('verbo/limites-globais-e-painel-inferior-legivel · f00dbab');
+    unmount();
+  });
 });

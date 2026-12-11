@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactElement } from 'react';
+import { Fragment, type ReactElement } from 'react';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { NavItem, type NavItemProps } from '../../../design-system/primitives/nav-item.primitive';
 import { NavSection } from '../../../design-system/primitives/nav-section.primitive';
@@ -14,6 +14,7 @@ import { useFamily } from '../hooks/use-family.hook';
 import { usePull } from '../hooks/use-pull.hook';
 import type { Status, StatusOf } from '../hooks/use-status.hook';
 import type { Task } from '../hooks/use-task.hook';
+import { useUnfolded } from '../hooks/use-unfolded.hook';
 import { useWording, type Wording } from '../hooks/use-wording.hook';
 import { FaceComponent } from './face.component';
 import { MarkComponent } from './mark.component';
@@ -158,13 +159,27 @@ function Accessory({
 }
 
 /**
+ * Se a linha da conversa fica marcada: ela está aberta ou, com a árvore recolhida (a linha de quem está
+ * aberto escondida), alguém que trabalha para ela está.
+ */
+function marked(
+  { chat, members }: Entry,
+  opened: SidebarProps['opened'],
+  folded: boolean | undefined,
+): boolean {
+  if (opened.includes(chat.id)) return true;
+  return folded === true && members.some((one) => opened.includes(one.id));
+}
+
+/**
  * Um chat na barra: com quem ele conversa (o rosto do agente, a marca da sala ou a do provedor, no
  * estado dele), o título e, embaixo, o agente (com a branch da tarefa), a sala ou o modelo, com o que
  * ele espera da pessoa na frente. À direita, o sinal do estado e o PR da branch dele. Quando ele
  * delegou tarefas, é o orquestrador da sala: o rosto é o dele, o que os outros fazem conta para ele e
- * cada um deles tem a própria linha na árvore embaixo, que um botão à direita recolhe e mostra.
- * Enquanto os agentes e as salas do lugar não chegam, o esboço dele, do mesmo tamanho: o rosto e a
- * linha de baixo não trocam na frente da pessoa.
+ * cada um deles tem a própria linha na árvore embaixo, que começa recolhida e um botão à direita
+ * mostra; recolhida, a linha dele fica marcada também quando um deles está aberto. Enquanto os agentes
+ * e as salas do lugar não chegam, o esboço dele, do mesmo tamanho: o rosto e a linha de baixo não
+ * trocam na frente da pessoa.
  */
 function Item({
   entry,
@@ -202,7 +217,7 @@ function Item({
   return (
     <NavItem
       accessory={accessory}
-      active={opened.includes(chat.id)}
+      active={marked(entry, opened, folded)}
       detail={saying === undefined ? detail : `${saying} · ${detail}`}
       emphasis={CALLING.has(status)}
       height="cozy"
@@ -366,7 +381,7 @@ function branched(
 /**
  * Quem trabalha para a conversa, numa árvore embaixo do item, do mais velho ao mais novo, como os
  * arquivos de uma pasta: primeiro os agentes da sala (cada um uma vez, com as conversas dele juntas),
- * depois os subagentes; a pessoa recolhe a árvore.
+ * depois os subagentes; ela começa recolhida, e a pessoa a mostra pelo botão do item.
  */
 function Tree({
   entry,
@@ -381,7 +396,7 @@ function Tree({
   readonly opened: SidebarProps['opened'];
   readonly statusOf: (chat: Chat) => Status;
   readonly onOpen: SidebarProps['onOpen'];
-  /** Recolhida pela pessoa: nada aparece embaixo do item. */
+  /** Recolhida (como começa, até a pessoa mostrá-la): nada aparece embaixo do item. */
   readonly folded: boolean;
 }): ReactElement | null {
   const { delegates, helpers } = branchesOf(entry, statusOf, opened);
@@ -441,8 +456,9 @@ function titleOf(band: Band, wording: Wording): string {
  * aparece. A busca deixa só as conversas cujo título ou linha de baixo contêm o que foi escrito. Os
  * arquivados não aparecem: ficam na galeria do lugar. Um chat só entra aqui depois de nascer (o que
  * ainda está sendo escrito fica só na janela dele). Quem trabalha para um chat (os agentes que ele
- * chamou e os subagentes) fica numa árvore embaixo dele, cada um com a própria linha; a pessoa recolhe
- * e mostra a árvore de cada um.
+ * chamou e os subagentes) fica numa árvore embaixo dele, cada um com a própria linha; a árvore começa
+ * recolhida, e a pessoa a mostra (e recolhe de novo) pelo botão do item, lembrado por conversa enquanto
+ * o app está aberto.
  */
 export function SidebarComponent({
   chats,
@@ -455,14 +471,7 @@ export function SidebarComponent({
 }: SidebarProps): ReactElement {
   const wording = useWording();
   const family = useFamily(chats);
-  // As salas que a pessoa recolheu, pelo id do orquestrador: vale enquanto o app está aberto.
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-  const fold = (id: string): void =>
-    setFolded((now) => {
-      const next = new Set(now);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const { unfolded, toggle } = useUnfolded();
   const statusOf = (chat: Chat): Status => statuses(chat).status;
   // A conversa vai pela última mensagem dela ou de quem trabalha para ela (o servidor sabe qual).
   const lastOf = ({ chat }: Entry): string => statuses(chat).lastAt;
@@ -481,19 +490,15 @@ export function SidebarComponent({
         entry={entry}
         onOpen={onOpen}
         opened={opened}
-        folded={
-          folded.has(entry.chat.id) || branched(entry, statusOf, opened)
-            ? folded.has(entry.chat.id)
-            : undefined
-        }
-        onFold={() => fold(entry.chat.id)}
+        folded={branched(entry, statusOf, opened) ? !unfolded(entry.chat.id) : undefined}
+        onFold={() => toggle(entry.chat.id)}
         status={statusOf(entry.chat)}
         task={taskOf?.(entry.chat, entry.members)}
       />
       <Tree
         crew={crew}
         entry={entry}
-        folded={folded.has(entry.chat.id)}
+        folded={!unfolded(entry.chat.id)}
         onOpen={onOpen}
         opened={opened}
         statusOf={statusOf}

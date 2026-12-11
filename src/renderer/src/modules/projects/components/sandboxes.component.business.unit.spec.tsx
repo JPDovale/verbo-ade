@@ -131,4 +131,55 @@ describe('SandboxesComponent', () => {
     expect(asked).toStrictEqual(['login', 'lista']);
     none.unmount();
   });
+
+  test('[SBXS-BUS-U04] a sandbox up with many ports and a long branch shows every port as its own button below the name, and the whole branch on hover', async () => {
+    document.documentElement.lang = 'en';
+    const branch = 'verbo/checkout-with-the-new-payment-provider-and-the-coupons-of-the-holidays';
+    const crowded: Sandbox = {
+      ...login,
+      branch,
+      ports: {
+        PORT: 4100,
+        API_PORT: 4101,
+        WEB_PORT: 4102,
+        ADMIN_PORT: 4103,
+        DOCS_PORT: 4104,
+        MAIL_PORT: 4105,
+        STORYBOOK_PORT: 4106,
+        METRICS_PORT: 4107,
+      },
+    };
+    const calls = mainAnswering([crowded], { running: 1, moving: 0 });
+    asked.splice(0);
+    const { container, unmount } = render(
+      <SandboxesComponent
+        onBrowse={() => asked.push('navegador')}
+        onOpen={(id) => asked.push(id ?? 'lista')}
+        project={shop}
+      />,
+    );
+    fireEvent.focus(await within(container).findByRole('button', { name: 'Sandboxes 1 up' }));
+    const card = within(await within(container).findByRole('tooltip'));
+    expect(card.getAllByRole('button').map((one) => one.getAttribute('aria-label'))).toStrictEqual([
+      'Open port 4100 in the browser',
+      'Open port 4101 in the browser',
+      'Open port 4102 in the browser',
+      'Open port 4103 in the browser',
+      'Open port 4104 in the browser',
+      'Open port 4105 in the browser',
+      'Open port 4106 in the browser',
+      'Open port 4107 in the browser',
+      `Open ${branch}`,
+    ]);
+    const last = card.getByRole('button', { name: 'Open port 4107 in the browser' });
+    expect(last.parentElement?.getAttribute('class')).toBe('flex flex-wrap items-center');
+    fireEvent.click(last);
+    expect(asked).toStrictEqual(['navegador']);
+    expect(calls.at(-1)).toStrictEqual({
+      channel: 'browser:open',
+      input: { url: 'http://localhost:4107' },
+    });
+    expect(card.getByText(branch).getAttribute('title')).toBe(branch);
+    unmount();
+  });
 });

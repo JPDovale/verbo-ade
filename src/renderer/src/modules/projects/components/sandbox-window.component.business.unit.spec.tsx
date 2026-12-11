@@ -191,4 +191,21 @@ describe('SandboxWindowComponent', () => {
     expect((await view.findByText('Faça o push antes de apagar.')).tagName).toBe('P');
     unmount();
   });
+
+  test('[SANDBO-BUS-U08] the name of the sandbox on top of its window, cut short, shows itself entire on hover', async () => {
+    document.documentElement.lang = 'en';
+    const named: Sandbox = { ...login, name: 'Limites globais e painel inferior legível' };
+    mainAnswering({
+      'sandboxes:list': ok({ sandboxes: [named] }),
+      'sandboxes:log': ok({ text: '' }),
+    });
+    const { view, unmount } = windowOf({ kind: 'sandbox', slug: 'login' });
+    await view.findByText('Limites globais e painel inferior legível');
+    expect(
+      within(view.getByRole('banner'))
+        .getByText('Limites globais e painel inferior legível')
+        .getAttribute('title'),
+    ).toBe('Limites globais e painel inferior legível');
+    unmount();
+  });
 });

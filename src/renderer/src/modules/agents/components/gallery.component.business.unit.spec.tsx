@@ -426,4 +426,50 @@ describe('GalleryComponent', () => {
       'RevisoraOpus 5.5 · VegaRevisora Revise diffs antes do merge: bugs primeiro regras depois Veja docs.',
     );
   });
+
+  test('[GALLER-BUS-U13] in a project, a sandbox with a long branch shows it cut in its card, and whole on hover', async () => {
+    document.documentElement.lang = 'en';
+    const branch = 'verbo/checkout-with-the-new-payment-provider-and-the-coupons-of-the-holidays';
+    const checkout = {
+      id: 'checkout',
+      kind: 'task',
+      project: '/loja',
+      name: 'Checkout',
+      path: '/copias/checkout',
+      from: 'main',
+      branch,
+      ports: {},
+      status: 'stopped',
+      url: null,
+      error: null,
+    };
+    const answers: Record<string, unknown> = {
+      'sandboxes:list': ok({ sandboxes: [checkout], limits: {} }),
+      'sandboxes:usage': ok({ usage: [] }),
+      'sandboxes:tally': ok({ running: 0, moving: 0, up: 0 }),
+      'sandboxes:spent': ok({ spent: null }),
+      'projects:folders': ok({ folders: [], primary: null }),
+    };
+    window.verbo = bridgeOf(verboContracts, (channel) =>
+      Promise.resolve({ ...HARNESSES, ...answers }[channel]),
+    );
+    const { container, unmount } = render(
+      <GalleryComponent
+        agents={[]}
+        onNewAgent={() => {}}
+        onNewRoom={() => {}}
+        onNewSandbox={() => {}}
+        onOpen={() => {}}
+        project="/loja"
+        rooms={[]}
+      />,
+    );
+    const item = await within(container).findByRole('button', {
+      name: `stopped ${branch} stopped`,
+    });
+    const name = within(item).getByText(branch);
+    expect(name.getAttribute('title')).toBe(branch);
+    expect(name.getAttribute('class')).toBe('truncate');
+    unmount();
+  });
 });

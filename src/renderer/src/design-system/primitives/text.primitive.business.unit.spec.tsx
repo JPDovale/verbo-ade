@@ -70,4 +70,37 @@ describe('Text', () => {
       '<p class="text-sm text-text line-clamp-3">a</p>',
     );
   });
+
+  test('[TEXT-BUS-U09] whole, an inline text cut short shows itself entire on hover', () => {
+    expect(
+      htmlOf(
+        <Text inline size="small" whole>
+          verbo/limites-globais-e-painel-inferior-legivel
+        </Text>,
+      ),
+    ).toBe(
+      '<span class="min-w-0 truncate text-xs text-text" title="verbo/limites-globais-e-painel-inferior-legivel">verbo/limites-globais-e-painel-inferior-legivel</span>',
+    );
+  });
+
+  test('[TEXT-BUS-U10] tail, an inline text is cut from its start, the end in sight, and with whole shows itself entire on hover', () => {
+    expect(
+      htmlOf(
+        <Text inline size="small" tail tone="faint">
+          /home/ana/.verbo-ade/sandboxes/login
+        </Text>,
+      ),
+    ).toBe(
+      '<span class="block min-w-0 truncate text-left text-xs text-faint" dir="rtl"><bdi>/home/ana/.verbo-ade/sandboxes/login</bdi></span>',
+    );
+    expect(
+      htmlOf(
+        <Text inline size="small" tail tone="faint" whole>
+          /home/ana/.verbo-ade/sandboxes/login
+        </Text>,
+      ),
+    ).toBe(
+      '<span class="block min-w-0 truncate text-left text-xs text-faint" dir="rtl" title="/home/ana/.verbo-ade/sandboxes/login"><bdi>/home/ana/.verbo-ade/sandboxes/login</bdi></span>',
+    );
+  });
 });

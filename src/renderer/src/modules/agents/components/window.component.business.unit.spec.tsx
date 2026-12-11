@@ -12,7 +12,7 @@ import type { Context } from '../hooks/use-tiles.hook';
 import { WindowComponent } from './window.component';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
-import { ok } from '../../../../../shared/kernel/result';
+import { fail, ok } from '../../../../../shared/kernel/result';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 const runtime: Agent['runtime'] = {
@@ -529,5 +529,28 @@ describe('WindowComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'Open the chat' }));
     expect(asked).toStrictEqual(['show:chat']);
     unmount();
+  });
+
+  test('[WIND0-BUS-U16] the gallery of a project with a long folder name has its title cut and entire on hover', async () => {
+    document.documentElement.lang = 'en';
+    // O servidor responde os harnesses; o resto da galeria do projeto não deu para ler.
+    window.verbo = bridgeOf(verboContracts, (channel) =>
+      Promise.resolve(HARNESSES[channel] ?? fail({ code: 'io-failed', message: 'sem servidor' })),
+    );
+    const { container } = render(
+      <Harness
+        agents={[vega]}
+        asked={[]}
+        context={{ kind: 'gallery' }}
+        project="/home/ana/limites-globais-e-painel-inferior-legivel"
+      />,
+    );
+    const title = within(container).getByText(
+      'Agents and rooms of limites-globais-e-painel-inferior-legivel',
+    );
+    expect(title.getAttribute('title')).toBe(
+      'Agents and rooms of limites-globais-e-painel-inferior-legivel',
+    );
+    await settled();
   });
 });

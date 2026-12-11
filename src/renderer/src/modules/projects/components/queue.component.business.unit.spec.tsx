@@ -100,7 +100,7 @@ describe('QueueComponent', () => {
     const card = await within(container).findByRole('tooltip');
     expect(card.textContent).toBe('[chat-1]vega1/21[chat-2]Fix the login#1you#2');
     expect(card.getAttribute('class')).toBe(
-      'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text w-80 gap-3 p-3',
+      'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text w-80 gap-3 overflow-x-hidden p-3',
     );
     unmount();
   });
@@ -182,5 +182,31 @@ describe('QueueComponent', () => {
     );
     unmount();
     document.documentElement.lang = 'en';
+  });
+
+  test('[QUEU0-BUS-U07] a long chat title or agent name is cut in the card and shows whole on hover', async () => {
+    document.documentElement.lang = 'en';
+    const title =
+      'Fix the login of the shop when the session expires in the middle of the checkout and the cart';
+    const agent = 'reviewer-of-the-checkout-flow-and-of-the-payments-with-a-very-long-name';
+    const long = new Map([['chat-2', title]]);
+    mainAnswering({
+      'tests:queue': ok({
+        running: [{ ...running, agent, failed: 0 }],
+        queued: [{ ...byChat, failed: 0 }],
+        suites: { passed: 0, failed: 0, pending: 4 },
+      }),
+    });
+    const { container, unmount } = render(
+      <QueueComponent onOpen={press} project={shop} titleOf={(chat) => long.get(chat)} />,
+    );
+    fireEvent.focus(await within(container).findByRole('button', { name: /^Tests 1 running/ }));
+    const card = within(await within(container).findByRole('tooltip'));
+    expect([agent, title].map((name) => card.getByText(name).getAttribute('title'))).toStrictEqual([
+      agent,
+      title,
+    ]);
+    expect(card.getByText(title).getAttribute('class')).toBe('min-w-0 truncate text-xs text-text');
+    unmount();
   });
 });

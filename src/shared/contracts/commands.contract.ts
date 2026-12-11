@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { commandLaneSchema, commandQueueSchema } from '../schemas/command.schema';
+import { machineOccupancySchema } from '../schemas/machine.schema';
 import { projectPathSchema } from '../schemas/project.schema';
 import { defineContract } from '../kernel/contract';
 import { defineEvents } from '../kernel/events';
@@ -25,6 +26,11 @@ export const commandsContract = defineContract('commands', {
   },
   /** O que roda e o que espera na fila do projeto agora. */
   state: { input: byProject, output: commandLaneSchema },
+  /**
+   * Quanto o limite de comandos da máquina está ocupado, somando as filas de todos os projetos: os
+   * comandos que rodam e os que esperam.
+   */
+  occupancy: { input: z.strictObject({}), output: machineOccupancySchema },
 });
 
 /** O que o servidor avisa da fila de comandos: `changed`, a de um projeto andou. */

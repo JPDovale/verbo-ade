@@ -3,7 +3,6 @@ import type { Wording } from './en.catalog';
 export const ptCatalog: Wording = {
   record: 'Ditar (grava e transcreve nesta máquina)',
   stop: 'Parar e transcrever',
-  recording: (elapsed) => `Gravando · ${elapsed}`,
   transcribing: 'Transcrevendo…',
   needsModel: 'Baixe o modelo de fala em Configurações › Transcrição para ditar.',
   microphoneFailed: (reason) => `O microfone não abriu: ${reason}`,
