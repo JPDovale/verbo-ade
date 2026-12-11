@@ -81,11 +81,16 @@ export class SubagentsService {
     return told(part, helper.value, await begun.value);
   }
 
-  /** Um subagente que esta conversa já chamou. */
+  /** Um subagente que esta conversa já chamou e não está arquivado. */
   private continued(chat: Chat, conversation: string): Result<Helper, AppError> {
     const known = this.transcripts.read(conversation);
-    if (known.ok && known.value.subagent?.caller === chat.id)
-      return ok({ id: conversation, runtime: known.value.runtime });
+    const ours = known.ok && known.value.subagent?.caller === chat.id;
+    if (ours && known.value.archivedAt !== undefined)
+      return fail({
+        code: 'archived',
+        message: `${conversation} é um subagente arquivado e não pode ser retomado: chame sem \`conversation\` para um novo.`,
+      });
+    if (ours) return ok({ id: conversation, runtime: known.value.runtime });
     return fail({
       code: 'wrong-conversation',
       message: `${conversation} não é um subagente que esta conversa chamou: chame sem \`conversation\` para um novo.`,

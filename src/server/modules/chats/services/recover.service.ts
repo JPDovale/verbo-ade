@@ -41,7 +41,8 @@ export interface Recovery {
  * Retoma os turnos que o servidor deixou no meio: quando ele sobe (no boot, depois de cair), cada
  * chat cujo último turno não tem fim no histórico continua de onde parou, na mesma sessão do
  * provedor, sem esperar ninguém abrir a interface. Cada um roda sozinho, como um turno normal; o
- * turno retomado vezes demais é encerrado com um erro no histórico.
+ * turno retomado vezes demais é encerrado com um erro no histórico. Uma conversa arquivada não é
+ * retomada nem encerrada: o turno fica como está e volta no primeiro boot depois de desarquivada.
  */
 export class RecoverService {
   constructor(
@@ -57,7 +58,7 @@ export class RecoverService {
     const resumed: string[] = [];
     const abandoned: string[] = [];
     for (const chat of archive.value.chats) {
-      if (this.turns.isRunning(chat.id)) continue;
+      if (chat.archivedAt !== undefined || this.turns.isRunning(chat.id)) continue;
       const events = this.transcripts.lastTurn(chat);
       const pending = events.ok ? pendingOf(events.value) : undefined;
       if (!pending) continue;
@@ -78,7 +79,8 @@ export class RecoverService {
 
   /**
    * Retoma o turno. Se a retomada nem começa (a conta do chat sumiu, por exemplo), o turno é
-   * encerrado com o motivo: senão ele ficaria tentando de novo a cada vez que o servidor sobe.
+   * encerrado com o motivo: senão ele ficaria tentando de novo a cada vez que o servidor sobe. O chat
+   * ocupado ou arquivado no meio do caminho fica como está.
    */
   private async resume(
     chat: Chat,
@@ -94,7 +96,7 @@ export class RecoverService {
       },
       tasks,
     );
-    if (sent.ok || sent.error.code === 'busy') return;
+    if (sent.ok || sent.error.code === 'busy' || sent.error.code === 'archived') return;
     const events = this.transcripts.lastTurn(chat);
     const now = events.ok ? pendingOf(events.value) : undefined;
     if (now?.resumes === pending.resumes)

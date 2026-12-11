@@ -2985,6 +2985,22 @@
       "spec": "src/server/modules/chats/services/send.service.business.unit.spec.ts",
       "assertions": 3
     },
+    "CHSNDS-BUS-U19": {
+      "spec": "src/server/modules/chats/services/send.service.business.unit.spec.ts",
+      "assertions": 6
+    },
+    "CHSNDS-BUS-U20": {
+      "spec": "src/server/modules/chats/services/send.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "CHSNDS-BUS-U21": {
+      "spec": "src/server/modules/chats/services/send.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CHSNDS-BUS-U22": {
+      "spec": "src/server/modules/chats/services/send.service.business.unit.spec.ts",
+      "assertions": 4
+    },
     "CHSTPH-BUS-U01": {
       "spec": "src/server/modules/chats/handlers/stop.handler.business.unit.spec.ts",
       "assertions": 2
@@ -4884,6 +4900,18 @@
     "CONTIN-BUS-U05": {
       "spec": "src/server/modules/chats/services/continue.service.business.unit.spec.ts",
       "assertions": 3
+    },
+    "CONTIN-BUS-U06": {
+      "spec": "src/server/modules/chats/services/continue.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CONTIN-BUS-U07": {
+      "spec": "src/server/modules/chats/services/continue.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CONTIN-BUS-U08": {
+      "spec": "src/server/modules/chats/services/continue.service.business.unit.spec.ts",
+      "assertions": 2
     },
     "CONTNC-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/components/containers.component.business.unit.spec.tsx",
@@ -7072,6 +7100,14 @@
     "HANDOF-BUS-U09": {
       "spec": "src/server/modules/chats/services/handoff.service.business.unit.spec.ts",
       "assertions": 4
+    },
+    "HANDOF-BUS-U10": {
+      "spec": "src/server/modules/chats/services/handoff.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HANDOF-BUS-U11": {
+      "spec": "src/server/modules/chats/services/handoff.service.business.unit.spec.ts",
+      "assertions": 1
     },
     "HEADER-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/header.primitive.business.unit.spec.tsx",
@@ -10701,6 +10737,22 @@
       "spec": "src/server/modules/chats/services/recover.service.business.unit.spec.ts",
       "assertions": 3
     },
+    "RECOVE-BUS-U09": {
+      "spec": "src/server/modules/chats/services/recover.service.business.unit.spec.ts",
+      "assertions": 6
+    },
+    "RECOVE-BUS-U10": {
+      "spec": "src/server/modules/chats/services/recover.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "RECOVE-BUS-U11": {
+      "spec": "src/server/modules/chats/services/recover.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "RECOVE-BUS-U12": {
+      "spec": "src/server/modules/chats/services/recover.service.business.unit.spec.ts",
+      "assertions": 5
+    },
     "RECRUT-BUS-U01": {
       "spec": "src/server/modules/chats/services/recruit.service.business.unit.spec.ts",
       "assertions": 6
@@ -13449,6 +13501,10 @@
       "spec": "src/server/modules/chats/services/steer.service.business.unit.spec.ts",
       "assertions": 1
     },
+    "STEE0-BUS-U06": {
+      "spec": "src/server/modules/chats/services/steer.service.business.unit.spec.ts",
+      "assertions": 3
+    },
     "STEER-BUS-U01": {
       "spec": "src/server/modules/chats/handlers/steer.handler.business.unit.spec.ts",
       "assertions": 2
@@ -14009,6 +14065,10 @@
       "spec": "src/server/modules/chats/services/subagents.service.business.unit.spec.ts",
       "assertions": 4
     },
+    "SUBAG-BUS-U12": {
+      "spec": "src/server/modules/chats/services/subagents.service.business.unit.spec.ts",
+      "assertions": 2
+    },
     "SUBAGS-BUS-U01": {
       "spec": "src/renderer/src/modules/chats/components/subagents.component.business.unit.spec.tsx",
       "assertions": 3
@@ -14516,6 +14576,10 @@
     "TGCALS-BUS-U05": {
       "spec": "src/server/modules/triggers/services/call.service.business.unit.spec.ts",
       "assertions": 4
+    },
+    "TGCALS-BUS-U06": {
+      "spec": "src/server/modules/triggers/services/call.service.business.unit.spec.ts",
+      "assertions": 5
     },
     "TGDRFT-BUS-U01": {
       "spec": "src/renderer/src/modules/triggers/hooks/use-draft.hook.business.unit.spec.ts",

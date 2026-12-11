@@ -432,7 +432,7 @@ function sending(place: Place, turns: TurnsRepository, claude: HarnessMock): Sen
   );
   return new SendService(
     brief,
-    turns,
+    { turns, transcripts },
     new OccupyService(turns, new DeadlineService(), new ChatStopService(turns)),
     new TurnService(
       record,

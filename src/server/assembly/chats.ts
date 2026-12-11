@@ -266,7 +266,7 @@ export function chats(base: Base, needs: ChatsNeeds): Assembled<Chats> {
   const converse = new ConverseService(runtimes, needs.commands.gates, needs.tokens.record);
   const send = new SendService(
     brief,
-    turns,
+    { turns, transcripts },
     turn.occupy,
     new TurnService(record, converse, turns, turn.asks),
   );
