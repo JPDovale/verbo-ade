@@ -1279,6 +1279,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/tail-list.primitive.tsx": {
+      "code": "TAILLI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/text-area.primitive.tsx": {
       "code": "TEXTAR",
       "categories": {

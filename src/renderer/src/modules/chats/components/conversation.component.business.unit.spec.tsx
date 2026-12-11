@@ -302,4 +302,23 @@ describe('ConversationComponent', () => {
         .map((button) => button.getAttribute('aria-label')),
     ).toStrictEqual(['Bash', 'um – not started', 'Bash']);
   });
+
+  test('[CHCONC-BUS-U11] a long history mounts only its last stretches, with the earlier ones waiting above for the reader to scroll up', () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({});
+    const long: ChatEvent[] = Array.from({ length: 25 }, (_, index) => ({
+      type: 'user',
+      at,
+      text: `mensagem ${String(index + 1)}`,
+      images: [],
+    }));
+    const { container } = render(
+      <ConversationComponent chat="longo" events={long} running={false} />,
+    );
+    const view = within(container);
+    expect(view.queryByText('mensagem 5')).toBe(null);
+    expect(view.getByText('mensagem 6').textContent).toBe('mensagem 6');
+    expect(view.getByText('mensagem 25').textContent).toBe('mensagem 25');
+    expect(container.querySelectorAll('div[aria-hidden="true"].h-px').length).toBe(1);
+  });
 });

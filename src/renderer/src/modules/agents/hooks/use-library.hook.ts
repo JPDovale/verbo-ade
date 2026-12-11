@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 import type { Revision } from '../../projects/hooks/use-revision.hook';
 
 type AgentsState =
@@ -21,33 +22,45 @@ export interface Library {
   readonly save: (agent: Agent, scripts: Record<string, string>) => Promise<AppError | undefined>;
 }
 
+const LOADING: AgentsState = { status: 'loading' };
+
+/**
+ * A lista dos agentes de um lugar, no store dos recursos: lida uma vez para todos que a mostram (a
+ * barra, a galeria, cada janela), e de novo quando alguém grava ou a revisão anuncia uma mudança.
+ */
+function resourceOf(project: string | undefined): Resource<AgentsState> {
+  return {
+    load: () =>
+      window.verbo.agents
+        .list(project === undefined ? {} : { project })
+        .then((result): AgentsState =>
+          result.ok
+            ? { status: 'ready', agents: result.value.agents, revisions: result.value.revisions }
+            : { status: 'failed', error: result.error },
+        ),
+    watch: [],
+  };
+}
+
 /**
  * Os agentes da pasta de configuração (`~/.verbo-ade/agents`) ou, com um projeto (a raiz dele), os da
  * `.verbo/agents` dele: listar, criar e gravar (com os scripts dos evals). Trocar de projeto relê a
- * lista, e uma mudança anunciada pela revisão também.
+ * lista, e uma mudança anunciada pela revisão também. A lista é dividida no store dos recursos: quem
+ * a mostra ao mesmo tempo faz uma leitura só.
  */
 export function useLibrary(project?: string, revision?: Revision): Library {
-  const [state, setState] = useState<AgentsState>({ status: 'loading' });
-  const reload = useCallback(
-    () =>
-      window.verbo.agents
-        .list(project === undefined ? {} : { project })
-        .then((result) =>
-          setState(
-            result.ok
-              ? { status: 'ready', agents: result.value.agents, revisions: result.value.revisions }
-              : { status: 'failed', error: result.error },
-          ),
-        ),
-    [project],
-  );
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  const key = `agents/list/${project ?? ''}`;
+  const { values, reload: reloadKey } = useResources([key], () => resourceOf(project));
+  const state = values.get(key) ?? LOADING;
+  const reload = (): Promise<void> => reloadKey(key);
+  // Uma mudança anunciada pela revisão depois de montar relê a lista (a de antes já está no store).
   const changes = revision?.count ?? 0;
+  const seen = useRef(changes);
   useEffect(() => {
-    if (changes > 0) void reload();
-  }, [reload, changes]);
+    if (seen.current === changes) return;
+    seen.current = changes;
+    void reloadKey(key);
+  }, [reloadKey, key, changes]);
   const write = async (
     agent: Agent,
     scripts?: Record<string, string>,
