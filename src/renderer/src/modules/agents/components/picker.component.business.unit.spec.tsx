@@ -67,7 +67,7 @@ describe('PickerComponent', () => {
     expect(view.getByText('GPT-6.2 Sol').className).toBe('min-w-0 truncate text-xs text-muted');
     fireEvent.click(view.getByRole('button', { name: 'Model' }));
     expect(container.firstElementChild?.children[1]?.className).toBe(
-      'absolute z-10 flex w-72 overflow-hidden rounded-xl border border-line bg-canvas bottom-full left-0 mb-1.5',
+      'no-drag flex w-72 overflow-hidden rounded-xl border border-line bg-canvas text-text anchored-above-start',
     );
   });
 });
