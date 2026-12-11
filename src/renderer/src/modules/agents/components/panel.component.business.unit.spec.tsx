@@ -161,7 +161,6 @@ const TAB = {
   owner: { chat: 'conferir', title: 'Conferir' },
 };
 
-/** Abre a galeria da pasta pessoal e espera os agentes dela. */
 /**
  * Os chats "ola" e "outro", abertos pela barra, cada um com o título `Chat <id>`: a janela desenha a
  * faixa das abas dela, um botão de fechar e o texto `janela:<id>`, e anota cada vez que é desenhada.
@@ -192,14 +191,23 @@ function twoChats(drawn: (string | undefined)[]): ChatsSlot {
   };
 }
 
-/** Abre "ola" e depois "outro", esperando cada janela aparecer. */
-async function openTwo(view: ReturnType<typeof within>): Promise<void> {
+/**
+ * Abre "ola" e depois "outro", esperando cada janela aparecer: devolve quantas vezes as janelas
+ * tinham sido desenhadas quando "outro" começou a abrir.
+ */
+async function openTwo(
+  view: ReturnType<typeof within>,
+  drawn: readonly (string | undefined)[],
+): Promise<number> {
   fireEvent.click(await view.findByRole('button', { name: 'abrir ola' }));
   await view.findByText('janela:ola');
+  const before = drawn.length;
   fireEvent.click(view.getByRole('button', { name: 'abrir outro' }));
   await view.findByText('janela:outro');
+  return before;
 }
 
+/** Abre a galeria da pasta pessoal e espera os agentes dela. */
 async function gallery(view: ReturnType<typeof within>): Promise<void> {
   fireEvent.click(await view.findByRole('button', { name: 'Agents and rooms of Personal' }));
   await view.findByRole('button', { name: 'Revisora Opus 5.5 · Vega' });
@@ -385,11 +393,7 @@ describe('PanelComponent', () => {
       <Harness chats={twoChats(drawn)} collapsed={false} onConnect={() => {}} />,
     );
     const view = within(container);
-    fireEvent.click(await view.findByRole('button', { name: 'abrir ola' }));
-    await view.findByText('janela:ola');
-    const before = drawn.length;
-    fireEvent.click(view.getByRole('button', { name: 'abrir outro' }));
-    await view.findByText('janela:outro');
+    const before = await openTwo(view, drawn);
     expect(drawn.slice(before)).toStrictEqual(['ola', 'outro']);
     expect(view.getByText('janela:ola').tagName).toBe('P');
     expect(view.getByText('Chat ola').textContent).toBe('Chat ola');
@@ -403,7 +407,7 @@ describe('PanelComponent', () => {
       <Harness chats={twoChats(drawn)} collapsed={false} onConnect={() => {}} />,
     );
     const view = within(container);
-    await openTwo(view);
+    await openTwo(view, drawn);
     const before = drawn.length;
     fireEvent.click(view.getByRole('button', { name: 'fechar outro' }));
     await waitFor(() => expect(view.queryByText('janela:outro')).toBe(null));
