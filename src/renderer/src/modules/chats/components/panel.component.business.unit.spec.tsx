@@ -621,11 +621,46 @@ describe('PanelComponent (chats)', () => {
       invalid: [],
     });
     fireEvent.click(await view.findByRole('button', { name: 'Archive' }));
-    expect((await view.findByRole('button', { name: 'Unarchive' })).tagName).toBe('BUTTON');
-    // Arquivada, a aba do chat se fecha.
+    // Arquivada, o cabeçalho e a caixa oferecem desarquivar, e a aba do chat se fecha.
+    const unarchive = await view.findAllByRole('button', { name: 'Unarchive' });
+    expect(unarchive.map((button) => button.tagName)).toStrictEqual(['BUTTON', 'BUTTON']);
     expect(closes).toStrictEqual(['closeChats:ola']);
     expect(calls.filter((call) => call.channel === 'chats:archive')).toStrictEqual([
       { channel: 'chats:archive', input: { id: 'ola', archived: true } },
     ]);
+  });
+
+  test('[CHPANC-BUS-U08] an archived chat says in the box why it takes no message, and unarchiving it there opens the box again', async () => {
+    document.documentElement.lang = 'en';
+    const archived = { ...hello, archivedAt: at };
+    const answers: Record<string, unknown> = {
+      'chats:list': ok({ chats: [archived], invalid: [] }),
+      'connections:list': ok({ connections: [personal] }),
+      'chats:history': ok({
+        chat: archived,
+        events: [asked, replied],
+        connection: 'claude-code-pessoal',
+        running: false,
+      }),
+      'chats:archive': ok({ id: 'ola', archived: false }),
+      'chats:statuses': ok({ chats: [status] }),
+      'settings:composer': ok({}),
+    };
+    const calls = mainAnswering(answers);
+    const closes: string[] = [];
+    const { container } = render(<Harness closes={closes} start="ola" />);
+    const view = within(container);
+    const reason = 'This conversation is archived: unarchive it to continue, or start a new one.';
+    expect((await view.findByPlaceholderText(reason)).tagName).toBe('TEXTAREA');
+    answers['chats:list'] = ok({ chats: [hello], invalid: [] });
+    fireEvent.click(view.getByText('Unarchive'));
+    await waitFor(() => expect(view.queryByText('Unarchive')).toBe(null));
+    expect(view.getByLabelText('Message').getAttribute('placeholder')).toBe(
+      'Ask anything… (Enter sends, Ctrl+Enter breaks the line)',
+    );
+    expect(calls.filter((call) => call.channel === 'chats:archive')).toStrictEqual([
+      { channel: 'chats:archive', input: { id: 'ola', archived: false } },
+    ]);
+    expect(closes).toStrictEqual([]);
   });
 });

@@ -1,10 +1,12 @@
 import { useState, type ReactElement } from 'react';
+import { Button } from '../../../design-system/primitives/button.primitive';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Runtime } from '../../../../../shared/schemas/agent.schema';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import type { Opening, useLibrary } from '../hooks/use-library.hook';
 import type { useSession, Session } from '../hooks/use-session.hook';
 import type { Conversation, Message } from '../hooks/use-conversation.hook';
+import type { Task } from '../hooks/use-task.hook';
 import { useLineage } from '../hooks/use-lineage.hook';
 import type { Thread } from '../hooks/use-thread.hook';
 import { useWording } from '../hooks/use-wording.hook';
@@ -49,6 +51,17 @@ function Where({
   );
 }
 
+/** Desarquivar a conversa aberta, junto da caixa: só a arquivada tem o botão. */
+function Unarchive({ task }: { readonly task: Task | undefined }): ReactElement | null {
+  const wording = useWording();
+  if (!task?.archived) return null;
+  return (
+    <Button icon="unarchive" onPress={() => task.onArchive(false)} variant="secondary">
+      {wording.unarchiveChat}
+    </Button>
+  );
+}
+
 /** Como o chat novo nasce: o modelo e a conta escolhidos (nada, sem conta). */
 function openingOf(account: string | undefined, runtime: Runtime | undefined): Opening | undefined {
   if (account === undefined || runtime === undefined) return undefined;
@@ -74,7 +87,8 @@ function placed(
 /**
  * A caixa de mensagem do chat: manda ao aberto ou cria o novo com a primeira mensagem, no lugar
  * escolhido nela (num projeto, a pasta dele ou uma worktree). Numa sala, o convite dela diz quem
- * recebe a mensagem.
+ * recebe a mensagem. A conversa arquivada não recebe mensagem: a caixa diz por que e oferece
+ * desarquivar.
  */
 export function MessageBoxComponent({
   tile,
@@ -87,6 +101,7 @@ export function MessageBoxComponent({
   current,
   thread,
   crew,
+  task,
 }: {
   readonly tile: ChatTile;
   readonly shown: Shown;
@@ -98,12 +113,15 @@ export function MessageBoxComponent({
   readonly current: Chat | undefined;
   readonly thread: Thread;
   readonly crew: Crew;
+  /** A tarefa do chat aberto (nenhuma, no chat novo). */
+  readonly task: Task | undefined;
 }): ReactElement {
   const wording = useWording();
   const invitation = useInvitation(current, thread, crew);
   const [place, setPlace] = useState('');
   const { chat: opened, project } = tile;
   const { account } = fresh.choices;
+  const archived = task?.archived === true;
   const send = async (message: Message): Promise<AppError | undefined> => {
     if (opened !== undefined)
       return conversation.send(message, opened, change).finally(library.reload);
@@ -117,12 +135,17 @@ export function MessageBoxComponent({
   const workspace = <Where current={current} onChoose={setPlace} selected={place} tile={tile} />;
   return (
     <ComposerComponent
-      controls={<ControlsComponent fresh={fresh} live={live} shown={shown} workspace={workspace} />}
-      disabled={opened === undefined ? account === undefined : change === undefined}
+      controls={
+        <>
+          <ControlsComponent fresh={fresh} live={live} shown={shown} workspace={workspace} />
+          <Unarchive task={task} />
+        </>
+      }
+      disabled={archived || (opened === undefined ? account === undefined : change === undefined)}
       onSend={send}
       onSteer={conversation.steer}
       onStop={() => void conversation.stop()}
-      placeholder={invitation}
+      placeholder={archived ? wording.archivedComposer : invitation}
       running={conversation.running}
     />
   );
