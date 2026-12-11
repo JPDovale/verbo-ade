@@ -123,4 +123,21 @@ describe('HeadingComponent', () => {
     expect(view.getByRole('button', { name: 'Still working' }).hasAttribute('disabled')).toBe(true);
     expect(view.getByRole('button', { name: 'Delete chat' }).hasAttribute('disabled')).toBe(false);
   });
+
+  test('[HEADIN-BUS-U04] in focus mode (nothing maximizes), the window has only the button to close', () => {
+    document.documentElement.lang = 'en';
+    const pressed: string[] = [];
+    const { container } = render(
+      <HeadingComponent
+        chat={undefined}
+        crew={crew}
+        task={undefined}
+        thread={thread}
+        tile={{ ...tileOf(pressed), toggleMaximize: undefined }}
+      />,
+    );
+    expect(labelsOf(container)).toStrictEqual(['Close']);
+    fireEvent.click(within(container).getByRole('button', { name: 'Close' }));
+    expect(pressed).toStrictEqual(['close']);
+  });
 });

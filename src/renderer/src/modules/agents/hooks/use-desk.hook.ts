@@ -13,6 +13,7 @@ import {
   type Owner,
 } from '../reducers/desks.reducer';
 import type { Context, TilesAction, TilesState } from '../reducers/tiles.reducer';
+import { useFocusMode } from './use-focus-mode.hook';
 import { useTiles, type Tiles } from './use-tiles.hook';
 
 /** Onde a disposição das janelas de cada contexto fica guardada neste aparelho. */
@@ -38,6 +39,8 @@ export interface Desk {
   readonly key: string;
   /** As janelas do contexto atual. */
   readonly tiles: Tiles;
+  /** O modo foco está ligado: uma janela só aparece, e nada divide a tela (em todas as mesas). */
+  readonly focused: boolean;
   /** As mesas abertas nesta sessão (a atual também), na ordem em que foram abertas. */
   readonly parked: readonly Parked[];
   /** O navegador do contexto atual. */
@@ -224,10 +227,13 @@ export function useDesk(key: string, sources: DeskSources): Desk {
               key: desk,
               context: action.context,
               owner: known.ownerOf(action.context),
+              single: action.single,
+              behind: action.behind,
             }
           : { type: 'arrange', key: desk, action },
       );
-  const tiles = useTiles(state.desks[key] ?? WELCOME, deskDispatch(key));
+  const focus = useFocusMode();
+  const tiles = useTiles(state.desks[key] ?? WELCOME, deskDispatch(key), focus.on);
   const claim = useCallback(
     (tabs: readonly string[]) => dispatch({ type: 'claim', key, tabs }),
     [key],
@@ -237,6 +243,7 @@ export function useDesk(key: string, sources: DeskSources): Desk {
   return {
     key,
     tiles,
+    focused: focus.on,
     parked: visited
       .filter((one) => one === key || state.desks[one] !== undefined)
       .map((one) => ({

@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { useReducer } from 'react';
 import { describe, expect, test } from 'vitest';
-import { tilesReducer, type TilesState } from '../reducers/tiles.reducer';
+import { tilesReducer, type TilesAction, type TilesState } from '../reducers/tiles.reducer';
 import { useTiles } from './use-tiles.hook';
 
 /** Uma mesa só, nas boas-vindas. */
@@ -10,6 +10,15 @@ const START: TilesState = {
   frames: { w0: { tabs: ['t0'], active: 't0' } },
   contexts: { t0: { kind: 'welcome' } },
   next: 1,
+};
+
+/** Duas janelas lado a lado, a da direita em foco. */
+const PAIR: TilesState = {
+  columns: [['w0'], ['w1']],
+  frames: { w0: { tabs: ['t0'], active: 't0' }, w1: { tabs: ['t1'], active: 't1' } },
+  contexts: { t0: { kind: 'chat', slug: 'um' }, t1: { kind: 'chat', slug: 'dois' } },
+  next: 2,
+  focused: 'w1',
 };
 
 /** A vista de uma mesa guardada aqui, que muda pelo layout. */
@@ -117,5 +126,38 @@ describe('useTiles', () => {
     act(() => result.current.resizeColumn(0, 0.5));
     expect(result.current.widths).toStrictEqual([0.8, 0.2]);
     expect(result.current.heightOf('w0')).toBe(1);
+  });
+
+  test('[USETIL-BUS-U21] in focus mode, the window alone is the maximized one, else the one in use, else the last', () => {
+    const view = (state: TilesState) => renderHook(() => useTiles(state, () => {}, true));
+    expect(view(PAIR).result.current.alone).toBe('w1');
+    expect(view({ ...PAIR, focused: 'w0' }).result.current.alone).toBe('w0');
+    expect(view({ ...PAIR, focused: 'w0', maximized: 'w1' }).result.current.alone).toBe('w1');
+    expect(view({ ...PAIR, focused: 'sumiu' }).result.current.alone).toBe('w1');
+    expect(view(PAIR).result.current.single).toBe(true);
+  });
+
+  test('[USETIL-BUS-U22] out of focus mode, the window alone is only the maximized one', () => {
+    const view = (state: TilesState) => renderHook(() => useTiles(state, () => {}));
+    expect(view({ ...PAIR, focused: 'w0' }).result.current.alone).toBe(undefined);
+    expect(view({ ...PAIR, maximized: 'w0' }).result.current.alone).toBe('w0');
+    expect(view(PAIR).result.current.single).toBe(false);
+  });
+
+  test('[USETIL-BUS-U23] opening carries the focus mode; opening behind goes behind only in focus mode', () => {
+    const actions: TilesAction[] = [];
+    const record = (action: TilesAction) => actions.push(action);
+    const focused = renderHook(() => useTiles(START, record, true)).result.current;
+    focused.open({ kind: 'browser' });
+    focused.openBehind({ kind: 'browser' });
+    const split = renderHook(() => useTiles(START, record)).result.current;
+    split.open({ kind: 'browser' });
+    split.openBehind({ kind: 'browser' });
+    expect(actions).toStrictEqual([
+      { type: 'open', context: { kind: 'browser' }, single: true },
+      { type: 'open', context: { kind: 'browser' }, single: true, behind: true },
+      { type: 'open', context: { kind: 'browser' }, single: false },
+      { type: 'open', context: { kind: 'browser' }, single: false },
+    ]);
   });
 });

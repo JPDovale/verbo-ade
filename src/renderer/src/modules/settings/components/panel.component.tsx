@@ -18,6 +18,7 @@ import { ThemesComponent } from '../../appearance/components/themes.component';
 import type { PreferencesState } from '../../appearance/hooks/use-preferences.hook';
 import { SelectComponent as LanguageSelect } from '../../language/components/select.component';
 import { useRuntimeLabel } from '../../agents/hooks/use-runtime-label.hook';
+import { FocusModeComponent } from '../../agents/components/focus-mode.component';
 import { RecordingsComponent } from '../../transcription/components/recordings.component';
 import { useText } from '../../language/hooks/use-text.hook';
 import { useConnect } from '../hooks/use-connect.hook';
@@ -168,6 +169,7 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
               <ThemesComponent onChoose={appearance.chooseTheme} theme={appearance.theme} />
               <FontsComponent font={appearance.font} onChoose={appearance.chooseFont} />
               <LanguageSelect language={appearance.language} onChoose={appearance.chooseLanguage} />
+              <FocusModeComponent />
               <GlassComponent
                 backdrop={appearance.backdrop}
                 glass={appearance.glass}

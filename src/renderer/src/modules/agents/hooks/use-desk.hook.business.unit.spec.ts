@@ -9,6 +9,7 @@ import { useContexts } from '../../projects/hooks/use-contexts.hook';
 import { useOpened } from '../../projects/hooks/use-opened.hook';
 import { useSandboxes } from '../../projects/hooks/use-sandboxes.hook';
 import { useDesk, type Desk } from './use-desk.hook';
+import { useFocusMode } from './use-focus-mode.hook';
 
 const shop: Project = { path: '/home/ana/loja', name: 'Loja', person: 'ana' };
 
@@ -94,6 +95,18 @@ const LOJA = {
 
 const SAVED = JSON.stringify({ version: 1, desks: { [shop.path]: LOJA } });
 
+/** Uma mesa salva da loja com duas colunas de larguras diferentes, nada maximizado nem em foco. */
+const PAIR = {
+  columns: [['w0'], ['w1']],
+  frames: { w0: { tabs: ['t0'], active: 't0' }, w1: { tabs: ['t1'], active: 't1' } },
+  contexts: {
+    t0: { kind: 'chat', slug: 'loja', project: shop.path },
+    t1: { kind: 'gallery', project: shop.path },
+  },
+  next: 2,
+  widths: [0.7, 0.3],
+};
+
 describe('useDesk', () => {
   test('[USEDES-BUS-U01] starts on the welcome and keeps the windows opened', () => {
     mainAnswering({});
@@ -110,6 +123,7 @@ describe('useDesk', () => {
     expect(Object.keys(result.current.desk)).toStrictEqual([
       'key',
       'tiles',
+      'focused',
       'parked',
       'browser',
       'browsing',
@@ -300,5 +314,42 @@ describe('useDesk', () => {
       expect(shownOf(result.current.desk)).toStrictEqual([[['chat:loja:/home/ana/loja']]]),
     );
     expect(result.current.contexts.failing).toStrictEqual([shop.path]);
+  });
+
+  test('[USEDES-BUS-U11] in focus mode (kept on this device) opening adds no column and the save gains no field; turning it off gives the layout back as it was', async () => {
+    mainAnswering({});
+    localStorage.setItem('verbo-ade.focus-mode', 'on');
+    keep(JSON.stringify({ version: 1, desks: { [shop.path]: PAIR } }));
+    const { result } = desk(shop.path);
+    const mode = renderHook(() => useFocusMode());
+    await waitFor(() => expect(result.current.contexts.loading).toBe(false));
+    expect(result.current.desk.focused).toBe(true);
+    expect(result.current.desk.tiles.alone).toBe('w1');
+    act(() => result.current.desk.tiles.measure(3000, 900));
+    act(() => result.current.desk.tiles.open({ kind: 'agent', slug: 'vega', project: shop.path }));
+    expect(shownOf(result.current.desk)).toStrictEqual([
+      [['chat:loja:/home/ana/loja']],
+      [['gallery:/home/ana/loja', 'agent:vega:/home/ana/loja']],
+    ]);
+    expect(stored()).toStrictEqual({
+      version: 1,
+      desks: {
+        [shop.path]: {
+          ...PAIR,
+          frames: { ...PAIR.frames, w1: { tabs: ['t1', 't2'], active: 't2' } },
+          contexts: {
+            ...PAIR.contexts,
+            t2: { kind: 'agent', slug: 'vega', project: shop.path },
+          },
+          next: 3,
+          focused: 'w1',
+        },
+      },
+    });
+    act(() => mode.result.current.choose(false));
+    expect(result.current.desk.focused).toBe(false);
+    expect(result.current.desk.tiles.alone).toBe(undefined);
+    expect(result.current.desk.tiles.widths).toStrictEqual([0.7, 0.3]);
+    expect(result.current.desk.tiles.columns).toHaveLength(2);
   });
 });

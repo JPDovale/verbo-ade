@@ -45,6 +45,9 @@ export interface Texts {
   readonly fontDefault: string;
   readonly language: string;
   readonly languageHint: string;
+  /** O modo foco (Aparência): um chat por vez na área inteira, sem dividir a tela. */
+  readonly focusMode: string;
+  readonly focusModeHint: string;
   /** O vidro das janelas (Aparência): o estilo, a transparência, o desfoque e o fundo atrás delas. */
   readonly glass: string;
   readonly glassHint: string;
@@ -185,6 +188,9 @@ export const enCatalog: Texts = {
   fontDefault: 'Geist (default)',
   language: 'Language',
   languageHint: 'The language of the interface.',
+  focusMode: 'Focus mode',
+  focusModeHint:
+    'One chat at a time fills the whole area, without splitting the screen; switch from the sidebar or the tabs.',
   glass: 'Glass',
   glassHint: 'How the windows let the background of the app through.',
   glassLiquid: 'Liquid Glass (default)',
