@@ -11,7 +11,13 @@ import { usePull } from './use-pull.hook';
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  shown('visible');
 });
+
+/** A janela à mostra ou escondida. */
+function shown(state: 'visible' | 'hidden'): void {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
+}
 
 /** Os avisos do servidor que a ponte reparte. */
 const bus = new Bus();
@@ -81,14 +87,15 @@ describe('usePull', () => {
     expect(result.current).toBe(null);
   });
 
-  test('[CHPULH-BUS-U03] reads again when the chat changes (a turn ends), not when another one does', async () => {
+  test('[CHPULH-BUS-U03] a change of the chat (a turn ends, a message is seen) does not read it again: only the sampling does', async () => {
     const asked = serverAnswering(ok({ pull: PULL }), ok({ pull: MERGED }));
     const { result } = renderHook(() => usePull('deneb'));
     await waitFor(() => expect(result.current).toStrictEqual(PULL));
     act(() => bus.emit(chatsEvents.changed.channel, { id: 'vega' }));
     act(() => bus.emit(chatsEvents.changed.channel, { id: 'deneb' }));
-    await waitFor(() => expect(result.current).toStrictEqual(MERGED));
-    expect(asked).toStrictEqual([asking('deneb'), asking('deneb')]);
+    await act(() => Promise.resolve());
+    await waitFor(() => expect(result.current).toStrictEqual(PULL));
+    expect(asked).toStrictEqual([asking('deneb')]);
   });
 
   test('[CHPULH-BUS-U04] reads again every minute while it shows, and a failed read keeps the last one', async () => {
@@ -109,5 +116,31 @@ describe('usePull', () => {
     });
     expect(asked).toStrictEqual([asking('deneb'), asking('deneb')]);
     expect(result.current).toStrictEqual(PULL);
+  });
+
+  test('[CHPULH-BUS-U05] with the window hidden it does not ask the server, not even when it shows up', async () => {
+    shown('hidden');
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const asked = serverAnswering(ok({ pull: PULL }));
+    const { result } = renderHook(() => usePull('deneb'));
+    await act(async () => {
+      vi.advanceTimersByTime(5 * 60 * 1000);
+      await Promise.resolve();
+    });
+    expect(asked).toStrictEqual([]);
+    expect(result.current).toBe(null);
+  });
+
+  test('[CHPULH-BUS-U06] when the window shows again it reads the PR, even if it was hidden when the chat appeared', async () => {
+    shown('hidden');
+    const asked = serverAnswering(ok({ pull: PULL }));
+    const { result } = renderHook(() => usePull('deneb'));
+    await act(() => Promise.resolve());
+    shown('visible');
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(result.current).toStrictEqual(PULL));
+    expect(asked).toStrictEqual([asking('deneb')]);
   });
 });

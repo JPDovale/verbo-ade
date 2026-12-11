@@ -4537,6 +4537,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/code-host/repositories/pulls.repository.ts": {
+      "code": "PULLS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/code-host/services/branch-pull.service.ts": {
       "code": "BRPULS",
       "categories": {
@@ -7277,8 +7286,8 @@
       "code": "GHCLI",
       "categories": {
         "business": true,
-        "validation": false,
-        "contract": false
+        "validation": true,
+        "contract": true
       },
       "level": "unit"
     },

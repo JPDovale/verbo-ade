@@ -8,6 +8,7 @@ import {
   type DeviceLogin,
   type OpenedPullRequest,
   type OpenPull,
+  type PullChanges,
   type Merge,
   type Review,
   type PullRequest,
@@ -25,8 +26,16 @@ export interface CodeHostScript {
   readonly open?: Result<OpenedPullRequest, AppError>;
   /** Os pull requests abertos de cada olhada, na ordem (a última se repete). */
   readonly pulls?: readonly Result<readonly OpenPull[], AppError>[];
-  /** O PR de uma branch (sem ele, a branch não tem PR). */
+  /** O PR de cada branch (sem ele, a branch não tem PR). */
   readonly pull?: Result<ChatPull | null, AppError>;
+  /** O PR de cada branch em cada consulta agrupada, na ordem (a última se repete); vence `pull`. */
+  readonly looks?: readonly Result<ChatPull | null, AppError>[];
+  /** O PR de algumas branches, em toda consulta agrupada (vence `looks` e `pull`). */
+  readonly branches?: Readonly<Record<string, ChatPull | null>>;
+  /** O que o detector diz em cada olhada, na ordem (a última se repete; sem ele, nada mudou). */
+  readonly changes?: readonly Result<PullChanges, AppError>[];
+  /** As contas (pela pasta) cujas leituras de fundo (`pullsOf`, `changes`) falham com o erro dado. */
+  readonly refused?: Readonly<Record<string, AppError>>;
   readonly review?: Result<string, AppError>;
   readonly merge?: Result<string, AppError>;
   /** Os checks de cada olhada, na ordem (a última se repete). */
@@ -51,7 +60,13 @@ export type CodeHostCall =
     }
   | { readonly method: 'open'; readonly home: string; readonly pull: PullRequest }
   | { readonly method: 'pulls'; readonly home: string; readonly repository: string }
-  | { readonly method: 'pullOf'; readonly repository: string; readonly branch: string }
+  | {
+      readonly method: 'pullsOf';
+      readonly home: string;
+      readonly repository: string;
+      readonly branches: readonly string[];
+    }
+  | { readonly method: 'changes'; readonly home: string; readonly repository: string }
   | {
       readonly method: 'review';
       readonly home: string;
@@ -87,6 +102,8 @@ export class ScriptedMock extends CodeHostProvider {
   readonly calls: CodeHostCall[] = [];
   private looked = 0;
   private listed = 0;
+  private grouped = 0;
+  private detected = 0;
   private readCount = 0;
   cancelled = 0;
 
@@ -180,13 +197,39 @@ export class ScriptedMock extends CodeHostProvider {
     return Promise.resolve(look);
   }
 
-  override pullOf(
-    _home: string,
+  override pullsOf(
+    home: string,
     repository: string,
-    branch: string,
-  ): Promise<Result<ChatPull | null, AppError>> {
-    this.calls.push({ method: 'pullOf', repository, branch });
-    return Promise.resolve(this.script.pull ?? ok(null));
+    branches: readonly string[],
+  ): Promise<Result<ReadonlyMap<string, ChatPull | null>, AppError>> {
+    this.calls.push({ method: 'pullsOf', home, repository, branches: [...branches] });
+    const refused = this.script.refused?.[home];
+    if (refused !== undefined) return Promise.resolve(fail(refused));
+    const all = this.script.looks ?? [];
+    const look = all[Math.min(this.grouped, all.length - 1)] ?? this.script.pull ?? ok(null);
+    this.grouped += 1;
+    if (!look.ok) return Promise.resolve(look);
+    const fixed = this.script.branches ?? {};
+    return Promise.resolve(
+      ok(
+        new Map(
+          branches.map((branch) => [
+            branch,
+            Object.hasOwn(fixed, branch) ? (fixed[branch] ?? null) : look.value,
+          ]),
+        ),
+      ),
+    );
+  }
+
+  override changes(home: string, repository: string): Promise<Result<PullChanges, AppError>> {
+    this.calls.push({ method: 'changes', home, repository });
+    const refused = this.script.refused?.[home];
+    if (refused !== undefined) return Promise.resolve(fail(refused));
+    const all = this.script.changes ?? [];
+    const look = all[Math.min(this.detected, all.length - 1)];
+    this.detected += 1;
+    return Promise.resolve(look ?? ok({ changed: false, stamps: new Map() }));
   }
 
   override review(
