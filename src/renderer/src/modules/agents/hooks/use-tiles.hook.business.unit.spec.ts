@@ -27,6 +27,11 @@ function useView() {
   return useTiles(state, dispatch);
 }
 
+/** A vista de uma mesa parada (o layout dado, sem mudar), no modo foco ou fora dele. */
+function still(state: TilesState, single: boolean) {
+  return renderHook(() => useTiles(state, () => {}, single)).result.current;
+}
+
 /** As janelas como colunas; cada janela, as abas como `id:o que mostra` e, depois do `@`, a da vez. */
 function layoutOf(columns: ReturnType<typeof useTiles>['columns']) {
   return columns.map((column) =>
@@ -129,19 +134,17 @@ describe('useTiles', () => {
   });
 
   test('[USETIL-BUS-U21] in focus mode, the window alone is the maximized one, else the one in use, else the last', () => {
-    const view = (state: TilesState) => renderHook(() => useTiles(state, () => {}, true));
-    expect(view(PAIR).result.current.alone).toBe('w1');
-    expect(view({ ...PAIR, focused: 'w0' }).result.current.alone).toBe('w0');
-    expect(view({ ...PAIR, focused: 'w0', maximized: 'w1' }).result.current.alone).toBe('w1');
-    expect(view({ ...PAIR, focused: 'sumiu' }).result.current.alone).toBe('w1');
-    expect(view(PAIR).result.current.single).toBe(true);
+    expect(still(PAIR, true).alone).toBe('w1');
+    expect(still({ ...PAIR, focused: 'w0' }, true).alone).toBe('w0');
+    expect(still({ ...PAIR, focused: 'w0', maximized: 'w1' }, true).alone).toBe('w1');
+    expect(still({ ...PAIR, focused: 'sumiu' }, true).alone).toBe('w1');
+    expect(still(PAIR, true).single).toBe(true);
   });
 
   test('[USETIL-BUS-U22] out of focus mode, the window alone is only the maximized one', () => {
-    const view = (state: TilesState) => renderHook(() => useTiles(state, () => {}));
-    expect(view({ ...PAIR, focused: 'w0' }).result.current.alone).toBe(undefined);
-    expect(view({ ...PAIR, maximized: 'w0' }).result.current.alone).toBe('w0');
-    expect(view(PAIR).result.current.single).toBe(false);
+    expect(still({ ...PAIR, focused: 'w0' }, false).alone).toBe(undefined);
+    expect(still({ ...PAIR, maximized: 'w0' }, false).alone).toBe('w0');
+    expect(still(PAIR, false).single).toBe(false);
   });
 
   test('[USETIL-BUS-U23] opening carries the focus mode; opening behind goes behind only in focus mode', () => {
