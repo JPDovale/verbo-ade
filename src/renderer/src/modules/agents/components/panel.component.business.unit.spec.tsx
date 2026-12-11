@@ -340,6 +340,37 @@ describe('PanelComponent', () => {
     expect(view.getByText('janela:ola').tagName).toBe('P');
   });
 
+  test('[PANE0-BUS-U14] a chat that opens beside, and tells the name of its tab, draws the window already open only once, for the new layout', async () => {
+    mainAnswering(listed);
+    const drawn: (string | undefined)[] = [];
+    const chats: ChatsSlot = {
+      renderSection: ({ open }) => (
+        <>
+          <button onClick={() => open('ola')} type="button">
+            abrir ola
+          </button>
+          <button onClick={() => open('outro')} type="button">
+            abrir outro
+          </button>
+        </>
+      ),
+      renderWindow: (tile) => {
+        drawn.push(tile.chat);
+        return <p>{`janela:${tile.chat ?? 'nova'}`}</p>;
+      },
+      titleOf: (id) => `Chat ${id}`,
+    };
+    const { container } = render(<Harness chats={chats} collapsed={false} onConnect={() => {}} />);
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'abrir ola' }));
+    await view.findByText('janela:ola');
+    const before = drawn.length;
+    fireEvent.click(view.getByRole('button', { name: 'abrir outro' }));
+    await view.findByText('janela:outro');
+    expect(drawn.slice(before)).toStrictEqual(['ola', 'outro']);
+    expect(view.getByText('janela:ola').tagName).toBe('P');
+  });
+
   test('[PANE0-BUS-U09] with no account connected, the welcome asks to connect one', async () => {
     const connects: string[] = [];
     mainAnswering({ ...listed, 'connections:list': ok({ connections: [] }) });
