@@ -135,7 +135,10 @@ function Harness(
   );
 }
 
-/** A seção com a troca do modo foco ao lado, como as Configurações a oferecem. */
+/**
+ * A seção, montada o tempo todo, e ao lado o interruptor que muda a chave do modo foco
+ * (`useFocusMode`): a troca chega à seção sem desmontá-la.
+ */
 function Focusing(props: Omit<PanelProps, 'desk' | 'place'>) {
   return (
     <>
@@ -473,7 +476,7 @@ describe('PanelComponent', () => {
     expect(view.getAllByRole('separator', { name: 'Drag to resize' })).toHaveLength(1);
   });
 
-  test('[PANE0-BUS-U15] in focus mode opening shows a tab of the same window; what was typed in a hidden tab stays, also turning the mode off and on', async () => {
+  test('[PANE0-BUS-U15] with the section mounted, in focus mode opening shows a tab of the same window; what was typed in the tab it hid stays, the same field, also turning the mode off and on', async () => {
     mainAnswering(listed);
     const { container } = render(
       <Focusing collapsed={false} onConnect={() => {}} random={() => 0} />,
@@ -482,6 +485,7 @@ describe('PanelComponent', () => {
     fireEvent.click(view.getByRole('switch', { name: 'Focus mode' }));
     fireEvent.click(await view.findByRole('button', { name: 'Create a new agent' }));
     fireEvent.change(view.getByLabelText('Agent name'), { target: { value: 'Rascunho' } });
+    const field = view.getByDisplayValue('Rascunho');
     await gallery(view);
     expect(windowsOf(container)).toStrictEqual(['Agents and rooms']);
     expect(view.getByDisplayValue('Rascunho').closest('[hidden]')?.tagName).toBe('DIV');
@@ -489,6 +493,7 @@ describe('PanelComponent', () => {
     fireEvent.click(view.getByRole('switch', { name: 'Focus mode' }));
     fireEvent.click(tabOf(container, 'New agent'));
     expect(view.getByDisplayValue('Rascunho').closest('[hidden]')).toBe(null);
+    expect(view.getByDisplayValue('Rascunho')).toBe(field);
   });
 
   test('[PANE0-BUS-U16] in focus mode a maximized window kept in the layout does not collapse the sidebar and no window maximizes; off, it is back as it was', async () => {

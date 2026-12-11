@@ -9059,7 +9059,7 @@
     },
     "PANE0-BUS-U15": {
       "spec": "src/renderer/src/modules/agents/components/panel.component.business.unit.spec.tsx",
-      "assertions": 3
+      "assertions": 4
     },
     "PANE0-BUS-U16": {
       "spec": "src/renderer/src/modules/agents/components/panel.component.business.unit.spec.tsx",
