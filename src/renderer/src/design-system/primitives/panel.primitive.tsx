@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { Footer } from './footer.primitive';
 
 const LAYOUTS = {
@@ -12,6 +12,45 @@ const LAYOUTS = {
 /** A distância do fim (em pixels) que ainda conta como "no fim", para acompanhar o que chega. */
 const NEAR_END = 48;
 
+/** As teclas que rolam para cima: as outras não tiram do fim quem está nele. */
+const KEYS_UP: readonly string[] = ['ArrowUp', 'PageUp', 'Home'];
+
+/**
+ * Ouve a pessoa rolando o que rola: a roda ou as teclas para cima (com o foco dentro dele), o dedo
+ * e a barra de rolagem. O gesto liga `moving`, que vale até a rolagem que ele começou parar
+ * (`scrollend`, depois da inércia, que ainda rola várias vezes). Devolve como parar de ouvir.
+ */
+function listen(scroller: HTMLElement, moving: RefObject<boolean>): () => void {
+  const listening = new AbortController();
+  const { signal } = listening;
+  const start = (): void => {
+    moving.current = true;
+  };
+  // Para baixo, a roda e as teclas não tiram do fim quem está nele.
+  const wheel = (event: WheelEvent): void => {
+    if (event.deltaY < 0) start();
+  };
+  const key = (event: KeyboardEvent): void => {
+    if (KEYS_UP.includes(event.key)) start();
+  };
+  // Na barra: o ponteiro no próprio que rola, depois da largura do conteúdo (a barra fica fora dela).
+  const press = (event: PointerEvent): void => {
+    if (event.target === scroller && event.offsetX >= scroller.clientWidth) start();
+  };
+  scroller.addEventListener('wheel', wheel, { passive: true, signal });
+  scroller.addEventListener('touchmove', start, { passive: true, signal });
+  scroller.addEventListener('keydown', key, { signal });
+  scroller.addEventListener('pointerdown', press, { signal });
+  scroller.addEventListener(
+    'scrollend',
+    () => {
+      moving.current = false;
+    },
+    { signal },
+  );
+  return () => listening.abort();
+}
+
 export interface PanelProps {
   readonly children: ReactNode;
   readonly layout?: keyof typeof LAYOUTS;
@@ -22,8 +61,10 @@ export interface PanelProps {
    */
   readonly footer?: ReactNode;
   /**
-   * Abre no fim e acompanha o conteúdo que cresce (uma resposta chegando), enquanto a pessoa estiver
-   * no fim; o `footer` entrar ou sair não remonta o que rola, e o acompanhamento segue.
+   * Abre no fim e acompanha o conteúdo que cresce (uma resposta chegando, as imagens carregando),
+   * enquanto a pessoa estiver no fim; só ela, rolando de propósito (a roda, o toque, as teclas, a
+   * barra), solta o fim: a rolagem que o navegador ou a lista fazem sozinhos não solta. O `footer`
+   * entrar ou sair não remonta o que rola, e o acompanhamento segue.
    */
   readonly follow?: boolean;
   /** O que a janela mostra (o chat aberto): quando muda, ela volta ao fim. */
@@ -55,15 +96,21 @@ export function Panel({
   const area = useRef<HTMLElement>(null);
   const column = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
+  // A pessoa rolando (`listen`): só a rolagem dela solta o fim; sem gesto, nunca solta.
+  const moving = useRef(false);
   // O que a janela mostrava da última vez que foi ao fim: mostrar outra coisa a leva de volta.
   const anchored = useRef(anchor);
   useEffect(() => {
     const scroller = area.current;
     const content = column.current;
     if (!follow || !scroller || !content || typeof ResizeObserver === 'undefined') return;
-    // Ao abrir (ou trocar o que mostra), começa no fim; o que chega depois (o histórico, as imagens,
-    // a janela voltando a aparecer numa aba) o mantém lá enquanto a pessoa não subir.
-    if (anchored.current !== anchor) atEnd.current = true;
+    // Ao abrir (ou trocar o que mostra, ou montar de novo), começa no fim; o que chega depois (o
+    // histórico, as imagens, a lista revelando acima, a janela voltando a aparecer numa aba) o
+    // mantém lá até a pessoa subir de propósito.
+    if (anchored.current !== anchor) {
+      atEnd.current = true;
+      moving.current = false;
+    }
     anchored.current = anchor;
     const stick = (): void => {
       if (atEnd.current) scroller.scrollTop = scroller.scrollHeight;
@@ -72,7 +119,11 @@ export function Panel({
     const observer = new ResizeObserver(stick);
     observer.observe(content);
     observer.observe(scroller);
-    return () => observer.disconnect();
+    const deaf = listen(scroller, moving);
+    return () => {
+      observer.disconnect();
+      deaf();
+    };
   }, [follow, anchor]);
   const width = reading ? 'mx-auto max-w-3xl ' : '';
   // A mesma árvore com e sem `footer`: a caixa sair (um pedido de confirmação no lugar dela) ou
@@ -85,7 +136,10 @@ export function Panel({
           const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
           // Escondida (uma aba atrás de outra), a janela não tem altura: não conta como subir.
           if (clientHeight === 0) return;
-          atEnd.current = scrollHeight - scrollTop - clientHeight < NEAR_END;
+          const near = scrollHeight - scrollTop - clientHeight < NEAR_END;
+          // Perto do fim, por qualquer caminho, acompanha; longe, só se a pessoa subiu: a ancoragem
+          // do navegador, a lista ajustando o topo e o conteúdo crescendo não contam.
+          if (near || moving.current) atEnd.current = near;
         }}
         ref={area}
       >
