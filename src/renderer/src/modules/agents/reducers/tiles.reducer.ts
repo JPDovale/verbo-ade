@@ -262,9 +262,13 @@ function opened(state: TilesState, action: Extract<Arranging, { type: 'open' }>)
     tabs.find((tab) => contextOf(state, tab).kind === 'welcome');
   if (reused)
     return selected({ ...state, contexts: { ...state.contexts, [reused]: context } }, reused);
-  if (target === undefined || (!action.single && state.maximized === undefined && fits(state)))
-    return split(state, context);
+  if (target === undefined || splits(state, action.single)) return split(state, context);
   return added(state, target, context);
+}
+
+/** Se o que abre vai para uma janela nova: fora do modo foco, sem maximizada e se ela cabe. */
+function splits(state: TilesState, single: boolean | undefined): boolean {
+  return !single && state.maximized === undefined && fits(state);
 }
 
 /** As colunas sem a janela, e o resto do estado sem ela; sem nenhuma janela, as boas-vindas. */
