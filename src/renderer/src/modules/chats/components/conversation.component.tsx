@@ -301,14 +301,11 @@ export interface ConversationProps {
 }
 
 /**
- * O histórico do chat, na ordem em que foi gravado: as mensagens da pessoa, o texto (em Markdown) e o
- * raciocínio do assistente, as ferramentas seguidas num grupo só, as imagens e os erros; enquanto o
- * turno roda, o texto que está chegando, aos poucos, e a estrela pulsar de trabalhando. Só rende de
- * novo quando o que recebe muda (os eventos lidos são os mesmos até o chat ser relido): abrir ou
- * fechar outra janela, que rende a mesa inteira, não refaz a conversa das janelas que já estavam
- * abertas.
+ * A conversa, que só rende de novo quando o que recebe muda (os eventos lidos são os mesmos até o
+ * chat ser relido): abrir ou fechar outra janela, que rende a mesa inteira, não refaz a conversa das
+ * janelas que já estavam abertas.
  */
-export const ConversationComponent = memo(function ConversationComponent({
+const Conversation = memo(function Conversation({
   chat,
   events,
   running,
@@ -358,3 +355,12 @@ export const ConversationComponent = memo(function ConversationComponent({
     />
   );
 });
+
+/**
+ * O histórico do chat, na ordem em que foi gravado: as mensagens da pessoa, o texto (em Markdown) e o
+ * raciocínio do assistente, as ferramentas seguidas num grupo só, as imagens e os erros; enquanto o
+ * turno roda, o texto que está chegando, aos poucos, e a estrela pulsar de trabalhando.
+ */
+export function ConversationComponent(props: ConversationProps): ReactElement {
+  return <Conversation {...props} />;
+}
