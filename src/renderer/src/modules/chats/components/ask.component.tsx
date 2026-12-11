@@ -73,7 +73,7 @@ function Question({
   const choice = question.multiSelect ? 'many' : 'one';
   return (
     <Stack align="stretch" gap="small">
-      <Stack align="start" gap="none">
+      <Stack align="stretch" gap="none">
         {question.header !== '' && (
           <Text size="small" tone="faint">
             {question.header}
