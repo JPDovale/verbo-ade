@@ -26,11 +26,22 @@ interface Frame {
   readonly inputBuffer: { getChannelData: () => Float32Array };
 }
 
-/** O que o áudio do navegador fez: os nós ligados, o microfone solto e o contexto fechado. */
-const audio: { processors: FakeProcessor[]; stopped: number; closed: number } = {
+/**
+ * O que o áudio do navegador fez: os nós ligados, o microfone solto e o contexto fechado. O som de
+ * agora é a amostra que o analisador entrega, e cada analisador desligado conta.
+ */
+const audio: {
+  processors: FakeProcessor[];
+  stopped: number;
+  closed: number;
+  sound: number;
+  unplugged: number;
+} = {
   processors: [],
   stopped: 0,
   closed: 0,
+  sound: 0,
+  unplugged: 0,
 };
 
 class FakeNode {
@@ -40,6 +51,17 @@ class FakeNode {
 
 class FakeProcessor extends FakeNode {
   onaudioprocess: ((frame: Frame) => void) | null = null;
+}
+
+/** Um analisador que escreve, em cada amostra de agora, o som que a spec deu. */
+class FakeAnalyser extends FakeNode {
+  fftSize = 2048;
+  getFloatTimeDomainData(samples: Float32Array): void {
+    samples.fill(audio.sound);
+  }
+  override disconnect(): void {
+    audio.unplugged += 1;
+  }
 }
 
 /** Um contexto de áudio na taxa pedida, que entrega o processador à spec. */
@@ -54,6 +76,9 @@ class FakeContext {
     audio.processors.push(processor);
     return processor;
   }
+  createAnalyser(): FakeAnalyser {
+    return new FakeAnalyser();
+  }
   close(): Promise<void> {
     audio.closed += 1;
     return Promise.resolve();
@@ -63,6 +88,10 @@ class FakeContext {
 /** O áudio do navegador, com o microfone respondendo como a spec diz. */
 function browserAudio(getUserMedia: () => Promise<unknown>): void {
   audio.processors = [];
+  audio.stopped = 0;
+  audio.closed = 0;
+  audio.sound = 0;
+  audio.unplugged = 0;
   Object.defineProperty(window, 'AudioContext', { configurable: true, value: FakeContext });
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
 }
@@ -105,7 +134,7 @@ describe('useRecorder', () => {
     await act(() => result.current.start());
     act(() => audio.processors[0]?.onaudioprocess?.(frame(32_000, 0)));
     act(() => audio.processors[0]?.onaudioprocess?.(frame(8000, 0.5)));
-    expect(result.current.state).toStrictEqual({ step: 'recording', seconds: 2.5, level: 100 });
+    expect(result.current.state).toStrictEqual({ step: 'recording' });
     await act(() => result.current.stop());
     expect([result.current.state, heard, failures, audio.stopped, audio.closed]).toStrictEqual([
       { step: 'idle' },
@@ -160,5 +189,71 @@ describe('useRecorder', () => {
     await act(() => result.current.start());
     await act(() => result.current.stop());
     expect([result.current.state, failures]).toStrictEqual([{ step: 'idle' }, ['sem modelo']]);
+  });
+
+  test('[USER0-BUS-U04] the level is the sound of now (the root of the mean of the squares, times 4, up to 1), read without rendering again', async () => {
+    browserAudio(microphone);
+    serverAnswering({
+      'transcription:start': ok(RECORDING),
+      'transcription:append': ok({ ...RECORDING, seconds: 2 }),
+      'transcription:transcribe': ok({ ...RECORDING, status: 'transcribed', text: '' }),
+    });
+    const renders: string[] = [];
+    const { result } = renderHook(() => {
+      renders.push('render');
+      return useRecorder(
+        () => {},
+        () => {},
+      );
+    });
+    const before = result.current.level();
+    await act(() => result.current.start());
+    const started = renders.length;
+    audio.sound = -0.125;
+    act(() => audio.processors[0]?.onaudioprocess?.(frame(4096, -0.125)));
+    const speaking = [result.current.level(), result.current.level(), result.current.level()];
+    audio.sound = 0.5;
+    act(() => audio.processors[0]?.onaudioprocess?.(frame(32_000, 0.5)));
+    const loud = result.current.level();
+    audio.sound = 0;
+    act(() => audio.processors[0]?.onaudioprocess?.(frame(4096, 0)));
+    const silent = result.current.level();
+    expect([before, speaking, loud, silent, renders.length - started]).toStrictEqual([
+      0,
+      [0.5, 0.5, 0.5],
+      1,
+      0,
+      0,
+    ]);
+    await act(() => result.current.stop());
+    expect(result.current.level()).toBe(0);
+  });
+
+  test('[USER0-BUS-U05] what reads the level is unplugged when it stops and when the screen closes in the middle', async () => {
+    browserAudio(microphone);
+    serverAnswering({
+      'transcription:start': ok(RECORDING),
+      'transcription:transcribe': ok({ ...RECORDING, status: 'transcribed', text: '' }),
+    });
+    const stopped = renderHook(() =>
+      useRecorder(
+        () => {},
+        () => {},
+      ),
+    );
+    await act(() => stopped.result.current.start());
+    await act(() => stopped.result.current.stop());
+    const unpluggedOnStop = audio.unplugged;
+    const closed = renderHook(() =>
+      useRecorder(
+        () => {},
+        () => {},
+      ),
+    );
+    await act(() => closed.result.current.start());
+    closed.unmount();
+    expect([unpluggedOnStop, audio.unplugged, audio.stopped, audio.closed]).toStrictEqual([
+      1, 2, 2, 2,
+    ]);
   });
 });

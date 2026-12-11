@@ -1369,6 +1369,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/waveform.primitive.tsx": {
+      "code": "WAVEFO",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/agents/components/access.component.tsx": {
       "code": "AGACCC",
       "categories": {
@@ -2289,6 +2298,15 @@
     },
     "src/renderer/src/modules/chats/hooks/use-typewriter.hook.ts": {
       "code": "CHTYPH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/chats/hooks/use-unfolded.hook.ts": {
+      "code": "USEUNF",
       "categories": {
         "business": true,
         "validation": false,

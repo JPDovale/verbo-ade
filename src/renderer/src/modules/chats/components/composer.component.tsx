@@ -6,7 +6,6 @@ import {
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
 import { Image } from '../../../design-system/primitives/image.primitive';
 import { InputBox } from '../../../design-system/primitives/input-box.primitive';
-import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { TextArea } from '../../../design-system/primitives/text-area.primitive';
@@ -164,7 +163,6 @@ export function ComposerComponent({
             onPick={(files) => setImages([...images, ...files.flatMap(imagesOf)])}
           />
           {controls}
-          <Spacer />
           <RecordComponent
             disabled={disabled}
             onFailure={setFailure}
