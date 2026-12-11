@@ -8705,6 +8705,22 @@
       "spec": "src/renderer/src/design-system/primitives/panel.primitive.business.unit.spec.tsx",
       "assertions": 1
     },
+    "PANEL-BUS-U07": {
+      "spec": "src/renderer/src/design-system/primitives/panel.primitive.business.unit.spec.tsx",
+      "assertions": 5
+    },
+    "PANEL-BUS-U08": {
+      "spec": "src/renderer/src/design-system/primitives/panel.primitive.business.unit.spec.tsx",
+      "assertions": 2
+    },
+    "PANEL-BUS-U09": {
+      "spec": "src/renderer/src/design-system/primitives/panel.primitive.business.unit.spec.tsx",
+      "assertions": 3
+    },
+    "PANEL-BUS-U10": {
+      "spec": "src/renderer/src/design-system/primitives/panel.primitive.business.unit.spec.tsx",
+      "assertions": 2
+    },
     "PANEL-BUS-U90": {
       "spec": "src/renderer/src/design-system/primitives/panel.primitive.business.unit.spec.tsx",
       "assertions": 2
