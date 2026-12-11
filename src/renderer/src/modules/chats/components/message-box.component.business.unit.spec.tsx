@@ -231,6 +231,7 @@ describe('MessageBoxComponent', () => {
     expect(field.getAttribute('placeholder')).toBe(
       'This conversation is archived: unarchive it to continue, or start a new one.',
     );
+    expect(field.hasAttribute('disabled')).toBe(true);
     fireEvent.change(field, { target: { value: 'Continue' } });
     expect(view.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
     fireEvent.keyDown(field, { key: 'Enter' });
@@ -259,8 +260,27 @@ describe('MessageBoxComponent', () => {
       'Ask anything… (Enter sends, Ctrl+Enter breaks the line)',
     );
     expect(view.queryByRole('button', { name: 'Unarchive' })).toBe(null);
+    expect(view.getByLabelText('Message').hasAttribute('disabled')).toBe(false);
     fireEvent.change(view.getByLabelText('Message'), { target: { value: 'Siga' } });
     fireEvent.click(view.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(asked.sent).toStrictEqual([`Siga→ola:${personal.id}`]));
+  });
+
+  test('[MESSAG-BUS-U05] an open chat whose session is still loading takes text in the box, though it does not send yet', async () => {
+    document.documentElement.lang = 'en';
+    const asked: Asked = { created: [], sent: [], opened: [] };
+    const { container } = render(
+      <Harness
+        account={personal.id}
+        asked={asked}
+        current={hello}
+        shown="opened"
+        task={taskOf(false, [])}
+      />,
+    );
+    await settled();
+    const view = within(container);
+    expect(view.getByLabelText('Message').hasAttribute('disabled')).toBe(false);
+    expect(view.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
   });
 });

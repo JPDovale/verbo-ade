@@ -142,6 +142,7 @@ export function MessageBoxComponent({
         </>
       }
       disabled={archived || (opened === undefined ? account === undefined : change === undefined)}
+      locked={archived}
       onSend={send}
       onSteer={conversation.steer}
       onStop={() => void conversation.stop()}

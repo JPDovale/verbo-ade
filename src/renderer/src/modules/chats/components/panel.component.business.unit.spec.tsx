@@ -651,13 +651,14 @@ describe('PanelComponent (chats)', () => {
     const { container } = render(<Harness closes={closes} start="ola" />);
     const view = within(container);
     const reason = 'This conversation is archived: unarchive it to continue, or start a new one.';
-    expect((await view.findByPlaceholderText(reason)).tagName).toBe('TEXTAREA');
+    expect((await view.findByPlaceholderText(reason)).hasAttribute('disabled')).toBe(true);
     answers['chats:list'] = ok({ chats: [hello], invalid: [] });
     fireEvent.click(view.getByText('Unarchive'));
     await waitFor(() => expect(view.queryByText('Unarchive')).toBe(null));
     expect(view.getByLabelText('Message').getAttribute('placeholder')).toBe(
       'Ask anything… (Enter sends, Ctrl+Enter breaks the line)',
     );
+    expect(view.getByLabelText('Message').hasAttribute('disabled')).toBe(false);
     expect(calls.filter((call) => call.channel === 'chats:archive')).toStrictEqual([
       { channel: 'chats:archive', input: { id: 'ola', archived: false } },
     ]);
