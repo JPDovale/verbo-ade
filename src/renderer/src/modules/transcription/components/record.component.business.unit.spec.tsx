@@ -15,6 +15,54 @@ const MODEL = {
   error: null,
 } as const;
 
+const RECORDING = {
+  id: 'rec-t1',
+  startedAt: '2026-12-08T12:00:00.000Z',
+  seconds: 0,
+  status: 'recording',
+  text: '',
+  error: null,
+} as const;
+
+/** Um nó do áudio do navegador, que liga e desliga sem fazer nada. */
+class FakeNode {
+  connect(): void {}
+  disconnect(): void {}
+}
+
+/** Um analisador que não ouve nada. */
+class FakeAnalyser extends FakeNode {
+  fftSize = 2048;
+  getFloatTimeDomainData(): void {}
+}
+
+/** Um contexto de áudio na taxa do modelo, sem som nenhum. */
+class FakeContext {
+  readonly sampleRate = 16_000;
+  readonly destination = new FakeNode();
+  createMediaStreamSource(): FakeNode {
+    return new FakeNode();
+  }
+  createScriptProcessor(): FakeNode {
+    return new FakeNode();
+  }
+  createAnalyser(): FakeAnalyser {
+    return new FakeAnalyser();
+  }
+  close(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+/** O áudio do navegador, com um microfone que abre. */
+function microphone(): void {
+  Object.defineProperty(window, 'AudioContext', { configurable: true, value: FakeContext });
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia: () => Promise.resolve({ getTracks: () => [] }) },
+  });
+}
+
 describe('RecordComponent', () => {
   test('[RECO2-BUS-U01] the microphone says what it does, and stays off while the chat cannot send', () => {
     document.documentElement.lang = 'pt';
@@ -79,5 +127,47 @@ describe('RecordComponent', () => {
       'Baixe o modelo de fala em Configurações › Transcrição para ditar.',
     ]);
     expect(calls).toStrictEqual(['transcription:model']);
+  });
+
+  test('[RECO2-BUS-U04] recording, only the wave of the sound and the button that finishes and transcribes show, with no time nor label', async () => {
+    document.documentElement.lang = 'pt';
+    microphone();
+    const answers: Record<string, unknown> = {
+      'transcription:model': ok({ ...MODEL, status: 'ready' }),
+      'transcription:start': ok(RECORDING),
+      'transcription:transcribe': new Promise(() => {}),
+    };
+    const calls: string[] = [];
+    window.verbo = bridgeOf(verboContracts, (channel) => {
+      calls.push(channel);
+      return Promise.resolve(answers[channel]);
+    });
+    const { container } = render(
+      <RecordComponent disabled={false} onFailure={() => {}} onText={() => {}} />,
+    );
+    const view = within(container);
+    await act(() => Promise.resolve());
+    await act(async () => {
+      fireEvent.click(
+        view.getByRole('button', { name: 'Ditar (grava e transcreve nesta máquina)' }),
+      );
+      await Promise.resolve();
+    });
+    const finish = view.getByRole('button', { name: 'Parar e transcrever' });
+    const recording = [
+      container.textContent,
+      container.firstElementChild?.getAttribute('aria-hidden'),
+      container.firstElementChild?.querySelector('svg')?.tagName,
+      finish.querySelector('svg')?.getAttribute('data-icon'),
+    ];
+    await act(async () => {
+      fireEvent.click(finish);
+      await Promise.resolve();
+    });
+    expect(recording).toStrictEqual(['', 'true', 'svg', 'finishRecording']);
+    expect([calls, container.textContent]).toStrictEqual([
+      ['transcription:model', 'transcription:start', 'transcription:transcribe'],
+      'Transcrevendo…',
+    ]);
   });
 });

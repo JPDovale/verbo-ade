@@ -1330,6 +1330,62 @@
 }
 
 /*
+ * A lista de um seletor (o Dropdown) na camada de cima do app, presa ao botão que a abriu, com o
+ * afastamento e as viradas de `anchored`. Sem espaço para a altura toda nem de um lado nem do outro,
+ * ela encolhe até a borda da janela, do lado onde cabe mais, e rola por dentro: a altura mínima é a
+ * metade da janela fora o botão, e por isso só cabe do lado maior (no menor, o navegador tenta o outro).
+ */
+@position-try --anchored-fit {
+  max-height: calc(100% - 0.75rem);
+  min-height: calc((100dvh - anchor-size(height)) / 2 - 0.75rem);
+}
+
+/* Embaixo do botão e alinhada pela direita dele (um campo de configuração, o canto de um cabeçalho). */
+@utility anchored-below-end {
+  inset: auto;
+  margin: 0.375rem 0;
+  position-area: bottom span-left;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline,
+    --anchored-fit,
+    --anchored-fit flip-block,
+    --anchored-fit flip-inline,
+    --anchored-fit flip-block flip-inline;
+}
+
+/* Embaixo do botão e alinhada pela esquerda dele (o modelo de um agente, o título de um cabeçalho). */
+@utility anchored-below-start {
+  inset: auto;
+  margin: 0.375rem 0;
+  position-area: bottom span-right;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline,
+    --anchored-fit,
+    --anchored-fit flip-block,
+    --anchored-fit flip-inline,
+    --anchored-fit flip-block flip-inline;
+}
+
+/* Em cima do botão e alinhada pela esquerda dele (um seletor dentro da caixa de mensagem de um chat). */
+@utility anchored-above-start {
+  inset: auto;
+  margin: 0.375rem 0;
+  position-area: top span-right;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline,
+    --anchored-fit,
+    --anchored-fit flip-block,
+    --anchored-fit flip-inline,
+    --anchored-fit flip-block flip-inline;
+}
+
+/*
  * O vidro (Liquid Glass) das janelas de conteúdo, e só delas: painéis, menus e o que abre por cima
  * ficam na cor do tema, como sempre. O fundo passa desfocado e mais saturado; por cima dele, uma
  * camada na cor da janela, tão opaca quanto a Aparência diz (`--glass-opacity`), e um fio de luz na
