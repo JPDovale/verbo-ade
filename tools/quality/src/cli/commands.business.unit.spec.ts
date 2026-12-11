@@ -409,7 +409,7 @@ describe('hooks', () => {
 
 describe('commitMsg', () => {
   test('[COMMAN-BUS-U25] a conventional message passes silently', async () => {
-    const root = repository({ MSG: 'feat: abre uma sessão\n' });
+    const root = repository({ MSG: 'feat: open a session\n' });
     expect(await run((write) => commitMsg(join(root, 'MSG'), write))).toStrictEqual({
       code: 0,
       output: [],
@@ -421,7 +421,7 @@ describe('commitMsg', () => {
     expect(await run((write) => commitMsg(join(root, 'MSG'), write))).toStrictEqual({
       code: 1,
       output: [
-        `✖ A primeira linha "wip" não segue Conventional Commits (${TYPES}).\n  → Exemplo: feat(agents): abre uma sessão de agente por projeto`,
+        `✖ A primeira linha "wip" não segue Conventional Commits (${TYPES}).\n  → Exemplo: feat(agents): open one agent session per project`,
       ],
     });
   });

@@ -117,10 +117,10 @@ Issue: #<número>
 
 ### Títulos dos pull requests no formato dos commits
 
-Todo pull request aberto pelos agentes tem o título no mesmo formato das mensagens de commit do repositório: Conventional Commits, em português, como o hook `commit-msg` (`.quality/hooks`) cobra nos commits.
+Todo pull request aberto pelos agentes tem o título no mesmo formato das mensagens de commit do repositório: Conventional Commits, em inglês, como o hook `commit-msg` (`.quality/hooks`) cobra nos commits. O título vira a mensagem do commit do squash na base, então ele nunca sai em português, mesmo com a descrição em português.
 
-- Formato: `<tipo>(<escopo opcional>): <descrição>`, com o tipo de commit (`feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `chore`...) e o escopo da área, em kebab-case (`agentes`, `sandboxes`, `servidor`, `main`, `renderer`, `qualidade`, `release`...).
-- Descrição em minúsculas, sem ponto final, curta (até uns 72 caracteres no total) e dizendo o que muda para quem usa: `feat(sandboxes): mostra o motivo quando o setup falha`, `fix(main): app de desenvolvimento isolado num sandbox`.
+- Formato: `<tipo>(<escopo opcional>): <descrição>`, com o tipo de commit (`feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `chore`...) e o escopo da área, em inglês e em kebab-case (`agents`, `sandboxes`, `server`, `main`, `renderer`, `quality`, `release`...).
+- Descrição em minúsculas, sem ponto final, curta (até uns 72 caracteres no total) e dizendo o que muda para quem usa: `feat(sandboxes): show why the setup failed`, `fix(main): isolate the development app in a sandbox`.
 - Nada de prefixos fora do formato: sem número de issue, nome do agente ou `[...]`. A issue vai na descrição.
 - Quando o pull request junta vários commits, o título resume o conjunto com o tipo do commit principal (o `feat` vence o `fix`, que vence o resto).
 

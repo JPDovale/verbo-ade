@@ -110,6 +110,6 @@ export function hooks(
 export function commitMsg(file: string, write: Write): number {
   const problem = commitMessageProblem(readFileSync(file, 'utf8'));
   if (problem === undefined) return 0;
-  write(`✖ ${problem}\n  → Exemplo: feat(agents): abre uma sessão de agente por projeto`);
+  write(`✖ ${problem}\n  → Exemplo: feat(agents): open one agent session per project`);
   return 1;
 }

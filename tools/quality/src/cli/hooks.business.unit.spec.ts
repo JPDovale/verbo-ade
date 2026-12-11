@@ -77,11 +77,13 @@ describe('installHooks', () => {
 
 describe('commitMessageProblem', () => {
   test('[HOOKS-BUS-U07] accepts a type with a description', () => {
-    expect(commitMessageProblem('feat: abre uma sessão')).toBeUndefined();
+    expect(commitMessageProblem('feat: open a session')).toBeUndefined();
   });
 
   test('[HOOKS-BUS-U08] accepts a scope and the breaking mark', () => {
-    expect(commitMessageProblem('fix(agents-2)!: corrige a sessão\n\ncorpo')).toBeUndefined();
+    expect(
+      commitMessageProblem('fix(agents-2)!: fix the session\n\ncorpo é livre'),
+    ).toBeUndefined();
   });
 
   test('[HOOKS-BUS-U09] skips blank, whitespace and comment lines before the header', () => {
@@ -148,5 +150,14 @@ describe('commitMessageProblem', () => {
   test('[HOOKS-BUS-U18] every conventional type is accepted', () => {
     const refused = TYPES.split(', ').filter((type) => commitMessageProblem(`${type}: x`));
     expect(refused).toStrictEqual([]);
+  });
+
+  test('[HOOKS-BUS-U19] a header in Portuguese (an accent, a cedilla) is refused: commits are in English', () => {
+    expect(commitMessageProblem('feat: abre uma sessão')).toBe(
+      'A primeira linha "feat: abre uma sessão" tem caracteres fora do ASCII: as mensagens de commit são em inglês.',
+    );
+    expect(commitMessageProblem('fix(chats): começa recolhida')).toBe(
+      'A primeira linha "fix(chats): começa recolhida" tem caracteres fora do ASCII: as mensagens de commit são em inglês.',
+    );
   });
 });

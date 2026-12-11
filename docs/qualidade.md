@@ -155,4 +155,4 @@ Achados **FIX** bloqueiam. Achados **HUMAN** passam com `VERBO_APPROVED=1` no co
 
 ## Hooks
 
-`pnpm install` roda o `prepare`, que compila `tools/quality` e aponta `core.hooksPath` para `.quality/hooks`: o `commit-msg` exige Conventional Commits (`tipo(escopo)?: descrição`, até 100 caracteres). Um `core.hooksPath` de outra ferramenta é respeitado, com aviso.
+`pnpm install` roda o `prepare`, que compila `tools/quality` e aponta `core.hooksPath` para `.quality/hooks`: o `commit-msg` exige Conventional Commits em inglês (`tipo(escopo)?: descrição`, até 100 caracteres, só ASCII: um acento ou um `ç` denunciam a mensagem em português e a recusam). Um `core.hooksPath` de outra ferramenta é respeitado, com aviso.

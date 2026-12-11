@@ -32,14 +32,21 @@ const TYPES = [
 ];
 const HEADER = new RegExp(`^(?:${TYPES.join('|')})(?:\\([a-z0-9-]+\\))?!?: \\S.*$`);
 const MAX_HEADER = 100;
+/** Um caractere fora do ASCII: um acento ou um `ç` denunciam a mensagem em português. */
+const NOT_ASCII = /[^\x20-\x7E]/;
 
-/** Conventional Commits: `tipo(escopo)?: descrição`, primeira linha com até 100 caracteres. */
+/**
+ * Conventional Commits em inglês: `tipo(escopo)?: descrição`, primeira linha com até 100 caracteres
+ * e só ASCII (o que pega a mensagem em português; o resto do inglês fica com quem escreve).
+ */
 export function commitMessageProblem(message: string): string | undefined {
   const header =
     message.split('\n').find((line) => line.trim() !== '' && !line.startsWith('#')) ?? '';
   if (header.startsWith('Merge ') || header.startsWith('Revert "')) return undefined;
   if (!HEADER.test(header))
     return `A primeira linha "${header}" não segue Conventional Commits (${TYPES.join(', ')}).`;
+  if (NOT_ASCII.test(header))
+    return `A primeira linha "${header}" tem caracteres fora do ASCII: as mensagens de commit são em inglês.`;
   return header.length > MAX_HEADER
     ? `A primeira linha tem ${header.length} caracteres (máximo ${MAX_HEADER}).`
     : undefined;
