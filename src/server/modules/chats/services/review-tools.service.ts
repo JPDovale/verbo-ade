@@ -7,9 +7,10 @@ import type {
   Merge,
   Review,
 } from '../../../shared/providers/code-host/code-host.provider';
+import type { LogProvider } from '../../../shared/providers/log/log.provider';
 import type { AdvanceService } from './advance.service';
 import type { PullToolsService } from './pull-tools.service';
-import type { AccountsPort } from '../../code-host/public.port';
+import type { AccountsPort, PullsPort } from '../../code-host/public.port';
 
 const reviewInput = z.object({
   event: z
@@ -38,6 +39,20 @@ const mergeInput = z.object({
     .describe('Como entra: merge (commit de merge), squash ou rebase.'),
 });
 
+/** Os erros de cota da hospedagem: a resposta diz o recurso e a hora, e o log fica com o aviso. */
+const QUOTA = new Set(['quota-low', 'rate-limited']);
+
+/**
+ * O que as ferramentas da revisão usam além da hospedagem: o commit revisado que anda (o
+ * `AdvanceService`), o estado dos PRs (mandar, revisar e o merge vencem o PR da branch) e o log dos
+ * avisos de cota.
+ */
+export interface ReviewPort {
+  readonly advance: AdvanceService;
+  readonly known: PullsPort;
+  readonly log: LogProvider;
+}
+
 /** A revisão que o chat faz: o pull request e a conta. */
 type Reviewing = NonNullable<Chat['review']>;
 
@@ -61,13 +76,16 @@ interface Session {
  * pull request no mesmo repositório) manda os commits da cópia para ela, sem forçar (depois de
  * resolver um conflito com a base ou de corrigir um check): a ponta nova passa a ser o commit
  * revisado (o `AdvanceService`), e o merge vale para ela. Sem a conta nesta máquina, nenhuma delas.
+ * Mandar, revisar e fazer o merge vencem o PR da branch no estado dos PRs (o selo relê uma vez); sem
+ * cota na hospedagem, a resposta diz o recurso e a hora, o log fica com o aviso, nada se repete
+ * sozinho e a conversa segue aberta para chamar de novo.
  */
 export class ReviewToolsService {
   constructor(
     private readonly pulls: PullToolsService,
     private readonly accounts: AccountsPort,
     private readonly host: CodeHostProvider,
-    private readonly advance: AdvanceService,
+    private readonly context: ReviewPort,
   ) {}
 
   execute(chat: Chat): AppTool[] {
@@ -141,11 +159,11 @@ export class ReviewToolsService {
   /** Manda os commits e anda o commit revisado: o que a hospedagem disse, ou por que não foi. */
   private async pushed(session: Session, folder: string, branch: string): Promise<string> {
     const { review } = session;
-    const done = await this.done(session.account, (home) =>
+    const done = await this.done(session, 'push_pull_request_branch', (home) =>
       this.host.push(home, folder, { repository: review.repository, branch }),
     );
     if (!done.ok) return done.error.message;
-    const advanced = await this.advance.execute(session.chat, folder);
+    const advanced = await this.context.advance.execute(session.chat, folder);
     if (!advanced.ok)
       return `${done.value}\nO commit revisado não andou: ${advanced.error.message}`;
     session.commit = advanced.value;
@@ -156,7 +174,7 @@ export class ReviewToolsService {
   /** Publica a revisão: o link dela, ou por que não saiu. */
   private async published(session: Session, content: Review): Promise<string> {
     const { review } = session;
-    const done = await this.done(session.account, (home) =>
+    const done = await this.done(session, 'review_pull_request', (home) =>
       this.host.review(home, review.repository, review.number, content),
     );
     return done.ok
@@ -167,7 +185,7 @@ export class ReviewToolsService {
   /** Faz o merge: o que a hospedagem disse, ou por que não entrou. */
   private async merged(session: Session, merge: Merge): Promise<string> {
     const { review } = session;
-    const done = await this.done(session.account, (home) =>
+    const done = await this.done(session, 'merge_pull_request', (home) =>
       this.host.merge(home, review.repository, review.number, merge),
     );
     return done.ok
@@ -175,13 +193,26 @@ export class ReviewToolsService {
       : done.error.message;
   }
 
-  /** Roda o pedido na pasta da conta. */
+  /**
+   * Roda o pedido na pasta da conta: feito, vence o PR da branch no estado dos PRs; sem cota, o aviso
+   * vai ao log (a resposta já diz o recurso e a hora).
+   */
   private async done(
-    account: string,
+    session: Session,
+    what: string,
     run: (home: string) => Promise<Result<string, AppError>>,
   ): Promise<Result<string, AppError>> {
-    const home = this.accounts.home(account);
+    const home = this.accounts.home(session.account);
     if (!home.ok) return fail(home.error);
-    return await run(home.value);
+    const done = await run(home.value);
+    const { repository, branch, number } = session.review;
+    if (done.ok && branch !== undefined) this.context.known.forget(repository, branch);
+    if (!done.ok && QUOTA.has(done.error.code))
+      this.context.log.write({
+        level: 'warn',
+        scope: 'chats',
+        message: `${what} do #${String(number)} de ${repository}: ${done.error.message}`,
+      });
+    return done;
   }
 }

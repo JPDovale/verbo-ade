@@ -10,6 +10,9 @@ files:
   - '!{.quality/**,tools/**,tsconfig.base.json}'
   - '!{.env,.env.*,.npmrc,.node-version,pnpm-lock.yaml}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  # O modo web e a medição de desempenho (só desenvolvimento): o build da página com o instrumento
+  # (out/web, que o producao.sh deixa em out), a config dele e os scripts e resultados da medição.
+  - '!{out/web/**,web.vite.config.mts,.verbo/desempenho/**}'
 asarUnpack:
   # O ícone e os launchers dos sandboxes (resources/bin): o `docker` que vai à frente no PATH deles
   # tem de rodar de fora do asar.

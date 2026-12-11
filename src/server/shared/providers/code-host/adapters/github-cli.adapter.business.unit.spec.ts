@@ -66,28 +66,42 @@ function starting(
   };
 }
 
-/** Um runner que anota cada chamada e devolve as saídas na ordem. */
+function printing(code: number, stdout: string, stderr = ''): Result<CommandOutput, AppError> {
+  return ok({ code, stdout, stderr });
+}
+
+/** Uma janela da cota com folga, que volta em 2100 (nenhum orçamento atrapalha). */
+const ROOM = { limit: 5000, remaining: 5000, reset: 4102444800, used: 0 };
+
+/** O que o `gh api rate_limit` responde em qualquer ordem: a cota de uma conta com folga. */
+const STANDING: Readonly<Record<string, Result<CommandOutput, AppError>>> = {
+  'api rate_limit': printing(
+    0,
+    JSON.stringify({ resources: { core: ROOM, graphql: ROOM, search: { ...ROOM, limit: 30 } } }),
+  ),
+};
+
+/**
+ * Um runner que anota cada chamada e devolve as saídas na ordem; o `rate_limit` do orçamento ele
+ * responde à parte, sem anotar.
+ */
 function scripted(...outputs: Result<CommandOutput, AppError>[]): {
   runner: CommandRunner;
   calls: Call[];
 } {
   const calls: Call[] = [];
+  const next = (call: Call): Result<CommandOutput, AppError> => {
+    calls.push(call);
+    return outputs[calls.length - 1] ?? fail({ code: 'unscripted', message: 'Sem saída.' });
+  };
   return {
     runner: {
-      run: (command, args, env) => {
-        calls.push({ command, args, env });
-        return Promise.resolve(
-          outputs[calls.length - 1] ?? fail({ code: 'unscripted', message: 'Sem saída.' }),
-        );
-      },
+      run: (command, args, env) =>
+        Promise.resolve(STANDING[args.join(' ')] ?? next({ command, args, env })),
       start: () => fail({ code: 'unscripted', message: 'Sem programa.' }),
     },
     calls,
   };
-}
-
-function printing(code: number, stdout: string, stderr = ''): Result<CommandOutput, AppError> {
-  return ok({ code, stdout, stderr });
 }
 
 /** A recusa de um comando gh que não só lê. */
@@ -496,27 +510,27 @@ describe('GithubCliAdapter (github)', () => {
       {
         number: 13,
         title: 'Filtro',
-        url: 'https://github.com/ana/loja/pull/13',
-        isDraft: true,
-        createdAt: '2026-11-29T10:00:00Z',
-        headRefName: 'ana/filtro',
-        baseRefName: 'main',
-        headRefOid: 'def456',
-        isCrossRepository: true,
+        html_url: 'https://github.com/ana/loja/pull/13',
+        draft: true,
+        created_at: '2026-11-29T10:00:00Z',
+        head: { ref: 'ana/filtro', sha: 'def456', repo: { full_name: 'bia/loja' } },
+        base: { ref: 'main', repo: { full_name: 'ana/loja' } },
       },
       {
         number: 12,
         title: 'Busca',
-        url: 'https://github.com/ana/loja/pull/12',
-        isDraft: false,
-        createdAt: '2026-11-28T10:00:00Z',
-        headRefName: 'ana/busca',
-        baseRefName: 'main',
-        headRefOid: 'abc123',
+        html_url: 'https://github.com/ana/loja/pull/12',
+        draft: false,
+        created_at: '2026-11-28T10:00:00Z',
+        head: { ref: 'ana/busca', sha: 'abc123', repo: { full_name: 'ana/loja' } },
+        base: { ref: 'main', repo: { full_name: 'ana/loja' } },
       },
       { number: 14, title: 'Sem commit' },
     ]);
-    const { runner, calls } = scripted(printing(0, json), printing(1, '', 'HTTP 404: Not Found\n'));
+    const { runner, calls } = scripted(
+      printing(0, `HTTP/2.0 200 OK\nEtag: "a1"\n\n${json}`),
+      printing(1, '', 'HTTP 404: Not Found\n'),
+    );
     const github = new GithubCliAdapter({ runner, baseEnv: BASE });
     expect(await github.pulls('/privada/github/conta', 'ana/loja')).toStrictEqual({
       ok: true,
@@ -554,17 +568,15 @@ describe('GithubCliAdapter (github)', () => {
         message: 'O gh não disse os pull requests abertos: HTTP 404: Not Found',
       },
     });
-    expect(calls[0]?.args).toStrictEqual([
-      'pr',
-      'list',
-      '--repo',
-      'ana/loja',
-      '--state',
-      'open',
-      '--limit',
-      '200',
-      '--json',
-      'number,title,url,isDraft,createdAt,headRefName,baseRefName,headRefOid,isCrossRepository',
+    expect(calls.map(({ args }) => args)).toStrictEqual([
+      ['api', '-i', 'repos/ana/loja/pulls?state=open&per_page=100&page=1'],
+      [
+        'api',
+        '-i',
+        '-H',
+        'If-None-Match: "a1"',
+        'repos/ana/loja/pulls?state=open&per_page=100&page=1',
+      ],
     ]);
     expect(calls[0]?.env).toStrictEqual(ACCOUNT_ENV);
   });
@@ -693,77 +705,58 @@ describe('GithubCliAdapter (github)', () => {
     });
     expect(calls.length).toBe(5);
   });
-  test('[GHCLI-BUS-U17] pullOf reads the newest pull request of a branch with its checks and review; a branch without one is null', async () => {
+
+  test('[GHCLI-BUS-U17] pullsOf asks for the newest pull request of each branch in one query; a branch without one is null, and a failure says why', async () => {
     const json = JSON.stringify({
-      url: 'https://github.com/ana/loja/pull/12',
-      title: 'Busca',
-      state: 'MERGED',
-      isDraft: false,
-      author: { login: 'ana' },
-      headRefName: 'ana/busca',
-      baseRefName: 'main',
-      additions: 10,
-      deletions: 2,
-      changedFiles: 3,
-      commits: [{}, {}],
-      comments: [{}],
-      createdAt: '2026-11-28T10:00:00Z',
-      statusCheckRollup: [
-        { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS' },
-        { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'FAILURE' },
-        { __typename: 'CheckRun', status: 'IN_PROGRESS', conclusion: null },
-        { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SKIPPED' },
-        { __typename: 'StatusContext', state: 'SUCCESS' },
-      ],
-      reviewDecision: '',
-      latestReviews: [{ state: 'COMMENTED' }],
+      data: { rateLimit: { cost: 1 }, repository: { b0: { nodes: [] } } },
     });
+    const unseen = "GraphQL: Could not resolve to a Repository with the name 'ana/loja'.";
     const { runner, calls } = scripted(
       printing(0, json),
-      printing(1, '', 'no pull requests found for branch "ana/nada"\n'),
-      printing(1, '', 'HTTP 502\n'),
+      printing(1, '', 'gh: HTTP 502\n'),
+      printing(1, '', `${unseen}\n`),
     );
     const github = new GithubCliAdapter({ runner, baseEnv: BASE });
-    expect(await github.pullOf('/privada/github/conta', 'ana/loja', 'ana/busca')).toStrictEqual({
-      ok: true,
-      value: {
-        url: 'https://github.com/ana/loja/pull/12',
-        details: {
-          title: 'Busca',
-          state: 'merged',
-          draft: false,
-          author: 'ana',
-          head: 'ana/busca',
-          base: 'main',
-          additions: 10,
-          deletions: 2,
-          changedFiles: 3,
-          commits: 2,
-          comments: 1,
-          createdAt: '2026-11-28T10:00:00Z',
-          checks: { passed: 2, failed: 1, pending: 1, skipped: 1 },
-          review: 'commented',
-        },
-      },
-    });
-    expect(await github.pullOf('/privada/github/conta', 'ana/loja', 'ana/nada')).toStrictEqual({
-      ok: true,
-      value: null,
-    });
-    expect(await github.pullOf('/privada/github/conta', 'ana/loja', 'ana/busca')).toStrictEqual({
-      ok: false,
-      error: {
+    const home = '/privada/github/conta';
+    expect(await github.pullsOf(home, 'ana/loja', ['ana/nada'])).toStrictEqual(
+      ok(new Map([['ana/nada', null]])),
+    );
+    expect(await github.pullsOf(home, 'ana/loja', ['ana/nada'])).toStrictEqual(
+      fail({
         code: 'pull-failed',
-        message: 'O gh não disse o pull request da branch ana/busca: HTTP 502',
-      },
-    });
-    expect(calls[0]?.args.slice(0, 6)).toStrictEqual([
-      'pr',
-      'view',
-      'ana/busca',
-      '--repo',
-      'ana/loja',
-      '--json',
+        message: 'O gh não disse os pull requests de ana/loja: gh: HTTP 502',
+      }),
+    );
+    expect(await github.pullsOf(home, 'ana/loja', ['ana/nada'])).toStrictEqual(
+      fail({
+        code: 'not-found',
+        message: `O gh não disse os pull requests de ana/loja: ${unseen}`,
+      }),
+    );
+    expect(calls[0]?.args.filter((arg) => !arg.startsWith('query='))).toStrictEqual([
+      'api',
+      'graphql',
+      '-f',
+      '-f',
+      'owner=ana',
+      '-f',
+      'name=loja',
+      '-f',
+      'h0=ana/nada',
     ]);
+    // A query inteira de um lote de 1, como foi validada contra o GitHub (sem `errors`, 1 ponto).
+    expect(calls[0]?.args[3]).toBe(
+      [
+        'query=query($owner: String!, $name: String!, $h0: String!) { rateLimit { cost }',
+        '  repository(owner: $owner, name: $name) {',
+        'b0: pullRequests(headRefName: $h0, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { ...pull } }',
+        '} }',
+        'fragment pull on PullRequest { url title state isDraft author { login } headRefName',
+        '  baseRefName additions deletions changedFiles createdAt reviewDecision commits { totalCount }',
+        '  comments { totalCount } latestReviews(first: 20) { nodes { state } } tip: commits(last: 1) { nodes {',
+        '  commit { statusCheckRollup { contexts(first: 1) { checkRunCountsByState { state count }',
+        '  statusContextCountsByState { state count } } } } } } }',
+      ].join('\n'),
+    );
   });
 });

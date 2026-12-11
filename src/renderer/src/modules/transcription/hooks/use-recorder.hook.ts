@@ -6,14 +6,16 @@ import { SAMPLE_RATE } from '../../../../../shared/schemas/transcription.schema'
 const FRAME = 4096;
 /** De quanto em quanto áudio um pedaço vai ao servidor (e fica no disco), em amostras: 2 s. */
 const FLUSH = SAMPLE_RATE * 2;
-/** O quanto o nível do microfone é ampliado para encher o medidor com uma voz normal. */
-const GAIN = 400;
+/** O quanto o nível do microfone é ampliado para uma voz normal encher a onda. */
+const GAIN = 4;
+/** Quantas amostras de agora o nível mede (64 ms, a 16 kHz). */
+const WINDOW = 1024;
 
 /** Em que pé o gravador está: parado, abrindo o microfone, gravando ou esperando o texto. */
 type RecorderState =
   | { readonly step: 'idle' }
   | { readonly step: 'starting' }
-  | { readonly step: 'recording'; readonly seconds: number; readonly level: number }
+  | { readonly step: 'recording' }
   | { readonly step: 'transcribing' };
 
 /** Uma gravação no ar: o microfone, o áudio que ainda não foi e a fila dos pedaços mandados. */
@@ -23,10 +25,13 @@ interface Session {
   readonly context: AudioContext;
   readonly source: MediaStreamAudioSourceNode;
   readonly processor: ScriptProcessorNode;
+  /** Lê o som de agora para o nível, em paralelo ao processador (não muda o áudio enviado). */
+  readonly analyser: AnalyserNode;
+  /** Onde o analisador escreve as amostras de agora, a cada leitura do nível. */
+  readonly samples: Float32Array<ArrayBuffer>;
   pending: Int16Array[];
   waiting: number;
   sequence: number;
-  heard: number;
   /** Os pedaços vão um depois do outro; o primeiro erro fica (e os seguintes seguem tentando). */
   sent: Promise<string | void>;
 }
@@ -43,11 +48,18 @@ function pcmOf(input: Float32Array, rate: number): Int16Array {
   return samples;
 }
 
-/** O nível do som de 0 a 100 (a raiz da média dos quadrados, ampliada). */
+/** O nível do som de 0 a 1 (a raiz da média dos quadrados, ampliada). */
 function levelOf(input: Float32Array): number {
   let sum = 0;
   for (const sample of input) sum += sample * sample;
-  return Math.min(100, Math.sqrt(sum / Math.max(1, input.length)) * GAIN);
+  return Math.min(1, Math.sqrt(sum / Math.max(1, input.length)) * GAIN);
+}
+
+/** O nível do som de agora numa gravação no ar, pelo analisador (0 sem gravação). */
+function levelNow(session: Session | undefined): number {
+  if (!session) return 0;
+  session.analyser.getFloatTimeDomainData(session.samples);
+  return levelOf(session.samples);
 }
 
 /** O áudio que ainda não foi, num pedaço só. */
@@ -80,6 +92,7 @@ function release(session: Session): void {
   session.processor.onaudioprocess = null;
   session.source.disconnect();
   session.processor.disconnect();
+  session.analyser.disconnect();
   session.stream.getTracks().forEach((track) => track.stop());
   void session.context.close();
 }
@@ -90,6 +103,8 @@ export interface Recorder {
   readonly start: () => Promise<void>;
   /** Para, manda o que faltava e espera o texto. */
   readonly stop: () => Promise<void>;
+  /** O nível do som de agora, de 0 a 1 (0 sem gravação no ar): lido a cada quadro, sem re-render. */
+  readonly level: () => number;
 }
 
 /**
@@ -132,16 +147,19 @@ export function useRecorder(
     const context = new AudioContext({ sampleRate: SAMPLE_RATE });
     const source = context.createMediaStreamSource(stream);
     const processor = context.createScriptProcessor(FRAME, 1, 1);
+    const analyser = context.createAnalyser();
+    analyser.fftSize = WINDOW;
     const live: Session = {
       id: started.value.id,
       stream,
       context,
       source,
       processor,
+      analyser,
+      samples: new Float32Array(WINDOW),
       pending: [],
       waiting: 0,
       sequence: 0,
-      heard: 0,
       sent: Promise.resolve(),
     };
     processor.onaudioprocess = (event) => {
@@ -149,14 +167,13 @@ export function useRecorder(
       const samples = pcmOf(input, context.sampleRate);
       live.pending.push(samples);
       live.waiting += samples.length;
-      live.heard += samples.length;
       if (live.waiting >= FLUSH) flush(live);
-      setState({ step: 'recording', seconds: live.heard / SAMPLE_RATE, level: levelOf(input) });
     };
     source.connect(processor);
+    source.connect(analyser);
     processor.connect(context.destination);
     session.current = live;
-    setState({ step: 'recording', seconds: 0, level: 0 });
+    setState({ step: 'recording' });
   };
   const stop = async (): Promise<void> => {
     const live = session.current;
@@ -172,5 +189,6 @@ export function useRecorder(
     if (typeof lost === 'string') onFailure(lost);
     if (heard.value.text !== '') onText(heard.value.text);
   };
-  return { state, start, stop };
+  const level = (): number => levelNow(session.current);
+  return { state, start, stop, level };
 }

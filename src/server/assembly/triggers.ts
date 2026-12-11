@@ -40,7 +40,7 @@ const SHORTEST_WAIT = 1_000;
 /** Uma folga depois do horário, para o relógio já estar nele quando a conferência acordar. */
 const MARGIN = 500;
 /** De quanto em quanto tempo a fila dos pull requests é olhada (cada olhada lê a hospedagem). */
-const PULLS_EVERY = 2 * 60_000;
+const PULLS_EVERY = 5 * 60_000;
 
 /** Os módulos de que os gatilhos dependem, pelo que cada um expõe. */
 export interface TriggersNeeds {
@@ -55,7 +55,7 @@ export interface TriggersNeeds {
  * Os gatilhos: as operações do contrato e o agendador, que sobe com o servidor (no boot, sem
  * interface), dispara na hora os horários que passaram com a máquina desligada e depois acorda a
  * cada horário (ou a cada minuto, o que vier antes) para conferir de novo os arquivos dos projetos;
- * e a olhada na fila dos pull requests, a cada dois minutos, que chama o agente para o da vez. O
+ * e a olhada na fila dos pull requests, a cada cinco minutos, que chama o agente para o da vez. O
  * estado deles nesta máquina fica na pasta privada. Não expõe nada.
  */
 export function triggers(base: Base, needs: TriggersNeeds): Assembled<null> {

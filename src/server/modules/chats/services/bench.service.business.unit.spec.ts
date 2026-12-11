@@ -124,6 +124,7 @@ function bench(relay: RelayRepository): BenchService {
       new AccountsRepository(new FsAdapter(join(tmpdir(), 'verbo-sem-github')), new GithubMock()),
       new GithubMock(),
       renames(),
+      { known: { forget: () => null }, clock: new FixedMock(), log: new MemoryLog() },
     ),
     new BrowserToolsService(relay, new DriveService(relay, new FixedMock())),
     sandboxTools(),

@@ -9,8 +9,10 @@ import type {
   Checkout,
   CodeHostProvider,
 } from '../../../shared/providers/code-host/code-host.provider';
+import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
+import type { LogProvider } from '../../../shared/providers/log/log.provider';
 import type { RenameService } from './rename.service';
-import type { AccountsPort } from '../../code-host/public.port';
+import type { AccountsPort, PullsPort } from '../../code-host/public.port';
 import type { RecordsPort } from '../../sandboxes/public.port';
 
 const pathField = z
@@ -66,8 +68,15 @@ function readInputOf(program: string) {
   });
 }
 
-/** Entre uma olhada nos checks e outra. */
-const POLL_MS = 30_000;
+/**
+ * Entre uma olhada nos checks e outra: 30 s, 60 s, 2 min e 4 min, depois a cada 5 min enquanto nada
+ * muda; quando um check termina, volta aos 30 s.
+ */
+const LOOKS_MS = [30_000, 60_000, 120_000, 240_000, 300_000] as const;
+/** Por quanto tempo uma leitura dos checks serve às outras esperas da mesma branch e conta. */
+const SHARED_MS = 25_000;
+/** Os erros de cota da hospedagem: a resposta diz o recurso e a hora, e o log fica com o aviso. */
+const QUOTA = new Set(['quota-low', 'rate-limited']);
 /** Quantas olhadas sem check nenhum antes de desistir (o CI pode demorar a começar). */
 const QUIET_LOOKS = 4;
 /** O tanto do log de cada execução que falhou que volta ao modelo. */
@@ -99,6 +108,37 @@ function describeChecks(checks: readonly Check[]): string {
 export interface CopiesPort {
   readonly rename: RenameService;
   readonly records: RecordsPort;
+}
+
+/**
+ * O que as ferramentas usam além da hospedagem: o estado dos PRs (mandar e abrir vencem o PR da
+ * branch), o relógio das esperas e o log dos avisos de cota.
+ */
+export interface ToolsPort {
+  readonly known: PullsPort;
+  readonly clock: ClockProvider;
+  readonly log: LogProvider;
+}
+
+/** A branch cujos checks uma espera olha: a pasta da conta, o repositório e a branch. */
+interface Watching {
+  readonly home: string;
+  readonly repository: string;
+  readonly branch: string;
+}
+
+/** O ritmo das olhadas: o passo da sequência, quantos checks rodavam e a próxima espera. */
+interface Pace {
+  readonly step: number;
+  readonly running: number;
+  readonly wait: number;
+}
+
+/** O próximo ritmo: um check que terminou volta ao começo da sequência; senão, ela anda. */
+function paced(pace: Pace, checks: readonly Check[]): Pace {
+  const running = checks.filter((check) => check.bucket === 'pending').length;
+  const step = running < pace.running ? 0 : pace.step;
+  return { step: step + 1, running, wait: LOOKS_MS[Math.min(step, LOOKS_MS.length - 1)] ?? 0 };
 }
 
 /** A pasta em que a ferramenta age e a base da branch dela (sem base conhecida, a padrão). */
@@ -135,13 +175,22 @@ interface Place {
  * para `main`/`master` direto, nada é forçado, e o merge fica com a pessoa. Todas, menos a de
  * leitura, aceitam `path`: a worktree em que agir quando não é a do chat (o sandbox que um chat na
  * pasta do projeto subiu), com a base do registro dela. Fora de um projeto, ou
- * sem conta, nenhuma.
+ * sem conta, nenhuma. Mandar e abrir vencem o PR da branch no estado dos PRs (o selo relê uma vez);
+ * as esperas da mesma branch e conta dividem a leitura dos checks; sem cota na hospedagem, a
+ * resposta diz o recurso e a hora, na hora, e o log fica com o aviso: nada se repete sozinho.
  */
 export class PullToolsService {
+  /** As leituras dos checks de cada branch e conta: quando começou cada uma e o que ela deu. */
+  private readonly looks = new Map<
+    string,
+    { readonly at: number; readonly read: Promise<Result<readonly Check[], AppError>> }
+  >();
+
   constructor(
     private readonly accounts: AccountsPort,
     private readonly host: CodeHostProvider,
     private readonly copies: CopiesPort,
+    private readonly context: ToolsPort,
   ) {}
 
   execute(chat: Chat): AppTool[] {
@@ -179,7 +228,7 @@ export class PullToolsService {
       },
       {
         name: 'wait_pull_request_checks',
-        description: `Espera os checks (o CI) do pull request da branch em que você trabalha terminarem e devolve cada um, com o log dos passos que falharam, para você corrigir, commitar e mandar de novo. Olha a cada ${String(POLL_MS / 1000)} segundos, por até timeoutMinutes (30, sem ele).`,
+        description: `Espera os checks (o CI) do pull request da branch em que você trabalha terminarem e devolve cada um, com o log dos passos que falharam, para você corrigir, commitar e mandar de novo. Olha em 30 segundos, 1, 2 e 4 minutos e depois a cada 5 minutos enquanto nada muda (quando um check termina, volta aos 30 segundos), por até timeoutMinutes (30, sem ele). Sem cota no ${label}, responde na hora com os últimos checks e quando a cota volta.`,
         input: waitInput,
         start: (input) => {
           const parsed = waitInput.safeParse(input);
@@ -241,7 +290,7 @@ export class PullToolsService {
     if (!place.ok) return place.error.message;
     const { home, repository, checkout } = place.value;
     const remote = await this.host.hasBranch(home, repository, name);
-    if (!remote.ok) return remote.error.message;
+    if (!remote.ok) return this.said(remote.error, `rename_branch de ${name}`);
     if (remote.value) return `A branch ${name} já existe em ${repository}: escolha outro nome.`;
     const renamed = await this.copies.rename.execute(folder, name);
     if (!renamed.ok) return renamed.error.message;
@@ -260,6 +309,7 @@ export class PullToolsService {
     const branch = checkout.branch ?? '';
     const pushed = await this.host.push(home, folder, { repository, branch });
     if (!pushed.ok) return pushed.error.message;
+    this.context.known.forget(repository, branch);
     const left = checkout.dirty.length;
     const note = left === 0 ? '' : ` ${String(left)} mudança(s) sem commit ficaram de fora.`;
     return `Branch ${branch} enviada para ${repository}, como ${account.login}.${note}`;
@@ -289,7 +339,8 @@ export class PullToolsService {
       body: pull.body,
       draft: pull.draft === true,
     });
-    if (!url.ok) return url.error.message;
+    if (!url.ok) return this.said(url.error, `open_pull_request de ${head}`);
+    this.context.known.forget(repository, head);
     return `Pull request de ${head}${base === null ? '' : ` para ${base}`}: ${url.value.url}`;
   }
 
@@ -303,21 +354,73 @@ export class PullToolsService {
     const place = await this.branchOf(account, folder, base);
     if (!place.ok) return place.error.message;
     const { home, repository, checkout } = place.value;
-    const branch = checkout.branch ?? '';
-    const looks = Math.max(1, Math.ceil((minutes * 60_000) / POLL_MS));
+    const now = this.context.clock.now();
+    const start = now.ok ? Date.parse(now.value) : 0;
+    return this.watched({ home, repository, branch: checkout.branch ?? '' }, start, minutes);
+  }
+
+  /** As olhadas nos checks, do começo da espera até eles terminarem ou o tempo acabar. */
+  private async watched(at: Watching, start: number, minutes: number): Promise<string> {
+    const limit = minutes * 60_000;
     let last: readonly Check[] = [];
-    for (let look = 1; look <= looks; look += 1) {
-      const checks = await this.host.checks(home, repository, branch);
-      if (!checks.ok) return checks.error.message;
+    let pace: Pace = { step: 0, running: Number.POSITIVE_INFINITY, wait: 0 };
+    for (let look = 1, elapsed = 0; ; look += 1) {
+      const checks = await this.looked(at, start + elapsed);
+      if (!checks.ok) return this.unchecked(checks.error, at.branch, last);
       last = checks.value;
-      const quiet = last.length === 0 && look >= QUIET_LOOKS;
-      const done = last.length > 0 && last.every((check) => check.bucket !== 'pending');
-      if (quiet)
-        return `Nenhum check apareceu no pull request de ${branch} em ${repository}: o repositório pode não ter CI para ele.`;
-      if (done) return this.reported(home, repository, branch, last);
-      if (look < looks) await this.host.pause(POLL_MS);
+      const ended = this.ending(at, last, look);
+      if (ended !== null) return ended;
+      if (elapsed >= limit) break;
+      pace = paced(pace, last);
+      const wait = Math.min(pace.wait, limit - elapsed);
+      await this.host.pause(wait);
+      elapsed += wait;
     }
-    return `Os checks de ${branch} ainda rodam depois de ${String(minutes)} min:\n${describeChecks(last)}`;
+    return `Os checks de ${at.branch} ainda rodam depois de ${String(minutes)} min:\n${describeChecks(last)}`;
+  }
+
+  /** O fim da espera nesta olhada: nenhum check depois das primeiras, ou todos terminados (`null`: segue). */
+  private ending(at: Watching, checks: readonly Check[], look: number): Promise<string> | null {
+    const { home, repository, branch } = at;
+    if (checks.length === 0 && look >= QUIET_LOOKS)
+      return Promise.resolve(
+        `Nenhum check apareceu no pull request de ${branch} em ${repository}: o repositório pode não ter CI para ele.`,
+      );
+    const done = checks.length > 0 && checks.every((check) => check.bucket !== 'pending');
+    return done ? this.reported(home, repository, branch, checks) : null;
+  }
+
+  /**
+   * Os checks da branch, lidos agora (`at`) ou pela leitura de outra espera da mesma branch e conta
+   * que está em andamento ou começou há menos de 25 s.
+   */
+  private looked(at: Watching, when: number): Promise<Result<readonly Check[], AppError>> {
+    const { home, repository, branch } = at;
+    const key = `${home}#${repository}#${branch}`;
+    const shared = this.looks.get(key);
+    if (shared !== undefined && when >= shared.at && when - shared.at < SHARED_MS)
+      return shared.read;
+    const read = this.host.checks(home, repository, branch);
+    this.looks.set(key, { at: when, read });
+    return read;
+  }
+
+  /** Os checks não vieram: sem cota, o recurso e a hora, com os últimos checks que vieram. */
+  private unchecked(error: AppError, branch: string, last: readonly Check[]): string {
+    const said = this.said(error, `wait_pull_request_checks de ${branch}`);
+    if (!QUOTA.has(error.code) || last.length === 0) return said;
+    return `${said}\nOs últimos checks de ${branch}:\n${describeChecks(last)}`;
+  }
+
+  /** A mensagem de um erro da hospedagem; o de cota fica também no log, com o que o pediu. */
+  private said(error: AppError, what: string): string {
+    if (QUOTA.has(error.code))
+      this.context.log.write({
+        level: 'warn',
+        scope: 'chats',
+        message: `${what}: ${error.message}`,
+      });
+    return error.message;
   }
 
   /** Os checks que terminaram e, dos que falharam, o log. */
@@ -361,7 +464,7 @@ export class PullToolsService {
     if (!command.ok) return command.error.message;
     const { program } = this.host.reader;
     const output = await this.host.read(place.value.home, command.value);
-    if (!output.ok) return `O ${program} falhou: ${output.error.message}`;
+    if (!output.ok) return `O ${program} falhou: ${this.said(output.error, this.host.reader.tool)}`;
     const text = output.value.trim();
     return text === '' ? `O ${program} não escreveu nada.` : tailOf(text, OUTPUT);
   }

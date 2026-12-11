@@ -13,7 +13,7 @@ describe('Window', () => {
     expect(frame?.children[0]?.outerHTML).toBe(
       '<header class="flex h-10 shrink-0 items-center gap-2.5 border-b border-line px-3" draggable="false"><span>Vega</span></header>',
     );
-    expect(frame?.children[1]?.firstElementChild?.className).toBe(
+    expect(frame?.children[1]?.firstElementChild?.firstElementChild?.className).toBe(
       'scrollbar-stable min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6',
     );
     expect(frame?.textContent).toBe('Vegaconteúdo');
@@ -104,7 +104,7 @@ describe('Window', () => {
       </Window>,
     );
     expect(container.querySelector('main')).toBe(content);
-    expect(content?.nextElementSibling?.outerHTML).toBe('<aside>lado</aside>');
+    expect(content?.parentElement?.nextElementSibling?.outerHTML).toBe('<aside>lado</aside>');
   });
 
   test('[WINDOW-BUS-U06] with tabs, they sit above the header, and touching the window tells it is in use', () => {

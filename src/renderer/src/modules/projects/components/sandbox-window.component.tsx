@@ -125,7 +125,9 @@ export function SandboxWindowComponent({
       header={
         <>
           {sandbox && <StatusComponent health={sandbox.health} status={sandbox.status} />}
-          <Text inline>{sandbox?.name ?? wording.sandboxes}</Text>
+          <Text inline whole>
+            {sandbox?.name ?? wording.sandboxes}
+          </Text>
           <Spacer />
           {close}
         </>

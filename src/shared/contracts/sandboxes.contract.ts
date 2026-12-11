@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { machineOccupancySchema } from '../schemas/machine.schema';
 import { projectPathSchema } from '../schemas/project.schema';
 import {
   sandboxAppSchema,
@@ -95,6 +96,11 @@ export const sandboxesContract = defineContract('sandboxes', {
       up: z.number().int().min(0),
     }),
   },
+  /**
+   * Quanto o limite de sandboxes da máquina está ocupado, somando todos os projetos: os que ocupam
+   * uma vaga (os sandboxes, sem as worktrees, no ar) e os que esperam na fila.
+   */
+  occupancy: { input: z.strictObject({}), output: machineOccupancySchema },
   /**
    * O consumo somado dos sandboxes do projeto no ar (sem as worktrees), lido na hora: a CPU em
    * porcentagem da máquina, a memória e a total dela. `null`: nenhum no ar, ou nada lido.

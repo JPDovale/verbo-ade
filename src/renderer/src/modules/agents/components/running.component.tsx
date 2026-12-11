@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
+import { Strip } from '../../../design-system/primitives/strip.primitive';
 import { LaneComponent } from '../../commands/components/lane.component';
 import { QueueComponent } from '../../projects/components/queue.component';
 import { SandboxesComponent } from '../../projects/components/sandboxes.component';
@@ -19,7 +20,8 @@ export interface RunningProps {
 
 /**
  * O que anda no projeto escolhido, no canto esquerdo da barra de status: a fila de testes, a de
- * comandos e os sandboxes no ar, cada um só enquanto algo anda. Na pasta pessoal, nada.
+ * comandos e os sandboxes no ar, cada um só enquanto algo anda. Na pasta pessoal, nada. Juntos,
+ * eles cedem o espaço ao resto da barra (cortando os nomes e, sem os nomes, pelo fim do grupo).
  */
 export function RunningComponent({ group, chats, onOpen }: RunningProps): ReactElement | null {
   const { root } = group;
@@ -28,7 +30,7 @@ export function RunningComponent({ group, chats, onOpen }: RunningProps): ReactE
   const faceOf = (id: string): ReactNode =>
     chats?.renderFace?.(id, { agents: crew.agents, rooms: crew.rooms });
   return (
-    <>
+    <Strip variant="status">
       <QueueComponent
         faceOf={faceOf}
         onOpen={() => onOpen({ kind: 'tests', slug: root })}
@@ -46,6 +48,6 @@ export function RunningComponent({ group, chats, onOpen }: RunningProps): ReactE
         }
         project={root}
       />
-    </>
+    </Strip>
   );
 }

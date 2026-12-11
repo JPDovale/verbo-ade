@@ -1017,6 +1017,10 @@
       "spec": "src/cli/hooks.business.unit.spec.ts",
       "assertions": 1
     },
+    "HOOKS-BUS-U19": {
+      "spec": "src/cli/hooks.business.unit.spec.ts",
+      "assertions": 2
+    },
     "INJECT-BUS-U01": {
       "spec": "src/structure/injection.business.unit.spec.ts",
       "assertions": 1

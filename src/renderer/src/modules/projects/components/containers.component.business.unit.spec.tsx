@@ -123,7 +123,8 @@ describe('ContainersComponent', () => {
     const db = view.getByRole('button', {
       name: 'Abrir a porta 20002 (a 5432 do serviço) no navegador',
     });
-    const line = within(db.parentElement ?? container);
+    // A porta fica na linha das portas, embaixo do nome; a linha do serviço é a de fora.
+    const line = within(db.parentElement?.parentElement?.parentElement ?? container);
     expect(
       line.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label')),
     ).toStrictEqual(['Subir db na próxima vez']);

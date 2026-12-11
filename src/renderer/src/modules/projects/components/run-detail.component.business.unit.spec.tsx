@@ -136,4 +136,24 @@ describe('RunDetailComponent', () => {
     expect(barOf(container)).toBe('Output ofWhole output');
     unmount();
   });
+
+  test('[RUNDET-BUS-U04] the name of who asked, cut short, shows itself entire on hover', () => {
+    document.documentElement.lang = 'en';
+    mainWaiting();
+    const name = 'Rigel, a implementadora das specs do renderer';
+    const { container, unmount } = render(
+      <RunDetailComponent
+        face={null}
+        name={name}
+        onCancel={vi.fn()}
+        onRun={vi.fn()}
+        place="the project"
+        run={failed}
+      />,
+    );
+    const asker = within(container).getByText(name);
+    expect(asker.className).toBe('min-w-0 truncate text-sm text-muted');
+    expect(asker.getAttribute('title')).toBe(name);
+    unmount();
+  });
 });

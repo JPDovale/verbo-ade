@@ -121,4 +121,18 @@ describe('RunningComponent', () => {
     expect(container.querySelectorAll('button')).toHaveLength(0);
     unmount();
   });
+
+  test('[AGRUNC-BUS-U04] the status items go together in a row that gives way to the rest of the bar, cutting at its end', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering([running]);
+    const { container, unmount } = render(<Harness root="/loja" />);
+    const item = await within(container).findByRole('button', {
+      name: 'Tests 1 running · 1 suite left',
+    });
+    const row = container.firstElementChild;
+    expect(row?.className).toBe('flex items-center scrollbar-none min-w-0 gap-1 overflow-x-auto');
+    expect(row?.contains(item)).toBe(true);
+    expect(item.parentElement?.className).toBe('inline-flex');
+    unmount();
+  });
 });

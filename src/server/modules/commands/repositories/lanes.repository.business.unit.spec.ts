@@ -287,4 +287,20 @@ describe('LanesRepository', () => {
       waiting: [{ ...command('c'), waitsFor: 'machine' }],
     });
   });
+
+  test('[CMLANR-BUS-U16] the occupancy sums the running and the waiting of the lanes of every project', async () => {
+    const lanes = new LanesRepository();
+    lanes.limit(3);
+    void lanes.enter(PROJECT, '1/a', command('a'), 2);
+    void lanes.enter(PROJECT, '1/b', command('b'), 2);
+    void lanes.enter(PROJECT, '1/c', command('c'), 2);
+    void lanes.enter(OTHER, '2/d', command('d'), 1);
+    void lanes.enter(THIRD, '3/e', command('e'), 1);
+    await flush();
+    expect(lanes.occupancy()).toStrictEqual({ running: 3, queued: 2 });
+  });
+
+  test('[CMLANR-BUS-U17] with no lane at all, nothing runs and nothing waits', () => {
+    expect(new LanesRepository().occupancy()).toStrictEqual({ running: 0, queued: 0 });
+  });
 });

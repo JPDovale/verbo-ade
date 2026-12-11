@@ -9,7 +9,9 @@ import {
   type CodeHostScript,
 } from '../../../shared/providers/code-host/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 import { AccountsRepository } from '../../code-host/repositories/accounts.repository';
 import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
@@ -97,12 +99,29 @@ function world(
   transcripts.save(REVIEWING);
   const records = new RecordsRepository(new FsAdapter(folder()));
   const rename = new RenameService(records, git, transcripts);
-  const pulls = new PullToolsService(accounts, github, { rename, records });
+  /** O que os eventos do app venceram no estado dos PRs, e o log. */
+  const forgotten: string[] = [];
+  const known = {
+    forget: (repository: string, branch: string) => forgotten.push(`${repository}#${branch}`),
+  };
+  const log = new MemoryLog();
+  const pulls = new PullToolsService(
+    accounts,
+    github,
+    { rename, records },
+    { known, clock: new FixedMock(), log },
+  );
   return {
     home: join(dir, 'github', 'ana-github'),
     github,
     transcripts,
-    tools: new ReviewToolsService(pulls, accounts, github, new AdvanceService(git, transcripts)),
+    tools: new ReviewToolsService(pulls, accounts, github, {
+      advance: new AdvanceService(git, transcripts),
+      known,
+      log,
+    }),
+    forgotten,
+    log,
   };
 }
 
@@ -245,5 +264,33 @@ describe('ReviewToolsService', () => {
     expect(await push?.start({})).toBe('O push não foi: rejected (non-fast-forward)');
     const saved = transcripts.read('busca');
     expect(saved.ok && saved.value.review?.commit).toBe('abc123');
+  });
+  test('[CHRVWT-BUS-U11] the push, the review and the merge make the pull request of the branch due once, in the state of the pull requests', async () => {
+    const { tools, forgotten } = world();
+    const all = tools.execute(REVIEWING);
+    await tool(all, 'push_pull_request_branch')?.start({});
+    await tool(all, 'review_pull_request')?.start({ event: 'approve', body: 'Bom.' });
+    await tool(all, 'merge_pull_request')?.start({ method: 'squash' });
+    expect(forgotten).toStrictEqual([
+      'ana/loja#ana/busca',
+      'ana/loja#ana/busca',
+      'ana/loja#ana/busca',
+    ]);
+  });
+
+  test('[CHRVWT-BUS-U12] without quota the answer says the resource and when it comes back, once, and the log keeps the warning', async () => {
+    const quota = {
+      code: 'rate-limited',
+      message: 'O GitHub limitou a cota de GraphQL desta conta: volta às 13:00 UTC.',
+    };
+    const { tools, github, log, forgotten } = world({ merge: fail(quota) });
+    expect(
+      await tool(tools.execute(REVIEWING), 'merge_pull_request')?.start({ method: 'squash' }),
+    ).toBe(quota.message);
+    expect(github.calls.filter((call) => call.method === 'merge').length).toBe(1);
+    expect(log.entries.map(({ level, message }) => [level, message])).toStrictEqual([
+      ['warn', `merge_pull_request do #12 de ana/loja: ${quota.message}`],
+    ]);
+    expect(forgotten).toStrictEqual([]);
   });
 });

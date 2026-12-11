@@ -156,7 +156,7 @@ export function RunDetailComponent({
         <VerdictComponent label={wording.runStatus(run.status)} status={run.status} />
         <Text inline>{wording.runState(run)}</Text>
         {face}
-        <Text inline tone="muted">
+        <Text inline tone="muted" whole>
           {name}
         </Text>
         <Spacer />

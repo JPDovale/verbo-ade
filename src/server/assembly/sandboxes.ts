@@ -36,8 +36,10 @@ import { FreedService } from '../modules/sandboxes/services/freed.service';
 import { UsageHandler } from '../modules/sandboxes/handlers/usage.handler';
 import { SpentHandler } from '../modules/sandboxes/handlers/spent.handler';
 import { TallyHandler } from '../modules/sandboxes/handlers/tally.handler';
+import { OccupancyHandler } from '../modules/sandboxes/handlers/occupancy.handler';
 import { SpentService } from '../modules/sandboxes/services/spent.service';
 import { TallyService } from '../modules/sandboxes/services/tally.service';
+import { OccupancyService } from '../modules/sandboxes/services/occupancy.service';
 import { LimitHandler } from '../modules/sandboxes/handlers/limit.handler';
 import { ContainersHandler } from '../modules/sandboxes/handlers/containers.handler';
 import { SelectHandler } from '../modules/sandboxes/handlers/select.handler';
@@ -379,6 +381,7 @@ export function sandboxes(
       new ListSandboxesHandler(listed),
       new UsageHandler(usage),
       new TallyHandler(new TallyService(listed)),
+      new OccupancyHandler(new OccupancyService(listed)),
       new SpentHandler(new SpentService(listed, usage)),
       new LimitHandler(new LimitService(records, live.waitlist)),
       new ContainersHandler(pieces),

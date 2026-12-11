@@ -115,4 +115,47 @@ describe('useLibrary (rooms)', () => {
       { project: '/home/ana/loja' },
     ]);
   });
+
+  test('[RMLIBK-BUS-U06] whoever shows the rooms at the same time shares one read', async () => {
+    const calls = mainAnswering({
+      'rooms:list': ok({ rooms: [review], invalid: [], revisions: {} }),
+    });
+    const { result } = renderHook(() => [useLibrary().state, useLibrary().state]);
+    const ready = { status: 'ready', rooms: [review], revisions: {} };
+    await waitFor(() => expect(result.current).toStrictEqual([ready, ready]));
+    expect(calls).toStrictEqual([list]);
+  });
+
+  test('[RMLIBK-BUS-U07] a change the revision announces after mounting lists again; the count it mounts with does not', async () => {
+    const calls = mainAnswering({
+      'rooms:list': ok({ rooms: [review], invalid: [], revisions: {} }),
+    });
+    const { rerender } = renderHook(
+      ({ count }) => useLibrary(undefined, { count, changed: () => {} }),
+      {
+        initialProps: { count: 2 },
+      },
+    );
+    await waitFor(() => expect(calls).toStrictEqual([list]));
+    rerender({ count: 3 });
+    await waitFor(() => expect(calls).toStrictEqual([list, list]));
+  });
+
+  test('[RMLIBK-BUS-U08] switching to another project shows loading until its list arrives, not the list of the previous one', async () => {
+    const calls = mainAnswering({
+      'rooms:list': ok({ rooms: [review], invalid: [], revisions: {} }),
+    });
+    const { result, rerender } = renderHook(({ project }) => useLibrary(project), {
+      initialProps: { project: '/home/ana/loja' },
+    });
+    const ready = { status: 'ready', rooms: [review], revisions: {} };
+    await waitFor(() => expect(result.current.state).toStrictEqual(ready));
+    rerender({ project: '/home/ana/blog' });
+    expect(result.current.state).toStrictEqual({ status: 'loading' });
+    await waitFor(() => expect(result.current.state).toStrictEqual(ready));
+    expect(calls.map((call) => call.input)).toStrictEqual([
+      { project: '/home/ana/loja' },
+      { project: '/home/ana/blog' },
+    ]);
+  });
 });

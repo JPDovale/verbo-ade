@@ -2,8 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { Server } from 'node:http';
 import { createRequire } from 'node:module';
 import { constants, homedir, tmpdir, userInfo } from 'node:os';
-import { join } from 'node:path';
-import type { Plugin, ViteDevServer } from 'vite';
+import { readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import type { Connect, Logger, Plugin, PreviewServer } from 'vite';
 import { verboContracts } from '../shared/bridge/verbo.bridge';
 import { hostContract, hostEvents } from '../shared/contracts/host.contract';
 import type { Handler } from '../shared/kernel/handler';
@@ -129,12 +130,19 @@ function stopWith(http: Server, launcher: SpawnAdapter): void {
   );
 }
 
+/** O que a montagem usa do servidor do Vite: o de desenvolvimento ou o do preview. */
+interface Host {
+  readonly httpServer: unknown;
+  readonly config: { readonly logger: Logger };
+}
+
 /**
- * A montagem do modo web no servidor de desenvolvimento: o servidor do Verbo isolado (o desta pasta
- * privada: o que já está no ar, ou um subido do código desta cópia e parado quando este modo sai), a
- * conexão com ele e o gateway das páginas, que atende o que é do processo principal e repassa o resto.
+ * A montagem do modo web no servidor de desenvolvimento (ou no preview do build): o servidor do Verbo
+ * isolado (o desta pasta privada: o que já está no ar, ou um subido do código desta cópia e parado
+ * quando este modo sai), a conexão com ele e o gateway das páginas, que atende o que é do processo
+ * principal e repassa o resto.
  */
-function serve(server: ViteDevServer, env: WebEnv, project: string, token: string): void {
+function serve(server: Host, env: WebEnv, project: string, token: string): void {
   const http = server.httpServer;
   if (!(http instanceof Server)) throw new Error('O modo web precisa do servidor HTTP do Vite.');
   const logger = server.config.logger;
@@ -196,26 +204,60 @@ function pageUrl(url: string | undefined): string | undefined {
   return match ? `/web.html${match[1] ?? ''}` : url;
 }
 
+/** A meta com o token desta execução, que a ponte da página lê para abrir o gateway. */
+function tokenMeta(token: string): string {
+  return `<meta name="verbo-gateway" content="${token}" />`;
+}
+
+/**
+ * A página no preview do build (`.verbo/desempenho/producao.sh`): o `web.html` da saída, com o token
+ * desta execução posto a cada requisição, porque o `transformIndexHtml` não roda no preview. Responde
+ * `/`, `/index.html` e `/web.html` (os endereços da página, como no `pageUrl`); o resto (os assets)
+ * segue para o servidor estático do Vite.
+ */
+function previewPage(server: PreviewServer, token: string): Connect.NextHandleFunction {
+  const file = join(resolve(server.config.root, server.config.build.outDir), 'web.html');
+  return (request, response, next) => {
+    const page = pageUrl(request.url) ?? '';
+    if (request.method !== 'GET' || !/^\/web\.html(?:\?.*)?$/.test(page)) return next();
+    readFile(file, 'utf8').then(
+      (html) => {
+        response.statusCode = 200;
+        response.setHeader('Content-Type', 'text/html; charset=utf-8');
+        response.setHeader('Cache-Control', 'no-store');
+        response.end(html.replace('<head>', `<head>\n    ${tokenMeta(token)}`));
+      },
+      (error: unknown) => next(error),
+    );
+  };
+}
+
 /**
  * O modo web do renderer (`pnpm dev:web`), como plugin do servidor de desenvolvimento do Vite: a
- * interface num navegador comum, para conferir telas sem a janela do Electron. Só existe em
- * desenvolvimento: este arquivo não entra no build do app. A página é servida em 127.0.0.1, na porta
- * do `WEB_PORT`, com um token aleatório desta execução, que o gateway exige junto com a origem.
- * `project` é a pasta do projeto (a desta cópia).
+ * interface num navegador comum, para conferir telas sem a janela do Electron. Também atende o
+ * preview do build do modo web (`.verbo/desempenho/producao.sh`, a medição de desempenho), com as
+ * mesmas proteções. Só existe em desenvolvimento: este arquivo não entra no build do app. A página é
+ * servida em 127.0.0.1, na porta do `WEB_PORT`, com um token aleatório desta execução, que o gateway
+ * exige junto com a origem. `project` é a pasta do projeto (a desta cópia).
  */
 export function webGateway(project: string): Plugin {
   const token = randomBytes(32).toString('base64url');
   return {
     name: 'verbo-web',
     apply: 'serve',
-    config: () => ({
-      server: { host: HOST, port: webEnv().port, strictPort: true, cors: false },
-    }),
+    config: () => {
+      const listen = { host: HOST, port: webEnv().port, strictPort: true, cors: false };
+      return { server: listen, preview: listen };
+    },
     configureServer: (server) => {
       server.middlewares.use((request, _response, next) => {
         request.url = pageUrl(request.url);
         next();
       });
+      serve(server, webEnv(), project, token);
+    },
+    configurePreviewServer: (server) => {
+      server.middlewares.use(previewPage(server, token));
       serve(server, webEnv(), project, token);
     },
     transformIndexHtml: () => [
