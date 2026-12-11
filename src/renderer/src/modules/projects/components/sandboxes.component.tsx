@@ -123,6 +123,7 @@ export function SandboxesComponent({
           ))}
         </Stack>
       }
+      layout="item"
       width="wide"
     >
       <StatusItem

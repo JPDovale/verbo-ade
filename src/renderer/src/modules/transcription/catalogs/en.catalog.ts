@@ -6,8 +6,6 @@ export interface Wording {
   readonly record: string;
   /** O mesmo botão, gravando: para e transcreve. */
   readonly stop: string;
-  /** Quanto já foi gravado (o tempo já escrito). */
-  readonly recording: (elapsed: string) => string;
   readonly transcribing: string;
   /** O microfone sem o modelo de fala nesta máquina: onde baixá-lo. */
   readonly needsModel: string;
@@ -43,7 +41,6 @@ export interface Wording {
 export const enCatalog: Wording = {
   record: 'Dictate (records and transcribes on this machine)',
   stop: 'Stop and transcribe',
-  recording: (elapsed) => `Recording · ${elapsed}`,
   transcribing: 'Transcribing…',
   needsModel: 'Download the speech model in Settings › Transcription to dictate.',
   microphoneFailed: (reason) => `The microphone did not open: ${reason}`,

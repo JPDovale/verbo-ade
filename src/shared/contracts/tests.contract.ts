@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { machineOccupancySchema } from '../schemas/machine.schema';
 import { projectPathSchema } from '../schemas/project.schema';
 import { suiteSchema, testRunSchema } from '../schemas/sandbox.schema';
 import { defineContract } from '../kernel/contract';
@@ -72,6 +73,11 @@ export const testsContract = defineContract('tests', {
       }),
     }),
   },
+  /**
+   * Quanto o limite de testes da máquina está ocupado, somando todos os projetos: as execuções que
+   * rodam numa vaga (a do cache não ocupa uma) e as que esperam na fila.
+   */
+  occupancy: { input: z.strictObject({}), output: machineOccupancySchema },
   /** Pede testes do código da pasta como está agora (sem baterias, todas). */
   run: {
     input: z.strictObject({ source: projectPathSchema, suites: z.array(z.string().min(1)) }),

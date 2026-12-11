@@ -173,13 +173,15 @@ function benchOf(base: Base, stores: Stores, spec: SpecService, needs: ChatsNeed
   );
   return new BenchService(
     new ReviewToolsService(
-      new PullToolsService(codeHost.accounts, codeHost.host, {
-        rename,
-        records: sandboxes.records,
-      }),
+      new PullToolsService(
+        codeHost.accounts,
+        codeHost.host,
+        { rename, records: sandboxes.records },
+        { known: codeHost.known, clock: base.clock, log: base.log },
+      ),
       codeHost.accounts,
       codeHost.host,
-      new AdvanceService(base.git, transcripts),
+      { advance: new AdvanceService(base.git, transcripts), known: codeHost.known, log: base.log },
     ),
     needs.browser.tools,
     sandboxes.toolbox,

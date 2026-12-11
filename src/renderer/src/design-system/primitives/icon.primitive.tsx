@@ -23,6 +23,7 @@ import {
   Brain,
   ChevronDown,
   CircleStop,
+  CircleCheck,
   ImagePlus,
   MessagesSquare,
   SquareTerminal,
@@ -182,6 +183,8 @@ const ICONS = {
   update: Download,
   /** Ditar: gravar a voz e transcrever. */
   record: Mic,
+  /** Concluir o ditado: parar de gravar e transcrever o que foi dito. */
+  finishRecording: CircleCheck,
   /** A transcrição de voz (a página das gravações). */
   transcription: AudioLines,
   /** As novidades: o que mudou em cada versão do app. */

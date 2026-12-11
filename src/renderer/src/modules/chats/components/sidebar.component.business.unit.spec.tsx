@@ -77,6 +77,7 @@ function answeringPull(pull: ChatPull | null): void {
 }
 
 beforeEach(() => answeringPull(null));
+beforeEach(() => sessionStorage.clear());
 const NOBODY = { agents: [], rooms: [] };
 
 const REVISOR = {
@@ -383,6 +384,7 @@ describe('SidebarComponent (chats)', () => {
         opened={['dele']}
       />,
     );
+    fireEvent.click(within(container).getByRole('button', { name: 'Show who works for it' }));
     const items = linesOf(container);
     expect(items.map((button) => button.textContent)).toStrictEqual([
       'OláWaiting for your approval · Room Entrega',
@@ -415,13 +417,14 @@ describe('SidebarComponent (chats)', () => {
         opened={[]}
       />,
     );
+    fireEvent.click(within(container).getByRole('button', { name: 'Show who works for it' }));
     expect(linesOf(container).map((button) => button.textContent)).toStrictEqual([
       'OláRevisor · verbo/tarefa',
       'Revisor',
     ]);
   });
 
-  test('[CHSIDC-BUS-U94] a button beside the orchestrator folds the agents of the room and shows them again', () => {
+  test('[CHSIDC-BUS-U94] the agents of the room start folded under the orchestrator: a button beside it shows them and folds them again', () => {
     document.documentElement.lang = 'en';
     const { container } = render(
       <SidebarComponent
@@ -434,14 +437,14 @@ describe('SidebarComponent (chats)', () => {
     );
     const view = within(container);
     const shown = () => linesOf(container).map((line) => line.textContent);
-    expect(shown()).toStrictEqual(['OláRoom Entrega', 'Revisor']);
-    fireEvent.click(view.getByRole('button', { name: 'Hide who works for it' }));
     expect(shown()).toStrictEqual(['OláRoom Entrega']);
     fireEvent.click(view.getByRole('button', { name: 'Show who works for it' }));
     expect(shown()).toStrictEqual(['OláRoom Entrega', 'Revisor']);
+    fireEvent.click(view.getByRole('button', { name: 'Hide who works for it' }));
+    expect(shown()).toStrictEqual(['OláRoom Entrega']);
   });
 
-  test('[CHSIDC-BUS-U95] a chat with subagents in sight folds them too; one with nobody under it has no button to fold', () => {
+  test('[CHSIDC-BUS-U95] a chat with subagents in sight starts folded too, with the button to show them; one with nobody under it has no button', () => {
     document.documentElement.lang = 'en';
     const helper: Chat = { ...hello, id: 'parte', subagent: { caller: 'ola', label: 'testes' } };
     const { container } = render(
@@ -454,13 +457,77 @@ describe('SidebarComponent (chats)', () => {
       />,
     );
     const view = within(container);
-    expect(view.getAllByRole('button', { name: 'Hide who works for it' })).toHaveLength(1);
+    expect(view.getAllByRole('button', { name: 'Show who works for it' })).toHaveLength(1);
     const shown = () => linesOf(container).map((line) => line.textContent);
-    expect(shown()).toStrictEqual(['Oláclaude-opus-5-5', 'testes', 'Untitled chatgpt-6.2-sol']);
-    fireEvent.click(view.getByRole('button', { name: 'Hide who works for it' }));
     expect(shown()).toStrictEqual(['Oláclaude-opus-5-5', 'Untitled chatgpt-6.2-sol']);
     fireEvent.click(view.getByRole('button', { name: 'Show who works for it' }));
     expect(shown()).toStrictEqual(['Oláclaude-opus-5-5', 'testes', 'Untitled chatgpt-6.2-sol']);
+    fireEvent.click(view.getByRole('button', { name: 'Hide who works for it' }));
+    expect(shown()).toStrictEqual(['Oláclaude-opus-5-5', 'Untitled chatgpt-6.2-sol']);
+  });
+
+  test('[CHSIDC-BUS-U96] the tree shown stays shown when the sidebar goes away and comes back', () => {
+    document.documentElement.lang = 'en';
+    const room: Chat[] = [{ ...talk('dele'), parent: 'lider' }, talk('lider')];
+    const sidebar = () =>
+      render(
+        <SidebarComponent
+          statusOf={statuses()}
+          crew={{ agents: [REVISOR], rooms: [ROOM] }}
+          chats={room}
+          onOpen={() => {}}
+          opened={[]}
+        />,
+      );
+    const first = sidebar();
+    fireEvent.click(within(first.container).getByRole('button', { name: 'Show who works for it' }));
+    first.unmount();
+    const again = sidebar();
+    expect(linesOf(again.container).map((line) => line.textContent)).toStrictEqual([
+      'OláRoom Entrega',
+      'Revisor',
+    ]);
+    expect(
+      within(again.container).getAllByRole('button', { name: 'Hide who works for it' }),
+    ).toHaveLength(1);
+  });
+
+  test('[CHSIDC-BUS-U97] a delegated agent that finished is read: its line carries no sign of unread, only the orchestrator does', () => {
+    document.documentElement.lang = 'en';
+    const { container } = render(
+      <SidebarComponent
+        statusOf={statuses({ lider: 'unread', dele: 'read' })}
+        crew={{ agents: [REVISOR], rooms: [ROOM] }}
+        chats={[{ ...talk('dele'), parent: 'lider' }, talk('lider')]}
+        onOpen={() => {}}
+        opened={[]}
+      />,
+    );
+    const view = within(container);
+    fireEvent.click(view.getByRole('button', { name: 'Show who works for it' }));
+    const [main, delegate] = linesOf(container);
+    expect([states(main), states(delegate)]).toStrictEqual([['done'], ['idle']]);
+    expect(view.getAllByLabelText('Finished, unread')).toHaveLength(1);
+    expect(
+      Array.from(container.querySelectorAll('button .font-medium'), (label) => label.textContent),
+    ).toStrictEqual(['Olá']);
+  });
+
+  test('[CHSIDC-BUS-U98] with the tree folded, the orchestrator is marked while one of its agents is open; shown, only the line of that agent is', () => {
+    document.documentElement.lang = 'en';
+    const { container } = render(
+      <SidebarComponent
+        statusOf={statuses()}
+        crew={{ agents: [REVISOR], rooms: [ROOM] }}
+        chats={[{ ...talk('dele'), parent: 'lider' }, talk('lider')]}
+        onOpen={() => {}}
+        opened={['dele']}
+      />,
+    );
+    const current = () => linesOf(container).map((line) => line.getAttribute('aria-current'));
+    expect(current()).toStrictEqual(['page']);
+    fireEvent.click(within(container).getByRole('button', { name: 'Show who works for it' }));
+    expect(current()).toStrictEqual([null, 'page']);
   });
 
   test('[CHSIDC-BUS-U07] while the agents and rooms of the place have not come, each chat is a sketch of its size', () => {
@@ -491,6 +558,7 @@ describe('SidebarComponent (chats)', () => {
         opened={['parte']}
       />,
     );
+    fireEvent.click(within(container).getByRole('button', { name: 'Show who works for it' }));
     const items = linesOf(container);
     expect(items.map((button) => button.textContent)).toStrictEqual([
       'Oláclaude-opus-5-5',
@@ -505,7 +573,7 @@ describe('SidebarComponent (chats)', () => {
     expect(opens).toStrictEqual(['parte']);
   });
 
-  test('[CHSIDC-BUS-U11] the tree of subagents folds while none of them works or waits and neither the chat nor one of them is open', () => {
+  test('[CHSIDC-BUS-U11] the tree of subagents has nothing to show while none of them works or waits and neither the chat nor one of them is open', () => {
     document.documentElement.lang = 'en';
     const helper: Chat = { ...hello, id: 'parte', subagent: { caller: 'ola', label: 'testes' } };
     const shown = (opened: readonly string[]) =>
@@ -519,11 +587,20 @@ describe('SidebarComponent (chats)', () => {
         />,
       );
     const folded = shown([]);
+    expect(
+      within(folded.container).queryAllByRole('button', { name: 'Show who works for it' }),
+    ).toStrictEqual([]);
     expect(linesOf(folded.container).map((button) => button.textContent)).toStrictEqual([
       'Oláclaude-opus-5-5',
     ]);
     folded.unmount();
     const unfolded = shown(['ola']);
+    expect(linesOf(unfolded.container).map((button) => button.textContent)).toStrictEqual([
+      'Oláclaude-opus-5-5',
+    ]);
+    fireEvent.click(
+      within(unfolded.container).getByRole('button', { name: 'Show who works for it' }),
+    );
     expect(linesOf(unfolded.container).map((button) => button.textContent)).toStrictEqual([
       'Oláclaude-opus-5-5',
       'testes',
@@ -587,6 +664,7 @@ describe('SidebarComponent (chats)', () => {
       />,
     );
     const view = within(container);
+    fireEvent.click(view.getByRole('button', { name: 'Show who works for it' }));
     expect(linesOf(container).map((button) => button.textContent)).toStrictEqual([
       'OláRoom Entrega',
       'Revisor',

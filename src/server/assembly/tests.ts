@@ -3,6 +3,7 @@ import { ok } from '../../shared/kernel/result';
 import { CancelHandler } from '../modules/tests/handlers/cancel.handler';
 import { ListHandler } from '../modules/tests/handlers/list.handler';
 import { LogHandler } from '../modules/tests/handlers/log.handler';
+import { OccupancyHandler } from '../modules/tests/handlers/occupancy.handler';
 import { QueueHandler } from '../modules/tests/handlers/queue.handler';
 import { QueueService } from '../modules/tests/services/queue.service';
 import { RunHandler } from '../modules/tests/handlers/run.handler';
@@ -23,6 +24,7 @@ import { LineageService } from '../modules/tests/services/lineage.service';
 import { ListService } from '../modules/tests/services/list.service';
 import { LocateService } from '../modules/tests/services/locate.service';
 import { LogService } from '../modules/tests/services/log.service';
+import { OccupancyService } from '../modules/tests/services/occupancy.service';
 import { PrimeService } from '../modules/tests/services/prime.service';
 import { ProvisionService } from '../modules/tests/services/provision.service';
 import { PumpService } from '../modules/tests/services/pump.service';
@@ -130,6 +132,7 @@ export function tests(base: Base, sandboxes: Sandboxes, needs: Needs): Assembled
       new CancelHandler(cancel),
       new LogHandler(new LogService(queue, runs, locate)),
       new QueueHandler(new QueueService(queue)),
+      new OccupancyHandler(new OccupancyService(queue)),
     ],
     jobs: [testsJob(recover, new HaltService(queue, runs, locate))],
     exports: {

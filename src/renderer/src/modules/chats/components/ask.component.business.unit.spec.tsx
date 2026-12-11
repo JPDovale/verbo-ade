@@ -131,4 +131,27 @@ describe('AskComponent', () => {
     fireEvent.click(view.getByText('a.spec.ts [testes-preservacao] spec apagado'));
     expect(view.getByText('Approve').closest('button')?.disabled).toBe(true);
   });
+
+  test('[CHASKC-BUS-U06] a long question wraps whole in a paragraph, with its label, in a stack as wide as the frame', () => {
+    const question =
+      'Em qual pasta o relatório deve ficar? /home/pessoa/projetos/uma-pasta-com-um-nome-muito-comprido-sem-nenhum-espaco/relatorios';
+    const { view } = asked({
+      id: 'ask-6',
+      ask: {
+        kind: 'questions',
+        questions: [
+          {
+            question,
+            header: 'Pasta',
+            options: [{ label: 'Relatórios', description: '' }],
+            multiSelect: false,
+          },
+        ],
+      },
+    });
+    const text = view.getByText(question);
+    expect(text.tagName).toBe('P');
+    expect(view.getByText('Pasta').parentElement).toBe(text.parentElement);
+    expect(text.parentElement?.classList.contains('items-stretch')).toBe(true);
+  });
 });

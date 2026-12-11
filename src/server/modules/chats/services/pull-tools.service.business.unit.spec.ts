@@ -9,7 +9,9 @@ import {
   ScriptedMock,
   type CodeHostScript,
 } from '../../../shared/providers/code-host/mocks/scripted.mock';
+import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
 import { TranscriptsRepository } from '../../chats/repositories/transcripts.repository';
 import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
 import { RenameService } from './rename.service';
@@ -77,6 +79,9 @@ function world(script: CodeHostScript = {}, connected = true) {
     git,
     new TranscriptsRepository(new FsAdapter(folder())),
   );
+  /** O que os eventos do app venceram no estado dos PRs, e o log. */
+  const forgotten: string[] = [];
+  const log = new MemoryLog();
   return {
     dir,
     home: join(dir, 'github', 'github-t1'),
@@ -84,7 +89,20 @@ function world(script: CodeHostScript = {}, connected = true) {
     git,
     records,
     added,
-    tools: new PullToolsService(accounts, github, { rename, records }),
+    forgotten,
+    log,
+    tools: new PullToolsService(
+      accounts,
+      github,
+      { rename, records },
+      {
+        known: {
+          forget: (repository: string, branch: string) => forgotten.push(`${repository}#${branch}`),
+        },
+        clock: new FixedMock(),
+        log,
+      },
+    ),
   };
 }
 
@@ -319,7 +337,7 @@ describe('PullToolsService', () => {
     ).toBe(
       'Os checks de verbo/busca ainda rodam depois de 1 min:\n- e2e (CI): pending — https://github.com/ana/loja/actions/runs/12/job/2',
     );
-    expect(slow.github.calls.filter((call) => call.method === 'checks').length).toBe(2);
+    expect(slow.github.calls.filter((call) => call.method === 'checks').length).toBe(3);
   });
 
   test('[GHTOOL-BUS-U08] the read tool has the name and the program the code host declares, and runs the command as the adapter readies it', async () => {
@@ -458,6 +476,56 @@ describe('PullToolsService', () => {
           draft: false,
         },
       },
+    ]);
+  });
+  test('[GHTOOL-BUS-U13] push_branch and open_pull_request make the pull request of the branch due once, in the state of the pull requests', async () => {
+    const { tools, forgotten } = world();
+    await tool(tools.execute(TASK), 'push_branch')?.start({});
+    await tool(tools.execute(TASK), 'open_pull_request')?.start({ title: 'Busca', body: 'Feito.' });
+    expect(forgotten).toStrictEqual(['ana/loja#verbo/busca', 'ana/loja#verbo/busca']);
+  });
+
+  test('[GHTOOL-BUS-U14] wait_pull_request_checks looks at 30 s, 60 s, 2 and 4 minutes and then every 5 while nothing changes, and back to 30 s when a check ends', async () => {
+    const two = [PENDING, { ...PENDING, name: 'lint' }];
+    const one = [PASS, { ...PENDING, name: 'lint' }];
+    const { tools, github } = world({
+      checks: [ok(two), ok(two), ok(two), ok(two), ok(two), ok(one), ok(one), ok([PASS, PASS])],
+    });
+    await tool(tools.execute(TASK), 'wait_pull_request_checks')?.start({});
+    expect(github.calls.filter((call) => call.method === 'pause')).toStrictEqual(
+      [30_000, 60_000, 120_000, 240_000, 300_000, 30_000, 60_000].map((ms) => ({
+        method: 'pause',
+        ms,
+      })),
+    );
+  });
+
+  test('[GHTOOL-BUS-U15] three waits on the same branch and account share each read of the checks', async () => {
+    const { tools, github } = world({ checks: [ok([PENDING]), ok([PENDING]), ok([PASS])] });
+    const wait = tool(tools.execute(TASK), 'wait_pull_request_checks');
+    const answers = await Promise.all([wait?.start({}), wait?.start({}), wait?.start({})]);
+    const passed =
+      'Os checks de verbo/busca passaram:\n\n- unit (CI): pass — https://github.com/ana/loja/actions/runs/11/job/1';
+    expect(answers).toStrictEqual([passed, passed, passed]);
+    expect(github.calls.filter((call) => call.method === 'checks').length).toBe(3);
+  });
+
+  test('[GHTOOL-BUS-U16] without quota the wait answers at once with the last checks and when it comes back, and the log keeps the warning', async () => {
+    const quota = {
+      code: 'quota-low',
+      message: 'A cota de GraphQL do GitHub desta conta está no limite do app: volta às 13:00 UTC.',
+    };
+    const first = world({ checks: [fail(quota)] });
+    expect(await tool(first.tools.execute(TASK), 'wait_pull_request_checks')?.start({})).toBe(
+      quota.message,
+    );
+    expect(first.github.calls.some((call) => call.method === 'pause')).toBe(false);
+    const later = world({ checks: [ok([PENDING]), fail(quota)] });
+    expect(await tool(later.tools.execute(TASK), 'wait_pull_request_checks')?.start({})).toBe(
+      `${quota.message}\nOs últimos checks de verbo/busca:\n- e2e (CI): pending — https://github.com/ana/loja/actions/runs/12/job/2`,
+    );
+    expect(later.log.entries.map(({ level, message }) => [level, message])).toStrictEqual([
+      ['warn', `wait_pull_request_checks de verbo/busca: ${quota.message}`],
     ]);
   });
 });

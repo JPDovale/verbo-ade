@@ -12,6 +12,11 @@ const VARIANTS = {
    * clique numa aba arrastaria a janela).
    */
   title: 'no-drag scrollbar-none min-w-0 gap-1 overflow-x-auto',
+  /**
+   * O que anda, à esquerda da barra de status: encolhe para o resto da barra ficar inteiro e, se nem
+   * os itens sem os nomes cabem, corta pelo fim (rola de lado, sem a barra de rolagem).
+   */
+  status: 'scrollbar-none min-w-0 gap-1 overflow-x-auto',
 } as const;
 
 export interface StripProps {

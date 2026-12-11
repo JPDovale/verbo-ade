@@ -156,4 +156,18 @@ describe('NavItem', () => {
     );
     unmount();
   });
+
+  test('[NAVITM-BUS-U11] whole, the name cut short shows itself entire on hover; without it, no hint', () => {
+    const label = 'verbo/limites-globais-e-painel-inferior-legivel';
+    const whole = within(
+      buttonOf(<NavItem active={false} label={label} onPress={NOTHING} whole />),
+    ).getByText(label);
+    expect(whole.className).toBe('truncate');
+    expect(whole.getAttribute('title')).toBe(label);
+    const plain = within(
+      buttonOf(<NavItem active={false} label={label} onPress={NOTHING} />),
+    ).getByText(label);
+    expect(plain.className).toBe('truncate');
+    expect(plain.getAttribute('title')).toBe(null);
+  });
 });

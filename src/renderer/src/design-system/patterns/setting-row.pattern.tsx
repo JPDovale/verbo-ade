@@ -10,21 +10,29 @@ export interface SettingRowProps {
   readonly description: string;
   /** O controle da preferência, no canto direito. */
   readonly children: ReactNode;
+  /**
+   * Com um texto que pode ser comprido (uma branch, um caminho): o título e a frase cortam na largura
+   * da linha, inteiros ao passar o mouse; pelo fim (`end`) ou pelo começo, com o fim à vista
+   * (`start`, um caminho). Sem ele, eles têm a largura do texto.
+   */
+  readonly cut?: 'end' | 'start' | undefined;
 }
 
 /** Uma preferência numa linha de Card: o título e a frase à esquerda, o controle à direita. */
-export function SettingRow({ title, description, children }: SettingRowProps): ReactElement {
+export function SettingRow({ title, description, children, cut }: SettingRowProps): ReactElement {
+  const cuts = cut !== undefined;
   return (
     <Row>
-      <Stack align="start" gap="none">
-        <Text inline size="small">
+      <Stack align={cuts ? 'stretch' : 'start'} fill={cuts} gap="none">
+        <Text inline size="small" whole={cuts}>
           {title}
         </Text>
-        <Text inline size="small" tone="faint">
+        <Text inline size="small" tail={cut === 'start'} tone="faint" whole={cuts}>
           {description}
         </Text>
       </Stack>
-      <Spacer />
+      {/* Cortando, a coluna da esquerda já ocupa o que sobra. */}
+      {!cuts && <Spacer />}
       {children}
     </Row>
   );

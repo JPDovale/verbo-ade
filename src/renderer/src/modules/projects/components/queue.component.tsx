@@ -66,7 +66,10 @@ function faceFor(run: Run, faceOf: QueueProps['faceOf']): ReactNode {
   return faceOf?.(run.requester) ?? <Icon name="agents" size="small" tone="faint" />;
 }
 
-/** Uma execução no painel: o rosto e o nome de quem pediu e, à direita, a vez dela ou as baterias. */
+/**
+ * Uma execução no painel: o rosto e o nome de quem pediu (cortado, inteiro ao passar o mouse) e, à
+ * direita, sem encolher, a vez dela ou as baterias.
+ */
 function RunLine({
   run,
   titleOf,
@@ -75,16 +78,19 @@ function RunLine({
   const wording = useWording();
   const { failed } = run;
   return (
-    <Stack align="center" direction="row" gap="small">
+    <Stack align="center" direction="row" gap="small" shrink>
       {faceFor(run, faceOf)}
-      <Text inline size="small">
+      <Text inline size="small" whole>
         {whoOf(run, wording.you, titleOf)}
       </Text>
       <Spacer />
       {run.waitsFor === 'machine' && (
-        <Text inline size="small" tone="faint">
-          {wording.machineQueue}
-        </Text>
+        // A pilha tem a largura da marca e não encolhe: só o nome de quem pediu cede o espaço.
+        <Stack direction="row" gap="none">
+          <Text inline size="small" tone="faint">
+            {wording.machineQueue}
+          </Text>
+        </Stack>
       )}
       {run.status === 'queued' ? (
         <Count icon="queued" value={`#${String(run.ahead + 1)}`} />
@@ -122,6 +128,7 @@ export function QueueComponent({ project, onOpen, titleOf, faceOf }: QueueProps)
           ))}
         </Stack>
       }
+      layout="item"
       width="wide"
     >
       <StatusItem

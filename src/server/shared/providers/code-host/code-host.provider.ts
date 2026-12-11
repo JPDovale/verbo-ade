@@ -80,6 +80,16 @@ export interface OpenPull {
   readonly fork: boolean;
 }
 
+/**
+ * O que o detector de mudanças viu nos pull requests de um repositório: se algo mudou desde a olhada
+ * anterior e, por branch, a marca do PR mais novo dela (muda quando ele muda: um commit, o estado, o
+ * título, uma revisão). Uma branch fora de `stamps` não mudou por último (ou não tem PR).
+ */
+export interface PullChanges {
+  readonly changed: boolean;
+  readonly stamps: ReadonlyMap<string, string>;
+}
+
 /** Um comentário numa linha do pull request: o arquivo, a linha (do arquivo novo) e o texto. */
 interface LineComment {
   readonly path: string;
@@ -150,14 +160,20 @@ export abstract class CodeHostProvider {
   /** Os pull requests abertos no repositório (`dono/nome`), do mais antigo para o mais novo. */
   abstract pulls(home: string, repository: string): Promise<Result<readonly OpenPull[], AppError>>;
   /**
-   * O pull request mais novo da branch no repositório (`dono/nome`), aberto ou não, como está agora:
-   * o link, o estado, o tamanho, os checks e a revisão (`null`: a branch não tem PR).
+   * O pull request mais novo de cada branch no repositório (`dono/nome`), aberto ou não, como está
+   * agora: o link, o estado, o tamanho, os checks e a revisão (`null`: a branch não tem PR). Uma
+   * leitura só para todas as branches dadas, em lotes.
    */
-  abstract pullOf(
+  abstract pullsOf(
     home: string,
     repository: string,
-    branch: string,
-  ): Promise<Result<ChatPull | null, AppError>>;
+    branches: readonly string[],
+  ): Promise<Result<ReadonlyMap<string, ChatPull | null>, AppError>>;
+  /**
+   * O que mudou nos pull requests do repositório (`dono/nome`) desde a olhada anterior da conta: se
+   * algo mudou e, das branches dos que mudaram por último, a marca do PR mais novo de cada uma.
+   */
+  abstract changes(home: string, repository: string): Promise<Result<PullChanges, AppError>>;
   /** Publica a revisão no pull request (`number`) do repositório: o link dela. */
   abstract review(
     home: string,
@@ -186,6 +202,6 @@ export abstract class CodeHostProvider {
   ): Promise<Result<string, AppError>>;
   /** Roda um comando da ferramenta da hospedagem (já conferido como só de leitura): o que ela escreveu. */
   abstract read(home: string, args: readonly string[]): Promise<Result<string, AppError>>;
-  /** Espera um tempo (entre uma olhada nos checks e outra). */
+  /** Espera um tempo (entre uma olhada nos checks e outra, ou juntando os pedidos de uma leitura). */
   abstract pause(ms: number): Promise<Result<void, AppError>>;
 }

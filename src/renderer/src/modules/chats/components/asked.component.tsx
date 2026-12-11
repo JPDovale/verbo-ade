@@ -62,7 +62,7 @@ function Approved({
         {wording.approvedOf(approved.length, ask.items.length)}
       </Text>
       {approved.map((item) => (
-        <Text inline key={item} size="small" tone="faint">
+        <Text key={item} size="small" tone="faint">
           {item}
         </Text>
       ))}
@@ -84,13 +84,11 @@ function Answered({
     <>
       <Title>{wording.askQuestions}</Title>
       {ask.questions.map((question) => (
-        <Stack align="start" gap="none" key={question.question}>
-          <Text inline size="small" tone="faint">
+        <Stack align="stretch" gap="none" key={question.question}>
+          <Text size="small" tone="faint">
             {question.question}
           </Text>
-          <Text inline size="small">
-            {answers[question.question] || wording.unanswered}
-          </Text>
+          <Text size="small">{answers[question.question] || wording.unanswered}</Text>
         </Stack>
       ))}
     </>

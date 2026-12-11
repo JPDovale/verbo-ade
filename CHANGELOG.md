@@ -1,62 +1,88 @@
-# Novidades
+# What's new
 
-O que mudou em cada versão do Verbo ADE, da mais nova para a mais antiga. É o mesmo texto da página **Novidades**, nas Configurações do app, e das notas de cada release no GitHub.
+What changed in each version of Verbo ADE, newest first. It is the same text as the **What's new** page, in the app's Settings, and as the notes of each release on GitHub.
+
+## 0.0.5 — 2026-12-11
+
+### New
+
+- **Machine limits in the status bar.** The status bar shows how many test runs, live sandboxes and queued commands are in use against the limits set in **Settings → Machine**, adding up every project. Hover over it for the details.
+- **A live waveform while dictating.** Recording in the composer shows a waveform that follows your voice and a button to finish. With reduced motion, the waveform stays still.
+
+### Improvements
+
+- **Long conversations open much faster.** A long chat mounts its latest messages first and reveals older ones as you scroll up. Switching to a long chat went from about 1.7 s to under 0.2 s in our measurements.
+  - Find in page (Ctrl+F), Home and dragging the scrollbar to the top only reach the messages already revealed.
+  - Opening a chat no longer reloads the harnesses, and the agent and room lists are read once instead of once per window.
+- **Sidebar trees start folded.** The trees of agents and subagents start collapsed and remember what you expanded while the app is open. With a tree folded and one of its agents open, the orchestrator's line stays highlighted.
+- **Cards that fit.** Cards and lines in the bottom panel no longer scroll sideways: long names are cut, and sandbox ports wrap onto a line below the name.
+
+### Fixes
+
+- **The GitHub quota no longer runs out.** Pull request badges were read one branch at a time, every 30 seconds, and drained the GraphQL quota in minutes.
+  - Badges are now read in one batched query per repository, and only when something may have changed. The trigger queue checks every 5 minutes, and waiting for checks spaces out its polls.
+  - Every `gh` call goes through a budget per account: the app spends at most 40% of each hourly window, background reads stop with 30% left, and nothing runs below 10%. A refused call says when the quota comes back.
+  - Changes made outside the app take a few minutes to show up on the badge.
+- **Unread only from the orchestrator.** A tab is marked unread only when its orchestrator finishes. A delegated agent or a subagent finishing its turn no longer marks anything, even when you wrote to it directly.
+- An answered question stays inside its card, and long questions and answers wrap instead of overflowing.
+- A confirmation request no longer scrolls the chat back to the top.
+- Dropdown menus (the composer pickers and every other one) open above everything, anchored to their button, instead of being clipped by the window around them.
 
 ## 0.0.4 — 2026-12-10
 
-### Novo
+### New
 
-- **Contextos em abas.** O seletor de contexto virou uma faixa de abas na barra de título: a **Pessoal** fica fixa e em primeiro lugar, e cada projeto aberto ganha a própria aba. O **+** no fim da faixa abre um contexto novo.
-- **Uma mesa de janelas por contexto.** Cada contexto guarda as próprias janelas (chats, navegador, automações) e a disposição delas, que volta ao reabrir o app, mesmo se um projeto falhar por um momento ao ser lido. O texto e as imagens que ainda não foram enviados continuam lá quando você troca de aba.
-- **Navegador e automações separados por contexto.** As abas do navegador embutido e a página de automações mostram só o que é do contexto atual, inclusive as pastas que fazem parte dele. As abas do navegador de um chat apagado vão para a **Pessoal**, onde dá para fechá-las.
-- **Avisos sem interromper.** Quando um chat de outro contexto precisa de você, a aba desse contexto ganha um sinal, e nenhuma janela se abre sozinha.
-- **Limites da máquina.** Em **Configurações → Máquina**, você define quantas execuções de testes, quantos sandboxes no ar e quantos comandos pesados podem rodar ao mesmo tempo, somando todos os projetos. Assim dois contextos abertos não disputam CPU e memória.
-  - Cada trabalho roda quando cabe no limite do projeto e no da máquina. As vagas vão por ordem de chegada entre todos os projetos.
-  - Quem está esperando mostra o motivo: a fila do projeto ou a da máquina.
-  - Os limites ficam no `machine.yaml` da pasta privada, que não é versionado. Uma mudança feita à mão no arquivo vale já na próxima decisão das filas, sem reiniciar o servidor.
-  - Sem nenhum limite definido, tudo funciona como antes.
-- **Fluxo de agentes do próprio Verbo ADE.** O repositório agora tem a sua `.verbo`: uma sala que leva uma tarefa do pedido ao pull request, com Orquestrador, Triagem, Especificador, Implementador, Revisor e Revisor de design, mais os evals e as baterias de qualidade do projeto.
+- **Contexts as tabs.** The context picker became a strip of tabs in the title bar: **Personal** stays pinned first, and each open project gets its own tab. The **+** at the end of the strip opens a new context.
+- **One desk of windows per context.** Each context keeps its own windows (chats, browser, automations) and their layout, which comes back when you reopen the app, even if a project fails to load for a moment. Text and images not yet sent are still there when you switch tabs.
+- **Browser and automations split by context.** The tabs of the built-in browser and the automations page show only what belongs to the current context, including the folders that are part of it. Browser tabs of a deleted chat move to **Personal**, where you can close them.
+- **Notices without interruptions.** When a chat in another context needs you, that context's tab gets a badge, and no window opens by itself.
+- **Machine limits.** In **Settings → Machine**, you set how many test runs, how many live sandboxes and how many heavy commands can run at the same time, adding up every project. That way two open contexts do not fight over CPU and memory.
+  - Each job runs when it fits both the project's limit and the machine's. Slots go first come, first served across all projects.
+  - A waiting job shows why: the project's queue or the machine's.
+  - The limits live in `machine.yaml` in the private folder, which is not versioned. A change made by hand in the file applies on the next queue decision, without restarting the server.
+  - With no limit set, everything works as before.
+- **Verbo ADE's own agent flow.** The repository now has its own `.verbo`: a room that takes a task from request to pull request, with Orchestrator, Triage, Specifier, Implementer, Reviewer and Design Reviewer, plus the project's evals and quality batteries.
 
-### Melhorias
+### Improvements
 
-- **Modo web da interface** (`pnpm dev:web`), para quem desenvolve o Verbo. A interface do app roda num navegador comum, ligada a um servidor isolado. É por ele que o Revisor de design confere as telas com o navegador do Verbo.
-  - Só escuta em `127.0.0.1` e exige um token por execução, a origem e o host da própria página.
-  - Não entra no app instalado.
-- **App de desenvolvimento isolado num sandbox.** Com `VERBO_USER_DATA`, `VERBO_CONFIG_DIR` e `RENDERER_PORT`, o `pnpm dev` usa pastas, socket e porta próprios. Assim ele não fala com o Verbo instalado que roda os agentes.
+- **Web mode of the interface** (`pnpm dev:web`), for those who develop Verbo. The app's interface runs in a regular browser, connected to an isolated server. It is how the Design Reviewer checks screens with Verbo's browser.
+  - It only listens on `127.0.0.1` and requires a per-run token and the page's own origin and host.
+  - It is not part of the installed app.
+- **Development app isolated in a sandbox.** With `VERBO_USER_DATA`, `VERBO_CONFIG_DIR` and `RENDERER_PORT`, `pnpm dev` uses its own folders, socket and port. That way it does not talk to the installed Verbo that runs the agents.
 
-### Correções
+### Fixes
 
-- Em desenvolvimento, um `APPIMAGE` herdado do terminal não sobe mais o servidor da versão instalada no lugar do servidor da cópia.
+- In development, an `APPIMAGE` inherited from the terminal no longer starts the installed version's server instead of the copy's server.
 
 ## 0.0.3 — 2026-12-09
 
-### Novo
+### New
 
-- Página **Novidades** nas Configurações: o que mudou em cada versão, com a instalada marcada.
+- **What's new** page in Settings: what changed in each version, with the installed one marked.
 
-### Correções
+### Fixes
 
-- Uma atualização que muda o serviço do sistema chega sozinha: ao subir, o servidor regrava o serviço com a definição da versão nova, sem reinstalar nada.
-- Parar o servidor não o derruba mais no meio do encerramento: o sistema espera ele sair antes de desmontar o AppImage.
-- Ao subir, o servidor desmonta as montagens do AppImage que reinícios anteriores deixaram mortas em `/tmp`.
+- An update that changes the system service arrives on its own: on startup, the server rewrites the service with the new version's definition, without reinstalling anything.
+- Stopping the server no longer kills it halfway through shutdown: the system waits for it to exit before unmounting the AppImage.
+- On startup, the server unmounts the AppImage mounts that earlier restarts left dead in `/tmp`.
 
 ## 0.0.2 — 2026-12-09
 
-### Correções
+### Fixes
 
-- Os agentes rodam no app instalado: o Claude Code e o Codex eram chamados de dentro do pacote e não subiam.
-- Abrir o app não reinicia mais o servidor à toa: a versão do servidor é comparada pelo conteúdo do código.
-- Depois de uma atualização, o servidor volta pelo serviço do sistema, sem um segundo servidor solto disputando com ele.
-- Integrado pelo Gear Lever, o app aparece uma vez só no menu.
+- Agents run in the installed app: Claude Code and Codex were called from inside the package and did not start.
+- Opening the app no longer restarts the server needlessly: the server version is compared by the content of the code.
+- After an update, the server comes back through the system service, without a second loose server competing with it.
+- Integrated by Gear Lever, the app shows up only once in the menu.
 
 ## 0.0.1 — 2026-12-09
 
-Primeira versão alfa.
+First alpha version.
 
-### Novo
+### New
 
-- Fluxos de agentes versionados no projeto (`.verbo`) e compartilhados com o time.
-- Execução isolada: cada tarefa na sua worktree, com sandboxes que não se misturam na mesma máquina.
-- Evals determinísticos que o agente não pula.
-- Automações com gatilhos agendados.
-- AppImage para Linux que se atualiza sozinho, com o servidor junto.
+- Agent flows versioned in the project (`.verbo`) and shared with the team.
+- Isolated execution: each task in its own worktree, with sandboxes that do not mix on the same machine.
+- Deterministic evals that the agent cannot skip.
+- Automations with scheduled triggers.
+- A self-updating AppImage for Linux, with the server along with it.

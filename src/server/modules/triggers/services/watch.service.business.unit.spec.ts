@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { fail, ok } from '../../../../shared/kernel/result';
 import type { Connection } from '../../../../shared/schemas/connection.schema';
 import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
@@ -239,6 +240,7 @@ function bench(): BenchService {
         rename: new RenameService(nowhere().records, new GitMock([]), chats),
         records: nowhere().records,
       },
+      { known: { forget: () => null }, clock: new FixedMock(), log: new MemoryLog() },
     ),
     new BrowserToolsService(relay, new DriveService(relay, new FixedMock())),
     sandboxTools(),
@@ -511,7 +513,19 @@ type Pulls = readonly (typeof OLDEST)[];
  * Um projeto aberto com o gatilho de horário `revisao` e o da fila `prs`, nenhum ligado, a conta
  * `ana` do GitHub, os pull requests abertos de cada olhada (em ana/loja) e o disparo de verdade.
  */
-function world(looks: readonly Pulls[], script: ClaudeScript = {}, login = 'ana') {
+/** A cota da conta no limite do app: a hospedagem recusa a olhada e diz quando volta. */
+const QUOTA = {
+  code: 'quota-low',
+  message: 'A cota de REST do GitHub desta conta está no limite do app: volta às 13:00 UTC.',
+};
+
+/** O mundo da fila, com as olhadas dos pull requests na ordem (antes delas, as que falham). */
+function world(
+  looks: readonly Pulls[],
+  script: ClaudeScript = {},
+  login = 'ana',
+  failing: readonly (typeof QUOTA)[] = [],
+) {
   const w = firing([CASA], script);
   w.files.write(w.repo, 'prs', PULLS);
   const opened = new OpenedRepository(new FsAdapter(w.place.secret));
@@ -521,7 +535,9 @@ function world(looks: readonly Pulls[], script: ClaudeScript = {}, login = 'ana'
   const runs = new RunsService(w.state, w.turns);
   const scan = new ScanService(w.files, new PersonService(w.git), people, runs);
   const list = new ListService(opened, scan, clock);
-  const github = new GithubMock({ pulls: looks.map((pulls) => ({ ok: true, value: pulls })) });
+  const github = new GithubMock({
+    pulls: [...failing.map((error) => fail(error)), ...looks.map((pulls) => ok(pulls))],
+  });
   const accounts = new GithubAccountsRepository(new FsAdapter(w.place.secret), github);
   accounts.put({ id: 'conta', login });
   const queue = new QueueService(accounts, github, runs, w.transcripts);
@@ -673,5 +689,28 @@ describe('WatchService', () => {
     }));
     expect(await w.watch.execute()).toStrictEqual({ ok: true, value: { fired: [], problems: [] } });
     expect(w.git.fetches).toStrictEqual([{ folder: w.repo, ref: 'refs/pull/12/head' }]);
+  });
+  test('[TGWTCH-BUS-U12] with no pull request trigger armed, an hour of looks (every 5 minutes) makes no call', async () => {
+    const w = world([[OLDEST]]);
+    const looks = await Array.from({ length: 12 }, () => 0).reduce<Promise<unknown[]>>(
+      async (before) => [...(await before), await w.watch.execute()],
+      Promise.resolve([]),
+    );
+    expect(looks.length).toBe(12);
+    expect(w.github.calls).toStrictEqual([]);
+  });
+
+  test('[TGWTCH-BUS-U13] with the quota low the look is skipped with the hour it comes back, nothing fires, and after the reset the queue moves', async () => {
+    const w = world([[OLDEST]], {}, 'ana', [QUOTA]);
+    w.arm('prs');
+    expect(await w.watch.execute()).toStrictEqual({
+      ok: true,
+      value: { fired: [], problems: [`Revisão de PRs: ${QUOTA.message}`] },
+    });
+    expect(await w.watch.execute()).toStrictEqual({
+      ok: true,
+      value: { fired: ['prs'], problems: [] },
+    });
+    await vi.waitFor(() => expect(w.turns.isRunning(CHAT)).toBe(false));
   });
 });

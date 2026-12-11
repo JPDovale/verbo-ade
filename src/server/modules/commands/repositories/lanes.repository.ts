@@ -1,6 +1,6 @@
 import { commandsEvents } from '../../../../shared/contracts/commands.contract';
 import type { CommandLane, QueuedCommand } from '../../../../shared/schemas/command.schema';
-import type { WaitsFor } from '../../../../shared/schemas/machine.schema';
+import type { MachineOccupancy, WaitsFor } from '../../../../shared/schemas/machine.schema';
 import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
 
 /**
@@ -112,6 +112,15 @@ export class LanesRepository {
     };
   }
 
+  /** Quantos comandos rodam e quantos esperam agora, somando as filas de todos os projetos. */
+  occupancy(): MachineOccupancy {
+    const lanes = [...this.lanes.values()];
+    return {
+      running: lanes.reduce((sum, lane) => sum + lane.running.size, 0),
+      queued: lanes.reduce((sum, lane) => sum + lane.waiting.length, 0),
+    };
+  }
+
   /**
    * Dá as vagas livres, uma a uma, ao mais antigo que espera numa fila com vaga (só na do projeto
    * dado, se um), enquanto a máquina tiver vaga. Devolve os projetos que andaram.
@@ -147,8 +156,7 @@ export class LanesRepository {
   /** Se a máquina tem vaga: sem limite, sempre; com ele, os que rodam em todas as filas não chegaram nele. */
   private roomy(): boolean {
     if (this.machine === null) return true;
-    const running = [...this.lanes.values()].reduce((sum, lane) => sum + lane.running.size, 0);
-    return running < this.machine;
+    return this.occupancy().running < this.machine;
   }
 
   /**

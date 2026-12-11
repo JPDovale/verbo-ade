@@ -65,7 +65,7 @@ describe('main', () => {
   });
 
   test('[MAIN-BUS-U03] commit-msg checks the given file', async () => {
-    const root = repository({ MSG: 'wip\n', OK: 'fix: corrige\n' });
+    const root = repository({ MSG: 'wip\n', OK: 'fix: correct it\n' });
     expect(await cli(['commit-msg', join(root, 'OK')], root)).toStrictEqual({
       code: 0,
       output: [],
@@ -73,7 +73,7 @@ describe('main', () => {
     expect(await cli(['commit-msg', join(root, 'MSG')], root)).toStrictEqual({
       code: 1,
       output: [
-        `✖ A primeira linha "wip" não segue Conventional Commits (${TYPES}).\n  → Exemplo: feat(agents): abre uma sessão de agente por projeto`,
+        `✖ A primeira linha "wip" não segue Conventional Commits (${TYPES}).\n  → Exemplo: feat(agents): open one agent session per project`,
       ],
     });
   });

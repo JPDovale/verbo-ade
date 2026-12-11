@@ -24,7 +24,7 @@ Junto com o pacote sai o índice que o app instalado consulta: `latest-linux.yml
 
 ## Publicar uma versão
 
-1. Suba a `version` do `package.json` e escreva, no topo do `CHANGELOG.md`, a seção dela (`## 0.0.3 — AAAA-MM-DD`, com o que mudou para quem usa o app). Sem a seção, os gates reprovam: a versão mais nova do changelog tem de ser a do `package.json`, com data e texto (`use-changelog.hook.business.unit.spec.ts`).
+1. Suba a `version` do `package.json` e escreva, no topo do `CHANGELOG.md`, a seção dela, em inglês (`## 0.0.3 — AAAA-MM-DD`, com o que mudou para quem usa o app; o changelog inteiro é em inglês, como as mensagens de commit). Sem a seção, os gates reprovam: a versão mais nova do changelog tem de ser a do `package.json`, com data e texto (`use-changelog.hook.business.unit.spec.ts`).
 2. Faça o commit, crie a tag com a mesma versão e envie: `git tag v0.0.3 && git push origin main v0.0.3`.
 3. O fluxo `.github/workflows/release.yml`:
    1. confere que a tag é a versão do `package.json` e roda `pnpm check --full`;
