@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import { memo, type ReactElement, type ReactNode } from 'react';
 import { Bubble } from '../../../design-system/primitives/bubble.primitive';
 import { Divider } from '../../../design-system/primitives/divider.primitive';
 import { Markdown } from '../../../design-system/primitives/markdown.primitive';
@@ -303,9 +303,12 @@ export interface ConversationProps {
 /**
  * O histórico do chat, na ordem em que foi gravado: as mensagens da pessoa, o texto (em Markdown) e o
  * raciocínio do assistente, as ferramentas seguidas num grupo só, as imagens e os erros; enquanto o
- * turno roda, o texto que está chegando, aos poucos, e a estrela pulsar de trabalhando.
+ * turno roda, o texto que está chegando, aos poucos, e a estrela pulsar de trabalhando. Só rende de
+ * novo quando o que recebe muda (os eventos lidos são os mesmos até o chat ser relido): abrir ou
+ * fechar outra janela, que rende a mesa inteira, não refaz a conversa das janelas que já estavam
+ * abertas.
  */
-export function ConversationComponent({
+export const ConversationComponent = memo(function ConversationComponent({
   chat,
   events,
   running,
@@ -354,4 +357,4 @@ export function ConversationComponent({
       tail={tail}
     />
   );
-}
+});

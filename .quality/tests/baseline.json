@@ -1929,6 +1929,10 @@
       "spec": "src/renderer/src/modules/chats/components/conversation.component.business.unit.spec.tsx",
       "assertions": 4
     },
+    "CHCONC-BUS-U12": {
+      "spec": "src/renderer/src/modules/chats/components/conversation.component.business.unit.spec.tsx",
+      "assertions": 3
+    },
     "CHCONC-BUS-U90": {
       "spec": "src/renderer/src/modules/chats/components/conversation.component.business.unit.spec.tsx",
       "assertions": 2
