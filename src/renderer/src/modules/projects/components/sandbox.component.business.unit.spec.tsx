@@ -227,4 +227,36 @@ describe('SandboxComponent', () => {
     unmount();
     document.documentElement.lang = 'en';
   });
+
+  test('[SAND0-BUS-U11] a long folder is cut from its start (the end in sight) and, like a long branch, shows itself entire on hover', async () => {
+    document.documentElement.lang = 'en';
+    mainWriting('');
+    const path = '/home/ana/.verbo-ade/sandboxes/limites-globais-e-painel-inferior-legivel-8f8ef6';
+    const branch = 'verbo/limites-globais-e-painel-inferior-legivel';
+    const { view, unmount } = showing({ ...login, path, branch });
+    await view.findByText('Nothing yet.');
+    const end = view.getByText(path);
+    expect(end.tagName).toBe('BDI');
+    expect(end.parentElement?.className).toBe(
+      'block min-w-0 truncate text-left text-xs text-faint',
+    );
+    expect(end.parentElement?.getAttribute('dir')).toBe('rtl');
+    expect(end.parentElement?.getAttribute('title')).toBe(path);
+    expect(view.getByText(branch).getAttribute('title')).toBe(branch);
+    unmount();
+  });
+
+  test('[SAND0-BUS-U12] a long branch of origin and a long id are cut in the card, each entire on hover', async () => {
+    document.documentElement.lang = 'en';
+    mainWriting('');
+    const from = 'verbo/cartoes-de-hover-com-texto-longo-que-nao-cabe-na-largura-do-cartao';
+    const id = 'verbo-cartoes-de-hover-com-texto-longo-que-nao-cabe-8f8ef6';
+    const { view, unmount } = showing({ ...login, from, id });
+    await view.findByText('Nothing yet.');
+    const origin = view.getByText(from);
+    expect(origin.className).toBe('min-w-0 truncate text-xs text-faint');
+    expect(origin.getAttribute('title')).toBe(from);
+    expect(view.getByText(id).getAttribute('title')).toBe(id);
+    unmount();
+  });
 });

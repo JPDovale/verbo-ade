@@ -62,7 +62,8 @@ function Address({ sandbox }: { readonly sandbox: Sandbox }): ReactElement {
 }
 
 /**
- * Um sandbox, numa janela: o estado, de onde ele saiu, a pasta da cópia, o consumo de agora (a
+ * Um sandbox, numa janela: o estado, de onde ele saiu, a pasta da cópia (cortada pelo começo num
+ * painel estreito, inteira ao passar o mouse, como a branch), o consumo de agora (a
  * aplicação e os containers), as portas só dele e o endereço (com a aplicação no ar); subir ou parar
  * e apagá-lo; e a saída da aplicação.
  */
@@ -89,13 +90,13 @@ export function SandboxComponent({
       </Stack>
       {sandbox.error !== null && <Text tone="danger">{sandbox.error}</Text>}
       <Card>
-        <SettingRow description={sandbox.from} title={wording.branch}>
-          <Text inline size="small">
+        <SettingRow cut="end" description={sandbox.from} title={wording.branch}>
+          <Text inline size="small" whole>
             {sandbox.branch ?? wording.detached(sandbox.from)}
           </Text>
         </SettingRow>
-        <SettingRow description={sandbox.path} title={wording.folder}>
-          <Text inline size="small" tone="faint">
+        <SettingRow cut="start" description={sandbox.path} title={wording.folder}>
+          <Text inline size="small" tone="faint" whole>
             {sandbox.id}
           </Text>
         </SettingRow>

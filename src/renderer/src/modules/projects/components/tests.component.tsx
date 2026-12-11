@@ -100,7 +100,10 @@ interface RowTools {
   readonly nameOf: (run: TestRun) => string;
 }
 
-/** Uma linha da lista: o estado, quem pediu, o código e quando, e uma casa por bateria. */
+/**
+ * Uma linha da lista: o estado, quem pediu, o código e quando, e uma casa por bateria (quem pediu e o
+ * código, cortados, aparecem inteiros ao passar o mouse).
+ */
 function rowOf(
   run: TestRun,
   { board, agents, faceOf, onOpen }: RunsProps,
@@ -121,11 +124,11 @@ function rowOf(
       </Fragment>,
       <Fragment key="who">
         <AskerFaceComponent agents={agents} faceOf={faceOf} run={run} />
-        <Text inline size="small">
+        <Text inline size="small" whole>
           {name}
         </Text>
       </Fragment>,
-      <Text inline key="code" numeric size="small" tone="muted">
+      <Text inline key="code" numeric size="small" tone="muted" whole>
         {wording.codeLine(run)}
       </Text>,
       <Text inline key="when" numeric size="small" tone="faint">
@@ -195,7 +198,7 @@ function Runs(props: RunsProps): ReactElement {
   );
 }
 
-/** Rodar os testes: de onde o código sai e o botão. */
+/** Rodar os testes: de onde o código sai e o botão; num painel estreito, o seletor encolhe. */
 function Launcher({
   project,
   place,
@@ -209,7 +212,7 @@ function Launcher({
   const places = usePlaces(project);
   const [source, setSource] = useState(place);
   return (
-    <Stack align="center" direction="row" gap="small">
+    <Stack align="center" direction="row" gap="small" shrink>
       <Dropdown
         items={places.paths.map((path) => ({
           id: path,

@@ -270,7 +270,7 @@ function GalleryWindow(props: WindowComponentProps): ReactElement {
       header={
         <>
           <Icon name="gallery" size="small" tone="faint" />
-          <Text inline>
+          <Text inline whole>
             {project === undefined
               ? wording.gallery
               : wording.galleryOf(project.split(/[\\/]/).filter(Boolean).at(-1) ?? project)}

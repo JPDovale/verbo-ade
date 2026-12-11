@@ -197,11 +197,11 @@ describe('TestsComponent', () => {
     expect(line.querySelector('.size-7')).toBe(null);
     expect(
       [...line.querySelectorAll('[title]')].map((cell) => cell.getAttribute('title')),
-    ).toStrictEqual(['unit: from cache', 'e2e: failed']);
+    ).toStrictEqual(['Revisor', 'main · f00dbab', 'unit: from cache', 'e2e: failed']);
     const waiting = view.getByRole('button', { name: 'You: sandbox/login · queued (1 ahead)' });
     expect(
       [...waiting.querySelectorAll('[title]')].map((cell) => cell.getAttribute('title')),
-    ).toStrictEqual(['unit: waiting', 'e2e: did not run']);
+    ).toStrictEqual(['You', 'sandbox/login · abc123', 'unit: waiting', 'e2e: did not run']);
     expect(view.getByRole('list', { name: 'Runs' }).previousElementSibling?.textContent).toBe(
       'StateAsked byCodeWhenune2',
     );

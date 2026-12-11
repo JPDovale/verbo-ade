@@ -90,4 +90,24 @@ describe('LaneComponent', () => {
     );
     unmount();
   });
+
+  test('[CMLANC-BUS-U04] a long command shows whole on hover, in a wide card that does not scroll sideways', async () => {
+    document.documentElement.lang = 'en';
+    const long = {
+      ...command,
+      command:
+        'pnpm exec vitest run src/renderer/src/modules/commands/components/lane.component.business.unit.spec.tsx',
+    };
+    mainAnswering({ 'commands:state': ok({ running: [long], waiting: [] }) });
+    const { container, unmount } = render(<LaneComponent onOpen={press} project={shop} />);
+    fireEvent.focus(
+      await within(container).findByRole('button', { name: /^Command queue 1 running/ }),
+    );
+    const card = await within(container).findByRole('tooltip');
+    expect(within(card).getByText(long.command).getAttribute('title')).toBe(long.command);
+    expect(card.getAttribute('class')).toBe(
+      'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text w-80 gap-3 overflow-x-hidden p-3',
+    );
+    unmount();
+  });
 });

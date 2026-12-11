@@ -20,6 +20,26 @@ export interface Wording {
   readonly cores: (count: number) => string;
   /** A memória usada e a total, já escritas em GB. */
   readonly gigabytes: (used: string, total: string) => string;
+  /** O botão dos limites da máquina e o título dos detalhes. */
+  readonly limits: string;
+  /** Embaixo do título: as contagens são de todos os projetos. */
+  readonly limitsSummed: string;
+  /** O nome de cada limite nos detalhes. */
+  readonly limitKinds: Readonly<Record<'tests' | 'sandboxes' | 'commands', string>>;
+  /** Com limite: quantos ocupam uma vaga, de quantas. */
+  readonly inUseOf: (running: number, limit: number) => string;
+  /** Sem limite: quantos rodam. */
+  readonly inUseUnlimited: (running: number) => string;
+  /** Sem limite e sem contagem. */
+  readonly unlimited: string;
+  /** Só o limite, quando a contagem não deu para ler. */
+  readonly limitOnly: (limit: number) => string;
+  /** No botão, no lugar da contagem que não deu para ler. */
+  readonly unread: string;
+  /** Quantos esperam a vez. */
+  readonly queuedCount: (queued: number) => string;
+  /** O que o botão dos limites diz a quem não o vê: o uso de cada limite. */
+  readonly limitsSpoken: (tests: string, sandboxes: string, commands: string) => string;
 }
 
 export const enCatalog: Wording = {
@@ -41,4 +61,15 @@ export const enCatalog: Wording = {
   memory: 'Memory',
   cores: (count) => (count === 1 ? '1 core' : `${String(count)} cores`),
   gigabytes: (used, total) => `${used}/${total} GB`,
+  limits: 'Machine limits',
+  limitsSummed: 'summing every project',
+  limitKinds: { tests: 'Test runs', sandboxes: 'Sandboxes up', commands: 'Queued commands' },
+  inUseOf: (running, limit) => `${String(running)} of ${String(limit)} in use`,
+  inUseUnlimited: (running) => `${String(running)} in use · No limit`,
+  unlimited: 'No limit',
+  limitOnly: (limit) => `Limit of ${String(limit)}`,
+  unread: '–',
+  queuedCount: (queued) => `${String(queued)} queued`,
+  limitsSpoken: (tests, sandboxes, commands) =>
+    `Machine limits: tests ${tests}, sandboxes ${sandboxes}, commands ${commands}`,
 };

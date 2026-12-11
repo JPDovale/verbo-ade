@@ -19,4 +19,19 @@ export const ptCatalog: Wording = {
   memory: 'Memória',
   cores: (count) => (count === 1 ? '1 núcleo' : `${String(count)} núcleos`),
   gigabytes: (used, total) => `${used}/${total} GB`,
+  limits: 'Limites da máquina',
+  limitsSummed: 'somando todos os projetos',
+  limitKinds: {
+    tests: 'Execuções de testes',
+    sandboxes: 'Sandboxes no ar',
+    commands: 'Comandos da fila',
+  },
+  inUseOf: (running, limit) => `${String(running)} de ${String(limit)} em uso`,
+  inUseUnlimited: (running) => `${String(running)} em uso · Sem limite`,
+  unlimited: 'Sem limite',
+  limitOnly: (limit) => `Limite de ${String(limit)}`,
+  unread: '–',
+  queuedCount: (queued) => `${String(queued)} na fila`,
+  limitsSpoken: (tests, sandboxes, commands) =>
+    `Limites da máquina: testes ${tests}, sandboxes ${sandboxes}, comandos ${commands}`,
 };

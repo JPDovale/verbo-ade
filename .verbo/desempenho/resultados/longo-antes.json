@@ -1,0 +1,385 @@
+{
+  "url": "http://127.0.0.1:20082/",
+  "versao": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "maquina": {
+    "antes": {
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12400F",
+      "nucleos": 12,
+      "memoriaGB": 31,
+      "carga": [19.1, 21.39, 19.58]
+    },
+    "depois": {
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12400F",
+      "nucleos": 12,
+      "memoriaGB": 31,
+      "carga": [14.23, 19.26, 18.97]
+    }
+  },
+  "resumo": {
+    "curtoLongo": {
+      "ms": 1664,
+      "commits": 5,
+      "componentes": 28651,
+      "longTasks": 3,
+      "longTasksMs": 1556,
+      "chamadas": 9
+    },
+    "longo": {
+      "abrirMs": 1522,
+      "nos": 18628,
+      "heapMB": 38.06,
+      "rolar": {
+        "ms": 4837,
+        "longTasks": 0,
+        "longTasksMs": 0,
+        "commits": 5
+      }
+    }
+  },
+  "dados": {
+    "troca": {
+      "curtoLongo": [
+        {
+          "ms": 1910,
+          "commits": 5,
+          "componentes": 28651,
+          "longTasks": 3,
+          "longTasksMs": 1811,
+          "chamadas": 9,
+          "porOperacao": {
+            "connections:harnesses": 3,
+            "connections:list": 1,
+            "chats:history": 1,
+            "agents:list": 1,
+            "rooms:list": 1,
+            "machine:usage": 2
+          },
+          "renders": [
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
+          ]
+        },
+        {
+          "ms": 1664,
+          "commits": 5,
+          "componentes": 28651,
+          "longTasks": 3,
+          "longTasksMs": 1556,
+          "chamadas": 9,
+          "porOperacao": {
+            "connections:harnesses": 3,
+            "connections:list": 1,
+            "chats:history": 1,
+            "agents:list": 1,
+            "rooms:list": 1,
+            "machine:usage": 2
+          },
+          "renders": [
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
+          ]
+        },
+        {
+          "ms": 1664,
+          "commits": 5,
+          "componentes": 28651,
+          "longTasks": 3,
+          "longTasksMs": 1562,
+          "chamadas": 9,
+          "porOperacao": {
+            "connections:harnesses": 3,
+            "connections:list": 1,
+            "chats:history": 1,
+            "agents:list": 1,
+            "rooms:list": 1,
+            "machine:usage": 2
+          },
+          "renders": [
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
+          ]
+        },
+        {
+          "ms": 2125,
+          "commits": 5,
+          "componentes": 28651,
+          "longTasks": 4,
+          "longTasksMs": 2066,
+          "chamadas": 9,
+          "porOperacao": {
+            "connections:harnesses": 3,
+            "connections:list": 1,
+            "chats:history": 1,
+            "agents:list": 1,
+            "rooms:list": 1,
+            "machine:usage": 2
+          },
+          "renders": [
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
+          ]
+        },
+        {
+          "ms": 1763,
+          "commits": 5,
+          "componentes": 28651,
+          "longTasks": 3,
+          "longTasksMs": 1631,
+          "chamadas": 9,
+          "porOperacao": {
+            "connections:harnesses": 3,
+            "connections:list": 1,
+            "chats:history": 1,
+            "agents:list": 1,
+            "rooms:list": 1,
+            "machine:usage": 2
+          },
+          "renders": [
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
+          ]
+        },
+        {
+          "ms": 1639,
+          "commits": 5,
+          "componentes": 28651,
+          "longTasks": 3,
+          "longTasksMs": 1552,
+          "chamadas": 9,
+          "porOperacao": {
+            "connections:harnesses": 3,
+            "connections:list": 1,
+            "chats:history": 1,
+            "agents:list": 1,
+            "rooms:list": 1,
+            "machine:usage": 2
+          },
+          "renders": [
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
+          ]
+        },
+        {
+          "ms": 1708,
+          "commits": 5,
+          "componentes": 28651,
+          "longTasks": 3,
+          "longTasksMs": 1618,
+          "chamadas": 9,
+          "porOperacao": {
+            "connections:harnesses": 3,
+            "connections:list": 1,
+            "chats:history": 1,
+            "agents:list": 1,
+            "rooms:list": 1,
+            "machine:usage": 2
+          },
+          "renders": [
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
+          ]
+        },
+        {
+          "ms": 1543,
+          "commits": 5,
+          "componentes": 28651,
+          "longTasks": 3,
+          "longTasksMs": 1442,
+          "chamadas": 8,
+          "porOperacao": {
+            "connections:harnesses": 3,
+            "connections:list": 1,
+            "chats:history": 1,
+            "agents:list": 1,
+            "rooms:list": 1,
+            "machine:usage": 1
+          },
+          "renders": [
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2035],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
+          ]
+        },
+        {
+          "ms": 1452,
+          "commits": 5,
+          "componentes": 28651,
+          "longTasks": 3,
+          "longTasksMs": 1365,
+          "chamadas": 9,
+          "porOperacao": {
+            "connections:harnesses": 3,
+            "connections:list": 1,
+            "chats:history": 1,
+            "agents:list": 1,
+            "rooms:list": 1,
+            "machine:usage": 2
+          },
+          "renders": [
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
+          ]
+        },
+        {
+          "ms": 1590,
+          "commits": 5,
+          "componentes": 28651,
+          "longTasks": 3,
+          "longTasksMs": 1502,
+          "chamadas": 9,
+          "porOperacao": {
+            "connections:harnesses": 3,
+            "connections:list": 1,
+            "chats:history": 1,
+            "agents:list": 1,
+            "rooms:list": 1,
+            "machine:usage": 2
+          },
+          "renders": [
+            ["?", 3324],
+            ["Icon", 3324],
+            ["Stack", 2038],
+            ["IconButton", 1264],
+            ["Copy", 1212],
+            ["CopyComponent", 1212],
+            ["Entry$1", 1212],
+            ["li", 1212],
+            ["ChevronRight", 808],
+            ["td", 808],
+            ["th", 808],
+            ["tr", 808]
+          ]
+        }
+      ]
+    },
+    "longo": {
+      "abrir": {
+        "ms": 1522,
+        "commits": 5,
+        "componentes": 28651,
+        "longTasks": 3,
+        "longTasksMs": 1423,
+        "chamadas": 9,
+        "porOperacao": {
+          "connections:harnesses": 3,
+          "connections:list": 1,
+          "chats:history": 1,
+          "agents:list": 1,
+          "rooms:list": 1,
+          "machine:usage": 2
+        },
+        "renders": [
+          ["?", 3324],
+          ["Icon", 3324],
+          ["Stack", 2038],
+          ["IconButton", 1264],
+          ["Copy", 1212],
+          ["CopyComponent", 1212],
+          ["Entry$1", 1212],
+          ["li", 1212],
+          ["ChevronRight", 808],
+          ["td", 808],
+          ["th", 808],
+          ["tr", 808]
+        ]
+      },
+      "nos": 18628,
+      "heapMB": 38.06,
+      "rolar": {
+        "ms": 4837,
+        "longTasks": 0,
+        "longTasksMs": 0,
+        "commits": 5
+      }
+    }
+  }
+}

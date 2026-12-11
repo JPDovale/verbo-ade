@@ -1,9 +1,11 @@
+import { OccupancyHandler } from '../modules/commands/handlers/occupancy.handler';
 import { SaveHandler } from '../modules/commands/handlers/save.handler';
 import { SettingsHandler } from '../modules/commands/handlers/settings.handler';
 import { StateHandler } from '../modules/commands/handlers/state.handler';
 import { LanesRepository } from '../modules/commands/repositories/lanes.repository';
 import { SettingsRepository } from '../modules/commands/repositories/settings.repository';
 import { GateService } from '../modules/commands/services/gate.service';
+import { OccupancyService } from '../modules/commands/services/occupancy.service';
 import { SaveService } from '../modules/commands/services/save.service';
 import { SettingsService } from '../modules/commands/services/settings.service';
 import { StateService } from '../modules/commands/services/state.service';
@@ -29,6 +31,7 @@ export function commands(base: Base, { limits }: Machine): Assembled<Commands> {
       new SettingsHandler(new SettingsService(settings)),
       new SaveHandler(new SaveService(settings)),
       new StateHandler(new StateService(lanes)),
+      new OccupancyHandler(new OccupancyService(lanes)),
     ],
     jobs: [],
     exports: { gates: new GateService(settings, lanes, base.clock, limits) },
