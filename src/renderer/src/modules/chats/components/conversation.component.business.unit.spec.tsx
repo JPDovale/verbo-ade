@@ -344,4 +344,20 @@ describe('ConversationComponent', () => {
       'A pasta está vazia.',
     );
   });
+
+  test('[CHCONC-BUS-U13] in the same chat, an event that arrives and a turn that starts are drawn: what changed is never left behind', () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({});
+    const { container, rerender } = render(
+      <ConversationComponent chat="ola" events={events} running={false} />,
+    );
+    const view = within(container);
+    expect(view.queryByText('Chegou mais um.')).toBe(null);
+    const arrived: ChatEvent[] = [...events, { type: 'text', at, text: 'Chegou mais um.' }];
+    rerender(<ConversationComponent chat="ola" events={arrived} running={false} />);
+    expect(view.getByText('Chegou mais um.').textContent).toBe('Chegou mais um.');
+    expect(view.queryByText('Working…')).toBe(null);
+    rerender(<ConversationComponent chat="ola" events={arrived} running />);
+    expect(view.getByText('Working…').textContent).toBe('Working…');
+  });
 });
