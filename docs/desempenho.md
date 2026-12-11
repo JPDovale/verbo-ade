@@ -75,7 +75,9 @@ Antes de cada carga, o `localStorage` (onde a interface guarda as janelas aberta
 
 ## Os resultados
 
-Cada coleta registrada fica em `.verbo/desempenho/resultados/` (o JSON do `medir.sh`, com a máquina, o resumo e cada repetição, e a saída do `bundles.sh`): a coleta antes das otimizações (`antes.json`, sobre o commit da instrumentação), a coleta depois (`depois.json`) as coletas de controle, intercaladas (`antes-controle-<n>.json`, do commit da instrumentação, e `depois-<n>.json`), e as do chat longo depois da correção da rolagem no topo (`longo-depois.json` e `longo-depois-2.json`, intercaladas com `longo-antes.json`, do commit da instrumentação, com `CENARIOS=longo`). De onde veio cada uma (os arquivos de antes do campo `codigo`):
+Cada coleta registrada fica em `.verbo/desempenho/resultados/` (o JSON do `medir.sh`, com a máquina, o resumo e cada repetição, e a saída do `bundles.sh`): a coleta antes das otimizações (`antes.json`, sobre o commit da instrumentação), a coleta depois (`depois.json`) as coletas de controle, intercaladas (`antes-controle-<n>.json`, do commit da instrumentação, e `depois-<n>.json`), e as do chat longo depois da correção da rolagem no topo (`longo-depois.json` e `longo-depois-2.json`, intercaladas com `longo-antes.json`, do commit da instrumentação, com `CENARIOS=longo`). De onde veio cada uma (os arquivos de antes do campo `codigo`). Os commits citados aqui e no campo `codigo` (`ef654d3`, `03241ea`, `2c221dd`, `766ecd4`) são os do pull request #15, que entrou na `features` num commit só: eles continuam no GitHub, e `git fetch origin pull/15/head` os traz para uma worktree solta.
+
+De onde veio cada uma:
 
 - `antes.json`: o commit da instrumentação, com os scripts dele.
 - `antes-controle-1` a `3`: uma worktree de `ef654d3` com os scripts dele (o cenário 5 de então para no primeiro topo, o que no build de antes, que monta tudo, dá o mesmo).
