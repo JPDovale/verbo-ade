@@ -7,6 +7,13 @@
 const PROBE = '__verboPerf';
 const SCENARIOS = '__cenario';
 
+/**
+ * Os nomes de componentes do cenário 8, guardados enquanto a página não recarrega: os da tela de
+ * partida e os das janelas. O script injetado tem o seu (o mesmo texto), novo a cada carga.
+ */
+const NOVOS_NOMES = '{ partida: new Set(), janela: new Set() }';
+const NOMES = { partida: new Set(), janela: new Set() };
+
 function espera(ms) {
   return new Promise((done) => {
     setTimeout(done, ms);
@@ -84,13 +91,24 @@ function fechar(titulo) {
   );
 }
 
-/** Clica e mede até o quadro seguinte ao último commit, depois de 2 s sem commits. */
-async function medirClique(texto) {
+/**
+ * Espera assentar, zera, clica no elemento que `achar` devolve (achado depois de assentar) e espera
+ * assentar de novo: as leituras e o instante do clique.
+ */
+async function clicado(achar, descricao) {
   await assentar(performance.now());
+  const elemento = achar();
+  if (!elemento) throw new Error(`cenário: não achei ${descricao}`);
   leitor().reset();
   const desde = performance.now();
-  botao(texto).click();
-  return resumo(await assentar(desde), desde);
+  elemento.click();
+  return { lido: await assentar(desde), desde };
+}
+
+/** Clica e mede até o quadro seguinte ao último commit, depois de 2 s sem commits. */
+async function medirClique(texto) {
+  const { lido, desde } = await clicado(() => botao(texto), `o botão "${texto}"`);
+  return resumo(lido, desde);
 }
 
 async function carga() {
@@ -213,6 +231,140 @@ function ocioso() {
   };
 }
 
+/** Os componentes que montaram nas leituras (uma ou mais vezes), pelo nome. */
+function montados(lido) {
+  return Object.entries(lido.renders)
+    .filter(([, vezes]) => vezes.mounts > 0)
+    .map(([nome]) => nome);
+}
+
+/**
+ * Cenário 8: guarda os componentes montados desde o último `reset()` (ou desde a carga) como os da
+ * tela de partida (a barra lateral, as boas-vindas). Os que montam ao abrir uma janela e não estão
+ * aqui são os das janelas.
+ */
+function partida() {
+  montados(leitor().read()).forEach((nome) => NOMES.partida.add(nome));
+  return NOMES.partida.size;
+}
+
+/**
+ * Uma medida do cenário 8: a da troca (sem a lista dos que renderam), os eventos e as atualizações
+ * de quem já estava montado antes do clique: no total, só dos componentes das janelas (as
+ * renderizações extras nas janelas que já estavam abertas) e os que mais atualizaram.
+ */
+function medidaJanela(lido, desde) {
+  montados(lido)
+    .filter((nome) => !NOMES.partida.has(nome))
+    .forEach((nome) => NOMES.janela.add(nome));
+  const antes = Object.entries(lido.renders)
+    .filter(([, vezes]) => vezes.beforeReset > 0)
+    .map(([nome, vezes]) => [nome, vezes.beforeReset]);
+  const medida = Object.entries(resumo(lido, desde)).filter(([chave]) => chave !== 'renders');
+  return {
+    ...Object.fromEntries(medida),
+    eventos: soma(Object.values(lido.events)),
+    porEvento: lido.events,
+    atualizacoes: soma(antes.map(([, vezes]) => vezes)),
+    extras: soma(antes.filter(([nome]) => NOMES.janela.has(nome)).map(([, vezes]) => vezes)),
+    atualizados: antes.toSorted((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 5),
+  };
+}
+
+/** Abre a janela do chat `titulo` pelo item da barra lateral (a ação `open` das janelas). */
+async function abrirJanela(titulo) {
+  const { lido, desde } = await clicado(() => botao(titulo), `o chat "${titulo}" na barra lateral`);
+  return medidaJanela(lido, desde);
+}
+
+/** Fecha a aba (ou a janela) do chat `titulo` pelo botão de fechar dela (a ação `close`). */
+async function fecharJanela(titulo) {
+  const { lido, desde } = await clicado(() => fechar(titulo), `o botão de fechar de "${titulo}"`);
+  return medidaJanela(lido, desde);
+}
+
+/** Por que um shell não abre no sandbox: o erro do `terminals:open` (um que abriu sai na hora). */
+async function falhaDoShell(sandbox) {
+  const aberto = await window.verbo.terminals.open({ sandbox, cols: 80, rows: 24 });
+  if (!aberto.ok) return { code: aberto.error.code, message: aberto.error.message };
+  await window.verbo.terminals.close({ id: aberto.value.id });
+  return { code: null, message: 'o terminals:open respondeu, mas nenhum .xterm montou' };
+}
+
+/**
+ * Abre o terminal do sandbox no dock da janela à mostra. Numa janela estreita (uma das três
+ * colunas), o dock começa recolhido: antes, o botão de mostrá-lo (`dock`, medido à parte). O botão do
+ * terminal mostra a seção, que abre um shell sozinha quando não há nenhum (o sandbox está parado);
+ * sem shell depois disso, o botão do terminal novo (`novo`). Sem `.xterm` no fim, `falha` diz o erro
+ * do `terminals:open`.
+ */
+async function abrirShell(sandbox) {
+  const recolhido = document.querySelector('button[aria-label="Terminal"]') === null;
+  const dock = recolhido
+    ? await clicado(
+        () => document.querySelector('button[aria-label="Show environment"]'),
+        'o botão de mostrar o dock',
+      ).then(({ lido: depois, desde: clique }) => medidaJanela(depois, clique))
+    : null;
+  const { lido, desde } = await clicado(
+    () => document.querySelector('button[aria-label="Terminal"]'),
+    'o botão do terminal no dock',
+  );
+  const medida = medidaJanela(lido, desde);
+  const sozinho = document.querySelector('.xterm') !== null;
+  const novo = sozinho
+    ? null
+    : await clicado(
+        () => document.querySelector('button[aria-label="New terminal"]'),
+        'o botão de terminal novo',
+      ).then(({ lido: depois, desde: clique }) => medidaJanela(depois, clique));
+  const xterm = document.querySelectorAll('.xterm').length;
+  const falha = xterm === 0 ? { falha: await falhaDoShell(sandbox) } : {};
+  return { ...medida, dock, novo, xterm, ...falha };
+}
+
+/** Fecha o shell aberto pela aba dele (`closeShell`, que chama o `terminals:close`). */
+async function fecharShell() {
+  const { lido, desde } = await clicado(
+    () => document.querySelector('button[aria-label^="Close terminal"]'),
+    'o botão de fechar o shell',
+  );
+  return medidaJanela(lido, desde);
+}
+
+/** Quantas janelas dos `titulos` continuam abertas (0: voltaram as boas-vindas). */
+function abertas(titulos) {
+  return titulos.filter((titulo) => fechar(titulo) !== undefined).length;
+}
+
+/** Todos os nós do documento (elementos, textos, comentários e o próprio documento). */
+function nosNoDocumento() {
+  const andar = document.createTreeWalker(document, NodeFilter.SHOW_ALL);
+  let nos = 1;
+  while (andar.nextNode()) nos += 1;
+  return nos;
+}
+
+/**
+ * O que está vivo agora, no fim de um ciclo do cenário 8 (depois da coleta de lixo): os nós no
+ * documento, as assinaturas da ponte, os timers, os observers, os `.xterm` e as sessões do servidor
+ * no sandbox (pelo `terminals:list`).
+ */
+async function vivos(sandbox) {
+  const lido = leitor().read();
+  const sessoes = await window.verbo.terminals.list({ sandbox });
+  return {
+    nosDocumento: nosNoDocumento(),
+    assinaturas: soma(Object.values(lido.liveSubscriptions)),
+    assinaturasPorCanal: lido.liveSubscriptions,
+    timers: lido.pendingTimers,
+    observers: lido.liveObservers,
+    xterm: document.querySelectorAll('.xterm').length,
+    sessoes: sessoes.ok ? sessoes.value.terminals.length : null,
+    ...(sessoes.ok ? {} : { sessoesErro: sessoes.error.message }),
+  };
+}
+
 /** O que a página expõe aos cenários (o cenarios.mjs chama cada um pelo nome). */
 const EXPOSTAS = [
   assentar,
@@ -224,6 +376,13 @@ const EXPOSTAS = [
   rolarAoTopo,
   dom,
   ocioso,
+  partida,
+  abrirJanela,
+  fecharJanela,
+  abrirShell,
+  fecharShell,
+  abertas,
+  vivos,
 ];
 const AUXILIARES = [
   espera,
@@ -239,6 +398,11 @@ const AUXILIARES = [
   rolavel,
   revelando,
   quadro,
+  clicado,
+  montados,
+  medidaJanela,
+  falhaDoShell,
+  nosNoDocumento,
 ];
 
 /** O script injetado na página: as funções acima e o objeto dos cenários, num escopo só dele. */
@@ -248,6 +412,7 @@ export function script() {
   return [
     '(() => {',
     `const PROBE = ${JSON.stringify(PROBE)};`,
+    `const NOMES = ${NOVOS_NOMES};`,
     funcoes,
     `window[${JSON.stringify(SCENARIOS)}] = {`,
     `  ${nomes},`,

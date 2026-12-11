@@ -2,13 +2,13 @@
 // carga.sh, que confere as pastas, apaga a carga de antes e cria os repositórios dos projetos.
 // Determinístico: nada de aleatório nem de relógio; as datas saem de um instante fixo.
 //
-// Uso: node carga.mjs <VERBO_CONFIG_DIR> <VERBO_USER_DATA> <pasta dos projetos>
+// Uso: node carga.mjs <VERBO_CONFIG_DIR> <VERBO_USER_DATA> <pasta dos projetos> <pasta da worktree>
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const [config, userData, projectsDir] = process.argv.slice(2);
-if (!config || !userData || !projectsDir) {
-  process.stderr.write('uso: node carga.mjs <config> <user-data> <projetos>\n');
+const [config, userData, projectsDir, worktree] = process.argv.slice(2);
+if (!config || !userData || !projectsDir || !worktree) {
+  process.stderr.write('uso: node carga.mjs <config> <user-data> <projetos> <worktree>\n');
   process.exit(2);
 }
 
@@ -124,7 +124,9 @@ const inProjects = Array.from({ length: PROJECTS * PER_PROJECT }, (_, n) => ({
   turns: SHORT_TURNS,
   project: projectPath(Math.floor(n / PER_PROJECT) + 1),
 }));
-const chats = [...personal, ...inProjects].map((chat, n) => ({
+/** O chat do Projeto 1 ligado ao sandbox da carga: a janela dele tem o terminal (o cenário 8). */
+const TERMINAL_CHAT = { title: 'Chat com terminal', turns: SHORT_TURNS, project: projectPath(1) };
+const chats = [...personal, ...inProjects, TERMINAL_CHAT].map((chat, n) => ({
   ...chat,
   id: `2026-11-01-carga${pad(n + 1)}`,
   start: n * 3600,
@@ -149,6 +151,33 @@ writeFileSync(
   ['version: 1', 'projects:', ...projects.map((path) => `  - ${path}`), ''].join('\n'),
 );
 
+/**
+ * O sandbox da carga (o `sandboxesFileSchema`, version 1): a worktree do Projeto 1 que o carga.sh
+ * cria, ligada ao "Chat com terminal", parado e nunca subido. A porta reservada faz ele aparecer na
+ * seção do chat (um sandbox parado sem portas não aparece); nada escuta nela. O shell que o cenário 8
+ * abre roda nessa pasta, com o ambiente do servidor (o projeto não tem .verbo/sandbox.yaml).
+ */
+const terminalChat = chats.find((chat) => chat.title === TERMINAL_CHAT.title);
+const sandbox = [
+  'version: 1',
+  'sandboxes:',
+  '  - id: carga-terminal',
+  `    project: ${projectPath(1)}`,
+  '    name: carga-terminal',
+  `    path: ${worktree}`,
+  '    from: main',
+  '    branch: carga/terminal',
+  '    ports:',
+  '      CARGA_PORT: 47999',
+  '    open: null',
+  '    prepared: false',
+  `    created: ${at(0)}`,
+  '    kind: sandbox',
+  `    chat: ${terminalChat.id}`,
+  '',
+];
+writeFileSync(join(privateDir, 'sandboxes.yaml'), sandbox.join('\n'));
+
 process.stdout.write(
-  `carga: ${chats.length} chats (1 longo, ${LONG_TURNS * 10} eventos), ${projects.length} projetos\n`,
+  `carga: ${chats.length} chats (1 longo, ${LONG_TURNS * 10} eventos), ${projects.length} projetos, 1 sandbox\n`,
 );
