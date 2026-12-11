@@ -6417,6 +6417,10 @@
       "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.validation.unit.spec.ts",
       "assertions": 2
     },
+    "GHCLI-VAL-U08": {
+      "spec": "src/server/shared/providers/code-host/adapters/github-cli.adapter.validation.unit.spec.ts",
+      "assertions": 3
+    },
     "GHCOMP-BUS-U01": {
       "spec": "src/renderer/src/modules/settings/components/code-host.component.business.unit.spec.tsx",
       "assertions": 3

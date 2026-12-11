@@ -487,13 +487,7 @@ const IDLE: Gauge = {
 
 function ledger(): Ledger {
   const gauges = { graphql: { ...IDLE }, core: { ...IDLE }, search: { ...IDLE } };
-  return {
-    gauges,
-    read: Number.NEGATIVE_INFINITY,
-    stale: false,
-    reading: undefined,
-    tags: new Map(),
-  };
+  return { gauges, read: -Infinity, stale: false, reading: undefined, tags: new Map() };
 }
 
 /** O restante de um recurso que o `gh api rate_limit` escreveu (nada, fora da forma). */
@@ -503,6 +497,18 @@ function windowOf(stdout: string, pool: string): Gauge['window'] {
   return typeof reset === 'number' && limit > 0
     ? { limit, remaining, reset: reset * 1000 }
     : undefined;
+}
+
+/**
+ * O recurso relido: o restante novo, o debitado zerado (menos o que está em voo) e o gasto do app na
+ * janela acertado. O debitado desde a leitura anterior é uma estimativa (o da ferramenta de leitura,
+ * o pior caso); na mesma janela, o que o restante caiu de verdade é o teto do que o app gastou, e o
+ * que a estimativa passou disso sai do gasto. O gasto de fora (o shell, outro app) nunca entra.
+ */
+function settled(gauge: Gauge, now: Gauge['window']): Partial<Gauge> {
+  const was = gauge.window?.reset === now?.reset ? (gauge.window?.remaining ?? Infinity) : Infinity;
+  const over = Math.max(0, gauge.spent - gauge.flying - Math.max(0, was - (now?.remaining ?? 0)));
+  return { window: now, spent: gauge.flying, all: Math.max(0, gauge.all - over) };
 }
 
 /** A hora de um instante, para dizer quando a cota volta. */
@@ -915,7 +921,7 @@ export class GithubCliAdapter extends CodeHostProvider {
       .then((read) => {
         const stdout = read.ok && read.value.code === 0 ? read.value.stdout : '';
         for (const [pool, gauge] of gauges)
-          Object.assign(gauge, { window: windowOf(stdout, pool), spent: gauge.flying });
+          Object.assign(gauge, settled(gauge, windowOf(stdout, pool)));
         Object.assign(account, { read: this.now(), stale: false, reading: undefined });
       });
     await account.reading;

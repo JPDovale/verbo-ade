@@ -214,4 +214,16 @@ describe('GithubCliAdapter (github): what the budget refuses', () => {
     expect(background.slice(-20)).toStrictEqual(Array.from({ length: 20 }, () => false));
     expect(quota.lowest.graphql >= 500).toBe(true);
   });
+
+  test('[GHCLI-VAL-U08] the read tool counts its worst case only until the next read of the remaining: the ceiling keeps what it really cost, and the actions still run', async () => {
+    const { quota, github } = onQuota();
+    const reads: boolean[] = [];
+    // Uma leitura por segundo, um minuto inteiro: cada uma depois da releitura da anterior.
+    await quota.during(60_000, 1_000, async () => {
+      reads.push((await github.read('/c', ['pr', 'view', '7'])).ok);
+    });
+    expect(reads).toStrictEqual(Array.from({ length: 60 }, () => true));
+    expect(await github.checks('/c', 'ana/loja', 'b/0')).toStrictEqual(ok([]));
+    expect(quota.remaining('graphql')).toBe(5000 - 61);
+  });
 });
