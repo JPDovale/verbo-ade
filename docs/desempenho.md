@@ -104,3 +104,7 @@ De onde veio cada uma:
 - `antes-controle-4`: a mesma worktree, com o `pagina.mjs` e o `medir.sh` de `03241ea` copiados por cima.
 - `longo-antes`: a mesma worktree, com o `pagina.mjs`, o `cenarios.mjs` e o `medir.sh` de `2c221dd` copiados por cima.
 - `depois.json` e `depois-2.json`: o código de `766ecd4`. A linha “rolar até o topo” deles não vale: o cenário 5 parava no primeiro topo, antes de a lista revelar o resto, e a TailList ainda não mantinha o lugar no topo. A linha certa do chat longo é a dos `longo-*.json`.
+
+As do cenário 8 (`CENARIOS=janelas`, só ele), com o campo `codigo` dizendo o commit de cada uma:
+
+- `janelas-antes.json`: o commit do cenário 8 e do instrumento que ele lê (`15463e6`), sem mudança no app, com os scripts dele.
