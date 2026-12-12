@@ -15,12 +15,14 @@ function Frame({ tile }: { readonly tile: ChatTile }): ReactElement {
   const text = useText();
   return (
     <>
-      <IconButton
-        icon={tile.maximized ? 'shrink' : 'enlarge'}
-        label={tile.maximized ? text.restore : text.maximize}
-        onPress={tile.toggleMaximize}
-        shape="tiny"
-      />
+      {tile.toggleMaximize && (
+        <IconButton
+          icon={tile.maximized ? 'shrink' : 'enlarge'}
+          label={tile.maximized ? text.restore : text.maximize}
+          onPress={tile.toggleMaximize}
+          shape="tiny"
+        />
+      )}
       <IconButton icon="close" label={text.close} onPress={tile.close} shape="tiny" />
     </>
   );

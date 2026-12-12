@@ -13,14 +13,16 @@ export interface ChatTile {
   readonly close: () => void;
   /** Fecha as abas que mostram estes chats (a tarefa arquivada sai da tela). */
   readonly closeChats: (ids: readonly string[]) => void;
-  readonly toggleMaximize: () => void;
+  /** Maximiza a janela, ou a devolve ao lugar dela (no modo foco, nada maximiza). */
+  readonly toggleMaximize?: (() => void) | undefined;
   readonly maximized: boolean;
   readonly moves: Moves | undefined;
   /** O chat novo nasceu: a janela passa a mostrá-lo. */
   readonly opened: (id: string) => void;
   /**
-   * A aba está à mostra: é a da vez na janela dela, a janela não está atrás de uma maximizada e a
-   * mesa é a do contexto atual (um chat só conta como visto assim).
+   * A aba está à mostra: é a da vez na janela dela, a janela não está atrás de outra que aparece
+   * sozinha (a maximizada, ou a do modo foco) e a mesa é a do contexto atual (um chat só conta como
+   * visto assim).
    */
   readonly shown: boolean;
   /** Mostra a janela do navegador do app (uma porta de um sandbox aberta pelo chat). */
@@ -123,21 +125,22 @@ export function useChatTiles(tiles: Tiles): {
       return {
         chat: shown.chat,
         project: shown.project,
-        shown: present && active && (tiles.maximized === undefined || tiles.maximized === window),
+        shown: present && active && (tiles.alone === undefined || tiles.alone === window),
         close: () => tiles.close(tab.id),
         closeChats: (ids) =>
           tiles.discard((context) => context.kind === 'chat' && ids.includes(context.slug)),
-        toggleMaximize: () => tiles.toggleMaximize(window),
+        toggleMaximize: tiles.single ? undefined : () => tiles.toggleMaximize(window),
         maximized: tiles.maximized === window,
         moves,
         browse: () => {
-          // Maximizada, uma janela esconderia o navegador.
-          if (tiles.maximized !== undefined) tiles.toggleMaximize(tiles.maximized);
+          // Maximizada, uma janela esconderia o navegador (no modo foco, ele vira aba à mostra).
+          if (!tiles.single && tiles.maximized !== undefined) tiles.toggleMaximize(tiles.maximized);
           tiles.open({ kind: 'browser' });
         },
         openBeside: (id) => {
-          // Maximizada, a janela ficaria com o chat numa aba, em vez de dividir a tela.
-          if (tiles.maximized !== undefined) tiles.toggleMaximize(tiles.maximized);
+          // Maximizada, a janela ficaria com o chat numa aba, em vez de dividir a tela (no modo
+          // foco, nada divide: ele vira aba à mostra).
+          if (!tiles.single && tiles.maximized !== undefined) tiles.toggleMaximize(tiles.maximized);
           tiles.open({ kind: 'chat', slug: id, project: shown.project });
         },
         opened: (created) =>

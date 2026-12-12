@@ -33,6 +33,9 @@ export const ptCatalog: Texts = {
   fontDefault: 'Geist (padrão)',
   language: 'Idioma',
   languageHint: 'O idioma da interface.',
+  focusMode: 'Modo foco',
+  focusModeHint:
+    'Um chat por vez ocupa a área inteira, sem dividir a tela; troque pela barra lateral ou pelas abas.',
   glass: 'Vidro',
   glassHint: 'Como as janelas deixam o fundo do app aparecer.',
   glassLiquid: 'Liquid Glass (padrão)',

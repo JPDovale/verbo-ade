@@ -42,13 +42,15 @@ export type DesksAction =
   /**
    * Abre algo na mesa do contexto dado, se é dele (o dono dado): de outro contexto, de nenhum ou de
    * dono desconhecido, nada muda. As boas-vindas, o chat novo, o navegador e as automações são de
-   * qualquer contexto.
+   * qualquer contexto. `single` e `behind` vão ao `tilesReducer` (o modo foco e a aba por trás).
    */
   | {
       readonly type: 'open';
       readonly key: string;
       readonly context: Context;
       readonly owner: Owner;
+      readonly single?: boolean | undefined;
+      readonly behind?: boolean | undefined;
     }
   /** Começa nas mesas salvas: cada uma incoerente começa nas boas-vindas; as criações não voltam. */
   | { readonly type: 'restore'; readonly saved: Readonly<Record<string, SavedDesk>> }
@@ -103,9 +105,10 @@ function arranged(state: DesksState, key: string, action: TilesAction): DesksSta
   return withDesk(state, key, tilesReducer(deskOf(state, key), action));
 }
 
-function opened(state: DesksState, key: string, context: Context, owner: Owner): DesksState {
+function opened(state: DesksState, action: Extract<DesksAction, { type: 'open' }>): DesksState {
+  const { key, context, owner, single, behind } = action;
   if (!ANYWHERE.includes(context.kind) && owner !== key) return state;
-  return arranged(state, key, { type: 'open', context });
+  return arranged(state, key, { type: 'open', context, single, behind });
 }
 
 /** Os números dos ids (`w3`, `t7`): o próximo tem de ser maior que todos. */
@@ -278,7 +281,7 @@ export function desksReducer(state: DesksState, action: DesksAction): DesksState
     case 'arrange':
       return arranged(state, action.key, action.action);
     case 'open':
-      return opened(state, action.key, action.context, action.owner);
+      return opened(state, action);
     case 'restore':
       return {
         ...state,

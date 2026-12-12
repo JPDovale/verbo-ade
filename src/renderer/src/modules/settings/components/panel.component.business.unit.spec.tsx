@@ -149,6 +149,7 @@ describe('PanelComponent', () => {
       'ThemeThe colours of the whole app.Nord',
       'FontThe typeface of the whole app, from the ones installed.Geist (default)',
       'LanguageThe language of the interface.English',
+      'Focus modeOne chat at a time fills the whole area, without splitting the screen; switch from the sidebar or the tabs.',
       'GlassHow the windows let the background of the app through.Liquid Glass (default)',
       'TransparencyHow much of the background shows through the windows.55%',
       'BlurHow blurred the background looks behind the windows.60%',
@@ -259,5 +260,23 @@ describe('PanelComponent', () => {
     expect(calls.filter(({ channel }) => channel === 'tokens:summary')).toStrictEqual([
       { channel: 'tokens:summary', input: { days: 30, timeZone } },
     ]);
+  });
+
+  test('[STPANC-BUS-U10] the focus mode is a switch of Appearance only, and turning it on is kept on this device', async () => {
+    localStorage.clear();
+    mainAnswering(answers);
+    const { container } = render(<PanelComponent appearance={appearance([])} collapsed={false} />);
+    const view = within(container);
+    await view.findByText('Codex');
+    expect(view.queryByRole('switch', { name: 'Focus mode' })).toBe(null);
+    fireEvent.click(view.getByText('Appearance'));
+    const toggle = view.getByRole('switch', { name: 'Focus mode' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(localStorage.getItem('verbo-ade.focus-mode')).toBe('on');
+    fireEvent.click(view.getAllByText('Connections')[0] ?? container);
+    await view.findByText('Codex');
+    expect(view.queryByRole('switch', { name: 'Focus mode' })).toBe(null);
   });
 });

@@ -57,8 +57,8 @@ function useLabels(): {
  * As janelas em colunas: cada coluna e cada janela do tamanho que lhe cabe, e entre elas as divisas
  * que, arrastadas, trocam o espaço entre as vizinhas. Cada janela tem todas as suas abas montadas, só
  * a da vez à mostra (as outras guardam o que tinham), e a faixa delas, mesmo com uma só; com uma
- * janela maximizada, as outras também ficam montadas, escondidas. A largura do palco vai para as
- * janelas decidirem se cabe mais uma.
+ * janela sozinha (a maximizada, ou a do modo foco, sem divisas), as outras também ficam montadas,
+ * escondidas. A largura do palco vai para as janelas decidirem se cabe mais uma.
  */
 function TilesView({
   tiles,
@@ -78,9 +78,10 @@ function TilesView({
 }): ReactElement {
   const text = useText();
   const { labels, tell } = useLabels();
-  const { maximized } = tiles;
-  const split = maximized === undefined;
+  const { alone } = tiles;
+  const split = alone === undefined;
   // Toda janela tem a faixa das abas, mesmo com uma só: o que ela mostra tem o mesmo ícone e nome.
+  // No modo foco, a da janela sozinha mostra as abas de todas: é por ela que se troca de janela.
   const movesOf = (tile: Tile): Moves => ({
     ...dragging?.window(tile.id),
     tabs: (
@@ -88,7 +89,7 @@ function TilesView({
         dragging={dragging}
         labels={labels}
         markOf={markOf}
-        tile={tile}
+        tile={tiles.single && tile.id === alone ? { ...tile, tabs: tiles.tabs } : tile}
         tiles={tiles}
       />
     ),
@@ -107,7 +108,7 @@ function TilesView({
             />
           )}
           <Area
-            hidden={!split && !column.some((tile) => tile.id === maximized)}
+            hidden={!split && !column.some((tile) => tile.id === alone)}
             weight={SCALE * (tiles.widths[index] ?? 1)}
           >
             {column.map((tile, row) => (
@@ -123,7 +124,7 @@ function TilesView({
                 )}
                 <Area
                   frame
-                  hidden={!split && tile.id !== maximized}
+                  hidden={!split && tile.id !== alone}
                   weight={SCALE * tiles.heightOf(tile.id)}
                 >
                   {tile.tabs.map((tab) => (
@@ -187,7 +188,7 @@ function ParkedComponent({
   readonly shared: Shared;
   readonly desk: Desk;
 }): ReactElement {
-  const tiles = useTiles(parked.state, parked.dispatch);
+  const tiles = useTiles(parked.state, parked.dispatch, desk.focused);
   const chatTiles = useChatTiles(tiles);
   const { chats } = shared;
   return (
@@ -235,14 +236,14 @@ export interface PanelProps {
 
 /**
  * Um agente mexeu no navegador: do contexto atual, a janela do navegador abre, para a pessoa
- * acompanhar; de outro contexto, a aba dele ganha o sinal; de dono desconhecido ou de nenhum
- * contexto, nada.
+ * acompanhar (no modo foco, numa aba por trás, sem trocar o que está à mostra); de outro contexto,
+ * a aba dele ganha o sinal; de dono desconhecido ou de nenhum contexto, nada.
  */
 function useFollow(desk: Desk): void {
   useDriven((chat) => {
     const owner = chat === null ? undefined : desk.chatOwner(chat);
     if (typeof owner !== 'string') return;
-    if (owner === desk.key) desk.tiles.open({ kind: 'browser' });
+    if (owner === desk.key) desk.tiles.openBehind({ kind: 'browser' });
     else desk.drive(owner);
   });
 }
@@ -256,7 +257,8 @@ function useFollow(desk: Desk): void {
  * uma janela ao lado, se couber, ou uma aba na janela em uso. Segurar o cabeçalho de uma janela (ou
  * uma aba) e soltar sobre outra a leva para o lado que acender, ou, no centro, a junta às abas dela.
  * O navegador embutido abre numa janela à parte, pela barra de atividades ou sozinho, quando um
- * agente do contexto começa a mexer nele.
+ * agente do contexto começa a mexer nele. No modo foco, uma janela só ocupa a área: abrir algo vira
+ * aba dela, a faixa de abas dela mostra as de todas, e nada se divide nem se arrasta.
  */
 export function PanelComponent({
   collapsed,
@@ -295,7 +297,10 @@ export function PanelComponent({
   useFollow(desk);
   return (
     <>
-      <Sidebar collapsed={collapsed || tiles.maximized !== undefined} label={text.conversations}>
+      <Sidebar
+        collapsed={collapsed || (!desk.focused && tiles.maximized !== undefined)}
+        label={text.conversations}
+      >
         <PlaceComponent loading={chats?.loading} place={place}>
           {(group) => (
             <GroupComponent
@@ -315,7 +320,7 @@ export function PanelComponent({
       {desk.parked.map((parked) => (
         <ParkedComponent
           desk={desk}
-          dragging={contexts.length > 1 ? dragging : undefined}
+          dragging={contexts.length > 1 && !desk.focused ? dragging : undefined}
           key={parked.key}
           parked={parked}
           present={parked.key === desk.key}

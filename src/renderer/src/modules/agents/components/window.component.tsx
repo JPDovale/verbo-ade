@@ -48,8 +48,8 @@ export interface WindowActions {
     ((agent: Agent, scripts: Record<string, string>) => Promise<AppError | undefined>) | undefined;
   readonly createRoom: (room: Room) => Promise<AppError | undefined>;
   readonly removeRoom: (slug: string) => void;
-  /** Maximiza a janela, ou a devolve ao lugar dela. */
-  readonly toggleMaximize: () => void;
+  /** Maximiza a janela, ou a devolve ao lugar dela (sem ele, no modo foco, nada maximiza). */
+  readonly toggleMaximize?: (() => void) | undefined;
   /** Leva às conexões das configurações. */
   readonly connect: () => void;
   /** Começa um chat nesta janela (sem chats na seção, nenhum). */
@@ -110,12 +110,14 @@ function Close({
   const text = useText();
   return (
     <>
-      <IconButton
-        icon={maximized ? 'shrink' : 'enlarge'}
-        label={maximized ? text.restore : text.maximize}
-        onPress={actions.toggleMaximize}
-        shape="tiny"
-      />
+      {actions.toggleMaximize && (
+        <IconButton
+          icon={maximized ? 'shrink' : 'enlarge'}
+          label={maximized ? text.restore : text.maximize}
+          onPress={actions.toggleMaximize}
+          shape="tiny"
+        />
+      )}
       <IconButton icon="close" label={text.close} onPress={actions.close} shape="tiny" />
     </>
   );
