@@ -14497,6 +14497,14 @@
       "spec": "src/renderer/src/design-system/primitives/text.primitive.business.unit.spec.tsx",
       "assertions": 1
     },
+    "TEXT-BUS-U14": {
+      "spec": "src/renderer/src/design-system/primitives/text.primitive.business.unit.spec.tsx",
+      "assertions": 3
+    },
+    "TEXT-BUS-U15": {
+      "spec": "src/renderer/src/design-system/primitives/text.primitive.business.unit.spec.tsx",
+      "assertions": 1
+    },
     "TEXTAR-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/text-area.primitive.business.unit.spec.tsx",
       "assertions": 1

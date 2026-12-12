@@ -155,4 +155,44 @@ describe('Text', () => {
       ),
     ).toBe('<span class="min-w-0 truncate text-xs text-faint tabular-nums">12</span>');
   });
+
+  test('[TEXT-BUS-U14] widest with align start, the number sits at the start of its box, the room left after it; with align end, to the right as by default', () => {
+    expect(
+      htmlOf(
+        <Text align="start" inline size="small" tone="muted" widest="100%">
+          9%
+        </Text>,
+      ),
+    ).toBe(
+      '<span class="inline-block shrink-0 text-left whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>9%</span>',
+    );
+    expect(
+      htmlOf(
+        <Text align="start" inline size="small" tone="muted" widest="100%">
+          100%
+        </Text>,
+      ),
+    ).toBe(
+      '<span class="inline-block shrink-0 text-left whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>100%</span>',
+    );
+    expect(
+      htmlOf(
+        <Text align="end" inline size="small" tone="muted" widest="100%">
+          9%
+        </Text>,
+      ),
+    ).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>9%</span>',
+    );
+  });
+
+  test('[TEXT-BUS-U15] align alone, without widest, changes nothing', () => {
+    expect(
+      htmlOf(
+        <Text align="start" inline numeric size="small" tone="faint">
+          12
+        </Text>,
+      ),
+    ).toBe('<span class="min-w-0 truncate text-xs text-faint tabular-nums">12</span>');
+  });
 });

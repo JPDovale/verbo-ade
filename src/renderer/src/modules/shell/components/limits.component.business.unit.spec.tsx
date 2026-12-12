@@ -153,7 +153,7 @@ describe('LimitsComponent', () => {
     document.documentElement.lang = 'pt';
   });
 
-  test('[LIMITS-BUS-U14] in the button each in use keeps the width of two digits of its limit (or without a limit, of two digits), whatever the count', () => {
+  test('[LIMITS-BUS-U14] in the button each in use keeps the width of two digits of its limit (or without a limit, of two digits), whatever the count, right after its icon', () => {
     document.documentElement.lang = 'en';
     const few = within(
       render(
@@ -168,19 +168,19 @@ describe('LimitsComponent', () => {
       ).container,
     ).getByRole('button');
     expect(markOf(few, 0)).toBe(
-      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99/20</span>3/20</span>',
+      '<span class="inline-block shrink-0 text-left whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99/20</span>3/20</span>',
     );
     expect(markOf(many, 0)).toBe(
-      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99/20</span>12/20</span>',
+      '<span class="inline-block shrink-0 text-left whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99/20</span>12/20</span>',
     );
     expect(markOf(few, 1)).toBe(
-      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>3</span>',
+      '<span class="inline-block shrink-0 text-left whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>3</span>',
     );
     expect(markOf(many, 1)).toBe(
-      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>12</span>',
+      '<span class="inline-block shrink-0 text-left whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>12</span>',
     );
     expect(markOf(few, 2)).toBe(
-      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99/5</span>3/5</span>',
+      '<span class="inline-block shrink-0 text-left whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99/5</span>3/5</span>',
     );
     expect(few.getAttribute('aria-label')).toBe(
       'Machine limits: tests 3 of 20 in use, sandboxes 3 in use · No limit, commands 3 of 5 in use',
@@ -188,7 +188,7 @@ describe('LimitsComponent', () => {
     document.documentElement.lang = 'pt';
   });
 
-  test('[LIMITS-BUS-U15] in the details each use keeps the width of an in use of two digits, with or without a limit, and with no count', () => {
+  test('[LIMITS-BUS-U15] in the details each use keeps the width of an in use of two digits, to the right, with or without a limit, and with no count', () => {
     const few = opened(occupancy(limited(20, 3), limited(null, 3), { limit: 4, occupancy: null }));
     expect(few.view.getByText('3 de 20 em uso').outerHTML).toBe(
       '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99 de 20 em uso</span>3 de 20 em uso</span>',

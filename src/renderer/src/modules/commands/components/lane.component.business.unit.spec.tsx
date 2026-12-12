@@ -122,7 +122,7 @@ describe('LaneComponent', () => {
     const few = render(<LaneComponent onOpen={press} project={shop} />);
     const nine = await within(few.container).findByText('9');
     expect(nine.outerHTML).toBe(
-      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>9</span>',
+      '<span class="inline-block shrink-0 text-left whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>9</span>',
     );
     mainAnswering({
       'commands:state': ok({
@@ -136,7 +136,7 @@ describe('LaneComponent', () => {
     const many = render(<LaneComponent onOpen={press} project="/home/ana/outra" />);
     const twelve = await within(many.container).findByText('12');
     expect(twelve.outerHTML).toBe(
-      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>12</span>',
+      '<span class="inline-block shrink-0 text-left whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>12</span>',
     );
     many.unmount();
     few.unmount();

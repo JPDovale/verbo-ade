@@ -42,9 +42,9 @@ export function StatusItem({
       <span className="grid grid-cols-1">
         <span className="truncate">{label}</span>
       </span>
-      {/* Na largura de dois dígitos, guardada por um oculto: de 0 a 99, o que vem depois não anda. */}
+      {/* Na largura de dois dígitos, guardada por um oculto, no começo da caixa: de 0 a 99, nada anda. */}
       <span
-        className={`shrink-0 rounded-sm bg-line px-1 text-center tabular-nums ${count > 0 ? 'text-text' : 'text-faint'}`}
+        className={`shrink-0 rounded-sm bg-line px-1 text-left tabular-nums ${count > 0 ? 'text-text' : 'text-faint'}`}
       >
         <span aria-hidden="true" className="invisible block h-0 overflow-hidden">
           99

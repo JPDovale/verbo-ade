@@ -216,7 +216,7 @@ describe('QueueComponent', () => {
     const few = render(<QueueComponent onOpen={press} project={shop} />);
     const two = await within(few.container).findByRole('button', { name: /^Tests 2 queued/ });
     expect(two.children[3]?.firstElementChild?.lastElementChild?.outerHTML).toBe(
-      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>2</span>',
+      '<span class="inline-block shrink-0 text-left whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>2</span>',
     );
     mainAnswering({
       'tests:queue': ok({
@@ -230,7 +230,7 @@ describe('QueueComponent', () => {
     const many = render(<QueueComponent onOpen={press} project="/home/ana/outra" />);
     const twelve = await within(many.container).findByRole('button', { name: /^Tests 12 queued/ });
     expect(twelve.children[3]?.firstElementChild?.lastElementChild?.outerHTML).toBe(
-      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>12</span>',
+      '<span class="inline-block shrink-0 text-left whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>12</span>',
     );
     many.unmount();
     few.unmount();

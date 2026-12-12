@@ -35,7 +35,7 @@ function Gauge({
       <Text inline size="small" tone="faint">
         {name}
       </Text>
-      <Text inline size="small" tone="muted" widest={widest}>
+      <Text align="start" inline size="small" tone="muted" widest={widest}>
         {value}
       </Text>
       <Meter size="mini" tone={toneOf(used)} used={used} />

@@ -19,7 +19,7 @@ export function CountComponent({
   return (
     <Stack align="center" direction="row" gap="hair">
       {mark}
-      <Text inline numeric size="small" tone="faint" widest={widest}>
+      <Text align="start" inline numeric size="small" tone="faint" widest={widest}>
         {value}
       </Text>
     </Stack>
