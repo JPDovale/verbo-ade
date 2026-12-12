@@ -21,32 +21,66 @@ export interface QueueProps {
   readonly faceOf?: ((chat: string) => ReactNode) | undefined;
 }
 
-/** Um ícone com um número ao lado (quantas rodam, quantas esperam, as baterias que foram). */
+/** Uma contagem de dois dígitos: a mais larga que os números guardam (de 0 a 99, a mesma largura). */
+const TWO_DIGITS = 99;
+
+/**
+ * Um ícone com um número ao lado (quantas rodam, quantas esperam, as baterias que foram), na largura do
+ * mais largo que ele pode ter.
+ */
 function Count({
   icon,
   tone = 'faint',
   value,
+  widest,
 }: {
   readonly icon: IconProps['name'];
   readonly tone?: IconProps['tone'];
   readonly value: string;
+  readonly widest: string;
 }): ReactElement {
-  return <CountComponent mark={<Icon name={icon} size="tiny" tone={tone} />} value={value} />;
+  return (
+    <CountComponent
+      mark={<Icon name={icon} size="tiny" tone={tone} />}
+      value={value}
+      widest={widest}
+    />
+  );
 }
 
-/** As baterias que já foram (passaram ou falharam), de quantas. */
-function doneOf({ passed, failed, pending }: Queue['suites']): string {
-  return `${String(passed + failed)}/${String(passed + failed + pending)}`;
+/** Quantas foram, de quantas. */
+function ofTotal(done: number, total: number): string {
+  return `${String(done)}/${String(total)}`;
+}
+
+/** A vez de uma execução na fila. */
+function placeOf(place: number): string {
+  return `#${String(place)}`;
 }
 
 /** Depois do número das que rodam: quantas esperam, as baterias que já foram e as falhas. */
 function Counts({ queue }: { readonly queue: Queue }): ReactElement {
   const { queued, suites } = queue;
+  const total = suites.passed + suites.failed + suites.pending;
   return (
     <>
-      {queued.length > 0 && <Count icon="queued" value={String(queued.length)} />}
-      <Count icon="ok" tone="positive" value={doneOf(suites)} />
-      {suites.failed > 0 && <Count icon="close" tone="danger" value={String(suites.failed)} />}
+      {queued.length > 0 && (
+        <Count icon="queued" value={String(queued.length)} widest={String(TWO_DIGITS)} />
+      )}
+      <Count
+        icon="ok"
+        tone="positive"
+        value={ofTotal(suites.passed + suites.failed, total)}
+        widest={ofTotal(total, total)}
+      />
+      {suites.failed > 0 && (
+        <Count
+          icon="close"
+          tone="danger"
+          value={String(suites.failed)}
+          widest={String(TWO_DIGITS)}
+        />
+      )}
     </>
   );
 }
@@ -93,15 +127,18 @@ function RunLine({
         </Stack>
       )}
       {run.status === 'queued' ? (
-        <Count icon="queued" value={`#${String(run.ahead + 1)}`} />
+        <Count icon="queued" value={placeOf(run.ahead + 1)} widest={placeOf(TWO_DIGITS)} />
       ) : (
         <Count
           icon="test"
           tone="accent"
-          value={`${String(run.results.length)}/${String(run.suites.length)}`}
+          value={ofTotal(run.results.length, run.suites.length)}
+          widest={ofTotal(run.suites.length, run.suites.length)}
         />
       )}
-      {failed > 0 && <Count icon="close" tone="danger" value={String(failed)} />}
+      {failed > 0 && (
+        <Count icon="close" tone="danger" value={String(failed)} widest={String(TWO_DIGITS)} />
+      )}
     </Stack>
   );
 }

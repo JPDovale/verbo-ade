@@ -8,6 +8,9 @@ import { useLane } from '../hooks/use-lane.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { ListComponent } from './list.component';
 
+/** Uma contagem de dois dígitos: a mais larga que o número guarda (de 0 a 99, a mesma largura). */
+const TWO_DIGITS = 99;
+
 export interface LaneProps {
   /** A raiz do projeto. */
   readonly project: string;
@@ -36,6 +39,7 @@ export function LaneComponent({ project, onOpen }: LaneProps): ReactElement {
             <CountComponent
               mark={<Icon name="queued" size="tiny" tone="faint" />}
               value={String(lane.waiting.length)}
+              widest={String(TWO_DIGITS)}
             />
           )
         }

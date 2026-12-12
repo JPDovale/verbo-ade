@@ -54,6 +54,16 @@ function Attachments({
   );
 }
 
+/** O que não foi enviado e por quê, embaixo da caixa (nada, se deu certo). */
+function Failure({ message }: { readonly message: string | undefined }): ReactElement | null {
+  if (!message) return null;
+  return (
+    <Text size="small" tone="danger">
+      {message}
+    </Text>
+  );
+}
+
 /**
  * Os botões do fim da caixa: o de parar enquanto o turno roda e o de enviar (no meio do turno, o que
  * manda sem esperar ele terminar), quando há como enviar.
@@ -100,6 +110,8 @@ export interface ComposerProps {
   readonly controls?: ReactNode;
   /** O convite do texto vazio, no lugar do de sempre (para quem a mensagem vai). */
   readonly placeholder?: string | undefined;
+  /** A conversa não recebe mensagem (arquivada): a caixa nem aceita texto. */
+  readonly locked?: boolean | undefined;
 }
 
 /**
@@ -117,6 +129,7 @@ export function ComposerComponent({
   onStop,
   controls,
   placeholder,
+  locked,
 }: ComposerProps): ReactElement {
   const wording = useWording();
   const [text, setText] = useState('');
@@ -147,6 +160,7 @@ export function ComposerComponent({
           />
         )}
         <TextArea
+          disabled={locked}
           label={wording.message}
           onChange={setText}
           onSubmit={() => void submit()}
@@ -181,11 +195,7 @@ export function ComposerComponent({
           />
         </Stack>
       </InputBox>
-      {failure && (
-        <Text size="small" tone="danger">
-          {failure}
-        </Text>
-      )}
+      <Failure message={failure} />
     </>
   );
 }

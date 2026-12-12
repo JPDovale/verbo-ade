@@ -1432,6 +1432,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/agents/components/focus-mode.component.tsx": {
+      "code": "FOCUSM",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/agents/components/gallery.component.tsx": {
       "code": "GALLER",
       "categories": {
@@ -1650,6 +1659,15 @@
     },
     "src/renderer/src/modules/agents/hooks/use-evals.hook.ts": {
       "code": "USEEVL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/hooks/use-focus-mode.hook.ts": {
+      "code": "USEFOC",
       "categories": {
         "business": true,
         "validation": false,

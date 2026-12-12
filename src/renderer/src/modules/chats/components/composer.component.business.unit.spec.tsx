@@ -66,6 +66,19 @@ describe('ComposerComponent', () => {
     expect(sent).toStrictEqual([{ text: 'De novo', images: [] }]);
   });
 
+  test('[CHCMPC-BUS-U07] locked, the field takes no text; only disabled, it still does', () => {
+    const { onSend } = receiver();
+    const locked = render(
+      <ComposerComponent disabled locked onSend={onSend} onStop={() => {}} running={false} />,
+    );
+    expect(within(locked.container).getByLabelText('Message').hasAttribute('disabled')).toBe(true);
+    locked.unmount();
+    const { container } = render(
+      <ComposerComponent disabled onSend={onSend} onStop={() => {}} running={false} />,
+    );
+    expect(within(container).getByLabelText('Message').hasAttribute('disabled')).toBe(false);
+  });
+
   test('[CHCMPC-BUS-U03] while running, Stop takes the place of Send; disabled, nothing goes', () => {
     const stopped: string[] = [];
     const { sent, onSend } = receiver();

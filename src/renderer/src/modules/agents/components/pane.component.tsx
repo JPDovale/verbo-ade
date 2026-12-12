@@ -126,7 +126,7 @@ function actionsFor(props: PaneProps, crew: CrewLibraries): WindowActions {
       tiles.close(id);
       void crew.roomsLibrary.remove(slug);
     },
-    toggleMaximize: () => tiles.toggleMaximize(props.frame),
+    toggleMaximize: tiles.single ? undefined : () => tiles.toggleMaximize(props.frame),
     connect: props.onConnect,
     newChat: props.chats && (() => tiles.show(id, { kind: 'new-chat', project })),
     connected: props.connected,

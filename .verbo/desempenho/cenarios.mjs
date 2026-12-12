@@ -2,12 +2,14 @@
 // janela (headless, perfil novo e temporário, 1280×800), conduz a interface servida pelo producao.sh
 // (ou pelo `pnpm dev:web`) pelo protocolo do DevTools e lê o instrumento do modo web em cada cenário:
 // a carga (1 de aquecimento e 5 medidas), as trocas de chat e de contexto (10 cada), as 100 teclas no
-// composer, o chat longo aberto e a ociosidade de 60 s. Precisa da carga sintética (carga.sh) no
-// servidor do sandbox. Grava o JSON com cada repetição e imprime o resumo (as medianas).
+// composer, o chat longo aberto, a ociosidade de 60 s e o abrir e fechar janelas em ciclos (numa área
+// de 2560×1440). Precisa da carga sintética (carga.sh) no servidor do sandbox. Grava o JSON com cada
+// repetição e imprime o resumo (as medianas).
 //
 // Uso: node .verbo/desempenho/cenarios.mjs <url da página> <arquivo .json de saída>
 //      (CHROME=<binário> troca o Chrome; o padrão é google-chrome; CENARIOS=longo roda só os do
-//      chat longo: a troca curto → longo e o chat longo aberto)
+//      chat longo: a troca curto → longo e o chat longo aberto; CENARIOS=janelas roda só o abrir e
+//      fechar janelas; CICLOS=<n> troca os 20 ciclos medidos dele, só para conferir o roteiro)
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg, tmpdir, totalmem } from 'node:os';
@@ -22,6 +24,19 @@ if (!url || !saida) {
 
 /** Só os cenários do chat longo (CENARIOS=longo), para medir de novo só essas linhas. */
 const SO_LONGO = process.env.CENARIOS === 'longo';
+/** Só o abrir e fechar janelas (CENARIOS=janelas), o cenário 8. */
+const SO_JANELAS = process.env.CENARIOS === 'janelas';
+
+/** As janelas de cada ciclo, na ordem: 5 chats curtos do Projeto 1 e o do terminal, por último. */
+const JANELAS = [1, 2, 3, 4, 5].map((n) => `Chat do projeto 1 (0${n})`).concat('Chat com terminal');
+/** O sandbox da carga, ligado ao "Chat com terminal". */
+const SANDBOX = 'carga-terminal';
+/** A área do cenário 8: três colunas de janelas cabem (cada uma precisa de 720 px). */
+const AREA = { width: 2560, height: 1440, deviceScaleFactor: 1, mobile: false };
+/** Os ciclos medidos do cenário 8 (depois de um de aquecimento). */
+const CICLOS = Number(process.env.CICLOS ?? 20);
+/** O limite do cenário 8 inteiro: passou dele, a coleta para com erro. */
+const PRAZO_JANELAS = 45 * 60_000;
 
 /** O texto fixo das 100 teclas: só letras minúsculas, uma tecla cada. */
 const TEXTO = 'abcdefghijklmnopqrstuvwxy'.repeat(4);
@@ -201,7 +216,8 @@ async function cenarios(aba) {
     ...(await avaliar(aba, '__cenario.ocioso()')),
     cpuMs: gasto(inicio, await cpu(aba)),
   };
-  return { carga, troca: { curtoCurto, curtoLongo, contexto }, teclas, longo, ocioso };
+  const janelas = await abrirEFechar(aba);
+  return { carga, troca: { curtoCurto, curtoLongo, contexto }, teclas, longo, ocioso, janelas };
 }
 
 /**
@@ -220,6 +236,98 @@ async function soLongo(aba) {
   return { troca: { curtoLongo }, longo };
 }
 
+/** Uma promessa com limite: passou de `ms`, falha dizendo o quê. */
+function comPrazo(promessa, ms, oQue) {
+  const prazo = { relogio: undefined };
+  const estourou = new Promise((_, fail) => {
+    prazo.relogio = setTimeout(() => fail(new Error(`${oQue} passou de ${ms / 60_000} min`)), ms);
+  });
+  return Promise.race([promessa, estourou]).finally(() => clearTimeout(prazo.relogio));
+}
+
+/**
+ * O que está vivo no fim de um ciclo, de volta às boas-vindas, depois da coleta de lixo (duas, com
+ * uma pausa entre elas, para os observers coletados saírem da conta): pelo DevTools, o heap, os nós
+ * vivos (no documento e fora dele) e os listeners do JS; pela página, o resto (`vivos`).
+ */
+async function fimDoCiclo(aba) {
+  await aba.enviar('HeapProfiler.collectGarbage');
+  await espera(200);
+  await aba.enviar('HeapProfiler.collectGarbage');
+  const contadores = await aba.enviar('Memory.getDOMCounters');
+  const { metrics } = await aba.enviar('Performance.getMetrics');
+  const metrica = (nome) => metrics.find((metric) => metric.name === nome)?.value ?? null;
+  const pagina = await avaliar(aba, `__cenario.vivos(${JSON.stringify(SANDBOX)})`);
+  return {
+    heapMB: Math.round(metrica('JSHeapUsedSize') / 10_000) / 100,
+    nosVivos: contadores.nodes,
+    nosDestacados: contadores.nodes - pagina.nosDocumento,
+    documentos: contadores.documents,
+    listeners: contadores.jsEventListeners,
+    metricas: {
+      JSEventListeners: metrica('JSEventListeners'),
+      Nodes: metrica('Nodes'),
+      JSHeapUsedSize: metrica('JSHeapUsedSize'),
+    },
+    ...pagina,
+  };
+}
+
+const em = (expressao, ...args) =>
+  `__cenario.${expressao}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`;
+
+/**
+ * Um ciclo do cenário 8: abre as 6 janelas pela barra lateral (as 3 primeiras viram colunas, as
+ * outras, abas da janela em foco), abre um shell no terminal do sandbox na última, fecha o shell e
+ * fecha as janelas, da última à primeira, até voltarem as boas-vindas; no fim, o que está vivo.
+ */
+async function cicloJanelas(aba) {
+  const abrir = [];
+  for (const titulo of JANELAS) abrir.push(await avaliar(aba, em('abrirJanela', titulo)));
+  const shell = await avaliar(aba, em('abrirShell', SANDBOX));
+  const fecharShell = shell.xterm > 0 ? await avaliar(aba, em('fecharShell')) : null;
+  const fechar = [];
+  for (const titulo of JANELAS.toReversed())
+    fechar.push(await avaliar(aba, em('fecharJanela', titulo)));
+  await avaliar(aba, '__cenario.assentar(performance.now())');
+  const abertas = await avaliar(aba, em('abertas', JANELAS));
+  return { abrir, shell, fecharShell, fechar, abertas, fim: await fimDoCiclo(aba) };
+}
+
+/**
+ * O roteiro do cenário 8: a carga com o `localStorage` limpo, o contexto "Projeto 1" (o que está vivo
+ * ali, antes de abrir janelas, é a `partida`), 1 ciclo de aquecimento e os ciclos medidos. Sem shell
+ * no aquecimento, para ali: `falha` diz o erro do `terminals:open`.
+ */
+async function roteiroJanelas(aba) {
+  await carregar(aba);
+  await avaliar(aba, '__cenario.carga()');
+  await avaliar(aba, em('partida'));
+  await avaliar(aba, em('medirClique', CONTEXTO));
+  await avaliar(aba, em('partida'));
+  const area = await avaliar(
+    aba,
+    '({ largura: innerWidth, altura: innerHeight, escala: devicePixelRatio })',
+  );
+  await avaliar(aba, '__cenario.assentar(performance.now())');
+  const partida = await fimDoCiclo(aba);
+  const aquecimento = await cicloJanelas(aba);
+  if (aquecimento.shell.falha)
+    return { area, falha: aquecimento.shell.falha, partida, aquecimento, ciclos: [] };
+  const ciclos = await repetir(CICLOS, () => cicloJanelas(aba));
+  return { area, partida, aquecimento, ciclos };
+}
+
+/** O cenário 8 numa área de 2560×1440, só durante ele: a área volta ao normal mesmo se falhar. */
+async function abrirEFechar(aba) {
+  await aba.enviar('Emulation.setDeviceMetricsOverride', AREA);
+  try {
+    return await comPrazo(roteiroJanelas(aba), PRAZO_JANELAS, 'o cenário 8');
+  } finally {
+    await aba.enviar('Emulation.clearDeviceMetricsOverride');
+  }
+}
+
 const mediana = (valores) => {
   const ordem = valores.toSorted((a, b) => a - b);
   return ordem[Math.ceil(ordem.length / 2) - 1];
@@ -234,9 +342,91 @@ const TROCA = ['ms', 'commits', 'componentes', 'longTasks', 'longTasksMs', 'cham
 
 const resumoLongo = (longo) => ({ nos: longo.nos, heapMB: longo.heapMB, rolar: longo.rolar });
 
+/** O tempo e as contagens de cada abertura, fechamento e shell que entram no resumo do cenário 8. */
+const JANELA = ['ms', 'extras', 'componentes', 'chamadas'];
+
+/** O shell de um ciclo como uma medida só: o botão do dock e, se precisou, o de terminal novo. */
+const shellDe = (ciclo) =>
+  Object.fromEntries(
+    JANELA.map((campo) => [campo, ciclo.shell[campo] + (ciclo.shell.novo?.[campo] ?? 0)]),
+  );
+
+/**
+ * Se um número cresce ao longo dos ciclos: a mediana dos 5 primeiros e dos 5 últimos (de todas as
+ * medidas desses ciclos juntas) e a diferença.
+ */
+function tendencia(ciclos, medidas) {
+  const primeiros = mediana(ciclos.slice(0, 5).flatMap(medidas));
+  const ultimos = mediana(ciclos.slice(-5).flatMap(medidas));
+  return { primeiros, ultimos, diferenca: ultimos - primeiros };
+}
+
+/**
+ * Uma contagem do fim do ciclo: o valor do primeiro e do último ciclo e em quantos ciclos ela subiu
+ * em relação ao anterior; `degrada` quando o último passa do primeiro e ela subiu na maioria.
+ */
+function crescimento(ciclos, valor) {
+  const valores = ciclos.map(valor);
+  const subiram = valores.filter((atual, n) => n > 0 && atual > valores[n - 1]).length;
+  const [primeiro, ultimo] = [valores[0], valores.at(-1)];
+  return {
+    primeiro,
+    ultimo,
+    subiram,
+    degrada: ultimo > primeiro && subiram > (valores.length - 1) / 2,
+  };
+}
+
+/** As contagens do fim do ciclo que o resumo acompanha, pelo nome. */
+const FIM = {
+  heapMB: (fim) => fim.heapMB,
+  nosDocumento: (fim) => fim.nosDocumento,
+  nosVivos: (fim) => fim.nosVivos,
+  nosDestacados: (fim) => fim.nosDestacados,
+  documentos: (fim) => fim.documentos,
+  listeners: (fim) => fim.listeners,
+  assinaturas: (fim) => fim.assinaturas,
+  intervals: (fim) => fim.timers.intervals,
+  timeouts: (fim) => fim.timers.timeouts,
+  observers: (fim) => Object.values(fim.observers).reduce((total, vivos) => total + vivos, 0),
+  ResizeObserver: (fim) => fim.observers.ResizeObserver ?? 0,
+  IntersectionObserver: (fim) => fim.observers.IntersectionObserver ?? 0,
+  MutationObserver: (fim) => fim.observers.MutationObserver ?? 0,
+  xterm: (fim) => fim.xterm,
+  sessoes: (fim) => fim.sessoes,
+};
+
+/** O resumo do cenário 8: os tempos (e contagens) por ciclo e as contagens do fim de cada ciclo. */
+function resumoJanelas(dados) {
+  if (dados.falha) return { area: dados.area, falha: dados.falha };
+  const { ciclos } = dados;
+  const porCampo = (medidas) =>
+    Object.fromEntries(
+      JANELA.map((campo) => [
+        campo,
+        tendencia(ciclos, (ciclo) => medidas(ciclo).map((m) => m[campo])),
+      ]),
+    );
+  return {
+    area: dados.area,
+    ciclos: ciclos.length,
+    abrir: porCampo((ciclo) => ciclo.abrir),
+    fechar: porCampo((ciclo) => ciclo.fechar),
+    shell: porCampo((ciclo) => [shellDe(ciclo)]),
+    partida: Object.fromEntries(
+      Object.entries(FIM).map(([nome, valor]) => [nome, valor(dados.partida)]),
+    ),
+    fim: Object.fromEntries(
+      Object.entries(FIM).map(([nome, valor]) => [nome, crescimento(ciclos, (c) => valor(c.fim))]),
+    ),
+    abertas: Math.max(...ciclos.map((ciclo) => ciclo.abertas)),
+  };
+}
+
 function resumir(dados) {
   const carga = ['fcp', 'lcp', 'assentou', 'commits', 'longTasks', 'longTasksMs', 'chamadas'];
   const troca = TROCA;
+  if (SO_JANELAS) return { janelas: resumoJanelas(dados.janelas) };
   if (SO_LONGO)
     return {
       curtoLongo: medianas(dados.troca.curtoLongo, troca),
@@ -250,6 +440,7 @@ function resumir(dados) {
     teclas: dados.teclas,
     longo: resumoLongo(dados.longo),
     ocioso: dados.ocioso,
+    janelas: resumoJanelas(dados.janelas),
   };
 }
 
@@ -281,7 +472,9 @@ try {
   await aba.enviar('Performance.enable');
   const antes = maquina();
   const versao = await avaliar(aba, 'navigator.userAgent');
-  const dados = SO_LONGO ? await soLongo(aba) : await cenarios(aba);
+  const dados = SO_JANELAS
+    ? { janelas: await abrirEFechar(aba) }
+    : await (SO_LONGO ? soLongo(aba) : cenarios(aba));
   const resultado = {
     url,
     codigo: codigoMedido(),
