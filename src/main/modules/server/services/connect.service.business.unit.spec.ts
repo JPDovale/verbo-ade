@@ -115,6 +115,7 @@ describe('ConnectService', () => {
   test('[CONNEC-BUS-U13] a server that never answers comes back as the failure of the call', async () => {
     const link = new Link({ replies: { 'host:status': [OFFLINE] } });
     expect(await connect(link).execute()).toStrictEqual(OFFLINE);
+    expect(link.calls).toStrictEqual([['connect'], ['call', 'host:status', {}]]);
   });
 
   test('[CONNEC-BUS-U14] answering without a server in the link is server-offline', async () => {
@@ -348,5 +349,14 @@ describe('ConnectService', () => {
       ['call', 'host:status', {}],
     ]);
     expect(timer.sleeps).toStrictEqual([LEAVE_CAP, LEAVE_CAP]);
+  });
+
+  test('[CONNEC-BUS-U28] an arrival failing for another reason, with the connection still trying, is not waited for again', async () => {
+    const refused = fail({ code: 'protocol-mismatch', message: 'x' });
+    const link = new Link({ replies: { 'host:status': [refused, ok({})] }, status: COMING });
+    const launcher = new Launcher();
+    expect(await connect(link, launcher).execute()).toStrictEqual(refused);
+    expect(link.calls).toStrictEqual([['connect'], ['call', 'host:status', {}]]);
+    expect(launcher.calls).toStrictEqual(['install']);
   });
 });
