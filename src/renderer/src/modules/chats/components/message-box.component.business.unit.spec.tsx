@@ -7,6 +7,7 @@ import type { ChatTile } from '../../agents/hooks/use-chat-tiles.hook';
 import { useDraft } from '../../agents/hooks/use-draft.hook';
 import type { Change, Conversation } from '../hooks/use-conversation.hook';
 import type { Library, Opening } from '../hooks/use-library.hook';
+import type { Task } from '../hooks/use-task.hook';
 import type { Thread } from '../hooks/use-thread.hook';
 import { MessageBoxComponent } from './message-box.component';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
@@ -51,6 +52,17 @@ const thread: Thread = {
   answer: () => Promise.resolve(),
   stop: () => Promise.resolve(),
 };
+
+/** A tarefa do chat aberto, arquivada ou não, anotando cada pedido de (des)arquivar. */
+function taskOf(archived: boolean, archives: boolean[]): Task {
+  return {
+    archived,
+    busy: false,
+    blocked: undefined,
+    onArchive: (value) => archives.push(value),
+    onRemove: () => {},
+  };
+}
 
 /** Uma mudança que deu certo (nenhum erro). */
 const DONE: Promise<undefined> = Promise.resolve(void 0);
@@ -110,8 +122,10 @@ function Harness({
   current,
   change,
   shown = 'starter',
+  task,
 }: {
   readonly shown?: 'starter' | 'opened';
+  readonly task?: Task;
   readonly asked: Asked;
   readonly account: string | undefined;
   readonly current?: Chat;
@@ -129,6 +143,7 @@ function Harness({
       library={libraryOf(asked)}
       live={undefined}
       shown={shown}
+      task={task}
       thread={thread}
       tile={tileOf(asked, current?.id)}
     />
@@ -194,5 +209,78 @@ describe('MessageBoxComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(asked.sent).toStrictEqual([`Revise→ola:${personal.id}`]));
     expect(asked.created).toStrictEqual([]);
+  });
+
+  test('[MESSAG-BUS-U03] an archived chat takes no message, says why and offers to unarchive it', async () => {
+    document.documentElement.lang = 'en';
+    const asked: Asked = { created: [], sent: [], opened: [] };
+    const archives: boolean[] = [];
+    const { container } = render(
+      <Harness
+        account={personal.id}
+        asked={asked}
+        change={{ runtime: hello.runtime, connection: personal.id }}
+        current={{ ...hello, archivedAt: '2026-11-27T10:00:00.000Z' }}
+        shown="opened"
+        task={taskOf(true, archives)}
+      />,
+    );
+    await settled();
+    const view = within(container);
+    const field = view.getByLabelText('Message');
+    expect(field.getAttribute('placeholder')).toBe(
+      'This conversation is archived: unarchive it to continue, or start a new one.',
+    );
+    expect(field.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(field, { target: { value: 'Continue' } });
+    expect(view.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.keyDown(field, { key: 'Enter' });
+    fireEvent.click(view.getByRole('button', { name: 'Unarchive' }));
+    await settled();
+    expect(asked.sent).toStrictEqual([]);
+    expect(archives).toStrictEqual([false]);
+  });
+
+  test('[MESSAG-BUS-U04] a chat that is not archived takes messages, with no button to unarchive', async () => {
+    document.documentElement.lang = 'en';
+    const asked: Asked = { created: [], sent: [], opened: [] };
+    const { container } = render(
+      <Harness
+        account={personal.id}
+        asked={asked}
+        change={{ runtime: hello.runtime, connection: personal.id }}
+        current={hello}
+        shown="opened"
+        task={taskOf(false, [])}
+      />,
+    );
+    await settled();
+    const view = within(container);
+    expect(view.getByLabelText('Message').getAttribute('placeholder')).toBe(
+      'Ask anything… (Enter sends, Ctrl+Enter breaks the line)',
+    );
+    expect(view.queryByRole('button', { name: 'Unarchive' })).toBe(null);
+    expect(view.getByLabelText('Message').hasAttribute('disabled')).toBe(false);
+    fireEvent.change(view.getByLabelText('Message'), { target: { value: 'Siga' } });
+    fireEvent.click(view.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(asked.sent).toStrictEqual([`Siga→ola:${personal.id}`]));
+  });
+
+  test('[MESSAG-BUS-U05] an open chat whose session is still loading takes text in the box, though it does not send yet', async () => {
+    document.documentElement.lang = 'en';
+    const asked: Asked = { created: [], sent: [], opened: [] };
+    const { container } = render(
+      <Harness
+        account={personal.id}
+        asked={asked}
+        current={hello}
+        shown="opened"
+        task={taskOf(false, [])}
+      />,
+    );
+    await settled();
+    const view = within(container);
+    expect(view.getByLabelText('Message').hasAttribute('disabled')).toBe(false);
+    expect(view.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
   });
 });

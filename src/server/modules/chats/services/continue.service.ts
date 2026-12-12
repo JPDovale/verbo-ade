@@ -68,9 +68,10 @@ function toolDescription(listed: readonly Resumable[], waits: boolean): string {
  * A ferramenta `continue_agent`: retomar a conversa de um agente que parou, em vez de começar outra.
  * Ela alcança as conversas dos agentes que o chat alcança (os mesmos da `delegate`), no mesmo lugar
  * (o mesmo projeto, ou fora de um), menos a do próprio chat; a que está rodando agora não é
- * retomada. O agente continua na mesma sessão do provedor e na mesma cópia de trabalho. Como na
- * `delegate`, o chat da pessoa segue sem esperar, e um agente com uma tarefa delegada espera a
- * resposta. Sem conversa nenhuma a retomar, a ferramenta não aparece.
+ * retomada, e a arquivada também não (nem aparece na lista: só desarquivar a reabre). O agente
+ * continua na mesma sessão do provedor e na mesma cópia de trabalho. Como na `delegate`, o chat da
+ * pessoa segue sem esperar, e um agente com uma tarefa delegada espera a resposta. Sem conversa
+ * nenhuma a retomar, a ferramenta não aparece.
  */
 export class ContinueService {
   constructor(
@@ -101,6 +102,8 @@ export class ContinueService {
           return 'Diga a conversa (conversation) e o que o agente deve fazer (message).';
         const { conversation, message } = parsed.data;
         const target = this.transcripts.read(conversation);
+        if (target.ok && target.value.archivedAt !== undefined)
+          return `A conversa ${conversation} está arquivada e não pode ser retomada: para continuar o trabalho, use delegate sem \`conversation\` para começar uma conversa nova.`;
         const found = target.ok ? this.resumable(chat, target.value, agents.value) : [];
         const [resumable] = found;
         if (resumable === undefined)
@@ -118,11 +121,12 @@ export class ContinueService {
     });
   }
 
-  /** A conversa, se ela é de um agente que o chat alcança, no mesmo lugar, e não é a dele. */
+  /** A conversa, se é de um agente que o chat alcança, no mesmo lugar, e não é a dele nem arquivada. */
   private resumable(chat: Chat, other: Chat, agents: readonly Agent[]): Resumable[] {
     const { subject } = other;
     if (other.id === chat.id || other.project !== chat.project || subject?.kind !== 'agent')
       return [];
+    if (other.archivedAt !== undefined) return [];
     const agent = agents.find((candidate) => candidate.slug === subject.slug);
     if (agent === undefined) return [];
     if (this.turns.isRunning(other.id)) return [{ chat: other, agent, state: 'trabalhando agora' }];

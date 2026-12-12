@@ -433,7 +433,7 @@ function sending(
   );
   return new SendService(
     brief,
-    turns,
+    { turns, transcripts },
     new OccupyService(turns, deadline, new ChatStopService(turns)),
     new TurnService(
       record,
@@ -561,6 +561,25 @@ describe('CallService', () => {
     expect(errorsOf(w.place)).toStrictEqual([
       'O turno passou do prazo de 60 min e foi interrompido.',
     ]);
+  });
+
+  test('[TGCALS-BUS-U06] an archived chat refuses the call, and the refusal is written on the run', async () => {
+    const w = await world({ events: [{ type: 'text', text: 'Feito.' }] });
+    const transcripts = new TranscriptsRepository(new FsAdapter(w.place.config));
+    transcripts.patch(CHAT, (chat) => ({ ...chat, archivedAt: NOW }));
+    const archived =
+      'Esta conversa está arquivada: desarquive-a para continuar, ou comece uma conversa nova.';
+    expect(await w.flow.execute(w.repo, 'revisao', CHAT, 'Revise')).toStrictEqual({
+      ok: false,
+      error: { code: 'archived', message: archived },
+    });
+    expect(w.claude.calls).toStrictEqual([]);
+    expect(w.evaluated).toStrictEqual([]);
+    expect(w.turns.isRunning(CHAT)).toBe(false);
+    expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
+      ok: true,
+      value: { handled: NOW, runs: [{ ...RUN, error: archived }] },
+    });
   });
 });
 

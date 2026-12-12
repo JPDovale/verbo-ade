@@ -25,6 +25,12 @@ const UNSTEERABLE = {
   message: 'Este turno não aceita mensagens no meio: espere ele terminar ou interrompa.',
 };
 
+const ARCHIVED = {
+  code: 'archived',
+  message:
+    'Esta conversa está arquivada: desarquive-a para continuar, ou comece uma conversa nova.',
+};
+
 /**
  * Leva uma mensagem da pessoa ao turno que está rodando, sem esperar ele terminar: ela entra no
  * histórico do turno (com as imagens, gravadas em `attachments/`) e vai ao provedor, que a entrega ao
@@ -46,6 +52,7 @@ export class SteerService {
     if (steer === undefined) return fail(UNSTEERABLE);
     const chat = this.transcripts.read(message.id);
     if (!chat.ok) return chat;
+    if (chat.value.archivedAt !== undefined) return fail(ARCHIVED);
     const { text, images } = message;
     const opened = this.record.execute(chat.value, { kind: 'user', text, images, steered: true });
     if (!opened.ok) return opened;

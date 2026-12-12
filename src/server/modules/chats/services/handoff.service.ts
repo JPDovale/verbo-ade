@@ -52,7 +52,7 @@ export class HandoffService {
     });
   }
 
-  /** O chat a continuar, se é um que este chat abriu com o agente. */
+  /** O chat a continuar, se é um que este chat abriu com o agente e não está arquivado. */
   private continued(chat: Chat, agent: Agent, conversation: string): Result<Child, AppError> {
     const child = this.transcripts.read(conversation);
     const ours =
@@ -60,6 +60,11 @@ export class HandoffService {
       child.value.parent === chat.id &&
       child.value.subject?.kind === 'agent' &&
       child.value.subject.slug === agent.slug;
+    if (ours && child.value.archivedAt !== undefined)
+      return fail({
+        code: 'archived',
+        message: `A conversa ${conversation} com ${agent.name} está arquivada e não pode ser retomada: chame sem \`conversation\` para abrir uma nova.`,
+      });
     if (ours) return ok({ id: conversation, worktree: child.value.worktree ?? null });
     return fail({
       code: 'wrong-conversation',

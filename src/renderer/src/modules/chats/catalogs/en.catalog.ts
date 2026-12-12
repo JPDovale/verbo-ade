@@ -128,6 +128,8 @@ export interface Wording {
   /** Quantas conversas um agente da sala tem (uma por tarefa que recebeu), ao lado do nome. */
   readonly conversations: (count: number) => string;
   readonly unarchiveChat: string;
+  /** O convite da caixa de uma conversa arquivada: por que ela não recebe mensagem. */
+  readonly archivedComposer: string;
   /** Por que a tarefa não pode ser arquivada agora. */
   readonly archiveBusy: string;
   /** O que aparece embaixo do nome de uma conversa com uma sala, na barra. */
@@ -273,6 +275,7 @@ export const enCatalog: Wording = {
   unfoldRoom: 'Show who works for it',
   conversations: (count) => `×${String(count)}`,
   unarchiveChat: 'Unarchive',
+  archivedComposer: 'This conversation is archived: unarchive it to continue, or start a new one.',
   archiveBusy: 'Still working: wait or stop it before archiving',
   room: (name) => `Room ${name}`,
   stopAgent: (name) => `Stop ${name}`,

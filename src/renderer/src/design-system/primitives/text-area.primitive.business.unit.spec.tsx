@@ -8,7 +8,7 @@ describe('TextArea', () => {
       <TextArea label="Prompt" onChange={() => {}} value="Revisa PRs." />,
     );
     expect(container.innerHTML).toBe(
-      '<textarea aria-label="Prompt" class="w-full min-w-0 text-sm text-text outline-none placeholder:text-faint min-h-28 resize-y rounded-md border border-line bg-chrome px-2.5 py-2 focus:border-accent" placeholder="Prompt" rows="5" spellcheck="false">Revisa PRs.</textarea>',
+      '<textarea aria-label="Prompt" class="w-full min-w-0 text-sm text-text outline-none placeholder:text-faint disabled:cursor-default disabled:placeholder:text-muted min-h-28 resize-y rounded-md border border-line bg-chrome px-2.5 py-2 focus:border-accent" placeholder="Prompt" rows="5" spellcheck="false">Revisa PRs.</textarea>',
     );
   });
 
@@ -61,8 +61,19 @@ describe('TextArea', () => {
     );
     const field = within(container).getByLabelText('Mensagem');
     expect(field.className).toBe(
-      'w-full min-w-0 text-sm text-text outline-none placeholder:text-faint field-sizing-content max-h-composer min-h-12 resize-none bg-transparent px-1 py-1',
+      'w-full min-w-0 text-sm text-text outline-none placeholder:text-faint disabled:cursor-default disabled:placeholder:text-muted field-sizing-content max-h-composer min-h-12 resize-none bg-transparent px-1 py-1',
     );
     expect(field.getAttribute('rows')).toBe('2');
+  });
+
+  test('[TEXTAR-BUS-U06] disabled, the field takes no focus, and its placeholder still says why', () => {
+    const { container } = render(
+      <TextArea disabled label="Mensagem" onChange={() => {}} placeholder="Arquivada" value="" />,
+    );
+    const field = within(container).getByLabelText('Mensagem');
+    field.focus();
+    expect(field.hasAttribute('disabled')).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+    expect(field.getAttribute('placeholder')).toBe('Arquivada');
   });
 });
