@@ -29,7 +29,11 @@ describe('server env', () => {
   });
 
   test('[ENV0-BUS-U10] an AppImage inherited by a server that does not run from it is left out', () => {
-    const inherited = { APPIMAGE: '/app.AppImage', APPDIR: '/tmp/.mount_app', VERBO_CONFIG_DIR: '/c' };
+    const inherited = {
+      APPIMAGE: '/app.AppImage',
+      APPDIR: '/tmp/.mount_app',
+      VERBO_CONFIG_DIR: '/c',
+    };
     expect(readEnv(inherited, '/copia/node_modules/electron/dist/electron')).toStrictEqual({
       APPDIR: '/tmp/.mount_app',
       VERBO_CONFIG_DIR: '/c',

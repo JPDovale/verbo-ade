@@ -65,7 +65,8 @@ export class ConnectService {
    */
   private async arrival(tries = ARRIVAL_TRIES): Promise<Result<ServerInfo, AppError>> {
     const status = await this.link.call(hostContract.status.channel, {});
-    if (!status.ok) return tries > 1 && this.coming(status.error) ? this.arrival(tries - 1) : status;
+    if (!status.ok)
+      return tries > 1 && this.coming(status.error) ? this.arrival(tries - 1) : status;
     const link = this.link.status();
     if (!link.ok) return link;
     return link.value.server
