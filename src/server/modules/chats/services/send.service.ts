@@ -1,6 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
+import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { TurnsRepository } from '../repositories/turns.repository';
 import type { BriefService } from './brief.service';
 import type { OccupyService } from './occupy.service';
@@ -15,6 +16,18 @@ function entryOf(message: Message): Parameters<TaskService['execute']>[3] {
 
 const BUSY = { code: 'busy', message: 'Este chat já está respondendo: espere ou interrompa.' };
 
+const ARCHIVED = {
+  code: 'archived',
+  message:
+    'Esta conversa está arquivada: desarquive-a para continuar, ou comece uma conversa nova.',
+};
+
+/** Os chats que o envio consulta: os turnos em andamento e o que está gravado (só a leitura). */
+interface ChatsPort {
+  readonly turns: TurnsRepository;
+  readonly transcripts: Pick<TranscriptsRepository, 'read'>;
+}
+
 /**
  * Manda uma mensagem e espera o turno inteiro; com um runtime (e uma conta), o chat passa a rodar
  * assim antes. O turno usa todos os servidores MCP da conta. Todo evento passa pelo `RecordService`
@@ -22,12 +35,13 @@ const BUSY = { code: 'busy', message: 'Este chat já está respondendo: espere o
  * turno roda. Um pedido do provedor (uma permissão, perguntas) espera a pessoa responder, e o pedido
  * com a resposta também vai para o histórico. O turno leva o que o `BriefService` diz: os MCPs e,
  * com um agente ou uma sala, o prompt, o fluxo da sala e os agentes que o líder chama; num chat
- * livre, os agentes a quem ele delega: cada tarefa roda no chat próprio do agente.
+ * livre, os agentes a quem ele delega: cada tarefa roda no chat próprio do agente. Uma conversa
+ * arquivada não começa nem retoma turno, venha de quem vier: só desarquivar volta a permitir.
  */
 export class SendService {
   constructor(
     private readonly brief: BriefService,
-    private readonly turns: TurnsRepository,
+    private readonly chats: ChatsPort,
     private readonly occupy: OccupyService,
     private readonly turn: TurnService,
   ) {}
@@ -53,6 +67,7 @@ export class SendService {
   ): Promise<Result<Promise<Result<Reply, AppError>>, AppError>> {
     if (!message.resume && message.text.trim() === '' && message.images.length === 0)
       return fail({ code: 'empty-message', message: 'Escreva uma mensagem ou anexe uma imagem.' });
+    if (this.archived(message.id)) return fail(ARCHIVED);
     // O chat fica ocupado já, antes de o brief ler o git: outra mensagem no meio recebe `busy`.
     if (!this.occupy.execute(message.id)) return fail(BUSY);
     const change =
@@ -62,11 +77,17 @@ export class SendService {
     const launch: Launch = (id, text) => this.begin({ id, text, images: [] });
     const target = await this.brief.execute(message.id, change, launch);
     if (!target.ok) {
-      this.turns.release(message.id);
+      this.chats.turns.release(message.id);
       return target;
     }
     return ok(
-      this.turn.execute(target.value, message).finally(() => this.turns.finish(message.id)),
+      this.turn.execute(target.value, message).finally(() => this.chats.turns.finish(message.id)),
     );
+  }
+
+  /** O chat está arquivado; um que não se lê segue, e o brief diz o que houve. */
+  private archived(id: string): boolean {
+    const chat = this.chats.transcripts.read(id);
+    return chat.ok && chat.value.archivedAt !== undefined;
   }
 }

@@ -14,6 +14,7 @@ import { usePlace } from '../../projects/hooks/use-place.hook';
 import type { ChatsSlot } from '../hooks/use-chat-tiles.hook';
 import { useDesk } from '../hooks/use-desk.hook';
 import { useTools } from '../hooks/use-tools.hook';
+import { FocusModeComponent } from './focus-mode.component';
 import { PanelComponent, type PanelProps } from './panel.component';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
@@ -134,6 +135,42 @@ function Harness(
   );
 }
 
+/**
+ * A seção, montada o tempo todo, e ao lado o interruptor que muda a chave do modo foco
+ * (`useFocusMode`): a troca chega à seção sem desmontá-la.
+ */
+function Focusing(props: Omit<PanelProps, 'desk' | 'place'>) {
+  return (
+    <>
+      <FocusModeComponent />
+      <Harness {...props} />
+    </>
+  );
+}
+
+/** As abas das faixas à mostra (sem as das janelas escondidas). */
+function visibleTabs(container: HTMLElement) {
+  return Array.from(
+    container.querySelectorAll<HTMLElement>('div[draggable] > button:first-child'),
+  ).filter((tab) => tab.closest('[hidden]') === null);
+}
+
+/** As abas das faixas à mostra, como `nome:page se é a da vez:se se arrasta`. */
+function stripOf(container: HTMLElement) {
+  return visibleTabs(container).map((tab) =>
+    [
+      tab.title,
+      tab.getAttribute('aria-current'),
+      tab.parentElement?.getAttribute('draggable'),
+    ].join(':'),
+  );
+}
+
+/** A aba à mostra com o nome dado. */
+function tabOf(container: HTMLElement, label: string): HTMLElement {
+  return visibleTabs(container).find((tab) => tab.title === label) ?? container;
+}
+
 const SHOP = { path: '/home/ana/loja', name: 'Loja', person: 'ana' };
 
 /** Um chat da Pessoal, que usa o navegador. */
@@ -160,6 +197,52 @@ const TAB = {
   forward: false,
   owner: { chat: 'conferir', title: 'Conferir' },
 };
+
+/**
+ * Os chats "ola" e "outro", abertos pela barra, cada um com o título `Chat <id>`: a janela desenha a
+ * faixa das abas dela, um botão de fechar e o texto `janela:<id>`, e anota cada vez que é desenhada.
+ */
+function twoChats(drawn: (string | undefined)[]): ChatsSlot {
+  return {
+    renderSection: ({ open }) => (
+      <>
+        <button onClick={() => open('ola')} type="button">
+          abrir ola
+        </button>
+        <button onClick={() => open('outro')} type="button">
+          abrir outro
+        </button>
+      </>
+    ),
+    renderWindow: (tile) => {
+      drawn.push(tile.chat);
+      return (
+        <>
+          {tile.moves?.tabs}
+          <p>{`janela:${tile.chat ?? 'nova'}`}</p>
+          <button onClick={tile.close} type="button">{`fechar ${tile.chat ?? 'nova'}`}</button>
+        </>
+      );
+    },
+    titleOf: (id) => `Chat ${id}`,
+  };
+}
+
+/**
+ * Abre "ola" e depois "outro", esperando cada janela aparecer: devolve quantas vezes as janelas
+ * tinham sido desenhadas quando "outro" começou a abrir.
+ */
+async function openTwo(
+  view: ReturnType<typeof within>,
+  drawn: readonly (string | undefined)[],
+): Promise<number> {
+  fireEvent.click(await view.findByRole('button', { name: 'abrir ola' }));
+  await view.findByText('janela:ola');
+  const before = drawn.length;
+  fireEvent.click(view.getByRole('button', { name: 'abrir outro' }));
+  await view.findByText('janela:outro');
+  return before;
+}
 
 /** Abre a galeria da pasta pessoal e espera os agentes dela. */
 async function gallery(view: ReturnType<typeof within>): Promise<void> {
@@ -340,6 +423,36 @@ describe('PanelComponent', () => {
     expect(view.getByText('janela:ola').tagName).toBe('P');
   });
 
+  test('[PANE0-BUS-U17] a chat that opens beside, and tells the name of its tab, draws the window already open only once, for the new layout; the strips show the names told', async () => {
+    mainAnswering(listed);
+    const drawn: (string | undefined)[] = [];
+    const { container } = render(
+      <Harness chats={twoChats(drawn)} collapsed={false} onConnect={() => {}} />,
+    );
+    const view = within(container);
+    const before = await openTwo(view, drawn);
+    expect(drawn.slice(before)).toStrictEqual(['ola', 'outro']);
+    expect(view.getByText('janela:ola').tagName).toBe('P');
+    expect(view.getByText('Chat ola').textContent).toBe('Chat ola');
+    expect(view.getByText('Chat outro').textContent).toBe('Chat outro');
+  });
+
+  test('[PANE0-BUS-U18] a chat window that closes draws the window still open only once, for the new layout, and its tab leaves the strips', async () => {
+    mainAnswering(listed);
+    const drawn: (string | undefined)[] = [];
+    const { container } = render(
+      <Harness chats={twoChats(drawn)} collapsed={false} onConnect={() => {}} />,
+    );
+    const view = within(container);
+    await openTwo(view, drawn);
+    const before = drawn.length;
+    fireEvent.click(view.getByRole('button', { name: 'fechar outro' }));
+    await waitFor(() => expect(view.queryByText('janela:outro')).toBe(null));
+    expect(drawn.slice(before)).toStrictEqual(['ola']);
+    expect(view.getByText('Chat ola').textContent).toBe('Chat ola');
+    expect(view.queryByText('Chat outro')).toBe(null);
+  });
+
   test('[PANE0-BUS-U09] with no account connected, the welcome asks to connect one', async () => {
     const connects: string[] = [];
     mainAnswering({ ...listed, 'connections:list': ok({ connections: [] }) });
@@ -407,5 +520,78 @@ describe('PanelComponent', () => {
     await act(() => Promise.resolve());
     expect(within(unknown.container).queryByText('used by Conferir')).toBe(null);
     expect(unknown.container.querySelector('output')?.textContent).toBe('');
+  });
+
+  test('[PANE0-BUS-U14] in focus mode only one of two windows shows, with no divider and nothing to drag; its strip has the tabs of both, and pressing one of the other window shows it; off, both are side by side again', async () => {
+    mainAnswering(listed);
+    const { container } = render(<Focusing collapsed={false} onConnect={() => {}} />);
+    const view = within(container);
+    await gallery(view);
+    fireEvent.click(view.getByRole('button', { name: 'Revisora Opus 5.5 · Vega' }));
+    await waitFor(() =>
+      expect(windowsOf(container)).toStrictEqual(['Agents and rooms', 'Revisora']),
+    );
+    expect(view.getAllByRole('separator', { name: 'Drag to resize' })).toHaveLength(1);
+    expect(stripOf(container)).toStrictEqual(['Agents and rooms:page:true', 'Revisora:page:true']);
+    fireEvent.click(view.getByRole('switch', { name: 'Focus mode' }));
+    expect(localStorage.getItem('verbo-ade.focus-mode')).toBe('on');
+    expect(windowsOf(container)).toStrictEqual(['Revisora']);
+    expect(view.queryAllByRole('separator', { name: 'Drag to resize' })).toHaveLength(0);
+    expect(stripOf(container)).toStrictEqual(['Agents and rooms::false', 'Revisora:page:false']);
+    expect(
+      Array.from(container.querySelectorAll('header'), (header) =>
+        header.getAttribute('draggable'),
+      ),
+    ).toStrictEqual(['false', 'false']);
+    fireEvent.click(tabOf(container, 'Agents and rooms'));
+    expect(windowsOf(container)).toStrictEqual(['Agents and rooms']);
+    expect(stripOf(container)).toStrictEqual(['Agents and rooms:page:false', 'Revisora::false']);
+    fireEvent.click(view.getByRole('switch', { name: 'Focus mode' }));
+    expect(localStorage.getItem('verbo-ade.focus-mode')).toBe('off');
+    expect(windowsOf(container)).toStrictEqual(['Agents and rooms', 'Revisora']);
+    expect(view.getAllByRole('separator', { name: 'Drag to resize' })).toHaveLength(1);
+  });
+
+  test('[PANE0-BUS-U15] with the section mounted, in focus mode opening shows a tab of the same window; what was typed in the tab it hid stays, the same field, also turning the mode off and on', async () => {
+    mainAnswering(listed);
+    const { container } = render(
+      <Focusing collapsed={false} onConnect={() => {}} random={() => 0} />,
+    );
+    const view = within(container);
+    fireEvent.click(view.getByRole('switch', { name: 'Focus mode' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Create a new agent' }));
+    fireEvent.change(view.getByLabelText('Agent name'), { target: { value: 'Rascunho' } });
+    const field = view.getByDisplayValue('Rascunho');
+    await gallery(view);
+    expect(windowsOf(container)).toStrictEqual(['Agents and rooms']);
+    expect(view.getByDisplayValue('Rascunho').closest('[hidden]')?.tagName).toBe('DIV');
+    fireEvent.click(view.getByRole('switch', { name: 'Focus mode' }));
+    fireEvent.click(view.getByRole('switch', { name: 'Focus mode' }));
+    fireEvent.click(tabOf(container, 'New agent'));
+    expect(view.getByDisplayValue('Rascunho').closest('[hidden]')).toBe(null);
+    expect(view.getByDisplayValue('Rascunho')).toBe(field);
+  });
+
+  test('[PANE0-BUS-U16] in focus mode a maximized window kept in the layout does not collapse the sidebar and no window maximizes; off, it is back as it was', async () => {
+    mainAnswering(listed);
+    const { container } = render(<Focusing collapsed={false} onConnect={() => {}} />);
+    const view = within(container);
+    await gallery(view);
+    fireEvent.click(view.getByRole('button', { name: 'Revisora Opus 5.5 · Vega' }));
+    await waitFor(() =>
+      expect(windowsOf(container)).toStrictEqual(['Agents and rooms', 'Revisora']),
+    );
+    fireEvent.click(view.getAllByRole('button', { name: 'Maximize' })[0] ?? container);
+    expect(windowsOf(container)).toStrictEqual(['Agents and rooms']);
+    expect(view.queryByRole('navigation', { name: 'Conversations' })).toBe(null);
+    fireEvent.click(view.getByRole('switch', { name: 'Focus mode' }));
+    expect(windowsOf(container)).toStrictEqual(['Agents and rooms']);
+    expect(view.getByRole('navigation', { name: 'Conversations' }).tagName).toBe('NAV');
+    expect(view.queryAllByRole('button', { name: 'Restore' })).toHaveLength(0);
+    expect(view.queryAllByRole('button', { name: 'Maximize' })).toHaveLength(0);
+    fireEvent.click(view.getByRole('switch', { name: 'Focus mode' }));
+    expect(view.queryByRole('navigation', { name: 'Conversations' })).toBe(null);
+    expect(view.getAllByRole('button', { name: 'Restore' })).toHaveLength(1);
+    expect(windowsOf(container)).toStrictEqual(['Agents and rooms']);
   });
 });

@@ -2,6 +2,26 @@
 
 What changed in each version of Verbo ADE, newest first. It is the same text as the **What's new** page, in the app's Settings, and as the notes of each release on GitHub.
 
+## 0.0.6 — 2026-12-12
+
+### New
+
+- **Focus mode.** In **Settings → Appearance**, focus mode shows one window at a time: opening a chat, an agent, a subagent, a sandbox or the browser adds a tab to it instead of splitting the screen. Its tab strip lists the tabs of every window, so that is where you switch. Turning it off brings back your columns, widths and maximized window as they were. It is remembered on this device and starts off.
+  - Drafts and scroll position of each chat are kept when you switch tabs.
+  - Dividers, dragging and maximizing are off while it is on.
+- **Livelier agent eyes.** The eyes of a working agent's avatar fix on a point, pause and come back with quick glances, squint a little as they focus and blink now and then; an agent asking you something looks around with curiosity. Each agent has its own rhythm, so several agents never move in sync. With reduced motion, the eyes stay still as before.
+
+### Improvements
+
+- **Opening and closing windows is lighter.** The windows already open no longer redraw their whole conversation when another one opens or closes. Opening a sixth window went from about 196 ms to about 105 ms in our measurements, and closing one from about 62 ms to about 45 ms.
+- **Steady numbers in the status bar.** CPU, RAM, limits, queues and sandbox counts keep the same width whatever their value, so the status bar and the panels no longer shift every time a reading changes.
+
+### Fixes
+
+- **A chat opens at the end and stays there.** Opening, switching or reopening a chat lands on the latest message even while images and older messages are still loading. Only your own scrolling (wheel, touch, keys or the scrollbar) moves it away from the end.
+- **Archived conversations stay archived.** An archived conversation no longer starts or resumes a turn by any path: the composer, an agent delegating or continuing it, a subagent, a trigger or the server restarting. Its composer is disabled and offers an **Unarchive** button; agents are told to start a new conversation instead.
+  - After unarchiving, a turn that was left pending resumes the next time the server starts.
+
 ## 0.0.5 — 2026-12-11
 
 ### New

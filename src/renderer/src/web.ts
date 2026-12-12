@@ -1,6 +1,6 @@
 import { verboContracts, verboEvents } from '../../shared/bridge/verbo.bridge';
 import { hostEvents } from '../../shared/contracts/host.contract';
-import { bridgeOf, type Invoke } from '../../shared/kernel/bridge';
+import { bridgeOf, type Invoke, type Subscribe } from '../../shared/kernel/bridge';
 import { Bus } from '../../shared/kernel/bus';
 import { eventReader } from '../../shared/kernel/events';
 import { WireClient } from '../../shared/kernel/wire-client';
@@ -14,7 +14,8 @@ import { WireClient } from '../../shared/kernel/wire-client';
  *
  * Junto com a ponte, o instrumento de desempenho (docs/desempenho.md), que só existe neste modo: os
  * commits do React, as long tasks, as chamadas da ponte, os eventos recebidos e a duração dos eventos
- * de entrada, lidos e zerados pela propriedade global `__verboPerf`.
+ * de entrada, lidos e zerados pela propriedade global `__verboPerf`; e o que está vivo agora (as
+ * assinaturas da ponte, os timers pendentes e os observers ativos), que o `reset()` não zera.
  */
 
 /** A propriedade global com as leituras do instrumento: `read()` e `reset()`. */
@@ -58,11 +59,22 @@ interface Commit {
   frame: number | null;
 }
 
-/** Quantas vezes um componente montou e atualizou, pelo nome. */
+/**
+ * Quantas vezes um componente montou e atualizou, pelo nome, e quantas das atualizações foram de um
+ * que já estava montado antes do último `reset()` (o que já estava na tela e rendeu de novo).
+ */
 interface Renders {
   mounts: number;
   updates: number;
+  beforeReset: number;
 }
+
+/** Os observers do navegador que o instrumento acompanha: os criados com `observe`, sem `disconnect`. */
+const OBSERVERS = {
+  ResizeObserver: ResizeObserver.prototype,
+  IntersectionObserver: IntersectionObserver.prototype,
+  MutationObserver: MutationObserver.prototype,
+};
 
 /** Um intervalo medido pelo navegador: uma long task ou um evento de entrada. */
 interface Span {
@@ -83,10 +95,36 @@ const probe = {
   calls: new Map<string, number>(),
   events: new Map<string, number>(),
   lcp: 0,
+  /** Quando cada componente montou (o fiber dele): as atualizações de quem montou antes do `reset()`. */
+  births: new WeakMap<Fiber, number>(),
+  /** As assinaturas da ponte abertas agora, pelo canal. */
+  subscriptions: new Map<string, number>(),
+  /** Os `setInterval` ativos e os `setTimeout` ainda não disparados nem cancelados, pelo id. */
+  intervals: new Set<number>(),
+  timeouts: new Set<number>(),
+  /** Os observers com `observe` e sem `disconnect` ainda vivos, pelo tipo; e quais são. */
+  observers: new Map<string, number>(),
+  observing: new WeakSet<object>(),
 };
 
 function tally(counts: Map<string, number>, key: string): void {
   counts.set(key, (counts.get(key) ?? 0) + 1);
+}
+
+function untally(counts: Map<string, number>, key: string): void {
+  const left = (counts.get(key) ?? 0) - 1;
+  if (left > 0) counts.set(key, left);
+  else counts.delete(key);
+}
+
+/** Quando o componente montou: o fiber e o par dele (o de antes) dividem o mesmo instante. */
+function bornAt(fiber: Fiber): number {
+  const born =
+    probe.births.get(fiber) ??
+    (fiber.alternate === null ? undefined : probe.births.get(fiber.alternate)) ??
+    0;
+  probe.births.set(fiber, born);
+  return born;
 }
 
 /** O nome de um componente: o `displayName` (o de um `forwardRef` também) ou o nome da função. */
@@ -102,9 +140,14 @@ function counted(fiber: Fiber, mounted: boolean): string | null {
   if (!FUNCTION_TAGS.has(fiber.tag)) return null;
   if (!mounted && (fiber.flags & PERFORMED_WORK) === 0) return null;
   const name = nameOf(fiber.type);
-  const renders = probe.renders.get(name) ?? { mounts: 0, updates: 0 };
-  if (mounted) renders.mounts += 1;
-  else renders.updates += 1;
+  const renders = probe.renders.get(name) ?? { mounts: 0, updates: 0, beforeReset: 0 };
+  if (mounted) {
+    renders.mounts += 1;
+    probe.births.set(fiber, performance.now());
+  } else {
+    renders.updates += 1;
+    if (bornAt(fiber) < probe.since) renders.beforeReset += 1;
+  }
   probe.renders.set(name, renders);
   return name;
 }
@@ -228,6 +271,96 @@ function observeBrowser(): void {
   });
 }
 
+/** O timer saiu: disparou (o `setTimeout`) ou foi cancelado (qualquer um dos dois, pelo id). */
+function cleared(id: number | undefined): void {
+  if (id === undefined) return;
+  probe.timeouts.delete(id);
+  probe.intervals.delete(id);
+}
+
+/**
+ * Envolve os timers globais antes de o app carregar: cada `setInterval` fica contado até ser
+ * cancelado, e cada `setTimeout` até disparar ou ser cancelado. O resto segue igual ao do navegador.
+ */
+function watchTimers(): void {
+  const native = {
+    setTimeout: window.setTimeout,
+    setInterval: window.setInterval,
+    clearTimeout: window.clearTimeout,
+    clearInterval: window.clearInterval,
+  };
+  Reflect.set(window, 'setTimeout', (handler: TimerHandler, ms?: number, ...args: unknown[]) => {
+    if (typeof handler !== 'function')
+      return Reflect.apply(native.setTimeout, window, [handler, ms]);
+    const id: number = Reflect.apply(native.setTimeout, window, [
+      (...given: unknown[]) => {
+        probe.timeouts.delete(id);
+        Reflect.apply(handler, window, given);
+      },
+      ms,
+      ...args,
+    ]);
+    probe.timeouts.add(id);
+    return id;
+  });
+  Reflect.set(window, 'setInterval', (...args: unknown[]) => {
+    const id: number = Reflect.apply(native.setInterval, window, args);
+    probe.intervals.add(id);
+    return id;
+  });
+  Reflect.set(window, 'clearTimeout', (id?: number) => {
+    cleared(id);
+    Reflect.apply(native.clearTimeout, window, [id]);
+  });
+  Reflect.set(window, 'clearInterval', (id?: number) => {
+    cleared(id);
+    Reflect.apply(native.clearInterval, window, [id]);
+  });
+}
+
+/**
+ * Envolve o `observe` e o `disconnect` de cada observer: o primeiro `observe` o conta, o `disconnect`
+ * o tira. Um observer que a coleta de lixo levou sem `disconnect` (o alvo saiu da página) também sai:
+ * conta o que está vivo agora.
+ */
+function watchObservers(): void {
+  const collected = new FinalizationRegistry<string>((kind) => untally(probe.observers, kind));
+  Object.entries(OBSERVERS).forEach(([kind, prototype]) => {
+    const observing: unknown = Reflect.get(prototype, 'observe');
+    const disconnect: unknown = Reflect.get(prototype, 'disconnect');
+    if (typeof observing !== 'function' || typeof disconnect !== 'function') return;
+    Reflect.set(prototype, 'observe', function watched(this: object, ...args: unknown[]): unknown {
+      if (!probe.observing.has(this)) {
+        probe.observing.add(this);
+        tally(probe.observers, kind);
+        collected.register(this, kind, this);
+      }
+      return Reflect.apply(observing, this, args);
+    });
+    Reflect.set(prototype, 'disconnect', function unwatched(this: object): unknown {
+      if (probe.observing.delete(this)) {
+        untally(probe.observers, kind);
+        collected.unregister(this);
+      }
+      return Reflect.apply(disconnect, this, []);
+    });
+  });
+}
+
+/** Cada assinatura da ponte, contada pelo canal enquanto está aberta (sair duas vezes conta uma). */
+function watchedSubscribe(subscribe: Subscribe): Subscribe {
+  return (channel, listener) => {
+    tally(probe.subscriptions, channel);
+    const leave = subscribe(channel, listener);
+    const open = { now: true };
+    return () => {
+      if (open.now) untally(probe.subscriptions, channel);
+      open.now = false;
+      leave();
+    };
+  };
+}
+
 /** As leituras desde o último `reset()` (ou desde o início da página), em JSON. */
 function readings(): Record<string, unknown> {
   const fcp = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null;
@@ -241,6 +374,9 @@ function readings(): Record<string, unknown> {
     inputs: probe.inputs.filter((input) => input.start >= probe.since),
     calls: Object.fromEntries(probe.calls),
     events: Object.fromEntries(probe.events),
+    liveSubscriptions: Object.fromEntries(probe.subscriptions),
+    pendingTimers: { intervals: probe.intervals.size, timeouts: probe.timeouts.size },
+    liveObservers: Object.fromEntries(probe.observers),
   };
 }
 
@@ -254,6 +390,8 @@ function reset(): void {
 
 hookReact();
 observeBrowser();
+watchTimers();
+watchObservers();
 Object.defineProperty(window, PROBE, { value: { read: readings, reset } });
 
 const token = document.querySelector('meta[name="verbo-gateway"]')?.getAttribute('content') ?? '';
@@ -294,5 +432,5 @@ const invoke: Invoke = (channel, input) => {
 };
 
 Object.defineProperty(window, 'verbo', {
-  value: bridgeOf(verboContracts, invoke, bus.subscribe),
+  value: bridgeOf(verboContracts, invoke, watchedSubscribe(bus.subscribe)),
 });

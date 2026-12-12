@@ -179,7 +179,7 @@ function world(
       ),
     ),
   );
-  return { resume, launch, launched };
+  return { resume, launch, launched, transcripts };
 }
 
 /** Um turno que nem começa: o chat está ocupado. */
@@ -313,5 +313,42 @@ describe('ContinueService', () => {
     const empty: Chat = { ...FREE, id: 'vazio', project: '/repos/outro' };
     expect(resume.execute(room, refusing)).toStrictEqual({ ok: true, value: null });
     expect(resume.execute(empty, refusing)).toStrictEqual({ ok: true, value: null });
+  });
+
+  test('[CONTIN-BUS-U06] an archived conversation is not in the list', () => {
+    const { resume, launch, transcripts } = world();
+    transcripts.save({ ...chat('arquivada', 'dev', '27', 'livre'), archivedAt: AT });
+    const tool = toolOf(resume.execute(FREE, launch));
+    expect(tool?.description.split('\n\n').slice(2)).toStrictEqual([
+      [
+        'Conversas que você pode retomar (conversation), das mais novas para as mais antigas:',
+        '- `rodando`: Revisor — sem título · trabalhando agora',
+        '- `caiu`: Dev — sem título · parou no meio de um turno · branch verbo/busca',
+        '- `pronta`: Dev — "Busca por CEP" · terminou o último turno',
+        '- `quebrou`: Revisor — sem título · parou com erro',
+        '- `sem-nada`: Dev — sem título · ainda sem mensagens',
+      ].join('\n'),
+    ]);
+  });
+
+  test('[CONTIN-BUS-U07] a place with only archived conversations has no tool', () => {
+    const { resume, launch, transcripts } = world();
+    transcripts.save({
+      ...chat('guardada', 'dev', '27'),
+      project: '/repos/arquivo',
+      archivedAt: AT,
+    });
+    const place: Chat = { ...FREE, id: 'vazio', project: '/repos/arquivo' };
+    expect(resume.execute(place, launch)).toStrictEqual({ ok: true, value: null });
+  });
+
+  test('[CONTIN-BUS-U08] an archived conversation is not resumed, and the agent is told to start a new one', async () => {
+    const { resume, launch, launched, transcripts } = world();
+    transcripts.save({ ...chat('arquivada', 'dev', '27', 'livre'), archivedAt: AT });
+    const tool = toolOf(resume.execute(FREE, launch));
+    expect(await tool?.start({ conversation: 'arquivada', message: 'Continue.' })).toBe(
+      'A conversa arquivada está arquivada e não pode ser retomada: para continuar o trabalho, use delegate sem `conversation` para começar uma conversa nova.',
+    );
+    expect(launched).toStrictEqual([]);
   });
 });

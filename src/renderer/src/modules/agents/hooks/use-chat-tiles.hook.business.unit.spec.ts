@@ -2,24 +2,47 @@ import { act, renderHook } from '@testing-library/react';
 import { useReducer } from 'react';
 import { describe, expect, test } from 'vitest';
 import { useChatTiles } from './use-chat-tiles.hook';
-import { tilesReducer } from '../reducers/tiles.reducer';
+import { tilesReducer, type TilesState } from '../reducers/tiles.reducer';
 import { useTiles } from './use-tiles.hook';
 
-/** Uma mesa só, guardada aqui, nas boas-vindas: a vista dela muda pelo layout. */
-function useDeskTiles() {
-  const [state, dispatch] = useReducer(tilesReducer, {
-    columns: [['w0']],
-    frames: { w0: { tabs: ['t0'], active: 't0' } },
-    contexts: { t0: { kind: 'welcome' } },
-    next: 1,
-  });
-  return useTiles(state, dispatch);
+/** Uma janela só, nas boas-vindas. */
+const WELCOME: TilesState = {
+  columns: [['w0']],
+  frames: { w0: { tabs: ['t0'], active: 't0' } },
+  contexts: { t0: { kind: 'welcome' } },
+  next: 1,
+};
+
+/** Duas janelas lado a lado, cada uma com um chat da loja, a da direita em foco. */
+const PAIR: TilesState = {
+  columns: [['w0'], ['w1']],
+  frames: { w0: { tabs: ['t0'], active: 't0' }, w1: { tabs: ['t1'], active: 't1' } },
+  contexts: {
+    t0: { kind: 'chat', slug: 'um', project: '/loja' },
+    t1: { kind: 'chat', slug: 'dois', project: '/loja' },
+  },
+  next: 2,
+  focused: 'w1',
+};
+
+/** Uma mesa só, guardada aqui (nas boas-vindas, sem outra): a vista dela muda pelo layout. */
+function useDeskTiles(start: TilesState, single: boolean) {
+  const [state, dispatch] = useReducer(tilesReducer, start);
+  return useTiles(state, dispatch, single);
 }
 
-/** As janelas de verdade e os chats entre elas. */
-function useBoth() {
-  const tiles = useDeskTiles();
+/** As janelas de verdade e os chats entre elas (no modo foco, com `single`). */
+function useBoth(start: TilesState = WELCOME, single = false) {
+  const tiles = useDeskTiles(start, single);
   return { tiles, chats: useChatTiles(tiles) };
+}
+
+/** Se o chat da aba à mostra de cada janela conta como visto. */
+function seenOf(result: { readonly current: ReturnType<typeof useBoth> }) {
+  return result.current.tiles.columns.flat().map((tile) => {
+    const tab = tile.tabs.find(({ id }) => id === tile.active);
+    return tab && result.current.chats.tileOf(tab, tile.id)?.shown;
+  });
 }
 
 /** A primeira janela e a aba à mostra nela, como uma janela de chat a recebe. */
@@ -55,7 +78,7 @@ describe('useChatTiles', () => {
     expect(firstOf(result)?.chat).toBe(undefined);
     act(() => firstOf(result)?.opened('nasceu'));
     expect(result.current.chats.openedIn([undefined])).toStrictEqual(['nasceu']);
-    act(() => firstOf(result)?.toggleMaximize());
+    act(() => firstOf(result)?.toggleMaximize?.());
     expect(result.current.tiles.maximized).toBe('w0');
     act(() => firstOf(result)?.close());
     expect(shownOf(result)).toStrictEqual([[{ id: 'w1', context: { kind: 'welcome' } }]]);
@@ -81,7 +104,7 @@ describe('useChatTiles', () => {
   test('[AGCHTH-BUS-U05] a chat shows the app browser in its own window, restoring a maximized one', () => {
     const { result } = renderHook(() => useBoth());
     act(() => result.current.chats.open('um'));
-    act(() => firstOf(result)?.toggleMaximize());
+    act(() => firstOf(result)?.toggleMaximize?.());
     act(() => firstOf(result)?.browse?.());
     expect(result.current.tiles.maximized).toBe(undefined);
     expect(result.current.tiles.columns.flat().map((one) => one.context.kind)).toStrictEqual([
@@ -102,12 +125,37 @@ describe('useChatTiles', () => {
   test('[AGCHTH-BUS-U07] a chat opens another (its subagent) in a window beside it, splitting the screen even from a maximized one', () => {
     const { result } = renderHook(() => useBoth());
     act(() => result.current.chats.open('ola', '/loja'));
-    act(() => firstOf(result)?.toggleMaximize());
+    act(() => firstOf(result)?.toggleMaximize?.());
     act(() => firstOf(result)?.openBeside?.('parte'));
     expect(result.current.tiles.maximized).toBe(undefined);
     expect(shownOf(result)).toStrictEqual([
       [{ id: 'w0', context: { kind: 'chat', slug: 'ola', project: '/loja' } }],
       [{ id: 'w1', context: { kind: 'chat', slug: 'parte', project: '/loja' } }],
     ]);
+  });
+
+  test('[AGCHTH-BUS-U08] in focus mode, only the chat of the window shown alone counts as shown, and no window maximizes', () => {
+    const focused = renderHook(() => useBoth(PAIR, true)).result;
+    expect(seenOf(focused)).toStrictEqual([false, true]);
+    expect(firstOf(focused)?.toggleMaximize).toBe(undefined);
+    const split = renderHook(() => useBoth(PAIR)).result;
+    expect(seenOf(split)).toStrictEqual([true, true]);
+  });
+
+  test('[AGCHTH-BUS-U09] in focus mode, a subagent and the browser open as tabs in view of the window alone, keeping the maximized one', () => {
+    const { result } = renderHook(() => useBoth({ ...PAIR, maximized: 'w0' }, true));
+    act(() => firstOf(result)?.openBeside?.('parte'));
+    expect(result.current.tiles.maximized).toBe('w0');
+    expect(shownOf(result)).toStrictEqual([
+      [{ id: 'w0', context: { kind: 'chat', slug: 'parte', project: '/loja' } }],
+      [{ id: 'w1', context: { kind: 'chat', slug: 'dois', project: '/loja' } }],
+    ]);
+    act(() => firstOf(result)?.browse?.());
+    expect(result.current.tiles.maximized).toBe('w0');
+    expect(result.current.tiles.columns.flat().map((one) => one.context.kind)).toStrictEqual([
+      'browser',
+      'chat',
+    ]);
+    expect(result.current.tiles.tabs.map((tab) => tab.id)).toStrictEqual(['t0', 't2', 't3', 't1']);
   });
 });

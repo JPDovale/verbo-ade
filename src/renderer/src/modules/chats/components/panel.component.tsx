@@ -208,6 +208,7 @@ export function PanelComponent({
       library={library}
       live={session}
       shown={shown}
+      task={task}
       thread={thread}
       tile={tile}
     />

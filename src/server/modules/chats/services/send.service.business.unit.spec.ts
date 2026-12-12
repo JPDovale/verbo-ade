@@ -5,6 +5,7 @@ import { CancelService } from '../../tests/services/cancel.service';
 import { LocateService } from '../../tests/services/locate.service';
 import { GuardService } from '../../sandboxes/services/guard.service';
 import { DispatchService } from './dispatch.service';
+import { TaskService } from './task.service';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BriefService } from './brief.service';
@@ -211,6 +212,14 @@ const GITHUB: McpServer = {
   env: { GITHUB_TOKEN: 'ghp-1' },
 };
 
+/** O chat `c1` arquivado, e a recusa de mandar a ele. */
+const SHELVED = { id: 'c1', title: '', runtime: CODEX, createdAt: AT, archivedAt: AT };
+const ARCHIVED = fail({
+  code: 'archived',
+  message:
+    'Esta conversa está arquivada: desarquive-a para continuar, ou comece uma conversa nova.',
+});
+
 /** O que o provedor recebe ao retomar um turno interrompido na mesma sessão. */
 const CONTINUE =
   'Your previous turn was interrupted because the Verbo server stopped (for example, the machine restarted). Continue the task from where you stopped. Check the current state first and do not redo work that is already done.';
@@ -293,7 +302,7 @@ function world(
       ),
       new MemberService(cast),
     ),
-    turns,
+    { turns, transcripts },
     new OccupyService(turns, new DeadlineService(), new ChatStopService(turns)),
     new TurnService(
       new RecordService(
@@ -756,5 +765,47 @@ describe('SendService', () => {
         '## Onde você trabalha\n\nEsta conversa trabalha numa worktree do projeto, em `/sandboxes/busca-t2`, na branch `verbo/busca-t1`. Trabalhe nela; não mexa na pasta original do projeto nem em outras branches. Os agentes que você chamar trabalham nesta mesma cópia.\n\nOs arquivos fora do git (as dependências, um `.env`) podem não estar nela: instale ou crie o que precisar.',
     });
     expect(tools?.length).toBe(3);
+  });
+
+  test('[CHSNDS-BUS-U19] an archived chat refuses the message before it is busy, and nothing is recorded or run', async () => {
+    const { codex, turns, transcripts, send } = world();
+    transcripts.save(SHELVED);
+    const evaluated: string[] = [];
+    const tasks = new TaskService(
+      { execute: (id, first) => first.finally(() => evaluated.push(id)) },
+      transcripts,
+    );
+    expect(await send.execute({ id: 'c1', text: 'oi', images: [] })).toStrictEqual(ARCHIVED);
+    const flow = await send.execute({ id: 'c1', text: 'oi', images: [], flow: true }, tasks);
+    expect(flow).toStrictEqual(ARCHIVED);
+    expect(turns.isRunning('c1')).toBe(false);
+    expect(codex.calls).toStrictEqual([]);
+    expect(evaluated).toStrictEqual([]);
+    expect(transcripts.events(SHELVED)).toStrictEqual(ok([]));
+  });
+
+  test('[CHSNDS-BUS-U20] an archived chat is not resumed either', async () => {
+    const { codex, turns, transcripts, send } = world();
+    transcripts.save(SHELVED);
+    const resumed = await send.execute({ id: 'c1', text: 'Liste', images: [], resume: true });
+    expect(resumed).toStrictEqual(ARCHIVED);
+    expect(turns.isRunning('c1')).toBe(false);
+    expect(codex.calls).toStrictEqual([]);
+  });
+
+  test('[CHSNDS-BUS-U21] an empty message to an archived chat is still refused as empty', async () => {
+    const { transcripts, send } = world();
+    transcripts.save(SHELVED);
+    const refused = await send.execute({ id: 'c1', text: ' ', images: [] });
+    expect(!refused.ok && refused.error.code).toBe('empty-message');
+  });
+
+  test('[CHSNDS-BUS-U22] a chat that does not exist fails as before, and the chat is free again', async () => {
+    const { codex, turns, transcripts, send } = world();
+    const missing = transcripts.read('sumido');
+    expect(await send.execute({ id: 'sumido', text: 'oi', images: [] })).toStrictEqual(missing);
+    expect(missing.ok).toBe(false);
+    expect(turns.isRunning('sumido')).toBe(false);
+    expect(codex.calls).toStrictEqual([]);
   });
 });

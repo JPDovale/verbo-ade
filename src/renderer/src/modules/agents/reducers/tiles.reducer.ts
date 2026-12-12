@@ -44,8 +44,16 @@ export interface TilesState {
 type Arranging =
   /** Troca o que uma aba mostra. */
   | { readonly type: 'show'; readonly tab: string; readonly context: Context }
-  /** Abre algo sem perder o que está aberto. */
-  | { readonly type: 'open'; readonly context: Context }
+  /**
+   * Abre algo sem perder o que está aberto; com `single` (o modo foco), sem nunca dividir a tela;
+   * com `behind`, numa aba por trás, sem trocar o que está à mostra.
+   */
+  | {
+      readonly type: 'open';
+      readonly context: Context;
+      readonly single?: boolean | undefined;
+      readonly behind?: boolean | undefined;
+    }
   /** Fecha uma aba; a janela sem abas sai; sem nenhuma janela, voltam as boas-vindas. */
   | { readonly type: 'close'; readonly tab: string }
   /** Põe uma aba à mostra na janela dela. */
@@ -216,17 +224,20 @@ function split(state: TilesState, context: Context): TilesState {
   };
 }
 
-/** Uma aba nova, à mostra, no fim da janela. */
-function added(state: TilesState, id: string, context: Context): TilesState {
+/** Uma aba nova no fim da janela: à mostra (e a janela em foco), ou por trás, sem trocar nada. */
+function added(state: TilesState, id: string, context: Context, behind = false): TilesState {
   const frame = state.frames[id];
   if (!frame) return split(state, context);
   const tab = `t${state.next}`;
   return {
     ...state,
-    frames: { ...state.frames, [id]: { tabs: [...frame.tabs, tab], active: tab } },
+    frames: {
+      ...state.frames,
+      [id]: { tabs: [...frame.tabs, tab], active: behind ? frame.active : tab },
+    },
     contexts: { ...state.contexts, [tab]: context },
     next: state.next + 1,
-    focused: id,
+    focused: behind ? state.focused : id,
   };
 }
 
@@ -234,21 +245,30 @@ function added(state: TilesState, id: string, context: Context): TilesState {
  * Abre algo sem perder o que está aberto: se já está numa aba, ela volta à mostra; senão, no lugar
  * das boas-vindas (ou do rascunho da mesma criação); senão, numa janela nova à direita, se todas as
  * colunas couberem com folga (até três); senão, numa aba nova da janela em que a pessoa mexeu por
- * último. Uma janela embaixo da outra só quando a pessoa arrasta: sozinha, a tela não empilha.
+ * último. Uma janela embaixo da outra só quando a pessoa arrasta: sozinha, a tela não empilha. Com
+ * `single`, nunca divide: abre numa aba nova da janela que recebe as abas. Com `behind`, abre numa
+ * aba no fim dessa janela, sem trocar a da vez nem o foco (já aberto, nada muda).
  */
-function opened(state: TilesState, context: Context): TilesState {
+function opened(state: TilesState, action: Extract<Arranging, { type: 'open' }>): TilesState {
+  const { context } = action;
   const tabs = allTabs(state);
   const open = tabs.find((tab) => same(contextOf(state, tab), context));
+  const target = receiver(state);
+  if (action.behind && target !== undefined)
+    return open ? state : added(state, target, context, true);
   if (open) return selected(state, open);
   const reused =
     tabs.find((tab) => drafting(context) && contextOf(state, tab).kind === context.kind) ??
     tabs.find((tab) => contextOf(state, tab).kind === 'welcome');
   if (reused)
     return selected({ ...state, contexts: { ...state.contexts, [reused]: context } }, reused);
-  const target = receiver(state);
-  if (target === undefined || (state.maximized === undefined && fits(state)))
-    return split(state, context);
+  if (target === undefined || splits(state, action.single)) return split(state, context);
   return added(state, target, context);
+}
+
+/** Se o que abre vai para uma janela nova: fora do modo foco, sem maximizada e se ela cabe. */
+function splits(state: TilesState, single: boolean | undefined): boolean {
+  return !single && state.maximized === undefined && fits(state);
 }
 
 /** As colunas sem a janela, e o resto do estado sem ela; sem nenhuma janela, as boas-vindas. */
@@ -380,7 +400,7 @@ function arranged(state: TilesState, action: Arranging): TilesState {
     case 'show':
       return { ...state, contexts: { ...state.contexts, [action.tab]: action.context } };
     case 'open':
-      return opened(state, action.context);
+      return opened(state, action);
     case 'close':
       return closed(state, action.tab);
     case 'select':

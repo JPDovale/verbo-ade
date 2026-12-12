@@ -119,6 +119,7 @@ export const ptCatalog: Wording = {
   unfoldRoom: 'Mostrar quem trabalha para ela',
   conversations: (count) => `×${String(count)}`,
   unarchiveChat: 'Desarquivar',
+  archivedComposer: 'Esta conversa está arquivada: desarquive para continuar ou comece uma nova.',
   archiveBusy: 'Ainda trabalhando: espere ou interrompa antes de arquivar',
   room: (name) => `Sala ${name}`,
   stopAgent: (name) => `Parar ${name}`,

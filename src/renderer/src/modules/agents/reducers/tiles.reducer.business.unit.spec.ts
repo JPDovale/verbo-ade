@@ -57,6 +57,19 @@ const moveTab = (tab: string, target: string, drop: Drop): TilesAction => ({
   drop,
 });
 const chat = (slug: string): TilesAction => open({ kind: 'chat', slug });
+/** Abre um chat no modo foco, sem nunca dividir a tela. */
+const single = (slug: string): TilesAction => ({
+  type: 'open',
+  context: { kind: 'chat', slug },
+  single: true,
+});
+/** Abre algo numa aba por trás, sem trocar o que está à mostra. */
+const behind = (context: Context): TilesAction => ({
+  type: 'open',
+  context,
+  single: true,
+  behind: true,
+});
 
 describe('tilesReducer', () => {
   test('[TILES-BUS-U01] opening takes the welcome, and then never takes the place of what is open', () => {
@@ -276,5 +289,54 @@ describe('tilesReducer', () => {
     const state = play(measure(roomFor(2), 900), chat('um'));
     expect(tilesReducer(state, measure(roomFor(2), 900))).toBe(state);
     expect(tilesReducer(state, focus('w0'))).toBe(state);
+  });
+
+  test('[TILES-BUS-U21] in focus mode, opening on a wide stage never splits: it becomes a tab, in view, of the window in use', () => {
+    const state = play(measure(roomFor(3)), chat('um'), chat('dois'), single('tres'));
+    expect(layoutOf(state)).toStrictEqual([['t0:chat:um @t0'], ['t1:chat:dois t2:chat:tres @t2']]);
+    expect(state.focused).toBe('w1');
+    expect(state.widths).toBe(undefined);
+    const focused = [focus('w0'), single('quatro')].reduce(tilesReducer, state);
+    expect(layoutOf(focused)).toStrictEqual([
+      ['t0:chat:um t3:chat:quatro @t3'],
+      ['t1:chat:dois t2:chat:tres @t2'],
+    ]);
+  });
+
+  test('[TILES-BUS-U22] in focus mode, opening takes the welcome, and what is open in another window comes back in view there, that window in use', () => {
+    const first = play(measure(roomFor(3)), single('um'));
+    expect(layoutOf(first)).toStrictEqual([['t0:chat:um @t0']]);
+    const state = [chat('dois'), focus('w0'), single('tres'), single('dois')].reduce(
+      tilesReducer,
+      first,
+    );
+    expect(layoutOf(state)).toStrictEqual([['t0:chat:um t2:chat:tres @t2'], ['t1:chat:dois @t1']]);
+    expect(state.focused).toBe('w1');
+  });
+
+  test('[TILES-BUS-U23] in focus mode, with a window maximized, a new thing becomes a tab of it', () => {
+    const state = play(chat('um'), chat('dois'), maximize('w0'), focus('w1'), single('tres'));
+    expect(layoutOf(state)).toStrictEqual([['t0:chat:um t2:chat:tres @t2'], ['t1:chat:dois @t1']]);
+    expect(state.maximized).toBe('w0');
+    expect(state.focused).toBe('w0');
+  });
+
+  test('[TILES-BUS-U24] opening behind adds a tab at the end of the window in use, without changing the one in view nor the focus', () => {
+    const state = play(measure(roomFor(3)), chat('um'), chat('dois'), focus('w0'));
+    const browsed = tilesReducer(state, behind({ kind: 'browser' }));
+    expect(layoutOf(browsed)).toStrictEqual([['t0:chat:um t2:browser @t0'], ['t1:chat:dois @t1']]);
+    expect(browsed.focused).toBe('w0');
+    expect(browsed.next).toBe(3);
+    const maximized = play(chat('um'), chat('dois'), maximize('w1'), focus('w0'));
+    const hidden = tilesReducer(maximized, behind({ kind: 'browser' }));
+    expect(layoutOf(hidden)).toStrictEqual([['t0:chat:um @t0'], ['t1:chat:dois t2:browser @t1']]);
+    expect(hidden.focused).toBe('w0');
+    expect(hidden.maximized).toBe('w1');
+  });
+
+  test('[TILES-BUS-U25] opening behind what is already open changes nothing, even in another window', () => {
+    const state = play(chat('um'), chat('dois'), focus('w0'));
+    expect(tilesReducer(state, behind({ kind: 'chat', slug: 'dois' }))).toBe(state);
+    expect(tilesReducer(state, behind({ kind: 'chat', slug: 'um' }))).toBe(state);
   });
 });
