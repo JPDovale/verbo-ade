@@ -29,7 +29,7 @@ describe('StatusItem', () => {
     ]);
     expect(item.textContent).toBe('Testes9912pulso');
     expect(item.children[2]?.className).toBe(
-      'shrink-0 rounded-sm bg-line px-1 text-left tabular-nums text-text',
+      'shrink-0 rounded-sm bg-line px-1 text-center tabular-nums text-text',
     );
     expect(item.children[3]?.className).toBe('flex shrink-0 items-center gap-2 text-faint');
     fireEvent.click(item);
@@ -44,7 +44,7 @@ describe('StatusItem', () => {
     expect(item.textContent).toBe('Sandboxes990');
     expect(item.children).toHaveLength(3);
     expect(item.children[2]?.className).toBe(
-      'shrink-0 rounded-sm bg-line px-1 text-left tabular-nums text-faint',
+      'shrink-0 rounded-sm bg-line px-1 text-center tabular-nums text-faint',
     );
   });
 
@@ -67,12 +67,12 @@ describe('StatusItem', () => {
       'grid grid-cols-1',
     );
     expect(within(item).getByText('2').className).toBe(
-      'shrink-0 rounded-sm bg-line px-1 text-left tabular-nums text-text',
+      'shrink-0 rounded-sm bg-line px-1 text-center tabular-nums text-text',
     );
     expect(item.children[3]?.className).toBe('flex shrink-0 items-center gap-2 text-faint');
   });
 
-  test('[STITEM-BUS-U04] from 0 to 99 the count keeps the width of two digits, held by a hidden 99 that is not read, the number at the start of its box: what comes after does not move', () => {
+  test('[STITEM-BUS-U04] from 0 to 99 the count keeps the width of two digits, held by a hidden 99 that is not read, the number centred in its pill: what comes after does not move', () => {
     const zero = render(<StatusItem count={0} icon="lab" label="Testes" onPress={() => {}} />);
     const nine = render(<StatusItem count={9} icon="lab" label="Testes" onPress={() => {}} />);
     const twelve = render(<StatusItem count={12} icon="lab" label="Testes" onPress={() => {}} />);
@@ -86,10 +86,10 @@ describe('StatusItem', () => {
       '<span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>12',
     );
     expect(within(nine.container).getByText('9').className).toBe(
-      'shrink-0 rounded-sm bg-line px-1 text-left tabular-nums text-text',
+      'shrink-0 rounded-sm bg-line px-1 text-center tabular-nums text-text',
     );
     expect(within(twelve.container).getByText('12').className).toBe(
-      'shrink-0 rounded-sm bg-line px-1 text-left tabular-nums text-text',
+      'shrink-0 rounded-sm bg-line px-1 text-center tabular-nums text-text',
     );
   });
 });
