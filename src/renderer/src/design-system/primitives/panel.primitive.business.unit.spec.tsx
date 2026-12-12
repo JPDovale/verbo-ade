@@ -76,6 +76,7 @@ describe('Panel', () => {
     Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
     observed.forEach((grow) => grow());
     expect(main?.scrollTop).toBe(900);
+    fireEvent.wheel(main ?? document, { deltaY: -800 });
     fireEvent.scroll(main ?? document, { target: { scrollTop: 100 } });
     Object.defineProperty(main, 'scrollHeight', { value: 1500, configurable: true });
     observed.forEach((grow) => grow());
@@ -143,6 +144,7 @@ describe('Panel', () => {
     const main = container.querySelector('main');
     Object.defineProperty(main, 'scrollHeight', { value: 900, configurable: true });
     Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    fireEvent.wheel(main ?? document, { deltaY: -800 });
     fireEvent.scroll(main ?? document, { target: { scrollTop: 100 } });
     rerender(
       <Panel follow>
@@ -267,5 +269,354 @@ describe('Panel', () => {
     );
     expect(container.querySelector('main')?.scrollTop).not.toBe(0);
     expect(container.querySelector('main')?.scrollTop).toBe(900);
+  });
+
+  test('[PANEL-BUS-U11] following, the height growing in steps after the first scroll (the images loading) ends at the end', () => {
+    const observed: (() => void)[] = [];
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(() => callback([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    const { container } = render(
+      <Panel follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const main = container.querySelector('main');
+    Object.defineProperty(main, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(900);
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 600 } });
+    Object.defineProperty(main, 'scrollHeight', { value: 1400, configurable: true });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(1400);
+    Object.defineProperty(main, 'scrollHeight', { value: 2100, configurable: true });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(2100);
+  });
+
+  test('[PANEL-BUS-U12] a scroll the reader did not make (the browser anchoring, the list keeping its place), even 48px or more from the end, never lets go of it: the next growth goes back to the end', () => {
+    const observed: (() => void)[] = [];
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(() => callback([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    const { container } = render(
+      <Panel follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const main = container.querySelector('main');
+    Object.defineProperty(main, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    observed.forEach((grow) => grow());
+    Object.defineProperty(main, 'scrollHeight', { value: 1500, configurable: true });
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 700 } });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(1500);
+  });
+
+  test('[PANEL-BUS-U13] the reader rolling the wheel up and the scroll it makes let go of the end: the next growth does not move it', () => {
+    const observed: (() => void)[] = [];
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(() => callback([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    const { container } = render(
+      <Panel follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const main = container.querySelector('main');
+    Object.defineProperty(main, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    observed.forEach((grow) => grow());
+    fireEvent.wheel(main ?? document, { deltaY: -300 });
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 300 } });
+    Object.defineProperty(main, 'scrollHeight', { value: 1500, configurable: true });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(300);
+  });
+
+  test('[PANEL-BUS-U14] one gesture lasts through the scrolls it makes (the inertia): the first still near the end, the next one away from it lets go', () => {
+    const observed: (() => void)[] = [];
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(() => callback([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    const { container } = render(
+      <Panel follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const main = container.querySelector('main');
+    Object.defineProperty(main, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    observed.forEach((grow) => grow());
+    fireEvent.wheel(main ?? document, { deltaY: -300 });
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 580 } });
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 300 } });
+    Object.defineProperty(main, 'scrollHeight', { value: 1500, configurable: true });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(300);
+  });
+
+  test('[PANEL-BUS-U15] the gesture ends when the scroll it made stops: a scroll after that, away from the end, does not let go of it', () => {
+    const observed: (() => void)[] = [];
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(() => callback([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    const { container } = render(
+      <Panel follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const main = container.querySelector('main');
+    Object.defineProperty(main, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    observed.forEach((grow) => grow());
+    fireEvent.wheel(main ?? document, { deltaY: -10 });
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 590 } });
+    fireEvent(main ?? document, new Event('scrollend'));
+    Object.defineProperty(main, 'scrollHeight', { value: 1500, configurable: true });
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 590 } });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(1500);
+  });
+
+  test('[PANEL-BUS-U16] after scrolling up, coming back to the end, with or without a gesture, follows again', () => {
+    const observed: (() => void)[] = [];
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(() => callback([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    const { container } = render(
+      <Panel follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const main = container.querySelector('main');
+    Object.defineProperty(main, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    observed.forEach((grow) => grow());
+    const area = main ?? document;
+    fireEvent.wheel(area, { deltaY: -300 });
+    fireEvent.scroll(area, { target: { scrollTop: 300 } });
+    fireEvent(area, new Event('scrollend'));
+    fireEvent.scroll(area, { target: { scrollTop: 600 } });
+    Object.defineProperty(main, 'scrollHeight', { value: 1500, configurable: true });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(1500);
+    fireEvent.keyDown(area, { key: 'PageUp' });
+    fireEvent.scroll(area, { target: { scrollTop: 400 } });
+    Object.defineProperty(main, 'scrollHeight', { value: 2000, configurable: true });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(400);
+    fireEvent.wheel(area, { deltaY: 1300 });
+    fireEvent.scroll(area, { target: { scrollTop: 1700 } });
+    Object.defineProperty(main, 'scrollHeight', { value: 2600, configurable: true });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(2600);
+  });
+
+  test('[PANEL-BUS-U17] a gesture that cannot leave the end (the wheel or the keys down, at the end) does not let go of it', () => {
+    const observed: (() => void)[] = [];
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(() => callback([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    const { container } = render(
+      <Panel follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const main = container.querySelector('main');
+    Object.defineProperty(main, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    observed.forEach((grow) => grow());
+    fireEvent.wheel(main ?? document, { deltaY: 300 });
+    fireEvent.keyDown(main ?? document, { key: 'End' });
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 600 } });
+    Object.defineProperty(main, 'scrollHeight', { value: 1500, configurable: true });
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 600 } });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(1500);
+  });
+
+  test('[PANEL-BUS-U18] the reader moving a finger on the scrolling area lets go of the end', () => {
+    const observed: (() => void)[] = [];
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(() => callback([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    const { container } = render(
+      <Panel follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const main = container.querySelector('main');
+    Object.defineProperty(main, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    observed.forEach((grow) => grow());
+    fireEvent.touchMove(main ?? document);
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 200 } });
+    Object.defineProperty(main, 'scrollHeight', { value: 1500, configurable: true });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(200);
+  });
+
+  test('[PANEL-BUS-U19] the reader pressing the scroll bar (past the width of the content) and dragging it lets go of the end', () => {
+    const observed: (() => void)[] = [];
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(() => callback([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    const { container } = render(
+      <Panel follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const main = container.querySelector('main');
+    Object.defineProperty(main, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    Object.defineProperty(main, 'clientWidth', { value: 800, configurable: true });
+    observed.forEach((grow) => grow());
+    fireEvent.pointerDown(main ?? document, { offsetX: 805 });
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 200 } });
+    Object.defineProperty(main, 'scrollHeight', { value: 1500, configurable: true });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(200);
+  });
+
+  test('[PANEL-BUS-U20] a press inside the scrolling area, off the bar (on the content or its margin), is no gesture: it does not let go of the end', () => {
+    const observed: (() => void)[] = [];
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(() => callback([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    const { container } = render(
+      <Panel follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const main = container.querySelector('main');
+    Object.defineProperty(main, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    Object.defineProperty(main, 'clientWidth', { value: 800, configurable: true });
+    observed.forEach((grow) => grow());
+    fireEvent.pointerDown(container.querySelector('main span') ?? document, { offsetX: 805 });
+    fireEvent.pointerDown(main ?? document, { offsetX: 10 });
+    Object.defineProperty(main, 'scrollHeight', { value: 1500, configurable: true });
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 600 } });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(1500);
+  });
+
+  test('[PANEL-BUS-U21] after scrolling up, showing another chat goes to its end and follows what it loads', () => {
+    const observed: (() => void)[] = [];
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(() => callback([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    const { container, rerender } = render(
+      <Panel anchor="a" follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const main = container.querySelector('main');
+    Object.defineProperty(main, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    fireEvent.wheel(main ?? document, { deltaY: -800 });
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 100 } });
+    rerender(
+      <Panel anchor="b" follow>
+        <span>outra</span>
+      </Panel>,
+    );
+    expect(main?.scrollTop).toBe(900);
+    Object.defineProperty(main, 'scrollHeight', { value: 1500, configurable: true });
+    fireEvent.scroll(main ?? document, { target: { scrollTop: 900 } });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(1500);
+  });
+
+  test('[PANEL-BUS-U22] mounted again (a window or a tab reopened), with the content already tall, it starts at the end', () => {
+    const observed: (() => void)[] = [];
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        observed.push(() => callback([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    const before = render(
+      <Panel anchor="a" follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const closed = before.container.querySelector('main');
+    Object.defineProperty(closed, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(closed, 'clientHeight', { value: 300, configurable: true });
+    fireEvent.wheel(closed ?? document, { deltaY: -800 });
+    fireEvent.scroll(closed ?? document, { target: { scrollTop: 100 } });
+    before.unmount();
+    const { container } = render(
+      <Panel anchor="a" follow>
+        <span>conversa</span>
+      </Panel>,
+    );
+    const main = container.querySelector('main');
+    Object.defineProperty(main, 'scrollHeight', { value: 1500, configurable: true });
+    Object.defineProperty(main, 'clientHeight', { value: 300, configurable: true });
+    observed.forEach((grow) => grow());
+    expect(main?.scrollTop).toBe(1500);
+    expect(closed?.scrollTop).toBe(100);
   });
 });
