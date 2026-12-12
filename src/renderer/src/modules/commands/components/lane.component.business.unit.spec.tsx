@@ -34,7 +34,7 @@ describe('LaneComponent', () => {
     const line = await within(container).findByRole('button', {
       name: 'Fila de comandos 1 rodando, 1 esperando',
     });
-    expect(line.textContent).toBe('Fila de comandos11');
+    expect(line.textContent).toBe('Fila de comandos991991');
     fireEvent.focus(line);
     expect((await within(container).findByRole('tooltip')).textContent).toBe(
       `pnpm test${shop}vitest${shop}`,
@@ -51,7 +51,7 @@ describe('LaneComponent', () => {
     pressed.splice(0);
     const { container, unmount } = render(<LaneComponent onOpen={press} project={shop} />);
     const line = await within(container).findByRole('button', { name: 'Command queue' });
-    expect(line.textContent).toBe('Command queue0');
+    expect(line.textContent).toBe('Command queue990');
     expect(within(container).queryByRole('status')).toBe(null);
     fireEvent.click(line);
     expect(pressed).toStrictEqual(['commands']);
@@ -109,5 +109,36 @@ describe('LaneComponent', () => {
       'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text w-80 gap-3 overflow-x-hidden p-3',
     );
     unmount();
+  });
+
+  test('[CMLANC-BUS-U05] how many wait keeps the width of two digits, 9 or 12: what comes after does not move', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({
+      'commands:state': ok({
+        running: [command],
+        waiting: Array.from({ length: 9 }, (_, index) => ({ ...command, id: `w${String(index)}` })),
+      }),
+    });
+    const few = render(<LaneComponent onOpen={press} project={shop} />);
+    const nine = await within(few.container).findByText('9');
+    expect(nine.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>9</span>',
+    );
+    mainAnswering({
+      'commands:state': ok({
+        running: [command],
+        waiting: Array.from({ length: 12 }, (_, index) => ({
+          ...command,
+          id: `w${String(index)}`,
+        })),
+      }),
+    });
+    const many = render(<LaneComponent onOpen={press} project="/home/ana/outra" />);
+    const twelve = await within(many.container).findByText('12');
+    expect(twelve.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>12</span>',
+    );
+    many.unmount();
+    few.unmount();
   });
 });

@@ -75,7 +75,7 @@ describe('QueueComponent', () => {
     const line = await within(container).findByRole('button', {
       name: 'Testes 1 rodando · 2 na fila · 5 baterias faltam · 1 falha',
     });
-    expect(line.textContent).toBe('Testes121/61');
+    expect(line.textContent).toBe('Testes9919926/61/6991');
     fireEvent.click(line);
     expect(pressed).toStrictEqual(['tests']);
     expect(within(container).getByRole('status').getAttribute('aria-label')).toBe(
@@ -98,7 +98,7 @@ describe('QueueComponent', () => {
     );
     fireEvent.focus(await within(container).findByRole('button', { name: /^Tests 1 running/ }));
     const card = await within(container).findByRole('tooltip');
-    expect(card.textContent).toBe('[chat-1]vega1/21[chat-2]Fix the login#1you#2');
+    expect(card.textContent).toBe('[chat-1]vega2/21/2991[chat-2]Fix the login#99#1you#99#2');
     expect(card.getAttribute('class')).toBe(
       'anchored flex flex-col rounded-xl border border-line bg-canvas text-left text-xs text-text w-80 gap-3 overflow-x-hidden p-3',
     );
@@ -112,10 +112,10 @@ describe('QueueComponent', () => {
     const line = await within(container).findByRole('button', {
       name: 'Tests 1 queued · 2 suites left',
     });
-    expect(line.textContent).toBe('Tests010/2');
+    expect(line.textContent).toBe('Tests9909912/20/2');
     expect(within(container).queryByRole('status')).toBe(null);
     fireEvent.focus(line);
-    expect((await within(container).findByRole('tooltip')).textContent).toBe('chat-2#1');
+    expect((await within(container).findByRole('tooltip')).textContent).toBe('chat-2#99#1');
     unmount();
   });
 
@@ -126,14 +126,14 @@ describe('QueueComponent', () => {
     pressed.splice(0);
     const { container, unmount } = render(<QueueComponent onOpen={press} project={shop} />);
     await waitFor(() =>
-      expect(within(container).getByRole('button', { name: 'Tests' }).textContent).toBe('Tests0'),
+      expect(within(container).getByRole('button', { name: 'Tests' }).textContent).toBe('Tests990'),
     );
     fireEvent.click(within(container).getByRole('button', { name: 'Tests' }));
     expect(pressed.length).toBe(1);
     answers['tests:queue'] = fail({ code: 'io-failed', message: 'sem fila' });
     const other = render(<QueueComponent onOpen={press} project="/home/ana/outra" />);
     await waitFor(() =>
-      expect(within(other.container).getByRole('button').textContent).toBe('Tests0'),
+      expect(within(other.container).getByRole('button').textContent).toBe('Tests990'),
     );
     expect(within(container).queryByRole('status')).toBe(null);
     other.unmount();
@@ -157,7 +157,7 @@ describe('QueueComponent', () => {
       await within(container).findByRole('button', { name: 'Tests 2 queued · 4 suites left' }),
     );
     expect((await within(container).findByRole('tooltip')).textContent).toBe(
-      'chat-2In the machine queue#1you#2',
+      'chat-2In the machine queue#99#1you#99#2',
     );
     unmount();
   });
@@ -178,7 +178,7 @@ describe('QueueComponent', () => {
       }),
     );
     expect((await within(container).findByRole('tooltip')).textContent).toBe(
-      'vocêNa fila da máquina#1',
+      'vocêNa fila da máquina#99#1',
     );
     unmount();
     document.documentElement.lang = 'en';
@@ -208,5 +208,31 @@ describe('QueueComponent', () => {
     ]);
     expect(card.getByText(title).getAttribute('class')).toBe('min-w-0 truncate text-xs text-text');
     unmount();
+  });
+
+  test('[QUEU0-BUS-U08] how many wait keeps the width of two digits, 2 or 12: the numbers after it do not move', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({ 'tests:queue': ok({ ...WAITING.value, queued: [byChat, byYou] }) });
+    const few = render(<QueueComponent onOpen={press} project={shop} />);
+    const two = await within(few.container).findByRole('button', { name: /^Tests 2 queued/ });
+    expect(two.children[3]?.firstElementChild?.lastElementChild?.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>2</span>',
+    );
+    mainAnswering({
+      'tests:queue': ok({
+        ...WAITING.value,
+        queued: Array.from({ length: 12 }, (_, index) => ({
+          ...byChat,
+          id: `t-q${String(index)}`,
+        })),
+      }),
+    });
+    const many = render(<QueueComponent onOpen={press} project="/home/ana/outra" />);
+    const twelve = await within(many.container).findByRole('button', { name: /^Tests 12 queued/ });
+    expect(twelve.children[3]?.firstElementChild?.lastElementChild?.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-faint tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>12</span>',
+    );
+    many.unmount();
+    few.unmount();
   });
 });

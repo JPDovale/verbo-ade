@@ -24,10 +24,10 @@ describe('MachineComponent', () => {
     document.documentElement.lang = 'en';
     const { container } = render(<MachineComponent usage={calm} />);
     const button = within(container).getByRole('button', { name: 'Machine usage' });
-    expect(button.textContent).toBe('CPU25%RAM12.0/32.0 GB');
+    expect(button.textContent).toBe('CPU100%25%RAM32.0/32.0 GB12.0/32.0 GB');
     expect(tonesOf(button)).toStrictEqual(['fill-positive', 'fill-positive']);
     expect(within(button).getByText('25%').className).toBe(
-      'min-w-0 truncate text-xs text-muted tabular-nums',
+      'inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums',
     );
     expect(within(button).getByText('CPU').className).toBe('min-w-0 truncate text-xs text-faint');
   });
@@ -46,12 +46,64 @@ describe('MachineComponent', () => {
     expect(view.getByText('Memória').tagName).toBe('SPAN');
     expect(view.getByText('1 núcleo').className).toBe('text-xs text-faint');
     expect(view.getByText('81%').className).toBe(
-      'min-w-0 truncate text-xs text-muted tabular-nums',
+      'inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums',
     );
     expect(view.getAllByText('26,0/32,0 GB').map((node) => node.tagName)).toStrictEqual([
       'SPAN',
       'P',
     ]);
     document.documentElement.lang = 'en';
+  });
+
+  test('[SHMCHC-BUS-U05] in the button the CPU keeps the width of 100% from 0 to 100%: what comes after does not move', () => {
+    document.documentElement.lang = 'en';
+    const idle = render(<MachineComponent usage={{ ...calm, cpu: 0 }} />);
+    const nine = render(<MachineComponent usage={{ ...calm, cpu: 9 }} />);
+    const twelve = render(<MachineComponent usage={{ ...calm, cpu: 12 }} />);
+    const full = render(<MachineComponent usage={{ ...calm, cpu: 100 }} />);
+    expect(within(idle.container).getByText('CPU').nextElementSibling?.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>0%</span>',
+    );
+    expect(within(nine.container).getByText('CPU').nextElementSibling?.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>9%</span>',
+    );
+    expect(within(twelve.container).getByText('CPU').nextElementSibling?.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>12%</span>',
+    );
+    expect(within(full.container).getByText('CPU').nextElementSibling?.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>100%</span>',
+    );
+    expect(within(full.container).getByRole('button').getAttribute('aria-label')).toBe(
+      'Machine usage',
+    );
+  });
+
+  test('[SHMCHC-BUS-U06] in the button the memory keeps the width of the whole memory in use, 9.0 or 12.0 of 32.0 GB', () => {
+    document.documentElement.lang = 'en';
+    const nine = render(
+      <MachineComponent usage={{ ...calm, memory: { used: 9 * GB, total: 32 * GB } }} />,
+    );
+    const twelve = render(<MachineComponent usage={calm} />);
+    expect(within(nine.container).getByText('RAM').nextElementSibling?.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">32.0/32.0 GB</span>9.0/32.0 GB</span>',
+    );
+    expect(within(twelve.container).getByText('RAM').nextElementSibling?.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">32.0/32.0 GB</span>12.0/32.0 GB</span>',
+    );
+  });
+
+  test('[SHMCHC-BUS-U07] opened, the CPU and the memory in percent keep the width of 100%', () => {
+    document.documentElement.lang = 'en';
+    const { container } = render(<MachineComponent usage={{ ...calm, cpu: 9 }} />);
+    const view = within(container);
+    fireEvent.click(view.getByRole('button', { name: 'Machine usage' }));
+    // A linha da CPU fica em cima da barra, que fica em cima dos núcleos.
+    const cpu = view.getByText('8 cores').previousElementSibling?.previousElementSibling;
+    expect(cpu?.lastElementChild?.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>9%</span>',
+    );
+    expect(view.getByText('Memory').nextElementSibling?.nextElementSibling?.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>38%</span>',
+    );
   });
 });
