@@ -114,4 +114,15 @@ describe('HeardRepository', () => {
       heard.take('rec-t1'),
     ]).toStrictEqual([undefined, undefined, { ...INVALID, sequences: [0] }]);
   });
+
+  test('[HEARD-BUS-U08] the text of a segment that comes back after the state was invalidated is not kept', () => {
+    const heard = new HeardRepository();
+    heard.join('rec-t1', 0, Int16Array.of(1, 2, 3, 4));
+    heard.close('rec-t1', 2);
+    heard.next('rec-t1');
+    heard.hear('rec-t1', Promise.resolve(ok('um')));
+    heard.invalidate('rec-t1');
+    heard.keep('rec-t1', 'um');
+    expect(heard.take('rec-t1')).toStrictEqual({ ...INVALID, sequences: [0] });
+  });
 });

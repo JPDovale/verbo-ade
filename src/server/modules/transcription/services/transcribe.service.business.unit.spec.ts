@@ -2,8 +2,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import type { AppError } from '../../../../shared/kernel/error';
 import { encodePcm } from '../../../../shared/kernel/pcm';
-import { fail, ok } from '../../../../shared/kernel/result';
+import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { ScriptedMock as ScriptedSpeech } from '../../../shared/providers/speech/mocks/scripted.mock';
 import { HeardRepository } from '../repositories/heard.repository';
@@ -63,8 +64,24 @@ const VOICE = encodePcm(new Int16Array(32_000).fill(1000));
 
 /** Um ouvido que diz o tamanho de cada trecho que ouviu: o texto mostra os cortes de cada caminho. */
 function sizes(): ScriptedSpeech {
-  return new ScriptedSpeech((samples) => ok(samples.map((size) => `t${String(size)}`).join(' ')));
+  return new ScriptedSpeech(said);
 }
+
+/** O texto que o ouvido de `sizes` dá: o tamanho de cada trecho. */
+function said(samples: readonly number[]): Result<string, AppError> {
+  return ok(samples.map((size) => `t${String(size)}`).join(' '));
+}
+
+/** O ouvido de `sizes`, mas as primeiras respostas são as dadas, na ordem. */
+function scripted(replies: Result<string, AppError>[]): ScriptedSpeech {
+  return new ScriptedSpeech((samples) => replies.shift() ?? said(samples));
+}
+
+/** O erro do modelo de fala nos casos em que ele falha. */
+const BROKEN = {
+  code: 'speech-failed',
+  message: 'O modelo de fala não conseguiu ouvir: sem memória',
+};
 
 /**
  * A gravação `rec-t1` no ar, ouvida enquanto grava: `speak` manda pedaços de 2 s de voz (pelo
@@ -265,6 +282,54 @@ describe('TranscribeService', () => {
     ]).toStrictEqual([
       ok({ ...RECORDING, seconds: 42, status: 'transcribed', text: 't240800 t240800 t190400' }),
       [240_800, 240_800, 190_400],
+    ]);
+  });
+
+  test('[TRAN0-BUS-U11] an error of the model while recording makes it hear everything again', async () => {
+    const w = ready();
+    const speech = scripted([fail(BROKEN)]);
+    const recording = listening(w, speech);
+    recording.speak(21);
+    await settled();
+    expect([
+      await recording.transcribe.execute('rec-t1'),
+      speech.heard.map((heard) => heard.samples),
+    ]).toStrictEqual([
+      ok({ ...RECORDING, seconds: 42, status: 'transcribed', text: 't240800 t240800 t190400' }),
+      [[240_800], [240_800, 240_800, 190_400]],
+    ]);
+  });
+
+  test('[TRAN0-BUS-U12] the segment being heard failing after the stop makes it hear everything again', async () => {
+    const w = ready();
+    const speech = scripted([fail(BROKEN)]);
+    const recording = listening(w, speech);
+    speech.hold();
+    recording.speak(21);
+    const transcribing = recording.transcribe.execute('rec-t1');
+    const during = speech.heard.map((heard) => heard.samples);
+    speech.release();
+    expect([during, await transcribing, speech.heard.map((heard) => heard.samples)]).toStrictEqual([
+      [[240_800]],
+      ok({ ...RECORDING, seconds: 42, status: 'transcribed', text: 't240800 t240800 t190400' }),
+      [[240_800], [240_800, 240_800, 190_400]],
+    ]);
+  });
+
+  test('[TRAN0-BUS-U13] the rest failing keeps the reason in the recording', async () => {
+    const w = ready();
+    const speech = scripted([ok('t240800'), ok('t240800'), fail(BROKEN)]);
+    const recording = listening(w, speech);
+    recording.speak(21);
+    await settled();
+    expect([
+      await recording.transcribe.execute('rec-t1'),
+      w.recordings.read('rec-t1'),
+      speech.heard.map((heard) => heard.samples),
+    ]).toStrictEqual([
+      fail(BROKEN),
+      ok({ version: 1, ...RECORDING, seconds: 42, status: 'failed', error: BROKEN.message }),
+      [[240_800], [240_800], [190_400]],
     ]);
   });
 });

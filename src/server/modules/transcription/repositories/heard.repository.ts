@@ -86,10 +86,10 @@ export class HeardRepository {
     if (listening !== undefined) listening.hearing = hearing;
   }
 
-  /** Guarda o texto do trecho que voltou do modelo. */
+  /** Guarda o texto do trecho que voltou do modelo (num estado que já não vale, não guarda nada). */
   keep(id: string, text: string): void {
     const listening = this.listening.get(id);
-    if (listening === undefined) return;
+    if (listening === undefined || !listening.valid) return;
     listening.texts.push(text);
     listening.hearing = undefined;
   }
