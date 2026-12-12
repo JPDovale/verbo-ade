@@ -63,26 +63,26 @@ const FADES = {
  * dois agentes lerem, pensarem ou acharem juntos.
  */
 const STUDIES = [
-  'origin-center transform-fill motion-safe:animate-eyes-study-a1',
-  'origin-center transform-fill motion-safe:animate-eyes-study-a2',
-  'origin-center transform-fill motion-safe:animate-eyes-study-a3',
-  'origin-center transform-fill motion-safe:animate-eyes-study-a4',
-  'origin-center transform-fill motion-safe:animate-eyes-study-a5',
-  'origin-center transform-fill motion-safe:animate-eyes-study-b1',
-  'origin-center transform-fill motion-safe:animate-eyes-study-b2',
-  'origin-center transform-fill motion-safe:animate-eyes-study-b3',
-  'origin-center transform-fill motion-safe:animate-eyes-study-b4',
-  'origin-center transform-fill motion-safe:animate-eyes-study-b5',
-  'origin-center transform-fill motion-safe:animate-eyes-study-c1',
-  'origin-center transform-fill motion-safe:animate-eyes-study-c2',
-  'origin-center transform-fill motion-safe:animate-eyes-study-c3',
-  'origin-center transform-fill motion-safe:animate-eyes-study-c4',
-  'origin-center transform-fill motion-safe:animate-eyes-study-c5',
-  'origin-center transform-fill motion-safe:animate-eyes-study-d1',
-  'origin-center transform-fill motion-safe:animate-eyes-study-d2',
-  'origin-center transform-fill motion-safe:animate-eyes-study-d3',
-  'origin-center transform-fill motion-safe:animate-eyes-study-d4',
-  'origin-center transform-fill motion-safe:animate-eyes-study-d5',
+  'origin-center motion-safe:animate-eyes-study-a1',
+  'origin-center motion-safe:animate-eyes-study-a2',
+  'origin-center motion-safe:animate-eyes-study-a3',
+  'origin-center motion-safe:animate-eyes-study-a4',
+  'origin-center motion-safe:animate-eyes-study-a5',
+  'origin-center motion-safe:animate-eyes-study-b1',
+  'origin-center motion-safe:animate-eyes-study-b2',
+  'origin-center motion-safe:animate-eyes-study-b3',
+  'origin-center motion-safe:animate-eyes-study-b4',
+  'origin-center motion-safe:animate-eyes-study-b5',
+  'origin-center motion-safe:animate-eyes-study-c1',
+  'origin-center motion-safe:animate-eyes-study-c2',
+  'origin-center motion-safe:animate-eyes-study-c3',
+  'origin-center motion-safe:animate-eyes-study-c4',
+  'origin-center motion-safe:animate-eyes-study-c5',
+  'origin-center motion-safe:animate-eyes-study-d1',
+  'origin-center motion-safe:animate-eyes-study-d2',
+  'origin-center motion-safe:animate-eyes-study-d3',
+  'origin-center motion-safe:animate-eyes-study-d4',
+  'origin-center motion-safe:animate-eyes-study-d5',
 ] as const;
 
 /**
@@ -90,9 +90,9 @@ const STUDIES = [
  * um stretch curtos, como quem pega o fio de novo.
  */
 const FOCUSES = [
-  'origin-center transform-fill motion-safe:animate-eyes-focus-a',
-  'origin-center transform-fill motion-safe:animate-eyes-focus-b',
-  'origin-center transform-fill motion-safe:animate-eyes-focus-c',
+  'origin-center motion-safe:animate-eyes-focus-a',
+  'origin-center motion-safe:animate-eyes-focus-b',
+  'origin-center motion-safe:animate-eyes-focus-c',
 ] as const;
 
 /**
@@ -148,7 +148,9 @@ function hashOf(seed: string): number {
  * pálpebra de cima desce e se inclina para o nariz (o topo do oval é reto, cortado na própria forma),
  * e eles leem, pensam, acham, se concentram e piscam; perguntando, abertos e inclinados, curiosos,
  * chamam a pessoa e piscam. Cada camada é um grupo próprio: o transform do CSS tomaria o lugar da
- * inclinação, que fica num grupo sem animação.
+ * inclinação, que fica num grupo sem animação. Trabalhando, os olhos ficam no centro da caixa, e o
+ * rosto e a concentração giram e escalam em torno dele (a origem da caixa): medir o grupo a cada
+ * quadro (transform-fill) custaria caro, porque o que está dentro dele se mexe.
  */
 function Eyes({ asking, seed }: { readonly asking: boolean; readonly seed: string }): ReactElement {
   const hash = hashOf(seed);
@@ -162,8 +164,8 @@ function Eyes({ asking, seed }: { readonly asking: boolean; readonly seed: strin
                 BLINKS[Math.floor(hash / (STUDIES.length * FOCUSES.length)) % BLINKS.length]
               }
             >
-              <path d="M8.15 11.8A2.6 4 0 1 0 13 12.4Z" />
-              <path d="M19.85 11.8A2.6 4 0 1 1 15 12.4Z" />
+              <path d="M8.15 11.15A2.6 4 0 1 0 13 11.75Z" />
+              <path d="M19.85 11.15A2.6 4 0 1 1 15 11.75Z" />
             </g>
           </g>
         </g>

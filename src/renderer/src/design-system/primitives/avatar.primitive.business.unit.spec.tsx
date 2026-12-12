@@ -81,11 +81,11 @@ describe('Avatar', () => {
     expect(container.querySelector('[data-glyph]')).toBe(null);
     expect(
       Array.from(container.querySelectorAll('svg path'), (eye) => eye.getAttribute('d')),
-    ).toStrictEqual(['M8.15 11.8A2.6 4 0 1 0 13 12.4Z', 'M19.85 11.8A2.6 4 0 1 1 15 12.4Z']);
+    ).toStrictEqual(['M8.15 11.15A2.6 4 0 1 0 13 11.75Z', 'M19.85 11.15A2.6 4 0 1 1 15 11.75Z']);
     expect(container.querySelector('ellipse')).toBe(null);
     expect(motionOf(container)).toStrictEqual([
-      'origin-center transform-fill motion-safe:animate-eyes-study-b3',
-      'origin-center transform-fill motion-safe:animate-eyes-focus-b',
+      'origin-center motion-safe:animate-eyes-study-b3',
+      'origin-center motion-safe:animate-eyes-focus-b',
       'origin-center transform-fill motion-safe:animate-blink-a',
     ]);
     expect(container.querySelectorAll('svg g[class*="animate-"]').length).toBe(3);
@@ -137,14 +137,14 @@ describe('Avatar', () => {
   test('[AVATAR-BUS-U07] two agents move their eyes out of step, working and asking', () => {
     const vega = render(<Avatar color="sky" seed="vega" state="working" />);
     expect(motionOf(vega.container)).toStrictEqual([
-      'origin-center transform-fill motion-safe:animate-eyes-study-d2',
-      'origin-center transform-fill motion-safe:animate-eyes-focus-b',
+      'origin-center motion-safe:animate-eyes-study-d2',
+      'origin-center motion-safe:animate-eyes-focus-b',
       'origin-center transform-fill motion-safe:animate-blink-b',
     ]);
     const rigel = render(<Avatar color="sky" seed="rigel" state="working" />);
     expect(motionOf(rigel.container)).toStrictEqual([
-      'origin-center transform-fill motion-safe:animate-eyes-study-b4',
-      'origin-center transform-fill motion-safe:animate-eyes-focus-b',
+      'origin-center motion-safe:animate-eyes-study-b4',
+      'origin-center motion-safe:animate-eyes-focus-b',
       'origin-center transform-fill motion-safe:animate-blink-d',
     ]);
     const vegaAsking = render(<Avatar color="sky" seed="vega" state="asking" />);
@@ -162,8 +162,8 @@ describe('Avatar', () => {
   test('[AVATAR-BUS-U08] without a seed, the way of moving comes from the icon and the colour, the same on every render', () => {
     const first = render(<Avatar color="sky" state="working" />);
     expect(motionOf(first.container)).toStrictEqual([
-      'origin-center transform-fill motion-safe:animate-eyes-study-d3',
-      'origin-center transform-fill motion-safe:animate-eyes-focus-c',
+      'origin-center motion-safe:animate-eyes-study-d3',
+      'origin-center motion-safe:animate-eyes-focus-c',
       'origin-center transform-fill motion-safe:animate-blink-c',
     ]);
     const again = render(<Avatar color="sky" state="working" />);
@@ -205,12 +205,12 @@ describe('Avatar', () => {
       outerLayerOf('polaris', 'working'),
     ];
     expect(gazes).toStrictEqual([
-      'origin-center transform-fill motion-safe:animate-eyes-study-d2',
-      'origin-center transform-fill motion-safe:animate-eyes-study-b4',
-      'origin-center transform-fill motion-safe:animate-eyes-study-c3',
-      'origin-center transform-fill motion-safe:animate-eyes-study-b3',
-      'origin-center transform-fill motion-safe:animate-eyes-study-d1',
-      'origin-center transform-fill motion-safe:animate-eyes-study-a2',
+      'origin-center motion-safe:animate-eyes-study-d2',
+      'origin-center motion-safe:animate-eyes-study-b4',
+      'origin-center motion-safe:animate-eyes-study-c3',
+      'origin-center motion-safe:animate-eyes-study-b3',
+      'origin-center motion-safe:animate-eyes-study-d1',
+      'origin-center motion-safe:animate-eyes-study-a2',
     ]);
     expect(new Set(gazes).size).toBe(6);
   });
@@ -245,12 +245,12 @@ describe('Avatar', () => {
       focusOf('polaris'),
     ];
     expect(focuses).toStrictEqual([
-      'origin-center transform-fill motion-safe:animate-eyes-focus-b',
-      'origin-center transform-fill motion-safe:animate-eyes-focus-b',
-      'origin-center transform-fill motion-safe:animate-eyes-focus-a',
-      'origin-center transform-fill motion-safe:animate-eyes-focus-a',
-      'origin-center transform-fill motion-safe:animate-eyes-focus-c',
-      'origin-center transform-fill motion-safe:animate-eyes-focus-c',
+      'origin-center motion-safe:animate-eyes-focus-b',
+      'origin-center motion-safe:animate-eyes-focus-b',
+      'origin-center motion-safe:animate-eyes-focus-a',
+      'origin-center motion-safe:animate-eyes-focus-a',
+      'origin-center motion-safe:animate-eyes-focus-c',
+      'origin-center motion-safe:animate-eyes-focus-c',
     ]);
     expect(new Set(focuses).size).toBe(3);
     const ways = [
