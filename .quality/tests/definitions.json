@@ -4186,6 +4186,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/issue-tools.service.ts": {
+      "code": "ISSTL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/lead.service.ts": {
       "code": "CHLEAD",
       "categories": {
@@ -7569,6 +7578,15 @@
         "contract": false
       },
       "level": "e2e"
+    },
+    "src/server/shared/providers/tracker/adapters/gh.adapter.ts": {
+      "code": "GHISS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
     },
     "src/server/shared/providers/transport/adapters/websocket.adapter.ts": {
       "code": "WEBS0",

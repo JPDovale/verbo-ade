@@ -1,0 +1,334 @@
+import { z } from 'zod';
+import type { AppError } from '../../../../shared/kernel/error';
+import { ok, type Result } from '../../../../shared/kernel/result';
+import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
+import type { CodeHostProvider } from '../../../shared/providers/code-host/code-host.provider';
+import type {
+  Label,
+  Relabel,
+  Repo,
+  TrackerProvider,
+} from '../../../shared/providers/tracker/tracker.provider';
+import type { ReviewToolsService } from './review-tools.service';
+import type { AccountsPort } from '../../code-host/public.port';
+
+/** As ferramentas da hospedagem que vêm antes (as de pull request e as da revisão). */
+type HostToolsService = Pick<ReviewToolsService, 'execute'>;
+
+const TYPES = ['feature', 'bug', 'improvement'] as const;
+const PRIORITIES = ['urgent', 'medium', 'low'] as const;
+const STAGES = ['ready', 'claimed', 'needs-human', 'in-review'] as const;
+
+/** Uma área: em inglês, kebab-case (`sandboxes`, `code-host`). */
+const AREA = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** A cor das áreas, todas iguais: a lista é aberta. */
+const AREA_COLOR = 'c5def5';
+
+/** Os labels fixos, com a cor e a descrição (os mesmos de `.github/labels.json`). */
+const SCHEME: Readonly<Record<string, Omit<Label, 'name'>>> = {
+  'type: feature': { color: '0e8a16', description: 'Something new the app does' },
+  'type: bug': { color: 'd73a4a', description: 'Something that does not work as it should' },
+  'type: improvement': {
+    color: '1d76db',
+    description: 'Something that already exists, done better',
+  },
+  'priority: urgent': { color: 'b60205', description: 'Before anything else' },
+  'priority: medium': { color: 'fbca04', description: 'Next in line' },
+  'priority: low': { color: 'c2e0c6', description: 'When there is room' },
+  'agent: ready': { color: '7057ff', description: 'Can be picked up by an agent' },
+  'agent: claimed': {
+    color: '5319e7',
+    description: 'An agent is working on it; nobody else picks it up',
+  },
+  'agent: needs-human': {
+    color: 'e99695',
+    description: 'The agent stopped and waits for a person',
+  },
+  'agent: in-review': { color: 'bfd4f2', description: 'The agent opened a pull request' },
+};
+
+const number = z.number().int().min(1).describe('O número da issue.');
+const text = z.string().trim().min(1);
+const areas = z
+  .array(z.string().regex(AREA))
+  .describe(
+    'Áreas, em inglês e kebab-case, sem o prefixo (sandboxes, chats, code-host…): as que o repositório já tem, ou uma nova se nenhuma serve. Cada uma vira o label "area: <nome>".',
+  );
+
+const createInput = z.object({
+  title: text.describe(
+    'O título, em inglês, no formato "Area — What to do" (ex.: "Sandboxes — Show why the setup failed").',
+  ),
+  type: z.enum(TYPES).describe('feature (algo novo), bug (algo quebrado) ou improvement.'),
+  priority: z.enum(PRIORITIES).describe('urgent, medium ou low.'),
+  areas: areas.min(1),
+  where: text.describe('Em inglês: a tela, o módulo ou os arquivos.'),
+  change: text.describe(
+    'Em inglês: num bug, o problema (o que acontece e como reproduzir); senão, o que muda.',
+  ),
+  done: text.describe('Em inglês: o que dá para conferir quando estiver pronto.'),
+  origin: text
+    .optional()
+    .describe('Em inglês: a issue, o pull request ou a tarefa de onde veio (opcional).'),
+});
+
+const updateInput = z.object({
+  number,
+  title: text.optional().describe('O título novo, em inglês ("Area — What to do").'),
+  body: text.optional().describe('O texto novo, inteiro, em inglês (Markdown).'),
+  type: z.enum(TYPES).optional().describe('O tipo novo (troca o type: que houver).'),
+  priority: z.enum(PRIORITIES).optional().describe('A prioridade nova (troca a que houver).'),
+  addAreas: areas.optional(),
+  removeAreas: areas.optional(),
+  agent: z
+    .enum([...STAGES, 'none'])
+    .optional()
+    .describe(
+      'O estado na fila dos agentes (troca o agent: que houver): ready, claimed, needs-human, in-review, ou none para tirar.',
+    ),
+});
+
+const commentInput = z.object({
+  number,
+  body: text.describe('O comentário, em inglês (Markdown).'),
+});
+
+const closeInput = z.object({
+  number,
+  reason: z
+    .enum(['completed', 'not-planned'])
+    .describe('completed (feita) ou not-planned (não vai ser feita, ou duplicada).'),
+  resolution: text.describe(
+    'Em inglês: como foi resolvida (o pull request, o commit) ou por que não vai ser feita; vira um comentário antes de fechar.',
+  ),
+});
+
+/** O label de um nome: os fixos com a cor e a descrição deles; as áreas, com a cor das áreas. */
+function labelOf(name: string): Label {
+  return { name, ...(SCHEME[name] ?? { color: AREA_COLOR, description: '' }) };
+}
+
+/** O texto da issue, nas seções dos formulários do repositório. */
+function bodyOf(issue: z.infer<typeof createInput>): string {
+  const middle = issue.type === 'bug' ? 'Problem' : 'What changes';
+  const sections = [
+    ['Where', issue.where],
+    [middle, issue.change],
+    ['Done when', issue.done],
+    ...(issue.origin === undefined ? [] : [['Origin', issue.origin]]),
+  ];
+  return sections.map(([heading = '', body = '']) => `### ${heading}\n\n${body}`).join('\n\n');
+}
+
+/** Trocar a família (`type: `) pelo label dado (`null`: tirar todos dela). */
+function swap(current: readonly string[], family: string, target: string | null): Relabel {
+  const remove = current.filter((label) => label.startsWith(family) && label !== target);
+  const add = target === null || current.includes(target) ? [] : [target];
+  return { add, remove };
+}
+
+/** O que muda nos labels de uma issue, pelo pedido. */
+function relabelOf(current: readonly string[], input: z.infer<typeof updateInput>): Relabel {
+  const swaps = [
+    input.type === undefined ? null : swap(current, 'type: ', `type: ${input.type}`),
+    input.priority === undefined
+      ? null
+      : swap(current, 'priority: ', `priority: ${input.priority}`),
+    input.agent === undefined ? null : swap(current, 'agent: ', stageOf(input.agent)),
+  ].filter((one): one is Relabel => one !== null);
+  const added = (input.addAreas ?? []).map((area) => `area: ${area}`);
+  const removed = (input.removeAreas ?? []).map((area) => `area: ${area}`);
+  return {
+    add: [...swaps.flatMap((one) => one.add), ...added.filter((one) => !current.includes(one))],
+    remove: [
+      ...swaps.flatMap((one) => one.remove),
+      ...removed.filter((one) => current.includes(one)),
+    ],
+  };
+}
+
+/** O label do estado na fila (`null`: nenhum). */
+function stageOf(stage: z.infer<typeof updateInput>['agent']): string | null {
+  return stage === undefined || stage === 'none' ? null : `agent: ${stage}`;
+}
+
+/** Os labels, numa lista legível (nenhum: "nada"). */
+function listed(labels: readonly string[]): string {
+  return labels.length === 0 ? 'nada' : labels.join(', ');
+}
+
+/**
+ * As ferramentas das issues de um chat num projeto, com a conta da hospedagem desta máquina (a
+ * primeira conectada), além das que vêm antes (as de pull request e as da revisão):
+ * `create_issue` abre uma issue no formato do repositório (título "Area — What to do", em inglês;
+ * as seções dos formulários; um label de tipo, um de prioridade e as áreas, criando os que faltam);
+ * `update_issue` muda o título, o texto e os labels (o tipo, a prioridade e o estado na fila dos
+ * agentes trocam o que houver da família); `comment_issue` comenta; `close_issue` comenta a solução e
+ * fecha, como feita ou não planejada. Fora de um projeto, ou sem conta, nenhuma delas.
+ */
+export class IssueToolsService {
+  constructor(
+    private readonly before: HostToolsService,
+    private readonly accounts: AccountsPort,
+    private readonly host: CodeHostProvider,
+    private readonly tracker: TrackerProvider,
+  ) {}
+
+  execute(chat: Chat): AppTool[] {
+    const tools = this.before.execute(chat);
+    const folder = chat.worktree?.path ?? chat.project;
+    if (folder === undefined) return tools;
+    const all = this.accounts.all();
+    const account = all.ok ? all.value[0] : undefined;
+    if (account === undefined) return tools;
+    const at = (): Promise<Result<Repo, AppError>> => this.repoOf(account.id, folder);
+    const as = `com a conta ${account.login} do ${this.host.descriptor.label}, no repositório do origin desta pasta`;
+    return [...tools, ...this.writing(at, as)];
+  }
+
+  private writing(at: () => Promise<Result<Repo, AppError>>, as: string): AppTool[] {
+    return [
+      {
+        name: 'create_issue',
+        description: `Abre uma issue ${as}, no formato do repositório: o título em inglês ("Area — What to do"), as seções Where, Problem (num bug) ou What changes, Done when e Origin, em inglês, e os labels type:, priority: e area: (os que faltam são criados). Procure antes, com a ferramenta de leitura, se uma issue já cobre o assunto.`,
+        input: createInput,
+        start: async (given) => {
+          const parsed = createInput.safeParse(given);
+          if (!parsed.success)
+            return 'Diga o título, o tipo, a prioridade, ao menos uma área, onde, o que muda e quando está pronto.';
+          return this.created(await at(), parsed.data);
+        },
+      },
+      {
+        name: 'update_issue',
+        description: `Muda uma issue ${as}: o título, o texto, o tipo, a prioridade, as áreas e o estado na fila dos agentes (agent: ready, claimed, needs-human, in-review). O tipo, a prioridade e o estado trocam o que houver da mesma família.`,
+        input: updateInput,
+        start: async (given) => {
+          const parsed = updateInput.safeParse(given);
+          if (!parsed.success) return 'Diga o número da issue (number) e o que muda.';
+          return this.updated(await at(), parsed.data);
+        },
+      },
+      {
+        name: 'comment_issue',
+        description: `Comenta numa issue ${as}, em inglês.`,
+        input: commentInput,
+        start: async (given) => {
+          const parsed = commentInput.safeParse(given);
+          if (!parsed.success) return 'Diga o número da issue (number) e o comentário (body).';
+          return this.commented(await at(), parsed.data);
+        },
+      },
+      {
+        name: 'close_issue',
+        description: `Fecha uma issue ${as}: comenta a solução (resolution, em inglês) e fecha como feita (completed) ou não planejada (not-planned). Só quando a pessoa pedir.`,
+        input: closeInput,
+        start: async (given) => {
+          const parsed = closeInput.safeParse(given);
+          if (!parsed.success) return 'Diga o número, o motivo (reason) e a solução (resolution).';
+          return this.closed(await at(), parsed.data);
+        },
+      },
+    ];
+  }
+
+  /** Abre a issue, com os labels (criando os que faltam). */
+  private async created(
+    at: Result<Repo, AppError>,
+    input: z.infer<typeof createInput>,
+  ): Promise<string> {
+    if (!at.ok) return at.error.message;
+    const kinds = [`type: ${input.type}`, `priority: ${input.priority}`];
+    const labels = [...kinds, ...new Set(input.areas.map((area) => `area: ${area}`))];
+    const ensured = await this.ensured(at.value, labels);
+    if (!ensured.ok) return ensured.error.message;
+    const issue = { title: input.title, body: bodyOf(input), labels };
+    const opened = await this.tracker.open(at.value, issue);
+    if (!opened.ok) return opened.error.message;
+    return `Issue #${String(opened.value.number)} aberta (${labels.join(', ')}): ${opened.value.url}`;
+  }
+
+  /** Troca os labels (criando os que faltam) e, se vieram, o título e o texto. */
+  private async updated(
+    at: Result<Repo, AppError>,
+    input: z.infer<typeof updateInput>,
+  ): Promise<string> {
+    if (!at.ok) return at.error.message;
+    const current = await this.tracker.labelsOf(at.value, input.number);
+    if (!current.ok) return current.error.message;
+    const change = relabelOf(current.value, input);
+    const relabeled = await this.relabeled(at.value, input.number, change);
+    if (!relabeled.ok) return relabeled.error.message;
+    const which = `Issue #${String(input.number)}`;
+    const labels = `pôs ${listed(change.add)}; tirou ${listed(change.remove)}`;
+    if (input.title === undefined && input.body === undefined) return `${which}: ${labels}.`;
+    const edited = await this.tracker.edit(at.value, input.number, {
+      ...(input.title === undefined ? {} : { title: input.title }),
+      ...(input.body === undefined ? {} : { body: input.body }),
+    });
+    if (!edited.ok) return `${which}: ${labels}; o texto não mudou: ${edited.error.message}`;
+    return `${which}: ${labels}; título ou texto mudou: ${edited.value}`;
+  }
+
+  /** Põe e tira os labels, criando antes os que o repositório não tem. */
+  private async relabeled(
+    at: Repo,
+    issue: number,
+    change: Relabel,
+  ): Promise<Result<void, AppError>> {
+    if (change.add.length === 0 && change.remove.length === 0)
+      return { ok: true, value: undefined };
+    const ensured = await this.ensured(at, change.add);
+    if (!ensured.ok) return ensured;
+    return this.tracker.relabel(at, issue, change);
+  }
+
+  private async commented(
+    at: Result<Repo, AppError>,
+    input: z.infer<typeof commentInput>,
+  ): Promise<string> {
+    if (!at.ok) return at.error.message;
+    const url = await this.tracker.comment(at.value, input.number, input.body);
+    return url.ok
+      ? `Comentário na issue #${String(input.number)}: ${url.value}`
+      : url.error.message;
+  }
+
+  /** Comenta a solução e fecha (sem o comentário, não fecha). */
+  private async closed(
+    at: Result<Repo, AppError>,
+    input: z.infer<typeof closeInput>,
+  ): Promise<string> {
+    if (!at.ok) return at.error.message;
+    const said = await this.tracker.comment(at.value, input.number, input.resolution);
+    if (!said.ok) return said.error.message;
+    const edited = await this.tracker.edit(at.value, input.number, { state: input.reason });
+    if (!edited.ok) return edited.error.message;
+    return `Issue #${String(input.number)} fechada (${input.reason}): ${edited.value}`;
+  }
+
+  /** Cria no repositório os labels dados que ele ainda não tem. */
+  private async ensured(at: Repo, labels: readonly string[]): Promise<Result<void, AppError>> {
+    if (labels.length === 0) return { ok: true, value: undefined };
+    const existing = await this.tracker.labels(at);
+    if (!existing.ok) return existing;
+    const missing = labels.filter((label) => !existing.value.includes(label));
+    for (const name of missing) {
+      const created = await this.tracker.createLabel(at, labelOf(name));
+      if (!created.ok) return created;
+    }
+    return { ok: true, value: undefined };
+  }
+
+  /** A pasta da conta e o repositório do origin da pasta. */
+  private async repoOf(account: string, folder: string): Promise<Result<Repo, AppError>> {
+    const home = this.accounts.home(account);
+    if (!home.ok) return home;
+    const checkout = await this.host.checkout(folder);
+    if (!checkout.ok) return checkout;
+    const repository = this.host.repository(checkout.value.origin);
+    if (!repository.ok) return repository;
+    return ok({ home: home.value, repository: repository.value });
+  }
+}

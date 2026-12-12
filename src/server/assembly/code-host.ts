@@ -17,14 +17,17 @@ import { RemoveService } from '../modules/code-host/services/remove.service';
 import { inheritedEnv } from '../shared/config/env';
 import { GithubCliAdapter } from '../shared/providers/code-host/adapters/github-cli.adapter';
 import { ChildProcessAdapter } from '../shared/providers/processes/adapters/child-process.adapter';
+import { GhAdapter } from '../shared/providers/tracker/adapters/gh.adapter';
 import type { Assembled, Base } from './base';
 
 /**
  * O que a hospedagem do código expõe: o `gh` (uma instância só, com o orçamento da cota de cada
- * conta), as contas dele, o PR da branch de uma pasta e o estado dos PRs (os eventos do app o vencem).
+ * conta), as issues pelo `gh`, as contas dele, o PR da branch de uma pasta e o estado dos PRs (os
+ * eventos do app o vencem).
  */
 export interface CodeHost {
   readonly host: GithubCliAdapter;
+  readonly tracker: GhAdapter;
   readonly accounts: AccountsRepository;
   readonly pulls: BranchPullService;
   readonly known: PullsRepository;
@@ -36,7 +39,8 @@ export interface CodeHost {
  * pelo navegador da pessoa.
  */
 export function codeHost(base: Base): Assembled<CodeHost> {
-  const host = new GithubCliAdapter({ runner: new ChildProcessAdapter(), baseEnv: inheritedEnv() });
+  const runner = new ChildProcessAdapter();
+  const host = new GithubCliAdapter({ runner, baseEnv: inheritedEnv() });
   const accounts = new AccountsRepository(base.documents, host);
   const flows = new FlowsRepository();
   const known = new PullsRepository();
@@ -52,6 +56,7 @@ export function codeHost(base: Base): Assembled<CodeHost> {
     jobs: [],
     exports: {
       host,
+      tracker: new GhAdapter({ runner, baseEnv: inheritedEnv() }),
       accounts,
       pulls: new BranchPullService(host, accounts, base.clock, known),
       known,
