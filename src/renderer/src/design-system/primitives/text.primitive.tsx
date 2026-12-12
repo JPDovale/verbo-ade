@@ -38,6 +38,13 @@ export interface TextProps {
    * à esquerda, como os outros.
    */
   readonly tail?: boolean | undefined;
+  /**
+   * O valor mais largo que este número pode ter (`100%`, `32.0/32.0 GB`): dentro de uma linha, em
+   * algarismos da mesma largura, ele ocupa sempre a largura desse valor (ou a dele, se for mais largo),
+   * alinhado à direita, sem encolher nem cortar; o que muda sozinho (a CPU de 9% a 12%) não empurra o
+   * que está ao lado. A reserva não aparece nem é lida.
+   */
+  readonly widest?: string | undefined;
 }
 
 const CLAMPS = { 2: 'line-clamp-2', 3: 'line-clamp-3', 4: 'line-clamp-4' } as const;
@@ -67,8 +74,30 @@ function Inline({
   );
 }
 
-/** Texto, nos tamanhos e tons do tema. */
-export function Text({
+/**
+ * Um número na largura do mais largo que ele pode ter, em algarismos da mesma largura: o mais largo
+ * vai antes, oculto e sem altura, só para dar a largura; o valor vem embaixo, à direita.
+ */
+function Reserved({
+  children,
+  size = 'body',
+  tone = 'default',
+  widest,
+}: Omit<TextProps, 'widest'> & { readonly widest: string }): ReactElement {
+  return (
+    <span
+      className={`inline-block shrink-0 text-right whitespace-nowrap ${SIZES[size]} ${TONES[tone]} tabular-nums`}
+    >
+      <span aria-hidden="true" className="invisible block h-0 overflow-hidden">
+        {widest}
+      </span>
+      {children}
+    </span>
+  );
+}
+
+/** O texto sem reserva de largura: um parágrafo, ou dentro de uma linha. */
+function Plain({
   children,
   size = 'body',
   tone = 'default',
@@ -78,7 +107,7 @@ export function Text({
   lines,
   whole,
   tail,
-}: TextProps): ReactElement {
+}: Omit<TextProps, 'widest'>): ReactElement {
   const className = `${SIZES[size]} ${TONES[tone]}${numeric ? ' tabular-nums' : ''}${mono ? ' font-mono' : ''}`;
   if (inline)
     return (
@@ -87,4 +116,9 @@ export function Text({
       </Inline>
     );
   return <p className={lines ? `${className} ${CLAMPS[lines]}` : className}>{children}</p>;
+}
+
+/** Texto, nos tamanhos e tons do tema. */
+export function Text({ widest, ...text }: TextProps): ReactElement {
+  return widest === undefined ? <Plain {...text} /> : <Reserved {...text} widest={widest} />;
 }
