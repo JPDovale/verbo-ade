@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { ok } from '../../../../shared/kernel/result';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { ScriptedMock as ScriptedSpeech } from '../../../shared/providers/speech/mocks/scripted.mock';
+import { HeardRepository } from '../repositories/heard.repository';
 import { ModelRepository } from '../repositories/model.repository';
 import { RecordingsRepository } from '../repositories/recordings.repository';
 import { TranscribeService } from '../services/transcribe.service';
@@ -59,7 +60,12 @@ describe('TranscribeHandler (business)', () => {
   test('[TRANSC-BUS-U01] answers with the text and keeps it in the recording', async () => {
     const w = recorded(ready());
     const handler = new TranscribeHandler(
-      new TranscribeService(w.recordings, w.model, new ScriptedSpeech(ok('olá, mundo'))),
+      new TranscribeService(
+        w.recordings,
+        w.model,
+        new ScriptedSpeech(ok('olá, mundo')),
+        new HeardRepository(),
+      ),
     );
     expect([await handler.handle({ id: 'rec-t1' }), w.recordings.read('rec-t1')]).toStrictEqual([
       ok({ ...RECORDING, status: 'transcribed', text: 'olá, mundo' }),

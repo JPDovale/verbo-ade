@@ -2,11 +2,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { encodePcm } from '../../../../shared/kernel/pcm';
 import { fail, ok } from '../../../../shared/kernel/result';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { ScriptedMock as ScriptedSpeech } from '../../../shared/providers/speech/mocks/scripted.mock';
+import { HeardRepository } from '../repositories/heard.repository';
 import { ModelRepository } from '../repositories/model.repository';
 import { RecordingsRepository } from '../repositories/recordings.repository';
+import { AppendService } from './append.service';
+import { ListenService } from './listen.service';
 import { TranscribeService } from './transcribe.service';
 
 const roots: string[] = [];
@@ -54,13 +58,49 @@ function recorded<W extends ReturnType<typeof world>>(w: W): W {
   return w;
 }
 
+/** Um pedaço de 2 s de voz, sem respiro (cada corte cai no começo da janela de 15 s a 25 s). */
+const VOICE = encodePcm(new Int16Array(32_000).fill(1000));
+
+/** Um ouvido que diz o tamanho de cada trecho que ouviu: o texto mostra os cortes de cada caminho. */
+function sizes(): ScriptedSpeech {
+  return new ScriptedSpeech((samples) => ok(samples.map((size) => `t${String(size)}`).join(' ')));
+}
+
+/**
+ * A gravação `rec-t1` no ar, ouvida enquanto grava: `speak` manda pedaços de 2 s de voz (pelo
+ * serviço que os grava e os ouve) e `transcribe` é o que para a gravação.
+ */
+function listening(w: ReturnType<typeof world>, speech: ScriptedSpeech) {
+  w.recordings.save({ version: 1, ...RECORDING });
+  const heard = new HeardRepository();
+  const append = new AppendService(
+    w.recordings,
+    new ListenService(w.recordings, w.model, heard, speech),
+  );
+  return {
+    speak: (count: number, from = 0) =>
+      Array.from({ length: count }, (_, index) => append.execute('rec-t1', from + index, VOICE)),
+    transcribe: new TranscribeService(w.recordings, w.model, speech, heard),
+  };
+}
+
+/** Deixa seguir o trabalho de fundo que já pode andar (o modelo de mentira responde na hora). */
+function settled(): Promise<void> {
+  return new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+}
+
 describe('TranscribeService', () => {
   test('[TRAN0-BUS-U01] transcribes all the audio of the recording and keeps the text', async () => {
     const w = recorded(ready());
     const speech = new ScriptedSpeech(ok('olá, mundo'));
-    const transcribed = await new TranscribeService(w.recordings, w.model, speech).execute(
-      'rec-t1',
-    );
+    const transcribed = await new TranscribeService(
+      w.recordings,
+      w.model,
+      speech,
+      new HeardRepository(),
+    ).execute('rec-t1');
     expect([transcribed, speech.heard.map((heard) => heard.samples)]).toStrictEqual([
       ok({ ...RECORDING, status: 'transcribed', text: 'olá, mundo' }),
       [[2]],
@@ -70,9 +110,12 @@ describe('TranscribeService', () => {
   test('[TRAN0-BUS-U02] without the model, the recording stays saved as failed', async () => {
     const w = recorded(world());
     const speech = new ScriptedSpeech(ok('nada'));
-    const transcribed = await new TranscribeService(w.recordings, w.model, speech).execute(
-      'rec-t1',
-    );
+    const transcribed = await new TranscribeService(
+      w.recordings,
+      w.model,
+      speech,
+      new HeardRepository(),
+    ).execute('rec-t1');
     expect([transcribed, w.recordings.read('rec-t1')]).toStrictEqual([
       fail({
         code: 'model-missing',
@@ -99,9 +142,12 @@ describe('TranscribeService', () => {
       message: 'O modelo de fala não conseguiu ouvir: sem memória',
     };
     const speech = new ScriptedSpeech(fail(broken));
-    const transcribed = await new TranscribeService(w.recordings, w.model, speech).execute(
-      'rec-t1',
-    );
+    const transcribed = await new TranscribeService(
+      w.recordings,
+      w.model,
+      speech,
+      new HeardRepository(),
+    ).execute('rec-t1');
     expect([transcribed, w.recordings.read('rec-t1')]).toStrictEqual([
       fail(broken),
       ok({ version: 1, ...RECORDING, status: 'failed', error: broken.message }),
@@ -113,7 +159,112 @@ describe('TranscribeService', () => {
     w.recordings.save({ version: 1, ...RECORDING, status: 'transcribing' });
     const speech = new ScriptedSpeech(ok('nada'));
     expect(
-      await new TranscribeService(w.recordings, w.model, speech).execute('rec-t1'),
+      await new TranscribeService(w.recordings, w.model, speech, new HeardRepository()).execute(
+        'rec-t1',
+      ),
     ).toStrictEqual(fail({ code: 'busy', message: 'Essa gravação já está sendo transcrita.' }));
+  });
+
+  test('[TRAN0-BUS-U05] with what was heard while recording, hears only the rest', async () => {
+    const w = ready();
+    const speech = sizes();
+    const recording = listening(w, speech);
+    recording.speak(21);
+    await settled();
+    expect([
+      await recording.transcribe.execute('rec-t1'),
+      speech.heard.map((heard) => heard.samples),
+    ]).toStrictEqual([
+      ok({ ...RECORDING, seconds: 42, status: 'transcribed', text: 't240800 t240800 t190400' }),
+      [[240_800], [240_800], [190_400]],
+    ]);
+  });
+
+  test('[TRAN0-BUS-U06] waits for the segment being heard and takes the waiting one, hearing it once', async () => {
+    const w = ready();
+    const speech = sizes();
+    const recording = listening(w, speech);
+    speech.hold();
+    recording.speak(21);
+    const transcribing = recording.transcribe.execute('rec-t1');
+    const during = speech.heard.map((heard) => heard.samples);
+    speech.release();
+    expect([during, await transcribing, speech.heard.map((heard) => heard.samples)]).toStrictEqual([
+      [[240_800]],
+      ok({ ...RECORDING, seconds: 42, status: 'transcribed', text: 't240800 t240800 t190400' }),
+      [[240_800], [240_800, 190_400]],
+    ]);
+  });
+
+  test('[TRAN0-BUS-U07] a piece on disk that was not heard makes it hear everything again', async () => {
+    const w = ready();
+    const speech = sizes();
+    const recording = listening(w, speech);
+    recording.speak(21);
+    await settled();
+    w.recordings.addChunk('rec-t1', 21, VOICE);
+    expect([
+      await recording.transcribe.execute('rec-t1'),
+      speech.heard.at(-1)?.samples,
+    ]).toStrictEqual([
+      ok({ ...RECORDING, seconds: 42, status: 'transcribed', text: 't240800 t240800 t222400' }),
+      [240_800, 240_800, 222_400],
+    ]);
+  });
+
+  test('[TRAN0-BUS-U08] a heard piece missing from the disk makes it hear everything again', async () => {
+    const w = ready();
+    const speech = sizes();
+    const recording = listening(w, speech);
+    recording.speak(21);
+    await settled();
+    w.documents.remove('recordings/rec-t1/chunks/000020.pcm');
+    expect([
+      await recording.transcribe.execute('rec-t1'),
+      speech.heard.at(-1)?.samples,
+    ]).toStrictEqual([
+      ok({ ...RECORDING, seconds: 42, status: 'transcribed', text: 't240800 t399200' }),
+      [240_800, 399_200],
+    ]);
+  });
+
+  test('[TRAN0-BUS-U09] a piece after the last closed segment goes in the rest, with the text of the whole audio', async () => {
+    const w = ready();
+    const speech = sizes();
+    const recording = listening(w, speech);
+    recording.speak(21);
+    await settled();
+    recording.speak(1, 21);
+    const transcribed = ok({
+      ...RECORDING,
+      seconds: 44,
+      status: 'transcribed',
+      text: 't240800 t240800 t222400',
+    });
+    expect([
+      await recording.transcribe.execute('rec-t1'),
+      await recording.transcribe.execute('rec-t1'),
+      speech.heard.map((heard) => heard.samples),
+    ]).toStrictEqual([
+      transcribed,
+      transcribed,
+      [[240_800], [240_800], [222_400], [240_800, 240_800, 222_400]],
+    ]);
+  });
+
+  test('[TRAN0-BUS-U10] transcribing an interrupted recording again hears everything', async () => {
+    const w = ready();
+    const speech = sizes();
+    const recording = listening(w, speech);
+    recording.speak(21);
+    await settled();
+    w.recordings.save({ version: 1, ...RECORDING, seconds: 42, status: 'interrupted' });
+    expect([
+      await recording.transcribe.execute('rec-t1'),
+      speech.heard.at(-1)?.samples,
+    ]).toStrictEqual([
+      ok({ ...RECORDING, seconds: 42, status: 'transcribed', text: 't240800 t240800 t190400' }),
+      [240_800, 240_800, 190_400],
+    ]);
   });
 });
