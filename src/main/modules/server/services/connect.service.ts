@@ -18,8 +18,16 @@ function restarting(value: { restarting: unknown }): boolean {
 
 /** Quanto esperar para pedir o reinício de novo a um servidor ocupado (com turno rodando). */
 const BUSY_RETRY_MS = 60 * 1000;
-/** O tempo para o servidor que aceitou reiniciar sair (ele responde e sai logo depois). */
-const LEAVE_MS = 1000;
+/**
+ * O teto da espera pelo servidor que aceitou reiniciar sair: ele responde e sai logo depois, e o
+ * sinal é a conexão cair. O teto só cobre um que não sai.
+ */
+const LEAVE_CAP_MS = 10 * 1000;
+/**
+ * Quantas vezes a chegada do servidor é esperada enquanto a conexão ainda tenta voltar (cada uma até
+ * o `waitMs` dela, 15 s): cobre a janela do `revive` (perto de 20 s) e a subida do servidor.
+ */
+const ARRIVAL_TRIES = 3;
 
 /**
  * Conecta ao servidor desta máquina. Se ele não responde, é subido: pelo serviço do sistema
@@ -51,10 +59,13 @@ export class ConnectService {
     return arrived.ok ? this.upgrade(arrived.value) : arrived;
   }
 
-  /** Espera o servidor que está subindo: a conexão volta sozinha, e a chamada espera por ela. */
-  private async arrival(): Promise<Result<ServerInfo, AppError>> {
+  /**
+   * Espera o servidor que está subindo: a conexão volta sozinha, e a chamada espera por ela. Uma
+   * subida lenta, que passa da espera da chamada com a conexão ainda tentando, é esperada de novo.
+   */
+  private async arrival(tries = ARRIVAL_TRIES): Promise<Result<ServerInfo, AppError>> {
     const status = await this.link.call(hostContract.status.channel, {});
-    if (!status.ok) return status;
+    if (!status.ok) return tries > 1 && this.coming(status.error) ? this.arrival(tries - 1) : status;
     const link = this.link.status();
     if (!link.ok) return link;
     return link.value.server
@@ -62,7 +73,24 @@ export class ConnectService {
       : fail({ code: 'server-offline', message: 'O servidor desta máquina não subiu.' });
   }
 
-  /** Conecta de novo, esperando o servidor que ainda está subindo. */
+  /** A chamada falhou só por não esperar o bastante: a conexão ainda tenta voltar. */
+  private coming(error: AppError): boolean {
+    if (error.code !== 'server-offline') return false;
+    const link = this.link.status();
+    return link.ok && link.value.state === 'connecting';
+  }
+
+  /**
+   * O servidor que aceitou reiniciar sai (o sinal é a conexão cair, com um teto) e a conexão volta
+   * sozinha com o que subiu no lugar. Sem `connect`, as chamadas da interface feitas enquanto isso
+   * esperam por ela, em vez de falhar com a troca da conexão.
+   */
+  private async comeback(): Promise<Result<ServerInfo, AppError>> {
+    await Promise.race([this.link.dropped(), this.timer.sleep(LEAVE_CAP_MS)]);
+    return this.arrival();
+  }
+
+  /** Conecta de novo (a conexão recusada não tenta sozinha), esperando o servidor que ainda sobe. */
   private async reach(): Promise<Result<ServerInfo, AppError>> {
     const linked = await this.link.connect();
     if (linked.ok || linked.error.code !== 'server-offline') return linked;
@@ -81,11 +109,10 @@ export class ConnectService {
     const build = this.launcher.build();
     if (!build.ok || build.value === server.build) return ok(server);
     if (!(await this.restart())) return ok(server);
-    await this.timer.sleep(LEAVE_MS);
-    const back = await this.reach();
+    const back = await this.comeback();
     if (!back.ok || back.value.build !== server.build) return back;
     const installed = await this.launcher.install();
-    return installed.ok ? this.reach() : back;
+    return installed.ok ? this.comeback() : back;
   }
 
   /** Pede o reinício até o servidor aceitar; `false` quando o pedido falha (a conexão caiu). */

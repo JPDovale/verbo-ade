@@ -30,6 +30,11 @@ export interface LinkOptions {
   readonly waitMs?: number;
   /** Quem este cliente é e o que ele sabe fazer (o piloto do navegador), dito no `hello`. */
   readonly client?: { readonly id: string; readonly capabilities: readonly string[] };
+  /**
+   * Como esperar até a próxima tentativa de voltar (por padrão, um timer do Node): quem testa passa
+   * um que anota quanto esperaria e segue na hora.
+   */
+  readonly later?: (run: () => void, ms: number) => void;
 }
 
 type Listener = (channel: string, data: unknown) => void;
@@ -38,6 +43,16 @@ type Reply = (result: Result<unknown, AppError>) => void;
 
 /** Depois de quantas tentativas sem o servidor local ele é subido de novo. */
 const REVIVE_AFTER = 3;
+/**
+ * A espera entre as tentativas de voltar cresce este tanto a cada uma, até `RETRY_MAX_MS`: o
+ * servidor que volta (o reinício de uma atualização) é achado em até 1 s depois de subir.
+ */
+const RETRY_STEP_MS = 250;
+const RETRY_MAX_MS = 1000;
+
+function timer(run: () => void, ms: number): void {
+  setTimeout(run, ms);
+}
 
 function parse(raw: RawData): ServerFrame | undefined {
   try {
@@ -105,6 +120,15 @@ export class WebsocketAdapter extends LinkProvider {
 
   override status(): Result<Link, AppError> {
     return ok({ state: this.state, server: this.server, error: this.error });
+  }
+
+  override dropped(): Promise<Result<boolean, AppError>> {
+    const socket = this.socket;
+    if (!socket || this.state !== 'connected') return Promise.resolve(ok(false));
+    // Preso ao socket de agora: a conexão que volta depois (ou a de um `connect`) é outra.
+    return new Promise((resolve) => {
+      socket.once('close', () => resolve(ok(true)));
+    });
   }
 
   override listen(listener: Listener): Result<boolean, AppError> {
@@ -219,8 +243,8 @@ export class WebsocketAdapter extends LinkProvider {
     this.state = 'connecting';
     this.attempts += 1;
     if (this.attempts === (this.options.reviveAfter ?? REVIVE_AFTER)) this.options.revive?.();
-    const delay = Math.min(5_000, 500 * this.attempts);
-    setTimeout(() => {
+    const delay = Math.min(RETRY_MAX_MS, RETRY_STEP_MS * this.attempts);
+    (this.options.later ?? timer)(() => {
       if (generation === this.generation) void this.open(generation);
     }, delay);
   }

@@ -24,6 +24,8 @@ interface Fake {
   readonly frames: ClientFrame[];
   /** As conexões que aceitou, em ordem. */
   readonly sockets: WebSocket[];
+  /** Sai do ar: derruba as conexões e libera o socket. */
+  readonly stop: () => Promise<void>;
 }
 
 const roots: string[] = [];
@@ -57,7 +59,22 @@ async function fake(script: Script, path = join(tempFolder(), 's.sock')): Promis
   await new Promise<void>((resolve) => {
     http.listen(path, resolve);
   });
-  return { path, frames, sockets };
+  const stop = (): Promise<void> => {
+    wss.clients.forEach((client) => client.terminate());
+    wss.close();
+    return new Promise<void>((resolve) => {
+      http.close(() => resolve());
+    });
+  };
+  return { path, frames, sockets, stop };
+}
+
+/** A espera entre as tentativas de voltar que só anota quanto seria e segue na hora. */
+function instant(waits: number[]): (run: () => void, ms: number) => void {
+  return (run, ms) => {
+    waits.push(ms);
+    run();
+  };
 }
 
 const welcoming: Answer = (_frame, socket) =>
@@ -81,7 +98,12 @@ const echoing: Answer = (frame, socket) =>
 
 function adapter(
   socket: string,
-  extra: { revive?: () => void; reviveAfter?: number; waitMs?: number } = {},
+  extra: {
+    revive?: () => void;
+    reviveAfter?: number;
+    waitMs?: number;
+    later?: (run: () => void, ms: number) => void;
+  } = {},
 ): WebsocketAdapter {
   const link = new WebsocketAdapter({ socket, ...extra });
   adapters.push({ link, socket });
@@ -255,21 +277,125 @@ describe('WebsocketAdapter', () => {
   });
 
   test('[WEBSOC-BUS-U11] without this machine answering, revive is called after three tries', async () => {
-    const revived = new Promise<string>((resolve) => {
-      void adapter(join(tempFolder(), 'none.sock'), { revive: () => resolve('revive') }).connect();
+    const waits: number[] = [];
+    const revived = new Promise<readonly number[]>((resolve) => {
+      void adapter(join(tempFolder(), 'none.sock'), {
+        revive: () => resolve([...waits]),
+        later: instant(waits),
+      }).connect();
     });
-    expect(await revived).toBe('revive');
+    expect(await revived).toStrictEqual([250, 500]);
   });
 
   test('[WEBSOC-BUS-U18] the tries before revive can be set: with one, the first failure revives', async () => {
-    const revived = new Promise<string>((resolve) => {
+    const waits: number[] = [];
+    const revived = new Promise<readonly number[]>((resolve) => {
       const link = adapter(join(tempFolder(), 'none.sock'), {
-        revive: () => resolve('revive'),
+        revive: () => resolve([...waits]),
         reviveAfter: 1,
+        later: instant(waits),
       });
       void link.connect();
     });
-    expect(await revived).toBe('revive');
+    expect(await revived).toStrictEqual([]);
+  });
+
+  test('[WEBSOC-BUS-U19] with the service, revive waits about 20 s: 21 tries, the waits between them growing up to 1 s', async () => {
+    const waits: number[] = [];
+    const revived = new Promise<readonly number[]>((resolve) => {
+      void adapter(join(tempFolder(), 'none.sock'), {
+        revive: () => resolve([...waits]),
+        reviveAfter: 21,
+        later: instant(waits),
+      }).connect();
+    });
+    // 18,5 s de espera antes da 21ª tentativa (o `SERVICE_REVIVE_AFTER` da montagem).
+    expect(await revived).toStrictEqual([
+      250, 500, 750, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000,
+      1000, 1000, 1000, 1000,
+    ]);
+  });
+
+  test('[WEBSOC-BUS-U20] dropped resolves when the server closes the current connection', async () => {
+    const server = await fake({ hello: welcoming });
+    const link = adapter(server.path);
+    await link.connect();
+    const waiting = link.dropped();
+    server.sockets[0]?.close();
+    expect(await waiting).toStrictEqual({ ok: true, value: true });
+  });
+
+  test('[WEBSOC-BUS-U21] without a connection, dropped answers right away', async () => {
+    const link = adapter(join(tempFolder(), 'none.sock'));
+    expect(await link.dropped()).toStrictEqual({ ok: true, value: false });
+  });
+
+  test('[WEBSOC-BUS-U22] the drop of a connection replaced by connect does not end the wait on the new one', async () => {
+    const server = await fake({ hello: welcoming });
+    const link = adapter(server.path);
+    await link.connect();
+    const old = link.dropped();
+    // A conexão antiga só termina de fechar quando o servidor volta a ler: depois da nova.
+    server.sockets[0]?.pause();
+    await link.connect();
+    const current = link.dropped();
+    server.sockets[0]?.resume();
+    expect(await old).toStrictEqual({ ok: true, value: true });
+    expect(await Promise.race([current, Promise.resolve('waiting')])).toBe('waiting');
+    server.sockets[1]?.close();
+    expect(await current).toStrictEqual({ ok: true, value: true });
+  });
+
+  test('[WEBSOC-BUS-U23] calls made while the connection comes back wait and are answered by the new server', async () => {
+    const old = await fake({ hello: welcoming });
+    const link = adapter(old.path);
+    await link.connect();
+    const dropped = link.dropped();
+    await old.stop();
+    expect(await dropped).toStrictEqual({ ok: true, value: true });
+    const waiting = link.call('chats:list', { a: 1 });
+    const fresh = await fake({ hello: welcoming, call: echoing }, old.path);
+    expect(await waiting).toStrictEqual({
+      ok: true,
+      value: { type: 'call', id: 0, channel: 'chats:list', input: { a: 1 } },
+    });
+    expect(fresh.frames.map((frame) => frame.type)).toStrictEqual(['hello', 'call']);
+  });
+
+  test('[WEBSOC-BUS-U24] after a drop the connection tries again within the new interval', async () => {
+    const waits: number[] = [];
+    const script: Script = { hello: welcoming, call: (_frame, socket) => socket.close() };
+    const server = await fake(script);
+    const link = adapter(server.path, { later: instant(waits) });
+    await link.connect();
+    expect(await link.call('chats:list', {})).toStrictEqual({
+      ok: false,
+      error: { code: 'server-offline', message: 'A conexão com o servidor caiu.' },
+    });
+    script.call = echoing;
+    expect(await link.call('chats:get', null)).toStrictEqual({
+      ok: true,
+      value: { type: 'call', id: 1, channel: 'chats:get', input: null },
+    });
+    expect(waits).toStrictEqual([250]);
+  });
+
+  test('[WEBSOC-BUS-U25] a call during a reconnection that passes waitMs is still server-offline', async () => {
+    const server = await fake({ hello: welcoming });
+    // As tentativas de voltar nunca rodam: a conexão fica tentando.
+    const link = adapter(server.path, { waitMs: 20, later: () => undefined });
+    await link.connect();
+    const dropped = link.dropped();
+    server.sockets[0]?.close();
+    await dropped;
+    expect(await link.call('chats:list', {})).toStrictEqual({
+      ok: false,
+      error: { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' },
+    });
+    expect(link.status()).toStrictEqual({
+      ok: true,
+      value: { state: 'connecting', server: SERVER, error: null },
+    });
   });
 
   test('[WEBSOC-BUS-U16] connecting again fails the calls still waiting on the old connection', async () => {

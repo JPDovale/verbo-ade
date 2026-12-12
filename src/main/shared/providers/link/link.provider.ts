@@ -21,6 +21,12 @@ export abstract class LinkProvider {
   abstract call(channel: string, input: unknown): Promise<Result<unknown, AppError>>;
   abstract status(): Result<Link, AppError>;
   /**
+   * Espera a conexão de agora cair (o servidor que aceitou reiniciar sai): `true` quando ela caiu,
+   * `false` na hora quando não há conexão. Vale só para a conexão do momento da chamada: a queda de
+   * uma conexão antiga (de antes de um `connect`) não conta. Caída, ela volta sozinha.
+   */
+  abstract dropped(): Promise<Result<boolean, AppError>>;
+  /**
    * Chama `listener` com cada evento que o servidor empurra (o canal e o que ele carrega) e, a cada
    * vez que a conexão entra (ou volta), com `host:restored`: o que se perdeu enquanto ela esteve
    * fora quem mostra relê.
