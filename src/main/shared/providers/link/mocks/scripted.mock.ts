@@ -19,6 +19,11 @@ export interface LinkScript {
 
 const OFFLINE: Result<never, AppError> = fail({ code: 'server-offline', message: 'Fora do ar.' });
 
+/** A queda que não vem: a espera por ela nunca acaba. */
+function never(): void {
+  // Nada a fazer.
+}
+
 /** Uma conexão que responde o roteiro e registra o que pediram a ela. */
 export class ScriptedMock extends LinkProvider {
   readonly calls: unknown[] = [];
@@ -62,7 +67,7 @@ export class ScriptedMock extends LinkProvider {
     this.calls.push(['dropped']);
     const drop = this.script.drops?.[this.waited];
     this.waited += 1;
-    return drop ? Promise.resolve(drop) : new Promise(() => undefined);
+    return drop ? Promise.resolve(drop) : new Promise(never);
   }
 
   private readonly listeners: ((channel: string, data: unknown) => void)[] = [];

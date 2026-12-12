@@ -11,6 +11,8 @@ const schema = z.object({
   APPDATA: z.string().min(1).optional(),
   /** O AppImage de onde o app roda (o próprio AppImage define). */
   APPIMAGE: z.string().min(1).optional(),
+  /** Onde o AppImage está montado enquanto roda (o próprio AppImage define). */
+  APPDIR: z.string().min(1).optional(),
   /** A pasta dos containers do sandbox de onde o launcher `docker` repassou um comando. */
   VERBO_CONTAINERS: z.string().min(1).optional(),
   /** O servidor está rodando no binário do Electron, em modo Node. */
@@ -27,9 +29,25 @@ const schema = z.object({
 
 export type Env = z.infer<typeof schema>;
 
-/** As variáveis de ambiente do servidor, validadas: o único lugar que lê process.env (VERBO-S010). */
-export function readEnv(source: Readonly<Record<string, string | undefined>> = process.env): Env {
-  return schema.parse(source);
+/**
+ * As variáveis de ambiente do servidor, validadas: o único lugar que lê process.env (VERBO-S010).
+ * O `APPIMAGE` só vale para o servidor que roda de dentro dele (da montagem, o `APPDIR`): um servidor
+ * de desenvolvimento subido de um terminal ou de um sandbox do app instalado herda as duas variáveis
+ * sem rodar dele, e tomaria o serviço do sistema (o `ExecStart` dele) como seu.
+ */
+export function readEnv(
+  source: Readonly<Record<string, string | undefined>> = process.env,
+  execPath: string = process.execPath,
+): Env {
+  const env = schema.parse(source);
+  if (env.APPIMAGE === undefined || inside(execPath, env.APPDIR)) return env;
+  const { APPIMAGE: _inherited, ...own } = env;
+  return own;
+}
+
+/** Se o executável está dentro da pasta (a montagem do AppImage). */
+function inside(execPath: string, folder: string | undefined): boolean {
+  return folder !== undefined && execPath.startsWith(`${folder}/`);
 }
 
 /** O ambiente do servidor, para os processos filhos (os adapters tiram dele o que não pode vazar). */

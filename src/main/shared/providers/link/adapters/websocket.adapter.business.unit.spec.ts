@@ -382,8 +382,9 @@ describe('WebsocketAdapter', () => {
 
   test('[WEBSOC-BUS-U25] a call during a reconnection that passes waitMs is still server-offline', async () => {
     const server = await fake({ hello: welcoming });
-    // As tentativas de voltar nunca rodam: a conexão fica tentando.
-    const link = adapter(server.path, { waitMs: 20, later: () => undefined });
+    const waits: number[] = [];
+    // As tentativas de voltar só se anotam, nunca rodam: a conexão fica tentando.
+    const link = adapter(server.path, { waitMs: 20, later: (_run, ms) => waits.push(ms) });
     await link.connect();
     const dropped = link.dropped();
     server.sockets[0]?.close();
@@ -396,6 +397,7 @@ describe('WebsocketAdapter', () => {
       ok: true,
       value: { state: 'connecting', server: SERVER, error: null },
     });
+    expect(waits).toStrictEqual([250]);
   });
 
   test('[WEBSOC-BUS-U16] connecting again fails the calls still waiting on the old connection', async () => {

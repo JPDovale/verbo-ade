@@ -50,7 +50,7 @@ const REVIVE_AFTER = 3;
 const RETRY_STEP_MS = 250;
 const RETRY_MAX_MS = 1000;
 
-function timer(run: () => void, ms: number): void {
+function afterTimeout(run: () => void, ms: number): void {
   setTimeout(run, ms);
 }
 
@@ -244,7 +244,7 @@ export class WebsocketAdapter extends LinkProvider {
     this.attempts += 1;
     if (this.attempts === (this.options.reviveAfter ?? REVIVE_AFTER)) this.options.revive?.();
     const delay = Math.min(RETRY_MAX_MS, RETRY_STEP_MS * this.attempts);
-    (this.options.later ?? timer)(() => {
+    (this.options.later ?? afterTimeout)(() => {
       if (generation === this.generation) void this.open(generation);
     }, delay);
   }
