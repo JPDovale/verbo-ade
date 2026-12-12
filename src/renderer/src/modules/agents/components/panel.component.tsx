@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import type { Provider } from '../../../../../shared/schemas/connection.schema';
 import { Area } from '../../../design-system/primitives/area.primitive';
 import { Sidebar } from '../../../design-system/primitives/sidebar.primitive';
@@ -20,7 +20,7 @@ import { useMoves, type Dragging, type Moves } from '../hooks/use-moves.hook';
 import { useTiles, type Context, type Tab, type Tile, type Tiles } from '../hooks/use-tiles.hook';
 import { GroupComponent } from './group.component';
 import { PaneComponent, type PaneProps } from './pane.component';
-import { TabsComponent } from './tabs.component';
+import { TabsComponent, type TabsComponentProps } from './tabs.component';
 
 /** Os provedores com conta conectada (nenhum enquanto as contas não chegaram). */
 function providersOf(state: ReturnType<typeof useConnections>['state']): Provider[] {
@@ -36,21 +36,48 @@ interface Framing {
   readonly onLabel: (label: Label) => void;
 }
 
-/** O nome e o ícone guardados de cada aba, que só mudam quando a aba conta outros. */
-function useLabels(): {
-  readonly labels: Readonly<Record<string, Label>>;
+/** Os nomes que as abas contaram: guardar um, ler todos e assinar as mudanças. */
+interface Labels {
   readonly tell: (tab: string, label: Label) => void;
-} {
-  const [labels, setLabels] = useState<Readonly<Record<string, Label>>>({});
-  return {
-    labels,
-    tell: (tab, label) =>
-      setLabels((current) => {
-        const known = current[tab];
-        if (known?.label === label.label && known.icon === label.icon) return current;
-        return { ...current, [tab]: label };
-      }),
-  };
+  readonly read: () => Readonly<Record<string, Label>>;
+  readonly subscribe: (listener: () => void) => () => void;
+}
+
+/**
+ * O nome e o ícone guardados de cada aba, que só mudam quando a aba conta outros. Ficam fora do
+ * estado das janelas: uma aba que conta o nome (a que acabou de abrir) rende de novo só as faixas das
+ * abas, que o assinam, e não as janelas que já estavam abertas.
+ */
+function useLabels(): Labels {
+  const [labels] = useState((): Labels => {
+    const told: { current: Readonly<Record<string, Label>> } = { current: {} };
+    const listeners = new Set<() => void>();
+    return {
+      tell: (tab, label) => {
+        const known = told.current[tab];
+        if (known?.label === label.label && known.icon === label.icon) return;
+        told.current = { ...told.current, [tab]: label };
+        listeners.forEach((listener) => listener());
+      },
+      read: () => told.current,
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+    };
+  });
+  return labels;
+}
+
+/** A faixa das abas de uma janela, com os nomes que elas contaram: relida quando um deles muda. */
+function LabeledTabs({
+  labels,
+  ...props
+}: Omit<TabsComponentProps, 'labels'> & { readonly labels: Labels }): ReactElement {
+  const told = useSyncExternalStore(labels.subscribe, labels.read);
+  return <TabsComponent {...props} labels={told} />;
 }
 
 /**
@@ -77,7 +104,7 @@ function TilesView({
   readonly children: (tab: Tab, tile: Tile, framing: Framing) => ReactElement;
 }): ReactElement {
   const text = useText();
-  const { labels, tell } = useLabels();
+  const labels = useLabels();
   const { alone } = tiles;
   const split = alone === undefined;
   // Toda janela tem a faixa das abas, mesmo com uma só: o que ela mostra tem o mesmo ícone e nome.
@@ -85,7 +112,7 @@ function TilesView({
   const movesOf = (tile: Tile): Moves => ({
     ...dragging?.window(tile.id),
     tabs: (
-      <TabsComponent
+      <LabeledTabs
         dragging={dragging}
         labels={labels}
         markOf={markOf}
@@ -131,7 +158,7 @@ function TilesView({
                     <Area hidden={tab.id !== tile.active} key={tab.id} weight={SCALE}>
                       {children(tab, tile, {
                         moves: movesOf(tile),
-                        onLabel: (label) => tell(tab.id, label),
+                        onLabel: (label) => labels.tell(tab.id, label),
                       })}
                     </Area>
                   ))}

@@ -3,7 +3,9 @@ set -euo pipefail
 
 # A carga sintética da medição de desempenho (docs/desempenho.md), nas pastas de um sandbox: 5
 # projetos (repositórios git com .verbo/verbo.yaml, em /tmp/vsb-<id>/projetos), o projects.yaml da
-# pasta privada e 40 chats (um deles com 2.000 eventos), entre a pasta pessoal e os projetos.
+# pasta privada, 41 chats (um deles com 2.000 eventos), entre a pasta pessoal e os projetos, e um
+# sandbox parado (o sandboxes.yaml da pasta privada) numa worktree do Projeto 1 (em
+# /tmp/vsb-<id>/worktrees), ligado ao "Chat com terminal".
 # Determinística (sem aleatoriedade, com datas fixas): apaga a carga de antes e a recria, então
 # rodar duas vezes dá o mesmo resultado. Não precisa de conta de provedor. Roda com o servidor
 # parado (o lock da pasta de configuração sem processo vivo).
@@ -39,6 +41,8 @@ if [ "$(printf '%s' "${user_data}" | cut -d/ -f1-3)" != "${root}" ]; then
   exit 1
 fi
 projects="${root}/projetos"
+worktrees="${root}/worktrees"
+worktree="${worktrees}/projeto-1-terminal"
 
 # O servidor parado: um lock com um processo vivo é um servidor no ar, que leria a carga pela metade.
 lock="${config}/server.lock"
@@ -50,10 +54,11 @@ if [ -f "${lock}" ]; then
   fi
 fi
 
-rm -rf -- "${config}/chats" "${projects}" "${user_data}/private/projects.yaml"
-mkdir -p -- "${config}" "${projects}"
+rm -rf -- "${config}/chats" "${projects}" "${worktrees}" "${user_data}/private/projects.yaml" \
+  "${user_data}/private/sandboxes.yaml"
+mkdir -p -- "${config}" "${projects}" "${worktrees}"
 
-node "${here}/carga.mjs" "${config}" "${user_data}" "${projects}"
+node "${here}/carga.mjs" "${config}" "${user_data}" "${projects}" "${worktree}"
 
 # Cada projeto é um repositório git com um commit só, de autor e data fixos (o mesmo hash sempre).
 export GIT_AUTHOR_NAME="Carga Sintetica" GIT_AUTHOR_EMAIL="carga@verbo.invalid"
@@ -68,3 +73,9 @@ for project in "${projects}"/projeto-*; do
   git -C "${project}" commit -q --no-verify -m "chore: carga sintética"
   echo "carga: ${project} em $(git -C "${project}" rev-parse --short HEAD)"
 done
+
+# A worktree do sandbox da carga: uma branch fixa do commit do Projeto 1, no caminho do
+# sandboxes.yaml (o repositório e a pasta de antes já saíram acima; o prune limpa o que sobrar).
+git -C "${projects}/projeto-1" worktree prune
+git -C "${projects}/projeto-1" worktree add -q -b carga/terminal "${worktree}" main
+echo "carga: ${worktree} em $(git -C "${worktree}" rev-parse --short HEAD) (carga/terminal)"

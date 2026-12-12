@@ -321,4 +321,43 @@ describe('ConversationComponent', () => {
     expect(view.getByText('mensagem 25').textContent).toBe('mensagem 25');
     expect(container.querySelectorAll('div[aria-hidden="true"].h-px').length).toBe(1);
   });
+
+  test('[CHCONC-BUS-U12] drawn again with the same events (another window opened beside it), the conversation is not redone; for another chat, it is', () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({});
+    const read: PropertyKey[] = [];
+    const watched = new Proxy(events, {
+      get: (target, key) => {
+        read.push(key);
+        return Reflect.get(target, key);
+      },
+    });
+    const { container, rerender } = render(
+      <ConversationComponent chat="ola" events={watched} running={false} />,
+    );
+    const drawn = read.length;
+    rerender(<ConversationComponent chat="ola" events={watched} running={false} />);
+    expect(read.length).toBe(drawn);
+    rerender(<ConversationComponent chat="outro" events={watched} running={false} />);
+    expect(read.length).toBe(drawn * 2);
+    expect(within(container).getByText('A pasta está vazia.').textContent).toBe(
+      'A pasta está vazia.',
+    );
+  });
+
+  test('[CHCONC-BUS-U13] in the same chat, an event that arrives and a turn that starts are drawn: what changed is never left behind', () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({});
+    const { container, rerender } = render(
+      <ConversationComponent chat="ola" events={events} running={false} />,
+    );
+    const view = within(container);
+    expect(view.queryByText('Chegou mais um.')).toBe(null);
+    const arrived: ChatEvent[] = [...events, { type: 'text', at, text: 'Chegou mais um.' }];
+    rerender(<ConversationComponent chat="ola" events={arrived} running={false} />);
+    expect(view.getByText('Chegou mais um.').textContent).toBe('Chegou mais um.');
+    expect(view.queryByText('Working…')).toBe(null);
+    rerender(<ConversationComponent chat="ola" events={arrived} running />);
+    expect(view.getByText('Working…').textContent).toBe('Working…');
+  });
 });

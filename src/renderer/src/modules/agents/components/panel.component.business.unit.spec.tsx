@@ -198,6 +198,52 @@ const TAB = {
   owner: { chat: 'conferir', title: 'Conferir' },
 };
 
+/**
+ * Os chats "ola" e "outro", abertos pela barra, cada um com o título `Chat <id>`: a janela desenha a
+ * faixa das abas dela, um botão de fechar e o texto `janela:<id>`, e anota cada vez que é desenhada.
+ */
+function twoChats(drawn: (string | undefined)[]): ChatsSlot {
+  return {
+    renderSection: ({ open }) => (
+      <>
+        <button onClick={() => open('ola')} type="button">
+          abrir ola
+        </button>
+        <button onClick={() => open('outro')} type="button">
+          abrir outro
+        </button>
+      </>
+    ),
+    renderWindow: (tile) => {
+      drawn.push(tile.chat);
+      return (
+        <>
+          {tile.moves?.tabs}
+          <p>{`janela:${tile.chat ?? 'nova'}`}</p>
+          <button onClick={tile.close} type="button">{`fechar ${tile.chat ?? 'nova'}`}</button>
+        </>
+      );
+    },
+    titleOf: (id) => `Chat ${id}`,
+  };
+}
+
+/**
+ * Abre "ola" e depois "outro", esperando cada janela aparecer: devolve quantas vezes as janelas
+ * tinham sido desenhadas quando "outro" começou a abrir.
+ */
+async function openTwo(
+  view: ReturnType<typeof within>,
+  drawn: readonly (string | undefined)[],
+): Promise<number> {
+  fireEvent.click(await view.findByRole('button', { name: 'abrir ola' }));
+  await view.findByText('janela:ola');
+  const before = drawn.length;
+  fireEvent.click(view.getByRole('button', { name: 'abrir outro' }));
+  await view.findByText('janela:outro');
+  return before;
+}
+
 /** Abre a galeria da pasta pessoal e espera os agentes dela. */
 async function gallery(view: ReturnType<typeof within>): Promise<void> {
   fireEvent.click(await view.findByRole('button', { name: 'Agents and rooms of Personal' }));
@@ -375,6 +421,36 @@ describe('PanelComponent', () => {
     expect(opened.at(-1)).toStrictEqual([undefined]);
     fireEvent.click(view.getByText('chats:1'));
     expect(view.getByText('janela:ola').tagName).toBe('P');
+  });
+
+  test('[PANE0-BUS-U17] a chat that opens beside, and tells the name of its tab, draws the window already open only once, for the new layout; the strips show the names told', async () => {
+    mainAnswering(listed);
+    const drawn: (string | undefined)[] = [];
+    const { container } = render(
+      <Harness chats={twoChats(drawn)} collapsed={false} onConnect={() => {}} />,
+    );
+    const view = within(container);
+    const before = await openTwo(view, drawn);
+    expect(drawn.slice(before)).toStrictEqual(['ola', 'outro']);
+    expect(view.getByText('janela:ola').tagName).toBe('P');
+    expect(view.getByText('Chat ola').textContent).toBe('Chat ola');
+    expect(view.getByText('Chat outro').textContent).toBe('Chat outro');
+  });
+
+  test('[PANE0-BUS-U18] a chat window that closes draws the window still open only once, for the new layout, and its tab leaves the strips', async () => {
+    mainAnswering(listed);
+    const drawn: (string | undefined)[] = [];
+    const { container } = render(
+      <Harness chats={twoChats(drawn)} collapsed={false} onConnect={() => {}} />,
+    );
+    const view = within(container);
+    await openTwo(view, drawn);
+    const before = drawn.length;
+    fireEvent.click(view.getByRole('button', { name: 'fechar outro' }));
+    await waitFor(() => expect(view.queryByText('janela:outro')).toBe(null));
+    expect(drawn.slice(before)).toStrictEqual(['ola']);
+    expect(view.getByText('Chat ola').textContent).toBe('Chat ola');
+    expect(view.queryByText('Chat outro')).toBe(null);
   });
 
   test('[PANE0-BUS-U09] with no account connected, the welcome asks to connect one', async () => {
