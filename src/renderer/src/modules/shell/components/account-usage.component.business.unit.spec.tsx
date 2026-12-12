@@ -43,4 +43,26 @@ describe('AccountUsageComponent', () => {
     const { container } = render(<AccountUsageComponent account={claude} all={[codex, claude]} />);
     expect(within(container).getByText('sem rede').tagName).toBe('P');
   });
+
+  test('[SHACUC-BUS-U03] the percent of each window keeps the width of 100%, in equal-width digits, whatever it is', () => {
+    document.documentElement.lang = 'en';
+    const windows: AccountUsage['windows'] = [
+      { kind: 'session', used: 5 },
+      { kind: 'weekly', used: 50 },
+      { kind: 'opus', used: 100 },
+    ];
+    const { container } = render(
+      <AccountUsageComponent account={{ ...codex, windows }} all={[codex]} />,
+    );
+    const view = within(container);
+    expect(view.getByText('5 hours').nextElementSibling?.nextElementSibling?.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>5%</span>',
+    );
+    expect(view.getByText('Week').nextElementSibling?.nextElementSibling?.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>50%</span>',
+    );
+    expect(view.getByText('Opus (week)').nextElementSibling?.nextElementSibling?.outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>100%</span>',
+    );
+  });
 });

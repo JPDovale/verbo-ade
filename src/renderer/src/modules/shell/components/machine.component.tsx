@@ -18,14 +18,16 @@ function percent(value: number): string {
   return `${String(Math.round(value))}%`;
 }
 
-/** Um uso na barra: o nome curto, o valor e a barrinha na cor do estado. */
+/** Um uso na barra: o nome curto, o valor (na largura do mais largo) e a barrinha na cor do estado. */
 function Gauge({
   name,
   value,
+  widest,
   used,
 }: {
   readonly name: string;
   readonly value: string;
+  readonly widest: string;
   readonly used: number;
 }): ReactElement {
   return (
@@ -33,7 +35,7 @@ function Gauge({
       <Text inline size="small" tone="faint">
         {name}
       </Text>
-      <Text inline numeric size="small" tone="muted">
+      <Text align="start" inline size="small" tone="muted" widest={widest}>
         {value}
       </Text>
       <Meter size="mini" tone={toneOf(used)} used={used} />
@@ -41,15 +43,17 @@ function Gauge({
   );
 }
 
-/** Um uso no painel: o nome, o valor, a barra inteira e o detalhe embaixo. */
+/** Um uso no painel: o nome, o valor (na largura do mais largo), a barra inteira e o detalhe embaixo. */
 function Row({
   name,
   value,
+  widest,
   used,
   detail,
 }: {
   readonly name: string;
   readonly value: string;
+  readonly widest: string;
   readonly used: number;
   readonly detail: string;
 }): ReactElement {
@@ -60,7 +64,7 @@ function Row({
           {name}
         </Text>
         <Spacer />
-        <Text inline numeric size="small" tone="muted">
+        <Text inline size="small" tone="muted" widest={widest}>
           {value}
         </Text>
       </Stack>
@@ -86,13 +90,20 @@ export function MachineComponent({
   if (usage === null) return null;
   const memory = (usage.memory.used / usage.memory.total) * 100;
   const gigabytes = text.gigabytes(usage.memory.used, usage.memory.total);
+  // Os mais largos: a máquina toda tomada (100%, a memória inteira em uso).
+  const full = percent(100);
   return (
     <Popover
       label={text.machine}
       trigger={
         <>
-          <Gauge name={text.cpu} used={usage.cpu} value={percent(usage.cpu)} />
-          <Gauge name={text.ram} used={memory} value={gigabytes} />
+          <Gauge name={text.cpu} used={usage.cpu} value={percent(usage.cpu)} widest={full} />
+          <Gauge
+            name={text.ram}
+            used={memory}
+            value={gigabytes}
+            widest={text.gigabytes(usage.memory.total, usage.memory.total)}
+          />
         </>
       }
     >
@@ -102,8 +113,15 @@ export function MachineComponent({
         name={text.cpu}
         used={usage.cpu}
         value={percent(usage.cpu)}
+        widest={full}
       />
-      <Row detail={gigabytes} name={text.memory} used={memory} value={percent(memory)} />
+      <Row
+        detail={gigabytes}
+        name={text.memory}
+        used={memory}
+        value={percent(memory)}
+        widest={full}
+      />
     </Popover>
   );
 }

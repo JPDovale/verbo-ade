@@ -15,7 +15,15 @@ function toneOf(used: number): Tone {
   return used >= 85 ? 'warning' : 'ok';
 }
 
-/** Uma janela do plano no painel: o nome, a porcentagem, a barra e quando recomeça. */
+/** Uma porcentagem usada, sem casas. */
+function percentOf(used: number): string {
+  return `${String(Math.round(used))}%`;
+}
+
+/**
+ * Uma janela do plano no painel: o nome, a porcentagem (na largura de 100%), a barra e quando
+ * recomeça.
+ */
 function WindowRow({ window }: { readonly window: QuotaWindow }): ReactElement {
   const text = useWording();
   return (
@@ -25,8 +33,8 @@ function WindowRow({ window }: { readonly window: QuotaWindow }): ReactElement {
           {text.quotaWindows[window.kind]}
         </Text>
         <Spacer />
-        <Text inline size="small" tone="muted">
-          {`${Math.round(window.used)}%`}
+        <Text inline numeric size="small" tone="muted" widest={percentOf(100)}>
+          {percentOf(window.used)}
         </Text>
       </Stack>
       <Meter tone={toneOf(window.used)} used={window.used} />

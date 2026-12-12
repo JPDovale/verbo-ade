@@ -21,6 +21,9 @@ type Tone = 'ok' | 'warning' | 'limited';
 /** A cor do ícone em cada tom, a mesma da barra dos detalhes. */
 const ICON_TONES = { ok: 'positive', warning: 'accent', limited: 'danger' } as const;
 
+/** Um em uso de dois dígitos: o mais largo que os números guardam (de 0 a 99, a mesma largura). */
+const TWO_DIGITS = 99;
+
 /** Compara o em uso com o limite: sem limite (ou sem contagem), sempre há vaga. */
 function toneOf({ limit, occupancy }: Limit): Tone {
   if (limit === null || occupancy === null) return 'ok';
@@ -35,14 +38,23 @@ function usageOf({ limit, occupancy }: Limit, text: Wording): string {
   return text.inUseOf(occupancy.running, limit);
 }
 
-/** Um limite no botão: o ícone no tom dele e o em uso, do limite (sem limite, só o em uso). */
+/** O em uso no botão, do limite (sem limite, só o em uso). */
+function markOf(count: string, limit: number | null): string {
+  return limit === null ? count : `${count}/${String(limit)}`;
+}
+
+/**
+ * Um limite no botão: o ícone no tom dele e o em uso, do limite (sem limite, só o em uso), na largura
+ * de um em uso de dois dígitos.
+ */
 function Mark({ kind, limit }: { readonly kind: LimitKind; readonly limit: Limit }): ReactElement {
   const text = useWording();
   const count = limit.occupancy === null ? text.unread : String(limit.occupancy.running);
   return (
     <CountComponent
       mark={<Icon name={ICONS[kind]} size="tiny" tone={ICON_TONES[toneOf(limit)]} />}
-      value={limit.limit === null ? count : `${count}/${String(limit.limit)}`}
+      value={markOf(count, limit.limit)}
+      widest={markOf(String(TWO_DIGITS), limit.limit)}
     />
   );
 }
@@ -63,7 +75,12 @@ function Line({ kind, limit }: { readonly kind: LimitKind; readonly limit: Limit
           {text.limitKinds[kind]}
         </Text>
         <Spacer />
-        <Text inline numeric size="small" tone="muted">
+        <Text
+          inline
+          size="small"
+          tone="muted"
+          widest={usageOf({ ...limit, occupancy: { running: TWO_DIGITS, queued: 0 } }, text)}
+        >
           {usageOf(limit, text)}
         </Text>
       </Stack>

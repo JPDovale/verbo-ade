@@ -26,13 +26,17 @@ export interface SandboxesProps {
 /** Os estados de quem está a caminho: subindo, esperando a vez ou parando. */
 const MOVING: ReadonlySet<SandboxStatus> = new Set(['queued', 'preparing', 'starting', 'stopping']);
 
-/** Depois do número dos que estão no ar: quantos estão a caminho. */
+/** Uma contagem de dois dígitos: a mais larga que o número guarda (de 0 a 99, a mesma largura). */
+const TWO_DIGITS = 99;
+
+/** Depois do número dos que estão no ar: quantos estão a caminho, na largura de dois dígitos. */
 function Moving({ moving }: { readonly moving: number }): ReactNode {
   return (
     moving > 0 && (
       <CountComponent
         mark={<Icon name="loading" size="tiny" tone="faint" />}
         value={String(moving)}
+        widest={String(TWO_DIGITS)}
       />
     )
   );
