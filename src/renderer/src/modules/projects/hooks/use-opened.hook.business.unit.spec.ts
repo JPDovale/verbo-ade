@@ -1,28 +1,60 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { hostEvents } from '../../../../../shared/contracts/host.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import { useOpened } from './use-opened.hook';
+
+afterEach(cleanup);
 
 interface Call {
   readonly channel: string;
   readonly input: unknown;
 }
 
+/** Os avisos do servidor que a ponte reparte. */
+const bus = new Bus();
+
 /** A ponte de verdade, com o servidor respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(answers[channel]);
+    },
+    bus.subscribe,
+  );
   return calls;
+}
+
+/** A ponte com o servidor que responde cada chamada só quando a spec manda (pela ordem delas). */
+function mainDeferring(): {
+  readonly calls: string[];
+  readonly answer: (index: number, value: unknown) => void;
+} {
+  const calls: string[] = [];
+  const replies: ((value: unknown) => void)[] = [];
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel) => {
+      calls.push(channel);
+      return new Promise((resolve) => {
+        replies.push(resolve);
+      });
+    },
+    bus.subscribe,
+  );
+  return { calls, answer: (index, value) => replies[index]?.(value) };
 }
 
 const shop: Project = { path: '/home/ana/loja', name: 'Loja', person: 'ana' };
 const refused = { code: 'not-a-repository', message: '/tmp não está num repositório git.' };
+const offline = { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' };
 
 describe('useOpened', () => {
   test('[PJOPNK-BUS-U01] starts loading, then lists the open projects and the paths of those that did not describe; a failure is the failed state', async () => {
@@ -106,6 +138,64 @@ describe('useOpened', () => {
     expect(calls.map((call) => call.channel)).toStrictEqual([
       'projects:list',
       'projects:remove',
+      'projects:list',
+    ]);
+  });
+
+  test('[PJOPNK-BUS-U05] without the server the list stays loading, and the connection coming back reads it again', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useOpened());
+    await waitFor(() => expect(main.calls).toStrictEqual(['projects:list']));
+    act(() => main.answer(0, fail(offline)));
+    act(() => bus.emit(hostEvents.restored.channel, {}));
+    await waitFor(() => expect(main.calls).toStrictEqual(['projects:list', 'projects:list']));
+    expect(result.current.state).toStrictEqual({ status: 'loading' });
+    act(() => main.answer(1, ok({ projects: [shop], invalid: [] })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        projects: [shop],
+        invalid: [],
+      }),
+    );
+  });
+
+  test('[PJOPNK-BUS-U06] a read failing without the server after the connection came back ends with the read after it', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useOpened());
+    await waitFor(() => expect(main.calls).toStrictEqual(['projects:list']));
+    act(() => bus.emit(hostEvents.restored.channel, {}));
+    act(() => main.answer(0, fail(offline)));
+    await waitFor(() => expect(main.calls).toStrictEqual(['projects:list', 'projects:list']));
+    act(() => main.answer(1, ok({ projects: [shop], invalid: [] })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        projects: [shop],
+        invalid: [],
+      }),
+    );
+  });
+
+  test('[PJOPNK-BUS-U07] once listed, losing the server keeps the list, and another failure is the failed state', async () => {
+    const answers: Record<string, unknown> = {
+      'projects:list': ok({ projects: [shop], invalid: [] }),
+    };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useOpened());
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    answers['projects:list'] = fail(offline);
+    await act(() => result.current.remove(shop.path));
+    expect(result.current.state).toStrictEqual({ status: 'ready', projects: [shop], invalid: [] });
+    answers['projects:list'] = fail(refused);
+    act(() => bus.emit(hostEvents.restored.channel, {}));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: refused }),
+    );
+    expect(calls.map((call) => call.channel)).toStrictEqual([
+      'projects:list',
+      'projects:remove',
+      'projects:list',
       'projects:list',
     ]);
   });
