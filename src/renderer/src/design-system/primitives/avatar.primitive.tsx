@@ -49,7 +49,35 @@ const FADES = {
   sleeping: ' opacity-50',
 } as const;
 
-/* O jeito de piscar de cada um, enquanto pergunta. */
+/*
+ * O jeito de mexer os olhos de cada um, em camadas: cada camada tira a variante de uma fatia
+ * diferente da semente, e os ciclos se cruzam sem andar juntos. Só se mexe quem não pediu menos
+ * movimento; sem movimento, fica a pose de repouso.
+ */
+
+/** Para onde o olhar vai enquanto trabalha: os pontos que ele fixa, as pausas e as sacadas. */
+const GAZES = [
+  'motion-safe:animate-eyes-gaze-a',
+  'motion-safe:animate-eyes-gaze-b',
+  'motion-safe:animate-eyes-gaze-c',
+  'motion-safe:animate-eyes-gaze-d',
+] as const;
+
+/** Como ele se concentra enquanto trabalha: as pálpebras apertando, às vezes um squash. */
+const FOCUSES = [
+  'origin-center transform-fill motion-safe:animate-eyes-focus-a',
+  'origin-center transform-fill motion-safe:animate-eyes-focus-b',
+  'origin-center transform-fill motion-safe:animate-eyes-focus-c',
+] as const;
+
+/** Como ele chama a pessoa enquanto pergunta: chega perto, balança a cabeça e dá pulinhos. */
+const CURIOSITIES = [
+  'origin-center transform-fill motion-safe:animate-eyes-curious-a',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-b',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-c',
+] as const;
+
+/** O jeito de piscar, trabalhando ou perguntando. */
 const BLINKS = [
   'origin-center transform-fill motion-safe:animate-blink-a',
   'origin-center transform-fill motion-safe:animate-blink-b',
@@ -66,32 +94,45 @@ export interface AvatarProps {
   readonly floating?: boolean;
   /** O que o agente está fazendo: trabalhando ou perguntando, ele abre os olhos. */
   readonly state?: AvatarState | undefined;
-  /** De quem é o jeito de piscar (o slug do agente); sem ele, sai do ícone e da cor. */
+  /** De quem é o jeito de mexer os olhos (o slug do agente); sem ele, sai do ícone e da cor. */
   readonly seed?: string | undefined;
 }
 
-/** Um número estável tirado do texto: o mesmo agente pisca sempre do mesmo jeito. */
+/** Um número estável tirado do texto: o mesmo agente mexe os olhos sempre do mesmo jeito. */
 function hashOf(seed: string): number {
   return Array.from(seed).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7);
 }
 
-/** Os olhos de quem trabalha (estreitos, indo e vindo) ou pergunta (inclinados, piscando). */
+/**
+ * Os olhos de quem trabalha (estreitos: olhando pontos diferentes, concentrados e piscando) ou
+ * pergunta (inclinados: curiosos, chamando a pessoa e piscando). Cada camada é um grupo próprio: o
+ * transform do CSS tomaria o lugar da inclinação, que fica num grupo sem animação.
+ */
 function Eyes({ asking, seed }: { readonly asking: boolean; readonly seed: string }): ReactElement {
+  const hash = hashOf(seed);
   if (!asking)
     return (
       <svg aria-hidden className="size-full" fill="currentColor" viewBox="0 0 28 28">
-        <g className="motion-safe:animate-eyes-scan">
-          <ellipse cx="10.5" cy="14" rx="3" ry="1.8" />
-          <ellipse cx="17.5" cy="14" rx="3" ry="1.8" />
+        <g className={GAZES[hash % GAZES.length]}>
+          <g className={FOCUSES[Math.floor(hash / GAZES.length) % FOCUSES.length]}>
+            <g
+              className={BLINKS[Math.floor(hash / (GAZES.length * FOCUSES.length)) % BLINKS.length]}
+            >
+              <ellipse cx="10.5" cy="14" rx="3" ry="1.8" />
+              <ellipse cx="17.5" cy="14" rx="3" ry="1.8" />
+            </g>
+          </g>
         </g>
       </svg>
     );
   return (
     <svg aria-hidden className="size-full" fill="currentColor" viewBox="0 0 28 28">
       <g transform="rotate(-14 14 14)">
-        <g className={BLINKS[hashOf(seed) % BLINKS.length]}>
-          <ellipse cx="10.5" cy="14.5" rx="2.6" ry="4" />
-          <ellipse cx="17.5" cy="14.5" rx="2.6" ry="4" />
+        <g className={CURIOSITIES[Math.floor(hash / BLINKS.length) % CURIOSITIES.length]}>
+          <g className={BLINKS[hash % BLINKS.length]}>
+            <ellipse cx="10.5" cy="14.5" rx="2.6" ry="4" />
+            <ellipse cx="17.5" cy="14.5" rx="2.6" ry="4" />
+          </g>
         </g>
       </g>
     </svg>

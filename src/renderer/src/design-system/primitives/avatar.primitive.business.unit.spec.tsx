@@ -7,9 +7,19 @@ function faceOf(container: HTMLElement) {
   return container.querySelector('[data-avatar]');
 }
 
-/** As classes do movimento dos olhos (o grupo que pisca ou vai e vem). */
+/** As classes do movimento dos olhos: as de cada camada animada, de fora para dentro. */
 function motionOf(container: HTMLElement) {
-  return container.querySelector('svg g[class]')?.getAttribute('class');
+  return Array.from(container.querySelectorAll('svg g[class]'), (layer) =>
+    layer.getAttribute('class'),
+  );
+}
+
+/** Cada classe de animação dos olhos, de fora para dentro. */
+function animationsOf(container: HTMLElement) {
+  return motionOf(container)
+    .join(' ')
+    .split(' ')
+    .filter((name) => name.includes('animate-'));
 }
 
 describe('Avatar', () => {
@@ -32,30 +42,41 @@ describe('Avatar', () => {
     expect(container.querySelector('[data-glyph]')?.getAttribute('data-glyph')).toBe('bot');
   });
 
-  test('[AVATAR-BUS-U03] working, the icon gives way to two narrow eyes going back and forth', () => {
-    const { container } = render(<Avatar color="sky" icon="rocket" state="working" />);
+  test('[AVATAR-BUS-U03] working, the icon gives way to two narrow eyes that look around, focus and blink', () => {
+    const { container } = render(
+      <Avatar color="sky" icon="rocket" seed="procyon" state="working" />,
+    );
     expect(container.querySelector('[data-glyph]')).toBe(null);
     expect(
       Array.from(container.querySelectorAll('ellipse'), (eye) => eye.getAttribute('ry')),
     ).toStrictEqual(['1.8', '1.8']);
-    expect(motionOf(container)).toBe('motion-safe:animate-eyes-scan');
+    expect(motionOf(container)).toStrictEqual([
+      'motion-safe:animate-eyes-gaze-d',
+      'origin-center transform-fill motion-safe:animate-eyes-focus-a',
+      'origin-center transform-fill motion-safe:animate-blink-c',
+    ]);
+    expect(container.querySelectorAll('svg g').length).toBe(3);
     expect(faceOf(container)?.getAttribute('class')).toBe(
       'relative flex shrink-0 items-center justify-center bg-surface size-10 rounded-xl ring-1 ring-line-strong text-mascot-sky',
     );
   });
 
-  test('[AVATAR-BUS-U04] asking, the eyes tilt and blink in the way of the agent, and the accent ring calls the person', () => {
+  test('[AVATAR-BUS-U04] asking, the eyes tilt, look curious and blink in the way of the agent, and the accent ring calls the person', () => {
     const { container } = render(
       <Avatar color="sky" icon="rocket" seed="vega" size="small" state="asking" />,
     );
     expect(container.querySelector('[data-glyph]')).toBe(null);
     expect(container.querySelector('svg > g')?.getAttribute('transform')).toBe('rotate(-14 14 14)');
-    expect(motionOf(container)).toBe('origin-center transform-fill motion-safe:animate-blink-a');
+    expect(container.querySelector('svg > g')?.getAttribute('class')).toBe(null);
+    expect(motionOf(container)).toStrictEqual([
+      'origin-center transform-fill motion-safe:animate-eyes-curious-a',
+      'origin-center transform-fill motion-safe:animate-blink-a',
+    ]);
     expect(faceOf(container)?.getAttribute('class')).toBe(
       'relative flex shrink-0 items-center justify-center bg-surface size-7 rounded-lg ring-2 ring-accent text-mascot-sky',
     );
     const again = render(<Avatar color="sky" icon="rocket" seed="vega" state="asking" />);
-    expect(motionOf(again.container)).toBe(motionOf(container));
+    expect(motionOf(again.container)).toStrictEqual(motionOf(container));
   });
 
   test('[AVATAR-BUS-U05] done and not seen yet, the icon with a green dot in the corner', () => {
@@ -77,5 +98,66 @@ describe('Avatar', () => {
     expect(faceOf(mini.container)?.getAttribute('class')).toBe(
       'relative flex shrink-0 items-center justify-center bg-surface size-5 rounded-md ring-1 ring-accent text-mascot-lime',
     );
+  });
+
+  test('[AVATAR-BUS-U07] two agents move their eyes out of step, working and asking', () => {
+    const vega = render(<Avatar color="sky" seed="vega" state="working" />);
+    expect(motionOf(vega.container)).toStrictEqual([
+      'motion-safe:animate-eyes-gaze-a',
+      'origin-center transform-fill motion-safe:animate-eyes-focus-a',
+      'origin-center transform-fill motion-safe:animate-blink-a',
+    ]);
+    const rigel = render(<Avatar color="sky" seed="rigel" state="working" />);
+    expect(motionOf(rigel.container)).toStrictEqual([
+      'motion-safe:animate-eyes-gaze-a',
+      'origin-center transform-fill motion-safe:animate-eyes-focus-b',
+      'origin-center transform-fill motion-safe:animate-blink-b',
+    ]);
+    const vegaAsking = render(<Avatar color="sky" seed="vega" state="asking" />);
+    expect(motionOf(vegaAsking.container)).toStrictEqual([
+      'origin-center transform-fill motion-safe:animate-eyes-curious-a',
+      'origin-center transform-fill motion-safe:animate-blink-a',
+    ]);
+    const rigelAsking = render(<Avatar color="sky" seed="rigel" state="asking" />);
+    expect(motionOf(rigelAsking.container)).toStrictEqual([
+      'origin-center transform-fill motion-safe:animate-eyes-curious-b',
+      'origin-center transform-fill motion-safe:animate-blink-a',
+    ]);
+  });
+
+  test('[AVATAR-BUS-U08] without a seed, the way of moving comes from the icon and the colour, the same on every render', () => {
+    const first = render(<Avatar color="sky" state="working" />);
+    expect(motionOf(first.container)).toStrictEqual([
+      'motion-safe:animate-eyes-gaze-b',
+      'origin-center transform-fill motion-safe:animate-eyes-focus-c',
+      'origin-center transform-fill motion-safe:animate-blink-c',
+    ]);
+    const again = render(<Avatar color="sky" state="working" />);
+    expect(motionOf(again.container)).toStrictEqual(motionOf(first.container));
+    const seeded = render(<Avatar color="sky" seed="bot sky" state="working" />);
+    expect(motionOf(seeded.container)).toStrictEqual(motionOf(first.container));
+  });
+
+  test('[AVATAR-BUS-U09] every animation of the eyes only runs for whoever did not ask for less motion', () => {
+    const working = render(<Avatar color="sky" seed="antares" state="working" />);
+    expect(animationsOf(working.container)).toStrictEqual([
+      'motion-safe:animate-eyes-gaze-d',
+      'motion-safe:animate-eyes-focus-c',
+      'motion-safe:animate-blink-d',
+    ]);
+    const asking = render(<Avatar color="sky" seed="antares" state="asking" />);
+    expect(animationsOf(asking.container)).toStrictEqual([
+      'motion-safe:animate-eyes-curious-c',
+      'motion-safe:animate-blink-d',
+    ]);
+  });
+
+  test('[AVATAR-BUS-U10] done or sleeping, there are no eyes and nothing moves', () => {
+    const done = render(<Avatar color="lime" icon="bug" seed="vega" state="done" />);
+    expect(done.container.querySelector('ellipse')).toBe(null);
+    expect(motionOf(done.container)).toStrictEqual([]);
+    const sleeping = render(<Avatar color="lime" icon="bug" seed="vega" state="sleeping" />);
+    expect(sleeping.container.querySelector('ellipse')).toBe(null);
+    expect(motionOf(sleeping.container)).toStrictEqual([]);
   });
 });

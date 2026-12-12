@@ -77,23 +77,301 @@
   --text-tiny--line-height: 1.4;
 
   /*
-   * Os olhos dos agentes. Quatro jeitos de piscar (cada um com o próprio tempo e atraso), para os
-   * agentes não piscarem juntos; o rosto em destaque flutua.
+   * Os olhos dos agentes, em camadas que se cruzam sem se repetir juntas: cada agente tira da semente
+   * dele uma variante de cada camada, cada variante com o próprio tempo e atraso, e nenhum par anda em
+   * sincronia. Trabalhando, o olhar fixa pontos, pausa e salta entre eles (eyes-gaze), as pálpebras
+   * apertam de leve quando ele se concentra (eyes-focus) e ele pisca (blink); perguntando, ele se
+   * inclina curioso para a pessoa, balança e dá pulinhos para chamá-la (eyes-curious), e pisca. Os
+   * keyframes só mexem em transform. O rosto em destaque flutua.
    */
   --animate-float: float 3.2s ease-in-out infinite;
   --animate-blink-a: blink 4.6s ease-in-out -0.4s infinite;
   --animate-blink-b: blink-twice 5.8s ease-in-out -2.1s infinite;
   --animate-blink-c: blink 3.4s ease-in-out -1.3s infinite;
   --animate-blink-d: blink-twice 7.1s ease-in-out -3.7s infinite;
-  /* Os olhos de um agente trabalhando: estreitos, indo e vindo. */
-  --animate-eyes-scan: eyes-scan 1.8s ease-in-out infinite;
-  @keyframes eyes-scan {
+  --animate-eyes-gaze-a: eyes-gaze-a 6.7s cubic-bezier(0.3, 0, 0.15, 1) -1.9s infinite;
+  --animate-eyes-gaze-b: eyes-gaze-b 8.3s cubic-bezier(0.3, 0, 0.15, 1) -4.4s infinite;
+  --animate-eyes-gaze-c: eyes-gaze-c 9.1s cubic-bezier(0.3, 0, 0.15, 1) -6.2s infinite;
+  --animate-eyes-gaze-d: eyes-gaze-d 10.6s cubic-bezier(0.3, 0, 0.15, 1) -3.3s infinite;
+  --animate-eyes-focus-a: eyes-focus-a 4.9s ease-in-out -3.1s infinite;
+  --animate-eyes-focus-b: eyes-focus-b 6.1s ease-in-out -0.7s infinite;
+  --animate-eyes-focus-c: eyes-focus-c 7.3s ease-in-out -5.2s infinite;
+  --animate-eyes-curious-a: eyes-curious-a 4.7s ease-in-out -1.6s infinite;
+  --animate-eyes-curious-b: eyes-curious-b 5.9s ease-in-out -3.9s infinite;
+  --animate-eyes-curious-c: eyes-curious-c 6.8s ease-in-out -0.9s infinite;
+
+  /*
+   * O olhar: cada bloco é uma fixação (a chegada e a saída, com a pausa entre elas); a curva do bloco
+   * vale para a sacada que sai dele (rápida e assentando, às vezes passando um tico, ou devagar de
+   * volta ao centro). Até 2 para os lados e 1,2 para cima e para baixo, na caixa de 28.
+   */
+  @keyframes eyes-gaze-a {
     0%,
+    17%,
+    91.5%,
     100% {
-      transform: translate(-1.6px, 0);
+      transform: translate(0, 0);
     }
-    50% {
-      transform: translate(1.6px, 0);
+    20%,
+    38% {
+      transform: translate(-1.8px, 0.2px);
+      animation-timing-function: cubic-bezier(0.35, 0, 0.2, 1.1);
+    }
+    41.5%,
+    56% {
+      transform: translate(1.6px, 0.9px);
+    }
+    59%,
+    70% {
+      transform: translate(-1.8px, 0.2px);
+    }
+    73%,
+    88% {
+      transform: translate(0.5px, -1px);
+      animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
+    }
+  }
+
+  @keyframes eyes-gaze-b {
+    0%,
+    12%,
+    87%,
+    100% {
+      transform: translate(0, 0);
+    }
+    14.5%,
+    28% {
+      transform: translate(1.7px, -0.3px);
+    }
+    30.5%,
+    42% {
+      transform: translate(-1.4px, 1px);
+      animation-timing-function: cubic-bezier(0.25, 0, 0.1, 1);
+    }
+    44%,
+    55% {
+      transform: translate(-0.6px, 0.8px);
+    }
+    57.5%,
+    70% {
+      transform: translate(-1.6px, -1px);
+      animation-timing-function: cubic-bezier(0.35, 0, 0.2, 1.1);
+    }
+    72.5%,
+    84% {
+      transform: translate(1.7px, -0.3px);
+      animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
+    }
+  }
+
+  @keyframes eyes-gaze-c {
+    0%,
+    16%,
+    82.5%,
+    100% {
+      transform: translate(0, 0);
+    }
+    18%,
+    36% {
+      transform: translate(1.4px, -1px);
+    }
+    38.5%,
+    52% {
+      transform: translate(-1.8px, 0.4px);
+      animation-timing-function: cubic-bezier(0.35, 0, 0.2, 1.1);
+    }
+    54%,
+    63% {
+      transform: translate(0.2px, 1px);
+    }
+    65%,
+    80% {
+      transform: translate(-1.8px, 0.4px);
+      animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
+    }
+  }
+
+  @keyframes eyes-gaze-d {
+    0%,
+    10%,
+    90%,
+    100% {
+      transform: translate(0, 0);
+    }
+    12%,
+    24% {
+      transform: translate(1.6px, 0.7px);
+      animation-timing-function: cubic-bezier(0.25, 0, 0.1, 1);
+    }
+    25.5%,
+    33% {
+      transform: translate(1.1px, -0.6px);
+    }
+    35%,
+    49% {
+      transform: translate(-1.8px, -0.2px);
+      animation-timing-function: cubic-bezier(0.35, 0, 0.2, 1.1);
+    }
+    51%,
+    58% {
+      transform: translate(1.6px, 0.7px);
+    }
+    60%,
+    74% {
+      transform: translate(-0.9px, 1px);
+    }
+    76%,
+    88% {
+      transform: translate(0.3px, -1.1px);
+      animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
+    }
+  }
+
+  /*
+   * A concentração: as pálpebras apertam devagar e soltam; em duas variantes, depois, um squash e um
+   * stretch curtos (dentro de 8%), como quem pega o fio de novo.
+   */
+  @keyframes eyes-focus-a {
+    0%,
+    24%,
+    78%,
+    100% {
+      transform: scale(1, 1);
+    }
+    40%,
+    62% {
+      transform: scale(1.02, 0.82);
+    }
+  }
+
+  @keyframes eyes-focus-b {
+    0%,
+    18%,
+    62%,
+    74%,
+    86%,
+    100% {
+      transform: scale(1, 1);
+    }
+    30%,
+    52% {
+      transform: scale(1.03, 0.84);
+    }
+    77% {
+      transform: scale(1.07, 0.93);
+    }
+    81% {
+      transform: scale(0.95, 1.06);
+    }
+  }
+
+  @keyframes eyes-focus-c {
+    0%,
+    10%,
+    74%,
+    84%,
+    95%,
+    100% {
+      transform: scale(1, 1);
+    }
+    20%,
+    34% {
+      transform: scale(1.02, 0.86);
+    }
+    42% {
+      transform: scale(1, 0.94);
+    }
+    50%,
+    64% {
+      transform: scale(1.04, 0.8);
+    }
+    87% {
+      transform: scale(1.06, 0.94);
+    }
+    91% {
+      transform: scale(0.96, 1.05);
+    }
+  }
+
+  /*
+   * Perguntando: o olhar sobe e chega mais perto da pessoa, a cabeça balança devagar (até 4 graus) e,
+   * uma vez por ciclo, dois pulinhos curtos esticando, antes de voltar ao repouso.
+   */
+  @keyframes eyes-curious-a {
+    0%,
+    96%,
+    100% {
+      transform: translate(0, 0) rotate(0deg) scale(1, 1);
+    }
+    16%,
+    30% {
+      transform: translate(0.3px, -0.8px) rotate(4deg) scale(1.05, 1.05);
+    }
+    46%,
+    54%,
+    66%,
+    80% {
+      transform: translate(-0.3px, -0.8px) rotate(-3deg) scale(1.05, 1.05);
+    }
+    57%,
+    63% {
+      transform: translate(-0.3px, -2px) rotate(-3deg) scale(0.95, 1.08);
+    }
+    60% {
+      transform: translate(-0.3px, -0.5px) rotate(-3deg) scale(1.07, 0.96);
+    }
+  }
+
+  @keyframes eyes-curious-b {
+    0%,
+    92%,
+    100% {
+      transform: translate(0, 0) rotate(0deg) scale(1, 1);
+    }
+    12%,
+    20%,
+    32%,
+    44% {
+      transform: translate(-0.2px, -0.6px) rotate(-4deg) scale(1.04, 1.04);
+    }
+    23%,
+    29% {
+      transform: translate(-0.2px, -1.8px) rotate(-4deg) scale(0.95, 1.07);
+    }
+    26% {
+      transform: translate(-0.2px, -0.4px) rotate(-4deg) scale(1.06, 0.96);
+    }
+    62%,
+    76% {
+      transform: translate(0.3px, -0.8px) rotate(3deg) scale(1.05, 1.05);
+    }
+  }
+
+  @keyframes eyes-curious-c {
+    0%,
+    94%,
+    100% {
+      transform: translate(0, 0) rotate(0deg) scale(1, 1);
+    }
+    14% {
+      transform: translate(0.2px, -0.7px) rotate(2deg) scale(1.04, 1.04);
+    }
+    30%,
+    40% {
+      transform: translate(0.3px, -0.9px) rotate(4deg) scale(1.05, 1.05);
+    }
+    56%,
+    66%,
+    77%,
+    80% {
+      transform: translate(-0.3px, -0.8px) rotate(-4deg) scale(1.05, 1.05);
+    }
+    68.5%,
+    73.5% {
+      transform: translate(-0.3px, -1.9px) rotate(-4deg) scale(0.95, 1.08);
+    }
+    71% {
+      transform: translate(-0.3px, -0.5px) rotate(-4deg) scale(1.07, 0.96);
     }
   }
 
