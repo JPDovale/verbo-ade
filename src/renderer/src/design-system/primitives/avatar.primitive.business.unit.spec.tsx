@@ -22,9 +22,36 @@ function animationsOf(container: HTMLElement) {
     .filter((name) => name.includes('animate-'));
 }
 
-/** A camada de fora dos olhos de um agente: o olhar, trabalhando; a curiosidade, perguntando. */
+/** A camada de fora dos olhos: o rosto e o olhar, trabalhando; a curiosidade, perguntando. */
 function outerLayerOf(seed: string, state: 'working' | 'asking') {
   return motionOf(render(<Avatar color="sky" seed={seed} state={state} />).container)[0];
+}
+
+/** A camada do meio dos olhos de um agente que trabalha: a concentração. */
+function focusOf(seed: string) {
+  return motionOf(render(<Avatar color="sky" seed={seed} state="working" />).container)[1];
+}
+
+/** O jeito de trabalhar de um agente: a animação de cada camada (rosto, concentração e piscada). */
+function workOf(seed: string) {
+  return animationsOf(render(<Avatar color="sky" seed={seed} state="working" />).container).join(
+    ' ',
+  );
+}
+
+/** Os raios (a largura e a altura) do oval de onde sai o contorno de cada olho que trabalha. */
+function ovalsOf(container: HTMLElement) {
+  return Array.from(container.querySelectorAll('svg path'), (eye) =>
+    eye.getAttribute('d')?.split('A')[1]?.split(' ').slice(0, 2),
+  );
+}
+
+/** Os raios (a largura e a altura) de cada olho que pergunta. */
+function ellipsesOf(container: HTMLElement) {
+  return Array.from(container.querySelectorAll('svg ellipse'), (eye) => [
+    eye.getAttribute('rx'),
+    eye.getAttribute('ry'),
+  ]);
 }
 
 describe('Avatar', () => {
@@ -47,19 +74,21 @@ describe('Avatar', () => {
     expect(container.querySelector('[data-glyph]')?.getAttribute('data-glyph')).toBe('bot');
   });
 
-  test('[AVATAR-BUS-U03] working, the icon gives way to two narrow eyes that look around, focus and blink', () => {
+  test('[AVATAR-BUS-U03] working, the icon gives way to two half-lidded eyes that study the work with the whole face, focus and blink', () => {
     const { container } = render(
       <Avatar color="sky" icon="rocket" seed="procyon" state="working" />,
     );
     expect(container.querySelector('[data-glyph]')).toBe(null);
     expect(
-      Array.from(container.querySelectorAll('ellipse'), (eye) => eye.getAttribute('ry')),
-    ).toStrictEqual(['1.8', '1.8']);
+      Array.from(container.querySelectorAll('svg path'), (eye) => eye.getAttribute('d')),
+    ).toStrictEqual(['M8.15 11.8A2.6 4 0 1 0 13 12.4Z', 'M19.85 11.8A2.6 4 0 1 1 15 12.4Z']);
+    expect(container.querySelector('ellipse')).toBe(null);
     expect(motionOf(container)).toStrictEqual([
-      'motion-safe:animate-eyes-gaze-b3',
+      'origin-center transform-fill motion-safe:animate-eyes-study-b3',
       'origin-center transform-fill motion-safe:animate-eyes-focus-b',
       'origin-center transform-fill motion-safe:animate-blink-a',
     ]);
+    expect(container.querySelectorAll('svg g[class*="animate-"]').length).toBe(3);
     expect(container.querySelectorAll('svg g').length).toBe(3);
     expect(faceOf(container)?.getAttribute('class')).toBe(
       'relative flex shrink-0 items-center justify-center bg-surface size-10 rounded-xl ring-1 ring-line-strong text-mascot-sky',
@@ -108,13 +137,13 @@ describe('Avatar', () => {
   test('[AVATAR-BUS-U07] two agents move their eyes out of step, working and asking', () => {
     const vega = render(<Avatar color="sky" seed="vega" state="working" />);
     expect(motionOf(vega.container)).toStrictEqual([
-      'motion-safe:animate-eyes-gaze-d2',
+      'origin-center transform-fill motion-safe:animate-eyes-study-d2',
       'origin-center transform-fill motion-safe:animate-eyes-focus-b',
       'origin-center transform-fill motion-safe:animate-blink-b',
     ]);
     const rigel = render(<Avatar color="sky" seed="rigel" state="working" />);
     expect(motionOf(rigel.container)).toStrictEqual([
-      'motion-safe:animate-eyes-gaze-b4',
+      'origin-center transform-fill motion-safe:animate-eyes-study-b4',
       'origin-center transform-fill motion-safe:animate-eyes-focus-b',
       'origin-center transform-fill motion-safe:animate-blink-d',
     ]);
@@ -133,7 +162,7 @@ describe('Avatar', () => {
   test('[AVATAR-BUS-U08] without a seed, the way of moving comes from the icon and the colour, the same on every render', () => {
     const first = render(<Avatar color="sky" state="working" />);
     expect(motionOf(first.container)).toStrictEqual([
-      'motion-safe:animate-eyes-gaze-d3',
+      'origin-center transform-fill motion-safe:animate-eyes-study-d3',
       'origin-center transform-fill motion-safe:animate-eyes-focus-c',
       'origin-center transform-fill motion-safe:animate-blink-c',
     ]);
@@ -146,7 +175,7 @@ describe('Avatar', () => {
   test('[AVATAR-BUS-U09] every animation of the eyes only runs for whoever did not ask for less motion', () => {
     const working = render(<Avatar color="sky" seed="antares" state="working" />);
     expect(animationsOf(working.container)).toStrictEqual([
-      'motion-safe:animate-eyes-gaze-b3',
+      'motion-safe:animate-eyes-study-b3',
       'motion-safe:animate-eyes-focus-c',
       'motion-safe:animate-blink-a',
     ]);
@@ -166,7 +195,7 @@ describe('Avatar', () => {
     expect(motionOf(sleeping.container)).toStrictEqual([]);
   });
 
-  test('[AVATAR-BUS-U11] working, the agents of the factory each look around in a phase of their own', () => {
+  test('[AVATAR-BUS-U11] working, the agents of the factory each read, think and find in a phase of their own', () => {
     const gazes = [
       outerLayerOf('vega', 'working'),
       outerLayerOf('rigel', 'working'),
@@ -176,12 +205,12 @@ describe('Avatar', () => {
       outerLayerOf('polaris', 'working'),
     ];
     expect(gazes).toStrictEqual([
-      'motion-safe:animate-eyes-gaze-d2',
-      'motion-safe:animate-eyes-gaze-b4',
-      'motion-safe:animate-eyes-gaze-c3',
-      'motion-safe:animate-eyes-gaze-b3',
-      'motion-safe:animate-eyes-gaze-d1',
-      'motion-safe:animate-eyes-gaze-a2',
+      'origin-center transform-fill motion-safe:animate-eyes-study-d2',
+      'origin-center transform-fill motion-safe:animate-eyes-study-b4',
+      'origin-center transform-fill motion-safe:animate-eyes-study-c3',
+      'origin-center transform-fill motion-safe:animate-eyes-study-b3',
+      'origin-center transform-fill motion-safe:animate-eyes-study-d1',
+      'origin-center transform-fill motion-safe:animate-eyes-study-a2',
     ]);
     expect(new Set(gazes).size).toBe(6);
   });
@@ -204,5 +233,59 @@ describe('Avatar', () => {
       'origin-center transform-fill motion-safe:animate-eyes-curious-c1',
     ]);
     expect(new Set(curiosities).size).toBe(6);
+  });
+
+  test('[AVATAR-BUS-U13] working, the agents of the factory do not all focus alike, and each studies, focuses and blinks in a way of their own', () => {
+    const focuses = [
+      focusOf('vega'),
+      focusOf('rigel'),
+      focusOf('altair'),
+      focusOf('deneb'),
+      focusOf('spica'),
+      focusOf('polaris'),
+    ];
+    expect(focuses).toStrictEqual([
+      'origin-center transform-fill motion-safe:animate-eyes-focus-b',
+      'origin-center transform-fill motion-safe:animate-eyes-focus-b',
+      'origin-center transform-fill motion-safe:animate-eyes-focus-a',
+      'origin-center transform-fill motion-safe:animate-eyes-focus-a',
+      'origin-center transform-fill motion-safe:animate-eyes-focus-c',
+      'origin-center transform-fill motion-safe:animate-eyes-focus-c',
+    ]);
+    expect(new Set(focuses).size).toBe(3);
+    const ways = [
+      workOf('vega'),
+      workOf('rigel'),
+      workOf('altair'),
+      workOf('deneb'),
+      workOf('spica'),
+      workOf('polaris'),
+    ];
+    expect(ways).toStrictEqual([
+      'motion-safe:animate-eyes-study-d2 motion-safe:animate-eyes-focus-b motion-safe:animate-blink-b',
+      'motion-safe:animate-eyes-study-b4 motion-safe:animate-eyes-focus-b motion-safe:animate-blink-d',
+      'motion-safe:animate-eyes-study-c3 motion-safe:animate-eyes-focus-a motion-safe:animate-blink-b',
+      'motion-safe:animate-eyes-study-b3 motion-safe:animate-eyes-focus-a motion-safe:animate-blink-b',
+      'motion-safe:animate-eyes-study-d1 motion-safe:animate-eyes-focus-c motion-safe:animate-blink-b',
+      'motion-safe:animate-eyes-study-a2 motion-safe:animate-eyes-focus-c motion-safe:animate-blink-c',
+    ]);
+    expect(new Set(ways).size).toBe(6);
+  });
+
+  test('[AVATAR-BUS-U14] working and asking, it is the same character: two eyes cut from the same ovals (2.6 wide, 4 tall), in the colour of the agent', () => {
+    const working = render(<Avatar color="sky" seed="vega" state="working" />);
+    const asking = render(<Avatar color="sky" seed="vega" state="asking" />);
+    expect(ovalsOf(working.container)).toStrictEqual([
+      ['2.6', '4'],
+      ['2.6', '4'],
+    ]);
+    expect(ellipsesOf(asking.container)).toStrictEqual([
+      ['2.6', '4'],
+      ['2.6', '4'],
+    ]);
+    expect(working.container.querySelector('svg')?.getAttribute('fill')).toBe('currentColor');
+    expect(asking.container.querySelector('svg')?.getAttribute('fill')).toBe('currentColor');
+    expect(working.container.querySelector('svg [fill]')).toBe(null);
+    expect(asking.container.querySelector('svg [fill]')).toBe(null);
   });
 });
