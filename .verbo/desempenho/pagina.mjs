@@ -193,6 +193,8 @@ function quadro() {
  * Rola até o topo, um passo de 800 px por quadro, e segue subindo enquanto o conteúdo acima crescer
  * ou uma lista ainda tiver itens escondidos (a TailList revela os de cima e mantém o lugar), até 120
  * quadros parados no topo; depois espera assentar. O tempo vai até o último quadro em que algo mudou.
+ * Cada passo vem depois de um gesto (a roda para cima), como a pessoa rolando: sem ele, o chat (que
+ * só solta o fim com um gesto) voltaria ao fim quando o conteúdo crescesse.
  */
 async function rolarAoTopo() {
   const elemento = rolavel();
@@ -200,6 +202,7 @@ async function rolarAoTopo() {
   const desde = performance.now();
   const estado = { altura: -1, parado: 0, fim: desde };
   for (let quadros = 0; quadros < 5000 && estado.parado < 120; quadros += 1) {
+    elemento.dispatchEvent(new WheelEvent('wheel', { deltaY: -800, bubbles: true }));
     elemento.scrollTop = Math.max(0, elemento.scrollTop - 800);
     const quieto =
       elemento.scrollTop === 0 && elemento.scrollHeight === estado.altura && !revelando();

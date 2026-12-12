@@ -137,4 +137,25 @@ describe('SteerService', () => {
       fail({ code: 'empty-message', message: 'Escreva uma mensagem ou anexe uma imagem.' }),
     );
   });
+
+  test('[STEE0-BUS-U06] a turn running in an archived chat refuses the message and records nothing', async () => {
+    const w = world();
+    const received: SteerMessage[] = [];
+    w.transcripts.save({ ...CHAT, archivedAt: AT });
+    w.turns.start('c1');
+    w.turns.bindSteer('c1', (message) => {
+      received.push(message);
+      return Promise.resolve(ok(true));
+    });
+    const steered = await w.steer.execute({ id: 'c1', text: 'oi', images: [] });
+    expect(steered).toStrictEqual(
+      fail({
+        code: 'archived',
+        message:
+          'Esta conversa está arquivada: desarquive-a para continuar, ou comece uma conversa nova.',
+      }),
+    );
+    expect(received).toStrictEqual([]);
+    expect(w.transcripts.events({ ...CHAT, archivedAt: AT })).toStrictEqual(ok([]));
+  });
 });

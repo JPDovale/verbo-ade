@@ -22,6 +22,13 @@ export interface Tiles {
   /** Todas as abas abertas, de todas as janelas (as escondidas também). */
   readonly tabs: readonly Tab[];
   readonly maximized: string | undefined;
+  /** O modo foco: uma janela só aparece, e abrir algo nunca divide a tela. */
+  readonly single: boolean;
+  /**
+   * A janela que aparece sozinha, no lugar de todas: no modo foco, a que recebe as abas novas (a
+   * maximizada, a em foco ou a última); fora dele, a maximizada, se alguma.
+   */
+  readonly alone: string | undefined;
   /** Maximiza a janela (ela ocupa o lugar de todas) ou a devolve ao lugar dela. */
   readonly toggleMaximize: (id: string) => void;
   /** Troca o que uma aba mostra (as boas-vindas viram a criação; a criação vira o que nasceu). */
@@ -32,6 +39,11 @@ export interface Tiles {
    * couber na tela; senão, numa aba nova da janela em que a pessoa mexeu por último.
    */
   readonly open: (context: Context) => void;
+  /**
+   * No modo foco, abre algo numa aba por trás da janela sozinha, sem trocar o que está à mostra (já
+   * aberto, nada muda); fora dele, o mesmo que `open`.
+   */
+  readonly openBehind: (context: Context) => void;
   /** Fecha uma aba; a janela sem abas sai; sem nenhuma janela, voltam as boas-vindas. */
   readonly close: (tab: string) => void;
   /** Põe uma aba à mostra na janela dela. */
@@ -78,22 +90,41 @@ function tilesOf(state: TilesState): Tile[][] {
   );
 }
 
+/** A janela que aparece sozinha: no modo foco, a maximizada, a em foco ou a última; fora, a maximizada. */
+function aloneOf(state: TilesState, single: boolean): string | undefined {
+  if (!single) return state.maximized;
+  const ids = state.columns.flat();
+  const kept = [state.maximized, state.focused].find((id) => id !== undefined && ids.includes(id));
+  return kept ?? ids.at(-1);
+}
+
 /**
  * A vista de uma mesa: as janelas da seção Agentes, em colunas lado a lado, cada uma com as suas abas,
  * como um navegador. O layout dado (o de um contexto) muda pelas ações dadas, que o `tilesReducer`
- * decide (quem dá a mesa decide se abrir algo vale nela).
+ * decide (quem dá a mesa decide se abrir algo vale nela). No modo foco (`single`), uma janela só
+ * aparece e abrir algo nunca divide a tela; o layout guardado não muda por isso.
  */
-export function useTiles(state: TilesState, dispatch: (action: TilesAction) => void): Tiles {
+export function useTiles(
+  state: TilesState,
+  dispatch: (action: TilesAction) => void,
+  single = false,
+): Tiles {
   const columns = tilesOf(state);
   const tiles = columns.flat();
   const frameOf = (tab: string) => tiles.find((tile) => tile.tabs.some((item) => item.id === tab));
+  const open = (context: Context): void => dispatch({ type: 'open', context, single });
   return {
     columns,
     tabs: tiles.flatMap((tile) => tile.tabs),
     maximized: state.maximized,
+    single,
+    alone: aloneOf(state, single),
     toggleMaximize: (id) => dispatch({ type: 'toggle-maximize', id }),
     show: (tab, context) => dispatch({ type: 'show', tab, context }),
-    open: (context) => dispatch({ type: 'open', context }),
+    open,
+    openBehind: single
+      ? (context) => dispatch({ type: 'open', context, single, behind: true })
+      : open,
     close: (tab) => dispatch({ type: 'close', tab }),
     select: (tab) => dispatch({ type: 'select', tab }),
     focus: (id) => dispatch({ type: 'focus', id }),

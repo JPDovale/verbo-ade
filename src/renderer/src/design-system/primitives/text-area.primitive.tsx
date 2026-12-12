@@ -28,6 +28,8 @@ export interface TextAreaProps {
   /** Enter entrega o texto, como num chat; Ctrl+Enter (Cmd+Enter no Mac) ou Shift+Enter quebra a linha. */
   readonly onSubmit?: () => void;
   readonly variant?: keyof typeof VARIANTS;
+  /** Desligado, o campo não recebe foco nem texto; o convite continua legível (ele diz o porquê). */
+  readonly disabled?: boolean | undefined;
 }
 
 /** Um campo de texto de várias linhas (o prompt de um agente, a mensagem de um chat), que cresce para baixo se arrastado. */
@@ -38,11 +40,13 @@ export function TextArea({
   placeholder = label,
   onSubmit,
   variant = 'boxed',
+  disabled = false,
 }: TextAreaProps): ReactElement {
   return (
     <textarea
       aria-label={label}
-      className={`w-full min-w-0 text-sm text-text outline-none placeholder:text-faint ${VARIANTS[variant]}`}
+      className={`w-full min-w-0 text-sm text-text outline-none placeholder:text-faint disabled:cursor-default disabled:placeholder:text-muted ${VARIANTS[variant]}`}
+      disabled={disabled}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
         if (!onSubmit || event.key !== 'Enter' || event.nativeEvent.isComposing) return;

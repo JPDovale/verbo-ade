@@ -31,7 +31,7 @@ describe('StatusBarComponent', () => {
       </StatusBarComponent>,
     );
     const machine = await within(container).findByRole('button', { name: 'Machine usage' });
-    expect(machine.textContent).toBe('CPU40%RAM2.0/8.0 GB');
+    expect(machine.textContent).toBe('CPU100%40%RAM8.0/8.0 GB2.0/8.0 GB');
     const bar = container.firstElementChild;
     expect(bar?.className).toBe('flex shrink-0 items-center h-7 flex-row gap-1 px-2');
     expect(Array.from(bar?.children ?? [], (part) => part.nodeName)).toStrictEqual([
@@ -72,7 +72,7 @@ describe('StatusBarComponent', () => {
     const limits = await view.findByRole('button', {
       name: 'Machine limits: tests 2 of 2 in use, sandboxes 1 in use · No limit, commands 0 of 4 in use',
     });
-    expect(limits.textContent).toBe('2/210/4');
+    expect(limits.textContent).toBe('99/22/299199/40/4');
     const machine = await view.findByRole('button', { name: 'Machine usage' });
     const bar = container.firstElementChild;
     expect(bar?.children[0]?.className).toBe('flex-1');

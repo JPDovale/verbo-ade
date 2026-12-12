@@ -57,6 +57,7 @@ import { SeatService } from './seat.service';
 import { PicturesService } from './pictures.service';
 import { RecordService } from './record.service';
 import { RecoverService } from './recover.service';
+import { ArchiveService } from './archive.service';
 import { ResolveService } from './resolve.service';
 import { RetargetService } from './retarget.service';
 import { SendService } from './send.service';
@@ -237,6 +238,7 @@ function world(
   seeds: readonly Seed[],
   script: CodexScript = {},
   failures: Readonly<Record<string, AppError>> = {},
+  reader?: Pick<TranscriptsRepository, 'read'>,
 ) {
   const config = root();
   const secret = root();
@@ -385,7 +387,7 @@ function world(
         ),
       ),
     ),
-    turns,
+    { turns, transcripts: reader ?? transcripts },
     new OccupyService(turns, new DeadlineService(), new ChatStopService(turns)),
     new TurnService(
       record,
@@ -398,6 +400,15 @@ function world(
   return { config, codex, turns, transcripts, recover };
 }
 
+/** Deixa rodar tudo o que já está na fila das promessas (sem esperar tempo nenhum). */
+function settle(): Promise<void> {
+  return new Promise<void>((done) => {
+    setImmediate(() => {
+      done();
+    });
+  });
+}
+
 /** O histórico de um chat, linha a linha. */
 function lines(config: string, id: string): unknown[] {
   return readFileSync(join(config, `chats/${id}/messages.jsonl`), 'utf8')
@@ -408,6 +419,9 @@ function lines(config: string, id: string): unknown[] {
 
 const ASKED = { type: 'user' as const, at: AT, text: 'Liste', images: [] };
 const HALF = { type: 'text' as const, at: AT, text: 'Olhando…' };
+
+/** O chat `c1` como fica arquivado: quem o lê depois da lista do boot o vê assim. */
+const ARCHIVED = { read: () => ok({ ...seed('c1', []).chat, archivedAt: AT }) };
 
 /**
  * As ferramentas de testes montadas como no servidor (`testing`): o git dado diz os projetos, e as
@@ -696,6 +710,78 @@ describe('RecoverService', () => {
       { type: 'user', at: AT, text: 'Liste', images: [] },
       { type: 'resume', at: AT },
       { type: 'end', at: AT, ok: false },
+    ]);
+  });
+
+  test('[RECOVE-BUS-U09] an archived chat with an interrupted turn is skipped, and only the other one is resumed', async () => {
+    const { config, codex, turns, recover } = world([
+      seed('c1', [ASKED], { chat: { ...seed('c1', []).chat, archivedAt: AT } }),
+      seed('c2', [ASKED]),
+    ]);
+    expect(recover.execute()).toStrictEqual({
+      ok: true,
+      value: { resumed: ['c2'], abandoned: [] },
+    });
+    expect(turns.isRunning('c1')).toBe(false);
+    await vi.waitFor(() => expect(turns.isRunning('c2')).toBe(false));
+    expect(lines(config, 'c1')).toStrictEqual([
+      { type: 'user', at: AT, text: 'Liste', images: [] },
+    ]);
+    expect(lines(config, 'c2')).toStrictEqual([
+      { type: 'user', at: AT, text: 'Liste', images: [] },
+      { type: 'resume', at: AT },
+      { type: 'end', at: AT, ok: true },
+    ]);
+    expect(codex.calls.map((call) => call.turn?.prompt)).toStrictEqual(['Liste']);
+  });
+
+  test('[RECOVE-BUS-U10] an archived chat resumed 3 times is not closed', () => {
+    const resume = { type: 'resume' as const, at: AT };
+    const { config, recover } = world([
+      seed('c1', [ASKED, resume, resume, resume], {
+        chat: { ...seed('c1', []).chat, archivedAt: AT },
+      }),
+    ]);
+    expect(recover.execute()).toStrictEqual({ ok: true, value: { resumed: [], abandoned: [] } });
+    expect(lines(config, 'c1')).toStrictEqual([
+      { type: 'user', at: AT, text: 'Liste', images: [] },
+      { type: 'resume', at: AT },
+      { type: 'resume', at: AT },
+      { type: 'resume', at: AT },
+    ]);
+  });
+
+  test('[RECOVE-BUS-U11] a chat archived before its resume starts keeps the turn open', async () => {
+    const { config, codex, turns, recover } = world([seed('c1', [ASKED])], {}, {}, ARCHIVED);
+    expect(recover.execute()).toStrictEqual({
+      ok: true,
+      value: { resumed: ['c1'], abandoned: [] },
+    });
+    await settle();
+    expect(turns.isRunning('c1')).toBe(false);
+    expect(codex.calls).toStrictEqual([]);
+    expect(lines(config, 'c1')).toStrictEqual([
+      { type: 'user', at: AT, text: 'Liste', images: [] },
+    ]);
+  });
+
+  test('[RECOVE-BUS-U12] once unarchived, the interrupted turn is resumed on the next boot', async () => {
+    const { config, turns, transcripts, recover } = world([
+      seed('c1', [ASKED], { chat: { ...seed('c1', []).chat, archivedAt: AT } }),
+    ]);
+    expect(recover.execute()).toStrictEqual({ ok: true, value: { resumed: [], abandoned: [] } });
+    expect(
+      new ArchiveService(transcripts, turns, new FixedMock(AT)).execute('c1', false),
+    ).toStrictEqual({ ok: true, value: { id: 'c1', archived: false } });
+    expect(recover.execute()).toStrictEqual({
+      ok: true,
+      value: { resumed: ['c1'], abandoned: [] },
+    });
+    await vi.waitFor(() => expect(turns.isRunning('c1')).toBe(false));
+    expect(lines(config, 'c1')).toStrictEqual([
+      { type: 'user', at: AT, text: 'Liste', images: [] },
+      { type: 'resume', at: AT },
+      { type: 'end', at: AT, ok: true },
     ]);
   });
 });

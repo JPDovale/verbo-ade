@@ -103,4 +103,96 @@ describe('Text', () => {
       '<span class="block min-w-0 truncate text-left text-xs text-faint" dir="rtl" title="/home/ana/.verbo-ade/sandboxes/login"><bdi>/home/ana/.verbo-ade/sandboxes/login</bdi></span>',
     );
   });
+
+  test('[TEXT-BUS-U11] widest, a number keeps the width of the widest it can be, whatever the value: in equal-width digits, to the right, never shrunk nor cut, the reserve hidden and not read', () => {
+    expect(
+      htmlOf(
+        <Text inline size="small" tone="muted" widest="100%">
+          9%
+        </Text>,
+      ),
+    ).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>9%</span>',
+    );
+    expect(
+      htmlOf(
+        <Text inline size="small" tone="muted" widest="100%">
+          12%
+        </Text>,
+      ),
+    ).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>12%</span>',
+    );
+    expect(
+      htmlOf(
+        <Text inline size="small" tone="muted" widest="100%">
+          100%
+        </Text>,
+      ),
+    ).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>100%</span>',
+    );
+  });
+
+  test('[TEXT-BUS-U12] widest, a value wider than the widest still shows whole, and the box is a line even without inline', () => {
+    expect(
+      htmlOf(
+        <Text numeric size="small" widest="99">
+          100
+        </Text>,
+      ),
+    ).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-text tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99</span>100</span>',
+    );
+  });
+
+  test('[TEXT-BUS-U13] without widest, a number is as it was: it shrinks and cuts, with no reserve', () => {
+    expect(
+      htmlOf(
+        <Text inline numeric size="small" tone="faint" widest={undefined}>
+          12
+        </Text>,
+      ),
+    ).toBe('<span class="min-w-0 truncate text-xs text-faint tabular-nums">12</span>');
+  });
+
+  test('[TEXT-BUS-U14] widest with align start, the number sits at the start of its box, the room left after it; with align end, to the right as by default', () => {
+    expect(
+      htmlOf(
+        <Text align="start" inline size="small" tone="muted" widest="100%">
+          9%
+        </Text>,
+      ),
+    ).toBe(
+      '<span class="inline-block shrink-0 text-left whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>9%</span>',
+    );
+    expect(
+      htmlOf(
+        <Text align="start" inline size="small" tone="muted" widest="100%">
+          100%
+        </Text>,
+      ),
+    ).toBe(
+      '<span class="inline-block shrink-0 text-left whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>100%</span>',
+    );
+    expect(
+      htmlOf(
+        <Text align="end" inline size="small" tone="muted" widest="100%">
+          9%
+        </Text>,
+      ),
+    ).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>9%</span>',
+    );
+  });
+
+  test('[TEXT-BUS-U15] align alone, without widest, changes nothing', () => {
+    expect(
+      htmlOf(
+        <Text align="start" inline numeric size="small" tone="faint">
+          12
+        </Text>,
+      ),
+    ).toBe('<span class="min-w-0 truncate text-xs text-faint tabular-nums">12</span>');
+  });
 });

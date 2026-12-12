@@ -59,6 +59,7 @@ Um turno não se perde quando o servidor para no meio dele (a máquina reinicia,
 2. A sessão do provedor (o `session_id` do Claude Code, a thread do Codex) vai para o `chat.md` assim que o provedor a informa, logo no começo do turno, e não só no fim.
 3. Quando o servidor sobe, o trabalho `recover` acha cada turno interrompido e o retoma, sem esperar ninguém abrir a interface. O histórico ganha a marca `{"type":"resume"}` e o provedor continua a mesma sessão, com um pedido para seguir de onde parou sem refazer o que já fez. Sem sessão (o turno caiu antes de o provedor informá-la), o texto da pessoa vai de novo.
 4. Um turno retomado 3 vezes sem chegar ao fim é encerrado com um erro no histórico, para um turno que derruba o servidor não prender o servidor num ciclo. Um turno que nem consegue ser retomado (a conta do chat sumiu, por exemplo) também é encerrado com o motivo.
+5. Uma conversa arquivada não é retomada nem encerrada: o boot a pula, e o turno interrompido fica no histórico como está. Ele volta no primeiro boot do servidor depois de a pessoa desarquivá-la (enquanto isso, ela pode mandar uma mensagem). Nenhum outro caminho começa turno nela: a mensagem da pessoa, a `delegate`, a `continue_agent`, a `run_subagents`, as rodadas dos evals e os gatilhos recebem `archived`.
 
 O que se perde: um pedido de permissão que esperava a pessoa (o provedor pede de novo ao continuar) e o texto que ainda estava chegando, que não era gravado.
 

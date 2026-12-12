@@ -273,4 +273,28 @@ describe('HandoffService', () => {
     expect(git.worktrees).toStrictEqual([]);
     expect(git.syncs).toStrictEqual([]);
   });
+
+  test('[HANDOF-BUS-U10] an archived conversation of ours is refused before its copy is checked', async () => {
+    const { handoff, transcripts } = world();
+    const worktree = { path: '/sandboxes/busca-t1', branch: 'verbo/outra', from: 'main' };
+    transcripts.save({ ...child('dev-1', 'livre'), worktree, archivedAt: AT });
+    expect(await handoff.execute(FREE, DEV, undefined, 'dev-1')).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'archived',
+        message:
+          'A conversa dev-1 com Dev está arquivada e não pode ser retomada: chame sem `conversation` para abrir uma nova.',
+      },
+    });
+  });
+
+  test('[HANDOF-BUS-U11] the same conversation, unarchived, continues in its copy', async () => {
+    const { handoff, transcripts } = world();
+    const worktree = { path: '/sandboxes/busca-t1', branch: 'verbo/busca', from: 'main' };
+    transcripts.save({ ...child('dev-1', 'livre'), worktree });
+    expect(await handoff.execute(FREE, DEV, undefined, 'dev-1')).toStrictEqual({
+      ok: true,
+      value: { id: 'dev-1', worktree },
+    });
+  });
 });

@@ -57,6 +57,8 @@ interface HarnessProps {
   readonly agents: readonly Agent[];
   readonly asked: string[];
   readonly project?: string;
+  /** No modo foco: nada maximiza (a seção não passa como). */
+  readonly fixed?: boolean;
   /** As contas desta máquina, como a seção as passa (por padrão, ainda chegando). */
   readonly connections?: Connections['state'];
 }
@@ -88,6 +90,7 @@ function Harness({
   agents,
   asked,
   project,
+  fixed = false,
   connections = { status: 'loading' },
 }: HarnessProps) {
   const editor = useDraft(agents, () => 0);
@@ -110,6 +113,7 @@ function Harness({
         removeRoom: (slug) => asked.push(`remove:${slug}`),
         toggleMaximize: () => asked.push('maximize'),
         connect: () => asked.push('connect'),
+        ...(fixed && { toggleMaximize: undefined }),
       }}
       agents={agents}
       browser={{
@@ -551,6 +555,20 @@ describe('WindowComponent', () => {
     expect(title.getAttribute('title')).toBe(
       'Agents and rooms of limites-globais-e-painel-inferior-legivel',
     );
+    await settled();
+  });
+
+  test('[WIND0-BUS-U17] in focus mode (nothing maximizes), the window has only the small button to close', async () => {
+    document.documentElement.lang = 'en';
+    const asked: string[] = [];
+    const { container } = render(
+      <Harness agents={[vega]} asked={asked} context={{ kind: 'gallery' }} fixed />,
+    );
+    const view = within(container);
+    expect(view.getByRole('banner').textContent).toBe('Agents and rooms');
+    expect(view.queryByRole('button', { name: 'Maximize' })).toBe(null);
+    fireEvent.click(view.getByRole('button', { name: 'Close' }));
+    expect(asked).toStrictEqual(['close']);
     await settled();
   });
 });

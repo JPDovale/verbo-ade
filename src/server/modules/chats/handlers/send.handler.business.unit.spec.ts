@@ -368,7 +368,7 @@ function handler(
           ),
         ),
       ),
-      w.turns,
+      { turns: w.turns, transcripts: w.transcripts },
       new OccupyService(w.turns, new DeadlineService(), new ChatStopService(w.turns)),
       new TurnService(
         new RecordService(

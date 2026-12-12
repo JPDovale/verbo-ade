@@ -417,4 +417,22 @@ describe('SubagentsService', () => {
       '## mudo (conversation: 2026-12-01-t4; claude-code, claude-opus-5-5)\nTerminou sem responder nada.',
     );
   });
+
+  test('[SUBAG-BUS-U12] an archived subagent it called does not start, and the caller is told to call a new one', async () => {
+    const w = world();
+    const { sent, launch } = recording();
+    w.transcripts.save({
+      ...CALLER,
+      id: 'guardado',
+      subagent: { caller: 'pessoa', label: 'testes' },
+      archivedAt: AT,
+    });
+    const answer = await toolOf(w, launch)?.start({
+      subagents: [{ label: 'testes', task: 'Continue.', conversation: 'guardado' }],
+    });
+    expect(answer).toBe(
+      '## testes\nNão começou: guardado é um subagente arquivado e não pode ser retomado: chame sem `conversation` para um novo.',
+    );
+    expect(sent).toStrictEqual([]);
+  });
 });
