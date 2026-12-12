@@ -9301,6 +9301,18 @@
       "spec": "src/shared/kernel/pcm.business.unit.spec.ts",
       "assertions": 1
     },
+    "PCM-BUS-U07": {
+      "spec": "src/shared/kernel/pcm.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PCM-BUS-U08": {
+      "spec": "src/shared/kernel/pcm.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PCM-BUS-U09": {
+      "spec": "src/shared/kernel/pcm.business.unit.spec.ts",
+      "assertions": 1
+    },
     "PIDFIL-BUS-U01": {
       "spec": "src/server/shared/providers/lock/adapters/pid-file.adapter.business.unit.spec.ts",
       "assertions": 4
