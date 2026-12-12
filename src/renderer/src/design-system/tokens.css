@@ -89,16 +89,48 @@
   --animate-blink-b: blink-twice 5.8s ease-in-out -2.1s infinite;
   --animate-blink-c: blink 3.4s ease-in-out -1.3s infinite;
   --animate-blink-d: blink-twice 7.1s ease-in-out -3.7s infinite;
-  --animate-eyes-gaze-a: eyes-gaze-a 6.7s cubic-bezier(0.3, 0, 0.15, 1) -1.9s infinite;
-  --animate-eyes-gaze-b: eyes-gaze-b 8.3s cubic-bezier(0.3, 0, 0.15, 1) -4.4s infinite;
-  --animate-eyes-gaze-c: eyes-gaze-c 9.1s cubic-bezier(0.3, 0, 0.15, 1) -6.2s infinite;
-  --animate-eyes-gaze-d: eyes-gaze-d 10.6s cubic-bezier(0.3, 0, 0.15, 1) -3.3s infinite;
+  /*
+   * O olhar e a curiosidade são o que mais se vê: cada keyframe tem cinco fases, com durações um
+   * pouco diferentes (dois agentes no mesmo caminho se afastam com o tempo) e atrasos diferentes.
+   */
+  --animate-eyes-gaze-a1: eyes-gaze-a 6s cubic-bezier(0.3, 0, 0.15, 1) -0.8s infinite;
+  --animate-eyes-gaze-a2: eyes-gaze-a 6.3s cubic-bezier(0.3, 0, 0.15, 1) -3.9s infinite;
+  --animate-eyes-gaze-a3: eyes-gaze-a 6.7s cubic-bezier(0.3, 0, 0.15, 1) -2.2s infinite;
+  --animate-eyes-gaze-a4: eyes-gaze-a 7.1s cubic-bezier(0.3, 0, 0.15, 1) -5.6s infinite;
+  --animate-eyes-gaze-a5: eyes-gaze-a 7.5s cubic-bezier(0.3, 0, 0.15, 1) -4.7s infinite;
+  --animate-eyes-gaze-b1: eyes-gaze-b 7.3s cubic-bezier(0.3, 0, 0.15, 1) -1.4s infinite;
+  --animate-eyes-gaze-b2: eyes-gaze-b 7.8s cubic-bezier(0.3, 0, 0.15, 1) -6.3s infinite;
+  --animate-eyes-gaze-b3: eyes-gaze-b 8.1s cubic-bezier(0.3, 0, 0.15, 1) -3.1s infinite;
+  --animate-eyes-gaze-b4: eyes-gaze-b 8.5s cubic-bezier(0.3, 0, 0.15, 1) -7.2s infinite;
+  --animate-eyes-gaze-b5: eyes-gaze-b 8.9s cubic-bezier(0.3, 0, 0.15, 1) -0.5s infinite;
+  --animate-eyes-gaze-c1: eyes-gaze-c 8.3s cubic-bezier(0.3, 0, 0.15, 1) -4.1s infinite;
+  --animate-eyes-gaze-c2: eyes-gaze-c 8.7s cubic-bezier(0.3, 0, 0.15, 1) -7.8s infinite;
+  --animate-eyes-gaze-c3: eyes-gaze-c 9.1s cubic-bezier(0.3, 0, 0.15, 1) -1.9s infinite;
+  --animate-eyes-gaze-c4: eyes-gaze-c 9.5s cubic-bezier(0.3, 0, 0.15, 1) -5.3s infinite;
+  --animate-eyes-gaze-c5: eyes-gaze-c 9.9s cubic-bezier(0.3, 0, 0.15, 1) -8.6s infinite;
+  --animate-eyes-gaze-d1: eyes-gaze-d 9.7s cubic-bezier(0.3, 0, 0.15, 1) -2.8s infinite;
+  --animate-eyes-gaze-d2: eyes-gaze-d 10.1s cubic-bezier(0.3, 0, 0.15, 1) -6.9s infinite;
+  --animate-eyes-gaze-d3: eyes-gaze-d 10.6s cubic-bezier(0.3, 0, 0.15, 1) -0.3s infinite;
+  --animate-eyes-gaze-d4: eyes-gaze-d 11s cubic-bezier(0.3, 0, 0.15, 1) -9.2s infinite;
+  --animate-eyes-gaze-d5: eyes-gaze-d 11.4s cubic-bezier(0.3, 0, 0.15, 1) -4.4s infinite;
   --animate-eyes-focus-a: eyes-focus-a 4.9s ease-in-out -3.1s infinite;
   --animate-eyes-focus-b: eyes-focus-b 6.1s ease-in-out -0.7s infinite;
   --animate-eyes-focus-c: eyes-focus-c 7.3s ease-in-out -5.2s infinite;
-  --animate-eyes-curious-a: eyes-curious-a 4.7s ease-in-out -1.6s infinite;
-  --animate-eyes-curious-b: eyes-curious-b 5.9s ease-in-out -3.9s infinite;
-  --animate-eyes-curious-c: eyes-curious-c 6.8s ease-in-out -0.9s infinite;
+  --animate-eyes-curious-a1: eyes-curious-a 4.1s ease-in-out -0.6s infinite;
+  --animate-eyes-curious-a2: eyes-curious-a 4.3s ease-in-out -2.9s infinite;
+  --animate-eyes-curious-a3: eyes-curious-a 4.6s ease-in-out -1.7s infinite;
+  --animate-eyes-curious-a4: eyes-curious-a 4.9s ease-in-out -3.8s infinite;
+  --animate-eyes-curious-a5: eyes-curious-a 5.1s ease-in-out -4.4s infinite;
+  --animate-eyes-curious-b1: eyes-curious-b 5s ease-in-out -3.3s infinite;
+  --animate-eyes-curious-b2: eyes-curious-b 5.3s ease-in-out -0.9s infinite;
+  --animate-eyes-curious-b3: eyes-curious-b 5.6s ease-in-out -4.8s infinite;
+  --animate-eyes-curious-b4: eyes-curious-b 5.9s ease-in-out -2.4s infinite;
+  --animate-eyes-curious-b5: eyes-curious-b 6.2s ease-in-out -5.5s infinite;
+  --animate-eyes-curious-c1: eyes-curious-c 6s ease-in-out -1.2s infinite;
+  --animate-eyes-curious-c2: eyes-curious-c 6.3s ease-in-out -4.6s infinite;
+  --animate-eyes-curious-c3: eyes-curious-c 6.5s ease-in-out -2.6s infinite;
+  --animate-eyes-curious-c4: eyes-curious-c 6.8s ease-in-out -6.1s infinite;
+  --animate-eyes-curious-c5: eyes-curious-c 7.1s ease-in-out -0.2s infinite;
 
   /*
    * O olhar: cada bloco é uma fixação (a chegada e a saída, com a pausa entre elas); a curva do bloco

@@ -55,12 +55,32 @@ const FADES = {
  * movimento; sem movimento, fica a pose de repouso.
  */
 
-/** Para onde o olhar vai enquanto trabalha: os pontos que ele fixa, as pausas e as sacadas. */
+/**
+ * Para onde o olhar vai enquanto trabalha: os pontos que ele fixa, as pausas e as sacadas. Quatro
+ * caminhos, cada um em cinco fases (o tempo e o atraso de cada uma), para quase nunca dois agentes
+ * olharem juntos.
+ */
 const GAZES = [
-  'motion-safe:animate-eyes-gaze-a',
-  'motion-safe:animate-eyes-gaze-b',
-  'motion-safe:animate-eyes-gaze-c',
-  'motion-safe:animate-eyes-gaze-d',
+  'motion-safe:animate-eyes-gaze-a1',
+  'motion-safe:animate-eyes-gaze-a2',
+  'motion-safe:animate-eyes-gaze-a3',
+  'motion-safe:animate-eyes-gaze-a4',
+  'motion-safe:animate-eyes-gaze-a5',
+  'motion-safe:animate-eyes-gaze-b1',
+  'motion-safe:animate-eyes-gaze-b2',
+  'motion-safe:animate-eyes-gaze-b3',
+  'motion-safe:animate-eyes-gaze-b4',
+  'motion-safe:animate-eyes-gaze-b5',
+  'motion-safe:animate-eyes-gaze-c1',
+  'motion-safe:animate-eyes-gaze-c2',
+  'motion-safe:animate-eyes-gaze-c3',
+  'motion-safe:animate-eyes-gaze-c4',
+  'motion-safe:animate-eyes-gaze-c5',
+  'motion-safe:animate-eyes-gaze-d1',
+  'motion-safe:animate-eyes-gaze-d2',
+  'motion-safe:animate-eyes-gaze-d3',
+  'motion-safe:animate-eyes-gaze-d4',
+  'motion-safe:animate-eyes-gaze-d5',
 ] as const;
 
 /** Como ele se concentra enquanto trabalha: as pálpebras apertando, às vezes um squash. */
@@ -70,11 +90,26 @@ const FOCUSES = [
   'origin-center transform-fill motion-safe:animate-eyes-focus-c',
 ] as const;
 
-/** Como ele chama a pessoa enquanto pergunta: chega perto, balança a cabeça e dá pulinhos. */
+/**
+ * Como ele chama a pessoa enquanto pergunta: chega perto, balança a cabeça e dá pulinhos. Três
+ * jeitos, cada um em cinco fases, para os pulinhos não saírem juntos.
+ */
 const CURIOSITIES = [
-  'origin-center transform-fill motion-safe:animate-eyes-curious-a',
-  'origin-center transform-fill motion-safe:animate-eyes-curious-b',
-  'origin-center transform-fill motion-safe:animate-eyes-curious-c',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-a1',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-a2',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-a3',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-a4',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-a5',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-b1',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-b2',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-b3',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-b4',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-b5',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-c1',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-c2',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-c3',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-c4',
+  'origin-center transform-fill motion-safe:animate-eyes-curious-c5',
 ] as const;
 
 /** O jeito de piscar, trabalhando ou perguntando. */
