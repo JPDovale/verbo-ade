@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Connection } from '../../../../../shared/schemas/connection.schema';
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 
 type ConnectionsState =
   | { readonly status: 'loading' }
@@ -13,25 +14,33 @@ export interface Connections {
   readonly remove: (id: string) => Promise<void>;
 }
 
-/** As contas dos harnesses (Claude Code, Codex) desta máquina: listar e remover. */
+/** A chave do recurso no store. */
+const KEY = 'connections/list';
+
+const LOADING: ConnectionsState = { status: 'loading' };
+
+/**
+ * A lista das contas. Sem o servidor (ainda subindo, ou voltando de um reinício), fica o que já se
+ * tinha, ou o esboço: a lista é relida quando a conexão volta.
+ */
+const RESOURCE: Resource<ConnectionsState> = {
+  load: async (current) => {
+    const listed = await window.verbo.connections.list({});
+    if (listed.ok) return { status: 'ready', connections: listed.value.connections };
+    if (listed.error.code === 'server-offline') return current ?? LOADING;
+    return { status: 'failed', error: listed.error };
+  },
+  watch: [],
+};
+
+/**
+ * As contas dos harnesses (Claude Code, Codex) desta máquina: listar e remover. A lista é dividida
+ * por quem a mostra e relida quando a conexão com o servidor volta.
+ */
 export function useConnections(): Connections {
-  const [state, setState] = useState<ConnectionsState>({ status: 'loading' });
-  const reload = useCallback(
-    () =>
-      window.verbo.connections
-        .list({})
-        .then((result) =>
-          setState(
-            result.ok
-              ? { status: 'ready', connections: result.value.connections }
-              : { status: 'failed', error: result.error },
-          ),
-        ),
-    [],
-  );
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  const { values, reload: again } = useResources([KEY], () => RESOURCE);
+  const state = values.get(KEY) ?? LOADING;
+  const reload = useCallback(() => again(KEY), [again]);
   return {
     state,
     reload,

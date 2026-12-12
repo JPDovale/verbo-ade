@@ -26,18 +26,20 @@ const LOADING: RoomsState = { status: 'loading' };
 
 /**
  * As salas de um lugar no store dos recursos: uma leitura para todos que as mostram, e outra quando
- * alguém grava, apaga ou a revisão anuncia uma mudança.
+ * alguém grava, apaga ou a revisão anuncia uma mudança. Sem o servidor, fica o que já se tinha, ou
+ * o esboço: relidas quando a conexão volta.
  */
 function listOf(project: string | undefined): Resource<RoomsState> {
-  const read = (): Promise<RoomsState> =>
-    window.verbo.rooms
-      .list(project === undefined ? {} : { project })
-      .then((listed) =>
-        listed.ok
-          ? { status: 'ready', rooms: listed.value.rooms, revisions: listed.value.revisions }
-          : { status: 'failed', error: listed.error },
-      );
-  return { load: read, watch: [] };
+  return {
+    load: async (current) => {
+      const listed = await window.verbo.rooms.list(project === undefined ? {} : { project });
+      if (listed.ok)
+        return { status: 'ready', rooms: listed.value.rooms, revisions: listed.value.revisions };
+      if (listed.error.code === 'server-offline') return current ?? LOADING;
+      return { status: 'failed', error: listed.error };
+    },
+    watch: [],
+  };
 }
 
 /**

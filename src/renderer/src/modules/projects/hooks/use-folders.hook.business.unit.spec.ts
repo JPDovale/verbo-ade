@@ -1,29 +1,61 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { hostEvents } from '../../../../../shared/contracts/host.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useFolders } from './use-folders.hook';
 import { type Moved, useMoved } from './use-moved.hook';
+
+afterEach(cleanup);
 
 interface Call {
   readonly channel: string;
   readonly input: unknown;
 }
 
+/** Os avisos do servidor que a ponte reparte. */
+const bus = new Bus();
+
 /** A ponte de verdade, com o servidor respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(answers[channel]);
+    },
+    bus.subscribe,
+  );
   return calls;
+}
+
+/** A ponte com o servidor que responde cada chamada só quando a spec manda (pela ordem delas). */
+function mainDeferring(): {
+  readonly calls: string[];
+  readonly answer: (index: number, value: unknown) => void;
+} {
+  const calls: string[] = [];
+  const replies: ((value: unknown) => void)[] = [];
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel) => {
+      calls.push(channel);
+      return new Promise((resolve) => {
+        replies.push(resolve);
+      });
+    },
+    bus.subscribe,
+  );
+  return { calls, answer: (index, value) => replies[index]?.(value) };
 }
 
 const shop = '/home/ana/loja';
 const API = { remote: 'git@github.com:ana/api.git', name: 'api', path: '/home/ana/api' };
 const WEB = { remote: 'git@github.com:ana/web.git', name: 'web', path: null };
+const offline = { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' };
 
 describe('useFolders', () => {
   test('[PJFLDR-BUS-U01] lists the folders of the context, and here only the ones found on this machine; the personal folder has none and asks nothing', async () => {
@@ -66,7 +98,7 @@ describe('useFolders', () => {
     await waitFor(() =>
       expect(sidebar.result.current.here).toStrictEqual([{ name: 'api', path: '/home/ana/api' }]),
     );
-    expect(calls.slice(2, 4)).toStrictEqual([
+    expect(calls.slice(1, 3)).toStrictEqual([
       { channel: 'window:folder', input: { title: 'Adicionar pasta' } },
       { channel: 'projects:attach', input: { path: shop, folder: '/home/ana/api' } },
     ]);
@@ -122,5 +154,73 @@ describe('useFolders', () => {
       { from: shop, to: API.path },
       { from: API.path, to: shop },
     ]);
+  });
+
+  test('[PJFLDR-BUS-U05] without the server the folders stay loading, and the connection coming back reads them again', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useFolders(shop));
+    await waitFor(() => expect(main.calls).toStrictEqual(['projects:folders']));
+    act(() => main.answer(0, fail(offline)));
+    act(() => bus.emit(hostEvents.restored.channel, {}));
+    await waitFor(() => expect(main.calls).toStrictEqual(['projects:folders', 'projects:folders']));
+    expect(result.current.state).toStrictEqual({ status: 'loading' });
+    expect(result.current.here).toStrictEqual([]);
+    act(() => main.answer(1, ok({ folders: [API, WEB], primary: null })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        folders: [API, WEB],
+        primary: null,
+      }),
+    );
+    expect(result.current.here).toStrictEqual([{ name: 'api', path: '/home/ana/api' }]);
+  });
+
+  test('[PJFLDR-BUS-U06] a read failing without the server after the connection came back ends with the read after it', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useFolders(shop));
+    await waitFor(() => expect(main.calls).toStrictEqual(['projects:folders']));
+    act(() => bus.emit(hostEvents.restored.channel, {}));
+    act(() => main.answer(0, fail(offline)));
+    await waitFor(() => expect(main.calls).toStrictEqual(['projects:folders', 'projects:folders']));
+    act(() => main.answer(1, ok({ folders: [API], primary: null })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        folders: [API],
+        primary: null,
+      }),
+    );
+  });
+
+  test('[PJFLDR-BUS-U07] once read, losing the server keeps the folders, and another failure is the failed state', async () => {
+    const refused = { code: 'no-origin', message: 'O repositório não tem origin.' };
+    const main = mainDeferring();
+    const { result } = renderHook(() => useFolders(shop));
+    await waitFor(() => expect(main.calls).toStrictEqual(['projects:folders']));
+    act(() => main.answer(0, ok({ folders: [API, WEB], primary: null })));
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    act(() => bus.emit(hostEvents.restored.channel, {}));
+    await waitFor(() => expect(main.calls).toStrictEqual(['projects:folders', 'projects:folders']));
+    act(() => main.answer(1, fail(offline)));
+    act(() => bus.emit(hostEvents.restored.channel, {}));
+    await waitFor(() =>
+      expect(main.calls).toStrictEqual([
+        'projects:folders',
+        'projects:folders',
+        'projects:folders',
+      ]),
+    );
+    expect(result.current.state).toStrictEqual({
+      status: 'ready',
+      folders: [API, WEB],
+      primary: null,
+    });
+    expect(result.current.here).toStrictEqual([{ name: 'api', path: '/home/ana/api' }]);
+    act(() => main.answer(2, fail(refused)));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: refused }),
+    );
+    expect(main.calls).toStrictEqual(['projects:folders', 'projects:folders', 'projects:folders']);
   });
 });

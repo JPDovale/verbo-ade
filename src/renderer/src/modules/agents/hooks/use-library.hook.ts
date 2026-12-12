@@ -27,17 +27,17 @@ const LOADING: AgentsState = { status: 'loading' };
 /**
  * A lista dos agentes de um lugar, no store dos recursos: lida uma vez para todos que a mostram (a
  * barra, a galeria, cada janela), e de novo quando alguém grava ou a revisão anuncia uma mudança.
+ * Sem o servidor, fica o que já se tinha, ou o esboço: relida quando a conexão volta.
  */
 function resourceOf(project: string | undefined): Resource<AgentsState> {
   return {
-    load: () =>
-      window.verbo.agents
-        .list(project === undefined ? {} : { project })
-        .then((result): AgentsState =>
-          result.ok
-            ? { status: 'ready', agents: result.value.agents, revisions: result.value.revisions }
-            : { status: 'failed', error: result.error },
-        ),
+    load: async (current) => {
+      const result = await window.verbo.agents.list(project === undefined ? {} : { project });
+      if (result.ok)
+        return { status: 'ready', agents: result.value.agents, revisions: result.value.revisions };
+      if (result.error.code === 'server-offline') return current ?? LOADING;
+      return { status: 'failed', error: result.error };
+    },
     watch: [],
   };
 }

@@ -35,16 +35,20 @@ export interface Sandboxes {
 /** A chave do recurso no store. */
 const KEY = 'sandboxes/list';
 
-/** Os sandboxes, relidos a cada `sandboxes:changed` (o estado muda enquanto a aplicação sobe). */
+const LOADING: SandboxesState = { status: 'loading' };
+
+/**
+ * Os sandboxes, relidos a cada `sandboxes:changed` (o estado muda enquanto a aplicação sobe). Sem o
+ * servidor, fica o que já se tinha, ou o esboço: relidos quando a conexão volta.
+ */
 const RESOURCE: Resource<SandboxesState> = {
-  load: () =>
-    window.verbo.sandboxes
-      .list({})
-      .then((listed) =>
-        listed.ok
-          ? { status: 'ready', sandboxes: listed.value.sandboxes, limits: listed.value.limits }
-          : { status: 'failed', error: listed.error },
-      ),
+  load: async (current) => {
+    const listed = await window.verbo.sandboxes.list({});
+    if (listed.ok)
+      return { status: 'ready', sandboxes: listed.value.sandboxes, limits: listed.value.limits };
+    if (listed.error.code === 'server-offline') return current ?? LOADING;
+    return { status: 'failed', error: listed.error };
+  },
   watch: [{ channel: sandboxesEvents.changed.channel }],
 };
 
@@ -55,7 +59,7 @@ const RESOURCE: Resource<SandboxesState> = {
  */
 export function useSandboxes(): Sandboxes {
   const { values, reload: again } = useResources([KEY], () => RESOURCE);
-  const state = values.get(KEY) ?? { status: 'loading' };
+  const state = values.get(KEY) ?? LOADING;
   const reload = useCallback(() => again(KEY), [again]);
   const all = state.status === 'ready' ? state.sandboxes : [];
   const act = async (
