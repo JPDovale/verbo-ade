@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Result } from '../../../../../shared/kernel/result';
 import type { ContextFolder } from '../../../../../shared/schemas/project.schema';
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 import { useMoved } from './use-moved.hook';
 
 /** O aviso de que as pastas de um contexto mudaram: quem as lê em outro lugar relê. */
@@ -45,6 +46,30 @@ export interface Folders {
 
 const NONE: FoldersState = { status: 'ready', folders: [], primary: null };
 
+const LOADING: FoldersState = { status: 'loading' };
+
+/**
+ * A chave do recurso das pastas de um projeto no store (pela raiz). Não é a de `useContexts`
+ * (`projects/folders:`), que guarda outro valor (sem o principal).
+ */
+const PREFIX = 'projects/folders/';
+
+/**
+ * As pastas do contexto de um projeto (pela chave). Sem o servidor (ainda subindo, ou voltando de um
+ * reinício), fica o que já se tinha, ou o esboço: elas são relidas quando a conexão volta.
+ */
+function resourceOf(key: string): Resource<FoldersState> {
+  return {
+    load: async (current) => {
+      const found = await window.verbo.projects.folders({ path: key.slice(PREFIX.length) });
+      if (found.ok) return { status: 'ready', ...found.value };
+      if (found.error.code === 'server-offline') return current ?? LOADING;
+      return { status: 'failed', error: found.error };
+    },
+    watch: [],
+  };
+}
+
 /** Avisa quem lê as pastas que elas mudaram, quando deu: o erro, se não deu. */
 function settled<T>(result: Result<T, AppError>): AppError | undefined {
   if (!result.ok) return result.error;
@@ -55,33 +80,20 @@ function settled<T>(result: Result<T, AppError>): AppError | undefined {
 /**
  * As outras pastas do contexto de um projeto (as do `verbo.yaml` dele) e onde cada uma está nesta
  * máquina; sem projeto (a pasta pessoal), nenhuma. Juntar ou tirar uma avisa os outros lugares que
- * as leem (a barra lateral, as configurações do projeto).
+ * as leem (a barra lateral, as configurações do projeto); a conexão com o servidor voltando também
+ * as relê.
  */
 export function useFolders(project?: string): Folders {
-  const [loaded, setLoaded] = useState<FoldersState>({ status: 'loading' });
+  const key = project === undefined ? undefined : `${PREFIX}${project}`;
+  const { values, reload } = useResources(key === undefined ? [] : [key], resourceOf);
   const moved = useMoved();
-  const state = project === undefined ? NONE : loaded;
-  const reload = useCallback(
-    () =>
-      project === undefined
-        ? Promise.resolve()
-        : window.verbo.projects
-            .folders({ path: project })
-            .then((found) =>
-              setLoaded(
-                found.ok
-                  ? { status: 'ready', ...found.value }
-                  : { status: 'failed', error: found.error },
-              ),
-            ),
-    [project],
-  );
+  const state = key === undefined ? NONE : (values.get(key) ?? LOADING);
   useEffect(() => {
-    void reload();
-    const listen = (): void => void reload();
+    if (key === undefined) return;
+    const listen = (): void => void reload(key);
     window.addEventListener(CHANGED, listen);
     return () => window.removeEventListener(CHANGED, listen);
-  }, [reload]);
+  }, [key, reload]);
   return {
     state,
     here:

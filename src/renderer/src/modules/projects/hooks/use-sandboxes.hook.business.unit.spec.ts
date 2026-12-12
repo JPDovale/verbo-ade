@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { hostEvents } from '../../../../../shared/contracts/host.contract';
 import { sandboxesEvents } from '../../../../../shared/contracts/sandboxes.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { Bus } from '../../../../../shared/kernel/bus';
@@ -32,6 +33,26 @@ function mainAnswering(answers: Record<string, unknown>): Call[] {
   return calls;
 }
 
+/** A ponte com o servidor que responde cada chamada só quando a spec manda (pela ordem delas). */
+function mainDeferring(): {
+  readonly calls: string[];
+  readonly answer: (index: number, value: unknown) => void;
+} {
+  const calls: string[] = [];
+  const replies: ((value: unknown) => void)[] = [];
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel) => {
+      calls.push(channel);
+      return new Promise((resolve) => {
+        replies.push(resolve);
+      });
+    },
+    bus.subscribe,
+  );
+  return { calls, answer: (index, value) => replies[index]?.(value) };
+}
+
 const login: Sandbox = {
   id: 'login',
   kind: 'sandbox',
@@ -59,6 +80,7 @@ const draft: Sandbox = {
   error: null,
 };
 const broken = { code: 'io-failed', message: 'sem sandboxes.yaml' };
+const offline = { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' };
 
 describe('useSandboxes', () => {
   test('[USESAN-BUS-U01] starts loading, then lists the sandboxes; of picks those of a project and find the one of an id', async () => {
@@ -214,5 +236,65 @@ describe('useSandboxes', () => {
       { channel: 'browser:open', input: { url: 'http://localhost:4100' } },
     ]);
     unmount();
+  });
+
+  test('[USESAN-BUS-U08] without the server the list stays loading, and the connection coming back reads it again', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useSandboxes());
+    await waitFor(() => expect(main.calls).toStrictEqual(['sandboxes:list']));
+    act(() => main.answer(0, fail(offline)));
+    act(() => bus.emit(hostEvents.restored.channel, {}));
+    await waitFor(() => expect(main.calls).toStrictEqual(['sandboxes:list', 'sandboxes:list']));
+    expect(result.current.state).toStrictEqual({ status: 'loading' });
+    act(() => main.answer(1, ok({ sandboxes: [login], limits: {} })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        sandboxes: [login],
+        limits: {},
+      }),
+    );
+  });
+
+  test('[USESAN-BUS-U09] a read failing without the server after the connection came back ends with the read after it', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useSandboxes());
+    await waitFor(() => expect(main.calls).toStrictEqual(['sandboxes:list']));
+    act(() => bus.emit(hostEvents.restored.channel, {}));
+    act(() => main.answer(0, fail(offline)));
+    await waitFor(() => expect(main.calls).toStrictEqual(['sandboxes:list', 'sandboxes:list']));
+    act(() => main.answer(1, ok({ sandboxes: [login], limits: {} })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        sandboxes: [login],
+        limits: {},
+      }),
+    );
+  });
+
+  test('[USESAN-BUS-U10] once listed, losing the server keeps the list, and another failure is the failed state', async () => {
+    const answers: Record<string, unknown> = {
+      'sandboxes:list': ok({ sandboxes: [login], limits: {} }),
+      'sandboxes:stop': ok(login),
+    };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useSandboxes());
+    const ready = { status: 'ready', sandboxes: [login], limits: {} };
+    await waitFor(() => expect(result.current.state).toStrictEqual(ready));
+    answers['sandboxes:list'] = fail(offline);
+    expect(await act(() => result.current.stop('login'))).toBe(undefined);
+    expect(result.current.state).toStrictEqual(ready);
+    answers['sandboxes:list'] = fail(broken);
+    act(() => bus.emit(hostEvents.restored.channel, {}));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: broken }),
+    );
+    expect(calls).toStrictEqual([
+      { channel: 'sandboxes:list', input: {} },
+      { channel: 'sandboxes:stop', input: { id: 'login' } },
+      { channel: 'sandboxes:list', input: {} },
+      { channel: 'sandboxes:list', input: {} },
+    ]);
   });
 });

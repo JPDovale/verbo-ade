@@ -12,20 +12,25 @@ const CHANGED = 'verbo-ade:context-folders';
 const PREFIX = 'projects/folders:';
 
 type FoldersRead =
+  | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly folders: readonly ContextFolder[] }
   | { readonly status: 'failed'; readonly error: AppError };
 
-/** As pastas do contexto de uma raiz, lidas uma vez por quem as mostra primeiro. */
+/** As pastas ainda não lidas: como as que não chegaram, não se sabe o que têm. */
+const LOADING: FoldersRead = { status: 'loading' };
+
+/**
+ * As pastas do contexto de uma raiz, lidas uma vez por quem as mostra primeiro. Sem o servidor, fica
+ * o que já se tinha, ou o esboço: relidas quando a conexão volta.
+ */
 function resourceOf(key: string): Resource<FoldersRead> {
   return {
-    load: () =>
-      window.verbo.projects
-        .folders({ path: key.slice(PREFIX.length) })
-        .then((found) =>
-          found.ok
-            ? { status: 'ready', folders: found.value.folders }
-            : { status: 'failed', error: found.error },
-        ),
+    load: async (current) => {
+      const found = await window.verbo.projects.folders({ path: key.slice(PREFIX.length) });
+      if (found.ok) return { status: 'ready', folders: found.value.folders };
+      if (found.error.code === 'server-offline') return current ?? LOADING;
+      return { status: 'failed', error: found.error };
+    },
     watch: [],
   };
 }

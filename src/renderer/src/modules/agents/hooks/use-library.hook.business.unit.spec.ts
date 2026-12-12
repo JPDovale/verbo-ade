@@ -1,24 +1,55 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'vitest';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { hostEvents } from '../../../../../shared/contracts/host.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useLibrary } from './use-library.hook';
+
+afterEach(cleanup);
 
 interface Call {
   readonly channel: string;
   readonly input: unknown;
 }
 
+/** Os avisos do servidor que a ponte reparte. */
+const bus = new Bus();
+
 /** A ponte de verdade, com o processo principal respondendo por canal e anotando cada chamada. */
 function mainAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(answers[channel]);
+    },
+    bus.subscribe,
+  );
   return calls;
+}
+
+/** A ponte com o servidor que responde cada chamada só quando a spec manda (pela ordem delas). */
+function mainDeferring(): {
+  readonly calls: string[];
+  readonly answer: (index: number, value: unknown) => void;
+} {
+  const calls: string[] = [];
+  const replies: ((value: unknown) => void)[] = [];
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel) => {
+      calls.push(channel);
+      return new Promise((resolve) => {
+        replies.push(resolve);
+      });
+    },
+    bus.subscribe,
+  );
+  return { calls, answer: (index, value) => replies[index]?.(value) };
 }
 
 const vega: Agent = {
@@ -38,6 +69,7 @@ const vega: Agent = {
   systemPrompt: 'Revisa PRs.',
 };
 const refused = { code: 'invalid-slug', message: 'Use kebab-case.' };
+const offline = { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' };
 const list = { channel: 'agents:list', input: {} } as const;
 
 describe('useLibrary', () => {
@@ -170,5 +202,60 @@ describe('useLibrary', () => {
       { project: '/home/ana/loja' },
       { project: '/home/ana/blog' },
     ]);
+  });
+
+  test('[USELIB-BUS-U10] without the server the list stays loading, and the connection coming back reads it again', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(main.calls).toStrictEqual(['agents:list']));
+    act(() => main.answer(0, fail(offline)));
+    act(() => bus.emit(hostEvents.restored.channel, {}));
+    await waitFor(() => expect(main.calls).toStrictEqual(['agents:list', 'agents:list']));
+    expect(result.current.state).toStrictEqual({ status: 'loading' });
+    act(() => main.answer(1, ok({ agents: [vega], invalid: [], revisions: {} })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        agents: [vega],
+        revisions: {},
+      }),
+    );
+  });
+
+  test('[USELIB-BUS-U11] a read failing without the server after the connection came back ends with the read after it', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(main.calls).toStrictEqual(['agents:list']));
+    act(() => bus.emit(hostEvents.restored.channel, {}));
+    act(() => main.answer(0, fail(offline)));
+    await waitFor(() => expect(main.calls).toStrictEqual(['agents:list', 'agents:list']));
+    act(() => main.answer(1, ok({ agents: [vega], invalid: [], revisions: {} })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        agents: [vega],
+        revisions: {},
+      }),
+    );
+  });
+
+  test('[USELIB-BUS-U12] once listed, losing the server keeps the list, and another failure is the failed state', async () => {
+    const answers: Record<string, unknown> = {
+      'agents:list': ok({ agents: [vega], invalid: [], revisions: {} }),
+      'agents:save': ok(vega),
+    };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useLibrary());
+    const ready = { status: 'ready', agents: [vega], revisions: {} };
+    await waitFor(() => expect(result.current.state).toStrictEqual(ready));
+    answers['agents:list'] = fail(offline);
+    expect(await act(() => result.current.create(vega))).toBe(undefined);
+    expect(result.current.state).toStrictEqual(ready);
+    answers['agents:list'] = fail(refused);
+    act(() => bus.emit(hostEvents.restored.channel, {}));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: refused }),
+    );
+    expect(calls).toStrictEqual([list, { channel: 'agents:save', input: vega }, list, list]);
   });
 });

@@ -62,10 +62,11 @@ import {
 import { BrowserAdapter } from './shared/providers/window/adapters/browser.adapter';
 
 /**
- * As tentativas de conexão (perto de 20 s) antes de a interface subir de novo o servidor do serviço
- * do sistema, que volta sozinho em segundos (`RestartSec` mais a subida).
+ * As tentativas de conexão (perto de 20 s: as esperas entre elas crescem até 1 s, e as 20 primeiras
+ * somam 18,5 s) antes de a interface subir de novo o servidor do serviço do sistema, que volta
+ * sozinho em segundos (`RestartSec` mais a subida).
  */
-const SERVICE_REVIVE_AFTER = 9;
+const SERVICE_REVIVE_AFTER = 21;
 
 /**
  * A pasta privada (contas, credenciais, o cofre e o socket do servidor) e o socket local do
