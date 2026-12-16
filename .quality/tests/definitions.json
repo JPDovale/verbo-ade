@@ -118,6 +118,150 @@
       },
       "level": "unit"
     },
+    "src/main/modules/remotes/handlers/focus.handler.ts": {
+      "code": "FOCUS",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/handlers/overview.handler.ts": {
+      "code": "OVERVI",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/handlers/probe.handler.ts": {
+      "code": "PROBE",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/handlers/projects.handler.ts": {
+      "code": "PROJEC",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/handlers/reconnect.handler.ts": {
+      "code": "RECONN",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/handlers/trust.handler.ts": {
+      "code": "TRUST",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/services/announce.service.ts": {
+      "code": "ANNOUN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/services/focus.service.ts": {
+      "code": "FOCU0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/services/overview.service.ts": {
+      "code": "OVER0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/services/probe.service.ts": {
+      "code": "PROB0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/services/projects.service.ts": {
+      "code": "PROJ0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/services/reconnect.service.ts": {
+      "code": "RECO1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/services/relay.service.ts": {
+      "code": "RELA1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/services/route.service.ts": {
+      "code": "ROUTE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/services/sync.service.ts": {
+      "code": "SYNC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/services/trust.service.ts": {
+      "code": "TRUS0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/modules/server/services/connect.service.ts": {
       "code": "CONNEC",
       "categories": {
@@ -325,6 +469,15 @@
       },
       "level": "unit"
     },
+    "src/main/shared/providers/fleet/adapters/links.adapter.ts": {
+      "code": "LINKS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/shared/providers/ipc/adapters/electron.adapter.ts": {
       "code": "ELEC",
       "categories": {
@@ -372,6 +525,24 @@
     },
     "src/main/shared/providers/timer/adapters/timeout.adapter.ts": {
       "code": "TIMEOU",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/shared/providers/tunnel/adapters/absent.adapter.ts": {
+      "code": "ABSE0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/shared/providers/tunnel/adapters/ssh.adapter.ts": {
+      "code": "SSH",
       "categories": {
         "business": true,
         "validation": false,
@@ -732,6 +903,15 @@
     },
     "src/renderer/src/design-system/primitives/grid.primitive.tsx": {
       "code": "GRID",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/group-label.primitive.tsx": {
+      "code": "GROUPL",
       "categories": {
         "business": true,
         "validation": false,
@@ -2449,6 +2629,105 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/machines/components/command.component.tsx": {
+      "code": "COMMAN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/machines/components/link.component.tsx": {
+      "code": "LINK0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/machines/components/list.component.tsx": {
+      "code": "LIST7",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/machines/components/outcome.component.tsx": {
+      "code": "OUTCOM",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/machines/components/remote.component.tsx": {
+      "code": "REMO5",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/machines/hooks/use-fleet.hook.ts": {
+      "code": "USEFLE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/machines/hooks/use-gauges.hook.ts": {
+      "code": "USEGAU",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/machines/hooks/use-link.hook.ts": {
+      "code": "USEL1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/machines/hooks/use-remotes.hook.ts": {
+      "code": "USEREM",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/machines/hooks/use-signal.hook.ts": {
+      "code": "USESIG",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/machines/hooks/use-wording.hook.ts": {
+      "code": "USEW1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/projects/components/asker-face.component.tsx": {
       "code": "ASKFAC",
       "categories": {
@@ -2550,6 +2829,15 @@
     },
     "src/renderer/src/modules/projects/components/new-sandbox.component.tsx": {
       "code": "NEWSAN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/components/picker.component.tsx": {
+      "code": "PICKER",
       "categories": {
         "business": true,
         "validation": false,
@@ -2728,6 +3016,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/projects/hooks/use-browse.hook.ts": {
+      "code": "USEBRO",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/projects/hooks/use-containers.hook.ts": {
       "code": "USECNT",
       "categories": {
@@ -2757,6 +3054,15 @@
     },
     "src/renderer/src/modules/projects/hooks/use-dock.hook.ts": {
       "code": "USEDO",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-elsewhere.hook.ts": {
+      "code": "USEELS",
       "categories": {
         "business": true,
         "validation": false,
@@ -2811,6 +3117,24 @@
     },
     "src/renderer/src/modules/projects/hooks/use-opened.hook.ts": {
       "code": "PJOPNK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-picker.hook.ts": {
+      "code": "USEPIC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/projects/hooks/use-picking.hook.ts": {
+      "code": "USEP0",
       "categories": {
         "business": true,
         "validation": false,
@@ -3270,6 +3594,15 @@
     },
     "src/renderer/src/modules/shell/components/machine.component.tsx": {
       "code": "SHMCHC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/shell/components/machines.component.tsx": {
+      "code": "MACHIN",
       "categories": {
         "business": true,
         "validation": false,
@@ -5221,6 +5554,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/projects/handlers/browse.handler.ts": {
+      "code": "BROWSE",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/projects/handlers/choose.handler.ts": {
       "code": "PJCHOH",
       "categories": {
@@ -5365,6 +5707,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/projects/services/browse.service.ts": {
+      "code": "BROW0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/projects/services/cast.service.ts": {
       "code": "PJCSTS",
       "categories": {
@@ -5475,6 +5826,69 @@
     },
     "src/server/modules/projects/services/remove.service.ts": {
       "code": "PJREMS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/remotes/handlers/add.handler.ts": {
+      "code": "ADD",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/remotes/handlers/list.handler.ts": {
+      "code": "LIST1",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/remotes/handlers/remove.handler.ts": {
+      "code": "REMO1",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/remotes/repositories/linked.repository.ts": {
+      "code": "LINKED",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/remotes/services/add.service.ts": {
+      "code": "ADD0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/remotes/services/list.service.ts": {
+      "code": "LIST2",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/remotes/services/remove.service.ts": {
+      "code": "REMO4",
       "categories": {
         "business": true,
         "validation": false,
@@ -7336,6 +7750,15 @@
       },
       "level": "unit"
     },
+    "src/server/shared/providers/directories/adapters/fs.adapter.ts": {
+      "code": "FS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/shared/providers/documents/adapters/fs.adapter.ts": {
       "code": "FSADP",
       "categories": {
@@ -7500,6 +7923,15 @@
     },
     "src/server/shared/providers/processes/adapters/child-process.adapter.ts": {
       "code": "CHILD",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/relay/adapters/net.adapter.ts": {
+      "code": "NET0",
       "categories": {
         "business": true,
         "validation": false,
