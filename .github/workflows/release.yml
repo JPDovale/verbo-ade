@@ -1,9 +1,9 @@
 # Publica uma versão: a tag vX.Y.Z (a mesma versão do package.json) passa pelos gates, gera o
 # AppImage no Linux e o instalador no Windows, cada um na própria máquina (os CLIs dos provedores e o
-# node-pty são binários de cada sistema), e só então cria a release do GitHub, de uma vez, com os
-# arquivos e os índices latest*.yml. É dessa release que os apps instalados leem as versões novas:
-# ela só aparece com tudo dentro, então nenhum app acha um índice apontando para um arquivo que ainda
-# não subiu.
+# node-pty são binários de cada sistema), mais o pacote só do servidor (sem interface, para uma
+# máquina remota), e só então cria a release do GitHub, de uma vez, com os arquivos e os índices
+# latest*.yml. É dessa release que os apps instalados leem as versões novas: ela só aparece com tudo
+# dentro, então nenhum app acha um índice apontando para um arquivo que ainda não subiu.
 name: release
 
 on:
@@ -68,6 +68,34 @@ jobs:
             dist/verbo-ade-x86_64.AppImage
             dist/latest-linux.yml
 
+  server:
+    name: Linux (servidor sem interface)
+    needs: check
+    # O pacote leva o Node deste job (o do .node-version) e o node-pty compilado aqui: como no
+    # AppImage, a glibc do 22.04 (2.35) é a mínima que a máquina de quem instala precisa ter.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # O próprio script confere o pacote antes de fechá-lo: os nativos carregam no Node que vai
+      # dentro, e o `pipe` carrega o servidor inteiro e responde sem servidor nenhum (código 69).
+      - run: pnpm package:server
+      - name: O pacote saiu com a versão da tag
+        shell: bash
+        run: test -f "dist/verbo-ade-server-${GITHUB_REF_NAME#v}-linux-x64.tar.gz"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: server
+          if-no-files-found: error
+          # Já vem comprimido (tar.gz): o artefato não comprime de novo.
+          compression-level: 0
+          path: dist/verbo-ade-server-*-linux-x64.tar.gz
+
   windows:
     name: Windows (instalador)
     needs: check
@@ -94,15 +122,22 @@ jobs:
 
   publish:
     name: Release
-    needs: [linux, windows]
-    if: ${{ !cancelled() && needs.linux.result == 'success' }}
+    needs: [linux, server, windows]
+    # O AppImage e o pacote do servidor têm de ter saído: a release leva os dois (o instalador do
+    # Windows é o único que pode faltar).
+    if: ${{ !cancelled() && needs.linux.result == 'success' && needs.server.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Os arquivos de todos os jobs, lado a lado em release/: o AppImage e o índice dele, o
+      # instalador do Windows (se saiu) e o verbo-ade-server-<versão>-linux-x64.tar.gz.
       - uses: actions/download-artifact@v5
         with:
           path: release
           merge-multiple: true
+      - name: O pacote do servidor veio
+        shell: bash
+        run: test -f "release/verbo-ade-server-${GITHUB_REF_NAME#v}-linux-x64.tar.gz"
       # A release vai para o repositório do `publish` do electron-builder.yml, o mesmo que os apps
       # instalados leem. Num repositório que não é este, o segredo RELEASE_TOKEN dá acesso a ele.
       - name: Cria a release com os arquivos
