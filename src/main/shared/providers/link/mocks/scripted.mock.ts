@@ -61,4 +61,23 @@ export class ScriptedMock extends LinkProvider {
   push(channel: string, data: unknown): void {
     this.listeners.forEach((listener) => listener(channel, data));
   }
+
+  private readonly watchers: (() => void)[] = [];
+
+  override watch(listener: () => void): Result<boolean, AppError> {
+    this.watchers.push(listener);
+    return ok(true);
+  }
+
+  /** O estado da conexão muda para `link` (como faria uma queda, ou a volta dela). */
+  change(link: Link): void {
+    this.link = link;
+    this.watchers.forEach((watcher) => watcher());
+  }
+
+  override close(): Result<boolean, AppError> {
+    this.calls.push(['close']);
+    this.link = { state: 'offline', server: null, error: null };
+    return ok(true);
+  }
 }

@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, WebContentsView } from 'electron';
-import { tmpdir, userInfo } from 'node:os';
+import { hostname, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
 import electronUpdater from 'electron-updater';
@@ -7,6 +7,7 @@ import icon from '../../resources/icon.png?asset';
 import { verboContracts } from '../shared/bridge/verbo.bridge';
 import { browserEvents } from '../shared/contracts/browser.contract';
 import { updatesEvents } from '../shared/contracts/updates.contract';
+import type { Remote } from '../shared/schemas/remote.schema';
 import { CAPABILITIES } from '../shared/schemas/wire.schema';
 import type { Handler } from '../shared/kernel/handler';
 import { unixSocket, windowsPipe } from '../shared/kernel/socket';
@@ -23,6 +24,22 @@ import { PilotService } from './modules/browser/services/pilot.service';
 import { PlaceService } from './modules/browser/services/place.service';
 import { SelectService as SelectTabService } from './modules/browser/services/select.service';
 import { StateService as BrowserStateService } from './modules/browser/services/state.service';
+import { FocusHandler } from './modules/remotes/handlers/focus.handler';
+import { OverviewHandler } from './modules/remotes/handlers/overview.handler';
+import { ProbeHandler } from './modules/remotes/handlers/probe.handler';
+import { ProjectsHandler } from './modules/remotes/handlers/projects.handler';
+import { ReconnectHandler } from './modules/remotes/handlers/reconnect.handler';
+import { TrustHandler } from './modules/remotes/handlers/trust.handler';
+import { AnnounceService } from './modules/remotes/services/announce.service';
+import { FocusService } from './modules/remotes/services/focus.service';
+import { OverviewService } from './modules/remotes/services/overview.service';
+import { ProbeService } from './modules/remotes/services/probe.service';
+import { ProjectsService } from './modules/remotes/services/projects.service';
+import { ReconnectService } from './modules/remotes/services/reconnect.service';
+import { RelayService } from './modules/remotes/services/relay.service';
+import { RouteService } from './modules/remotes/services/route.service';
+import { SyncService } from './modules/remotes/services/sync.service';
+import { TrustService } from './modules/remotes/services/trust.service';
 import { ConnectService } from './modules/server/services/connect.service';
 import { VersionsHandler } from './modules/system/handlers/versions.handler';
 import { ShortcutService } from './modules/system/services/shortcut.service';
@@ -49,11 +66,13 @@ import { LinuxXdgAdapter } from './shared/providers/desktop/adapters/linux-xdg.a
 import { MacosBundleAdapter } from './shared/providers/desktop/adapters/macos-bundle.adapter';
 import { WindowsInstallerAdapter } from './shared/providers/desktop/adapters/windows-installer.adapter';
 import type { DesktopProvider } from './shared/providers/desktop/desktop.provider';
+import { LinksAdapter, type Line } from './shared/providers/fleet/adapters/links.adapter';
 import { ElectronAdapter } from './shared/providers/ipc/adapters/electron.adapter';
 import { SpawnAdapter } from './shared/providers/launcher/adapters/spawn.adapter';
 import { WebsocketAdapter } from './shared/providers/link/adapters/websocket.adapter';
 import { ProcessAdapter } from './shared/providers/runtime/adapters/process.adapter';
 import { TimeoutAdapter } from './shared/providers/timer/adapters/timeout.adapter';
+import { SshAdapter } from './shared/providers/tunnel/adapters/ssh.adapter';
 import {
   ElectronUpdaterAdapter,
   type Feed,
@@ -200,6 +219,72 @@ function browserHandlers(link: WebsocketAdapter, ipc: ElectronAdapter): Handler[
 }
 
 /**
+ * A linha de uma máquina remota: o protocolo de sempre, pelo fio que o túnel abre a cada tentativa
+ * (o `ssh` até o servidor de lá). A interface se apresenta só para receber eventos: o navegador
+ * embutido é desta máquina, e nada de lá é subido nem reiniciado daqui. Uma falha que não se resolve
+ * sozinha (a chave de host, a autenticação, o servidor que falta) para as tentativas.
+ */
+function remoteLine(tunnel: SshAdapter, remote: Remote): Line {
+  const link = new WebsocketAdapter({
+    dial: () => tunnel.dial(remote),
+    retry: (attempts) => {
+      const wait = tunnel.backoff(remote, attempts);
+      return wait.ok ? wait.value : null;
+    },
+    client: { id: pilotId(), capabilities: [CAPABILITIES.events] },
+  });
+  return {
+    link,
+    diagnosis: () => {
+      const last = tunnel.diagnosis(remote);
+      return last.ok ? last.value : null;
+    },
+  };
+}
+
+/** O que a montagem das máquinas devolve: os handlers dela e para onde vai cada chamada repassada. */
+interface Machines {
+  readonly handlers: Handler[];
+  readonly route: RouteService;
+}
+
+/**
+ * As máquinas: a frota (a conexão local e uma por máquina remota, cada uma por um túnel de `ssh`), o
+ * foco e os eventos. As janelas recebem os eventos da máquina em foco (e os de transcrição e da lista
+ * de máquinas, que são sempre da local), e são avisadas quando o foco ou alguma conexão muda. A lista
+ * das remotas é lida no servidor local quando a conexão com ele entra e quando ela muda.
+ */
+function machineHandlers(link: WebsocketAdapter, ipc: ElectronAdapter, secret: string): Machines {
+  const known = join(secret, 'known_hosts');
+  const tunnel = new SshAdapter({
+    // No Windows o caminho vai com `/`: no valor de uma opção do `ssh`, a barra invertida é escape.
+    knownHosts: process.platform === 'win32' ? known.replaceAll('\\', '/') : known,
+  });
+  const fleet = new LinksAdapter({
+    local: link,
+    name: hostname(),
+    open: (remote) => remoteLine(tunnel, remote),
+  });
+  const relay = new RelayService(fleet, ipc, new SyncService(fleet));
+  const announce = new AnnounceService(ipc);
+  fleet.listen((machine, channel, data) => void relay.execute(machine, channel, data));
+  fleet.watch((change) => {
+    announce.execute(change);
+  });
+  return {
+    handlers: [
+      new OverviewHandler(new OverviewService(fleet, new TimeoutAdapter())),
+      new ProbeHandler(new ProbeService(tunnel)),
+      new TrustHandler(new TrustService(tunnel)),
+      new FocusHandler(new FocusService(fleet)),
+      new ReconnectHandler(new ReconnectService(fleet)),
+      new ProjectsHandler(new ProjectsService(fleet)),
+    ],
+    route: new RouteService(fleet),
+  };
+}
+
+/**
  * O nome do atalho do app no Linux, sem o `.desktop`: é o nome que a janela informa ao sistema, e é
  * por ele que a barra de tarefas acha o ícone. Em desenvolvimento o nome é outro, para o atalho do
  * `pnpm dev` nunca se passar pelo do app instalado.
@@ -298,9 +383,9 @@ function desktopPlace(): DesktopProvider {
 
 /**
  * A montagem: o único lugar que cria adapters, repositórios, services e handlers (VERBO-S007). Este
- * processo atende só a janela, as versões, o navegador e as atualizações; todo o resto (agentes,
- * salas, chats, contas) é repassado ao servidor desta máquina, que roda fora da interface e continua
- * com ela fechada.
+ * processo atende só a janela, as versões, o navegador, as atualizações e as conexões com as
+ * máquinas; todo o resto (agentes, salas, chats, contas) é repassado ao servidor da máquina em foco:
+ * o desta, que roda fora da interface e continua com ela fechada, ou o de uma remota.
  */
 function serveIpc(): void {
   const { secret, socket } = folders();
@@ -325,13 +410,16 @@ function serveIpc(): void {
   const ipc = new ElectronAdapter(ipcMain, () =>
     BrowserWindow.getAllWindows().map((window) => window.webContents),
   );
-  // Os eventos do servidor (e o `host:restored` de cada volta da conexão) vão às janelas.
-  link.listen((channel, data) => void ipc.forward(channel, data));
+  // Os eventos dos servidores (e o `host:restored` de cada volta de conexão) vão às janelas pela
+  // frota, que sabe qual máquina está em foco.
+  const machines = machineHandlers(link, ipc, secret);
   const local: Handler[] = [
     new VersionsHandler(new VersionsService(new ProcessAdapter(process.versions))),
     ...windowHandlers(),
+    // O piloto do navegador atende só o servidor desta máquina.
     ...browserHandlers(link, ipc),
     ...updateHandlers(ipc),
+    ...machines.handlers,
   ];
   const served = local.map((handler) => handler.contract.channel);
   const operations = Object.values(verboContracts)
@@ -339,7 +427,7 @@ function serveIpc(): void {
     .filter((operation) => !served.includes(operation.channel));
   const registered = ipc.serve(local, {
     operations,
-    forward: (channel, input) => link.call(channel, input),
+    forward: (channel, input) => machines.route.execute(channel, input),
   });
   if (!registered.ok) throw new Error(registered.error.message);
   void connect.execute();
