@@ -59,7 +59,7 @@ describe('RelayService', () => {
     expect(fleet.calls).toStrictEqual([]);
   });
 
-  test('[RELA1-BUS-U03] from this machine out of focus, only transcription and the machines reach the windows', async () => {
+  test('[RELA1-BUS-U03] from this machine out of focus, transcription and the machines reach the windows, the rest does not', async () => {
     const fleet = new Fleet({
       states: ok([HERE, FAR]),
       replies: { 'local remotes:list': [ok({ remotes: [FORJA] })] },
@@ -99,7 +99,7 @@ describe('RelayService', () => {
     expect(ipc.sent).toStrictEqual([{ channel: 'remotes:changed', data: {} }]);
   });
 
-  test('[RELA1-BUS-U05] when the local connection comes in, the fleet is reconciled, even out of focus', async () => {
+  test('[RELA1-BUS-U05] when the local connection comes in, the fleet is reconciled and the windows hear it, even with a remote in focus', async () => {
     const fleet = new Fleet({
       states: ok([HERE, FAR]),
       replies: { 'local remotes:list': [ok({ remotes: [] })] },
@@ -108,14 +108,51 @@ describe('RelayService', () => {
     const ipc = new Ipc();
     expect(await relay(fleet, ipc).execute('local', 'host:restored', {})).toStrictEqual({
       ok: true,
-      value: 'dropped',
+      value: 'forwarded',
     });
     expect(fleet.calls).toStrictEqual([
       ['focus', 'forja'],
       ['call', 'local', 'remotes:list', {}],
       ['sync', []],
     ]);
-    expect(ipc.sent).toStrictEqual([]);
+    expect(ipc.sent).toStrictEqual([{ channel: 'host:restored', data: {} }]);
+  });
+
+  test('[RELA1-BUS-U09] a remote, even in focus, never speaks on the channels of this machine or of the app itself', async () => {
+    const fleet = new Fleet({ states: ok([HERE, FAR]) });
+    fleet.focus('forja');
+    const ipc = new Ipc();
+    const service = relay(fleet, ipc);
+    const forged = await Promise.all(
+      [
+        'transcription:changed',
+        'remotes:changed',
+        'updates:changed',
+        'browser:changed',
+        'browser:command',
+      ].map((channel) => service.execute('forja', channel, {})),
+    );
+    expect(forged).toStrictEqual(Array.from({ length: 5 }, () => ({ ok: true, value: 'dropped' })));
+    expect(await service.execute('forja', 'chats:changed', { id: 'c1' })).toStrictEqual({
+      ok: true,
+      value: 'forwarded',
+    });
+    expect(ipc.sent).toStrictEqual([{ channel: 'chats:changed', data: { id: 'c1' } }]);
+    expect(fleet.calls).toStrictEqual([['focus', 'forja']]);
+  });
+
+  test('[RELA1-BUS-U10] this machine in focus speaks on every channel, the ones of the app included', async () => {
+    const fleet = new Fleet({ replies: { 'local remotes:list': [ok({ remotes: [] })] } });
+    const ipc = new Ipc();
+    const service = relay(fleet, ipc);
+    await service.execute('local', 'browser:command', { pilot: 'ui-1' });
+    await service.execute('local', 'transcription:changed', {});
+    await service.execute('local', 'remotes:changed', {});
+    expect(ipc.sent).toStrictEqual([
+      { channel: 'browser:command', data: { pilot: 'ui-1' } },
+      { channel: 'transcription:changed', data: {} },
+      { channel: 'remotes:changed', data: {} },
+    ]);
   });
 
   test('[RELA1-BUS-U06] the same events from another machine reconcile nothing', async () => {

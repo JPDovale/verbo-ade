@@ -49,4 +49,14 @@ export class ScriptedMock extends TunnelProvider {
     this.calls.push(['backoff', address, attempts]);
     return this.script.backoff ?? ok(1_000);
   }
+
+  override forget(address: RemoteAddress): Result<boolean, AppError> {
+    this.calls.push(['forget', address]);
+    return ok(true);
+  }
+
+  override stop(): Result<number, AppError> {
+    this.calls.push(['stop']);
+    return ok(0);
+  }
 }

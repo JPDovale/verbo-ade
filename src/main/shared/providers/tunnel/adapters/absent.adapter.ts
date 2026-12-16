@@ -32,4 +32,12 @@ export class AbsentAdapter extends TunnelProvider {
   override backoff(): Result<number | null, AppError> {
     return ok(null);
   }
+
+  override forget(): Result<boolean, AppError> {
+    return ok(false);
+  }
+
+  override stop(): Result<number, AppError> {
+    return ok(0);
+  }
 }

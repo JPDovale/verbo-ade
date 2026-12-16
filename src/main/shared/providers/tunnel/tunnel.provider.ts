@@ -30,11 +30,15 @@ export interface Trust {
  * endereço, confiar nas chaves que a pessoa conferiu e por que o fio de uma máquina não ficou de pé.
  */
 export abstract class TunnelProvider {
-  /** Testa o endereço sem guardar nada: o servidor de lá respondeu, ou o que falta. */
+  /**
+   * Testa o endereço sem guardar nada: o servidor de lá respondeu, ou o que falta. Com a chave de
+   * host desconhecida, `keys` traz no máximo uma: a que a pessoa confere e o `ssh` vai usar.
+   */
   abstract probe(address: RemoteAddress): Promise<Result<RemoteProbe, AppError>>;
   /**
-   * Lê de novo as chaves que a máquina apresenta e guarda só as que a pessoa conferiu (pelas
-   * impressões digitais); `trusted: false` quando nenhuma bate, sem guardar nada.
+   * Lê de novo a chave que a máquina apresenta (a mesma escolha do teste) e a guarda só se a
+   * impressão digital dela está entre as que a pessoa conferiu; `trusted: false` quando não está,
+   * sem guardar nada.
    */
   abstract trust(
     address: RemoteAddress,
@@ -42,6 +46,10 @@ export abstract class TunnelProvider {
   ): Promise<Result<Trust, AppError>>;
   /** O diagnóstico da última tentativa de abrir o fio até o endereço (`null` sem falha a dizer). */
   abstract diagnosis(address: RemoteAddress): Result<TunnelDiagnosis | null, AppError>;
+  /** Esquece o diagnóstico do endereço (a pessoa pediu uma tentativa nova): `true` se havia um. */
+  abstract forget(address: RemoteAddress): Result<boolean, AppError>;
+  /** Para os `ssh` que estão rodando (o app está fechando): quantos eram. */
+  abstract stop(): Result<number, AppError>;
   /**
    * Quanto esperar (em ms) antes de tentar o fio de novo, dadas as falhas seguidas; `null` quando a
    * última falha não se resolve sozinha (a pessoa resolve e pede a reconexão).

@@ -24,7 +24,10 @@ export abstract class FleetProvider {
    * reabre a que mudou de endereço. Se a que estava em foco saiu, o foco volta para a local.
    */
   abstract sync(remotes: readonly Remote[]): Result<FleetSync, AppError>;
-  /** Chama uma operação no servidor de uma máquina (`null`: a em foco). */
+  /**
+   * Chama uma operação no servidor de uma máquina (`null`: a em foco). Uma remota fora do ar falha
+   * logo, com `server-offline` e o nome dela; a local espera a conexão voltar, como sempre.
+   */
   abstract call(
     machine: string | null,
     channel: string,
@@ -36,8 +39,13 @@ export abstract class FleetProvider {
   abstract focused(): Result<string, AppError>;
   /** As máquinas, a local primeiro, com a conexão de cada uma agora. */
   abstract states(): Result<readonly MachineState[], AppError>;
-  /** Tenta de novo, agora, a conexão com uma máquina remota. */
+  /**
+   * Tenta de novo, agora, a conexão com uma máquina remota: o que se sabia da tentativa de antes é
+   * esquecido, e ela aparece chegando.
+   */
   abstract reconnect(machine: string): Result<string, AppError>;
+  /** Fecha as conexões com as máquinas remotas (o app está fechando): quantas eram. */
+  abstract close(): Result<number, AppError>;
   /**
    * Chama `listener` com cada evento que o servidor de uma máquina empurra (de quem veio, o canal e
    * o que ele carrega) e, a cada vez que a conexão dela entra (ou volta), com `host:restored`.

@@ -49,12 +49,17 @@ export interface Ssh {
 const REMOTE_COMMAND =
   'exec "$HOME/.local/share/verbo-ade-server/current/bin/verbo-ade-server" pipe';
 
-/** O código com que o `pipe` sai quando não acha o servidor rodando (`EX_UNAVAILABLE`). */
-const SERVER_STOPPED = 69;
+/**
+ * Os códigos com que o `pipe` sai quando o servidor de lá não atende: não o achou rodando (69,
+ * `EX_UNAVAILABLE`) ou o socket que achou não é do usuário (77, `EX_NOPERM`).
+ */
+const SERVER_STOPPED = [69, 77];
 /** Os códigos com que o shell de lá sai quando o comando não existe ou não pode rodar. */
 const NOT_RUNNABLE = [126, 127];
 /** O código do próprio `ssh` quando ele falha: os outros são do comando que rodou lá. */
 const SSH_FAILED = 255;
+/** O maior quadro lido no teste de um endereço: as boas-vindas são pequenas. */
+const PROBE_PAYLOAD = 1024 * 1024;
 /** O tanto do que o `ssh` escreveu no erro que fica guardado (o fim: a última linha diz o motivo). */
 const STDERR_LIMIT = 8 * 1024;
 /** Quanto esperar, depois de o `ssh` sair, pelo resto do que ele escreveu no erro. */
@@ -66,6 +71,17 @@ const MAX_WAIT_MS = 30_000;
 /** O tipo de uma chave (`ssh-ed25519`, `ecdsa-sha2-nistp256`, `sk-ssh-ed25519@openssh.com`). */
 const KEY_TYPE = /^[a-z0-9][a-z0-9@.-]{0,63}$/;
 const KEY_BLOB = /^[A-Za-z0-9+/]+={0,2}$/;
+/**
+ * Os tipos de chave de host que servem, do mais forte ao mais fraco, na ordem em que o OpenSSH os
+ * prefere por padrão. Um tipo fora daqui (DSA, que saiu do OpenSSH) nunca é mostrado nem guardado.
+ */
+const KEY_STRENGTH = [
+  'ssh-ed25519',
+  'ecdsa-sha2-nistp256',
+  'ecdsa-sha2-nistp384',
+  'ecdsa-sha2-nistp521',
+  'ssh-rsa',
+];
 
 /** As falhas que não se resolvem sozinhas: tentar de novo em laço só incomoda a outra máquina. */
 const STUCK: ReadonlySet<TunnelDiagnosis['state']> = new Set([
@@ -105,6 +121,15 @@ function fixedOptions(knownHosts: string): string[] {
   ];
 }
 
+/**
+ * O caminho do `known_hosts` do app vai entre aspas no valor de uma opção do `ssh`, que não tem como
+ * escapar uma aspa nem uma quebra de linha: um caminho com elas não serve, e nenhum `ssh` roda.
+ */
+const BAD_PATH = /["\r\n]/;
+
+const BAD_PATH_MESSAGE =
+  'A pasta de dados do app tem aspas ou uma quebra de linha no caminho: o ssh não consegue ler o known_hosts de lá. Mova a pasta de dados para um caminho sem esses caracteres.';
+
 /** A porta e o usuário, quando a pessoa os disse (sem eles, valem os do `~/.ssh/config`). */
 function reach(address: RemoteAddress): string[] {
   return [
@@ -119,8 +144,11 @@ interface Ending {
   readonly code: number | null;
   /** O fim do que ele escreveu no erro. */
   readonly stderr: string;
-  /** Fomos nós que o cortamos (a conexão foi fechada daqui). */
-  readonly cut: boolean;
+  /**
+   * Fomos nós que o cortamos, e por quê: quem falava pelo fio o fechou (`closed`), ou todos os
+   * `ssh` foram parados porque o app está fechando (`stopped`). `null`: ele saiu por conta própria.
+   */
+  readonly cut: 'closed' | 'stopped' | null;
   /** O `ssh` nem rodou: o que o sistema disse. */
   readonly failure: string | null;
 }
@@ -140,40 +168,39 @@ function lastLine(text: string): string {
   return (lines.at(-1) ?? '').slice(0, 300);
 }
 
-/** O comando de lá não existe (ou não roda): o código do shell, ou o que ele escreveu. */
-function absent(code: number | null, stderr: string): boolean {
-  if (code === null || code === 0 || code === SSH_FAILED) return false;
-  return NOT_RUNNABLE.includes(code) || /not found|no such file or directory/i.test(stderr);
+/** O que o fim de um `ssh` quer dizer: o estado e se a chave de host mudou. */
+interface Verdict {
+  readonly state: TunnelDiagnosis['state'];
+  readonly changed: boolean;
 }
 
 /**
- * Cada falha conhecida do fim de um `ssh`, na ordem em que são conferidas: a chave de host antes da
- * autenticação (que vem depois dela), e as duas antes do comando que rodaria lá.
+ * As falhas do próprio `ssh` (que só valem com o código dele, 255), na ordem em que acontecem: a
+ * chave de host antes da autenticação. O texto vem do OpenSSH com `LogLevel=ERROR`.
  */
-const FAILURES: readonly {
-  readonly state: TunnelDiagnosis['state'];
-  readonly changed: boolean;
-  readonly matches: (code: number | null, stderr: string) => boolean;
-}[] = [
-  {
-    state: 'untrusted',
-    changed: true,
-    matches: (_code, stderr) => stderr.includes('REMOTE HOST IDENTIFICATION HAS CHANGED'),
-  },
-  {
-    state: 'untrusted',
-    changed: false,
-    matches: (_code, stderr) => stderr.includes('Host key verification failed'),
-  },
+const SSH_FAILURES: readonly (Verdict & { readonly said: RegExp })[] = [
+  { state: 'untrusted', changed: true, said: /REMOTE HOST IDENTIFICATION HAS CHANGED/ },
+  { state: 'untrusted', changed: false, said: /Host key verification failed/ },
   {
     state: 'unauthorized',
     changed: false,
-    matches: (_code, stderr) =>
-      /Permission denied \(|Too many authentication failures/.test(stderr),
+    said: /Permission denied \(|Too many authentication failures/,
   },
-  { state: 'missing', changed: false, matches: absent },
-  { state: 'stopped', changed: false, matches: (code) => code === SERVER_STOPPED },
 ];
+
+/**
+ * O estado pelo código de saída, antes de qualquer texto: o erro que chega junto traz também o que a
+ * conta de lá escreve (um `.bashrc` que diz "command not found", um servidor que imita a frase do
+ * `ssh`), e isso não pode decidir nada. Só o código 255, que é do próprio `ssh`, deixa o texto dele
+ * dizer se foi a chave de host ou a autenticação.
+ */
+function verdictOf(code: number | null, stderr: string): Verdict {
+  if (code !== null && SERVER_STOPPED.includes(code)) return { state: 'stopped', changed: false };
+  if (code !== null && NOT_RUNNABLE.includes(code)) return { state: 'missing', changed: false };
+  const failure =
+    code === SSH_FAILED ? SSH_FAILURES.find((item) => item.said.test(stderr)) : undefined;
+  return { state: failure?.state ?? 'offline', changed: failure?.changed ?? false };
+}
 
 /** O que dizer de um `ssh` que saiu sem escrever nada no erro. */
 function silent(code: number | null): string {
@@ -183,9 +210,10 @@ function silent(code: number | null): string {
 }
 
 /**
- * O que o fim de um `ssh` quer dizer, num dos estados de uma máquina: a chave de host não é conhecida
- * (ou mudou), nenhuma chave desta máquina foi aceita, o servidor do Verbo não está instalado lá, está
- * instalado e parado, ou o resto (não resolveu o nome, recusou, estourou o prazo): fora do ar.
+ * O que o fim de um `ssh` quer dizer, num dos estados de uma máquina: o servidor do Verbo está
+ * instalado lá e parado, não está instalado, a chave de host não é conhecida (ou mudou), nenhuma
+ * chave desta máquina foi aceita, ou o resto (não resolveu o nome, recusou, estourou o prazo): fora
+ * do ar. O detalhe é a última linha do que foi escrito no erro.
  */
 function diagnose(ending: Ending): TunnelDiagnosis {
   if (ending.failure !== null)
@@ -194,12 +222,10 @@ function diagnose(ending: Ending): TunnelDiagnosis {
       detail: `O ssh não rodou nesta máquina: ${ending.failure}`,
       changed: false,
     };
-  const found = FAILURES.find((failure) => failure.matches(ending.code, ending.stderr));
   const said = lastLine(ending.stderr);
   return {
-    state: found?.state ?? 'offline',
+    ...verdictOf(ending.code, ending.stderr),
     detail: said === '' ? silent(ending.code) : said,
-    changed: found?.changed ?? false,
   };
 }
 
@@ -231,15 +257,14 @@ function invalid(): Result<never, AppError> {
   return fail({ code: 'invalid-address', message: 'O endereço da máquina não vale para o ssh.' });
 }
 
-/** Um fio que já nasce morto: o `ssh` nem foi chamado. */
-function dead(message: string): Wire {
+/** Um fio que já nasce morto: o `ssh` nem foi chamado, e `settle` fica sabendo por quê. */
+function dead(message: string, settle: (ending: Ending) => void): Wire {
   const stream = new PassThrough();
+  const ending = { code: null, stderr: '', cut: null, failure: message };
   stream.on('error', () => {});
+  settle(ending);
   stream.destroy(new Error(message));
-  return {
-    stream,
-    ended: Promise.resolve({ code: null, stderr: '', cut: false, failure: message }),
-  };
+  return { stream, ended: Promise.resolve(ending) };
 }
 
 /** Uma chave lida da máquina: o tipo, a chave e a impressão digital dela. */
@@ -272,6 +297,8 @@ interface Resolved {
   readonly port: number;
   /** O nome sob o qual o `ssh` procura a chave dela no `known_hosts`. */
   readonly name: string;
+  /** Os tipos de chave de host, na ordem em que o `ssh` os prefere para esta máquina. */
+  readonly order: readonly string[];
   /** Há um salto no caminho (`ProxyJump`, `ProxyCommand`): daqui não dá para ler as chaves dela. */
   readonly proxied: boolean;
 }
@@ -294,6 +321,44 @@ function knownName(hostname: string, port: number, alias: string | undefined): s
   return port === 22 ? hostname : `[${hostname}]:${String(port)}`;
 }
 
+/** As assinaturas novas de RSA: outro nome de algoritmo, a mesma chave `ssh-rsa`. */
+const RSA_SIGNATURES: ReadonlySet<string> = new Set(['rsa-sha2-512', 'rsa-sha2-256']);
+
+/**
+ * O tipo de chave de um algoritmo de chave de host. Só o nome exato conta: os de certificado
+ * (`…-cert-v01@openssh.com`, que o `ssh` lista antes dos outros) não são chaves de `known_hosts`.
+ */
+function keyTypeOf(algorithm: string): string {
+  return RSA_SIGNATURES.has(algorithm) ? 'ssh-rsa' : algorithm;
+}
+
+/**
+ * Os tipos de chave na ordem em que o `ssh` os negocia com uma máquina que ele ainda não conhece: a
+ * do `hostkeyalgorithms` do `ssh -G` (por padrão ed25519, depois ecdsa, depois rsa; outra, só quando
+ * o `~/.ssh/config` da pessoa fixa a lista), e no fim o que ele não citou, do mais forte ao mais
+ * fraco.
+ */
+function preference(output: string): string[] {
+  const listed = (optionOf(output, 'hostkeyalgorithms') ?? '').split(',').map(keyTypeOf);
+  return [...listed, ...KEY_STRENGTH].filter((type) => KEY_STRENGTH.includes(type));
+}
+
+/**
+ * A chave que conta, entre as que a máquina apresenta: uma só, a primeira na ordem do `ssh`.
+ *
+ * O `ssh-keyscan` não prova que a máquina TEM as chaves que imprime (ele larga a troca de chaves
+ * antes da assinatura): quem responde naquela porta pode imprimir a chave pública verdadeira de um
+ * tipo e a própria de outro. Por isso a pessoa confere, e o app guarda, uma chave só. Com ela no
+ * `known_hosts`, o OpenSSH põe o tipo conhecido na frente da proposta e negocia esse (conferido com
+ * o 9.6: só a ecdsa guardada, ele negocia ecdsa); se a outra ponta só oferece outro tipo, a conexão
+ * falha fechada. Nada de `HostKeyAlgorithms` na linha de comando: uma lista fixa desliga essa
+ * reordenação e acusaria "a chave mudou" para quem já tem a máquina no `~/.ssh/known_hosts` com
+ * outro tipo.
+ */
+function strongest(keys: readonly Scanned[], order: readonly string[]): Scanned | undefined {
+  return order.flatMap((type) => keys.filter((key) => key.type === type))[0];
+}
+
 /** Uma opção de salto que vale (o `ssh -G` só a escreve quando existe; `none` a desliga). */
 function proxies(value: string | undefined): boolean {
   return value !== undefined && value !== 'none';
@@ -310,6 +375,7 @@ function resolved(output: string): Resolved | undefined {
     hostname: hostname.data,
     port: port.data,
     name: knownName(hostname.data, port.data, named?.data),
+    order: preference(output),
     proxied: proxies(optionOf(output, 'proxyjump')) || proxies(optionOf(output, 'proxycommand')),
   };
 }
@@ -330,6 +396,35 @@ function attemptOf(diagnosis: TunnelDiagnosis): Attempt {
     changed: diagnosis.changed,
     server: null,
   };
+}
+
+/** O que veio pelo fio no teste: se a conversa do protocolo chegou a abrir, e o primeiro quadro. */
+interface Greeting {
+  /** O servidor de lá aceitou abrir a conversa (antes disso, o que veio não era dele). */
+  readonly opened: boolean;
+  /** O primeiro quadro (`null`: o fio fechou antes, ou o que veio não é um quadro do protocolo). */
+  readonly frame: ServerFrame | null;
+}
+
+/** Um teste que acabou sem resposta do servidor de lá. */
+function unanswered(detail: string): Attempt {
+  return { outcome: 'offline', detail, changed: false, server: null };
+}
+
+/** O que dizer de um fio que respondeu, mas não como o servidor do Verbo. */
+function garbled(greeting: Greeting): Attempt {
+  // Sem a conversa aberta, o que chegou veio antes do servidor: a conta de lá escreve na saída ao
+  // entrar (um `echo` no `.bashrc`), e isso embaralha o protocolo. Não é caso de trocar de versão.
+  return greeting.opened
+    ? {
+        outcome: 'incompatible',
+        detail: 'A máquina respondeu algo que esta versão do Verbo não entende.',
+        changed: false,
+        server: null,
+      }
+    : unanswered(
+        'O que chegou pelo ssh não é a resposta do servidor do Verbo: a conta de lá escreve algo na saída ao entrar (confira o .bashrc e o .profile dela), e a conexão precisa da saída limpa.',
+      );
 }
 
 /** O que o servidor de lá respondeu ao `hello`. */
@@ -353,6 +448,8 @@ function answered(frame: ServerFrame | null): Attempt | undefined {
 export class SshAdapter extends TunnelProvider {
   /** O diagnóstico da última tentativa de cada endereço. */
   private readonly last = new Map<string, TunnelDiagnosis | null>();
+  /** Como parar cada `ssh` rodando agora (os fios abertos e os testes em curso). */
+  private readonly running = new Set<(why: 'stopped') => void>();
   /** As gravações do `known_hosts`, uma atrás da outra. */
   private saving: Promise<unknown> = Promise.resolve();
 
@@ -375,6 +472,16 @@ export class SshAdapter extends TunnelProvider {
     return ok(this.last.get(keyOf(address)) ?? null);
   }
 
+  override forget(address: RemoteAddress): Result<boolean, AppError> {
+    return ok(this.last.delete(keyOf(address)));
+  }
+
+  override stop(): Result<number, AppError> {
+    const running = [...this.running];
+    running.forEach((halt) => halt('stopped'));
+    return ok(running.length);
+  }
+
   override backoff(address: RemoteAddress, attempts: number): Result<number | null, AppError> {
     const last = this.last.get(keyOf(address));
     if (last && STUCK.has(last.state)) return ok(null);
@@ -384,15 +491,14 @@ export class SshAdapter extends TunnelProvider {
   override async probe(address: RemoteAddress): Promise<Result<RemoteProbe, AppError>> {
     const target = checked(address);
     if (!target) return invalid();
+    if (this.unusable()) return fail({ code: 'invalid-path', message: BAD_PATH_MESSAGE });
     const tried = await this.attempt(target);
     if (tried.outcome !== 'untrusted') return ok({ ...tried, keys: [] });
-    const read = await this.keys(target);
+    const read = await this.key(target);
     if (!read.ok)
       return ok({ ...tried, detail: `${tried.detail} ${read.error.message}`, keys: [] });
-    return ok({
-      ...tried,
-      keys: read.value.keys.map(({ type, fingerprint }) => ({ type, fingerprint })),
-    });
+    const { type, fingerprint } = read.value.key;
+    return ok({ ...tried, keys: [{ type, fingerprint }] });
   }
 
   override async trust(
@@ -401,6 +507,7 @@ export class SshAdapter extends TunnelProvider {
   ): Promise<Result<Trust, AppError>> {
     const target = checked(address);
     if (!target) return invalid();
+    if (this.unusable()) return fail({ code: 'trust-failed', message: BAD_PATH_MESSAGE });
     // Antes de guardar, o próprio `ssh` diz como a chave dela está: uma que mudou nunca é aceita
     // por aqui (guardar a nova ao lado da antiga faria o `ssh` aceitá-la), e uma que ele já
     // conhece não precisa de nada.
@@ -413,15 +520,21 @@ export class SshAdapter extends TunnelProvider {
         message:
           'A chave desta máquina mudou desde a última vez. Confira com quem cuida dela e troque a chave guardada pelo terminal: a interface não aceita uma chave que mudou.',
       });
-    const read = await this.keys(target);
+    const read = await this.key(target);
     if (!read.ok) return read;
-    const confirmed = read.value.keys.filter((key) => fingerprints.includes(key.fingerprint));
-    if (confirmed.length === 0) return ok({ trusted: false });
-    // Cada linha é montada aqui, do nome que o `ssh` consulta e do que o keyscan leu agora: nunca
-    // de um texto que a pessoa (ou a interface) mandou.
-    const lines = confirmed.map((key) => `${read.value.name} ${key.type} ${key.blob}`);
-    const saved = await this.save(lines);
+    // Só a chave que o teste mostraria vale: a impressão digital conferida de outra (de outro tipo,
+    // que a máquina também imprime) não confirma esta, e nada é guardado.
+    const { name, key } = read.value;
+    if (!fingerprints.includes(key.fingerprint)) return ok({ trusted: false });
+    // A linha é montada aqui, do nome que o `ssh` consulta e do que o keyscan leu agora: nunca de um
+    // texto que a pessoa (ou a interface) mandou.
+    const saved = await this.save([`${name} ${key.type} ${key.blob}`]);
     return saved.ok ? ok({ trusted: true }) : saved;
+  }
+
+  /** O caminho do `known_hosts` do app não cabe numa opção do `ssh`. */
+  private unusable(): boolean {
+    return BAD_PATH.test(this.config.knownHosts);
   }
 
   private program(which: 'ssh' | 'keyscan'): Program {
@@ -437,7 +550,8 @@ export class SshAdapter extends TunnelProvider {
    */
   private wire(address: RemoteAddress, settle: (ending: Ending) => void): Wire {
     const target = checked(address);
-    if (!target) return dead('O endereço da máquina não vale para o ssh.');
+    if (this.unusable()) return dead(BAD_PATH_MESSAGE, settle);
+    if (!target) return dead('O endereço da máquina não vale para o ssh.', settle);
     const [program, ...first] = this.program('ssh');
     const args = [...fixedOptions(this.config.knownHosts), ...reach(target), '--', target.host];
     const child = spawn(program, [...first, ...args, REMOTE_COMMAND], { windowsHide: true });
@@ -446,23 +560,30 @@ export class SshAdapter extends TunnelProvider {
     input.pipe(child.stdin);
     child.stdout.pipe(output, { end: false });
     const stream = Duplex.from({ writable: input, readable: output });
-    const state = { stderr: '', cut: false, settled: false };
+    const state: { stderr: string; cut: Ending['cut']; settled: boolean } = {
+      stderr: '',
+      cut: null,
+      settled: false,
+    };
     child.stderr.on('data', (chunk: Buffer) => {
       state.stderr = `${state.stderr}${chunk.toString()}`.slice(-STDERR_LIMIT);
     });
     child.stdin.on('error', () => {});
     stream.on('error', () => {});
-    stream.once('close', () => {
-      // O stream só fecha sozinho depois do `ssh` (em `finish`): antes disso, foi quem falava por
-      // ele que o fechou, e o `ssh` não tem mais para quem falar.
+    // O stream só fecha sozinho depois do `ssh` (em `finish`): antes disso, foi quem falava por ele
+    // que o fechou (ou o app está fechando), e o `ssh` não tem mais para quem falar.
+    const halt = (why: 'closed' | 'stopped'): void => {
       if (state.settled) return;
-      state.cut = true;
+      state.cut ??= why;
       child.kill();
-    });
+    };
+    this.running.add(halt);
+    stream.once('close', () => halt('closed'));
     const ended = new Promise<Ending>((resolve) => {
       const finish = (code: number | null, failure: string | null): void => {
         if (state.settled) return;
         state.settled = true;
+        this.running.delete(halt);
         const ending = { code, stderr: state.stderr, cut: state.cut, failure };
         settle(ending);
         resolve(ending);
@@ -481,19 +602,26 @@ export class SshAdapter extends TunnelProvider {
   }
 
   /**
-   * Diz `hello` pelo fio e devolve o primeiro quadro do servidor (`null` se o fio fechou antes, ou se
-   * o que veio não é um quadro do protocolo).
+   * Diz `hello` pelo fio e devolve o que veio: se o servidor abriu a conversa, e o primeiro quadro
+   * dele (`null` se o fio fechou antes, ou se o que veio não é um quadro do protocolo).
    */
-  private greet(stream: Duplex): Promise<ServerFrame | null> {
+  private greet(stream: Duplex): Promise<Greeting> {
     return new Promise((resolve) => {
-      const socket = new WebSocket('ws://verbo.local/', { createConnection: () => stream });
-      socket.once('open', () => socket.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL })));
+      const socket = new WebSocket('ws://verbo.local/', {
+        createConnection: () => stream,
+        maxPayload: PROBE_PAYLOAD,
+      });
+      const heard = { opened: false };
+      socket.once('open', () => {
+        heard.opened = true;
+        socket.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL }));
+      });
       socket.once('message', (raw) => {
-        resolve(parse(raw) ?? null);
+        resolve({ opened: true, frame: parse(raw) ?? null });
         socket.terminate();
       });
       socket.on('error', () => {});
-      socket.once('close', () => resolve(null));
+      socket.once('close', () => resolve({ opened: heard.opened, frame: null }));
     });
   }
 
@@ -505,25 +633,15 @@ export class SshAdapter extends TunnelProvider {
       deadline.expired = true;
       wire.stream.destroy();
     }, this.config.probeMs ?? PROBE_MS);
-    const frame = await this.greet(wire.stream);
+    const greeting = await this.greet(wire.stream);
     clearTimeout(timer);
-    const reply = answered(frame);
+    const reply = answered(greeting.frame);
     if (reply) return reply;
     const ending = await wire.ended;
-    if (!ending.cut) return attemptOf(diagnose(ending));
-    return deadline.expired
-      ? {
-          outcome: 'offline',
-          detail: 'A máquina não respondeu a tempo.',
-          changed: false,
-          server: null,
-        }
-      : {
-          outcome: 'incompatible',
-          detail: 'A máquina respondeu algo que esta versão do Verbo não entende.',
-          changed: false,
-          server: null,
-        };
+    if (ending.cut === null) return attemptOf(diagnose(ending));
+    if (ending.cut === 'stopped')
+      return unanswered('O teste foi interrompido: o app está fechando.');
+    return deadline.expired ? unanswered('A máquina não respondeu a tempo.') : garbled(greeting);
   }
 
   /** Roda um comando curto, com prazo, e devolve o que ele escreveu (mesmo saindo com erro). */
@@ -539,10 +657,12 @@ export class SshAdapter extends TunnelProvider {
     });
   }
 
-  /** As chaves que a máquina apresenta e o nome sob o qual o `ssh` as procura. */
-  private async keys(
+  /**
+   * A chave da máquina que conta (uma só: veja `strongest`) e o nome sob o qual o `ssh` a procura.
+   */
+  private async key(
     address: RemoteAddress,
-  ): Promise<Result<{ readonly name: string; readonly keys: readonly Scanned[] }, AppError>> {
+  ): Promise<Result<{ readonly name: string; readonly key: Scanned }, AppError>> {
     const options = [...fixedOptions(this.config.knownHosts), ...reach(address)];
     const asked = await this.run(this.program('ssh'), [...options, '-G', '--', address.host]);
     const place = resolved(asked.stdout);
@@ -559,12 +679,13 @@ export class SshAdapter extends TunnelProvider {
       });
     const scan = ['-T', '5', '-p', String(place.port), '--', place.hostname];
     const scanned = scannedKeys((await this.run(this.program('keyscan'), scan)).stdout);
-    if (scanned.length === 0)
+    const key = strongest(scanned, place.order);
+    if (!key)
       return fail({
         code: 'unreadable-keys',
         message: 'Não deu para ler daqui as chaves que a máquina apresenta.',
       });
-    return ok({ name: place.name, keys: scanned });
+    return ok({ name: place.name, key });
   }
 
   /** Põe as linhas na fila de gravação do `known_hosts` do app. */

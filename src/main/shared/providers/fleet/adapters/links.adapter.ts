@@ -14,6 +14,13 @@ import {
   type MachineState,
 } from '../fleet.provider';
 
+/** Como uma conexão está: o estado, quem respondeu e o erro da última falha. */
+interface Status {
+  readonly state: LinkState;
+  readonly server: ServerInfo | null;
+  readonly error: string | null;
+}
+
 /**
  * A conexão com o servidor de uma máquina, no que a frota usa dela. É o que o provider da conexão
  * (`link`) oferece: a montagem entrega as conexões prontas, e este adapter não cria nenhuma.
@@ -21,14 +28,7 @@ import {
 export interface Connection {
   connect(): Promise<Result<ServerInfo, AppError>>;
   call(channel: string, input: unknown): Promise<Result<unknown, AppError>>;
-  status(): Result<
-    {
-      readonly state: LinkState;
-      readonly server: ServerInfo | null;
-      readonly error: string | null;
-    },
-    AppError
-  >;
+  status(): Result<Status, AppError>;
   listen(listener: (channel: string, data: unknown) => void): Result<boolean, AppError>;
   watch(listener: () => void): Result<boolean, AppError>;
   close(): Result<boolean, AppError>;
@@ -45,6 +45,8 @@ export interface Line {
   readonly link: Connection;
   /** `null` enquanto o túnel não tem falha a dizer. */
   readonly diagnosis: () => LineFault | null;
+  /** Esquece o diagnóstico: a pessoa pediu uma tentativa nova, e o de antes não vale mais. */
+  readonly forget: () => void;
 }
 
 /** As conexões da frota e como abrir a de uma máquina remota. */
@@ -68,9 +70,13 @@ const STATES: Readonly<Record<LinkState, RemoteState>> = {
   connected: 'connected',
   connecting: 'connecting',
   offline: 'offline',
-  // O servidor recusou a apresentação: fala outra versão do protocolo.
+  // O servidor recusou a apresentação e a conexão parou: ele fala outra versão do protocolo (a
+  // conexão de uma remota trata as outras recusas como uma falha a tentar de novo).
   refused: 'incompatible',
 };
+
+/** Os estados em que vale mandar uma chamada: conectada, ou chegando (a chamada espera um pouco). */
+const REACHABLE: ReadonlySet<RemoteState> = new Set(['connected', 'connecting']);
 
 /** O endereço por extenso (`usuario@maquina:porta`; um IPv6 com porta vai entre colchetes). */
 function addressOf(remote: Remote): string {
@@ -83,6 +89,27 @@ function addressOf(remote: Remote): string {
 /** O mesmo lugar para o `ssh`: outro endereço pede outra conexão. */
 function sameAddress(a: Remote, b: Remote): boolean {
   return a.host === b.host && a.user === b.user && a.port === b.port;
+}
+
+/**
+ * O estado de uma remota e o que dizer dele, juntando o da conexão com o que o túnel disse da
+ * última tentativa (`fault`). Conectada, nada a dizer. Com um diagnóstico do túnel, vale o dele.
+ * Tentando de novo depois de uma falha que o túnel não explicou (a conexão guarda o erro dela), a
+ * máquina está fora do ar; sem falha nenhuma, está chegando.
+ */
+function conditionOf(link: Status, fault: LineFault | null): Pick<MachineState, 'state' | 'error'> {
+  if (link.state === 'connected') return { state: 'connected', error: null };
+  if (fault) return { state: fault.state, error: fault.detail };
+  const retrying = link.state === 'connecting' && link.error !== null;
+  return { state: retrying ? 'offline' : STATES[link.state], error: link.error };
+}
+
+/** A chamada a uma máquina remota que não está de pé: diz qual é, e o que se sabe do motivo. */
+function away(name: string, detail: string | null): Result<never, AppError> {
+  return fail({
+    code: 'server-offline',
+    message: `A máquina ${name} está fora do ar${detail === null ? '.' : `: ${detail}`}`,
+  });
 }
 
 function unknown(machine: string): Result<never, AppError> {
@@ -138,14 +165,22 @@ export class LinksAdapter extends FleetProvider {
     });
   }
 
-  override call(
+  override async call(
     machine: string | null,
     channel: string,
     input: unknown,
   ): Promise<Result<unknown, AppError>> {
     const id = machine ?? this.current;
-    const link = this.linkOf(id);
-    return link ? link.call(channel, input) : Promise.resolve(unknown(id));
+    if (id === LOCAL_MACHINE) return this.fleet.local.call(channel, input);
+    const member = this.members.get(id);
+    if (!member) return unknown(id);
+    // Uma remota fora do ar responde na hora: a conexão dela só volta daqui a segundos (ou só
+    // quando a pessoa resolver o que falta), e a interface não fica esperando por isso.
+    const { name, state, error } = this.stateOf(member);
+    if (!REACHABLE.has(state)) return away(name, error);
+    const answered = await member.line.link.call(channel, input);
+    if (answered.ok || answered.error.code !== 'server-offline') return answered;
+    return away(name, answered.error.message);
   }
 
   override focus(machine: string): Result<string, AppError> {
@@ -184,8 +219,22 @@ export class LinksAdapter extends FleetProvider {
       });
     const member = this.members.get(machine);
     if (!member) return unknown(machine);
+    // O que o túnel disse da tentativa de antes não vale para esta: a máquina aparece chegando.
+    member.line.forget();
     void member.line.link.connect();
+    this.changed('state');
     return ok(machine);
+  }
+
+  override close(): Result<number, AppError> {
+    const closed = [...this.members.values()];
+    this.members.clear();
+    closed.forEach((member) => member.line.link.close());
+    const lost = this.current !== LOCAL_MACHINE;
+    this.current = LOCAL_MACHINE;
+    if (lost) this.changed('focus');
+    if (closed.length > 0) this.changed('state');
+    return ok(closed.length);
   }
 
   override listen(
@@ -224,17 +273,17 @@ export class LinksAdapter extends FleetProvider {
   private stateOf(member: Member): MachineState {
     const { remote, line } = member;
     const status = line.link.status();
-    const link = status.ok
+    const link: Status = status.ok
       ? status.value
-      : { state: 'offline' as const, server: null, error: status.error.message };
-    const fault = link.state === 'connected' || link.state === 'refused' ? null : line.diagnosis();
+      : { state: 'offline', server: null, error: status.error.message };
+    // A recusa é do servidor (o protocolo): o túnel chegou lá, e o que ele disse antes não conta.
+    const fault = link.state === 'refused' ? null : line.diagnosis();
     return {
       id: remote.id,
       name: remote.name,
       local: false,
       address: addressOf(remote),
-      state: fault?.state ?? STATES[link.state],
-      error: link.state === 'connected' ? null : (fault?.detail ?? link.error),
+      ...conditionOf(link, fault),
       server: link.server,
       focused: this.current === remote.id,
     };

@@ -21,5 +21,7 @@ describe('AbsentAdapter', () => {
     const tunnel = new AbsentAdapter();
     expect(tunnel.diagnosis()).toStrictEqual({ ok: true, value: null });
     expect(tunnel.backoff()).toStrictEqual({ ok: true, value: null });
+    expect(tunnel.forget()).toStrictEqual({ ok: true, value: false });
+    expect(tunnel.stop()).toStrictEqual({ ok: true, value: 0 });
   });
 });

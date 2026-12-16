@@ -88,6 +88,11 @@ export class ScriptedMock extends FleetProvider {
     return this.script.reconnect ?? ok(machine);
   }
 
+  override close(): Result<number, AppError> {
+    this.calls.push(['close']);
+    return ok(0);
+  }
+
   override listen(
     listener: (machine: string, channel: string, data: unknown) => void,
   ): Result<boolean, AppError> {

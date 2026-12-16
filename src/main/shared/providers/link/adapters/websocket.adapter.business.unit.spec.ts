@@ -103,7 +103,11 @@ interface Dialed {
  * política de nova tentativa dada: a espera de cada falha seguida, em ordem; acabadas (ou `null`),
  * ela para.
  */
-function dialing(path: string, waits: readonly (number | null)[] = []): Dialed {
+function dialing(
+  path: string,
+  waits: readonly (number | null)[] = [],
+  extra: { readonly steadyMs?: number } = {},
+): Dialed {
   const wires: string[] = [];
   const asked: number[] = [];
   const link = new WebsocketAdapter({
@@ -115,6 +119,7 @@ function dialing(path: string, waits: readonly (number | null)[] = []): Dialed {
       asked.push(attempts);
       return waits[attempts - 1] ?? null;
     },
+    ...extra,
   });
   adapters.push({ link, socket: path });
   return { link, wires, asked };
@@ -447,6 +452,87 @@ describe('WebsocketAdapter', () => {
       error: { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' },
     });
     await expect.poll(() => server.sockets.map((socket) => socket.readyState)).toStrictEqual([3]);
+  });
+
+  test('[WEBSOC-BUS-U27] a server that welcomes and drops right away keeps the failures counting, until the connection stands long enough', async () => {
+    const dropping: Script = { hello: welcoming, call: (_frame, socket) => socket.close() };
+    const server = await fake(dropping);
+    const brief = dialing(server.path, [0, 0, 0], { steadyMs: 600_000 });
+    await brief.link.connect();
+    await brief.link.call('chats:list', {});
+    await brief.link.call('chats:list', {});
+    await brief.link.call('chats:list', {});
+    expect(brief.asked).toStrictEqual([1, 2, 3]);
+    const steady = dialing(server.path, [0, 0, 0], { steadyMs: 0 });
+    await steady.link.connect();
+    await steady.link.call('chats:list', {});
+    await steady.link.call('chats:list', {});
+    await steady.link.call('chats:list', {});
+    expect(steady.asked).toStrictEqual([1, 1, 1]);
+  });
+
+  test('[WEBSOC-BUS-U28] with a retry policy, a refusal that is not of the protocol is a failure to try again', async () => {
+    const server = await fake({
+      hello: (_frame, socket) => {
+        send(socket, {
+          type: 'refused',
+          error: { code: 'hello-timeout', message: 'O cliente não se apresentou.' },
+        });
+        socket.close();
+      },
+    });
+    const { link, asked, wires } = dialing(server.path, [0]);
+    expect(await link.connect()).toStrictEqual({
+      ok: false,
+      error: { code: 'hello-timeout', message: 'O cliente não se apresentou.' },
+    });
+    await expect
+      .poll(() => link.status())
+      .toStrictEqual({
+        ok: true,
+        value: { state: 'offline', server: null, error: 'O cliente não se apresentou.' },
+      });
+    expect(asked).toStrictEqual([1, 2]);
+    expect(wires).toStrictEqual([server.path, server.path]);
+  });
+
+  test('[WEBSOC-BUS-U29] with a retry policy, the refusal of another protocol still stops the connection, without asking the policy', async () => {
+    const server = await fake({
+      hello: (_frame, socket) => {
+        send(socket, { type: 'refused', error: { code: 'protocol-mismatch', message: 'velho' } });
+        socket.close();
+      },
+    });
+    const { link, asked } = dialing(server.path, [0, 0]);
+    expect(await link.connect()).toStrictEqual({
+      ok: false,
+      error: { code: 'protocol-mismatch', message: 'velho' },
+    });
+    await expect.poll(() => server.sockets.map((socket) => socket.readyState)).toStrictEqual([3]);
+    expect(link.status()).toStrictEqual({
+      ok: true,
+      value: { state: 'refused', server: null, error: 'velho' },
+    });
+    expect(asked).toStrictEqual([]);
+  });
+
+  test('[WEBSOC-BUS-U30] a server that pushes the warning of the connection itself is not heard: only the connection says it is back', async () => {
+    const heard: { readonly channel: string; readonly data: unknown }[] = [];
+    const server = await fake({
+      hello: (frame, socket) => {
+        welcoming(frame, socket);
+        send(socket, { type: 'event', name: 'host:restored', data: {} });
+        send(socket, { type: 'event', name: 'chats:changed', data: { id: 'c1' } });
+      },
+    });
+    const link = adapter(server.path);
+    link.listen((channel, data) => heard.push({ channel, data }));
+    await link.connect();
+    await expect.poll(() => heard.length).toBe(2);
+    expect(heard).toStrictEqual([
+      { channel: 'host:restored', data: {} },
+      { channel: 'chats:changed', data: { id: 'c1' } },
+    ]);
   });
 
   test('[WEBSOC-BUS-U26] connecting again cuts the try that was still saying hello', async () => {

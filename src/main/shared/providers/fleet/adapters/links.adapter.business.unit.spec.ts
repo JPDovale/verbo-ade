@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Remote } from '../../../../../shared/schemas/remote.schema';
-import { ScriptedMock as Link } from '../../link/mocks/scripted.mock';
+import { ScriptedMock as Link, type LinkScript } from '../../link/mocks/scripted.mock';
 import type { FleetChange } from '../fleet.provider';
 import { LinksAdapter, type Line } from './links.adapter';
 
@@ -19,23 +19,37 @@ interface Lines {
   readonly opened: Remote[];
   readonly links: Link[];
   readonly faults: Map<string, LineFault>;
+  /** As máquinas cujo diagnóstico a frota mandou esquecer. */
+  readonly forgotten: string[];
   open(remote: Remote): Line;
 }
 
-/** Uma fábrica de linhas: cada máquina ganha uma conexão que conecta ao servidor `THERE`. */
-function lines(): Lines {
+/**
+ * Uma fábrica de linhas: cada máquina ganha uma conexão que conecta ao servidor `THERE` (e responde
+ * às chamadas o que o roteiro disser).
+ */
+function lines(replies: LinkScript['replies'] = {}): Lines {
   const opened: Remote[] = [];
   const links: Link[] = [];
   const faults = new Map<string, LineFault>();
+  const forgotten: string[] = [];
   return {
     opened,
     links,
     faults,
+    forgotten,
     open: (remote) => {
-      const link = new Link({ connects: [ok(THERE), ok(THERE)] });
+      const link = new Link({ connects: [ok(THERE), ok(THERE)], replies });
       opened.push(remote);
       links.push(link);
-      return { link, diagnosis: () => faults.get(remote.id) ?? null };
+      return {
+        link,
+        diagnosis: () => faults.get(remote.id) ?? null,
+        forget: () => {
+          forgotten.push(remote.id);
+          faults.delete(remote.id);
+        },
+      };
     },
   };
 }
@@ -498,6 +512,149 @@ describe('LinksAdapter', () => {
     expect(factory.links.map((link) => link.calls)).toStrictEqual([[['connect'], ['connect']]]);
   });
 
+  test('[LINKS-BUS-U26] reconnecting forgets what the tunnel said of the last try: the machine shows as arriving at once, and the watchers hear it', () => {
+    const factory = lines();
+    const fleet = fleetOf(new Link(), factory);
+    fleet.sync([FORJA]);
+    factory.faults.set('forja', {
+      state: 'unauthorized',
+      detail: 'ana@forja.local: Permission denied (publickey).',
+    });
+    factory.links.at(0)?.change({ state: 'connecting', server: null, error: null });
+    const changes: FleetChange[] = [];
+    fleet.watch((change) => changes.push(change));
+    fleet.reconnect('forja');
+    factory.links.at(0)?.change({ state: 'connecting', server: null, error: null });
+    expect(factory.forgotten).toStrictEqual(['forja']);
+    expect(changes).toStrictEqual(['state', 'state']);
+    expect(fleet.states()).toStrictEqual({
+      ok: true,
+      value: [
+        LOCAL_ALONE,
+        {
+          id: 'forja',
+          name: 'Forja',
+          local: false,
+          address: 'ana@forja.local:2222',
+          state: 'connecting',
+          error: null,
+          server: null,
+          focused: false,
+        },
+      ],
+    });
+  });
+
+  test('[LINKS-BUS-U27] a call to a remote out of the air fails at once, saying which machine and why, without reaching the connection', async () => {
+    const factory = lines();
+    const fleet = fleetOf(new Link(), factory);
+    fleet.sync([FORJA, PORAO]);
+    fleet.focus('forja');
+    factory.faults.set('forja', { state: 'stopped', detail: 'O servidor não está rodando lá.' });
+    factory.links.at(0)?.change({ state: 'connecting', server: null, error: 'socket hang up' });
+    factory.links.at(1)?.change({ state: 'offline', server: null, error: null });
+    expect(await fleet.call(null, 'chats:list', {})).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'server-offline',
+        message: 'A máquina Forja está fora do ar: O servidor não está rodando lá.',
+      },
+    });
+    expect(await fleet.call('porao', 'chats:list', {})).toStrictEqual({
+      ok: false,
+      error: { code: 'server-offline', message: 'A máquina Porão está fora do ar.' },
+    });
+    expect(factory.links.map((link) => link.calls)).toStrictEqual([[['connect']], [['connect']]]);
+  });
+
+  test('[LINKS-BUS-U28] a remote still arriving is asked, and when the connection gives up the failure says which machine', async () => {
+    const waited = fail({
+      code: 'server-offline',
+      message: 'O servidor do Verbo não está respondendo.',
+    });
+    const factory = lines({
+      'chats:list': [waited],
+      'chats:get': [fail({ code: 'not-found', message: 'x' })],
+    });
+    const fleet = fleetOf(new Link(), factory);
+    fleet.sync([FORJA]);
+    factory.links.at(0)?.change({ state: 'connecting', server: null, error: null });
+    expect(await fleet.call('forja', 'chats:list', {})).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'server-offline',
+        message: 'A máquina Forja está fora do ar: O servidor do Verbo não está respondendo.',
+      },
+    });
+    expect(await fleet.call('forja', 'chats:get', {})).toStrictEqual({
+      ok: false,
+      error: { code: 'not-found', message: 'x' },
+    });
+    expect(factory.links.map((link) => link.calls)).toStrictEqual([
+      [['connect'], ['call', 'chats:list', {}], ['call', 'chats:get', {}]],
+    ]);
+  });
+
+  test('[LINKS-BUS-U29] this machine keeps waiting for its connection: its failure comes back as it is', async () => {
+    const waited = fail({
+      code: 'server-offline',
+      message: 'O servidor do Verbo não está respondendo.',
+    });
+    const local = new Link({ replies: { 'chats:list': [waited] } });
+    const fleet = fleetOf(local, lines());
+    expect(await fleet.call(null, 'chats:list', {})).toStrictEqual({
+      ok: false,
+      error: { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' },
+    });
+    expect(local.calls).toStrictEqual([['call', 'chats:list', {}]]);
+  });
+
+  test('[LINKS-BUS-U30] a remote trying again after a failure the tunnel did not explain is offline, with what the connection said', () => {
+    const factory = lines();
+    const fleet = fleetOf(new Link(), factory);
+    fleet.sync([FORJA]);
+    factory.links
+      .at(0)
+      ?.change({ state: 'connecting', server: null, error: 'O cliente não se apresentou.' });
+    expect(fleet.states()).toStrictEqual({
+      ok: true,
+      value: [
+        LOCAL_ALONE,
+        {
+          id: 'forja',
+          name: 'Forja',
+          local: false,
+          address: 'ana@forja.local:2222',
+          state: 'offline',
+          error: 'O cliente não se apresentou.',
+          server: null,
+          focused: false,
+        },
+      ],
+    });
+  });
+
+  test('[LINKS-BUS-U31] closing hangs up every remote, puts this machine back in focus and tells the watchers', () => {
+    const local = new Link();
+    const factory = lines();
+    const fleet = fleetOf(local, factory);
+    fleet.sync([FORJA, PORAO]);
+    fleet.focus('porao');
+    const changes: FleetChange[] = [];
+    fleet.watch((change) => changes.push(change));
+    expect(fleet.close()).toStrictEqual({ ok: true, value: 2 });
+    expect(factory.links.map((link) => link.calls)).toStrictEqual([
+      [['connect'], ['close']],
+      [['connect'], ['close']],
+    ]);
+    expect(fleet.focused()).toStrictEqual({ ok: true, value: 'local' });
+    expect(fleet.states()).toStrictEqual({ ok: true, value: [LOCAL_ALONE] });
+    expect(changes).toStrictEqual(['focus', 'state']);
+    expect(fleet.close()).toStrictEqual({ ok: true, value: 0 });
+    expect(changes).toStrictEqual(['focus', 'state']);
+    expect(local.calls).toStrictEqual([]);
+  });
+
   test('[LINKS-BUS-U24] this machine is never reconnected by hand, and an unknown one is not-found', () => {
     const local = new Link();
     const fleet = fleetOf(local, lines());
@@ -524,7 +681,11 @@ describe('LinksAdapter', () => {
     const fleet = new LinksAdapter({
       local: new Link(),
       name: 'esta-maquina',
-      open: () => ({ link: new Link({ status: broken }), diagnosis: () => null }),
+      open: () => ({
+        link: new Link({ status: broken }),
+        diagnosis: () => null,
+        forget: () => {},
+      }),
     });
     fleet.sync([PORAO]);
     expect(fleet.states()).toStrictEqual({

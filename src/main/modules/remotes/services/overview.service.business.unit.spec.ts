@@ -115,6 +115,53 @@ describe('OverviewService', () => {
     });
   });
 
+  test('[OVER0-BUS-U07] a machine that did not answer the last question is not asked again: the questions do not pile up', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, FAR]),
+      replies: { 'local machine:usage': [ok(USAGE), ok(BUSY), ok(USAGE)] },
+      silent: ['forja machine:usage'],
+    });
+    const overview = new OverviewService(fleet, new InstantMock());
+    await overview.execute();
+    await overview.execute();
+    expect(await overview.execute()).toStrictEqual({
+      ok: true,
+      value: {
+        machines: [
+          { ...HERE, usage: USAGE },
+          { ...FAR, usage: null },
+        ],
+      },
+    });
+    expect(fleet.calls).toStrictEqual([
+      ['call', 'local', 'machine:usage', {}],
+      ['call', 'forja', 'machine:usage', {}],
+      ['call', 'local', 'machine:usage', {}],
+      ['call', 'local', 'machine:usage', {}],
+    ]);
+  });
+
+  test('[OVER0-BUS-U08] a machine whose call failed is asked again the next time', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, FAR]),
+      replies: {
+        'local machine:usage': [ok(USAGE), ok(USAGE)],
+        'forja machine:usage': [fail({ code: 'server-offline', message: 'caiu' }), ok(BUSY)],
+      },
+    });
+    const overview = new OverviewService(fleet, new InstantMock());
+    await overview.execute();
+    expect(await overview.execute()).toStrictEqual({
+      ok: true,
+      value: {
+        machines: [
+          { ...HERE, usage: USAGE },
+          { ...FAR, usage: BUSY },
+        ],
+      },
+    });
+  });
+
   test('[OVER0-BUS-U05] an answer that is not a usage is left out, and one from a newer server is read', async () => {
     const fleet = new Fleet({
       states: ok([HERE, FAR]),

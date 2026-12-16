@@ -55,6 +55,7 @@ import { MaximizeHandler } from './modules/window/handlers/maximize.handler';
 import { MinimizeHandler } from './modules/window/handlers/minimize.handler';
 import { StateHandler } from './modules/window/handlers/state.handler';
 import { ControlService } from './modules/window/services/control.service';
+import { ExternalService } from './modules/window/services/external.service';
 import { FolderService } from './modules/window/services/folder.service';
 import { StateService } from './modules/window/services/state.service';
 import { launchEnv, readEnv } from './shared/config/env';
@@ -70,6 +71,7 @@ import { LinksAdapter, type Line } from './shared/providers/fleet/adapters/links
 import { ElectronAdapter } from './shared/providers/ipc/adapters/electron.adapter';
 import { SpawnAdapter } from './shared/providers/launcher/adapters/spawn.adapter';
 import { WebsocketAdapter } from './shared/providers/link/adapters/websocket.adapter';
+import { SystemAdapter } from './shared/providers/opener/adapters/system.adapter';
 import { ProcessAdapter } from './shared/providers/runtime/adapters/process.adapter';
 import { TimeoutAdapter } from './shared/providers/timer/adapters/timeout.adapter';
 import { SshAdapter } from './shared/providers/tunnel/adapters/ssh.adapter';
@@ -219,6 +221,17 @@ function browserHandlers(link: WebsocketAdapter, ipc: ElectronAdapter): Handler[
 }
 
 /**
+ * Quanto uma chamada espera pela conexão de uma máquina remota que ainda está chegando: a interface
+ * não fica parada por uma máquina que não responde (a local espera mais, porque sobe sozinha).
+ */
+const REMOTE_WAIT_MS = 2_000;
+/**
+ * Quanto a conexão com uma remota precisa ficar de pé para as falhas seguidas voltarem a zero: um
+ * servidor que dá as boas-vindas e cai em seguida continua com a espera crescendo.
+ */
+const REMOTE_STEADY_MS = 10_000;
+
+/**
  * A linha de uma máquina remota: o protocolo de sempre, pelo fio que o túnel abre a cada tentativa
  * (o `ssh` até o servidor de lá). A interface se apresenta só para receber eventos: o navegador
  * embutido é desta máquina, e nada de lá é subido nem reiniciado daqui. Uma falha que não se resolve
@@ -231,6 +244,8 @@ function remoteLine(tunnel: SshAdapter, remote: Remote): Line {
       const wait = tunnel.backoff(remote, attempts);
       return wait.ok ? wait.value : null;
     },
+    waitMs: REMOTE_WAIT_MS,
+    steadyMs: REMOTE_STEADY_MS,
     client: { id: pilotId(), capabilities: [CAPABILITIES.events] },
   });
   return {
@@ -239,6 +254,9 @@ function remoteLine(tunnel: SshAdapter, remote: Remote): Line {
       const last = tunnel.diagnosis(remote);
       return last.ok ? last.value : null;
     },
+    forget: () => {
+      tunnel.forget(remote);
+    },
   };
 }
 
@@ -246,6 +264,8 @@ function remoteLine(tunnel: SshAdapter, remote: Remote): Line {
 interface Machines {
   readonly handlers: Handler[];
   readonly route: RouteService;
+  /** Fecha as conexões com as máquinas remotas e para os `ssh` delas (o app está fechando). */
+  close(): void;
 }
 
 /**
@@ -281,6 +301,11 @@ function machineHandlers(link: WebsocketAdapter, ipc: ElectronAdapter, secret: s
       new ProjectsHandler(new ProjectsService(fleet)),
     ],
     route: new RouteService(fleet),
+    // As conexões primeiro (nenhuma tenta de novo), depois os processos: nenhum `ssh` sobra.
+    close: () => {
+      fleet.close();
+      tunnel.stop();
+    },
   };
 }
 
@@ -430,6 +455,8 @@ function serveIpc(): void {
     forward: (channel, input) => machines.route.execute(channel, input),
   });
   if (!registered.ok) throw new Error(registered.error.message);
+  // Fechar a interface encerra os túneis dela: o servidor de cada máquina segue rodando.
+  app.on('will-quit', () => machines.close());
   void connect.execute();
 }
 
@@ -450,8 +477,10 @@ function createWindow(): void {
     },
   });
   window.on('ready-to-show', () => window.show());
+  // Um link da interface abre fora do app, e só uma página da web: o service nega o resto.
+  const external = new ExternalService(new SystemAdapter((url) => shell.openExternal(url)));
   window.webContents.setWindowOpenHandler((details) => {
-    void shell.openExternal(details.url);
+    void external.execute(details.url);
     return { action: 'deny' };
   });
   const rendererUrl = readEnv().ELECTRON_RENDERER_URL;

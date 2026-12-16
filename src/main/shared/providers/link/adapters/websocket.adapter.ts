@@ -41,8 +41,19 @@ export type LinkOptions = Reach & {
    * Quanto esperar (em ms) antes da tentativa seguinte, dadas as falhas seguidas até aqui; `null`
    * para de tentar até alguém chamar `connect()` (uma falha que não se resolve sozinha). Sem ela,
    * a espera da conexão local, que volta sempre: 500 ms por tentativa, até 5 s.
+   *
+   * Com ela, uma recusa do servidor que não é de protocolo (ele não ouviu a apresentação a tempo,
+   * numa linha lenta) também é uma falha a tentar de novo; sem ela, toda recusa para a conexão, como
+   * sempre.
    */
   readonly retry?: (attempts: number) => number | null;
+  /**
+   * Quanto a conexão precisa ter ficado de pé (em ms) para a queda dela começar a contagem das
+   * falhas seguidas do zero. Sem isto, qualquer conexão que chegou às boas-vindas zera a contagem (a
+   * conexão local). Com isto, um servidor que dá as boas-vindas e cai em seguida continua contando:
+   * a espera entre as tentativas segue crescendo.
+   */
+  readonly steadyMs?: number;
 };
 
 type Listener = (channel: string, data: unknown) => void;
@@ -51,6 +62,18 @@ type Reply = (result: Result<unknown, AppError>) => void;
 
 /** Depois de quantas tentativas sem o servidor local ele é subido de novo. */
 const REVIVE_AFTER = 3;
+
+/** O maior quadro aceito do servidor: o mesmo teto que ele aceita dos clientes (64 MiB). */
+const MAX_PAYLOAD = 64 * 1024 * 1024;
+
+/** A recusa de quem fala outra versão do protocolo: tentar de novo não muda nada. */
+const PROTOCOL_MISMATCH = 'protocol-mismatch';
+
+/**
+ * Os avisos que são desta conexão (`host:restored`, quando ela entra), nunca de um servidor: um que
+ * os mandasse faria as janelas relerem tudo quando ele quisesse.
+ */
+const OWN: ReadonlySet<string> = new Set(Object.values(hostEvents).map((event) => event.channel));
 
 /** A espera da conexão local antes de cada nova tentativa. */
 function localRetry(attempts: number): number {
@@ -93,6 +116,8 @@ export class WebsocketAdapter extends LinkProvider {
   private readonly watchers: (() => void)[] = [];
   /** O estado como foi dito por último a quem vigia: só uma mudança de verdade é avisada. */
   private told = '';
+  /** Quando a conexão de agora chegou às boas-vindas (`null` sem conexão de pé). */
+  private since: number | null = null;
 
   constructor(private readonly options: LinkOptions) {
     super();
@@ -125,6 +150,7 @@ export class WebsocketAdapter extends LinkProvider {
    */
   private drop(message: string): void {
     this.generation += 1;
+    this.since = null;
     this.pending.forEach((reply) => reply(offline(message)));
     this.pending.clear();
     if (this.opening !== this.socket) this.opening?.terminate();
@@ -177,6 +203,7 @@ export class WebsocketAdapter extends LinkProvider {
     const options = this.options;
     return new WebSocket('ws://verbo.local/', {
       createConnection: () => (options.dial ? options.dial() : connectSocket(options.socket)),
+      maxPayload: MAX_PAYLOAD,
     });
   }
 
@@ -251,24 +278,51 @@ export class WebsocketAdapter extends LinkProvider {
       this.state = 'connected';
       this.server = frame.server;
       this.error = null;
-      this.attempts = 0;
+      this.since = performance.now();
       this.wake();
       resolve(ok(frame.server));
       this.announce();
       return this.tell(hostEvents.restored.channel, {});
     }
-    if (frame.type === 'refused') {
-      this.state = 'refused';
-      this.error = frame.error.message;
-      this.wake();
-      this.announce();
-      return resolve(fail(frame.error));
-    }
-    if (frame.type === 'event') return this.tell(frame.name, frame.data);
+    if (frame.type === 'refused') return this.refused(socket, frame.error, resolve);
+    if (frame.type === 'event') return this.pushed(frame.name, frame.data);
     if (frame.type === 'reply') {
       this.pending.get(frame.id)?.(frame.result);
       this.pending.delete(frame.id);
     }
+  }
+
+  /** Um evento que o servidor empurrou: vai a quem ouve, menos os avisos que são só desta conexão. */
+  private pushed(channel: string, data: unknown): void {
+    if (!OWN.has(channel)) this.tell(channel, data);
+  }
+
+  /**
+   * A conexão que caiu chegou a ficar de pé pelo tempo que conta (`steadyMs`; sem ele, bastam as
+   * boas-vindas)? Então as falhas seguidas recomeçam do zero.
+   */
+  private stood(): boolean {
+    const since = this.since;
+    this.since = null;
+    return since !== null && performance.now() - since >= (this.options.steadyMs ?? 0);
+  }
+
+  /**
+   * O servidor recusou a apresentação. Quem fala outro protocolo para aqui (`refused`); outra recusa
+   * também para, a não ser que haja uma política de nova tentativa: aí ela é uma falha como as
+   * outras (o fim da conexão, logo em seguida, leva à próxima tentativa).
+   */
+  private refused(
+    socket: WebSocket,
+    error: AppError,
+    resolve: (result: Result<ServerInfo, AppError>) => void,
+  ): void {
+    this.error = error.message;
+    resolve(fail(error));
+    if (this.options.retry && error.code !== PROTOCOL_MISMATCH) return void socket.close();
+    this.state = 'refused';
+    this.wake();
+    this.announce();
   }
 
   /** A conexão caiu: as chamadas em voo falham e, sem recusa, ela tenta voltar. */
@@ -278,6 +332,7 @@ export class WebsocketAdapter extends LinkProvider {
     this.pending.forEach((reply) => reply(offline('A conexão com o servidor caiu.')));
     this.pending.clear();
     if (this.state === 'refused') return;
+    if (this.stood()) this.attempts = 0;
     this.attempts += 1;
     if (this.attempts === (this.options.reviveAfter ?? REVIVE_AFTER)) this.options.revive?.();
     const delay = (this.options.retry ?? localRetry)(this.attempts);
